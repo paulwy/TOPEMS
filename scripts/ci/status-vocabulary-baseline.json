@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02T14:34:49.500Z",
+  "generated_at": "2026-12-03T17:40:29.510Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -943,7 +943,7 @@
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:67",
             "svc/ehs/src/modules/accident_status.rs:23",
-            "svc/ehs/src/modules/dashboard.rs:101"
+            "svc/ehs/src/modules/dashboard.rs:109"
           ]
         },
         {
@@ -973,7 +973,7 @@
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:71",
             "svc/ehs/src/modules/accident_status.rs:24",
-            "svc/ehs/src/modules/dashboard.rs:125"
+            "svc/ehs/src/modules/dashboard.rs:133"
           ]
         },
         {
@@ -1286,8 +1286,8 @@
       "note": ""
     },
     "finance": {
-      "value_count": 18,
-      "occurrences": 40,
+      "value_count": 20,
+      "occurrences": 43,
       "values": [
         {
           "value": "active",
@@ -1304,9 +1304,9 @@
           "count": 4,
           "covered": true,
           "samples": [
-            "apps/web/src/components/finance/FinanceReceivablePayablePage.tsx:108",
-            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:509",
-            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:615"
+            "apps/web/src/components/finance/FinanceReceivablePayablePage.tsx:160",
+            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:511",
+            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:617"
           ]
         },
         {
@@ -1320,13 +1320,23 @@
           ]
         },
         {
+          "value": "pending",
+          "count": 3,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:683",
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:46",
+            "apps/web/src/components/finance/FinanceTaxPage.tsx:318"
+          ]
+        },
+        {
           "value": "approved",
           "count": 3,
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/ConsolidationReportsPage.tsx:690",
-            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:509",
-            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:615"
+            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:511",
+            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:617"
           ]
         },
         {
@@ -1335,18 +1345,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/ConsolidationReportsPage.tsx:277",
-            "apps/web/src/components/finance/VoucherDetailPage.tsx:615",
+            "apps/web/src/components/finance/VoucherDetailPage.tsx:614",
             "svc/finance/src/modules/ap_payment_status.rs:59"
-          ]
-        },
-        {
-          "value": "pending",
-          "count": 2,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:683",
-            "apps/web/src/components/finance/FinanceTaxPage.tsx:318",
-            "svc/finance/src/modules/ap_payment_status.rs:60"
           ]
         },
         {
@@ -1354,8 +1354,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/finance/FinanceAssetPage.tsx:218",
-            "apps/web/src/components/finance/FinanceAssetPage.tsx:166"
+            "apps/web/src/components/finance/FinanceAssetPage.tsx:219",
+            "apps/web/src/components/finance/FinanceAssetPage.tsx:167"
           ]
         },
         {
@@ -1363,7 +1363,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/finance/FinanceLedgerPage.tsx:27",
+            "apps/web/src/components/finance/FinanceLedgerPage.tsx:28",
             "apps/web/src/components/finance/FinanceTaxPage.tsx:120"
           ]
         },
@@ -1383,7 +1383,7 @@
           "samples": [
             "apps/web/src/components/finance/FinanceTaxPage.tsx:178",
             "apps/web/src/components/finance/FinanceTaxPage.tsx:325",
-            "svc/finance/src/modules/sales_invoice.rs:65"
+            "svc/finance/src/modules/sales_invoice.rs:66"
           ]
         },
         {
@@ -1391,8 +1391,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:263",
-            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:304"
+            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:265",
+            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:306"
           ]
         },
         {
@@ -1400,8 +1400,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:515",
-            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:607",
+            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:517",
+            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:609",
             "svc/finance/src/modules/expense_status.rs:159"
           ]
         },
@@ -1437,8 +1437,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/FinancePeriodPage.tsx:192",
-            "svc/finance/src/modules/audit_v52.rs:1157",
-            "svc/finance/src/modules/audit_v52.rs:2617"
+            "svc/finance/src/modules/audit_v52.rs:1156",
+            "svc/finance/src/modules/audit_v52.rs:2616"
           ]
         },
         {
@@ -1448,6 +1448,26 @@
           "samples": [
             "apps/web/src/components/finance/FinancePeriodPage.tsx:194",
             "svc/finance/src/services/finance/voucher.rs:375"
+          ]
+        },
+        {
+          "value": "confirmed",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:46",
+            "svc/finance/src/modules/collection_status.rs:35",
+            "svc/finance/src/modules/reconcile_status.rs:65"
+          ]
+        },
+        {
+          "value": "paid",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/finance/FinanceReceivablePayablePage.tsx:87",
+            "svc/finance/src/modules/expense_status.rs:162",
+            "svc/finance/src/modules/sales_invoice.rs:65"
           ]
         },
         {
@@ -1560,7 +1580,7 @@
           "samples": [
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:207",
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:279",
-            "svc/hrm/src/modules/payroll.rs:1549"
+            "svc/hrm/src/modules/payroll.rs:1564"
           ]
         },
         {
@@ -1570,7 +1590,7 @@
           "samples": [
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:223",
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:284",
-            "svc/hrm/src/modules/payroll.rs:1362"
+            "svc/hrm/src/modules/payroll.rs:1377"
           ]
         },
         {
@@ -1815,7 +1835,7 @@
           "samples": [
             "apps/web/src/components/lims/AnalytePage.tsx:214",
             "apps/web/src/components/lims/MethodCategoryPage.tsx:210",
-            "svc/lims/src/modules/instrument_data/statistics.rs:76"
+            "svc/lims/src/modules/instrument_data/statistics.rs:114"
           ]
         },
         {
@@ -1825,7 +1845,7 @@
           "samples": [
             "apps/web/src/components/lims/LimsInstrumentDataPage/components/DataDetailDialog.tsx:200",
             "apps/web/src/components/lims/LimsInstrumentDataPage/index.tsx:789",
-            "svc/lims/src/modules/dashboard.rs:100"
+            "svc/lims/src/modules/dashboard.rs:94"
           ]
         },
         {
@@ -1834,8 +1854,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/lims/BarcodePage.tsx:152",
-            "svc/lims/src/modules/dashboard.rs:132",
-            "svc/lims/src/modules/statistics.rs:148"
+            "svc/lims/src/modules/dashboard.rs:119",
+            "svc/lims/src/modules/statistics.rs:132"
           ]
         },
         {
@@ -1868,7 +1888,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/lims/SampleReceivePage.tsx:116",
-            "svc/lims/src/modules/dashboard.rs:67",
+            "svc/lims/src/modules/dashboard.rs:69",
             "svc/lims/src/modules/sample_barcode.rs:897"
           ]
         },
@@ -2116,7 +2136,7 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:753",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:752",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:137",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:154"
           ]
@@ -2737,8 +2757,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/pdm/DocumentPage.tsx:133",
-            "svc/pdm/src/modules/document_version.rs:743",
-            "svc/pdm/src/modules/document_version.rs:766"
+            "svc/pdm/src/modules/document_version.rs:749",
+            "svc/pdm/src/modules/document_version.rs:772"
           ]
         },
         {
@@ -2784,7 +2804,7 @@
           "samples": [
             "apps/web/src/components/pm/GanttChart.tsx:332",
             "apps/web/src/components/pm/PmContractListPage.tsx:142",
-            "apps/web/src/components/pm/PmProjectDetailPage.tsx:424"
+            "apps/web/src/components/pm/PmProjectDetailPage.tsx:422"
           ]
         },
         {
@@ -2861,7 +2881,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/pm/ProjectMasterDetailPage.tsx:347"
+            "apps/web/src/components/pm/ProjectMasterDetailPage.tsx:344"
           ]
         },
         {
@@ -3062,7 +3082,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:29",
-            "svc/qms/src/modules/dashboard.rs:128",
+            "svc/qms/src/modules/dashboard.rs:139",
             "svc/qms/src/modules/qms_status.rs:36"
           ]
         },
@@ -3271,7 +3291,7 @@
           "count": 24,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/DeliveryReceiveDialog.tsx:251",
+            "apps/web/src/components/scm/DeliveryReceiveDialog.tsx:250",
             "apps/web/src/components/scm/InboundReceiptDialog.tsx:65",
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:269"
           ]
@@ -3281,7 +3301,7 @@
           "count": 13,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:429",
+            "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:434",
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:269",
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:277"
           ]
@@ -3301,9 +3321,9 @@
           "count": 11,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:114",
-            "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:116",
-            "apps/web/src/components/scm/PurchaseRequisitionPage.tsx:137"
+            "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:131",
+            "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:133",
+            "apps/web/src/components/scm/PurchaseRequisitionPage.tsx:154"
           ]
         },
         {
@@ -3311,8 +3331,8 @@
           "count": 5,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:230",
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:527",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:225",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:674",
             "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:46"
           ]
         },
@@ -3322,8 +3342,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:55",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:143",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:599"
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:153",
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:680"
           ]
         },
         {
@@ -3331,9 +3351,9 @@
           "count": 4,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/AllocationBatchDialog.tsx:105",
-            "apps/web/src/components/scm/AllocationBatchDialog.tsx:105",
-            "apps/web/src/components/scm/AllocationBatchDialog.tsx:211"
+            "apps/web/src/components/scm/AllocationBatchDialog.tsx:106",
+            "apps/web/src/components/scm/AllocationBatchDialog.tsx:108",
+            "apps/web/src/components/scm/AllocationBatchDialog.tsx:265"
           ]
         },
         {
@@ -3342,8 +3362,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:254",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:396",
-            "apps/web/src/components/scm/ScmOverviewPage.tsx:277"
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:423",
+            "apps/web/src/components/scm/ScmOverviewPage.tsx:284"
           ]
         },
         {
@@ -3351,9 +3371,9 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:226",
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:457",
-            "apps/web/src/components/scm/SupplierCertificateDialog.tsx:636"
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:221",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:574",
+            "apps/web/src/components/scm/SupplierCertificateDialog.tsx:777"
           ]
         },
         {
@@ -3362,8 +3382,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:285",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:269",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:280"
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:278",
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:289"
           ]
         },
         {
@@ -3371,8 +3391,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:338",
-            "apps/web/src/components/scm/MrpPlanPage.tsx:498",
+            "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:343",
+            "apps/web/src/components/scm/MrpPlanPage.tsx:503",
             "svc/scm/src/modules/delivery_appointment_status.rs:36"
           ]
         },
@@ -3381,8 +3401,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:226",
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:457"
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:221",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:574"
           ]
         },
         {
@@ -3390,8 +3410,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:229",
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:527",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:224",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:674",
             "svc/scm/src/modules/price_anomaly.rs:806"
           ]
         },
@@ -3410,8 +3430,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:383",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:396",
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:410",
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:423",
             "svc/scm/src/event_handlers/mod.rs:921"
           ]
         },
@@ -3428,7 +3448,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:204",
+            "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:206",
             "svc/scm/src/modules/dashboard_kpi.rs:207",
             "svc/scm/src/modules/incoming_inspection_status.rs:22"
           ]
@@ -3438,9 +3458,9 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:265",
+            "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:267",
             "svc/scm/src/modules/dashboard_kpi.rs:208",
-            "svc/scm/src/modules/data_sync.rs:689"
+            "svc/scm/src/modules/data_sync.rs:735"
           ]
         },
         {
@@ -3448,7 +3468,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/ScmOverviewPage.tsx:281",
+            "apps/web/src/components/scm/ScmOverviewPage.tsx:288",
             "svc/scm/src/models/supplier_admission.rs:225",
             "svc/scm/src/models/supplier_delivery_appointment.rs:226"
           ]
@@ -3458,9 +3478,9 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/SupplierBlacklistDialog.tsx:400",
+            "apps/web/src/components/scm/SupplierBlacklistDialog.tsx:449",
             "svc/scm/src/modules/supplier_blacklist.rs:640",
-            "svc/scm/src/modules/supplier_blacklist.rs:969"
+            "svc/scm/src/modules/supplier_blacklist.rs:970"
           ]
         },
         {
@@ -3468,7 +3488,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/SupplierCertificateDialog.tsx:287",
+            "apps/web/src/components/scm/SupplierCertificateDialog.tsx:286",
             "svc/scm/src/modules/purchase_contract_status.rs:45",
             "svc/scm/src/modules/supplier_blacklist.rs:428"
           ]
@@ -3478,9 +3498,9 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/SwitchSupplierDialog.tsx:355",
+            "apps/web/src/components/scm/SwitchSupplierDialog.tsx:465",
             "svc/scm/src/modules/supplier_exit.rs:279",
-            "svc/scm/src/modules/supplier_profile.rs:700"
+            "svc/scm/src/modules/supplier_profile.rs:703"
           ]
         }
       ],
@@ -3902,7 +3922,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/ticket/TicketCenterPage.tsx:531",
-            "svc/ticket/src/feedback_compat.rs:415",
+            "svc/ticket/src/feedback_compat.rs:419",
             "svc/ticket/src/handlers.rs:623"
           ]
         }
@@ -3990,7 +4010,7 @@
           "samples": [
             "apps/web/src/components/tms/FSMActionButtons.tsx:106",
             "apps/web/src/components/tms/TransportPlanDetailPage.tsx:72",
-            "svc/tms/src/modules/analytics.rs:333"
+            "svc/tms/src/modules/analytics.rs:347"
           ]
         },
         {
@@ -4199,8 +4219,8 @@
           "count": 11,
           "covered": false,
           "samples": [
-            "apps/web/src/lib/plugin-loader/pluginManager.ts:373",
-            "apps/web/src/lib/plugin-loader/pluginManager.ts:378",
+            "apps/web/src/lib/plugin-loader/pluginManager.ts:390",
+            "apps/web/src/lib/plugin-loader/pluginManager.ts:395",
             "apps/web/src/microfrontend/ai-ops/AIOpsPanel.tsx:1908"
           ]
         },
@@ -4281,7 +4301,7 @@
           "samples": [
             "apps/web/src/lib/plugin-loader/PluginLoader.tsx:41",
             "apps/web/src/lib/plugin-loader/PluginLoader.tsx:143",
-            "apps/web/src/lib/plugin-loader/pluginManager.ts:333"
+            "apps/web/src/lib/plugin-loader/pluginManager.ts:350"
           ]
         },
         {
@@ -4339,9 +4359,9 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/lib/plugin-loader/pluginManager.ts:311",
-            "apps/web/src/lib/plugin-loader/pluginManager.ts:311",
-            "apps/web/src/lib/plugin-loader/pluginManager.ts:402"
+            "apps/web/src/lib/plugin-loader/pluginManager.ts:328",
+            "apps/web/src/lib/plugin-loader/pluginManager.ts:328",
+            "apps/web/src/lib/plugin-loader/pluginManager.ts:419"
           ]
         },
         {
@@ -5144,7 +5164,7 @@
           "covered": false,
           "samples": [
             "svc/analytics/src/modules/bi/comparison_analysis.rs:884",
-            "svc/analytics/src/modules/bi/comparison_analysis.rs:1142"
+            "svc/analytics/src/modules/bi/comparison_analysis.rs:1151"
           ]
         },
         {
@@ -5195,7 +5215,7 @@
           "samples": [
             "svc/communication/src/im_location.rs:456",
             "svc/communication/src/im_location.rs:663",
-            "svc/communication/src/mail.rs:1156"
+            "svc/communication/src/mail.rs:1180"
           ]
         },
         {
@@ -5205,7 +5225,7 @@
           "samples": [
             "svc/communication/src/im_location.rs:460",
             "svc/communication/src/im_location.rs:667",
-            "svc/communication/src/notification.rs:6247"
+            "svc/communication/src/notification.rs:6380"
           ]
         },
         {
@@ -5240,7 +5260,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/mail.rs:1176"
+            "svc/communication/src/mail.rs:1200"
           ]
         },
         {
@@ -5248,7 +5268,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/mail.rs:1194"
+            "svc/communication/src/mail.rs:1218"
           ]
         },
         {
@@ -5256,7 +5276,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:5373"
+            "svc/communication/src/notification.rs:5506"
           ]
         },
         {
@@ -5264,7 +5284,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:6246"
+            "svc/communication/src/notification.rs:6379"
           ]
         },
         {
@@ -5272,7 +5292,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:6248"
+            "svc/communication/src/notification.rs:6381"
           ]
         }
       ],
@@ -5603,7 +5623,7 @@
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:67",
             "svc/ehs/src/modules/accident_status.rs:23",
-            "svc/ehs/src/modules/dashboard.rs:101"
+            "svc/ehs/src/modules/dashboard.rs:109"
           ]
         },
         {
@@ -5613,7 +5633,7 @@
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:71",
             "svc/ehs/src/modules/accident_status.rs:24",
-            "svc/ehs/src/modules/dashboard.rs:125"
+            "svc/ehs/src/modules/dashboard.rs:133"
           ]
         },
         {
@@ -5641,7 +5661,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/ehs/src/modules/dashboard.rs:181",
+            "svc/ehs/src/modules/dashboard.rs:189",
             "svc/ehs/src/modules/training_status.rs:62"
           ]
         },
@@ -5754,7 +5774,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/ehs/src/modules/dashboard.rs:109"
+            "svc/ehs/src/modules/dashboard.rs:117"
           ]
         },
         {
@@ -5762,7 +5782,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/ehs/src/modules/dashboard.rs:117"
+            "svc/ehs/src/modules/dashboard.rs:125"
           ]
         },
         {
@@ -5982,7 +6002,7 @@
           "covered": true,
           "samples": [
             "svc/erp/src/modules/content_status.rs:38",
-            "svc/erp/src/modules/master_data_governance.rs:85",
+            "svc/erp/src/modules/master_data_governance.rs:94",
             "svc/erp/src/modules/master_data_lifecycle.rs:144"
           ]
         },
@@ -6081,7 +6101,7 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "svc/erp/src/modules/master_data_governance.rs:93",
+            "svc/erp/src/modules/master_data_governance.rs:105",
             "svc/erp/src/modules/master_data_lifecycle.rs:364",
             "svc/erp/src/modules/master_data_lifecycle.rs:774"
           ]
@@ -6174,7 +6194,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/erp/src/modules/master_data_governance.rs:101",
+            "svc/erp/src/modules/master_data_governance.rs:116",
             "svc/erp/src/modules/master_data_lifecycle.rs:600"
           ]
         },
@@ -6290,7 +6310,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/customer.rs:1014"
+            "svc/erp/src/modules/customer.rs:1023"
           ]
         },
         {
@@ -6430,7 +6450,7 @@
     },
     "finance": {
       "value_count": 47,
-      "occurrences": 237,
+      "occurrences": 230,
       "values": [
         {
           "value": "draft",
@@ -6438,7 +6458,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/ConsolidationReportsPage.tsx:277",
-            "apps/web/src/components/finance/VoucherDetailPage.tsx:615",
+            "apps/web/src/components/finance/VoucherDetailPage.tsx:614",
             "svc/finance/src/modules/ap_payment_status.rs:59"
           ]
         },
@@ -6448,18 +6468,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/ConsolidationReportsPage.tsx:690",
-            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:509",
-            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:615"
-          ]
-        },
-        {
-          "value": "unpaid",
-          "count": 22,
-          "covered": false,
-          "samples": [
-            "svc/finance/src/modules/mod.rs:199",
-            "svc/finance/src/services/finance/aging.rs:76",
-            "svc/finance/src/services/finance/aging.rs:158"
+            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:511",
+            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:617"
           ]
         },
         {
@@ -6468,8 +6478,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/ConsolidationReportsPage.tsx:683",
-            "apps/web/src/components/finance/FinanceTaxPage.tsx:318",
-            "svc/finance/src/modules/ap_payment_status.rs:60"
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:46",
+            "apps/web/src/components/finance/FinanceTaxPage.tsx:318"
           ]
         },
         {
@@ -6480,6 +6490,16 @@
             "apps/web/src/components/finance/ConsolidationScopePage/hooks/useConsolidationScope.ts:188",
             "apps/web/src/components/finance/ConsolidationScopePage/hooks/useConsolidationScope.ts:51",
             "apps/web/src/components/finance/ConsolidationScopePage/hooks/useConsolidationScope.ts:103"
+          ]
+        },
+        {
+          "value": "unpaid",
+          "count": 14,
+          "covered": false,
+          "samples": [
+            "svc/finance/src/modules/mod.rs:199",
+            "svc/finance/src/services/finance/aging.rs:76",
+            "svc/finance/src/services/finance/aging.rs:158"
           ]
         },
         {
@@ -6517,8 +6537,8 @@
           "count": 8,
           "covered": true,
           "samples": [
-            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:515",
-            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:607",
+            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:517",
+            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:609",
             "svc/finance/src/modules/expense_status.rs:159"
           ]
         },
@@ -6538,8 +6558,8 @@
           "covered": true,
           "samples": [
             "svc/finance/src/modules/settlement_center_status.rs:114",
-            "svc/finance/src/services/finance/reconciliation.rs:530",
-            "svc/finance/src/services/finance/reconciliation.rs:763"
+            "svc/finance/src/services/finance/reconciliation.rs:533",
+            "svc/finance/src/services/finance/reconciliation.rs:766"
           ]
         },
         {
@@ -6547,9 +6567,9 @@
           "count": 7,
           "covered": true,
           "samples": [
-            "apps/web/src/components/finance/FinanceReceivablePayablePage.tsx:108",
-            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:509",
-            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:615"
+            "apps/web/src/components/finance/FinanceReceivablePayablePage.tsx:160",
+            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:511",
+            "apps/web/src/components/finance/FinanceVoucherPage/index.tsx:617"
           ]
         },
         {
@@ -6568,8 +6588,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/FinancePeriodPage.tsx:192",
-            "svc/finance/src/modules/audit_v52.rs:1157",
-            "svc/finance/src/modules/audit_v52.rs:2617"
+            "svc/finance/src/modules/audit_v52.rs:1156",
+            "svc/finance/src/modules/audit_v52.rs:2616"
           ]
         },
         {
@@ -6587,9 +6607,9 @@
           "count": 4,
           "covered": true,
           "samples": [
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:46",
             "svc/finance/src/modules/collection_status.rs:35",
-            "svc/finance/src/modules/reconcile_status.rs:65",
-            "svc/finance/src/modules/sales_invoice.rs:1309"
+            "svc/finance/src/modules/reconcile_status.rs:65"
           ]
         },
         {
@@ -6598,8 +6618,8 @@
           "covered": true,
           "samples": [
             "svc/finance/src/modules/collection_status.rs:36",
-            "svc/finance/src/services/finance/collection.rs:438",
-            "svc/finance/src/services/finance/collection.rs:457"
+            "svc/finance/src/services/finance/collection.rs:573",
+            "svc/finance/src/services/finance/payment_record.rs:28"
           ]
         },
         {
@@ -6609,7 +6629,7 @@
           "samples": [
             "svc/finance/src/modules/reconcile_status.rs:119",
             "svc/finance/src/modules/settlement_center_status.rs:112",
-            "svc/finance/src/services/finance/reconciliation.rs:678"
+            "svc/finance/src/services/finance/reconciliation.rs:681"
           ]
         },
         {
@@ -6617,8 +6637,8 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "svc/finance/src/modules/audit_v52.rs:1155",
-            "svc/finance/src/modules/decision_v60.rs:1141",
+            "svc/finance/src/modules/audit_v52.rs:1154",
+            "svc/finance/src/modules/decision_v60.rs:1140",
             "svc/finance/src/modules/forecasting.rs:701"
           ]
         },
@@ -6633,13 +6653,23 @@
           ]
         },
         {
+          "value": "paid",
+          "count": 3,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/finance/FinanceReceivablePayablePage.tsx:87",
+            "svc/finance/src/modules/expense_status.rs:162",
+            "svc/finance/src/modules/sales_invoice.rs:65"
+          ]
+        },
+        {
           "value": "locked",
           "count": 3,
           "covered": true,
           "samples": [
             "svc/finance/src/modules/financial_report_status.rs:39",
-            "svc/finance/src/modules/financial_reports.rs:3001",
-            "svc/finance/src/modules/financial_reports.rs:3060"
+            "svc/finance/src/modules/financial_reports.rs:3016",
+            "svc/finance/src/modules/financial_reports.rs:3076"
           ]
         },
         {
@@ -6668,7 +6698,7 @@
           "covered": false,
           "samples": [
             "svc/finance/src/financial_reports_fake_data_ratchet.rs:9",
-            "svc/finance/src/modules/financial_reports.rs:1805"
+            "svc/finance/src/modules/financial_reports.rs:1817"
           ]
         },
         {
@@ -6677,7 +6707,7 @@
           "covered": false,
           "samples": [
             "svc/finance/src/financial_reports_fake_data_ratchet.rs:10",
-            "svc/finance/src/modules/financial_reports.rs:1881"
+            "svc/finance/src/modules/financial_reports.rs:1893"
           ]
         },
         {
@@ -6694,17 +6724,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/finance/src/modules/decision_v60.rs:1095",
+            "svc/finance/src/modules/decision_v60.rs:1094",
             "svc/finance/src/modules/forecasting.rs:700"
-          ]
-        },
-        {
-          "value": "paid",
-          "count": 2,
-          "covered": true,
-          "samples": [
-            "svc/finance/src/modules/expense_status.rs:162",
-            "svc/finance/src/modules/sales_invoice.rs:64"
           ]
         },
         {
@@ -6721,8 +6742,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/finance/src/modules/sales_invoice.rs:749",
-            "svc/finance/src/modules/sales_invoice.rs:63"
+            "svc/finance/src/modules/sales_invoice.rs:750",
+            "svc/finance/src/modules/sales_invoice.rs:64"
           ]
         },
         {
@@ -6822,7 +6843,7 @@
           "samples": [
             "apps/web/src/components/finance/FinanceTaxPage.tsx:178",
             "apps/web/src/components/finance/FinanceTaxPage.tsx:325",
-            "svc/finance/src/modules/sales_invoice.rs:65"
+            "svc/finance/src/modules/sales_invoice.rs:66"
           ]
         },
         {
@@ -6846,7 +6867,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/finance/src/modules/tax_v56.rs:2467"
+            "svc/finance/src/modules/tax_v56.rs:2466"
           ]
         },
         {
@@ -7009,7 +7030,7 @@
           "samples": [
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:223",
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:284",
-            "svc/hrm/src/modules/payroll.rs:1362"
+            "svc/hrm/src/modules/payroll.rs:1377"
           ]
         },
         {
@@ -7029,7 +7050,7 @@
           "samples": [
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:207",
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:279",
-            "svc/hrm/src/modules/payroll.rs:1549"
+            "svc/hrm/src/modules/payroll.rs:1564"
           ]
         },
         {
@@ -7362,7 +7383,7 @@
           "samples": [
             "apps/web/src/components/lims/LimsInstrumentDataPage/components/DataDetailDialog.tsx:200",
             "apps/web/src/components/lims/LimsInstrumentDataPage/index.tsx:789",
-            "svc/lims/src/modules/dashboard.rs:100"
+            "svc/lims/src/modules/dashboard.rs:94"
           ]
         },
         {
@@ -7371,7 +7392,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/lims/SampleReceivePage.tsx:116",
-            "svc/lims/src/modules/dashboard.rs:67",
+            "svc/lims/src/modules/dashboard.rs:69",
             "svc/lims/src/modules/sample_barcode.rs:897"
           ]
         },
@@ -7390,9 +7411,9 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "svc/lims/src/modules/dashboard.rs:91",
+            "svc/lims/src/modules/dashboard.rs:87",
             "svc/lims/src/modules/safety_task_status.rs:26",
-            "svc/lims/src/modules/statistics.rs:95"
+            "svc/lims/src/modules/statistics.rs:90"
           ]
         },
         {
@@ -7420,8 +7441,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/lims/BarcodePage.tsx:152",
-            "svc/lims/src/modules/dashboard.rs:132",
-            "svc/lims/src/modules/statistics.rs:148"
+            "svc/lims/src/modules/dashboard.rs:119",
+            "svc/lims/src/modules/statistics.rs:132"
           ]
         },
         {
@@ -7429,8 +7450,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/lims/src/modules/dashboard.rs:140",
-            "svc/lims/src/modules/statistics.rs:156"
+            "svc/lims/src/modules/dashboard.rs:125",
+            "svc/lims/src/modules/statistics.rs:138"
           ]
         },
         {
@@ -7438,8 +7459,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/lims/src/modules/dashboard.rs:148",
-            "svc/lims/src/modules/statistics.rs:164"
+            "svc/lims/src/modules/dashboard.rs:131",
+            "svc/lims/src/modules/statistics.rs:144"
           ]
         },
         {
@@ -7447,8 +7468,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/lims/src/modules/dashboard.rs:156",
-            "svc/lims/src/modules/statistics.rs:172"
+            "svc/lims/src/modules/dashboard.rs:137",
+            "svc/lims/src/modules/statistics.rs:150"
           ]
         },
         {
@@ -7474,7 +7495,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/lims/src/modules/instrument_data/statistics.rs:50"
+            "svc/lims/src/modules/instrument_data/statistics.rs:63"
           ]
         },
         {
@@ -7482,7 +7503,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/lims/src/modules/instrument_data/statistics.rs:57"
+            "svc/lims/src/modules/instrument_data/statistics.rs:76"
           ]
         },
         {
@@ -7490,7 +7511,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/lims/src/modules/instrument_data/statistics.rs:64"
+            "svc/lims/src/modules/instrument_data/statistics.rs:89"
           ]
         },
         {
@@ -7500,7 +7521,7 @@
           "samples": [
             "apps/web/src/components/lims/AnalytePage.tsx:214",
             "apps/web/src/components/lims/MethodCategoryPage.tsx:210",
-            "svc/lims/src/modules/instrument_data/statistics.rs:76"
+            "svc/lims/src/modules/instrument_data/statistics.rs:114"
           ]
         },
         {
@@ -7605,7 +7626,7 @@
           "covered": false,
           "samples": [
             "svc/master-data/src/modules/ai_governance_v59.rs:604",
-            "svc/master-data/src/modules/commercial_v55.rs:999",
+            "svc/master-data/src/modules/commercial_v55.rs:1023",
             "svc/master-data/src/modules/commercial_v55.rs:194"
           ]
         },
@@ -7636,7 +7657,7 @@
           "samples": [
             "svc/master-data/src/modules/ai_governance_v59.rs:488",
             "svc/master-data/src/modules/governance_v58.rs:2595",
-            "svc/master-data/src/modules/quality_v51.rs:1903"
+            "svc/master-data/src/modules/quality_v51.rs:1960"
           ]
         },
         {
@@ -7655,8 +7676,8 @@
           "covered": false,
           "samples": [
             "svc/master-data/src/modules/disaster_v56.rs:256",
-            "svc/master-data/src/modules/lineage_v52.rs:1195",
-            "svc/master-data/src/modules/lineage_v52.rs:1204"
+            "svc/master-data/src/modules/lineage_v52.rs:1197",
+            "svc/master-data/src/modules/lineage_v52.rs:1206"
           ]
         },
         {
@@ -7720,7 +7741,7 @@
           "covered": false,
           "samples": [
             "svc/master-data/src/modules/governance_v58.rs:2594",
-            "svc/master-data/src/modules/quality_v51.rs:1835"
+            "svc/master-data/src/modules/quality_v51.rs:1886"
           ]
         },
         {
@@ -7728,8 +7749,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/lineage_v52.rs:1058",
-            "svc/master-data/src/modules/lineage_v52.rs:2548"
+            "svc/master-data/src/modules/lineage_v52.rs:1060",
+            "svc/master-data/src/modules/lineage_v52.rs:2564"
           ]
         },
         {
@@ -7737,7 +7758,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/quality_v51.rs:2858",
+            "svc/master-data/src/modules/quality_v51.rs:2924",
             "svc/master-data/src/modules/quality_v51.rs:245"
           ]
         },
@@ -7787,7 +7808,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/commercial_v55.rs:2456"
+            "svc/master-data/src/modules/commercial_v55.rs:2480"
           ]
         },
         {
@@ -7795,7 +7816,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/commercial_v55.rs:2457"
+            "svc/master-data/src/modules/commercial_v55.rs:2481"
           ]
         },
         {
@@ -7803,7 +7824,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/commercial_v55.rs:2458"
+            "svc/master-data/src/modules/commercial_v55.rs:2482"
           ]
         },
         {
@@ -7811,7 +7832,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/commercial_v55.rs:2459"
+            "svc/master-data/src/modules/commercial_v55.rs:2483"
           ]
         },
         {
@@ -7907,7 +7928,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/versioning_v54.rs:1225"
+            "svc/master-data/src/modules/versioning_v54.rs:1254"
           ]
         }
       ],
@@ -8123,7 +8144,7 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:753",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:752",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:137",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:154"
           ]
@@ -8502,7 +8523,7 @@
           "samples": [
             "svc/mobile/src/models/mod.rs:640",
             "svc/mobile/src/models/mod.rs:794",
-            "svc/mobile/src/services/openapi.rs:625"
+            "svc/mobile/src/services/openapi.rs:663"
           ]
         },
         {
@@ -8830,8 +8851,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/pdm/DocumentPage.tsx:133",
-            "svc/pdm/src/modules/document_version.rs:743",
-            "svc/pdm/src/modules/document_version.rs:766"
+            "svc/pdm/src/modules/document_version.rs:749",
+            "svc/pdm/src/modules/document_version.rs:772"
           ]
         },
         {
@@ -8929,7 +8950,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:389"
+            "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:392"
           ]
         },
         {
@@ -8985,7 +9006,7 @@
           "samples": [
             "apps/web/src/components/pm/GanttChart.tsx:332",
             "apps/web/src/components/pm/PmContractListPage.tsx:142",
-            "apps/web/src/components/pm/PmProjectDetailPage.tsx:424"
+            "apps/web/src/components/pm/PmProjectDetailPage.tsx:422"
           ]
         },
         {
@@ -9543,7 +9564,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:29",
-            "svc/qms/src/modules/dashboard.rs:128",
+            "svc/qms/src/modules/dashboard.rs:139",
             "svc/qms/src/modules/qms_status.rs:36"
           ]
         },
@@ -9888,34 +9909,34 @@
     },
     "scm": {
       "value_count": 40,
-      "occurrences": 395,
+      "occurrences": 402,
       "values": [
         {
           "value": "pending",
-          "count": 77,
+          "count": 78,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/DeliveryReceiveDialog.tsx:251",
+            "apps/web/src/components/scm/DeliveryReceiveDialog.tsx:250",
             "apps/web/src/components/scm/InboundReceiptDialog.tsx:65",
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:269"
           ]
         },
         {
           "value": "approved",
-          "count": 35,
+          "count": 37,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:114",
-            "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:116",
-            "apps/web/src/components/scm/PurchaseRequisitionPage.tsx:137"
+            "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:131",
+            "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:133",
+            "apps/web/src/components/scm/PurchaseRequisitionPage.tsx:154"
           ]
         },
         {
           "value": "draft",
-          "count": 35,
+          "count": 37,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:429",
+            "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:434",
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:269",
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:277"
           ]
@@ -9936,8 +9957,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:254",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:396",
-            "apps/web/src/components/scm/ScmOverviewPage.tsx:277"
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:423",
+            "apps/web/src/components/scm/ScmOverviewPage.tsx:284"
           ]
         },
         {
@@ -9945,9 +9966,9 @@
           "count": 17,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:226",
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:457",
-            "apps/web/src/components/scm/SupplierCertificateDialog.tsx:636"
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:221",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:574",
+            "apps/web/src/components/scm/SupplierCertificateDialog.tsx:777"
           ]
         },
         {
@@ -9965,7 +9986,7 @@
           "count": 15,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/ScmOverviewPage.tsx:281",
+            "apps/web/src/components/scm/ScmOverviewPage.tsx:288",
             "svc/scm/src/models/supplier_admission.rs:225",
             "svc/scm/src/models/supplier_delivery_appointment.rs:226"
           ]
@@ -9975,9 +9996,9 @@
           "count": 15,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:265",
+            "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:267",
             "svc/scm/src/modules/dashboard_kpi.rs:208",
-            "svc/scm/src/modules/data_sync.rs:689"
+            "svc/scm/src/modules/data_sync.rs:735"
           ]
         },
         {
@@ -9987,7 +10008,7 @@
           "samples": [
             "svc/scm/src/event_handlers/mod.rs:804",
             "svc/scm/src/modules/delivery_receipt.rs:1007",
-            "svc/scm/src/modules/inbound_receipt.rs:295"
+            "svc/scm/src/modules/inbound_receipt.rs:298"
           ]
         },
         {
@@ -9997,7 +10018,7 @@
           "samples": [
             "svc/scm/src/models/price_comparison.rs:159",
             "svc/scm/src/modules/award_readiness.rs:230",
-            "svc/scm/src/modules/inquiry_quick_quote.rs:261"
+            "svc/scm/src/modules/inquiry_quick_quote.rs:267"
           ]
         },
         {
@@ -10016,8 +10037,18 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:55",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:143",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:599"
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:153",
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:680"
+          ]
+        },
+        {
+          "value": "cancelled",
+          "count": 11,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:343",
+            "apps/web/src/components/scm/MrpPlanPage.tsx:503",
+            "svc/scm/src/modules/delivery_appointment_status.rs:36"
           ]
         },
         {
@@ -10027,17 +10058,7 @@
           "samples": [
             "svc/scm/src/models/supplier.rs:115",
             "svc/scm/src/modules/master_data_ref_status.rs:44",
-            "svc/scm/src/modules/supplier_blacklist.rs:870"
-          ]
-        },
-        {
-          "value": "cancelled",
-          "count": 9,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:338",
-            "apps/web/src/components/scm/MrpPlanPage.tsx:498",
-            "svc/scm/src/modules/delivery_appointment_status.rs:36"
+            "svc/scm/src/modules/supplier_blacklist.rs:871"
           ]
         },
         {
@@ -10046,8 +10067,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:285",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:269",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:280"
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:278",
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:289"
           ]
         },
         {
@@ -10055,7 +10076,7 @@
           "count": 6,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:204",
+            "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:206",
             "svc/scm/src/modules/dashboard_kpi.rs:207",
             "svc/scm/src/modules/incoming_inspection_status.rs:22"
           ]
@@ -10065,8 +10086,8 @@
           "count": 5,
           "covered": true,
           "samples": [
-            "svc/scm/src/modules/order_fulfillment.rs:443",
-            "svc/scm/src/modules/order_fulfillment.rs:477",
+            "svc/scm/src/modules/order_fulfillment.rs:446",
+            "svc/scm/src/modules/order_fulfillment.rs:480",
             "svc/scm/src/modules/purchase_order_change.rs:654"
           ]
         },
@@ -10075,9 +10096,9 @@
           "count": 4,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/SupplierBlacklistDialog.tsx:400",
+            "apps/web/src/components/scm/SupplierBlacklistDialog.tsx:449",
             "svc/scm/src/modules/supplier_blacklist.rs:640",
-            "svc/scm/src/modules/supplier_blacklist.rs:969"
+            "svc/scm/src/modules/supplier_blacklist.rs:970"
           ]
         },
         {
@@ -10085,9 +10106,9 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "svc/scm/src/modules/award_readiness.rs:807",
-            "svc/scm/src/modules/inquiry_award.rs:598",
-            "svc/scm/src/modules/inquiry_award.rs:714"
+            "svc/scm/src/modules/award_readiness.rs:810",
+            "svc/scm/src/modules/inquiry_award.rs:602",
+            "svc/scm/src/modules/inquiry_award.rs:718"
           ]
         },
         {
@@ -10095,8 +10116,8 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:230",
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:527",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:225",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:674",
             "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:46"
           ]
         },
@@ -10107,7 +10128,7 @@
           "samples": [
             "svc/scm/src/modules/purchase_requisition_status.rs:37",
             "svc/scm/src/modules/requisition_landing.rs:161",
-            "svc/scm/src/modules/switch_execute.rs:844"
+            "svc/scm/src/modules/switch_execute.rs:860"
           ]
         },
         {
@@ -10115,9 +10136,9 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/SwitchSupplierDialog.tsx:355",
+            "apps/web/src/components/scm/SwitchSupplierDialog.tsx:465",
             "svc/scm/src/modules/supplier_exit.rs:279",
-            "svc/scm/src/modules/supplier_profile.rs:700"
+            "svc/scm/src/modules/supplier_profile.rs:703"
           ]
         },
         {
@@ -10134,8 +10155,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:383",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:396",
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:410",
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:423",
             "svc/scm/src/event_handlers/mod.rs:921"
           ]
         },
@@ -10144,8 +10165,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/scm/src/modules/award_readiness.rs:793",
-            "svc/scm/src/modules/inquiry_award.rs:584"
+            "svc/scm/src/modules/award_readiness.rs:796",
+            "svc/scm/src/modules/inquiry_award.rs:588"
           ]
         },
         {
@@ -10153,8 +10174,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/scm/src/modules/award_readiness.rs:809",
-            "svc/scm/src/modules/inquiry_award.rs:600"
+            "svc/scm/src/modules/award_readiness.rs:812",
+            "svc/scm/src/modules/inquiry_award.rs:604"
           ]
         },
         {
@@ -10162,7 +10183,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/scm/src/modules/data_sync.rs:1709",
+            "svc/scm/src/modules/data_sync.rs:1761",
             "svc/scm/src/modules/sync_log_status.rs:24"
           ]
         },
@@ -10171,7 +10192,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/scm/src/modules/data_sync.rs:1736",
+            "svc/scm/src/modules/data_sync.rs:1797",
             "svc/scm/src/modules/sync_log_status.rs:23"
           ]
         },
@@ -10180,8 +10201,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:229",
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:527",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:224",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:674",
             "svc/scm/src/modules/price_anomaly.rs:806"
           ]
         },
@@ -10190,7 +10211,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/SupplierCertificateDialog.tsx:287",
+            "apps/web/src/components/scm/SupplierCertificateDialog.tsx:286",
             "svc/scm/src/modules/purchase_contract_status.rs:45",
             "svc/scm/src/modules/supplier_blacklist.rs:428"
           ]
@@ -10208,7 +10229,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/scm/src/modules/mrp_plan.rs:806"
+            "svc/scm/src/modules/mrp_plan.rs:809"
           ]
         },
         {
@@ -10240,7 +10261,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/scm/src/modules/supplier_certificate.rs:525"
+            "svc/scm/src/modules/supplier_certificate.rs:528"
           ]
         },
         {
@@ -10476,7 +10497,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/srm/src/modules/supplier.rs:1532"
+            "svc/srm/src/modules/supplier.rs:1540"
           ]
         },
         {
@@ -10484,7 +10505,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/srm/src/modules/supplier.rs:1665"
+            "svc/srm/src/modules/supplier.rs:1673"
           ]
         },
         {
@@ -10517,7 +10538,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/ticket/TicketCenterPage.tsx:531",
-            "svc/ticket/src/feedback_compat.rs:415",
+            "svc/ticket/src/feedback_compat.rs:419",
             "svc/ticket/src/handlers.rs:623"
           ]
         },
@@ -10556,7 +10577,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/ticket/src/feedback_compat.rs:496",
+            "svc/ticket/src/feedback_compat.rs:500",
             "svc/ticket/src/handlers.rs:550"
           ]
         },
@@ -10594,7 +10615,7 @@
           "samples": [
             "apps/web/src/components/tms/FSMActionButtons.tsx:106",
             "apps/web/src/components/tms/TransportPlanDetailPage.tsx:72",
-            "svc/tms/src/modules/analytics.rs:333"
+            "svc/tms/src/modules/analytics.rs:347"
           ]
         },
         {
@@ -10695,7 +10716,7 @@
           "count": 39,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/middleware/versioning.rs:773",
+            "svc/unified-core/src/middleware/versioning.rs:776",
             "svc/unified-core/src/modules/doc/services/governance.rs:382",
             "svc/unified-core/src/modules/doc/services/governance.rs:496"
           ]
@@ -10715,9 +10736,9 @@
           "count": 16,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/flow/monitor.rs:394",
-            "svc/unified-core/src/modules/flow/monitor.rs:515",
-            "svc/unified-core/src/modules/flow/monitor.rs:741"
+            "svc/unified-core/src/modules/flow/monitor.rs:397",
+            "svc/unified-core/src/modules/flow/monitor.rs:542",
+            "svc/unified-core/src/modules/flow/monitor.rs:786"
           ]
         },
         {
@@ -10735,9 +10756,9 @@
           "count": 11,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/flow/monitor.rs:415",
-            "svc/unified-core/src/modules/flow/monitor.rs:548",
-            "svc/unified-core/src/modules/flow/monitor.rs:620"
+            "svc/unified-core/src/modules/flow/monitor.rs:427",
+            "svc/unified-core/src/modules/flow/monitor.rs:584",
+            "svc/unified-core/src/modules/flow/monitor.rs:659"
           ]
         },
         {
@@ -10755,9 +10776,9 @@
           "count": 7,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/flow/monitor.rs:401",
-            "svc/unified-core/src/modules/flow/monitor.rs:1566",
-            "svc/unified-core/src/modules/flow/monitor.rs:1875"
+            "svc/unified-core/src/modules/flow/monitor.rs:407",
+            "svc/unified-core/src/modules/flow/monitor.rs:1671",
+            "svc/unified-core/src/modules/flow/monitor.rs:2031"
           ]
         },
         {
@@ -10785,8 +10806,8 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/flow/monitor.rs:408",
-            "svc/unified-core/src/modules/flow/monitor.rs:1574",
+            "svc/unified-core/src/modules/flow/monitor.rs:417",
+            "svc/unified-core/src/modules/flow/monitor.rs:1682",
             "svc/unified-core/src/modules/flow/workflow_instance_status.rs:40"
           ]
         },
@@ -10851,7 +10872,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/middleware/versioning.rs:779"
+            "svc/unified-core/src/middleware/versioning.rs:785"
           ]
         },
         {
@@ -10859,7 +10880,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/middleware/versioning.rs:786"
+            "svc/unified-core/src/middleware/versioning.rs:795"
           ]
         },
         {
@@ -10883,7 +10904,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/flow/monitor.rs:2179"
+            "svc/unified-core/src/modules/flow/monitor.rs:2344"
           ]
         },
         {
@@ -10915,7 +10936,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/tenant/handlers.rs:1468"
+            "svc/unified-core/src/modules/tenant/handlers.rs:1504"
           ]
         },
         {
@@ -10951,7 +10972,7 @@
           "samples": [
             "svc/wms/src/models/inventory.rs:70",
             "svc/wms/src/models/warehouse.rs:57",
-            "svc/wms/src/modules/analytics.rs:1185"
+            "svc/wms/src/modules/analytics.rs:1194"
           ]
         },
         {
@@ -11081,7 +11102,7 @@
           "samples": [
             "svc/wms/src/modules/location.rs:630",
             "svc/wms/src/modules/location_status.rs:32",
-            "svc/wms/src/modules/openapi.rs:361"
+            "svc/wms/src/modules/openapi.rs:366"
           ]
         },
         {
@@ -11100,8 +11121,8 @@
           "covered": false,
           "samples": [
             "svc/wms/src/models/inventory_alert.rs:247",
-            "svc/wms/src/modules/inventory_alert.rs:1756",
-            "svc/wms/src/modules/inventory_alert.rs:1831"
+            "svc/wms/src/modules/inventory_alert.rs:1762",
+            "svc/wms/src/modules/inventory_alert.rs:1837"
           ]
         },
         {
@@ -11139,7 +11160,7 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "svc/wms/src/modules/data_sync.rs:384",
+            "svc/wms/src/modules/data_sync.rs:387",
             "svc/wms/src/modules/discrepancy_status.rs:51",
             "svc/wms/src/modules/stock_take_status.rs:97"
           ]
@@ -11229,7 +11250,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/wms/src/modules/analytics.rs:1194"
+            "svc/wms/src/modules/analytics.rs:1204"
           ]
         },
         {
@@ -11324,7 +11345,7 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 28,
-    "frontend_values": 496,
+    "frontend_values": 498,
     "backend_values": 675,
     "uncovered_values": 557,
     "db_constrained_columns": 476
