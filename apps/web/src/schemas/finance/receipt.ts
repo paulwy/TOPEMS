@@ -13,7 +13,7 @@ const formatMoney = (amount?: number | string | null, color?: string) => {
 /**
  * 收款单（finance.erp_collection_records）。
  *
- * 字段与后端 /ar/collections 完全一致：此前表单用的是 receipt_no / payer_name /
+ * 字段与后端 /collections 完全一致：此前表单用的是 receipt_no / payer_name /
  * receipt_date / bank_account / description 这套自造字段，后端只认
  * collection_no / customer_name / collection_date / reference_no / remark，
  * 提交后除金额外的信息全部丢失。
