@@ -40,7 +40,7 @@ impl FinanceService {
         let offset = (page - 1) * page_size;
 
         let mut sql =
-            "SELECT id, tenant_id, receivable_no, customer_id, customer_name, invoice_no, invoice_date, due_date, amount, currency, received_amount, status, description, created_by, created_at, updated_at FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)".to_string();
+            "SELECT id, tenant_id, receivable_no, customer_id, customer_name, invoice_no, invoice_date, due_date, amount, currency, received_amount, status, settlement_status, description, created_by, created_at, updated_at FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)".to_string();
         let mut count_sql =
             "SELECT COUNT(*) FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)"
                 .to_string();
@@ -106,11 +106,29 @@ impl FinanceService {
                 let status: Option<String> = sqlx::Row::try_get(row, "status").ok();
                 let created_at: Option<chrono::DateTime<chrono::Utc>> =
                     sqlx::Row::try_get(row, "created_at").ok();
+                let receivable_no: Option<String> = sqlx::Row::try_get(row, "receivable_no").ok();
+                let invoice_no: Option<String> = sqlx::Row::try_get(row, "invoice_no").ok();
+                let currency: Option<String> = sqlx::Row::try_get(row, "currency").ok();
+                let due_date: Option<chrono::DateTime<chrono::Utc>> =
+                    sqlx::Row::try_get(row, "due_date").ok();
+                let received_amount: Decimal =
+                    sqlx::Row::try_get(row, "received_amount").unwrap_or(Decimal::ZERO);
+                let settlement_status: Option<String> =
+                    sqlx::Row::try_get(row, "settlement_status").ok();
+                let amt = amount.unwrap_or(Decimal::ZERO);
+                let balance = amt - received_amount;
                 json!({
                     "id": id.to_string(),
+                    "receivable_no": receivable_no,
                     "customer_name": customer_name,
+                    "invoice_no": invoice_no,
                     "amount": amount,
+                    "currency": currency,
+                    "received_amount": received_amount,
+                    "balance": balance,
                     "status": status,
+                    "settlement_status": settlement_status,
+                    "due_date": due_date.map(|d| d.to_rfc3339()),
                     "created_at": created_at.map(|d| d.to_rfc3339()),
                 })
             })
@@ -134,7 +152,7 @@ impl FinanceService {
         let mut scope = self.read_scope(txn).await?;
 
         let row = sqlx::query(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, receivable_no, customer_id, customer_name, invoice_no, invoice_date, due_date, amount, currency, received_amount, status, description, created_by, created_at, updated_at FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND id = $2"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, receivable_no, customer_id, customer_name, invoice_no, invoice_date, due_date, amount, currency, received_amount, status, settlement_status, description, created_by, created_at, updated_at FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND id = $2"),
         )
         .bind(tenant_id)
         .bind(receivable_id)
@@ -146,12 +164,30 @@ impl FinanceService {
         let customer_name: Option<String> = sqlx::Row::try_get(&row, "customer_name").ok();
         let amount: Option<Decimal> = sqlx::Row::try_get(&row, "amount").ok();
         let status: Option<String> = sqlx::Row::try_get(&row, "status").ok();
+        let receivable_no: Option<String> = sqlx::Row::try_get(&row, "receivable_no").ok();
+        let customer_id: Option<Uuid> = sqlx::Row::try_get(&row, "customer_id").ok().flatten();
+        let invoice_no: Option<String> = sqlx::Row::try_get(&row, "invoice_no").ok();
+        let currency: Option<String> = sqlx::Row::try_get(&row, "currency").ok();
+        let due_date: Option<chrono::DateTime<chrono::Utc>> =
+            sqlx::Row::try_get(&row, "due_date").ok();
+        let received_amount: Decimal =
+            sqlx::Row::try_get(&row, "received_amount").unwrap_or(Decimal::ZERO);
+        let settlement_status: Option<String> = sqlx::Row::try_get(&row, "settlement_status").ok();
+        let balance = amount.unwrap_or(Decimal::ZERO) - received_amount;
 
         Ok(json!({
             "id": id.to_string(),
+            "receivable_no": receivable_no,
+            "customer_id": customer_id.map(|v| v.to_string()),
             "customer_name": customer_name,
+            "invoice_no": invoice_no,
             "amount": amount,
+            "currency": currency,
+            "received_amount": received_amount,
+            "balance": balance,
             "status": status,
+            "settlement_status": settlement_status,
+            "due_date": due_date.map(|d| d.to_rfc3339()),
         }))
     }
 
@@ -1190,5 +1226,41 @@ mod b3_db_tests {
             "非 paid 拒绝：{}",
             rejected
         );
+    }
+
+    /// P3 契约：应收详情回传进度态、已收金额与余额，供前端展示余额 / 进度。
+    #[tokio::test]
+    async fn get_receivable_returns_progress_and_balance() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_receivable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let rid = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_receivable_status(&db, tenant, rid, 100, "paid").await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .get_receivable(tenant, rid, &mut txn)
+                .await
+                .expect("应收详情");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(out["settlement_status"].as_str().unwrap(), "paid");
+        assert_eq!(out["received_amount"].as_str().unwrap(), "100");
+        assert_eq!(out["balance"].as_str().unwrap(), "0");
     }
 }
