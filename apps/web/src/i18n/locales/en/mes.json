@@ -1382,24 +1382,24 @@
   "mes.workstation.k27": "Create Workstation",
   "mes.workstation.k28": "Edit Workstation",
   "mes.workstation.k29": "Workstation Details",
-  "equipment_management_page.k0": "TODO: translate",
-  "equipment_management_page.k1": "TODO: translate",
-  "equipment_management_page.k2": "TODO: translate",
-  "equipment_management_page.k3": "TODO: translate",
+  "equipment_management_page.k0": "Maintenance Description *",
+  "equipment_management_page.k1": "Start Time *",
+  "equipment_management_page.k2": "Technician *",
+  "equipment_management_page.k3": "Maintenance Type *",
   "equipment_management_page.k4": "{{v0}} - Create equipment maintenance record",
   "mes_delivery_analytics_page.v0_0": "{{v0}} days",
   "mes_delivery_analytics_page.slav0_1": "SLA attainment {{v0}}%",
-  "mes_delivery_analytics_page.k2": "TODO: translate",
-  "mes_delivery_analytics_page.k3": "TODO: translate",
+  "mes_delivery_analytics_page.k2": "Series B",
+  "mes_delivery_analytics_page.k3": "Series A",
   "mes_equipment_mtbf_page.v0_0": "{{v0}} times",
-  "mes_equipment_mtbf_page.mtbfvsoee_1": "TODO: translate",
-  "mes_equipment_mtbf_page.mtbf12_2": "TODO: translate",
-  "mes_equipment_mtbf_page.mtbfmttr_3": "TODO: translate",
-  "mes.analytics.oeeDashboard.k0": "TODO: translate",
-  "mes.analytics.oeeDashboard.k1": "TODO: translate",
-  "mes.analytics.capacityUtilization.k0": "TODO: translate",
-  "mes.analytics.qualityPareto.k0": "TODO: translate",
-  "mes.analytics.qualityPareto.k1": "TODO: translate",
+  "mes_equipment_mtbf_page.mtbfvsoee_1": "MTBF vs OEE Scatter",
+  "mes_equipment_mtbf_page.mtbf12_2": "MTBF 12-Week Trend",
+  "mes_equipment_mtbf_page.mtbfmttr_3": "Equipment MTBF / MTTR Analysis",
+  "mes.analytics.oeeDashboard.k0": "OEE Dashboard",
+  "mes.analytics.oeeDashboard.k1": "24h OEE Trend",
+  "mes.analytics.capacityUtilization.k0": "Equipment × Shift Utilization Heatmap",
+  "mes.analytics.qualityPareto.k0": "Defect Type Pareto (Bars + Cumulative Line)",
+  "mes.analytics.qualityPareto.k1": "Process × Defect Heatmap",
   "mes": {
     "anomaly_detection_page": {
       "k0": "Critical",
@@ -2637,15 +2637,15 @@
     },
     "analytics": {
       "oeeDashboard": {
-        "k0": "TODO: translate",
-        "k1": "TODO: translate"
+        "k0": "OEE Dashboard",
+        "k1": "24h OEE Trend"
       },
       "capacityUtilization": {
-        "k0": "TODO: translate"
+        "k0": "Equipment × Shift Utilization Heatmap"
       },
       "qualityPareto": {
-        "k0": "TODO: translate",
-        "k1": "TODO: translate"
+        "k0": "Defect Type Pareto (Bars + Cumulative Line)",
+        "k1": "Process × Defect Heatmap"
       }
     },
     "production_kanban_page": {
@@ -2677,23 +2677,23 @@
     }
   },
   "equipment_management_page": {
-    "k0": "TODO: translate",
-    "k1": "TODO: translate",
-    "k2": "TODO: translate",
-    "k3": "TODO: translate",
+    "k0": "Maintenance Description *",
+    "k1": "Start Time *",
+    "k2": "Technician *",
+    "k3": "Maintenance Type *",
     "k4": "{{v0}} - Create equipment maintenance record"
   },
   "mes_delivery_analytics_page": {
     "v0_0": "{{v0}} days",
     "slav0_1": "SLA attainment {{v0}}%",
-    "k2": "TODO: translate",
-    "k3": "TODO: translate"
+    "k2": "Series B",
+    "k3": "Series A"
   },
   "mes_equipment_mtbf_page": {
     "v0_0": "{{v0}} times",
-    "mtbfvsoee_1": "TODO: translate",
-    "mtbf12_2": "TODO: translate",
-    "mtbfmttr_3": "TODO: translate"
+    "mtbfvsoee_1": "MTBF vs OEE Scatter",
+    "mtbf12_2": "MTBF 12-Week Trend",
+    "mtbfmttr_3": "Equipment MTBF / MTTR Analysis"
   },
   "pages.anomaly_detection_page.k0": "Threshold",
   "pages": {

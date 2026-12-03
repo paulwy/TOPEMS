@@ -494,7 +494,7 @@
   "wms.location.id_28": "Zone ID",
   "wms.location.k29": "Aisle",
   "wms.location.k30": "Row",
-  "wms.location.k31": "TODO: translate",
+  "wms.location.k31": "Column",
   "wms.location.k32": "Layer",
   "wms.location.k33": "Volume",
   "wms.location.k34": "Weight Limit",
@@ -856,40 +856,40 @@
   "wms.warehouse.k22": "Add Warehouse",
   "wms.warehouse.k23": "Edit Warehouse",
   "wms.warehouse.k24": "Warehouse Details",
-  "wms_abc_analysis_page.sku_0": "TODO: translate",
-  "wms_abc_analysis_page.top10sku_1": "TODO: translate",
-  "wms_abc_analysis_page.c10_2": "TODO: translate",
-  "wms_abc_analysis_page.b20_3": "TODO: translate",
-  "wms_abc_analysis_page.a70_4": "TODO: translate",
-  "wms_abc_analysis_page.abc702010_5": "TODO: translate",
+  "wms_abc_analysis_page.sku_0": "SKU Code",
+  "wms_abc_analysis_page.top10sku_1": "Top 10 High-Value SKUs",
+  "wms_abc_analysis_page.c10_2": "Class C (Low Value, 10% of Amount)",
+  "wms_abc_analysis_page.b20_3": "Class B (Medium Value, 20% of Amount)",
+  "wms_abc_analysis_page.a70_4": "Class A (High Value, 70% of Amount)",
+  "wms_abc_analysis_page.abc702010_5": "ABC Analysis (Pareto 70/20/10)",
   "wms_inventory_movement_detail_page.v0_0": "Operator: {{v0}}",
-  "wms_inventory_movement_detail_page.k1": "TODO: translate",
+  "wms_inventory_movement_detail_page.k1": "Material Code / Name",
   "wms_inventory_movement_detail_page.v0_2": "Warehouse: {{v0}}",
   "wms_inventory_movement_detail_page.v0_3": "Warehouse: {{v0}}",
   "wms_inventory_movement_detail_page.k4": "{{v0}} {{v1}} · Created at {{v2}}",
   "wms_inventory_movement_detail_page.v0_5": "Inventory Movement Details — {{v0}}",
-  "wms_transfer_detail_page.k0": "TODO: translate",
-  "wms_transfer_detail_page.k1": "TODO: translate",
-  "wms_transfer_detail_page.k2": "TODO: translate",
+  "wms_transfer_detail_page.k0": "Quantity / Expected Arrival",
+  "wms_transfer_detail_page.k1": "Carrier / Waybill No.",
+  "wms_transfer_detail_page.k2": "Transport Mode / Type",
   "wms_transfer_detail_page.v0_3": "Created at {{v0}}",
   "wms_transfer_detail_page.v0_4": "Transfer Order Details — {{v0}}",
   "wms_inbound_detail_page.v0_0": "Operator: {{v0}}",
-  "wms_inbound_detail_page.k1": "TODO: translate",
+  "wms_inbound_detail_page.k1": "Total Qty / Received",
   "wms_inbound_detail_page.v0_2": "Created at {{v0}}",
   "wms_inbound_detail_page.v0_3": "Inbound Order Details — {{v0}}",
-  "wms_outbound_detail_page.k0": "TODO: translate",
-  "wms_outbound_detail_page.k1": "TODO: translate",
+  "wms_outbound_detail_page.k0": "Quantity (Picked / Shipped)",
+  "wms_outbound_detail_page.k1": "Carrier / Waybill No.",
   "wms_outbound_detail_page.v0_2": "Customer: {{v0}}",
   "wms_outbound_detail_page.v0_3": "Outbound Order Details — {{v0}}",
-  "wms.analytics.agePareto.k0": "TODO: translate",
-  "wms.analytics.agePareto.k1": "TODO: translate",
-  "wms.stockTakeDetail.k0": "TODO: translate",
-  "wms.stockTakeDetail.k1": "TODO: translate",
-  "wms.stockTakeDetail.k2": "TODO: translate",
-  "wms.wavePickDetail.k2": "TODO: translate",
+  "wms.analytics.agePareto.k0": "Inventory Age Pareto (80/20 Rule)",
+  "wms.analytics.agePareto.k1": "Total SKUs",
+  "wms.stockTakeDetail.k0": "Stock Take Details —",
+  "wms.stockTakeDetail.k1": "· Warehouse: ",
+  "wms.stockTakeDetail.k2": "Variance List (System / Counted / Difference / Reason)",
+  "wms.wavePickDetail.k2": "Picked / Pending",
   "wms_wave_pick_detail_page.v0_0": "Wave Pick Detail — {{v0}}",
   "wms_wave_pick_detail_page.v0_1": "Created at {{v0}}",
-  "wms.analytics.locationUtilization.k0": "TODO: translate",
+  "wms.analytics.locationUtilization.k0": "Stacked Bars by Zone (Used / Vacant / Idle)",
   "wms": {
     "area": {
       "k12": "Enabled",
@@ -1040,7 +1040,7 @@
       "k34": "Weight Limit",
       "k35": "Temperature Zone",
       "k30": "Row",
-      "k31": "TODO: translate",
+      "k31": "Column",
       "k32": "Layer",
       "k0": "Location",
       "k2": "Location Code",
@@ -1514,20 +1514,20 @@
     },
     "analytics": {
       "agePareto": {
-        "k0": "TODO: translate",
-        "k1": "TODO: translate"
+        "k0": "Inventory Age Pareto (80/20 Rule)",
+        "k1": "Total SKUs"
       },
       "locationUtilization": {
-        "k0": "TODO: translate"
+        "k0": "Stacked Bars by Zone (Used / Vacant / Idle)"
       }
     },
     "stockTakeDetail": {
-      "k0": "TODO: translate",
-      "k1": "TODO: translate",
-      "k2": "TODO: translate"
+      "k0": "Stock Take Details —",
+      "k1": "· Warehouse: ",
+      "k2": "Variance List (System / Counted / Difference / Reason)"
     },
     "wavePickDetail": {
-      "k2": "TODO: translate"
+      "k2": "Picked / Pending"
     },
     "batch_management_page": {
       "in_stock": "Label",
@@ -1775,37 +1775,37 @@
     }
   },
   "wms_abc_analysis_page": {
-    "sku_0": "TODO: translate",
-    "top10sku_1": "TODO: translate",
-    "c10_2": "TODO: translate",
-    "b20_3": "TODO: translate",
-    "a70_4": "TODO: translate",
-    "abc702010_5": "TODO: translate"
+    "sku_0": "SKU Code",
+    "top10sku_1": "Top 10 High-Value SKUs",
+    "c10_2": "Class C (Low Value, 10% of Amount)",
+    "b20_3": "Class B (Medium Value, 20% of Amount)",
+    "a70_4": "Class A (High Value, 70% of Amount)",
+    "abc702010_5": "ABC Analysis (Pareto 70/20/10)"
   },
   "wms_inventory_movement_detail_page": {
     "v0_0": "Operator: {{v0}}",
-    "k1": "TODO: translate",
+    "k1": "Material Code / Name",
     "v0_2": "Warehouse: {{v0}}",
     "v0_3": "Warehouse: {{v0}}",
     "k4": "{{v0}} {{v1}} · Created at {{v2}}",
     "v0_5": "Inventory Movement Details — {{v0}}"
   },
   "wms_transfer_detail_page": {
-    "k0": "TODO: translate",
-    "k1": "TODO: translate",
-    "k2": "TODO: translate",
+    "k0": "Quantity / Expected Arrival",
+    "k1": "Carrier / Waybill No.",
+    "k2": "Transport Mode / Type",
     "v0_3": "Created at {{v0}}",
     "v0_4": "Transfer Order Details — {{v0}}"
   },
   "wms_inbound_detail_page": {
     "v0_0": "Operator: {{v0}}",
-    "k1": "TODO: translate",
+    "k1": "Total Qty / Received",
     "v0_2": "Created at {{v0}}",
     "v0_3": "Inbound Order Details — {{v0}}"
   },
   "wms_outbound_detail_page": {
-    "k0": "TODO: translate",
-    "k1": "TODO: translate",
+    "k0": "Quantity (Picked / Shipped)",
+    "k1": "Carrier / Waybill No.",
     "v0_2": "Customer: {{v0}}",
     "v0_3": "Outbound Order Details — {{v0}}"
   },

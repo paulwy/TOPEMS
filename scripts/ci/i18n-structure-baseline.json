@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T10:04:02.348Z",
+  "generated_at": "2026-12-03T10:36:15.048Z",
   "total_duplicates": 29948,
   "by_ns": {
     "en/admin": 1689,
@@ -66,5 +66,9 @@
     "en/utils": 7,
     "en/wms": 843,
     "en/workflow": 276
+  },
+  "todo_translate_total": 363,
+  "todo_translate_by_ns": {
+    "en/common": 363
   }
 }

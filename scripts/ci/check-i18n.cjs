@@ -545,6 +545,7 @@ function runQualityCheck(opts) {
     },
     placeholders: { total: 0, by_ns: {}, samples: [] },
     ph_parity: { total: 0, by_ns: {}, samples: [] },
+    todo_translate: { total: 0, by_ns: {}, samples: [], baseline_total: null, exceeded: [] },
   };
   let strictFail = false;
   if (dirErrors.length === 0) {
@@ -676,6 +677,16 @@ function runQualityCheck(opts) {
           summary.ph_parity.samples.push({ ns, path: p, en: a, zh: b });
         }
       }
+      // ⑦ 英文侧不允许残留 TODO: translate（按命名空间 ratchet，不超基线即放行）
+      for (const [p, ev] of enFlat) {
+        if (typeof ev !== 'string' || ev.trim() !== 'TODO: translate') continue;
+        summary.todo_translate.total++;
+        const kk = `en/${ns}`;
+        summary.todo_translate.by_ns[kk] = (summary.todo_translate.by_ns[kk] || 0) + 1;
+        if (summary.todo_translate.samples.length < 10) {
+          summary.todo_translate.samples.push({ ns, path: p });
+        }
+      }
     }
     const hasFake = summary.fake_en.total > 0;
     const hasMixed = summary.mixed_structure.total > 0;
@@ -698,12 +709,32 @@ function runQualityCheck(opts) {
       }
     }
     const hasDupGrowth = summary.structure.duplicates.exceeded.length > 0;
-    strictFail = hasFake || hasMixed || hasDivergent || hasDupGrowth || hasBadPh || hasPhParity;
+    if (baseline && Number.isFinite(baseline.todo_translate_total)) {
+      summary.todo_translate.baseline_total = baseline.todo_translate_total;
+      const allowMap = (baseline.todo_translate_by_ns) || {};
+      for (const [kk, cur] of Object.entries(summary.todo_translate.by_ns)) {
+        const allow = allowMap[kk] || 0;
+        if (cur > allow) summary.todo_translate.exceeded.push({ key: kk, current: cur, allowed: allow });
+      }
+      if (summary.todo_translate.total > baseline.todo_translate_total) {
+        summary.todo_translate.exceeded.push({
+          key: 'TOTAL',
+          current: summary.todo_translate.total,
+          allowed: baseline.todo_translate_total,
+        });
+      }
+    }
+    const hasTodoGrowth = summary.todo_translate.total > 0 && summary.todo_translate.baseline_total === null
+      ? false
+      : summary.todo_translate.exceeded.length > 0;
+    strictFail = hasFake || hasMixed || hasDivergent || hasDupGrowth || hasBadPh || hasPhParity || hasTodoGrowth;
     if (opts.updateBaseline) {
       saveStructureBaseline({
         generated_at: new Date().toISOString(),
         total_duplicates: summary.structure.duplicates.total,
         by_ns: summary.structure.duplicates.by_ns,
+        todo_translate_total: summary.todo_translate.total,
+        todo_translate_by_ns: summary.todo_translate.by_ns,
       });
       summary.structure.duplicates.baseline_total = summary.structure.duplicates.total;
       summary.structure.duplicates.exceeded = [];
@@ -850,6 +881,21 @@ function printQualityHuman(q) {
   } else {
     for (const [ns, n] of Object.entries(s.ph_parity.by_ns)) {
       console.log(`     · ${ns.padEnd(26)} ${n}`);
+    }
+  }
+  console.log('');
+  console.log(`⑦ TODO: translate 残留: ${s.todo_translate.total} 处`);
+  if (s.todo_translate.total === 0) {
+    console.log('   ✅ 英文侧无未翻译占位文案');
+  } else {
+    for (const [kk, n] of Object.entries(s.todo_translate.by_ns)) {
+      console.log(`     · ${kk.padEnd(26)} ${n}`);
+    }
+    if (s.todo_translate.exceeded.length > 0) {
+      console.log('   ❌ 超出基线：');
+      for (const x of s.todo_translate.exceeded) {
+        console.log(`     · ${x.key}: ${x.current} > ${x.allowed}`);
+      }
     }
   }
   if (s.fake_en.samples.length > 0 || s.key_mismatch.samples.length > 0 || s.mixed_structure.issues.length > 0 || s.structure.divergent.samples.length > 0 || s.placeholders.samples.length > 0 || s.ph_parity.samples.length > 0) {
