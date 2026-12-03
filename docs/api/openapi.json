@@ -56353,46 +56353,6 @@
         ]
       }
     },
-    "/api/finance/ar/collections": {
-      "get": {
-        "tags": [
-          "Auto-Backfill"
-        ],
-        "operationId": "list_collections_handler",
-        "responses": {
-          "200": {
-            "description": "get /api/finance/collections"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "Auto-Backfill"
-        ],
-        "operationId": "create_collection_handler",
-        "responses": {
-          "200": {
-            "description": "post /api/finance/collections"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
     "/api/finance/audit-v52/alerts": {
       "get": {
         "tags": [

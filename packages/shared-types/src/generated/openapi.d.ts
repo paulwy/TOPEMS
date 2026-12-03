@@ -22679,22 +22679,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/finance/ar/collections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_collections_handler"];
-        put?: never;
-        post: operations["create_collection_handler"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/finance/audit-v52/alerts": {
         parameters: {
             query?: never;

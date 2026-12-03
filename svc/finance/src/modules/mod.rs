@@ -4872,7 +4872,7 @@ pub struct CollectionQueryParams {
 #[utoipa::path(
     get,
     security(("BearerAuth" = [])),
-    path = "/ar/collections",
+    path = "/collections",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/collections"), (status = 500, description = "服务内部错误")),
 )]
@@ -4957,7 +4957,7 @@ pub async fn get_collection_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = [])),
-    path = "/ar/collections",
+    path = "/collections",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/collections"), (status = 500, description = "服务内部错误")),
 )]
@@ -10134,10 +10134,6 @@ pub fn create_routes() -> Router<AppState> {
             "/collections/{collection_id}",
             axum::routing::get(get_collection_handler),
         )
-        .route(
-            "/ar/collections",
-            axum::routing::get(list_collections_handler),
-        )
         .route("/ar/aging", axum::routing::get(get_ar_aging))
         .route("/ap/aging", axum::routing::get(get_ap_aging))
         .route(
@@ -10164,10 +10160,6 @@ pub fn create_routes() -> Router<AppState> {
     let ar_ap_create_routes = Router::new()
         .route(
             "/collections",
-            axum::routing::post(create_collection_handler),
-        )
-        .route(
-            "/ar/collections",
             axum::routing::post(create_collection_handler),
         )
         .route(
