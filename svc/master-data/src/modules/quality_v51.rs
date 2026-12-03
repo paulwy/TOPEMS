@@ -554,7 +554,10 @@ pub async fn run_quality_check(
     .bind(&req.entity_type)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_quality_rules 失败，按空集返回");
+        Vec::new()
+    });
     let rules: Vec<QualityRule> = rows.iter().map(rule_row_to_api).collect();
 
     let applicable_rules: Vec<QualityRule> = rules
@@ -692,7 +695,10 @@ pub async fn list_quality_checks(
     .bind(offset)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_quality_checks 失败，按空集返回");
+        Vec::new()
+    });
     let items: Vec<QualityCheckV51> = rows.iter().map(quality_check_from_row).collect();
 
     let total: i64 = sqlx::query_scalar(
@@ -709,7 +715,10 @@ pub async fn list_quality_checks(
     .bind(params.rule_id.as_deref())
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "统计 mdm_quality_checks 失败，总数按 0 展示");
+        0
+    });
 
     ApiResponse::success(
         PaginatedResponse {
@@ -764,7 +773,10 @@ pub async fn get_quality_check_results(
     .bind(&entity_id)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_quality_checks 失败，按空集返回");
+        Vec::new()
+    });
     let items: Vec<QualityCheckV51> = rows.iter().map(quality_check_from_row).collect();
 
     ApiResponse::success(items, "质量检查结果")
@@ -1061,7 +1073,10 @@ pub async fn get_quality_score(
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_quality_checks 失败，按空集返回");
+        Vec::new()
+    });
     let checks: Vec<QualityCheckV51> = rows.iter().map(quality_check_from_row).collect();
 
     let total = checks.len() as i64;
@@ -1145,7 +1160,10 @@ pub async fn get_quality_dashboard(
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_quality_checks 失败，按空集返回");
+        Vec::new()
+    });
     let checks: Vec<QualityCheckV51> = check_rows.iter().map(quality_check_from_row).collect();
 
     let fix_rows = sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -1153,7 +1171,10 @@ pub async fn get_quality_dashboard(
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_auto_fix_actions 失败，按空集返回");
+        Vec::new()
+    });
     let fix_actions: Vec<AutoFixAction> = fix_rows.iter().map(auto_fix_from_row).collect();
 
     let sugg_rows = sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -1161,7 +1182,10 @@ pub async fn get_quality_dashboard(
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_governance_suggestions 失败，按空集返回");
+        Vec::new()
+    });
     let suggestions: Vec<GovernanceSuggestion> =
         sugg_rows.iter().map(suggestion_from_row).collect();
 
@@ -1170,7 +1194,10 @@ pub async fn get_quality_dashboard(
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_governance_insights 失败，按空集返回");
+        Vec::new()
+    });
     let insights: Vec<GovernanceInsight> = ins_rows.iter().map(insight_from_row).collect();
 
     let total_checks = checks.len() as i64;
@@ -1356,7 +1383,10 @@ pub async fn get_fix_actions(
     .bind(offset)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_auto_fix_actions 失败，按空集返回");
+        Vec::new()
+    });
     let items: Vec<AutoFixAction> = rows.iter().map(auto_fix_from_row).collect();
 
     let total: i64 = sqlx::query_scalar(
@@ -1371,7 +1401,10 @@ pub async fn get_fix_actions(
     .bind(status.as_deref())
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "统计 mdm_auto_fix_actions 失败，总数按 0 展示");
+        0
+    });
 
     ApiResponse::success(
         PaginatedResponse {
@@ -1423,7 +1456,10 @@ pub async fn revert_fix_action(
             .bind(&id)
             .fetch_optional(&mut db_scope)
             .await
-            .unwrap_or(None);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "读取 mdm_auto_fix_actions 失败，按不存在处理");
+                None
+            });
 
     let Some(status) = current else {
         return ApiResponse::not_found("未找到修复操作");
@@ -1448,7 +1484,10 @@ pub async fn revert_fix_action(
     .bind(FixStatus::revert_from().to_vec())
     .fetch_optional(&mut db_scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_auto_fix_actions 失败，按不存在处理");
+        None
+    });
 
     let Some(row) = row else {
         let _ = db_scope.rollback().await;
@@ -1490,7 +1529,10 @@ pub async fn get_fix_history(
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_auto_fix_actions 失败，按空集返回");
+        Vec::new()
+    });
     let actions: Vec<AutoFixAction> = rows.iter().map(auto_fix_from_row).collect();
 
     let history: Vec<FixHistoryEntry> = actions
@@ -1752,7 +1794,10 @@ pub async fn get_suggestions(
     .bind(offset)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_governance_suggestions 失败，按空集返回");
+        Vec::new()
+    });
     let items: Vec<GovernanceSuggestion> = rows.iter().map(suggestion_from_row).collect();
 
     let total: i64 = sqlx::query_scalar(
@@ -1768,7 +1813,10 @@ pub async fn get_suggestions(
     .bind(params.status.as_deref())
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "统计 mdm_governance_suggestions 失败，总数按 0 展示");
+        0
+    });
 
     ApiResponse::success(
         PaginatedResponse {
@@ -1821,7 +1869,10 @@ pub async fn approve_suggestion(
     .bind(&id)
     .fetch_optional(&mut db_scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_governance_suggestions 失败，按不存在处理");
+        None
+    });
 
     let Some(status) = current else {
         return ApiResponse::not_found("未找到治理建议");
@@ -1840,7 +1891,10 @@ pub async fn approve_suggestion(
     .bind(tenant)
     .fetch_optional(&mut db_scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_governance_suggestions 失败，按不存在处理");
+        None
+    });
 
     let Some(row) = row else {
         return ApiResponse::not_found("未找到治理建议");
@@ -1889,7 +1943,10 @@ pub async fn reject_suggestion(
     .bind(&id)
     .fetch_optional(&mut db_scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_governance_suggestions 失败，按不存在处理");
+        None
+    });
 
     let Some(status) = current else {
         return ApiResponse::not_found("未找到治理建议");
@@ -1908,7 +1965,10 @@ pub async fn reject_suggestion(
     .bind(tenant)
     .fetch_optional(&mut db_scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_governance_suggestions 失败，按不存在处理");
+        None
+    });
 
     let Some(row) = row else {
         return ApiResponse::not_found("未找到治理建议");
@@ -1949,7 +2009,10 @@ pub async fn get_governance_insights(
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_governance_insights 失败，按空集返回");
+        Vec::new()
+    });
     let items: Vec<GovernanceInsight> = rows.iter().map(insight_from_row).collect();
 
     ApiResponse::success(items, "治理洞察列表")
@@ -2040,7 +2103,10 @@ async fn build_quality_trend(
     .bind(&entity_type)
     .fetch_all(&mut *scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_quality_checks 失败，按空集返回");
+        Vec::new()
+    });
     let all_checks: Vec<QualityCheckV51> = rows.iter().map(quality_check_from_row).collect();
 
     let entity_checks: Vec<QualityCheckV51> = all_checks

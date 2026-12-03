@@ -639,7 +639,10 @@ pub async fn create_snapshot(
     .bind(&req.entity_id)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_version_snapshots 失败，按空集返回");
+        Vec::new()
+    });
     let existing: Vec<VersionSnapshot> = rows.iter().map(snapshot_from_row).collect();
 
     let version = generate_version(&existing, &req.entity_type, &req.entity_id);
@@ -874,7 +877,10 @@ async fn run_version_diff(
     .bind(from_version)
     .fetch_optional(&mut *scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_version_snapshots 失败，按不存在处理");
+        None
+    });
     let to_row = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {SNAPSHOT_COLS} FROM master_data.mdm_version_snapshots
          WHERE entity_type = $1 AND entity_id = $2 AND version = $3 LIMIT 1"
@@ -884,7 +890,10 @@ async fn run_version_diff(
     .bind(to_version)
     .fetch_optional(&mut *scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_version_snapshots 失败，按不存在处理");
+        None
+    });
 
     match (from_row, to_row) {
         (Some(from), Some(to)) => {
@@ -941,7 +950,10 @@ pub async fn restore_version(
     .bind(&req.version)
     .fetch_optional(&mut db_scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_version_snapshots 失败，按不存在处理");
+        None
+    });
 
     let Some(target) = target_row.map(|r| snapshot_from_row(&r)) else {
         return ApiResponse::not_found("未找到指定版本");
@@ -956,7 +968,10 @@ pub async fn restore_version(
     .bind(&target.entity_id)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_version_snapshots 失败，按空集返回");
+        Vec::new()
+    });
     let existing: Vec<VersionSnapshot> = rows.iter().map(snapshot_from_row).collect();
 
     let new_version = generate_version(&existing, &target.entity_type, &target.entity_id);
@@ -1080,7 +1095,10 @@ pub async fn list_history(
     .bind(offset)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_version_snapshots 失败，按空集返回");
+        Vec::new()
+    });
     let items: Vec<VersionSnapshot> = rows.iter().map(snapshot_from_row).collect();
 
     let total: i64 = sqlx::query_scalar(
@@ -1090,7 +1108,10 @@ pub async fn list_history(
     .bind(&entity_id)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "统计 mdm_version_snapshots 失败，总数按 0 展示");
+        0
+    });
 
     ApiResponse::success(
         PaginatedResponse {
@@ -1214,7 +1235,10 @@ pub async fn merge_branch(
             .bind(&req.source_branch)
             .fetch_one(&mut db_scope)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "统计 mdm_version_branches 失败，总数按 0 展示");
+                0
+            });
     if source_exists == 0 {
         return ApiResponse::not_found("源分支不存在");
     }
@@ -1232,7 +1256,10 @@ pub async fn merge_branch(
     .bind(tenant)
     .fetch_optional(&mut db_scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_version_branches 失败，按不存在处理");
+        None
+    });
 
     let Some(row) = row else {
         return ApiResponse::not_found("目标分支不存在");
@@ -1300,7 +1327,10 @@ pub async fn query_audit_log(
     .bind(offset)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_audit_events 失败，按空集返回");
+        Vec::new()
+    });
     let items: Vec<AuditEvent> = rows.iter().map(audit_event_from_row).collect();
 
     let total: i64 = sqlx::query_scalar(
@@ -1318,7 +1348,10 @@ pub async fn query_audit_log(
     .bind(params.user_id.as_deref())
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "统计 mdm_audit_events 失败，总数按 0 展示");
+        0
+    });
 
     ApiResponse::success(
         PaginatedResponse {
@@ -1385,7 +1418,10 @@ pub async fn get_user_activity(
     .bind(offset)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_audit_events 失败，按空集返回");
+        Vec::new()
+    });
     let items: Vec<AuditEvent> = rows.iter().map(audit_event_from_row).collect();
 
     let total: i64 = sqlx::query_scalar(
@@ -1395,7 +1431,10 @@ pub async fn get_user_activity(
     .bind(params.event_type.as_deref())
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "统计 mdm_audit_events 失败，总数按 0 展示");
+        0
+    });
 
     ApiResponse::success(
         PaginatedResponse {
@@ -1464,7 +1503,10 @@ pub async fn get_entity_history(
     .bind(offset)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_audit_events 失败，按空集返回");
+        Vec::new()
+    });
     let items: Vec<AuditEvent> = rows.iter().map(audit_event_from_row).collect();
 
     let total: i64 = sqlx::query_scalar(
@@ -1475,7 +1517,10 @@ pub async fn get_entity_history(
     .bind(params.event_type.as_deref())
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "统计 mdm_audit_events 失败，总数按 0 展示");
+        0
+    });
 
     ApiResponse::success(
         PaginatedResponse {
@@ -1534,7 +1579,10 @@ pub async fn export_audit_log(
     .bind(req.entity_type.as_deref())
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_audit_events 失败，按空集返回");
+        Vec::new()
+    });
     let filtered: Vec<AuditEvent> = rows.iter().map(audit_event_from_row).collect();
 
     let record_count = filtered.len() as i64;
@@ -1603,7 +1651,10 @@ pub async fn get_compliance_audit(
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_audit_events 失败，按空集返回");
+        Vec::new()
+    });
     let events: Vec<AuditEvent> = rows.iter().map(audit_event_from_row).collect();
 
     let framework = params.framework.unwrap_or_else(|| "SOC2".to_string());
@@ -1798,7 +1849,10 @@ pub async fn check_permission(
     .bind(&params.user_id)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_user_role_assignments 失败，按空集返回");
+        Vec::new()
+    });
     let user_roles: Vec<String> = assignment_rows
         .iter()
         .map(user_role_assignment_from_row)
@@ -1810,7 +1864,10 @@ pub async fn check_permission(
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_permission_roles 失败，按空集返回");
+        Vec::new()
+    });
     let roles: Vec<PermissionRole> = role_rows.iter().map(permission_role_from_row).collect();
 
     let mut all_role_ids = user_roles.clone();
@@ -1827,7 +1884,10 @@ pub async fn check_permission(
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_data_permissions 失败，按空集返回");
+        Vec::new()
+    });
     let perms: Vec<DataPermission> = perm_rows.iter().map(data_permission_from_row).collect();
 
     let action = permission_action_from_str(&params.action);
@@ -1900,7 +1960,10 @@ pub async fn get_user_permissions(
     .bind(&user_id)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_user_role_assignments 失败，按空集返回");
+        Vec::new()
+    });
     let user_roles: Vec<String> = assignment_rows
         .iter()
         .map(user_role_assignment_from_row)
@@ -1912,7 +1975,10 @@ pub async fn get_user_permissions(
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_permission_roles 失败，按空集返回");
+        Vec::new()
+    });
     let roles: Vec<PermissionRole> = role_rows.iter().map(permission_role_from_row).collect();
 
     let mut all_role_ids = user_roles.clone();
@@ -1929,7 +1995,10 @@ pub async fn get_user_permissions(
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_data_permissions 失败，按空集返回");
+        Vec::new()
+    });
     let perms: Vec<DataPermission> = perm_rows.iter().map(data_permission_from_row).collect();
 
     let mut filtered: Vec<DataPermission> = perms
@@ -1995,7 +2064,10 @@ pub async fn get_resource_permissions(
     .bind(params.action.as_deref())
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_data_permissions 失败，按空集返回");
+        Vec::new()
+    });
     let filtered: Vec<DataPermission> = rows.iter().map(data_permission_from_row).collect();
 
     ApiResponse::success(filtered, "资源权限列表")
@@ -2025,7 +2097,10 @@ pub async fn get_resource_permission(
     .bind(&id)
     .fetch_optional(&mut db_scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取 mdm_data_permissions 失败，按不存在处理");
+        None
+    });
 
     match row {
         Some(r) => ApiResponse::success(data_permission_from_row(&r), "资源权限"),
