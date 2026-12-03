@@ -24,8 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { scmApi } from '@/api/scm';
 import type { QualityLossOverview } from '@/api/scm/qualityLoss';
 
-const num = (v: number) =>
-  v.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
+const num = (v: number) => v.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
 
 const pct = (v: number | null) => (v == null ? '-' : `${(v * 100).toFixed(1)}%`);
 
@@ -55,14 +54,24 @@ const Stat: React.FC<{ label: string; value: string; hint?: string; tone?: strin
       minWidth: 150,
     }}
   >
-    <Typography variant='caption' color='text.secondary'>
+    <Typography
+      variant='caption'
+      color='text.secondary'
+    >
       {label}
     </Typography>
-    <Typography variant='h6' color={tone || 'text.primary'} sx={{ lineHeight: 1.2 }}>
+    <Typography
+      variant='h6'
+      color={tone || 'text.primary'}
+      sx={{ lineHeight: 1.2 }}
+    >
       {value}
     </Typography>
     {hint ? (
-      <Typography variant='caption' color='text.secondary'>
+      <Typography
+        variant='caption'
+        color='text.secondary'
+      >
         {hint}
       </Typography>
     ) : null}
@@ -92,10 +101,16 @@ const ScmQualityLossPage: React.FC = () => {
 
   return (
     <Box sx={{ p: 2 }}>
-      <Stack direction='row' sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+      <Stack
+        direction='row'
+        sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 2 }}
+      >
         <Box>
           <Typography variant='h6'>{t('scm.quality_loss.k0')}</Typography>
-          <Typography variant='body2' color='text.secondary'>
+          <Typography
+            variant='body2'
+            color='text.secondary'
+          >
             {t('scm.quality_loss.k1')}
           </Typography>
         </Box>
@@ -106,7 +121,10 @@ const ScmQualityLossPage: React.FC = () => {
           onChange={(_, v) => v && setDays(v as number)}
         >
           {WINDOWS.map((w) => (
-            <ToggleButton key={w} value={w}>
+            <ToggleButton
+              key={w}
+              value={w}
+            >
               {w} {t('scm.quality_loss.k2')}
             </ToggleButton>
           ))}
@@ -123,7 +141,10 @@ const ScmQualityLossPage: React.FC = () => {
       {!isLoading && summary && (
         <Stack spacing={2}>
           {summary.failedQuantity > 0 ? (
-            <Alert severity={summary.defectRate && summary.defectRate > 0.1 ? 'warning' : 'info'} icon={<ShieldAlert size={20} />}>
+            <Alert
+              severity={summary.defectRate && summary.defectRate > 0.1 ? 'warning' : 'info'}
+              icon={<ShieldAlert size={20} />}
+            >
               {t('scm.quality_loss.k3', {
                 batches: summary.batches,
                 failed: summary.failedBatches,
@@ -132,7 +153,11 @@ const ScmQualityLossPage: React.FC = () => {
             </Alert>
           ) : null}
 
-          <Stack direction='row' spacing={1.5} sx={{ flexWrap: 'wrap' }}>
+          <Stack
+            direction='row'
+            spacing={1.5}
+            sx={{ flexWrap: 'wrap' }}
+          >
             <Stat
               label={t('scm.quality_loss.k4')}
               value={`${summary.batches}`}
@@ -146,9 +171,7 @@ const ScmQualityLossPage: React.FC = () => {
             <Stat
               label={t('scm.quality_loss.k8')}
               value={pct(summary.defectRate)}
-              tone={
-                summary.defectRate && summary.defectRate > 0.1 ? 'error.main' : 'success.main'
-              }
+              tone={summary.defectRate && summary.defectRate > 0.1 ? 'error.main' : 'success.main'}
             />
             <Stat
               label={t('scm.quality_loss.k9')}
@@ -164,7 +187,10 @@ const ScmQualityLossPage: React.FC = () => {
               value={num(summary.concessionQuantity)}
               tone='warning.main'
             />
-            <Stat label={t('scm.quality_loss.k12')} value={num(summary.scrappedQuantity)} />
+            <Stat
+              label={t('scm.quality_loss.k12')}
+              value={num(summary.scrappedQuantity)}
+            />
             <Stat
               label={t('scm.quality_loss.k30')}
               value={formatMoney(summary.deductedAmount)}
@@ -176,13 +202,23 @@ const ScmQualityLossPage: React.FC = () => {
             />
           </Stack>
 
-          <Paper variant='outlined' sx={{ p: 2 }}>
-            <Stack direction='row' spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
+          <Paper
+            variant='outlined'
+            sx={{ p: 2 }}
+          >
+            <Stack
+              direction='row'
+              spacing={1}
+              sx={{ alignItems: 'center', mb: 1 }}
+            >
               <TrendingDown size={18} />
               <Typography variant='subtitle1'>{t('scm.quality_loss.k13')}</Typography>
             </Stack>
             <TableContainer>
-              <Table size='small' sx={{ minWidth: 1220 }}>
+              <Table
+                size='small'
+                sx={{ minWidth: 1220 }}
+              >
                 <TableHead>
                   <TableRow>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.quality_loss.k15')}</TableCell>
@@ -212,7 +248,10 @@ const ScmQualityLossPage: React.FC = () => {
                         <TableCell align='right'>{pct(row.defectRate)}</TableCell>
                         <TableCell align='right'>
                           {row.deductedAmount > 0 ? (
-                            <Typography variant='body2' color='error.main'>
+                            <Typography
+                              variant='body2'
+                              color='error.main'
+                            >
                               {formatMoney(row.deductedAmount)}
                             </Typography>
                           ) : (
@@ -248,7 +287,10 @@ const ScmQualityLossPage: React.FC = () => {
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={11} align='center'>
+                      <TableCell
+                        colSpan={11}
+                        align='center'
+                      >
                         {t('scm.quality_loss.k21')}
                       </TableCell>
                     </TableRow>
@@ -258,12 +300,21 @@ const ScmQualityLossPage: React.FC = () => {
             </TableContainer>
           </Paper>
 
-          <Paper variant='outlined' sx={{ p: 2 }}>
-            <Typography variant='subtitle1' sx={{ mb: 1 }}>
+          <Paper
+            variant='outlined'
+            sx={{ p: 2 }}
+          >
+            <Typography
+              variant='subtitle1'
+              sx={{ mb: 1 }}
+            >
               {t('scm.quality_loss.k22')}
             </Typography>
             <TableContainer>
-              <Table size='small' sx={{ minWidth: 760 }}>
+              <Table
+                size='small'
+                sx={{ minWidth: 760 }}
+              >
                 <TableHead>
                   <TableRow>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.quality_loss.k23')}</TableCell>
@@ -282,7 +333,11 @@ const ScmQualityLossPage: React.FC = () => {
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
                           {row.materialCode}
                           {row.materialName ? (
-                            <Typography variant='caption' color='text.secondary' sx={{ ml: 1 }}>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                              sx={{ ml: 1 }}
+                            >
                               {row.materialName}
                             </Typography>
                           ) : null}
@@ -297,7 +352,10 @@ const ScmQualityLossPage: React.FC = () => {
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={7} align='center'>
+                      <TableCell
+                        colSpan={7}
+                        align='center'
+                      >
                         {t('scm.quality_loss.k21')}
                       </TableCell>
                     </TableRow>

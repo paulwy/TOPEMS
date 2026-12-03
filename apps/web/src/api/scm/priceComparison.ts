@@ -32,9 +32,7 @@ export const priceComparisonApi = {
   },
 
   /** T49：按询价单拉候选报价，后端自动算价格分/交付分 */
-  candidates: async (
-    inquiryId: string
-  ): Promise<ApiResponse<PriceComparisonCandidatesResult>> => {
+  candidates: async (inquiryId: string): Promise<ApiResponse<PriceComparisonCandidatesResult>> => {
     return apiClient.scm.get('/comparisons/candidates', { params: { inquiry_id: inquiryId } });
   },
 

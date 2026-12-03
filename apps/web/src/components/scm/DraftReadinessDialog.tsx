@@ -177,38 +177,82 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 1.5 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ display: 'block', mb: 1.5 }}
+        >
           {t('scm.draft_readiness.k1')}
         </Typography>
 
-        <Stack direction='row' spacing={1} sx={{ mb: 1.5 }}>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.1, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 1.5 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.1, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.draft_readiness.k2')}
             </Typography>
             <Typography variant='h6'>{summary?.drafts ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.1, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.1, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.draft_readiness.k3')}
             </Typography>
-            <Typography variant='h6' color='success.main' sx={{ fontSize: 16 }}>
+            <Typography
+              variant='h6'
+              color='success.main'
+              sx={{ fontSize: 16 }}
+            >
               {summary?.ready ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.1, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.1, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.draft_readiness.k4')}
             </Typography>
-            <Typography variant='h6' color='error.main' sx={{ fontSize: 16 }}>
+            <Typography
+              variant='h6'
+              color='error.main'
+              sx={{ fontSize: 16 }}
+            >
               {summary?.blocked ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.1, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.1, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.draft_readiness.k5')}
             </Typography>
-            <Typography variant='h6' color='warning.main' sx={{ fontSize: 16 }}>
+            <Typography
+              variant='h6'
+              color='warning.main'
+              sx={{ fontSize: 16 }}
+            >
               {summary?.warnOnly ?? 0}
             </Typography>
           </Paper>
@@ -223,7 +267,11 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
           </Alert>
         ) : null}
 
-        <Stack direction='row' spacing={1} sx={{ mb: 1.5 }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 1.5 }}
+        >
           <Button
             size='small'
             variant={onlyBlocked ? 'contained' : 'outlined'}
@@ -250,7 +298,10 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
             sx={{ mb: 1.5, py: 0.5 }}
             onClose={() => setFixResult(null)}
           >
-            <Typography variant='body2' sx={{ fontSize: 13 }}>
+            <Typography
+              variant='body2'
+              sx={{ fontSize: 13 }}
+            >
               {fixResult.hint}
             </Typography>
             {fixResult.fixed.map((t) => (
@@ -282,11 +333,18 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
             sx={{ mb: 1.5, py: 0.5 }}
             onClose={() => setBatchResult(null)}
           >
-            <Typography variant='body2' sx={{ fontSize: 13 }}>
+            <Typography
+              variant='body2'
+              sx={{ fontSize: 13 }}
+            >
               {batchResult.hint}
             </Typography>
             {batchResult.submittedNos.length > 0 ? (
-              <Typography variant='caption' color='success.main' sx={{ display: 'block', fontSize: 12 }}>
+              <Typography
+                variant='caption'
+                color='success.main'
+                sx={{ display: 'block', fontSize: 12 }}
+              >
                 ✓ {batchResult.submittedNos.join('、')}
               </Typography>
             ) : null}
@@ -304,15 +362,25 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
         ) : null}
 
         {swapMsg ? (
-          <Alert severity='success' sx={{ mb: 1.5, py: 0.5 }} onClose={() => setSwapMsg(null)}>
-            <Typography variant='body2' sx={{ fontSize: 13 }}>
+          <Alert
+            severity='success'
+            sx={{ mb: 1.5, py: 0.5 }}
+            onClose={() => setSwapMsg(null)}
+          >
+            <Typography
+              variant='body2'
+              sx={{ fontSize: 13 }}
+            >
               {swapMsg}
             </Typography>
           </Alert>
         ) : null}
 
         {errorText ? (
-          <Alert severity='error' sx={{ mb: 2 }}>
+          <Alert
+            severity='error'
+            sx={{ mb: 2 }}
+          >
             {errorText}
           </Alert>
         ) : null}
@@ -334,35 +402,62 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                 <TableRow>
                   <TableCell sx={{ width: 186 }}>{t('scm.draft_readiness.k9')}</TableCell>
                   <TableCell sx={{ width: 200 }}>{t('scm.draft_readiness.k10')}</TableCell>
-                  <TableCell align='right' sx={{ width: 108 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 108 }}
+                  >
                     {t('scm.draft_readiness.k11')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 132 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 132 }}
+                  >
                     {t('scm.draft_readiness.k12')}
                   </TableCell>
                   <TableCell sx={{ width: 96 }}>{t('scm.draft_readiness.k13')}</TableCell>
                   <TableCell sx={{ width: 84 }}>{t('scm.draft_readiness.k14')}</TableCell>
                   <TableCell>{t('scm.draft_readiness.k15')}</TableCell>
-                  <TableCell align='center' sx={{ width: 96 }}>
+                  <TableCell
+                    align='center'
+                    sx={{ width: 96 }}
+                  >
                     {t('scm.draft_readiness.k21')}
                   </TableCell>
-                  <TableCell align='center' sx={{ width: 126 }}>
+                  <TableCell
+                    align='center'
+                    sx={{ width: 126 }}
+                  >
                     {t('scm.draft_readiness.k25')}
                   </TableCell>
-                  <TableCell align='center' sx={{ width: 96 }}>
+                  <TableCell
+                    align='center'
+                    sx={{ width: 96 }}
+                  >
                     {t('scm.draft_readiness.k29')}
                   </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {shown.map((row) => (
-                  <TableRow key={row.orderId} hover>
+                  <TableRow
+                    key={row.orderId}
+                    hover
+                  >
                     <TableCell>
-                      <Typography variant='body2' sx={{ fontSize: 12 }} noWrap title={row.orderNo}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                        noWrap
+                        title={row.orderNo}
+                      >
                         {row.orderNo}
                       </Typography>
                       {row.firstCode ? (
-                        <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                          sx={{ fontSize: 11 }}
+                        >
                           {row.firstCode}
                         </Typography>
                       ) : null}
@@ -370,27 +465,48 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                     <TableCell>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                        sx={{
+                          fontSize: 12,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
                         title={row.supplierName}
                       >
                         {row.supplierName || '-'}
                       </Typography>
                     </TableCell>
                     <TableCell align='right'>
-                      <Typography variant='body2' sx={{ fontSize: 12 }} noWrap>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                        noWrap
+                      >
                         {formatMoney(row.headAmount)}
                       </Typography>
                     </TableCell>
                     <TableCell align='right'>
-                      <Typography variant='body2' sx={{ fontSize: 12 }} noWrap>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                        noWrap
+                      >
                         {formatMoney(row.itemAmount)}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ fontSize: 11 }}
+                      >
                         {t('scm.draft_readiness.k16', { n: row.itemCount })}
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant='body2' sx={{ fontSize: 12 }} noWrap>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                        noWrap
+                      >
                         {row.expectedDate || '-'}
                       </Typography>
                     </TableCell>
@@ -407,7 +523,10 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                     </TableCell>
                     <TableCell>
                       {row.issues.length === 0 ? (
-                        <Typography variant='caption' color='success.main'>
+                        <Typography
+                          variant='caption'
+                          color='success.main'
+                        >
                           {t('scm.draft_readiness.k19')}
                         </Typography>
                       ) : (
@@ -442,7 +561,10 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                     </TableCell>
                     <TableCell align='center'>
                       {canFill(row) || canExtend(row) || canSwap(row) ? (
-                        <Stack spacing={0.25} sx={{ alignItems: 'center' }}>
+                        <Stack
+                          spacing={0.25}
+                          sx={{ alignItems: 'center' }}
+                        >
                           {canFill(row) ? (
                             <Button
                               size='small'
@@ -478,7 +600,10 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                           ) : null}
                         </Stack>
                       ) : (
-                        <Typography variant='caption' color='text.disabled'>
+                        <Typography
+                          variant='caption'
+                          color='text.disabled'
+                        >
                           —
                         </Typography>
                       )}
@@ -506,7 +631,11 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, ml: 1 }}
+        >
           {t('scm.draft_readiness.k20')}
         </Typography>
         <Button onClick={onClose}>{t('scm.supplier_freeze.k34')}</Button>

@@ -76,7 +76,9 @@ export default function RequisitionLandingDialog({
         const board = res.data ?? null;
         setData(board);
         setSelected((prev) =>
-          prev.filter((id) => (board?.rows ?? []).some((r) => r.requisitionId === id && r.canConvert))
+          prev.filter((id) =>
+            (board?.rows ?? []).some((r) => r.requisitionId === id && r.canConvert)
+          )
         );
       } catch (err) {
         addNotification({
@@ -97,12 +99,12 @@ export default function RequisitionLandingDialog({
     setResult(null);
     setSelected([]);
     void load(onlyRisk);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, onlyRisk]);
 
   const rows = data?.rows ?? [];
   const convertible = rows.filter((r) => r.canConvert);
-  const allSelected = convertible.length > 0 && convertible.every((r) => selected.includes(r.requisitionId));
+  const allSelected =
+    convertible.length > 0 && convertible.every((r) => selected.includes(r.requisitionId));
 
   const toggleAll = () => {
     setSelected(allSelected ? [] : convertible.map((r) => r.requisitionId));
@@ -152,7 +154,12 @@ export default function RequisitionLandingDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='xl' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='xl'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <ClipboardCheck size={20} />
         {t('scm.requisition_landing.k0')}
@@ -179,32 +186,65 @@ export default function RequisitionLandingDialog({
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_landing.k3')}
             </Typography>
             <Typography variant='h6'>
               {data?.ready ?? 0}
-              <Typography component='span' variant='caption' color='text.secondary' sx={{ ml: 1 }}>
+              <Typography
+                component='span'
+                variant='caption'
+                color='text.secondary'
+                sx={{ ml: 1 }}
+              >
                 {formatMoney(data?.readyAmount ?? 0)}
               </Typography>
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_landing.k4')}
             </Typography>
             <Typography variant='h6'>{data?.blocked ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_landing.k5', { days: data?.staleDays ?? 3 })}
             </Typography>
             <Typography variant='h6'>{data?.stale ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_landing.k6')}
             </Typography>
             <Typography variant='h6'>{data?.converted ?? 0}</Typography>
@@ -222,12 +262,19 @@ export default function RequisitionLandingDialog({
         ) : null}
 
         {result ? (
-          <Alert severity={result.dryRun ? 'info' : 'success'} sx={{ mb: 2 }}>
+          <Alert
+            severity={result.dryRun ? 'info' : 'success'}
+            sx={{ mb: 2 }}
+          >
             {result.hint}
             {result.results.length > 0 ? (
               <Box sx={{ mt: 0.5 }}>
                 {result.results.map((r) => (
-                  <Typography key={r.requisitionId} variant='caption' sx={{ display: 'block' }}>
+                  <Typography
+                    key={r.requisitionId}
+                    variant='caption'
+                    sx={{ display: 'block' }}
+                  >
                     {r.requisitionNo ?? r.requisitionId} · {r.poNo ?? '-'} · {r.reason}
                   </Typography>
                 ))}
@@ -241,7 +288,10 @@ export default function RequisitionLandingDialog({
             <CircularProgress size={24} />
           </Box>
         ) : rows.length === 0 ? (
-          <Alert severity='success' icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle2 size={18} />}
+          >
             {t('scm.requisition_landing.k19')}
           </Alert>
         ) : (
@@ -252,7 +302,10 @@ export default function RequisitionLandingDialog({
             >
               <TableHead>
                 <TableRow>
-                  <TableCell padding='checkbox' sx={{ width: 48 }}>
+                  <TableCell
+                    padding='checkbox'
+                    sx={{ width: 48 }}
+                  >
                     <Checkbox
                       size='small'
                       checked={allSelected}
@@ -270,21 +323,36 @@ export default function RequisitionLandingDialog({
                   <TableCell sx={{ width: 140, whiteSpace: 'nowrap' }}>
                     {t('scm.requisition_landing.k9')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 76, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 76, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.requisition_landing.k11')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.requisition_landing.k12')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 80, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 80, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.requisition_landing.k13')}
                   </TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.requisition_landing.k14')}</TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    {t('scm.requisition_landing.k14')}
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={row.requisitionId} hover selected={selected.includes(row.requisitionId)}>
+                  <TableRow
+                    key={row.requisitionId}
+                    hover
+                    selected={selected.includes(row.requisitionId)}
+                  >
                     <TableCell padding='checkbox'>
                       <Checkbox
                         size='small'
@@ -330,33 +398,54 @@ export default function RequisitionLandingDialog({
                     </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                       {row.hasOrder ? (
-                        <Typography variant='body2' color='success.main'>
+                        <Typography
+                          variant='body2'
+                          color='success.main'
+                        >
                           {row.hint}
                         </Typography>
                       ) : row.supplierName ? (
                         row.supplierName
                       ) : (
-                        <Typography component='span' variant='body2' color='error'>
+                        <Typography
+                          component='span'
+                          variant='body2'
+                          color='error'
+                        >
                           {t('scm.requisition_landing.k15')}
                         </Typography>
                       )}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {row.itemCount}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.totalAmount ?? 0)}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       <Typography
                         variant='body2'
-                        sx={{ color: row.ageDays >= (data?.staleDays ?? 3) ? 'warning.main' : 'inherit' }}
+                        sx={{
+                          color: row.ageDays >= (data?.staleDays ?? 3) ? 'warning.main' : 'inherit',
+                        }}
                       >
                         {row.ageDays}
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant='caption' color={row.canConvert ? 'success.main' : 'text.secondary'}>
+                      <Typography
+                        variant='caption'
+                        color={row.canConvert ? 'success.main' : 'text.secondary'}
+                      >
                         {renderBlockers(row)}
                       </Typography>
                     </TableCell>
@@ -368,7 +457,11 @@ export default function RequisitionLandingDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ mr: 'auto', ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ mr: 'auto', ml: 1 }}
+        >
           {t('scm.requisition_landing.k16', { count: selected.length })}
         </Typography>
         <Button onClick={onClose}>{t('scm.requisition_landing.k17')}</Button>

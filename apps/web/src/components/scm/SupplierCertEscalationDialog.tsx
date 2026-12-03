@@ -104,7 +104,6 @@ export default function SupplierCertEscalationDialog({
       setEscalateTarget(null);
       void load();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const openRemind = (row: CertEscalationRow) => {
@@ -203,7 +202,10 @@ export default function SupplierCertEscalationDialog({
         <DialogTitle>{t('scm.cert_escalation.k0')}</DialogTitle>
         <DialogContent>
           <Stack spacing={1.5}>
-            <Typography variant='body2' color='text.secondary'>
+            <Typography
+              variant='body2'
+              color='text.secondary'
+            >
               {t('scm.cert_escalation.k1', {
                 freeze: board?.freezeAfterDays ?? 14,
                 exit: board?.exitAfterDays ?? 30,
@@ -251,7 +253,10 @@ export default function SupplierCertEscalationDialog({
                       minWidth: 120,
                     }}
                   >
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {s.label}
                     </Typography>
                     <Typography variant='subtitle1'>{s.value}</Typography>
@@ -268,7 +273,10 @@ export default function SupplierCertEscalationDialog({
               </Box>
             ) : (
               <TableContainer sx={{ maxHeight: 420 }}>
-                <Table size='small' stickyHeader>
+                <Table
+                  size='small'
+                  stickyHeader
+                >
                   <TableHead>
                     <TableRow>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>
@@ -289,7 +297,10 @@ export default function SupplierCertEscalationDialog({
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>
                         {t('scm.cert_escalation.k17')}
                       </TableCell>
-                      <TableCell sx={{ whiteSpace: 'nowrap' }} align='right'>
+                      <TableCell
+                        sx={{ whiteSpace: 'nowrap' }}
+                        align='right'
+                      >
                         {t('scm.cert_escalation.k18')}
                       </TableCell>
                     </TableRow>
@@ -298,17 +309,26 @@ export default function SupplierCertEscalationDialog({
                     {rows.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={7}>
-                          <Typography variant='body2' color='text.secondary'>
+                          <Typography
+                            variant='body2'
+                            color='text.secondary'
+                          >
                             {t('scm.cert_escalation.k19')}
                           </Typography>
                         </TableCell>
                       </TableRow>
                     ) : (
                       rows.map((r) => (
-                        <TableRow key={r.requestId} hover>
+                        <TableRow
+                          key={r.requestId}
+                          hover
+                        >
                           <TableCell>
                             <Typography variant='body2'>{r.supplierName ?? '-'}</Typography>
-                            <Typography variant='caption' color='text.secondary'>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                            >
                               {r.supplierNo ?? ''}
                             </Typography>
                           </TableCell>
@@ -320,7 +340,10 @@ export default function SupplierCertEscalationDialog({
                             >
                               {r.dueDate ?? '-'}
                             </Typography>
-                            <Typography variant='caption' color='text.secondary'>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                            >
                               {r.overdueDays > 0
                                 ? t('scm.cert_escalation.k20', { n: r.overdueDays })
                                 : t('scm.cert_escalation.k21')}
@@ -330,7 +353,10 @@ export default function SupplierCertEscalationDialog({
                             <Typography variant='body2'>
                               {t('scm.cert_escalation.k22', { n: r.remindCount })}
                             </Typography>
-                            <Typography variant='caption' color='text.secondary'>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                            >
                               {r.lastRemindedAt ?? '-'}
                             </Typography>
                           </TableCell>
@@ -344,7 +370,10 @@ export default function SupplierCertEscalationDialog({
                           </TableCell>
                           <TableCell>
                             {r.escalatedLevel ? (
-                              <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
+                              <Stack
+                                spacing={0.5}
+                                sx={{ alignItems: 'flex-start' }}
+                              >
                                 <Chip
                                   size='small'
                                   color='warning'
@@ -355,19 +384,29 @@ export default function SupplierCertEscalationDialog({
                                   }
                                   sx={{ width: 'fit-content' }}
                                 />
-                                <Typography variant='caption' color='text.secondary'>
+                                <Typography
+                                  variant='caption'
+                                  color='text.secondary'
+                                >
                                   {r.escalatedAt ?? ''}
                                 </Typography>
                               </Stack>
                             ) : (
-                              <Typography variant='caption' color='text.secondary'>
+                              <Typography
+                                variant='caption'
+                                color='text.secondary'
+                              >
                                 {t('scm.cert_escalation.k25')}
                               </Typography>
                             )}
                           </TableCell>
                           <TableCell align='right'>
                             {r.escalatedLevel ? null : (
-                              <Stack direction='row' spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
+                              <Stack
+                                direction='row'
+                                spacing={0.5}
+                                sx={{ justifyContent: 'flex-end' }}
+                              >
                                 <Button
                                   size='small'
                                   startIcon={<RefreshCw size={14} />}
@@ -397,7 +436,11 @@ export default function SupplierCertEscalationDialog({
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => void load()} disabled={loading} startIcon={<RefreshCw size={16} />}>
+          <Button
+            onClick={() => void load()}
+            disabled={loading}
+            startIcon={<RefreshCw size={16} />}
+          >
             {t('scm.cert_escalation.k34')}
           </Button>
           <Button onClick={onClose}>{t('scm.cert_escalation.k35')}</Button>
@@ -405,11 +448,22 @@ export default function SupplierCertEscalationDialog({
       </Dialog>
 
       {/* 再催一次 */}
-      <Dialog open={Boolean(remindTarget)} onClose={() => setRemindTarget(null)} maxWidth='xs' fullWidth>
+      <Dialog
+        open={Boolean(remindTarget)}
+        onClose={() => setRemindTarget(null)}
+        maxWidth='xs'
+        fullWidth
+      >
         <DialogTitle>{t('scm.cert_escalation.k36')}</DialogTitle>
         <DialogContent>
-          <Stack spacing={1.5} sx={{ mt: 1 }}>
-            <Typography variant='body2' color='text.secondary'>
+          <Stack
+            spacing={1.5}
+            sx={{ mt: 1 }}
+          >
+            <Typography
+              variant='body2'
+              color='text.secondary'
+            >
               {t('scm.cert_escalation.k37', {
                 name: remindTarget?.supplierName ?? '',
                 cert: remindTarget?.certName ?? '',
@@ -424,7 +478,10 @@ export default function SupplierCertEscalationDialog({
               onChange={(e) => setExtendDays(e.target.value)}
             >
               {[3, 7, 14].map((d) => (
-                <MenuItem key={d} value={String(d)}>
+                <MenuItem
+                  key={d}
+                  value={String(d)}
+                >
                   {t('scm.cert_escalation.k39', { n: d })}
                 </MenuItem>
               ))}
@@ -442,7 +499,11 @@ export default function SupplierCertEscalationDialog({
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setRemindTarget(null)}>{t('scm.cert_escalation.k41')}</Button>
-          <Button variant='contained' onClick={() => void submitRemind()} disabled={busy}>
+          <Button
+            variant='contained'
+            onClick={() => void submitRemind()}
+            disabled={busy}
+          >
             {t('scm.cert_escalation.k32')}
           </Button>
         </DialogActions>
@@ -456,14 +517,24 @@ export default function SupplierCertEscalationDialog({
         fullWidth
       >
         <DialogTitle>
-          <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+          <Stack
+            direction='row'
+            spacing={1}
+            sx={{ alignItems: 'center' }}
+          >
             <ShieldAlert size={18} />
             {t('scm.cert_escalation.k42')}
           </Stack>
         </DialogTitle>
         <DialogContent>
-          <Stack spacing={1.5} sx={{ mt: 1 }}>
-            <Alert severity='info' icon={<AlertTriangle size={18} />}>
+          <Stack
+            spacing={1.5}
+            sx={{ mt: 1 }}
+          >
+            <Alert
+              severity='info'
+              icon={<AlertTriangle size={18} />}
+            >
               {t('scm.cert_escalation.k43', {
                 name: escalateTarget?.supplierName ?? '',
                 n: escalateTarget?.overdueDays ?? 0,
@@ -486,7 +557,10 @@ export default function SupplierCertEscalationDialog({
                 {t('scm.cert_escalation.k14')}
               </Button>
             </Box>
-            <Typography variant='body2' color='text.secondary'>
+            <Typography
+              variant='body2'
+              color='text.secondary'
+            >
               {level === 'freeze' ? t('scm.cert_escalation.k44') : t('scm.cert_escalation.k45')}
             </Typography>
             <TextField

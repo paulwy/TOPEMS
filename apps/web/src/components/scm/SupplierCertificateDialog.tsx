@@ -138,7 +138,6 @@ export default function SupplierCertificateDialog({
         if (hit) openRenew(hit);
       });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const openRenew = (row: CertRow) => {
@@ -285,21 +284,42 @@ export default function SupplierCertificateDialog({
 
   const levelChip = (row: CertRow) => {
     if (row.status === 'expired') {
-      return <Chip size='small' color='error' label={t('scm.supplier_certificate.k8')} />;
+      return (
+        <Chip
+          size='small'
+          color='error'
+          label={t('scm.supplier_certificate.k8')}
+        />
+      );
     }
     if (row.alertLevel === 'orange') {
-      return <Chip size='small' color='warning' label={t('scm.supplier_certificate.k9')} />;
+      return (
+        <Chip
+          size='small'
+          color='warning'
+          label={t('scm.supplier_certificate.k9')}
+        />
+      );
     }
     if (row.alertLevel === 'yellow') {
       return (
         <Chip
           size='small'
-          sx={(theme) => ({ bgcolor: alpha(theme.palette.warning.main, 0.12), color: 'warning.dark' })}
+          sx={(theme) => ({
+            bgcolor: alpha(theme.palette.warning.main, 0.12),
+            color: 'warning.dark',
+          })}
           label={t('scm.supplier_certificate.k10')}
         />
       );
     }
-    return <Chip size='small' variant='outlined' label={t('scm.supplier_certificate.k11')} />;
+    return (
+      <Chip
+        size='small'
+        variant='outlined'
+        label={t('scm.supplier_certificate.k11')}
+      />
+    );
   };
 
   const keyword = focus.trim();
@@ -323,12 +343,22 @@ export default function SupplierCertificateDialog({
       sx={{ '& .MuiDialog-paper': { width: 1180, maxWidth: 'calc(100vw - 80px)' } }}
     >
       <DialogTitle>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <FileCheck size={18} />
-          <Typography variant='h6' component='span'>
+          <Typography
+            variant='h6'
+            component='span'
+          >
             {t('scm.supplier_certificate.k1')}
           </Typography>
-          <Typography variant='caption' color='text.secondary'>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.supplier_certificate.k2')}
           </Typography>
         </Stack>
@@ -345,7 +375,11 @@ export default function SupplierCertificateDialog({
 
             {board ? (
               <>
-                <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+                <Stack
+                  direction='row'
+                  spacing={1}
+                  sx={{ alignItems: 'center' }}
+                >
                   <TextField
                     size='small'
                     label={t('scm.supplier_certificate.k41')}
@@ -354,17 +388,39 @@ export default function SupplierCertificateDialog({
                     sx={{ width: 260 }}
                   />
                   {focus.trim() ? (
-                    <Typography variant='caption' color='text.secondary'>
-                      {t('scm.supplier_certificate.k42', { name: focus.trim(), count: focusRows.length })}
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
+                      {t('scm.supplier_certificate.k42', {
+                        name: focus.trim(),
+                        count: focusRows.length,
+                      })}
                     </Typography>
                   ) : null}
                 </Stack>
 
-                <Stack direction='row' spacing={2} sx={{ flexWrap: 'wrap' }}>
+                <Stack
+                  direction='row'
+                  spacing={2}
+                  sx={{ flexWrap: 'wrap' }}
+                >
                   {[
-                    { label: t('scm.supplier_certificate.k3'), value: board.validCount, color: 'text.primary' },
-                    { label: t('scm.supplier_certificate.k4'), value: board.expiringCount, color: 'warning.dark' },
-                    { label: t('scm.supplier_certificate.k5'), value: board.expiredCount, color: 'error.main' },
+                    {
+                      label: t('scm.supplier_certificate.k3'),
+                      value: board.validCount,
+                      color: 'text.primary',
+                    },
+                    {
+                      label: t('scm.supplier_certificate.k4'),
+                      value: board.expiringCount,
+                      color: 'warning.dark',
+                    },
+                    {
+                      label: t('scm.supplier_certificate.k5'),
+                      value: board.expiredCount,
+                      color: 'error.main',
+                    },
                     {
                       label: t('scm.supplier_certificate.k6'),
                       value: board.missingTotal ?? board.missing.length,
@@ -382,10 +438,16 @@ export default function SupplierCertificateDialog({
                         minWidth: 150,
                       }}
                     >
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {card.label}
                       </Typography>
-                      <Typography variant='h6' sx={{ color: card.color }}>
+                      <Typography
+                        variant='h6'
+                        sx={{ color: card.color }}
+                      >
                         {card.value}
                       </Typography>
                     </Box>
@@ -393,7 +455,10 @@ export default function SupplierCertificateDialog({
                 </Stack>
 
                 {board.expiredCount > 0 ? (
-                  <Alert severity='error' icon={<AlertTriangle size={18} />}>
+                  <Alert
+                    severity='error'
+                    icon={<AlertTriangle size={18} />}
+                  >
                     {t('scm.supplier_certificate.k12', { count: board.expiredCount })}
                   </Alert>
                 ) : null}
@@ -414,10 +479,16 @@ export default function SupplierCertificateDialog({
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
                           {t('scm.supplier_certificate.k16')}
                         </TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
                           {t('scm.supplier_certificate.k17')}
                         </TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
                           {t('scm.supplier_certificate.k18')}
                         </TableCell>
                         <TableCell align='right' />
@@ -425,12 +496,22 @@ export default function SupplierCertificateDialog({
                     </TableHead>
                     <TableBody>
                       {focusRows.map((row) => (
-                        <TableRow key={row.id} hover>
+                        <TableRow
+                          key={row.id}
+                          hover
+                        >
                           <TableCell sx={{ minWidth: 190 }}>
-                            <Typography variant='body2' noWrap>
+                            <Typography
+                              variant='body2'
+                              noWrap
+                            >
                               {row.supplierName ?? '-'}
                             </Typography>
-                            <Typography variant='caption' color='text.secondary' noWrap>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                              noWrap
+                            >
                               {row.owner ?? '-'}
                               {row.freezeLevel
                                 ? ` · ${t('scm.supplier_certificate.k19', { level: row.freezeLevel })}`
@@ -439,12 +520,18 @@ export default function SupplierCertificateDialog({
                           </TableCell>
                           <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.certName}</TableCell>
                           <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                            <Typography variant='caption' color='text.secondary'>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                            >
                               {row.certNo ?? '-'}
                             </Typography>
                           </TableCell>
                           <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.validTo}</TableCell>
-                          <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                          <TableCell
+                            align='right'
+                            sx={{ whiteSpace: 'nowrap' }}
+                          >
                             <Typography
                               variant='body2'
                               sx={{
@@ -477,8 +564,15 @@ export default function SupplierCertificateDialog({
                       ))}
                       {focusRows.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={7} align='center' sx={{ py: 4 }}>
-                            <Typography variant='body2' color='text.secondary'>
+                          <TableCell
+                            colSpan={7}
+                            align='center'
+                            sx={{ py: 4 }}
+                          >
+                            <Typography
+                              variant='body2'
+                              color='text.secondary'
+                            >
                               {keyword
                                 ? t('scm.supplier_certificate.k43', { name: keyword })
                                 : t('scm.supplier_certificate.k27')}
@@ -492,19 +586,29 @@ export default function SupplierCertificateDialog({
 
                 {focusMissing.length > 0 ? (
                   <Box>
-                    <Stack direction='row' spacing={1} sx={{ alignItems: 'baseline', mb: 0.5 }}>
+                    <Stack
+                      direction='row'
+                      spacing={1}
+                      sx={{ alignItems: 'baseline', mb: 0.5 }}
+                    >
                       <Typography variant='subtitle2'>
                         {t('scm.supplier_certificate.k28', {
                           count: focusMissing.length,
                           total: board.missingTotal ?? focusMissing.length,
                         })}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {t('scm.supplier_cert_request.k2')}
                       </Typography>
                     </Stack>
                     <TableContainer sx={{ maxHeight: 260 }}>
-                      <Table size='small' stickyHeader>
+                      <Table
+                        size='small'
+                        stickyHeader
+                      >
                         <TableHead>
                           <TableRow>
                             <TableCell>{t('scm.supplier_cert_request.k3')}</TableCell>
@@ -515,14 +619,23 @@ export default function SupplierCertificateDialog({
                         </TableHead>
                         <TableBody>
                           {focusMissing.map((m) => (
-                            <TableRow key={m.supplierId} hover>
+                            <TableRow
+                              key={m.supplierId}
+                              hover
+                            >
                               <TableCell sx={{ minWidth: 200 }}>
-                                <Typography variant='body2' noWrap>
+                                <Typography
+                                  variant='body2'
+                                  noWrap
+                                >
                                   {m.supplierName ?? '-'}
                                 </Typography>
                               </TableCell>
                               <TableCell>
-                                <Typography variant='caption' color='text.secondary'>
+                                <Typography
+                                  variant='caption'
+                                  color='text.secondary'
+                                >
                                   {m.supplierStatus === 'active'
                                     ? t('scm.supplier_cert_request.k6')
                                     : t('scm.supplier_cert_request.k7')}
@@ -530,7 +643,10 @@ export default function SupplierCertificateDialog({
                               </TableCell>
                               <TableCell>
                                 {m.requestId ? (
-                                  <Stack spacing={0.25} sx={{ alignItems: 'flex-start' }}>
+                                  <Stack
+                                    spacing={0.25}
+                                    sx={{ alignItems: 'flex-start' }}
+                                  >
                                     <Chip
                                       size='small'
                                       sx={{ width: 'fit-content' }}
@@ -545,17 +661,26 @@ export default function SupplierCertificateDialog({
                                             })
                                       }
                                     />
-                                    <Typography variant='caption' color='text.secondary'>
+                                    <Typography
+                                      variant='caption'
+                                      color='text.secondary'
+                                    >
                                       {m.requestOwner ?? '-'}
                                     </Typography>
                                   </Stack>
                                 ) : (
-                                  <Typography variant='caption' color='text.secondary'>
+                                  <Typography
+                                    variant='caption'
+                                    color='text.secondary'
+                                  >
                                     {t('scm.supplier_cert_request.k10')}
                                   </Typography>
                                 )}
                               </TableCell>
-                              <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                              <TableCell
+                                align='right'
+                                sx={{ whiteSpace: 'nowrap' }}
+                              >
                                 <Button
                                   size='small'
                                   onClick={() =>
@@ -595,11 +720,18 @@ export default function SupplierCertificateDialog({
 
                 {requests && requests.openCount + requests.doneCount > 0 ? (
                   <Box>
-                    <Stack direction='row' spacing={1} sx={{ alignItems: 'baseline', mb: 0.5 }}>
+                    <Stack
+                      direction='row'
+                      spacing={1}
+                      sx={{ alignItems: 'baseline', mb: 0.5 }}
+                    >
                       <Typography variant='subtitle2'>
                         {t('scm.supplier_cert_request.k13')}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {t('scm.supplier_cert_request.k14', {
                           open: requests.openCount,
                           overdue: requests.overdueCount,
@@ -608,7 +740,10 @@ export default function SupplierCertificateDialog({
                       </Typography>
                     </Stack>
                     <TableContainer sx={{ maxHeight: 240 }}>
-                      <Table size='small' stickyHeader>
+                      <Table
+                        size='small'
+                        stickyHeader
+                      >
                         <TableHead>
                           <TableRow>
                             <TableCell>{t('scm.supplier_cert_request.k3')}</TableCell>
@@ -620,9 +755,15 @@ export default function SupplierCertificateDialog({
                         </TableHead>
                         <TableBody>
                           {(requests.items ?? []).slice(0, 10).map((r) => (
-                            <TableRow key={r.id} hover>
+                            <TableRow
+                              key={r.id}
+                              hover
+                            >
                               <TableCell sx={{ minWidth: 180 }}>
-                                <Typography variant='body2' noWrap>
+                                <Typography
+                                  variant='body2'
+                                  noWrap
+                                >
                                   {r.supplierName ?? '-'}
                                 </Typography>
                               </TableCell>
@@ -658,7 +799,10 @@ export default function SupplierCertificateDialog({
                                   />
                                 )}
                               </TableCell>
-                              <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                              <TableCell
+                                align='right'
+                                sx={{ whiteSpace: 'nowrap' }}
+                              >
                                 {r.status === 'open' ? (
                                   <>
                                     <Button
@@ -699,16 +843,29 @@ export default function SupplierCertificateDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, ml: 1 }}
+        >
           {t('scm.supplier_certificate.k29')}
         </Typography>
-        <Button size='small' startIcon={<RefreshCw size={14} />} onClick={() => void load()}>
+        <Button
+          size='small'
+          startIcon={<RefreshCw size={14} />}
+          onClick={() => void load()}
+        >
           {t('scm.supplier_certificate.k30')}
         </Button>
         <Button onClick={onClose}>{t('scm.supplier_certificate.k31')}</Button>
       </DialogActions>
 
-      <Dialog open={requestTarget !== null} onClose={() => setRequestTarget(null)} maxWidth='sm' fullWidth>
+      <Dialog
+        open={requestTarget !== null}
+        onClose={() => setRequestTarget(null)}
+        maxWidth='sm'
+        fullWidth
+      >
         <DialogTitle>{t('scm.supplier_cert_request.k21')}</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2}>
@@ -718,7 +875,10 @@ export default function SupplierCertificateDialog({
                 cert: requestTarget?.certName ?? '',
               })}
             </Alert>
-            <Stack direction='row' spacing={2}>
+            <Stack
+              direction='row'
+              spacing={2}
+            >
               <TextField
                 size='small'
                 label={t('scm.supplier_cert_request.k16')}
@@ -751,13 +911,22 @@ export default function SupplierCertificateDialog({
           <Button onClick={() => setRequestTarget(null)}>
             {t('scm.supplier_cert_request.k27')}
           </Button>
-          <Button variant='contained' disabled={requestBusy} onClick={() => void submitRequest()}>
+          <Button
+            variant='contained'
+            disabled={requestBusy}
+            onClick={() => void submitRequest()}
+          >
             {t('scm.supplier_cert_request.k21')}
           </Button>
         </DialogActions>
       </Dialog>
 
-      <Dialog open={closeTarget !== null} onClose={() => setCloseTarget(null)} maxWidth='xs' fullWidth>
+      <Dialog
+        open={closeTarget !== null}
+        onClose={() => setCloseTarget(null)}
+        maxWidth='xs'
+        fullWidth
+      >
         <DialogTitle>{t('scm.supplier_cert_request.k20')}</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2}>
@@ -779,20 +948,25 @@ export default function SupplierCertificateDialog({
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setCloseTarget(null)}>
-            {t('scm.supplier_cert_request.k27')}
-          </Button>
-          <Button variant='contained' disabled={closeBusy} onClick={() => void submitClose()}>
+          <Button onClick={() => setCloseTarget(null)}>{t('scm.supplier_cert_request.k27')}</Button>
+          <Button
+            variant='contained'
+            disabled={closeBusy}
+            onClick={() => void submitClose()}
+          >
             {t('scm.supplier_cert_request.k29')}
           </Button>
         </DialogActions>
       </Dialog>
 
-      <Dialog open={certTarget !== null} onClose={() => setCertTarget(null)} maxWidth='sm' fullWidth>
+      <Dialog
+        open={certTarget !== null}
+        onClose={() => setCertTarget(null)}
+        maxWidth='sm'
+        fullWidth
+      >
         <DialogTitle>
-          {certTarget?.id
-            ? t('scm.supplier_certificate.k32')
-            : t('scm.supplier_cert_request.k25')}
+          {certTarget?.id ? t('scm.supplier_certificate.k32') : t('scm.supplier_cert_request.k25')}
         </DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2}>
@@ -816,12 +990,18 @@ export default function SupplierCertificateDialog({
               onChange={(e) => setForm({ ...form, certType: e.target.value })}
             >
               {CERT_TYPES.map((v) => (
-                <MenuItem key={v} value={v}>
+                <MenuItem
+                  key={v}
+                  value={v}
+                >
                   {t(`scm.supplier_certificate.t_${v}`)}
                 </MenuItem>
               ))}
             </TextField>
-            <Stack direction='row' spacing={2}>
+            <Stack
+              direction='row'
+              spacing={2}
+            >
               <TextField
                 size='small'
                 label={t('scm.supplier_certificate.k35')}
@@ -838,7 +1018,10 @@ export default function SupplierCertificateDialog({
                 sx={{ width: 200 }}
               />
             </Stack>
-            <Stack direction='row' spacing={2}>
+            <Stack
+              direction='row'
+              spacing={2}
+            >
               <TextField
                 size='small'
                 label={t('scm.supplier_certificate.k37')}
@@ -867,7 +1050,11 @@ export default function SupplierCertificateDialog({
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setCertTarget(null)}>{t('scm.supplier_certificate.k31')}</Button>
-          <Button variant='contained' disabled={busy} onClick={() => void submitRenew()}>
+          <Button
+            variant='contained'
+            disabled={busy}
+            onClick={() => void submitRenew()}
+          >
             {t('scm.supplier_certificate.k40')}
           </Button>
         </DialogActions>

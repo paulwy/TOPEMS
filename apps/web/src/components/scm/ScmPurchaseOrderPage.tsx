@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatNumber } from '@/utils/format';
-import { Box, Dialog, DialogActions, DialogContent, DialogTitle, Button, Paper, Stack } from '@mui/material';
-import { Alert, CircularProgress } from '@mui/material';
+import {
+  Box,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Button,
+  Paper,
+  Stack,
+  Alert,
+  CircularProgress,
+} from '@mui/material';
 import {
   Ban,
   ClipboardCheck,
@@ -68,7 +78,6 @@ const InboundStatsCards: React.FC<InboundStatsCardsProps> = ({ onOpenReceipt }) 
 
   if (!overview) return null;
 
-  
   const cards = [
     {
       label: i18n.t('scm.purchase_order.k90'),
@@ -317,7 +326,8 @@ export default function ScmPurchaseOrderPage() {
                 sx={{ mb: 2, cursor: 'pointer', alignItems: 'center' }}
               >
                 订单明细体检：{integrity.summary.shellOrders} 张没有明细行、
-                {integrity.summary.mismatchOrders} 张金额对不上。空壳订单转入库单会被拦下，点击查看并补齐。
+                {integrity.summary.mismatchOrders}{' '}
+                张金额对不上。空壳订单转入库单会被拦下，点击查看并补齐。
               </Alert>
             ) : null}
             <InboundStatsCards onOpenReceipt={() => setReceiptOpen(true)} />
@@ -331,7 +341,11 @@ export default function ScmPurchaseOrderPage() {
                 {i18n.t('scm.allocation_batch.k31', { count: batchAttention })}
               </Alert>
             ) : null}
-            <Stack direction='row' spacing={1} sx={{ justifyContent: 'flex-end', mb: 1 }}>
+            <Stack
+              direction='row'
+              spacing={1}
+              sx={{ justifyContent: 'flex-end', mb: 1 }}
+            >
               <Button
                 size='small'
                 variant='outlined'
@@ -371,7 +385,11 @@ export default function ScmPurchaseOrderPage() {
               >
                 {i18n.t('scm.po_price.k0')}
               </Button>
-              <Button size='small' variant='outlined' onClick={() => setBatchOpen(true)}>
+              <Button
+                size='small'
+                variant='outlined'
+                onClick={() => setBatchOpen(true)}
+              >
                 {i18n.t('scm.allocation_batch.k0')}
               </Button>
               <Button
@@ -476,7 +494,10 @@ export default function ScmPurchaseOrderPage() {
       ) : null}
 
       {batchOpen ? (
-        <AllocationBatchDialog open onClose={() => setBatchOpen(false)} />
+        <AllocationBatchDialog
+          open
+          onClose={() => setBatchOpen(false)}
+        />
       ) : null}
 
       <PurchaseOrderIntegrityDialog

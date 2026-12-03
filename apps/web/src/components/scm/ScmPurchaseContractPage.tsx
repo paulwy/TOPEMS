@@ -47,7 +47,6 @@ const StatsCards: React.FC = () => {
 
   if (!summary) return null;
 
-  
   const cards = [
     {
       label: i18n.t('scm.purchase_contract.k87'),
@@ -58,20 +57,19 @@ const StatsCards: React.FC = () => {
     {
       label: i18n.t('scm.purchase_contract.k88'),
       value: formatNumber(summary.contract_amount),
-      sub: i18n.t('scm.purchase_contract.k79') + ` ${summary.execution_rate}%`,
+      sub: `${i18n.t('scm.purchase_contract.k79')} ${summary.execution_rate}%`,
       color: 'text.primary',
     },
     {
       label: i18n.t('scm.purchase_contract.k89'),
       value: formatNumber(summary.ordered_amount),
-      sub: i18n.t('scm.purchase_contract.k90') + ` ${summary.order_unlinked}`,
+      sub: `${i18n.t('scm.purchase_contract.k90')} ${summary.order_unlinked}`,
       color: 'success.main',
     },
     {
       label: i18n.t('scm.purchase_contract.k90'),
       value: String(summary.order_unlinked),
-      sub:
-        i18n.t('scm.purchase_contract.k84') + ` ${formatNumber(summary.order_unlinked_amount)}`,
+      sub: `${i18n.t('scm.purchase_contract.k84')} ${formatNumber(summary.order_unlinked_amount)}`,
       color: summary.order_unlinked > 0 ? 'warning.main' : 'info.main',
     },
   ];

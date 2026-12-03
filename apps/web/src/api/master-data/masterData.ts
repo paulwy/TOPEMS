@@ -65,7 +65,8 @@ export const uomApi = {
   list: (params: PaginationParams & { uom_type?: string; status?: string; search?: string }) =>
     apiClient.masterData.get<MasterListResponse>(`${BASE}/uoms`, { params }),
   get: (id: string) => apiClient.masterData.get<MasterUom>(`${BASE}/uoms/${id}`),
-  create: (data: Record<string, unknown>) => apiClient.masterData.post<MasterUom>(`${BASE}/uoms`, data),
+  create: (data: Record<string, unknown>) =>
+    apiClient.masterData.post<MasterUom>(`${BASE}/uoms`, data),
   update: (id: string, data: Record<string, unknown>) =>
     apiClient.masterData.put<MasterUom>(`${BASE}/uoms/${id}`, data),
   remove: (id: string) => apiClient.masterData.delete<string>(`${BASE}/uoms/${id}`),

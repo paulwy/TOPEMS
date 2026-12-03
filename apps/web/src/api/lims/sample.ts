@@ -68,9 +68,7 @@ export const sampleApi = {
     });
   },
 
-  getSampleLifecycle: async (
-    sampleId: string
-  ): Promise<ApiResponse<SampleLifecycleRecord[]>> => {
+  getSampleLifecycle: async (sampleId: string): Promise<ApiResponse<SampleLifecycleRecord[]>> => {
     // 契约对齐：后端 GET /samples/{id}/lifecycle 返回 SampleLifecycleRecord
     return apiClient.lims.get(`/samples/${sampleId}/lifecycle`);
   },

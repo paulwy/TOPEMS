@@ -60,11 +60,7 @@ const num = (v?: number | null, digits = 2) =>
  * 明着比均价贵 50% 以上、或高过历史最高价的直接挡；
  * 贵 15%~50% 给提醒；低 15% 以上提醒可能报错价或降规格。
  */
-export default function PoPriceBoardDialog({
-  open,
-  onClose,
-  onChanged,
-}: PoPriceBoardDialogProps) {
+export default function PoPriceBoardDialog({ open, onClose, onChanged }: PoPriceBoardDialogProps) {
   const { t } = useTranslation('scm');
   const addNotification = useNotificationStore((state) => state.addNotification);
   const [board, setBoard] = useState<PriceBoard | null>(null);
@@ -108,7 +104,6 @@ export default function PoPriceBoardDialog({
       setPrices({});
       void load(onlyRisk, days);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = useMemo(() => board?.rows ?? [], [board]);
@@ -177,11 +172,18 @@ export default function PoPriceBoardDialog({
       sx={{ '& .MuiDialog-paper': { width: 'min(1560px, 98vw)', maxWidth: 'none' } }}
     >
       <DialogTitle sx={{ pb: 1 }}>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <Scale size={20} />
           <Box sx={{ flex: 1 }}>
             <Typography variant='h6'>{t('scm.po_price.k0')}</Typography>
-            <Typography variant='caption' color='text.secondary'>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.po_price.k1')}
             </Typography>
           </Box>
@@ -223,64 +225,128 @@ export default function PoPriceBoardDialog({
         </Stack>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={1.5} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1.5}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.po_price.k2')}
             </Typography>
             <Typography variant='h6'>{board?.total ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.po_price.k3')}
             </Typography>
-            <Typography variant='h6' color='error.main'>
+            <Typography
+              variant='h6'
+              color='error.main'
+            >
               {board?.high ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.po_price.k4')}
             </Typography>
-            <Typography variant='h6' color='warning.main'>
+            <Typography
+              variant='h6'
+              color='warning.main'
+            >
               {(board?.watch ?? 0) + (board?.low ?? 0)}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.po_price.k5')}
             </Typography>
-            <Typography variant='h6' color='text.secondary'>
+            <Typography
+              variant='h6'
+              color='text.secondary'
+            >
               {(board?.noBaseline ?? 0) + (board?.zero ?? 0)}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1.2 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1.2 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.po_price.k8')}
             </Typography>
-            <Typography variant='h6' color='primary.main'>
+            <Typography
+              variant='h6'
+              color='primary.main'
+            >
               {board?.ready ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1.4 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1.4 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.po_price.k9')}
             </Typography>
-            <Typography variant='h6' color='error.main'>
+            <Typography
+              variant='h6'
+              color='error.main'
+            >
               ¥{num(board?.overpayAmount)}
             </Typography>
           </Paper>
         </Stack>
 
         {board?.hint && (
-          <Alert severity={board.total === 0 ? 'success' : 'info'} sx={{ mb: 1.5 }}>
+          <Alert
+            severity={board.total === 0 ? 'success' : 'info'}
+            sx={{ mb: 1.5 }}
+          >
             {board.hint}
           </Alert>
         )}
 
         {summary && (
-          <Alert severity={summary.skipped > 0 ? 'warning' : 'success'} sx={{ mb: 1.5 }}>
-            <Typography variant='body2' sx={{ fontWeight: 600 }}>
+          <Alert
+            severity={summary.skipped > 0 ? 'warning' : 'success'}
+            sx={{ mb: 1.5 }}
+          >
+            <Typography
+              variant='body2'
+              sx={{ fontWeight: 600 }}
+            >
               {summary.dryRun ? t('scm.po_price.k30') : t('scm.po_price.k31')}：{summary.hint}
             </Typography>
             <Typography variant='caption'>
@@ -294,7 +360,11 @@ export default function PoPriceBoardDialog({
           </Alert>
         )}
 
-        <Stack direction='row' spacing={1} sx={{ mb: 1, alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 1, alignItems: 'center' }}
+        >
           <Button
             size='small'
             variant='outlined'
@@ -323,13 +393,23 @@ export default function PoPriceBoardDialog({
           </Button>
           {busy && <CircularProgress size={18} />}
           <Box sx={{ flex: 1 }} />
-          <Typography variant='caption' color='text.secondary'>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.po_price.k35')}
           </Typography>
         </Stack>
 
-        <TableContainer component={Paper} variant='outlined' sx={{ maxHeight: 520 }}>
-          <Table size='small' stickyHeader>
+        <TableContainer
+          component={Paper}
+          variant='outlined'
+          sx={{ maxHeight: 520 }}
+        >
+          <Table
+            size='small'
+            stickyHeader
+          >
             <TableHead>
               <TableRow>
                 <TableCell padding='checkbox'>
@@ -337,9 +417,7 @@ export default function PoPriceBoardDialog({
                     size='small'
                     checked={allPicked}
                     indeterminate={picked.length > 0 && !allPicked}
-                    onChange={() =>
-                      setPicked(allPicked ? [] : pickable.map((r) => r.itemId))
-                    }
+                    onChange={() => setPicked(allPicked ? [] : pickable.map((r) => r.itemId))}
                   />
                 </TableCell>
                 <TableCell>{t('scm.po_price.k12')}</TableCell>
@@ -357,7 +435,10 @@ export default function PoPriceBoardDialog({
             </TableHead>
             <TableBody>
               {rows.map((r) => (
-                <TableRow key={r.itemId} hover>
+                <TableRow
+                  key={r.itemId}
+                  hover
+                >
                   <TableCell padding='checkbox'>
                     <Checkbox
                       size='small'
@@ -367,16 +448,25 @@ export default function PoPriceBoardDialog({
                     />
                   </TableCell>
                   <TableCell>
-                    <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                    <Typography
+                      variant='body2'
+                      sx={{ fontWeight: 600 }}
+                    >
                       {r.poNo}
                     </Typography>
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       #{r.lineNo} · {r.status}
                     </Typography>
                   </TableCell>
                   <TableCell>
                     <Typography variant='body2'>{r.itemName}</Typography>
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {[r.specification, r.unit].filter(Boolean).join(' / ') || '-'}
                     </Typography>
                   </TableCell>
@@ -401,18 +491,28 @@ export default function PoPriceBoardDialog({
                     {r.impactAmount === 0 ? '-' : num(r.impactAmount)}
                   </TableCell>
                   <TableCell>
-                    <Stack direction='row' spacing={0.5} sx={{ alignItems: 'center' }}>
+                    <Stack
+                      direction='row'
+                      spacing={0.5}
+                      sx={{ alignItems: 'center' }}
+                    >
                       <Chip
                         size='small'
                         label={t(`scm.po_price.act_${r.nextAction}`)}
                         color={ACTION_COLOR[r.nextAction]}
                         variant='outlined'
                       />
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {t('scm.po_price.k29')} {r.samples}
                       </Typography>
                     </Stack>
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {r.blockers[0] ?? r.warnings[0] ?? r.hint}
                     </Typography>
                   </TableCell>
@@ -433,8 +533,15 @@ export default function PoPriceBoardDialog({
               ))}
               {rows.length === 0 && !loading && (
                 <TableRow>
-                  <TableCell colSpan={12} align='center'>
-                    <Typography variant='body2' color='text.secondary' sx={{ py: 3 }}>
+                  <TableCell
+                    colSpan={12}
+                    align='center'
+                  >
+                    <Typography
+                      variant='body2'
+                      color='text.secondary'
+                      sx={{ py: 3 }}
+                    >
                       {t('scm.po_price.k33')}
                     </Typography>
                   </TableCell>
@@ -442,8 +549,14 @@ export default function PoPriceBoardDialog({
               )}
               {loading && (
                 <TableRow>
-                  <TableCell colSpan={12} align='center'>
-                    <CircularProgress size={22} sx={{ my: 2 }} />
+                  <TableCell
+                    colSpan={12}
+                    align='center'
+                  >
+                    <CircularProgress
+                      size={22}
+                      sx={{ my: 2 }}
+                    />
                   </TableCell>
                 </TableRow>
               )}

@@ -12,7 +12,8 @@ const CATEGORY = 'quota_template';
 
 export const QuotaTemplatePage: React.FC = () => {
   const { t } = useTranslation('scm');
-  const { values, setValues, impact, loading, saving, error, success, save } = usePolicyForm(CATEGORY);
+  const { values, setValues, impact, loading, saving, error, success, save } =
+    usePolicyForm(CATEGORY);
 
   const sections: SettingSection[] = [
     {
@@ -50,7 +51,13 @@ export const QuotaTemplatePage: React.FC = () => {
     {
       id: 'impact',
       title: '影响面',
-      content: <PolicyImpactPanel scope={CATEGORY} impact={impact} values={values} />,
+      content: (
+        <PolicyImpactPanel
+          scope={CATEGORY}
+          impact={impact}
+          values={values}
+        />
+      ),
     },
     {
       id: 'material_quota',

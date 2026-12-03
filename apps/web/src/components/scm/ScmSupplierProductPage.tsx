@@ -34,7 +34,10 @@ export default function ScmSupplierProductPage() {
         apiAdapter={apiAdapter}
         breadcrumbs={[{ label: 'SCM' }, { label: t('scm.supplier_product.k0') }]}
         headerContent={
-          <Stack direction='row' sx={{ justifyContent: 'flex-end', width: '100%' }}>
+          <Stack
+            direction='row'
+            sx={{ justifyContent: 'flex-end', width: '100%' }}
+          >
             <Button
               size='small'
               variant='outlined'

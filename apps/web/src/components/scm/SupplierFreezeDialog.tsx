@@ -27,12 +27,7 @@ import {
 } from '@mui/material';
 import { AlertTriangle, CheckCircle, RefreshCw, Shield, ShieldCheck } from 'lucide-react';
 import { supplierFreezeApi } from '@/api/scm/supplierFreeze';
-import type {
-  FreezeBoard,
-  FreezeRecord,
-  FreezeRow,
-  UnfreezeCheck,
-} from '@/api/scm/supplierFreeze';
+import type { FreezeBoard, FreezeRecord, FreezeRow, UnfreezeCheck } from '@/api/scm/supplierFreeze';
 import { loadScmSupplierOptions } from '@/schemas/dynamicLoaders';
 import type { SelectOption } from '@/schemas/dynamicLoaders';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -187,7 +182,6 @@ export default function SupplierFreezeDialog({
         })
         .catch(() => setOptions([]));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const levelLabel = (v?: string | null) => {
@@ -311,20 +305,36 @@ export default function SupplierFreezeDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='lg' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='lg'
+      fullWidth
+    >
       <DialogTitle sx={{ pb: 1 }}>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <Shield size={20} />
           <Box sx={{ flex: 1 }}>
             <Typography variant='h6'>{t('scm.supplier_freeze.k0')}</Typography>
-            <Typography variant='caption' color='text.secondary'>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_freeze.k1')}
             </Typography>
           </Box>
         </Stack>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={1} sx={{ mb: 2, alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 2, alignItems: 'center' }}
+        >
           <Button
             size='small'
             variant='contained'
@@ -334,7 +344,11 @@ export default function SupplierFreezeDialog({
             {t('scm.supplier_freeze.k3')}
           </Button>
           <Box sx={{ flex: 1 }} />
-          <Button size='small' color='inherit' onClick={() => setCostOpen(true)}>
+          <Button
+            size='small'
+            color='inherit'
+            onClick={() => setCostOpen(true)}
+          >
             {t('scm.freeze_cost.k0')}
           </Button>
           <Button
@@ -357,37 +371,77 @@ export default function SupplierFreezeDialog({
           </Button>
         </Stack>
 
-        <Stack direction='row' spacing={1} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_freeze.k5')}
             </Typography>
             <Typography variant='h6'>{summary?.frozen ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_freeze.k6')}
             </Typography>
-            <Typography variant='h6' color='warning.main'>
+            <Typography
+              variant='h6'
+              color='warning.main'
+            >
               {summary?.suspended ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_freeze.k7')}
             </Typography>
-            <Typography variant='h6' color='error.main'>
+            <Typography
+              variant='h6'
+              color='error.main'
+            >
               {summary?.blacklist ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_freeze.k8')}
             </Typography>
             <Typography variant='h6'>{summary?.inflightOrders ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_freeze.k9')}
             </Typography>
             <Typography
@@ -399,8 +453,14 @@ export default function SupplierFreezeDialog({
               {formatMoney(summary?.inflightAmount)}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_freeze.k60')}
             </Typography>
             <Typography
@@ -409,14 +469,22 @@ export default function SupplierFreezeDialog({
             >
               {summary?.readyToRelease ?? 0}
             </Typography>
-            <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+              sx={{ fontSize: 11 }}
+            >
               {t('scm.supplier_freeze.k61', { n: summary?.blockedByCert ?? 0 })}
             </Typography>
           </Paper>
         </Stack>
 
         {lastMessage ? (
-          <Alert severity='success' icon={<CheckCircle size={18} />} sx={{ mb: 2 }}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle size={18} />}
+            sx={{ mb: 2 }}
+          >
             {lastMessage}
           </Alert>
         ) : null}
@@ -468,21 +536,33 @@ export default function SupplierFreezeDialog({
                   <TableCell sx={{ width: 210 }}>{t('scm.supplier_freeze.k13')}</TableCell>
                   <TableCell sx={{ width: 96 }}>{t('scm.supplier_freeze.k14')}</TableCell>
                   <TableCell sx={{ width: 132 }}>{t('scm.supplier_freeze.k15')}</TableCell>
-                  <TableCell align='right' sx={{ width: 84 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 84 }}
+                  >
                     {t('scm.supplier_freeze.k16')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 120 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 120 }}
+                  >
                     {t('scm.supplier_freeze.k17')}
                   </TableCell>
                   <TableCell sx={{ width: 96 }}>{t('scm.supplier_freeze.k18')}</TableCell>
-                  <TableCell align='right' sx={{ width: 152 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 152 }}
+                  >
                     {t('scm.supplier_freeze.k19')}
                   </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {visible.map((row) => (
-                  <TableRow key={row.recordId} hover>
+                  <TableRow
+                    key={row.recordId}
+                    hover
+                  >
                     <TableCell>
                       <Typography
                         variant='body2'
@@ -496,7 +576,11 @@ export default function SupplierFreezeDialog({
                       >
                         {row.supplierName}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ fontSize: 11 }}
+                      >
                         {row.supplierNo ?? '-'}
                       </Typography>
                       <Stack
@@ -588,25 +672,33 @@ export default function SupplierFreezeDialog({
                       </Typography>
                     </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                      <Typography variant='body2' sx={{ fontSize: 12 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                      >
                         {row.frozenAt}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ fontSize: 11 }}
+                      >
                         {t('scm.supplier_freeze.k23', { days: row.frozenDays })}
                       </Typography>
                     </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                       {row.expectedRelease ? (
                         <>
-                          <Typography variant='body2' sx={{ fontSize: 12 }}>
+                          <Typography
+                            variant='body2'
+                            sx={{ fontSize: 12 }}
+                          >
                             {row.expectedRelease}
                           </Typography>
                           <Typography
                             variant='caption'
                             sx={{ fontSize: 11 }}
-                            color={
-                              (row.daysToRelease ?? 0) < 0 ? 'error.main' : 'text.secondary'
-                            }
+                            color={(row.daysToRelease ?? 0) < 0 ? 'error.main' : 'text.secondary'}
                           >
                             {(row.daysToRelease ?? 0) < 0
                               ? t('scm.supplier_freeze.k24', { days: -(row.daysToRelease ?? 0) })
@@ -614,20 +706,33 @@ export default function SupplierFreezeDialog({
                           </Typography>
                         </>
                       ) : (
-                        <Typography variant='caption' color='text.secondary'>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                        >
                           {t('scm.supplier_freeze.k26')}
                         </Typography>
                       )}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {row.inflightOrders}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.inflightAmount)}
                     </TableCell>
                     <TableCell>{row.owner ?? '-'}</TableCell>
                     <TableCell align='right'>
-                      <Stack direction='row' spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
+                      <Stack
+                        direction='row'
+                        spacing={0.5}
+                        sx={{ justifyContent: 'flex-end' }}
+                      >
                         <Button
                           size='small'
                           color='inherit'
@@ -659,7 +764,11 @@ export default function SupplierFreezeDialog({
                         >
                           {t('scm.supplier_freeze.k27')}
                         </Button>
-                        <Button size='small' color='inherit' onClick={() => void openHistory(row)}>
+                        <Button
+                          size='small'
+                          color='inherit'
+                          onClick={() => void openHistory(row)}
+                        >
                           {t('scm.supplier_freeze.k28')}
                         </Button>
                       </Stack>
@@ -672,7 +781,11 @@ export default function SupplierFreezeDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, ml: 1 }}
+        >
           {t('scm.supplier_freeze.k29')}
         </Typography>
         <Button onClick={onClose}>{t('scm.supplier_freeze.k34')}</Button>
@@ -686,17 +799,21 @@ export default function SupplierFreezeDialog({
         fullWidth
       >
         <DialogTitle>
-          {mode === 'freeze'
-            ? t('scm.supplier_freeze.k3')
-            : t('scm.supplier_freeze.k27')}
+          {mode === 'freeze' ? t('scm.supplier_freeze.k3') : t('scm.supplier_freeze.k27')}
         </DialogTitle>
         <DialogContent dividers>
           {errorText ? (
-            <Alert severity='error' sx={{ mb: 2 }}>
+            <Alert
+              severity='error'
+              sx={{ mb: 2 }}
+            >
               {errorText}
             </Alert>
           ) : null}
-          <Stack spacing={2} sx={{ pt: 1 }}>
+          <Stack
+            spacing={2}
+            sx={{ pt: 1 }}
+          >
             {mode === 'freeze' ? (
               <>
                 <Autocomplete
@@ -707,7 +824,11 @@ export default function SupplierFreezeDialog({
                   getOptionLabel={(o) => o.label}
                   isOptionEqualToValue={(a, b) => a.value === b.value}
                   renderInput={(params) => (
-                    <TextField {...params} label={t('scm.supplier_freeze.k35')} size='small' />
+                    <TextField
+                      {...params}
+                      label={t('scm.supplier_freeze.k35')}
+                      size='small'
+                    />
                   )}
                 />
                 <TextField
@@ -756,20 +877,34 @@ export default function SupplierFreezeDialog({
                   })}
                 </Alert>
                 {checkLoading ? (
-                  <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+                  <Stack
+                    direction='row'
+                    spacing={1}
+                    sx={{ alignItems: 'center' }}
+                  >
                     <CircularProgress size={14} />
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {t('scm.supplier_freeze.k52')}
                     </Typography>
                   </Stack>
                 ) : check && blocked ? (
                   <>
                     <Alert severity='warning'>
-                      <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontWeight: 600 }}
+                      >
                         {check.hint}
                       </Typography>
                       {check.blockers.map((b, i) => (
-                        <Typography key={i} variant='body2' sx={{ mt: 0.5, fontSize: 12.5 }}>
+                        <Typography
+                          key={i}
+                          variant='body2'
+                          sx={{ mt: 0.5, fontSize: 12.5 }}
+                        >
                           {b}
                         </Typography>
                       ))}
@@ -863,20 +998,36 @@ export default function SupplierFreezeDialog({
       />
 
       {/* 冻结历史 */}
-      <Dialog open={mode === 'history'} onClose={() => setMode(null)} maxWidth='sm' fullWidth>
+      <Dialog
+        open={mode === 'history'}
+        onClose={() => setMode(null)}
+        maxWidth='sm'
+        fullWidth
+      >
         <DialogTitle>
           {t('scm.supplier_freeze.k40', { name: target?.supplierName ?? '' })}
         </DialogTitle>
         <DialogContent dividers>
           {history.length === 0 ? (
-            <Typography variant='body2' color='text.secondary'>
+            <Typography
+              variant='body2'
+              color='text.secondary'
+            >
               {t('scm.supplier_freeze.k41')}
             </Typography>
           ) : (
             <Stack spacing={1.5}>
               {history.map((h) => (
-                <Paper key={h.id} variant='outlined' sx={{ p: 1.5 }}>
-                  <Stack direction='row' spacing={1} sx={{ mb: 0.5, alignItems: 'center' }}>
+                <Paper
+                  key={h.id}
+                  variant='outlined'
+                  sx={{ p: 1.5 }}
+                >
+                  <Stack
+                    direction='row'
+                    spacing={1}
+                    sx={{ mb: 0.5, alignItems: 'center' }}
+                  >
                     <Chip
                       size='small'
                       label={
@@ -887,20 +1038,33 @@ export default function SupplierFreezeDialog({
                       color={h.action === 'freeze' ? 'warning' : 'success'}
                       variant='outlined'
                     />
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {h.createdAt ?? '-'}
                       {h.owner ? ` · ${h.owner}` : ''}
                     </Typography>
                     <Box sx={{ flex: 1 }} />
                     {h.action === 'freeze' ? (
-                      <Chip size='small' variant='outlined' label={levelLabel(h.level)} />
+                      <Chip
+                        size='small'
+                        variant='outlined'
+                        label={levelLabel(h.level)}
+                      />
                     ) : null}
                   </Stack>
-                  <Typography variant='body2' sx={{ fontSize: 13 }}>
-                    {h.action === 'freeze' ? h.reason : h.releaseReason ?? h.reason}
+                  <Typography
+                    variant='body2'
+                    sx={{ fontSize: 13 }}
+                  >
+                    {h.action === 'freeze' ? h.reason : (h.releaseReason ?? h.reason)}
                   </Typography>
                   {h.action === 'freeze' && h.expectedRelease ? (
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {t('scm.supplier_freeze.k44', { date: h.expectedRelease })}
                     </Typography>
                   ) : null}

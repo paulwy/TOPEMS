@@ -97,7 +97,6 @@ export default function AwardReadinessDialog({
       setSummary(null);
       void load(onlyRisk);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const award = async (row?: ReadinessRow, dryRun = false) => {

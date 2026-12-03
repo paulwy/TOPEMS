@@ -34,9 +34,7 @@ interface MrpCoverageDialogProps {
 }
 
 const num = (v?: number | null) =>
-  v === null || v === undefined
-    ? '-'
-    : v.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
+  v === null || v === undefined ? '-' : v.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
 
 /**
  * MRP 建议「重复下单」体检（T85）
@@ -76,7 +74,6 @@ export default function MrpCoverageDialog({ open, onClose, onChanged }: MrpCover
       setLastMessage(null);
       void load();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const runRefresh = async () => {
@@ -128,15 +125,30 @@ export default function MrpCoverageDialog({ open, onClose, onChanged }: MrpCover
     switch (state) {
       case 'covered':
         return (
-          <Chip size='small' color='success' icon={<CheckCircle size={14} />} label={t('scm.mrp_coverage.k5')} />
+          <Chip
+            size='small'
+            color='success'
+            icon={<CheckCircle size={14} />}
+            label={t('scm.mrp_coverage.k5')}
+          />
         );
       case 'partial':
         return (
-          <Chip size='small' color='warning' icon={<ShieldAlert size={14} />} label={t('scm.mrp_coverage.k6')} />
+          <Chip
+            size='small'
+            color='warning'
+            icon={<ShieldAlert size={14} />}
+            label={t('scm.mrp_coverage.k6')}
+          />
         );
       default:
         return (
-          <Chip size='small' variant='outlined' icon={<XCircle size={14} />} label={t('scm.mrp_coverage.k7')} />
+          <Chip
+            size='small'
+            variant='outlined'
+            icon={<XCircle size={14} />}
+            label={t('scm.mrp_coverage.k7')}
+          />
         );
     }
   };
@@ -145,37 +157,76 @@ export default function MrpCoverageDialog({ open, onClose, onChanged }: MrpCover
   const items = data?.items ?? [];
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='xl' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='xl'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <ShieldAlert size={20} />
         {t('scm.mrp_coverage.k0')}
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.mrp_coverage.k18')}
             </Typography>
             <Typography variant='h6'>{summary?.openSuggestions ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.mrp_coverage.k19')}
             </Typography>
-            <Typography variant='h6' color='success.main'>
+            <Typography
+              variant='h6'
+              color='success.main'
+            >
               {summary?.coveredSuggestions ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.mrp_coverage.k20')}
             </Typography>
-            <Typography variant='h6' color='warning.main'>
+            <Typography
+              variant='h6'
+              color='warning.main'
+            >
               {summary?.partialSuggestions ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.mrp_coverage.k21')}
             </Typography>
             <Typography variant='h6'>{num(summary?.gapTotal ?? 0)}</Typography>
@@ -183,13 +234,20 @@ export default function MrpCoverageDialog({ open, onClose, onChanged }: MrpCover
         </Stack>
 
         {lastMessage ? (
-          <Alert severity='success' icon={<CheckCircle size={18} />} sx={{ mb: 2 }}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle size={18} />}
+            sx={{ mb: 2 }}
+          >
             {lastMessage}
           </Alert>
         ) : null}
 
         {!loading && items.length === 0 ? (
-          <Alert severity='success' icon={<CheckCircle size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle size={18} />}
+          >
             {t('scm.mrp_coverage.k8')}
           </Alert>
         ) : null}
@@ -212,29 +270,47 @@ export default function MrpCoverageDialog({ open, onClose, onChanged }: MrpCover
                   <TableCell sx={{ width: 200, whiteSpace: 'nowrap' }}>
                     {t('scm.mrp_coverage.k22')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 96, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 96, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.mrp_coverage.k23')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 120, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 120, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.mrp_coverage.k24')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 96, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 96, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.mrp_coverage.k25')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 96, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 96, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.mrp_coverage.k26')}
                   </TableCell>
                   <TableCell sx={{ width: 120, whiteSpace: 'nowrap' }}>
                     {t('scm.mrp_coverage.k27')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 96, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 96, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.mrp_coverage.k28')}
                   </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {items.map((row) => (
-                  <TableRow key={row.id} hover>
+                  <TableRow
+                    key={row.id}
+                    hover
+                  >
                     <TableCell>
                       <Typography
                         variant='body2'
@@ -261,32 +337,56 @@ export default function MrpCoverageDialog({ open, onClose, onChanged }: MrpCover
                         {row.materialCode} · {row.materialName}
                       </Typography>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {num(row.suggestedQuantity)}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
-                      <Tooltip title={row.orderRefs.join('、')} placement='top'>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
+                      <Tooltip
+                        title={row.orderRefs.join('、')}
+                        placement='top'
+                      >
                         <span>{num(row.supplyQuantity)}</span>
                       </Tooltip>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       <Typography
                         variant='body2'
-                        sx={{ fontWeight: 600, color: row.coveredQuantity > 0 ? 'success.main' : 'inherit' }}
+                        sx={{
+                          fontWeight: 600,
+                          color: row.coveredQuantity > 0 ? 'success.main' : 'inherit',
+                        }}
                       >
                         {num(row.coveredQuantity)}
                       </Typography>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       <Typography
                         variant='body2'
-                        sx={{ fontWeight: 600, color: row.remainingGap > 0 ? 'warning.main' : 'inherit' }}
+                        sx={{
+                          fontWeight: 600,
+                          color: row.remainingGap > 0 ? 'warning.main' : 'inherit',
+                        }}
                       >
                         {num(row.remainingGap)}
                       </Typography>
                     </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>{stateChip(row.state)}</TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       <Button
                         size='small'
                         variant='outlined'
@@ -306,7 +406,11 @@ export default function MrpCoverageDialog({ open, onClose, onChanged }: MrpCover
       </DialogContent>
       <Divider />
       <DialogActions sx={{ px: 3, py: 2 }}>
-        <Typography variant='caption' color='text.secondary' sx={{ mr: 'auto' }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ mr: 'auto' }}
+        >
           {t('scm.mrp_coverage.k31', {
             suggested: num(summary?.suggestedTotal ?? 0),
             covered: num(summary?.coveredTotal ?? 0),

@@ -102,7 +102,13 @@ export default function AllocationBatchDialog({ open, onClose }: AllocationBatch
     },
     onSuccess: (data) => {
       setDetail(data);
-      addNotification({ type: data.batch.status === 'verified' ? 'success' : 'warning', message: data.batch.status === 'verified' ? t('scm.allocation_batch.k20') : t('scm.allocation_batch.k21') });
+      addNotification({
+        type: data.batch.status === 'verified' ? 'success' : 'warning',
+        message:
+          data.batch.status === 'verified'
+            ? t('scm.allocation_batch.k20')
+            : t('scm.allocation_batch.k21'),
+      });
       void queryClient.invalidateQueries({ queryKey: ['scm', 'allocation-batches'] });
     },
     onError: () => {
@@ -128,44 +134,79 @@ export default function AllocationBatchDialog({ open, onClose }: AllocationBatch
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='lg' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='lg'
+      fullWidth
+    >
       <DialogTitle>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <ShieldAlert size={18} />
           <span>{t('scm.allocation_batch.k0')}</span>
         </Stack>
       </DialogTitle>
       <DialogContent dividers>
-        <Typography variant='body2' color='text.secondary' sx={{ mb: 2 }}>
+        <Typography
+          variant='body2'
+          color='text.secondary'
+          sx={{ mb: 2 }}
+        >
           {t('scm.allocation_batch.k1')}
         </Typography>
 
         {listQuery.isLoading ? (
-          <Stack direction='row' spacing={1} sx={{ alignItems: 'center', mb: 2 }}>
+          <Stack
+            direction='row'
+            spacing={1}
+            sx={{ alignItems: 'center', mb: 2 }}
+          >
             <CircularProgress size={16} />
             <Typography variant='caption'>{t('scm.allocation_batch.k9')}</Typography>
           </Stack>
         ) : rows.length === 0 ? (
-          <Alert severity='info' sx={{ mb: 2 }}>
+          <Alert
+            severity='info'
+            sx={{ mb: 2 }}
+          >
             {t('scm.allocation_batch.k10')}
           </Alert>
         ) : (
-          <Paper variant='outlined' sx={{ mb: 2 }}>
+          <Paper
+            variant='outlined'
+            sx={{ mb: 2 }}
+          >
             <Table size='small'>
               <TableHead>
                 <TableRow>
                   <TableCell>{t('scm.allocation_batch.k2')}</TableCell>
                   <TableCell>{t('scm.allocation_batch.k3')}</TableCell>
-                  <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.allocation_batch.k4')}
                   </TableCell>
-                  <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.allocation_batch.k5')}
                   </TableCell>
-                  <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.allocation_batch.k11')}
                   </TableCell>
-                  <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.allocation_batch.k12')}
                   </TableCell>
                   <TableCell>{t('scm.allocation_batch.k13')}</TableCell>
@@ -183,17 +224,30 @@ export default function AllocationBatchDialog({ open, onClose }: AllocationBatch
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>{stamp(r.createdAt)}</TableCell>
                     <TableCell>
                       {r.materialCode}
-                      <Typography variant='caption' color='text.secondary' sx={{ ml: 1 }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ ml: 1 }}
+                      >
                         {r.materialName}
                       </Typography>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {num(r.requestedQuantity)}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {num(r.plannedQuantity)}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       <Typography
                         variant='body2'
                         color={r.mismatchCount > 0 ? 'error.main' : 'text.primary'}
@@ -229,9 +283,15 @@ export default function AllocationBatchDialog({ open, onClose }: AllocationBatch
               spacing={2}
               sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}
             >
-              <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+              <Stack
+                direction='row'
+                spacing={1}
+                sx={{ alignItems: 'center' }}
+              >
                 <Typography variant='subtitle2'>
-                  {t('scm.allocation_batch.k18', { material: `${current.materialCode} ${current.materialName}` })}
+                  {t('scm.allocation_batch.k18', {
+                    material: `${current.materialCode} ${current.materialName}`,
+                  })}
                 </Typography>
                 <Chip
                   size='small'
@@ -247,16 +307,24 @@ export default function AllocationBatchDialog({ open, onClose }: AllocationBatch
                 disabled={verifyMutation.isPending}
                 onClick={() => verifyMutation.mutate(current.id)}
               >
-                {verifyMutation.isPending ? t('scm.allocation_batch.k19') : t('scm.allocation_batch.k23')}
+                {verifyMutation.isPending
+                  ? t('scm.allocation_batch.k19')
+                  : t('scm.allocation_batch.k23')}
               </Button>
             </Stack>
 
             {current.mismatchCount > 0 ? (
-              <Alert severity='error' sx={{ mb: 1.5 }}>
+              <Alert
+                severity='error'
+                sx={{ mb: 1.5 }}
+              >
                 {t('scm.allocation_batch.k24', { count: current.mismatchCount })}
               </Alert>
             ) : (
-              <Alert severity='success' sx={{ mb: 1.5 }}>
+              <Alert
+                severity='success'
+                sx={{ mb: 1.5 }}
+              >
                 {t('scm.allocation_batch.k25')}
               </Alert>
             )}
@@ -267,13 +335,22 @@ export default function AllocationBatchDialog({ open, onClose }: AllocationBatch
                   <TableRow>
                     <TableCell>{t('scm.allocation_batch.k26')}</TableCell>
                     <TableCell align='right'>{t('scm.allocation_batch.k27')}</TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {t('scm.allocation_batch.k4')}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {t('scm.allocation_batch.k5')}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {t('scm.allocation_batch.k28')}
                     </TableCell>
                     <TableCell>{t('scm.allocation_batch.k29')}</TableCell>
@@ -287,13 +364,22 @@ export default function AllocationBatchDialog({ open, onClose }: AllocationBatch
                       <TableCell align='right'>
                         {l.quotaPercentage == null ? '-' : `${num(l.quotaPercentage, 2)}%`}
                       </TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
                         {num(l.plannedQuantity)}
                       </TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
                         {num(l.actualQuantity)}
                       </TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
                         <Typography
                           variant='body2'
                           color={l.state === 'ok' ? 'text.primary' : 'error.main'}

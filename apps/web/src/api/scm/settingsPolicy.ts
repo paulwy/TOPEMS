@@ -10,10 +10,7 @@ import type { ApiResponse } from '../client';
  */
 
 export type PolicyScope =
-  | 'sourcing_strategy'
-  | 'quota_template'
-  | 'purchase_threshold'
-  | 'supplier_tier';
+  'sourcing_strategy' | 'quota_template' | 'purchase_threshold' | 'supplier_tier';
 
 export interface SourcingPolicy {
   defaultSourcingMethod: string;

@@ -79,9 +79,7 @@ export default function InboundTransferDialog({
         const res = await inboundTransferApi.board(risk ? 'risk' : 'all');
         setBoard(res.data ?? null);
         setPicked((prev) =>
-          prev.filter((id) =>
-            (res.data?.rows ?? []).some((r) => r.orderId === id && r.canTransfer)
-          )
+          prev.filter((id) => (res.data?.rows ?? []).some((r) => r.orderId === id && r.canTransfer))
         );
       } catch (err) {
         addNotification({
@@ -101,7 +99,6 @@ export default function InboundTransferDialog({
       setPicked([]);
       void load(onlyRisk);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const transfer = async (dryRun = false, ids?: string[]) => {
@@ -151,62 +148,122 @@ export default function InboundTransferDialog({
       sx={{ '& .MuiDialog-paper': { width: 'min(1580px, 98vw)', maxWidth: 'none' } }}
     >
       <DialogTitle sx={{ pb: 1 }}>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <PackageOpen size={20} />
           <Box sx={{ flex: 1 }}>
             <Typography variant='h6'>{t('scm.inbound_transfer.k0')}</Typography>
-            <Typography variant='caption' color='text.secondary'>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.inbound_transfer.k1')}
             </Typography>
           </Box>
         </Stack>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={1.5} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1.5}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.inbound_transfer.k2')}
             </Typography>
-            <Typography variant='h6' color='success.main'>
+            <Typography
+              variant='h6'
+              color='success.main'
+            >
               {board?.ready ?? 0}
             </Typography>
-            <Typography variant='caption' color='text.secondary'>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.inbound_transfer.k3', { qty: board?.readyQuantity ?? 0 })}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.inbound_transfer.k4')}
             </Typography>
-            <Typography variant='h6' color='warning.main'>
+            <Typography
+              variant='h6'
+              color='warning.main'
+            >
               {board?.retry ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.inbound_transfer.k5')}
             </Typography>
-            <Typography variant='h6' color='error.main'>
+            <Typography
+              variant='h6'
+              color='error.main'
+            >
               {board?.fix ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.inbound_transfer.k6')}
             </Typography>
-            <Typography variant='h6' color='error.main'>
+            <Typography
+              variant='h6'
+              color='error.main'
+            >
               {board?.broken ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.inbound_transfer.k7')}
             </Typography>
             <Typography variant='h6'>{board?.done ?? 0}</Typography>
           </Paper>
         </Stack>
 
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center', mb: 1.5 }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center', mb: 1.5 }}
+        >
           <Button
             size='small'
             startIcon={<Filter size={16} />}
@@ -220,7 +277,10 @@ export default function InboundTransferDialog({
             {onlyRisk ? t('scm.inbound_transfer.k9') : t('scm.inbound_transfer.k8')}
           </Button>
           <Box sx={{ flex: 1 }} />
-          <Typography variant='caption' color='text.secondary'>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.inbound_transfer.k10', { count: picked.length })}
           </Typography>
           <Button
@@ -253,7 +313,10 @@ export default function InboundTransferDialog({
         </Stack>
 
         {board ? (
-          <Alert severity='info' sx={{ mb: 1.5 }}>
+          <Alert
+            severity='info'
+            sx={{ mb: 1.5 }}
+          >
             {board.hint}
           </Alert>
         ) : null}
@@ -264,12 +327,22 @@ export default function InboundTransferDialog({
             icon={<CheckCircle size={18} />}
             sx={{ mb: 1.5 }}
           >
-            <Typography variant='body2' sx={{ fontWeight: 600 }}>
+            <Typography
+              variant='body2'
+              sx={{ fontWeight: 600 }}
+            >
               {summary.hint}
             </Typography>
-            <Stack spacing={0.3} sx={{ mt: 0.5 }}>
+            <Stack
+              spacing={0.3}
+              sx={{ mt: 0.5 }}
+            >
               {summary.results.slice(0, 8).map((r) => (
-                <Typography key={r.orderId} variant='caption' color='text.secondary'>
+                <Typography
+                  key={r.orderId}
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {r.poNo} · {r.ok ? r.reason : `${t('scm.inbound_transfer.k15')}：${r.reason}`}
                   {r.ok && r.quantity > 0 ? ` · ${r.quantity} 件` : ''}
                   {r.ok && r.inboundOrderNumber ? ` · ${r.inboundOrderNumber}` : ''}
@@ -287,7 +360,10 @@ export default function InboundTransferDialog({
           <Alert severity='success'>{t('scm.inbound_transfer.k16')}</Alert>
         ) : (
           <TableContainer sx={{ overflowX: 'auto' }}>
-            <Table size='small' sx={{ minWidth: 1450 }}>
+            <Table
+              size='small'
+              sx={{ minWidth: 1450 }}
+            >
               <TableHead>
                 <TableRow>
                   <TableCell padding='checkbox'>
@@ -307,27 +383,43 @@ export default function InboundTransferDialog({
                   <TableCell sx={{ whiteSpace: 'nowrap', width: 150 }}>
                     {t('scm.inbound_transfer.k19')}
                   </TableCell>
-                  <TableCell align='right' sx={{ whiteSpace: 'nowrap', width: 90 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ whiteSpace: 'nowrap', width: 90 }}
+                  >
                     {t('scm.inbound_transfer.k20')}
                   </TableCell>
-                  <TableCell align='right' sx={{ whiteSpace: 'nowrap', width: 90 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ whiteSpace: 'nowrap', width: 90 }}
+                  >
                     {t('scm.inbound_transfer.k21')}
                   </TableCell>
-                  <TableCell align='right' sx={{ whiteSpace: 'nowrap', width: 110 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ whiteSpace: 'nowrap', width: 110 }}
+                  >
                     {t('scm.inbound_transfer.k22')}
                   </TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap', width: 150 }}>
                     {t('scm.inbound_transfer.k23')}
                   </TableCell>
                   <TableCell>{t('scm.inbound_transfer.k24')}</TableCell>
-                  <TableCell align='center' sx={{ whiteSpace: 'nowrap', width: 90 }}>
+                  <TableCell
+                    align='center'
+                    sx={{ whiteSpace: 'nowrap', width: 90 }}
+                  >
                     {t('scm.inbound_transfer.k25')}
                   </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {rows.map((r) => (
-                  <TableRow key={r.orderId} hover selected={picked.includes(r.orderId)}>
+                  <TableRow
+                    key={r.orderId}
+                    hover
+                    selected={picked.includes(r.orderId)}
+                  >
                     <TableCell padding='checkbox'>
                       <Checkbox
                         size='small'
@@ -337,16 +429,25 @@ export default function InboundTransferDialog({
                       />
                     </TableCell>
                     <TableCell>
-                      <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontWeight: 600 }}
+                      >
                         {r.poNo}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {r.status}
                       </Typography>
                     </TableCell>
                     <TableCell>
                       <Typography variant='body2'>{r.supplierName ?? '-'}</Typography>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {r.supplierStatus ?? '-'}
                         {r.frozen ? ` · ${t('scm.inbound_transfer.k26')}` : ''}
                       </Typography>
@@ -368,7 +469,10 @@ export default function InboundTransferDialog({
                     <TableCell>
                       {r.inboundOrderNumber ?? '-'}
                       {r.failedBefore > 0 ? (
-                        <Typography variant='caption' color='warning.main'>
+                        <Typography
+                          variant='caption'
+                          color='warning.main'
+                        >
                           {t('scm.inbound_transfer.k28', { count: r.failedBefore })}
                         </Typography>
                       ) : null}
@@ -376,22 +480,36 @@ export default function InboundTransferDialog({
                     <TableCell>
                       <Stack spacing={0.3}>
                         {r.blockers.map((b) => (
-                          <Typography key={b} variant='caption' color='error.main'>
+                          <Typography
+                            key={b}
+                            variant='caption'
+                            color='error.main'
+                          >
                             · {b}
                           </Typography>
                         ))}
                         {r.warnings.map((w) => (
-                          <Typography key={w} variant='caption' color='warning.main'>
+                          <Typography
+                            key={w}
+                            variant='caption'
+                            color='warning.main'
+                          >
                             · {w}
                           </Typography>
                         ))}
                         {r.lastError ? (
-                          <Typography variant='caption' color='text.secondary'>
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                          >
                             {t('scm.inbound_transfer.k29')}：{r.lastError}
                           </Typography>
                         ) : null}
                         {r.blockers.length === 0 && r.warnings.length === 0 && !r.lastError ? (
-                          <Typography variant='caption' color='success.main'>
+                          <Typography
+                            variant='caption'
+                            color='success.main'
+                          >
                             {r.hint}
                           </Typography>
                         ) : null}

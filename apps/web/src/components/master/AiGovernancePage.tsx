@@ -899,9 +899,7 @@ const AiGovernancePage: React.FC = () => {
             <Card sx={{ mb: 2 }}>
               <CardContent>
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                  <Chip
-                    label={`${t('total_models')}: ${classifyStats.total_models}`}
-                  />
+                  <Chip label={`${t('total_models')}: ${classifyStats.total_models}`} />
                   <Chip
                     label={`${t('total_classifications')}: ${classifyStats.total_classifications}`}
                   />
@@ -913,9 +911,7 @@ const AiGovernancePage: React.FC = () => {
                     }%`}
                     color='info'
                   />
-                  <Chip
-                    label={`${t('entity_types')}: ${classifyStats.entity_types.length}`}
-                  />
+                  <Chip label={`${t('entity_types')}: ${classifyStats.entity_types.length}`} />
                 </Box>
               </CardContent>
             </Card>

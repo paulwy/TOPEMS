@@ -48,16 +48,33 @@ const Stat: React.FC<{ label: string; value: string; hint?: string; tone?: strin
 }) => (
   <Stack
     spacing={0.5}
-    sx={{ px: 2, py: 1.25, borderRadius: 2, border: '1px solid', borderColor: 'divider', minWidth: 150 }}
+    sx={{
+      px: 2,
+      py: 1.25,
+      borderRadius: 2,
+      border: '1px solid',
+      borderColor: 'divider',
+      minWidth: 150,
+    }}
   >
-    <Typography variant='caption' color='text.secondary'>
+    <Typography
+      variant='caption'
+      color='text.secondary'
+    >
       {label}
     </Typography>
-    <Typography variant='h6' color={tone || 'text.primary'} sx={{ lineHeight: 1.2 }}>
+    <Typography
+      variant='h6'
+      color={tone || 'text.primary'}
+      sx={{ lineHeight: 1.2 }}
+    >
       {value}
     </Typography>
     {hint ? (
-      <Typography variant='caption' color='text.secondary'>
+      <Typography
+        variant='caption'
+        color='text.secondary'
+      >
         {hint}
       </Typography>
     ) : null}
@@ -107,7 +124,10 @@ const ScmSupplierQualityAlertPage: React.FC = () => {
               })
             : i18n.t('scm.supplier_quality_alert.k21', { no: r.evaluationNo }),
         });
-        queryClient.invalidateQueries({ queryKey: ['supplierQualityAlert'], refetchType: 'active' });
+        queryClient.invalidateQueries({
+          queryKey: ['supplierQualityAlert'],
+          refetchType: 'active',
+        });
       } else {
         addNotification({
           type: 'error',
@@ -126,14 +146,24 @@ const ScmSupplierQualityAlertPage: React.FC = () => {
 
   return (
     <Box sx={{ p: 2 }}>
-      <Stack direction='row' sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+      <Stack
+        direction='row'
+        sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 2 }}
+      >
         <Box>
           <Typography variant='h6'>{t('scm.supplier_quality_alert.k0')}</Typography>
-          <Typography variant='body2' color='text.secondary'>
+          <Typography
+            variant='body2'
+            color='text.secondary'
+          >
             {t('scm.supplier_quality_alert.k1')}
           </Typography>
         </Box>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <ToggleButtonGroup
             size='small'
             exclusive
@@ -141,7 +171,10 @@ const ScmSupplierQualityAlertPage: React.FC = () => {
             onChange={(_, v) => v && setDays(v as number)}
           >
             {WINDOWS.map((w) => (
-              <ToggleButton key={w} value={w}>
+              <ToggleButton
+                key={w}
+                value={w}
+              >
                 {w} {t('scm.supplier_quality_alert.k2')}
               </ToggleButton>
             ))}
@@ -168,19 +201,31 @@ const ScmSupplierQualityAlertPage: React.FC = () => {
       {!isLoading && summary && (
         <Stack spacing={2}>
           {summary.critical + summary.warning > 0 ? (
-            <Alert severity={alertSeverity} icon={<ShieldAlert size={20} />}>
+            <Alert
+              severity={alertSeverity}
+              icon={<ShieldAlert size={20} />}
+            >
               {t('scm.supplier_quality_alert.k4', {
                 critical: summary.critical,
                 warning: summary.warning,
                 threshold: summary.threshold,
-          })}
+              })}
             </Alert>
           ) : (
-            <Alert severity='success'>{t('scm.supplier_quality_alert.k5', { threshold: summary.threshold })}</Alert>
+            <Alert severity='success'>
+              {t('scm.supplier_quality_alert.k5', { threshold: summary.threshold })}
+            </Alert>
           )}
 
-          <Stack direction='row' spacing={1.5} sx={{ flexWrap: 'wrap' }}>
-            <Stat label={t('scm.supplier_quality_alert.k6')} value={`${summary.suppliers}`} />
+          <Stack
+            direction='row'
+            spacing={1.5}
+            sx={{ flexWrap: 'wrap' }}
+          >
+            <Stat
+              label={t('scm.supplier_quality_alert.k6')}
+              value={`${summary.suppliers}`}
+            />
             <Stat
               label={t('scm.supplier_quality_alert.k7')}
               value={`${summary.critical}`}
@@ -197,15 +242,23 @@ const ScmSupplierQualityAlertPage: React.FC = () => {
               hint={t('scm.supplier_quality_alert.k10')}
               tone={summary.avgGap != null && summary.avgGap < 0 ? 'warning.main' : 'text.primary'}
             />
-            <Stat label={t('scm.supplier_quality_alert.k11')} value={`${summary.pendingSync}`} />
+            <Stat
+              label={t('scm.supplier_quality_alert.k11')}
+              value={`${summary.pendingSync}`}
+            />
           </Stack>
 
           <Paper variant='outlined'>
             <TableContainer>
-              <Table size='small' sx={{ minWidth: 1180 }}>
+              <Table
+                size='small'
+                sx={{ minWidth: 1180 }}
+              >
                 <TableHead>
                   <TableRow>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.supplier_quality_alert.k12')}</TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      {t('scm.supplier_quality_alert.k12')}
+                    </TableCell>
                     <TableCell align='right'>{t('scm.supplier_quality_alert.k13')}</TableCell>
                     <TableCell align='right'>{t('scm.supplier_quality_alert.k14')}</TableCell>
                     <TableCell align='right'>{t('scm.supplier_quality_alert.k15')}</TableCell>
@@ -213,7 +266,9 @@ const ScmSupplierQualityAlertPage: React.FC = () => {
                     <TableCell align='right'>{t('scm.supplier_quality_alert.k17')}</TableCell>
                     <TableCell align='right'>{t('scm.supplier_quality_alert.k18')}</TableCell>
                     <TableCell align='center'>{t('scm.supplier_quality_alert.k19')}</TableCell>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.supplier_quality_alert.k30')}</TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      {t('scm.supplier_quality_alert.k30')}
+                    </TableCell>
                     <TableCell align='center'>{t('scm.supplier_quality_alert.k31')}</TableCell>
                   </TableRow>
                 </TableHead>
@@ -234,7 +289,11 @@ const ScmSupplierQualityAlertPage: React.FC = () => {
                             </Tooltip>
                           ) : null}
                           {row.evaluationNo ? (
-                            <Typography variant='caption' color='text.secondary' sx={{ ml: 1 }}>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                              sx={{ ml: 1 }}
+                            >
                               {row.evaluationNo}
                             </Typography>
                           ) : null}
@@ -269,7 +328,11 @@ const ScmSupplierQualityAlertPage: React.FC = () => {
                         <TableCell sx={{ minWidth: 220 }}>
                           {row.action || t('scm.supplier_quality_alert.k26')}
                           {row.syncBlocker ? (
-                            <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                              sx={{ display: 'block' }}
+                            >
                               {row.syncBlocker}
                             </Typography>
                           ) : null}
@@ -286,7 +349,10 @@ const ScmSupplierQualityAlertPage: React.FC = () => {
                               {t('scm.supplier_quality_alert.k27')}
                             </Button>
                           ) : (
-                            <Typography variant='caption' color='text.secondary'>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                            >
                               {row.gap == null
                                 ? t('scm.supplier_quality_alert.k28')
                                 : t('scm.supplier_quality_alert.k29')}
@@ -297,7 +363,10 @@ const ScmSupplierQualityAlertPage: React.FC = () => {
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={10} align='center'>
+                      <TableCell
+                        colSpan={10}
+                        align='center'
+                      >
                         {t('scm.supplier_quality_alert.k32')}
                       </TableCell>
                     </TableRow>

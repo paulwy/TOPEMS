@@ -141,9 +141,7 @@ describe('PurchaseOrderChangeDialog', () => {
       />
     );
 
-    await waitFor(() =>
-      expect(screen.getByText(/已有 1 张收货入库单/)).toBeInTheDocument()
-    );
+    await waitFor(() => expect(screen.getByText(/已有 1 张收货入库单/)).toBeInTheDocument());
     expect(submit()).toBeDisabled();
   });
 });

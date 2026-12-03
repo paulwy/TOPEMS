@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Box, Button } from '@mui/material';
-import { CheckCircle2, ClipboardCheck, List, RotateCcw, Send, ShoppingCart, ShieldAlert, XCircle } from 'lucide-react';
+import {
+  CheckCircle2,
+  ClipboardCheck,
+  List,
+  RotateCcw,
+  Send,
+  ShoppingCart,
+  ShieldAlert,
+  XCircle,
+} from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';

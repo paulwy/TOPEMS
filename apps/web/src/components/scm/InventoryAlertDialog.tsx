@@ -106,15 +106,13 @@ const InventoryAlertDialog: React.FC<InventoryAlertDialogProps> = ({ open, onClo
     setPage(0);
   }, [open, alertType, slowDays, overstockDays]);
 
-  
   const typeColor = (type: InventoryAlertType): 'error' | 'warning' | 'info' => {
     if (type === 'stockout') return 'error';
     if (type === 'overstock') return 'warning';
     return 'info';
   };
 
-  const typeLabel = (type: InventoryAlertType) =>
-    t(`scm.inventory_turnover_page.alert_${type}`);
+  const typeLabel = (type: InventoryAlertType) => t(`scm.inventory_turnover_page.alert_${type}`);
 
   return (
     <Dialog
@@ -154,7 +152,9 @@ const InventoryAlertDialog: React.FC<InventoryAlertDialogProps> = ({ open, onClo
           >
             <MenuItem value='all'>{t('scm.inventory_turnover.k17')}</MenuItem>
             <MenuItem value='stockout'>{t('scm.inventory_turnover_page.alert_stockout')}</MenuItem>
-            <MenuItem value='overstock'>{t('scm.inventory_turnover_page.alert_overstock')}</MenuItem>
+            <MenuItem value='overstock'>
+              {t('scm.inventory_turnover_page.alert_overstock')}
+            </MenuItem>
             <MenuItem value='slow_moving'>
               {t('scm.inventory_turnover_page.alert_slow_moving')}
             </MenuItem>
@@ -256,7 +256,9 @@ const InventoryAlertDialog: React.FC<InventoryAlertDialogProps> = ({ open, onClo
                     </TableCell>
                     <TableCell align='right'>{formatNumber(row.inventory_value)}</TableCell>
                     <TableCell align='right'>
-                      {row.coverage_days == null ? t('scm.inventory_turnover.k33') : row.coverage_days.toFixed(1)}
+                      {row.coverage_days == null
+                        ? t('scm.inventory_turnover.k33')
+                        : row.coverage_days.toFixed(1)}
                     </TableCell>
                     <TableCell align='right'>
                       {Number(row.outbound_qty ?? 0).toLocaleString()}

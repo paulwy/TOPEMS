@@ -221,7 +221,9 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
                   {rows.map(({ item, amount, qtyChanged, priceChanged }) => (
                     <TableRow
                       key={item.lineNo}
-                      sx={qtyChanged || priceChanged ? { backgroundColor: 'action.hover' } : undefined}
+                      sx={
+                        qtyChanged || priceChanged ? { backgroundColor: 'action.hover' } : undefined
+                      }
                     >
                       <TableCell>
                         <Typography
@@ -329,7 +331,9 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
         <Button
           variant='contained'
           startIcon={<Save size={16} />}
-          disabled={saving || loading || !preview?.changeable || invalid || nothingChanged || !reasonOk}
+          disabled={
+            saving || loading || !preview?.changeable || invalid || nothingChanged || !reasonOk
+          }
           onClick={() => void handleSubmit()}
         >
           提交变更

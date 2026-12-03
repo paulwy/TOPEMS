@@ -136,9 +136,7 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
 
   const shell = data?.summary.shellOrders ?? 0;
   const mismatch = data?.summary.mismatchOrders ?? 0;
-  const payableShell = (data?.items ?? []).filter(
-    (i) => i.issue === 'shell' && i.totalAmount > 0
-  );
+  const payableShell = (data?.items ?? []).filter((i) => i.issue === 'shell' && i.totalAmount > 0);
   const zeroShell = shell - payableShell.length;
 
   const draftShell = (data?.items ?? []).filter(
@@ -384,7 +382,8 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
               color='text.secondary'
               sx={{ mr: 'auto' }}
             >
-              将软删 {draftShell.length} 张「草稿 + 无明细 + 金额为 0」的订单，列表里不再出现；已删除的单据可回溯恢复
+              将软删 {draftShell.length} 张「草稿 + 无明细 + 金额为
+              0」的订单，列表里不再出现；已删除的单据可回溯恢复
             </Typography>
             <Button
               color='error'

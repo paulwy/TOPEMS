@@ -109,9 +109,6 @@ export const supplierBlacklistApi = {
     recordId: string,
     payload: { reason?: string; owner?: string }
   ): Promise<ApiResponse<BlacklistReleaseResult>> => {
-    return apiClient.scm.post(
-      `/suppliers/${supplierId}/blacklist/${recordId}/release`,
-      payload
-    );
+    return apiClient.scm.post(`/suppliers/${supplierId}/blacklist/${recordId}/release`, payload);
   },
 };

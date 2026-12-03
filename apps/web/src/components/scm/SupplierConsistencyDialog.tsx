@@ -76,11 +76,23 @@ export default function SupplierConsistencyDialog({
     : [];
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='lg' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='lg'
+      fullWidth
+    >
       <DialogTitle>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <ShieldCheck size={18} />
-          <Typography variant='h6' sx={{ fontWeight: 600 }}>
+          <Typography
+            variant='h6'
+            sx={{ fontWeight: 600 }}
+          >
             {t('scm.supplier_consistency.k0')}
           </Typography>
           <Box sx={{ flex: 1 }} />
@@ -97,7 +109,10 @@ export default function SupplierConsistencyDialog({
       </DialogTitle>
       <DialogContent dividers>
         {errorText ? (
-          <Alert severity='error' sx={{ mb: 1 }}>
+          <Alert
+            severity='error'
+            sx={{ mb: 1 }}
+          >
             {errorText}
           </Alert>
         ) : null}
@@ -108,15 +123,31 @@ export default function SupplierConsistencyDialog({
         ) : null}
         {board ? (
           <Stack spacing={1.5}>
-            <Stack direction='row' spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
-              <Paper variant='outlined' sx={{ px: 1.5, py: 1, minWidth: 120 }}>
-                <Typography variant='caption' color='text.secondary'>
+            <Stack
+              direction='row'
+              spacing={1}
+              sx={{ flexWrap: 'wrap', gap: 1 }}
+            >
+              <Paper
+                variant='outlined'
+                sx={{ px: 1.5, py: 1, minWidth: 120 }}
+              >
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {t('scm.supplier_consistency.k2')}
                 </Typography>
                 <Typography variant='h6'>{board.summary.suppliersTotal}</Typography>
               </Paper>
-              <Paper variant='outlined' sx={{ px: 1.5, py: 1, minWidth: 120 }}>
-                <Typography variant='caption' color='text.secondary'>
+              <Paper
+                variant='outlined'
+                sx={{ px: 1.5, py: 1, minWidth: 120 }}
+              >
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {t('scm.supplier_consistency.k3')}
                 </Typography>
                 <Typography
@@ -147,11 +178,18 @@ export default function SupplierConsistencyDialog({
             </Alert>
 
             {board.items.length === 0 ? (
-              <Typography variant='body2' color='text.secondary' sx={{ py: 2 }}>
+              <Typography
+                variant='body2'
+                color='text.secondary'
+                sx={{ py: 2 }}
+              >
                 {t('scm.supplier_consistency.k4')}
               </Typography>
             ) : (
-              <TableContainer component={Paper} variant='outlined'>
+              <TableContainer
+                component={Paper}
+                variant='outlined'
+              >
                 <Table size='small'>
                   <TableHead>
                     <TableRow>
@@ -163,7 +201,10 @@ export default function SupplierConsistencyDialog({
                   </TableHead>
                   <TableBody>
                     {board.items.map((it) => (
-                      <TableRow key={`${it.code}-${it.supplierId}`} hover>
+                      <TableRow
+                        key={`${it.code}-${it.supplierId}`}
+                        hover
+                      >
                         <TableCell>
                           <Chip
                             size='small'
@@ -173,9 +214,7 @@ export default function SupplierConsistencyDialog({
                             sx={{ width: 'fit-content' }}
                           />
                         </TableCell>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                          {it.supplierNo || '—'}
-                        </TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{it.supplierNo || '—'}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{it.supplierName}</TableCell>
                         <TableCell>{it.detail}</TableCell>
                       </TableRow>

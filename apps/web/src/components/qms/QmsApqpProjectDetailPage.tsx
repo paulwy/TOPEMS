@@ -164,7 +164,10 @@ export default function QmsApqpProjectDetailPage() {
     { label: i18n.t('qms.qms_apqp_project_detail_page.k8'), value: project.customer ?? '-' },
     { label: i18n.t('qms.qms_apqp_project_detail_page.k9'), value: project.leader ?? '-' },
     { label: i18n.t('qms.qms_apqp_project_detail_page.k10'), value: project.current_phase ?? '-' },
-    { label: i18n.t('qms.qms_apqp_project_detail_page.k11'), value: project.progress != null ? `${formatNumber(project.progress, 0)}%` : '-' },
+    {
+      label: i18n.t('qms.qms_apqp_project_detail_page.k11'),
+      value: project.progress != null ? `${formatNumber(project.progress, 0)}%` : '-',
+    },
     { label: i18n.t('qms.qms_apqp_project_detail_page.k12'), value: project.risklevel ?? '-' },
     {
       label: i18n.t('qms.qms_apqp_project_detail_page.k13'),

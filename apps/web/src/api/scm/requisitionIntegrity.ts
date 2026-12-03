@@ -9,11 +9,7 @@ import type { ApiResponse } from '../client';
  * 供应商报价 → 任意报价 → 最近成交价 三级回退补价。
  */
 
-export type RequisitionIssue =
-  | 'no_items'
-  | 'no_supplier'
-  | 'missing_price'
-  | 'zero_amount';
+export type RequisitionIssue = 'no_items' | 'no_supplier' | 'missing_price' | 'zero_amount';
 
 export interface RequisitionIntegrityRow {
   id: string;

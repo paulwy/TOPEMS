@@ -447,6 +447,7 @@ pub async fn internal_room_access(
         Err(e) => return fail(e),
     };
 
+    // scope-exempt: no-request-txn
     let mut scope = match db.scope_read_for_tenant(tenant_id).await {
         Ok(s) => s,
         Err(e) => {

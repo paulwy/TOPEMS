@@ -61,16 +61,16 @@ export default function SupplierQuotaPanel() {
   const applyDraft = (material?: MaterialQuota) => {
     const next: Record<string, string> = {};
     material?.suppliers.forEach((s) => {
-      next[s.id] = s.quotaPercentage === null || s.quotaPercentage === undefined
-        ? ''
-        : String(s.quotaPercentage);
+      next[s.id] =
+        s.quotaPercentage === null || s.quotaPercentage === undefined
+          ? ''
+          : String(s.quotaPercentage);
     });
     setDraft(next);
   };
 
   useEffect(() => {
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const current = useMemo(
@@ -156,10 +156,10 @@ export default function SupplierQuotaPanel() {
       </Box>
     );
   }
-  if (error && !overview) return <Alert severity="error">{error}</Alert>;
+  if (error && !overview) return <Alert severity='error'>{error}</Alert>;
   if (!overview || overview.materials.length === 0) {
     return (
-      <Alert severity="info">
+      <Alert severity='info'>
         暂无可分配配额的物料：只有同一物料存在多家供应商报价时才需要分配配额。
       </Alert>
     );
@@ -167,93 +167,129 @@ export default function SupplierQuotaPanel() {
 
   return (
     <Box>
-      <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: 'wrap' }}>
-        <SummaryCell label="参与分配物料" value={overview.summary.materialsTotal} />
-        <SummaryCell label="多家供应商" value={overview.summary.multiSupplier} />
+      <Stack
+        direction='row'
+        spacing={2}
+        sx={{ mb: 2, flexWrap: 'wrap' }}
+      >
         <SummaryCell
-          label="已分配满 100%"
+          label='参与分配物料'
+          value={overview.summary.materialsTotal}
+        />
+        <SummaryCell
+          label='多家供应商'
+          value={overview.summary.multiSupplier}
+        />
+        <SummaryCell
+          label='已分配满 100%'
           value={overview.summary.balanced}
           tone={overview.summary.balanced > 0 ? 'success.main' : 'text.primary'}
         />
         <SummaryCell
-          label="未分配"
+          label='未分配'
           value={overview.summary.unallocated}
           tone={overview.summary.unallocated > 0 ? 'warning.main' : 'text.primary'}
         />
         <SummaryCell
-          label="低于最低比例"
+          label='低于最低比例'
           value={overview.summary.belowMin}
           tone={overview.summary.belowMin > 0 ? 'error.main' : 'text.primary'}
         />
       </Stack>
 
-      <Stack direction="row" spacing={1.5} sx={{ mb: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+      <Stack
+        direction='row'
+        spacing={1.5}
+        sx={{ mb: 2, alignItems: 'center', flexWrap: 'wrap' }}
+      >
         <TextField
           select
-          size="small"
-          label="物料"
+          size='small'
+          label='物料'
           value={materialCode}
           onChange={(e) => handleSelect(e.target.value)}
           sx={{ minWidth: 280 }}
         >
           {overview.materials.map((m) => (
-            <MenuItem key={m.materialCode} value={m.materialCode}>
+            <MenuItem
+              key={m.materialCode}
+              value={m.materialCode}
+            >
               {m.materialCode} · {m.supplierCount} 家供应商
               {m.unallocated ? ' · 未分配' : ''}
             </MenuItem>
           ))}
         </TextField>
         <Chip
-          size="small"
-          variant="outlined"
+          size='small'
+          variant='outlined'
           label={`最低配额 ${minPct}%`}
           color={belowMin ? 'error' : 'default'}
         />
         <Chip
-          size="small"
-          variant="outlined"
+          size='small'
+          variant='outlined'
           label={autoBalanceOn ? '自动平衡：开启' : '自动平衡：关闭'}
           color={autoBalanceOn ? 'success' : 'default'}
         />
         <Box sx={{ flex: 1 }} />
         <Button
-          size="small"
-          variant="outlined"
+          size='small'
+          variant='outlined'
           onClick={handleAutoBalance}
           disabled={saving || !autoBalanceOn}
         >
           按单价/优先级平衡
         </Button>
-        <Button size="small" variant="contained" onClick={handleSave} disabled={saving}>
+        <Button
+          size='small'
+          variant='contained'
+          onClick={handleSave}
+          disabled={saving}
+        >
           保存配额
         </Button>
       </Stack>
 
       {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(undefined)}>
+        <Alert
+          severity='error'
+          sx={{ mb: 2 }}
+          onClose={() => setError(undefined)}
+        >
           {error}
         </Alert>
       )}
       {notice && (
-        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice(undefined)}>
+        <Alert
+          severity='success'
+          sx={{ mb: 2 }}
+          onClose={() => setNotice(undefined)}
+        >
           {notice}
         </Alert>
       )}
       {belowMin && (
-        <Alert severity="warning" sx={{ mb: 2 }}>
+        <Alert
+          severity='warning'
+          sx={{ mb: 2 }}
+        >
           存在低于最低配额比例（{minPct}%）的供应商；合计≠100% 时
           {autoBalanceOn ? '保存会按比例自动补齐。' : '请手工调整到 100% 再保存。'}
         </Alert>
       )}
 
-      <Table size="small">
+      <Table size='small'>
         <TableHead>
           <TableRow>
             <TableCell>供应商</TableCell>
             <TableCell>编码</TableCell>
-            <TableCell align="right">单价</TableCell>
-            <TableCell align="right">优先级</TableCell>
-            <TableCell align="right" sx={{ width: 140 }}>
+            <TableCell align='right'>单价</TableCell>
+            <TableCell align='right'>优先级</TableCell>
+            <TableCell
+              align='right'
+              sx={{ width: 140 }}
+            >
               配额（%）
             </TableCell>
           </TableRow>
@@ -263,14 +299,14 @@ export default function SupplierQuotaPanel() {
             <TableRow key={s.id}>
               <TableCell>{s.supplierName}</TableCell>
               <TableCell>{s.supplierCode || '-'}</TableCell>
-              <TableCell align="right">
+              <TableCell align='right'>
                 {typeof s.unitPrice === 'number' ? s.unitPrice.toFixed(2) : '-'}
               </TableCell>
-              <TableCell align="right">{s.priority}</TableCell>
-              <TableCell align="right">
+              <TableCell align='right'>{s.priority}</TableCell>
+              <TableCell align='right'>
                 <TextField
-                  size="small"
-                  type="number"
+                  size='small'
+                  type='number'
                   value={draft[s.id] ?? ''}
                   onChange={(e) => setDraft((p) => ({ ...p, [s.id]: e.target.value }))}
                   sx={{ width: 110, '& input': { textAlign: 'right' } }}
@@ -279,12 +315,15 @@ export default function SupplierQuotaPanel() {
             </TableRow>
           ))}
           <TableRow>
-            <TableCell colSpan={4} align="right">
+            <TableCell
+              colSpan={4}
+              align='right'
+            >
               合计
             </TableCell>
-            <TableCell align="right">
+            <TableCell align='right'>
               <Typography
-                component="span"
+                component='span'
                 sx={{
                   fontWeight: 600,
                   color: Math.abs(total - 100) <= 0.01 ? 'success.main' : 'error.main',
@@ -296,22 +335,18 @@ export default function SupplierQuotaPanel() {
           </TableRow>
         </TableBody>
       </Table>
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+      <Typography
+        variant='caption'
+        color='text.secondary'
+        sx={{ display: 'block', mt: 1 }}
+      >
         同一物料的多家供应商配额合计需为 100%；给 0 表示本物料不向该供应商采购。
       </Typography>
     </Box>
   );
 }
 
-function SummaryCell({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: number;
-  tone?: string;
-}) {
+function SummaryCell({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
     <Box
       sx={{

@@ -63,7 +63,8 @@ const IGNORED_PATH_PARTS = [
   '/common/DataExport.',
   '/microfrontend/runtime/cross-framework.',
   // boxShadow 用了 CSS 变量 var(--border-default)，不是硬编码
-  '/redesign/primitives/Avatar.',
+  // （2026-12-03：Avatar 已从 components/redesign/primitives 迁到 components/ui/primitives，路径同步）
+  '/ui/primitives/Avatar.',
 ];
 
 const PATTERNS = [

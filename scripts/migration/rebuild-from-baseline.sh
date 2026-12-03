@@ -91,14 +91,16 @@ echo "== 预置 schema（基线 dump 不含插件 schema，且 CREATE SCHEMA 非
 psql -h "$PGHOST" -U "$PGUSER" -d "$DB" -q -v ON_ERROR_STOP=1 -f "$ROOT/database/scripts/bootstrap_schemas.sql"
 
 echo "== 恢复 schema 快照"
-gunzip -c "$BASE_DIR/$SCHEMA_FILE" | grep -Ev '^(CREATE SCHEMA |COMMENT ON EXTENSION |SET transaction_timeout = )' | psql -h "$PGHOST" -U "$PGUSER" -d "$DB" -q -v ON_ERROR_STOP=1
+# 过滤项：schema 由 bootstrap_schemas.sql 预建；PG18 dump 的 SET transaction_timeout 与
+# psql 18 的 \restrict/\unrestrict 屏障在 psql 16 客户端上是未知命令（CI 用 pgvector:pg16）。
+gunzip -c "$BASE_DIR/$SCHEMA_FILE" | grep -Ev '^(CREATE SCHEMA |COMMENT ON EXTENSION |SET transaction_timeout = |\\restrict |\\unrestrict )' | psql -h "$PGHOST" -U "$PGUSER" -d "$DB" -q -v ON_ERROR_STOP=1
 
 echo "== 载入账本锚点"
 psql -h "$PGHOST" -U "$PGUSER" -d "$DB" -q -v ON_ERROR_STOP=1 -f "$BASE_DIR/$LEDGER_FILE"
 
 if (( WITH_DATA == 1 )); then
   echo "== 恢复参考数据基线（${DATA_FILE}）"
-  gunzip -c "$BASE_DIR/$DATA_FILE" | grep -Ev '^(COMMENT ON EXTENSION |SET transaction_timeout = )' | psql -h "$PGHOST" -U "$PGUSER" -d "$DB" -q -v ON_ERROR_STOP=1
+  gunzip -c "$BASE_DIR/$DATA_FILE" | grep -Ev '^(COMMENT ON EXTENSION |SET transaction_timeout = |\\restrict |\\unrestrict )' | psql -h "$PGHOST" -U "$PGUSER" -d "$DB" -q -v ON_ERROR_STOP=1
 fi
 
 # 表数口径：pg_dump 对扩展成员表只输出 CREATE EXTENSION（不输出 CREATE TABLE），
@@ -126,7 +128,26 @@ if (( WITH_DATA == 1 )); then
 fi
 
 echo "== 前向迁移"
-bash "$ROOT/scripts/migration/apply-forward.sh" --db "$DB" --anchor "$ANCHOR" --drill-gate-guc-auto
+# 锚点以下的「冻结迁移」（database/baseline/post-anchor-frozen.json）按设计必须早于锚点，
+# 否则无法复现空库重放顺序（E-03 闭环）；基线库已包含其效果，前向不再应用。
+# 不显式 --defer 会被 apply-forward 的插队守卫拦下（exit 2）。
+DEFER_VERSIONS="$(python3 - "$ROOT/database/baseline/post-anchor-frozen.json" "$ANCHOR" 2>/dev/null <<'PYDEFER'
+import json,sys,os,re
+p,anchor=sys.argv[1],sys.argv[2]
+if os.path.isfile(p):
+    for it in json.load(open(p)).get('frozen',[]):
+        m=re.match(r'(\d+)_',os.path.basename(it.get('file','')))
+        if m and int(m.group(1)) < int(anchor):
+            print(m.group(1))
+PYDEFER
+)"
+DEFER_ARG=()
+if [[ -n "$DEFER_VERSIONS" ]]; then
+  DEFER_CSV="$(printf '%s\n' "$DEFER_VERSIONS" | paste -sd, -)"
+  echo "   已冻结在锚点下的版本（本轮 defer）：$DEFER_CSV"
+  DEFER_ARG=(--defer "$DEFER_CSV")
+fi
+bash "$ROOT/scripts/migration/apply-forward.sh" --db "$DB" --anchor "$ANCHOR" --drill-gate-guc-auto ${DEFER_ARG[@]+"${DEFER_ARG[@]}"}
 
 echo "== 终态断言"
 LEFT="$(psql -h "$PGHOST" -U "$PGUSER" -d "$DB" -tA -c "SELECT string_agg(t,',') FROM unnest(ARRAY['mes.erp_dictionaries','public.erp_dictionaries']) t WHERE to_regclass(t) IS NOT NULL")"

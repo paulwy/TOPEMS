@@ -105,7 +105,6 @@ export default function SwitchExecuteDialog({
       setNote('');
       void load();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, supplierId, targetSupplierId]);
 
   const toggle = (id: string) => {
@@ -150,11 +149,23 @@ export default function SwitchExecuteDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <ShieldCheck size={18} />
-          <Typography variant='h6' component='span'>
+          <Typography
+            variant='h6'
+            component='span'
+          >
             {t('scm.switch_execute.k1')}
           </Typography>
         </Stack>
@@ -175,11 +186,18 @@ export default function SwitchExecuteDialog({
 
             {check && !check.ready ? (
               <Alert severity='error'>
-                <Typography variant='body2' sx={{ fontWeight: 600, mb: 0.5 }}>
+                <Typography
+                  variant='body2'
+                  sx={{ fontWeight: 600, mb: 0.5 }}
+                >
                   {t('scm.switch_execute.k25')}
                 </Typography>
                 {check.blockers.map((b) => (
-                  <Typography key={b} variant='caption' component='div'>
+                  <Typography
+                    key={b}
+                    variant='caption'
+                    component='div'
+                  >
                     · {b}
                   </Typography>
                 ))}
@@ -187,11 +205,18 @@ export default function SwitchExecuteDialog({
             ) : null}
             {check && check.ready && check.warnings.length ? (
               <Alert severity='warning'>
-                <Typography variant='body2' sx={{ fontWeight: 600, mb: 0.5 }}>
+                <Typography
+                  variant='body2'
+                  sx={{ fontWeight: 600, mb: 0.5 }}
+                >
                   {t('scm.switch_execute.k26')}
                 </Typography>
                 {check.warnings.map((w) => (
-                  <Typography key={w} variant='caption' component='div'>
+                  <Typography
+                    key={w}
+                    variant='caption'
+                    component='div'
+                  >
                     · {w}
                   </Typography>
                 ))}
@@ -211,11 +236,18 @@ export default function SwitchExecuteDialog({
                 </Alert>
 
                 <Box>
-                  <Stack direction='row' spacing={2} sx={{ alignItems: 'center', mb: 0.5 }}>
+                  <Stack
+                    direction='row'
+                    spacing={2}
+                    sx={{ alignItems: 'center', mb: 0.5 }}
+                  >
                     <Typography variant='subtitle2'>
                       {t('scm.switch_execute.k3', { count: plan.orders.length })}
                     </Typography>
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {t('scm.switch_execute.k4', { amount: formatMoney(pickedAmount) })}
                     </Typography>
                   </Stack>
@@ -239,7 +271,10 @@ export default function SwitchExecuteDialog({
                           <TableCell sx={{ whiteSpace: 'nowrap' }}>
                             {t('scm.switch_execute.k6')}
                           </TableCell>
-                          <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                          <TableCell
+                            align='right'
+                            sx={{ whiteSpace: 'nowrap' }}
+                          >
                             {t('scm.switch_execute.k7')}
                           </TableCell>
                           <TableCell sx={{ whiteSpace: 'nowrap' }}>
@@ -249,7 +284,10 @@ export default function SwitchExecuteDialog({
                       </TableHead>
                       <TableBody>
                         {plan.orders.map((o) => (
-                          <TableRow key={o.id} hover>
+                          <TableRow
+                            key={o.id}
+                            hover
+                          >
                             <TableCell padding='checkbox'>
                               <Checkbox
                                 size='small'
@@ -273,8 +311,15 @@ export default function SwitchExecuteDialog({
                         ))}
                         {plan.orders.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={5} align='center' sx={{ py: 3 }}>
-                              <Typography variant='body2' color='text.secondary'>
+                            <TableCell
+                              colSpan={5}
+                              align='center'
+                              sx={{ py: 3 }}
+                            >
+                              <Typography
+                                variant='body2'
+                                color='text.secondary'
+                              >
                                 {t('scm.switch_execute.k9')}
                               </Typography>
                             </TableCell>
@@ -308,13 +353,22 @@ export default function SwitchExecuteDialog({
                             <TableCell sx={{ whiteSpace: 'nowrap' }}>
                               {t('scm.switch_execute.k11')}
                             </TableCell>
-                            <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                            <TableCell
+                              align='right'
+                              sx={{ whiteSpace: 'nowrap' }}
+                            >
                               {t('scm.switch_execute.k12')}
                             </TableCell>
-                            <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                            <TableCell
+                              align='right'
+                              sx={{ whiteSpace: 'nowrap' }}
+                            >
                               {t('scm.switch_execute.k13')}
                             </TableCell>
-                            <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                            <TableCell
+                              align='right'
+                              sx={{ whiteSpace: 'nowrap' }}
+                            >
                               {t('scm.switch_execute.k14')}
                             </TableCell>
                           </TableRow>
@@ -322,16 +376,17 @@ export default function SwitchExecuteDialog({
                         <TableBody>
                           {plan.quotas.map((q) => (
                             <TableRow key={q.materialCode}>
-                              <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                                {q.materialCode}
-                              </TableCell>
+                              <TableCell sx={{ whiteSpace: 'nowrap' }}>{q.materialCode}</TableCell>
                               <TableCell align='right'>
                                 {pct(q.fromQuota)} → {pct(q.afterFrom)}
                               </TableCell>
                               <TableCell align='right'>
                                 {pct(q.toQuota)} → {pct(q.afterTo)}
                               </TableCell>
-                              <TableCell align='right' sx={{ color: 'success.main' }}>
+                              <TableCell
+                                align='right'
+                                sx={{ color: 'success.main' }}
+                              >
                                 +{pct(q.fromQuota)}
                               </TableCell>
                             </TableRow>
@@ -342,7 +397,10 @@ export default function SwitchExecuteDialog({
                   ) : null}
                 </Box>
 
-                <Stack direction='row' spacing={2}>
+                <Stack
+                  direction='row'
+                  spacing={2}
+                >
                   <TextField
                     label={t('scm.switch_execute.k15')}
                     value={owner}
@@ -360,7 +418,10 @@ export default function SwitchExecuteDialog({
                   />
                 </Stack>
 
-                <Typography variant='caption' color='text.secondary'>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {t('scm.switch_execute.k18')}
                 </Typography>
               </>
@@ -369,7 +430,11 @@ export default function SwitchExecuteDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Button size='small' startIcon={<RefreshCw size={14} />} onClick={() => void load()}>
+        <Button
+          size='small'
+          startIcon={<RefreshCw size={14} />}
+          onClick={() => void load()}
+        >
           {t('scm.switch_execute.k23')}
         </Button>
         <Box sx={{ flex: 1 }} />

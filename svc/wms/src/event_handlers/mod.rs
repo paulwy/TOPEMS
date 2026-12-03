@@ -150,8 +150,8 @@ impl WmsEventHandlers {
         sqlx::query(
             r#"INSERT INTO wms.inbound_orders
                 (id, order_number, warehouse_id, supplier_id,
-                 order_type, status, received_date, created_at, updated_at, tenant_id)
-            VALUES ($1, $2, $3, $4, 'purchase', 'pending', NULL, $5, $5, $6)
+                 order_type, status, order_date, received_date, created_at, updated_at, tenant_id)
+            VALUES ($1, $2, $3, $4, 'purchase', 'pending', $5, NULL, $5, $5, $6)
             ON CONFLICT (id) DO NOTHING"#,
         )
         .bind(payload.inbound_order_id)

@@ -125,7 +125,9 @@ describe('PurchaseOrderIntegrityDialog', () => {
     await waitFor(() => expect(screen.getByText('PO-20261130-002')).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: '生成占位明细' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: '确认生成占位明细' })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '确认生成占位明细' })).toBeInTheDocument()
+    );
     expect(placeholderLine).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: '确认生成占位明细' }));

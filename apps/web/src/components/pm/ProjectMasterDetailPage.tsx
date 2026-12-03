@@ -1,10 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import styles from './ProjectMasterDetailPage.module.css';
-import {
-  MasterDetailPageTemplate,
-  type MasterColumn,
-} from '../../components/templates/MasterDetailPageTemplate';
+import { MasterDetailPageTemplate, type MasterColumn } from '../templates/MasterDetailPageTemplate';
 import { projectApi } from '@/api/pm/project';
 import i18n from '@/i18n';
 import { Box, Typography, Chip, Divider } from '@mui/material';

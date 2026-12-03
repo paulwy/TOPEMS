@@ -893,7 +893,7 @@ pub async fn materialize(
                 tax_id, address, contact_person, phone, email, level, remarks,
                 tenant_id, created_by, created_at, updated_at
             ) VALUES (
-                gen_random_uuid(), $1, $1, $2, $3, $4, 'active', $5,
+                gen_random_uuid(), $1::text, $1::text, $2, $3, $4, 'active', $5,
                 $6, $7, $8, $9, $10, $11, $12,
                 $13::uuid, $14, now(), now()
             )

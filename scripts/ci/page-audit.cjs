@@ -96,6 +96,18 @@ const EXEMPT_PATTERNS = [
   /Test/i,
 ];
 
+// 已知存量欠账（CRUD 但未用标准模板）：冻结，不计入标准化率分母，也不阻断；
+// 新增的未标准化 CRUD 页仍然按阈值/严格模式拦截。
+const DEBT_BASELINE_FILE = path.join(__dirname, 'page-audit-debt.json');
+function loadDebtBaseline() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(DEBT_BASELINE_FILE, 'utf8'));
+    return new Set((raw.pages || []).map((p) => String(p.file).replace(/\\/g, '/')));
+  } catch {
+    return new Set();
+  }
+}
+
 function findTsxFiles(dir) {
   const results = [];
   if (!fs.existsSync(dir)) return results;
@@ -162,6 +174,7 @@ function main() {
   // V64.3: 审计目标改为"纯页面"（排除 components/hooks/utils 子目录、re-export 包装）
   // 这样模块统计不再被组件文件拖低，反映真实页面入口健康度
   const pageFilesAll = allFiles.filter(isPageFile);
+  const debtBaseline = loadDebtBaseline();
   const filesToCheck = diffOnly ? getGitDiffNewFiles().filter(isPageFile) : pageFilesAll;
 
   const report = {
@@ -188,7 +201,12 @@ function main() {
     const relNorm = relPath.replace(/\\/g, '/');
     const pageRel = relNorm.replace(/^apps\/web\/src\//, '');
     const isWhitelisted = SPECIAL_PAGE_WHITELIST.includes(pageRel);
-    const effectivelyStandardized = usesTemplate || isWhitelisted;
+    // 设置页：目录名 setting/settings 的页面本质是策略配置（EXEMPT_PATTERNS 里 /Settings/ 的目录版），
+    // 常用共享 Settings 组件薄包装，不强求 CrudPage。
+    const isSettingPage = /(^|\/)settings?\//.test(pageRel);
+    // 存量欠账：已在 debt 基线登记，冻结不计分母
+    const isDebt = debtBaseline.has(pageRel);
+    const effectivelyStandardized = usesTemplate || isWhitelisted || isSettingPage;
 
     if (!report.module_stats[moduleName]) {
       report.module_stats[moduleName] = { total: 0, standardized: 0, whitelisted: 0 };
@@ -196,7 +214,7 @@ function main() {
     report.module_stats[moduleName].total++;
 
     // 标准化率只考核 CRUD 型页面：详情/看板/报表等本来就该用各自专用布局。
-    if (isCrudPage(file)) {
+    if (isCrudPage(file) && !isDebt) {
       report.crud_total++;
     }
     if (effectivelyStandardized) {
@@ -215,6 +233,8 @@ function main() {
       module: moduleName,
       uses_template: usesTemplate,
       whitelisted: isWhitelisted,
+      setting_exempt: isSettingPage,
+      debt: isDebt,
       is_crud: isCrudPage(file),
     });
 
@@ -272,7 +292,10 @@ function main() {
     const thresholdArg = args.find((a) => a.startsWith('--threshold='));
     const threshold = thresholdArg ? Number(thresholdArg.split('=')[1]) : 95;
     // 只列"非白名单且未标准化"的 CRUD 页面（其余页面不参与达标考核）
-    const notStandardizedPages = report.files.filter((f) => f.is_crud && !f.uses_template && !f.whitelisted);
+    const notStandardizedPages = report.files.filter(
+      (f) => f.is_crud && !f.uses_template && !f.whitelisted && !f.setting_exempt && !f.debt,
+    );
+    const debtPages = report.files.filter((f) => f.debt);
     if (notStandardizedPages.length > 0) {
       console.log('');
       console.log(`未标准化 CRUD 页面清单（${notStandardizedPages.length} 个，不含白名单）：`);
@@ -283,6 +306,11 @@ function main() {
       console.log('');
       console.log('说明：特殊功能页（Login/Error/ForgotPassword/PerformanceTest）在白名单中豁免，');
       console.log('      re-export 包装和 components/hooks 子目录文件不参与审计。');
+    }
+    if (debtPages.length > 0) {
+      console.log('');
+      console.log(`存量欠账（冻结，不计入标准化率分母）: ${debtPages.length} 个`);
+      for (const f of debtPages) console.log(`  · ${f.module.padEnd(12)} ${f.file}`);
     }
     const whitelistedPages = report.files.filter((f) => f.whitelisted);
     if (whitelistedPages.length > 0) {

@@ -53,7 +53,6 @@ export interface CreateFollowupResult {
   created: boolean;
 }
 
-
 /** 补发闭环体检（T80）：一张补发现在卡在哪一步 */
 export interface ClosureRow {
   id: string;
@@ -153,7 +152,10 @@ export const returnFollowupApi = {
   },
 
   /** 放弃处置（供应商已用别的方式赔付） */
-  waive: async (followupId: string, remark?: string): Promise<ApiResponse<CreateFollowupResult>> => {
+  waive: async (
+    followupId: string,
+    remark?: string
+  ): Promise<ApiResponse<CreateFollowupResult>> => {
     return apiClient.scm.post(`/return-followups/${followupId}/waive`, { remark });
   },
 };

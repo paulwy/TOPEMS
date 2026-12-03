@@ -65,7 +65,7 @@ impl SupplierSnapshot {
 
 /// 单条供应商快照（软删/不存在 → None）。走显式系统只读通道，不裸借连接。
 async fn fetch_supplier(db: &PgPool, entity_id: Uuid) -> Option<SupplierSnapshot> {
-    // scope-exempt: bg-event
+    // scope-exempt: no-request-txn
     let scoped_db = topems_shared_db::scope::Db::new(db.clone(), "master_data, public, shared");
     let mut scope = scoped_db.scope_read_system().await.ok()?;
     let row = match sqlx::query(
@@ -177,15 +177,18 @@ pub async fn retry_due_events(db: &PgPool, publisher: &Option<Arc<EventPublisher
 }
 
 /// GET /api/master-data/internal/searchable-snapshot —— 全量供应商快照（upsert）。
+/// 搜索快照读取的 schema 搜索路径（与 Db::new 的 schema 列表口径一致）
+const SNAPSHOT_SCHEMAS: &str = "master_data, public, shared";
+
 /// 供 search 启动回填；返回扁平列表，每项即一条 `SearchableEntityChangedPayload`。
 pub async fn searchable_snapshot(
     state: axum::extract::State<crate::shared::AppState>,
 ) -> topems_shared_core::response::ApiResponse<Vec<SearchableEntityChangedPayload>> {
     use topems_shared_core::response::ApiResponse;
+    use topems_shared_db::scope::Db;
 
-    let scoped_db =
-        // scope-exempt: bg-event
-        topems_shared_db::scope::Db::new(state.system_pool.clone(), "master_data, public, shared");
+    // scope-exempt: no-request-txn
+    let scoped_db = Db::new(state.system_pool.clone(), SNAPSHOT_SCHEMAS);
     let mut scope = match scoped_db.scope_read_system().await {
         Ok(s) => s,
         Err(e) => {

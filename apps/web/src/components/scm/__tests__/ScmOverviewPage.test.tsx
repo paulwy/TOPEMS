@@ -55,12 +55,8 @@ vi.mock('@/components/templates', () => ({
       <span data-testid='delivery-overdue'>
         {props.stats?.find((s: any) => s.id === 'delivery-overdue')?.value}
       </span>
-      <span data-testid='chart-titles'>
-        {props.charts?.map((c: any) => c.title).join('|')}
-      </span>
-      <span data-testid='category-value'>
-        {JSON.stringify(props.charts?.[0]?.data)}
-      </span>
+      <span data-testid='chart-titles'>{props.charts?.map((c: any) => c.title).join('|')}</span>
+      <span data-testid='category-value'>{JSON.stringify(props.charts?.[0]?.data)}</span>
       <span data-testid='recent-count'>{props.recentItems?.length ?? 0}</span>
       <span data-testid='quick-count'>{props.quickActions?.length ?? 0}</span>
     </div>

@@ -76,7 +76,11 @@ const OnboardingHeader: React.FC = () => {
 
   return (
     <Box sx={{ mb: 2 }}>
-      <Stack direction='row' spacing={2} sx={{ mb: awaiting > 0 ? 1.5 : 0 }}>
+      <Stack
+        direction='row'
+        spacing={2}
+        sx={{ mb: awaiting > 0 ? 1.5 : 0 }}
+      >
         {cards.map((c) => (
           <Paper
             key={c.label}
@@ -90,7 +94,10 @@ const OnboardingHeader: React.FC = () => {
         ))}
       </Stack>
       {awaiting > 0 ? (
-        <Alert severity='warning' sx={{ borderRadius: 2 }}>
+        <Alert
+          severity='warning'
+          sx={{ borderRadius: 2 }}
+        >
           {i18n.t('scm.supplier_admission_page.e5', { v1: awaiting })}
         </Alert>
       ) : null}

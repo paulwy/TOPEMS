@@ -3,6 +3,11 @@ import { APIRequestContext, request, expect } from '@playwright/test';
 const API_BASE_URL = process.env.API_BASE_URL ?? 'http://localhost:8099';
 const DEFAULT_USERNAME = process.env.E2E_USERNAME ?? 'admin';
 const DEFAULT_PASSWORD = process.env.E2E_PASSWORD ?? 'admin123';
+// 登录响应里的 user 不带 tenant_id（见 svc 的 LoginUser DTO），曾回落到 'default'
+// 被后端「无效的租户ID格式」直接 400 打挂所有 API 用例；这里固定默认为 E2E 库的
+// 默认租户 UUID，可用 E2E_TENANT_ID 覆盖。
+const DEFAULT_TENANT_ID =
+  process.env.E2E_TENANT_ID ?? '00000000-0000-0000-0000-000000000001';
 
 interface ApiEnvelope<T> {
   success: boolean;
@@ -84,7 +89,7 @@ export async function buildApiContext(
     baseURL: API_BASE_URL,
     extraHTTPHeaders: {
       Authorization: `Bearer ${token}`,
-      'X-Tenant-Id': login.user?.tenant_id ?? 'default',
+      'X-Tenant-Id': login.user?.tenant_id ?? DEFAULT_TENANT_ID,
     },
   });
   await ctx.dispose();

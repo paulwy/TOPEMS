@@ -741,7 +741,8 @@ export const ProductionDashboardPage: React.FC = () => {
               variant='caption'
               sx={{ color: 'text.secondary' }}
             >
-              {i18n.t('mes.index.refresh_interval_label')} {REFRESH_INTERVAL_MS / 1000} {i18n.t('mes.index.refresh_unit_sec')}
+              {i18n.t('mes.index.refresh_interval_label')} {REFRESH_INTERVAL_MS / 1000}{' '}
+              {i18n.t('mes.index.refresh_unit_sec')}
               {wsConnected ? i18n.t('mes.index.k24') : i18n.t('mes.index.k25')}
             </Typography>
           </Stack>

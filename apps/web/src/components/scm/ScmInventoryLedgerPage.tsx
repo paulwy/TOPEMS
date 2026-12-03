@@ -24,16 +24,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Scale } from 'lucide-react';
 import StockReconcileDialog from '@/components/scm/StockReconcileDialog';
 import { scmApi } from '@/api/scm';
-import type {
-  InventoryMovementLine,
-  InventoryOverview,
-  InventoryStockLine,
-} from '@/api/scm';
+import type { InventoryMovementLine, InventoryOverview, InventoryStockLine } from '@/api/scm';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import i18n from '@/i18n';
 
-const num = (v: number) =>
-  v.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+const num = (v: number) => v.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
 
 const FLOW_TYPES = [
   'purchase_in',
@@ -435,7 +430,6 @@ export default function ScmInventoryLedgerPage() {
           void movementsQuery.refetch();
         }}
       />
-
     </Box>
   );
 }

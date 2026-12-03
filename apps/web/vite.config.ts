@@ -688,9 +688,15 @@ function topemsRechartsSplitPlugin(): Plugin {
 }
 
 export default defineConfig(({ mode }) => {
+  // .env* 文件只在本地存在（.env.local 未入库），CI 里靠 process.env 注入，
+  // 因此两处都要读；VITE_MONO_TARGET 允许把单体代理指向非 8099 端口。
+  const fileEnv = loadEnv(mode, process.cwd(), '');
+  const monolithOn = process.env.VITE_MONOLITH ?? fileEnv.VITE_MONOLITH;
   MONO_TARGET =
-    loadEnv(mode, process.cwd(), '').VITE_MONOLITH === '1'
-      ? 'http://localhost:8099'
+    monolithOn === '1'
+      ? (process.env.VITE_MONO_TARGET ??
+        fileEnv.VITE_MONO_TARGET ??
+        'http://localhost:8099')
       : null;
   return {
   // 2026-10-17 试验：vite 8 新版 CJS interop（default import 规则变更）疑似与

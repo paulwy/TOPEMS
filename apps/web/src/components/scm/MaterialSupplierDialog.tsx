@@ -99,7 +99,12 @@ export default function MaterialSupplierDialog({
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Users size={20} />
         {t('scm.material_supplier.k0')}
-        <Typography variant='body2' color='text.secondary' sx={{ ml: 0.5 }} noWrap>
+        <Typography
+          variant='body2'
+          color='text.secondary'
+          sx={{ ml: 0.5 }}
+          noWrap
+        >
           {board?.productName || productName || productCode}
         </Typography>
         <Box sx={{ flex: 1 }} />
@@ -111,33 +116,71 @@ export default function MaterialSupplierDialog({
         />
       </DialogTitle>
       <DialogContent dividers>
-        <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 1.5 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ display: 'block', mb: 1.5 }}
+        >
           {t('scm.material_supplier.k1')}
         </Typography>
 
-        <Stack direction='row' spacing={1} sx={{ mb: 1.5 }}>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.1, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 1.5 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.1, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.material_supplier.k2')}
             </Typography>
             <Typography variant='h6'>{board?.suppliers ?? 0}</Typography>
-            <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+              sx={{ fontSize: 11 }}
+            >
               {t('scm.material_supplier.k3', { n: board?.selectableSuppliers ?? 0 })}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.1, flex: '1.2 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.1, flex: '1.2 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.material_supplier.k24')}
             </Typography>
-            <Typography variant='h6' sx={{ fontSize: 16 }} noWrap>
+            <Typography
+              variant='h6'
+              sx={{ fontSize: 16 }}
+              noWrap
+            >
               {board && board.basePrice > 0 ? formatMoney(board.basePrice) : '-'}
             </Typography>
-            <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+              sx={{ fontSize: 11 }}
+            >
               {t('scm.material_supplier.k25')}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.1, flex: '1.4 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.1, flex: '1.4 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.material_supplier.k13')}
             </Typography>
             <Typography
@@ -149,18 +192,29 @@ export default function MaterialSupplierDialog({
             >
               {best ? best.supplierName : t('scm.material_supplier.k15')}
             </Typography>
-            <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }} noWrap>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+              sx={{ fontSize: 11 }}
+              noWrap
+            >
               {best ? `${t('scm.material_supplier.k11')} ${formatNumber(best.score, 1)}` : ' '}
             </Typography>
           </Paper>
         </Stack>
 
         {noPick ? (
-          <Alert severity='error' sx={{ mb: 1.5, py: 0.5 }}>
+          <Alert
+            severity='error'
+            sx={{ mb: 1.5, py: 0.5 }}
+          >
             {t('scm.material_supplier.k18', { n: board?.suppliers ?? 0 })}
           </Alert>
         ) : best ? (
-          <Alert severity='success' sx={{ mb: 1.5, py: 0.5 }}>
+          <Alert
+            severity='success'
+            sx={{ mb: 1.5, py: 0.5 }}
+          >
             {t('scm.material_supplier.k17', {
               name: best.supplierName,
               n: board?.suppliers ?? 0,
@@ -170,7 +224,10 @@ export default function MaterialSupplierDialog({
         ) : null}
 
         {errorText ? (
-          <Alert severity='error' sx={{ mb: 2 }}>
+          <Alert
+            severity='error'
+            sx={{ mb: 2 }}
+          >
             {errorText}
           </Alert>
         ) : null}
@@ -192,32 +249,58 @@ export default function MaterialSupplierDialog({
                 <TableRow>
                   <TableCell sx={{ width: 232 }}>{t('scm.material_supplier.k5')}</TableCell>
                   <TableCell sx={{ width: 84 }}>{t('scm.material_supplier.k6')}</TableCell>
-                  <TableCell align='right' sx={{ width: 66 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 66 }}
+                  >
                     {t('scm.material_supplier.k7')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 92 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 92 }}
+                  >
                     {t('scm.material_supplier.k8')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 168 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 168 }}
+                  >
                     {t('scm.material_supplier.k9')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 72 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 72 }}
+                  >
                     {t('scm.material_supplier.k10')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 66 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 66 }}
+                  >
                     {t('scm.material_supplier.k11')}
                   </TableCell>
                   <TableCell>{t('scm.material_supplier.k12')}</TableCell>
-                  <TableCell align='center' sx={{ width: 86 }}>
+                  <TableCell
+                    align='center'
+                    sx={{ width: 86 }}
+                  >
                     {t('scm.quick_order.k17')}
                   </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {items.map((row) => (
-                  <TableRow key={row.supplierId} hover selected={row.best}>
+                  <TableRow
+                    key={row.supplierId}
+                    hover
+                    selected={row.best}
+                  >
                     <TableCell>
-                      <Stack direction='row' spacing={0.5} sx={{ alignItems: 'center' }}>
+                      <Stack
+                        direction='row'
+                        spacing={0.5}
+                        sx={{ alignItems: 'center' }}
+                      >
                         <Typography
                           variant='body2'
                           sx={{
@@ -240,7 +323,11 @@ export default function MaterialSupplierDialog({
                         ) : null}
                       </Stack>
                       {row.lastDate ? (
-                        <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                          sx={{ fontSize: 11 }}
+                        >
                           {t('scm.material_supplier.k27', { date: row.lastDate })}
                         </Typography>
                       ) : null}
@@ -250,31 +337,54 @@ export default function MaterialSupplierDialog({
                         size='small'
                         color={statusColor(row.selectable, row.supplierStatus)}
                         variant={row.selectable ? 'filled' : 'outlined'}
-                        label={row.selectable ? t('scm.material_supplier.k28') : t('scm.material_supplier.k15')}
+                        label={
+                          row.selectable
+                            ? t('scm.material_supplier.k28')
+                            : t('scm.material_supplier.k15')
+                        }
                         sx={{ width: 'fit-content', height: 20, fontSize: 11 }}
                       />
                     </TableCell>
                     <TableCell align='right'>
-                      <Typography variant='body2' sx={{ fontSize: 12 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                      >
                         {row.orders}
                       </Typography>
                     </TableCell>
                     <TableCell align='right'>
-                      <Typography variant='body2' sx={{ fontSize: 12 }} noWrap>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                        noWrap
+                      >
                         {formatNumber(row.qty, 0)}
                       </Typography>
                     </TableCell>
                     <TableCell align='right'>
-                      <Typography variant='body2' sx={{ fontSize: 12 }} noWrap>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                        noWrap
+                      >
                         {row.avgPrice > 0 ? formatMoney(row.avgPrice) : '-'}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ fontSize: 11 }}
+                      >
                         {row.minPrice > 0 ? formatMoney(row.minPrice) : '-'} /{' '}
                         {row.lastPrice > 0 ? formatMoney(row.lastPrice) : '-'}
                       </Typography>
                     </TableCell>
                     <TableCell align='right'>
-                      <Typography variant='body2' sx={{ fontSize: 12 }} noWrap>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                        noWrap
+                      >
                         {row.leadTimeDays != null
                           ? `${row.leadTimeDays}${t('scm.material_supplier.k16')}`
                           : t('scm.material_supplier.k22')}
@@ -318,7 +428,11 @@ export default function MaterialSupplierDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, ml: 1 }}
+        >
           {t('scm.material_supplier.k23')}
         </Typography>
         <Button onClick={onClose}>{t('scm.supplier_freeze.k34')}</Button>

@@ -76,7 +76,6 @@ export default function SupplierBlockAuditDialog({
       setBoard(null);
       void load(start);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, supplierId]);
 
   const switchScope = (next: string | null) => {
@@ -84,7 +83,8 @@ export default function SupplierBlockAuditDialog({
     void load(next);
   };
 
-  const kindLabel = (v: string) => (v === 'blacklist' ? t('scm.block_audit.k13') : t('scm.block_audit.k12'));
+  const kindLabel = (v: string) =>
+    v === 'blacklist' ? t('scm.block_audit.k13') : t('scm.block_audit.k12');
   const levelLabel = (v?: string | null) => {
     if (!v) return '-';
     if (v === 'hard') return t('scm.block_audit.k17');
@@ -127,13 +127,20 @@ export default function SupplierBlockAuditDialog({
       </DialogTitle>
       <DialogContent dividers>
         {errorText ? (
-          <Alert severity='error' sx={{ mb: 2 }}>
+          <Alert
+            severity='error'
+            sx={{ mb: 2 }}
+          >
             {errorText}
           </Alert>
         ) : null}
 
         {summary?.attention ? (
-          <Alert severity='warning' icon={<AlertTriangle size={18} />} sx={{ mb: 2 }}>
+          <Alert
+            severity='warning'
+            icon={<AlertTriangle size={18} />}
+            sx={{ mb: 2 }}
+          >
             {t('scm.block_audit.k15', {
               n: summary.last30,
               amount: formatMoney(summary.amount),
@@ -141,15 +148,31 @@ export default function SupplierBlockAuditDialog({
           </Alert>
         ) : null}
 
-        <Stack direction='row' spacing={1} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 1.5, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.5, py: 1.2, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.block_audit.k1')}
             </Typography>
             <Typography variant='h6'>{summary?.total ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.5, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.5, py: 1.2, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.block_audit.k2')}
             </Typography>
             <Typography
@@ -159,17 +182,34 @@ export default function SupplierBlockAuditDialog({
               {summary?.last30 ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.5, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.5, py: 1.2, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.block_audit.k3')}
             </Typography>
             <Typography variant='h6'>{summary?.suppliers ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.5, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.5, py: 1.2, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.block_audit.k4')}
             </Typography>
-            <Typography variant='h6' noWrap sx={{ fontSize: 15 }} title={formatMoney(summary?.amount)}>
+            <Typography
+              variant='h6'
+              noWrap
+              sx={{ fontSize: 15 }}
+              title={formatMoney(summary?.amount)}
+            >
               {formatMoney(summary?.amount)}
             </Typography>
           </Paper>
@@ -195,7 +235,10 @@ export default function SupplierBlockAuditDialog({
                   <TableCell sx={{ width: 84 }}>{t('scm.block_audit.k7')}</TableCell>
                   <TableCell sx={{ width: 88 }}>{t('scm.block_audit.k8')}</TableCell>
                   <TableCell sx={{ width: 108 }}>{t('scm.block_audit.k9')}</TableCell>
-                  <TableCell align='right' sx={{ width: 104 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 104 }}
+                  >
                     {t('scm.block_audit.k10')}
                   </TableCell>
                   <TableCell>{t('scm.block_audit.k11')}</TableCell>
@@ -203,9 +246,15 @@ export default function SupplierBlockAuditDialog({
               </TableHead>
               <TableBody>
                 {items.map((row) => (
-                  <TableRow key={row.id} hover>
+                  <TableRow
+                    key={row.id}
+                    hover
+                  >
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                      <Typography variant='body2' sx={{ fontSize: 12 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                      >
                         {row.occurredAt}
                       </Typography>
                     </TableCell>
@@ -222,7 +271,11 @@ export default function SupplierBlockAuditDialog({
                       >
                         {row.supplierName ?? '-'}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ fontSize: 11 }}
+                      >
                         {row.supplierNo ?? '-'}
                       </Typography>
                     </TableCell>
@@ -232,27 +285,32 @@ export default function SupplierBlockAuditDialog({
                         variant='outlined'
                         color={row.blockKind === 'blacklist' ? 'error' : 'warning'}
                         icon={
-                          row.blockKind === 'blacklist' ? (
-                            <Ban size={12} />
-                          ) : (
-                            <Shield size={12} />
-                          )
+                          row.blockKind === 'blacklist' ? <Ban size={12} /> : <Shield size={12} />
                         }
                         label={kindLabel(row.blockKind)}
                         sx={{ width: 'fit-content' }}
                       />
                     </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {levelLabel(row.blockLevel)}
                       </Typography>
                     </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                      <Typography variant='body2' sx={{ fontSize: 12 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                      >
                         {row.requesterName ?? '-'}
                       </Typography>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.totalAmount)}
                     </TableCell>
                     <TableCell>
@@ -280,7 +338,11 @@ export default function SupplierBlockAuditDialog({
       </DialogContent>
       <DialogActions>
         {items.length >= 50 ? (
-          <Typography variant='caption' color='text.secondary' sx={{ mr: 'auto', pl: 1 }}>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+            sx={{ mr: 'auto', pl: 1 }}
+          >
             {t('scm.block_audit.k19', { n: summary?.total ?? 0 })}
           </Typography>
         ) : null}

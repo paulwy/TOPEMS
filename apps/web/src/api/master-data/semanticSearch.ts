@@ -235,10 +235,9 @@ export const semanticSearchApi = {
   async autoTag(
     data: AutoTagRequest
   ): Promise<ApiResponse<Array<{ tag_id: string; tag_name: string; confidence: number }>>> {
-    return apiClient.masterData.post<Array<{ tag_id: string; tag_name: string; confidence: number }>>(
-      '/mdm-v57/tag/auto',
-      data
-    );
+    return apiClient.masterData.post<
+      Array<{ tag_id: string; tag_name: string; confidence: number }>
+    >('/mdm-v57/tag/auto', data);
   },
 
   async getTagsForEntity(

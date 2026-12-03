@@ -83,52 +83,73 @@ export default function SupplierEvalPanel() {
       </Box>
     );
   }
-  if (!overview) return <Alert severity="error">{error || '读取评估概况失败'}</Alert>;
+  if (!overview) return <Alert severity='error'>{error || '读取评估概况失败'}</Alert>;
 
   return (
     <Box>
-      <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: 'wrap' }}>
-        <Cell label="评估周期" value={`${overview.evaluationPeriodDays} 天`} />
+      <Stack
+        direction='row'
+        spacing={2}
+        sx={{ mb: 2, flexWrap: 'wrap' }}
+      >
         <Cell
-          label="待评估"
+          label='评估周期'
+          value={`${overview.evaluationPeriodDays} 天`}
+        />
+        <Cell
+          label='待评估'
           value={overview.dueTotal}
           tone={overview.dueTotal > 0 ? 'warning.main' : 'success.main'}
         />
-        <Cell label="已评估" value={overview.evaluatedTotal} />
         <Cell
-          label="从未评估"
+          label='已评估'
+          value={overview.evaluatedTotal}
+        />
+        <Cell
+          label='从未评估'
           value={overview.neverEvaluated}
           tone={overview.neverEvaluated > 0 ? 'warning.main' : 'text.primary'}
         />
         <Cell
-          label="平均分"
-          value={overview.avgScore === null || overview.avgScore === undefined ? '-' : overview.avgScore.toFixed(1)}
+          label='平均分'
+          value={
+            overview.avgScore === null || overview.avgScore === undefined
+              ? '-'
+              : overview.avgScore.toFixed(1)
+          }
         />
       </Stack>
 
-      <Stack direction="row" spacing={1.5} sx={{ mb: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+      <Stack
+        direction='row'
+        spacing={1.5}
+        sx={{ mb: 2, alignItems: 'center', flexWrap: 'wrap' }}
+      >
         <Chip
-          size="small"
-          variant="outlined"
+          size='small'
+          variant='outlined'
           label={overview.autoEvaluate ? '自动评估：开启' : '自动评估：关闭'}
           color={overview.autoEvaluate ? 'success' : 'default'}
         />
-        <Typography variant="body2" color="text.secondary">
+        <Typography
+          variant='body2'
+          color='text.secondary'
+        >
           A {overview.tierA} · B {overview.tierB} · C {overview.tierC} · D {overview.tierD} · 未评级{' '}
           {overview.tierUnrated}
         </Typography>
         <Box sx={{ flex: 1 }} />
         <Button
-          size="small"
-          variant="outlined"
+          size='small'
+          variant='outlined'
           onClick={() => run(true)}
           disabled={running}
         >
           强制执行
         </Button>
         <Button
-          size="small"
-          variant="contained"
+          size='small'
+          variant='contained'
           onClick={() => run(false)}
           disabled={running || !overview.autoEvaluate}
         >
@@ -137,34 +158,44 @@ export default function SupplierEvalPanel() {
       </Stack>
 
       {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(undefined)}>
+        <Alert
+          severity='error'
+          sx={{ mb: 2 }}
+          onClose={() => setError(undefined)}
+        >
           {error}
         </Alert>
       )}
 
       {!overview.autoEvaluate && (
-        <Alert severity="info" sx={{ mb: 2 }}>
+        <Alert
+          severity='info'
+          sx={{ mb: 2 }}
+        >
           自动评估已在「供应商分层」里关闭；要按周期评估请先打开开关，或使用「强制执行」跑一轮。
         </Alert>
       )}
 
       {result && (
         <>
-          <Alert severity={result.evaluated > 0 ? 'success' : 'info'} sx={{ mb: 2 }}>
+          <Alert
+            severity={result.evaluated > 0 ? 'success' : 'info'}
+            sx={{ mb: 2 }}
+          >
             本轮评估 {result.evaluated} 家，跳过 {result.skipped} 家
             {result.avgScore === null || result.avgScore === undefined
               ? ''
               : `，平均分 ${result.avgScore.toFixed(1)}`}
           </Alert>
-          <Table size="small">
+          <Table size='small'>
             <TableHead>
               <TableRow>
                 <TableCell>供应商</TableCell>
-                <TableCell align="right">总分</TableCell>
-                <TableCell align="right">质量</TableCell>
-                <TableCell align="right">交付</TableCell>
-                <TableCell align="right">价格</TableCell>
-                <TableCell align="right">服务</TableCell>
+                <TableCell align='right'>总分</TableCell>
+                <TableCell align='right'>质量</TableCell>
+                <TableCell align='right'>交付</TableCell>
+                <TableCell align='right'>价格</TableCell>
+                <TableCell align='right'>服务</TableCell>
                 <TableCell>档位</TableCell>
                 <TableCell>评分依据</TableCell>
               </TableRow>
@@ -173,21 +204,24 @@ export default function SupplierEvalPanel() {
               {result.rows.slice(0, 20).map((r) => (
                 <TableRow key={r.supplierId}>
                   <TableCell>{r.supplierName}</TableCell>
-                  <TableCell align="right">{r.scores.total.toFixed(1)}</TableCell>
-                  <TableCell align="right">{r.scores.quality.toFixed(1)}</TableCell>
-                  <TableCell align="right">{r.scores.delivery.toFixed(1)}</TableCell>
-                  <TableCell align="right">{r.scores.price.toFixed(1)}</TableCell>
-                  <TableCell align="right">{r.scores.service.toFixed(1)}</TableCell>
+                  <TableCell align='right'>{r.scores.total.toFixed(1)}</TableCell>
+                  <TableCell align='right'>{r.scores.quality.toFixed(1)}</TableCell>
+                  <TableCell align='right'>{r.scores.delivery.toFixed(1)}</TableCell>
+                  <TableCell align='right'>{r.scores.price.toFixed(1)}</TableCell>
+                  <TableCell align='right'>{r.scores.service.toFixed(1)}</TableCell>
                   <TableCell>
                     <Chip
-                      size="small"
-                      variant="outlined"
+                      size='small'
+                      variant='outlined'
                       label={r.tier}
                       color={TIER_COLOR[r.tier] ?? 'default'}
                     />
                   </TableCell>
                   <TableCell>
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {r.skippedReason || r.basis}
                     </Typography>
                   </TableCell>
@@ -195,9 +229,13 @@ export default function SupplierEvalPanel() {
               ))}
             </TableBody>
           </Table>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-            评分口径：质量 40%（来料检验合格率）· 交付 30%（准时到货率）· 价格 20%（对比同物料均价）·
-            服务 10%（近周期订单数）；无样本的维度按中性分 70 计。
+          <Typography
+            variant='caption'
+            color='text.secondary'
+            sx={{ display: 'block', mt: 1 }}
+          >
+            评分口径：质量 40%（来料检验合格率）· 交付 30%（准时到货率）· 价格
+            20%（对比同物料均价）· 服务 10%（近周期订单数）；无样本的维度按中性分 70 计。
           </Typography>
         </>
       )}

@@ -124,9 +124,7 @@ const MrpPlanSuggestionsDialog: React.FC<MrpPlanSuggestionsDialogProps> = ({
       </DialogTitle>
       <DialogContent>
         {loading && (
-          <Box
-            sx={{ display: 'flex', justifyContent: 'center', py: 4 }}
-          >
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
             <CircularProgress size={24} />
           </Box>
         )}

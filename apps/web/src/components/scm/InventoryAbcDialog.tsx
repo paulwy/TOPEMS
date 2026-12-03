@@ -65,7 +65,6 @@ const InventoryAbcDialog: React.FC<InventoryAbcDialogProps> = ({ open, onClose, 
     if (open) void load();
   }, [open, load]);
 
-  
   return (
     <Dialog
       open={open}
@@ -141,12 +140,8 @@ const InventoryAbcDialog: React.FC<InventoryAbcDialogProps> = ({ open, onClose, 
                       </Typography>
                     </Box>
                   </TableCell>
-                  <TableCell align='right'>
-                    {formatNumber(row.avg_turnover_rate, 2)}
-                  </TableCell>
-                  <TableCell align='right'>
-                    {formatNumber(row.avg_turnover_days, 1)}
-                  </TableCell>
+                  <TableCell align='right'>{formatNumber(row.avg_turnover_rate, 2)}</TableCell>
+                  <TableCell align='right'>{formatNumber(row.avg_turnover_days, 1)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

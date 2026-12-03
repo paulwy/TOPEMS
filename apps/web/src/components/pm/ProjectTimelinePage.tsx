@@ -1,10 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import styles from './ProjectTimelinePage.module.css';
-import {
-  TimelinePageTemplate,
-  type TimelineGroup,
-} from '../../components/templates/TimelinePageTemplate';
+import { TimelinePageTemplate, type TimelineGroup } from '../templates/TimelinePageTemplate';
 import { milestoneApi } from '@/api/pm/project';
 import i18n from '@/i18n';
 import { PageContainer } from '@/components/common';

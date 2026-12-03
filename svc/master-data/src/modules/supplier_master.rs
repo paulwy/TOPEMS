@@ -101,7 +101,10 @@ const SUPPLIER_COLUMNS: &str = r#"id::text, supplier_no, name, legal_name,
        category, category_code,  -- category 自由文本已废弃：仅作展示兜底（前端 fallback 到历史值），读取/过滤一律走 category_code
        status,
        tax_id, address, contact_person, phone, email, website,
-       credit_rating, risk_level, bank_name, bank_account, remarks,
+       -- risk_level 库里可空（历史导入行没有该列值），实体层是非 Option<String>；
+       -- 直接读会 `decoding column "risk_level": unexpected null`，一条空值行打挂整页列表，
+       -- 故读路径统一兜到 'low'（与创建路径的默认值一致）。
+       credit_rating, COALESCE(risk_level, 'low') AS risk_level, bank_name, bank_account, remarks,
        name_en, lead_time_days, source_system, source_id::text,
        created_at, updated_at"#;
 

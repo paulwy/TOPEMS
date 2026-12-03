@@ -77,9 +77,7 @@ export default function ReturnStockClosureDialog({
         const res = await returnStockClosureApi.board(risk ? 'risk' : 'all');
         setBoard(res.data ?? null);
         setPicked((prev) =>
-          prev.filter((id) =>
-            (res.data?.rows ?? []).some((r) => r.returnId === id && r.canPost)
-          )
+          prev.filter((id) => (res.data?.rows ?? []).some((r) => r.returnId === id && r.canPost))
         );
       } catch (err) {
         addNotification({
@@ -99,7 +97,6 @@ export default function ReturnStockClosureDialog({
       setPicked([]);
       void load(onlyRisk);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const runPost = async (dryRun = false, ids?: string[]) => {
@@ -137,9 +134,7 @@ export default function ReturnStockClosureDialog({
   const toggle = (row: ClosureRow) => {
     if (!row.canPost) return;
     setPicked((prev) =>
-      prev.includes(row.returnId)
-        ? prev.filter((v) => v !== row.returnId)
-        : [...prev, row.returnId]
+      prev.includes(row.returnId) ? prev.filter((v) => v !== row.returnId) : [...prev, row.returnId]
     );
   };
 
@@ -151,61 +146,119 @@ export default function ReturnStockClosureDialog({
       sx={{ '& .MuiDialog-paper': { width: 'min(1500px, 98vw)', maxWidth: 'none' } }}
     >
       <DialogTitle sx={{ pb: 1 }}>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <Undo2 size={20} />
           <Box sx={{ flex: 1 }}>
             <Typography variant='h6'>{t('scm.return_closure.k0')}</Typography>
-            <Typography variant='caption' color='text.secondary'>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.return_closure.k1')}
             </Typography>
           </Box>
         </Stack>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={1.5} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1.5}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.return_closure.k2')}
             </Typography>
-            <Typography variant='h6' color='success.main'>
+            <Typography
+              variant='h6'
+              color='success.main'
+            >
               {board?.matched ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.return_closure.k3')}
             </Typography>
-            <Typography variant='h6' color='warning.main'>
+            <Typography
+              variant='h6'
+              color='warning.main'
+            >
               {board?.missing ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.return_closure.k4')}
             </Typography>
-            <Typography variant='h6' color='error.main'>
+            <Typography
+              variant='h6'
+              color='error.main'
+            >
               {board?.over ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.return_closure.k5')}
             </Typography>
-            <Typography variant='h6' color='warning.main'>
+            <Typography
+              variant='h6'
+              color='warning.main'
+            >
               {board?.unsettled ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1.4 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1.4 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.return_closure.k6')}
             </Typography>
             <Typography variant='h6'>
-              {num(board?.totalQuantity)} · {t('scm.return_closure.k7', { count: board?.total ?? 0 })}
+              {num(board?.totalQuantity)} ·{' '}
+              {t('scm.return_closure.k7', { count: board?.total ?? 0 })}
             </Typography>
           </Paper>
         </Stack>
 
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center', mb: 1.5 }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center', mb: 1.5 }}
+        >
           <Button
             size='small'
             startIcon={<Filter size={16} />}
@@ -219,7 +272,10 @@ export default function ReturnStockClosureDialog({
             {onlyRisk ? t('scm.return_closure.k9') : t('scm.return_closure.k8')}
           </Button>
           <Box sx={{ flex: 1 }} />
-          <Typography variant='caption' color='text.secondary'>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.return_closure.k10', { count: picked.length })}
           </Typography>
           <Button
@@ -252,7 +308,10 @@ export default function ReturnStockClosureDialog({
         </Stack>
 
         {board ? (
-          <Alert severity='info' sx={{ mb: 1.5 }}>
+          <Alert
+            severity='info'
+            sx={{ mb: 1.5 }}
+          >
             {board.hint}
           </Alert>
         ) : null}
@@ -263,14 +322,26 @@ export default function ReturnStockClosureDialog({
             icon={<CheckCircle size={18} />}
             sx={{ mb: 1.5 }}
           >
-            <Typography variant='body2' sx={{ fontWeight: 600 }}>
+            <Typography
+              variant='body2'
+              sx={{ fontWeight: 600 }}
+            >
               {summary.hint}
             </Typography>
-            <Stack spacing={0.3} sx={{ mt: 0.5 }}>
+            <Stack
+              spacing={0.3}
+              sx={{ mt: 0.5 }}
+            >
               {summary.results.slice(0, 8).map((r) => (
-                <Typography key={r.returnId} variant='caption' color='text.secondary'>
+                <Typography
+                  key={r.returnId}
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {r.returnNumber} ·{' '}
-                  {r.ok ? `${r.reason} · ${r.movementNo ?? ''}` : `${t('scm.return_closure.k15')}：${r.reason}`}
+                  {r.ok
+                    ? `${r.reason} · ${r.movementNo ?? ''}`
+                    : `${t('scm.return_closure.k15')}：${r.reason}`}
                 </Typography>
               ))}
             </Stack>
@@ -285,7 +356,10 @@ export default function ReturnStockClosureDialog({
           <Alert severity='success'>{t('scm.return_closure.k16')}</Alert>
         ) : (
           <TableContainer sx={{ overflowX: 'auto' }}>
-            <Table size='small' sx={{ minWidth: 1360 }}>
+            <Table
+              size='small'
+              sx={{ minWidth: 1360 }}
+            >
               <TableHead>
                 <TableRow>
                   <TableCell padding='checkbox'>
@@ -293,9 +367,7 @@ export default function ReturnStockClosureDialog({
                       size='small'
                       checked={allPicked}
                       indeterminate={picked.length > 0 && !allPicked}
-                      onChange={() =>
-                        setPicked(allPicked ? [] : pickable.map((r) => r.returnId))
-                      }
+                      onChange={() => setPicked(allPicked ? [] : pickable.map((r) => r.returnId))}
                     />
                   </TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap', width: 210 }}>
@@ -307,27 +379,43 @@ export default function ReturnStockClosureDialog({
                   <TableCell sx={{ whiteSpace: 'nowrap', width: 140 }}>
                     {t('scm.return_closure.k19')}
                   </TableCell>
-                  <TableCell align='right' sx={{ whiteSpace: 'nowrap', width: 100 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ whiteSpace: 'nowrap', width: 100 }}
+                  >
                     {t('scm.return_closure.k20')}
                   </TableCell>
-                  <TableCell align='right' sx={{ whiteSpace: 'nowrap', width: 100 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ whiteSpace: 'nowrap', width: 100 }}
+                  >
                     {t('scm.return_closure.k21')}
                   </TableCell>
-                  <TableCell align='right' sx={{ whiteSpace: 'nowrap', width: 100 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ whiteSpace: 'nowrap', width: 100 }}
+                  >
                     {t('scm.return_closure.k22')}
                   </TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap', width: 170 }}>
                     {t('scm.return_closure.k23')}
                   </TableCell>
                   <TableCell>{t('scm.return_closure.k24')}</TableCell>
-                  <TableCell align='center' sx={{ whiteSpace: 'nowrap', width: 90 }}>
+                  <TableCell
+                    align='center'
+                    sx={{ whiteSpace: 'nowrap', width: 90 }}
+                  >
                     {t('scm.return_closure.k25')}
                   </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {rows.map((r) => (
-                  <TableRow key={r.returnId} hover selected={picked.includes(r.returnId)}>
+                  <TableRow
+                    key={r.returnId}
+                    hover
+                    selected={picked.includes(r.returnId)}
+                  >
                     <TableCell padding='checkbox'>
                       <Checkbox
                         size='small'
@@ -337,16 +425,25 @@ export default function ReturnStockClosureDialog({
                       />
                     </TableCell>
                     <TableCell>
-                      <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontWeight: 600 }}
+                      >
                         {r.returnNumber}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {r.status} · {r.poNo ?? '-'}
                       </Typography>
                     </TableCell>
                     <TableCell>
                       <Typography variant='body2'>{r.materialName ?? '-'}</Typography>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {r.supplierName ?? '-'}
                         {r.warehouseName ? ` · ${r.warehouseName}` : ''}
                       </Typography>
@@ -354,7 +451,10 @@ export default function ReturnStockClosureDialog({
                     <TableCell>
                       {r.shippedAt ?? '-'}
                       {r.daysSince !== null && r.daysSince !== undefined ? (
-                        <Typography variant='caption' color='text.secondary'>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                        >
                           {t('scm.return_closure.k26', { days: r.daysSince })}
                         </Typography>
                       ) : null}
@@ -373,24 +473,38 @@ export default function ReturnStockClosureDialog({
                     </TableCell>
                     <TableCell>
                       {r.movementNo ?? '-'}
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {t('scm.return_closure.k27', { count: r.movementCount })}
                       </Typography>
                     </TableCell>
                     <TableCell>
                       <Stack spacing={0.3}>
                         {r.blockers.map((b) => (
-                          <Typography key={b} variant='caption' color='error.main'>
+                          <Typography
+                            key={b}
+                            variant='caption'
+                            color='error.main'
+                          >
                             · {b}
                           </Typography>
                         ))}
                         {r.warnings.map((w) => (
-                          <Typography key={w} variant='caption' color='warning.main'>
+                          <Typography
+                            key={w}
+                            variant='caption'
+                            color='warning.main'
+                          >
                             · {w}
                           </Typography>
                         ))}
                         {r.blockers.length === 0 && r.warnings.length === 0 ? (
-                          <Typography variant='caption' color='success.main'>
+                          <Typography
+                            variant='caption'
+                            color='success.main'
+                          >
                             {r.hint}
                           </Typography>
                         ) : null}

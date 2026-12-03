@@ -9,8 +9,18 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Box, Button, Chip, CircularProgress, Divider, Paper, Stack, Typography } from '@mui/material';
-import { useTheme } from '@mui/material';
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Divider,
+  Paper,
+  Stack,
+  Typography,
+  useTheme,
+} from '@mui/material';
 import { AlertTriangle, CheckCircle2, RefreshCw, ShieldAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { purchaseAnomaliesApi } from '@/api/scm/purchaseAnomalies';
@@ -25,13 +35,7 @@ function severityColor(severity: AnomalySeverity): SeverityColor {
   return 'success';
 }
 
-function SectionCard({
-  section,
-  onOpen,
-}: {
-  section: AnomalySection;
-  onOpen: () => void;
-}) {
+function SectionCard({ section, onOpen }: { section: AnomalySection; onOpen: () => void }) {
   const theme = useTheme();
   const { t } = useTranslation('scm');
   const accent =
@@ -46,22 +50,52 @@ function SectionCard({
   return (
     <Paper
       variant='outlined'
-      sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.25, borderTop: 3, borderTopColor: accent }}
+      sx={{
+        p: 2,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1.25,
+        borderTop: 3,
+        borderTopColor: accent,
+      }}
     >
-      <Stack direction='row' spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-        <Stack direction='row' spacing={0.75} sx={{ alignItems: 'center' }}>
+      <Stack
+        direction='row'
+        spacing={1}
+        sx={{ alignItems: 'center', justifyContent: 'space-between' }}
+      >
+        <Stack
+          direction='row'
+          spacing={0.75}
+          sx={{ alignItems: 'center' }}
+        >
           {section.issues > 0 ? (
-            <AlertTriangle size={16} color={accent} />
+            <AlertTriangle
+              size={16}
+              color={accent}
+            />
           ) : (
-            <CheckCircle2 size={16} color={accent} />
+            <CheckCircle2
+              size={16}
+              color={accent}
+            />
           )}
-          <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>
+          <Typography
+            variant='subtitle1'
+            sx={{ fontWeight: 600 }}
+          >
             {section.title}
           </Typography>
         </Stack>
         <Chip
           size='small'
-          color={section.issues > 0 ? severityColor(section.severity) : section.pending > 0 ? 'info' : 'success'}
+          color={
+            section.issues > 0
+              ? severityColor(section.severity)
+              : section.pending > 0
+                ? 'info'
+                : 'success'
+          }
           variant={section.issues > 0 || section.pending > 0 ? 'filled' : 'outlined'}
           label={
             section.issues > 0
@@ -73,19 +107,33 @@ function SectionCard({
         />
       </Stack>
 
-      <Typography variant='body2' color='text.secondary'>
+      <Typography
+        variant='body2'
+        color='text.secondary'
+      >
         {section.hint}
       </Typography>
 
-      <Stack direction='row' spacing={2}>
+      <Stack
+        direction='row'
+        spacing={2}
+      >
         <Box>
-          <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+            sx={{ display: 'block' }}
+          >
             {t('scm.purchase_anomalies.amount')}
           </Typography>
           <Typography variant='body2'>{formatMoney(section.amount || 0)}</Typography>
         </Box>
         <Box>
-          <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+            sx={{ display: 'block' }}
+          >
             {t('scm.purchase_anomalies.oldest')}
           </Typography>
           <Typography variant='body2'>
@@ -95,7 +143,11 @@ function SectionCard({
           </Typography>
         </Box>
         <Box>
-          <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+            sx={{ display: 'block' }}
+          >
             {t('scm.purchase_anomalies.total')}
           </Typography>
           <Typography variant='body2'>{formatNumber(section.total)}</Typography>
@@ -104,9 +156,15 @@ function SectionCard({
 
       <Divider />
 
-      <Stack spacing={0.75} sx={{ minHeight: 64 }}>
+      <Stack
+        spacing={0.75}
+        sx={{ minHeight: 64 }}
+      >
         {section.items.length === 0 ? (
-          <Typography variant='body2' color='text.secondary'>
+          <Typography
+            variant='body2'
+            color='text.secondary'
+          >
             {t('scm.purchase_anomalies.none')}
           </Typography>
         ) : (
@@ -122,22 +180,44 @@ function SectionCard({
                 '&:hover': { backgroundColor: theme.palette.action.hover },
               }}
             >
-              <Stack direction='row' spacing={1} sx={{ justifyContent: 'space-between' }}>
-                <Typography variant='body2' sx={{ fontWeight: 600, wordBreak: 'break-all' }}>
+              <Stack
+                direction='row'
+                spacing={1}
+                sx={{ justifyContent: 'space-between' }}
+              >
+                <Typography
+                  variant='body2'
+                  sx={{ fontWeight: 600, wordBreak: 'break-all' }}
+                >
                   {item.docNo}
                 </Typography>
                 {item.amount > 0 ? (
-                  <Typography variant='body2' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>
+                  <Typography
+                    variant='body2'
+                    color='text.secondary'
+                    sx={{ whiteSpace: 'nowrap' }}
+                  >
                     {formatMoney(item.amount)}
                   </Typography>
                 ) : null}
               </Stack>
-              <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
-                {[item.party, item.days != null ? t('scm.purchase_anomalies.days', { count: item.days }) : null]
+              <Typography
+                variant='caption'
+                color='text.secondary'
+                sx={{ display: 'block' }}
+              >
+                {[
+                  item.party,
+                  item.days != null ? t('scm.purchase_anomalies.days', { count: item.days }) : null,
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </Typography>
-              <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.25 }}>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+                sx={{ display: 'block', mt: 0.25 }}
+              >
                 {item.detail}
               </Typography>
             </Box>
@@ -145,7 +225,12 @@ function SectionCard({
         )}
       </Stack>
 
-      <Button size='small' endIcon={<ShieldAlert size={14} />} onClick={onOpen} sx={{ alignSelf: 'flex-start' }}>
+      <Button
+        size='small'
+        endIcon={<ShieldAlert size={14} />}
+        onClick={onOpen}
+        sx={{ alignSelf: 'flex-start' }}
+      >
         {t('scm.purchase_anomalies.open')}
       </Button>
     </Paper>
@@ -169,15 +254,33 @@ export default function ScmPurchaseAnomaliesPage() {
 
   return (
     <Box sx={{ p: { xs: 2, md: 3 }, display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' } }}>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={1}
+        sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' } }}
+      >
         <Box>
-          <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
-            <ShieldAlert size={20} color={theme.palette.primary.main} />
-            <Typography variant='h5' sx={{ fontWeight: 600 }}>
+          <Stack
+            direction='row'
+            spacing={1}
+            sx={{ alignItems: 'center' }}
+          >
+            <ShieldAlert
+              size={20}
+              color={theme.palette.primary.main}
+            />
+            <Typography
+              variant='h5'
+              sx={{ fontWeight: 600 }}
+            >
               {t('scm.purchase_anomalies.title')}
             </Typography>
           </Stack>
-          <Typography variant='body2' color='text.secondary' sx={{ mt: 0.5 }}>
+          <Typography
+            variant='body2'
+            color='text.secondary'
+            sx={{ mt: 0.5 }}
+          >
             {t('scm.purchase_anomalies.subtitle')}
           </Typography>
         </Box>
@@ -200,24 +303,45 @@ export default function ScmPurchaseAnomaliesPage() {
         <Alert severity='error'>{t('scm.purchase_anomalies.error')}</Alert>
       ) : (
         <>
-          <Paper variant='outlined' sx={{ p: 2 }}>
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={{ xs: 1, md: 4 }}>
+          <Paper
+            variant='outlined'
+            sx={{ p: 2 }}
+          >
+            <Stack
+              direction={{ xs: 'column', md: 'row' }}
+              spacing={{ xs: 1, md: 4 }}
+            >
               <Box>
-                <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                  sx={{ display: 'block' }}
+                >
                   {t('scm.purchase_anomalies.total_issues')}
                 </Typography>
-                <Typography variant='h6' color={data.totalIssues > 0 ? 'error.main' : 'success.main'}>
+                <Typography
+                  variant='h6'
+                  color={data.totalIssues > 0 ? 'error.main' : 'success.main'}
+                >
                   {formatNumber(data.totalIssues)}
                 </Typography>
               </Box>
               <Box>
-                <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                  sx={{ display: 'block' }}
+                >
                   {t('scm.purchase_anomalies.total_amount')}
                 </Typography>
                 <Typography variant='h6'>{formatMoney(data.totalAmount || 0)}</Typography>
               </Box>
               <Box sx={{ flex: 1 }}>
-                <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                  sx={{ display: 'block' }}
+                >
                   {t('scm.purchase_anomalies.conclusion')}
                 </Typography>
                 <Typography variant='body2'>{data.hint}</Typography>

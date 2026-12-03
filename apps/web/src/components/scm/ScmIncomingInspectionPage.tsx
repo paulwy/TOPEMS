@@ -84,7 +84,9 @@ const ScmIncomingInspectionPage: React.FC = () => {
 
   const [dispositionTarget, setDispositionTarget] = useState<IncomingInspection | null>(null);
   const [dispositionPreview, setDispositionPreview] = useState<DispositionPreview | null>(null);
-  const [dispositionAction, setDispositionAction] = useState<'return' | 'scrap' | 'accept' | ''>('');
+  const [dispositionAction, setDispositionAction] = useState<'return' | 'scrap' | 'accept' | ''>(
+    ''
+  );
   const [dispositionReason, setDispositionReason] = useState('');
   const [dispositionSaving, setDispositionSaving] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -283,8 +285,8 @@ const ScmIncomingInspectionPage: React.FC = () => {
               sx={{ mb: 2, cursor: 'pointer', alignItems: 'center' }}
             >
               检验单一致性体检：{consistency.summary.issueInspections} 张数量与状态对不上（
-              {consistency.summary.highSeverity} 条影响库存、{consistency.summary.fixable} 条可自动修复）。
-              已入库的单据改数量会被拦下，点击查看并修复。
+              {consistency.summary.highSeverity} 条影响库存、{consistency.summary.fixable}{' '}
+              条可自动修复）。 已入库的单据改数量会被拦下，点击查看并修复。
             </Alert>
           ) : null
         }
@@ -311,8 +313,14 @@ const ScmIncomingInspectionPage: React.FC = () => {
       >
         <DialogTitle>{t('scm.scm_incoming_inspection_page.k34')}</DialogTitle>
         <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography variant='body2' color='text.secondary'>
+          <Stack
+            spacing={2}
+            sx={{ pt: 1 }}
+          >
+            <Typography
+              variant='body2'
+              color='text.secondary'
+            >
               {dispositionTarget?.inspection_number}
               {dispositionPreview
                 ? ` · ${t('scm.scm_incoming_inspection_page.k35', {
@@ -322,13 +330,18 @@ const ScmIncomingInspectionPage: React.FC = () => {
             </Typography>
             {previewLoading && <Typography variant='body2'>…</Typography>}
             {previewError && (
-              <Typography variant='body2' color='error'>
+              <Typography
+                variant='body2'
+                color='error'
+              >
                 {previewError}
               </Typography>
             )}
             <RadioGroup
               value={dispositionAction}
-              onChange={(e) => setDispositionAction(e.target.value as 'return' | 'scrap' | 'accept')}
+              onChange={(e) =>
+                setDispositionAction(e.target.value as 'return' | 'scrap' | 'accept')
+              }
             >
               <FormControlLabel
                 value='return'
@@ -362,7 +375,9 @@ const ScmIncomingInspectionPage: React.FC = () => {
           </Button>
           <Button
             variant='contained'
-            disabled={!dispositionAction || dispositionSaving || Boolean(dispositionPreview?.blockReason)}
+            disabled={
+              !dispositionAction || dispositionSaving || Boolean(dispositionPreview?.blockReason)
+            }
             onClick={() => void submitDisposition()}
           >
             {t('scm.scm_incoming_inspection_page.k41')}

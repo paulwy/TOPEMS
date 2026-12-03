@@ -97,11 +97,23 @@ export default function MrpSuggestionOrderDialog({
   const allPicked = readyItems.length > 0 && picked.length === readyItems.length;
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='lg' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='lg'
+      fullWidth
+    >
       <DialogTitle>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <ShoppingCart size={18} />
-          <Typography variant='h6' sx={{ fontWeight: 600 }}>
+          <Typography
+            variant='h6'
+            sx={{ fontWeight: 600 }}
+          >
             {t('scm.mrp_suggestion_order.k0')}
           </Typography>
           <Box sx={{ flex: 1 }} />
@@ -118,7 +130,10 @@ export default function MrpSuggestionOrderDialog({
       </DialogTitle>
       <DialogContent dividers>
         {errorText ? (
-          <Alert severity='error' sx={{ mb: 1 }}>
+          <Alert
+            severity='error'
+            sx={{ mb: 1 }}
+          >
             {errorText}
           </Alert>
         ) : null}
@@ -130,23 +145,48 @@ export default function MrpSuggestionOrderDialog({
 
         {board ? (
           <Stack spacing={1.5}>
-            <Stack direction='row' spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
-              <Paper variant='outlined' sx={{ px: 1.5, py: 1, minWidth: 110 }}>
-                <Typography variant='caption' color='text.secondary'>
+            <Stack
+              direction='row'
+              spacing={1}
+              sx={{ flexWrap: 'wrap', gap: 1 }}
+            >
+              <Paper
+                variant='outlined'
+                sx={{ px: 1.5, py: 1, minWidth: 110 }}
+              >
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {t('scm.mrp_suggestion_order.k2')}
                 </Typography>
                 <Typography variant='h6'>{board.summary.materials}</Typography>
               </Paper>
-              <Paper variant='outlined' sx={{ px: 1.5, py: 1, minWidth: 110 }}>
-                <Typography variant='caption' color='text.secondary'>
+              <Paper
+                variant='outlined'
+                sx={{ px: 1.5, py: 1, minWidth: 110 }}
+              >
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {t('scm.mrp_suggestion_order.k3')}
                 </Typography>
-                <Typography variant='h6' color='success.main'>
+                <Typography
+                  variant='h6'
+                  color='success.main'
+                >
                   {board.summary.ready}
                 </Typography>
               </Paper>
-              <Paper variant='outlined' sx={{ px: 1.5, py: 1, minWidth: 110 }}>
-                <Typography variant='caption' color='text.secondary'>
+              <Paper
+                variant='outlined'
+                sx={{ px: 1.5, py: 1, minWidth: 110 }}
+              >
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {t('scm.mrp_suggestion_order.k4')}
                 </Typography>
                 <Typography
@@ -156,8 +196,14 @@ export default function MrpSuggestionOrderDialog({
                   {board.summary.blocked}
                 </Typography>
               </Paper>
-              <Paper variant='outlined' sx={{ px: 1.5, py: 1, minWidth: 110 }}>
-                <Typography variant='caption' color='text.secondary'>
+              <Paper
+                variant='outlined'
+                sx={{ px: 1.5, py: 1, minWidth: 110 }}
+              >
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {t('scm.mrp_suggestion_order.k5')}
                 </Typography>
                 <Typography variant='h6'>{board.summary.suggestions}</Typography>
@@ -168,17 +214,27 @@ export default function MrpSuggestionOrderDialog({
 
             {receipt ? (
               <Alert severity={receipt.skipped.length > 0 ? 'warning' : 'success'}>
-                <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                <Typography
+                  variant='body2'
+                  sx={{ fontWeight: 600 }}
+                >
                   {receipt.hint}
                 </Typography>
                 {receipt.created.map((c) => (
-                  <Typography key={c.orderId} variant='body2'>
+                  <Typography
+                    key={c.orderId}
+                    variant='body2'
+                  >
                     ✓ {c.orderNo} · {c.materialCode} · {c.quantity} × {c.unitPrice} = ¥
                     {c.amount.toFixed(2)} · {t('scm.mrp_suggestion_order.k10')} {c.expectedDate}
                   </Typography>
                 ))}
                 {receipt.skipped.map((s) => (
-                  <Typography key={s.materialCode} variant='body2' color='error.main'>
+                  <Typography
+                    key={s.materialCode}
+                    variant='body2'
+                    color='error.main'
+                  >
                     ✕ {s.materialCode}：{s.reason}
                   </Typography>
                 ))}
@@ -186,11 +242,18 @@ export default function MrpSuggestionOrderDialog({
             ) : null}
 
             {board.items.length === 0 ? (
-              <Typography variant='body2' color='text.secondary' sx={{ py: 2 }}>
+              <Typography
+                variant='body2'
+                color='text.secondary'
+                sx={{ py: 2 }}
+              >
                 {t('scm.mrp_suggestion_order.k6')}
               </Typography>
             ) : (
-              <TableContainer component={Paper} variant='outlined'>
+              <TableContainer
+                component={Paper}
+                variant='outlined'
+              >
                 <Table size='small'>
                   <TableHead>
                     <TableRow>
@@ -214,7 +277,10 @@ export default function MrpSuggestionOrderDialog({
                   </TableHead>
                   <TableBody>
                     {board.items.map((it) => (
-                      <TableRow key={it.materialCode} hover>
+                      <TableRow
+                        key={it.materialCode}
+                        hover
+                      >
                         <TableCell padding='checkbox'>
                           <Checkbox
                             size='small'
@@ -262,7 +328,11 @@ export default function MrpSuggestionOrderDialog({
         ) : null}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ mr: 'auto', ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ mr: 'auto', ml: 1 }}
+        >
           {t('scm.mrp_suggestion_order.k17', { n: picked.length })}
         </Typography>
         <Button onClick={onClose}>{t('scm.mrp_suggestion_order.k18')}</Button>

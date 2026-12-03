@@ -144,7 +144,13 @@ export default function InboundReceiptDialog({
               <Paper
                 key={c.label}
                 elevation={0}
-                sx={{ p: 1.5, flex: 1, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}
+                sx={{
+                  p: 1.5,
+                  flex: 1,
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  borderRadius: 2,
+                }}
               >
                 <Box sx={{ color: 'text.secondary', fontSize: 13 }}>{c.label}</Box>
                 <Box sx={{ fontSize: 22, fontWeight: 600, color: c.color }}>{c.value}</Box>

@@ -1,0 +1,13 @@
+{
+  "_doc": "已知「CRUD 型但没用标准模板」的存量页面（冻结，不计入标准化率分母，但禁止新增）。迁到 CrudPage/ListPageTemplate 后请从本文件删除对应条目。",
+  "pages": [
+    {
+      "file": "components/master/DataAssetCatalogPage.tsx",
+      "reason": "860 行自绘 MUI Table + 详情抽屉，主数据资产目录的特殊展示（字段多、列可切换），迁 CrudPage 需先补列配置/抽屉扩展能力"
+    },
+    {
+      "file": "components/scm/ScmInventoryLedgerPage.tsx",
+      "reason": "435 行库存台账（对账弹窗 + URL 查询参数驱动筛选），依赖 StockReconcileDialog 与 searchParams，暂不适配 ListPageTemplate"
+    }
+  ]
+}

@@ -106,7 +106,11 @@ export default function DraftSwapSupplierDialog({
         <RefreshCw size={18} />
         {t('scm.draft_swap.k0')}
         {data?.orderNo || orderNo ? (
-          <Typography component='span' variant='body2' color='text.secondary'>
+          <Typography
+            component='span'
+            variant='body2'
+            color='text.secondary'
+          >
             {data?.orderNo || orderNo}
           </Typography>
         ) : null}
@@ -120,11 +124,21 @@ export default function DraftSwapSupplierDialog({
 
         {!loading && data ? (
           <>
-            <Stack direction='row' spacing={1} sx={{ mb: 1, alignItems: 'center' }}>
-              <Typography variant='body2' color='text.secondary'>
+            <Stack
+              direction='row'
+              spacing={1}
+              sx={{ mb: 1, alignItems: 'center' }}
+            >
+              <Typography
+                variant='body2'
+                color='text.secondary'
+              >
                 {t('scm.draft_swap.k1')}
               </Typography>
-              <Typography variant='body2' sx={{ fontWeight: 600 }}>
+              <Typography
+                variant='body2'
+                sx={{ fontWeight: 600 }}
+              >
                 {data.currentSupplierName || '—'}
               </Typography>
               {data.currentBlockReason ? (
@@ -147,27 +161,48 @@ export default function DraftSwapSupplierDialog({
             </Stack>
 
             {data.currentBlockReason ? (
-              <Alert severity='warning' sx={{ mb: 1.5, py: 0.25 }}>
-                <Typography variant='body2' sx={{ fontSize: 13 }}>
+              <Alert
+                severity='warning'
+                sx={{ mb: 1.5, py: 0.25 }}
+              >
+                <Typography
+                  variant='body2'
+                  sx={{ fontSize: 13 }}
+                >
                   {data.currentBlockReason}
                 </Typography>
               </Alert>
             ) : null}
 
-            <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 0.5 }}>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+              sx={{ display: 'block', mb: 0.5 }}
+            >
               {data.hint}
             </Typography>
 
-            <TableContainer sx={{ maxHeight: 380, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
-              <Table size='small' stickyHeader>
+            <TableContainer
+              sx={{ maxHeight: 380, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}
+            >
+              <Table
+                size='small'
+                stickyHeader
+              >
                 <TableHead>
                   <TableRow>
                     <TableCell>{t('scm.draft_swap.k4')}</TableCell>
                     <TableCell sx={{ width: 96 }}>{t('scm.draft_swap.k5')}</TableCell>
-                    <TableCell align='right' sx={{ width: 96 }}>
+                    <TableCell
+                      align='right'
+                      sx={{ width: 96 }}
+                    >
                       {t('scm.draft_swap.k6')}
                     </TableCell>
-                    <TableCell align='right' sx={{ width: 110 }}>
+                    <TableCell
+                      align='right'
+                      sx={{ width: 110 }}
+                    >
                       {t('scm.draft_swap.k7')}
                     </TableCell>
                     <TableCell sx={{ width: 132 }}>{t('scm.draft_swap.k8')}</TableCell>
@@ -191,8 +226,15 @@ export default function DraftSwapSupplierDialog({
                         }}
                       >
                         <TableCell>
-                          <Stack direction='row' spacing={0.75} sx={{ alignItems: 'center' }}>
-                            <Typography variant='body2' sx={{ fontSize: 13 }}>
+                          <Stack
+                            direction='row'
+                            spacing={0.75}
+                            sx={{ alignItems: 'center' }}
+                          >
+                            <Typography
+                              variant='body2'
+                              sx={{ fontSize: 13 }}
+                            >
                               {o.supplierName}
                             </Typography>
                             {o.quoted ? (
@@ -216,7 +258,9 @@ export default function DraftSwapSupplierDialog({
                         </TableCell>
                         <TableCell align='right'>
                           <Typography variant='caption'>
-                            {o.leadDays != null ? t('scm.draft_swap.k11', { days: o.leadDays }) : '—'}
+                            {o.leadDays != null
+                              ? t('scm.draft_swap.k11', { days: o.leadDays })
+                              : '—'}
                           </Typography>
                         </TableCell>
                         <TableCell align='right'>
@@ -226,7 +270,11 @@ export default function DraftSwapSupplierDialog({
                         </TableCell>
                         <TableCell>
                           {blocked ? (
-                            <Typography variant='caption' color='error.main' sx={{ fontSize: 11 }}>
+                            <Typography
+                              variant='caption'
+                              color='error.main'
+                              sx={{ fontSize: 11 }}
+                            >
                               {t('scm.draft_swap.k12')}
                             </Typography>
                           ) : active ? (
@@ -237,7 +285,11 @@ export default function DraftSwapSupplierDialog({
                               sx={{ width: 'fit-content', height: 20, fontSize: 11 }}
                             />
                           ) : (
-                            <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                              sx={{ fontSize: 11 }}
+                            >
                               {t('scm.draft_swap.k14')}
                             </Typography>
                           )}
@@ -249,7 +301,11 @@ export default function DraftSwapSupplierDialog({
               </Table>
             </TableContainer>
 
-            <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.75 }}>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+              sx={{ display: 'block', mt: 0.75 }}
+            >
               {t('scm.draft_swap.k15', {
                 total: data.othersTotal,
                 shown: Math.max(usable.length - quotedUsable, 0),
@@ -257,7 +313,10 @@ export default function DraftSwapSupplierDialog({
             </Typography>
 
             <Box sx={{ mt: 1.5 }}>
-              <Typography variant='caption' color='text.secondary'>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {t('scm.draft_swap.k16')}
               </Typography>
               <TextField
@@ -270,8 +329,14 @@ export default function DraftSwapSupplierDialog({
             </Box>
 
             {errorText ? (
-              <Alert severity='error' sx={{ mt: 1.5, py: 0.25 }}>
-                <Typography variant='body2' sx={{ fontSize: 13 }}>
+              <Alert
+                severity='error'
+                sx={{ mt: 1.5, py: 0.25 }}
+              >
+                <Typography
+                  variant='body2'
+                  sx={{ fontSize: 13 }}
+                >
                   {errorText}
                 </Typography>
               </Alert>
@@ -280,13 +345,19 @@ export default function DraftSwapSupplierDialog({
         ) : null}
 
         {!loading && !data && errorText ? (
-          <Alert severity='error' sx={{ py: 0.25 }}>
+          <Alert
+            severity='error'
+            sx={{ py: 0.25 }}
+          >
             {errorText}
           </Alert>
         ) : null}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose} size='small'>
+        <Button
+          onClick={onClose}
+          size='small'
+        >
           {t('scm.draft_swap.k18')}
         </Button>
         <Button

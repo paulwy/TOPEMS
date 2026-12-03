@@ -43,13 +43,16 @@ env:
   CARGO_TERM_COLOR: always
   NODE_VERSION: '20'
   PNPM_VERSION: '9'
-  DATABASE_URL: postgres://topems_e2e:topems_e2e_secret@localhost:5432/topems_e2e
+  DATABASE_URL: postgres://topems_e2e:topems_e2e_secret@localhost:5432/topems_e2e_baseline
   REDIS_URL: redis://localhost:6379/0
   JWT_SECRET: e2e-jwt-secret-key-for-testing-only-32chars
   APP_ENV: e2e
   # apps/web 套件实跑口径（本地已验证命令）：
   API_URL: http://localhost:8099
   BASE_URL: http://localhost:3000
+  # .env.local（VITE_MONOLITH=1）不入库，CI 显式注入，令 vite dev 代理指向 8099 单体
+  VITE_MONOLITH: '1'
+  VITE_MONO_TARGET: http://localhost:8099
 
 jobs:
   web-e2e:
@@ -59,7 +62,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: topems_e2e
           POSTGRES_PASSWORD: topems_e2e_secret
@@ -84,15 +87,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
+      # 顺序很重要：pnpm 必须先落地，setup-node 的 package-manager-cache 才能找到
+      # pnpm 可执行文件；反过来会直接报 "Unable to locate executable file: pnpm"。
+      # 版本不要再传给 action：根 package.json 的 packageManager=pnpm@9.15.9 已是唯一真源，
+      # 两边同时指定会报 "Multiple versions of pnpm specified"。
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
           run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Cache pnpm store
         uses: actions/cache@v5
@@ -110,11 +117,24 @@ jobs:
         with:
           cache-prefix: "e2e-web-2026-11-03"
 
-      - name: Install sqlx-cli
-        run: cargo install sqlx-cli --no-default-features --features postgres,rustls
+      # 起库口径（2026-12-03 第三轮，替换 sqlx migrate run 空库全链重放）：
+      # 空库全链重放已被 database/migration-debt-register.md E-04 判定作废——20261102220000
+      # 那批 RLS 迁移按「生产已有对象」编写，空库必断于 lims.qa_lab_samples（现网已 DROP）。
+      # 仓库唯一认可的重建路径：基线快照（anchor=20261117235500）+ prod 账本 + 参考数据 + 前向应用。
+      # 目标库名必须含 verify/test/tmp/mig/baseline（rebuild-from-baseline.sh 的保护闸）。
+      # 顺带去掉了 cargo install sqlx-cli（不再需要，省 3-5 分钟构建）。
+      - name: Bootstrap database from baseline
+        env:
+          PGHOST: localhost
+          PGPORT: "5432"
+          PGUSER: topems_e2e
+          PGPASSWORD: topems_e2e_secret
+          APP_ROLE: topems_app
+        run: bash scripts/migration/rebuild-from-baseline.sh --db topems_e2e_baseline
 
-      - name: Apply top-level migrations
-        run: sqlx migrate run --source database/migrations --database-url "$DATABASE_URL"
+      # 基线参考数据按 PII 口径不含用户行，admin 需单独补（空库重放时代是迁移链自带的）
+      - name: Seed e2e admin
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/dev/seed-e2e-admin.sql
 
       - name: Seed core e2e data（数据断言型 spec 种子，幂等）
         # 10 资源各 1 条最小业务记录（srm/scm/mes/finance/erp/wms），

@@ -152,7 +152,9 @@ export const knowledgeGraphApi = {
     const qs = new URLSearchParams();
     if (params?.limit !== undefined) qs.set('limit', String(params.limit));
     const s = qs.toString();
-    return apiClient.masterData.get<KGSimilarNode[]>(`/kg-v53/similar/${nodeId}${s ? `?${s}` : ''}`);
+    return apiClient.masterData.get<KGSimilarNode[]>(
+      `/kg-v53/similar/${nodeId}${s ? `?${s}` : ''}`
+    );
   },
 
   async exportKg(params?: {

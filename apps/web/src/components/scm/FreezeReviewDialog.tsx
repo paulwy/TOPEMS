@@ -89,7 +89,6 @@ export default function FreezeReviewDialog({
       setDecision('continue');
       void load();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, supplierId]);
 
   const submit = async () => {
@@ -151,16 +150,33 @@ export default function FreezeReviewDialog({
   ];
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <BarChart3 size={18} />
           <Box sx={{ flex: 1 }}>
-            <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>
+            <Typography
+              variant='subtitle1'
+              sx={{ fontWeight: 600 }}
+            >
               {t('scm.freeze_review.k0')}
-              {supplierName ?? board?.supplierName ? ` · ${supplierName ?? board?.supplierName}` : ''}
+              {(supplierName ?? board?.supplierName)
+                ? ` · ${supplierName ?? board?.supplierName}`
+                : ''}
             </Typography>
-            <Typography variant='caption' color='text.secondary'>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {board?.frozenOn
                 ? t('scm.freeze_review.k1', {
                     date: board.frozenOn,
@@ -182,12 +198,20 @@ export default function FreezeReviewDialog({
       </DialogTitle>
       <DialogContent dividers>
         {message ? (
-          <Alert severity='success' sx={{ mb: 2 }} onClose={() => setMessage(null)}>
+          <Alert
+            severity='success'
+            sx={{ mb: 2 }}
+            onClose={() => setMessage(null)}
+          >
             {message}
           </Alert>
         ) : null}
         {errorText ? (
-          <Alert severity='error' sx={{ mb: 2 }} onClose={() => setErrorText(null)}>
+          <Alert
+            severity='error'
+            sx={{ mb: 2 }}
+            onClose={() => setErrorText(null)}
+          >
             {errorText}
           </Alert>
         ) : null}
@@ -198,19 +222,29 @@ export default function FreezeReviewDialog({
           </Box>
         ) : board ? (
           <>
-            <Stack direction='row' spacing={1} sx={{ mb: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+            <Stack
+              direction='row'
+              spacing={1}
+              sx={{ mb: 2, alignItems: 'center', flexWrap: 'wrap' }}
+            >
               <Chip
                 size='small'
                 variant='outlined'
                 label={t(`scm.freeze_review.v_${board.verdict}`)}
                 color={VERDICT_COLOR[board.verdict] ?? 'info'}
               />
-              <Typography variant='body2' color='text.secondary'>
+              <Typography
+                variant='body2'
+                color='text.secondary'
+              >
                 {t('scm.freeze_review.k4', {
                   delta: board.onTimeDelta > 0 ? `+${board.onTimeDelta}` : `${board.onTimeDelta}`,
                 })}
               </Typography>
-              <Typography variant='body2' color='text.secondary'>
+              <Typography
+                variant='body2'
+                color='text.secondary'
+              >
                 {t('scm.freeze_review.k5', {
                   orders: board.inflightOrders,
                   amount: formatMoney(board.inflightAmount),
@@ -219,32 +253,54 @@ export default function FreezeReviewDialog({
             </Stack>
 
             {board.reason ? (
-              <Alert severity='info' sx={{ mb: 2 }}>
+              <Alert
+                severity='info'
+                sx={{ mb: 2 }}
+              >
                 {t('scm.freeze_review.k6')}：{board.reason}
               </Alert>
             ) : null}
 
-            <TableContainer component={Paper} variant='outlined' sx={{ mb: 2 }}>
+            <TableContainer
+              component={Paper}
+              variant='outlined'
+              sx={{ mb: 2 }}
+            >
               <Table size='small'>
                 <TableHead>
                   <TableRow>
                     <TableCell>{t('scm.freeze_review.k7')}</TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {t('scm.freeze_review.k8', { window: board.windowDays })}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {t('scm.freeze_review.k9', { days: board.frozenDays })}
                     </TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {rows.map((r) => (
-                    <TableRow key={r.key} hover>
+                    <TableRow
+                      key={r.key}
+                      hover
+                    >
                       <TableCell>{t(`scm.freeze_review.r_${r.key}`)}</TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
                         {r.before(board.before)}
                       </TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
                         {r.after(board.after)}
                       </TableCell>
                     </TableRow>
@@ -253,10 +309,17 @@ export default function FreezeReviewDialog({
               </Table>
             </TableContainer>
 
-            <Typography variant='subtitle2' sx={{ mb: 1 }}>
+            <Typography
+              variant='subtitle2'
+              sx={{ mb: 1 }}
+            >
               {t('scm.freeze_review.k10')}
             </Typography>
-            <Stack direction='row' spacing={1.5} sx={{ mb: 2, flexWrap: 'wrap', gap: 1.5 }}>
+            <Stack
+              direction='row'
+              spacing={1.5}
+              sx={{ mb: 2, flexWrap: 'wrap', gap: 1.5 }}
+            >
               <TextField
                 select
                 size='small'
@@ -283,31 +346,53 @@ export default function FreezeReviewDialog({
                 onChange={(e) => setNote(e.target.value)}
                 sx={{ flex: 1, minWidth: 260 }}
               />
-              <Button variant='contained' onClick={() => void submit()} disabled={busy}>
+              <Button
+                variant='contained'
+                onClick={() => void submit()}
+                disabled={busy}
+              >
                 {t('scm.freeze_review.k14')}
               </Button>
             </Stack>
 
             {board.reviews.length > 0 ? (
               <>
-                <Typography variant='subtitle2' sx={{ mb: 1 }}>
+                <Typography
+                  variant='subtitle2'
+                  sx={{ mb: 1 }}
+                >
                   {t('scm.freeze_review.k15')}
                 </Typography>
                 <Stack spacing={1}>
                   {board.reviews.map((h) => (
-                    <Paper key={h.id} variant='outlined' sx={{ px: 2, py: 1 }}>
-                      <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+                    <Paper
+                      key={h.id}
+                      variant='outlined'
+                      sx={{ px: 2, py: 1 }}
+                    >
+                      <Stack
+                        direction='row'
+                        spacing={1}
+                        sx={{ alignItems: 'center' }}
+                      >
                         <Chip
                           size='small'
                           variant='outlined'
                           label={t(`scm.freeze_review.d_${h.decision}`)}
                         />
-                        <Typography variant='caption' color='text.secondary' sx={{ flex: 1 }}>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                          sx={{ flex: 1 }}
+                        >
                           {h.owner ?? '-'} · {h.createdAt ?? ''}
                         </Typography>
                       </Stack>
                       {h.note ? (
-                        <Typography variant='body2' sx={{ fontSize: 13, mt: 0.5 }}>
+                        <Typography
+                          variant='body2'
+                          sx={{ fontSize: 13, mt: 0.5 }}
+                        >
                           {h.note}
                         </Typography>
                       ) : null}
@@ -320,7 +405,11 @@ export default function FreezeReviewDialog({
         ) : null}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, ml: 1 }}
+        >
           {t('scm.freeze_review.k16')}
         </Typography>
         <Button onClick={onClose}>{t('scm.freeze_review.k17')}</Button>

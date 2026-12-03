@@ -229,7 +229,7 @@ export const expenseSchema: EntitySchema = {
   fields: [
     {
       name: 'expense_number',
-      label: i18n.t('schema:erp.expense.label'),
+      label: i18n.t('schema:erp.expense.expense_number.label'),
       type: 'text',
       readonlyOnEdit: true,
       sortable: true,
@@ -239,7 +239,7 @@ export const expenseSchema: EntitySchema = {
     },
     {
       name: 'expense_type',
-      label: i18n.t('schema:erp.expense.label'),
+      label: i18n.t('schema:erp.expense.expense_type.label'),
       type: 'text',
       required: true,
       sortable: true,
@@ -249,7 +249,7 @@ export const expenseSchema: EntitySchema = {
     },
     {
       name: 'applicant_name',
-      label: i18n.t('schema:erp.expense.label'),
+      label: i18n.t('schema:erp.expense.applicant_name.label'),
       type: 'text',
       listWidth: 100,
       showInList: false,
@@ -258,7 +258,7 @@ export const expenseSchema: EntitySchema = {
     },
     {
       name: 'department_id',
-      label: i18n.t('schema:erp.expense.label'),
+      label: i18n.t('schema:erp.expense.department_id.label'),
       type: 'text',
       listWidth: 120,
       showInList: false,
@@ -266,7 +266,7 @@ export const expenseSchema: EntitySchema = {
     },
     {
       name: 'amount',
-      label: i18n.t('schema:erp.expense.label'),
+      label: i18n.t('schema:erp.expense.amount.label'),
       type: 'number',
       defaultValue: 0,
       required: true,
@@ -276,14 +276,14 @@ export const expenseSchema: EntitySchema = {
     },
     {
       name: 'expense_date',
-      label: i18n.t('schema:erp.expense.label'),
+      label: i18n.t('schema:erp.expense.expense_date.label'),
       type: 'date',
       showInList: false,
       showInDetail: true,
     },
     {
       name: 'receipt_count',
-      label: i18n.t('schema:erp.expense.label'),
+      label: i18n.t('schema:erp.expense.receipt_count.label'),
       type: 'number',
       defaultValue: 0,
       showInList: false,
@@ -291,16 +291,16 @@ export const expenseSchema: EntitySchema = {
     },
     {
       name: 'status',
-      label: i18n.t('schema:erp.expense.label'),
+      label: i18n.t('schema:erp.expense.status.label'),
       type: 'select',
       defaultValue: 'pending',
       options: {
         type: 'static',
         options: [
-          { value: 'pending', label: i18n.t('schema:erp.expense.label') },
-          { value: 'active', label: i18n.t('schema:erp.expense.label') },
-          { value: 'completed', label: i18n.t('schema:erp.expense.label') },
-          { value: 'cancelled', label: i18n.t('schema:erp.expense.label') },
+          { value: 'pending', label: i18n.t('schema:erp.expense.status.option.pending') },
+          { value: 'active', label: i18n.t('schema:erp.expense.status.option.active') },
+          { value: 'completed', label: i18n.t('schema:erp.expense.status.option.completed') },
+          { value: 'cancelled', label: i18n.t('schema:erp.expense.status.option.cancelled') },
         ],
       },
       listWidth: 100,
@@ -309,7 +309,7 @@ export const expenseSchema: EntitySchema = {
     },
     {
       name: 'approver_id',
-      label: i18n.t('schema:erp.expense.label'),
+      label: i18n.t('schema:erp.expense.approver_id.label'),
       type: 'text',
       showInList: false,
       showInDetail: true,
@@ -317,7 +317,7 @@ export const expenseSchema: EntitySchema = {
     },
     {
       name: 'approved_at',
-      label: i18n.t('schema:erp.expense.label'),
+      label: i18n.t('schema:erp.expense.approved_at.label'),
       type: 'date',
       readonly: true,
       showInList: false,
@@ -326,7 +326,7 @@ export const expenseSchema: EntitySchema = {
     },
     {
       name: 'reimbursed_at',
-      label: i18n.t('schema:erp.expense.label'),
+      label: i18n.t('schema:erp.expense.reimbursed_at.label'),
       type: 'date',
       readonly: true,
       showInList: false,
@@ -335,14 +335,14 @@ export const expenseSchema: EntitySchema = {
     },
     {
       name: 'description',
-      label: i18n.t('schema:erp.expense.label'),
+      label: i18n.t('schema:erp.expense.description.label'),
       type: 'textarea',
       showInList: false,
       placeholder: i18n.t('shared.budget.k9'),
     },
     {
       name: 'created_at',
-      label: i18n.t('schema:erp.expense.label'),
+      label: i18n.t('schema:erp.expense.created_at.label'),
       type: 'date',
       readonly: true,
       sortable: true,

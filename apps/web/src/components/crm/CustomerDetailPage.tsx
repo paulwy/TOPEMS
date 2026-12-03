@@ -766,14 +766,7 @@ const CustomerDetailPage: React.FC = () => {
         )}
       </Box>
     );
-  }, [
-    collectionsData,
-    t,
-    id,
-    confirmCollectionMutation,
-    exportCollectionsMutation,
-    downloadBlob,
-  ]);
+  }, [collectionsData, t, id, confirmCollectionMutation, exportCollectionsMutation, downloadBlob]);
 
   const footerSection = useMemo<SectionConfig>(() => {
     if (!customer) return { id: 'footer', content: null };

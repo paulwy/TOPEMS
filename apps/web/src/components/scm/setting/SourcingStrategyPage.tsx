@@ -13,7 +13,8 @@ const CATEGORY = 'sourcing_strategy';
 
 export const SourcingStrategyPage: React.FC = () => {
   const { t } = useTranslation('scm');
-  const { values, setValues, impact, loading, saving, error, success, save } = usePolicyForm(CATEGORY);
+  const { values, setValues, impact, loading, saving, error, success, save } =
+    usePolicyForm(CATEGORY);
 
   const sections: SettingSection[] = [
     {
@@ -58,7 +59,13 @@ export const SourcingStrategyPage: React.FC = () => {
     {
       id: 'impact',
       title: '影响面',
-      content: <PolicyImpactPanel scope={CATEGORY} impact={impact} values={values} />,
+      content: (
+        <PolicyImpactPanel
+          scope={CATEGORY}
+          impact={impact}
+          values={values}
+        />
+      ),
     },
     {
       id: 'quote-coverage',
@@ -70,7 +77,6 @@ export const SourcingStrategyPage: React.FC = () => {
       title: '自动转单预检',
       content: <RequisitionAutoConvertPanel />,
     },
-
   ];
 
   const handleSave = async () => {

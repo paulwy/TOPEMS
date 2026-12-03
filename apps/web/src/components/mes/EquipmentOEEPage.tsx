@@ -104,7 +104,7 @@ const EquipmentOEEPage: React.FC = () => {
                 color: getOEEColorHex(record.oee),
               }}
             >
-              {formatNumber(record.oee, 1) + '%'}
+              {`${formatNumber(record.oee, 1)}%`}
             </Typography>
           </Box>
           <Box
@@ -120,7 +120,7 @@ const EquipmentOEEPage: React.FC = () => {
               variant='h5'
               sx={{ fontWeight: 700, color: 'var(--success-text)' }}
             >
-              {formatNumber(record.availability, 1) + '%'}
+              {`${formatNumber(record.availability, 1)}%`}
             </Typography>
           </Box>
           <Box sx={{ p: 2, bgcolor: 'warning.100', borderRadius: 3, textAlign: 'center' }}>
@@ -134,7 +134,7 @@ const EquipmentOEEPage: React.FC = () => {
               variant='h5'
               sx={{ fontWeight: 700, color: 'var(--warning-text)' }}
             >
-              {formatNumber(record.performance, 1) + '%'}
+              {`${formatNumber(record.performance, 1)}%`}
             </Typography>
           </Box>
           <Box
@@ -155,7 +155,7 @@ const EquipmentOEEPage: React.FC = () => {
               variant='h5'
               sx={{ fontWeight: 700, color: 'var(--accent-secondary-text)' }}
             >
-              {formatNumber(record.quality, 1) + '%'}
+              {`${formatNumber(record.quality, 1)}%`}
             </Typography>
           </Box>
         </Box>
@@ -271,7 +271,7 @@ const EquipmentOEEPage: React.FC = () => {
             color: statistics ? getOEEColorHex(statistics.avg_oee) : 'text.primary',
           }}
         >
-          {statistics ? formatNumber(statistics.avg_oee, 1) + '%' : '-'}
+          {statistics ? `${formatNumber(statistics.avg_oee, 1)}%` : '-'}
         </Typography>
         <LinearProgress
           variant='determinate'
@@ -297,7 +297,7 @@ const EquipmentOEEPage: React.FC = () => {
           variant='h5'
           sx={{ fontWeight: 700, color: 'var(--success-text)' }}
         >
-          {statistics ? formatNumber(statistics.avg_availability, 1) + '%' : '-'}
+          {statistics ? `${formatNumber(statistics.avg_availability, 1)}%` : '-'}
         </Typography>
         <LinearProgress
           variant='determinate'
@@ -323,7 +323,7 @@ const EquipmentOEEPage: React.FC = () => {
           variant='h5'
           sx={{ fontWeight: 700, color: 'var(--warning-text)' }}
         >
-          {statistics ? formatNumber(statistics.avg_performance, 1) + '%' : '-'}
+          {statistics ? `${formatNumber(statistics.avg_performance, 1)}%` : '-'}
         </Typography>
         <LinearProgress
           variant='determinate'
@@ -349,7 +349,7 @@ const EquipmentOEEPage: React.FC = () => {
           variant='h5'
           sx={{ fontWeight: 700, color: 'var(--accent-secondary-text)' }}
         >
-          {statistics ? formatNumber(statistics.avg_quality, 1) + '%' : '-'}
+          {statistics ? `${formatNumber(statistics.avg_quality, 1)}%` : '-'}
         </Typography>
         <LinearProgress
           variant='determinate'

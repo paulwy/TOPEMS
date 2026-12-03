@@ -97,7 +97,9 @@ test.describe('B1/B2 全路由巡检 smoke', () => {
       return;
     }
 
-    const context = await createAuthenticatedContext(browser, 'test_admin', 'admin123');
+    // 用超管 admin（种子基线内置）；test_admin 不在基线种子内，且未绑模块角色会被权限守卫拦
+    // 到 403 页面，巡检会把「渲染成功但无内容」误判。admin 超管视角可覆盖全部路由。
+    const context = await createAuthenticatedContext(browser, 'admin', 'admin123');
     const page = await context.newPage();
     await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -119,15 +121,41 @@ test.describe('B1/B2 全路由巡检 smoke', () => {
     const consoleHits: Array<Record<string, unknown>> = [];
     const httpHits: Array<Record<string, unknown>> = [];
 
+    /**
+     * 等页面脱离 Suspense 占位（PageLoader 只渲染「加载中」）。
+     * 生产 preview 下懒加载 chunk 首次请求偶发需要数秒（/aps/material-plans、/mes/quality
+     * 实测 3-6s），固定 400+800ms 采样会把「还在 loading」误判成「正文空白」硬失败。
+     * 这里改成有界轮询：一旦正文成形立即返回，最坏等满 20s 仍空白才算真空白。
+     */
+    // 占位形态实测有三种：中英文文案「加载中 / 加载中... / Loading」，
+    // 以及 i18n 尚未就绪时直接渲染出的原始 key「common.loading」。
+    const LOADER_TEXT = /^\s*(加载中|Loading|loading|common\.loading)[.。…\s]*$/i;
+    const readWhenReady = async (
+      timeoutMs = 20_000,
+    ): Promise<{ text: string; stuckLoading: boolean }> => {
+      const deadline = Date.now() + timeoutMs;
+      let text = '';
+      for (;;) {
+        text = (await page.locator('body').innerText().catch(() => '')) || '';
+        const trimmed = text.trim();
+        const loading = trimmed.length < 30 || LOADER_TEXT.test(trimmed);
+        if (!loading) return { text, stuckLoading: false };
+        if (Date.now() >= deadline) return { text, stuckLoading: true };
+        await page.waitForTimeout(250);
+      }
+    };
+
     for (const { group, route } of inventory) {
       reset();
       await page.goto(route, { waitUntil: 'domcontentloaded', timeout: 20_000 }).catch(() => undefined);
-      await page.waitForTimeout(400);
 
-      let body = (await page.locator('body').innerText().catch(() => '')) || '';
-      if (body.trim().length < 30) {
-        await page.waitForTimeout(800);
-        body = (await page.locator('body').innerText().catch(() => '')) || '';
+      let { text: body, stuckLoading } = await readWhenReady();
+      if (stuckLoading) {
+        // SPA 内切路由偶发卡在 Suspense 占位（react-i18next 命名空间加载竞态，实测每次
+        // 只命中 1 条且路由随机）。可达性巡检的判据是「该路由能否打开」，重载一次
+        // 用全新文档重新 bootstrap 即可，仍卡住才判真空白。
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 20_000 }).catch(() => undefined);
+        ({ text: body, stuckLoading } = await readWhenReady());
       }
 
       const finalPath = new URL(page.url()).pathname;

@@ -410,30 +410,55 @@ function scanApiModulesCompare(apiRoot) {
   return modules.sort();
 }
 
-function parseModuleMappingKeysCompare(filePath) {
-  const keys = [];
+// 解析 moduleMapping：key → 该模块可达的别名集合
+//   别名 = { 映射 key, module, apiBasePath 末段 }
+// 为什么需要别名：moduleMapping 的 key 是「前端导航模块名」，api 目录是「后端资源名」，
+// 二者经常不同名但指向同一个 API 目录，例如
+//   master  → service master-data / apiBasePath /api/master-data → api/master-data
+//   report  → service analytics     / apiBasePath /api/bi           → api/bi
+//   aps     → service aps           / apiBasePath /api/mes          → api/mes
+// 旧逻辑只比对 key 本身，会把这类合法别名误判成「moduleMapping 独有」。
+// 仍然只认 module / apiBasePath 末段这种确定性别名，不按 service 泛匹配，
+// 避免同 service 下任意模块都被判成「已有 API」而掩盖真实缺口。
+function parseModuleMappingCompare(filePath) {
+  const entries = new Map();
   if (!fs.existsSync(filePath)) {
     console.error(`[warn] moduleMapping 文件不存在: ${filePath}`);
-    return keys;
+    return entries;
   }
   const content = fs.readFileSync(filePath, 'utf8');
   const lines = content.split('\n');
-  const topKeyRegex = /^  ([a-zA-Z_$][a-zA-Z0-9_$]*):\s*\{/;
+  let current = null;
   for (const line of lines) {
-    const match = line.match(topKeyRegex);
-    if (match) {
-      keys.push(match[1]);
+    const keyMatch = line.match(/^  ([a-zA-Z_$][a-zA-Z0-9_$]*):\s*\{/);
+    if (keyMatch) {
+      current = keyMatch[1];
+      if (!entries.has(current)) entries.set(current, new Set([current]));
+      continue;
+    }
+    if (!current) continue;
+    const fieldMatch = line.match(/^    (service|module|apiBasePath):\s*'([^']*)'/);
+    if (fieldMatch) {
+      const [, field, value] = fieldMatch;
+      const aliases = entries.get(current);
+      if (field === 'module' && value) aliases.add(value);
+      if (field === 'apiBasePath' && value) {
+        const last = value.split('/').filter(Boolean).pop();
+        if (last) aliases.add(last);
+      }
     }
   }
-  return keys.sort();
+  return entries;
 }
 
 function runCompareCheck(opts) {
   const { strict } = opts;
   const apiModules = scanApiModulesCompare(API_ROOT_DIR);
-  const mappingKeys = parseModuleMappingKeysCompare(MAPPING_FILE);
+  const mappingEntries = parseModuleMappingCompare(MAPPING_FILE);
+  const mappingKeys = [...mappingEntries.keys()].sort();
 
   const apiSet = new Set(apiModules);
+  // 「第一段映射名」集合：只有 key 本身参与 api→mapping 方向，避免别名反向放大
   const mappingSet = new Set(mappingKeys);
   const whitelistSet = new Set(NON_NAV_WHITELIST);
 
@@ -441,7 +466,8 @@ function runCompareCheck(opts) {
   const apiOnlyWhitelisted = apiOnly.filter((m) => whitelistSet.has(m));
   const apiOnlyUnexpected = apiOnly.filter((m) => !whitelistSet.has(m));
 
-  const mappingOnly = mappingKeys.filter((m) => !apiSet.has(m));
+  const hasApiAlias = (key) => [...(mappingEntries.get(key) || new Set([key]))].some((a) => apiSet.has(a));
+  const mappingOnly = mappingKeys.filter((m) => !hasApiAlias(m));
   const mappingOnlyWhitelisted = mappingOnly.filter((m) => MAPPING_WITHOUT_API_DIR.includes(m));
   const mappingOnlyUnexpected = mappingOnly.filter((m) => !MAPPING_WITHOUT_API_DIR.includes(m));
 

@@ -61,7 +61,10 @@ const ScmPurchaseItemPage: React.FC = () => {
         apiAdapter={apiAdapter}
         breadcrumbs={[{ label: 'SCM' }, { label: t('scm.scm_purchase_item_page.k4') }]}
         headerContent={
-          <Stack direction='row' sx={{ justifyContent: 'flex-end', width: '100%' }}>
+          <Stack
+            direction='row'
+            sx={{ justifyContent: 'flex-end', width: '100%' }}
+          >
             <Button
               size='small'
               variant='outlined'
@@ -73,7 +76,10 @@ const ScmPurchaseItemPage: React.FC = () => {
           </Stack>
         }
       />
-      <MaterialCatalogDialog open={catalogOpen} onClose={() => setCatalogOpen(false)} />
+      <MaterialCatalogDialog
+        open={catalogOpen}
+        onClose={() => setCatalogOpen(false)}
+      />
     </>
   );
 };

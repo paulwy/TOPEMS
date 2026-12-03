@@ -194,35 +194,35 @@ const MasterSemanticSearchPage: React.FC = () => {
         {searchResultQuery.isError ? (
           <ErrorState onRetry={() => void searchResultQuery.refetch()} />
         ) : (
-        <TableContainer>
-          <Table size='small'>
-            <TableHead>
-              <TableRow>
-                <TableCell>{t('master.semanticSearch.k10')}</TableCell>
-                <TableCell>{t('master.semanticSearch.k11')}</TableCell>
-                <TableCell>{t('master.semanticSearch.k12')}</TableCell>
-                <TableCell>{t('master.semanticSearch.k13')}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {searchQuery && results.length === 0 && emptyRow(4)}
-              {results.map((r) => (
-                <TableRow key={String(r.id)}>
-                  <TableCell>{String(r.title)}</TableCell>
-                  <TableCell sx={cellStyle}>{String(r.entity_type)}</TableCell>
-                  <TableCell sx={cellStyle}>{String(r.description || '-')}</TableCell>
-                  <TableCell>
-                    <Chip
-                      size='small'
-                      label={formatNumber(r.score, 0)}
-                      color='info'
-                    />
-                  </TableCell>
+          <TableContainer>
+            <Table size='small'>
+              <TableHead>
+                <TableRow>
+                  <TableCell>{t('master.semanticSearch.k10')}</TableCell>
+                  <TableCell>{t('master.semanticSearch.k11')}</TableCell>
+                  <TableCell>{t('master.semanticSearch.k12')}</TableCell>
+                  <TableCell>{t('master.semanticSearch.k13')}</TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+              </TableHead>
+              <TableBody>
+                {searchQuery && results.length === 0 && emptyRow(4)}
+                {results.map((r) => (
+                  <TableRow key={String(r.id)}>
+                    <TableCell>{String(r.title)}</TableCell>
+                    <TableCell sx={cellStyle}>{String(r.entity_type)}</TableCell>
+                    <TableCell sx={cellStyle}>{String(r.description || '-')}</TableCell>
+                    <TableCell>
+                      <Chip
+                        size='small'
+                        label={formatNumber(r.score, 0)}
+                        color='info'
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
         )}
       </Card>
     </Stack>

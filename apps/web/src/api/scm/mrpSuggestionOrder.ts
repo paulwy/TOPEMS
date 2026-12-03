@@ -45,7 +45,8 @@ export interface MrpToOrdersReceipt {
 }
 
 export const mrpSuggestionOrderApi = {
-  board: (): Promise<ApiResponse<MrpOrderBoard>> => apiClient.scm.get('/mrp-suggestions/order-board'),
+  board: (): Promise<ApiResponse<MrpOrderBoard>> =>
+    apiClient.scm.get('/mrp-suggestions/order-board'),
   toOrders: (materialCodes?: string[]): Promise<ApiResponse<MrpToOrdersReceipt>> =>
     apiClient.scm.post('/mrp-suggestions/to-orders', {
       material_codes: materialCodes,

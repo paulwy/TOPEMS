@@ -148,7 +148,6 @@ export default function SupplierBlacklistDialog({
       void loadOptions(name);
       void loadBoard(name, '');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const submit = async () => {
@@ -194,11 +193,10 @@ export default function SupplierBlacklistDialog({
     setBusy(true);
     setErrorText(null);
     try {
-      const res = await supplierBlacklistApi.release(
-        releaseTarget.supplierId,
-        releaseTarget.id,
-        { owner: releaseOwner.trim(), reason: releaseReason.trim() || undefined }
-      );
+      const res = await supplierBlacklistApi.release(releaseTarget.supplierId, releaseTarget.id, {
+        owner: releaseOwner.trim(),
+        reason: releaseReason.trim() || undefined,
+      });
       if (res.success && res.data) {
         setMessage(
           t('scm.supplier_blacklist.k35', {
@@ -234,22 +232,39 @@ export default function SupplierBlacklistDialog({
       sx={{ '& .MuiDialog-paper': { width: 1200, maxWidth: 'calc(100vw - 80px)' } }}
     >
       <DialogTitle>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <Ban size={18} />
-          <Typography variant='h6' component='span'>
+          <Typography
+            variant='h6'
+            component='span'
+          >
             {t('scm.supplier_blacklist.k1')}
           </Typography>
-          <Typography variant='caption' color='text.secondary'>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.supplier_blacklist.k2')}
           </Typography>
         </Stack>
       </DialogTitle>
-      <DialogContent dividers sx={{ maxHeight: 'calc(100vh - 200px)' }}>
+      <DialogContent
+        dividers
+        sx={{ maxHeight: 'calc(100vh - 200px)' }}
+      >
         <Stack spacing={2}>
           {errorText ? <Alert severity='error'>{errorText}</Alert> : null}
           {message ? <Alert severity='success'>{message}</Alert> : null}
 
-          <Stack direction='row' spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+          <Stack
+            direction='row'
+            spacing={1}
+            sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+          >
             <Chip
               size='small'
               color='error'
@@ -318,17 +333,37 @@ export default function SupplierBlacklistDialog({
           ) : null}
 
           <TableContainer sx={{ maxHeight: 260 }}>
-            <Table size='small' stickyHeader>
+            <Table
+              size='small'
+              stickyHeader
+            >
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.supplier_blacklist.k11')}</TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.supplier_blacklist.k12')}</TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.supplier_blacklist.k13')}</TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.supplier_blacklist.k14')}</TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.supplier_blacklist.k15')}</TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.supplier_blacklist.k16')}</TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.supplier_blacklist.k17')}</TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }} align='right'>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    {t('scm.supplier_blacklist.k11')}
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    {t('scm.supplier_blacklist.k12')}
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    {t('scm.supplier_blacklist.k13')}
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    {t('scm.supplier_blacklist.k14')}
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    {t('scm.supplier_blacklist.k15')}
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    {t('scm.supplier_blacklist.k16')}
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    {t('scm.supplier_blacklist.k17')}
+                  </TableCell>
+                  <TableCell
+                    sx={{ whiteSpace: 'nowrap' }}
+                    align='right'
+                  >
                     {t('scm.supplier_blacklist.k18')}
                   </TableCell>
                 </TableRow>
@@ -337,17 +372,27 @@ export default function SupplierBlacklistDialog({
                 {(board?.items ?? []).length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={8}>
-                      <Typography variant='body2' color='text.secondary'>
+                      <Typography
+                        variant='body2'
+                        color='text.secondary'
+                      >
                         {t('scm.supplier_blacklist.k19')}
                       </Typography>
                     </TableCell>
                   </TableRow>
                 ) : (
                   (board?.items ?? []).map((row) => (
-                    <TableRow key={row.id} hover>
+                    <TableRow
+                      key={row.id}
+                      hover
+                    >
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>
                         {row.supplierName}
-                        <Typography variant='caption' color='text.secondary' sx={{ ml: 1 }}>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                          sx={{ ml: 1 }}
+                        >
                           {row.supplierNo}
                         </Typography>
                       </TableCell>
@@ -367,7 +412,9 @@ export default function SupplierBlacklistDialog({
                         />
                       </TableCell>
                       <TableCell sx={{ minWidth: 220 }}>{row.reason}</TableCell>
-                      <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.effectiveFrom || '-'}</TableCell>
+                      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                        {row.effectiveFrom || '-'}
+                      </TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>
                         {row.effectiveTo ? (
                           <>
@@ -375,7 +422,9 @@ export default function SupplierBlacklistDialog({
                             {row.status === 'active' && row.daysLeft != null ? (
                               <Typography
                                 variant='caption'
-                                color={(row.daysLeft ?? 0) <= 30 ? 'warning.main' : 'text.secondary'}
+                                color={
+                                  (row.daysLeft ?? 0) <= 30 ? 'warning.main' : 'text.secondary'
+                                }
                                 sx={{ ml: 1 }}
                               >
                                 {t('scm.supplier_blacklist.k20', { n: row.daysLeft ?? 0 })}
@@ -404,10 +453,17 @@ export default function SupplierBlacklistDialog({
                             label={t('scm.supplier_blacklist.k23', { by: row.releasedBy ?? '-' })}
                           />
                         ) : (
-                          <Chip size='small' variant='outlined' label={row.status} />
+                          <Chip
+                            size='small'
+                            variant='outlined'
+                            label={row.status}
+                          />
                         )}
                       </TableCell>
-                      <TableCell sx={{ whiteSpace: 'nowrap' }} align='right'>
+                      <TableCell
+                        sx={{ whiteSpace: 'nowrap' }}
+                        align='right'
+                      >
                         {row.status === 'active' ? (
                           <Button
                             size='small'
@@ -421,7 +477,10 @@ export default function SupplierBlacklistDialog({
                             {t('scm.supplier_blacklist.k24')}
                           </Button>
                         ) : (
-                          <Typography variant='caption' color='text.secondary'>
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                          >
                             {row.releasedAt || '-'}
                           </Typography>
                         )}
@@ -435,7 +494,11 @@ export default function SupplierBlacklistDialog({
 
           {releaseTarget ? (
             <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
-              <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+              <Stack
+                direction='row'
+                spacing={1.5}
+                sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+              >
                 <ShieldCheck size={16} />
                 <Typography variant='subtitle2'>
                   {t('scm.supplier_blacklist.k25', { name: releaseTarget.supplierName ?? '' })}
@@ -462,7 +525,10 @@ export default function SupplierBlacklistDialog({
                 >
                   {t('scm.supplier_blacklist.k28')}
                 </Button>
-                <Button size='small' onClick={() => setReleaseTarget(null)}>
+                <Button
+                  size='small'
+                  onClick={() => setReleaseTarget(null)}
+                >
                   {t('scm.supplier_blacklist.k29')}
                 </Button>
               </Stack>
@@ -488,16 +554,28 @@ export default function SupplierBlacklistDialog({
               if (v) void loadCheck(v.supplier_no || v.id);
             }}
             renderInput={(params) => (
-              <TextField {...params} size='small' label={t('scm.supplier_blacklist.k42')} />
+              <TextField
+                {...params}
+                size='small'
+                label={t('scm.supplier_blacklist.k42')}
+              />
             )}
             sx={{ maxWidth: 460 }}
           />
 
           {check ? (
             <>
-              <Stack direction='row' spacing={3} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+              <Stack
+                direction='row'
+                spacing={3}
+                sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+              >
                 <Typography variant='subtitle2'>{check.supplierName}</Typography>
-                <Chip size='small' variant='outlined' label={check.supplierStatus ?? '-'} />
+                <Chip
+                  size='small'
+                  variant='outlined'
+                  label={check.supplierStatus ?? '-'}
+                />
                 {check.alreadyBlocked ? (
                   <Chip
                     size='small'
@@ -505,7 +583,10 @@ export default function SupplierBlacklistDialog({
                     label={t('scm.supplier_blacklist.k43')}
                   />
                 ) : (
-                  <Typography variant='body2' color='text.secondary'>
+                  <Typography
+                    variant='body2'
+                    color='text.secondary'
+                  >
                     {t('scm.supplier_blacklist.k44')}
                   </Typography>
                 )}
@@ -514,19 +595,31 @@ export default function SupplierBlacklistDialog({
               <Table size='small'>
                 <TableHead>
                   <TableRow>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.supplier_blacklist.k45')}</TableCell>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }} align='right'>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      {t('scm.supplier_blacklist.k45')}
+                    </TableCell>
+                    <TableCell
+                      sx={{ whiteSpace: 'nowrap' }}
+                      align='right'
+                    >
                       {t('scm.supplier_blacklist.k46')}
                     </TableCell>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.supplier_blacklist.k47')}</TableCell>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.supplier_blacklist.k48')}</TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      {t('scm.supplier_blacklist.k47')}
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      {t('scm.supplier_blacklist.k48')}
+                    </TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {check.evidence.map((e) => (
                     <TableRow key={e.key}>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>{e.label}</TableCell>
-                      <TableCell align='right' sx={{ color: levelColor(e.level) }}>
+                      <TableCell
+                        align='right'
+                        sx={{ color: levelColor(e.level) }}
+                      >
                         {e.available ? `${e.value.toLocaleString()} ${e.unit}` : '-'}
                       </TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>
@@ -534,11 +627,7 @@ export default function SupplierBlacklistDialog({
                           size='small'
                           variant='outlined'
                           color={
-                            e.level === 'bad'
-                              ? 'error'
-                              : e.level === 'warn'
-                                ? 'warning'
-                                : 'success'
+                            e.level === 'bad' ? 'error' : e.level === 'warn' ? 'warning' : 'success'
                           }
                           label={
                             e.level === 'bad'
@@ -555,7 +644,11 @@ export default function SupplierBlacklistDialog({
                 </TableBody>
               </Table>
 
-              <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+              <Stack
+                direction='row'
+                spacing={1.5}
+                sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+              >
                 <TextField
                   size='small'
                   select
@@ -582,7 +675,10 @@ export default function SupplierBlacklistDialog({
                   disabled={check.alreadyBlocked}
                 >
                   {CATEGORIES.map((c) => (
-                    <MenuItem key={c} value={c}>
+                    <MenuItem
+                      key={c}
+                      value={c}
+                    >
                       {t(`scm.supplier_blacklist.cat_${c}`)}
                     </MenuItem>
                   ))}
@@ -623,7 +719,10 @@ export default function SupplierBlacklistDialog({
                 </Button>
               </Stack>
 
-              <Typography variant='caption' color='text.secondary'>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {t('scm.supplier_blacklist.k56')}
               </Typography>
             </>

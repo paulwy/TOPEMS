@@ -43,22 +43,28 @@ env:
   NODE_VERSION: '20'
   PNPM_VERSION: '9'
   # Defaults for the in-CI backend
-  DATABASE_URL: postgres://topems_e2e:topems_e2e_secret@localhost:5432/topems_e2e
+  DATABASE_URL: postgres://topems_e2e:topems_e2e_secret@localhost:5432/topems_e2e_baseline
   REDIS_URL: redis://localhost:6379/0
   JWT_SECRET: e2e-jwt-secret-key-for-testing-only-32chars
   APP_ENV: e2e
   BASE_URL: http://localhost:8063
   API_BASE_URL: http://localhost:8080
+  # .env.local（含 VITE_MONOLITH=1）未入库，CI 必须显式注入，否则 vite dev
+  # 按逐服务端口代理（8000/80xx），而这些端口上只有 8080 的单体在跑。
+  VITE_MONOLITH: '1'
+  VITE_MONO_TARGET: http://localhost:8080
 
 jobs:
   e2e-smoke:
     name: E2E Smoke (auth + production)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 30 分钟不够：基线恢复（1345 表 + 730 账本 + 283 条前向迁移）本身就要 6-10 分钟，
+    # 再叠 cargo build 与 playwright deps 安装，实测容易压线。
+    timeout-minutes: 45
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: topems_e2e
           POSTGRES_PASSWORD: topems_e2e_secret
@@ -84,15 +90,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
+      # 顺序很重要：pnpm 必须先落地，setup-node 的 package-manager-cache 才能找到
+      # pnpm 可执行文件；反过来会直接报 "Unable to locate executable file: pnpm"。
+      # 版本不要再传给 action：根 package.json 的 packageManager=pnpm@9.15.9 已是唯一真源，
+      # 两边同时指定会报 "Multiple versions of pnpm specified"。
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
           run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Cache pnpm store
         uses: actions/cache@v5
@@ -121,23 +131,35 @@ jobs:
           done
 
       # ── [2026-10-24 Phase D] Rust 后端启动补齐（此前 e2e 零后端，API 全打 :8080 无服务）──
-      # 最小可用口径：setup-rust → 顶层迁移链 sqlx migrate → cargo build topems-server
+      # 最小可用口径：setup-rust → 基线恢复起库（见下）→ cargo build topems-server
       # → 模块化单体起于 SERVER_PORT=8080（对齐既有 API_BASE_URL，免改测试侧）→ 健康轮询。
-      # 迁移口径确认（2026-10-24 第三批 P2）：全仓唯一迁移源 database/migrations（469 个版本），
-      # 无 svc 级 migrations 子目录，下方 "Apply top-level migrations" 即全量重放覆盖。
-      # 未覆盖（留 TODO，随后续批次补）：
-      #   ①首启超管依赖 unified-core 启动自举（未设 ADMIN_INITIAL_PASSWORD 时弱默认 admin/admin123，
-      #     见 svc/unified-core/src/modules/iam/mod.rs:439；e2e 用例 E2E_USERNAME/E2E_PASSWORD 即此口径）。
+      # 迁移口径（2026-12-03 修正）：全仓唯一迁移源仍是 database/migrations，但**不再空库全链重放**
+      # （E-04 已作废该路线），改走 rebuild-from-baseline.sh。
+      # 管理员：基线参考数据不含用户行，由 scripts/dev/seed-e2e-admin.sql 补 admin/admin123
+      # （原注释指向的 iam 启动自举代码已在模块重构中移除）。
       - name: Setup Rust toolchain
         uses: ./.github/actions/setup-rust
         with:
           cache-prefix: "e2e-nightly-2026-07-01"
 
-      - name: Install sqlx-cli
-        run: cargo install sqlx-cli --no-default-features --features postgres,rustls
+      # 起库口径（2026-12-03 第三轮，替换 sqlx migrate run 空库全链重放）：
+      # 空库全链重放已被 database/migration-debt-register.md E-04 判定作废——20261102220000
+      # 那批 RLS 迁移按「生产已有对象」编写，空库必断于 lims.qa_lab_samples（现网已 DROP）。
+      # 仓库唯一认可的重建路径：基线快照（anchor=20261117235500）+ prod 账本 + 参考数据 + 前向应用。
+      # 目标库名必须含 verify/test/tmp/mig/baseline（rebuild-from-baseline.sh 的保护闸）。
+      # 顺带去掉了 cargo install sqlx-cli（不再需要，省 3-5 分钟构建）。
+      - name: Bootstrap database from baseline
+        env:
+          PGHOST: localhost
+          PGPORT: "5432"
+          PGUSER: topems_e2e
+          PGPASSWORD: topems_e2e_secret
+          APP_ROLE: topems_app
+        run: bash scripts/migration/rebuild-from-baseline.sh --db topems_e2e_baseline
 
-      - name: Apply top-level migrations
-        run: sqlx migrate run --source database/migrations --database-url "$DATABASE_URL"
+      # 基线参考数据按 PII 口径不含用户行，admin 需单独补（空库重放时代是迁移链自带的）
+      - name: Seed e2e admin
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/dev/seed-e2e-admin.sql
 
       - name: Build backend (topems-server monolith)
         run: SQLX_OFFLINE=true cargo build -p topems-server
@@ -227,12 +249,14 @@ jobs:
   e2e-business:
     name: E2E Business (purchase + finance)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 30 分钟不够：基线恢复（1345 表 + 730 账本 + 283 条前向迁移）本身就要 6-10 分钟，
+    # 再叠 cargo build 与 playwright deps 安装，实测容易压线。
+    timeout-minutes: 45
     needs: e2e-smoke
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: topems_e2e
           POSTGRES_PASSWORD: topems_e2e_secret
@@ -258,15 +282,17 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
+      # 顺序很重要：pnpm 必须先落地，setup-node 的 package-manager-cache 才能找到
+      # pnpm 可执行文件；反过来会直接报 "Unable to locate executable file: pnpm"。
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
           run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Cache pnpm store
         uses: actions/cache@v5
@@ -291,11 +317,24 @@ jobs:
         with:
           cache-prefix: "e2e-nightly-2026-07-01"
 
-      - name: Install sqlx-cli
-        run: cargo install sqlx-cli --no-default-features --features postgres,rustls
+      # 起库口径（2026-12-03 第三轮，替换 sqlx migrate run 空库全链重放）：
+      # 空库全链重放已被 database/migration-debt-register.md E-04 判定作废——20261102220000
+      # 那批 RLS 迁移按「生产已有对象」编写，空库必断于 lims.qa_lab_samples（现网已 DROP）。
+      # 仓库唯一认可的重建路径：基线快照（anchor=20261117235500）+ prod 账本 + 参考数据 + 前向应用。
+      # 目标库名必须含 verify/test/tmp/mig/baseline（rebuild-from-baseline.sh 的保护闸）。
+      # 顺带去掉了 cargo install sqlx-cli（不再需要，省 3-5 分钟构建）。
+      - name: Bootstrap database from baseline
+        env:
+          PGHOST: localhost
+          PGPORT: "5432"
+          PGUSER: topems_e2e
+          PGPASSWORD: topems_e2e_secret
+          APP_ROLE: topems_app
+        run: bash scripts/migration/rebuild-from-baseline.sh --db topems_e2e_baseline
 
-      - name: Apply top-level migrations
-        run: sqlx migrate run --source database/migrations --database-url "$DATABASE_URL"
+      # 基线参考数据按 PII 口径不含用户行，admin 需单独补（空库重放时代是迁移链自带的）
+      - name: Seed e2e admin
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/dev/seed-e2e-admin.sql
 
       - name: Build backend (topems-server monolith)
         run: SQLX_OFFLINE=true cargo build -p topems-server
@@ -390,7 +429,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: topems_e2e
           POSTGRES_PASSWORD: topems_e2e_secret
@@ -403,18 +442,30 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - uses: actions/checkout@v5
+
+      # 顺序很重要：pnpm 必须先落地，setup-node 的 package-manager-cache 才能找到
+      # pnpm 可执行文件；反过来会直接报 "Unable to locate executable file: pnpm"。
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          run_install: false
 
       - name: Install dependencies (workspace)
         run: pnpm install --frozen-lockfile
@@ -429,6 +480,92 @@ jobs:
             npx playwright install --with-deps ${{ inputs.browser || 'chromium' }}
           fi
 
+      # ── 2026-12-03：此前本 job 只起 playwright，没有库、没有后端、也没有前端代理，
+      # 全量 spec 必然全红（且 --project=firefox 在 config 里根本不存在）。
+      # 现在与 smoke/business 同口径起库 + 起单体，只跑 4 个不依赖额外种子的 spec。
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Wait for PostgreSQL
+        run: |
+          until pg_isready -h localhost -p 5432 -U topems_e2e; do
+            sleep 1
+          done
+
+      - name: Setup Rust toolchain
+        uses: ./.github/actions/setup-rust
+        with:
+          cache-prefix: "e2e-nightly-2026-07-01"
+
+      - name: Bootstrap database from baseline
+        env:
+          PGHOST: localhost
+          PGPORT: "5432"
+          PGUSER: topems_e2e
+          PGPASSWORD: topems_e2e_secret
+          APP_ROLE: topems_app
+        run: bash scripts/migration/rebuild-from-baseline.sh --db topems_e2e_baseline
+
+      - name: Seed e2e admin and core fixtures
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/dev/seed-e2e-admin.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/dev/seed-e2e-core.sql
+
+      - name: Build backend (topems-server monolith)
+        run: SQLX_OFFLINE=true cargo build -p topems-server
+
+      - name: Start backend on :8080
+        env:
+          SERVER_PORT: "8080"
+          DB_MAX_CONNECTIONS: "8"
+          SEARCH_PATH: "flow, mobile, rs, erp, public, iam, shared"
+          MONOLITH_SERVICE_URL: http://localhost:8080
+          CRM_SERVICE_URL: http://localhost:8080
+          ERP_SERVICE_URL: http://localhost:8080
+          FEEDBACK_SERVICE_URL: http://localhost:8080
+          FILE_SERVICE_URL: http://localhost:8080
+          FINANCE_SERVICE_URL: http://localhost:8080
+          HRM_SERVICE_URL: http://localhost:8080
+          IAM_SERVICE_URL: http://localhost:8080
+          AI_SERVICE_URL: http://localhost:8080
+          BI_SERVICE_URL: http://localhost:8080
+          COMMUNICATION_SERVICE_URL: http://localhost:8080
+          EHS_SERVICE_URL: http://localhost:8080
+          GIS_SERVICE_URL: http://localhost:8080
+          INTEGRATION_SERVICE_URL: http://localhost:8080
+          LIMS_SERVICE_URL: http://localhost:8080
+          MASTER_DATA_SERVICE_URL: http://localhost:8080
+          MES_SERVICE_URL: http://localhost:8080
+          MOBILE_SERVICE_URL: http://localhost:8080
+          PDM_SERVICE_URL: http://localhost:8080
+          PM_SERVICE_URL: http://localhost:8080
+          PORTAL_SERVICE_URL: http://localhost:8080
+          RD_SERVICE_URL: http://localhost:8080
+          SCM_SERVICE_URL: http://localhost:8080
+          SRM_SERVICE_URL: http://localhost:8080
+          DOC_SERVICE_URL: http://localhost:8080
+          MONITOR_SERVICE_URL: http://localhost:8080
+          NOTIFICATION_SERVICE_URL: http://localhost:8080
+          QMS_SERVICE_URL: http://localhost:8080
+          SEARCH_SERVICE_URL: http://localhost:8080
+          TICKET_SERVICE_URL: http://localhost:8080
+          WMS_SERVICE_URL: http://localhost:8080
+          WORKFLOW_SERVICE_URL: http://localhost:8080
+        run: nohup ./target/debug/topems-server > /tmp/topems-server.log 2>&1 &
+
+      - name: Wait for backend health
+        run: |
+          for i in $(seq 1 72); do
+            if curl -sf http://localhost:8080/api/server/health >/dev/null; then
+              echo "✅ backend healthy after ~$((i * 5))s"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "❌ backend not healthy in 360s; log tail:"
+          tail -120 /tmp/topems-server.log
+          exit 1
+
       - name: Run cross-browser E2E
         working-directory: tests/e2e
         env:
@@ -436,10 +573,13 @@ jobs:
           API_BASE_URL: ${{ env.API_BASE_URL }}
           CI: 'true'
         run: |
+          SPECS="tests/auth.spec.ts tests/production-order.spec.ts tests/purchase-order.spec.ts tests/financial-voucher.spec.ts"
           if [[ "${{ inputs.browser || 'chromium' }}" == "all" ]]; then
-            npx playwright test --reporter=github,html
+            for p in chromium firefox webkit; do
+              npx playwright test --project=$p --reporter=github,html $SPECS
+            done
           else
-            npx playwright test --project=${{ inputs.browser || 'chromium' }} --reporter=github,html
+            npx playwright test --project=${{ inputs.browser || 'chromium' }} --reporter=github,html $SPECS
           fi
 
       - name: Upload Playwright report

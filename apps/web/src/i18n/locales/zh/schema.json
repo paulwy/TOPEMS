@@ -1427,6 +1427,27 @@
         "detailTitle": "费用报销详情"
       },
       "label": "创建时间",
+      "expense_number": { "label": "报销单号" },
+      "expense_type": { "label": "费用类型" },
+      "applicant_name": { "label": "申请人" },
+      "department_id": { "label": "所属部门" },
+      "amount": { "label": "金额" },
+      "expense_date": { "label": "报销日期" },
+      "receipt_count": { "label": "单据张数" },
+      "status": {
+        "label": "状态",
+        "option": {
+          "pending": "待审批",
+          "active": "进行中",
+          "completed": "已完成",
+          "cancelled": "已取消"
+        }
+      },
+      "approver_id": { "label": "审批人" },
+      "approved_at": { "label": "审批时间" },
+      "reimbursed_at": { "label": "报销时间" },
+      "description": { "label": "备注" },
+      "created_at": { "label": "创建时间" },
       "filter": {
         "status": {
           "label": "状态",

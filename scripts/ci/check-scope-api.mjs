@@ -256,8 +256,14 @@ for (const abs of allFiles) {
   });
 
   const dbNewLines = [];
+  const dbNewMarked = [];
   codeLines.forEach((line, idx) => {
-    if (countMatches(line, DB_NEW_RE) > 0) dbNewLines.push(idx + 1);
+    if (countMatches(line, DB_NEW_RE) > 0) {
+      const markerSrc = `${rawLines[idx] || ''}\n${rawLines[idx - 1] || ''}\n${rawLines[idx + 1] || ''}`;
+      const mm = EXEMPT_RE.exec(markerSrc);
+      if (mm && mm[1].trim()) dbNewMarked.push(idx + 1);
+      else dbNewLines.push(idx + 1);
+    }
   });
 
   if (total > 0) {
@@ -280,7 +286,14 @@ for (const abs of allFiles) {
       nonstandard_markers: nonstandardMarkers,
     };
   }
-  if (dbNewLines.length > 0) current.dbNew[rel] = { total: dbNewLines.length, lines: dbNewLines };
+  if (dbNewLines.length > 0 || dbNewMarked.length > 0) {
+    current.dbNew[rel] = {
+      total: dbNewLines.length + dbNewMarked.length,
+      unmarked: dbNewLines.length,
+      lines: dbNewLines,
+      marked_lines: dbNewMarked,
+    };
+  }
 
   const streamLines = [];
   codeLines.forEach((line, idx) => {
@@ -348,20 +361,21 @@ for (const file of scopeFiles) {
 }
 
 for (const file of dbNewFiles) {
-  const now = current.dbNew[file] || { total: 0, lines: [] };
+  const now = current.dbNew[file] || { total: 0, unmarked: 0, lines: [] };
   const was = baseDbNew[file] || { total: 0 };
-  curDbNew += now.total;
+  const nowUnmarked = now.unmarked ?? now.total;
+  curDbNew += nowUnmarked;
   baseDbNewTotal += was.total;
-  if (now.total > was.total) {
+  if (nowUnmarked > was.total) {
     violations.push({
       kind: 'Db::new',
       file,
       was: was.total,
-      now: now.total,
+      now: nowUnmarked,
       lines: now.lines,
     });
-  } else if (now.total < was.total) {
-    decreases.push({ file, was: was.total, now: now.total, kind: 'Db::new' });
+  } else if (nowUnmarked < was.total) {
+    decreases.push({ file, was: was.total, now: nowUnmarked, kind: 'Db::new' });
   }
 }
 
@@ -408,7 +422,7 @@ if (UPDATE_BASELINE) {
     };
   }
   const dbNewOut = {};
-  for (const file of Object.keys(current.dbNew).sort()) dbNewOut[file] = { total: current.dbNew[file].total };
+  for (const file of Object.keys(current.dbNew).sort()) dbNewOut[file] = { total: current.dbNew[file].unmarked ?? current.dbNew[file].total };
   const payload = {
     generated: new Date().toISOString().slice(0, 10),
     note:

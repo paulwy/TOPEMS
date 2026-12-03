@@ -68,7 +68,6 @@ export default function SwitchExecutionDialog({
       setBoard(null);
       void load();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, supplierId]);
 
   const items = board?.items ?? [];
@@ -104,31 +103,63 @@ export default function SwitchExecutionDialog({
       </DialogTitle>
       <DialogContent dividers>
         {errorText ? (
-          <Alert severity='error' sx={{ mb: 2 }}>
+          <Alert
+            severity='error'
+            sx={{ mb: 2 }}
+          >
             {errorText}
           </Alert>
         ) : null}
 
-        <Stack direction='row' spacing={1} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 1.5, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.5, py: 1.2, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.switch_execute.k29')}
             </Typography>
             <Typography variant='h6'>{board?.totalOrders ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.5, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.5, py: 1.2, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.switch_execute.k30')}
             </Typography>
-            <Typography variant='h6' noWrap sx={{ fontSize: 15 }}>
+            <Typography
+              variant='h6'
+              noWrap
+              sx={{ fontSize: 15 }}
+            >
               {formatMoney(board?.totalAmount ?? 0)}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.5, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.5, py: 1.2, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.switch_execute.k31')}
             </Typography>
-            <Typography variant='h6' sx={{ fontSize: 15 }}>
+            <Typography
+              variant='h6'
+              sx={{ fontSize: 15 }}
+            >
               {board?.lastAt ?? '-'}
             </Typography>
           </Paper>
@@ -151,13 +182,22 @@ export default function SwitchExecutionDialog({
                 <TableRow>
                   <TableCell sx={{ width: 128 }}>{t('scm.switch_execute.k32')}</TableCell>
                   <TableCell sx={{ width: 200 }}>{t('scm.switch_execute.k33')}</TableCell>
-                  <TableCell align='right' sx={{ width: 76 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 76 }}
+                  >
                     {t('scm.switch_execute.k34')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 116 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 116 }}
+                  >
                     {t('scm.switch_execute.k35')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 84 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 84 }}
+                  >
                     {t('scm.switch_execute.k36')}
                   </TableCell>
                   <TableCell sx={{ width: 96 }}>{t('scm.switch_execute.k37')}</TableCell>
@@ -166,9 +206,15 @@ export default function SwitchExecutionDialog({
               </TableHead>
               <TableBody>
                 {items.map((row) => (
-                  <TableRow key={row.id} hover>
+                  <TableRow
+                    key={row.id}
+                    hover
+                  >
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                      <Typography variant='body2' sx={{ fontSize: 12 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                      >
                         {row.createdAt ?? '-'}
                       </Typography>
                     </TableCell>
@@ -203,22 +249,36 @@ export default function SwitchExecutionDialog({
                       ) : null}
                     </TableCell>
                     <TableCell align='right'>
-                      <Typography variant='body2' sx={{ fontSize: 12 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                      >
                         {row.transferredOrders}
                       </Typography>
                     </TableCell>
                     <TableCell align='right'>
-                      <Typography variant='body2' sx={{ fontSize: 12 }} noWrap>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                        noWrap
+                      >
                         {formatMoney(row.transferredAmount)}
                       </Typography>
                     </TableCell>
                     <TableCell align='right'>
-                      <Typography variant='body2' sx={{ fontSize: 12 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                      >
                         {row.handoverQuota ? row.quotaMaterials : '-'}
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant='body2' sx={{ fontSize: 12 }} noWrap>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                        noWrap
+                      >
                         {row.owner ?? '-'}
                       </Typography>
                     </TableCell>
@@ -239,7 +299,11 @@ export default function SwitchExecutionDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, ml: 1 }}
+        >
           {t('scm.switch_execute.k40')}
         </Typography>
         <Button onClick={onClose}>{t('scm.supplier_freeze.k34')}</Button>

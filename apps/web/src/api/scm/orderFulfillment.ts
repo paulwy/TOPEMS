@@ -9,13 +9,7 @@ import type { ApiResponse } from '../client';
  */
 
 export type FulfillmentState =
-  | 'settled'
-  | 'over'
-  | 'complete'
-  | 'awaiting_inbound'
-  | 'partial'
-  | 'in_transit'
-  | 'no_delivery';
+  'settled' | 'over' | 'complete' | 'awaiting_inbound' | 'partial' | 'in_transit' | 'no_delivery';
 
 export interface FulfillmentRow {
   id: string;

@@ -63,11 +63,7 @@ const STATUS_COLOR: Record<string, 'default' | 'warning' | 'success' | 'error'> 
  * 这次买贵了没有」。这里按物料把历史成交做成加权均价基线，最近一笔明显
  * 高于基线就冒出来，可以一键立议价任务，谈完登记成交价并回写报价。
  */
-export default function PriceAnomalyDialog({
-  open,
-  onClose,
-  onChanged,
-}: PriceAnomalyDialogProps) {
+export default function PriceAnomalyDialog({ open, onClose, onChanged }: PriceAnomalyDialogProps) {
   const { t } = useTranslation('scm');
   const { addNotification } = useNotificationStore();
   const [ledger, setLedger] = useState<PriceAnomalyLedger | null>(null);
@@ -109,7 +105,6 @@ export default function PriceAnomalyDialog({
       setLastMessage(null);
       void load(days, threshold);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const createOne = async (row: PriceAnomalyRow) => {
@@ -232,20 +227,36 @@ export default function PriceAnomalyDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='xl' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='xl'
+      fullWidth
+    >
       <DialogTitle sx={{ pb: 1 }}>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <Scale size={20} />
           <Box sx={{ flex: 1 }}>
             <Typography variant='h6'>{t('scm.price_anomaly.k0')}</Typography>
-            <Typography variant='caption' color='text.secondary'>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.price_anomaly.k1')}
             </Typography>
           </Box>
         </Stack>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 1.5 }}>
+        <Stack
+          direction='row'
+          spacing={1.5}
+          sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 1.5 }}
+        >
           <ToggleButtonGroup
             size='small'
             exclusive
@@ -261,7 +272,10 @@ export default function PriceAnomalyDialog({
             <ToggleButton value={180}>{t('scm.price_anomaly.k4')}</ToggleButton>
             <ToggleButton value={365}>{t('scm.price_anomaly.k5')}</ToggleButton>
           </ToggleButtonGroup>
-          <Typography variant='caption' color='text.secondary'>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.price_anomaly.k6')}
           </Typography>
           <ToggleButtonGroup
@@ -299,42 +313,88 @@ export default function PriceAnomalyDialog({
           </Button>
         </Stack>
 
-        <Stack direction='row' spacing={1.5} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1.5}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.price_anomaly.k12')}
             </Typography>
             <Typography variant='h6'>{summary?.materials ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.price_anomaly.k13')}
             </Typography>
-            <Typography variant='h6' color='error.main'>
+            <Typography
+              variant='h6'
+              color='error.main'
+            >
               {summary?.highCases ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.price_anomaly.k14')}
             </Typography>
-            <Typography variant='h6' color='warning.main'>
+            <Typography
+              variant='h6'
+              color='warning.main'
+            >
               {summary?.watchCases ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.price_anomaly.k15')}
             </Typography>
-            <Typography variant='h6' color='error.main'>
+            <Typography
+              variant='h6'
+              color='error.main'
+            >
               {formatMoney(summary?.impactAmount)}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.price_anomaly.k16')}
             </Typography>
-            <Typography variant='h6' sx={{ fontSize: 16 }}>
+            <Typography
+              variant='h6'
+              sx={{ fontSize: 16 }}
+            >
               {summary?.worstItem
                 ? t('scm.price_anomaly.k60', {
                     item: summary.worstItem,
@@ -346,7 +406,11 @@ export default function PriceAnomalyDialog({
         </Stack>
 
         {lastMessage ? (
-          <Alert severity='success' icon={<CheckCircle size={18} />} sx={{ mb: 2 }}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle size={18} />}
+            sx={{ mb: 2 }}
+          >
             {lastMessage}
           </Alert>
         ) : null}
@@ -356,9 +420,7 @@ export default function PriceAnomalyDialog({
             <CircularProgress size={24} />
           </Box>
         ) : items.length === 0 ? (
-          <Alert severity='info'>
-            {t('scm.price_anomaly.k30', { days, threshold })}
-          </Alert>
+          <Alert severity='info'>{t('scm.price_anomaly.k30', { days, threshold })}</Alert>
         ) : (
           <TableContainer sx={{ maxHeight: 320 }}>
             <Table
@@ -370,18 +432,46 @@ export default function PriceAnomalyDialog({
                 <TableRow>
                   <TableCell sx={{ width: 178 }}>{t('scm.price_anomaly.k17')}</TableCell>
                   <TableCell sx={{ width: 132 }}>{t('scm.price_anomaly.k18')}</TableCell>
-                  <TableCell align='right' sx={{ width: 86 }}>{t('scm.price_anomaly.k19')}</TableCell>
-                  <TableCell align='right' sx={{ width: 86 }}>{t('scm.price_anomaly.k20')}</TableCell>
-                  <TableCell align='right' sx={{ width: 74 }}>{t('scm.price_anomaly.k21')}</TableCell>
-                  <TableCell align='right' sx={{ width: 96 }}>{t('scm.price_anomaly.k22')}</TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 86 }}
+                  >
+                    {t('scm.price_anomaly.k19')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 86 }}
+                  >
+                    {t('scm.price_anomaly.k20')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 74 }}
+                  >
+                    {t('scm.price_anomaly.k21')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 96 }}
+                  >
+                    {t('scm.price_anomaly.k22')}
+                  </TableCell>
                   <TableCell sx={{ width: 62 }}>{t('scm.price_anomaly.k23')}</TableCell>
                   <TableCell sx={{ width: 112 }}>{t('scm.price_anomaly.k24')}</TableCell>
-                  <TableCell align='right' sx={{ width: 92 }}>{t('scm.price_anomaly.k25')}</TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 92 }}
+                  >
+                    {t('scm.price_anomaly.k25')}
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {items.map((row) => (
-                  <TableRow key={row.itemName} hover>
+                  <TableRow
+                    key={row.itemName}
+                    hover
+                  >
                     <TableCell>
                       <Typography
                         variant='body2'
@@ -395,7 +485,11 @@ export default function PriceAnomalyDialog({
                       >
                         {row.itemName}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ fontSize: 11 }}
+                      >
                         {t('scm.price_anomaly.k56', { count: row.dealCount })} ·{' '}
                         {row.lastOrderNo ?? '-'}
                       </Typography>
@@ -414,18 +508,34 @@ export default function PriceAnomalyDialog({
                         {row.supplierName ?? '-'}
                       </Typography>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {price(row.baselinePrice)}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {price(row.currentPrice)}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
-                      <Typography variant='body2' color='error.main' sx={{ fontWeight: 600 }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
+                      <Typography
+                        variant='body2'
+                        color='error.main'
+                        sx={{ fontWeight: 600 }}
+                      >
                         +{price(row.deviationPct, 2)}%
                       </Typography>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.impactAmount)}
                     </TableCell>
                     <TableCell>
@@ -442,11 +552,18 @@ export default function PriceAnomalyDialog({
                     </TableCell>
                     <TableCell>
                       {row.taskNo ? (
-                        <Typography variant='caption' sx={{ fontSize: 11 }} title={row.taskNo}>
+                        <Typography
+                          variant='caption'
+                          sx={{ fontSize: 11 }}
+                          title={row.taskNo}
+                        >
                           {row.taskNo}
                         </Typography>
                       ) : (
-                        <Typography variant='caption' color='text.secondary'>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                        >
                           -
                         </Typography>
                       )}
@@ -479,7 +596,11 @@ export default function PriceAnomalyDialog({
 
         <Divider sx={{ my: 2 }} />
 
-        <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center', mb: 1 }}>
+        <Stack
+          direction='row'
+          spacing={1.5}
+          sx={{ alignItems: 'center', mb: 1 }}
+        >
           <Typography variant='subtitle2'>{t('scm.price_anomaly.k31')}</Typography>
           <Chip
             size='small'
@@ -493,14 +614,20 @@ export default function PriceAnomalyDialog({
             variant='outlined'
             label={`${t('scm.price_anomaly.k38')} ${taskSummary?.resolvedCount ?? 0}`}
           />
-          <Typography variant='caption' color='text.secondary'>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.price_anomaly.k42')} {formatMoney(taskSummary?.savedAmount)} ·{' '}
             {t('scm.price_anomaly.k43')} {formatMoney(taskSummary?.openImpactAmount)}
           </Typography>
         </Stack>
 
         {openTasks.length === 0 && taskItems.length === 0 ? (
-          <Alert severity='info' sx={{ py: 0.5 }}>
+          <Alert
+            severity='info'
+            sx={{ py: 0.5 }}
+          >
             {t('scm.price_anomaly.k55')}
           </Alert>
         ) : (
@@ -514,21 +641,47 @@ export default function PriceAnomalyDialog({
                 <TableRow>
                   <TableCell sx={{ width: 140 }}>{t('scm.price_anomaly.k32')}</TableCell>
                   <TableCell sx={{ width: 168 }}>{t('scm.price_anomaly.k17')}</TableCell>
-                  <TableCell align='right' sx={{ width: 88 }}>{t('scm.price_anomaly.k33')}</TableCell>
-                  <TableCell align='right' sx={{ width: 88 }}>{t('scm.price_anomaly.k20')}</TableCell>
-                  <TableCell align='right' sx={{ width: 88 }}>{t('scm.price_anomaly.k34')}</TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 88 }}
+                  >
+                    {t('scm.price_anomaly.k33')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 88 }}
+                  >
+                    {t('scm.price_anomaly.k20')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 88 }}
+                  >
+                    {t('scm.price_anomaly.k34')}
+                  </TableCell>
                   <TableCell sx={{ width: 76 }}>{t('scm.price_anomaly.k35')}</TableCell>
                   <TableCell sx={{ width: 86 }}>{t('scm.price_anomaly.k36')}</TableCell>
-                  <TableCell align='right' sx={{ width: 148 }}>{t('scm.price_anomaly.k25')}</TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 148 }}
+                  >
+                    {t('scm.price_anomaly.k25')}
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {taskItems.map((task) => {
                   const done = task.status === 'resolved' || task.status === 'waived';
                   return (
-                    <TableRow key={task.id} hover>
+                    <TableRow
+                      key={task.id}
+                      hover
+                    >
                       <TableCell>
-                        <Typography variant='caption' sx={{ fontSize: 11 }}>
+                        <Typography
+                          variant='caption'
+                          sx={{ fontSize: 11 }}
+                        >
                           {task.taskNo}
                         </Typography>
                       </TableCell>
@@ -546,13 +699,22 @@ export default function PriceAnomalyDialog({
                           {task.itemName}
                         </Typography>
                       </TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
                         {price(task.targetPrice ?? task.baselinePrice)}
                       </TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
                         {price(task.currentPrice)}
                       </TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
                         <Typography
                           variant='body2'
                           color={task.achievedPrice ? 'success.main' : 'text.secondary'}
@@ -569,17 +731,27 @@ export default function PriceAnomalyDialog({
                         />
                       </TableCell>
                       <TableCell>
-                        <Typography variant='caption' sx={{ fontSize: 11 }}>
+                        <Typography
+                          variant='caption'
+                          sx={{ fontSize: 11 }}
+                        >
                           {task.owner ?? '-'}
                         </Typography>
                       </TableCell>
                       <TableCell align='right'>
                         {done ? (
-                          <Typography variant='caption' color='text.secondary'>
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                          >
                             {task.resolvedAt ?? '-'}
                           </Typography>
                         ) : (
-                          <Stack direction='row' spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
+                          <Stack
+                            direction='row'
+                            spacing={0.5}
+                            sx={{ justifyContent: 'flex-end' }}
+                          >
                             <Button
                               size='small'
                               disabled={busyId === task.id}
@@ -614,20 +786,35 @@ export default function PriceAnomalyDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, ml: 1 }}
+        >
           {t('scm.price_anomaly.k59')}
         </Typography>
         <Button onClick={onClose}>{t('scm.price_anomaly.k52')}</Button>
       </DialogActions>
 
-      <Dialog open={Boolean(resolveTarget)} onClose={() => setResolveTarget(null)} maxWidth='xs' fullWidth>
+      <Dialog
+        open={Boolean(resolveTarget)}
+        onClose={() => setResolveTarget(null)}
+        maxWidth='xs'
+        fullWidth
+      >
         <DialogTitle sx={{ pb: 1 }}>{t('scm.price_anomaly.k48')}</DialogTitle>
         <DialogContent>
-          <Typography variant='body2' sx={{ mb: 1.5 }}>
+          <Typography
+            variant='body2'
+            sx={{ mb: 1.5 }}
+          >
             {resolveTarget?.itemName} · {price(resolveTarget?.currentPrice)} →{' '}
             {price(resolveTarget?.targetPrice ?? resolveTarget?.baselinePrice)}
           </Typography>
-          <Stack spacing={2} sx={{ mt: 1 }}>
+          <Stack
+            spacing={2}
+            sx={{ mt: 1 }}
+          >
             <TextField
               size='small'
               type='number'
@@ -655,17 +842,32 @@ export default function PriceAnomalyDialog({
         </DialogActions>
       </Dialog>
 
-      <Dialog open={Boolean(waiveTarget)} onClose={() => setWaiveTarget(null)} maxWidth='xs' fullWidth>
+      <Dialog
+        open={Boolean(waiveTarget)}
+        onClose={() => setWaiveTarget(null)}
+        maxWidth='xs'
+        fullWidth
+      >
         <DialogTitle sx={{ pb: 1 }}>
-          <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+          <Stack
+            direction='row'
+            spacing={1}
+            sx={{ alignItems: 'center' }}
+          >
             <X size={18} />
-            <Typography variant='h6' sx={{ fontSize: 16 }}>
+            <Typography
+              variant='h6'
+              sx={{ fontSize: 16 }}
+            >
               {t('scm.price_anomaly.k41')}
             </Typography>
           </Stack>
         </DialogTitle>
         <DialogContent>
-          <Typography variant='body2' sx={{ mb: 1.5 }}>
+          <Typography
+            variant='body2'
+            sx={{ mb: 1.5 }}
+          >
             {waiveTarget?.itemName}
           </Typography>
           <TextField

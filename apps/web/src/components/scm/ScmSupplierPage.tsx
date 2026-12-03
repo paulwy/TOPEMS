@@ -1,14 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Button, Stack } from '@mui/material';
-import {
-  Ban,
-  BarChart3,
-  FileCheck,
-  LogOut,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-} from 'lucide-react';
+import { Ban, BarChart3, FileCheck, LogOut, Shield, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates';
@@ -80,7 +72,7 @@ export default function ScmSupplierPage() {
         onClick: (row) => openProfile(row),
       },
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
     [t]
   );
 
@@ -166,7 +158,10 @@ export default function ScmSupplierPage() {
   // T90：冻结管控入口。冻结期间新建采购订单会被后端拦下，台账里能先看清在途代价。
   const headerContent = useMemo(
     () => (
-      <Stack direction='row' spacing={1}>
+      <Stack
+        direction='row'
+        spacing={1}
+      >
         <Button
           size='small'
           variant='outlined'
@@ -229,7 +224,7 @@ export default function ScmSupplierPage() {
         </Button>
       </Stack>
     ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
     [t]
   );
 
@@ -285,7 +280,12 @@ export default function ScmSupplierPage() {
           }}
         />
       ) : null}
-      {exitOpen ? <SupplierExitDialog open={exitOpen} onClose={() => setExitOpen(false)} /> : null}
+      {exitOpen ? (
+        <SupplierExitDialog
+          open={exitOpen}
+          onClose={() => setExitOpen(false)}
+        />
+      ) : null}
       {blacklistOpen ? (
         <SupplierBlacklistDialog
           open={blacklistOpen}
