@@ -1,23 +1,18 @@
 {
-  "generated_at": "2026-12-03T15:30:39.328Z",
+  "generated_at": "2026-12-03T15:31:21.534Z",
   "total_duplicates": 0,
   "by_ns": {},
   "todo_translate_total": 363,
   "todo_translate_by_ns": {
     "en/common": 363
   },
-  "header_word_total": 43,
+  "header_word_total": 13,
   "header_word_by_ns": {
     "ai": 1,
-    "common": 5,
-    "doc": 5,
     "lims": 3,
-    "master": 6,
     "mes": 1,
-    "microfrontend": 7,
     "oa": 2,
     "qms": 3,
-    "shared": 7,
     "system": 1,
     "tms": 2
   }

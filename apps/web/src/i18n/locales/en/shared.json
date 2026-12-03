@@ -421,7 +421,7 @@
   "shared._mock.k147": "Technology Plan Confirm",
   "shared._mock.k148": "Budget",
   "shared._mock.k149": "Progress Plan",
-  "shared._mock.k150": "Supplier",
+  "shared._mock.k150": "Alternative Suppliers",
   "shared._mock.k151": "Increase Technology Review",
   "shared._mock.k152": "Pending Approval",
   "shared._mock.k153": "Agree",
@@ -549,7 +549,7 @@
   "shared.code-completion.k29": "Wait Step Action",
   "shared.code-completion.k30": "Inherit",
   "shared.code-completion.k31": "API",
-  "shared.code-completion.k32": "Name",
+  "shared.code-completion.k32": "Namespace",
   "shared.code-completion.k33": "Declare",
   "shared.code-completion.k34": "Status Management Hook",
   "shared.code-completion.k35": "Deputy Hook",
@@ -588,7 +588,7 @@
     "role_prefix": "Role:",
     "role_user": "Normal User",
     "created_at_prefix": "Created at:",
-    "field_name": "Name",
+    "field_name": "Full Name",
     "field_name_ph": "Enter name...",
     "field_email_required": "Email *",
     "field_email_required_err": "Enter email...",
@@ -907,7 +907,7 @@
       "k24": "Basic Info",
       "k0": "Contact Management",
       "k1": "Management Contact Information, Name, Contact Information, Position etc",
-      "k2": "Name",
+      "k2": "Given Name",
       "k3": "Surname",
       "k4": "Mailbox",
       "k5": "Phone",
@@ -1342,7 +1342,7 @@
       "k31": "Work Order Middle",
       "k32": "Unified Management Reconciliation Difference, Approval Timeout, System Alert Work Order",
       "k33": "Work Order Number",
-      "k34": "Title",
+      "k34": "Ticket Title",
       "k35": "Description",
       "k36": "Type",
       "k37": "Level",
@@ -1708,7 +1708,7 @@
       "k2": "Data",
       "k3": "Data Validation",
       "k6": "Draft",
-      "k7": "Name",
+      "k7": "Mapping Name",
       "k8": "Description",
       "k9": "Type",
       "k10": "Source Table",
@@ -2904,7 +2904,7 @@
     "dictionary": {
       "k0": "Success Delete",
       "k1": "Item, Failed",
-      "k2": "Item"
+      "k2": "items"
     },
     "hazardous_material": {
       "cas_0": "CAS Number"
