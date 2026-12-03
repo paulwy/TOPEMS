@@ -434,5 +434,20 @@
   "notification.notification_center.dnd_enable_desc": "Suppress notifications during the set period",
   "notification.notification_center.dnd_start": "Start time",
   "notification.notification_center.dnd_end": "End time",
-  "notification.notification_dashboard_page.total_count": "Total notifications"
+  "notification.notification_dashboard_page.total_count": "Total notifications",
+  "notification.web_push.label": "Browser push",
+  "notification.web_push.desc": "Receive system notifications when the page is closed or the browser is in the background",
+  "notification.web_push.enable": "Enable browser notifications",
+  "notification.web_push.disable": "Turn off browser notifications",
+  "notification.web_push.status_granted": "Enabled",
+  "notification.web_push.status_denied": "Notification permission is blocked; restore it in site settings",
+  "notification.web_push.status_default": "Not enabled yet",
+  "notification.web_push.status_unsupported": "This browser does not support Web Push",
+  "notification.web_push.status_checking": "Checking…",
+  "notification.web_push.status_error": "Failed to read the status",
+  "notification.web_push.test": "Send test notification",
+  "notification.web_push.test_ok": "Test notification delivered; check your system notifications",
+  "notification.web_push.test_none": "No subscription yet; enable browser notifications first",
+  "notification.web_push.test_fail": "Failed to send the test notification",
+  "notification.web_push.devices": "Subscribed devices"
 }

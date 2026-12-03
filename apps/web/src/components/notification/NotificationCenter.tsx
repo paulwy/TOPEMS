@@ -37,6 +37,7 @@ import {
 } from '@/api/notification';
 import type { Notification, NotificationTypeEnum } from '@/api/notification';
 import { useTranslation } from 'react-i18next';
+import { WebPushSettings } from './WebPushSettings';
 
 import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
@@ -512,6 +513,9 @@ const NotificationCenter: React.FC = () => {
               <SettingToggle
                 label={t('notification.notification_center.channel_sms')}
                 description={t('notification.notification_center.channel_sms_desc')}
+              />
+              <WebPushSettings
+                onNotify={(message, type) => pushToast(type, message)}
               />
             </div>
           </div>

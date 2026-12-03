@@ -396,6 +396,8 @@ moka = { version = "0.12", features = ["future", "sync"] }
 # 故保留显式版本声明，不参与 workspace 收敛
 # ================================================
 aes-gcm = "0.11"
+p256 = { version = "0.13", features = ["ecdsa", "ecdh", "pkcs8"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
 amqprs = "2.1"
 async-stream = "0.3"
 base64 = "0.23"

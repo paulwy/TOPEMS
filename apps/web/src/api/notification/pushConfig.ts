@@ -21,9 +21,13 @@ export type PushChannelType = 'web' | 'mobile' | 'email' | 'sms' | 'wechat';
 export type PushStatus = 'enabled' | 'disabled';
 
 export interface PushConfig {
-  id: string;
-  user_id: string;
+  id?: string;
+  user_id?: string;
   web_push_enabled: boolean;
+  /** VAPID 公钥（base64url），PushManager.subscribe 的 applicationServerKey */
+  vapid_public_key?: string;
+  /** 本人当前有效的浏览器订阅数 */
+  subscription_count?: number;
   mobile_push_enabled: boolean;
   email_enabled: boolean;
   sms_enabled: boolean;
@@ -96,6 +100,28 @@ interface UpdatePushPreferenceRequest {
   auto_dismiss?: number;
 }
 
+export interface PushSubscriptionKeys {
+  p256dh: string;
+  auth: string;
+}
+
+export interface RegisterPushSubscriptionRequest {
+  endpoint: string;
+  keys: PushSubscriptionKeys;
+  locale?: string;
+}
+
+export interface PushSubscriptionRecord {
+  id: string;
+  endpoint_origin: string;
+  locale?: string | null;
+  enabled: boolean;
+  failure_count: number;
+  last_error?: string | null;
+  created_at: string;
+  last_seen_at: string;
+}
+
 export interface TestPushRequest {
   channel_type: PushChannelType;
   title: string;
@@ -109,6 +135,19 @@ export interface TestPushResponse {
   sent_at?: string;
   message?: string;
   error_detail?: string;
+  /** 真投递计数（B416）：成功台数 */
+  delivered?: number;
+  /** 发送失败台数 */
+  failed?: number;
+  /** 因 404/410 被清理的失效订阅数 */
+  removed?: number;
+  /** 逐设备结果（endpoint 只回 origin） */
+  results?: Array<{
+    endpoint_origin: string;
+    status: number | null;
+    result: 'delivered' | 'failed' | 'removed';
+    detail?: string;
+  }>;
 }
 
 export const pushConfigApi = {
@@ -147,6 +186,25 @@ export const pushConfigApi = {
     data: UpdatePushPreferenceRequest
   ): Promise<ApiResponse<PushPreference>> => {
     return apiClient.notification.put('/push-config/preferences', data);
+  },
+
+  /** 登记浏览器订阅（幂等，按 endpoint upsert） */
+  subscribe: async (
+    data: RegisterPushSubscriptionRequest
+  ): Promise<ApiResponse<{ id: string; created_at: string; endpoint_origin: string }>> => {
+    return apiClient.notification.post('/push-config/subscriptions', data);
+  },
+
+  /** 退订（只影响本人） */
+  unsubscribe: async (data: { endpoint: string }): Promise<ApiResponse<{ removed: number }>> => {
+    return apiClient.notification.delete('/push-config/subscriptions', { data });
+  },
+
+  /** 本人订阅列表（endpoint 只回 origin） */
+  listSubscriptions: async (): Promise<
+    ApiResponse<{ items: PushSubscriptionRecord[]; total: number }>
+  > => {
+    return apiClient.notification.get('/push-config/subscriptions');
   },
 
   testPush: async (data: TestPushRequest): Promise<ApiResponse<TestPushResponse>> => {

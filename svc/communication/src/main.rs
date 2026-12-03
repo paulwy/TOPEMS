@@ -22,6 +22,7 @@ mod im_service;
 mod mail;
 mod models;
 mod notification;
+mod web_push;
 pub mod openapi;
 
 #[tokio::main]
@@ -52,6 +53,23 @@ async fn main() -> anyhow::Result<()> {
         .route(
             "/notification/notifications",
             get(notification::get_notifications),
+        )
+        // Web Push 真实链路（B416）：配置/订阅/真投递
+        .route(
+            "/notification/push-config",
+            get(web_push::get_push_config),
+        )
+        .route(
+            "/notification/push-config/subscriptions",
+            get(web_push::list_push_subscriptions).post(web_push::subscribe_push),
+        )
+        .route(
+            "/notification/push-config/subscriptions",
+            delete(web_push::unsubscribe_push),
+        )
+        .route(
+            "/notification/push-config/test",
+            post(web_push::test_push),
         )
         .route(
             "/notification/notifications/unread-count",

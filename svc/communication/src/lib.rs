@@ -6,6 +6,7 @@ pub mod mail;
 pub mod models;
 pub mod notification;
 pub mod openapi;
+pub mod web_push;
 
 #[cfg(test)]
 mod tests {

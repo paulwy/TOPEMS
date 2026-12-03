@@ -416,5 +416,20 @@
   "notification.notification_center.dnd_enable_desc": "在指定时间段内不发送通知",
   "notification.notification_center.dnd_start": "开始时间",
   "notification.notification_center.dnd_end": "结束时间",
-  "notification.notification_dashboard_page.total_count": "通知总数"
+  "notification.notification_dashboard_page.total_count": "通知总数",
+  "notification.web_push.label": "浏览器推送",
+  "notification.web_push.desc": "关闭页面或浏览器在后台时，仍能收到系统通知",
+  "notification.web_push.enable": "开启浏览器通知",
+  "notification.web_push.disable": "关闭浏览器通知",
+  "notification.web_push.status_granted": "已开启",
+  "notification.web_push.status_denied": "浏览器已拒绝通知权限，请在站点设置里恢复",
+  "notification.web_push.status_default": "尚未开启",
+  "notification.web_push.status_unsupported": "当前浏览器不支持 Web Push",
+  "notification.web_push.status_checking": "正在检查…",
+  "notification.web_push.status_error": "状态读取失败",
+  "notification.web_push.test": "发送测试通知",
+  "notification.web_push.test_ok": "测试通知已投递，请查看系统通知",
+  "notification.web_push.test_none": "还没有可用的订阅，请先开启浏览器通知",
+  "notification.web_push.test_fail": "测试通知发送失败",
+  "notification.web_push.devices": "已订阅设备"
 }

@@ -22,7 +22,7 @@
 use crate::module::{Module, ModuleContext, ModuleGroup, ModuleHealth};
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
-use topems_communication::{im, im_location, mail, notification};
+use topems_communication::{im, im_location, mail, notification, web_push};
 use topems_shared_auth::middleware::require_permission;
 use topems_shared_bootstrap::{bootstrap_service_shared, ServiceConfig};
 use topems_shared_core::error::Result;
@@ -100,7 +100,6 @@ const NOTIF_STUB_GET: &[&str] = &[
     "/notification/webhooks/{id}/events",
     "/notifications/bulk-progress/{id}",
     "/notifications/health/detailed",
-    "/push-config",
     "/push-config/channels",
     "/push-config/preferences",
 ];
@@ -134,7 +133,6 @@ const NOTIF_STUB_POST: &[&str] = &[
     "/notification/webhooks/{id}/test",
     "/notify/broadcast-with-template",
     "/push-config/channels",
-    "/push-config/test",
 ];
 const NOTIF_STUB_PUT: &[&str] = &[
     "/notification-templates/{id}/status",
@@ -485,6 +483,17 @@ impl CommunicationRealModule {
                     "/notification/channels/{id}/metrics",
                     admin_only(get(notification::get_channel_metrics)),
                 );
+            // --- Web Push 真实链路（B416）：配置 / 订阅 / 真投递 ---
+            r = r.route("/push-config", get(web_push::get_push_config));
+            r = r.route(
+                "/push-config/subscriptions",
+                get(web_push::list_push_subscriptions).post(web_push::subscribe_push),
+            );
+            r = r.route(
+                "/push-config/subscriptions",
+                delete(web_push::unsubscribe_push),
+            );
+            r = r.route("/push-config/test", post(web_push::test_push));
             // push-config 渠道详情 GET：此前只挂了 PUT/DELETE 桩，GET 缺路由
             // （线上 OPTIONS Allow 只有 delete/put）。真 handler 在 communication crate。
             r = r.route("/push-config/channels/{id}", get(notification::get_channel));

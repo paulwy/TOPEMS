@@ -5685,15 +5685,22 @@ dependencies = [
 name = "topems-communication"
 version = "0.1.0"
 dependencies = [
+ "aes-gcm",
  "anyhow",
  "axum",
+ "base64 0.23.1",
  "chrono",
  "dashmap",
  "handlebars 5.1.2",
+ "hmac 0.13.0",
  "lazy_static",
  "lettre",
+ "p256",
+ "rand_core 0.6.4",
+ "reqwest",
  "serde",
  "serde_json",
+ "sha2 0.11.0",
  "sqlx",
  "tokio",
  "topems-shared-auth",
@@ -5703,6 +5710,7 @@ dependencies = [
  "topems-shared-db",
  "topems-shared-event",
  "tracing",
+ "url",
  "utoipa",
  "uuid",
 ]
