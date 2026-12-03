@@ -57,6 +57,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_MD = os.path.join(ROOT, 'docs', 'database', 'status-evidence-2026-11-30.md')
 OUT_JSON = os.path.join(ROOT, 'docs', 'database', 'status-evidence-2026-11-30.json')
 
+# 历史残留 `plugin_*` schema → 真身服务 schema 的显式白名单归一（与 dead-column 报告同口径）。
+# 只列已核实真身的映射；规则推导可能误伤 plugin_mes / plugin_code 等其他 plugin_ 前缀。
+SCHEMA_ALIAS = {'plugin_finance': 'finance', 'plugin_wms': 'wms'}
+
+
+def resolve_schema(schema: str) -> str:
+    """归一到真身服务 schema；未登记的旧 schema 原样返回。"""
+    return SCHEMA_ALIAS.get(schema, schema)
+
 TRIP = re.compile(r'\b([a-z][a-z0-9_]*)\.([a-z][a-z0-9_]*)\.([a-z][a-z0-9_]*)\b')
 VAL_LIT = re.compile(r'"([a-z][a-z0-9_]{1,24})"')
 # 头注释常把多列写成 `schema.table.col_a / col_b / col_c`——后两个是裸列名，
@@ -358,9 +367,11 @@ def build_ref_map(keys: list[tuple[str, str]]) -> dict[str, list[str]]:
     texts = [(rel(p), read(p)) for p in files]
     out = {}
     for schema, table in keys:
+        real = resolve_schema(schema)
         q = re.compile(re.escape(f'{schema}.{table}'))
+        qr = re.compile(re.escape(f'{real}.{table}')) if real != schema else q
         t = re.compile(r'["\'`]' + re.escape(table) + r'["\'`]')
-        out[f'{schema}.{table}'] = [p for p, s in texts if q.search(s) or t.search(s)]
+        out[f'{schema}.{table}'] = [p for p, s in texts if q.search(s) or qr.search(s) or t.search(s)]
     return out
 
 

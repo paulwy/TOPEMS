@@ -51,6 +51,17 @@ def e1_rows() -> list[dict]:
     return d.get('E1_table_live_column_unused', [])
 
 
+# 历史残留 `plugin_*` schema → 真身服务 schema 的显式白名单归一。
+# 旧 schema 仅作为生成物 key 保留；源码全名、服务目录、前端 API 目录定位按真身 schema 扫描。
+# 只列已核实真身的映射，规则推导可能误伤 plugin_mes / plugin_code 等其他 plugin_ 前缀。
+SCHEMA_ALIAS = {'plugin_finance': 'finance', 'plugin_wms': 'wms'}
+
+
+def resolve_schema(schema: str) -> str:
+    """归一到真身服务 schema；未登记的旧 schema 原样返回。"""
+    return SCHEMA_ALIAS.get(schema, schema)
+
+
 def pg_enums() -> dict[str, list[str]]:
     """库里已有的枚举类型：`schema.typname -> [值...]`。
 
@@ -88,7 +99,7 @@ def all_svc_files() -> list[Path]:
 
 def schema_svc_dir(schema: str) -> Path | None:
     """schema 对应的服务目录（存在才算）。裸表名只在这样的目录里认。"""
-    for name in (schema, schema.replace('_', '-')):
+    for name in (resolve_schema(schema), schema, schema.replace('_', '-')):
         d = ROOT / 'svc' / name / 'src'
         if d.is_dir():
             return d
@@ -102,12 +113,13 @@ def service_files(schema: str, table: str, owner: str) -> list[Path]:
     真身是 analytics 在读。所以 owner 目录必须自己提到这张表才算数，否则回退全量扫描：
     「零写」结论如果建立在扫错服务上，会直接把现役列判成死列。
     """
+    real = resolve_schema(schema)
     cand: list[Path] = []
     if owner and owner != '—' and (ROOT / 'svc' / owner / 'src').is_dir():
         cand = list((ROOT / 'svc' / owner / 'src').rglob('*.rs'))
         # 只认 `schema.table` 全名：裸表名 `"reports"` 在 hrm 的路由里也有，
         # 拿它做校验等于没校验（bi.reports 会继续被扫成 hrm 的表）。
-        if cand and not any(f'{schema}.{table}' in p.read_text(encoding='utf-8', errors='ignore')
+        if cand and not any(f'{real}.{table}' in p.read_text(encoding='utf-8', errors='ignore')
                             for p in cand):
             cand = []
     if not cand:
@@ -128,9 +140,10 @@ def write_sites(files: list[Path], schema: str, table: str, column: str) -> list
     `salary_adjustment_status.rs` 的头注释就写着「approval_status 当前没有任何代码读写」——
     把注释当写点会让死列伪装成活列。
     """
+    real = resolve_schema(schema)
     svc_dir = schema_svc_dir(schema)
     set_pat = re.compile(rf'\bSET\b[^;]{{0,400}}?\b{re.escape(column)}\s*=')
-    ins_pat = re.compile(rf'INSERT\s+INTO\s+(?:{re.escape(schema)}\.)?{re.escape(table)}\b', re.I)
+    ins_pat = re.compile(rf'INSERT\s+INTO\s+(?:{re.escape(real)}\.)?{re.escape(table)}\b', re.I)
     hits = []
     for p in files:
         raw = p.read_text(encoding='utf-8', errors='ignore')
@@ -144,7 +157,7 @@ def write_sites(files: list[Path], schema: str, table: str, column: str) -> list
             # 全名或裸表名都认：`lims` 服务大量用 search_path + `qa_lims_test_methods` 这种裸名。
             # `\b` 保证 `qa_lab_inspection_reports` 不会被当成 `reports`。
             bare_ok = bool(svc_dir) and svc_dir in p.parents
-            if f'{schema}.{table}' in ctx or (bare_ok and re.search(rf'\b{re.escape(table)}\b', ctx)):
+            if f'{real}.{table}' in ctx or (bare_ok and re.search(rf'\b{re.escape(table)}\b', ctx)):
                 line = src[:m.start()].count('\n') + 1
                 tail = src[m.start():m.start() + 160]
                 kind = 'SET(param)' if ('$' in tail.split('\n')[0]) else 'SET(literal)'
@@ -155,7 +168,7 @@ def write_sites(files: list[Path], schema: str, table: str, column: str) -> list
             continue
         bare_ok = bool(svc_dir) and svc_dir in p.parents
         ins_use = ins_pat if bare_ok else re.compile(
-            rf'INSERT\s+INTO\s+{re.escape(schema)}\.{re.escape(table)}\b', re.I)
+            rf'INSERT\s+INTO\s+{re.escape(real)}\.{re.escape(table)}\b', re.I)
         for m in ins_use.finditer(src):
             seg = src[m.end():m.end() + 1200]
             cols = seg.split(')', 1)[0]
@@ -168,7 +181,8 @@ def write_sites(files: list[Path], schema: str, table: str, column: str) -> list
 
 def table_wired(files: list[Path], schema: str, table: str) -> bool:
     """这张表有没有被别的列写过——有，就说明表是活的，只是这列没做。"""
-    full = re.compile(rf'(INSERT\s+INTO|UPDATE)\s+{re.escape(schema)}\.{re.escape(table)}\b', re.I)
+    real = resolve_schema(schema)
+    full = re.compile(rf'(INSERT\s+INTO|UPDATE)\s+{re.escape(real)}\.{re.escape(table)}\b', re.I)
     bare = re.compile(rf'(INSERT\s+INTO|UPDATE)\s+{re.escape(table)}\b', re.I)
     svc_dir = schema_svc_dir(schema)
     for p in files:
@@ -186,7 +200,7 @@ def read_mentions(files: list[Path], schema: str, table: str, column: str) -> li
     读比写更难判：列被读但从不写，说明读它的逻辑恒为空转（NULL 不参与比较），
     这种列不能删——删了接口契约就断——但也不能加约束，得先决定补写入还是删过滤。
     """
-    from_pat = re.compile(rf'FROM\s+(?:{re.escape(schema)}\.)?{re.escape(table)}\b', re.I)
+    from_pat = re.compile(rf'FROM\s+(?:{re.escape(resolve_schema(schema))}\.)?{re.escape(table)}\b', re.I)
     hits = []
     for p in files:
         src = strip_comments(p.read_text(encoding='utf-8', errors='ignore'))
@@ -207,7 +221,7 @@ def fe_mentions(schema: str, column: str) -> list[str]:
     不按 schema 收口就会把 `sw.ts` 的 HTTP `status: 503`、`api/wms/types.ts` 的
     `approval_status` 全算成「前端在用这一列」。
     """
-    base = WEB / 'api' / schema
+    base = WEB / 'api' / resolve_schema(schema)
     if not base.is_dir():
         return []
     if column == 'status':
