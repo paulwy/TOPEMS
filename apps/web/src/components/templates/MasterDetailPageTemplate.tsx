@@ -735,8 +735,7 @@ export function MasterDetailPageTemplate<T>({
             variant='caption'
             color='text.secondary'
           >
-            {i18n.t('common.master_detail_page_template.k0')} {pagination.total} {pagination.total}{' '}
-            {i18n.t('common.master_detail_page_template.k0')}
+            {i18n.t('common.master_detail_page_template.k0')}: {pagination.total}
           </Typography>
           <Box sx={{ display: 'flex', gap: 0.5 }}>
             <Button
