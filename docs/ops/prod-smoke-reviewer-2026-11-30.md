@@ -3022,3 +3022,17 @@ fn _plugins_my_get() {}
 
 三门禁复验：`spec-floor-check` OK（4248/5764）、`spec-superset-check` OK（无回退）、
 `spec-legacy-check` OK（legacy 181，未登记 0，已可认领 0）。
+
+### 43.10 core 25 条别名路径批量化：legacy 181 → 158
+
+按 §43.9 的模板批量生成影子函数：从 `docs/api/legacy-annotation-worklist.md` 读 core 的 alias 条目，
+自动生成 `_doc_<path>_<method>` 占位声明（path/tag/security 齐备，responses 只写 200），
+追加到 `svc/unified-core/src/modules/openapi.rs` 末尾，并把注册行插进 `paths()` 结束括号之前。
+
+结果：纯注解集 4067 → 4090（+23，25 条里有 2 条本来就已被其它注解覆盖），legacy 181 → **158**，
+core 从 32 条降到 **9 条**（剩余 5 条 no_ann + 4 条特殊路径）。
+
+spec 仍 4248/5764，operation 级 **diff 0** —— 因为 `merge_paths()` 对已存在的 path+method 保留 base 定义，
+影子函数只负责让注解集枚举到这个路径，不会覆盖已有 schema。这也是批量刷 alias 的安全前提。
+
+三门禁：floor OK、superset OK、legacy-check OK（4090 / 158 / 未登记 0 / 已可认领 0）。
