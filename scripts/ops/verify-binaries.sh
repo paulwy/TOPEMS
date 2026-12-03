@@ -39,7 +39,7 @@ newer_changed_src() {
 
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 VERBOSE=0
 STATIC=0

@@ -15,7 +15,7 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 # .env 是未跟踪文件：在 worktree 里跑时 $ROOT 下没有，回落到主仓（git-common-dir 的上一级）
 ENV_FILE="${ENV_FILE:-}"

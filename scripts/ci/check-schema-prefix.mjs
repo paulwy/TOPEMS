@@ -57,6 +57,9 @@ const SKIP_RELATIONS = new Set([
   'now', 'current_setting', 'set_config', 'to_regclass', 'to_regnamespace', 'extract',
   'jsonb_array_elements_text', 'skip',
   'pg_catalog', 'information_schema', 'set', 'with', 'conflict',
+  // SQL 关键字 / 无参函数（`FOR UPDATE OF x` 的 OF、`FROM CURRENT_DATE` 的 CURRENT_DATE 等）
+  'of', 'current_date', 'current_time', 'current_timestamp', 'localtime', 'localtimestamp',
+  'current_user', 'session_user', 'current_database',
 ]);
 
 const readJson = (p, fallback) => {
@@ -213,6 +216,8 @@ function extractRefs(sql) {
     if (!raw || raw.includes('.')) return; // 已限定 schema
     const name = raw.toLowerCase();
     if (SKIP_RELATIONS.has(name) || ctes.has(name)) return;
+    // pg_* 是 pg_catalog 的内置视图/表（pg_stat_activity 等），不属于任何租户 schema
+    if (name.startsWith('pg_')) return;
     if (/^\d/.test(name)) return;
     refs.push({ name, index });
   };
