@@ -152,7 +152,10 @@ function main() {
     if (missing.length) problems.push(`缺少元数据字段：${missing.join(', ')}`);
 
     if (m.reviewed_at) {
-      const age = Math.floor((now - new Date(`${m.reviewed_at}T00:00:00Z`).getTime()) / DAY);
+      // reviewed_at 是「当天复核」的日期；按 UTC 零点相减会在本地日期比 UTC 早时
+      // 算出负数（如 UTC 还停在 12-03 而复核日期写 12-04），显示成 "reviewed -1d"。
+      // 复核日期不可能在未来，负数钳到 0。
+      const age = Math.max(0, Math.floor((now - new Date(`${m.reviewed_at}T00:00:00Z`).getTime()) / DAY));
       entry.age_days = age;
       entry.expires_days = m.expires_days ?? null;
       if (m.expires_days != null && age > m.expires_days) {

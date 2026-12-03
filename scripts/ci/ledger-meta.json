@@ -11,7 +11,7 @@
     },
     "scripts/ci/request-txn-baseline.json": {
       "owner": "backend-platform",
-      "reviewed_at": "2026-11-16",
+      "reviewed_at": "2026-12-04",
       "expires_days": 90,
       "stale_source": "request-txn",
       "evidence_cmd": "node scripts/ci/check-request-txn.mjs --json",

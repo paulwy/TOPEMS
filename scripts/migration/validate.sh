@@ -7,9 +7,14 @@
 # 用法：
 #   bash scripts/migration/validate.sh            # 校验 + 重写 database/checksums.txt
 #   bash scripts/migration/validate.sh --check    # 只读校验：不写文件；未登记的新迁移也算错误
+#   bash scripts/migration/validate.sh --check --audit-all   # 恢复历史全量风格口径（仅供审计）
 #
 # 说明：默认模式会把「当前磁盘内容」写成新 checksums.txt，等于给已改动/新加的文件做
 #       背书。只想判断「有没有漂移」时用 --check（pre-commit / 巡检 / 复核他人分支）。
+#
+# 口径：风格类检查（版本顺序 / 幂等 / down 文件 / 单一职责）只对版本号 > 账本 anchor 的
+#       待应用迁移生效；<= anchor 的迁移已进生产账本、内容被 checksums.txt 锁定不得再改，
+#       对它们只校验文件名与 checksum。历史既成事实不再计入告警数（--audit-all 可看全貌）。
 #
 # Designed to be portable across bash 3.2+ (macOS) and bash 4+ (Linux).
 
@@ -17,12 +22,15 @@ set -euo pipefail
 
 # --check：只读校验，不改写 checksums.txt；未在 checksums.txt 登记的文件视为错误。
 CHECK_ONLY=0
+# --audit-all：对历史已应用迁移也跑风格类检查（审计用；门禁不要带）。
+AUDIT_ALL=0
 for _arg in "$@"; do
   case "$_arg" in
     --check) CHECK_ONLY=1 ;;
-    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    --audit-all) AUDIT_ALL=1 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *)
-      echo "未知参数: $_arg（仅支持 --check）" >&2
+      echo "未知参数: ${_arg}（仅支持 --check / --audit-all）" >&2
       exit 2
       ;;
   esac
@@ -41,6 +49,30 @@ done < <(find "$REPO_ROOT/svc" -mindepth 2 -maxdepth 2 -type d -name migrations 
 CHECKSUM_FILE="database/checksums.txt"
 CHECKSUM_PATH="$REPO_ROOT/$CHECKSUM_FILE"
 
+# 基线锚点 = 生产账本已应用 max（database/migration_manifest.yaml 的
+# ledger_evidence.current_prod.anchor）。<= anchor 的迁移内容被 checksums.txt 锁死、
+# 不得再改，风格类检查对它们无执行意义；只对 > anchor 的待应用迁移生效。
+ANCHOR=""
+MANIFEST_FILE="$REPO_ROOT/database/migration_manifest.yaml"
+if [[ -f "$MANIFEST_FILE" ]]; then
+  ANCHOR="$(awk '
+    /^ledger_evidence:/ { inblock = 1; next }
+    inblock && /^  current_prod:/ { incp = 1; next }
+    incp && /anchor:[[:space:]]*"/ {
+      s = $0; sub(/.*anchor:[[:space:]]*"/, "", s); sub(/".*/, "", s); print s; exit
+    }
+    incp && /^  [a-z_]+:/ && !/^  current_prod:/ { incp = 0 }
+  ' "$MANIFEST_FILE")"
+fi
+
+# 返回 0 表示该版本属「已应用历史」，跳过风格检查。
+in_baseline() {
+  local v="$1"
+  (( AUDIT_ALL == 0 )) || return 1
+  [[ -n "$ANCHOR" && -n "$v" ]] || return 1
+  (( 10#$v <= 10#$ANCHOR ))
+}
+
 # Counters and collectors
 ERRORS=0
 WARNINGS=0
@@ -51,6 +83,10 @@ DOWN_MIGRATION_WARNINGS=()
 CHECKSUM_ERRORS=()
 DUP_VERSIONS=0
 SCHEMA_DRIFT=()
+BASELINE_ORDER=0
+BASELINE_IDEMPOTENCY=0
+BASELINE_DOWN=0
+BASELINE_SINGLE=0
 
 # Terminal colors
 if [[ -t 1 ]]; then
@@ -257,8 +293,12 @@ for dir in "${MIGRATION_DIRS[@]}"; do
   if (( ${#ordered_versions[@]} > 0 )); then
     for version in "${ordered_versions[@]}"; do
       if [[ -n "$prev_version" ]] && (( 10#$version <= 10#$prev_version )); then
-        ORDER_ISSUES+=("$dir: $version <= previous ($prev_version)")
-        ORDER_OK=false
+        if in_baseline "$version"; then
+          BASELINE_ORDER=$((BASELINE_ORDER + 1))
+        else
+          ORDER_ISSUES+=("$dir: $version <= previous ($prev_version)")
+          ORDER_OK=false
+        fi
       fi
       prev_version="$version"
     done
@@ -266,7 +306,7 @@ for dir in "${MIGRATION_DIRS[@]}"; do
 done
 
 if $ORDER_OK; then
-  log_ok "Migration versions are strictly increasing"
+  log_ok "Migration versions are strictly increasing (待应用区间)"
 else
   if [[ "${STRICT_MODE:-false}" == "true" ]]; then
     log_err "Migration version ordering issues found (STRICT_MODE enabled)"
@@ -285,6 +325,10 @@ for dir in "${MIGRATION_DIRS[@]}"; do
   full_dir="$REPO_ROOT/$dir"
   [[ -d "$full_dir" ]] || continue
   while IFS= read -r -d '' file; do
+    if in_baseline "$(extract_version "$(basename "$file")")"; then
+      BASELINE_IDEMPOTENCY=$((BASELINE_IDEMPOTENCY + 1))
+      continue
+    fi
     if ! check_idempotency "$file"; then
       rel="$(rel_path "$file")"
       IDEMPOTENCY_WARNINGS+=("$rel")
@@ -311,6 +355,10 @@ for dir in "${MIGRATION_DIRS[@]}"; do
   while IFS= read -r -d '' file; do
     name="$(basename "$file")"
     [[ "$name" == *.down.sql ]] && continue
+    if in_baseline "$(extract_version "$name")"; then
+      BASELINE_DOWN=$((BASELINE_DOWN + 1))
+      continue
+    fi
     base="${name%.sql}"
     down_file="$full_dir/${base}.down.sql"
     if [[ ! -f "$down_file" ]]; then
@@ -337,6 +385,10 @@ for dir in "${MIGRATION_DIRS[@]}"; do
   full_dir="$REPO_ROOT/$dir"
   [[ -d "$full_dir" ]] || continue
   while IFS= read -r -d '' file; do
+    if in_baseline "$(extract_version "$(basename "$file")")"; then
+      BASELINE_SINGLE=$((BASELINE_SINGLE + 1))
+      continue
+    fi
     res="$(check_single_responsibility "$file")"
     if [[ "$res" != "OK" ]]; then
       rel="$(rel_path "$file")"
@@ -519,6 +571,14 @@ fi
 log_info "Validation Summary"
 echo ""
 echo "Total migration files checked: $TOTAL_FILES"
+if (( AUDIT_ALL == 0 )); then
+  if [[ -n "$ANCHOR" ]]; then
+    echo "Baseline anchor (已应用, 仅校验名称/checksum): $ANCHOR"
+    echo "Historical files skipped by baseline: order=$BASELINE_ORDER idem=$BASELINE_IDEMPOTENCY down=$BASELINE_DOWN single=$BASELINE_SINGLE"
+  else
+    echo "Baseline anchor: (未找到 migration_manifest.yaml current_prod.anchor → 按全量口径)"
+  fi
+fi
 echo "Invalid filenames:             ${#INVALID_FILES[@]}"
 echo "Version ordering issues:       ${#ORDER_ISSUES[@]}"
 echo "Idempotency warnings:          ${#IDEMPOTENCY_WARNINGS[@]}"
