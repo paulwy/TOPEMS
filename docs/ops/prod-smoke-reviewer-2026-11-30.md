@@ -3036,3 +3036,18 @@ spec 仍 4248/5764，operation 级 **diff 0** —— 因为 `merge_paths()` 对�
 影子函数只负责让注解集枚举到这个路径，不会覆盖已有 schema。这也是批量刷 alias 的安全前提。
 
 三门禁：floor OK、superset OK、legacy-check OK（4090 / 158 / 未登记 0 / 已可认领 0）。
+
+### 43.11 批量刷别名：legacy 158 → 103
+
+把 §43.10 的做法脚本化，一次处理 ehs(16) / erp(12) / bi(11) / finance(7) / integration(5) / wms(4) / mobile(4)，
+共 59 个 alias operation：
+
+- 影子函数按 `_doc_<path>_<method>` 命名，追加到各 crate 的 openapi.rs 末尾；
+- 注册行插进该文件 `paths(...)` 的闭合括号前——**必须用括号深度配对定位**，不能用「第一个缩进 ≤4 的 `),`」：
+  wms 的 `paths` 闭合是 `get_statistics,),` 同一行，笨办法会把注册行插进 `components(schemas(...))` 里，
+  报 `error: unexpected attribute. expected one of: schemas, responses`。第一版就踩了这个坑，整批回滚重做。
+
+结果：注解集 4099 → **4145**（+46，另外 13 条本来已被其它注解覆盖），legacy 149 → **103**。
+剩余分布：scm 64、master-data 23、core 9、communication 4、bi 1、erp 1、search 1 —— 除个别外全是 no_ann。
+
+spec 仍 4248/5764、**diff 0**；floor / superset / legacy-check 三门禁全 OK（4145 / 103 / 未登记 0 / 可认领 0）。

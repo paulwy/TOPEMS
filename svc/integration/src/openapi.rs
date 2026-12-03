@@ -101,6 +101,11 @@ use utoipa::OpenApi;
         _doc_integration_external_erp_connections_id_company_mappings_mapping_id_put,
         _doc_integration_external_erp_connections_id_mappings_entity_mapping_id_put,
         _doc_integration_external_erp_connections_id_toggle_put,
+        crate::openapi::_doc_api_integration_conversion_rules_get,
+        crate::openapi::_doc_api_integration_conversion_rules_post,
+        crate::openapi::_doc_api_integration_conversion_rules_id_delete,
+        crate::openapi::_doc_api_integration_conversion_rules_id_get,
+        crate::openapi::_doc_api_integration_conversion_rules_id_put,
 ),
     tags(
         (name = "Integration", description = "集成"),
@@ -319,3 +324,53 @@ fn _doc_integration_external_erp_connections_id_mappings_entity_mapping_id_put()
     responses((status = 200, description = "put /api/integration/external-erp/connections/{id}/toggle"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_integration_external_erp_connections_id_toggle_put() {}
+
+/// 文档用：GET /api/integration/conversion-rules（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["integration:read"])),
+    path = "/api/integration/conversion-rules",
+    tag = "integration",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_integration_conversion_rules_get() {}
+
+/// 文档用：POST /api/integration/conversion-rules（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["integration:read"])),
+    path = "/api/integration/conversion-rules",
+    tag = "integration",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_integration_conversion_rules_post() {}
+
+/// 文档用：DELETE /api/integration/conversion-rules/{id}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["integration:read"])),
+    path = "/api/integration/conversion-rules/{id}",
+    tag = "integration",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_integration_conversion_rules_id_delete() {}
+
+/// 文档用：GET /api/integration/conversion-rules/{id}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["integration:read"])),
+    path = "/api/integration/conversion-rules/{id}",
+    tag = "integration",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_integration_conversion_rules_id_get() {}
+
+/// 文档用：PUT /api/integration/conversion-rules/{id}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["integration:read"])),
+    path = "/api/integration/conversion-rules/{id}",
+    tag = "integration",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_integration_conversion_rules_id_put() {}

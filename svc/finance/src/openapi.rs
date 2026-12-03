@@ -661,6 +661,13 @@ use crate::modules::*;
         crate::openapi::_doc_forecasting_alerts,
         crate::openapi::_doc_forecasting_alert_acknowledge,
         crate::openapi::_doc_forecasting_alert_resolve,
+        crate::openapi::_doc_api_finance_collections_get,
+        crate::openapi::_doc_api_finance_collections_post,
+        crate::openapi::_doc_api_finance_compliance_v51_reports_generate_post,
+        crate::openapi::_doc_api_finance_finance_v56_tax_comparison_post,
+        crate::openapi::_doc_api_finance_forecasting_alerts_rules_post,
+        crate::openapi::_doc_api_finance_payment_records_get,
+        crate::openapi::_doc_api_finance_payment_records_post,
 ),
     tags(
         (name = "Finance", description = "财务管理"),
@@ -947,3 +954,73 @@ mod openapi_ratchet_tests {
         );
     }
 }
+
+/// 文档用：GET /api/finance/collections（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:read"])),
+    path = "/api/finance/collections",
+    tag = "finance",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_finance_collections_get() {}
+
+/// 文档用：POST /api/finance/collections（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:read"])),
+    path = "/api/finance/collections",
+    tag = "finance",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_finance_collections_post() {}
+
+/// 文档用：POST /api/finance/compliance-v51/reports/generate（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:read"])),
+    path = "/api/finance/compliance-v51/reports/generate",
+    tag = "finance",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_finance_compliance_v51_reports_generate_post() {}
+
+/// 文档用：POST /api/finance/finance-v56/tax/comparison（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:read"])),
+    path = "/api/finance/finance-v56/tax/comparison",
+    tag = "finance",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_finance_finance_v56_tax_comparison_post() {}
+
+/// 文档用：POST /api/finance/forecasting/alerts/rules（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:read"])),
+    path = "/api/finance/forecasting/alerts/rules",
+    tag = "finance",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_finance_forecasting_alerts_rules_post() {}
+
+/// 文档用：GET /api/finance/payment-records（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:read"])),
+    path = "/api/finance/payment-records",
+    tag = "finance",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_finance_payment_records_get() {}
+
+/// 文档用：POST /api/finance/payment-records（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:read"])),
+    path = "/api/finance/payment-records",
+    tag = "finance",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_finance_payment_records_post() {}

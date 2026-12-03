@@ -395,6 +395,15 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::allocation_batch::verify_batch,
         crate::modules::incoming_return_followup::waive_followup,
         crate::modules::mrp_suggestion_coverage::write_off_suggestion,
+        crate::modules::openapi::_doc_api_scm_mrp_suggestions_get,
+        crate::modules::openapi::_doc_api_scm_mrp_suggestions_id_get,
+        crate::modules::openapi::_doc_api_scm_return_followups_closure_overview_get,
+        crate::modules::openapi::_doc_api_scm_suppliers_blacklist_board_get,
+        crate::modules::openapi::_doc_api_scm_suppliers_block_events_get,
+        crate::modules::openapi::_doc_api_scm_suppliers_cert_escalations_get,
+        crate::modules::openapi::_doc_api_scm_suppliers_certificate_board_get,
+        crate::modules::openapi::_doc_api_scm_suppliers_certificate_requests_get,
+        crate::modules::openapi::_doc_api_scm_suppliers_id_profile_360_get,
 ),
     components(
         schemas(
@@ -457,3 +466,93 @@ mod tests {
         tracing::info!("OpenAPI spec written to {:?}", out_path);
     }
 }
+
+/// 文档用：GET /api/scm/mrp-suggestions（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/api/scm/mrp-suggestions",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_scm_mrp_suggestions_get() {}
+
+/// 文档用：GET /api/scm/mrp-suggestions/{id}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/api/scm/mrp-suggestions/{id}",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_scm_mrp_suggestions_id_get() {}
+
+/// 文档用：GET /api/scm/return-followups/closure-overview（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/api/scm/return-followups/closure-overview",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_scm_return_followups_closure_overview_get() {}
+
+/// 文档用：GET /api/scm/suppliers/blacklist-board（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/api/scm/suppliers/blacklist-board",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_scm_suppliers_blacklist_board_get() {}
+
+/// 文档用：GET /api/scm/suppliers/block-events（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/api/scm/suppliers/block-events",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_scm_suppliers_block_events_get() {}
+
+/// 文档用：GET /api/scm/suppliers/cert-escalations（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/api/scm/suppliers/cert-escalations",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_scm_suppliers_cert_escalations_get() {}
+
+/// 文档用：GET /api/scm/suppliers/certificate-board（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/api/scm/suppliers/certificate-board",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_scm_suppliers_certificate_board_get() {}
+
+/// 文档用：GET /api/scm/suppliers/certificate-requests（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/api/scm/suppliers/certificate-requests",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_scm_suppliers_certificate_requests_get() {}
+
+/// 文档用：GET /api/scm/suppliers/{id}/profile-360（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/api/scm/suppliers/{id}/profile-360",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_scm_suppliers_id_profile_360_get() {}
