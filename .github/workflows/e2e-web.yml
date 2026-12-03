@@ -129,6 +129,10 @@ jobs:
           APP_ROLE: topems_app
         run: bash scripts/migration/rebuild-from-baseline.sh --db topems_e2e_baseline
 
+      # 基线参考数据按 PII 口径不含用户行，admin 需单独补（空库重放时代是迁移链自带的）
+      - name: Seed e2e admin
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/dev/seed-e2e-admin.sql
+
       - name: Seed core e2e data（数据断言型 spec 种子，幂等）
         # 10 资源各 1 条最小业务记录（srm/scm/mes/finance/erp/wms），
         # 供 firstRecord 真数据取数型 spec 断言；erp-cost 额外需

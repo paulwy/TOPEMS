@@ -125,13 +125,12 @@ jobs:
           done
 
       # ── [2026-10-24 Phase D] Rust 后端启动补齐（此前 e2e 零后端，API 全打 :8080 无服务）──
-      # 最小可用口径：setup-rust → 顶层迁移链 sqlx migrate → cargo build topems-server
+      # 最小可用口径：setup-rust → 基线恢复起库（见下）→ cargo build topems-server
       # → 模块化单体起于 SERVER_PORT=8080（对齐既有 API_BASE_URL，免改测试侧）→ 健康轮询。
-      # 迁移口径确认（2026-10-24 第三批 P2）：全仓唯一迁移源 database/migrations（469 个版本），
-      # 无 svc 级 migrations 子目录，下方 "Apply top-level migrations" 即全量重放覆盖。
-      # 未覆盖（留 TODO，随后续批次补）：
-      #   ①首启超管依赖 unified-core 启动自举（未设 ADMIN_INITIAL_PASSWORD 时弱默认 admin/admin123，
-      #     见 svc/unified-core/src/modules/iam/mod.rs:439；e2e 用例 E2E_USERNAME/E2E_PASSWORD 即此口径）。
+      # 迁移口径（2026-12-03 修正）：全仓唯一迁移源仍是 database/migrations，但**不再空库全链重放**
+      # （E-04 已作废该路线），改走 rebuild-from-baseline.sh。
+      # 管理员：基线参考数据不含用户行，由 scripts/dev/seed-e2e-admin.sql 补 admin/admin123
+      # （原注释指向的 iam 启动自举代码已在模块重构中移除）。
       - name: Setup Rust toolchain
         uses: ./.github/actions/setup-rust
         with:
@@ -151,6 +150,10 @@ jobs:
           PGPASSWORD: topems_e2e_secret
           APP_ROLE: topems_app
         run: bash scripts/migration/rebuild-from-baseline.sh --db topems_e2e_baseline
+
+      # 基线参考数据按 PII 口径不含用户行，admin 需单独补（空库重放时代是迁移链自带的）
+      - name: Seed e2e admin
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/dev/seed-e2e-admin.sql
 
       - name: Build backend (topems-server monolith)
         run: SQLX_OFFLINE=true cargo build -p topems-server
@@ -320,6 +323,10 @@ jobs:
           PGPASSWORD: topems_e2e_secret
           APP_ROLE: topems_app
         run: bash scripts/migration/rebuild-from-baseline.sh --db topems_e2e_baseline
+
+      # 基线参考数据按 PII 口径不含用户行，admin 需单独补（空库重放时代是迁移链自带的）
+      - name: Seed e2e admin
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/dev/seed-e2e-admin.sql
 
       - name: Build backend (topems-server monolith)
         run: SQLX_OFFLINE=true cargo build -p topems-server
