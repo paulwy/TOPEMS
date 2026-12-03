@@ -1147,42 +1147,6 @@
       ]
     },
     {
-      "schema": "doc",
-      "table": "document_checkouts",
-      "rls_enabled": true,
-      "force_rls": true,
-      "policies": [
-        {
-          "name": "rls_tenant_isolation",
-          "cmd": "ALL",
-          "permissive": true,
-          "roles": [
-            "public"
-          ],
-          "using": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))",
-          "with_check": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))"
-        }
-      ]
-    },
-    {
-      "schema": "doc",
-      "table": "document_shares",
-      "rls_enabled": true,
-      "force_rls": true,
-      "policies": [
-        {
-          "name": "rls_tenant_isolation",
-          "cmd": "ALL",
-          "permissive": true,
-          "roles": [
-            "public"
-          ],
-          "using": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))",
-          "with_check": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))"
-        }
-      ]
-    },
-    {
       "schema": "ehs",
       "table": "hazard_control_measures",
       "rls_enabled": true,
@@ -11929,6 +11893,24 @@
     {
       "schema": "public",
       "table": "core_dict_types",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_doc_document_checkouts",
       "rls_enabled": true,
       "force_rls": true,
       "policies": [

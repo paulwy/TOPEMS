@@ -8,7 +8,8 @@ use uuid::Uuid;
 use super::governance_handlers as gov;
 use super::models::*;
 use super::services::{
-    DocumentService, FolderService, LockOutcome, RestoreVersionResult, TemplateService,
+    CheckoutOutcome, DocumentService, FolderService, LockOutcome, RestoreVersionResult,
+    TemplateService,
 };
 use crate::middleware::permission::require_permission;
 use crate::AppState;
@@ -148,15 +149,17 @@ pub async fn list_shared_with_me(
         }
     };
 
+    // B2-2：定向授权落在 collaborators（不另建定向关系表）；定向成员长期有效，
+    // 不绑 token / 短过期，expiresAt 恒为 NULL；回收靠移除成员或变更角色。
     let fetched = sqlx::query(only_own_schema_query!(
         "public",
         r#"
         SELECT jsonb_build_object(
                    'shareId', s.id,
-                   'permission', s.permission,
-                   'sharedBy', s.shared_by,
-                   'sharedAt', s.shared_at,
-                   'expiresAt', s.expires_at,
+                   'permission', s.role,
+                   'sharedBy', s.created_by,
+                   'sharedAt', s.created_at,
+                   'expiresAt', NULL,
                    'documentId', d.id,
                    'title', d.title,
                    'contentType', d.content_type,
@@ -166,15 +169,13 @@ pub async fn list_shared_with_me(
                    'createdBy', d.created_by,
                    'updatedAt', d.updated_at
                ) AS item
-        FROM doc.document_shares s
+        FROM public.core_doc_document_collaborators s
         JOIN public.core_doc_documents d ON d.id = s.document_id AND d.deleted_at IS NULL
         WHERE s.deleted_at IS NULL
-          AND s.shared_with_user_id = $1
-          AND (s.expires_at IS NULL OR s.expires_at > now())
-        ORDER BY s.shared_at DESC
+          AND s.user_id = $1
+        ORDER BY s.created_at DESC
         LIMIT 200
-        "#,
-        "doc"
+        "#
     ))
     .bind(user_id)
     .fetch_all(&mut scope)
@@ -240,15 +241,14 @@ pub async fn list_my_checkouts(
                    'createdBy', d.created_by,
                    'updatedAt', d.updated_at
                ) AS item
-        FROM doc.document_checkouts c
+        FROM public.core_doc_document_checkouts c
         JOIN public.core_doc_documents d ON d.id = c.document_id AND d.deleted_at IS NULL
         WHERE c.deleted_at IS NULL
           AND c.released_at IS NULL
           AND c.checked_out_by = $1
         ORDER BY c.checked_out_at DESC
         LIMIT 200
-        "#,
-        "doc"
+        "#
     ))
     .bind(user_id)
     .fetch_all(&mut scope)
@@ -1103,6 +1103,10 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
             axum::routing::post(acquire_lock),
         )
         .route(
+            "/documents/{document_id}/checkout",
+            axum::routing::post(checkout_document).delete(release_checkout),
+        )
+        .route(
             "/documents/{document_id}/collaborators",
             axum::routing::post(add_collaborators),
         )
@@ -1452,7 +1456,14 @@ pub async fn add_collaborators(
     let mut added = Vec::with_capacity(user_ids.len());
     for user_id in user_ids {
         match service
-            .upsert_collaborator(tenant_id, document_id, user_id, None, &role)
+            .upsert_collaborator(
+                tenant_id,
+                document_id,
+                user_id,
+                None,
+                &role,
+                Some(claims.username.as_str()),
+            )
             .await
         {
             Ok(Some(value)) => added.push(value),
@@ -1509,7 +1520,14 @@ pub async fn update_collaborator(
         .map(|v| v.to_string());
     let service = DocumentService::new(state.pool.clone());
     match service
-        .upsert_collaborator(tenant_id, document_id, user_id, user_name, &role)
+        .upsert_collaborator(
+            tenant_id,
+            document_id,
+            user_id,
+            user_name,
+            &role,
+            Some(claims.username.as_str()),
+        )
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "更新成功"),
@@ -1920,6 +1938,86 @@ pub async fn acquire_lock(
 )]
 pub async fn release_lock_stub() -> ApiResponse<()> {
     ApiResponse::success_no_data("解锁成功")
+}
+
+/// 登记文档签出（持久登记表）。
+///
+/// 与短时编辑锁 `/lock` 不同：签出落 `core_doc_document_checkouts` 持久表，
+/// 留备注与归还留痕；同一文档同一时刻只允许一个有效签出。
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:write"])),
+    post,
+    path = "/api/core/doc/documents/{document_id}/checkout",
+    tag = "Doc",
+    params(("document_id" = Uuid, Path, description = "文档ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "签出成功"),
+        (status = 404, description = "文档不存在"),
+        (status = 409, description = "文档已被他人签出"),
+        (status = 500, description = "签出失败"),
+    ),
+)]
+pub async fn checkout_document(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path(document_id): Path<Uuid>,
+    Json(body): Json<serde_json::Value>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let Ok(checked_out_by) = Uuid::parse_str(claims.sub.trim()) else {
+        return ApiResponse::bad_request("无效的用户标识");
+    };
+    let note = body
+        .get("note")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+    let expires_at = body
+        .get("expires_in_days")
+        .and_then(|v| v.as_i64())
+        .map(|days| chrono::Utc::now() + chrono::Duration::days(days.clamp(1, 365)));
+    let service = DocumentService::new(state.pool.clone());
+    match service
+        .checkout_document(tenant_id, document_id, checked_out_by, note, expires_at)
+        .await
+    {
+        Ok(CheckoutOutcome::CheckedOut(value)) => ApiResponse::success(value, "签出成功"),
+        Ok(CheckoutOutcome::DocumentNotFound) => ApiResponse::not_found("文档不存在"),
+        Ok(CheckoutOutcome::AlreadyCheckedOut(_)) => {
+            ApiResponse::conflict("文档已被他人签出，请先释放")
+        }
+        Ok(CheckoutOutcome::NotCheckedOut) => ApiResponse::not_found("无有效签出"),
+        Err(e) => ApiResponse::from(TopemsError::internal("checkout_document", e)),
+    }
+}
+
+/// 释放（归还）文档签出。
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:write"])),
+    delete,
+    path = "/api/core/doc/documents/{document_id}/checkout",
+    tag = "Doc",
+    params(("document_id" = Uuid, Path, description = "文档ID")),
+    responses(
+        (status = 200, description = "释放成功"),
+        (status = 404, description = "无有效签出"),
+        (status = 500, description = "释放失败"),
+    ),
+)]
+pub async fn release_checkout(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path(document_id): Path<Uuid>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let service = DocumentService::new(state.pool.clone());
+    match service.release_checkout(tenant_id, document_id).await {
+        Ok(CheckoutOutcome::CheckedOut(value)) => ApiResponse::success(value, "已释放签出"),
+        Ok(CheckoutOutcome::NotCheckedOut) => ApiResponse::not_found("无有效签出"),
+        Ok(CheckoutOutcome::DocumentNotFound) => ApiResponse::not_found("文档不存在"),
+        Ok(CheckoutOutcome::AlreadyCheckedOut(_)) => ApiResponse::conflict("文档签出状态异常"),
+        Err(e) => ApiResponse::from(TopemsError::internal("release_checkout", e)),
+    }
 }
 
 // ---------- 工作区 ----------

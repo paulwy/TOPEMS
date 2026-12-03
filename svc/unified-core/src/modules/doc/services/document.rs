@@ -478,6 +478,15 @@ pub enum LockOutcome {
     LockedBy(String),
 }
 
+/// 签出（持久登记）结果：handler 侧分别映射 200 / 404 / 409。
+#[derive(Debug)]
+pub enum CheckoutOutcome {
+    CheckedOut(serde_json::Value),
+    DocumentNotFound,
+    AlreadyCheckedOut(Option<Uuid>),
+    NotCheckedOut,
+}
+
 impl DocumentService {
     // ---------------- 协作面（协作者 / 评论 / 分享 / 发布 / 锁 / 对比） ----------------
     //
@@ -486,6 +495,8 @@ impl DocumentService {
     // 返回 `Option` 的设计含义：`None` = 文档（或评论/版本）在该租户下不存在。
 
     /// 更新（或首次授予）协作者权限。语义上是 upsert：前端 PUT 既可改权限也可直接拉人。
+    /// `created_by` 为授权人 username（对齐 shares 家族口径）；仅首次写入落库，
+    /// 冲突（重复添加 / 改权限）不覆盖首次授权人。
     pub async fn upsert_collaborator(
         &self,
         tenant_id: Uuid,
@@ -493,14 +504,15 @@ impl DocumentService {
         user_id: Uuid,
         user_name: Option<String>,
         role: &str,
+        created_by: Option<&str>,
     ) -> Result<Option<serde_json::Value>> {
         let mut tx = self.tenant_txn(Some(tenant_id)).await?;
-        let row: Option<(Uuid, Uuid, Uuid, Option<String>, String, DateTime<Utc>, DateTime<Utc>)> =
+        let row: Option<(Uuid, Uuid, Uuid, Option<String>, String, Option<String>, DateTime<Utc>, DateTime<Utc>)> =
         sqlx::query_as(
             r#"
             INSERT INTO public.core_doc_document_collaborators
-                (id, tenant_id, document_id, user_id, user_name, role)
-            SELECT $1, $2, d.id, $4, $5, $6
+                (id, tenant_id, document_id, user_id, user_name, role, created_by)
+            SELECT $1, $2, d.id, $4, $5, $6, $7
               FROM public.core_doc_documents d
              WHERE d.id = $3 AND d.deleted_at IS NULL
             ON CONFLICT (document_id, user_id) DO UPDATE
@@ -508,7 +520,7 @@ impl DocumentService {
                     user_name = COALESCE(EXCLUDED.user_name, public.core_doc_document_collaborators.user_name),
                     updated_at = NOW(),
                     deleted_at = NULL
-            RETURNING id, document_id, user_id, user_name, role, created_at, updated_at
+            RETURNING id, document_id, user_id, user_name, role, created_by, created_at, updated_at
             "#,
         )
         .bind(Uuid::new_v4())
@@ -517,25 +529,27 @@ impl DocumentService {
         .bind(user_id)
         .bind(user_name)
         .bind(role)
+        .bind(created_by)
         .fetch_optional(&mut *tx)
         .await?;
         tx.commit().await?;
-        Ok(
-            row.map(|(id, doc, uid, name, role, created_at, updated_at)| {
+        Ok(row.map(
+            |(id, doc, uid, name, role, created_by, created_at, updated_at)| {
                 serde_json::json!({
                     "id": id,
                     "document_id": doc,
                     "user_id": uid,
                     "user_name": name,
                     "role": role,
+                    "permission": role,
                     // 前端 Collaborator 契约用 permission（view/comment/edit），
                     // 表列叫 role。同一值双写，避免前端读 undefined。
-                    "permission": role,
+                    "created_by": created_by,
                     "created_at": created_at,
                     "updated_at": updated_at,
                 })
-            }),
-        )
+            },
+        ))
     }
 
     /// 协作者列表。
@@ -555,12 +569,13 @@ impl DocumentService {
             Uuid,
             Option<String>,
             String,
+            Option<String>,
             DateTime<Utc>,
             DateTime<Utc>,
         )> = sqlx::query_as(
             r#"
                 SELECT c.id, c.document_id, c.user_id, c.user_name, c.role,
-                       c.created_at, c.updated_at
+                       c.created_by, c.created_at, c.updated_at
                   FROM public.core_doc_document_collaborators c
                   JOIN public.core_doc_documents d
                     ON d.id = c.document_id AND d.deleted_at IS NULL
@@ -575,18 +590,21 @@ impl DocumentService {
         tx.commit().await?;
         Ok(rows
             .into_iter()
-            .map(|(id, doc, uid, name, role, created_at, updated_at)| {
-                serde_json::json!({
-                    "id": id,
-                    "document_id": doc,
-                    "user_id": uid,
-                    "user_name": name,
-                    "role": role,
-                    "permission": role,
-                    "created_at": created_at,
-                    "updated_at": updated_at,
-                })
-            })
+            .map(
+                |(id, doc, uid, name, role, created_by, created_at, updated_at)| {
+                    serde_json::json!({
+                        "id": id,
+                        "document_id": doc,
+                        "user_id": uid,
+                        "user_name": name,
+                        "role": role,
+                        "permission": role,
+                        "created_by": created_by,
+                        "created_at": created_at,
+                        "updated_at": updated_at,
+                    })
+                },
+            )
             .collect())
     }
 
@@ -973,6 +991,115 @@ impl DocumentService {
             "locked_at": locked_at,
             "lock_expires_at": lock_expires_at,
         })))
+    }
+
+    /// 登记文档签出（持久登记表，区别于主表短时编辑锁）。
+    ///
+    /// - 文档不存在 → `DocumentNotFound`；
+    /// - 已有未释放签出 → `AlreadyCheckedOut`（部分唯一索引兜底，应用层先查给出可读 409）；
+    /// - 成功 → `CheckedOut`。
+    pub async fn checkout_document(
+        &self,
+        tenant_id: Uuid,
+        document_id: Uuid,
+        checked_out_by: Uuid,
+        note: Option<String>,
+        expires_at: Option<DateTime<Utc>>,
+    ) -> Result<CheckoutOutcome> {
+        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
+
+        let doc_exists: Option<bool> = sqlx::query_scalar(
+            "SELECT true FROM public.core_doc_documents WHERE id = $1 AND deleted_at IS NULL",
+        )
+        .bind(document_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if doc_exists.is_none() {
+            tx.commit().await?;
+            return Ok(CheckoutOutcome::DocumentNotFound);
+        }
+
+        let active: Option<Uuid> = sqlx::query_scalar(
+            r#"SELECT checked_out_by
+                 FROM public.core_doc_document_checkouts
+                WHERE document_id = $1
+                  AND released_at IS NULL AND deleted_at IS NULL"#,
+        )
+        .bind(document_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if let Some(holder) = active {
+            tx.commit().await?;
+            return Ok(CheckoutOutcome::AlreadyCheckedOut(Some(holder)));
+        }
+
+        let row: Option<(
+            Uuid,
+            Uuid,
+            DateTime<Utc>,
+            Option<DateTime<Utc>>,
+            Option<String>,
+        )> = sqlx::query_as(
+            r#"
+            INSERT INTO public.core_doc_document_checkouts
+                (id, tenant_id, document_id, checked_out_by, expires_at, note)
+            SELECT $1, $2, d.id, $4, $5, $6
+              FROM public.core_doc_documents d
+             WHERE d.id = $3 AND d.deleted_at IS NULL
+            RETURNING id, document_id, checked_out_at, expires_at, note
+            "#,
+        )
+        .bind(Uuid::new_v4())
+        .bind(tenant_id)
+        .bind(document_id)
+        .bind(checked_out_by)
+        .bind(expires_at)
+        .bind(note)
+        .fetch_optional(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(match row {
+            Some((id, doc, at, exp, note)) => CheckoutOutcome::CheckedOut(serde_json::json!({
+                "checkout_id": id,
+                "document_id": doc,
+                "checked_out_by": checked_out_by,
+                "checked_out_at": at,
+                "expires_at": exp,
+                "note": note,
+                "released_at": serde_json::Value::Null,
+            })),
+            None => CheckoutOutcome::DocumentNotFound,
+        })
+    }
+
+    /// 释放（归还）文档签出。无有效签出 → `NotCheckedOut`。
+    pub async fn release_checkout(
+        &self,
+        tenant_id: Uuid,
+        document_id: Uuid,
+    ) -> Result<CheckoutOutcome> {
+        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
+        let row: Option<(Uuid, Uuid)> = sqlx::query_as(
+            r#"
+            UPDATE public.core_doc_document_checkouts
+               SET released_at = NOW(), updated_at = NOW()
+             WHERE document_id = $1
+               AND released_at IS NULL AND deleted_at IS NULL
+            RETURNING id, document_id
+            "#,
+        )
+        .bind(document_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(match row {
+            Some((id, doc)) => CheckoutOutcome::CheckedOut(serde_json::json!({
+                "checkout_id": id,
+                "document_id": doc,
+                "released_at": serde_json::json!(chrono::Utc::now()),
+            })),
+            None => CheckoutOutcome::NotCheckedOut,
+        })
     }
 }
 
