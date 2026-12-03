@@ -3086,3 +3086,48 @@ spec-legacy-check        → 注解集 4248 / legacy 0 / 未登记 0 / 已可认
 
 新增的 122 个 `_doc_*` 占位声明全部带注释说明来由，`cargo run` 编译无 `snake_case` 警告
 （`{idOrNo}` 这类参数名要预先折叠成 `id_or_no`）。
+
+## 44. OpenAPI 覆盖基线三分法：假缺口 / 设计豁免 / 待办（2026-12-03）
+
+### 44.1 问题
+
+`docs/api/openapi-baseline-gaps.json` 此前是一个「混装白名单」：170 条 `missing_in_openapi` 里，130 条是
+AST 静态解析的假阳性（线上实测 404），40 条是设计上不进 OpenAPI 的端点。两者混在一起导致：
+
+- 白名单条目数看起来很大（201），无法判断「还有几条真缺口要补」；
+- 任何新增假阳性只要重跑一次 `--gen-baseline` 就被无声吸收，白名单只会变胖。
+
+### 44.2 做法
+
+1. 新增机器可读清单 `docs/api/route-graph-known-gaps.json`（130 条，由 `route-graph-known-gaps.md` 派生，
+   带 `verified_against: b55`、`130/130 线上 404` 证据）。
+2. `check-openapi-coverage.cjs` 的 `--gen-baseline` 改为三分：
+   `实测 missing − 假缺口 − 设计豁免 = 待办`，只有待办写入 `gaps.missing_in_openapi`；
+   豁免带 `class/reason` 内嵌 `classification.design_exemptions`。
+3. 检查模式按同一规则分类后再判定：新出现的待办 → FAIL；假缺口不再复现 → 只提示收紧，不阻断。
+4. 分类归不进去（`other`）的条目一律落到待办，逼人工判定，不允许静默豁免。
+
+### 44.3 结果
+
+```text
+实测 missing 170 = 假缺口 130 + 设计豁免 40 + 待办 0
+实测 extra   31（保持白名单，来源待逐条复核）
+live 5890 / spec 5751（归一化后）
+```
+
+设计豁免 40 条构成：health/metrics 12、文档/spec 入口 10、GraphQL 4、internal 面 6、ERP 参数化兜底 5、
+根路径 2、插件信息 1。
+
+### 44.4 自测
+
+| 场景 | 期望 | 实测 |
+| --- | --- | --- |
+| 原样跑 | PASS，待办 0 | PASS，`170 = 130+40+0` |
+| 注入 `GET /api/ghost/nonexistent-test` | FAIL，点名该条 | FAIL，`不属假缺口也不属设计豁免` |
+| 从 CSV 移除一条假缺口 | PASS + 收紧提示 | PASS，提示 `DELETE /api/communication/locations/geofences/{p}` 可收紧 |
+
+### 44.5 结论
+
+白名单从「201 条混装」变成「0 条待办 + 130 条有实测证据的假缺口 + 40 条有理由的豁免」。
+以后一眼就能看出是否有真缺口，`--gen-baseline` 也不再是「一键吞掉所有漂移」的橡皮图章。
+下一步只剩 31 条 `extra_in_openapi` 需要逐条实测定性（已抽查 3 条，返回 400/400/404 不一致，不能一刀切）。

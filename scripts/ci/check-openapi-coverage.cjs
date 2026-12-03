@@ -30,6 +30,9 @@ const { execSync } = require('child_process');
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const DEFAULT_OPENAPI = path.join(REPO_ROOT, 'docs/api/openapi.json');
 const DEFAULT_BASELINE = path.join(REPO_ROOT, 'docs/api/openapi-baseline-gaps.json');
+// 假缺口清单：AST 静态抽到、线上实测 404 的路由（不是待补文档，也不是文档漂移）。
+// 单独统计，不占白名单名额，避免 130 条噪声长期掩盖真实新增。
+const KNOWN_FALSE_GAPS = path.join(REPO_ROOT, 'docs/api/route-graph-known-gaps.json');
 const EXTRACTOR = path.join(REPO_ROOT, 'scripts/dev/extract-live-routes.py');
 // AST 解析器（tools/route-graph）优先：能追踪 Router 变量流向、跨函数/跨 crate 挂载，
 // 假阳性率 ~0.3%，明显优于正则抽取器（~3.4%）。
@@ -213,6 +216,51 @@ function parseOpenapi(spec) {
 }
 
 /**
+ * 加载假缺口清单（可能不存在 → 空集）
+ */
+function loadFalseGaps() {
+  if (!fs.existsSync(KNOWN_FALSE_GAPS)) return new Set();
+  try {
+    const j = JSON.parse(fs.readFileSync(KNOWN_FALSE_GAPS, 'utf-8'));
+    return new Set((j.gaps || []).map((g) => `${g.method.toUpperCase()} ${normalizePath(g.path)}`));
+  } catch (e) {
+    console.warn(`[warn] 假缺口清单解析失败，按空集处理: ${e.message}`);
+    return new Set();
+  }
+}
+
+/**
+ * 设计豁免分类：这些路径线上存在但不进 OpenAPI 契约（健康检查、spec 入口、GraphQL/WS、内部面等）。
+ * 返回 class 标签；判断顺序即优先级。
+ */
+const EXEMPTION_LABELS = {
+  root: '根路径/前缀根，无实体 handler',
+  'health-metrics': '健康检查与指标，属运维面，不进公开契约',
+  'docs-endpoint': 'OpenAPI/Swagger/文档入口，spec 自身或静态资源',
+  graphql: 'GraphQL 端点，契约由 schema 描述，不在 OpenAPI 范围',
+  websocket: 'WebSocket 端点，OpenAPI 不描述',
+  'internal-only': '内部服务间接口（internal 面），不对外发布',
+  'erp-param-fallback': 'ERP 参数化兜底路由，无法静态枚举为独立 path',
+  'plugin-info': '插件运行时信息端点，非业务契约',
+  other: '设计豁免（待归类）',
+};
+
+function classifyExemption(key) {
+  const p = key.split(' ')[1];
+  if (p === '/' || p === '/api') return 'root';
+  if (p === '/metrics' || p.endsWith('/metrics') || p.endsWith('/health')) return 'health-metrics';
+  if (/api-docs|openapi\.json|swagger|graphiql/.test(p) || p === '/api/docs' || /\/docs(\/|$)/.test(p)) {
+    return 'docs-endpoint';
+  }
+  if (/graphql/.test(p)) return 'graphql';
+  if (/\/ws(\/|$)/.test(p)) return 'websocket';
+  if (p.startsWith('/api/internal/') || /\/internal\//.test(p)) return 'internal-only';
+  if (p.startsWith('/api/erp/')) return 'erp-param-fallback';
+  if (p === '/api/hrm/plugins/info') return 'plugin-info';
+  return 'other';
+}
+
+/**
  * 转成归一化的 "METHOD path" 键集合
  */
 function toNormalizedSet(routes) {
@@ -284,22 +332,50 @@ function main() {
   const baselineExists = fs.existsSync(baselinePath);
 
   if (genBaseline) {
-    // 生成基线白名单
+    // 生成基线白名单。missing 只登记「真待办」：
+    //   实测 missing − 假缺口（AST 假阳性）− 设计豁免 = 需要补文档的缺口
+    // 假缺口与豁免分别落到独立字段/文件，不再挤占白名单。
+    const falseGaps = loadFalseGaps();
+    const falseHit = missingInOpenapi.filter((k) => falseGaps.has(k));
+    // classifyExemption 对非假缺口都会给标签（other 兜底），
+    // 归不了类的一律当待办，逼人工判定，避免把真缺口误判成豁免。
+    const exemptions = [];
+    const actionable = [];
+    for (const k of missingInOpenapi) {
+      if (falseGaps.has(k)) continue;
+      const cls = classifyExemption(k);
+      if (cls === 'other') {
+        actionable.push(k); // 归不了类的一律当待办，逼人工判定
+      } else {
+        exemptions.push({ method: k.split(' ')[0], path: k.split(' ')[1], class: cls, reason: EXEMPTION_LABELS[cls] });
+      }
+    }
     const baseline = {
-      _comment: 'OpenAPI 覆盖漂移基线白名单。新增路由若出现在 live 但不在 openapi，且不在此白名单中 → CI 失败。',
+      _comment:
+        'OpenAPI 覆盖漂移基线白名单。missing_in_openapi 只登记「真待办缺口」；AST 假阳性走 docs/api/route-graph-known-gaps.json，设计豁免在 classification.design_exemptions。新增漂移若不属任何一类 → CI 失败。',
       generated_at: new Date().toISOString(),
       live_routes_count: liveSet.size,
       openapi_paths_count: openapiSet.size,
       gaps: {
-        missing_in_openapi: missingInOpenapi,
+        missing_in_openapi: actionable.sort(),
         extra_in_openapi: extraInOpenapi,
+      },
+      classification: {
+        raw_missing_count: missingInOpenapi.length,
+        known_false_gaps: {
+          source: path.relative(REPO_ROOT, KNOWN_FALSE_GAPS),
+          count: falseHit.length,
+        },
+        design_exemptions: exemptions,
       },
     };
     fs.writeFileSync(baselinePath, JSON.stringify(baseline, null, 2) + '\n', 'utf-8');
     console.log(`\n[基线已生成] ${baselinePath}`);
-    console.log(`  missing_in_openapi: ${missingInOpenapi.length} 条`);
-    console.log(`  extra_in_openapi:   ${extraInOpenapi.length} 条`);
-    console.log(`  白名单总计:         ${totalGaps} 条`);
+    console.log(`  实测 missing:       ${missingInOpenapi.length} 条`);
+    console.log(`  ├ 假缺口（AST）:     ${falseHit.length} 条 → ${path.relative(REPO_ROOT, KNOWN_FALSE_GAPS)}`);
+    console.log(`  ├ 设计豁免:          ${exemptions.length} 条 → baseline.classification`);
+    console.log(`  └ 待办缺口:          ${actionable.length} 条 → baseline.gaps.missing_in_openapi`);
+    console.log(`  实测 extra:          ${extraInOpenapi.length} 条 → baseline.gaps.extra_in_openapi`);
     return 0;
   }
 
@@ -321,7 +397,7 @@ function main() {
     return 0;
   }
 
-  // 基线模式：检查是否有新漂移
+  // 基线模式：先把当前实测 missing 分成「假缺口 / 设计豁免 / 待办」三类，再判定
   const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf-8'));
   // 基线是历史生成物，里面可能残留 /api/core/flow|iam 旧前缀；比较前与 live/docs 同步归一，
   // 否则同一端点会因前缀不同被误判成“新漂移”。仅归一化，不隐藏真实新增。
@@ -329,20 +405,37 @@ function main() {
     const [m, p] = k.split(' ');
     return `${m} ${normalizePath(p)}`;
   };
+  const falseSet = new Set([...loadFalseGaps()].map(normKey));
+  const exemptSet = new Set(
+    (baseline.classification?.design_exemptions || []).map((e) => normKey(`${e.method} ${e.path}`))
+  );
   const baselineMissing = new Set((baseline.gaps?.missing_in_openapi || []).map(normKey));
   const baselineExtra = new Set((baseline.gaps?.extra_in_openapi || []).map(normKey));
 
-  // 新出现的漂移 = 当前漂移 - 基线白名单
-  const newMissing = missingInOpenapi.filter((k) => !baselineMissing.has(k));
+  const missingSet = new Set(missingInOpenapi);
+  const falseHit = missingInOpenapi.filter((k) => falseSet.has(k));
+  const exemptHit = missingInOpenapi.filter((k) => !falseSet.has(k) && exemptSet.has(k));
+  const actionable = missingInOpenapi.filter((k) => !falseSet.has(k) && !exemptSet.has(k));
+  // 已登记待办（baseline 里登记过）与新出现待办
+  const registered = actionable.filter((k) => baselineMissing.has(k));
+  const newMissing = actionable.filter((k) => !baselineMissing.has(k));
   const newExtra = extraInOpenapi.filter((k) => !baselineExtra.has(k));
+  // 假缺口清单里已不再复现的条目 → AST 修好了或路由真挂了，提示收紧，不阻断
+  const staleFalse = [...falseSet].filter((k) => !missingSet.has(k));
 
-  console.log(`\n[基线模式] 白名单条目: missing=${baselineMissing.size}, extra=${baselineExtra.size}`);
-  console.log(`  新出现漂移: missing=${newMissing.length}, extra=${newExtra.length}`);
+  console.log(`\n[基线模式] 实测 missing ${missingInOpenapi.length} = 假缺口 ${falseHit.length} + 设计豁免 ${exemptHit.length} + 待办 ${actionable.length}`);
+  console.log(`  待办拆分: 已登记 ${registered.length}, 新出现 ${newMissing.length}`);
+  console.log(`  实测 extra: ${extraInOpenapi.length}, 新出现 ${newExtra.length}`);
+  if (staleFalse.length > 0) {
+    console.log(`  [提示] 假缺口清单有 ${staleFalse.length} 条已不再复现，可考虑从 docs/api/route-graph-known-gaps.json 收紧:`);
+    for (const k of staleFalse.slice(0, 10)) console.log(`    ~ ${k}`);
+    if (staleFalse.length > 10) console.log(`    ... 还有 ${staleFalse.length - 10} 条`);
+  }
 
   if (newMissing.length > 0 || newExtra.length > 0) {
     console.error('\n❌ FAIL: 检测到新的 OpenAPI 覆盖漂移！');
     if (newMissing.length > 0) {
-      console.error(`\n  [新] live 有 / openapi 无 (${newMissing.length} 条):`);
+      console.error(`\n  [新] live 有 / openapi 无 (${newMissing.length} 条，不属假缺口也不属设计豁免):`);
       for (const k of newMissing.slice(0, 30)) {
         console.error(`    + ${k}`);
       }
@@ -360,12 +453,14 @@ function main() {
       }
     }
     console.error('\n  修复方式:');
-    console.error('    1. 将新路由加入 openapi.json（方向乙）');
-    console.error('    2. 或确认误报后更新基线: --gen-baseline');
+    console.error('    1. 补注并注册到 openapi（真缺口）');
+    console.error('    2. 若是 AST 假阳性 → 登记到 docs/api/route-graph-known-gaps.json（附线上实测证据）');
+    console.error('    3. 若属设计豁免 → 加入 baseline.classification.design_exemptions（写明 reason）');
+    console.error('    4. 确认误报后整体重算: --gen-baseline');
     return 1;
   }
 
-  console.log('\n✅ PASS: 无新漂移（所有差异均在基线白名单内）');
+  console.log('\n✅ PASS: 无新漂移（假缺口、设计豁免已分类；无未登记待办）');
   return 0;
 }
 

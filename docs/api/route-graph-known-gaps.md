@@ -4,6 +4,8 @@ AST 解析器输出 5888 条唯一 `method + path`，对线上逐个 OPTIONS 探
 
 这些是静态解析仍与线上不一致的部分，集中在「同一 router 被多处引用」「子链未挂载」「绝对前缀判定」三类。
 
+> 机器可读版：[`route-graph-known-gaps.json`](./route-graph-known-gaps.json)。`scripts/ci/check-openapi-coverage.cjs` 直接读取它，把这类条目单列为「假缺口」，不再占用 baseline 白名单；本文件是人读版，两处必须同步（以 json 为准，本文由它派生）。
+
 | # | 路由 |
 | --- | --- |
 | 1 | `DELETE /api/communication/locations/geofences/{id}` |
