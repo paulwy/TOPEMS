@@ -729,7 +729,7 @@ mod b3_collection_tests {
     }
 
     fn test_service(db: Db) -> FinanceService {
-        let client = TypedServiceClient::new(WorkflowApi::default(), "http://localhost:0")
+        let client = TypedServiceClient::new(WorkflowApi, "http://localhost:0")
             .expect("空壳 workflow 客户端");
         FinanceService::new(db, client)
     }
