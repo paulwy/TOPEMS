@@ -15,6 +15,19 @@ fn decimal_from_value(v: Option<&Value>) -> Option<Decimal> {
         .and_then(Decimal::from_f64_retain)
 }
 
+/// 由收款总额与已核销累计派生收款状态与剩余额。
+/// `剩余 <= 0` → `written_off`；`剩余 > 0` → `partial`（部分核销、剩余待挂）。
+/// 剩余钳制到非负，避免浮点/快照误差造成负剩余。
+fn derive_collection_state(amount: Decimal, applied: Decimal) -> (&'static str, Decimal) {
+    let remaining = (amount - applied).max(Decimal::ZERO);
+    let status = if remaining <= Decimal::ZERO {
+        CollectionStatus::WrittenOff.as_str()
+    } else {
+        CollectionStatus::Partial.as_str()
+    };
+    (status, remaining)
+}
+
 impl FinanceService {
     pub async fn list_collections(
         &self,
@@ -516,11 +529,12 @@ impl FinanceService {
 
         let mut scope = self.write_scope(txn).await?;
 
-        // 锁读收款记录，校验可核销状态并取币种（同事务内防并发重复核销）
+        // 锁读收款记录，校验可核销状态并取币种/累计（同事务内防并发重复核销）
         let row = sqlx::query(only_own_schema_query!(
             "finance",
             "SELECT id, collection_no, COALESCE(status, 'pending') AS status, currency,
-                    customer_id, customer_name
+                    customer_id, customer_name, COALESCE(amount, 0) AS amount,
+                    COALESCE(applied_amount, 0) AS applied_amount
              FROM finance.erp_collection_records
              WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
              FOR UPDATE"
@@ -538,6 +552,8 @@ impl FinanceService {
         let currency: Option<String> = sqlx::Row::try_get(&row, "currency").ok();
         let customer_id: Option<Uuid> = sqlx::Row::try_get(&row, "customer_id").ok().flatten();
         let customer_name: Option<String> = sqlx::Row::try_get(&row, "customer_name").ok();
+        let amount_total: Decimal = sqlx::Row::get(&row, "amount");
+        let applied_before: Decimal = sqlx::Row::get(&row, "applied_amount");
 
         // 幂等：已核销直接返回原结果，不二次累计应收
         if status == CollectionStatus::WrittenOff.as_str() {
@@ -572,19 +588,43 @@ impl FinanceService {
             )
             .await?;
 
-        // 回写收款关联应收与核销状态（条件更新防并发）
-        let updated = sqlx::query(only_own_schema_query!(
+        // S5 分摊明细模型：补写一条核销明细，并累计收款 applied / remaining
+        sqlx::query(only_own_schema_query!(
             "finance",
-            "UPDATE finance.erp_collection_records
-             SET status = 'written_off', receivable_id = $3, updated_at = CURRENT_TIMESTAMP
-             WHERE tenant_id = $1 AND id = $2
-               AND COALESCE(status, 'pending') IN ('pending', 'confirmed')
-               AND deleted_at IS NULL
-             RETURNING id, collection_no, COALESCE(status, 'pending') AS status"
+            "INSERT INTO finance.erp_collection_allocations
+                (tenant_id, collection_id, receivable_id, amount, currency, settled_at)
+             VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)"
         ))
         .bind(tenant_id)
         .bind(collection_id)
         .bind(receivable_id)
+        .bind(write_off_amount)
+        .bind(currency.as_deref())
+        .execute(&mut scope)
+        .await?;
+
+        let new_applied = applied_before + write_off_amount;
+        let (_, new_remaining) = derive_collection_state(amount_total, new_applied);
+
+        // 回写收款关联应收、累计列与核销状态（applied 快照防并发）
+        let updated = sqlx::query(only_own_schema_query!(
+            "finance",
+            "UPDATE finance.erp_collection_records
+             SET status = 'written_off', receivable_id = $3,
+                 applied_amount = $4, remaining_amount = $5, updated_at = CURRENT_TIMESTAMP
+             WHERE tenant_id = $1 AND id = $2
+               AND COALESCE(applied_amount, 0) = $6
+               AND COALESCE(status, 'pending') IN ('pending', 'confirmed', 'partial')
+               AND deleted_at IS NULL
+             RETURNING id, collection_no, COALESCE(status, 'pending') AS status,
+                       applied_amount, remaining_amount"
+        ))
+        .bind(tenant_id)
+        .bind(collection_id)
+        .bind(receivable_id)
+        .bind(new_applied)
+        .bind(new_remaining)
+        .bind(applied_before)
         .fetch_optional(&mut scope)
         .await?
         .ok_or_else(|| {
@@ -595,12 +635,16 @@ impl FinanceService {
 
         let updated_id: Uuid = sqlx::Row::get(&updated, "id");
         let updated_status: String = sqlx::Row::get(&updated, "status");
+        let updated_applied: Decimal = sqlx::Row::get(&updated, "applied_amount");
+        let updated_remaining: Decimal = sqlx::Row::get(&updated, "remaining_amount");
 
         Ok(json!({
             "id": updated_id.to_string(),
             "status": updated_status,
             "receivable_id": receivable_id.to_string(),
             "write_off_amount": write_off_amount,
+            "applied_amount": updated_applied,
+            "remaining_amount": updated_remaining,
             "receivable": receivable,
             "message": "核销成功"
         }))
@@ -810,6 +854,261 @@ impl FinanceService {
             "status": updated_status,
             "receivable_id": Value::Null,
             "message": "解绑成功"
+        }))
+    }
+
+    /// B1-S1/S2 一对多分摊：把收款的一部分核销到指定应收，写分摊明细并累计收款/应收。
+    /// 同一收款可分次挂不同应收，剩余逐笔递减；同一收款对同一应收重复分摊判重拒绝（不双算）。
+    pub async fn allocate_collection(
+        &self,
+        tenant_id: Uuid,
+        collection_id: Uuid,
+        receivable_id: Uuid,
+        amount: Decimal,
+        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    ) -> Result<Value, TopemsError> {
+        let tenant_id = super::require_tenant(tenant_id)?;
+        if amount <= Decimal::ZERO {
+            return Err(TopemsError::ValidationFailed(
+                "分摊金额必须大于 0".to_string(),
+            ));
+        }
+        let mut scope = self.write_scope(txn).await?;
+
+        // 锁读收款：取总额/已核销累计/币种/客户/状态，同事务内防并发重复分摊
+        let row = sqlx::query(only_own_schema_query!(
+            "finance",
+            "SELECT id, collection_no, COALESCE(amount, 0) AS amount,
+                    COALESCE(applied_amount, 0) AS applied_amount, currency,
+                    customer_id, customer_name, COALESCE(status, 'pending') AS status, receivable_id
+             FROM finance.erp_collection_records
+             WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+             FOR UPDATE"
+        ))
+        .bind(tenant_id)
+        .bind(collection_id)
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| {
+            TopemsError::ValidationFailed("收款记录不存在、已删除或当前状态不可分摊".to_string())
+        })?;
+
+        let status: String = sqlx::Row::get(&row, "status");
+        let can_allocate = CollectionStatus::from_db_str(&status)
+            .map(|s| s.can_write_off())
+            .unwrap_or(false);
+        if !can_allocate {
+            return Err(TopemsError::ValidationFailed(
+                "收款记录已核销，终态不可再分摊".to_string(),
+            ));
+        }
+
+        let amount_total: Decimal = sqlx::Row::get(&row, "amount");
+        let applied_before: Decimal = sqlx::Row::get(&row, "applied_amount");
+        let currency: Option<String> = sqlx::Row::try_get(&row, "currency").ok();
+        let col_customer_id: Option<Uuid> = sqlx::Row::try_get(&row, "customer_id").ok().flatten();
+        let col_customer_name: Option<String> = sqlx::Row::try_get(&row, "customer_name").ok();
+
+        let remaining = amount_total - applied_before;
+        if amount > remaining {
+            return Err(TopemsError::ValidationFailed(format!(
+                "分摊金额超出收款剩余 ¥{}，超出部分需转预收或退款",
+                remaining
+            )));
+        }
+
+        // S2 判重：同一收款对同一应收已有分摊明细则拒绝（口径定为拒绝，避免双算）。
+        let dup = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+            "finance",
+            "SELECT COUNT(*) FROM finance.erp_collection_allocations
+             WHERE tenant_id = $1 AND collection_id = $2 AND receivable_id = $3"
+        ))
+        .bind(tenant_id)
+        .bind(collection_id)
+        .bind(receivable_id)
+        .fetch_one(&mut scope)
+        .await?;
+        if dup > 0 {
+            return Err(TopemsError::ValidationFailed(
+                "该收款已分摊到此应收，请勿重复分摊".to_string(),
+            ));
+        }
+
+        // 应收累计：同客户强校 / 币种一致 / 应收余额 / 并发快照在应收方法内校验
+        let receivable = self
+            .apply_collection_to_receivable(
+                tenant_id,
+                receivable_id,
+                amount,
+                currency.as_deref(),
+                col_customer_id,
+                col_customer_name.as_deref(),
+                &mut scope,
+            )
+            .await?;
+
+        // 写分摊明细行
+        sqlx::query(only_own_schema_query!(
+            "finance",
+            "INSERT INTO finance.erp_collection_allocations
+                (tenant_id, collection_id, receivable_id, amount, currency, settled_at)
+             VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)"
+        ))
+        .bind(tenant_id)
+        .bind(collection_id)
+        .bind(receivable_id)
+        .bind(amount)
+        .bind(currency.as_deref())
+        .execute(&mut scope)
+        .await?;
+
+        // 收款累计 + 派生剩余/状态（快照防并发）
+        let new_applied = applied_before + amount;
+        let (new_status, new_remaining) = derive_collection_state(amount_total, new_applied);
+        let updated = sqlx::query(only_own_schema_query!(
+            "finance",
+            "UPDATE finance.erp_collection_records
+             SET applied_amount = $3, remaining_amount = $4, status = $5,
+                 receivable_id = COALESCE(receivable_id, $6),
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE tenant_id = $1 AND id = $2
+               AND COALESCE(applied_amount, 0) = $7 AND deleted_at IS NULL
+             RETURNING id, applied_amount, remaining_amount, COALESCE(status,'pending') AS status"
+        ))
+        .bind(tenant_id)
+        .bind(collection_id)
+        .bind(new_applied)
+        .bind(new_remaining)
+        .bind(new_status)
+        .bind(receivable_id)
+        .bind(applied_before)
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| {
+            TopemsError::ValidationFailed("收款记录状态已变化，请刷新后重试".to_string())
+        })?;
+
+        scope.commit().await?;
+
+        let updated_id: Uuid = sqlx::Row::get(&updated, "id");
+        let updated_status: String = sqlx::Row::get(&updated, "status");
+        let updated_applied: Decimal = sqlx::Row::get(&updated, "applied_amount");
+        let updated_remaining: Decimal = sqlx::Row::get(&updated, "remaining_amount");
+
+        Ok(json!({
+            "id": updated_id.to_string(),
+            "status": updated_status,
+            "applied_amount": updated_applied,
+            "remaining_amount": updated_remaining,
+            "receivable_id": receivable_id.to_string(),
+            "receivable": receivable,
+            "message": "分摊成功"
+        }))
+    }
+
+    /// B1-S3 收款剩余转预收：分摊后仍有剩余且无可抵应收时，把剩余额登记为客户预收台账，
+    /// 收款结清（applied=amount、remaining=0、written_off）；不跨客户摊派、不造负应收。
+    pub async fn convert_collection_to_prepayment(
+        &self,
+        tenant_id: Uuid,
+        collection_id: Uuid,
+        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    ) -> Result<Value, TopemsError> {
+        let tenant_id = super::require_tenant(tenant_id)?;
+        let mut scope = self.write_scope(txn).await?;
+
+        let row = sqlx::query(only_own_schema_query!(
+            "finance",
+            "SELECT id, collection_no, COALESCE(amount, 0) AS amount,
+                    COALESCE(applied_amount, 0) AS applied_amount, currency,
+                    customer_id, customer_name, COALESCE(status, 'pending') AS status
+             FROM finance.erp_collection_records
+             WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+             FOR UPDATE"
+        ))
+        .bind(tenant_id)
+        .bind(collection_id)
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| TopemsError::ValidationFailed("收款记录不存在或已删除".to_string()))?;
+
+        let id: Uuid = sqlx::Row::get(&row, "id");
+        let status: String = sqlx::Row::get(&row, "status");
+        let can_convert = CollectionStatus::from_db_str(&status)
+            .map(|s| s.can_write_off())
+            .unwrap_or(false);
+        if !can_convert {
+            return Err(TopemsError::ValidationFailed(
+                "收款记录已核销，终态不可转预收".to_string(),
+            ));
+        }
+
+        let amount_total: Decimal = sqlx::Row::get(&row, "amount");
+        let applied_before: Decimal = sqlx::Row::get(&row, "applied_amount");
+        let currency: Option<String> = sqlx::Row::try_get(&row, "currency").ok();
+        let customer_id: Option<Uuid> = sqlx::Row::try_get(&row, "customer_id").ok().flatten();
+        let customer_name: Option<String> = sqlx::Row::try_get(&row, "customer_name").ok();
+
+        let remaining = amount_total - applied_before;
+        if remaining <= Decimal::ZERO {
+            return Err(TopemsError::ValidationFailed(
+                "收款无剩余金额，无需转预收".to_string(),
+            ));
+        }
+
+        // 写预收台账：余额=剩余，溯源来源收款
+        let prep = sqlx::query(only_own_schema_query!(
+            "finance",
+            "INSERT INTO finance.erp_customer_prepayments
+                (tenant_id, customer_id, customer_name, currency, amount, balance, status, source_collection_id, remark)
+             VALUES ($1, $2, $3, $4, $5, $6, 'open', $7, '由收款剩余结转')
+             RETURNING id, balance, status"
+        ))
+        .bind(tenant_id)
+        .bind(customer_id)
+        .bind(customer_name)
+        .bind(currency.as_deref())
+        .bind(remaining)
+        .bind(remaining)
+        .bind(id)
+        .fetch_one(&mut scope)
+        .await?;
+
+        // 收款结清：applied=amount、remaining=0、written_off（快照防并发）
+        let updated = sqlx::query(only_own_schema_query!(
+            "finance",
+            "UPDATE finance.erp_collection_records
+             SET applied_amount = $3, remaining_amount = 0, status = 'written_off',
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE tenant_id = $1 AND id = $2 AND COALESCE(applied_amount, 0) = $4 AND deleted_at IS NULL
+             RETURNING id, applied_amount, remaining_amount"
+        ))
+        .bind(tenant_id)
+        .bind(collection_id)
+        .bind(amount_total)
+        .bind(applied_before)
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| {
+            TopemsError::ValidationFailed("收款记录状态已变化，请刷新后重试".to_string())
+        })?;
+
+        scope.commit().await?;
+
+        let prep_id: Uuid = sqlx::Row::get(&prep, "id");
+        let prep_balance: Decimal = sqlx::Row::get(&prep, "balance");
+        let prep_status: String = sqlx::Row::get(&prep, "status");
+        let updated_applied: Decimal = sqlx::Row::get(&updated, "applied_amount");
+        let updated_remaining: Decimal = sqlx::Row::get(&updated, "remaining_amount");
+
+        Ok(json!({
+            "collection_id": id.to_string(),
+            "prepayment_id": prep_id.to_string(),
+            "balance": prep_balance,
+            "status": prep_status,
+            "applied_amount": updated_applied,
+            "remaining_amount": updated_remaining,
+            "message": "剩余已结转预收"
         }))
     }
 
@@ -1178,5 +1477,43 @@ mod b3_collection_tests {
             "列表回传挂接应收"
         );
         assert!(!first["unmatched"].as_bool().unwrap());
+    }
+}
+
+#[cfg(test)]
+mod b1_collection_state_tests {
+    use super::*;
+
+    fn dec(v: i64) -> Decimal {
+        Decimal::new(v, 0)
+    }
+
+    #[test]
+    fn remaining_partial_when_under_allocated() {
+        let (status, remaining) = derive_collection_state(dec(100), dec(60));
+        assert_eq!(status, "partial");
+        assert_eq!(remaining, dec(40));
+    }
+
+    #[test]
+    fn written_off_when_fully_allocated() {
+        let (status, remaining) = derive_collection_state(dec(100), dec(100));
+        assert_eq!(status, "written_off");
+        assert_eq!(remaining, Decimal::ZERO);
+    }
+
+    #[test]
+    fn remaining_clamped_non_negative_on_overrun() {
+        // 超收在服务层已被拦截；这里只校验派生边界：剩余钳制到非负。
+        let (status, remaining) = derive_collection_state(dec(100), dec(120));
+        assert_eq!(status, "written_off");
+        assert_eq!(remaining, Decimal::ZERO);
+    }
+
+    #[test]
+    fn remaining_full_when_nothing_allocated() {
+        let (status, remaining) = derive_collection_state(dec(100), dec(0));
+        assert_eq!(status, "partial");
+        assert_eq!(remaining, dec(100));
     }
 }

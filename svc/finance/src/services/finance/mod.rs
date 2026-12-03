@@ -83,6 +83,7 @@ mod payment;
 mod payment_record;
 mod payment_workflow;
 pub mod periods;
+mod prepayment;
 mod receivable;
 mod reconciliation;
 mod report;

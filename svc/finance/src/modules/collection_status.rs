@@ -11,12 +11,18 @@ use std::fmt;
 pub enum CollectionStatus {
     Pending,
     Confirmed,
+    Partial,
     WrittenOff,
 }
 
 impl CollectionStatus {
-    pub const ALL: [Self; 3] = [Self::Pending, Self::Confirmed, Self::WrittenOff];
-    pub const DB_VALUES: [&'static str; 3] = ["pending", "confirmed", "written_off"];
+    pub const ALL: [Self; 4] = [
+        Self::Pending,
+        Self::Confirmed,
+        Self::Partial,
+        Self::WrittenOff,
+    ];
+    pub const DB_VALUES: [&'static str; 4] = ["pending", "confirmed", "partial", "written_off"];
     pub const DEFAULT: Self = Self::Pending;
 
     #[must_use]
@@ -24,6 +30,7 @@ impl CollectionStatus {
         match raw.trim() {
             "pending" => Some(Self::Pending),
             "confirmed" => Some(Self::Confirmed),
+            "partial" => Some(Self::Partial),
             "written_off" => Some(Self::WrittenOff),
             _ => None,
         }
@@ -33,6 +40,7 @@ impl CollectionStatus {
         match self {
             Self::Pending => "pending",
             Self::Confirmed => "confirmed",
+            Self::Partial => "partial",
             Self::WrittenOff => "written_off",
         }
     }
@@ -58,9 +66,10 @@ impl CollectionStatus {
         Self::DELETABLE.contains(&self.as_str())
     }
 
-    /// 允许核销的起始状态：待确认或已确认；已核销不可重复核销。
+    /// 允许继续分摊 / 核销的起始状态：待确认、已确认、部分核销（剩余待挂）；
+    /// 已核销终态不可再分摊。
     pub const fn can_write_off(self) -> bool {
-        matches!(self, Self::Pending | Self::Confirmed)
+        matches!(self, Self::Pending | Self::Confirmed | Self::Partial)
     }
 }
 
@@ -119,9 +128,11 @@ mod tests {
     fn terminal_sets_are_strict() {
         assert!(CollectionStatus::Pending.is_editable());
         assert!(!CollectionStatus::Confirmed.is_editable());
+        assert!(!CollectionStatus::Partial.is_editable());
         assert!(!CollectionStatus::WrittenOff.is_editable());
         assert!(CollectionStatus::Pending.is_deletable());
         assert!(!CollectionStatus::Confirmed.is_deletable());
+        assert!(!CollectionStatus::Partial.is_deletable());
         assert!(!CollectionStatus::WrittenOff.is_deletable());
     }
 
@@ -129,10 +140,12 @@ mod tests {
     fn transition_matrix() {
         assert!(CollectionStatus::Pending.can_confirm());
         assert!(!CollectionStatus::Confirmed.can_confirm());
+        assert!(!CollectionStatus::Partial.can_confirm());
         assert!(!CollectionStatus::WrittenOff.can_confirm());
 
         assert!(CollectionStatus::Pending.can_write_off());
         assert!(CollectionStatus::Confirmed.can_write_off());
+        assert!(CollectionStatus::Partial.can_write_off());
         assert!(!CollectionStatus::WrittenOff.can_write_off());
     }
 }
