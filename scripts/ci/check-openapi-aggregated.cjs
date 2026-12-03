@@ -64,9 +64,13 @@ for (let i = 0; i < args.length; i++) {
   }
 }
 
-/** 路径参数归一化：{id}/{user_id} → {p}（与 check-openapi-coverage.cjs 同口径） */
+/** 路径归一化：剥离前导 `/api` 前缀 + 路径参数归一化（{id}/{user_id} → {p}）。
+ *  live 由 extractor 拼 crate 前缀（带 `/api`），聚合产物部分路由注解裸写（不带 `/api`）；
+ *  两侧在去前缀口径下比较，避免前缀写法差异造成的假阳性。归一化结果统一保留前导 `/`。 */
 function normalizePath(p) {
-  return p
+  let route = p.replace(/^\/api(?=\/|$)/, '');
+  if (route === '') route = '/';
+  return route
     .split('/')
     .map((seg) => (/^\{.+\}$/.test(seg) ? '{p}' : seg))
     .join('/');
