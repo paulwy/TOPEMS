@@ -440,18 +440,25 @@ impl FinanceService {
         tenant_id: Uuid,
         collection_id: Uuid,
         receivable_id: Uuid,
-        write_off_amount: f64,
+        write_off_amount: Decimal,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     ) -> Result<Value, TopemsError> {
+        let tenant_id = super::require_tenant(tenant_id)?;
+        if write_off_amount <= Decimal::ZERO {
+            return Err(TopemsError::ValidationFailed(
+                "核销金额必须大于 0".to_string(),
+            ));
+        }
+
         let mut scope = self.write_scope(txn).await?;
+
+        // 锁读收款记录，校验可核销状态并取币种（同事务内防并发重复核销）
         let row = sqlx::query(only_own_schema_query!(
             "finance",
-            "UPDATE finance.erp_collection_records
-             SET status = 'written_off', updated_at = CURRENT_TIMESTAMP
-             WHERE tenant_id = $1 AND id = $2
-               AND COALESCE(status, 'pending') IN ('pending', 'confirmed')
-               AND deleted_at IS NULL
-             RETURNING id, collection_no, COALESCE(status, 'pending') AS status"
+            "SELECT id, collection_no, COALESCE(status, 'pending') AS status, currency
+             FROM finance.erp_collection_records
+             WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+             FOR UPDATE"
         ))
         .bind(tenant_id)
         .bind(collection_id)
@@ -463,19 +470,69 @@ impl FinanceService {
 
         let id: Uuid = sqlx::Row::get(&row, "id");
         let status: String = sqlx::Row::get(&row, "status");
+        let currency: Option<String> = sqlx::Row::try_get(&row, "currency").ok();
+
+        // 幂等：已核销直接返回原结果，不二次累计应收
+        if status == CollectionStatus::WrittenOff.as_str() {
+            return Ok(json!({
+                "id": id.to_string(),
+                "status": status,
+                "receivable_id": receivable_id.to_string(),
+                "write_off_amount": write_off_amount,
+                "message": "收款记录已核销，无需重复操作"
+            }));
+        }
+
+        let can_write_off = CollectionStatus::from_db_str(&status)
+            .map(|s| s.can_write_off())
+            .unwrap_or(false);
+        if !can_write_off {
+            return Err(TopemsError::ValidationFailed(
+                "收款记录当前状态不可核销".to_string(),
+            ));
+        }
+
+        // 同事务回写应收台账：币种 / 超收 / 并发 / 进度态派生在应收方法内校验
+        let receivable = self
+            .apply_collection_to_receivable(
+                tenant_id,
+                receivable_id,
+                write_off_amount,
+                currency.as_deref(),
+                &mut scope,
+            )
+            .await?;
+
+        // 回写收款关联应收与核销状态（条件更新防并发）
+        let updated = sqlx::query(only_own_schema_query!(
+            "finance",
+            "UPDATE finance.erp_collection_records
+             SET status = 'written_off', receivable_id = $3, updated_at = CURRENT_TIMESTAMP
+             WHERE tenant_id = $1 AND id = $2
+               AND COALESCE(status, 'pending') IN ('pending', 'confirmed')
+               AND deleted_at IS NULL
+             RETURNING id, collection_no, COALESCE(status, 'pending') AS status"
+        ))
+        .bind(tenant_id)
+        .bind(collection_id)
+        .bind(receivable_id)
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| {
+            TopemsError::ValidationFailed("收款记录状态已变化，请刷新后重试".to_string())
+        })?;
 
         scope.commit().await?;
 
-        // 核销当前对收款记录本身落账（status='written_off'）。
-        // receivable_id / write_off_amount 为前端契约入参：finance 侧暂无应收
-        // 台账表（erp_receivables）与核销金额列可承接，此处不再静默丢弃，
-        // 而是回显已接收值，便于前端与调用方确认参数已到服务层；
-        // 待应收台账立项后在此补充应收单核销回写。
+        let updated_id: Uuid = sqlx::Row::get(&updated, "id");
+        let updated_status: String = sqlx::Row::get(&updated, "status");
+
         Ok(json!({
-            "id": id.to_string(),
-            "status": status,
+            "id": updated_id.to_string(),
+            "status": updated_status,
             "receivable_id": receivable_id.to_string(),
             "write_off_amount": write_off_amount,
+            "receivable": receivable,
             "message": "核销成功"
         }))
     }
@@ -499,7 +556,7 @@ impl FinanceService {
                 .get("receivable_id")
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
-            let amount = item.get("amount").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let amount = decimal_from_value(item.get("amount")).unwrap_or(Decimal::ZERO);
 
             match (
                 Uuid::parse_str(collection_id_str),
