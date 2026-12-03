@@ -1545,7 +1545,7 @@ pub(crate) async fn add_plan_item(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["qms:inspection_standard:write"])),
-    path = "/inspection-plans/{id}/items/{id}",
+    path = "/api/qms/inspection-plans/{id}/items/{item_id}",
     params(
         ("id" = String, Path, description = "id"),
         ("id" = String, Path, description = "id")

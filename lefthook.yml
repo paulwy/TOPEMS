@@ -119,6 +119,22 @@ pre-commit:
         node scripts/ci/check-openapi-coverage.cjs
         node scripts/ci/check-openapi-aggregated.cjs --allow-missing
 
+    # [Gate RNA] utoipa 注解 path vs 真实挂载路径（2026-12-04 接线）
+    # 背景：openapi-gen 的规范化是「注解带 /api/ 前缀就原样保留」，注解写错前缀
+    # 会与 spec 一起自洽地错下去（settlement-center 双前缀事故即此），
+    # 覆盖门禁比的是 live vs spec，抓不到。这里按同一套规范化规则回算注解声称的
+    # 对外路径，与 route-graph 的挂载结果逐条比对；未挂载的必须登记
+    # docs/api/route-annotation-allowlist.json 或已进 doc-placeholders.json。
+    route-annotation-gate:
+      tags: contract api openapi
+      glob: 'svc/**/*.rs'
+      run: |
+        if [ ! -x target/release/route-graph ] && [ ! -x target/debug/route-graph ]; then
+          printf '\033[33m[Gate RNA] SKIP\033[0m 本机未构建 route-graph（CI 侧 --strict 会跑）\n'
+          exit 0
+        fi
+        python3 scripts/ci/check-route-annotation-paths.py
+
     # [Gate A11Y] aria-label 覆盖率（W6-D，2026-11-07 接线）
     # 存量 47 条 / 17 文件已冻结在 scripts/ci/a11y-baseline.json，
     # 仅阻断「改动文件超出基线」的新增违规（未改动文件的存量不误伤）。

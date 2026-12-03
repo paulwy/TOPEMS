@@ -1,0 +1,103 @@
+{
+  "note": "utoipa 注解 path 与真实挂载路由不一致、且属在办债务而非笔误的显式登记。门禁 scripts/ci/check-route-annotation-paths.py 只放行这里登记的条目；每条必须写清 reason 与处置去向，禁止长期空转。新增条目须同时给出复现方式。",
+  "updated_at": "2026-12-04",
+  "count": 12,
+  "entries": [
+    {
+      "file": "svc/portal/src/modules/schema_versioning/handlers.rs",
+      "method": "POST",
+      "path": "/api/portal/schema-versioning/schema/versions",
+      "handler": "publish_schema_version_handler",
+      "reason": "portal::schema_versioning 只有 `pub mod`，create_routes 从未 merge 进 portal 路由树，9 个端点线上均 404；注解先于实现入库，属未交付功能。",
+      "followup": "产品决策：接线挂载（需补权限码与集成测）或删除注解并从 spec 收回（需同时下调 spec-floor）。"
+    },
+    {
+      "file": "svc/portal/src/modules/schema_versioning/handlers.rs",
+      "method": "GET",
+      "path": "/api/portal/schema-versioning/schema/versions",
+      "handler": "list_schema_versions_handler",
+      "reason": "同上：模块未挂载。",
+      "followup": "同上。"
+    },
+    {
+      "file": "svc/portal/src/modules/schema_versioning/handlers.rs",
+      "method": "GET",
+      "path": "/api/portal/schema-versioning/schema/versions/{version}",
+      "handler": "get_schema_version_handler",
+      "reason": "同上：模块未挂载。",
+      "followup": "同上。"
+    },
+    {
+      "file": "svc/portal/src/modules/schema_versioning/handlers.rs",
+      "method": "PUT",
+      "path": "/api/portal/schema-versioning/schema/versions/{version}/rollback",
+      "handler": "rollback_schema_handler",
+      "reason": "同上：模块未挂载。",
+      "followup": "同上。"
+    },
+    {
+      "file": "svc/portal/src/modules/schema_versioning/handlers.rs",
+      "method": "POST",
+      "path": "/api/portal/schema-versioning/schema/compare",
+      "handler": "compare_schemas_handler",
+      "reason": "同上：模块未挂载。",
+      "followup": "同上。"
+    },
+    {
+      "file": "svc/portal/src/modules/schema_versioning/handlers.rs",
+      "method": "POST",
+      "path": "/api/portal/schema-versioning/schema/detect-breaking",
+      "handler": "detect_breaking_changes_handler",
+      "reason": "同上：模块未挂载。",
+      "followup": "同上。"
+    },
+    {
+      "file": "svc/portal/src/modules/schema_versioning/handlers.rs",
+      "method": "POST",
+      "path": "/api/portal/schema-versioning/negotiate",
+      "handler": "negotiate_version_handler",
+      "reason": "同上：模块未挂载。",
+      "followup": "同上。"
+    },
+    {
+      "file": "svc/portal/src/modules/schema_versioning/handlers.rs",
+      "method": "GET",
+      "path": "/api/portal/schema-versioning/versions/supported",
+      "handler": "get_supported_versions_handler",
+      "reason": "同上：模块未挂载。",
+      "followup": "同上。"
+    },
+    {
+      "file": "svc/portal/src/modules/schema_versioning/handlers.rs",
+      "method": "GET",
+      "path": "/api/portal/schema-versioning/schema/current",
+      "handler": "get_current_schema_handler",
+      "reason": "同上：模块未挂载。",
+      "followup": "同上。"
+    },
+    {
+      "file": "svc/erp/src/modules/addressbook.rs",
+      "method": "GET",
+      "path": "/api/erp/addressbook/fetch-entries-by-type",
+      "handler": "fetch_entries_by_type",
+      "reason": "该函数是 addressbook_graph 内部调用的查询助手（super::addressbook::fetch_entries_by_type），从未 .route 注册，注解属误挂。",
+      "followup": "删除注解（并确认 spec 收回该路径后下调 spec-floor）。"
+    },
+    {
+      "file": "svc/erp/src/modules/audit.rs",
+      "method": "POST",
+      "path": "/api/erp/audit/log-audit-event",
+      "handler": "log_audit_event",
+      "reason": "该函数是业务层写审计日志的助手（fixed_asset/office_supplies 等直接调用），无 HTTP 端点，注解属误挂。",
+      "followup": "删除注解。"
+    },
+    {
+      "file": "svc/erp/src/modules/health.rs",
+      "method": "GET",
+      "path": "/api/erp/health/check-database",
+      "handler": "check_database",
+      "reason": "health.rs 为历史实现残留（文件头注明原自定义 HealthResponse），当前路由树未引用，注解属误挂。",
+      "followup": "确认无人引用后删除该文件与注解。"
+    }
+  ]
+}

@@ -141,7 +141,7 @@ async fn main() -> anyhow::Result<()> {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:read"])),
-    path = "/",
+    path = "/api/bi",
     tag = "Health",
     operation_id = "home",
     responses((status = 200, description = "OK")),

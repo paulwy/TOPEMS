@@ -1163,6 +1163,11 @@ jobs:
       - name: Run OpenAPI coverage gate (authoritative openapi.json)
         run: node scripts/ci/check-openapi-coverage.cjs
 
+      - name: Run route annotation path gate（注解 path vs 真实挂载）
+        # 防「注解带 /api/ 前缀被原样保留」导致的幻影契约：注解声称的对外路径
+        # 必须等于 route-graph 抽到的挂载路径（含 nest 前缀）。
+        run: python3 scripts/ci/check-route-annotation-paths.py --strict
+
       - name: Run OpenAPI spec floor gate（防并集被覆盖回退）
         # docs/api/openapi.json 是多源并集产物：只跑 openapi-gen 就覆盖提交会整片抹掉
         # 其他分支刚补的路径（2026-11-29 SCM 询价单 5 paths/9 ops 事故）。

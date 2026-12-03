@@ -125,7 +125,7 @@ pub async fn list_tables(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/db/tables/{tableName}",
+    path = "/api/erp/db/tables/{name}",
     tag = "ERP",
     params(("tableName" = String, Path, description = "表名")),
     responses((status = 200, description = "获取数据库表详情成功", body = ApiResponse<serde_json::Value>))

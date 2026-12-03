@@ -27,7 +27,7 @@ pub struct WsQueryParams {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:dashboard:read"])),
-    path = "/ws/bi/dashboard/{id}",
+    path = "/ws/bi/dashboard/{dashboard_id}",
     tag = "WebSocket",
     operation_id = "dashboard_websocket",
     responses((status = 200, description = "OK")),

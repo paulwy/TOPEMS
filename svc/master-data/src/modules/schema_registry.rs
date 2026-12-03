@@ -628,7 +628,7 @@ pub async fn delete_schema(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["master-data:schema:write"])),
-    path = "/api/master-data/schema-registry/schemas/{schemaId}/data",
+    path = "/api/master-data/schema-registry/schemas/{id}/data",
     tag = "Schema Registry",
     params(("schemaId" = Uuid, Path, description = "Schema ID")),
     request_body = Value,
@@ -729,7 +729,7 @@ pub async fn create_data(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["master_data:read"])),
-    path = "/api/master-data/schema-registry/schemas/{schemaId}/data",
+    path = "/api/master-data/schema-registry/schemas/{id}/data",
     tag = "Schema Registry",
     params(
         ("schemaId" = Uuid, Path, description = "Schema ID"),
@@ -888,7 +888,7 @@ pub async fn list_data(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["master_data:read"])),
-    path = "/api/master-data/schema-registry/schemas/{schemaId}/data/{recordId}",
+    path = "/api/master-data/schema-registry/schemas/{id}/data/{record_id}",
     tag = "Schema Registry",
     params(
         ("schemaId" = Uuid, Path, description = "Schema ID"),
@@ -983,7 +983,7 @@ pub async fn get_data(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["master_data:update"])),
-    path = "/api/master-data/schema-registry/schemas/{schemaId}/data/{recordId}",
+    path = "/api/master-data/schema-registry/schemas/{id}/data/{record_id}",
     tag = "Schema Registry",
     params(
         ("schemaId" = Uuid, Path, description = "Schema ID"),
@@ -1080,7 +1080,7 @@ pub async fn update_data(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["master_data:delete"])),
-    path = "/api/master-data/schema-registry/schemas/{schemaId}/data/{recordId}",
+    path = "/api/master-data/schema-registry/schemas/{id}/data/{record_id}",
     tag = "Schema Registry",
     params(
         ("schemaId" = Uuid, Path, description = "Schema ID"),

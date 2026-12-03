@@ -1232,7 +1232,7 @@ pub async fn get_master_data_graph(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data/graph/nodes/{nodeId}",
+    path = "/api/erp/master-data/graph/nodes/{node_id}",
     tag = "Master Data",
     params(("nodeId" = String, Path, description = "节点ID")),
     responses((status = 200, description = "获取图谱节点成功", body = ApiResponse<serde_json::Value>))
@@ -1255,7 +1255,7 @@ pub async fn get_graph_node(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data/graph/nodes/{nodeId}/neighbors",
+    path = "/api/erp/master-data/graph/nodes/{node_id}/neighbors",
     tag = "Master Data",
     params(("nodeId" = String, Path, description = "节点ID")),
     responses((status = 200, description = "获取节点邻居成功", body = ApiResponse<serde_json::Value>))
@@ -1337,7 +1337,7 @@ pub async fn get_shortest_path(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data/graph/nodes/{nodeId}/multi-hop",
+    path = "/api/erp/master-data/graph/nodes/{node_id}/multi-hop",
     tag = "Master Data",
     params(("nodeId" = String, Path, description = "节点ID")),
     responses((status = 200, description = "多跳遍历成功", body = ApiResponse<serde_json::Value>))
@@ -1407,7 +1407,7 @@ pub async fn get_graph_stats(State(state): State<ApiState>) -> ApiResponse<Graph
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data/knowledge/concepts/{conceptId}",
+    path = "/api/erp/master-data/knowledge/concepts/{concept_id}",
     tag = "Master Data",
     params(("conceptId" = String, Path, description = "概念ID")),
     responses((status = 200, description = "获取概念成功", body = ApiResponse<serde_json::Value>))

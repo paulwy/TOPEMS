@@ -998,7 +998,7 @@ pub async fn execute_repair_workflow(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/erp/master-data/quality/repair-workflows/{workflowId}/steps/{stepIndex}/execute",
+    path = "/api/erp/master-data/quality/repair-workflows/{id}/steps/{step_index}/execute",
     tag = "Master Data",
     params(
         ("workflowId" = String, Path, description = "修复工作流ID"),
@@ -1325,7 +1325,7 @@ pub async fn update_data_domain(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data/ownership-matrix/{entityType}",
+    path = "/api/erp/master-data/ownership-matrix/{entity_type}",
     tag = "Master Data",
     params(("entityType" = String, Path, description = "实体类型")),
     responses((status = 200, description = "获取责任矩阵成功", body = ApiResponse<serde_json::Value>))
@@ -1348,7 +1348,7 @@ pub async fn get_ownership_matrix(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["erp:update"])),
-    path = "/erp/master-data/ownership-matrix/{entityType}",
+    path = "/erp/master-data/ownership-matrix/{entity_type}",
     tag = "Master Data",
     params(("entityType" = String, Path, description = "实体类型")),
     responses((status = 200, description = "设置责任矩阵成功", body = ApiResponse<serde_json::Value>))
@@ -1382,7 +1382,7 @@ pub async fn set_ownership_matrix(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data/entities/{entityType}/owner",
+    path = "/api/erp/master-data/entities/{entity_type}/owner",
     tag = "Master Data",
     params(("entityType" = String, Path, description = "实体类型")),
     responses((status = 200, description = "获取实体负责人成功", body = ApiResponse<serde_json::Value>))

@@ -231,7 +231,7 @@ pub async fn create_record(
 #[utoipa::path(
     get,
     security(("BearerAuth" = [])),
-    path = "/api/lims/records/task/{id}",
+    path = "/api/lims/records/task/{task_id}",
     params(
         ("id" = String, Path, description = "id")
     ),

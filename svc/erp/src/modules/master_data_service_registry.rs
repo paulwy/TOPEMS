@@ -180,7 +180,7 @@ pub async fn mdm_service_deregister(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:mdm:admin"])),
-    path = "/erp/master-data/services/{serviceId}/heartbeat",
+    path = "/api/erp/master-data/services/{service_id}/heartbeat",
     tag = "Master Data",
     params(("serviceId" = String, Path, description = "服务ID")),
     responses((status = 200, description = "MDM 服务心跳成功", body = ApiResponse<serde_json::Value>))
@@ -241,7 +241,7 @@ pub async fn mdm_service_list(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:mdm:read"])),
-    path = "/erp/master-data/services/{serviceId}/health",
+    path = "/api/erp/master-data/services/{service_id}/health",
     tag = "Master Data",
     params(("serviceId" = String, Path, description = "服务ID")),
     responses((status = 200, description = "获取 MDM 服务健康状态成功", body = ApiResponse<serde_json::Value>))

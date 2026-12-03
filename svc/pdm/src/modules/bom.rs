@@ -1381,7 +1381,7 @@ pub async fn delete_bom_item(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["pdm:bom:write"])),
-    path = "/api/pdm/bom-versions/{bomVersionId}/items/batch",
+    path = "/api/pdm/bom-versions/{id}/items/batch",
     tag = "pdm",
     params(("bomVersionId" = Uuid, Path, description = "BOM 版本 ID")),
     responses((status = 200, description = "OK")),

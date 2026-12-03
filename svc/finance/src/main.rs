@@ -268,7 +268,7 @@ async fn main() -> anyhow::Result<()> {
 #[utoipa::path(
     security(("BearerAuth" = [])),
     get,
-    path = "/api/finance/",
+    path = "/api/finance",
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(()),

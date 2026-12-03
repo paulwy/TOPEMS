@@ -702,7 +702,7 @@ pub async fn get_experiment_records(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["rd:read"])),
-    path = "/experiments/project/{id}",
+    path = "/api/rd/experiments/project/{project_id}",
     params(
         ("id" = String, Path, description = "id")
     ),
