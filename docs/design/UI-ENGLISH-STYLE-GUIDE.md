@@ -2,7 +2,7 @@
 
 > 生效日期：2026-08-15
 > 适用范围：apps/web/src/i18n/locales/en/*.json 全部 66 命名空间
-> 配套脚本：`scripts/i18n/apply_glossary.cjs`（通用 UI 术语强制对齐）、`scripts/i18n/finance_refine.js`（Finance 领域精修）、`scripts/i18n/hrm_refine.js`（HRM 领域精修）
+> 配套脚本：`scripts/i18n/apply_glossary.cjs`（通用 UI 术语强制对齐）、`scripts/i18n/scan-hardcoded-precise.cjs`（中文硬编码扫描）
 
 本指南是 `glossary.csv`（通用 UI 术语表）的细化补充，用于界定**同一语义在不同 UI 语境下的英文口吻**。所有新增/修改 en.json 文案时须遵守：原则上机器翻译 + glossary 强制对齐后，再按本文件抽检修正。
 
@@ -135,9 +135,8 @@
 
 | 脚本 | 覆盖章节 | 触发方式 |
 |------|---------|---------|
-| `scripts/i18n/build_glossary.js` | 所有章节（发现不一致入口） | 手动；产出 `glossary_multi.csv` 人工审核 |
 | `scripts/i18n/apply_glossary.cjs` | §1-§4 高频 61 条术语强制对齐 | 手动；--dry-run 后实跑 |
-| `scripts/i18n/finance_refine.js` | §6 Finance 专业术语 89 条 | 手动；仅修改 finance 相关命名空间 |
-| `scripts/i18n/hrm_refine.js` | §6 HRM 专业术语 168 条 | 手动；仅修改 hrm 相关命名空间 |
 | `scripts/i18n/scan-hardcoded-precise.cjs` | §1-§5（检查残留中文硬编码） | pre-commit + CI |
 | 人工 spot-check 抽检 | §5 语法格式 / §6 特殊译法 细节 | 每次大版本 en 翻译更新后人工抽检 components/pages 各 250 条 |
+
+> 注：历史 V227 批处理阶段的分域精修脚本（Finance / HRM）与多词表汇总脚本已随 P3 架构合并清退，仓库内无在线承接；领域译法以 §6 速查表与通用 `glossary.csv` 为准。
