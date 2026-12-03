@@ -508,7 +508,13 @@ pub async fn list_suggestions(
             .fetch_one(&mut **txn)
             .await;
 
-            let total = count_result.unwrap_or(0);
+            let total = match count_result {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::warn!(error = %e, "总数统计失败，按 0 展示，分页 total 可能偏低");
+                    0
+                }
+            };
             let items_json: Vec<serde_json::Value> =
                 items.iter().map(mrp_suggestion_row_to_json).collect();
 
@@ -822,7 +828,10 @@ pub async fn compute_mrp(
     .bind(tenant_bind)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "material_count 统计失败，按 0 展示，看板数字可能偏低");
+        0
+    });
 
     let sales_order_item_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "erp",
@@ -831,7 +840,10 @@ pub async fn compute_mrp(
     .bind(tenant_bind)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "sales_order_item_count 统计失败，按 0 展示，看板数字可能偏低");
+        0
+    });
 
     let forecast_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
@@ -840,7 +852,10 @@ pub async fn compute_mrp(
     .bind(tenant_bind)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "forecast_count 统计失败，按 0 展示，看板数字可能偏低");
+        0
+    });
 
     let message = if count > 0 {
         format!("MRP计算完成，生成{}条建议", count)
@@ -1606,7 +1621,13 @@ pub async fn material_requirement_summary(
             .fetch_one(&mut **txn)
             .await;
 
-            let total = count_result.unwrap_or(0);
+            let total = match count_result {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::warn!(error = %e, "总数统计失败，按 0 展示，分页 total 可能偏低");
+                    0
+                }
+            };
             let summaries_result: Result<Vec<MaterialRequirementSummary>, sqlx::Error> = rows
                 .iter()
                 .map(|row| {

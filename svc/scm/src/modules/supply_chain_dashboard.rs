@@ -635,7 +635,10 @@ pub async fn real_time_status(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "pending_purchase 统计失败，按 0 展示，看板数字可能偏低");
+        0
+    });
 
     let pending_inbound = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
@@ -651,7 +654,10 @@ pub async fn real_time_status(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "pending_inbound 统计失败，按 0 展示，看板数字可能偏低");
+        0
+    });
 
     let pending_outbound = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
@@ -667,7 +673,10 @@ pub async fn real_time_status(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "pending_outbound 统计失败，按 0 展示，看板数字可能偏低");
+        0
+    });
 
     let low_stock_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
@@ -682,7 +691,10 @@ pub async fn real_time_status(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "low_stock_count 统计失败，按 0 展示，看板数字可能偏低");
+        0
+    });
 
     let pending_inspection = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
@@ -692,7 +704,10 @@ pub async fn real_time_status(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "pending_inspection 统计失败，按 0 展示，看板数字可能偏低");
+        0
+    });
 
     let replenishment_suggestions = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
@@ -704,7 +719,10 @@ pub async fn real_time_status(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "replenishment_suggestions 统计失败，按 0 展示，看板数字可能偏低");
+        0
+    });
 
     let mrp_suggestions = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
@@ -714,7 +732,10 @@ pub async fn real_time_status(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "mrp_suggestions 统计失败，按 0 展示，看板数字可能偏低");
+        0
+    });
 
     ApiResponse::success(
         serde_json::json!({

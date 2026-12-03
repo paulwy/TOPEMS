@@ -2,7 +2,7 @@
   "gate": "silent-fallback",
   "note": "DB 查询失败静默归零的现存存量（棘轮基线）。新增命中一律拦截；清理一条即从基线删除，不回填。",
   "generated_at": "2026-12-03",
-  "count": 563,
+  "count": 543,
   "entries": [
     {
       "fp": "0f9bb0058e52cb67",
@@ -2098,76 +2098,6 @@
       "since": "2026-12-02"
     },
     {
-      "fp": "1fc453947c70b17e",
-      "file": "svc/scm/src/modules/data_sync.rs",
-      "line": 475,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "5403c12244cc70a6",
-      "file": "svc/scm/src/modules/data_sync.rs",
-      "line": 1704,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "c10440e694e2c10c",
-      "file": "svc/scm/src/modules/data_sync.rs",
-      "line": 1713,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "5250656d06613d50",
-      "file": "svc/scm/src/modules/data_sync.rs",
-      "line": 1722,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "23d1ce6d615cc1ce",
-      "file": "svc/scm/src/modules/data_sync.rs",
-      "line": 1731,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "71c967e9a3e2b08d",
-      "file": "svc/scm/src/modules/data_sync.rs",
-      "line": 1740,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "bdbd6715f2856ab9",
-      "file": "svc/scm/src/modules/data_sync.rs",
-      "line": 1753,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "da4ce34b53bf2ba5",
-      "file": "svc/scm/src/modules/data_sync.rs",
-      "line": 437,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "88dddecabb20d8d1",
-      "file": "svc/scm/src/modules/data_sync.rs",
-      "line": 577,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "da407a579641faad",
-      "file": "svc/scm/src/modules/data_sync.rs",
-      "line": 1839,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
       "fp": "75c522f49ef9f553",
       "file": "svc/scm/src/modules/delivery_overview.rs",
       "line": 210,
@@ -2343,51 +2273,30 @@
       "since": "2026-12-02"
     },
     {
-      "fp": "9c76d2d6cdfac9c4",
-      "file": "svc/scm/src/modules/mrp.rs",
-      "line": 824,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "4146799627163e72",
-      "file": "svc/scm/src/modules/mrp.rs",
-      "line": 833,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "189a3cd3ed352cdd",
-      "file": "svc/scm/src/modules/mrp.rs",
-      "line": 842,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
       "fp": "ed0f10c1aca37b2d",
       "file": "svc/scm/src/modules/mrp.rs",
-      "line": 1227,
+      "line": 1242,
       "rule": "silent-db-ok-swallow",
       "since": "2026-12-02"
     },
     {
       "fp": "dbb6af3ac555be6f",
       "file": "svc/scm/src/modules/mrp.rs",
-      "line": 1252,
+      "line": 1267,
       "rule": "silent-db-ok-swallow",
       "since": "2026-12-02"
     },
     {
       "fp": "f6d69474f8ed00f8",
       "file": "svc/scm/src/modules/mrp.rs",
-      "line": 1367,
+      "line": 1382,
       "rule": "silent-db-ok-swallow",
       "since": "2026-12-02"
     },
     {
       "fp": "3111f12bf72dacf9",
       "file": "svc/scm/src/modules/mrp.rs",
-      "line": 1386,
+      "line": 1401,
       "rule": "silent-db-ok-swallow",
       "since": "2026-12-02"
     },
@@ -2641,55 +2550,6 @@
       "file": "svc/scm/src/modules/supplier.rs",
       "line": 202,
       "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "e9a11c6c6e2521da",
-      "file": "svc/scm/src/modules/supply_chain_dashboard.rs",
-      "line": 637,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "88d002f7861127ee",
-      "file": "svc/scm/src/modules/supply_chain_dashboard.rs",
-      "line": 653,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "8307961410a17de1",
-      "file": "svc/scm/src/modules/supply_chain_dashboard.rs",
-      "line": 669,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "c0af438829c917b1",
-      "file": "svc/scm/src/modules/supply_chain_dashboard.rs",
-      "line": 684,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "4de4d563b7a613d6",
-      "file": "svc/scm/src/modules/supply_chain_dashboard.rs",
-      "line": 694,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "f88f0b03c1cee88b",
-      "file": "svc/scm/src/modules/supply_chain_dashboard.rs",
-      "line": 706,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "4f7aa4936c09334c",
-      "file": "svc/scm/src/modules/supply_chain_dashboard.rs",
-      "line": 716,
-      "rule": "silent-db-default",
       "since": "2026-12-02"
     },
     {
