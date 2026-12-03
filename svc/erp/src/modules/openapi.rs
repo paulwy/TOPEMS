@@ -850,8 +850,6 @@ pub struct VehicleRequest {
 )]
 pub struct ErpApiDoc;
 
-
-
 /// 文档用：/api/erp/addressbook/batch/update（POST）
 #[utoipa::path(
     post,

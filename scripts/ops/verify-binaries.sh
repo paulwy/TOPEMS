@@ -39,7 +39,7 @@ newer_changed_src() {
 
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 VERBOSE=0
 STATIC=0
@@ -127,7 +127,7 @@ for spec in "${SPECS[@]}"; do
   fi
   bin="$(bin_of_pid "$pid")"
   if [[ -z "$bin" || ! -f "$bin" ]]; then
-    echo "FAIL  $svc:$port 无法定位二进制（pid=$pid）"
+    echo "FAIL  $svc:$port 无法定位二进制（pid=${pid}）"
     FAIL=$((FAIL + 1))
     continue
   fi
@@ -138,7 +138,7 @@ for spec in "${SPECS[@]}"; do
   start_epoch="$(date -j -f '%a %b %e %T %Y' "$started" +%s 2>/dev/null || echo 0)"
   bin_epoch="$(stat -f '%m' "$bin" 2>/dev/null || echo 0)"
   if [[ "$start_epoch" != "0" && "$bin_epoch" -gt "$start_epoch" ]]; then
-    echo "FAIL  $svc:$port 进程跑的是旧产物（二进制 $(date -r "$bin" '+%m-%d %H:%M:%S') 晚于进程启动 $started），需 restart"
+    echo "FAIL  $svc:$port 进程跑的是旧产物（二进制 $(date -r "$bin" '+%m-%d %H:%M:%S') 晚于进程启动 ${started}），需 restart"
     (( VERBOSE )) && echo "      bin=$bin"
     FAIL=$((FAIL + 1))
     continue

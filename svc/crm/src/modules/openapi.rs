@@ -135,7 +135,6 @@ use utoipa::OpenApi;
         crate::modules::sales_forecast::create_sales_forecast,
         crate::modules::sales_forecast::update_sales_forecast,
         crate::modules::sales_forecast::delete_sales_forecast,
-    
         crate::modules::openapi::_doc_bf_api_crm_plugins_info_get,
     ),
     tags()
@@ -151,5 +150,3 @@ pub struct CrmApiDoc;
     responses((status = 200, description = "get /api/crm/plugins/info"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_bf_api_crm_plugins_info_get() {}
-
-

@@ -15,7 +15,7 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 # .env 是未跟踪文件：在 worktree 里跑时 $ROOT 下没有，回落到主仓（git-common-dir 的上一级）
 ENV_FILE="${ENV_FILE:-}"
@@ -48,7 +48,7 @@ echo "== 2. 取 token"
 if [[ -z "${EMS_TOKEN:-}" ]]; then
   EMS_TOKEN="$(curl -s -X POST "${IAM}/api/core/iam/auth/login" \
     -H 'Content-Type: application/json' \
-    -d '{"username":"'"${EMS_USER:-test_admin}"'","password":"'"${EMS_PASS:-admin123}"'"}' \
+    -d '{"username":"'"${EMS_USER:-test_admin}"'","password":"'"${EMS_PASS:?需要设置 EMS_PASS}"'"}' \
     | python3 -c 'import json,sys;print(json.load(sys.stdin)["data"]["access_token"])' 2>/dev/null)"
 fi
 [[ -n "${EMS_TOKEN:-}" ]] && pass "token 获取成功" || { fail "token 获取失败"; echo; echo "SMOKE FAILED (${FAIL} 项)"; exit 1; }

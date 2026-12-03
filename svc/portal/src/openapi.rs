@@ -55,7 +55,7 @@ use utoipa::OpenApi;
         crate::modules::settings::reset_user_settings,
         crate::modules::settings::get_available_themes,
         crate::modules::settings::get_available_languages,
-    
+
         _doc_portal_announcements_pinned,
         _doc_portal_announcements_pin,
         _doc_portal_navigation_pinned_reorder,
@@ -81,7 +81,6 @@ use utoipa::OpenApi;
     )
 )]
 pub struct ApiDoc;
-
 
 // ==================== portal 4 条端点文档补齐（2026-12-02）====================
 // announcements/pinned、announcements/{id}/pin、navigation/pinned/reorder、monitoring/logs

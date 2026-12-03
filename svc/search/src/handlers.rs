@@ -60,7 +60,6 @@ struct ProjectionRow {
     credit_rating: Option<String>,
 }
 
-
 /// 公共数据归属：投影表 `tenant_id NOT NULL DEFAULT 零租户`，超管创建的公共行（erp 侧 NULL 归属）
 /// 与历史数据在投影里都落成 PLATFORM_TENANT_ID，语义等价于"平台公共/无归属"，对任意租户可见。
 /// 显式引用共享常量而非裸零 UUID 字面量，避免绕过租户门禁的隐式全局读。
@@ -286,7 +285,6 @@ async fn search_materials(
         .collect()
 }
 
-
 /// 供应商（erp.suppliers 投影，entity_type = "supplier"）。
 /// 投影里 remark 复用为供应商编码；Web 端只有供应商列表页 `/erp/supplier-management`。
 async fn search_suppliers(
@@ -318,7 +316,11 @@ async fn search_suppliers(
             SearchResult {
                 id: r.entity_id.to_string(),
                 title: r.name.unwrap_or_default(),
-                description: if desc_parts.is_empty() { None } else { Some(desc_parts.join(" | ")) },
+                description: if desc_parts.is_empty() {
+                    None
+                } else {
+                    Some(desc_parts.join(" | "))
+                },
                 module: "supplier".to_string(),
                 path: "/erp/supplier-management".to_string(),
                 type_name: "供应商".to_string(),
@@ -340,7 +342,9 @@ fn category_of(keyword: &str) -> Option<&'static str> {
             "product"
         }
         "文档" | "文件" | "附件" | "document" | "documents" | "file" | "files" => "document",
-        "供应商" | "供应商管理" | "供货商" | "厂商" | "supplier" | "suppliers" => "supplier",
+        "供应商" | "供应商管理" | "供货商" | "厂商" | "supplier" | "suppliers" => {
+            "supplier"
+        }
         "用户" | "用户管理" | "员工" | "人员" | "user" | "users" => "user",
         _ => return None,
     };
@@ -431,41 +435,73 @@ pub(crate) async fn search_all(
 
     if should_search("user") {
         results.extend(
-            search_users(&mut *conn, keyword, module_limit("user"), category_hits("user")).await,
+            search_users(
+                &mut *conn,
+                keyword,
+                module_limit("user"),
+                category_hits("user"),
+            )
+            .await,
         );
     }
 
     if should_search("customer") {
         results.extend(
-            search_customers(&mut *conn, keyword, module_limit("customer"), category_hits("customer"))
-                .await,
+            search_customers(
+                &mut *conn,
+                keyword,
+                module_limit("customer"),
+                category_hits("customer"),
+            )
+            .await,
         );
     }
 
     if should_search("order") {
         results.extend(
-            search_orders(&mut *conn, keyword, module_limit("order"), category_hits("order")).await,
+            search_orders(
+                &mut *conn,
+                keyword,
+                module_limit("order"),
+                category_hits("order"),
+            )
+            .await,
         );
     }
 
     if should_search("product") {
         results.extend(
-            search_materials(&mut *conn, keyword, module_limit("product"), category_hits("product"))
-                .await,
+            search_materials(
+                &mut *conn,
+                keyword,
+                module_limit("product"),
+                category_hits("product"),
+            )
+            .await,
         );
     }
 
     if should_search("supplier") {
         results.extend(
-            search_suppliers(&mut *conn, keyword, module_limit("supplier"), category_hits("supplier"))
-                .await,
+            search_suppliers(
+                &mut *conn,
+                keyword,
+                module_limit("supplier"),
+                category_hits("supplier"),
+            )
+            .await,
         );
     }
 
     if should_search("document") {
         results.extend(
-            search_documents(&mut *conn, keyword, module_limit("document"), category_hits("document"))
-                .await,
+            search_documents(
+                &mut *conn,
+                keyword,
+                module_limit("document"),
+                category_hits("document"),
+            )
+            .await,
         );
     }
 

@@ -599,8 +599,7 @@ impl StreamEventSubscriber {
         // "Redis 连接错误: timed out"），XAUTOCLAIM 偶发 >500ms 也会被判失败。
         // 这里按 block_ms 抬高超时，并把回收连接固定到 5s。
         let read_timeout = Duration::from_millis(self.config.block_ms.saturating_add(2000));
-        let read_cfg = redis::AsyncConnectionConfig::new()
-            .set_response_timeout(Some(read_timeout));
+        let read_cfg = redis::AsyncConnectionConfig::new().set_response_timeout(Some(read_timeout));
         let mut con = self
             .redis_client
             .get_multiplexed_async_connection_with_config(&read_cfg)
@@ -608,8 +607,8 @@ impl StreamEventSubscriber {
         // XAUTOCLAIM 使用独立连接：XREADGROUP 是 BLOCK 读取，若与回收命令共用同一条
         // 多路复用连接，回收命令会排在阻塞读之后，等到响应时客户端已超时（Err），
         // 表现为 PEL 消息反复投递（delivery-count 飙升）却始终不 ACK、不处理。
-        let claim_cfg = redis::AsyncConnectionConfig::new()
-            .set_response_timeout(Some(Duration::from_secs(5)));
+        let claim_cfg =
+            redis::AsyncConnectionConfig::new().set_response_timeout(Some(Duration::from_secs(5)));
         let mut claim_con = self
             .redis_client
             .get_multiplexed_async_connection_with_config(&claim_cfg)

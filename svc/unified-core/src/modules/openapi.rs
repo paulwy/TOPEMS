@@ -783,8 +783,6 @@ pub struct IamApiDoc;
 )]
 fn _doc_bf_api_core_doc_templates_categories_id_get() {}
 
-
-
 /// 文档用：POST /api/core/file/images/thumbnail
 #[utoipa::path(
     post,
@@ -1204,7 +1202,6 @@ fn _doc_core_file_attachments_id_delete() {}
     responses((status = 200, description = "get /api/core/file/attachments/{id}/download"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_file_attachments_id_download_get() {}
-
 
 /// 文档用：/api/core/business-tools（GET）
 #[utoipa::path(

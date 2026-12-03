@@ -538,7 +538,7 @@ fn _alias_mark_announcement_read_post() {}
         crate::modules::notifications::mark_notification_read,
         crate::modules::notifications::mark_all_notifications_read,
         crate::modules::notifications::delete_read_notifications,
-    
+
         crate::services::openapi::_doc_bf_api_mobile_inventory_id_get,
         crate::services::openapi::_doc_bf_api_mobile_schedule_events_id_delete,
         crate::services::openapi::_doc_bf_api_mobile_schedule_events_id_put,
@@ -593,8 +593,6 @@ fn _doc_bf_api_mobile_schedule_events_id_delete() {}
     responses((status = 200, description = "put /api/mobile/schedule/events/{id}"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_bf_api_mobile_schedule_events_id_put() {}
-
-
 
 // =============================================================================
 // 占位函数：为 main.rs 中的 bin-only handler 承载 utoipa::path 注解

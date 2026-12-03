@@ -315,7 +315,6 @@ fn _detailed_health() {}
 )]
 pub struct ApiDoc;
 
-
 // ==================== 职业健康 exam-* 别名文档（2026-12-02）====================
 // exam-plans / exam-records 是前端契约名，历史路由 check-plans / check-records 为权威实现，
 // 两套并存（注释明写「保留两套别名，避免前端 404」）。注解只写了历史路径，这里补新契约名。

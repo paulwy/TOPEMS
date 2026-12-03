@@ -690,8 +690,6 @@ fn _doc_bf_api_master_data_mdm_v60_lineage_id_upstream_id2_get() {}
 )]
 fn _doc_bf_api_master_data_mdm_v60_metadata_search_id_get() {}
 
-
-
 /// 文档用：/api/master-data/ai/predict（POST）
 #[utoipa::path(
     post,
