@@ -381,6 +381,7 @@
 - **`monitor:admin`（兜底，拦截门定位）**：`svc/monitor/src/main.rs` protected 路由经 `modules::create_routes()` 合并，写端点覆盖 thresholds（POST/PUT/DELETE）、alerts（acknowledge/resolve/escalate/dismiss/update）、rules（create/update/delete/enable/disable/routing）、templates（create/update/delete）、settings（PUT/DELETE）、slos（create/resolve）、`performance/export`（POST）等；#99 静态 30 写候选与源码区间一致。隔离库角色授权实测：除 admin（16 个 monitor 码，含 `monitor:admin`）外，其余 16 个业务角色 `monitor:%` 授权**全 0**；现有 6 取证账号非 admin 均无 monitor 前缀码，请求在 `require_module_access` 前置门即被 403 拦截，**写门 denied 未触达**——故 #102 观察到的 tenant_admin 0/0 是访问门拦截，不能作为写门放行/拦截证据。
 - **补对照所需条件（待立项，本轮未执行）**：要采写门 denied 对照，需新增一个「授任一 monitor 读码（如 `monitor:dashboard:read`，过访问门）但不带 `monitor:admin`」的隔离库身份，再打 monitor 写端点观察写门 403；这需在隔离库建角色/授权/建号（#93/#97 同类流程，取证后回退）。当前账号集不具备该身份，本轮不自主建号写入。
 - **口径结论**：两点存疑均为静态接线与授权面问题，矩阵主分类不变——`search:admin` 维持活码（单端点证据受限），`monitor:admin` 维持兜底（业务角色零授予、仅低鉴别力 admin 放行，写门双向对照待补）。
+- **2026-12-04 语义演进注记（B2-1）**：本节记录的 `require_module_write` 实现（拼 `format!("{module}:admin")`、缺失即 403「模块管理员权限」）已于 2026-12-04 变更——判据改为「模块内任一写动作码 `write/create/update/delete/approve/admin`」，403 文案同步改为「需要 {module} 模块内写权限（…）」。变更缘由与影响面见 `docs/audit/2026-12/20261203-挂账批次排期表.md` B2-1「拍板与落地（2026-12-04）」。本节历史结论（两门分离、读码不可越写门、`monitor:admin` 兜底）在语义演进后仍成立。
 - **产物**（`artifacts/audit/forensics-c2/`，gitignore）：矩阵 `c2-matrix.json/.csv` 两行补 `static_review_note`；本轮无新增采集脚本，结论基于 `svc/search`、`svc/monitor` 源码与隔离库 `core_role_permissions` 只读查询。
 
 ### 13.11 monitor 写门 denied 对照身份实测（#109，隔离库临时身份，取证后回退）

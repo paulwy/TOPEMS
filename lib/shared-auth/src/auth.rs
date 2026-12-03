@@ -119,6 +119,38 @@ impl Claims {
             .any(|p| p == "all" || p == "*" || p.starts_with(&prefix))
     }
 
+    /// 模块写权限判定：拥有该模块下任一「写动作」码即视为可写。
+    ///
+    /// 写动作集：`write` / `create` / `update` / `delete` / `approve` / `admin`。
+    /// 同时覆盖三种历史写法：
+    /// - 模块粗码 `<module>:write`、`<module>:delete`；
+    /// - 资源细码 `<module>:<resource>:write` 等；
+    /// - 管理伞码 `<module>:admin`（写门本意即包含它）。
+    ///
+    /// 只读身份（仅持 `<module>:read` / `<module>:<resource>:read`）**不**满足，
+    /// 保证写门放宽不会把读角色提权为写。
+    pub fn has_module_write_permission(&self, module: &str) -> bool {
+        if self.is_superuser {
+            return true;
+        }
+        let prefix = format!("{}:", module);
+        self.permissions.iter().any(|p| {
+            if p == "all" || p == "*" {
+                return true;
+            }
+            let Some(rest) = p.strip_prefix(prefix.as_str()) else {
+                return false;
+            };
+            if rest.is_empty() {
+                return false;
+            }
+            matches!(
+                rest.rsplit(':').next().unwrap_or(rest),
+                "write" | "create" | "update" | "delete" | "approve" | "admin"
+            )
+        })
+    }
+
     pub fn has_all_permissions(&self, permissions: &[&str]) -> bool {
         if self.is_superuser {
             return true;
