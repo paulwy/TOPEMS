@@ -157,7 +157,15 @@ export default function FinanceReceivablePayablePage() {
     return s === 'paid' || s === 'written_off';
   };
 
-  const isPaid = (status: string) => status === 'posted';
+  // 应付结清判定：后端无进度态列，按已付足额（paid_amount >= amount）视为结清
+  const isPayableSettled = (p: unknown) => {
+    const amount = Number(rowOf(p).amount ?? 0);
+    const paid = Number(rowOf(p).paid_amount ?? 0);
+    return amount > 0 ? paid >= amount - 0.001 : paid > 0;
+  };
+  // 应付余额 = amount - paid_amount，前端派生并兜底 0
+  const payableBalance = (p: unknown) =>
+    Math.max(0, Number(rowOf(p).amount ?? 0) - Number(rowOf(p).paid_amount ?? 0));
 
   const totalReceivable = receivables.reduce(
     (sum: number, r) => sum + ((rowOf(r).amount as number) || 0),
@@ -170,13 +178,13 @@ export default function FinanceReceivablePayablePage() {
     .filter((r) => isOverdue(rowOf(r).due_date as string) && !isReceivableSettled(r))
     .reduce((sum: number, r) => sum + ((rowOf(r).balance as number) || 0), 0);
 
-  const totalPayable = payables.reduce((sum: number, p) => sum + (p.total_amount || 0), 0);
+  const totalPayable = payables.reduce((sum: number, p) => sum + (Number(rowOf(p).amount) || 0), 0);
   const pendingPayable = payables
-    .filter((p) => !isPaid(p.status))
-    .reduce((sum: number, p) => sum + ((p.total_amount || 0) - (p.paid_amount || 0)), 0);
+    .filter((p) => !isPayableSettled(p))
+    .reduce((sum: number, p) => sum + payableBalance(p), 0);
   const overduePayable = payables
-    .filter((p) => isOverdue(p.due_date) && !isPaid(p.status))
-    .reduce((sum: number, p) => sum + ((p.total_amount || 0) - (p.paid_amount || 0)), 0);
+    .filter((p) => isOverdue(rowOf(p).due_date as string) && !isPayableSettled(p))
+    .reduce((sum: number, p) => sum + payableBalance(p), 0);
 
   const statCards = useMemo(
     () => [

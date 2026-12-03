@@ -86,14 +86,23 @@ export interface Receivable {
 
 export interface Payable {
   id: string;
-  invoice_number: string;
+  /** 应付台账编号（后端 payable_no） */
+  payable_no?: string;
+  /** 发票号（后端 invoice_no） */
+  invoice_no?: string;
+  supplier_id?: string;
   supplier_name?: string;
-  category?: string;
   amount: number;
+  currency?: string;
+  /** 已付金额 */
+  paid_amount?: number;
+  /** 应付余额 = amount - paid_amount（前端派生） */
+  balance?: number;
   invoice_date?: string;
   due_date?: string;
+  description?: string;
+  /** 台账态：active / inactive / archived */
   status: string;
-  paid_amount?: number;
   created_at: string;
   updated_at: string;
 }
