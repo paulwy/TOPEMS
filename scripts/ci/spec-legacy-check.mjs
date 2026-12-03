@@ -17,7 +17,7 @@
  *                                        [--legacy docs/api/spec-legacy-paths.json]
  */
 
-import { readFileSync, renameSync, existsSync, statSync, readdirSync } from 'node:fs';
+import { readFileSync, renameSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,45 +29,28 @@ function arg(name, fallback) {
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
 }
 
-/** 递归找 .rs 的最新 mtime（秒级精度足够判断二进制是否过期） */
-function newestRsMtime(dir, acc = 0) {
-  let best = acc;
-  let entries;
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return best;
-  }
-  for (const e of entries) {
-    if (e.name === 'target' || e.name === 'node_modules' || e.name.startsWith('.')) continue;
-    const full = join(dir, e.name);
-    if (e.isDirectory()) {
-      best = newestRsMtime(full, best);
-    } else if (e.name.endsWith('.rs')) {
-      const m = statSync(full).mtimeMs;
-      if (m > best) best = m;
-    }
-  }
-  return best;
-}
-
 /**
- * 选 openapi-gen 的调用方式：
- *   预构建二进制存在且比所有 .rs 新 → 直接跑（秒级，替代 CI 用）
- *   否则 → cargo run（正确优先，会编译）
- * 可用 OPENAPI_GEN_BIN 指定二进制路径。
+ * 选 openapi-gen 的调用方式。
+ *
+ * 旧实现用「预构建二进制的 mtime >= 全仓 .rs 最新 mtime」判断新鲜度，实测不可靠：
+ * 2026-12-04 本机 target/release/openapi-gen（05:42）被判新鲜，实际编自旧源码，
+ * 产出 4251 paths 且缺新参数名，造成 6 条假红。mtime 无法证明二进制与源码同源
+ * （别的 worktree / 别的分支构建留下的产物同样满足 mtime 条件）。
+ *
+ * 现在改为：默认 cargo run 现编（增量构建，源码没变通常一两秒），只有显式传
+ * OPENAPI_GEN_BIN 才用预构建二进制。正确性优先于省那几秒。
  */
 function resolveGen() {
-  const srcNewest = Math.max(newestRsMtime('svc'), newestRsMtime('lib'));
-  const cands = [process.env.OPENAPI_GEN_BIN, 'target/release/openapi-gen', 'target/debug/openapi-gen'].filter(Boolean);
-  for (const bin of cands) {
-    if (!existsSync(bin)) continue;
-    if (statSync(bin).mtimeMs >= srcNewest) {
-      console.log(`[info] 使用预构建 openapi-gen: ${bin}`);
-      return { cmd: bin, args: [] };
+  const explicit = process.env.OPENAPI_GEN_BIN;
+  if (explicit) {
+    if (!existsSync(explicit)) {
+      console.error(`[error] OPENAPI_GEN_BIN 指向的文件不存在: ${explicit}`);
+      process.exit(1);
     }
-    console.log(`[info] ${bin} 比源码旧（可能未重编），回退 cargo run`);
+    console.log(`[info] 使用指定的预构建 openapi-gen: ${explicit}（正确性由调用方负责）`);
+    return { cmd: explicit, args: [] };
   }
+  console.log('[info] 用 cargo run 现编 openapi-gen（增量构建；要复用二进制请显式设 OPENAPI_GEN_BIN）');
   return { cmd: 'cargo', args: ['run', '-q', '-p', 'topems-server', '--bin', 'openapi-gen', '--'] };
 }
 

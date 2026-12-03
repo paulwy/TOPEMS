@@ -196,16 +196,6 @@ fn build_node(
     }
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/addressbook/fetch-entries-by-type",
-    tag = "Addressbook",
-    operation_id = "fetch_entries_by_type",
-    responses(
-        (status = 200, description = "操作成功"),
-    ),
-)]
 pub async fn fetch_entries_by_type(
     state: &ApiState,
     contact_type: Option<&str>,
@@ -347,6 +337,7 @@ pub async fn get_contacts(
     ),
     tag = "ERP/addressbook"
 )]
+
 pub async fn get_contact_detail(
     State(state): State<ApiState>,
     headers: HeaderMap,
@@ -499,6 +490,7 @@ pub async fn search_contacts(
     ),
     tag = "ERP/addressbook"
 )]
+
 pub async fn get_department_tree(
     State(state): State<ApiState>,
     headers: HeaderMap,
@@ -526,6 +518,7 @@ pub async fn get_department_tree(
     ),
     tag = "ERP/addressbook"
 )]
+
 pub async fn export_contacts(
     State(state): State<ApiState>,
     headers: HeaderMap,

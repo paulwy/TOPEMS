@@ -62,6 +62,7 @@ pub struct ListAuditLogsQuery {
     tag = "Audit",
     responses((status = 200, description = "获取审计日志列表成功", body = ApiResponse<serde_json::Value>))
 )]
+
 pub async fn list_audit_logs(
     State(_state): State<ApiState>,
     Query(params): Query<ListAuditLogsQuery>,
@@ -183,6 +184,7 @@ fn csv_escape(v: &str) -> String {
     ),
     responses((status = 200, description = "审计日志 CSV 导出", content_type = "text/csv")),
 )]
+
 pub async fn export_audit_logs(
     State(_state): State<ApiState>,
     Query(params): Query<ListAuditLogsQuery>,
@@ -289,6 +291,7 @@ pub struct AuditLogStatsQuery {
     ),
     responses((status = 200, description = "审计日志统计成功", body = ApiResponse<serde_json::Value>))
 )]
+
 pub async fn audit_log_stats(
     State(state): State<ApiState>,
     Query(params): Query<AuditLogStatsQuery>,
@@ -370,6 +373,7 @@ pub async fn audit_log_stats(
     params(("id" = Uuid, Path, description = "审计日志ID")),
     responses((status = 200, description = "获取审计日志详情成功", body = ApiResponse<AuditLog>))
 )]
+
 pub async fn get_audit_log(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
@@ -408,16 +412,6 @@ pub async fn get_audit_log(
     }
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["erp:write"])),
-    path = "/erp/audit/log-audit-event",
-    tag = "Audit",
-    operation_id = "log_audit_event",
-    responses(
-        (status = 200, description = "操作成功"),
-    ),
-)]
 pub async fn log_audit_event(db: &PgPool, params: AuditEventParams, headers: &HeaderMap) {
     use topems_shared_db::CreateAuditLogRequest;
     let AuditEventParams {

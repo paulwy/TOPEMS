@@ -9,16 +9,6 @@ use topems_shared_core::health::{simple_health_check, ServiceHealth, SimpleHealt
 use crate::modules::ApiState;
 
 /// 数据库健康检查（utoipa 文档端点占位，实际 DB 健康统一在 /health 端点返回）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/health/check-database",
-    tag = "Health",
-    operation_id = "check_database",
-    responses(
-        (status = 200, description = "操作成功"),
-    ),
-)]
 pub async fn check_database(_state: State<ApiState>) -> &'static str {
     "Database health check is aggregated in GET /health endpoint"
 }
@@ -30,6 +20,7 @@ pub async fn check_database(_state: State<ApiState>) -> &'static str {
     tag = "Health",
     responses((status = 200, description = "ERP 服务健康检查成功"))
 )]
+
 pub async fn health_check(State(state): State<ApiState>) -> ServiceHealth {
     let cfg = SimpleHealthConfig::new("topems-erp").with_db(state.system_pool.clone());
     simple_health_check(&cfg).await
