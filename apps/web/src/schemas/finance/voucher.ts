@@ -108,7 +108,7 @@ export const voucherSchema: EntitySchema = {
         type: 'static',
         options: [
           { value: 'draft', label: i18n.t('finance.voucher.k11') },
-          { value: 'pending', label: i18n.t('finance.voucher.k12') },
+          { value: 'submitted', label: i18n.t('finance.voucher.k12') },
           { value: 'approved', label: i18n.t('finance.voucher.k13') },
           { value: 'posted', label: i18n.t('finance.voucher.k14') },
           { value: 'imported', label: i18n.t('finance.voucher.k15') },
@@ -166,7 +166,7 @@ export const voucherSchema: EntitySchema = {
         options: [
           { label: i18n.t('finance.voucher.k23'), value: 'all' },
           { label: i18n.t('finance.voucher.k24'), value: 'draft' },
-          { label: i18n.t('finance.voucher.k25'), value: 'pending' },
+          { label: i18n.t('finance.voucher.k25'), value: 'submitted' },
           { label: i18n.t('finance.voucher.k26'), value: 'approved' },
           { label: i18n.t('finance.voucher.k27'), value: 'posted' },
           { label: i18n.t('finance.voucher.k28'), value: 'imported' },
