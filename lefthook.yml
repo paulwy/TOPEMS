@@ -1447,7 +1447,11 @@ pre-push:
     wms-lock-budget:
       tags: database
       glob: '{svc/wms/**,scripts/wms/**,scripts/audit-wms-lock-budget.py,database/migrations/**wms**}'
-      run: python3 scripts/audit-wms-lock-budget.py --check
+      run: |
+        DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"
+        if [ -z "$DSN" ] && [ -f .env ]; then DSN="$(sed -nE 's/^DATABASE_URL=(.*)/\1/p' .env | head -1)"; fi
+        if [ -n "$DSN" ]; then export TOPEMS_BENCH_DSN="$DSN"; fi
+        python3 scripts/audit-wms-lock-budget.py --check
 
     # [Gate WMS-POST-COMMIT-PUBLISH] B 路线：写并进请求事务后，领域事件必须挂到提交后发布，
     # 否则下游「先收到事件、后看到数据」。wrapper 命名（*_after_commit/*_with_retry）或
@@ -1510,7 +1514,9 @@ pre-push:
           printf '\033[33m[Gate STATUS-CODE] SKIP\033[0m 未配置 DSN，跳过代码写入值校验\n'
           exit 0
         fi
-        python3 scripts/audit-status-code-vs-check.py --dsn "${TOPEMS_AUDIT_DSN:-dbname=topems_prod}"
+        DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"
+        if [ -z "$DSN" ] && [ -f .env ]; then DSN="$(sed -nE 's/^DATABASE_URL=(.*)/\1/p' .env | head -1)"; fi
+        python3 scripts/audit-status-code-vs-check.py --dsn "${DSN:-dbname=topems_prod}"
 
     # [Gate SELFTEST-COVERAGE] 门禁自证覆盖率不得倒退。
     # 第五十四到五十六条都是「门禁自己会静默失效」查出来的；补 --selftest 是解法，

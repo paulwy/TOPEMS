@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import sys
 import tempfile
 import shutil
@@ -39,8 +40,9 @@ BENCH = ROOT / 'scripts/wms/bench-lock-contention.py'
 P99_RATIO_MAX = 1.5
 TPS_RATIO_MIN = 0.6
 THREADS = 20
-TXNS = 3000          # 每客户端事务数；20×3000 = 6 万样本，够算 p99 且几十秒内跑完
-WARMUP_TXNS = 500    # 预热丢弃样本：暖连接/计划/缓存，不计入 p99 与吞吐判据
+TXNS = 3000
+MEASURE_ROUNDS = 3   # short/long 交替 3 轮取 p99 中位数：单轮先后测会让 CPU 频率与缓存
+                     # 状态漂移被误读成形态差异（实测 short p99 单轮可在 7.8~12.3ms 间跳）          # 每客户端事务数；20×3000 = 6 万样本，够算 p99 且几十秒内跑完
 RETRY_ON_FAIL = True  # p99 抖动会让临界通过变失败，失败时加大样本复测一次再判
 
 
@@ -72,20 +74,26 @@ def bench_schema() -> str:
     return 'bench_wms'
 
 
+def _pick_median(runs: list[dict]) -> dict:
+    """按 p99 取中位那一轮整轮数据（不跨轮混合分位），等锁取最大、失败求和。"""
+    ordered = sorted(runs, key=lambda r: r['latency_ms']['p99'])
+    pick = json.loads(json.dumps(ordered[len(ordered) // 2]))
+    pick['lock_wait'] = {'max_waiters': max(r['lock_wait']['max_waiters'] for r in runs)}
+    pick['failed'] = sum(int(r['failed']) for r in runs)
+    return pick
+
+
 def measure(bench, txns: int, sleep_s: float = 0.0) -> dict:
     workdir = Path(tempfile.mkdtemp(prefix='wms_gate_'))
     long_sql = bench.LONG_SQL if not sleep_s else degraded_long(bench.LONG_SQL, sleep_s)
     try:
         bench.psql(bench.SETUP_SQL, check=True)
-        out = {}
-        for name, sql in (('short', bench.SHORT_SQL), ('long', long_sql)):
-            bench.psql(bench.RESET_SQL, check=True)
-            # 预热轮：跑一小段丢弃样本暖缓存/连接/计划，压低冷样本首轮偏差；
-            # 读数不计入判据，RESET 后再从同一基线正式压测。
-            bench.run_form(f'{name}_warm', sql, THREADS, 0, workdir, WARMUP_TXNS)
-            bench.psql(bench.RESET_SQL, check=True)
-            out[name] = bench.run_form(name, sql, THREADS, 0, workdir, txns)
-        return out
+        runs: dict[str, list[dict]] = {'short': [], 'long': []}
+        for _ in range(MEASURE_ROUNDS):
+            for name, sql in (('short', bench.SHORT_SQL), ('long', long_sql)):
+                bench.psql(bench.RESET_SQL, check=True)
+                runs[name].append(bench.run_form(name, sql, THREADS, 0, workdir, txns))
+        return {name: _pick_median(v) for name, v in runs.items()}
     finally:
         bench.psql(f'DROP SCHEMA IF EXISTS {bench_schema()} CASCADE;', check=False)
         shutil.rmtree(workdir, ignore_errors=True)
