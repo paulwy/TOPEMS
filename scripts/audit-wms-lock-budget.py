@@ -126,8 +126,13 @@ def measure(bench, txns: int, sleep_s: float = 0.0) -> dict:
     try:
         bench.psql(bench.SETUP_SQL, check=True)
         runs: dict[str, list[dict]] = {'short': [], 'long': []}
-        for _ in range(MEASURE_ROUNDS):
-            for name, sql in (('short', bench.SHORT_SQL), ('long', long_sql)):
+        # 每轮翻转 short/long 的先后：长时间压测里 CPU 单调降频，固定「short 先、long 后」
+        # 会让 long 永远落在更差的状态（同一份数据 1.44× 与 1.64× 的差主要来自这个顺序
+        # 偏置，而不是形态）。交替后偏置对称抵消，配对比值才反映形态差异本身。
+        forms = (('short', bench.SHORT_SQL), ('long', long_sql))
+        for r in range(MEASURE_ROUNDS):
+            order = forms if r % 2 == 0 else forms[::-1]
+            for name, sql in order:
                 bench.psql(bench.RESET_SQL, check=True)
                 runs[name].append(bench.run_form(name, sql, THREADS, 0, workdir, txns))
         out = {name: _pick_median(v) for name, v in runs.items()}
