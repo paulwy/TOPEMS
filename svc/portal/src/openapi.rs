@@ -55,11 +55,12 @@ use utoipa::OpenApi;
         crate::modules::settings::reset_user_settings,
         crate::modules::settings::get_available_themes,
         crate::modules::settings::get_available_languages,
-    
+
         _doc_portal_announcements_pinned,
         _doc_portal_announcements_pin,
         _doc_portal_navigation_pinned_reorder,
-        _doc_portal_monitoring_logs,),
+        _doc_portal_monitoring_logs,
+    ),
     tags(
         (name = "Portal", description = "门户"),
         (name = "Dashboard", description = "仪表盘"),

@@ -538,7 +538,7 @@ fn _alias_mark_announcement_read_post() {}
         crate::modules::notifications::mark_notification_read,
         crate::modules::notifications::mark_all_notifications_read,
         crate::modules::notifications::delete_read_notifications,
-    
+
         crate::services::openapi::_doc_bf_api_mobile_inventory_id_get,
         crate::services::openapi::_doc_bf_api_mobile_schedule_events_id_delete,
         crate::services::openapi::_doc_bf_api_mobile_schedule_events_id_put,
