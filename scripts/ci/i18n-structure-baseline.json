@@ -1,19 +1,11 @@
 {
-  "generated_at": "2026-12-03T15:31:21.534Z",
+  "generated_at": "2026-12-03T15:32:00.955Z",
   "total_duplicates": 0,
   "by_ns": {},
   "todo_translate_total": 363,
   "todo_translate_by_ns": {
     "en/common": 363
   },
-  "header_word_total": 13,
-  "header_word_by_ns": {
-    "ai": 1,
-    "lims": 3,
-    "mes": 1,
-    "oa": 2,
-    "qms": 3,
-    "system": 1,
-    "tms": 2
-  }
+  "header_word_total": 0,
+  "header_word_by_ns": {}
 }

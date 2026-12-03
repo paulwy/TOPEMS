@@ -1611,7 +1611,7 @@
       "${ch": {
         "id}": "Title"
       },
-      "title": "Title"
+      "title": "Laboratory Information Management"
     },
     "methodCategories": {
       "title": "Method Categories",
@@ -1627,7 +1627,7 @@
       "deleteSuccess": "Category deleted",
       "deleteFailed": "Failed to delete category",
       "code": "Code",
-      "name": "Name",
+      "name": "Category Name",
       "sortOrder": "Sort",
       "status": "Status",
       "description": "Description"
@@ -1691,7 +1691,7 @@
   "lims.analytes.title": "Analytes",
   "lims.analytes.titleDesc": "Manage LIMS analyte master data",
   "lims.analytes.code": "Code",
-  "lims.analytes.name": "Name",
+  "lims.analytes.name": "Analyte Name",
   "lims.analytes.category": "Category",
   "lims.analytes.unit": "Unit",
   "lims.analytes.status": "Status",

@@ -29,7 +29,7 @@
       "k23": "Status",
       "k28": "Edit Drivers",
       "k30": "Drivers Code",
-      "k31": "Name",
+      "k31": "Full Name",
       "k32": "Phone",
       "k33": "Driver License No.",
       "k35": "Status"
@@ -111,7 +111,7 @@
       "k8": "License Type",
       "k3": "State Machine Operations",
       "k4": "Drivers Code",
-      "k5": "Name",
+      "k5": "Full Name",
       "k6": "Phone",
       "k7": "Driver License No.",
       "k9": "Status",

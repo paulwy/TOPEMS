@@ -1839,7 +1839,7 @@
   "mes.masterData.endTime": "End",
   "mes.masterData.overnight": "Overnight",
   "mes.masterData.workDate": "Date",
-  "mes.masterData.calendarType": "Type",
+  "mes.masterData.calendarType": "Calendar Type",
   "mes.masterData.isWorking": "Working",
   "mes.masterData.shiftId": "Shift ID",
   "mes.masterData.create": "Create",

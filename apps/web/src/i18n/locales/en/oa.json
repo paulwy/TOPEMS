@@ -25,7 +25,7 @@
     "document_management_page": {
       "k0": "Document Management",
       "k1": "ID",
-      "k2": "Title",
+      "k2": "Document Title",
       "k3": "Type",
       "k4": "Status",
       "k5": "Created At",
@@ -34,7 +34,7 @@
     "meeting_management_page": {
       "k0": "Meeting Management",
       "k1": "Subject",
-      "k2": "Type",
+      "k2": "Meeting Type",
       "k3": "Status",
       "k4": "Start Time",
       "k5": "End Time",

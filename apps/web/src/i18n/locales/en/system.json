@@ -215,7 +215,7 @@
       "reject": "Reject"
     },
     "page": {
-      "audit_log": "Title"
+      "audit_log": "Audit Log"
     }
   },
   "system.log_config_panel.level_trace": "Trace",

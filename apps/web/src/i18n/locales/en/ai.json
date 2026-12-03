@@ -993,7 +993,7 @@
   "ai.document_intelligence.key_sentences": "Key sentences ({{count}})",
   "ai.document_intelligence.keywords": "Keywords ({{count}})",
   "ai.document_intelligence.alert_no_summary": "No summary generated yet. Click the \"Generate Summary\" button.",
-  "ai.document_intelligence.meta_title": "Title",
+  "ai.document_intelligence.meta_title": "Metadata Title",
   "ai.document_intelligence.meta_author": "Author",
   "ai.document_intelligence.unknown": "Unknown",
   "ai.document_intelligence.meta_language": "Language",
