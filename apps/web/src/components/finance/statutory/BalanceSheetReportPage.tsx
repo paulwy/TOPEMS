@@ -16,7 +16,12 @@ import {
 import { ReportLineTable } from './ReportLineTable';
 import type { ReportSection } from './ReportLineTable';
 import { currentMonth, formatMoney, isZeroAmount } from './reportFormat';
-import { getConflictPayload, type ReportConflictPayload, type ReportOutcome } from './reportTypes';
+import {
+  getConflictPayload,
+  getConflictMessage,
+  type ReportConflictPayload,
+  type ReportOutcome,
+} from './reportTypes';
 
 async function fetchBalanceSheet(params: {
   company_id: string;
@@ -35,6 +40,7 @@ async function fetchBalanceSheet(params: {
         checks: payload.checks ?? [],
         unposted: payload.unposted ?? null,
         conflict: true,
+        conflictMessage: getConflictMessage(error),
       };
     }
     throw error;
@@ -56,6 +62,7 @@ export default function BalanceSheetReportPage() {
   const outcome = reportQuery.data;
   const report = outcome?.report ?? null;
   const checks = outcome?.checks ?? [];
+  const conflictMessage = outcome?.conflictMessage;
   const unposted = outcome?.unposted ?? null;
   const isEmpty =
     !!report &&
@@ -113,7 +120,18 @@ export default function BalanceSheetReportPage() {
         />
       )}
 
-      {checks.length > 0 && <ChecksAlert checks={checks} />}
+      {checks.length > 0 && (
+        <ChecksAlert
+          checks={checks}
+          message={conflictMessage}
+        />
+      )}
+      {checks.length === 0 && conflictMessage && (
+        <ChecksAlert
+          checks={[]}
+          message={conflictMessage}
+        />
+      )}
 
       {!reportQuery.isLoading && !reportQuery.isError && unposted && (
         <UnpostedBanner unposted={unposted} />

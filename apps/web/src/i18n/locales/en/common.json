@@ -879,8 +879,6 @@
     "export": "Export",
     "save": "Save",
     "confirm_delete": "Confirm Delete",
-    "confirm_delete_message": "Message",
-    "deleting": "Delete Medium",
     "success": "Success",
     "fail": "Failed",
     "add": "Add",

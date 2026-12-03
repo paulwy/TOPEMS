@@ -21,11 +21,12 @@ import { useNavigate } from 'react-router-dom';
 
 import CrudPage, { type CrudTab } from '@/components/templates/CrudPage';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
+import { normalizeListResponse } from '@/schema-dsl';
 import { PageContainer, StatCardGroup, ActionButton, StatusBadge } from '@/components/common';
 import { formatMoney } from '@/utils/format';
 import { voucherApi } from '@/api/finance/voucher';
 import { accountingSubjectApi } from '@/api/finance/accountingSubject';
-import type { FinancialVoucher, VoucherItemRequest } from '@/api/finance';
+import type { FinancialVoucher, VoucherItemRequest, AccountingSubject } from '@/api/finance';
 import type { VoucherEntry } from '@/types/finance';
 import { VOUCHER_STATUS_LABELS, type VoucherStatus } from '../generated/financeStatus';
 import { useNotificationStore } from '@/store';
@@ -115,10 +116,11 @@ const FinanceVoucherPage: React.FC = () => {
     queryKey: QUERY_KEYS.AD_HOC.FINANCE_VOUCHER_STATS_BASE,
     queryFn: async () => {
       const res = await voucherApi.list({ page_size: 999 } as Record<string, unknown>);
-      if (!res.success || !res.data) {
+      if (!res.success) {
         throw new Error(res.message || t('finance.finance_voucher_page_index.fail'));
       }
-      return res.data.items || [];
+      // 后端列表信封 data 可能是数组（Vec<Voucher>）或 { items }；统一归一化，避免卡片恒 0。
+      return normalizeListResponse<FinancialVoucher>(res).items;
     },
     staleTime: 30 * 1000,
   });
@@ -129,10 +131,10 @@ const FinanceVoucherPage: React.FC = () => {
     queryKey: QUERY_KEYS.AD_HOC.FINANCE_ACCOUNTING_SUBJECT_STATS_BASE,
     queryFn: async () => {
       const res = await accountingSubjectApi.list({ page_size: 999 } as Record<string, unknown>);
-      if (!res.success || !res.data) {
+      if (!res.success) {
         throw new Error(res.message || t('finance.finance_voucher_page_index.fail_1'));
       }
-      return res.data.items || [];
+      return normalizeListResponse<AccountingSubject>(res).items;
     },
     staleTime: 5 * 60 * 1000,
   });
