@@ -27,8 +27,11 @@ ARG SERVICE_DIR
 WORKDIR /app
 
 # 安装构建依赖（alpine 官方 apk 源国内慢/易卡，先换阿里云镜像源——仅换域名，原 URL 已含 /alpine/v3.x）
+# protobuf-dev 必装：etcd-client 的 build.rs 要 protoc 编译 proto/etcd/*，其中 import 了
+# google/protobuf/descriptor.proto 等 well-known 类型；alpine 的 protobuf 包只有 protoc 可执行文件，
+# 不含 /usr/include/google/protobuf/*.proto，缺了就会 panic「File not found」（2026-12-03 Docker Build 全红原因）。
 RUN sed -i 's#dl-cdn.alpinelinux.org#mirrors.aliyun.com#g' /etc/apk/repositories && \
-    apk add --no-cache musl-dev openssl-dev openssl-libs-static pkgconfig protobuf
+    apk add --no-cache musl-dev openssl-dev openssl-libs-static pkgconfig protobuf protobuf-dev
 
 # cargo 国内镜像源 + sparse 协议 + HTTP/1.1（容器内无本机 ~/.cargo 缓存，直连 crates.io 索引国内网络易卡；
 # 中科大/rsproxy sparse 均偶发 HTTP/2 流重置 PROTOCOL_ERROR（stream reset）致依赖下载挂起——故同时开启
@@ -68,6 +71,8 @@ COPY .sqlx ./.sqlx
 # swagger-ui 离线包（已入库）：当 SERVICE_NAME=unified-core 时避免构建期联网下载
 COPY vendor ./vendor
 ENV SQLX_OFFLINE=true
+# protoc 的 well-known 类型搜索路径（protobuf-dev 装在 /usr/include）
+ENV PROTOC_INCLUDE=/usr/include
 ENV SWAGGER_UI_DOWNLOAD_URL=file:///app/vendor/swagger-ui-v5.32.6.zip
 
 # 构建指定服务（仅编译该 crate，加速构建）

@@ -751,7 +751,7 @@ impl StreamEventSubscriber {
             // → max_retries=3 永远到不了 → DLQ 从不触发。这里每轮用 XAUTOCLAIM
             // 回收空闲 >5s 的 PEL 消息，重新走 process_message/settle_failed，
             // 让 retry_count 累积到阈值后入 DLQ。
-            if round % RECLAIM_EVERY_N_ROUNDS != 0 {
+            if !round.is_multiple_of(RECLAIM_EVERY_N_ROUNDS) {
                 continue;
             }
             for stream_key in &stream_keys {
