@@ -114,6 +114,16 @@ export const receivablePayableApi = {
     return apiClient.finance.post('/collections/write-off', payload);
   },
 
+  // 收款挂接：仅回填收款↔应收关系（不改金额、不置终态），同客户强校，不校币种
+  attachCollection: (payload: {
+    collection_id: string;
+    receivable_id: string;
+  }): Promise<ApiResponse<CollectionRecord>> => {
+    return apiClient.finance.post(`/collections/${payload.collection_id}/attach`, {
+      receivable_id: payload.receivable_id,
+    });
+  },
+
   // 应收闭环：paid → written_off 显式核销闭环（无 body）
   settleReceivable: (id: string): Promise<ApiResponse<Receivable>> => {
     return apiClient.finance.post(`/receivables/${id}/settle`);
