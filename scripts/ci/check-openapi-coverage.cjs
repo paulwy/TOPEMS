@@ -216,16 +216,23 @@ function parseOpenapi(spec) {
 }
 
 /**
- * 加载假缺口清单（可能不存在 → 空集）
+ * 加载已知缺口清单（可能不存在 → 空集）
+ *   gaps[]          : 假缺口（AST 抽到、线上 404）
+ *   missed_by_ast[] : 反向漏抽（spec 有、线上真实存在、AST 抽不到或路径变形）
  */
-function loadFalseGaps() {
-  if (!fs.existsSync(KNOWN_FALSE_GAPS)) return new Set();
+function loadKnownGaps() {
+  const empty = { falseGaps: new Set(), missedByAst: new Set() };
+  if (!fs.existsSync(KNOWN_FALSE_GAPS)) return empty;
   try {
     const j = JSON.parse(fs.readFileSync(KNOWN_FALSE_GAPS, 'utf-8'));
-    return new Set((j.gaps || []).map((g) => `${g.method.toUpperCase()} ${normalizePath(g.path)}`));
+    const key = (g) => `${g.method.toUpperCase()} ${normalizePath(g.path)}`;
+    return {
+      falseGaps: new Set((j.gaps || []).map(key)),
+      missedByAst: new Set((j.missed_by_ast || []).map(key)),
+    };
   } catch (e) {
-    console.warn(`[warn] 假缺口清单解析失败，按空集处理: ${e.message}`);
-    return new Set();
+    console.warn(`[warn] 已知缺口清单解析失败，按空集处理: ${e.message}`);
+    return empty;
   }
 }
 
@@ -335,7 +342,7 @@ function main() {
     // 生成基线白名单。missing 只登记「真待办」：
     //   实测 missing − 假缺口（AST 假阳性）− 设计豁免 = 需要补文档的缺口
     // 假缺口与豁免分别落到独立字段/文件，不再挤占白名单。
-    const falseGaps = loadFalseGaps();
+    const { falseGaps, missedByAst } = loadKnownGaps();
     const falseHit = missingInOpenapi.filter((k) => falseGaps.has(k));
     // classifyExemption 对非假缺口都会给标签（other 兜底），
     // 归不了类的一律当待办，逼人工判定，避免把真缺口误判成豁免。
@@ -350,21 +357,28 @@ function main() {
         exemptions.push({ method: k.split(' ')[0], path: k.split(' ')[1], class: cls, reason: EXEMPTION_LABELS[cls] });
       }
     }
+    const extraMissed = extraInOpenapi.filter((k) => missedByAst.has(k));
+    const extraActionable = extraInOpenapi.filter((k) => !missedByAst.has(k));
     const baseline = {
       _comment:
-        'OpenAPI 覆盖漂移基线白名单。missing_in_openapi 只登记「真待办缺口」；AST 假阳性走 docs/api/route-graph-known-gaps.json，设计豁免在 classification.design_exemptions。新增漂移若不属任何一类 → CI 失败。',
+        'OpenAPI 覆盖漂移基线白名单。missing_in_openapi / extra_in_openapi 只登记「真待办缺口」；AST 抽多的走 gaps[]、AST 抽不到的走 missed_by_ast[]（docs/api/route-graph-known-gaps.json），设计豁免在 classification.design_exemptions。新增漂移若不属任何一类 → CI 失败。',
       generated_at: new Date().toISOString(),
       live_routes_count: liveSet.size,
       openapi_paths_count: openapiSet.size,
       gaps: {
         missing_in_openapi: actionable.sort(),
-        extra_in_openapi: extraInOpenapi,
+        extra_in_openapi: extraActionable,
       },
       classification: {
         raw_missing_count: missingInOpenapi.length,
+        raw_extra_count: extraInOpenapi.length,
         known_false_gaps: {
           source: path.relative(REPO_ROOT, KNOWN_FALSE_GAPS),
           count: falseHit.length,
+        },
+        missed_by_ast: {
+          source: path.relative(REPO_ROOT, KNOWN_FALSE_GAPS),
+          count: extraMissed.length,
         },
         design_exemptions: exemptions,
       },
@@ -372,10 +386,12 @@ function main() {
     fs.writeFileSync(baselinePath, JSON.stringify(baseline, null, 2) + '\n', 'utf-8');
     console.log(`\n[基线已生成] ${baselinePath}`);
     console.log(`  实测 missing:       ${missingInOpenapi.length} 条`);
-    console.log(`  ├ 假缺口（AST）:     ${falseHit.length} 条 → ${path.relative(REPO_ROOT, KNOWN_FALSE_GAPS)}`);
+    console.log(`  ├ 假缺口（AST 抽多）: ${falseHit.length} 条 → ${path.relative(REPO_ROOT, KNOWN_FALSE_GAPS)}`);
     console.log(`  ├ 设计豁免:          ${exemptions.length} 条 → baseline.classification`);
     console.log(`  └ 待办缺口:          ${actionable.length} 条 → baseline.gaps.missing_in_openapi`);
-    console.log(`  实测 extra:          ${extraInOpenapi.length} 条 → baseline.gaps.extra_in_openapi`);
+    console.log(`  实测 extra:          ${extraInOpenapi.length} 条`);
+    console.log(`  ├ AST 漏抽（spec 正确）: ${extraMissed.length} 条 → ${path.relative(REPO_ROOT, KNOWN_FALSE_GAPS)}`);
+    console.log(`  └ 待办 extra:        ${extraActionable.length} 条 → baseline.gaps.extra_in_openapi`);
     return 0;
   }
 
@@ -405,7 +421,9 @@ function main() {
     const [m, p] = k.split(' ');
     return `${m} ${normalizePath(p)}`;
   };
-  const falseSet = new Set([...loadFalseGaps()].map(normKey));
+  const { falseGaps, missedByAst } = loadKnownGaps();
+  const falseSet = new Set([...falseGaps].map(normKey));
+  const missedSet = new Set([...missedByAst].map(normKey));
   const exemptSet = new Set(
     (baseline.classification?.design_exemptions || []).map((e) => normKey(`${e.method} ${e.path}`))
   );
@@ -419,17 +437,28 @@ function main() {
   // 已登记待办（baseline 里登记过）与新出现待办
   const registered = actionable.filter((k) => baselineMissing.has(k));
   const newMissing = actionable.filter((k) => !baselineMissing.has(k));
-  const newExtra = extraInOpenapi.filter((k) => !baselineExtra.has(k));
+  const extraSet = new Set(extraInOpenapi);
+  const extraHit = extraInOpenapi.filter((k) => missedSet.has(k));
+  const actionableExtra = extraInOpenapi.filter((k) => !missedSet.has(k));
+  const newExtra = actionableExtra.filter((k) => !baselineExtra.has(k));
   // 假缺口清单里已不再复现的条目 → AST 修好了或路由真挂了，提示收紧，不阻断
   const staleFalse = [...falseSet].filter((k) => !missingSet.has(k));
+  // AST 漏抽清单里已不再出现的条目 → spec 修掉了或 AST 修好了，同样只提示
+  const staleMissed = [...missedSet].filter((k) => !extraSet.has(k));
 
   console.log(`\n[基线模式] 实测 missing ${missingInOpenapi.length} = 假缺口 ${falseHit.length} + 设计豁免 ${exemptHit.length} + 待办 ${actionable.length}`);
   console.log(`  待办拆分: 已登记 ${registered.length}, 新出现 ${newMissing.length}`);
-  console.log(`  实测 extra: ${extraInOpenapi.length}, 新出现 ${newExtra.length}`);
+  console.log(`  实测 extra ${extraInOpenapi.length} = AST 漏抽 ${extraHit.length} + 待办 ${actionableExtra.length}`);
+  console.log(`  待办 extra 新出现: ${newExtra.length}`);
   if (staleFalse.length > 0) {
     console.log(`  [提示] 假缺口清单有 ${staleFalse.length} 条已不再复现，可考虑从 docs/api/route-graph-known-gaps.json 收紧:`);
     for (const k of staleFalse.slice(0, 10)) console.log(`    ~ ${k}`);
     if (staleFalse.length > 10) console.log(`    ... 还有 ${staleFalse.length - 10} 条`);
+  }
+  if (staleMissed.length > 0) {
+    console.log(`  [提示] AST 漏抽清单有 ${staleMissed.length} 条已不再出现，可考虑收紧:`);
+    for (const k of staleMissed.slice(0, 10)) console.log(`    ~ ${k}`);
+    if (staleMissed.length > 10) console.log(`    ... 还有 ${staleMissed.length - 10} 条`);
   }
 
   if (newMissing.length > 0 || newExtra.length > 0) {

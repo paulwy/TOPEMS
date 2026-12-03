@@ -3131,3 +3131,23 @@ live 5890 / spec 5751（归一化后）
 白名单从「201 条混装」变成「0 条待办 + 130 条有实测证据的假缺口 + 40 条有理由的豁免」。
 以后一眼就能看出是否有真缺口，`--gen-baseline` 也不再是「一键吞掉所有漂移」的橡皮图章。
 下一步只剩 31 条 `extra_in_openapi` 需要逐条实测定性（已抽查 3 条，返回 400/400/404 不一致，不能一刀切）。
+
+### 44.6 31 条 extra 的定性结果（同日）
+
+对 31 条 `extra_in_openapi` 逐条用 GET 实测（对照探测确认不存在的路径确实返回 404）：
+
+```text
+28 条返回 400（存在，业务校验拒绝）
+ 1 条返回 405（/api/subscriptions，路径存在但 POST 不允许）
+ 2 条返回 404（/api/core/monitor/analysis/{bottleneck,nodes} 的归一化形式）
+```
+
+那 2 条 404 是归一化产物：spec 里的真实 key 是 `/api/core/flow/monitor/analysis/bottleneck`，带 `flow`
+探针返回 400（存在），只是 AST 没抽到、归一化后又折叠掉了 `flow`，才显出 404。
+
+结论：**31 条里没有一条是 spec 幽灵**，全部是 AST 漏抽/路径变形。曾准备删掉
+`/api/core/monitor/analysis/{bottleneck,nodes}`、`POST /api/subscriptions` 三条，动手前用带 `flow` 的真实
+key 复测才发现它们线上都在（400/405），随即回滚了删除（spec 保持 4248/5764 未变）。
+
+处理方式：登记到 `route-graph-known-gaps.json` 的 `missed_by_ast`，门禁把 `extra` 也拆成
+「AST 漏抽 / 待办」，待办归零；条目消失时提示收紧。分组归因见 `route-graph-known-gaps.md` 附表。

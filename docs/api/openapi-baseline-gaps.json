@@ -1,49 +1,22 @@
 {
-  "_comment": "OpenAPI 覆盖漂移基线白名单。missing_in_openapi 只登记「真待办缺口」；AST 假阳性走 docs/api/route-graph-known-gaps.json，设计豁免在 classification.design_exemptions。新增漂移若不属任何一类 → CI 失败。",
-  "generated_at": "2026-12-03T07:36:14.180Z",
+  "_comment": "OpenAPI 覆盖漂移基线白名单。missing_in_openapi / extra_in_openapi 只登记「真待办缺口」；AST 抽多的走 gaps[]、AST 抽不到的走 missed_by_ast[]（docs/api/route-graph-known-gaps.json），设计豁免在 classification.design_exemptions。新增漂移若不属任何一类 → CI 失败。",
+  "generated_at": "2026-12-03T08:08:00.113Z",
   "live_routes_count": 5890,
   "openapi_paths_count": 5751,
   "gaps": {
     "missing_in_openapi": [],
-    "extra_in_openapi": [
-      "DELETE /api/communication/notification/push-config/channels/{p}",
-      "DELETE /api/finance/api/core/settlement-center/links/{p}",
-      "GET /api/communication/notification/push-config/channels",
-      "GET /api/core/api/migrations/services",
-      "GET /api/core/monitor/analysis/bottleneck",
-      "GET /api/core/monitor/analysis/nodes",
-      "GET /api/erp/master-data-refs/matching-find-duplicates",
-      "GET /api/finance/api/core/settlement-center/dashboard",
-      "GET /api/finance/api/core/settlement-center/differences",
-      "GET /api/finance/api/core/settlement-center/links",
-      "GET /api/finance/api/core/settlement-center/reconciliations",
-      "GET /api/finance/api/core/settlement-center/reconciliations/{p}",
-      "GET /api/finance/api/core/settlement-center/settlements",
-      "GET /api/finance/api/core/settlement-center/settlements/{p}",
-      "GET /api/finance/api/core/settlement-center/statistics",
-      "POST /api/communication/im/contacts/{p}",
-      "POST /api/communication/notification/push-config/channels",
-      "POST /api/core/api/migrations/services/{p}/apply",
-      "POST /api/core/api/migrations/services/{p}/rollback",
-      "POST /api/finance/api/core/settlement-center/auto-reconcile",
-      "POST /api/finance/api/core/settlement-center/differences",
-      "POST /api/finance/api/core/settlement-center/differences/{p}/approve",
-      "POST /api/finance/api/core/settlement-center/differences/{p}/reject",
-      "POST /api/finance/api/core/settlement-center/links",
-      "POST /api/finance/api/core/settlement-center/reconciliations",
-      "POST /api/finance/api/core/settlement-center/reconciliations/{p}/approve",
-      "POST /api/finance/api/core/settlement-center/reconciliations/{p}/reconcile",
-      "POST /api/finance/api/core/settlement-center/settlements",
-      "POST /api/finance/api/core/settlement-center/settlements/{p}/approve",
-      "POST /api/subscriptions",
-      "PUT /api/communication/notification/push-config/channels/{p}"
-    ]
+    "extra_in_openapi": []
   },
   "classification": {
     "raw_missing_count": 170,
+    "raw_extra_count": 31,
     "known_false_gaps": {
       "source": "docs/api/route-graph-known-gaps.json",
       "count": 130
+    },
+    "missed_by_ast": {
+      "source": "docs/api/route-graph-known-gaps.json",
+      "count": 31
     },
     "design_exemptions": [
       {
