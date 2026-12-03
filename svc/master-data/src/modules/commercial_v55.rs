@@ -642,7 +642,10 @@ pub async fn list_api_products(
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "查询启用 API 产品失败，按空列表继续");
+        Vec::new()
+    });
     let active: Vec<APIProduct> = rows.iter().map(product_from_row).collect();
     ApiResponse::success(active, "API 产品列表")
 }
@@ -686,8 +689,14 @@ pub async fn get_api_product(
     )))
     .bind(id)
     .fetch_optional(&mut db_scope)
-    .await
-    .unwrap_or(None);
+    .await;
+    let row = match row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询 API 产品详情失败");
+            return ApiResponse::from(TopemsError::internal("查询 API 产品详情失败", e));
+        }
+    };
 
     match row {
         Some(r) => ApiResponse::success(product_from_row(&r), "API 产品详情"),
@@ -736,8 +745,14 @@ pub async fn subscribe_tenant(
     )))
     .bind(api_product_id)
     .fetch_optional(&mut db_scope)
-    .await
-    .unwrap_or(None);
+    .await;
+    let product_row = match product_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询 API 产品失败");
+            return ApiResponse::from(TopemsError::internal("查询 API 产品失败", e));
+        }
+    };
 
     let Some(product_row) = product_row else {
         return ApiResponse::not_found("未找到 API 产品");
@@ -825,8 +840,14 @@ pub async fn get_subscription(
     )))
     .bind(id)
     .fetch_optional(&mut db_scope)
-    .await
-    .unwrap_or(None);
+    .await;
+    let row = match row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询订阅详情失败");
+            return ApiResponse::from(TopemsError::internal("查询订阅详情失败", e));
+        }
+    };
 
     match row {
         Some(r) => ApiResponse::success(subscription_from_row(&r), "订阅详情"),
@@ -872,7 +893,10 @@ pub async fn list_subscriptions(
     .bind(&params.api_product_id)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "查询订阅列表失败，按空列表继续");
+        Vec::new()
+    });
     let filtered: Vec<Subscription> = rows.iter().map(subscription_from_row).collect();
 
     ApiResponse::success(filtered, "订阅列表")

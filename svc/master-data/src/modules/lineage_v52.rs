@@ -464,21 +464,23 @@ impl LineageTracker {
         Ok((from_node, to_node, edge))
     }
 
-    async fn get_graph(scope: &mut topems_shared_db::scope::ScopedTxn<'_>) -> LineageGraph {
-        sqlx::query(sqlx::AssertSqlSafe(format!(
+    async fn get_graph(
+        scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
+    ) -> Result<LineageGraph, TopemsError> {
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {GRAPH_COLS} FROM master_data.mdm_lineage_graphs ORDER BY id LIMIT 1"
         )))
         .fetch_optional(&mut *scope)
         .await
-        .ok()
-        .flatten()
-        .map(|r| graph_from_row(&r))
-        .unwrap_or_else(|| LineageGraph {
-            nodes: Vec::new(),
-            edges: Vec::new(),
-            version: 0,
-            last_updated: chrono::Utc::now().to_rfc3339(),
-        })
+        .map_err(|e| TopemsError::BusinessLogic(format!("读取血缘图失败: {e}")))?;
+        Ok(row
+            .map(|r| graph_from_row(&r))
+            .unwrap_or_else(|| LineageGraph {
+                nodes: Vec::new(),
+                edges: Vec::new(),
+                version: 0,
+                last_updated: chrono::Utc::now().to_rfc3339(),
+            }))
     }
 
     async fn get_upstream(
@@ -551,7 +553,7 @@ impl LineageTracker {
         scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
         format: &str,
     ) -> Result<String, TopemsError> {
-        let graph = Self::get_graph(&mut *scope).await;
+        let graph = Self::get_graph(&mut *scope).await?;
 
         match format {
             "dot" => {
@@ -597,7 +599,7 @@ impl LineageTracker {
         .bind(node_id)
         .fetch_one(&mut *scope)
         .await
-        .unwrap_or(false);
+        .map_err(|e| TopemsError::BusinessLogic(format!("校验血缘节点是否存在失败: {e}")))?;
         if !exists {
             return Err(TopemsError::BusinessLogic("未找到血缘节点".to_string()));
         }
@@ -1398,7 +1400,13 @@ pub async fn get_lineage_graph(
             return ApiResponse::from(TopemsError::Internal("数据库上下文初始化失败".to_string()));
         }
     };
-    let graph = LineageTracker::get_graph(&mut db_scope).await;
+    let graph = match LineageTracker::get_graph(&mut db_scope).await {
+        Ok(g) => g,
+        Err(e) => {
+            tracing::error!(error = %e, "读取血缘图失败");
+            return ApiResponse::from(e);
+        }
+    };
     ApiResponse::success(graph, "血缘图谱")
 }
 #[utoipa::path(
@@ -1438,10 +1446,14 @@ pub async fn get_upstream(
     .bind(&entity_type)
     .bind(&id)
     .fetch_optional(&mut db_scope)
-    .await
-    .ok()
-    .flatten()
-    .map(|r| node_from_row(&r));
+    .await;
+    let target = match target {
+        Ok(v) => v.map(|r| node_from_row(&r)),
+        Err(e) => {
+            tracing::error!(error = %e, "查询血缘实体节点失败");
+            return ApiResponse::from(TopemsError::internal("查询血缘实体节点失败", e));
+        }
+    };
 
     let target = match target {
         Some(t) => t,
@@ -1488,10 +1500,14 @@ pub async fn get_downstream(
     .bind(&entity_type)
     .bind(&id)
     .fetch_optional(&mut db_scope)
-    .await
-    .ok()
-    .flatten()
-    .map(|r| node_from_row(&r));
+    .await;
+    let target = match target {
+        Ok(v) => v.map(|r| node_from_row(&r)),
+        Err(e) => {
+            tracing::error!(error = %e, "查询血缘实体节点失败");
+            return ApiResponse::from(TopemsError::internal("查询血缘实体节点失败", e));
+        }
+    };
 
     let target = match target {
         Some(t) => t,

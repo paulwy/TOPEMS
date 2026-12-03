@@ -219,9 +219,14 @@ async fn fetch_graph_node_properties(
     let row = sqlx::query("SELECT properties FROM master_data.mdm_graph_nodes WHERE id = $1")
         .bind(id)
         .fetch_optional(&mut *scope)
-        .await
-        .ok()
-        .flatten();
+        .await;
+    let row = match row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "读取图谱节点属性失败，按空属性继续");
+            None
+        }
+    };
     match row {
         Some(r) => r
             .try_get::<serde_json::Value, _>("properties")

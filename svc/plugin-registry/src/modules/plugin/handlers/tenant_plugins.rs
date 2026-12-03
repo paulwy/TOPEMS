@@ -308,7 +308,8 @@ async fn install_plugin_inner(
     if !deps.is_empty() {
         let mut missing_deps = Vec::new();
         for dep_code in &deps {
-            let is_installed: Option<bool> = sqlx::query_scalar(
+            // 依赖状态查询失败必须失败关闭：按「未安装」处理会伪造缺依赖、无谓阻塞安装。
+            let is_installed: Option<bool> = match sqlx::query_scalar(
                 r#"SELECT EXISTS(
                     SELECT 1 FROM iam.core_tenant_plugins tp
                     JOIN core.core_plugins p ON tp.plugin_id = p.id
@@ -319,10 +320,21 @@ async fn install_plugin_inner(
             .bind(dep_code)
             .fetch_one(&mut scope)
             .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, dep_code = %dep_code, "查询依赖插件安装状态失败，按未安装处理，可能误报缺依赖");
-                None
-            });
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(
+                        error = %e,
+                        dep_code = %dep_code,
+                        "查询依赖插件安装状态失败，拒绝安装以免误判缺依赖"
+                    );
+                    let _ = scope.rollback().await;
+                    return Json(CoreResponse::error(&format!(
+                        "Dependency status check failed for [{}]. Please retry.",
+                        dep_code
+                    )));
+                }
+            };
 
             if !is_installed.unwrap_or(false) {
                 missing_deps.push(dep_code.clone());

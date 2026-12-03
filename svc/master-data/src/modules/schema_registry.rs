@@ -422,7 +422,13 @@ pub async fn list_schemas(
         .bind_tenant_scope(&scope)
         .fetch_one(&mut db_scope)
         .await
-        .unwrap_or(0);
+        .map_err(|e| {
+            tracing::error!(error = %e, "统计 schema_registry 总数失败");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "success": false, "message": format!("Database error: {}", e) })),
+            )
+        })?;
 
     Ok(Json(json!({
         "success": true,
@@ -840,7 +846,13 @@ pub async fn list_data(
         .bind_tenant_scope(&scope)
         .fetch_one(&mut db_scope)
         .await
-        .unwrap_or(0);
+        .map_err(|e| {
+            tracing::error!(error = %e, "统计 dynamic_data 总数失败");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "success": false, "message": format!("Database error: {}", e) })),
+            )
+        })?;
 
     let items: Vec<Value> = records
         .into_iter()

@@ -180,8 +180,14 @@ pub async fn create_bidding(
     ))
     .bind(&req.bidding_no)
     .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    .await;
+    let existing = match existing {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "校验招标编号是否重复失败");
+            return ApiResponse::server_error(&format!("校验招标编号是否重复失败: {e}"));
+        }
+    };
 
     if existing > 0 {
         return ApiResponse::<Bidding>::bad_request("招标编号已存在");
@@ -642,15 +648,21 @@ pub async fn award_bidding(
         Err(_) => return ApiResponse::<Bidding>::bad_request("供应商ID格式错误"),
     };
 
-    let supplier_name: Option<String> = sqlx::query_scalar(only_own_schema_query!(
+    let supplier_name_row = sqlx::query_scalar::<_, String>(only_own_schema_query!(
         "srm",
         "SELECT name FROM srm.suppliers WHERE id = $1",
         "srm"
     ))
     .bind(supplier_id)
     .fetch_optional(&mut **txn)
-    .await
-    .unwrap_or(None);
+    .await;
+    let supplier_name: Option<String> = match supplier_name_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询中标供应商名称失败");
+            return ApiResponse::server_error(&format!("查询中标供应商名称失败: {e}"));
+        }
+    };
 
     let result = sqlx::query_as::<_, Bidding>(
         only_own_schema_query!("srm", r#"
