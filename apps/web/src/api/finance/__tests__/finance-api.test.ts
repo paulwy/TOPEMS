@@ -40,6 +40,73 @@ describe('Finance Module API Tests', () => {
       });
     });
 
+    it('list adapts bare-array account_type/is_enabled to category/isactive', async () => {
+      mockInstance.get.mockResolvedValueOnce({
+        success: true,
+        data: [
+          {
+            id: 'a1',
+            code: '1001',
+            name: '库存现金',
+            account_type: 'asset',
+            is_enabled: true,
+            level: 1,
+            currency: 'CNY',
+          },
+        ],
+      });
+      const { accountApi } = await import('../account');
+      const res = await accountApi.list();
+      const rows = res.data as unknown as Record<string, unknown>[];
+      expect(rows[0].category).toBe('asset');
+      expect(rows[0].isactive).toBe(true);
+    });
+
+    it('list adapts envelope items account_type/is_enabled to category/isactive', async () => {
+      mockInstance.get.mockResolvedValueOnce({
+        success: true,
+        data: {
+          items: [
+            {
+              id: 'a2',
+              code: '2001',
+              name: '应付账款',
+              account_type: 'liability',
+              is_enabled: false,
+              level: 1,
+              currency: 'CNY',
+            },
+          ],
+          total: 1,
+        },
+      });
+      const { accountApi } = await import('../account');
+      const res = await accountApi.list();
+      const envelope = res.data as unknown as { items: Record<string, unknown>[] };
+      expect(envelope.items[0].category).toBe('liability');
+      expect(envelope.items[0].isactive).toBe(false);
+    });
+
+    it('get adapts single account account_type/is_enabled to category/isactive', async () => {
+      mockInstance.get.mockResolvedValueOnce({
+        success: true,
+        data: {
+          id: 'a3',
+          code: '3001',
+          name: '实收资本',
+          account_type: 'equity',
+          is_enabled: true,
+          level: 1,
+          currency: 'CNY',
+        },
+      });
+      const { accountApi } = await import('../account');
+      const res = await accountApi.get('a3');
+      const row = res.data as unknown as Record<string, unknown>;
+      expect(row.category).toBe('equity');
+      expect(row.isactive).toBe(true);
+    });
+
     it('getTree should call GET /accounts/tree with params', async () => {
       const { accountApi } = await import('../account');
       await accountApi.getTree({ category: 'asset' });
