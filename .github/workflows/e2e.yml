@@ -43,7 +43,7 @@ env:
   NODE_VERSION: '20'
   PNPM_VERSION: '9'
   # Defaults for the in-CI backend
-  DATABASE_URL: postgres://topems_e2e:topems_e2e_secret@localhost:5432/topems_e2e
+  DATABASE_URL: postgres://topems_e2e:topems_e2e_secret@localhost:5432/topems_e2e_baseline
   REDIS_URL: redis://localhost:6379/0
   JWT_SECRET: e2e-jwt-secret-key-for-testing-only-32chars
   APP_ENV: e2e
@@ -137,11 +137,20 @@ jobs:
         with:
           cache-prefix: "e2e-nightly-2026-07-01"
 
-      - name: Install sqlx-cli
-        run: cargo install sqlx-cli --no-default-features --features postgres,rustls
-
-      - name: Apply top-level migrations
-        run: sqlx migrate run --source database/migrations --database-url "$DATABASE_URL"
+      # 起库口径（2026-12-03 第三轮，替换 sqlx migrate run 空库全链重放）：
+      # 空库全链重放已被 database/migration-debt-register.md E-04 判定作废——20261102220000
+      # 那批 RLS 迁移按「生产已有对象」编写，空库必断于 lims.qa_lab_samples（现网已 DROP）。
+      # 仓库唯一认可的重建路径：基线快照（anchor=20261117235500）+ prod 账本 + 参考数据 + 前向应用。
+      # 目标库名必须含 verify/test/tmp/mig/baseline（rebuild-from-baseline.sh 的保护闸）。
+      # 顺带去掉了 cargo install sqlx-cli（不再需要，省 3-5 分钟构建）。
+      - name: Bootstrap database from baseline
+        env:
+          PGHOST: localhost
+          PGPORT: "5432"
+          PGUSER: topems_e2e
+          PGPASSWORD: topems_e2e_secret
+          APP_ROLE: topems_app
+        run: bash scripts/migration/rebuild-from-baseline.sh --db topems_e2e_baseline
 
       - name: Build backend (topems-server monolith)
         run: SQLX_OFFLINE=true cargo build -p topems-server
@@ -297,11 +306,20 @@ jobs:
         with:
           cache-prefix: "e2e-nightly-2026-07-01"
 
-      - name: Install sqlx-cli
-        run: cargo install sqlx-cli --no-default-features --features postgres,rustls
-
-      - name: Apply top-level migrations
-        run: sqlx migrate run --source database/migrations --database-url "$DATABASE_URL"
+      # 起库口径（2026-12-03 第三轮，替换 sqlx migrate run 空库全链重放）：
+      # 空库全链重放已被 database/migration-debt-register.md E-04 判定作废——20261102220000
+      # 那批 RLS 迁移按「生产已有对象」编写，空库必断于 lims.qa_lab_samples（现网已 DROP）。
+      # 仓库唯一认可的重建路径：基线快照（anchor=20261117235500）+ prod 账本 + 参考数据 + 前向应用。
+      # 目标库名必须含 verify/test/tmp/mig/baseline（rebuild-from-baseline.sh 的保护闸）。
+      # 顺带去掉了 cargo install sqlx-cli（不再需要，省 3-5 分钟构建）。
+      - name: Bootstrap database from baseline
+        env:
+          PGHOST: localhost
+          PGPORT: "5432"
+          PGUSER: topems_e2e
+          PGPASSWORD: topems_e2e_secret
+          APP_ROLE: topems_app
+        run: bash scripts/migration/rebuild-from-baseline.sh --db topems_e2e_baseline
 
       - name: Build backend (topems-server monolith)
         run: SQLX_OFFLINE=true cargo build -p topems-server
