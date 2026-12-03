@@ -43,6 +43,7 @@ use topems_shared_db::scope::Db;
 use uuid::Uuid;
 
 use crate::modules::collection_status::CollectionStatus;
+use crate::services::FinanceService;
 use crate::shared::AppState;
 
 /// 销售发票生命周期：draft → issued → paid；issued/overdue 可 cancelled；
@@ -760,6 +761,51 @@ pub async fn issue_sales_invoice(
         Ok(None) => return ApiResponse::<SalesInvoiceOut>::conflict("仅草稿可开具"),
         Err(e) => return crate::shared::err_resp(e),
     };
+
+    // P2 同事务生成应收台账（幂等：同票号已有有效应收不重复建账）。
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let inv_row = sqlx::query(
+        "SELECT invoice_number, customer_id, customer_name, invoice_date, due_date, total_amount
+         FROM finance.sales_invoices
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(issued)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+    match inv_row {
+        Ok(Some(inv)) => {
+            let invoice_number: String = inv.get("invoice_number");
+            let customer_id: Option<Uuid> = inv.try_get("customer_id").ok().flatten();
+            let customer_name: String = inv.try_get("customer_name").ok().unwrap_or_default();
+            let invoice_date: Option<chrono::NaiveDate> =
+                inv.try_get("invoice_date").ok().flatten();
+            let due_date: Option<chrono::NaiveDate> = inv.try_get("due_date").ok().flatten();
+            let total_amount: Decimal = inv.try_get("total_amount").unwrap_or(Decimal::ZERO);
+            let to_dt = |d: Option<chrono::NaiveDate>| {
+                d.map(|x| x.and_time(chrono::NaiveTime::MIN).and_utc())
+            };
+            if let Err(e) = service
+                .ensure_receivable_from_invoice(
+                    tenant_id,
+                    &invoice_number,
+                    customer_id,
+                    &customer_name,
+                    to_dt(invoice_date),
+                    to_dt(due_date),
+                    total_amount,
+                    "CNY",
+                    &claims.username,
+                    &mut scope,
+                )
+                .await
+            {
+                return crate::shared::err_resp(e);
+            }
+        }
+        Ok(None) => return ApiResponse::<SalesInvoiceOut>::server_error("开具后读取失败"),
+        Err(e) => return crate::shared::err_resp(e),
+    }
 
     match fetch_invoice_in(&mut scope, Some(tenant_id), issued).await {
         Ok(Some(inv)) => ApiResponse::success(inv, "Success"),
