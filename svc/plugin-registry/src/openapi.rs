@@ -18,6 +18,17 @@ fn _health() {}
 
 fn _detailed_health() {}
 
+// 别名路由：`/plugins/my` 与 `/plugin/tenant/my/plugins` 是同一个 handler
+// （tenant_plugins::list_my_plugins），utoipa 只能声明一个 path，另一条走占位函数。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["plugin-registry:read"])),
+    path = "/api/plugins/my",
+    tag = "tenant_plugins",
+    responses((status = 200, description = "list_my_plugins OK"))
+)]
+fn _plugins_my_get() {}
+
 #[derive(OpenApi)]
 #[openapi(
     paths(
@@ -76,6 +87,7 @@ fn _detailed_health() {}
             crate::modules::plugin::handlers::marketplace::get_plugin_versions,
         crate::modules::plugin::handlers::tenant_plugins::install_my_plugin,
         crate::modules::plugin::handlers::tenant_plugins::list_my_plugins,
+        crate::openapi::_plugins_my_get,
 ),
     tags(
         (name = "plugin",      description = "插件注册/发布 API"),

@@ -166,6 +166,13 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::supplier_delivery_appointment::complete_appointment,
         crate::modules::supplier_delivery_appointment::cancel_appointment,
         crate::modules::supplier_delivery_appointment::appointment_stats,
+        // T148：采购申请返工队列（58b4eb32dc 曾整段删除，2026-12-03 恢复）
+        crate::modules::requisition_recovery::recovery_board,
+        crate::modules::requisition_recovery::reopen_requisition,
+        crate::modules::requisition_recovery::terminate_requisition,
+        crate::modules::requisition_rework::rework_board,
+        crate::modules::requisition_rework::resubmit_requisition,
+        crate::modules::requisition_rework::abandon_requisition,
         crate::modules::purchase_requisition::list_requisitions,
         crate::modules::purchase_requisition::get_requisition,
         crate::modules::purchase_requisition::submit_requisition,

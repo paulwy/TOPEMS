@@ -1,8 +1,8 @@
 {
   "note": "spec 里存在、但当前注解集（各 crate 的 utoipa paths() 并集）不覆盖的路径。它们线上真实存在（与 /api-docs/openapi.json operation 级 0 差异），只是没有可枚举的注解来源；openapi-gen 的 prune 模式会保留本清单内的路径，其余未注解路径一律裁掉。逐 crate 补注册后，把对应项从本清单删除即可逐步清零。",
-  "generated_at": "2026-12-03T04:20:00Z",
-  "basis": "docs/api/openapi.json(4248) - openapi-gen 纯注解集产物(4066)",
-  "count": 182,
+  "generated_at": "2026-12-03T04:55:00Z",
+  "basis": "docs/api/openapi.json(4248) - openapi-gen 纯注解集产物(4067)",
+  "count": 181,
   "paths": [
     "/api/bi/analytics/development",
     "/api/bi/analytics/laboratory",
@@ -107,7 +107,6 @@
     "/api/mobile/attendance/clock-out",
     "/api/mobile/attendance/overview",
     "/api/mobile/dashboard/stats",
-    "/api/plugins/my",
     "/api/scm/freeze-dispositions/{id}/resolve",
     "/api/scm/incoming-returns/settlement-board",
     "/api/scm/incoming-returns/{id}/settle",

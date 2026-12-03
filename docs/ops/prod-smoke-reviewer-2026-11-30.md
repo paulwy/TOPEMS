@@ -2892,7 +2892,7 @@ fn _doc_core_x_get() {}
 | 幽灵注入（往 base 塞 `GET /api/ghost/should-be-pruned`） | 重生成后该条被裁掉，仍 4248 |
 | 幽灵注入后还原 | `git status` 干净，spec 未被污染 |
 
-### 43.4 legacy 清单分布（209 → 182 条，待逐模块消化）
+### 43.4 legacy 清单分布（209 → 181 条，待逐模块消化）
 
 | 前缀 | 条数 |
 | --- | --- |
@@ -2991,3 +2991,34 @@ ehs 9/16、finance 5/7、communication 4/7、mobile 4/4、wms 4/4、integration 
 
 结论写进 `docs/api/legacy-annotation-worklist.md`：这 101 条只能写影子函数，不能动原注解的 path；
 剩下 115 条才是真正没有注解的硬骨头。
+
+### 43.9 影子函数试点成功，顺带救回 6 条被误删的注册
+
+**试点**：legacy 里最小的 `/api/plugins/my`（与 `/api/plugin/tenant/my/plugins` 同 handler）。
+在 `svc/plugin-registry/src/openapi.rs` 里加占位声明并注册：
+
+```rust
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["plugin-registry:read"])),
+    path = "/api/plugins/my",
+    tag = "tenant_plugins",
+    responses((status = 200, description = "list_my_plugins OK"))
+)]
+fn _plugins_my_get() {}
+```
+
+纯注解集 4066 → 4067，`/api/plugins/my` 出现在注解产物里，legacy 182 → **181**。
+这条路验证通过，剩下 100 条 alias 可以照抄。
+
+**意外发现**：重算注解集时发现少 6 条 —— T148 的 `recovery_board / rework_board / {id}/reopen /
+{id}/terminate / {id}/rework/{resubmit,abandon}`。追到提交 `58b4eb32dc`（"修 clippy 三处红项…去重复登记"）
+把 `svc/scm/src/modules/openapi.rs` 里这 6 行整段删了，但这些 handler 的注解路径与
+`purchase_requisition` 的列表并不重复，`requisition_recovery.rs` / `requisition_rework.rs` 里的
+`#[utoipa::path]` 也还在。
+
+后果：`docs/api/openapi.json` 靠历史产物仍是 4248，但**下一次重新生成会把这 6 条裁掉**，掉到 4242 并触发地板线。
+已按原位置恢复注册并注明来由。恢复后纯注解集回到 4067，spec 4248/5764 校验 **diff 0**。
+
+三门禁复验：`spec-floor-check` OK（4248/5764）、`spec-superset-check` OK（无回退）、
+`spec-legacy-check` OK（legacy 181，未登记 0，已可认领 0）。

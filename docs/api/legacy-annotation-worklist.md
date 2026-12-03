@@ -1,4 +1,4 @@
-# legacy 路径补注解工作清单（182 条 / 216 operations）
+# legacy 路径补注解工作清单（181 条 / 216 operations）
 
 > 2026-12-03 生成。数据来源：`docs/api/spec-legacy-paths.json` × `tools/route-graph` AST 输出（6189 条 live 路由）。
 
@@ -6,7 +6,7 @@
 
 | 项 | 结果 |
 | --- | --- |
-| legacy 路径 | 182 |
+| legacy 路径 | 181（/api/plugins/my 已用影子函数消化） |
 | 线上 OPTIONS 实测 404 | **0**（全部真实挂载，无幻影） |
 | AST 可定位 file:line + handler | 178 条 / 216 operations |
 | AST 未抽到但线上非 404 | 4 条（router 变量流经函数返回，抽取器边界） |
@@ -37,7 +37,7 @@
 | mobile | 4 | 4 |
 | wms | 4 | 4 |
 | integration | 2 | 5 |
-| plugins | 1 | 1 |
+| plugins | 0 | 0 |
 | search | 1 | 2 |
 
 ## scm
