@@ -54,6 +54,34 @@ const renderCollectionRatio = (row: Record<string, unknown>) => {
   );
 };
 
+// 付款进度条：paid_amount / amount，clamp 0–100（应付无进度态列，进度由已付比例表达）
+const renderPayableRatio = (row: Record<string, unknown>) => {
+  const amount = Number(row.amount ?? 0);
+  const paid = Number(row.paid_amount ?? 0);
+  const pct = amount > 0 ? Math.min(100, Math.max(0, Math.round((paid / amount) * 100))) : 0;
+  return React.createElement(
+    Stack,
+    { direction: 'row', spacing: 1, sx: { alignItems: 'center', width: '100%' } },
+    React.createElement(LinearProgress, {
+      variant: 'determinate',
+      value: pct,
+      sx: { width: 80, flex: 1 },
+    }),
+    React.createElement(
+      Typography,
+      { variant: 'body2', sx: { minWidth: 36, textAlign: 'right' } },
+      `${pct}%`
+    )
+  );
+};
+
+// 应付余额 = amount - paid_amount，前端派生并兜底 0
+const renderPayableBalance = (row: Record<string, unknown>, _index: number) => {
+  const amount = Number(row.amount ?? 0);
+  const paid = Number(row.paid_amount ?? 0);
+  return formatMoney(Math.max(0, amount - paid));
+};
+
 const paymentDetailFields = [
   {
     name: 'date',
@@ -324,8 +352,15 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
 
   fields: [
     {
-      name: 'invoice_number',
-      label: i18n.t('finance.receivable_payable.k47'),
+      name: 'payable_no',
+      label: i18n.t('finance.receivable_payable.k99'),
+      type: 'text',
+      readonlyOnEdit: true,
+      listWidth: 140,
+    },
+    {
+      name: 'invoice_no',
+      label: i18n.t('finance.receivable_payable.k12'),
       type: 'text',
       required: true,
       readonlyOnEdit: true,
@@ -350,14 +385,31 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
         formatMoney(row.amount as number),
     },
     {
-      name: 'tax_amount',
-      label: i18n.t('finance.receivable_payable.k50'),
+      name: 'paid_amount',
+      label: i18n.t('finance.receivable_payable.k100'),
       type: 'number',
-      defaultValue: 0,
+      readonly: true,
       hideInForm: true,
       listWidth: 120,
       renderCell: (row: Record<string, unknown>, _index: number) =>
-        formatMoney(row.tax_amount as number),
+        formatMoney(row.paid_amount as number),
+    },
+    {
+      name: 'balance',
+      label: i18n.t('finance.receivable_payable.k83'),
+      type: 'number',
+      readonly: true,
+      hideInForm: true,
+      listWidth: 120,
+      renderCell: renderPayableBalance,
+    },
+    {
+      name: 'currency',
+      label: i18n.t('finance.receivable_payable.k84'),
+      type: 'text',
+      readonly: true,
+      hideInForm: true,
+      listWidth: 80,
     },
     {
       name: 'invoice_date',
@@ -372,25 +424,11 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
       listWidth: 120,
     },
     {
-      name: 'invoice_type',
-      label: i18n.t('finance.receivable_payable.k53'),
-      type: 'select',
-      defaultValue: 'normal',
-      hideInForm: true,
-      options: {
-        type: 'static',
-        options: [
-          { value: 'normal', label: i18n.t('finance.receivable_payable.k54') },
-          { value: 'special', label: i18n.t('finance.receivable_payable.k55') },
-        ],
-      },
-      listWidth: 120,
-    },
-    {
       name: 'status',
       label: i18n.t('finance.receivable_payable.k56'),
       type: 'select',
-      defaultValue: 'active',
+      readonly: true,
+      hideInForm: true,
       options: {
         type: 'static',
         options: [
@@ -400,13 +438,35 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
         ],
       },
       listWidth: 100,
+      renderCell: renderLedgerChip,
       validation: [{ type: 'maxLength', value: 50 }],
+    },
+    {
+      name: 'payment_progress',
+      label: i18n.t('finance.receivable_payable.k101'),
+      type: 'number',
+      readonly: true,
+      hideInForm: true,
+      defaultValue: 0,
+      listWidth: 150,
+      renderCell: renderPayableRatio,
     },
   ],
 
   list: {
-    columns: ['invoice_number', 'supplier_name', 'amount', 'invoice_date', 'due_date', 'status'],
-    searchFields: ['invoice_number', 'supplier_name'],
+    columns: [
+      'payable_no',
+      'invoice_no',
+      'supplier_name',
+      'amount',
+      'paid_amount',
+      'balance',
+      'payment_progress',
+      'status',
+      'invoice_date',
+      'due_date',
+    ],
+    searchFields: ['payable_no', 'invoice_no', 'supplier_name'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
@@ -441,7 +501,7 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
   formSections: [
     {
       title: i18n.t('finance.receivable_payable.k75'),
-      fields: ['invoice_number', 'supplier_name'],
+      fields: ['payable_no', 'invoice_no', 'supplier_name'],
     },
     {
       title: i18n.t('finance.receivable_payable.k76'),
