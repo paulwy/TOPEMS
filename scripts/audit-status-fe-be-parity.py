@@ -55,6 +55,16 @@ SEG_SCHEMA = {
     'unified-core': 'core', 'unified_core': 'core',
 }
 
+# 历史残留 `plugin_*` schema → 真身服务 schema 的显式白名单归一（与 dead-column/evidence 同口径）。
+# 只列已核实真身的映射；规则推导可能误伤 plugin_mes / plugin_code 等其他 plugin_ 前缀。
+SCHEMA_ALIAS = {'plugin_finance': 'finance', 'plugin_wms': 'wms'}
+
+
+def resolve_schema(schema: str) -> str:
+    """归一到真身服务 schema；未登记的旧 schema 原样返回。"""
+    return SCHEMA_ALIAS.get(schema, schema)
+
+
 # 跨表高频列名，单独不足以定表（仍需「命中列数唯一最多」兜底）。
 COMMON = {'status', 'approval_status', 'quality_status', 'adjustment_status',
           'inspection_status', 'sync_status', 'overall_status', 'review_status'}
@@ -112,7 +122,7 @@ def collect(tabs: dict[str, set[str]], be: dict[str, set[str]]) -> list[dict]:
             if '|' not in txt:
                 continue
             rel = str(f.relative_to(ROOT))
-            seg_tabs = {t: cs for t, cs in tabs.items() if t.split('.')[0] == schema}
+            seg_tabs = {t: cs for t, cs in tabs.items() if resolve_schema(t.split('.')[0]) == schema}
             for im in INTERFACE.finditer(txt):
                 body = im.group(1)
                 names = set(FIELD_NAME.findall(body))
