@@ -28,7 +28,7 @@ impl FinanceService {
         let offset = (page - 1) * page_size;
 
         let mut sql =
-            "SELECT id, tenant_id, collection_no, customer_id, customer_name, invoice_no, amount, currency, collected_amount, payment_method, COALESCE(status, 'pending') AS status, collection_date, reference_no, remark, created_by, created_at, updated_at FROM finance.erp_collection_records WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)"
+            "SELECT id, tenant_id, collection_no, customer_id, customer_name, invoice_no, amount, currency, collected_amount, payment_method, COALESCE(status, 'pending') AS status, collection_date, reference_no, remark, receivable_id, created_by, created_at, updated_at FROM finance.erp_collection_records WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)"
                 .to_string();
         let mut count_sql =
             "SELECT COUNT(*) FROM finance.erp_collection_records WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)".to_string();
@@ -107,6 +107,9 @@ impl FinanceService {
                 let remark: Option<String> = sqlx::Row::try_get(row, "remark").ok();
                 let updated_at: Option<chrono::DateTime<chrono::Utc>> =
                     sqlx::Row::try_get(row, "updated_at").ok();
+                let receivable_id: Option<Uuid> =
+                    sqlx::Row::try_get(row, "receivable_id").ok().flatten();
+                let unmatched = receivable_id.is_none() && status.as_deref() != Some("written_off");
                 json!({
                     "id": id.to_string(),
                     "collection_no": collection_no,
@@ -120,6 +123,8 @@ impl FinanceService {
                     "collection_date": collection_date.map(|d| d.to_string()),
                     "reference_no": reference_no,
                     "remark": remark,
+                    "receivable_id": receivable_id.map(|v| v.to_string()),
+                    "unmatched": unmatched,
                     "status": status,
                     "created_at": created_at.map(|d| d.to_rfc3339()),
                     "updated_at": updated_at.map(|d| d.to_rfc3339()),
@@ -144,7 +149,7 @@ impl FinanceService {
         let tenant_id = super::require_tenant(tenant_id)?;
         let mut scope = self.read_scope(txn).await?;
         let row =
-            sqlx::query(only_own_schema_query!("finance", "SELECT id, tenant_id, collection_no, customer_id, customer_name, invoice_no, amount, currency, collected_amount, payment_method, COALESCE(status, 'pending') AS status, collection_date, reference_no, remark, created_by, created_at, updated_at FROM finance.erp_collection_records WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND id = $2"))
+            sqlx::query(only_own_schema_query!("finance", "SELECT id, tenant_id, collection_no, customer_id, customer_name, invoice_no, amount, currency, collected_amount, payment_method, COALESCE(status, 'pending') AS status, collection_date, reference_no, remark, receivable_id, created_by, created_at, updated_at FROM finance.erp_collection_records WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND id = $2"))
                 .bind(tenant_id)
                 .bind(collection_id)
                 .fetch_optional(&mut scope)
@@ -170,6 +175,8 @@ impl FinanceService {
             sqlx::Row::try_get(&row, "created_at").ok();
         let updated_at: Option<chrono::DateTime<chrono::Utc>> =
             sqlx::Row::try_get(&row, "updated_at").ok();
+        let receivable_id: Option<Uuid> = sqlx::Row::try_get(&row, "receivable_id").ok().flatten();
+        let unmatched = receivable_id.is_none() && status.as_deref() != Some("written_off");
 
         Ok(json!({
             "id": id.to_string(),
@@ -184,6 +191,8 @@ impl FinanceService {
             "collection_date": collection_date.map(|d| d.to_string()),
             "reference_no": reference_no,
             "remark": remark,
+            "receivable_id": receivable_id.map(|v| v.to_string()),
+            "unmatched": unmatched,
             "status": status,
             "created_at": created_at.map(|d| d.to_rfc3339()),
             "updated_at": updated_at.map(|d| d.to_rfc3339()),
@@ -899,5 +908,62 @@ mod b3_collection_tests {
 
         assert!(out["receivable_id"].is_null(), "无命中不挂接");
         assert!(out["unmatched"].as_bool().unwrap());
+    }
+
+    /// P3 契约：收款列表回传挂接应收 ID 与待认领标记，供前端区分已挂接 / 待认领。
+    #[tokio::test]
+    async fn collection_list_returns_receivable_link() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let cid = Uuid::new_v4();
+        let rid = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_receivable(&db, tenant, rid, "INV-LINK", Some(cid)).await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+        let actor = Uuid::new_v4().to_string();
+        let req = json!({
+            "collection_no": format!("COL-{}", Uuid::new_v4()),
+            "customer_id": cid.to_string(),
+            "customer_name": "测试客户",
+            "amount": "100",
+            "invoice_no": "INV-LINK",
+            "currency": "CNY"
+        });
+
+        let list = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            {
+                let mut scope = svc.db.scope_with(&mut txn).await.unwrap();
+                svc.create_collection(tenant, req, &actor, &mut scope)
+                    .await
+                    .expect("收款创建成功");
+            }
+            let list = svc
+                .list_collections(tenant, 1, 50, None, None, &mut txn)
+                .await
+                .expect("收款列表");
+            txn.rollback().await.unwrap();
+            list
+        })
+        .await;
+
+        let items = list["items"].as_array().unwrap();
+        let first = &items[0];
+        assert_eq!(
+            first["receivable_id"].as_str().unwrap(),
+            rid.to_string(),
+            "列表回传挂接应收"
+        );
+        assert!(!first["unmatched"].as_bool().unwrap());
     }
 }
