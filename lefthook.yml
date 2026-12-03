@@ -1480,6 +1480,13 @@ pre-push:
       tags: database
       glob: '{database/migrations/**,database/migration_manifest.yaml,scripts/ci/check-migration-order.py}'
       run: |
+        # 优先用「按 main 迁移链干净重建」的库：本地 dev 库常被特性分支的迁移超前应用
+        # （实测 dev 账本里有 20261204090000_web_push_subscriptions，它只存在于
+        # ci/green-main 分支、main 从未合入），会把 R2/R3 判成本地库的真问题。
+        if [ -z "${TOPEMS_AUDIT_DSN:-}" ] && [ -f .env ]; then
+          CI_DSN="$(sed -nE 's/^TOPEMS_CI_VERIFY_DSN=(.*)/\1/p' .env | head -1)"
+          if [ -n "$CI_DSN" ]; then export TOPEMS_AUDIT_DSN="$CI_DSN"; fi
+        fi
         if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then
           printf '\033[33m[Gate MIG-ORDER] SKIP\033[0m 未配置 DSN，跳过迁移版本顺序校验\n'
           exit 0
