@@ -518,7 +518,8 @@ impl FinanceService {
         // 锁读收款记录，校验可核销状态并取币种（同事务内防并发重复核销）
         let row = sqlx::query(only_own_schema_query!(
             "finance",
-            "SELECT id, collection_no, COALESCE(status, 'pending') AS status, currency
+            "SELECT id, collection_no, COALESCE(status, 'pending') AS status, currency,
+                    customer_id, customer_name
              FROM finance.erp_collection_records
              WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
              FOR UPDATE"
@@ -534,6 +535,8 @@ impl FinanceService {
         let id: Uuid = sqlx::Row::get(&row, "id");
         let status: String = sqlx::Row::get(&row, "status");
         let currency: Option<String> = sqlx::Row::try_get(&row, "currency").ok();
+        let customer_id: Option<Uuid> = sqlx::Row::try_get(&row, "customer_id").ok().flatten();
+        let customer_name: Option<String> = sqlx::Row::try_get(&row, "customer_name").ok();
 
         // 幂等：已核销直接返回原结果，不二次累计应收
         if status == CollectionStatus::WrittenOff.as_str() {
@@ -555,13 +558,15 @@ impl FinanceService {
             ));
         }
 
-        // 同事务回写应收台账：币种 / 超收 / 并发 / 进度态派生在应收方法内校验
+        // 同事务回写应收台账：客户 / 币种 / 超收 / 并发 / 进度态派生在应收方法内校验
         let receivable = self
             .apply_collection_to_receivable(
                 tenant_id,
                 receivable_id,
                 write_off_amount,
                 currency.as_deref(),
+                customer_id,
+                customer_name.as_deref(),
                 &mut scope,
             )
             .await?;

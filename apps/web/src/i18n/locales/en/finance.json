@@ -2017,5 +2017,7 @@
   "finance.receipt.k58": "Write-off amount exceeds the collection amount",
   "finance.receipt.k59": "Write-off amount exceeds the AR balance",
   "finance.receipt.k60": "Currency mismatch between collection and AR ledger",
-  "finance.receipt.k61": "Write-off amount must be greater than 0"
+  "finance.receipt.k61": "Write-off amount must be greater than 0",
+  "finance.receipt.k62": "No AR ledger for the same customer. Register an AR ledger or verify the collection customer",
+  "finance.receipt.k63": "Collection customer info missing; verify candidate ownership manually"
 }

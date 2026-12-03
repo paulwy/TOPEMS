@@ -40,6 +40,7 @@ interface ClaimReceivable {
   id: string;
   receivable_no?: string;
   invoice_no?: string;
+  customer_id?: string;
   customer_name?: string;
   amount?: number;
   currency?: string;
@@ -47,6 +48,29 @@ interface ClaimReceivable {
   balance?: number;
   settlement_status?: string;
 }
+
+// 客户名规范化（对齐后端决策 7 口径）：trim 首尾、合并内部连续空白、小写；不做全半角/拼音/子串。
+const normalizeCustomerName = (name?: string | null): string =>
+  String(name ?? '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+
+// 同客户判定：双方 id 都在按 id；否则退规范化名称；两侧均无客户依据（历史脏行）同组放行。
+const sameCustomer = (
+  targetCid?: string | null,
+  targetName?: string | null,
+  recCid?: string | null,
+  recName?: string | null
+): boolean => {
+  const tid = String(targetCid ?? '').trim();
+  const rid = String(recCid ?? '').trim();
+  if (tid && rid) return tid === rid;
+  const tn = normalizeCustomerName(targetName);
+  const rn = normalizeCustomerName(recName);
+  if (tn || rn) return tn !== '' && tn === rn;
+  return true;
+};
 
 export default function FinanceReceiptPage() {
   const { t } = useTranslation('finance');
@@ -68,13 +92,25 @@ export default function FinanceReceiptPage() {
     },
     staleTime: CACHE_DURATIONS.MEDIUM,
   });
-  const openReceivables = useMemo(
+  const targetCid = writeOffTarget?.customer_id as string | undefined;
+  const targetName = writeOffTarget?.customer_name as string | undefined;
+  const targetHasCustomerBasis =
+    Boolean(String(targetCid ?? '').trim()) || Boolean(normalizeCustomerName(targetName));
+
+  const allOpenReceivables = useMemo(
     () =>
       (receivableOptions.data || []).filter(
         (r) => r.settlement_status === 'unpaid' || r.settlement_status === 'partial'
       ),
     [receivableOptions.data]
   );
+  // 认领按收款客户收敛；收款无客户依据（历史脏行）时不收敛，列全量交人工核对
+  const openReceivables = useMemo(() => {
+    if (!targetHasCustomerBasis) return allOpenReceivables;
+    return allOpenReceivables.filter((r) =>
+      sameCustomer(targetCid, targetName, r.customer_id, r.customer_name)
+    );
+  }, [allOpenReceivables, targetCid, targetName, targetHasCustomerBasis]);
 
   // 收款核销 / 认领核销：pending / confirmed 可操作；已挂接走核销，待认领（unmatched）走认领挂接
   const writeOffActions: RowAction[] = useMemo(
@@ -116,7 +152,7 @@ export default function FinanceReceiptPage() {
   // ---- 派生与前端预校验（超余额 / 币种 / 并发仍由后端兜底）----
   const isClaim = !!writeOffTarget && !writeOffTarget.receivable_id;
   const collectionAmount = Number(writeOffTarget?.amount ?? 0);
-  const selectedReceivable = openReceivables.find((r) => r.id === selectedReceivableId);
+  const selectedReceivable = allOpenReceivables.find((r) => r.id === selectedReceivableId);
   const receivableBalance = selectedReceivable
     ? Number(
         selectedReceivable.balance ??
@@ -234,6 +270,13 @@ export default function FinanceReceiptPage() {
               error={isClaim && !selectedReceivableId ? i18n.t('finance.receipt.k57') : undefined}
               required
             />
+          )}
+
+          {isClaim && !targetHasCustomerBasis && (
+            <FormHelperText>{i18n.t('finance.receipt.k63')}</FormHelperText>
+          )}
+          {isClaim && targetHasCustomerBasis && openReceivables.length === 0 && (
+            <FormHelperText error>{i18n.t('finance.receipt.k62')}</FormHelperText>
           )}
 
           {selectedReceivable != null && (

@@ -1925,5 +1925,7 @@
   "finance.receipt.k58": "核销金额不能超过收款金额",
   "finance.receipt.k59": "核销金额不能超过应收余额",
   "finance.receipt.k60": "收款与应收币种不一致，请换汇或另立台账后再核销",
-  "finance.receipt.k61": "核销金额必须大于 0"
+  "finance.receipt.k61": "核销金额必须大于 0",
+  "finance.receipt.k62": "没有同一客户的应收台账，请先登记应收或核对收款客户信息",
+  "finance.receipt.k63": "收款缺少客户信息，候选列表请人工核对客户归属"
 }
