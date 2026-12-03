@@ -23,7 +23,10 @@ async fn load_deleted_dashboard_ids(tx: &mut sqlx::Transaction<'_, sqlx::Postgre
     )
     .fetch_all(&mut **tx)
     .await
-    .unwrap_or_default()
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "查询已删除看板 ID 失败，列表可能混入已删除看板");
+        Vec::new()
+    })
 }
 
 #[utoipa::path(

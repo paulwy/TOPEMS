@@ -278,8 +278,14 @@ pub async fn create_material_bom(
             .bind(product_id)
             .bind(tenant_id)
             .fetch_one(&mut scope)
-            .await
-            .unwrap_or(0);
+            .await;
+            let active_count = match active_count {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "校验同产品生效 BOM 版本失败");
+                    return ApiResponse::server_error("校验 BOM 版本策略失败，请重试");
+                }
+            };
             if active_count > 0 {
                 return ApiResponse::bad_request(
                     "该产品已有生效中的 BOM 版本；如需多版本并行，请先在「BOM版本策略」开启「同物料多版本并行」",
@@ -293,7 +299,7 @@ pub async fn create_material_bom(
         Some(v) => v,
         None => {
             let existing: Vec<String> = match req.product_id {
-                Some(product_id) => sqlx::query_scalar::<_, Option<String>>(
+                Some(product_id) => match sqlx::query_scalar::<_, Option<String>>(
                     r#"
                     SELECT version FROM mes.material_boms
                     WHERE product_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
@@ -303,10 +309,13 @@ pub async fn create_material_bom(
                 .bind(tenant_id)
                 .fetch_all(&mut scope)
                 .await
-                .unwrap_or_default()
-                .into_iter()
-                .flatten()
-                .collect(),
+                {
+                    Ok(v) => v.into_iter().flatten().collect(),
+                    Err(e) => {
+                        tracing::error!(error = %e, "查询已有 BOM 版本号失败，无法推导新版本");
+                        return ApiResponse::server_error("推导 BOM 版本号失败，请重试");
+                    }
+                },
                 None => Vec::new(),
             };
             super::utils::next_bom_version(&existing, &scheme)
@@ -656,13 +665,19 @@ pub async fn update_material_bom(
             .await;
 
         // 子表从父行继承租户：以父行当前租户为准（服务身份更新他人租户行时也不会写出 nil 子行）。
-        let parent_tenant: Option<Uuid> =
-            sqlx::query_scalar("SELECT tenant_id FROM mes.material_boms WHERE id = $1")
-                .bind(id)
-                .fetch_optional(&mut scope)
-                .await
-                .ok()
-                .flatten();
+        let parent_tenant_row = sqlx::query_scalar::<_, Option<Uuid>>(
+            "SELECT tenant_id FROM mes.material_boms WHERE id = $1",
+        )
+        .bind(id)
+        .fetch_optional(&mut scope)
+        .await;
+        let parent_tenant = match parent_tenant_row {
+            Ok(v) => v.flatten(),
+            Err(e) => {
+                tracing::error!(error = %e, bom_id = %id, "查询 BOM 父行租户失败");
+                return ApiResponse::server_error("校验 BOM 租户失败，请重试");
+            }
+        };
         let item_tenant = parent_tenant.or(Some(tenant_id));
 
         for (idx, item) in items.iter().enumerate() {

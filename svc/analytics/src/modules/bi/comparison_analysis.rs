@@ -1109,9 +1109,18 @@ async fn fallback_comparison_result(
         id,
     )
     .fetch_optional(&mut *db_scope)
-    .await
-    .ok()
-    .flatten();
+    .await;
+
+    let row = match row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询对比分析失败");
+            return Json(topems_shared_core::response::error_value(
+                500,
+                "查询对比分析失败，请重试",
+            ));
+        }
+    };
 
     let data_points = match row.as_ref() {
         Some(r) => {

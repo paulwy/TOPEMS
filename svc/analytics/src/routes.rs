@@ -936,7 +936,7 @@ pub async fn reports_center_stats(
         }
     };
 
-    let (total_users, active_users, total_roles, total_permissions, recent_activities) = sqlx::query_as::<_, (
+    let counts_row = sqlx::query_as::<_, (
         i64, i64, i64, i64, i64,
     )>(sqlx::AssertSqlSafe(format!(r#"
         SELECT
@@ -963,8 +963,15 @@ pub async fn reports_center_stats(
     )))
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
-    .await
-    .unwrap_or((0, 0, 0, 0, 0));
+    .await;
+    let (total_users, active_users, total_roles, total_permissions, recent_activities) =
+        match counts_row {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "用户/角色/权限概览计数查询失败");
+                return ApiResponse::server_error("统计概览查询失败，请重试");
+            }
+        };
 
     // 组织计数（BE-02 方案 A）：hrm 组织数据对 analytics（schema=bi，boundary allow=[]）不可裸引，
     // 由 bi.org_stats 物化视图提供快照（companies/departments/employees 排除软删 + refreshed_at）。
@@ -1031,7 +1038,10 @@ pub async fn reports_center_stats(
         .bind_tenant_scope(&scope)
         .fetch_all(&mut db_scope)
         .await
-        .unwrap_or_default()
+        .unwrap_or_else(|e| {
+            tracing::error!(error = %e, "统计用户增长趋势失败，按空集继续");
+            Vec::new()
+        })
         .into_iter()
         .map(|row| {
             let month: String = row.try_get("month").unwrap_or_default();
@@ -1078,7 +1088,10 @@ pub async fn reports_center_stats(
         .bind_tenant_scope(&scope)
         .fetch_all(&mut db_scope)
         .await
-        .unwrap_or_default()
+        .unwrap_or_else(|e| {
+            tracing::error!(error = %e, "统计角色分布失败，按空集继续");
+            Vec::new()
+        })
         .into_iter()
         .map(|row| {
             let name: String = row.try_get("role_name").unwrap_or_default();
@@ -1109,7 +1122,10 @@ pub async fn reports_center_stats(
         .bind_tenant_scope(&scope)
         .fetch_all(&mut db_scope)
         .await
-        .unwrap_or_default()
+        .unwrap_or_else(|e| {
+            tracing::error!(error = %e, "统计活跃度分布失败，按空集继续");
+            Vec::new()
+        })
         .into_iter()
         .map(|row| {
             let name: String = row.try_get("activity").unwrap_or_default();

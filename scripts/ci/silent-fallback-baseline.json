@@ -2,7 +2,7 @@
   "gate": "silent-fallback",
   "note": "DB 查询失败静默归零的现存存量（棘轮基线）。新增命中一律拦截；清理一条即从基线删除，不回填。",
   "generated_at": "2026-12-03",
-  "count": 92,
+  "count": 56,
   "entries": [
     {
       "fp": "0f9bb0058e52cb67",
@@ -29,97 +29,6 @@
       "fp": "f23ae8a159e27796",
       "file": "svc/ai/src/handlers/business_copilot_handlers.rs",
       "line": 687,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "e4dfe268d81609fc",
-      "file": "svc/analytics/src/main.rs",
-      "line": 345,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "f5dcd51dfadf4a1c",
-      "file": "svc/analytics/src/main.rs",
-      "line": 413,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "59edb8022ba5cc88",
-      "file": "svc/analytics/src/main.rs",
-      "line": 460,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "095be069233f8ece",
-      "file": "svc/analytics/src/main.rs",
-      "line": 491,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "b74f9200d6fe128a",
-      "file": "svc/analytics/src/modules/bi/comparison_analysis.rs",
-      "line": 1112,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "19c3786df155a85f",
-      "file": "svc/analytics/src/modules/bi/dashboard/crud.rs",
-      "line": 25,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "d1014eda3339adb2",
-      "file": "svc/analytics/src/modules/bi/dashboard/share.rs",
-      "line": 68,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "8528f410605a3caf",
-      "file": "svc/analytics/src/modules/report/report.rs",
-      "line": 82,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "89760f22220b5d53",
-      "file": "svc/analytics/src/modules/report/template.rs",
-      "line": 164,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "f1d8d34998126385",
-      "file": "svc/analytics/src/routes.rs",
-      "line": 966,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "303840c8b6c48778",
-      "file": "svc/analytics/src/routes.rs",
-      "line": 1033,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "b0a24035080a701a",
-      "file": "svc/analytics/src/routes.rs",
-      "line": 1080,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "f7318f925e23a1a7",
-      "file": "svc/analytics/src/routes.rs",
-      "line": 1111,
       "rule": "silent-db-default",
       "since": "2026-12-02"
     },
@@ -334,83 +243,6 @@
       "since": "2026-12-02"
     },
     {
-      "fp": "5f501ca906a407f8",
-      "file": "svc/mes/src/modules/material_bom/bom_handlers.rs",
-      "line": 281,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "5bbd6880d91ebb8f",
-      "file": "svc/mes/src/modules/material_bom/bom_handlers.rs",
-      "line": 305,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "5afd47ef94f71e26",
-      "file": "svc/mes/src/modules/material_bom/bom_handlers.rs",
-      "line": 663,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "3346d1be433fae14",
-      "file": "svc/mes/src/modules/production_scheduling.rs",
-      "line": 550,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "6d710dfeb7887bc9",
-      "file": "svc/mes/src/modules/production_scheduling.rs",
-      "line": 567,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "11754dfa9ce6a590",
-      "file": "svc/mes/src/modules/quality_traceability.rs",
-      "line": 232,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "a7831ffec9189bc7",
-      "file": "svc/mes/src/modules/wip.rs",
-      "line": 540,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "c9c0b3c3beef2c80",
-      "file": "svc/mes/src/modules/wip.rs",
-      "line": 557,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "474725c2c0c54031",
-      "file": "svc/mes/src/modules/wip.rs",
-      "line": 1206,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "c00fb091389fca18",
-      "file": "svc/mes/src/modules/wip.rs",
-      "line": 1220,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "89c10adcc6fb707d",
-      "file": "svc/mes/src/modules/wip.rs",
-      "line": 1234,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
       "fp": "ad8ca35c1ee372d2",
       "file": "svc/mobile/src/modules/oa.rs",
       "line": 1380,
@@ -506,90 +338,6 @@
       "file": "svc/qms/src/modules/dashboard.rs",
       "line": 75,
       "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "dd64fa8605f15ba4",
-      "file": "svc/rd/src/modules/statistics.rs",
-      "line": 58,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "bb72334edc58249d",
-      "file": "svc/rd/src/modules/statistics.rs",
-      "line": 65,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "cac3f7714f053bec",
-      "file": "svc/rd/src/modules/statistics.rs",
-      "line": 72,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "84ee326e8f232208",
-      "file": "svc/rd/src/modules/statistics.rs",
-      "line": 79,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "137eb13306d7ad52",
-      "file": "svc/rd/src/modules/statistics.rs",
-      "line": 86,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "fe93a29c10bc5296",
-      "file": "svc/rd/src/modules/statistics.rs",
-      "line": 91,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "10b9a5d0249633f6",
-      "file": "svc/rd/src/modules/statistics.rs",
-      "line": 97,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "70cb7d1be25220e0",
-      "file": "svc/rd/src/modules/statistics.rs",
-      "line": 103,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "a6857d0c54ad51bc",
-      "file": "svc/rd/src/modules/statistics.rs",
-      "line": 109,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "d21bd69cd1cfce51",
-      "file": "svc/rd/src/modules/statistics.rs",
-      "line": 114,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "aa92223264e2d8c2",
-      "file": "svc/rd/src/modules/statistics.rs",
-      "line": 120,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "fbb5bc5a829c769d",
-      "file": "svc/rd/src/modules/statistics.rs",
-      "line": 126,
-      "rule": "silent-db-default",
       "since": "2026-12-02"
     },
     {
