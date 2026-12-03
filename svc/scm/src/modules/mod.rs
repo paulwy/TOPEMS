@@ -88,6 +88,7 @@ pub mod receipt_board;
 pub mod requisition_auto_convert;
 pub mod requisition_integrity;
 pub mod requisition_landing;
+pub mod requisition_recovery;
 pub mod return_followup_closure;
 pub mod return_stock_closure;
 pub mod scm_plugin;
@@ -268,6 +269,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(sourcing_rules::create_routes())
         .merge(requisition_auto_convert::create_routes())
         .merge(requisition_landing::create_routes())
+        .merge(requisition_recovery::create_routes())
         .merge(requisition_integrity::create_routes())
         .merge(inquiry_quote_gap::create_routes())
         .merge(inquiry_quick_quote::create_routes())
