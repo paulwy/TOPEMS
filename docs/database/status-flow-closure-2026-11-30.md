@@ -26,7 +26,7 @@
 
 | 列 | 枚举类型 | 值集 |
 | --- | --- | --- |
-| `bi.reports.status` | `report_status` | `draft`, `published`, `archived`, `pending`, `scheduled`, `cancelled` |
+| `bi.reports.status` | `report_status` | `draft`, `published`, `archived` |
 
 ## 值集只来自测试（不可信）
 

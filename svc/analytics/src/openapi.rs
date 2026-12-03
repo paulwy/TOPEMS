@@ -250,7 +250,7 @@ pub struct ApiDoc;
 /// 文档用：GET /api/bi/analytics/development（别名/兼容路径，handler 已另行声明）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["bi:read"])),
+    security(("BearerAuth" = ["bi:analytics:read"])),
     path = "/api/bi/analytics/development",
     tag = "bi",
     responses((status = 200, description = "OK"))
@@ -260,7 +260,7 @@ fn _doc_api_bi_analytics_development_get() {}
 /// 文档用：GET /api/bi/analytics/laboratory（别名/兼容路径，handler 已另行声明）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["bi:read"])),
+    security(("BearerAuth" = ["bi:analytics:read"])),
     path = "/api/bi/analytics/laboratory",
     tag = "bi",
     responses((status = 200, description = "OK"))
@@ -270,7 +270,7 @@ fn _doc_api_bi_analytics_laboratory_get() {}
 /// 文档用：GET /api/bi/analytics/overview（别名/兼容路径，handler 已另行声明）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["bi:read"])),
+    security(("BearerAuth" = ["bi:analytics:read"])),
     path = "/api/bi/analytics/overview",
     tag = "bi",
     responses((status = 200, description = "OK"))
@@ -280,7 +280,7 @@ fn _doc_api_bi_analytics_overview_get() {}
 /// 文档用：GET /api/bi/analytics/production（别名/兼容路径，handler 已另行声明）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["bi:read"])),
+    security(("BearerAuth" = ["bi:analytics:read"])),
     path = "/api/bi/analytics/production",
     tag = "bi",
     responses((status = 200, description = "OK"))
@@ -290,7 +290,7 @@ fn _doc_api_bi_analytics_production_get() {}
 /// 文档用：GET /api/bi/analytics/quality（别名/兼容路径，handler 已另行声明）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["bi:read"])),
+    security(("BearerAuth" = ["bi:analytics:read"])),
     path = "/api/bi/analytics/quality",
     tag = "bi",
     responses((status = 200, description = "OK"))
@@ -300,7 +300,7 @@ fn _doc_api_bi_analytics_quality_get() {}
 /// 文档用：GET /api/bi/analytics/summary（别名/兼容路径，handler 已另行声明）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["bi:read"])),
+    security(("BearerAuth" = ["bi:analytics:read"])),
     path = "/api/bi/analytics/summary",
     tag = "bi",
     responses((status = 200, description = "OK"))
@@ -310,7 +310,7 @@ fn _doc_api_bi_analytics_summary_get() {}
 /// 文档用：GET /api/bi/analytics/{module_id}（别名/兼容路径，handler 已另行声明）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["bi:read"])),
+    security(("BearerAuth" = ["bi:analytics:read"])),
     path = "/api/bi/analytics/{module_id}",
     tag = "bi",
     responses((status = 200, description = "OK"))
@@ -320,7 +320,7 @@ fn _doc_api_bi_analytics_module_id_get() {}
 /// 文档用：GET /api/bi/permission/rule（别名/兼容路径，handler 已另行声明）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["bi:read"])),
+    security(("BearerAuth" = ["bi:analytics:read"])),
     path = "/api/bi/permission/rule",
     tag = "bi",
     responses((status = 200, description = "OK"))
@@ -330,7 +330,7 @@ fn _doc_api_bi_permission_rule_get() {}
 /// 文档用：GET /api/bi/permission/rule/{id}（别名/兼容路径，handler 已另行声明）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["bi:read"])),
+    security(("BearerAuth" = ["bi:analytics:read"])),
     path = "/api/bi/permission/rule/{id}",
     tag = "bi",
     responses((status = 200, description = "OK"))
@@ -340,7 +340,7 @@ fn _doc_api_bi_permission_rule_id_get() {}
 /// 文档用：POST /api/bi/permission/validate（别名/兼容路径，handler 已另行声明）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["bi:read"])),
+    security(("BearerAuth" = ["bi:analytics:read"])),
     path = "/api/bi/permission/validate",
     tag = "bi",
     responses((status = 200, description = "OK"))
@@ -350,7 +350,7 @@ fn _doc_api_bi_permission_validate_post() {}
 /// 文档用：GET /api/bi/permissions/data（别名/兼容路径，handler 已另行声明）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["bi:read"])),
+    security(("BearerAuth" = ["bi:analytics:read"])),
     path = "/api/bi/permissions/data",
     tag = "bi",
     responses((status = 200, description = "OK"))
@@ -360,7 +360,7 @@ fn _doc_api_bi_permissions_data_get() {}
 /// 文档用：DELETE /api/bi/permissions/data/{id}（handler 为内联闭包或无注解，占位声明入 spec）
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["bi:read"])),
+    security(("BearerAuth" = ["bi:analytics:read"])),
     path = "/api/bi/permissions/data/{id}",
     tag = "bi",
     responses((status = 200, description = "OK"))
@@ -370,7 +370,7 @@ fn _doc_api_bi_permissions_data_id_delete() {}
 /// 文档用：PUT /api/bi/permissions/data/{id}（handler 为内联闭包或无注解，占位声明入 spec）
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["bi:read"])),
+    security(("BearerAuth" = ["bi:analytics:read"])),
     path = "/api/bi/permissions/data/{id}",
     tag = "bi",
     responses((status = 200, description = "OK"))

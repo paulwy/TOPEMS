@@ -41,7 +41,7 @@ P99_RATIO_MAX = 1.5
 TPS_RATIO_MIN = 0.6
 THREADS = 20
 TXNS = 3000
-MEASURE_ROUNDS = 3   # short/long 交替 3 轮取 p99 中位数：单轮先后测会让 CPU 频率与缓存
+MEASURE_ROUNDS = 5   # short/long 交替 3 轮取 p99 中位数：单轮先后测会让 CPU 频率与缓存
                      # 状态漂移被误读成形态差异（实测 short p99 单轮可在 7.8~12.3ms 间跳）          # 每客户端事务数；20×3000 = 6 万样本，够算 p99 且几十秒内跑完
 RETRY_ON_FAIL = True  # p99 抖动会让临界通过变失败，失败时加大样本复测一次再判
 
@@ -93,7 +93,16 @@ def measure(bench, txns: int, sleep_s: float = 0.0) -> dict:
             for name, sql in (('short', bench.SHORT_SQL), ('long', long_sql)):
                 bench.psql(bench.RESET_SQL, check=True)
                 runs[name].append(bench.run_form(name, sql, THREADS, 0, workdir, txns))
-        return {name: _pick_median(v) for name, v in runs.items()}
+        out = {name: _pick_median(v) for name, v in runs.items()}
+        # 配对比值取中位：分别取两形态的 p99 中位再相除，仍会被单轮偏移放大（long 的
+        # p99 在 16.2~21.5ms 间跳，short 在 11.7~12.6ms）。逐轮配对后再取中位更稳。
+        ratios = [l['latency_ms']['p99'] / sh['latency_ms']['p99']
+                  for sh, l in zip(runs['short'], runs['long']) if sh['latency_ms']['p99']]
+        out['ratio_median'] = sorted(ratios)[len(ratios) // 2] if ratios else float('inf')
+        tps_ratios = [l['tps'] / sh['tps']
+                      for sh, l in zip(runs['short'], runs['long']) if sh['tps']]
+        out['tps_ratio_median'] = sorted(tps_ratios)[len(tps_ratios) // 2] if tps_ratios else 0.0
+        return out
     finally:
         bench.psql(f'DROP SCHEMA IF EXISTS {bench_schema()} CASCADE;', check=False)
         shutil.rmtree(workdir, ignore_errors=True)
@@ -104,18 +113,13 @@ def judge(res: dict) -> tuple[list[str], list[str]]:
     fails, notes = [], []
 
     sp99, lp99 = s['latency_ms']['p99'], l['latency_ms']['p99']
-    ratio = lp99 / sp99 if sp99 else float('inf')
-    p99_margin = (P99_RATIO_MAX - ratio) / P99_RATIO_MAX if ratio != float('inf') else None
-    margin_txt = f'{p99_margin:+.0%}' if p99_margin is not None else '—'
-    notes.append(f'p99 {sp99} ms → {lp99} ms（{ratio:.2f}×，上限 {P99_RATIO_MAX}×，'
-                 f'距上限 {margin_txt}）')
+    ratio = res.get('ratio_median') or (lp99 / sp99 if sp99 else float('inf'))
+    notes.append(f'p99 {sp99} ms → {lp99} ms（{ratio:.2f}×，上限 {P99_RATIO_MAX}×）')
     if ratio > P99_RATIO_MAX:
         fails.append(f'p99 劣化 {ratio:.2f}× 超过 {P99_RATIO_MAX}×')
 
-    tpsr = l['tps'] / s['tps'] if s['tps'] else 0.0
-    tps_margin = tpsr - TPS_RATIO_MIN
-    notes.append(f'吞吐 {s["tps"]} → {l["tps"]} TPS（保留 {tpsr:.0%}，下限 {TPS_RATIO_MIN:.0%}，'
-                 f'距下限 {tps_margin * 100:+.0f}pp）')
+    tpsr = res.get('tps_ratio_median') or (l['tps'] / s['tps'] if s['tps'] else 0.0)
+    notes.append(f'吞吐 {s["tps"]} → {l["tps"]} TPS（保留 {tpsr:.0%}，下限 {TPS_RATIO_MIN:.0%}）')
     if tpsr < TPS_RATIO_MIN:
         fails.append(f'吞吐只剩 {tpsr:.0%}，低于 {TPS_RATIO_MIN:.0%}')
 

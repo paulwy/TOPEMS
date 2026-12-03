@@ -72,7 +72,7 @@ pub async fn register_bi_tools(server: &McpServer, _jwt_secret: &str) {
                     SchemaBuilder::string().description("搜索关键词（匹配仪表盘编号、名称）"),
                 )
                 .required(&["page"])
-                .build(),            "bi:read",
+                .build(),            "bi:dashboard:read",
 
             |params| {
                 let page = params.get("page").and_then(|v| v.as_u64()).unwrap_or(1);
@@ -114,7 +114,7 @@ pub async fn register_bi_tools(server: &McpServer, _jwt_secret: &str) {
                     SchemaBuilder::string().description("仪表盘ID"),
                 )
                 .required(&["dashboard_id"])
-                .build(),            "bi:read",
+                .build(),            "bi:dashboard:read",
 
             |params| {
                 let dashboard_id = params.get("dashboard_id").and_then(|v| v.as_str()).unwrap_or("");
@@ -177,7 +177,7 @@ pub async fn register_bi_tools(server: &McpServer, _jwt_secret: &str) {
                     SchemaBuilder::string().description("负责人筛选"),
                 )
                 .required(&["page"])
-                .build(),            "bi:read",
+                .build(),            "bi:report:read",
 
             |params| {
                 let page = params.get("page").and_then(|v| v.as_u64()).unwrap_or(1);
@@ -242,7 +242,7 @@ pub async fn register_bi_tools(server: &McpServer, _jwt_secret: &str) {
                     SchemaBuilder::boolean().description("是否包含同比环比数据").default(json!(true)),
                 )
                 .required(&["metric_id", "start_date", "end_date"])
-                .build(),            "bi:read",
+                .build(),            "bi:analytics:read",
 
             |params| {
                 let metric_id = params.get("metric_id").and_then(|v| v.as_str()).unwrap_or("");

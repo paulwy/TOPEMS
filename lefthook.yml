@@ -957,7 +957,10 @@ pre-push:
     status-candidates:
       tags: database documentation
       glob: '{docs/database/status-evidence-2026-11-30.json,docs/database/status-check-candidates-2026-11-30.*,migrations_deferred/**}'
-      run: python3 scripts/gen-status-check-candidates.py --check
+      run: |
+        DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"
+        if [ -z "$DSN" ] && [ -f .env ]; then DSN="$(sed -nE 's/^DATABASE_URL=(.*)/\1/p' .env | head -1)"; fi
+        if [ -n "$DSN" ]; then TOPEMS_AUDIT_DSN="$DSN" python3 scripts/gen-status-check-candidates.py --check; else python3 scripts/gen-status-check-candidates.py --check; fi
 
     # [Gate STATUS-FLOW] 状态流转设计初稿必须与代码里的实际流转一致。
     # code_ready 那 63 列的值集和迁移边是从 SQL 字面量里抽的，代码改了流转（新增状态、

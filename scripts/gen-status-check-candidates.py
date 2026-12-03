@@ -23,7 +23,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -141,9 +143,10 @@ def load_enum_columns() -> list[dict]:
     把它判成「值集只来自 tests」。但库里 `bi.report_status` 本来就是六值枚举——
     值在数据库里写着，反而没人看。这一档直接取枚举标签当值集。
     """
-    import subprocess
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', ENUM_SQL],
-                       capture_output=True, text=True)
+    dsn = os.environ.get('TOPEMS_AUDIT_DSN') or os.environ.get('DATABASE_URL') or 'dbname=topems_prod'
+    r = subprocess.run(['psql', dsn, '-tAc', ENUM_SQL], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit(f'[candidates] FAIL 读库内枚举失败（{dsn}）：{r.stderr.strip()[:300]}')
     out = []
     for line in r.stdout.splitlines():
         if not line.strip():
