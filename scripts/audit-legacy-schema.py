@@ -28,8 +28,11 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
+
+DSN = os.environ.get('TOPEMS_AUDIT_DSN') or 'dbname=topems_prod'
 
 # plugin_finance：表与 finance.accounting_subjects 同构、0 行，但
 # lib/shared-boundary/tests/basic.rs 拿它做跨 schema 边界测试，删它要先改测试。
@@ -45,12 +48,14 @@ select n.nspname||'.'||c.relname||'|'
             false, true, '')))[1]::text
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where c.relkind = 'r'
+  and n.nspname not like 'pg\\_%'
+  and n.nspname <> 'information_schema'
 order by 1
 """
 
 
 def psql(sql: str) -> list[str]:
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', sql],
+    r = subprocess.run(['psql', '-d', DSN, '-tAc', sql],
                        capture_output=True, text=True)
     if r.returncode != 0:
         raise SystemExit(f'psql 失败：{r.stderr.strip()}')
@@ -71,7 +76,7 @@ def probe() -> int:
     """
     psql(PROBE_SETUP)
     try:
-        r = subprocess.run([sys.executable, __file__, '--check'],
+        r = subprocess.run([sys.executable, __file__, '--check', '--dsn', DSN],
                            capture_output=True, text=True)
         hit = '_deprecated_probe' in (r.stdout + r.stderr)
         ok = r.returncode == 1 and hit
@@ -85,9 +90,13 @@ def probe() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true')
+    ap.add_argument('--dsn', help='目标库 DSN（默认 TOPEMS_AUDIT_DSN 或 dbname=topems_prod）')
     ap.add_argument('--probe', action='store_true',
                     help='反证：临时造违规对象，断言 --check 判红后清理')
     args = ap.parse_args()
+    global DSN
+    if args.dsn:
+        DSN = args.dsn
 
     if args.probe:
         return probe()

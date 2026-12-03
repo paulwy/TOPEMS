@@ -1044,7 +1044,10 @@ pre-push:
     status-legacy-schema:
       tags: database
       glob: '{database/migrations/**deprecated**,database/migrations/**archive**,scripts/audit-legacy-schema.py}'
-      run: python3 scripts/audit-legacy-schema.py --check
+      run: |
+        DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"
+        if [ -z "$DSN" ] && [ -f .env ]; then DSN="$(sed -nE 's/^DATABASE_URL=(.*)/\1/p' .env | head -1)"; fi
+        if [ -n "$DSN" ]; then python3 scripts/audit-legacy-schema.py --check --dsn "$DSN"; else python3 scripts/audit-legacy-schema.py --check; fi
 
     # [Gate STATUS-DEFAULT] 状态列默认值必须落在自己的 CHECK 约束内：空表 VALIDATE
     # 看不出「默认值违约」——表里没数据，约束自然通过，等业务第一次不传 status 才 500。
@@ -1088,7 +1091,9 @@ pre-push:
           printf '\033[33m[Gate SHADOW] SKIP\033[0m 未配置 DSN，跳过影子副本校验\n'
           exit 0
         fi
-        node scripts/check-shadow-copies.mjs --gate
+        DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"
+        if [ -z "$DSN" ] && [ -f .env ]; then DSN="$(sed -nE 's/^DATABASE_URL=(.*)/\1/p' .env | head -1)"; fi
+        TOPEMS_AUDIT_DSN="${DSN:-dbname=topems_prod}" node scripts/check-shadow-copies.mjs --gate
 
     # [Gate RLS-COVERAGE] 有 tenant_id 却无 RLS 策略（遗留清单 §8）：topems_app 不是表 owner、
     # 不是 superuser、不走 BYPASSRLS，这类表对它就是跨租户全放行。2026-11-30 已补 13 张、基线清空；
@@ -1101,7 +1106,9 @@ pre-push:
           printf '\033[33m[Gate RLS-COVERAGE] SKIP\033[0m 未配置 DSN，跳过 RLS 覆盖校验\n'
           exit 0
         fi
-        python3 scripts/audit-rls-coverage.py --dsn "${TOPEMS_AUDIT_DSN:-dbname=topems_prod}" --gate
+        DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"
+        if [ -z "$DSN" ] && [ -f .env ]; then DSN="$(sed -nE 's/^DATABASE_URL=(.*)/\1/p' .env | head -1)"; fi
+        python3 scripts/audit-rls-coverage.py --dsn "${DSN:-dbname=topems_prod}" --gate
 
     # [Gate DOCKER-CTX] Docker 构建上下文 vs Cargo patch 路径（<0.1s）
     # 事故：Cargo.toml [patch.crates-io] rsa = { path = "vendor/rsa" }（Marvin 私有补丁）
