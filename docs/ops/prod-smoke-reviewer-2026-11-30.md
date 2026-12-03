@@ -3384,3 +3384,58 @@ diff 恰好 3 条，无其他影响。结果：
 
 `missed_by_ast` 5 → 2，假缺口清单同步 113 → 110（旧 `/api/migrations/*` 三条失效）。
 剩余 2 条：erp 别名（`matching-find-duplicates`）与 `POST /api/subscriptions` 尾斜杠。
+
+## §51 AST 漏抽归零：尾斜杠修正 + erp 别名纠偏（2026-12-04）
+
+最后 2 条 `missed_by_ast` 一起收掉。
+
+**① `POST /api/subscriptions`：AST 尾斜杠误拼，不是幽灵路径**
+
+`svc/server/src/modules/subscription_module.rs:265` 定义 `api_prefix = "/api/subscriptions"`，
+`:285` 注册 `route("/", post(upsert_subscription))`，`:298` 执行 `nest(config.api_prefix, protected)`。
+旧 `join()` 对 `"/"` 返回 `format!("{b}/")`，拼出 `/api/subscriptions/`。
+
+线上四象限（b55，带 UUID 租户头）：
+
+```text
+GET  /api/subscriptions       405     GET  /api/subscriptions/      404
+POST /api/subscriptions       500     POST /api/subscriptions/      404
+GET  /api/integration/external-erp/connections/<uuid>/company-mappings   200
+GET  /api/ai                  404     GET  /api/ai/                 404
+```
+
+`POST` 返回 500 说明路由已被匹配、在 handler 内报错；带斜杠形态 404 才是真的不存在。
+
+修正 `join()`：`s == "/" && !base.is_empty()` 时返回 `base`，不补斜杠。效果 27 条路径变化，
+spec 命中率 94.77% → 94.79%，零减少。
+
+**② `GET /api/erp/master-data-refs/matching-find-duplicates`：注解写着旧别名**
+
+handler `matching_find_duplicates` 真实挂载点只有 `svc/erp/src/modules/master_data_refs.rs:464`
+的 `/master-data/matching/duplicates`，但 `master_data_matching.rs:564` 的注解 path 还是旧别名，
+另有一条 `_doc_master_data_matching_duplicates_get` 影子函数在重复声明同一路径。
+
+处理：注解 path 改为 `/erp/master-data/matching/duplicates`，删除影子函数与注册行。
+线上旧别名 GET 404、真实路径 GET 200，已进剪枝豁免。
+
+**③ 顺带修出的 4 条真缺口**
+
+尾斜杠修正后，external-erp 的 `connections/{id}/company-mappings` 与 `connections/{id}/mappings/{entity}`
+（各 GET/POST）从 `X/` 变为可命中的裸路径，线上实测均 200 而 spec 无文档 —— 属真缺口，
+补 4 个影子函数进 `svc/integration/src/openapi.rs`。`connections/{id}` 根路由实测 404，
+按假阳性登记（axum 对 `nest` 内 `"/"` 的处理在 `connection_detail` 这一层确实没生效，
+与 company-mappings 那层的表现不一致，暂按线上行为为准）。
+
+**门禁结果**
+
+```text
+spec       4248 paths / 5767 operations（+2 路径 / +5 操作，净删 1 条幽灵别名）
+floor      4248 / 5767                       OK
+coverage   missing 262 = 假缺口 102 + 设计豁免 160 + 待办 0
+           extra     0 = AST 漏抽 0 + 待办 0  PASS
+superset   丢失 1 条（erp 别名）已进 prune 豁免，OK
+legacy     0，OK
+placeholder 651，一致
+```
+
+`missed_by_ast` 2 → **0**，`route-graph-known-gaps.json` 的 `gaps` 104 条（24 条带斜杠条目重建为 18 条裸路径）。

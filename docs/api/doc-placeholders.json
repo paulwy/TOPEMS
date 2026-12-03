@@ -1,18 +1,18 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-03",
-  "count": 648,
+  "count": 651,
   "by_crate": {
     "ai": 6,
     "analytics": 13,
     "communication": 12,
     "crm": 7,
     "ehs": 26,
-    "erp": 24,
+    "erp": 23,
     "finance": 22,
     "gis": 29,
     "hrm": 11,
-    "integration": 25,
+    "integration": 29,
     "lims": 6,
     "master-data": 85,
     "mes": 19,
@@ -534,13 +534,6 @@
       "symbol": "_doc_internal_searchable_snapshot_get",
       "method": "GET",
       "path": "/api/erp/internal/searchable-snapshot",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_master_data_matching_duplicates_get",
-      "method": "GET",
-      "path": "/api/erp/master-data/matching/duplicates",
       "domain": "erp",
       "file": "svc/erp/src/modules/openapi.rs"
     },
@@ -1108,6 +1101,34 @@
       "symbol": "_doc_integration_external_erp_connections_id_sync_statistics_get",
       "method": "GET",
       "path": "/api/integration/external-erp/connections/{id}/sync-statistics",
+      "domain": "integration",
+      "file": "svc/integration/src/openapi.rs"
+    },
+    {
+      "symbol": "_doc_integration_external_erp_connections_id_company_mappings_get",
+      "method": "GET",
+      "path": "/api/integration/external-erp/connections/{id}/company-mappings",
+      "domain": "integration",
+      "file": "svc/integration/src/openapi.rs"
+    },
+    {
+      "symbol": "_doc_integration_external_erp_connections_id_company_mappings_post",
+      "method": "POST",
+      "path": "/api/integration/external-erp/connections/{id}/company-mappings",
+      "domain": "integration",
+      "file": "svc/integration/src/openapi.rs"
+    },
+    {
+      "symbol": "_doc_integration_external_erp_connections_id_mappings_entity_get",
+      "method": "GET",
+      "path": "/api/integration/external-erp/connections/{id}/mappings/{entity}",
+      "domain": "integration",
+      "file": "svc/integration/src/openapi.rs"
+    },
+    {
+      "symbol": "_doc_integration_external_erp_connections_id_mappings_entity_post",
+      "method": "POST",
+      "path": "/api/integration/external-erp/connections/{id}/mappings/{entity}",
       "domain": "integration",
       "file": "svc/integration/src/openapi.rs"
     },

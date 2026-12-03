@@ -1,6 +1,6 @@
-# route-graph 线上 404 清单（2026-12-03，b54）
+# route-graph 线上 404 清单（2026-12-04，b55）
 
-AST 解析器输出 5888 条唯一 `method + path`，对线上逐个 OPTIONS 探测，130 条返回 404。
+AST 解析器输出 6315 条唯一 `method + path`，对线上逐个探测，104 条返回 404。
 
 这些是静态解析仍与线上不一致的部分，集中在「同一 router 被多处引用」「子链未挂载」「绝对前缀判定」三类。
 
@@ -8,155 +8,130 @@ AST 解析器输出 5888 条唯一 `method + path`，对线上逐个 OPTIONS 探
 
 | # | 路由 |
 | --- | --- |
-| 1 | `DELETE /api/communication/locations/geofences/{id}` |
-| 2 | `DELETE /api/communication/notification/channels/{id}` |
-| 3 | `DELETE /api/core/settlement-center/links/{id}` |
-| 4 | `DELETE /api/integration/external-erp/connections/{id}/` |
-| 5 | `GET /api/` |
-| 6 | `GET /api/ai/` |
-| 7 | `GET /api/ai/health/detailed` |
-| 8 | `GET /api/ai/mcp/sse` |
-| 9 | `GET /api/ai/metrics` |
-| 10 | `GET /api/bi/` |
-| 11 | `GET /api/bi/ws/bi/dashboard/{dashboard_id}` |
-| 12 | `GET /api/communication/im/locations/geofences/{id}` |
-| 13 | `GET /api/communication/im/locations/rooms/{chat_id}/messages` |
-| 14 | `GET /api/communication/locations/geofences` |
-| 15 | `GET /api/communication/locations/geofences/{id}` |
-| 16 | `GET /api/communication/locations/rooms/{chat_id}/messages` |
+| 1 | `GET /api/ai` |
+| 2 | `GET /api/ai/health/detailed` |
+| 3 | `POST /api/ai/mcp` |
+| 4 | `GET /api/ai/mcp/sse` |
+| 5 | `GET /api/ai/metrics` |
+| 6 | `GET /api/bi` |
+| 7 | `GET /api/bi/ws/bi/dashboard/{id}` |
+| 8 | `GET /api/communication/im/locations/geofences/{id}` |
+| 9 | `GET /api/communication/im/locations/rooms/{id}/messages` |
+| 10 | `GET /api/communication/locations/geofences` |
+| 11 | `POST /api/communication/locations/geofences` |
+| 12 | `DELETE /api/communication/locations/geofences/{id}` |
+| 13 | `GET /api/communication/locations/geofences/{id}` |
+| 14 | `PUT /api/communication/locations/geofences/{id}` |
+| 15 | `POST /api/communication/locations/message` |
+| 16 | `GET /api/communication/locations/rooms/{id}/messages` |
 | 17 | `GET /api/communication/notification/channels` |
-| 18 | `GET /api/communication/notification/channels/{id}` |
-| 19 | `GET /api/communication/notification/channels/{id}/metrics` |
-| 20 | `GET /api/communication/notify/list` |
-| 21 | `GET /api/core/` |
-| 22 | `GET /api/core/ai-form/forms` |
-| 23 | `GET /api/core/ai-form/forms/{form_type}` |
-| 24 | `GET /api/core/metrics` |
-| 25 | `GET /api/core/settlement-center/dashboard` |
-| 26 | `GET /api/core/settlement-center/differences` |
-| 27 | `GET /api/core/settlement-center/links` |
-| 28 | `GET /api/core/settlement-center/reconciliations` |
-| 29 | `GET /api/core/settlement-center/reconciliations/{id}` |
-| 30 | `GET /api/core/settlement-center/settlements` |
-| 31 | `GET /api/core/settlement-center/settlements/{id}` |
-| 32 | `GET /api/core/settlement-center/statistics` |
-| 33 | `GET /api/core/ws/core/im` |
-| 34 | `GET /api/core/ws/core/notifications` |
-| 35 | `GET /api/core/ws/healthz` |
-| 36 | `GET /api/core/ws/{module}/{feature}` |
-| 37 | `GET /api/ehs/` |
-| 38 | `GET /api/ehs/metrics` |
-| 39 | `GET /api/finance/` |
-| 40 | `GET /api/gis/api-docs/openapi.json` |
-| 41 | `GET /api/gis/health/detailed` |
-| 42 | `GET /api/gis/metrics` |
-| 43 | `GET /api/health` |
-| 44 | `GET /api/health/detailed` |
-| 45 | `GET /api/integration/` |
-| 46 | `GET /api/integration/api-docs/openapi.json` |
-| 47 | `GET /api/integration/external-erp/` |
-| 48 | `GET /api/integration/external-erp/connections/{id}/` |
-| 49 | `GET /api/integration/external-erp/connections/{id}/company-mappings/` |
-| 50 | `GET /api/integration/external-erp/connections/{id}/mappings/{entity}/` |
-| 51 | `GET /api/integration/external-erp/health` |
-| 52 | `GET /api/integration/metrics` |
-| 53 | `GET /api/internal/im/rooms/{id}/access` |
-| 54 | `GET /api/lims/` |
-| 55 | `GET /api/lims/calibration-schedules` |
-| 56 | `GET /api/lims/calibrations/overdue` |
-| 57 | `GET /api/lims/metrics` |
-| 58 | `GET /api/master-data/` |
-| 59 | `GET /api/master-data/health/detailed` |
-| 60 | `GET /api/master-data/metrics` |
-| 61 | `GET /api/mes/` |
-| 62 | `GET /api/mes/ws/mes/dashboard` |
-| 63 | `GET /api/metrics` |
-| 64 | `GET /api/migrations/services` |
-| 65 | `GET /api/monitor/` |
-| 66 | `GET /api/monitor/health/detailed` |
-| 67 | `GET /api/pdm/` |
-| 68 | `GET /api/pdm/metrics` |
-| 69 | `GET /api/plugin-health/{code}/api/plugins/health` |
-| 70 | `GET /api/plugin-health/{code}/api/plugins/info` |
-| 71 | `GET /api/portal/` |
-| 72 | `GET /api/portal/api-docs/openapi.json` |
-| 73 | `GET /api/portal/metrics` |
-| 74 | `GET /api/qms/` |
-| 75 | `GET /api/qms/metrics` |
-| 76 | `GET /api/rd/health/detailed` |
-| 77 | `GET /api/rd/metrics` |
-| 78 | `GET /api/rd/metrics/json` |
-| 79 | `GET /api/sse/connect` |
-| 80 | `GET /api/ticket/` |
-| 81 | `GET /api/ticket/api-docs/openapi.json` |
-| 82 | `GET /api/ws/core/notifications` |
-| 83 | `GET /api/ws/healthz` |
-| 84 | `GET /api/ws/mes/dashboard` |
-| 85 | `GET /api/ws/{module}/{feature}` |
-| 86 | `GET /audit-logs` |
-| 87 | `GET /audit-logs/{id}` |
-| 88 | `GET /fail` |
-| 89 | `GET /ping` |
-| 90 | `GET /protected` |
-| 91 | `GET /test` |
-| 92 | `POST /api/ai/mcp` |
-| 93 | `POST /api/communication/locations/geofences` |
-| 94 | `POST /api/communication/locations/message` |
-| 95 | `POST /api/communication/notification/channels` |
-| 96 | `POST /api/communication/notification/channels/{id}/test` |
-| 97 | `POST /api/communication/notify/broadcast` |
-| 98 | `POST /api/communication/notify/read-all` |
-| 99 | `POST /api/communication/notify/send` |
-| 100 | `POST /api/communication/notify/{id}/read` |
-| 101 | `POST /api/communication/pois/search` |
-| 102 | `POST /api/core/ai-form/assist` |
-| 103 | `POST /api/core/ai-form/enhance` |
-| 104 | `POST /api/core/ai-form/forms/{form_type}/enhance` |
-| 105 | `POST /api/core/ai-form/forms/{form_type}/suggest` |
-| 106 | `POST /api/core/ai-form/suggest` |
-| 107 | `POST /api/core/ai-form/translate` |
-| 108 | `POST /api/core/ai-form/validate` |
-| 109 | `POST /api/core/settlement-center/auto-reconcile` |
-| 110 | `POST /api/core/settlement-center/differences` |
-| 111 | `POST /api/core/settlement-center/differences/{id}/approve` |
-| 112 | `POST /api/core/settlement-center/differences/{id}/reject` |
-| 113 | `POST /api/core/settlement-center/links` |
-| 114 | `POST /api/core/settlement-center/reconciliations` |
-| 115 | `POST /api/core/settlement-center/reconciliations/{id}/approve` |
-| 116 | `POST /api/core/settlement-center/reconciliations/{id}/reconcile` |
-| 117 | `POST /api/core/settlement-center/settlements` |
-| 118 | `POST /api/core/settlement-center/settlements/{id}/approve` |
-| 119 | `POST /api/dev/runtime/{code}/register` |
-| 120 | `POST /api/integration/external-erp/connections/{id}/company-mappings/` |
-| 121 | `POST /api/integration/external-erp/connections/{id}/mappings/{entity}/` |
-| 122 | `POST /api/lims/calibration-records` |
-| 123 | `POST /api/migrations/services/{name}/apply` |
-| 124 | `POST /api/migrations/services/{name}/rollback` |
-| 125 | `POST /api/search/mcp` |
-| 126 | `POST /api/sse/session/{session_id}` |
-| 127 | `POST /api/subscriptions/` |
-| 128 | `PUT /api/communication/locations/geofences/{id}` |
-| 129 | `PUT /api/communication/notification/channels/{id}` |
-| 130 | `PUT /api/integration/external-erp/connections/{id}/` |
+| 18 | `POST /api/communication/notification/channels` |
+| 19 | `DELETE /api/communication/notification/channels/{id}` |
+| 20 | `GET /api/communication/notification/channels/{id}` |
+| 21 | `PUT /api/communication/notification/channels/{id}` |
+| 22 | `GET /api/communication/notification/channels/{id}/metrics` |
+| 23 | `POST /api/communication/notification/channels/{id}/test` |
+| 24 | `POST /api/communication/notify/broadcast` |
+| 25 | `GET /api/communication/notify/list` |
+| 26 | `POST /api/communication/notify/read-all` |
+| 27 | `POST /api/communication/notify/send` |
+| 28 | `POST /api/communication/notify/{id}/read` |
+| 29 | `POST /api/communication/pois/search` |
+| 30 | `GET /api/core` |
+| 31 | `POST /api/core/ai-form/assist` |
+| 32 | `POST /api/core/ai-form/enhance` |
+| 33 | `GET /api/core/ai-form/forms` |
+| 34 | `GET /api/core/ai-form/forms/{id}` |
+| 35 | `POST /api/core/ai-form/forms/{id}/enhance` |
+| 36 | `POST /api/core/ai-form/forms/{id}/suggest` |
+| 37 | `POST /api/core/ai-form/suggest` |
+| 38 | `POST /api/core/ai-form/translate` |
+| 39 | `POST /api/core/ai-form/validate` |
+| 40 | `DELETE /api/core/doc/documents/{id}/checkout` |
+| 41 | `POST /api/core/doc/documents/{id}/checkout` |
+| 42 | `GET /api/core/metrics` |
+| 43 | `GET /api/core/ws/core/im` |
+| 44 | `GET /api/core/ws/core/notifications` |
+| 45 | `GET /api/core/ws/healthz` |
+| 46 | `GET /api/core/ws/{id}/{id}` |
+| 47 | `POST /api/dev/runtime/{id}/register` |
+| 48 | `GET /api/ehs` |
+| 49 | `GET /api/ehs/metrics` |
+| 50 | `GET /api/finance` |
+| 51 | `GET /api/gis/api-docs/openapi.json` |
+| 52 | `GET /api/gis/health/detailed` |
+| 53 | `GET /api/gis/metrics` |
+| 54 | `GET /api/health` |
+| 55 | `GET /api/health/detailed` |
+| 56 | `GET /api/integration` |
+| 57 | `GET /api/integration/api-docs/openapi.json` |
+| 58 | `GET /api/integration/external-erp` |
+| 59 | `DELETE /api/integration/external-erp/connections/{id}` |
+| 60 | `GET /api/integration/external-erp/connections/{id}` |
+| 61 | `PUT /api/integration/external-erp/connections/{id}` |
+| 62 | `GET /api/integration/external-erp/health` |
+| 63 | `GET /api/integration/metrics` |
+| 64 | `GET /api/internal/im/rooms/{id}/access` |
+| 65 | `GET /api/lims` |
+| 66 | `POST /api/lims/calibration-records` |
+| 67 | `GET /api/lims/calibration-schedules` |
+| 68 | `GET /api/lims/calibrations/overdue` |
+| 69 | `GET /api/lims/metrics` |
+| 70 | `GET /api/master-data` |
+| 71 | `GET /api/master-data/health/detailed` |
+| 72 | `GET /api/master-data/metrics` |
+| 73 | `GET /api/mes` |
+| 74 | `GET /api/mes/ws/mes/dashboard` |
+| 75 | `GET /api/metrics` |
+| 76 | `GET /api/monitor` |
+| 77 | `GET /api/monitor/health/detailed` |
+| 78 | `GET /api/pdm` |
+| 79 | `GET /api/pdm/metrics` |
+| 80 | `GET /api/plugin-health/{id}/api/plugins/health` |
+| 81 | `GET /api/plugin-health/{id}/api/plugins/info` |
+| 82 | `GET /api/portal` |
+| 83 | `GET /api/portal/api-docs/openapi.json` |
+| 84 | `GET /api/portal/metrics` |
+| 85 | `GET /api/qms` |
+| 86 | `GET /api/qms/metrics` |
+| 87 | `GET /api/rd/health/detailed` |
+| 88 | `GET /api/rd/metrics` |
+| 89 | `GET /api/rd/metrics/json` |
+| 90 | `POST /api/search/mcp` |
+| 91 | `GET /api/sse/connect` |
+| 92 | `POST /api/sse/session/{id}` |
+| 93 | `GET /api/ticket` |
+| 94 | `GET /api/ticket/api-docs/openapi.json` |
+| 95 | `GET /api/ws/core/notifications` |
+| 96 | `GET /api/ws/healthz` |
+| 97 | `GET /api/ws/mes/dashboard` |
+| 98 | `GET /api/ws/{id}/{id}` |
+| 99 | `GET /audit-logs` |
+| 100 | `GET /audit-logs/{id}` |
+| 101 | `GET /fail` |
+| 102 | `GET /ping` |
+| 103 | `GET /protected` |
+| 104 | `GET /test` |
 
-## 附：反向清单 —— AST 漏抽 2 条（2026-12-03，b55）
+## AST 漏抽（missed_by_ast）
 
-上表是「AST 抽到、线上 404」。还有一类相反：**spec 声明正确、线上真实存在，但 AST 抽不到或路径变形**，
-在覆盖门禁里表现为 `extra_in_openapi`。逐条 GET 实测后全部存在（对照：不存在的路径返回 404）：
+**已归零（2026-12-04）。** 此前最后 2 条的处理：
 
-| 归因 | 条数 | 表现 |
+| 条目 | 结论 |
+| --- | --- |
+| `GET /api/erp/master-data-refs/matching-find-duplicates` | **注解写错**：handler 注解仍用旧路径，真实挂载是 `/api/erp/master-data/matching/duplicates`（线上 200，旧路径 404）。已把注解 path 改为真实路径、删除重复影子函数，spec 少 1 条并进剪枝豁免。 |
+| `POST /api/subscriptions` | **AST 尾斜杠误拼**：`nest("/api/subscriptions")` + 子路由 `route("/")` 被拼成 `/api/subscriptions/`（线上 404），真实形态是裸路径（线上 POST 500 即路由存在）。已修正 `join()` 对 `"/"` 的处理。 |
+
+修正尾斜杠后，原本以 `X/` 形式登记的 24 条假缺口重建为 18 条裸路径条目；
+另有 4 条 external-erp 子路由（`company-mappings`、`mappings/{entity}` 的 GET/POST）线上实测 200，
+属真缺口，已补 4 个影子函数进 spec（paths 4246→4248，operations 5762→5767）。
+
+## 历史收口记录
+
+| 类目 | 条数 | 说明 |
 | --- | --- | --- |
-| ~~丢 `/finance` 段~~ | ~~19~~ | **已修复**：`ABS_JOIN_CRATES = ["finance"]`，AST 现输出 `/api/finance/api/core/settlement-center/*` |
-| ~~丢 `push-config` 段~~ | ~~4~~ | **已修复**：常量数组展开（默认开启），现输出 `/api/communication/notification/push-config/channels` |
-| ~~丢 `/core` 段~~ | ~~3~~ | **已修复**：`needs_prefix_join` 对 unified-core `/api/migrations/*` 拼前缀；线上 `/api/migrations/services` 实测 404 |
-| ~~内联闭包漏抽~~ | ~~2~~ | **假路径**：被 `/analysis/{id}` 兜底捕获（UUID 解析报错），已从 spec 与源码占位删除 |
-| 别名未抽 | 1 | `/api/erp/master-data-refs/matching-find-duplicates`，AST 只抽到同名 handler 的另一路径（两条线上均 400） |
-| ~~参数变体未抽~~ | ~~1~~ | **已修复**：`POST /contacts/{id}` 随常量展开补回 |
-| 尾斜杠差异 | 1 | AST 输出 `/api/subscriptions/`，线上该形式 404、无斜杠形式 405 |
-
-机器可读版在同目录 `route-graph-known-gaps.json` 的 `missed_by_ast` 字段。**这 2 条不能删 spec** ——
-删掉才是真正的文档缺失；只能修 AST 或长期登记，门禁单列统计并在条目消失时提示收紧。
-
-2026-12-03 收口：finance 19 条已随「按 crate 校准前缀」修复（整体 spec 命中率 96.72%→97.03%），
-`missed_by_ast` 31 → 12，假缺口清单同步由 130 → 111（`/api/core/settlement-center/*` 19 条失效移除）。
-剩余 12 条里，push-config 4 条可由 `RG_EXPAND_CONSTS=1` 常量展开能力补回一部分（实测命中 2 条）。
+| ~~finance 前缀~~ | ~~19~~ | **已修复**：`ABS_JOIN_CRATES` 只对 finance 拼内部 `/api` 前缀（命中率 96.72%→97.03%） |
+| ~~migration 前缀~~ | ~~3~~ | **已修复**：`needs_prefix_join` 对 unified-core `/api/migrations/*` 拼前缀；线上 `/api/migrations/services` 实测 404 |
+| ~~内联闭包漏抽~~ | ~~2~~ | **假路径**：被 `/analysis/{id}` 兜底捕获，已从 spec 与源码占位删除 |
+| ~~别名未抽~~ | ~~1~~ | **已修复**：erp 注解 path 改为真实路径 |
+| ~~尾斜杠差异~~ | ~~1~~ | **已修复**：`join()` 对 `route("/")` 不再补尾斜杠 |

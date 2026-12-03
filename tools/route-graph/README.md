@@ -105,25 +105,43 @@ CARGO_TARGET_DIR=/Users/air/TOPEMS/target cargo build --release --manifest-path 
 `ai_real_module.rs` 里是 merge 到根（注释明确"不可再 nest"），线上就是
 `/api/core/ai-form/*`。纯路径规则无法区分，只能按 crate 校准。
 
-## 剩余漏抽的根因（2 条，已登记进 `docs/api/route-graph-known-gaps.json`）
+## 尾斜杠规则：`nest(prefix)` + `route("/")` 落到裸前缀
 
-| 类别 | 条数 | 根因 |
+axum 里 `Router::new().nest("/api/subscriptions", r)`，若 `r` 内注册 `route("/", post(h))`，
+线上实际匹配的是 `/api/subscriptions`（裸路径），`/api/subscriptions/` 反而不存在。
+旧实现 `join()` 对 `"/"` 返回 `format!("{b}/")`，把这类子路由全部拼成带尾斜杠的形态。
+
+线上对照（b55，带 UUID 租户头）：
+
+```text
+GET  /api                     200     GET  /api/                    404
+POST /api/subscriptions       500（路由存在，处理报错）   /api/subscriptions/   404
+```
+
+修正为 `join(base, "/") == base`（base 非空时）。影响 27 条路径，命中率 94.77% → 94.79%，
+其中 18 条属线上 404 的假路由（crate 首页、external-erp 的 `connections/{id}` 根），
+4 条是真缺口（external-erp 的 `company-mappings`、`mappings/{entity}` 的 GET/POST，线上 200），
+已补影子函数进 spec。
+
+## AST 漏抽（missed_by_ast）已归零
+
+| 类别 | 条数 | 结论 |
 | --- | --- | --- |
 | ~~`ast-dropped-finance-segment`~~ | ~~19~~ | 已修复（`ABS_JOIN_CRATES = ["finance"]`） |
 | ~~`ast-dropped-push-config-segment`~~ | ~~4~~ | 已修复（常量数组展开，默认开启） |
-| ~~`ast-dropped-core-segment`~~ | ~~3~~ | **已修复**：`needs_prefix_join` 对 unified-core 的 `/api/migrations/*` 拼前缀 |
+| ~~`ast-dropped-core-segment`~~ | ~~3~~ | 已修复（`needs_prefix_join` 对 unified-core 的 `/api/migrations/*` 拼前缀） |
 | ~~`inline-closure-not-extracted`~~ | ~~2~~ | 非闭包问题：`/analysis/{nodes,bottleneck}` 被 `/analysis/{id}` 兜底捕获，属假 spec 路径，已删 |
-| `alias-not-extracted` | 1 | 同一 handler 的两条挂载别名 |
+| ~~`alias-not-extracted`~~ | ~~1~~ | 已修复：erp 注解 path 从旧别名改为真实路径 `/erp/master-data/matching/duplicates`，删重复影子函数 |
 | ~~`param-variant-not-extracted`~~ | ~~1~~ | 已修复（`POST /contacts/{id}` 随常量展开补回） |
-| `trailing-slash-mismatch` | 1 | 裸路径与影子函数（`openapi_gen.rs`）不一致 |
+| ~~`trailing-slash-mismatch`~~ | ~~1~~ | 已修复：`join()` 对 `route("/")` 不再补尾斜杠 |
 
-
-## 实测精度（2026-12-03，b54 线上，5888 条唯一 method+path）
+## 实测精度（2026-12-04，b55 线上，6315 条唯一 method+path）
 
 | 抽取器 | 条数 | 线上 404（假） | 漏掉的真实路由 |
 | --- | --- | --- | --- |
 | 正则 `extract-live-routes.py` | 6137 | 209（3.4%） | 189 |
-| AST `route-graph` | 6182 | 16（0.26%） | — |
+| AST `route-graph` | 6315 | 104（1.6%） | 0 |
 
-剩余 16 条假路由集中在 `notification/channels`（子路由未挂载）、`*/api-docs/openapi.json`
-（实际只有全局 `/api-docs`）、`integration/external-erp` 根路径。
+104 条假路由登记在 `docs/api/route-graph-known-gaps.json`（按 method+path 逐条实测 404），
+集中在 crate 首页路由（`/api/ai` 等 15 条）、notification/channels 子链未挂载、
+external-erp 的 `connections/{id}` 根路由。

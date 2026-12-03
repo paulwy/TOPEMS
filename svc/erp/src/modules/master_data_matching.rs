@@ -561,7 +561,7 @@ pub async fn matching_find_matches(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data-refs/matching-find-duplicates",
+    path = "/erp/master-data/matching/duplicates",
     tag = "MasterDataRefs",
     operation_id = "matching_find_duplicates",
     responses(

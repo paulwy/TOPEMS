@@ -86,6 +86,10 @@ use utoipa::OpenApi;
         _doc_integration_external_erp_connections_get,
         _doc_integration_external_erp_connections_id_preview_entity_get,
         _doc_integration_external_erp_connections_id_sync_statistics_get,
+        _doc_integration_external_erp_connections_id_company_mappings_get,
+        _doc_integration_external_erp_connections_id_company_mappings_post,
+        _doc_integration_external_erp_connections_id_mappings_entity_get,
+        _doc_integration_external_erp_connections_id_mappings_entity_post,
         _doc_integration_external_erp_export_mappings_get,
         _doc_integration_external_erp_export_sync_logs_get,
         _doc_integration_external_erp_sync_logs_get,
@@ -174,6 +178,46 @@ fn _doc_integration_external_erp_connections_id_preview_entity_get() {}
     responses((status = 200, description = "get /api/integration/external-erp/connections/{id}/sync-statistics"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_integration_external_erp_connections_id_sync_statistics_get() {}
+
+/// 文档用：GET /api/integration/external-erp/connections/{id}/company-mappings
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/integration/external-erp/connections/{id}/company-mappings",
+    tag = "integration",
+    responses((status = 200, description = "GET /api/integration/external-erp/connections/{id}/company-mappings"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_integration_external_erp_connections_id_company_mappings_get() {}
+
+/// 文档用：POST /api/integration/external-erp/connections/{id}/company-mappings
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/integration/external-erp/connections/{id}/company-mappings",
+    tag = "integration",
+    responses((status = 200, description = "POST /api/integration/external-erp/connections/{id}/company-mappings"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_integration_external_erp_connections_id_company_mappings_post() {}
+
+/// 文档用：GET /api/integration/external-erp/connections/{id}/mappings/{entity}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/integration/external-erp/connections/{id}/mappings/{entity}",
+    tag = "integration",
+    responses((status = 200, description = "GET /api/integration/external-erp/connections/{id}/mappings/{entity}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_integration_external_erp_connections_id_mappings_entity_get() {}
+
+/// 文档用：POST /api/integration/external-erp/connections/{id}/mappings/{entity}
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/integration/external-erp/connections/{id}/mappings/{entity}",
+    tag = "integration",
+    responses((status = 200, description = "POST /api/integration/external-erp/connections/{id}/mappings/{entity}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_integration_external_erp_connections_id_mappings_entity_post() {}
 
 /// 文档用：GET /api/integration/external-erp/export/mappings
 #[utoipa::path(

@@ -1,38 +1,23 @@
 {
-  "note": "AST 解析器（route-graph）静态解析与线上实测不一致的「假缺口」清单：AST 抽到了，线上 OPTIONS 返回 404，说明该路由实际未挂载（同一 router 被多处引用 / 子链未挂载 / 绝对前缀误判）。这些条目不属于待补文档，也不算文档漂移，门禁单独统计，不计入白名单。复现来源：docs/api/route-graph-known-gaps.md。若某条已从实测 missing 中消失（AST 修复或路由真的挂了），门禁会提示可收紧。 2026-12-03：/api/core/settlement-center/* 19 条随 finance 前缀修复而失效，已移除。",
+  "note": "AST 解析器（route-graph）静态解析与线上实测不一致的「假缺口」清单：AST 抽到了，线上 OPTIONS 返回 404，说明该路由实际未挂载（同一 router 被多处引用 / 子链未挂载 / 绝对前缀误判）。这些条目不属于待补文档，也不算文档漂移，门禁单独统计，不计入白名单。复现来源：docs/api/route-graph-known-gaps.md。若某条已从实测 missing 中消失（AST 修复或路由真的挂了），门禁会提示可收紧。 2026-12-03：/api/core/settlement-center/* 19 条随 finance 前缀修复而失效，已移除；2026-12-04 尾斜杠修正后，26 条带斜杠条目重建为 18 条裸路径条目，4 条 external-erp 子路由实测 200 已补文档。",
   "source": "docs/api/route-graph-known-gaps.md",
-  "verified_at": "2026-12-03",
+  "verified_at": "2026-12-04",
   "verified_against": "topems-server b55（线上 OPTIONS 全量探测，130/130 返回 404）",
-  "count": 110,
+  "count": 104,
   "gaps": [
     {
-      "method": "DELETE",
-      "path": "/api/communication/locations/geofences/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "DELETE",
-      "path": "/api/communication/notification/channels/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "DELETE",
-      "path": "/api/integration/external-erp/connections/{p}/",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
       "method": "GET",
-      "path": "/api/",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/ai/",
-      "reason": "ast-false-positive: 线上 404"
+      "path": "/api/ai",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
     },
     {
       "method": "GET",
       "path": "/api/ai/health/detailed",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/mcp",
       "reason": "ast-false-positive: 线上 404"
     },
     {
@@ -47,8 +32,8 @@
     },
     {
       "method": "GET",
-      "path": "/api/bi/",
-      "reason": "ast-false-positive: 线上 404"
+      "path": "/api/bi",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
     },
     {
       "method": "GET",
@@ -71,8 +56,28 @@
       "reason": "ast-false-positive: 线上 404"
     },
     {
+      "method": "POST",
+      "path": "/api/communication/locations/geofences",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/locations/geofences/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
       "method": "GET",
       "path": "/api/communication/locations/geofences/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/locations/geofences/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/locations/message",
       "reason": "ast-false-positive: 线上 404"
     },
     {
@@ -86,7 +91,22 @@
       "reason": "ast-false-positive: 线上 404"
     },
     {
+      "method": "POST",
+      "path": "/api/communication/notification/channels",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/channels/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
       "method": "GET",
+      "path": "/api/communication/notification/channels/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "PUT",
       "path": "/api/communication/notification/channels/{p}",
       "reason": "ast-false-positive: 线上 404"
     },
@@ -96,13 +116,53 @@
       "reason": "ast-false-positive: 线上 404"
     },
     {
+      "method": "POST",
+      "path": "/api/communication/notification/channels/{p}/test",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notify/broadcast",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
       "method": "GET",
       "path": "/api/communication/notify/list",
       "reason": "ast-false-positive: 线上 404"
     },
     {
+      "method": "POST",
+      "path": "/api/communication/notify/read-all",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notify/send",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notify/{p}/read",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/pois/search",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
       "method": "GET",
-      "path": "/api/core/",
+      "path": "/api/core",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/ai-form/assist",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/ai-form/enhance",
       "reason": "ast-false-positive: 线上 404"
     },
     {
@@ -114,6 +174,43 @@
       "method": "GET",
       "path": "/api/core/ai-form/forms/{p}",
       "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/ai-form/forms/{p}/enhance",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/ai-form/forms/{p}/suggest",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/ai-form/suggest",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/ai-form/translate",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/ai-form/validate",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/core/doc/documents/{p}/checkout",
+      "class": "not-deployed",
+      "reason": "同上，线上实测 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/doc/documents/{p}/checkout",
+      "class": "not-deployed",
+      "reason": "main 分支新代码（doc 检出接口），b55 未部署，线上实测 404"
     },
     {
       "method": "GET",
@@ -141,9 +238,14 @@
       "reason": "ast-false-positive: 线上 404"
     },
     {
-      "method": "GET",
-      "path": "/api/ehs/",
+      "method": "POST",
+      "path": "/api/dev/runtime/{p}/register",
       "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ehs",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
     },
     {
       "method": "GET",
@@ -152,8 +254,8 @@
     },
     {
       "method": "GET",
-      "path": "/api/finance/",
-      "reason": "ast-false-positive: 线上 404"
+      "path": "/api/finance",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
     },
     {
       "method": "GET",
@@ -182,8 +284,8 @@
     },
     {
       "method": "GET",
-      "path": "/api/integration/",
-      "reason": "ast-false-positive: 线上 404"
+      "path": "/api/integration",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
     },
     {
       "method": "GET",
@@ -192,23 +294,23 @@
     },
     {
       "method": "GET",
-      "path": "/api/integration/external-erp/",
-      "reason": "ast-false-positive: 线上 404"
+      "path": "/api/integration/external-erp",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/integration/external-erp/connections/{p}",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
     },
     {
       "method": "GET",
-      "path": "/api/integration/external-erp/connections/{p}/",
-      "reason": "ast-false-positive: 线上 404"
+      "path": "/api/integration/external-erp/connections/{p}",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
     },
     {
-      "method": "GET",
-      "path": "/api/integration/external-erp/connections/{p}/company-mappings/",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/integration/external-erp/connections/{p}/mappings/{p}/",
-      "reason": "ast-false-positive: 线上 404"
+      "method": "PUT",
+      "path": "/api/integration/external-erp/connections/{p}",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
     },
     {
       "method": "GET",
@@ -227,7 +329,12 @@
     },
     {
       "method": "GET",
-      "path": "/api/lims/",
+      "path": "/api/lims",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
+    },
+    {
+      "method": "POST",
+      "path": "/api/lims/calibration-records",
       "reason": "ast-false-positive: 线上 404"
     },
     {
@@ -247,8 +354,8 @@
     },
     {
       "method": "GET",
-      "path": "/api/master-data/",
-      "reason": "ast-false-positive: 线上 404"
+      "path": "/api/master-data",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
     },
     {
       "method": "GET",
@@ -262,8 +369,8 @@
     },
     {
       "method": "GET",
-      "path": "/api/mes/",
-      "reason": "ast-false-positive: 线上 404"
+      "path": "/api/mes",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
     },
     {
       "method": "GET",
@@ -277,8 +384,8 @@
     },
     {
       "method": "GET",
-      "path": "/api/monitor/",
-      "reason": "ast-false-positive: 线上 404"
+      "path": "/api/monitor",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
     },
     {
       "method": "GET",
@@ -287,8 +394,8 @@
     },
     {
       "method": "GET",
-      "path": "/api/pdm/",
-      "reason": "ast-false-positive: 线上 404"
+      "path": "/api/pdm",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
     },
     {
       "method": "GET",
@@ -307,8 +414,8 @@
     },
     {
       "method": "GET",
-      "path": "/api/portal/",
-      "reason": "ast-false-positive: 线上 404"
+      "path": "/api/portal",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
     },
     {
       "method": "GET",
@@ -322,8 +429,8 @@
     },
     {
       "method": "GET",
-      "path": "/api/qms/",
-      "reason": "ast-false-positive: 线上 404"
+      "path": "/api/qms",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
     },
     {
       "method": "GET",
@@ -346,14 +453,24 @@
       "reason": "ast-false-positive: 线上 404"
     },
     {
+      "method": "POST",
+      "path": "/api/search/mcp",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
       "method": "GET",
       "path": "/api/sse/connect",
       "reason": "ast-false-positive: 线上 404"
     },
     {
-      "method": "GET",
-      "path": "/api/ticket/",
+      "method": "POST",
+      "path": "/api/sse/session/{p}",
       "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ticket",
+      "reason": "ast-false-positive: 生产 b55 实测裸路径 404（原带尾斜杠形式的 404 结论同源，AST 尾斜杠拼接修正后路径变裸形式）"
     },
     {
       "method": "GET",
@@ -409,168 +526,8 @@
       "method": "GET",
       "path": "/test",
       "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/ai/mcp",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/locations/geofences",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/locations/message",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/notification/channels",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/notification/channels/{p}/test",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/notify/broadcast",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/notify/read-all",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/notify/send",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/notify/{p}/read",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/pois/search",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/ai-form/assist",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/ai-form/enhance",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/ai-form/forms/{p}/enhance",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/ai-form/forms/{p}/suggest",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/ai-form/suggest",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/ai-form/translate",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/ai-form/validate",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/dev/runtime/{p}/register",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/integration/external-erp/connections/{p}/company-mappings/",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/integration/external-erp/connections/{p}/mappings/{p}/",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/lims/calibration-records",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/search/mcp",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/sse/session/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/subscriptions/",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "PUT",
-      "path": "/api/communication/locations/geofences/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "PUT",
-      "path": "/api/communication/notification/channels/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "PUT",
-      "path": "/api/integration/external-erp/connections/{p}/",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/doc/documents/{p}/checkout",
-      "class": "not-deployed",
-      "reason": "main 分支新代码（doc 检出接口），b55 未部署，线上实测 404"
-    },
-    {
-      "method": "DELETE",
-      "path": "/api/core/doc/documents/{p}/checkout",
-      "class": "not-deployed",
-      "reason": "同上，线上实测 404"
     }
   ],
-  "missed_by_ast_note": "反向清单：spec 声明正确、线上真实存在，但 AST 抽不到或路径变形导致对不上（extra_in_openapi 的来源）。处理方式只能是修 AST 或长期登记，不能删 spec —— 每条都附线上实测码。 2026-12-03：finance 的 19 条已由 ABS_JOIN_CRATES 特例修复（AST 现在输出 /api/finance/api/core/settlement-center/...），从清单移除。 2026-12-03：push-config 4 条与 POST contacts 1 条随常量数组展开修复，已移除。 2026-12-03：monitor/analysis/{nodes,bottleneck} 2 条经确凿实测（UUID 解析报错）判定为假 spec 路径，已从 spec 与源码占位删除，清单同步移除。 2026-12-03：core 段 3 条（/api/core/api/migrations/*）已由 needs_prefix_join 修复。",
-  "missed_by_ast": [
-    {
-      "method": "GET",
-      "path": "/api/erp/master-data-refs/matching-find-duplicates",
-      "class": "alias-not-extracted",
-      "reason": "handler 同时挂 /api/erp/master-data/matching/duplicates（AST 只抽到这版），注解声明的别名路径漏抽；两条线上均 400"
-    },
-    {
-      "method": "POST",
-      "path": "/api/subscriptions",
-      "class": "trailing-slash-mismatch",
-      "reason": "AST 输出带尾斜杠 /api/subscriptions/，线上该形式 404、无斜杠形式 405"
-    }
-  ]
+  "missed_by_ast_note": "已归零（2026-12-04）：① erp 别名改为真实路径 /erp/master-data/matching/duplicates 并删除重复影子函数；② AST 修正 nest(prefix)+route(\"/\") 的尾斜杠拼接，POST /api/subscriptions 正确抽取。",
+  "missed_by_ast": []
 }

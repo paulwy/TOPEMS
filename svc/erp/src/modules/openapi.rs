@@ -775,7 +775,6 @@ pub struct VehicleRequest {
         crate::modules::openapi::_doc_addressbook_shared_id_get,
         crate::modules::openapi::_doc_addressbook_shared_id_delete,
         crate::modules::openapi::_doc_internal_searchable_snapshot_get,
-        crate::modules::openapi::_doc_master_data_matching_duplicates_get,
         crate::modules::openapi::_doc_api_erp_db_tables_name_get,
         crate::modules::openapi::_doc_api_erp_master_data_entities_entity_type_owner_get,
         crate::modules::openapi::_doc_api_erp_master_data_graph_nodes_node_id_get,
@@ -1007,22 +1006,6 @@ fn _doc_addressbook_shared_id_delete() {}
 )]
 #[allow(dead_code)]
 fn _doc_internal_searchable_snapshot_get() {}
-
-/// 文档用：/api/erp/master-data/matching/duplicates（GET）
-#[utoipa::path(
-    get,
-    path = "/api/erp/master-data/matching/duplicates",
-    tag = "ERP",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = []))
-)]
-#[allow(dead_code)]
-fn _doc_master_data_matching_duplicates_get() {}
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]

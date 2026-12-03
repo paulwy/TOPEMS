@@ -920,7 +920,9 @@ fn join(base: &str, seg: &str) -> String {
     }
     let b = base.trim_end_matches('/');
     if s == "/" {
-        format!("{b}/")
+        // axum 的 nest(prefix) + 子路由 route("/") 实际匹配裸前缀
+        // （线上 /api 200、/api/ 404；/api/subscriptions POST 存在、/api/subscriptions/ 404）
+        b.to_string()
     } else {
         format!("{b}{s}")
     }
