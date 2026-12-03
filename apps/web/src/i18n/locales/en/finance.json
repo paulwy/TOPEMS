@@ -973,7 +973,9 @@
       "k77": "Status",
       "k78": "Add Payable",
       "k79": "Edit Payable",
-      "k80": "Payable Details"
+      "k80": "Payable Details",
+      "k91": "Enabled",
+      "k92": "Disabled"
     },
     "tax": {
       "k37": "All Statuses",
@@ -2026,8 +2028,8 @@
   "finance.receivable_payable.k88": "Paid",
   "finance.receivable_payable.k89": "Written off",
   "finance.receivable_payable.k90": "Ledger status",
-  "finance.receivable_payable.k91": "Active",
-  "finance.receivable_payable.k92": "Inactive",
+  "finance.receivable_payable.k91": "Enabled",
+  "finance.receivable_payable.k92": "Disabled",
   "finance.receivable_payable.k93": "Archived",
   "finance.receivable_payable.k94": "Collected",
   "finance.receivable_payable.k95": "Close & write off",

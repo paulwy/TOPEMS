@@ -4187,3 +4187,10 @@ backfilled_legacy_versions:
     effect: "补 qms 五个子域写码 qms:inspection/dashboard/quality_control/quality_task/sync:write，并授权 qms_manager / tenant_admin / admin；配合 B2-1b 子域写门"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
     note: "regen-assets 自动补登 2026-12-04；effect/destructive_scan 需人工补齐后再 apply-forward"
+  - version: "20261204130000"
+    file: "database/migrations/20261204130000_qms_sync_read_permission.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    effect: "补 qms:sync:read 读码，与 20261204120000 的 qms:sync:write 成对；授权 qms_manager / tenant_admin / admin"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
+    note: "regen-assets 自动补登 2026-12-04；effect/destructive_scan 已人工补齐"

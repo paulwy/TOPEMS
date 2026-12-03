@@ -1780,6 +1780,7 @@ export const CORE_PERMISSION_CODES: string[] = [
   'qms:standard:delete',
   'qms:standard:read',
   'qms:standard:update',
+  'qms:sync:read',
   'qms:sync:write',
   'qms:write',
   'rd:admin',
