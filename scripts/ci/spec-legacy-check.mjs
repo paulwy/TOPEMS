@@ -17,7 +17,7 @@
  *                                        [--legacy docs/api/spec-legacy-paths.json]
  */
 
-import { readFileSync, renameSync, existsSync } from 'node:fs';
+import { readFileSync, renameSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,6 +27,48 @@ const METHODS = new Set(['get', 'post', 'put', 'delete', 'patch', 'head', 'optio
 function arg(name, fallback) {
   const i = process.argv.indexOf(name);
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
+}
+
+/** 递归找 .rs 的最新 mtime（秒级精度足够判断二进制是否过期） */
+function newestRsMtime(dir, acc = 0) {
+  let best = acc;
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return best;
+  }
+  for (const e of entries) {
+    if (e.name === 'target' || e.name === 'node_modules' || e.name.startsWith('.')) continue;
+    const full = join(dir, e.name);
+    if (e.isDirectory()) {
+      best = newestRsMtime(full, best);
+    } else if (e.name.endsWith('.rs')) {
+      const m = statSync(full).mtimeMs;
+      if (m > best) best = m;
+    }
+  }
+  return best;
+}
+
+/**
+ * 选 openapi-gen 的调用方式：
+ *   预构建二进制存在且比所有 .rs 新 → 直接跑（秒级，替代 CI 用）
+ *   否则 → cargo run（正确优先，会编译）
+ * 可用 OPENAPI_GEN_BIN 指定二进制路径。
+ */
+function resolveGen() {
+  const srcNewest = Math.max(newestRsMtime('svc'), newestRsMtime('lib'));
+  const cands = [process.env.OPENAPI_GEN_BIN, 'target/release/openapi-gen', 'target/debug/openapi-gen'].filter(Boolean);
+  for (const bin of cands) {
+    if (!existsSync(bin)) continue;
+    if (statSync(bin).mtimeMs >= srcNewest) {
+      console.log(`[info] 使用预构建 openapi-gen: ${bin}`);
+      return { cmd: bin, args: [] };
+    }
+    console.log(`[info] ${bin} 比源码旧（可能未重编），回退 cargo run`);
+  }
+  return { cmd: 'cargo', args: ['run', '-q', '-p', 'topems-server', '--bin', 'openapi-gen', '--'] };
 }
 
 const specPath = arg('--spec', 'docs/api/openapi.json');
@@ -55,10 +97,11 @@ if (stale.length) {
 }
 
 // 2. spec - 注解集 == legacy
+const gen = resolveGen();
 const backup = `${legacyPath}.check-bak`;
 renameSync(legacyPath, backup);
 try {
-  execFileSync('cargo', ['run', '-q', '-p', 'topems-server', '--bin', 'openapi-gen', '--', '--out', out], {
+  execFileSync(gen.cmd, [...gen.args, '--out', out], {
     stdio: ['ignore', 'ignore', 'inherit'],
   });
 } finally {

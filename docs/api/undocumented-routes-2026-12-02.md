@@ -633,3 +633,20 @@ health / metrics / GraphQL / internal / 系统杂项，不进业务契约：
 补入的 176 条全部来自线上 OPTIONS 探测的存活集合（scm 那 1 条来自路由表比对，handler 已有注解）（`200/400/405`，401 单列复核）；
 批量补入后未再逐条重探，靠 `spec-superset-check` 保证「文档不新增线上不存在的路径」——
 该检查只对 `extra` 方向生效，`missing` 方向的存活判断以上述探测结果为准。
+
+### 清零收口（2026-12-03 晚）
+
+上表 182 条只是中途节点。之后按「有注解未注册」扫描 + 分批补占位继续消化：
+core 25 → 158、scm 9 → 149、7 crate 59 → 103、剩余 103 → **0**。
+
+```text
+docs/api/spec-legacy-paths.json   count=0  paths=[]
+纯注解集                          4248 paths
+spec                              4248 paths / 5764 operations
+operation 级 diff                 0（5764 vs 5764）
+--no-prune 与默认 prune 输出      完全一致
+```
+
+覆盖门禁两侧同时归零：`missing 170 = 130 假缺口 + 40 设计豁免 + 0 待办`，
+`extra 31 = AST 漏抽 31 + 0 待办`。31 条 extra 逐条线上 GET 实测全部存在（28×400 / 1×405 / 2×404 为归一化产物），
+不是 spec 幽灵，登记在 `route-graph-known-gaps.json` 的 `missed_by_ast`。

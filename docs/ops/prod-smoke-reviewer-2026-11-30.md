@@ -3217,3 +3217,30 @@ key 复测才发现它们线上都在（400/405），随即回滚了删除（spe
 占位和真实 handler 之间没有机器可读的绑定，只能靠 `--with-live` 的 AST 对比近似判断。
 彻底解决需要把占位改成数据驱动的清单、由生成器直接注入 spec（改 utoipa 的 ApiDoc 架构），成本远大于收益，
 当前不划算。现在的定位是：**漂移可发现、变更有记录、下线有提示**，人工成本从「定期全量审计」降到「CI 红了看一眼」。
+
+## 46. OpenAPI 门禁接入替代 CI（2026-12-03）
+
+GitHub Actions 因额度不可用（见 `scripts/dev/run-local-gates.sh` 头注释：2026-11-18 起最近 100 次运行 0 成功），
+`openapi-gate` job 实际上跑不起来。本次把该 job 的全部门禁补进本地替代链路 `--fast` 段：
+
+| 门禁 | 脚本 | 说明 |
+| --- | --- | --- |
+| 覆盖 | `check-openapi-coverage.cjs` | 三分法：假缺口/设计豁免/待办 + AST 漏抽 |
+| 地板线 | `spec-floor-check.mjs` | 防并集被覆盖回退 |
+| 超集 | `spec-superset-check.mjs` | 防新增线上不存在的路径 |
+| legacy 登记 | `spec-legacy-check.mjs` | 防绕过登记手改 spec |
+| 占位一致性 | `spec-doc-placeholder-check.mjs` | 源码占位 ↔ 清单 ↔ spec |
+| 聚合棘轮 | `check-openapi-aggregated.cjs` | 产物缺失时 --allow-missing |
+
+`spec-legacy-check` 原来固定 `cargo run`，在替代 CI 里每次都要编译。改为：预构建二进制
+（`target/release|debug/openapi-gen`，或 `OPENAPI_GEN_BIN` 指定）**mtime 不早于所有 `.rs`** 时直接跑，
+否则回退 `cargo run` —— 既不牺牲正确性，常见情形下把分钟级编译省掉（实测本轮 28.7s，含 cargo 判断）。
+
+实测（2026-12-03）：
+
+```text
+bash scripts/dev/run-local-gates.sh --fast
+共 45 项：FAIL 0 / SKIP 0   结论：通过
+```
+
+其中 OpenAPI 六项全 PASS，与 GitHub Actions 的 `openapi-gate` 步骤一一对应，可视为等价验证。
