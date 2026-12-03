@@ -1,6 +1,6 @@
 # TOPEMS Module Inventory
 
-> **Auto-generated**: 2026-12-02（勿手改，重跑 `node scripts/generate-inventory.mjs`）
+> **Auto-generated**: 2026-12-03（勿手改，重跑 `node scripts/generate-inventory.mjs`）
 > **Generator**: `scripts/generate-inventory.mjs`
 > **Backend services**: 29 | **Frontend modules**: 35
 
@@ -13,9 +13,9 @@
 | 后端服务（`svc/`） | 29 |
 | 前端业务模块（`module-configs/`） | 35 |
 | 前端路由 / 导航项 | 1072 / 463 |
-| 数据库迁移 active / drills / retired | 997 / 23 / 18 |
-| 后端 Rust 源文件 | 1694 |
-| docs Markdown / 一级目录 | 1238 / 24 |
+| 数据库迁移 active / drills / retired | 1005 / 23 / 18 |
+| 后端 Rust 源文件 | 1696 |
+| docs Markdown / 一级目录 | 1244 / 24 |
 
 ---
 
@@ -34,7 +34,7 @@
 | 9 | hrm | topems-hrm | 8020 | 53 |
 | 10 | integration | topems-integration | 8072 | 39 |
 | 11 | lims | topems-lims | 8051 | 37 |
-| 12 | master-data | topems-master-data | 8090 | 32 |
+| 12 | master-data | topems-master-data | 8090 | 33 |
 | 13 | mes | topems-mes | 8030 | 94 |
 | 14 | mobile | topems-mobile | 8070 | 50 |
 | 15 | monitor | topems-monitor | 8095 | 16 |
@@ -44,7 +44,7 @@
 | 19 | portal | topems-portal | 8063 | 68 |
 | 20 | qms | topems-qms | 8050 | 45 |
 | 21 | rd | topems-rd | 8053 | 45 |
-| 22 | scm | topems-scm | 8040 | 151 |
+| 22 | scm | topems-scm | 8040 | 152 |
 | 23 | search | topems-search | 8082 | 9 |
 | 24 | server | topems-server | 8099（services.yaml） | 40 |
 | 25 | srm | topems-srm | 8042 | 47 |
@@ -53,7 +53,7 @@
 | 28 | unified-core | topems-unified-core | 8000 | 159 |
 | 29 | wms | topems-wms | 8041 | 80 |
 
-**Totals**: 29 services · 997 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1694 Rust source files
+**Totals**: 29 services · 1005 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1696 Rust source files
 
 ---
 
