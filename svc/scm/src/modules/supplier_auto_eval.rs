@@ -507,7 +507,7 @@ pub async fn run_evaluation(
         FROM scm.incoming_inspections ii
         JOIN scm.supplier_products sp
           ON sp.material_code = ii.material_code AND sp.deleted_at IS NULL
-        WHERE ii.deleted_at IS NULL
+        WHERE ii.deleted_at IS NULL AND sp.supplier_id IS NOT NULL
         GROUP BY sp.supplier_id
         "#
     ))
@@ -520,7 +520,8 @@ pub async fn run_evaluation(
         }
         Ok(rows) => {
             for row in rows {
-                let sid: String = row.try_get("sid").unwrap_or_default();
+                let sid: Option<String> = row.try_get("sid").ok().flatten();
+                let Some(sid) = sid else { continue };
                 quality.insert(
                     sid,
                     (
@@ -543,7 +544,7 @@ pub async fn run_evaluation(
         FROM scm.incoming_inspections ii
         JOIN scm.supplier_products sp
           ON sp.material_code = ii.material_code AND sp.deleted_at IS NULL
-        WHERE ii.deleted_at IS NULL
+        WHERE ii.deleted_at IS NULL AND sp.supplier_id IS NOT NULL
         GROUP BY sp.supplier_id
         "#
     ))
@@ -555,7 +556,8 @@ pub async fn run_evaluation(
         }
         Ok(rows) => {
             for row in rows {
-                let sid: String = row.try_get("sid").unwrap_or_default();
+                let sid: Option<String> = row.try_get("sid").ok().flatten();
+                let Some(sid) = sid else { continue };
                 disposition.insert(
                     sid,
                     (
@@ -583,6 +585,7 @@ pub async fn run_evaluation(
         FROM scm.supplier_products sp
         JOIN base b ON b.material_code = sp.material_code
         WHERE sp.deleted_at IS NULL AND sp.unit_price IS NOT NULL
+          AND sp.supplier_id IS NOT NULL
         GROUP BY sp.supplier_id
         "#
     ))
@@ -595,7 +598,8 @@ pub async fn run_evaluation(
         }
         Ok(rows) => {
             for row in rows {
-                let sid: String = row.try_get("sid").unwrap_or_default();
+                let sid: Option<String> = row.try_get("sid").ok().flatten();
+                let Some(sid) = sid else { continue };
                 if let (Ok(Some(own)), Ok(Some(market))) = (
                     row.try_get::<Option<f64>, _>("own_price"),
                     row.try_get::<Option<f64>, _>("market_price"),

@@ -260,7 +260,8 @@ pub async fn delivery_performance(
 
     let mut by_supplier: HashMap<String, (Option<String>, Vec<OrderFacts>)> = HashMap::new();
     for row in rows {
-        let supplier_id: String = row.get("supplier_id");
+        let supplier_id: Option<String> = row.get("supplier_id");
+        let Some(supplier_id) = supplier_id else { continue };
         let supplier_name: Option<String> = row.get("supplier_name");
         let status: String = row.get("status");
         let committed = parse_date(row.get("committed"));
@@ -506,7 +507,8 @@ async fn load_performance(
 
     let mut by_supplier: HashMap<String, (Option<String>, Vec<OrderFacts>)> = HashMap::new();
     for row in rows {
-        let supplier_id: String = row.get("supplier_id");
+        let supplier_id: Option<String> = row.get("supplier_id");
+        let Some(supplier_id) = supplier_id else { continue };
         let supplier_name: Option<String> = row.get("supplier_name");
         let status: String = row.get("status");
         let committed = parse_date(row.get("committed"));

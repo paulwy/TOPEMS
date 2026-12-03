@@ -184,7 +184,7 @@ pub async fn integrity_overview(
         SELECT po.id::text AS id,
                po.po_no,
                po.status,
-               po.total_amount::float8 AS total_amount,
+               COALESCE(po.total_amount, 0)::float8 AS total_amount,
                COALESCE(l.line_count, 0) AS line_count,
                COALESCE(l.line_sum, 0) AS line_sum,
                po.requisition_id IS NOT NULL AS has_requisition,
@@ -648,7 +648,7 @@ pub async fn placeholder_lines_batch(
 
     let shells = match sqlx::query(only_own_schema_query!(
         "scm",
-        "SELECT po.id, po.po_no, po.total_amount::float8 AS total_amount \
+        "SELECT po.id, po.po_no, COALESCE(po.total_amount, 0)::float8 AS total_amount \
          FROM scm.purchase_orders po \
          WHERE po.deleted_at IS NULL AND po.tenant_id = $1::uuid \
            AND NOT EXISTS (SELECT 1 FROM scm.purchase_order_items i \
@@ -829,7 +829,7 @@ pub async fn purge_shell_drafts(
     // 这样显式指定 ids 时也能把不符合条件的原因回报清楚。
     let rows = match sqlx::query(only_own_schema_query!(
         "scm",
-        "SELECT po.id, po.po_no, po.status, po.total_amount::float8 AS total_amount \
+        "SELECT po.id, po.po_no, po.status, COALESCE(po.total_amount, 0)::float8 AS total_amount \
          FROM scm.purchase_orders po \
          WHERE po.deleted_at IS NULL AND po.tenant_id = $1::uuid \
            AND NOT EXISTS (SELECT 1 FROM scm.purchase_order_items i \

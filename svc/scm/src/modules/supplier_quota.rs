@@ -284,6 +284,7 @@ pub async fn list_materials(
         FROM scm.supplier_products sp
         LEFT JOIN scm.suppliers s ON s.id = sp.supplier_id AND s.deleted_at IS NULL
         WHERE sp.deleted_at IS NULL
+          AND sp.supplier_id IS NOT NULL
           AND sp.material_code IS NOT NULL
           AND sp.material_code <> ''
         ORDER BY sp.material_code, sp.priority, sp.created_at
@@ -304,7 +305,8 @@ pub async fn list_materials(
     let mut seen: std::collections::HashSet<(String, String)> = std::collections::HashSet::new();
     for row in rows {
         let material_code: String = row.try_get("material_code").unwrap_or_default();
-        let supplier_id: String = row.try_get("supplier_id").unwrap_or_default();
+        let supplier_id: Option<String> = row.try_get("supplier_id").ok().flatten();
+        let Some(supplier_id) = supplier_id else { continue };
         if !seen.insert((material_code.clone(), supplier_id.clone())) {
             continue;
         }

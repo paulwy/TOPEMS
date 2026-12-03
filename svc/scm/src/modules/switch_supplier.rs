@@ -394,7 +394,8 @@ pub async fn candidates(
     let mut covered: HashMap<String, i64> = HashMap::new();
     let mut candidates: Vec<Candidate> = Vec::with_capacity(rows.len());
     for r in &rows {
-        let sid: String = r.try_get("supplier_id").unwrap_or_default();
+        let sid: Option<String> = r.try_get("supplier_id").ok().flatten();
+        let Some(sid) = sid else { continue };
         let status: Option<String> = r.try_get("status").ok();
         let level = frozen_map.get(&sid).cloned();
         let shared: i64 = r.try_get("shared").unwrap_or(0);

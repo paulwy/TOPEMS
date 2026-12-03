@@ -455,7 +455,7 @@ pub async fn withdraw_quote(
     let head = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT q.quote_no, q.status, q.total_amount::float8 AS total_amount,
+        SELECT q.quote_no, q.status, COALESCE(q.total_amount, 0)::float8 AS total_amount,
                i.status AS inquiry_status, i.awarded_quote_id
         FROM scm.supplier_quotes q
         JOIN scm.purchase_inquiries i ON i.id = q.inquiry_id AND i.tenant_id = q.tenant_id

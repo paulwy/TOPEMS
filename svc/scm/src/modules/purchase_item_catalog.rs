@@ -395,7 +395,7 @@ pub fn pick_reason(
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MaterialSupplierRow {
-    pub supplier_id: String,
+    pub supplier_id: Option<String>,
     pub supplier_name: String,
     pub supplier_status: Option<String>,
     pub selectable: bool,
@@ -463,6 +463,7 @@ async fn material_suppliers(
         JOIN scm.purchase_orders po ON po.id = poi.order_id AND po.deleted_at IS NULL
         LEFT JOIN scm.suppliers s ON s.id = po.supplier_id
         WHERE poi.tenant_id = $1::uuid AND poi.deleted_at IS NULL
+          AND po.supplier_id IS NOT NULL
           AND poi.product_code = $2
         GROUP BY po.supplier_id, s.name, s.status, poi.product_code
         ORDER BY avg_price
@@ -485,7 +486,7 @@ async fn material_suppliers(
         ..Default::default()
     };
     for row in rows {
-        let supplier_id: String = row.try_get("supplier_id").unwrap_or_default();
+        let supplier_id: Option<String> = row.try_get("supplier_id").ok().flatten();
         let supplier_name: String = row.try_get("supplier_name").unwrap_or_default();
         let supplier_status: Option<String> = row.try_get("supplier_status").ok().flatten();
         let orders: i64 = row.try_get("orders").unwrap_or(0);
