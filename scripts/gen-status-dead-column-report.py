@@ -53,8 +53,8 @@ def e1_rows() -> list[dict]:
 
 # 历史残留 `plugin_*` schema → 真身服务 schema 的显式白名单归一。
 # 旧 schema 仅作为生成物 key 保留；源码全名、服务目录、前端 API 目录定位按真身 schema 扫描。
-# 只列已核实真身的映射，规则推导可能误伤 plugin_mes / plugin_code 等其他 plugin_ 前缀。
-SCHEMA_ALIAS = {'plugin_finance': 'finance', 'plugin_wms': 'wms'}
+# 只列已核实真身的映射，规则推导可能误伤 plugin_code / plugin_crm 等其他 plugin_ 前缀。
+SCHEMA_ALIAS = {'plugin_finance': 'finance', 'plugin_wms': 'wms', 'plugin_mes': 'mes'}
 
 
 def resolve_schema(schema: str) -> str:

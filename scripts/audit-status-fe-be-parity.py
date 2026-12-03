@@ -56,8 +56,8 @@ SEG_SCHEMA = {
 }
 
 # 历史残留 `plugin_*` schema → 真身服务 schema 的显式白名单归一（与 dead-column/evidence 同口径）。
-# 只列已核实真身的映射；规则推导可能误伤 plugin_mes / plugin_code 等其他 plugin_ 前缀。
-SCHEMA_ALIAS = {'plugin_finance': 'finance', 'plugin_wms': 'wms'}
+# 只列已核实真身的映射；规则推导可能误伤 plugin_code / plugin_crm 等其他 plugin_ 前缀。
+SCHEMA_ALIAS = {'plugin_finance': 'finance', 'plugin_wms': 'wms', 'plugin_mes': 'mes'}
 
 
 def resolve_schema(schema: str) -> str:

@@ -58,8 +58,8 @@ OUT_MD = os.path.join(ROOT, 'docs', 'database', 'status-evidence-2026-11-30.md')
 OUT_JSON = os.path.join(ROOT, 'docs', 'database', 'status-evidence-2026-11-30.json')
 
 # 历史残留 `plugin_*` schema → 真身服务 schema 的显式白名单归一（与 dead-column 报告同口径）。
-# 只列已核实真身的映射；规则推导可能误伤 plugin_mes / plugin_code 等其他 plugin_ 前缀。
-SCHEMA_ALIAS = {'plugin_finance': 'finance', 'plugin_wms': 'wms'}
+# 只列已核实真身的映射；规则推导可能误伤 plugin_code / plugin_crm 等其他 plugin_ 前缀。
+SCHEMA_ALIAS = {'plugin_finance': 'finance', 'plugin_wms': 'wms', 'plugin_mes': 'mes'}
 
 
 def resolve_schema(schema: str) -> str:
