@@ -79,7 +79,10 @@ impl FinanceService {
         let mut scope = self.read_scope(txn).await?;
 
         let rows = query.fetch_all(&mut scope).await?;
-        let total = count_query.fetch_one(&mut scope).await.unwrap_or(0);
+        let total = count_query.fetch_one(&mut scope).await.unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "应收单总数统计失败，分页总数按 0 展示");
+            0
+        });
 
         let items: Vec<Value> = rows
             .iter()

@@ -760,7 +760,10 @@ pub async fn get_consolidated_report(
     let header = match header {
         Ok(Some(r)) => r,
         Ok(None) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "读合并报表头为空时提交事务失败");
+                return crate::shared::err_resp(e);
+            }
             return ApiResponse::not_found("合并报表不存在");
         }
         Err(e) => {
@@ -781,7 +784,10 @@ pub async fn get_consolidated_report(
     .bind(report_id)
     .fetch_all(&mut scope)
     .await;
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        // 只读事务：数据已在手，提交失败仅显形记录，不改变本次读取结果
+        tracing::error!(error = %e, "读合并报表明细后提交只读事务失败");
+    }
 
     let lines = match lines {
         Ok(rs) => rs,
@@ -938,7 +944,10 @@ pub async fn get_consolidation_entities(
     .bind(offset)
     .fetch_all(&mut scope)
     .await;
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        // 只读事务：数据已在手，提交失败仅显形记录，不改变本次读取结果
+        tracing::error!(error = %e, "读合并范围公司后提交只读事务失败");
+    }
 
     match rows {
         Ok(rs) => {
@@ -1132,7 +1141,10 @@ pub async fn get_intercompany_elims(
     .bind(offset)
     .fetch_all(&mut scope)
     .await;
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        // 只读事务：数据已在手，提交失败仅显形记录，不改变本次读取结果
+        tracing::error!(error = %e, "读抵销规则后提交只读事务失败");
+    }
 
     match rows {
         Ok(rs) => {
@@ -2825,9 +2837,10 @@ pub async fn submit_report_for_approval(
     {
         Ok(result) => {
             if result.rows_affected() == 0 {
-                let exists = financial_report_exists(&mut scope, report_id)
-                    .await
-                    .unwrap_or(false);
+                let exists = match financial_report_exists(&mut scope, report_id).await {
+                    Ok(v) => v,
+                    Err(e) => return crate::shared::err_resp(e),
+                };
                 return if exists {
                     ApiResponse::conflict("报表当前状态不允许提交审批")
                 } else {
@@ -2886,9 +2899,10 @@ pub async fn approve_report(
     {
         Ok(result) => {
             if result.rows_affected() == 0 {
-                let exists = financial_report_exists(&mut scope, report_id)
-                    .await
-                    .unwrap_or(false);
+                let exists = match financial_report_exists(&mut scope, report_id).await {
+                    Ok(v) => v,
+                    Err(e) => return crate::shared::err_resp(e),
+                };
                 return if exists {
                     ApiResponse::conflict("报表当前状态不允许审批")
                 } else {
@@ -2946,9 +2960,10 @@ pub async fn reject_report(
     {
         Ok(result) => {
             if result.rows_affected() == 0 {
-                let exists = financial_report_exists(&mut scope, report_id)
-                    .await
-                    .unwrap_or(false);
+                let exists = match financial_report_exists(&mut scope, report_id).await {
+                    Ok(v) => v,
+                    Err(e) => return crate::shared::err_resp(e),
+                };
                 return if exists {
                     ApiResponse::conflict("报表当前状态不允许驳回")
                 } else {
@@ -3005,9 +3020,10 @@ pub async fn lock_report(
     {
         Ok(result) => {
             if result.rows_affected() == 0 {
-                let exists = financial_report_exists(&mut scope, report_id)
-                    .await
-                    .unwrap_or(false);
+                let exists = match financial_report_exists(&mut scope, report_id).await {
+                    Ok(v) => v,
+                    Err(e) => return crate::shared::err_resp(e),
+                };
                 return if exists {
                     ApiResponse::conflict("只有已批准的报表可以锁定")
                 } else {
@@ -3064,9 +3080,10 @@ pub async fn unlock_report(
     {
         Ok(result) => {
             if result.rows_affected() == 0 {
-                let exists = financial_report_exists(&mut scope, report_id)
-                    .await
-                    .unwrap_or(false);
+                let exists = match financial_report_exists(&mut scope, report_id).await {
+                    Ok(v) => v,
+                    Err(e) => return crate::shared::err_resp(e),
+                };
                 return if exists {
                     ApiResponse::conflict("只有已锁定的报表可以解锁")
                 } else {

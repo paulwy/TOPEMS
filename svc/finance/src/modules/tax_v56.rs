@@ -1515,8 +1515,7 @@ impl TaxPlanner {
             "SELECT COUNT(*) FROM finance.finance_v56_tax_forms WHERE status = 'accepted'"
         ))
         .fetch_one(&mut scope)
-        .await
-        .unwrap_or(0);
+        .await?;
 
         if accepted_count == 0 {
             warnings.push("尚未有任何税务申报被接受".to_string());

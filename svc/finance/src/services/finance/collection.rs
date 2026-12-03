@@ -79,7 +79,10 @@ impl FinanceService {
 
         let mut scope = self.read_scope(txn).await?;
         let rows = query.fetch_all(&mut scope).await?;
-        let total = count_query.fetch_one(&mut scope).await.unwrap_or(0);
+        let total = count_query.fetch_one(&mut scope).await.unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "收款单总数统计失败，分页总数按 0 展示");
+            0
+        });
 
         let items: Vec<Value> = rows
             .iter()
@@ -219,13 +222,22 @@ impl FinanceService {
         let invoice_no = pick_str(&["invoice_no"]);
         let reference_no = pick_str(&["reference_no", "bank_account"]);
         let remark = pick_str(&["remark", "description"]);
+        let raw_collection_date =
+            pick_str(&["collection_date", "receipt_date"]).unwrap_or_default();
         let collection_date =
-            sqlx::query_scalar::<_, Option<chrono::NaiveDate>>("SELECT NULLIF($1, '')::date")
-                .bind(pick_str(&["collection_date", "receipt_date"]).unwrap_or_default())
+            match sqlx::query_scalar::<_, Option<chrono::NaiveDate>>("SELECT NULLIF($1, '')::date")
+                .bind(&raw_collection_date)
                 .fetch_one(&mut *executor)
                 .await
-                .ok()
-                .flatten();
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::warn!(error = %e, raw = %raw_collection_date, "收款日期解析失败");
+                    return Err(TopemsError::ValidationFailed(format!(
+                        "收款日期格式不合法：{raw_collection_date}"
+                    )));
+                }
+            };
         let status = pick_str(&["status"]).unwrap_or_else(|| "pending".to_string());
 
         let row = sqlx::query(
