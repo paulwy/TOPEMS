@@ -1236,6 +1236,7 @@ pending_forward_patches:
     effect: "补 public.search_entity_tombstones 与 master_data.mdm_supplier_credit_rating_bak_20261127 的 ENABLE/FORCE RLS + 策略 + GRANT（墓碑表本租户∪系统通道；无 tenant_id 的备份表仅系统通道，GRANT SELECT）"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ALTER TABLE ENABLE/FORCE RLS、DROP POLICY IF EXISTS + CREATE POLICY、GRANT、COMMENT"
     note: "2026-12-03：两张表由 20261127251000 / 20261127252000 建表时未写 RLS 与 GRANT，生产实测 relrowsecurity=false 且无策略——墓碑表按 tenant_id 存跨租户删除事件，裸表越权可读。已应用迁移按 A2 规则不改原文件，统一走本前向补丁。回滚备份表前须 set_config('app.rls_system','on',true)，否则 FORCE RLS 会静默过滤为 0 行。"
+        2026-12-03 已同步补强 database/rollback/20261127252000_supplier_credit_rating_backfill.rollback.sql（事务内打开系统通道 + 守卫先断言 GUC 已开、再复查未还原行，失败即抛错不删备份表），并在生产以 topems_app / 属主两种身份演练（UPDATE 0 被守卫拦、UPDATE 3 全流程通过、事务回滚后生产无净变更）。"
   - version: "20261202120000"
     file: "database/migrations/20261202120000_supplier_category_normalize_direct_material.sql"
     status: applied
