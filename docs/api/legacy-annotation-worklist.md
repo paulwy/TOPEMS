@@ -1,4 +1,9 @@
-# legacy 路径补注解工作清单（181 条 / 216 operations）
+# legacy 路径补注解工作清单（**已清零**）
+
+> **2026-12-03 收口**：下列 182 条 legacy 已全部消化，`docs/api/spec-legacy-paths.json` 现为 `[]`。
+> 纯注解集 4248 == spec 4248，operation diff 0。本文保留为历史工作记录（每条的处理方式：frames 生成影子函数）。
+> 后续若再出现「spec 有、注解集没有」的路径，`scripts/ci/spec-legacy-check.mjs` 会直接报红。
+
 
 > 2026-12-03 生成。数据来源：`docs/api/spec-legacy-paths.json` × `tools/route-graph` AST 输出（6189 条 live 路由）。
 
