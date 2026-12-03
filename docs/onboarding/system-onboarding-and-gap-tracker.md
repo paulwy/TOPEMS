@@ -4,7 +4,7 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | v2.05（B-3 P1 后端批次落地；见文末变更日志） |
+| 版本 | v2.06（B-3 C5 账龄口径收口；见文末变更日志） |
 | 最近更新 | 2026-12-03 |
 | 维护人 | 开发协作（随迭代更新） |
 | 关联待办 | [`TODO.md`](../../TODO.md)「系统启用与查漏补缺」块 |
@@ -596,3 +596,4 @@
 | 2026-12-03 | v2.03 | f3b34258e（B-3 方案补全） | **B-3 方案补齐两处实施口径 + 准入清单**：① 待认领不扩 `CollectionStatus` 三值枚举，由 `receivable_id IS NULL AND status<>written_off` 派生匹配维度；② 区分收款表 `written_off`（款项已核销使用）与应收台账 `settlement_status=written_off`（台账闭环终态），`paid→written_off` 由独立闭环动作触发、不在收款核销事务内跳转；P1 核销事务应收至多到 `paid`，闭环动作列 P2/P3；P2 测试去掉与决策冲突的"自动补建应收"，改为唯一命中挂接 / 歧义拒绝 / 待认领不建账；新增 §4.0 实施准入清单（finance 批次入场、测试库两遍幂等、前后端契约联调、存量样本复核）。仅设计文档，未改 svc/迁移/生产库。 |
 | 2026-12-03 | v2.04 | e8e84638b（B-3 P1 任务卡） | **B-3 P1 核销回写闭环拆为可勾选实施任务卡**：对照现状源码范式落 M1-M4（迁移：`settlement_status` 列 / `receivable_id` FK / 索引 / CHECK / 存量兜底）、S1-S3（服务层：`apply_collection_to_receivable` 条件更新与派生重算、`write_off_collection` 收进同一事务去提前 commit、P1 不建账）、R1-R3（路由：Decimal 入参、响应补应收块、权限码维持、别名归 P3）、T1-T7（单测：累计 / 到 paid 不跳 written_off / 超收 / 币种 / 幂等 / 并发 / 锁 P2 行为）、A1-A4（测试库两遍幂等 / 门禁 / 只读核对 / 窗口前复核）；列明不属 P1 另档项。排期表 B7-1 挂任务卡指针。待办按仓内纪律未写回 TODO.md（双源禁令），条目随遗留清单 / 排期表流转。仅设计文档，未改 svc/迁移/生产库。 |
 | 2026-12-03 | v2.05 | d5e16a007（B-3 P1 后端批次） | **B-3 P1 收款↔应收核销回写闭环落地**：迁移 `20261203171000`——`erp_receivables.settlement_status` 进度态列（unpaid/partial/paid/written_off）+ 枚举 CHECK 与 `received_amount` 0..=amount 金额范围 CHECK；`erp_collection_records.receivable_id` FK（ON DELETE SET NULL）+ 两表 tenant/invoice/customer 业务索引；存量行兜底 unpaid；两段式 NOT VALID→VALIDATE。服务层 `apply_collection_to_receivable` 同事务回写 `received_amount/settlement_status`，纯函数 `derive_settlement` 派生进度态，金额改 Decimal 累计幂等；`write_off_collection` 收进同一事务去提前 commit；路由单笔核销金额 Decimal 解析。补纯逻辑 4 例 + DB 集成 2 例。测试库两遍幂等通过；lib 1209 passed / 0 failed / 1 ignored；fmt/clippy/migration validate 0 错。待认领由 `receivable_id IS NULL` 派生、不扩收款状态枚举；`paid→written_off` 闭环动作列 P2/P3。未写生产库、未做 prod DDL。既有非本批门禁漂移（并行 170000 DROP 标记、`bi:read` 权限码、status-catalog 基线库、RLS DSN）不在本批处理。 |
+| 2026-12-03 | v2.06 | a49c24502（B-3 C5 账龄口径） | **C5 账龄查询按收款进度态收口（P3 第一项提前落地）**：`get_receivable_aging` 旧口径 `status='unpaid'`（不在台账 active/inactive/archived 枚举内，账龄恒空）改为 `settlement_status IN ('unpaid','partial')`，已收讫 paid、已核销 written_off 不计入逾期账龄；四个账龄子查询补 `deleted_at IS NULL` 软删过滤对齐列表范式。测试 DSN 由 `DATABASE_URL` 统一为 `TEST_DATABASE_URL`，对齐仓库 DSN 守卫规范。补账龄口径单测（paid/written_off/软删均不计入）；lib 1210 passed / 0 failed / 1 ignored，clippy/fmt 0 错。**未纳入本批（按方案分档）**：P2 发票 verified/posted 自动建账、收款按 invoice_no+customer 唯一匹配挂接、待认领清单、`paid→written_off` 闭环动作；P3 前端状态字典/余额进度展示、路由别名 `/ar/collections`、`/sales-collections` 下线、列表契约补 `settlement_status/received_amount`；预收台账表结构、旧 `accounting_subjects` 归档另档。等待项：#30 总账 0 待前端生产包部署后 reviewer 复跑；B-7 membership 走生产窗口；B-1 菜单 IA 待业务拍板；A-2/C-2 超时治理与前端竞态取消另档。未写生产库、未做 prod DDL。 |
