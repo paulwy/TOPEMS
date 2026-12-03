@@ -15,6 +15,10 @@ COPY svc/ ./svc/
 COPY apps/ ./apps/
 COPY database/ ./database/
 COPY config/ ./config/
+# workspace 成员 tools/migration-sdk 被 Cargo.toml 引用，缺了 cargo 直接 failed to load manifest
+COPY tools/ ./tools/
+# server/src/registry.rs 用 include_str! 内嵌 API 文档
+COPY docs/api/ ./docs/api/
 
 # vendor/ 必须复制：Cargo.toml 的 [patch.crates-io] rsa = { path = "vendor/rsa" }
 # 指向它（Marvin Attack implicit rejection 私有补丁）。缺失时 cargo 在解析阶段直接

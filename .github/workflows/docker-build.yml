@@ -26,8 +26,10 @@ jobs:
       matrix:
         include:
           # 特殊服务：保留独立 Dockerfile
+          # unified-core 的 Dockerfile 里是仓库根相对 COPY（Cargo.toml/lib/svc/tools/.sqlx/vendor），
+          # context 必须是仓库根，否则第一个 COPY 就找不到路径
           - service: unified-core
-            context: ./svc/unified-core
+            context: ./
             file: ./svc/unified-core/Dockerfile
           # 模块化单体（P2-1：workspace 根 context + 多阶段 Dockerfile）
           - service: monolith
