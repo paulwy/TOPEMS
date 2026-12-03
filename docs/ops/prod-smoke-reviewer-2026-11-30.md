@@ -2842,3 +2842,25 @@ fn _doc_core_x_get() {}
 
 4. **剩余缺口要从线上反查，不要从基线减。** 346 里有 130 条线上根本不存在，直接当成工作项会
    白写 130 个影子函数，还会把假路由固化进契约。
+
+5. **rebase 时 `&&` 链条不能直接串 `git rebase`。** `git rebase ... | tail -3` 的退出码来自
+   `tail`（恒 0），rebase 冲突时会继续执行后面的 `git push`，把「rebase 中途的 detached HEAD」
+   推到远端。本轮就这样把 main 推到了只含部分提交的状态（`b079e59fcb`），随后立刻补推修正。
+   正确写法是 `git rebase ... || exit 1`，或在 push 前先确认 `git status` 不在 rebase 中。
+
+### 42.8 部署（b55）
+
+| 项 | 值 |
+| --- | --- |
+| 构建 | 本机 release，13m38s，`-j 6` |
+| 二进制 | 329,774,176 B |
+| 备份 | `bin/topems-server.bak-20261203-1118`（289,875,024 B） |
+| 重启 | `launchctl kickstart -k gui/$(id -u)/com.topems.server` |
+| 健康 | `/health` → 200（等待 34s 后探测） |
+| 契约 | `/api-docs/openapi.json` = **4248 paths / 5764 operations**，5,128,252 B |
+
+上线后与仓库 spec 做 operation 级比对（`path` + `method` 集合）：**两边各 5764 条，0 差异**；
+6 条 T148 返工队列端点逐条确认存在于线上契约。
+
+部署前的生产版本是 4242 / 5758（由另一条会话按 `ece8edd8e5` 部署，即本轮第一批 176 条），
+本次补上第二批 6 条 scm。
