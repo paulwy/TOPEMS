@@ -361,13 +361,27 @@ pub async fn broadcast_notification(
 
     for user_id in &req.user_ids {
         if let Some(st) = sender_tenant {
-            let recipient_ok: Option<(Option<Uuid>,)> = sqlx::query_as(
+            let recipient_ok = sqlx::query_as::<_, (Option<Uuid>,)>(
                 "SELECT tenant_id FROM public.core_tenant_users WHERE id = $1 AND deleted_at IS NULL",
             )
             .bind(user_id)
             .fetch_optional(&mut scope)
-            .await
-            .unwrap_or(None);
+            .await;
+            let recipient_ok = match recipient_ok {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(
+                        error = %e,
+                        user_id = %user_id,
+                        "校验收件人租户失败，跳过该收件人"
+                    );
+                    failed_count += 1;
+                    if first_error.is_none() {
+                        first_error = Some(format!("收件人租户校验失败: {user_id}"));
+                    }
+                    continue;
+                }
+            };
             let tenant_matches = match recipient_ok {
                 None => false, // 收件人不存在/已删除
                 Some((Some(rt),)) => rt == st,
@@ -699,8 +713,20 @@ pub async fn mark_as_read(
     .bind(id)
     .bind(user_id)
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(false);
+    .await;
+    // 归属校验失败必须失败关闭：按 false 会伪装成「没有权限」。
+    let belongs_to_user = match belongs_to_user {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "校验通知归属失败");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "校验通知归属失败，请重试",
+                "data": null,
+                "code": 500
+            }));
+        }
+    };
 
     if !belongs_to_user {
         return Json(serde_json::json!({
@@ -1144,8 +1170,20 @@ pub async fn delete_notification(
     .bind(id)
     .bind(user_id)
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(false);
+    .await;
+    // 归属校验失败必须失败关闭：按 false 会伪装成「没有权限」。
+    let belongs_to_user = match belongs_to_user {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "校验通知归属失败");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "校验通知归属失败，请重试",
+                "data": null,
+                "code": 500
+            }));
+        }
+    };
 
     if !belongs_to_user {
         return Json(serde_json::json!({
@@ -1441,8 +1479,20 @@ pub async fn mark_as_unread(
     .bind(id)
     .bind(user_id)
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(false);
+    .await;
+    // 归属校验失败必须失败关闭：按 false 会伪装成「没有权限」。
+    let belongs_to_user = match belongs_to_user {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "校验通知归属失败");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "校验通知归属失败，请重试",
+                "data": null,
+                "code": 500
+            }));
+        }
+    };
 
     if !belongs_to_user {
         return Json(serde_json::json!({
@@ -1774,16 +1824,38 @@ pub async fn get_notification_stats(
             ))
             .bind(user_id)
             .fetch_one(&mut scope)
-            .await
-            .unwrap_or(0);
+            .await;
+            let total_result: i64 = match total_result {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "统计通知总数失败");
+                    return Json(serde_json::json!({
+                        "success": false,
+                        "message": "统计通知总数失败",
+                        "data": null,
+                        "code": 500
+                    }));
+                }
+            };
 
             let total_unread_result = sqlx::query_scalar::<_, i64>(
                 only_own_schema_query!("public", "SELECT COUNT(*) FROM public.core_notifications WHERE deleted_at IS NULL AND user_id = $1 AND is_read = FALSE"),
             )
             .bind(user_id)
             .fetch_one(&mut scope)
-            .await
-            .unwrap_or(0);
+            .await;
+            let total_unread_result: i64 = match total_unread_result {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "统计未读通知数失败");
+                    return Json(serde_json::json!({
+                        "success": false,
+                        "message": "统计未读通知数失败",
+                        "data": null,
+                        "code": 500
+                    }));
+                }
+            };
 
             Json(serde_json::json!({
                 "success": true,
@@ -1873,8 +1945,20 @@ pub async fn archive_notification(
     .bind(id)
     .bind(user_id)
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(false);
+    .await;
+    // 归属校验失败必须失败关闭：按 false 会伪装成「没有权限」。
+    let belongs_to_user = match belongs_to_user {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "校验通知归属失败");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "校验通知归属失败，请重试",
+                "data": null,
+                "code": 500
+            }));
+        }
+    };
 
     if !belongs_to_user {
         return Json(serde_json::json!({
@@ -1987,8 +2071,20 @@ pub async fn unarchive_notification(
     .bind(id)
     .bind(user_id)
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(false);
+    .await;
+    // 归属校验失败必须失败关闭：按 false 会伪装成「没有权限」。
+    let belongs_to_user = match belongs_to_user {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "校验通知归属失败");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "校验通知归属失败，请重试",
+                "data": null,
+                "code": 500
+            }));
+        }
+    };
 
     if !belongs_to_user {
         return Json(serde_json::json!({
@@ -2282,7 +2378,10 @@ pub async fn run_auto_archive(
         ))
         .fetch_one(scope)
         .await
-        .unwrap_or(0),
+        .unwrap_or_else(|e| {
+            tracing::error!(error = %e, "执行自动归档失败，按 0 计数返回");
+            0
+        }),
         None => 0,
     };
 
@@ -2301,7 +2400,10 @@ pub async fn run_auto_archive(
         ))
         .fetch_one(scope)
         .await
-        .unwrap_or(0),
+        .unwrap_or_else(|e| {
+            tracing::error!(error = %e, "执行自动归档失败，按 0 计数返回");
+            0
+        }),
         None => 0,
     };
 
@@ -4239,9 +4341,20 @@ pub async fn update_preferences(
         Ok(id) => id,
         Err(v) => return Json(v),
     };
-    let existing = load_preference_row(&mut scope, user_id)
-        .await
-        .unwrap_or(None);
+    let existing = load_preference_row(&mut scope, user_id).await;
+    // 读偏好失败必须失败关闭：当成「没有偏好」会用默认值覆盖用户已有设置。
+    let existing = match existing {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "读取通知偏好失败");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "读取通知偏好失败，请重试",
+                "data": null,
+                "code": 500
+            }));
+        }
+    };
     let (old_cat, old_qh, old_gm, old_ch, old_lang, old_tz) = existing.unwrap_or((
         serde_json::json!([]),
         serde_json::json!({}),
@@ -4393,17 +4506,27 @@ pub async fn update_category_preference(
         Ok(id) => id,
         Err(v) => return Json(v),
     };
-    let (current, _, _, _, _, _) = load_preference_row(&mut scope, user_id)
-        .await
-        .unwrap_or(None)
-        .unwrap_or((
-            serde_json::json!([]),
-            serde_json::json!({}),
-            serde_json::json!({}),
-            vec!["in_app".to_string()],
-            "zh-CN".to_string(),
-            "Asia/Shanghai".to_string(),
-        ));
+    let pref_row = load_preference_row(&mut scope, user_id).await;
+    let pref_row = match pref_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "读取通知偏好失败");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "读取通知偏好失败，请重试",
+                "data": null,
+                "code": 500
+            }));
+        }
+    };
+    let (current, _, _, _, _, _) = pref_row.unwrap_or((
+        serde_json::json!([]),
+        serde_json::json!({}),
+        serde_json::json!({}),
+        vec!["in_app".to_string()],
+        "zh-CN".to_string(),
+        "Asia/Shanghai".to_string(),
+    ));
     let mut cats: Vec<serde_json::Value> = serde_json::from_value(current).unwrap_or_default();
     let mut updated_item = serde_json::json!({ "category": category });
     if let Some(enabled) = req.enabled {
@@ -4711,17 +4834,27 @@ pub async fn update_quiet_hours(
         Ok(id) => id,
         Err(v) => return Json(v),
     };
-    let (_, old_qh, _, _, _, _) = load_preference_row(&mut scope, user_id)
-        .await
-        .unwrap_or(None)
-        .unwrap_or((
-            serde_json::json!([]),
-            serde_json::json!({}),
-            serde_json::json!({}),
-            vec!["in_app".to_string()],
-            "zh-CN".to_string(),
-            "Asia/Shanghai".to_string(),
-        ));
+    let pref_row = load_preference_row(&mut scope, user_id).await;
+    let pref_row = match pref_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "读取通知偏好失败");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "读取通知偏好失败，请重试",
+                "data": null,
+                "code": 500
+            }));
+        }
+    };
+    let (_, old_qh, _, _, _, _) = pref_row.unwrap_or((
+        serde_json::json!([]),
+        serde_json::json!({}),
+        serde_json::json!({}),
+        vec!["in_app".to_string()],
+        "zh-CN".to_string(),
+        "Asia/Shanghai".to_string(),
+    ));
     let mut qh = old_qh.as_object().cloned().unwrap_or_default();
     if let Some(v) = req.enabled {
         qh.insert("enabled".into(), serde_json::json!(v));

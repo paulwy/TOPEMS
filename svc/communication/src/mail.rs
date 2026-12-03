@@ -628,8 +628,20 @@ pub async fn delete_email(
         .bind(email_id)
         .bind(user_id)
         .fetch_one(&mut scope)
-        .await
-        .unwrap_or(false);
+        .await;
+        // 归属校验失败必须失败关闭：按 false 会伪装成「没有权限」。
+        let belongs_to_user = match belongs_to_user {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "校验邮件归属失败");
+                return Json(serde_json::json!({
+                    "success": false,
+                    "message": "校验邮件归属失败，请重试",
+                    "data": null,
+                    "code": 500
+                }));
+            }
+        };
 
         if !belongs_to_user {
             return Json(serde_json::json!({
@@ -757,8 +769,20 @@ pub async fn mark_as_read(
     .bind(email_id)
     .bind(user_id)
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(false);
+    .await;
+    // 归属校验失败必须失败关闭：按 false 会伪装成「没有权限」。
+    let belongs_to_user = match belongs_to_user {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "校验邮件归属失败");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "校验邮件归属失败，请重试",
+                "data": null,
+                "code": 500
+            }));
+        }
+    };
 
     if !belongs_to_user {
         return Json(serde_json::json!({
@@ -1390,33 +1414,90 @@ pub async fn get_stats(
         "SELECT COUNT(*) FROM public.core_emails WHERE deleted_at IS NULL"
     ))
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(0);
+    .await;
+    let total: i64 = match total {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计邮件总数失败");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "统计邮件总数失败",
+                "data": null,
+                "code": 500
+            }));
+        }
+    };
     let sent_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "public",
         "SELECT COUNT(*) FROM public.core_emails WHERE sent_at IS NOT NULL AND deleted_at IS NULL"
     ))
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(0);
+    .await;
+    let sent_count: i64 = match sent_count {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计已发送邮件数失败");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "统计已发送邮件数失败",
+                "data": null,
+                "code": 500
+            }));
+        }
+    };
     let pending_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "public",
         "SELECT COUNT(*) FROM public.core_emails WHERE sent_at IS NULL AND deleted_at IS NULL"
     ))
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(0);
+    .await;
+    let pending_count: i64 = match pending_count {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计待发送邮件数失败");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "统计待发送邮件数失败",
+                "data": null,
+                "code": 500
+            }));
+        }
+    };
     let today_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!("public",
         "SELECT COUNT(*) FROM public.core_emails WHERE sent_at::date = CURRENT_DATE AND deleted_at IS NULL"))
-        .fetch_one(&mut scope).await.unwrap_or(0);
-    let last_sent_at: Option<chrono::DateTime<chrono::Utc>> =
-        sqlx::query_scalar(only_own_schema_query!(
+        .fetch_one(&mut scope).await;
+    let today_count: i64 = match today_count {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计今日邮件数失败");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "统计今日邮件数失败",
+                "data": null,
+                "code": 500
+            }));
+        }
+    };
+    let last_sent_at_row = sqlx::query_scalar::<_, Option<chrono::DateTime<chrono::Utc>>>(
+        only_own_schema_query!(
             "public",
             "SELECT MAX(sent_at) FROM public.core_emails WHERE sent_at IS NOT NULL AND deleted_at IS NULL"
-        ))
+        ),
+    )
         .fetch_optional(&mut scope)
-        .await
-        .unwrap_or(None);
+        .await;
+    let last_sent_at: Option<chrono::DateTime<chrono::Utc>> = match last_sent_at_row {
+        Ok(v) => v.flatten(),
+        Err(e) => {
+            tracing::error!(error = %e, "统计最近发送时间失败");
+            return Json(serde_json::json!({
+                "success": false,
+                "message": "统计最近发送时间失败",
+                "data": null,
+                "code": 500
+            }));
+        }
+    };
     Json(serde_json::json!({
         "success": true, "message": "ok", "code": 200,
         "data": { "total": total, "sent_count": sent_count, "failed_count": 0,
