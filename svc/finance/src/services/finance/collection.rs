@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 use crate::modules::collection_status::{normalize_collection_status, CollectionStatus};
 
+use super::erp_ar_ap_status::ErpLedgerStatus;
 use super::FinanceService;
 use topems_shared_core::error::TopemsError;
 
@@ -602,6 +603,131 @@ impl FinanceService {
             "write_off_amount": write_off_amount,
             "receivable": receivable,
             "message": "核销成功"
+        }))
+    }
+
+    /// B2 独立挂接（决策 6）：仅回填 `receivable_id` 建立收款 ↔ 应收关系，
+    /// 不累计已收、不置 `written_off`，收款维持 `pending/confirmed`；核销仍走 write-off。
+    /// 关系层强校同客户（复用 `assert_same_customer`），币种一致校验留核销事务内。
+    /// `written_off` 终态锁定，不可改挂；`pending/confirmed` 允许改挂。
+    pub async fn attach_collection(
+        &self,
+        tenant_id: Uuid,
+        collection_id: Uuid,
+        receivable_id: Uuid,
+        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    ) -> Result<Value, TopemsError> {
+        let tenant_id = super::require_tenant(tenant_id)?;
+        let mut scope = self.write_scope(txn).await?;
+
+        // 锁读收款行：取状态与客户，同事务内防并发改关系
+        let row = sqlx::query(only_own_schema_query!(
+            "finance",
+            "SELECT id, collection_no, COALESCE(status, 'pending') AS status,
+                    customer_id, customer_name, receivable_id
+             FROM finance.erp_collection_records
+             WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+             FOR UPDATE"
+        ))
+        .bind(tenant_id)
+        .bind(collection_id)
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| {
+            TopemsError::ValidationFailed("收款记录不存在、已删除或当前状态不可挂接".to_string())
+        })?;
+
+        let id: Uuid = sqlx::Row::get(&row, "id");
+        let status: String = sqlx::Row::get(&row, "status");
+        let col_customer_id: Option<Uuid> = sqlx::Row::try_get(&row, "customer_id").ok().flatten();
+        let col_customer_name: Option<String> = sqlx::Row::try_get(&row, "customer_name").ok();
+        let current_receivable_id: Option<Uuid> =
+            sqlx::Row::try_get(&row, "receivable_id").ok().flatten();
+
+        let can_attach = CollectionStatus::from_db_str(&status)
+            .map(|s| s.can_write_off())
+            .unwrap_or(false);
+        if !can_attach {
+            return Err(TopemsError::ValidationFailed(
+                "收款记录已核销，终态不可改挂".to_string(),
+            ));
+        }
+
+        // 幂等：已挂同一应收台账，不重复回填
+        if current_receivable_id == Some(receivable_id) {
+            return Ok(json!({
+                "id": id.to_string(),
+                "status": status,
+                "receivable_id": receivable_id.to_string(),
+                "message": "已挂接该应收台账，无需重复操作"
+            }));
+        }
+
+        // 锁读应收行：存在、未归档、未闭环
+        let rec = sqlx::query(only_own_schema_query!(
+            "finance",
+            "SELECT id, customer_id, customer_name, status, settlement_status
+             FROM finance.erp_receivables
+             WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+             FOR UPDATE"
+        ))
+        .bind(tenant_id)
+        .bind(receivable_id)
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| TopemsError::NotFound("应收账款不存在".to_string()))?;
+
+        let rec_status: String = sqlx::Row::get(&rec, "status");
+        if rec_status == ErpLedgerStatus::Archived.as_str() {
+            return Err(TopemsError::ValidationFailed(
+                "已归档应收账款不可挂接".to_string(),
+            ));
+        }
+        let rec_settlement: Option<String> = sqlx::Row::try_get(&rec, "settlement_status").ok();
+        if rec_settlement.as_deref() == Some("written_off") {
+            return Err(TopemsError::ValidationFailed(
+                "已闭环应收账款不可挂接".to_string(),
+            ));
+        }
+
+        // 同客户强校（不校币种）
+        let rec_customer_id: Option<Uuid> = sqlx::Row::try_get(&rec, "customer_id").ok().flatten();
+        let rec_customer_name: Option<String> = sqlx::Row::try_get(&rec, "customer_name").ok();
+        super::assert_same_customer(
+            col_customer_id,
+            col_customer_name.as_deref(),
+            rec_customer_id,
+            rec_customer_name.as_deref(),
+        )?;
+
+        // 仅回填 receivable_id；不改金额 / 币种 / 收款状态
+        let updated = sqlx::query(only_own_schema_query!(
+            "finance",
+            "UPDATE finance.erp_collection_records
+             SET receivable_id = $3, updated_at = CURRENT_TIMESTAMP
+             WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+               AND COALESCE(status, 'pending') IN ('pending', 'confirmed')
+             RETURNING id, collection_no, COALESCE(status, 'pending') AS status, receivable_id"
+        ))
+        .bind(tenant_id)
+        .bind(collection_id)
+        .bind(receivable_id)
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| {
+            TopemsError::ValidationFailed("收款记录状态已变化，请刷新后重试".to_string())
+        })?;
+
+        scope.commit().await?;
+
+        let updated_id: Uuid = sqlx::Row::get(&updated, "id");
+        let updated_status: String = sqlx::Row::get(&updated, "status");
+
+        Ok(json!({
+            "id": updated_id.to_string(),
+            "status": updated_status,
+            "receivable_id": receivable_id.to_string(),
+            "message": "挂接成功"
         }))
     }
 
