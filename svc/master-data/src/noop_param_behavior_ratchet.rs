@@ -102,9 +102,13 @@ fn monitor_empty_state_handlers_do_not_pretend_tenant_work() {
         "monitor 性能趋势退回「tenant_id/period 打包丢弃」的空转写法"
     );
     // 空态必须显式说明数据未接入，不能悄悄回空集
+    // 2026-12-03：metrics.rs 已接入 Prometheus 文本聚合（/metrics 抓取），
+    // 旧断言「接入前返回空集」已过时；现行要求是空态必须如实说明「无流量/无采集源」，
+    // 不得静默回空集让前端误判为 0。
     assert!(
-        MONITOR_METRICS.contains("接入前返回空集")
-            || MONITOR_METRICS.contains("接入 Prometheus 聚合前一律空态"),
-        "monitor 性能空态接口缺少「真实数据未接入」的说明"
+        MONITOR_METRICS.contains("无流量时如实返回空集")
+            || MONITOR_METRICS.contains("无采集源")
+            || MONITOR_METRICS.contains("如实返回空集"),
+        "monitor 性能空态接口缺少「无流量/无采集源如实返回空集」的说明"
     );
 }

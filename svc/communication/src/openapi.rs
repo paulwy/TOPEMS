@@ -240,7 +240,7 @@ mod tests {
         let doc = CommunicationApiDoc::openapi();
         let json = serde_json::to_value(&doc).unwrap();
         let paths = json["paths"].as_object().expect("paths should be object");
-        assert!(paths.contains_key("/notify/send"));
+        assert!(paths.contains_key("/notification/notify/send"));
         assert!(paths.contains_key("/notification/notifications"));
         assert!(paths.contains_key("/mail/emails"));
         assert!(paths.contains_key("/im/rooms"));
