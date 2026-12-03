@@ -744,6 +744,87 @@ pub struct Permission {
         crate::modules::openapi::_doc_core_file_attachments_id_delete,
         crate::modules::openapi::_doc_core_file_attachments_id_download_get,
         crate::modules::openapi::_doc_bf_api_core_doc_templates_categories_id_get,
+        _doc_core_iam_auth_verify_delete,
+        _doc_core_flow_form_definitions_id_delete,
+        _doc_core_flow_form_instances_id_delete,
+        _doc_core_flow_tasks_id_attachments_sub_delete,
+        _doc_core_iam_auth_verify_get,
+        _doc_core_business_tools_tool_health_get,
+        _doc_core_flow_form_definitions_get,
+        _doc_core_flow_form_definitions_categories_get,
+        _doc_core_flow_form_definitions_workflow_id_get,
+        _doc_core_flow_form_definitions_id_get,
+        _doc_core_flow_form_definitions_id_export_get,
+        _doc_core_flow_form_definitions_id_versions_get,
+        _doc_core_flow_form_definitions_id_versions_sub_get,
+        _doc_core_flow_form_instances_get,
+        _doc_core_flow_form_instances_form_definition_id_get,
+        _doc_core_flow_form_instances_my_get,
+        _doc_core_flow_form_instances_my_drafts_get,
+        _doc_core_flow_form_instances_workflow_instance_id_get,
+        _doc_core_flow_form_instances_id_get,
+        _doc_core_flow_form_instances_id_data_get,
+        _doc_core_flow_form_instances_id_export_get,
+        _doc_core_flow_form_instances_id_history_get,
+        _doc_core_flow_instances_id_diagram_get,
+        _doc_core_flow_instances_id_history_get,
+        _doc_core_flow_instances_id_logs_get,
+        _doc_core_flow_instances_id_tasks_get,
+        _doc_core_flow_instances_id_variables_get,
+        _doc_core_flow_monitor_instances_id_diagram_get,
+        _doc_core_flow_monitor_instances_id_history_get,
+        _doc_core_flow_monitor_instances_id_tasks_get,
+        _doc_core_flow_monitor_instances_id_variables_get,
+        _doc_core_flow_performance_get,
+        _doc_core_flow_tasks_id_attachments_get,
+        _doc_core_flow_tasks_id_comments_get,
+        _doc_core_flow_tasks_id_form_get,
+        _doc_core_flow_tasks_id_history_get,
+        _doc_core_flow_tasks_id_timeline_get,
+        _doc_core_flow_tasks_id_variables_get,
+        _doc_core_iam_users_user_id_login_history_tail_get,
+        _doc_core_iam_v1_rate_limit_config_get,
+        _doc_core_iam_v1_rate_limit_config_anti_replay_get,
+        _doc_core_flow_workflows_id_compare_sub_extra_get,
+        _doc_core_flow_workflows_id_export_get,
+        _doc_core_iam_auth_verify_patch,
+        _doc_core_iam_auth_verify_post,
+        _doc_core_flow_form_definitions_post,
+        _doc_core_flow_form_definitions_import_post,
+        _doc_core_flow_form_definitions_id_activate_post,
+        _doc_core_flow_form_definitions_id_copy_post,
+        _doc_core_flow_form_definitions_id_deactivate_post,
+        _doc_core_flow_form_definitions_id_preview_post,
+        _doc_core_flow_form_definitions_id_publish_post,
+        _doc_core_flow_form_definitions_id_validate_post,
+        _doc_core_flow_form_definitions_id_versions_sub_rollback_post,
+        _doc_core_flow_form_instances_post,
+        _doc_core_flow_form_instances_id_draft_post,
+        _doc_core_flow_form_instances_id_submit_post,
+        _doc_core_flow_instances_id_activate_post,
+        _doc_core_flow_instances_id_terminate_post,
+        _doc_core_flow_instances_id_variables_post,
+        _doc_core_flow_performance_reset_post,
+        _doc_core_flow_rules_id_test_post,
+        _doc_core_flow_tasks_id_add_sign_post,
+        _doc_core_flow_tasks_id_attachments_post,
+        _doc_core_flow_tasks_id_comments_post,
+        _doc_core_flow_tasks_id_counter_sign_post,
+        _doc_core_flow_tasks_id_form_post,
+        _doc_core_flow_tasks_id_jump_post,
+        _doc_core_flow_tasks_id_reassign_post,
+        _doc_core_flow_tasks_id_return_post,
+        _doc_core_flow_tasks_id_transfer_post,
+        _doc_core_flow_tasks_id_urge_post,
+        _doc_core_flow_tasks_id_variables_post,
+        _doc_core_flow_tasks_id_withdraw_post,
+        _doc_core_flow_workflows_id_copy_post,
+        _doc_core_iam_auth_verify_put,
+        _doc_core_flow_form_definitions_id_put,
+        _doc_core_flow_form_instances_id_put,
+        _doc_core_flow_form_instances_id_data_put,
+        _doc_core_iam_v1_rate_limit_config_put,
+        _doc_core_iam_v1_rate_limit_config_anti_replay_put,
     ),
     tags(
         (name = "IAM", description = "身份与访问管理 - 用户、角色、权限管理"),
@@ -2238,6 +2319,817 @@ fn _doc_versions_version_put() {}
 )]
 #[allow(dead_code)]
 fn _doc_versions_version_delete() {}
+
+
+/// 文档用：DELETE /api/core/iam/auth/verify
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/core/iam/auth/verify",
+    tag = "Core-LoginLog",
+    responses((status = 200, description = "delete /api/core/iam/auth/verify"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_iam_auth_verify_delete() {}
+
+/// 文档用：DELETE /api/core/flow/form-definitions/{id}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions/{id}",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "delete /api/core/flow/form-definitions/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_id_delete() {}
+
+/// 文档用：DELETE /api/core/flow/form-instances/{id}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-instances/{id}",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "delete /api/core/flow/form-instances/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_instances_id_delete() {}
+
+/// 文档用：DELETE /api/core/flow/tasks/{id}/attachments/{sub}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/attachments/{sub}",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "delete /api/core/flow/tasks/{id}/attachments/{sub}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_attachments_sub_delete() {}
+
+/// 文档用：GET /api/core/iam/auth/verify
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/iam/auth/verify",
+    tag = "Core-LoginLog",
+    responses((status = 200, description = "get /api/core/iam/auth/verify"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_iam_auth_verify_get() {}
+
+/// 文档用：GET /api/core/business-tools/{tool}/health
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/business-tools/{tool}/health",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/business-tools/{tool}/health"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_business_tools_tool_health_get() {}
+
+/// 文档用：GET /api/core/flow/form-definitions
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/form-definitions"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_get() {}
+
+/// 文档用：GET /api/core/flow/form-definitions/categories
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions/categories",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/form-definitions/categories"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_categories_get() {}
+
+/// 文档用：GET /api/core/flow/form-definitions/workflow/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions/workflow/{id}",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/form-definitions/workflow/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_workflow_id_get() {}
+
+/// 文档用：GET /api/core/flow/form-definitions/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions/{id}",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/form-definitions/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_id_get() {}
+
+/// 文档用：GET /api/core/flow/form-definitions/{id}/export
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions/{id}/export",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/form-definitions/{id}/export"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_id_export_get() {}
+
+/// 文档用：GET /api/core/flow/form-definitions/{id}/versions
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions/{id}/versions",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/form-definitions/{id}/versions"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_id_versions_get() {}
+
+/// 文档用：GET /api/core/flow/form-definitions/{id}/versions/{sub}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions/{id}/versions/{sub}",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/form-definitions/{id}/versions/{sub}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_id_versions_sub_get() {}
+
+/// 文档用：GET /api/core/flow/form-instances
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-instances",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/form-instances"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_instances_get() {}
+
+/// 文档用：GET /api/core/flow/form-instances/form-definition/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-instances/form-definition/{id}",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/form-instances/form-definition/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_instances_form_definition_id_get() {}
+
+/// 文档用：GET /api/core/flow/form-instances/my
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-instances/my",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/form-instances/my"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_instances_my_get() {}
+
+/// 文档用：GET /api/core/flow/form-instances/my/drafts
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-instances/my/drafts",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/form-instances/my/drafts"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_instances_my_drafts_get() {}
+
+/// 文档用：GET /api/core/flow/form-instances/workflow-instance/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-instances/workflow-instance/{id}",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/form-instances/workflow-instance/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_instances_workflow_instance_id_get() {}
+
+/// 文档用：GET /api/core/flow/form-instances/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-instances/{id}",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/form-instances/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_instances_id_get() {}
+
+/// 文档用：GET /api/core/flow/form-instances/{id}/data
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-instances/{id}/data",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/form-instances/{id}/data"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_instances_id_data_get() {}
+
+/// 文档用：GET /api/core/flow/form-instances/{id}/export
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-instances/{id}/export",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/form-instances/{id}/export"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_instances_id_export_get() {}
+
+/// 文档用：GET /api/core/flow/form-instances/{id}/history
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-instances/{id}/history",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/form-instances/{id}/history"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_instances_id_history_get() {}
+
+/// 文档用：GET /api/core/flow/instances/{id}/diagram
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/instances/{id}/diagram",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/instances/{id}/diagram"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_instances_id_diagram_get() {}
+
+/// 文档用：GET /api/core/flow/instances/{id}/history
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/instances/{id}/history",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/instances/{id}/history"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_instances_id_history_get() {}
+
+/// 文档用：GET /api/core/flow/instances/{id}/logs
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/instances/{id}/logs",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/instances/{id}/logs"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_instances_id_logs_get() {}
+
+/// 文档用：GET /api/core/flow/instances/{id}/tasks
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/instances/{id}/tasks",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/instances/{id}/tasks"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_instances_id_tasks_get() {}
+
+/// 文档用：GET /api/core/flow/instances/{id}/variables
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/instances/{id}/variables",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/instances/{id}/variables"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_instances_id_variables_get() {}
+
+/// 文档用：GET /api/core/flow/monitor/instances/{id}/diagram
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/monitor/instances/{id}/diagram",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/monitor/instances/{id}/diagram"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_monitor_instances_id_diagram_get() {}
+
+/// 文档用：GET /api/core/flow/monitor/instances/{id}/history
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/monitor/instances/{id}/history",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/monitor/instances/{id}/history"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_monitor_instances_id_history_get() {}
+
+/// 文档用：GET /api/core/flow/monitor/instances/{id}/tasks
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/monitor/instances/{id}/tasks",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/monitor/instances/{id}/tasks"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_monitor_instances_id_tasks_get() {}
+
+/// 文档用：GET /api/core/flow/monitor/instances/{id}/variables
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/monitor/instances/{id}/variables",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/monitor/instances/{id}/variables"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_monitor_instances_id_variables_get() {}
+
+/// 文档用：GET /api/core/flow/performance
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/performance",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/performance"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_performance_get() {}
+
+/// 文档用：GET /api/core/flow/tasks/{id}/attachments
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/attachments",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/tasks/{id}/attachments"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_attachments_get() {}
+
+/// 文档用：GET /api/core/flow/tasks/{id}/comments
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/comments",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/tasks/{id}/comments"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_comments_get() {}
+
+/// 文档用：GET /api/core/flow/tasks/{id}/form
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/form",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/tasks/{id}/form"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_form_get() {}
+
+/// 文档用：GET /api/core/flow/tasks/{id}/history
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/history",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/tasks/{id}/history"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_history_get() {}
+
+/// 文档用：GET /api/core/flow/tasks/{id}/timeline
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/timeline",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/tasks/{id}/timeline"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_timeline_get() {}
+
+/// 文档用：GET /api/core/flow/tasks/{id}/variables
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/variables",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/tasks/{id}/variables"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_variables_get() {}
+
+/// 文档用：GET /api/core/iam/users/{user_id}/login-history/{tail}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/iam/users/{user_id}/login-history/{tail}",
+    tag = "Core-LoginLog",
+    responses((status = 200, description = "get /api/core/iam/users/{user_id}/login-history/{tail}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_iam_users_user_id_login_history_tail_get() {}
+
+/// 文档用：GET /api/core/iam/v1/rate-limit/config
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/iam/v1/rate-limit/config",
+    tag = "Core-LoginLog",
+    responses((status = 200, description = "get /api/core/iam/v1/rate-limit/config"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_iam_v1_rate_limit_config_get() {}
+
+/// 文档用：GET /api/core/iam/v1/rate-limit/config/anti-replay
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/iam/v1/rate-limit/config/anti-replay",
+    tag = "Core-LoginLog",
+    responses((status = 200, description = "get /api/core/iam/v1/rate-limit/config/anti-replay"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_iam_v1_rate_limit_config_anti_replay_get() {}
+
+/// 文档用：GET /api/core/flow/workflows/{id}/compare/{sub}/{extra}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/workflows/{id}/compare/{sub}/{extra}",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/workflows/{id}/compare/{sub}/{extra}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_workflows_id_compare_sub_extra_get() {}
+
+/// 文档用：GET /api/core/flow/workflows/{id}/export
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/workflows/{id}/export",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/flow/workflows/{id}/export"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_workflows_id_export_get() {}
+
+/// 文档用：PATCH /api/core/iam/auth/verify
+#[utoipa::path(
+    patch,
+    security(("BearerAuth" = [])),
+    path = "/api/core/iam/auth/verify",
+    tag = "Core-LoginLog",
+    responses((status = 200, description = "patch /api/core/iam/auth/verify"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_iam_auth_verify_patch() {}
+
+/// 文档用：POST /api/core/iam/auth/verify
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/iam/auth/verify",
+    tag = "Core-LoginLog",
+    responses((status = 200, description = "post /api/core/iam/auth/verify"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_iam_auth_verify_post() {}
+
+/// 文档用：POST /api/core/flow/form-definitions
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/form-definitions"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_post() {}
+
+/// 文档用：POST /api/core/flow/form-definitions/import
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions/import",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/form-definitions/import"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_import_post() {}
+
+/// 文档用：POST /api/core/flow/form-definitions/{id}/activate
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions/{id}/activate",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/form-definitions/{id}/activate"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_id_activate_post() {}
+
+/// 文档用：POST /api/core/flow/form-definitions/{id}/copy
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions/{id}/copy",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/form-definitions/{id}/copy"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_id_copy_post() {}
+
+/// 文档用：POST /api/core/flow/form-definitions/{id}/deactivate
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions/{id}/deactivate",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/form-definitions/{id}/deactivate"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_id_deactivate_post() {}
+
+/// 文档用：POST /api/core/flow/form-definitions/{id}/preview
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions/{id}/preview",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/form-definitions/{id}/preview"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_id_preview_post() {}
+
+/// 文档用：POST /api/core/flow/form-definitions/{id}/publish
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions/{id}/publish",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/form-definitions/{id}/publish"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_id_publish_post() {}
+
+/// 文档用：POST /api/core/flow/form-definitions/{id}/validate
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions/{id}/validate",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/form-definitions/{id}/validate"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_id_validate_post() {}
+
+/// 文档用：POST /api/core/flow/form-definitions/{id}/versions/{sub}/rollback
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions/{id}/versions/{sub}/rollback",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/form-definitions/{id}/versions/{sub}/rollback"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_id_versions_sub_rollback_post() {}
+
+/// 文档用：POST /api/core/flow/form-instances
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-instances",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/form-instances"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_instances_post() {}
+
+/// 文档用：POST /api/core/flow/form-instances/{id}/draft
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-instances/{id}/draft",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/form-instances/{id}/draft"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_instances_id_draft_post() {}
+
+/// 文档用：POST /api/core/flow/form-instances/{id}/submit
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-instances/{id}/submit",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/form-instances/{id}/submit"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_instances_id_submit_post() {}
+
+/// 文档用：POST /api/core/flow/instances/{id}/activate
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/instances/{id}/activate",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/instances/{id}/activate"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_instances_id_activate_post() {}
+
+/// 文档用：POST /api/core/flow/instances/{id}/terminate
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/instances/{id}/terminate",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/instances/{id}/terminate"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_instances_id_terminate_post() {}
+
+/// 文档用：POST /api/core/flow/instances/{id}/variables
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/instances/{id}/variables",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/instances/{id}/variables"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_instances_id_variables_post() {}
+
+/// 文档用：POST /api/core/flow/performance/reset
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/performance/reset",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/performance/reset"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_performance_reset_post() {}
+
+/// 文档用：POST /api/core/flow/rules/{id}/test
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/rules/{id}/test",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/rules/{id}/test"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_rules_id_test_post() {}
+
+/// 文档用：POST /api/core/flow/tasks/{id}/add-sign
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/add-sign",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/tasks/{id}/add-sign"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_add_sign_post() {}
+
+/// 文档用：POST /api/core/flow/tasks/{id}/attachments
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/attachments",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/tasks/{id}/attachments"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_attachments_post() {}
+
+/// 文档用：POST /api/core/flow/tasks/{id}/comments
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/comments",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/tasks/{id}/comments"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_comments_post() {}
+
+/// 文档用：POST /api/core/flow/tasks/{id}/counter-sign
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/counter-sign",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/tasks/{id}/counter-sign"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_counter_sign_post() {}
+
+/// 文档用：POST /api/core/flow/tasks/{id}/form
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/form",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/tasks/{id}/form"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_form_post() {}
+
+/// 文档用：POST /api/core/flow/tasks/{id}/jump
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/jump",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/tasks/{id}/jump"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_jump_post() {}
+
+/// 文档用：POST /api/core/flow/tasks/{id}/reassign
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/reassign",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/tasks/{id}/reassign"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_reassign_post() {}
+
+/// 文档用：POST /api/core/flow/tasks/{id}/return
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/return",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/tasks/{id}/return"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_return_post() {}
+
+/// 文档用：POST /api/core/flow/tasks/{id}/transfer
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/transfer",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/tasks/{id}/transfer"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_transfer_post() {}
+
+/// 文档用：POST /api/core/flow/tasks/{id}/urge
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/urge",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/tasks/{id}/urge"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_urge_post() {}
+
+/// 文档用：POST /api/core/flow/tasks/{id}/variables
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/variables",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/tasks/{id}/variables"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_variables_post() {}
+
+/// 文档用：POST /api/core/flow/tasks/{id}/withdraw
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/tasks/{id}/withdraw",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/tasks/{id}/withdraw"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_tasks_id_withdraw_post() {}
+
+/// 文档用：POST /api/core/flow/workflows/{id}/copy
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/workflows/{id}/copy",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "post /api/core/flow/workflows/{id}/copy"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_workflows_id_copy_post() {}
+
+/// 文档用：PUT /api/core/iam/auth/verify
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/core/iam/auth/verify",
+    tag = "Core-LoginLog",
+    responses((status = 200, description = "put /api/core/iam/auth/verify"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_iam_auth_verify_put() {}
+
+/// 文档用：PUT /api/core/flow/form-definitions/{id}
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-definitions/{id}",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "put /api/core/flow/form-definitions/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_definitions_id_put() {}
+
+/// 文档用：PUT /api/core/flow/form-instances/{id}
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-instances/{id}",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "put /api/core/flow/form-instances/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_instances_id_put() {}
+
+/// 文档用：PUT /api/core/flow/form-instances/{id}/data
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/core/flow/form-instances/{id}/data",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "put /api/core/flow/form-instances/{id}/data"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_flow_form_instances_id_data_put() {}
+
+/// 文档用：PUT /api/core/iam/v1/rate-limit/config
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/core/iam/v1/rate-limit/config",
+    tag = "Core-LoginLog",
+    responses((status = 200, description = "put /api/core/iam/v1/rate-limit/config"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_iam_v1_rate_limit_config_put() {}
+
+/// 文档用：PUT /api/core/iam/v1/rate-limit/config/anti-replay
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/core/iam/v1/rate-limit/config/anti-replay",
+    tag = "Core-LoginLog",
+    responses((status = 200, description = "put /api/core/iam/v1/rate-limit/config/anti-replay"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_iam_v1_rate_limit_config_anti_replay_put() {}
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]

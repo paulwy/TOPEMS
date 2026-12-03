@@ -170,6 +170,12 @@ use utoipa::OpenApi;
         _doc_hrm_roles_get,
         _doc_hrm_roles_update,
         _doc_hrm_roles_delete,
+        _doc_hrm_reports_attendance_summary_tail_get,
+        _doc_hrm_reports_contract_summary_tail_get,
+        _doc_hrm_reports_department_summary_tail_get,
+        _doc_hrm_reports_employee_summary_tail_get,
+        _doc_hrm_reports_payroll_summary_tail_get,
+        _doc_hrm_reports_training_summary_tail_get,
 ),
     components(
         schemas(
@@ -303,6 +309,67 @@ fn _doc_hrm_roles_update() {}
     responses((status = 200, description = "delete /api/hrm/roles/{id}（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_hrm_roles_delete() {}
+
+
+/// 文档用：GET /api/hrm/reports/attendance-summary/{tail}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/hrm/reports/attendance-summary/{tail}",
+    tag = "HRM",
+    responses((status = 200, description = "get /api/hrm/reports/attendance-summary/{tail}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_hrm_reports_attendance_summary_tail_get() {}
+
+/// 文档用：GET /api/hrm/reports/contract-summary/{tail}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/hrm/reports/contract-summary/{tail}",
+    tag = "HRM",
+    responses((status = 200, description = "get /api/hrm/reports/contract-summary/{tail}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_hrm_reports_contract_summary_tail_get() {}
+
+/// 文档用：GET /api/hrm/reports/department-summary/{tail}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/hrm/reports/department-summary/{tail}",
+    tag = "HRM",
+    responses((status = 200, description = "get /api/hrm/reports/department-summary/{tail}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_hrm_reports_department_summary_tail_get() {}
+
+/// 文档用：GET /api/hrm/reports/employee-summary/{tail}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/hrm/reports/employee-summary/{tail}",
+    tag = "HRM",
+    responses((status = 200, description = "get /api/hrm/reports/employee-summary/{tail}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_hrm_reports_employee_summary_tail_get() {}
+
+/// 文档用：GET /api/hrm/reports/payroll-summary/{tail}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/hrm/reports/payroll-summary/{tail}",
+    tag = "HRM",
+    responses((status = 200, description = "get /api/hrm/reports/payroll-summary/{tail}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_hrm_reports_payroll_summary_tail_get() {}
+
+/// 文档用：GET /api/hrm/reports/training-summary/{tail}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/hrm/reports/training-summary/{tail}",
+    tag = "HRM",
+    responses((status = 200, description = "get /api/hrm/reports/training-summary/{tail}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_hrm_reports_training_summary_tail_get() {}
 
 #[cfg(test)]
 mod tests {

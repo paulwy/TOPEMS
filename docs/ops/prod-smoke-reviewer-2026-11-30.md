@@ -2727,3 +2727,117 @@ spec 未改动，仍是 4097 paths / 5582 operations。
    「子链未挂载」（notification/channels 7）、「`*/api-docs/openapi.json` 只存在全局一份」（4）。
 2. 宏生成的 route 是 AST 盲区，目前靠与正则版 diff 兜底；当前仓库未出现该情形。
 3. 跨 crate 挂载时前缀以引用方 nest 段为准，若引用方本身用变量段（非 `api_prefix`）仍会失准。
+
+## §42 按 AST 口径补齐 176 条未文档化路由
+
+### 42.1 出发点
+
+§41 把抽取器换成 AST 后，基线 `missing` 从 425 降到 346。但这 346 条里有多少是真缺口，
+不能靠基线字面数推断——基线只说明「抽取器看到了、文档里没有」，不说明线上是否真的有这条路由。
+
+用 b54 线上 5888 条唯一 `method+path` 的 OPTIONS 探测结果做交叉：
+
+| 类别 | 条数 | 处理 |
+| --- | --- | --- |
+| 线上实测 404（源码有 route、运行时未挂载） | 130 | 假缺口，清单见 `docs/api/route-graph-known-gaps.md` |
+| 线上存活 | 216 | 真缺口，本轮工作项 |
+
+### 42.2 216 条按文件分布
+
+| 文件 | 条数 | 性质 |
+| --- | --- | --- |
+| `svc/unified-core/src/routes/flow.rs` | 70 | `stub_list`/`stub_action` 契约兜底 |
+| `svc/portal/src/embedded.rs` | 35 | GraphQL 运维 REST |
+| `svc/integration/src/external_erp.rs` | 20 | 真实业务 handler |
+| `svc/mes/*` | 16 | analytics 6、kanban 4、equipment 2、traceability 2、aps_scheduling 1、equipment_oee 1 |
+| `svc/hrm/src/modules/reports.rs` | 6 | `summary_tail` |
+| `svc/crm/src/modules/sales_funnel.rs` | 6 | 漏斗分析 |
+| `svc/ai/*` | 6 | dify、models、dashboard |
+| `svc/communication/src/main.rs` | 5 | im 联系人/群组 |
+| `svc/erp/src/modules/mod.rs` | 5 | `smoke_false_positive_stub_routes()` |
+| `svc/unified-core/src/routes/mod.rs` | 6 | `/api` 根 + auth/verify 四方法 |
+| `svc/unified-core/src/routes/openapi.rs` | 6 | api-docs/swagger 自身 |
+| `svc/unified-core/src/routes/rate_limit_config.rs` | 4 | `/api/core/v1/rate-limit/*` |
+| `svc/server/src/modules/*` | 3 | `/api/search/`、订阅 current/cancel |
+| 其余零散 | ~30 | health/metrics/plugins、internal 集成面等 |
+
+### 42.3 补法
+
+沿用 §38 已验证的「影子函数 + `paths()` 注册」：
+
+```rust
+/// 文档用：GET /api/core/x
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/x",
+    tag = "Core-BusinessTools",
+    responses((status = 200, description = "get /api/core/x"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_x_get() {}
+```
+
+选这种方式的原因是这些 handler 大多没有 utoipa 注解，直接给 handler 加注解要连带补齐
+请求体和响应 schema、还会改动业务模块的 use 列表；影子函数只登记 method/path/tag/200/500
+骨架，不碰 handler，也不影响运行时（`#[cfg(test)]` 之外的空函数，无调用点）。
+
+### 42.4 覆盖明细（176 条）
+
+| crate / 文件 | 条数 |
+| --- | --- |
+| unified-core（flow 70 + auth/verify + rate-limit 4 + iam） | 81 |
+| portal（embedded 运维 REST，排除 graphiql/graphql/ws） | 32 |
+| integration（external_erp） | 20 |
+| mes（analytics/kanban/equipment/traceability/aps/oee） | 17 |
+| hrm（reports summary_tail） | 6 |
+| crm（sales_funnel） | 6 |
+| ai（dify/models/dashboard） | 6 |
+| communication（im 联系人/群组） | 5 |
+| server（`/api/search/`、`/api/subscriptions/current`、`/api/subscriptions/{id}/cancel`） | 3 |
+| 合计 | 176 |
+
+### 42.5 结果
+
+| 项 | 补前 | 补后 |
+| --- | --- | --- |
+| spec paths | 4097 | 4242 |
+| spec operations | 5582 | 5758 |
+| spec 体积 | 5,021,307 B | 5,122,986 B |
+| baseline missing | 346 | 170 |
+| baseline extra | 31 | 31 |
+| 白名单总计 | 377 | 201 |
+
+`cargo check` 对 8 个 crate 全绿；`openapi-gen` 重建 0 error；三门禁
+（`spec-floor-check` / `check-openapi-coverage` / `spec-superset-check`）全部通过，
+地板线已抬到 4242 / 5758。
+
+### 42.6 剩余 40 条（全部豁免，逐类写明理由）
+
+| 类别 | 条数 | 理由 |
+| --- | --- | --- |
+| health / metrics | 11 | 运维探针，不进业务契约（各域 `/health`、`/metrics`） |
+| 文档端点自身 | 9 | `api-docs` / `docs` / `swagger` / `openapi.json` 是文档分发面，自描述会循环 |
+| GraphQL / WebSocket | 5 | `graphiql`、`graphql`、`graphql/ws`、`gis/ws/map`，OpenAPI 描述不了 |
+| 根路径 | 3 | `GET /`、`GET /api`、`GET /api/{p}/health` 是兜底与变量段探针 |
+| erp 契约兜底 stub | 5 | `smoke_false_positive_stub_routes()`，注释明写「多探了一段 `/{id}`…待上游支持」，§38 已判例 |
+| 跨服务 internal 面 | 5 | `/api/internal/lims/*`、`/api/internal/qms/*`、master-data snapshot，服务间调用不走网关 |
+| 探针 | 1 | `/api/plugins/internal/marker` |
+| 插件自描述 | 1 | `/api/hrm/plugins/info`，与 `/plugins/health` 同属插件运行时信息 |
+
+### 42.7 经验
+
+1. **批量插注解必须定位 `paths(...)` 的真实结束行。** 8 个 openapi 文件里结束标记有三种缩进
+   （`    ),`、顶格 `),`、components 前的 `        )`），脚本按固定缩进匹配时 hrm、communication、
+   integration 三个文件全部插错位置：hrm 插进了 `components` 列表，communication 插进了 `tags` 列表，
+   integration 也插进了 `tags`。报错形式分别是 `expected ,`、`expected group token`、
+   `ApiDoc::openapi() 不满足 trait bound`。正确做法是「`paths(` 之后第一个缩进 ≤4 的 `),`」。
+
+2. **函数名生成要折叠连续下划线。** `{id}` 段转成标识符后会得到 `_doc_x__id_get`，rustc 报
+   `should have a snake case name`（仅 mes 一个文件 34 处），对 `_doc_` 开头的标识符整体做
+   `_+` → `_` 折叠即可，不影响任何引用。
+
+3. **补注解之后必须重跑 `openapi-gen`。** 只改代码不重建，覆盖率数字不会动；重建后还要把
+   压缩输出再按 `indent=2, ensure_ascii=False` 写回，否则 spec 从 5.0MB 变成 2.4MB 的单行。
+
+4. **剩余缺口要从线上反查，不要从基线减。** 346 里有 130 条线上根本不存在，直接当成工作项会
+   白写 130 个影子函数，还会把假路由固化进契约。

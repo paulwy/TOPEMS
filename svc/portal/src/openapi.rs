@@ -59,7 +59,40 @@ use utoipa::OpenApi;
         _doc_portal_announcements_pinned,
         _doc_portal_announcements_pin,
         _doc_portal_navigation_pinned_reorder,
-        _doc_portal_monitoring_logs,),
+        _doc_portal_monitoring_logs,
+        _doc_portal_graphql_security_field_permissions_delete,
+        _doc_portal_graphql_security_masking_rules_delete,
+        _doc_portal_graphql_audit_logs_get,
+        _doc_portal_graphql_cache_version_get,
+        _doc_portal_graphql_events_get,
+        _doc_portal_graphql_ops_auto_approval_policy_get,
+        _doc_portal_graphql_ops_discovered_queries_get,
+        _doc_portal_graphql_ops_performance_analysis_get,
+        _doc_portal_graphql_ops_performance_tuning_get,
+        _doc_portal_graphql_ops_security_report_get,
+        _doc_portal_graphql_ops_whitelist_health_get,
+        _doc_portal_graphql_security_blacklist_get,
+        _doc_portal_graphql_security_config_get,
+        _doc_portal_graphql_security_data_change_audits_get,
+        _doc_portal_graphql_security_events_get,
+        _doc_portal_graphql_security_field_access_audits_get,
+        _doc_portal_graphql_security_field_permissions_get,
+        _doc_portal_graphql_security_masking_rules_get,
+        _doc_portal_graphql_security_stats_get,
+        _doc_portal_graphql_subscription_stats_get,
+        _doc_portal_graphql_whitelist_get,
+        _doc_portal_health_get,
+        _doc_portal_graphql_ops_auto_approval_scan_post,
+        _doc_portal_graphql_ops_discovered_queries_hash_approve_post,
+        _doc_portal_graphql_ops_discovered_queries_hash_reject_post,
+        _doc_portal_graphql_security_blacklist_add_post,
+        _doc_portal_graphql_security_blacklist_remove_post,
+        _doc_portal_graphql_security_field_permissions_post,
+        _doc_portal_graphql_security_masking_rules_post,
+        _doc_portal_graphql_whitelist_add_post,
+        _doc_portal_graphql_ops_auto_approval_policy_put,
+        _doc_portal_graphql_security_config_put,
+    ),
     tags(
         (name = "Portal", description = "门户"),
         (name = "Dashboard", description = "仪表盘"),
@@ -120,3 +153,324 @@ fn _doc_portal_navigation_pinned_reorder() {}
     responses((status = 200, description = "get /api/portal/monitoring/logs"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_portal_monitoring_logs() {}
+
+
+/// 文档用：DELETE /api/portal/graphql/security/field-permissions
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/security/field-permissions",
+    tag = "Portal",
+    responses((status = 200, description = "delete /api/portal/graphql/security/field-permissions"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_security_field_permissions_delete() {}
+
+/// 文档用：DELETE /api/portal/graphql/security/masking-rules
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/security/masking-rules",
+    tag = "Portal",
+    responses((status = 200, description = "delete /api/portal/graphql/security/masking-rules"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_security_masking_rules_delete() {}
+
+/// 文档用：GET /api/portal/graphql/audit-logs
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/audit-logs",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/audit-logs"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_audit_logs_get() {}
+
+/// 文档用：GET /api/portal/graphql/cache-version
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/cache-version",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/cache-version"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_cache_version_get() {}
+
+/// 文档用：GET /api/portal/graphql/events
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/events",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/events"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_events_get() {}
+
+/// 文档用：GET /api/portal/graphql/ops/auto-approval-policy
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/ops/auto-approval-policy",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/ops/auto-approval-policy"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_ops_auto_approval_policy_get() {}
+
+/// 文档用：GET /api/portal/graphql/ops/discovered-queries
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/ops/discovered-queries",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/ops/discovered-queries"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_ops_discovered_queries_get() {}
+
+/// 文档用：GET /api/portal/graphql/ops/performance-analysis
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/ops/performance-analysis",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/ops/performance-analysis"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_ops_performance_analysis_get() {}
+
+/// 文档用：GET /api/portal/graphql/ops/performance-tuning
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/ops/performance-tuning",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/ops/performance-tuning"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_ops_performance_tuning_get() {}
+
+/// 文档用：GET /api/portal/graphql/ops/security-report
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/ops/security-report",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/ops/security-report"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_ops_security_report_get() {}
+
+/// 文档用：GET /api/portal/graphql/ops/whitelist-health
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/ops/whitelist-health",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/ops/whitelist-health"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_ops_whitelist_health_get() {}
+
+/// 文档用：GET /api/portal/graphql/security/blacklist
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/security/blacklist",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/security/blacklist"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_security_blacklist_get() {}
+
+/// 文档用：GET /api/portal/graphql/security/config
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/security/config",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/security/config"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_security_config_get() {}
+
+/// 文档用：GET /api/portal/graphql/security/data-change-audits
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/security/data-change-audits",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/security/data-change-audits"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_security_data_change_audits_get() {}
+
+/// 文档用：GET /api/portal/graphql/security/events
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/security/events",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/security/events"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_security_events_get() {}
+
+/// 文档用：GET /api/portal/graphql/security/field-access-audits
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/security/field-access-audits",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/security/field-access-audits"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_security_field_access_audits_get() {}
+
+/// 文档用：GET /api/portal/graphql/security/field-permissions
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/security/field-permissions",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/security/field-permissions"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_security_field_permissions_get() {}
+
+/// 文档用：GET /api/portal/graphql/security/masking-rules
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/security/masking-rules",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/security/masking-rules"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_security_masking_rules_get() {}
+
+/// 文档用：GET /api/portal/graphql/security/stats
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/security/stats",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/security/stats"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_security_stats_get() {}
+
+/// 文档用：GET /api/portal/graphql/subscription-stats
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/subscription-stats",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/subscription-stats"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_subscription_stats_get() {}
+
+/// 文档用：GET /api/portal/graphql/whitelist
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/whitelist",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/graphql/whitelist"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_whitelist_get() {}
+
+/// 文档用：GET /api/portal/health
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/health",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/health"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_health_get() {}
+
+/// 文档用：POST /api/portal/graphql/ops/auto-approval/scan
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/ops/auto-approval/scan",
+    tag = "Portal",
+    responses((status = 200, description = "post /api/portal/graphql/ops/auto-approval/scan"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_ops_auto_approval_scan_post() {}
+
+/// 文档用：POST /api/portal/graphql/ops/discovered-queries/{hash}/approve
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/ops/discovered-queries/{hash}/approve",
+    tag = "Portal",
+    responses((status = 200, description = "post /api/portal/graphql/ops/discovered-queries/{hash}/approve"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_ops_discovered_queries_hash_approve_post() {}
+
+/// 文档用：POST /api/portal/graphql/ops/discovered-queries/{hash}/reject
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/ops/discovered-queries/{hash}/reject",
+    tag = "Portal",
+    responses((status = 200, description = "post /api/portal/graphql/ops/discovered-queries/{hash}/reject"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_ops_discovered_queries_hash_reject_post() {}
+
+/// 文档用：POST /api/portal/graphql/security/blacklist/add
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/security/blacklist/add",
+    tag = "Portal",
+    responses((status = 200, description = "post /api/portal/graphql/security/blacklist/add"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_security_blacklist_add_post() {}
+
+/// 文档用：POST /api/portal/graphql/security/blacklist/remove
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/security/blacklist/remove",
+    tag = "Portal",
+    responses((status = 200, description = "post /api/portal/graphql/security/blacklist/remove"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_security_blacklist_remove_post() {}
+
+/// 文档用：POST /api/portal/graphql/security/field-permissions
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/security/field-permissions",
+    tag = "Portal",
+    responses((status = 200, description = "post /api/portal/graphql/security/field-permissions"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_security_field_permissions_post() {}
+
+/// 文档用：POST /api/portal/graphql/security/masking-rules
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/security/masking-rules",
+    tag = "Portal",
+    responses((status = 200, description = "post /api/portal/graphql/security/masking-rules"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_security_masking_rules_post() {}
+
+/// 文档用：POST /api/portal/graphql/whitelist/add
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/whitelist/add",
+    tag = "Portal",
+    responses((status = 200, description = "post /api/portal/graphql/whitelist/add"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_whitelist_add_post() {}
+
+/// 文档用：PUT /api/portal/graphql/ops/auto-approval-policy
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/ops/auto-approval-policy",
+    tag = "Portal",
+    responses((status = 200, description = "put /api/portal/graphql/ops/auto-approval-policy"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_ops_auto_approval_policy_put() {}
+
+/// 文档用：PUT /api/portal/graphql/security/config
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/graphql/security/config",
+    tag = "Portal",
+    responses((status = 200, description = "put /api/portal/graphql/security/config"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_graphql_security_config_put() {}
