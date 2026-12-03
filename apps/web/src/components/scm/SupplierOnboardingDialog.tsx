@@ -87,9 +87,7 @@ export default function SupplierOnboardingDialog({
   });
 
   const profile = profileQuery.data ?? null;
-  const conflicts: SupplierConflict[] = Array.isArray(profile?.conflicts)
-    ? profile!.conflicts
-    : [];
+  const conflicts: SupplierConflict[] = Array.isArray(profile?.conflicts) ? profile!.conflicts : [];
   const admission = profile?.admission;
   const proposed = profile?.proposed;
 
@@ -150,13 +148,18 @@ export default function SupplierOnboardingDialog({
   const canMaterialize = Boolean(profile?.canMaterialize) && !busy;
 
   return (
-    <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="md" fullWidth>
+    <Dialog
+      open={open}
+      onClose={busy ? undefined : onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Building2 size={20} />
         {t('k0')}
         {admission ? (
           <Chip
-            size="small"
+            size='small'
             label={STATUS_LABEL[admission.status] ?? admission.status}
             color={admission.status === 'active' ? 'success' : 'warning'}
             sx={{ ml: 1 }}
@@ -164,7 +167,7 @@ export default function SupplierOnboardingDialog({
         ) : null}
         <Box sx={{ flex: 1 }} />
         <Button
-          size="small"
+          size='small'
           startIcon={<RefreshCw size={16} />}
           onClick={() => profileQuery.refetch()}
           disabled={busyNow}
@@ -178,11 +181,9 @@ export default function SupplierOnboardingDialog({
             <CircularProgress size={28} />
           </Box>
         ) : profileQuery.isError ? (
-          <Alert severity="error">
-            {(profileQuery.error as Error)?.message || t('k40')}
-          </Alert>
+          <Alert severity='error'>{(profileQuery.error as Error)?.message || t('k40')}</Alert>
         ) : !profile || !admission || !proposed ? (
-          <Alert severity="info">{t('k43')}</Alert>
+          <Alert severity='info'>{t('k43')}</Alert>
         ) : (
           <Stack spacing={2}>
             {profile.blockReason ? (
@@ -196,10 +197,17 @@ export default function SupplierOnboardingDialog({
 
             {/* 准入单资料 */}
             <Box>
-              <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+              <Typography
+                variant='subtitle2'
+                color='text.secondary'
+                sx={{ mb: 1 }}
+              >
                 {t('k2')}
               </Typography>
-              <Paper variant="outlined" sx={{ p: 2 }}>
+              <Paper
+                variant='outlined'
+                sx={{ p: 2 }}
+              >
                 <Box
                   sx={{
                     display: 'grid',
@@ -222,17 +230,23 @@ export default function SupplierOnboardingDialog({
                     [t('k14'), admission.businessLicense],
                   ].map(([label, value]) => (
                     <Box key={label}>
-                      <Typography variant="caption" color="text.secondary">
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {label}
                       </Typography>
-                      <Typography variant="body2">{text(value)}</Typography>
+                      <Typography variant='body2'>{text(value)}</Typography>
                     </Box>
                   ))}
                   <Box sx={{ gridColumn: { xs: '1', sm: 'span 3' } }}>
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {t('k15')}
                     </Typography>
-                    <Typography variant="body2">{text(admission.address)}</Typography>
+                    <Typography variant='body2'>{text(admission.address)}</Typography>
                   </Box>
                 </Box>
               </Paper>
@@ -242,10 +256,17 @@ export default function SupplierOnboardingDialog({
 
             {/* 将写入的档案 */}
             <Box>
-              <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+              <Typography
+                variant='subtitle2'
+                color='text.secondary'
+                sx={{ mb: 1 }}
+              >
                 {t('k16')}
               </Typography>
-              <Paper variant="outlined" sx={{ p: 2 }}>
+              <Paper
+                variant='outlined'
+                sx={{ p: 2 }}
+              >
                 <Box
                   sx={{
                     display: 'grid',
@@ -260,16 +281,26 @@ export default function SupplierOnboardingDialog({
                     [t('k7'), proposed.riskLevel],
                   ].map(([label, value]) => (
                     <Box key={label}>
-                      <Typography variant="caption" color="text.secondary">
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {label}
                       </Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontWeight: 600 }}
+                      >
                         {text(value)}
                       </Typography>
                     </Box>
                   ))}
                 </Box>
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                  sx={{ display: 'block', mt: 1.5 }}
+                >
                   {t('k19')}
                 </Typography>
               </Paper>
@@ -277,16 +308,19 @@ export default function SupplierOnboardingDialog({
 
             {conflicts.length > 0 ? (
               <Box>
-                <Alert severity="warning" sx={{ mb: 1 }}>
+                <Alert
+                  severity='warning'
+                  sx={{ mb: 1 }}
+                >
                   {t('k20', { v1: conflicts.length })}
                 </Alert>
-                <Table size="small">
+                <Table size='small'>
                   <TableHead>
                     <TableRow>
                       <TableCell>{t('k21')}</TableCell>
                       <TableCell>{t('k17')}</TableCell>
                       <TableCell>{t('k22')}</TableCell>
-                      <TableCell align="right">{t('k23')}</TableCell>
+                      <TableCell align='right'>{t('k23')}</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -296,14 +330,14 @@ export default function SupplierOnboardingDialog({
                         <TableCell>{text(c.supplierCode)}</TableCell>
                         <TableCell>
                           <Chip
-                            size="small"
-                            variant="outlined"
+                            size='small'
+                            variant='outlined'
                             label={CONFLICT_LABEL[c.reason] ?? c.reason}
                           />
                         </TableCell>
-                        <TableCell align="right">
+                        <TableCell align='right'>
                           <Button
-                            size="small"
+                            size='small'
                             startIcon={<LinkIcon size={14} />}
                             disabled={!canMaterialize}
                             onClick={() => submitMaterialize(c.supplierId)}
@@ -319,25 +353,40 @@ export default function SupplierOnboardingDialog({
             ) : null}
 
             {profile.alreadyMaterialized && profile.supplier ? (
-              <Alert severity="success" icon={<PackageCheck size={20} />}>
+              <Alert
+                severity='success'
+                icon={<PackageCheck size={20} />}
+              >
                 {t('k25', {
                   v1: profile.supplier.name,
                   v2: text(profile.supplier.code),
                 })}
               </Alert>
             ) : (
-              <Alert severity="info">{t('k26')}</Alert>
+              <Alert severity='info'>{t('k26')}</Alert>
             )}
           </Stack>
         )}
       </DialogContent>
       <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={onClose} disabled={busy}>
+        <Button
+          onClick={onClose}
+          disabled={busy}
+        >
           {t('k27')}
         </Button>
         <Button
-          variant="contained"
-          startIcon={busy ? <CircularProgress size={16} color="inherit" /> : <Building2 size={16} />}
+          variant='contained'
+          startIcon={
+            busy ? (
+              <CircularProgress
+                size={16}
+                color='inherit'
+              />
+            ) : (
+              <Building2 size={16} />
+            )
+          }
           disabled={!canMaterialize}
           onClick={() => submitMaterialize()}
         >

@@ -24,7 +24,12 @@ import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
 import { formatMoney, formatNumber } from '@/utils/format';
 import { useTheme } from '@mui/material';
-import { dashboardSummaryApi, mrpPlanApi, purchaseOrderApi, supplyChainDashboardApi } from '@/api/scm';
+import {
+  dashboardSummaryApi,
+  mrpPlanApi,
+  purchaseOrderApi,
+  supplyChainDashboardApi,
+} from '@/api/scm';
 import type { PurchaseOrder } from '@/api/scm/types';
 
 interface ScmOverview {
@@ -83,7 +88,10 @@ const ScmOverviewPage: React.FC = () => {
   });
 
   const loading =
-    summaryQuery.isLoading || overviewQuery.isLoading || mrpQuery.isLoading || recentQuery.isLoading;
+    summaryQuery.isLoading ||
+    overviewQuery.isLoading ||
+    mrpQuery.isLoading ||
+    recentQuery.isLoading;
   const summary = summaryQuery.data;
   const inventory = summary?.inventory;
   const suppliers = summary?.suppliers;
@@ -269,8 +277,7 @@ const ScmOverviewPage: React.FC = () => {
     return rows.map((po) => ({
       id: po.id,
       title: po.order_number,
-      description:
-        po.total_amount != null ? formatMoney(po.total_amount) : '',
+      description: po.total_amount != null ? formatMoney(po.total_amount) : '',
       time: po.order_date ? String(po.order_date).slice(0, 10) : '',
       icon: <ShoppingCart size={18} />,
       status:

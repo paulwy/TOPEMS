@@ -96,7 +96,6 @@ export default function InquiryFunnelDialog({
       setSummary(null);
       void load(onlyStuck);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const createOrders = async (row?: FunnelRow, dryRun = false) => {

@@ -74,21 +74,38 @@ const PriceComparisonItemsDialog: React.FC<PriceComparisonItemsDialogProps> = ({
   const items = detail?.items ?? [];
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         {i18n.t('scm.price_comparison.k64')}
         {detail?.comparison_no && (
-          <Typography component='span' variant='body2' color='text.secondary'>
+          <Typography
+            component='span'
+            variant='body2'
+            color='text.secondary'
+          >
             {detail.comparison_no}
           </Typography>
         )}
-        <IconButton onClick={onClose} size='small' sx={{ ml: 'auto' }} aria-label='close'>
+        <IconButton
+          onClick={onClose}
+          size='small'
+          sx={{ ml: 'auto' }}
+          aria-label='close'
+        >
           <X size={18} />
         </IconButton>
       </DialogTitle>
       <DialogContent dividers>
         {error && (
-          <Alert severity='error' sx={{ mb: 2 }}>
+          <Alert
+            severity='error'
+            sx={{ mb: 2 }}
+          >
             {error}
           </Alert>
         )}
@@ -121,7 +138,11 @@ const PriceComparisonItemsDialog: React.FC<PriceComparisonItemsDialogProps> = ({
             </Box>
 
             {items.length === 0 ? (
-              <Typography variant='body2' color='text.secondary' sx={{ py: 3, textAlign: 'center' }}>
+              <Typography
+                variant='body2'
+                color='text.secondary'
+                sx={{ py: 3, textAlign: 'center' }}
+              >
                 {i18n.t('scm.price_comparison.k73')}
               </Typography>
             ) : (
@@ -143,7 +164,10 @@ const PriceComparisonItemsDialog: React.FC<PriceComparisonItemsDialogProps> = ({
                   </TableHead>
                   <TableBody>
                     {items.map((line) => (
-                      <TableRow key={line.id} hover>
+                      <TableRow
+                        key={line.id}
+                        hover
+                      >
                         <TableCell>{line.rank ?? '-'}</TableCell>
                         <TableCell>{line.supplier_name || '-'}</TableCell>
                         <TableCell>{line.quote_no || '-'}</TableCell>

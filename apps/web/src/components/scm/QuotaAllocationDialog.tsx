@@ -25,7 +25,11 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Scale } from 'lucide-react';
 import { quotaAllocationApi } from '@/api/scm/quotaAllocation';
-import type { AllocationPreview, AllocationResult, QuotaCandidate } from '@/api/scm/quotaAllocation';
+import type {
+  AllocationPreview,
+  AllocationResult,
+  QuotaCandidate,
+} from '@/api/scm/quotaAllocation';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
 
@@ -150,19 +154,36 @@ export default function QuotaAllocationDialog({
   );
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <Scale size={18} />
           <span>{t('scm.quota_allocation.k0')}</span>
         </Stack>
       </DialogTitle>
       <DialogContent dividers>
-        <Typography variant='body2' color='text.secondary' sx={{ mb: 2 }}>
+        <Typography
+          variant='body2'
+          color='text.secondary'
+          sx={{ mb: 2 }}
+        >
           {t('scm.quota_allocation.k1')}
         </Typography>
 
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
           <Autocomplete
             sx={{ flex: 1.4, minWidth: 260 }}
             options={candidatesQuery.data ?? []}
@@ -172,22 +193,36 @@ export default function QuotaAllocationDialog({
             getOptionLabel={(o) => `${o.materialCode} · ${o.materialName}`}
             isOptionEqualToValue={(a, b) => a.materialCode === b.materialCode}
             renderOption={(props, o) => (
-              <li {...props} key={o.materialCode}>
-                <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+              <li
+                {...props}
+                key={o.materialCode}
+              >
+                <Stack
+                  direction='row'
+                  spacing={1}
+                  sx={{ alignItems: 'center' }}
+                >
                   <span>{`${o.materialCode} · ${o.materialName}`}</span>
                   <Chip
                     size='small'
                     variant='outlined'
                     label={t('scm.quota_allocation.k2', { count: o.supplierCount })}
                   />
-                  <Typography variant='caption' color='text.secondary'>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {t('scm.quota_allocation.k3', { quota: num(o.totalQuota, 2) })}
                   </Typography>
                 </Stack>
               </li>
             )}
             renderInput={(params) => (
-              <TextField {...params} label={t('scm.quota_allocation.k4')} size='small' />
+              <TextField
+                {...params}
+                label={t('scm.quota_allocation.k4')}
+                size='small'
+              />
             )}
             noOptionsText={
               candidatesQuery.isLoading
@@ -231,7 +266,11 @@ export default function QuotaAllocationDialog({
           sx={{ mb: 2 }}
         />
 
-        <Stack direction='row' spacing={2} sx={{ alignItems: 'center', mb: 1.5 }}>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ alignItems: 'center', mb: 1.5 }}
+        >
           <Button
             variant='contained'
             disabled={!material || !quantityValid || previewMutation.isPending}
@@ -242,7 +281,10 @@ export default function QuotaAllocationDialog({
           >
             {t('scm.quota_allocation.k15')}
           </Button>
-          <Typography variant='caption' color='text.secondary'>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.quota_allocation.k16')}
           </Typography>
           {preview && preview.lines.some((l) => l.raisedToMinOrder) ? (
@@ -260,7 +302,10 @@ export default function QuotaAllocationDialog({
         </Stack>
 
         {error ? (
-          <Alert severity='error' sx={{ mb: 2 }}>
+          <Alert
+            severity='error'
+            sx={{ mb: 2 }}
+          >
             {error}
           </Alert>
         ) : null}
@@ -268,7 +313,10 @@ export default function QuotaAllocationDialog({
         {preview ? (
           <>
             {preview.note ? (
-              <Alert severity='warning' sx={{ mb: 2 }}>
+              <Alert
+                severity='warning'
+                sx={{ mb: 2 }}
+              >
                 {preview.note}
               </Alert>
             ) : null}
@@ -287,7 +335,11 @@ export default function QuotaAllocationDialog({
                   {preview.lines.map((l) => (
                     <TableRow key={l.supplierId}>
                       <TableCell>
-                        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+                        <Stack
+                          direction='row'
+                          spacing={1}
+                          sx={{ alignItems: 'center' }}
+                        >
                           <span>{l.supplierName}</span>
                           {l.raisedToMinOrder ? (
                             <Chip
@@ -318,14 +370,23 @@ export default function QuotaAllocationDialog({
                     </TableRow>
                   ))}
                   <TableRow>
-                    <TableCell colSpan={2} sx={{ fontWeight: 600 }}>
+                    <TableCell
+                      colSpan={2}
+                      sx={{ fontWeight: 600 }}
+                    >
                       {t('scm.quota_allocation.k25')}
                     </TableCell>
-                    <TableCell align='right' sx={{ fontWeight: 600 }}>
+                    <TableCell
+                      align='right'
+                      sx={{ fontWeight: 600 }}
+                    >
                       {num(respectMinOrder ? preview.adjustedTotal : preview.quantity)}
                     </TableCell>
                     <TableCell />
-                    <TableCell align='right' sx={{ fontWeight: 600 }}>
+                    <TableCell
+                      align='right'
+                      sx={{ fontWeight: 600 }}
+                    >
                       {formatMoney(totalAmount)}
                     </TableCell>
                   </TableRow>
@@ -333,7 +394,11 @@ export default function QuotaAllocationDialog({
               </Table>
             </Paper>
             {preview.adjustedTotal !== preview.quantity ? (
-              <Typography variant='caption' color='warning.main' sx={{ display: 'block', mt: 1 }}>
+              <Typography
+                variant='caption'
+                color='warning.main'
+                sx={{ display: 'block', mt: 1 }}
+              >
                 {t('scm.quota_allocation.k26', {
                   requested: num(preview.quantity),
                   adjusted: num(preview.adjustedTotal),
@@ -346,30 +411,50 @@ export default function QuotaAllocationDialog({
         {result ? (
           <Box sx={{ mt: 2 }}>
             <Divider sx={{ mb: 1.5 }} />
-            <Typography variant='subtitle2' sx={{ mb: 1 }}>
+            <Typography
+              variant='subtitle2'
+              sx={{ mb: 1 }}
+            >
               {t('scm.quota_allocation.k27', { count: result.orders.length })}
             </Typography>
             <Stack spacing={0.5}>
               {result.orders.map((o) => (
-                <Stack key={o.id} direction='row' spacing={1.5} sx={{ alignItems: 'center' }}>
-                  <Typography variant='body2' sx={{ fontFamily: 'monospace' }}>
+                <Stack
+                  key={o.id}
+                  direction='row'
+                  spacing={1.5}
+                  sx={{ alignItems: 'center' }}
+                >
+                  <Typography
+                    variant='body2'
+                    sx={{ fontFamily: 'monospace' }}
+                  >
                     {o.orderNumber}
                   </Typography>
                   <Typography variant='body2'>{o.supplierName}</Typography>
-                  <Typography variant='caption' color='text.secondary'>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {`${num(o.quantity)} × ${formatMoney(o.amount)}`}
                   </Typography>
                 </Stack>
               ))}
             </Stack>
-            <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1 }}>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+              sx={{ display: 'block', mt: 1 }}
+            >
               {t('scm.quota_allocation.k28', { group: result.allocationGroup.slice(0, 8) })}
             </Typography>
           </Box>
         ) : null}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>{result ? t('scm.quota_allocation.k30') : t('scm.quota_allocation.k29')}</Button>
+        <Button onClick={onClose}>
+          {result ? t('scm.quota_allocation.k30') : t('scm.quota_allocation.k29')}
+        </Button>
         <Button
           variant='contained'
           disabled={!preview || commitMutation.isPending || result != null}

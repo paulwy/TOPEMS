@@ -90,7 +90,8 @@ const MasterVersioningPage: React.FC = () => {
   });
   const historyLoading = historyQuery.isLoading;
   const history = useMemo(
-    () => ((historyQuery.data?.data as ListLike)?.items as Record<string, unknown>[] | undefined) ?? [],
+    () =>
+      ((historyQuery.data?.data as ListLike)?.items as Record<string, unknown>[] | undefined) ?? [],
     [historyQuery]
   );
   const historyTotal = useMemo(
@@ -220,73 +221,73 @@ const MasterVersioningPage: React.FC = () => {
         {historyQuery.isError ? (
           <ErrorState onRetry={() => void historyQuery.refetch()} />
         ) : (
-        <>
-        <TableContainer>
-          <Table size='small'>
-            <TableHead>
-              <TableRow>
-                <TableCell>{t('master.versioning.k11')}</TableCell>
-                <TableCell>{t('master.versioning.k12')}</TableCell>
-                <TableCell>{t('master.versioning.k13')}</TableCell>
-                <TableCell>{t('master.versioning.k14')}</TableCell>
-                <TableCell>{t('master.versioning.k15')}</TableCell>
-                <TableCell>{t('master.versioning.k16')}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {historyLoading && (
-                <TableRow>
-                  <TableCell
-                    colSpan={6}
-                    sx={{ textAlign: 'center' }}
-                  >
-                    {t('master.versioning.k17')}
-                  </TableCell>
-                </TableRow>
-              )}
-              {!historyLoading && history.length === 0 && (
-                <TableRow>
-                  <TableCell
-                    colSpan={6}
-                    sx={{ textAlign: 'center', color: 'text.secondary' }}
-                  >
-                    {t('master.versioning.k18')}
-                  </TableCell>
-                </TableRow>
-              )}
-              {history.map((r) => (
-                <TableRow key={String(r.id)}>
-                  <TableCell>{String(r.version)}</TableCell>
-                  <TableCell sx={cellStyle}>{String(r.entity_type)}</TableCell>
-                  <TableCell>
-                    <Chip
-                      size='small'
-                      label={actionLabel(r.action)}
-                    />
-                  </TableCell>
-                  <TableCell>{String(r.changed_by)}</TableCell>
-                  <TableCell sx={cellStyle}>
-                    {r.changed_at ? formatDateTime(r.changed_at as string) : '-'}
-                  </TableCell>
-                  <TableCell sx={cellStyle}>{String(r.summary || '-')}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-        <TablePagination
-          component='div'
-          count={historyTotal}
-          page={page}
-          rowsPerPage={pageSize}
-          onPageChange={(_, p) => setPage(p)}
-          onRowsPerPageChange={(e) => {
-            setPageSize(Number(e.target.value));
-            setPage(0);
-          }}
-          labelRowsPerPage={t('master.versioning.k19')}
-        />
-        </>
+          <>
+            <TableContainer>
+              <Table size='small'>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{t('master.versioning.k11')}</TableCell>
+                    <TableCell>{t('master.versioning.k12')}</TableCell>
+                    <TableCell>{t('master.versioning.k13')}</TableCell>
+                    <TableCell>{t('master.versioning.k14')}</TableCell>
+                    <TableCell>{t('master.versioning.k15')}</TableCell>
+                    <TableCell>{t('master.versioning.k16')}</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {historyLoading && (
+                    <TableRow>
+                      <TableCell
+                        colSpan={6}
+                        sx={{ textAlign: 'center' }}
+                      >
+                        {t('master.versioning.k17')}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {!historyLoading && history.length === 0 && (
+                    <TableRow>
+                      <TableCell
+                        colSpan={6}
+                        sx={{ textAlign: 'center', color: 'text.secondary' }}
+                      >
+                        {t('master.versioning.k18')}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {history.map((r) => (
+                    <TableRow key={String(r.id)}>
+                      <TableCell>{String(r.version)}</TableCell>
+                      <TableCell sx={cellStyle}>{String(r.entity_type)}</TableCell>
+                      <TableCell>
+                        <Chip
+                          size='small'
+                          label={actionLabel(r.action)}
+                        />
+                      </TableCell>
+                      <TableCell>{String(r.changed_by)}</TableCell>
+                      <TableCell sx={cellStyle}>
+                        {r.changed_at ? formatDateTime(r.changed_at as string) : '-'}
+                      </TableCell>
+                      <TableCell sx={cellStyle}>{String(r.summary || '-')}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+            <TablePagination
+              component='div'
+              count={historyTotal}
+              page={page}
+              rowsPerPage={pageSize}
+              onPageChange={(_, p) => setPage(p)}
+              onRowsPerPageChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(0);
+              }}
+              labelRowsPerPage={t('master.versioning.k19')}
+            />
+          </>
         )}
       </Card>
     </>
@@ -446,86 +447,86 @@ const MasterVersioningPage: React.FC = () => {
         {complianceQuery.isError ? (
           <ErrorState onRetry={() => void complianceQuery.refetch()} />
         ) : (
-        <Stack spacing={2}>
-          <Typography
-            variant='body2'
-            color='text.secondary'
-          >
-            {t('master.versioning.k30')}（{query.entity_type} / {query.entity_id}）
-          </Typography>
-          {c ? (
-            <>
-              <Box>
-                <Typography
-                  variant='body2'
-                  color='text.secondary'
-                >
-                  {t('master.versioning.k31')}: {c.total_changes ?? 0}
-                </Typography>
-                <Typography
-                  variant='body2'
-                  color='text.secondary'
-                >
-                  {t('master.versioning.k32')}: {formatNumber(c.retained_days, 0)}
-                </Typography>
-                <Chip
-                  size='small'
-                  label={String(c.compliance_status || '-')}
-                  color={
-                    (statusColor[String(c.compliance_status)] as 'success' | 'warning' | 'error') ||
-                    'default'
-                  }
-                />
-              </Box>
-              <Box>
-                <Typography
-                  variant='body2'
-                  color='text.secondary'
-                  sx={{ mb: 1 }}
-                >
-                  {t('master.versioning.k33')}
-                </Typography>
-                {Array.isArray(c.violations) && c.violations.length === 0 && (
-                  <Typography
-                    variant='body2'
-                    color='success.700'
-                  >
-                    {t('master.versioning.k34')}
-                  </Typography>
-                )}
-                {Array.isArray(c.violations) &&
-                  c.violations.map((v, i) => (
-                    <Box
-                      key={i}
-                      sx={{ display: 'flex', gap: 1, alignItems: 'center', mb: 0.5 }}
-                    >
-                      <Chip
-                        size='small'
-                        label={v.severity}
-                        color={
-                          v.severity === 'high'
-                            ? 'error'
-                            : v.severity === 'medium'
-                              ? 'warning'
-                              : 'info'
-                        }
-                      />
-                      <Typography variant='body2'>
-                        {v.type}: {v.detail}
-                      </Typography>
-                    </Box>
-                  ))}
-              </Box>
-            </>
-          ) : (
+          <Stack spacing={2}>
             <Typography
               variant='body2'
               color='text.secondary'
             >
-              {t('master.versioning.k35')}
+              {t('master.versioning.k30')}（{query.entity_type} / {query.entity_id}）
             </Typography>
-          )}
-        </Stack>
+            {c ? (
+              <>
+                <Box>
+                  <Typography
+                    variant='body2'
+                    color='text.secondary'
+                  >
+                    {t('master.versioning.k31')}: {c.total_changes ?? 0}
+                  </Typography>
+                  <Typography
+                    variant='body2'
+                    color='text.secondary'
+                  >
+                    {t('master.versioning.k32')}: {formatNumber(c.retained_days, 0)}
+                  </Typography>
+                  <Chip
+                    size='small'
+                    label={String(c.compliance_status || '-')}
+                    color={
+                      (statusColor[String(c.compliance_status)] as
+                        'success' | 'warning' | 'error') || 'default'
+                    }
+                  />
+                </Box>
+                <Box>
+                  <Typography
+                    variant='body2'
+                    color='text.secondary'
+                    sx={{ mb: 1 }}
+                  >
+                    {t('master.versioning.k33')}
+                  </Typography>
+                  {Array.isArray(c.violations) && c.violations.length === 0 && (
+                    <Typography
+                      variant='body2'
+                      color='success.700'
+                    >
+                      {t('master.versioning.k34')}
+                    </Typography>
+                  )}
+                  {Array.isArray(c.violations) &&
+                    c.violations.map((v, i) => (
+                      <Box
+                        key={i}
+                        sx={{ display: 'flex', gap: 1, alignItems: 'center', mb: 0.5 }}
+                      >
+                        <Chip
+                          size='small'
+                          label={v.severity}
+                          color={
+                            v.severity === 'high'
+                              ? 'error'
+                              : v.severity === 'medium'
+                                ? 'warning'
+                                : 'info'
+                          }
+                        />
+                        <Typography variant='body2'>
+                          {v.type}: {v.detail}
+                        </Typography>
+                      </Box>
+                    ))}
+                </Box>
+              </>
+            ) : (
+              <Typography
+                variant='body2'
+                color='text.secondary'
+              >
+                {t('master.versioning.k35')}
+              </Typography>
+            )}
+          </Stack>
         )}
       </Card>
     );

@@ -148,71 +148,71 @@ const MasterKnowledgeGraphPage: React.FC = () => {
       return <ErrorState onRetry={() => void statsQuery.refetch()} />;
     }
     return (
-    <Stack spacing={2}>
-      <Card sx={{ p: 3 }}>
-        <Typography
-          variant='h5'
-          sx={{ fontWeight: 700 }}
+      <Stack spacing={2}>
+        <Card sx={{ p: 3 }}>
+          <Typography
+            variant='h5'
+            sx={{ fontWeight: 700 }}
+          >
+            {stats?.total ?? '-'}
+          </Typography>
+          <Typography
+            variant='body2'
+            color='text.secondary'
+          >
+            {t('master.knowledgeGraph.k4')}
+          </Typography>
+        </Card>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ flexWrap: 'wrap' }}
         >
-          {stats?.total ?? '-'}
-        </Typography>
-        <Typography
-          variant='body2'
-          color='text.secondary'
-        >
-          {t('master.knowledgeGraph.k4')}
-        </Typography>
-      </Card>
-      <Stack
-        direction='row'
-        spacing={2}
-        sx={{ flexWrap: 'wrap' }}
-      >
-        {Array.isArray(stats?.by_type) &&
-          stats.by_type.map((b, i) => (
-            <Card
-              key={i}
-              sx={{ p: 2, minWidth: 140, flex: 1 }}
-            >
-              <Typography
-                variant='body2'
-                color='text.secondary'
+          {Array.isArray(stats?.by_type) &&
+            stats.by_type.map((b, i) => (
+              <Card
+                key={i}
+                sx={{ p: 2, minWidth: 140, flex: 1 }}
               >
-                {b.type}
-              </Typography>
-              <Typography
-                variant='h6'
-                sx={{ fontWeight: 700 }}
-              >
-                {b.count}
-              </Typography>
-            </Card>
-          ))}
-      </Stack>
-      <Card>
-        <TableContainer>
-          <Table size='small'>
-            <TableHead>
-              <TableRow>
-                <TableCell>{t('master.knowledgeGraph.k5')}</TableCell>
-                <TableCell>{t('master.knowledgeGraph.k6')}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {categories.length === 0 && emptyRow(2)}
-              {categories.map((c) => (
-                <TableRow key={String(c.id)}>
-                  <TableCell>{String(c.name)}</TableCell>
-                  <TableCell>{String(c.count)}</TableCell>
+                <Typography
+                  variant='body2'
+                  color='text.secondary'
+                >
+                  {b.type}
+                </Typography>
+                <Typography
+                  variant='h6'
+                  sx={{ fontWeight: 700 }}
+                >
+                  {b.count}
+                </Typography>
+              </Card>
+            ))}
+        </Stack>
+        <Card>
+          <TableContainer>
+            <Table size='small'>
+              <TableHead>
+                <TableRow>
+                  <TableCell>{t('master.knowledgeGraph.k5')}</TableCell>
+                  <TableCell>{t('master.knowledgeGraph.k6')}</TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </Card>
-    </Stack>
-  );
-};
+              </TableHead>
+              <TableBody>
+                {categories.length === 0 && emptyRow(2)}
+                {categories.map((c) => (
+                  <TableRow key={String(c.id)}>
+                    <TableCell>{String(c.name)}</TableCell>
+                    <TableCell>{String(c.count)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Card>
+      </Stack>
+    );
+  };
 
   const renderGraph = () => (
     <Stack spacing={2}>

@@ -476,7 +476,10 @@ const GovernanceDashboardPage: React.FC = () => {
                       color='text.secondary'
                     >
                       {t('ai.governance_dashboard.budget_usage', {
-                        percent: formatNumber(dashboard.cost_analysis.budget_usage.usage_percent, 1),
+                        percent: formatNumber(
+                          dashboard.cost_analysis.budget_usage.usage_percent,
+                          1
+                        ),
                       })}
                     </Typography>
                     <LinearProgress

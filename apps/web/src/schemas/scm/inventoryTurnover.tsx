@@ -222,7 +222,14 @@ export const inventoryTurnoverSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('scm.inventory_turnover.k26'),
-      fields: ['material_code', 'material_name', 'category', 'warehouse_name', 'specification', 'unit'],
+      fields: [
+        'material_code',
+        'material_name',
+        'category',
+        'warehouse_name',
+        'specification',
+        'unit',
+      ],
     },
     {
       title: i18n.t('scm.inventory_turnover.k27'),

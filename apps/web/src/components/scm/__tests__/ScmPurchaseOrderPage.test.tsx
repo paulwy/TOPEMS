@@ -77,7 +77,9 @@ vi.mock('@/lib/reactQuery', () => ({
 }));
 
 const { integrityFixture } = vi.hoisted(() => ({
-  integrityFixture: { summary: { shellOrders: 0, mismatchOrders: 0, checkedOrders: 0, emptyDrafts: 0 } },
+  integrityFixture: {
+    summary: { shellOrders: 0, mismatchOrders: 0, checkedOrders: 0, emptyDrafts: 0 },
+  },
 }));
 
 vi.mock('@tanstack/react-query', () => ({

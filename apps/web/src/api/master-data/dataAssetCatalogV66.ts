@@ -711,7 +711,9 @@ export const dataAssetCatalogApiV66 = {
   },
 
   async addTagsToAsset(assetId: string, tagIds: string[]): Promise<ApiResponse<DataAsset>> {
-    return apiClient.masterData.post<DataAsset>(`/mdm-v66/assets/${assetId}/tags`, { tag_ids: tagIds });
+    return apiClient.masterData.post<DataAsset>(`/mdm-v66/assets/${assetId}/tags`, {
+      tag_ids: tagIds,
+    });
   },
 
   async removeTagsFromAsset(assetId: string, tagIds: string[]): Promise<ApiResponse<DataAsset>> {
@@ -818,7 +820,9 @@ export const dataAssetCatalogApiV66 = {
     if (data.page !== undefined) qs.set('page', String(data.page));
     if (data.pageSize !== undefined) qs.set('page_size', String(data.pageSize));
     const s = qs.toString();
-    return apiClient.masterData.get<AssetSearchResult>(`/mdm-v60/metadata/search${s ? `?${s}` : ''}`);
+    return apiClient.masterData.get<AssetSearchResult>(
+      `/mdm-v60/metadata/search${s ? `?${s}` : ''}`
+    );
   },
 
   async quickSearch(query: string, limit?: number): Promise<ApiResponse<AssetSearchResult>> {
@@ -898,7 +902,10 @@ export const dataAssetCatalogApiV66 = {
     id: string,
     data: TransitionV60LifecycleRequest
   ): Promise<ApiResponse<V60LifecycleHistory>> {
-    return apiClient.masterData.post<V60LifecycleHistory>(`/mdm-v60/lifecycle/${id}/transition`, data);
+    return apiClient.masterData.post<V60LifecycleHistory>(
+      `/mdm-v60/lifecycle/${id}/transition`,
+      data
+    );
   },
 
   async getLifecycleHistory(id: string): Promise<ApiResponse<V60LifecycleHistory[]>> {
@@ -920,7 +927,10 @@ export const dataAssetCatalogApiV66 = {
   },
 
   async autoTransitionLifecycle(): Promise<ApiResponse<V60LifecycleHistory[]>> {
-    return apiClient.masterData.post<V60LifecycleHistory[]>('/mdm-v60/lifecycle/auto-transition', {});
+    return apiClient.masterData.post<V60LifecycleHistory[]>(
+      '/mdm-v60/lifecycle/auto-transition',
+      {}
+    );
   },
 
   async getLifecycleDashboard(): Promise<ApiResponse<V60LifecycleDashboard>> {
@@ -942,7 +952,10 @@ export const dataAssetCatalogApiV66 = {
     id: string,
     data: AddV60AttributeRequest
   ): Promise<ApiResponse<V60MetadataAttribute>> {
-    return apiClient.masterData.post<V60MetadataAttribute>(`/mdm-v60/metadata/${id}/attribute`, data);
+    return apiClient.masterData.post<V60MetadataAttribute>(
+      `/mdm-v60/metadata/${id}/attribute`,
+      data
+    );
   },
 
   async addMetadataTag(data: AddV60TagRequest): Promise<ApiResponse<V60MetadataTag>> {

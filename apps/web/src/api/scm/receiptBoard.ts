@@ -69,7 +69,10 @@ export const receiptBoardApi = {
     const suffix = only ? `?only=${only}` : '';
     return apiClient.scm.get<ReceiptBoard>(`/inbound-orders/receipt-board${suffix}`);
   },
-  receive(payload: { inboundIds?: string[]; dryRun?: boolean }): Promise<ApiResponse<ReceiptSummary>> {
+  receive(payload: {
+    inboundIds?: string[];
+    dryRun?: boolean;
+  }): Promise<ApiResponse<ReceiptSummary>> {
     return apiClient.scm.post<ReceiptSummary>('/inbound-orders/receive-batch', payload);
   },
 };

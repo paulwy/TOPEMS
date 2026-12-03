@@ -1,10 +1,6 @@
 import apiClient from '../client';
 import type { ApiResponse, PaginationParams } from '../client';
-import type {
-  InventoryMovementResult,
-  InventoryOverview,
-  InventoryStockResult,
-} from './types';
+import type { InventoryMovementResult, InventoryOverview, InventoryStockResult } from './types';
 
 export interface InventoryMovementQuery extends PaginationParams {
   movement_type?: string;

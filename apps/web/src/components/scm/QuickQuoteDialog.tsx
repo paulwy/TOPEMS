@@ -83,13 +83,18 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
         linesRes.data.forEach((line) => {
           const value = quoted.get(line.inquiryItemId);
           init[line.inquiryItemId] =
-            value != null ? String(value) : line.targetPrice == null ? '' : String(line.targetPrice);
+            value != null
+              ? String(value)
+              : line.targetPrice == null
+                ? ''
+                : String(line.targetPrice);
         });
-        setDeliveryDays(detailRes.data.deliveryDays != null ? String(detailRes.data.deliveryDays) : '');
+        setDeliveryDays(
+          detailRes.data.deliveryDays != null ? String(detailRes.data.deliveryDays) : ''
+        );
       } else {
         linesRes.data.forEach((line) => {
-          init[line.inquiryItemId] =
-            line.targetPrice == null ? '' : String(line.targetPrice);
+          init[line.inquiryItemId] = line.targetPrice == null ? '' : String(line.targetPrice);
         });
         setDeliveryDays('');
       }
@@ -130,10 +135,7 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
   );
 
   const invalid = useMemo(
-    () =>
-      parsed.some(
-        (row) => row.price == null || !Number.isFinite(row.price) || row.price < 0
-      ),
+    () => parsed.some((row) => row.price == null || !Number.isFinite(row.price) || row.price < 0),
     [parsed]
   );
 
@@ -165,7 +167,9 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
       });
       onDone();
     } catch (err) {
-      setError((err as { message?: string })?.message || (editing ? '修改报价失败' : '录入报价失败'));
+      setError(
+        (err as { message?: string })?.message || (editing ? '修改报价失败' : '录入报价失败')
+      );
     } finally {
       setSaving(false);
     }
@@ -204,7 +208,10 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
                     <TableCell>物料</TableCell>
                     <TableCell align='right'>数量</TableCell>
                     <TableCell align='right'>目标价</TableCell>
-                    <TableCell align='right' sx={{ width: 150 }}>
+                    <TableCell
+                      align='right'
+                      sx={{ width: 150 }}
+                    >
                       报价单价
                     </TableCell>
                     <TableCell align='right'>小计</TableCell>

@@ -98,8 +98,6 @@ const PmProjectDetailPage: React.FC = () => {
     return new Date(dateStr).toLocaleDateString('zh-CN');
   };
 
-
-
   const ganttPhases: GanttPhase[] = phases.map((p: ProjectPhase) => ({
     id: p.id,
     name: p.name,
@@ -742,7 +740,7 @@ const PmProjectDetailPage: React.FC = () => {
                 {t('pm.project_detail.budget_utilization_rate')}
               </Typography>
               <Typography sx={{ fontWeight: 500, color: 'grey.900' }}>
-                {formatNumber(project.budget_utilization_rate, 1) + '%'}
+                {`${formatNumber(project.budget_utilization_rate, 1)}%`}
               </Typography>
             </Box>
           </CardContent>
@@ -840,7 +838,7 @@ const PmProjectDetailPage: React.FC = () => {
                 {t('pm.project_detail.gross_margin')}
               </Typography>
               <Typography sx={{ fontWeight: 500, color: 'grey.900' }}>
-                {formatNumber(project.gross_margin, 1) + '%'}
+                {`${formatNumber(project.gross_margin, 1)}%`}
               </Typography>
             </Box>
           </CardContent>

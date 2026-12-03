@@ -529,9 +529,7 @@ const ProductionCostPage: React.FC = () => {
                         >
                           {i18n.t('pages.production_cost_page.k13')}
                         </Typography>
-                        <Typography variant='h6'>
-                          {formatMoney(workOrderCost.unit_cost)}
-                        </Typography>
+                        <Typography variant='h6'>{formatMoney(workOrderCost.unit_cost)}</Typography>
                       </CardContent>
                     </Card>
                   </Box>

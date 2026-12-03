@@ -43,9 +43,7 @@ vi.mock('@/api/scm', () => ({
 
 vi.mock('@/store', () => ({
   useNotificationStore: (selector?: any) =>
-    selector
-      ? selector({ addNotification: vi.fn() })
-      : { addNotification: vi.fn() },
+    selector ? selector({ addNotification: vi.fn() }) : { addNotification: vi.fn() },
 }));
 
 vi.mock('@mui/material', () => ({
@@ -55,7 +53,11 @@ vi.mock('@mui/material', () => ({
   CardContent: ({ children }: any) => <div>{children}</div>,
   Stack: ({ children }: any) => <div>{children}</div>,
   TextField: ({ label, value, onChange }: any) => (
-    <input aria-label={label} value={value ?? ''} onChange={onChange} />
+    <input
+      aria-label={label}
+      value={value ?? ''}
+      onChange={onChange}
+    />
   ),
   Tooltip: ({ children }: any) => <div>{children}</div>,
   Typography: ({ children }: any) => <span>{children}</span>,
@@ -142,8 +144,7 @@ describe('ScmInventoryTurnoverPage', () => {
     );
     expect(params.start_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(params.end_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    const span =
-      new Date(params.end_date).getTime() - new Date(params.start_date).getTime();
+    const span = new Date(params.end_date).getTime() - new Date(params.start_date).getTime();
     expect(Math.round(span / 86400000)).toBe(90);
   });
 

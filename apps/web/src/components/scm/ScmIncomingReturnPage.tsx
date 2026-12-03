@@ -125,14 +125,24 @@ const StatCard: React.FC<{ label: string; value: string; hint?: string; color?: 
       minWidth: 150,
     }}
   >
-    <Typography variant='caption' color='text.secondary'>
+    <Typography
+      variant='caption'
+      color='text.secondary'
+    >
       {label}
     </Typography>
-    <Typography variant='h6' color={color || 'text.primary'} sx={{ lineHeight: 1.2 }}>
+    <Typography
+      variant='h6'
+      color={color || 'text.primary'}
+      sx={{ lineHeight: 1.2 }}
+    >
       {value}
     </Typography>
     {hint ? (
-      <Typography variant='caption' color='text.secondary'>
+      <Typography
+        variant='caption'
+        color='text.secondary'
+      >
         {hint}
       </Typography>
     ) : null}
@@ -224,7 +234,10 @@ const ScmIncomingReturnPage: React.FC = () => {
         });
         invalidate();
       } else {
-        addNotification({ type: 'error', message: res.message || i18n.t('scm.incoming_return.k17') });
+        addNotification({
+          type: 'error',
+          message: res.message || i18n.t('scm.incoming_return.k17'),
+        });
       }
     } catch {
       addNotification({ type: 'error', message: i18n.t('scm.incoming_return.k17') });
@@ -250,7 +263,10 @@ const ScmIncomingReturnPage: React.FC = () => {
         await loadFollowups(followupTarget.id);
         invalidate();
       } else {
-        addNotification({ type: 'error', message: res.message || i18n.t('scm.incoming_return.k17') });
+        addNotification({
+          type: 'error',
+          message: res.message || i18n.t('scm.incoming_return.k17'),
+        });
       }
     } catch {
       addNotification({ type: 'error', message: i18n.t('scm.incoming_return.k17') });
@@ -279,7 +295,10 @@ const ScmIncomingReturnPage: React.FC = () => {
         setRemark('');
         invalidate();
       } else {
-        addNotification({ type: 'error', message: response.message || i18n.t('scm.incoming_return.k17') });
+        addNotification({
+          type: 'error',
+          message: response.message || i18n.t('scm.incoming_return.k17'),
+        });
       }
     } catch {
       addNotification({ type: 'error', message: i18n.t('scm.incoming_return.k17') });
@@ -333,7 +352,9 @@ const ScmIncomingReturnPage: React.FC = () => {
         addNotification({
           type: 'success',
           message: `${followupTarget.return_number}：${res.data.created ? '已登记' : '已有'}${
-            followupType === 'replacement' ? t('scm.incoming_return.k32') : t('scm.incoming_return.k33')
+            followupType === 'replacement'
+              ? t('scm.incoming_return.k32')
+              : t('scm.incoming_return.k33')
           }${suffix}`,
         });
         setFollowupAmount('');
@@ -341,7 +362,10 @@ const ScmIncomingReturnPage: React.FC = () => {
         await loadFollowups(followupTarget.id);
         invalidate();
       } else {
-        addNotification({ type: 'error', message: res.message || i18n.t('scm.incoming_return.k17') });
+        addNotification({
+          type: 'error',
+          message: res.message || i18n.t('scm.incoming_return.k17'),
+        });
       }
     } catch {
       addNotification({ type: 'error', message: i18n.t('scm.incoming_return.k17') });
@@ -354,7 +378,10 @@ const ScmIncomingReturnPage: React.FC = () => {
     if (!followupTarget) return;
     const res = await scmApi.returnFollowups.waive(item.id, t('scm.incoming_return.k41'));
     if (res.success) {
-      addNotification({ type: 'success', message: `${item.followupNumber} ${t('scm.incoming_return.k41')}` });
+      addNotification({
+        type: 'success',
+        message: `${item.followupNumber} ${t('scm.incoming_return.k41')}`,
+      });
       await loadFollowups(followupTarget.id);
       invalidate();
     } else {
@@ -430,21 +457,37 @@ const ScmIncomingReturnPage: React.FC = () => {
                 {t('scm.incoming_return.k46', { count: closure.summary.closable })}
               </Alert>
             ) : closure && closure.summary.arrived > 0 ? (
-              <Alert severity='warning' icon={<PackageCheck size={20} />} sx={{ mb: 2 }}>
+              <Alert
+                severity='warning'
+                icon={<PackageCheck size={20} />}
+                sx={{ mb: 2 }}
+              >
                 {t('scm.incoming_return.k54', { count: closure.summary.arrived })}
               </Alert>
             ) : closure && closure.summary.stale > 0 ? (
-              <Alert severity='error' icon={<PackageCheck size={20} />} sx={{ mb: 2 }}>
+              <Alert
+                severity='error'
+                icon={<PackageCheck size={20} />}
+                sx={{ mb: 2 }}
+              >
                 {t('scm.incoming_return.k55', { count: closure.summary.stale })}
               </Alert>
             ) : null}
             {summary && summary.pending > 0 ? (
-              <Alert severity='warning' icon={<Truck size={20} />} sx={{ mb: 2 }}>
+              <Alert
+                severity='warning'
+                icon={<Truck size={20} />}
+                sx={{ mb: 2 }}
+              >
                 {t('scm.incoming_return.k20', { count: summary.pending })}
               </Alert>
             ) : null}
             {summary ? (
-              <Stack direction='row' spacing={1.5} sx={{ mb: 2, flexWrap: 'wrap' }}>
+              <Stack
+                direction='row'
+                spacing={1.5}
+                sx={{ mb: 2, flexWrap: 'wrap' }}
+              >
                 <StatCard
                   label={t('scm.incoming_return.k21')}
                   value={String(summary.total)}
@@ -459,7 +502,10 @@ const ScmIncomingReturnPage: React.FC = () => {
                   value={String(summary.pending)}
                   color={summary.pending > 0 ? 'warning.main' : 'text.primary'}
                 />
-                <StatCard label={t('scm.incoming_return.k23')} value={String(summary.shipped)} />
+                <StatCard
+                  label={t('scm.incoming_return.k23')}
+                  value={String(summary.shipped)}
+                />
                 <StatCard
                   label={t('scm.incoming_return.k24')}
                   value={String(summary.completed)}
@@ -493,7 +539,10 @@ const ScmIncomingReturnPage: React.FC = () => {
       ) : null}
 
       {settleOpen ? (
-        <ReturnSettlementDialog open={settleOpen} onClose={() => setSettleOpen(false)} />
+        <ReturnSettlementDialog
+          open={settleOpen}
+          onClose={() => setSettleOpen(false)}
+        />
       ) : null}
 
       <Dialog
@@ -508,8 +557,14 @@ const ScmIncomingReturnPage: React.FC = () => {
             : t('scm.incoming_return.k27')}
         </DialogTitle>
         <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography variant='body2' color='text.secondary'>
+          <Stack
+            spacing={2}
+            sx={{ pt: 1 }}
+          >
+            <Typography
+              variant='body2'
+              color='text.secondary'
+            >
               {actionTarget?.order.return_number}
               {actionTarget
                 ? ` · ${actionTarget.order.material_code || ''} ${
@@ -533,7 +588,11 @@ const ScmIncomingReturnPage: React.FC = () => {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setActionTarget(null)}>{t('scm.incoming_return.k30')}</Button>
-          <Button variant='contained' disabled={saving} onClick={() => void submitAction()}>
+          <Button
+            variant='contained'
+            disabled={saving}
+            onClick={() => void submitAction()}
+          >
             {actionTarget?.action === 'ship'
               ? t('scm.incoming_return.k18')
               : t('scm.incoming_return.k19')}
@@ -551,8 +610,14 @@ const ScmIncomingReturnPage: React.FC = () => {
           {t('scm.incoming_return.k31')} · {followupTarget?.return_number}
         </DialogTitle>
         <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography variant='body2' color='text.secondary'>
+          <Stack
+            spacing={2}
+            sx={{ pt: 1 }}
+          >
+            <Typography
+              variant='body2'
+              color='text.secondary'
+            >
               {[
                 `${followupTarget?.material_code || ''} ${followupTarget?.material_name || ''}`.trim(),
                 `${t('scm.incoming_return.k10')} ${followupTarget?.return_quantity ?? ''}`,
@@ -563,11 +628,17 @@ const ScmIncomingReturnPage: React.FC = () => {
             </Typography>
 
             <Box>
-              <Typography variant='subtitle2' sx={{ mb: 1 }}>
+              <Typography
+                variant='subtitle2'
+                sx={{ mb: 1 }}
+              >
                 {t('scm.incoming_return.k38')}
               </Typography>
               {followupLoading ? (
-                <Typography variant='body2' color='text.secondary'>
+                <Typography
+                  variant='body2'
+                  color='text.secondary'
+                >
                   …
                 </Typography>
               ) : followupItems.length ? (
@@ -579,10 +650,17 @@ const ScmIncomingReturnPage: React.FC = () => {
                       spacing={1}
                       sx={{ alignItems: 'center', flexWrap: 'wrap' }}
                     >
-                      <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontWeight: 600 }}
+                      >
                         {item.followupNumber}
                       </Typography>
-                      <Chip size='small' label={item.followupTypeLabel} variant='outlined' />
+                      <Chip
+                        size='small'
+                        label={item.followupTypeLabel}
+                        variant='outlined'
+                      />
                       <Chip
                         size='small'
                         label={
@@ -594,7 +672,10 @@ const ScmIncomingReturnPage: React.FC = () => {
                         variant='outlined'
                       />
                       {item.followupType === 'replacement' ? (
-                        <Typography variant='body2' color='text.secondary'>
+                        <Typography
+                          variant='body2'
+                          color='text.secondary'
+                        >
                           {item.quantity}
                           {item.status === 'done'
                             ? ` · ${t('scm.incoming_return.k49')} ${item.receivedQuantity}（${t(
@@ -604,7 +685,10 @@ const ScmIncomingReturnPage: React.FC = () => {
                           {item.noticeNumber ? ` · ${item.noticeNumber}` : ''}
                         </Typography>
                       ) : (
-                        <Typography variant='body2' color='text.secondary'>
+                        <Typography
+                          variant='body2'
+                          color='text.secondary'
+                        >
                           {formatMoney(item.amount)}
                         </Typography>
                       )}
@@ -631,7 +715,10 @@ const ScmIncomingReturnPage: React.FC = () => {
                   ))}
                 </Stack>
               ) : (
-                <Typography variant='body2' color='text.secondary'>
+                <Typography
+                  variant='body2'
+                  color='text.secondary'
+                >
                   {t('scm.incoming_return.k40')}
                 </Typography>
               )}

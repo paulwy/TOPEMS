@@ -4,6 +4,7 @@ import { initReactI18next } from 'react-i18next';
 import schemaZh from './locales/zh/schema.json';
 import schemaEn from './locales/en/schema.json';
 import { readableKeyTail } from './keyTail';
+
 export { readableKeyTail } from './keyTail';
 
 /**

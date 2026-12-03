@@ -165,9 +165,11 @@ export const disasterRecoveryApi = {
   async getRecoveryStatus(): Promise<
     ApiResponse<{ state: string; last_recovery_at?: string; pending_jobs: number }>
   > {
-    return apiClient.masterData.get<{ state: string; last_recovery_at?: string; pending_jobs: number }>(
-      '/mdm-v56/recovery/status'
-    );
+    return apiClient.masterData.get<{
+      state: string;
+      last_recovery_at?: string;
+      pending_jobs: number;
+    }>('/mdm-v56/recovery/status');
   },
 
   async createRecoveryPlan(data: CreateRecoveryPlanRequest): Promise<ApiResponse<RecoveryPlan>> {

@@ -26,7 +26,10 @@ export default function ScmEvaluationPage() {
         apiAdapter={apiAdapter}
         breadcrumbs={[{ label: 'SCM' }, { label: t('scm.scm_evaluation_page.k0') }]}
         headerContent={
-          <Stack direction='row' sx={{ justifyContent: 'flex-end', mb: 1 }}>
+          <Stack
+            direction='row'
+            sx={{ justifyContent: 'flex-end', mb: 1 }}
+          >
             <Button
               size='small'
               variant='outlined'
@@ -39,7 +42,10 @@ export default function ScmEvaluationPage() {
         }
       />
       {deliveryOpen ? (
-        <SupplierDeliveryDialog open={deliveryOpen} onClose={() => setDeliveryOpen(false)} />
+        <SupplierDeliveryDialog
+          open={deliveryOpen}
+          onClose={() => setDeliveryOpen(false)}
+        />
       ) : null}
     </>
   );

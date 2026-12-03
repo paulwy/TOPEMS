@@ -43,7 +43,9 @@ interface CandidateRow extends PriceComparisonCandidate {
 
 /** 后端 Decimal（含税总价）序列化为字符串，统一收口 */
 
-const weightedTotal = (row: { qualityScore: number; serviceScore: number } & PriceComparisonCandidate) =>
+const weightedTotal = (
+  row: { qualityScore: number; serviceScore: number } & PriceComparisonCandidate
+) =>
   row.qualityScore * 0.3 +
   Number(row.price_score ?? 0) * 0.4 +
   Number(row.delivery_score ?? 0) * 0.2 +
@@ -113,7 +115,10 @@ const PriceComparisonCompareDialog: React.FC<PriceComparisonCompareDialogProps> 
     }
   }, []);
 
-  const sortedRows = useMemo(() => [...rows].sort((a, b) => weightedTotal(b) - weightedTotal(a)), [rows]);
+  const sortedRows = useMemo(
+    () => [...rows].sort((a, b) => weightedTotal(b) - weightedTotal(a)),
+    [rows]
+  );
 
   const updateScore = (quoteId: string, key: 'qualityScore' | 'serviceScore', raw: string) => {
     const value = Number(raw);
@@ -183,21 +188,39 @@ const PriceComparisonCompareDialog: React.FC<PriceComparisonCompareDialogProps> 
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth='lg' fullWidth>
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      maxWidth='lg'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Sparkles size={18} />
         {i18n.t('scm.price_comparison.k55')}
-        <IconButton onClick={handleClose} size='small' sx={{ ml: 'auto' }} aria-label='close'>
+        <IconButton
+          onClick={handleClose}
+          size='small'
+          sx={{ ml: 'auto' }}
+          aria-label='close'
+        >
           <X size={18} />
         </IconButton>
       </DialogTitle>
       <DialogContent dividers>
         {error && (
-          <Alert severity='error' sx={{ mb: 2 }} onClose={() => setError(null)}>
+          <Alert
+            severity='error'
+            sx={{ mb: 2 }}
+            onClose={() => setError(null)}
+          >
             {error}
           </Alert>
         )}
-        <Typography variant='body2' color='text.secondary' sx={{ mb: 2 }}>
+        <Typography
+          variant='body2'
+          color='text.secondary'
+          sx={{ mb: 2 }}
+        >
           {i18n.t('scm.price_comparison.k74')}
         </Typography>
 
@@ -215,7 +238,10 @@ const PriceComparisonCompareDialog: React.FC<PriceComparisonCompareDialogProps> 
         >
           <MenuItem value=''>-</MenuItem>
           {inquiries.map((i) => (
-            <MenuItem key={i.id} value={i.id}>
+            <MenuItem
+              key={i.id}
+              value={i.id}
+            >
               {i.inquiry_no} · {i.title}
             </MenuItem>
           ))}
@@ -246,7 +272,11 @@ const PriceComparisonCompareDialog: React.FC<PriceComparisonCompareDialogProps> 
                 </TableHead>
                 <TableBody>
                   {sortedRows.map((r, idx) => (
-                    <TableRow key={r.quote_id} hover selected={recommendedQuoteId === r.quote_id}>
+                    <TableRow
+                      key={r.quote_id}
+                      hover
+                      selected={recommendedQuoteId === r.quote_id}
+                    >
                       <TableCell padding='checkbox'>
                         <Radio
                           size='small'
@@ -262,7 +292,10 @@ const PriceComparisonCompareDialog: React.FC<PriceComparisonCompareDialogProps> 
                       <TableCell align='right'>
                         {r.delivery_days == null ? '-' : r.delivery_days}
                       </TableCell>
-                      <TableCell align='right' sx={{ width: 96 }}>
+                      <TableCell
+                        align='right'
+                        sx={{ width: 96 }}
+                      >
                         <TextField
                           size='small'
                           type='number'
@@ -273,7 +306,10 @@ const PriceComparisonCompareDialog: React.FC<PriceComparisonCompareDialogProps> 
                           }}
                         />
                       </TableCell>
-                      <TableCell align='right' sx={{ width: 96 }}>
+                      <TableCell
+                        align='right'
+                        sx={{ width: 96 }}
+                      >
                         <TextField
                           size='small'
                           type='number'
@@ -284,12 +320,8 @@ const PriceComparisonCompareDialog: React.FC<PriceComparisonCompareDialogProps> 
                           }}
                         />
                       </TableCell>
-                      <TableCell align='right'>
-                        {formatNumber(r.price_score, 1)}
-                      </TableCell>
-                      <TableCell align='right'>
-                        {formatNumber(r.delivery_score, 1)}
-                      </TableCell>
+                      <TableCell align='right'>{formatNumber(r.price_score, 1)}</TableCell>
+                      <TableCell align='right'>{formatNumber(r.delivery_score, 1)}</TableCell>
                       <TableCell align='right'>
                         <strong>{weightedTotal(r).toFixed(2)}</strong>
                       </TableCell>

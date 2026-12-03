@@ -46,25 +46,56 @@ describe('StatTile', () => {
   });
 
   it('shows placeholder and hides unit for null/undefined/empty value', () => {
-    const { rerender } = render(<StatTile label='OEE' value={null} unit='%' />);
+    const { rerender } = render(
+      <StatTile
+        label='OEE'
+        value={null}
+        unit='%'
+      />
+    );
     expect(screen.getByText('-')).toBeInTheDocument();
     expect(screen.queryByText('%')).not.toBeInTheDocument();
 
-    rerender(<StatTile label='OEE' value={undefined} unit='%' />);
+    rerender(
+      <StatTile
+        label='OEE'
+        value={undefined}
+        unit='%'
+      />
+    );
     expect(screen.getByText('-')).toBeInTheDocument();
 
-    rerender(<StatTile label='OEE' value='' unit='%' />);
+    rerender(
+      <StatTile
+        label='OEE'
+        value=''
+        unit='%'
+      />
+    );
     expect(screen.getByText('-')).toBeInTheDocument();
   });
 
   it('shows placeholder when empty prop is true', () => {
-    render(<StatTile label='产量' value={1234} empty unit='件' />);
+    render(
+      <StatTile
+        label='产量'
+        value={1234}
+        empty
+        unit='件'
+      />
+    );
     expect(screen.getByText('-')).toBeInTheDocument();
     expect(screen.queryByText('件')).not.toBeInTheDocument();
   });
 
   it('renders skeleton while loading and hides value', () => {
-    render(<StatTile label='产量' value={1234} loading />);
+    render(
+      <StatTile
+        label='产量'
+        value={1234}
+        loading
+      />
+    );
     expect(screen.queryByText('1234')).not.toBeInTheDocument();
     expect(document.querySelector('.skeleton')).toBeInTheDocument();
   });

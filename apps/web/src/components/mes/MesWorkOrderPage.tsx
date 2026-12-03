@@ -718,18 +718,17 @@ const MesWorkOrderPage: React.FC = () => {
             )}
 
             {/* 操作按钮 */}
-            {selectedOrder.status === 'pending' &&
-              checkPermission('mes:write') && (
-                <div style={styles.footerRow}>
-                  <Button
-                    variant='primary'
-                    leftIcon={<Play size={16} />}
-                    onClick={() => pushToast('success', t('mes.work_order_page.toast_started'))}
-                  >
-                    {t('mes.work_order_page.btn_start_prod')}
-                  </Button>
-                </div>
-              )}
+            {selectedOrder.status === 'pending' && checkPermission('mes:write') && (
+              <div style={styles.footerRow}>
+                <Button
+                  variant='primary'
+                  leftIcon={<Play size={16} />}
+                  onClick={() => pushToast('success', t('mes.work_order_page.toast_started'))}
+                >
+                  {t('mes.work_order_page.btn_start_prod')}
+                </Button>
+              </div>
+            )}
             {selectedOrder.status === 'in_progress' && (
               <div style={styles.footerRow}>
                 <Button

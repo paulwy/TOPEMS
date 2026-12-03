@@ -121,27 +121,43 @@ export default function QuickOrderDialog({
         {t('scm.quick_order.k0')}
       </DialogTitle>
       <DialogContent dividers>
-        <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 1.5 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ display: 'block', mb: 1.5 }}
+        >
           {t('scm.quick_order.k1')}
         </Typography>
 
         {receipt ? (
           <Box>
-            <Alert severity='success' sx={{ mb: 2 }}>
+            <Alert
+              severity='success'
+              sx={{ mb: 2 }}
+            >
               {t('scm.quick_order.k2', { no: receipt.orderNo })}
             </Alert>
-            <Typography variant='body2' sx={{ mb: 1 }}>
+            <Typography
+              variant='body2'
+              sx={{ mb: 1 }}
+            >
               {receipt.supplierName} · {receipt.productName} {formatNumber(receipt.quantity, 0)}
               {unit ? ` ${unit}` : ''} · {formatMoney(receipt.totalAmount)} ·{' '}
               {t('scm.quick_order.k6')} {receipt.expectedDate}
             </Typography>
-            <Alert severity='info' sx={{ mt: 1, py: 0.5 }}>
+            <Alert
+              severity='info'
+              sx={{ mt: 1, py: 0.5 }}
+            >
               {t('scm.quick_order.k7')}
             </Alert>
           </Box>
         ) : (
           <>
-            <Alert severity='info' sx={{ mb: 1.5, py: 0.5 }}>
+            <Alert
+              severity='info'
+              sx={{ mb: 1.5, py: 0.5 }}
+            >
               {t('scm.quick_order.k8', {
                 supplier: row?.supplierName ?? '',
                 price: row ? formatMoney(row.lastPrice > 0 ? row.lastPrice : row.avgPrice) : '-',
@@ -149,21 +165,37 @@ export default function QuickOrderDialog({
             </Alert>
 
             <Box sx={{ mb: 1.5 }}>
-              <Typography variant='caption' color='text.secondary'>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {t('scm.quick_order.k9')}
               </Typography>
               <Typography variant='body2'>
                 {productName || productCode}
-                <Typography component='span' variant='caption' color='text.secondary' sx={{ ml: 1 }}>
+                <Typography
+                  component='span'
+                  variant='caption'
+                  color='text.secondary'
+                  sx={{ ml: 1 }}
+                >
                   {productCode}
                   {specification ? ` · ${specification}` : ''}
                 </Typography>
               </Typography>
             </Box>
 
-            <Stack direction='row' spacing={1.5} sx={{ mb: 1.5 }}>
+            <Stack
+              direction='row'
+              spacing={1.5}
+              sx={{ mb: 1.5 }}
+            >
               <Box sx={{ flex: 1 }}>
-                <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 0.3 }}>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                  sx={{ display: 'block', mb: 0.3 }}
+                >
                   {t('scm.quick_order.k10')}
                   {unit ? `（${unit}）` : ''}
                 </Typography>
@@ -176,7 +208,11 @@ export default function QuickOrderDialog({
                 />
               </Box>
               <Box sx={{ flex: 1 }}>
-                <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 0.3 }}>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                  sx={{ display: 'block', mb: 0.3 }}
+                >
                   {t('scm.quick_order.k11')}
                 </Typography>
                 <TextField
@@ -188,7 +224,11 @@ export default function QuickOrderDialog({
                 />
               </Box>
               <Box sx={{ width: 150 }}>
-                <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 0.3 }}>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                  sx={{ display: 'block', mb: 0.3 }}
+                >
                   {t('scm.quick_order.k12')}
                 </Typography>
                 <TextField
@@ -201,7 +241,11 @@ export default function QuickOrderDialog({
               </Box>
             </Stack>
 
-            <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 0.3 }}>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+              sx={{ display: 'block', mb: 0.3 }}
+            >
               {t('scm.quick_order.k13')}
             </Typography>
             <TextField
@@ -214,12 +258,18 @@ export default function QuickOrderDialog({
               sx={{ mb: 1.5 }}
             />
 
-            <Alert severity={qtyNum > 0 && priceNum >= 0 ? 'success' : 'warning'} sx={{ py: 0.5 }}>
+            <Alert
+              severity={qtyNum > 0 && priceNum >= 0 ? 'success' : 'warning'}
+              sx={{ py: 0.5 }}
+            >
               {t('scm.quick_order.k14', { amount: formatMoney(total) })}
             </Alert>
 
             {errorText ? (
-              <Alert severity='error' sx={{ mt: 1.5 }}>
+              <Alert
+                severity='error'
+                sx={{ mt: 1.5 }}
+              >
                 {errorText}
               </Alert>
             ) : null}
@@ -228,12 +278,19 @@ export default function QuickOrderDialog({
       </DialogContent>
       <DialogActions>
         {receipt ? (
-          <Button variant='contained' onClick={onClose}>
+          <Button
+            variant='contained'
+            onClick={onClose}
+          >
             {t('scm.quick_order.k15')}
           </Button>
         ) : (
           <>
-            <Button color='inherit' onClick={onClose} disabled={busy}>
+            <Button
+              color='inherit'
+              onClick={onClose}
+              disabled={busy}
+            >
               {t('scm.supplier_freeze.k34')}
             </Button>
             <Button

@@ -33,7 +33,7 @@ export const useNotificationStore = create<NotificationState>()((set, get) => ({
       (n) =>
         n.type === notification.type &&
         (n.title ?? '') === (notification.title ?? '') &&
-        n.message === notification.message,
+        n.message === notification.message
     );
     if (duplicate) return duplicate.id;
     set((state) => ({

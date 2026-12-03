@@ -422,7 +422,7 @@ const StockTakePage: React.FC = () => {
                   variant='body1'
                   sx={{ fontWeight: 500 }}
                 >
-                  {formatNumber(selectedStockTake.accuracy_rate, 1) + '%'}
+                  {`${formatNumber(selectedStockTake.accuracy_rate, 1)}%`}
                 </Typography>
               </Box>
               <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>

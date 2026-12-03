@@ -145,7 +145,11 @@ const MrpPlanPage: React.FC = () => {
       });
       return;
     }
-    if (createForm.start_date && createForm.end_date && createForm.end_date < createForm.start_date) {
+    if (
+      createForm.start_date &&
+      createForm.end_date &&
+      createForm.end_date < createForm.start_date
+    ) {
       addNotification({
         type: 'error',
         title: t('scm.mrp_plan_page.k50'),
@@ -721,9 +725,7 @@ const MrpPlanPage: React.FC = () => {
               size='small'
               required
               value={createForm.plan_name}
-              onChange={(e) =>
-                setCreateForm((prev) => ({ ...prev, plan_name: e.target.value }))
-              }
+              onChange={(e) => setCreateForm((prev) => ({ ...prev, plan_name: e.target.value }))}
             />
             <Stack
               direction='row'
@@ -734,9 +736,7 @@ const MrpPlanPage: React.FC = () => {
                 size='small'
                 type='date'
                 value={createForm.start_date ?? ''}
-                onChange={(e) =>
-                  setCreateForm((prev) => ({ ...prev, start_date: e.target.value }))
-                }
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, start_date: e.target.value }))}
                 slotProps={{ inputLabel: { shrink: true } } as const}
                 sx={{ flex: 1 }}
               />
@@ -745,9 +745,7 @@ const MrpPlanPage: React.FC = () => {
                 size='small'
                 type='date'
                 value={createForm.end_date ?? ''}
-                onChange={(e) =>
-                  setCreateForm((prev) => ({ ...prev, end_date: e.target.value }))
-                }
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, end_date: e.target.value }))}
                 slotProps={{ inputLabel: { shrink: true } } as const}
                 sx={{ flex: 1 }}
               />

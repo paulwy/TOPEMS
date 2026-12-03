@@ -301,24 +301,29 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
               </Typography>
             </Box>
 
-            {minSuppliers != null &&
-              data.submittedQuoteCount < minSuppliers &&
-              !award && (
-                <Alert severity='warning'>
-                  已提交报价的供应商只有 {data.submittedQuoteCount} 家，低于寻源策略的最低要求{' '}
-                  {minSuppliers} 家：直接定标会被拒绝，确需破例请在定标确认处填写不少于 4 个字的理由。
-                </Alert>
-              )}
+            {minSuppliers != null && data.submittedQuoteCount < minSuppliers && !award && (
+              <Alert severity='warning'>
+                已提交报价的供应商只有 {data.submittedQuoteCount} 家，低于寻源策略的最低要求{' '}
+                {minSuppliers} 家：直接定标会被拒绝，确需破例请在定标确认处填写不少于 4 个字的理由。
+              </Alert>
+            )}
 
             {gap && !award && gap.invited.length > 0 && (
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                  <Typography
+                    variant='body2'
+                    sx={{ fontWeight: 600 }}
+                  >
                     受邀供应商 {gap.invited.length} 家 · 已提交 {gap.submittedSuppliers} 家
                     {gap.missing > 0 ? ` · 还差 ${gap.missing} 家` : ' · 已达标'}
                   </Typography>
                   {gap.missing > 0 && onInviteMore && (
-                    <Button size='small' variant='outlined' onClick={onInviteMore}>
+                    <Button
+                      size='small'
+                      variant='outlined'
+                      onClick={onInviteMore}
+                    >
                       补邀供应商
                     </Button>
                   )}
@@ -440,39 +445,39 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                   onChange={(e) => setOverrideReason(e.target.value)}
                   sx={{ mb: 1 }}
                 />
-              <Alert
-                severity='warning'
-                action={
-                  <Box sx={{ display: 'flex', gap: 1 }}>
-                    <Button
-                      size='small'
-                      color='inherit'
-                      onClick={() => setPendingAward(null)}
-                    >
-                      {i18n.t('scm.purchase_inquiry.c26')}
-                    </Button>
-                    <Button
-                      size='small'
-                      variant='contained'
-                      color='warning'
-                      disabled={
-                        saving ||
-                        (minSuppliers != null &&
-                          data != null &&
-                          data.submittedQuoteCount < minSuppliers &&
-                          overrideReason.trim().length < 4)
-                      }
-                      onClick={() => void handleAward(pendingAward)}
-                    >
-                      {i18n.t('scm.purchase_inquiry.c9')}
-                    </Button>
-                  </Box>
-                }
-              >
-                {i18n.t('scm.purchase_inquiry.c13', {
-                  supplier: pendingAward.supplierName || pendingAward.quoteNo,
-                })}
-              </Alert>
+                <Alert
+                  severity='warning'
+                  action={
+                    <Box sx={{ display: 'flex', gap: 1 }}>
+                      <Button
+                        size='small'
+                        color='inherit'
+                        onClick={() => setPendingAward(null)}
+                      >
+                        {i18n.t('scm.purchase_inquiry.c26')}
+                      </Button>
+                      <Button
+                        size='small'
+                        variant='contained'
+                        color='warning'
+                        disabled={
+                          saving ||
+                          (minSuppliers != null &&
+                            data != null &&
+                            data.submittedQuoteCount < minSuppliers &&
+                            overrideReason.trim().length < 4)
+                        }
+                        onClick={() => void handleAward(pendingAward)}
+                      >
+                        {i18n.t('scm.purchase_inquiry.c9')}
+                      </Button>
+                    </Box>
+                  }
+                >
+                  {i18n.t('scm.purchase_inquiry.c13', {
+                    supplier: pendingAward.supplierName || pendingAward.quoteNo,
+                  })}
+                </Alert>
               </Box>
             )}
 

@@ -32,8 +32,7 @@ interface InspectionConsistencyDialogProps {
   onChanged: () => void;
 }
 
-const qty = (v: number): string =>
-  v.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
+const qty = (v: number): string => v.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
 
 /**
  * 检验单一致性体检（T75）。
@@ -140,7 +139,10 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
 
             {items.length > 0 && (
               <TableContainer>
-                <Table size='small' sx={{ minWidth: 860 }}>
+                <Table
+                  size='small'
+                  sx={{ minWidth: 860 }}
+                >
                   <TableHead>
                     <TableRow>
                       <TableCell>检验单号</TableCell>
@@ -156,22 +158,35 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
                       <TableRow key={`${item.id}-${item.issueCode}`}>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
                           <Typography variant='body2'>{item.inspectionNumber}</Typography>
-                          <Typography variant='caption' color='text.secondary'>
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                          >
                             {item.status}
                           </Typography>
                         </TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
                           <Typography variant='body2'>{item.materialCode || '-'}</Typography>
-                          <Typography variant='caption' color='text.secondary'>
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                          >
                             {item.materialName || ''}
                           </Typography>
                         </TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
                           {qty(item.inspectedQuantity)} / {qty(item.passedQuantity)} /{' '}
                           {qty(item.failedQuantity)}
                         </TableCell>
                         <TableCell sx={{ minWidth: 300 }}>
-                          <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+                          <Stack
+                            direction='row'
+                            spacing={1}
+                            sx={{ alignItems: 'center' }}
+                          >
                             <Chip
                               size='small'
                               label={item.severity === 'high' ? '影响库存' : '待核对'}
@@ -180,7 +195,10 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
                             />
                             <Typography variant='body2'>{item.issueLabel}</Typography>
                           </Stack>
-                          <Typography variant='caption' color='text.secondary'>
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                          >
                             {item.message}
                           </Typography>
                         </TableCell>
@@ -188,7 +206,10 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
                           <Typography variant='body2'>
                             {item.dispositionType || '未处置'}
                           </Typography>
-                          <Typography variant='caption' color='text.secondary'>
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                          >
                             {item.inboundOrderNumber
                               ? `${item.inboundOrderNumber}${
                                   item.inboundQuantity != null
@@ -209,7 +230,10 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
                               修复
                             </Button>
                           ) : (
-                            <Typography variant='caption' color='text.secondary'>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                            >
                               需人工核对
                             </Typography>
                           )}
@@ -224,10 +248,16 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
         )}
       </DialogContent>
       <DialogActions>
-        <Button onClick={() => void load()} disabled={loading}>
+        <Button
+          onClick={() => void load()}
+          disabled={loading}
+        >
           重新体检
         </Button>
-        <Button variant='contained' onClick={onClose}>
+        <Button
+          variant='contained'
+          onClick={onClose}
+        >
           关闭
         </Button>
       </DialogActions>

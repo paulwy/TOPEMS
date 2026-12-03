@@ -127,7 +127,6 @@ const VoucherDetailPage: React.FC = () => {
     if (id) deleteMutation.mutate(id);
   };
 
-
   const getStatusBadge = (status: string) => {
     const statusColors: Record<
       VoucherStatus,

@@ -26,10 +26,16 @@ function Stat({ label, value, tone }: { label: string; value: React.ReactNode; t
         p: 1.5,
       }}
     >
-      <Typography variant='caption' color='text.secondary'>
+      <Typography
+        variant='caption'
+        color='text.secondary'
+      >
         {label}
       </Typography>
-      <Typography variant='h6' sx={{ mt: 0.5, color: tone }}>
+      <Typography
+        variant='h6'
+        sx={{ mt: 0.5, color: tone }}
+      >
         {value}
       </Typography>
     </Box>
@@ -87,15 +93,31 @@ export default function InquiryQuotePanel() {
   return (
     <Stack spacing={2}>
       <Alert severity={s.insufficient > 0 ? 'warning' : 'success'}>
-        最低要求 {data.minSuppliersForRfq} 家报价：待定标的 {s.inquiriesTotal} 张询价单中 {s.sufficient}{' '}
-        张达标、{s.insufficient} 张不足。报价不足的询价单在定标时会被拦下（可凭破例理由放行）。
+        最低要求 {data.minSuppliersForRfq} 家报价：待定标的 {s.inquiriesTotal} 张询价单中{' '}
+        {s.sufficient} 张达标、{s.insufficient}{' '}
+        张不足。报价不足的询价单在定标时会被拦下（可凭破例理由放行）。
       </Alert>
 
       <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-        <Stat label='询价单' value={s.inquiriesTotal} />
-        <Stat label='报价达标' value={s.sufficient} tone='success.main' />
-        <Stat label='报价不足' value={s.insufficient} tone={s.insufficient ? 'warning.main' : undefined} />
-        <Stat label='还差报价家数' value={s.missingQuotes} tone={s.missingQuotes ? 'error.main' : undefined} />
+        <Stat
+          label='询价单'
+          value={s.inquiriesTotal}
+        />
+        <Stat
+          label='报价达标'
+          value={s.sufficient}
+          tone='success.main'
+        />
+        <Stat
+          label='报价不足'
+          value={s.insufficient}
+          tone={s.insufficient ? 'warning.main' : undefined}
+        />
+        <Stat
+          label='还差报价家数'
+          value={s.missingQuotes}
+          tone={s.missingQuotes ? 'error.main' : undefined}
+        />
       </Box>
 
       <Box sx={{ overflowX: 'auto' }}>
@@ -112,7 +134,10 @@ export default function InquiryQuotePanel() {
           </TableHead>
           <TableBody>
             {data.inquiries.map((row) => (
-              <TableRow key={row.inquiryId} hover>
+              <TableRow
+                key={row.inquiryId}
+                hover
+              >
                 <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.inquiryNo}</TableCell>
                 <TableCell>{row.title}</TableCell>
                 <TableCell>{row.status}</TableCell>
@@ -120,18 +145,33 @@ export default function InquiryQuotePanel() {
                 <TableCell align='right'>{row.minSuppliers}</TableCell>
                 <TableCell>
                   {row.awarded ? (
-                    <Chip size='small' label='已定标' />
+                    <Chip
+                      size='small'
+                      label='已定标'
+                    />
                   ) : row.sufficient ? (
-                    <Chip size='small' color='success' label='达标' />
+                    <Chip
+                      size='small'
+                      color='success'
+                      label='达标'
+                    />
                   ) : (
-                    <Chip size='small' color='warning' label={`还差 ${row.minSuppliers - row.quoteSuppliers} 家`} />
+                    <Chip
+                      size='small'
+                      color='warning'
+                      label={`还差 ${row.minSuppliers - row.quoteSuppliers} 家`}
+                    />
                   )}
                 </TableCell>
               </TableRow>
             ))}
             {data.inquiries.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6} align='center' sx={{ color: 'text.secondary', py: 3 }}>
+                <TableCell
+                  colSpan={6}
+                  align='center'
+                  sx={{ color: 'text.secondary', py: 3 }}
+                >
                   暂无询价单
                 </TableCell>
               </TableRow>

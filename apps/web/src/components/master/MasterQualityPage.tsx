@@ -236,62 +236,62 @@ const MasterQualityPage: React.FC = () => {
       );
     }
     return (
-    <Stack spacing={2}>
-      <Stack
-        direction='row'
-        spacing={2}
-        sx={{ flexWrap: 'wrap' }}
-      >
-        {metric(t('master.quality.k4'), dash?.total_entities, theme.palette.info[600])}
-        {metric(t('master.quality.k5'), dash?.passed_checks, theme.palette.success[600])}
-        {metric(t('master.quality.k6'), dash?.failed_checks, theme.palette.error[600])}
-        {metric(t('master.quality.k7'), `${dash?.pass_rate ?? '-'}%`, theme.palette.warning[600])}
-      </Stack>
-      <Card sx={{ p: 3 }}>
-        <Typography
-          variant='subtitle2'
-          sx={{ mb: 1 }}
+      <Stack spacing={2}>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ flexWrap: 'wrap' }}
         >
-          {t('master.quality.k8')}
-        </Typography>
-        <Typography
-          variant='body2'
-          color='text.secondary'
-        >
-          {t('master.quality.k9')}: {score?.overall_score ?? '-'} / {t('master.quality.k10')}:{' '}
-          {score?.total_checks ?? '-'}（{t('master.quality.k5')} {score?.passed_checks ?? 0} /{' '}
-          {t('master.quality.k6')} {score?.failed_checks ?? 0}）
-        </Typography>
-      </Card>
-      {Array.isArray(dash?.checks_by_entity_type) && dash.checks_by_entity_type.length > 0 && (
-        <Card>
-          <TableContainer>
-            <Table size='small'>
-              <TableHead>
-                <TableRow>
-                  <TableCell>{t('master.quality.k11')}</TableCell>
-                  <TableCell>{t('master.quality.k12')}</TableCell>
-                  <TableCell>{t('master.quality.k5')}</TableCell>
-                  <TableCell>{t('master.quality.k6')}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {dash.checks_by_entity_type.map((c, i) => (
-                  <TableRow key={i}>
-                    <TableCell>{c.entity_type}</TableCell>
-                    <TableCell>{c.total}</TableCell>
-                    <TableCell>{c.passed}</TableCell>
-                    <TableCell>{c.failed}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          {metric(t('master.quality.k4'), dash?.total_entities, theme.palette.info[600])}
+          {metric(t('master.quality.k5'), dash?.passed_checks, theme.palette.success[600])}
+          {metric(t('master.quality.k6'), dash?.failed_checks, theme.palette.error[600])}
+          {metric(t('master.quality.k7'), `${dash?.pass_rate ?? '-'}%`, theme.palette.warning[600])}
+        </Stack>
+        <Card sx={{ p: 3 }}>
+          <Typography
+            variant='subtitle2'
+            sx={{ mb: 1 }}
+          >
+            {t('master.quality.k8')}
+          </Typography>
+          <Typography
+            variant='body2'
+            color='text.secondary'
+          >
+            {t('master.quality.k9')}: {score?.overall_score ?? '-'} / {t('master.quality.k10')}:{' '}
+            {score?.total_checks ?? '-'}（{t('master.quality.k5')} {score?.passed_checks ?? 0} /{' '}
+            {t('master.quality.k6')} {score?.failed_checks ?? 0}）
+          </Typography>
         </Card>
-      )}
-    </Stack>
-  );
-};
+        {Array.isArray(dash?.checks_by_entity_type) && dash.checks_by_entity_type.length > 0 && (
+          <Card>
+            <TableContainer>
+              <Table size='small'>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{t('master.quality.k11')}</TableCell>
+                    <TableCell>{t('master.quality.k12')}</TableCell>
+                    <TableCell>{t('master.quality.k5')}</TableCell>
+                    <TableCell>{t('master.quality.k6')}</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {dash.checks_by_entity_type.map((c, i) => (
+                    <TableRow key={i}>
+                      <TableCell>{c.entity_type}</TableCell>
+                      <TableCell>{c.total}</TableCell>
+                      <TableCell>{c.passed}</TableCell>
+                      <TableCell>{c.failed}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </Card>
+        )}
+      </Stack>
+    );
+  };
 
   const renderChecks = () => (
     <Stack spacing={2}>

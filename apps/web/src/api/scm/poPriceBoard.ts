@@ -82,10 +82,7 @@ export interface ReviseSummary {
 }
 
 export const poPriceBoardApi = {
-  board(params?: {
-    only?: 'risk' | 'all';
-    days?: number;
-  }): Promise<ApiResponse<PriceBoard>> {
+  board(params?: { only?: 'risk' | 'all'; days?: number }): Promise<ApiResponse<PriceBoard>> {
     const search = new URLSearchParams();
     if (params?.only) search.set('only', params.only);
     if (params?.days) search.set('days', String(params.days));

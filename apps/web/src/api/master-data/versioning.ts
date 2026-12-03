@@ -254,7 +254,9 @@ export const versioningApi = {
     entityType: string,
     entityId: string
   ): Promise<ApiResponse<AuditLogEntry[]>> {
-    return apiClient.masterData.get<AuditLogEntry[]>(`/mdm-v54/audit/entity/${entityType}/${entityId}`);
+    return apiClient.masterData.get<AuditLogEntry[]>(
+      `/mdm-v54/audit/entity/${entityType}/${entityId}`
+    );
   },
 
   async exportAuditLog(params?: {
@@ -314,7 +316,9 @@ export const versioningApi = {
     if (params?.resource_type) qs.set('resource_type', params.resource_type);
     if (params?.resource_id) qs.set('resource_id', params.resource_id);
     const s = qs.toString();
-    return apiClient.masterData.get<Permission[]>(`/mdm-v54/permissions/resource${s ? `?${s}` : ''}`);
+    return apiClient.masterData.get<Permission[]>(
+      `/mdm-v54/permissions/resource${s ? `?${s}` : ''}`
+    );
   },
 
   // ===== 角色管理 =====

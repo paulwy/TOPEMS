@@ -224,9 +224,7 @@ const TenantBillingPage: React.FC = () => {
             py: 8,
           }}
         >
-          <Alert severity='error'>
-            {i18n.t('admin.tenant_billing_page.context_failed')}
-          </Alert>
+          <Alert severity='error'>{i18n.t('admin.tenant_billing_page.context_failed')}</Alert>
           <Button
             variant='contained'
             onClick={() => navigate(ADMIN_PATHS.tenant)}

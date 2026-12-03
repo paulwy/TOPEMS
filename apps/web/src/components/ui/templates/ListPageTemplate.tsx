@@ -90,7 +90,10 @@ export function ListPageTemplate<T extends object>({
       <PageHeader {...header} />
 
       {error && onRefresh ? (
-        <ErrorState message={error} onRetry={onRefresh} />
+        <ErrorState
+          message={error}
+          onRetry={onRefresh}
+        />
       ) : error ? (
         <div
           style={{

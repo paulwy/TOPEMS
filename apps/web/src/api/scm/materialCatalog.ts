@@ -74,9 +74,7 @@ export interface MaterialSupplierBoard {
 
 export const materialSupplierApi = {
   board: async (code: string): Promise<ApiResponse<MaterialSupplierBoard>> => {
-    return apiClient.scm.get(
-      `/purchase-items/catalog/${encodeURIComponent(code)}/suppliers`,
-    );
+    return apiClient.scm.get(`/purchase-items/catalog/${encodeURIComponent(code)}/suppliers`);
   },
 };
 

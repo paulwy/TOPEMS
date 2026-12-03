@@ -64,10 +64,9 @@ export const supplierQuotaApi = {
     materialCode: string,
     allocations: { id: string; percentage: number }[]
   ): Promise<ApiResponse<SaveAllocationsResult>> => {
-    return apiClient.scm.put(
-      `/supplier-quota/materials/${encodeURIComponent(materialCode)}`,
-      { allocations }
-    );
+    return apiClient.scm.put(`/supplier-quota/materials/${encodeURIComponent(materialCode)}`, {
+      allocations,
+    });
   },
 
   autoBalance: async (materialCode: string): Promise<ApiResponse<SaveAllocationsResult>> => {

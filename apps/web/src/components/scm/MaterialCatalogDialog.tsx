@@ -80,7 +80,6 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
       setKeyword('');
       void load('');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const summary = board?.summary;
@@ -107,56 +106,115 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 1.5 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ display: 'block', mb: 1.5 }}
+        >
           {t('scm.material_catalog.k1')}
         </Typography>
 
-        <Stack direction='row' spacing={1} sx={{ mb: 1.5 }}>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.1, flex: '1 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 1.5 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.1, flex: '1 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.material_catalog.k2')}
             </Typography>
             <Typography variant='h6'>{summary?.materials ?? 0}</Typography>
-            <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+              sx={{ fontSize: 11 }}
+            >
               {t('scm.material_catalog.k15', { n: summary?.orders ?? 0 })}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.1, flex: '1.2 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.1, flex: '1.2 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.material_catalog.k3')}
             </Typography>
-            <Typography variant='h6' noWrap sx={{ fontSize: 16 }}>
+            <Typography
+              variant='h6'
+              noWrap
+              sx={{ fontSize: 16 }}
+            >
               {formatMoney(summary?.totalAmount ?? 0)}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.1, flex: '1.2 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.1, flex: '1.2 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.material_catalog.k4')}
             </Typography>
-            <Typography variant='h6' color='error.main' sx={{ fontSize: 16 }}>
+            <Typography
+              variant='h6'
+              color='error.main'
+              sx={{ fontSize: 16 }}
+            >
               {summary?.wideCount ?? 0}
             </Typography>
-            <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+              sx={{ fontSize: 11 }}
+            >
               {t('scm.material_catalog.k16', {
                 spread: formatNumber(summary?.widestSpread ?? 0, 0),
               })}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 1.2, py: 1.1, flex: '1.2 1 0', minWidth: 0 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 1.2, py: 1.1, flex: '1.2 1 0', minWidth: 0 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.material_catalog.k5')}
             </Typography>
-            <Typography variant='h6' color='warning.main' sx={{ fontSize: 16 }}>
+            <Typography
+              variant='h6'
+              color='warning.main'
+              sx={{ fontSize: 16 }}
+            >
               {summary?.singleSourceCount ?? 0}
             </Typography>
-            <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+              sx={{ fontSize: 11 }}
+            >
               {t('scm.material_catalog.k17')}
             </Typography>
           </Paper>
         </Stack>
 
         {summary?.widestMaterial ? (
-          <Alert severity='warning' sx={{ mb: 1.5, py: 0.5 }}>
+          <Alert
+            severity='warning'
+            sx={{ mb: 1.5, py: 0.5 }}
+          >
             {t('scm.material_catalog.k14', {
               name: summary.widestMaterial,
               spread: formatNumber(summary.widestSpread, 0),
@@ -164,7 +222,11 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
           </Alert>
         ) : null}
 
-        <Stack direction='row' spacing={1} sx={{ mb: 1.5, alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 1.5, alignItems: 'center' }}
+        >
           <TextField
             size='small'
             placeholder={t('scm.material_catalog.k13')}
@@ -184,7 +246,12 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
               },
             }}
           />
-          <Button size='small' variant='outlined' onClick={() => void load()} disabled={loading}>
+          <Button
+            size='small'
+            variant='outlined'
+            onClick={() => void load()}
+            disabled={loading}
+          >
             {t('scm.material_catalog.k22')}
           </Button>
           {keyword ? (
@@ -202,7 +269,10 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
         </Stack>
 
         {errorText ? (
-          <Alert severity='error' sx={{ mb: 2 }}>
+          <Alert
+            severity='error'
+            sx={{ mb: 2 }}
+          >
             {errorText}
           </Alert>
         ) : null}
@@ -223,39 +293,69 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
               <TableHead>
                 <TableRow>
                   <TableCell sx={{ width: 196 }}>{t('scm.material_catalog.k6')}</TableCell>
-                  <TableCell align='right' sx={{ width: 58 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 58 }}
+                  >
                     {t('scm.material_catalog.k7')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 118 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 118 }}
+                  >
                     {t('scm.material_catalog.k8')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 108 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 108 }}
+                  >
                     {t('scm.material_catalog.k9')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 132 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 132 }}
+                  >
                     {t('scm.material_catalog.k10')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 88 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 88 }}
+                  >
                     {t('scm.material_catalog.k11')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 82 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 82 }}
+                  >
                     {t('scm.material_catalog.k24')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 70 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 70 }}
+                  >
                     {t('scm.material_catalog.k25')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 92 }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 92 }}
+                  >
                     {t('scm.material_catalog.k26')}
                   </TableCell>
                   <TableCell>{t('scm.material_catalog.k27')}</TableCell>
-                  <TableCell align='center' sx={{ width: 82 }}>
+                  <TableCell
+                    align='center'
+                    sx={{ width: 82 }}
+                  >
                     {t('scm.material_supplier.k19')}
                   </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {items.map((row) => (
-                  <TableRow key={row.productCode} hover>
+                  <TableRow
+                    key={row.productCode}
+                    hover
+                  >
                     <TableCell>
                       <Typography
                         variant='body2'
@@ -279,7 +379,10 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                       </Typography>
                     </TableCell>
                     <TableCell align='right'>
-                      <Typography variant='body2' sx={{ fontSize: 12 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                      >
                         {row.orderCount}
                       </Typography>
                     </TableCell>
@@ -299,16 +402,28 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                       </Typography>
                     </TableCell>
                     <TableCell align='right'>
-                      <Typography variant='body2' sx={{ fontSize: 12 }} noWrap>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                        noWrap
+                      >
                         {formatMoney(row.totalAmount)}
                       </Typography>
                     </TableCell>
                     <TableCell align='right'>
-                      <Typography variant='body2' sx={{ fontSize: 12 }} noWrap>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                        noWrap
+                      >
                         {row.avgPrice > 0 ? formatMoney(row.avgPrice) : '-'}
                       </Typography>
                       {row.maxPrice > 0 ? (
-                        <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                          sx={{ fontSize: 11 }}
+                        >
                           ¥{formatNumber(row.minPrice, 2)}~{formatNumber(row.maxPrice, 2)}
                         </Typography>
                       ) : null}
@@ -326,25 +441,39 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                       />
                     </TableCell>
                     <TableCell align='right'>
-                      <Typography variant='body2' sx={{ fontSize: 12 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                      >
                         {row.supplierCount}
                       </Typography>
                     </TableCell>
                     <TableCell align='right'>
                       <Typography
                         variant='body2'
-                        sx={{ fontSize: 12, color: row.inflightQty > 0 ? 'warning.main' : 'inherit' }}
+                        sx={{
+                          fontSize: 12,
+                          color: row.inflightQty > 0 ? 'warning.main' : 'inherit',
+                        }}
                         noWrap
                       >
                         {row.inflightQty > 0 ? formatNumber(row.inflightQty, 0) : '-'}
                       </Typography>
                     </TableCell>
                     <TableCell align='right'>
-                      <Typography variant='body2' sx={{ fontSize: 12 }} noWrap>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12 }}
+                        noWrap
+                      >
                         {row.lastOrderDate ?? '-'}
                       </Typography>
                       {row.lastPrice > 0 ? (
-                        <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                          sx={{ fontSize: 11 }}
+                        >
                           {formatMoney(row.lastPrice)}
                         </Typography>
                       ) : null}
@@ -376,7 +505,11 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, ml: 1 }}
+        >
           {t('scm.material_catalog.k28')}
         </Typography>
         <Button onClick={onClose}>{t('scm.supplier_freeze.k34')}</Button>

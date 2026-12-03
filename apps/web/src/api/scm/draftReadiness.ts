@@ -98,7 +98,7 @@ export const draftSupplierSwapApi = {
   swap: async (
     orderId: string,
     supplierId: string,
-    reason?: string,
+    reason?: string
   ): Promise<ApiResponse<DraftSwapReceipt>> => {
     return apiClient.scm.post(`/purchase-orders/${orderId}/swap-supplier`, {
       supplierId,
@@ -144,7 +144,7 @@ export interface DraftExtendReceipt {
 export const draftLineFillApi = {
   addLine: async (
     orderId: string,
-    body: DraftAddLineRequest,
+    body: DraftAddLineRequest
   ): Promise<ApiResponse<DraftAddLineReceipt>> => {
     return apiClient.scm.post(`/purchase-orders/${orderId}/add-line`, body);
   },

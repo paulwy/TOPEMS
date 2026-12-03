@@ -72,15 +72,19 @@ export default function SupplierTierTable() {
       </Box>
     );
   }
-  if (error) return <Alert severity="error">{error}</Alert>;
-  if (!rows.length) return <Alert severity="info">暂无供应商数据</Alert>;
+  if (error) return <Alert severity='error'>{error}</Alert>;
+  if (!rows.length) return <Alert severity='info'>暂无供应商数据</Alert>;
 
   const buckets: Record<string, SupplierTierRow[]> = { A: [], B: [], C: [], D: [], unrated: [] };
   for (const r of rows) (buckets[r.tier] ?? buckets.unrated).push(r);
 
   return (
     <Box>
-      <Stack direction="row" spacing={2} sx={{ mb: 2 }}>
+      <Stack
+        direction='row'
+        spacing={2}
+        sx={{ mb: 2 }}
+      >
         {(['A', 'B', 'C', 'D', 'unrated'] as const).map((tier) => (
           <Box
             key={tier}
@@ -98,12 +102,12 @@ export default function SupplierTierTable() {
         ))}
       </Stack>
 
-      <Table size="small">
+      <Table size='small'>
         <TableHead>
           <TableRow>
             <TableCell>供应商</TableCell>
             <TableCell>编码</TableCell>
-            <TableCell align="right">综合分</TableCell>
+            <TableCell align='right'>综合分</TableCell>
             <TableCell>档位</TableCell>
             <TableCell>最近评估</TableCell>
           </TableRow>
@@ -113,15 +117,15 @@ export default function SupplierTierTable() {
             <TableRow key={r.supplierId}>
               <TableCell>{r.supplierName}</TableCell>
               <TableCell>{r.supplierCode || '-'}</TableCell>
-              <TableCell align="right">
+              <TableCell align='right'>
                 {typeof r.score === 'number' ? r.score.toFixed(1) : '-'}
               </TableCell>
               <TableCell>
                 <Chip
-                  size="small"
+                  size='small'
                   label={TIER_LABEL[r.tier] ?? r.tier}
                   color={TIER_COLOR[r.tier] ?? 'default'}
-                  variant="outlined"
+                  variant='outlined'
                 />
               </TableCell>
               <TableCell>
@@ -131,7 +135,11 @@ export default function SupplierTierTable() {
           ))}
         </TableBody>
       </Table>
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+      <Typography
+        variant='caption'
+        color='text.secondary'
+        sx={{ display: 'block', mt: 1 }}
+      >
         共 {rows.length} 家供应商，按最新评估综合分归档；无评估记录记为未评级。
       </Typography>
     </Box>

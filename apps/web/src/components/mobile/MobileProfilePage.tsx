@@ -3,7 +3,7 @@ import styles from './MobileProfilePage.module.css';
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { userApi, type UserSettings } from '@/api/mobile/user';
-import { useThemeStore } from '@/store';
+import { useThemeStore, useAuthStore } from '@/store';
 import { Box, Typography, Avatar, useTheme, Switch, Chip, Paper } from '@mui/material';
 import {
   Home,
@@ -24,7 +24,6 @@ import i18n from '@/i18n';
 import { useNavigate } from 'react-router-dom';
 import { BottomTabBar, MobileCard } from '@/components/mobile';
 import { MobilePageTemplate } from '@/components/templates';
-import { useAuthStore } from '@/store';
 import { useCurrentIamUser } from '@/hooks/useCurrentIamUser';
 import { MOBILE_PATHS } from '@/module-configs/mobile/config';
 import { useUnreadNotificationCount } from '@/hooks/useUnreadNotificationCount';

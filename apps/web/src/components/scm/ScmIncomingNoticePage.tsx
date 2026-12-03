@@ -189,10 +189,10 @@ const ScmIncomingNoticePage: React.FC = () => {
     setWarehouseSaving(true);
     try {
       const option = warehouseOptions.find((o) => o.value === pickedWarehouse);
-      const response = await scmApi.incomingInspections.assignNoticeWarehouse(
-        warehouseTarget.id,
-        { warehouseId: pickedWarehouse, warehouseName: option?.label }
-      );
+      const response = await scmApi.incomingInspections.assignNoticeWarehouse(warehouseTarget.id, {
+        warehouseId: pickedWarehouse,
+        warehouseName: option?.label,
+      });
       if (response.success) {
         addNotification({ type: 'success', message: t('scm.scm_incoming_notice_page.k14') });
         setWarehouseTarget(null);
@@ -231,8 +231,14 @@ const ScmIncomingNoticePage: React.FC = () => {
       >
         <DialogTitle>{t('scm.scm_incoming_notice_page.k10')}</DialogTitle>
         <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography variant='body2' color='text.secondary'>
+          <Stack
+            spacing={2}
+            sx={{ pt: 1 }}
+          >
+            <Typography
+              variant='body2'
+              color='text.secondary'
+            >
               {warehouseTarget?.notice_number}
             </Typography>
             <Select
@@ -241,11 +247,17 @@ const ScmIncomingNoticePage: React.FC = () => {
               value={pickedWarehouse}
               onChange={(e) => setPickedWarehouse(String(e.target.value))}
             >
-              <MenuItem value='' disabled>
+              <MenuItem
+                value=''
+                disabled
+              >
                 {t('scm.scm_incoming_notice_page.k11')}
               </MenuItem>
               {warehouseOptions.map((option) => (
-                <MenuItem key={option.value} value={option.value}>
+                <MenuItem
+                  key={option.value}
+                  value={option.value}
+                >
                   {option.label}
                 </MenuItem>
               ))}
@@ -281,9 +293,15 @@ const ScmIncomingNoticePage: React.FC = () => {
             <Typography variant='body2'>{t('scm.scm_incoming_notice_page.k15')}</Typography>
           )}
           {closure && (
-            <Stack spacing={1.5} sx={{ pt: 1 }}>
+            <Stack
+              spacing={1.5}
+              sx={{ pt: 1 }}
+            >
               <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                <Chip size='small' label={statusLabel(closure.status)} />
+                <Chip
+                  size='small'
+                  label={statusLabel(closure.status)}
+                />
                 <Chip
                   size='small'
                   color={closure.warehouseId ? 'default' : 'warning'}
@@ -305,9 +323,15 @@ const ScmIncomingNoticePage: React.FC = () => {
                 </Typography>
               )}
               <Typography variant='subtitle2'>{t('scm.scm_incoming_notice_page.k19')}</Typography>
-              <List dense disablePadding>
+              <List
+                dense
+                disablePadding
+              >
                 {closure.nextActions.map((action) => (
-                  <ListItem key={action} disableGutters>
+                  <ListItem
+                    key={action}
+                    disableGutters
+                  >
                     <ListItemText primary={action} />
                   </ListItem>
                 ))}

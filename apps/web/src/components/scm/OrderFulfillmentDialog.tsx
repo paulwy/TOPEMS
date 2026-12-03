@@ -33,9 +33,7 @@ interface OrderFulfillmentDialogProps {
 }
 
 const num = (v?: number | null) =>
-  v === null || v === undefined
-    ? '-'
-    : v.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
+  v === null || v === undefined ? '-' : v.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
 
 /**
  * 采购订单履约台账（T86）
@@ -79,7 +77,6 @@ export default function OrderFulfillmentDialog({
       setLastMessage(null);
       void load();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const adopt = async (row: FulfillmentRow) => {
@@ -135,19 +132,67 @@ export default function OrderFulfillmentDialog({
   const stateChip = (state: string) => {
     switch (state) {
       case 'complete':
-        return <Chip size='small' color='success' icon={<CheckCircle size={14} />} label={t('scm.order_fulfillment.k5')} />;
+        return (
+          <Chip
+            size='small'
+            color='success'
+            icon={<CheckCircle size={14} />}
+            label={t('scm.order_fulfillment.k5')}
+          />
+        );
       case 'over':
-        return <Chip size='small' color='error' icon={<ShieldAlert size={14} />} label={t('scm.order_fulfillment.k6')} />;
+        return (
+          <Chip
+            size='small'
+            color='error'
+            icon={<ShieldAlert size={14} />}
+            label={t('scm.order_fulfillment.k6')}
+          />
+        );
       case 'awaiting_inbound':
-        return <Chip size='small' color='warning' icon={<Truck size={14} />} label={t('scm.order_fulfillment.k7')} />;
+        return (
+          <Chip
+            size='small'
+            color='warning'
+            icon={<Truck size={14} />}
+            label={t('scm.order_fulfillment.k7')}
+          />
+        );
       case 'partial':
-        return <Chip size='small' color='warning' icon={<PackageCheck size={14} />} label={t('scm.order_fulfillment.k8')} />;
+        return (
+          <Chip
+            size='small'
+            color='warning'
+            icon={<PackageCheck size={14} />}
+            label={t('scm.order_fulfillment.k8')}
+          />
+        );
       case 'in_transit':
-        return <Chip size='small' color='info' icon={<Truck size={14} />} label={t('scm.order_fulfillment.k9')} />;
+        return (
+          <Chip
+            size='small'
+            color='info'
+            icon={<Truck size={14} />}
+            label={t('scm.order_fulfillment.k9')}
+          />
+        );
       case 'settled':
-        return <Chip size='small' variant='outlined' label={t('scm.order_fulfillment.k10')} />;
+        return (
+          <Chip
+            size='small'
+            variant='outlined'
+            label={t('scm.order_fulfillment.k10')}
+          />
+        );
       default:
-        return <Chip size='small' variant='outlined' icon={<XCircle size={14} />} label={t('scm.order_fulfillment.k11')} />;
+        return (
+          <Chip
+            size='small'
+            variant='outlined'
+            icon={<XCircle size={14} />}
+            label={t('scm.order_fulfillment.k11')}
+          />
+        );
     }
   };
 
@@ -158,62 +203,119 @@ export default function OrderFulfillmentDialog({
         (r) => r.state === 'awaiting_inbound' || r.state === 'partial' || r.state === 'over'
       )
     : all;
-  const attention = (summary?.awaitingInbound ?? 0) + (summary?.partialOrders ?? 0) + (summary?.overReceived ?? 0);
+  const attention =
+    (summary?.awaitingInbound ?? 0) + (summary?.partialOrders ?? 0) + (summary?.overReceived ?? 0);
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='xl' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='xl'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <PackageCheck size={20} />
         {t('scm.order_fulfillment.k0')}
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.order_fulfillment.k19')}
             </Typography>
             <Typography variant='h6'>{summary?.totalOrders ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.order_fulfillment.k7')}
             </Typography>
-            <Typography variant='h6' color='warning.main'>
+            <Typography
+              variant='h6'
+              color='warning.main'
+            >
               {summary?.awaitingInbound ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.order_fulfillment.k8')}
             </Typography>
-            <Typography variant='h6' color='warning.main'>
+            <Typography
+              variant='h6'
+              color='warning.main'
+            >
               {summary?.partialOrders ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.order_fulfillment.k20')}
             </Typography>
             <Typography variant='h6'>{num(summary?.remainingQuantity ?? 0)}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.order_fulfillment.k21')}
             </Typography>
-            <Typography variant='h6' color='text.secondary'>
+            <Typography
+              variant='h6'
+              color='text.secondary'
+            >
               {num(summary?.shortClosedQuantity ?? 0)}
             </Typography>
           </Paper>
         </Stack>
 
         {lastMessage ? (
-          <Alert severity='success' icon={<CheckCircle size={18} />} sx={{ mb: 2 }}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle size={18} />}
+            sx={{ mb: 2 }}
+          >
             {lastMessage}
           </Alert>
         ) : null}
 
         {attention > 0 ? (
-          <Alert severity='warning' icon={<ShieldAlert size={18} />} sx={{ mb: 2 }}>
+          <Alert
+            severity='warning'
+            icon={<ShieldAlert size={18} />}
+            sx={{ mb: 2 }}
+          >
             {t('scm.order_fulfillment.k22', {
               inbound: summary?.awaitingInbound ?? 0,
               partial: summary?.partialOrders ?? 0,
@@ -222,7 +324,10 @@ export default function OrderFulfillmentDialog({
           </Alert>
         ) : null}
 
-        <Stack direction='row' sx={{ justifyContent: 'flex-end', mb: 1 }}>
+        <Stack
+          direction='row'
+          sx={{ justifyContent: 'flex-end', mb: 1 }}
+        >
           <Button
             size='small'
             variant={onlyAttention ? 'contained' : 'outlined'}
@@ -237,7 +342,10 @@ export default function OrderFulfillmentDialog({
             <CircularProgress size={24} />
           </Box>
         ) : items.length === 0 ? (
-          <Alert severity='success' icon={<CheckCircle size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle size={18} />}
+          >
             {t('scm.order_fulfillment.k12')}
           </Alert>
         ) : (
@@ -254,43 +362,106 @@ export default function OrderFulfillmentDialog({
                 <TableRow>
                   <TableCell sx={{ width: 176 }}>{t('scm.order_fulfillment.k25')}</TableCell>
                   <TableCell sx={{ width: 70 }}>{t('scm.order_fulfillment.k26')}</TableCell>
-                  <TableCell align='right' sx={{ width: 74 }}>{t('scm.order_fulfillment.k27')}</TableCell>
-                  <TableCell align='right' sx={{ width: 74 }}>{t('scm.order_fulfillment.k28')}</TableCell>
-                  <TableCell align='right' sx={{ width: 64 }}>{t('scm.order_fulfillment.k29')}</TableCell>
-                  <TableCell align='right' sx={{ width: 76 }}>{t('scm.order_fulfillment.k30')}</TableCell>
-                  <TableCell align='right' sx={{ width: 68 }}>{t('scm.order_fulfillment.k31')}</TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 74 }}
+                  >
+                    {t('scm.order_fulfillment.k27')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 74 }}
+                  >
+                    {t('scm.order_fulfillment.k28')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 64 }}
+                  >
+                    {t('scm.order_fulfillment.k29')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 76 }}
+                  >
+                    {t('scm.order_fulfillment.k30')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 68 }}
+                  >
+                    {t('scm.order_fulfillment.k31')}
+                  </TableCell>
                   <TableCell sx={{ width: 104 }}>{t('scm.order_fulfillment.k32')}</TableCell>
-                  <TableCell align='right' sx={{ width: 148 }}>{t('scm.order_fulfillment.k33')}</TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 148 }}
+                  >
+                    {t('scm.order_fulfillment.k33')}
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {items.map((row) => (
-                  <TableRow key={row.id} hover>
+                  <TableRow
+                    key={row.id}
+                    hover
+                  >
                     <TableCell>
-                      <Typography variant='body2' sx={{ fontSize: 12, whiteSpace: 'nowrap' }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12, whiteSpace: 'nowrap' }}
+                      >
                         {row.poNo}
                       </Typography>
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                        sx={{
+                          display: 'block',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
                         title={row.supplierName ?? ''}
                       >
                         {row.supplierName ?? '-'}
                       </Typography>
                     </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap', fontSize: 12 }}>{row.status}</TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{num(row.orderedQuantity)}</TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{num(row.arrivedQuantity)}</TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap', color: 'text.secondary' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
+                      {num(row.orderedQuantity)}
+                    </TableCell>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
+                      {num(row.arrivedQuantity)}
+                    </TableCell>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap', color: 'text.secondary' }}
+                    >
                       {num(row.pendingQuantity)}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
-                      <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
+                      <Typography
+                        variant='body2'
+                        sx={{ fontWeight: 600 }}
+                      >
                         {num(row.receivedQuantity)}
                       </Typography>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       <Typography
                         variant='body2'
                         sx={{
@@ -304,12 +475,19 @@ export default function OrderFulfillmentDialog({
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                       {stateChip(row.state)}
                       {row.shortClosedQuantity > 0 ? (
-                        <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                          sx={{ display: 'block' }}
+                        >
                           {t('scm.order_fulfillment.k34', { qty: num(row.shortClosedQuantity) })}
                         </Typography>
                       ) : null}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {row.canAdoptArrival ? (
                         <Button
                           size='small'
@@ -318,7 +496,9 @@ export default function OrderFulfillmentDialog({
                           disabled={busyId === row.id}
                           onClick={() => void adopt(row)}
                         >
-                          {busyId === row.id ? t('scm.order_fulfillment.k35') : t('scm.order_fulfillment.k36')}
+                          {busyId === row.id
+                            ? t('scm.order_fulfillment.k35')
+                            : t('scm.order_fulfillment.k36')}
                         </Button>
                       ) : row.canCloseShort ? (
                         <Button
@@ -327,10 +507,15 @@ export default function OrderFulfillmentDialog({
                           disabled={busyId === row.id}
                           onClick={() => void closeShort(row)}
                         >
-                          {busyId === row.id ? t('scm.order_fulfillment.k35') : t('scm.order_fulfillment.k37')}
+                          {busyId === row.id
+                            ? t('scm.order_fulfillment.k35')
+                            : t('scm.order_fulfillment.k37')}
                         </Button>
                       ) : (
-                        <Typography variant='caption' color='text.disabled'>
+                        <Typography
+                          variant='caption'
+                          color='text.disabled'
+                        >
                           -
                         </Typography>
                       )}
@@ -344,14 +529,23 @@ export default function OrderFulfillmentDialog({
       </DialogContent>
       <Divider />
       <DialogActions sx={{ px: 3, py: 2 }}>
-        <Typography variant='caption' color='text.secondary' sx={{ mr: 'auto' }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ mr: 'auto' }}
+        >
           {t('scm.order_fulfillment.k38', {
             complete: summary?.completeOrders ?? 0,
             transit: summary?.inTransit ?? 0,
           })}
         </Typography>
         <Button onClick={onClose}>{t('scm.order_fulfillment.k3')}</Button>
-        <Button variant='contained' startIcon={<RefreshCw size={16} />} disabled={loading} onClick={() => void load()}>
+        <Button
+          variant='contained'
+          startIcon={<RefreshCw size={16} />}
+          disabled={loading}
+          onClick={() => void load()}
+        >
           {t('scm.order_fulfillment.k4')}
         </Button>
       </DialogActions>

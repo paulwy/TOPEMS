@@ -143,12 +143,14 @@ export default function SupplierProfile360Dialog({
         void load(no);
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const cell = (label: string, value: string) => (
     <Box key={label}>
-      <Typography variant='caption' color='text.secondary'>
+      <Typography
+        variant='caption'
+        color='text.secondary'
+      >
         {label}
       </Typography>
       <Typography variant='body2'>{value}</Typography>
@@ -157,7 +159,10 @@ export default function SupplierProfile360Dialog({
 
   const card = (title: string, cells: { label: string; value: string }[]) => (
     <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
-      <Typography variant='subtitle2' sx={{ mb: 1 }}>
+      <Typography
+        variant='subtitle2'
+        sx={{ mb: 1 }}
+      >
         {title}
       </Typography>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1 }}>
@@ -180,15 +185,28 @@ export default function SupplierProfile360Dialog({
       }}
     >
       <Box sx={{ flex: 1 }}>
-        <Typography variant='body2' sx={{ fontWeight: 600 }}>
+        <Typography
+          variant='body2'
+          sx={{ fontWeight: 600 }}
+        >
           {a.title}
         </Typography>
-        <Typography variant='caption' color='text.secondary'>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+        >
           {a.why}
         </Typography>
       </Box>
-      <Stack spacing={0.5} sx={{ alignItems: 'flex-end' }}>
-        <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>
+      <Stack
+        spacing={0.5}
+        sx={{ alignItems: 'flex-end' }}
+      >
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ whiteSpace: 'nowrap' }}
+        >
           {a.entry}
         </Typography>
         {onAction ? (
@@ -198,9 +216,7 @@ export default function SupplierProfile360Dialog({
             onClick={() =>
               onAction(
                 a,
-                supplier
-                  ? { no: supplier.supplier_no ?? null, name: supplier.name ?? null }
-                  : null
+                supplier ? { no: supplier.supplier_no ?? null, name: supplier.name ?? null } : null
               )
             }
           >
@@ -236,12 +252,23 @@ export default function SupplierProfile360Dialog({
     onRowClick?: (idx: number) => void
   ) => (
     <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
-      <Stack direction='row' spacing={1} sx={{ alignItems: 'center', mb: 0.5 }}>
+      <Stack
+        direction='row'
+        spacing={1}
+        sx={{ alignItems: 'center', mb: 0.5 }}
+      >
         <Typography variant='subtitle2'>{title}</Typography>
-        <Chip size='small' variant='outlined' label={count} />
+        <Chip
+          size='small'
+          variant='outlined'
+          label={count}
+        />
       </Stack>
       {count === 0 ? (
-        <Typography variant='caption' color='text.secondary'>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+        >
           {t('scm.supplier_profile.k65')}
         </Typography>
       ) : (
@@ -250,8 +277,14 @@ export default function SupplierProfile360Dialog({
             <TableHead>
               <TableRow>
                 {head.map((h) => (
-                  <TableCell key={h} sx={{ py: 0.25, px: 0.5 }}>
-                    <Typography variant='caption' color='text.secondary'>
+                  <TableCell
+                    key={h}
+                    sx={{ py: 0.25, px: 0.5 }}
+                  >
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {h}
                     </Typography>
                   </TableCell>
@@ -267,7 +300,10 @@ export default function SupplierProfile360Dialog({
                   sx={onRowClick ? { cursor: 'pointer' } : undefined}
                 >
                   {cells.map((c, i) => (
-                    <TableCell key={`${title}-${idx}-${i}`} sx={{ py: 0.25, px: 0.5 }}>
+                    <TableCell
+                      key={`${title}-${idx}-${i}`}
+                      sx={{ py: 0.25, px: 0.5 }}
+                    >
                       <Typography variant='caption'>{c}</Typography>
                     </TableCell>
                   ))}
@@ -276,7 +312,10 @@ export default function SupplierProfile360Dialog({
             </TableBody>
           </Table>
           {count > 6 ? (
-            <Typography variant='caption' color='text.secondary'>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_profile.k64', { n: count - 6 })}
             </Typography>
           ) : null}
@@ -294,17 +333,30 @@ export default function SupplierProfile360Dialog({
       sx={{ '& .MuiDialog-paper': { width: 1100, maxWidth: 'calc(100vw - 80px)' } }}
     >
       <DialogTitle>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <BarChart3 size={18} />
-          <Typography variant='h6' component='span'>
+          <Typography
+            variant='h6'
+            component='span'
+          >
             {t('scm.supplier_profile.k1')}
           </Typography>
-          <Typography variant='caption' color='text.secondary'>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.supplier_profile.k2')}
           </Typography>
         </Stack>
       </DialogTitle>
-      <DialogContent dividers sx={{ maxHeight: 'calc(100vh - 200px)' }}>
+      <DialogContent
+        dividers
+        sx={{ maxHeight: 'calc(100vh - 200px)' }}
+      >
         <Stack spacing={2}>
           <Autocomplete
             options={options}
@@ -320,7 +372,11 @@ export default function SupplierProfile360Dialog({
               if (v) void load(v.supplier_no || v.id);
             }}
             renderInput={(params) => (
-              <TextField {...params} size='small' label={t('scm.supplier_profile.k3')} />
+              <TextField
+                {...params}
+                size='small'
+                label={t('scm.supplier_profile.k3')}
+              />
             )}
             sx={{ maxWidth: 460 }}
           />
@@ -336,10 +392,16 @@ export default function SupplierProfile360Dialog({
             <>
               <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
                 <Box sx={{ textAlign: 'center', minWidth: 92 }}>
-                  <Typography variant='h4' sx={{ lineHeight: 1.1 }}>
+                  <Typography
+                    variant='h4'
+                    sx={{ lineHeight: 1.1 }}
+                  >
                     {profile.score}
                   </Typography>
-                  <Typography variant='caption' color='text.secondary'>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {t('scm.supplier_profile.k4')}
                   </Typography>
                 </Box>
@@ -360,16 +422,32 @@ export default function SupplierProfile360Dialog({
                 <Box sx={{ flex: 1, minWidth: 320 }}>
                   <Typography variant='subtitle1'>
                     {profile.supplierName}
-                    <Typography component='span' variant='caption' color='text.secondary' sx={{ ml: 1 }}>
+                    <Typography
+                      component='span'
+                      variant='caption'
+                      color='text.secondary'
+                      sx={{ ml: 1 }}
+                    >
                       {profile.supplierNo}
                     </Typography>
                   </Typography>
-                  <Typography variant='body2' color='text.secondary'>
+                  <Typography
+                    variant='body2'
+                    color='text.secondary'
+                  >
                     {profile.verdict}
                   </Typography>
                 </Box>
-                <Stack direction='row' spacing={0.75} sx={{ flexWrap: 'wrap' }}>
-                  <Chip size='small' variant='outlined' label={profile.status ?? '-'} />
+                <Stack
+                  direction='row'
+                  spacing={0.75}
+                  sx={{ flexWrap: 'wrap' }}
+                >
+                  <Chip
+                    size='small'
+                    variant='outlined'
+                    label={profile.status ?? '-'}
+                  />
                   {profile.joinedAt ? (
                     <Chip
                       size='small'
@@ -397,7 +475,10 @@ export default function SupplierProfile360Dialog({
                     label: t('scm.supplier_profile.k8'),
                     value: `${profile.scale.totalQuota.toFixed(2)}${t('scm.supplier_profile.k11')}`,
                   },
-                  { label: t('scm.supplier_profile.k9'), value: formatMoney(profile.scale.avgPrice) },
+                  {
+                    label: t('scm.supplier_profile.k9'),
+                    value: formatMoney(profile.scale.avgPrice),
+                  },
                 ])}
                 {card(t('scm.supplier_profile.k12'), [
                   {
@@ -443,7 +524,8 @@ export default function SupplierProfile360Dialog({
                   {
                     label: t('scm.supplier_profile.k24'),
                     value:
-                      profile.quality.defectRate === null || profile.quality.defectRate === undefined
+                      profile.quality.defectRate === null ||
+                      profile.quality.defectRate === undefined
                         ? t('scm.supplier_profile.k28')
                         : `${profile.quality.defectRate.toFixed(1)}${t('scm.supplier_profile.k11')}`,
                   },
@@ -509,7 +591,10 @@ export default function SupplierProfile360Dialog({
               <Divider />
               <Typography variant='subtitle2'>{t('scm.supplier_profile.k39')}</Typography>
               {profile.actions.length === 0 ? (
-                <Typography variant='body2' color='text.secondary'>
+                <Typography
+                  variant='body2'
+                  color='text.secondary'
+                >
                   {t('scm.supplier_profile.k40')}
                 </Typography>
               ) : (
@@ -518,7 +603,10 @@ export default function SupplierProfile360Dialog({
 
               <Divider />
               <Typography variant='subtitle2'>{t('scm.supplier_profile.k52')}</Typography>
-              <Typography variant='caption' color='text.secondary'>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {t('scm.supplier_profile.k75')}
               </Typography>
               {workspace ? (
@@ -532,20 +620,22 @@ export default function SupplierProfile360Dialog({
                       t('scm.supplier_profile.k59'),
                       t('scm.supplier_profile.k60'),
                     ],
-                    workspace.inflightOrders.slice(0, 6).map((o) => [
-                      o.poNo ?? '-',
-                      o.expectedDate
-                        ? `${o.expectedDate}${
-                            o.daysLeft === null || o.daysLeft === undefined
-                              ? ''
-                              : o.daysLeft < 0
-                                ? ` ${t('scm.supplier_profile.k66', { n: -o.daysLeft })}`
-                                : ` ${t('scm.supplier_profile.k67', { n: o.daysLeft })}`
-                          }`
-                        : '-',
-                      formatMoney(o.totalAmount),
-                      orderStatusText(o.status),
-                    ]),
+                    workspace.inflightOrders
+                      .slice(0, 6)
+                      .map((o) => [
+                        o.poNo ?? '-',
+                        o.expectedDate
+                          ? `${o.expectedDate}${
+                              o.daysLeft === null || o.daysLeft === undefined
+                                ? ''
+                                : o.daysLeft < 0
+                                  ? ` ${t('scm.supplier_profile.k66', { n: -o.daysLeft })}`
+                                  : ` ${t('scm.supplier_profile.k67', { n: o.daysLeft })}`
+                            }`
+                          : '-',
+                        formatMoney(o.totalAmount),
+                        orderStatusText(o.status),
+                      ]),
                     onOpenDoc
                       ? (idx) => {
                           const o = workspace.inflightOrders[idx];
@@ -569,11 +659,13 @@ export default function SupplierProfile360Dialog({
                       t('scm.supplier_profile.k61'),
                       t('scm.supplier_profile.k62'),
                     ],
-                    workspace.openReturns.slice(0, 6).map((r) => [
-                      r.returnNumber ?? '-',
-                      r.materialCode ?? '-',
-                      String(r.returnQuantity),
-                    ]),
+                    workspace.openReturns
+                      .slice(0, 6)
+                      .map((r) => [
+                        r.returnNumber ?? '-',
+                        r.materialCode ?? '-',
+                        String(r.returnQuantity),
+                      ]),
                     onOpenDoc
                       ? (idx) => {
                           const r = workspace.openReturns[idx];
@@ -597,17 +689,19 @@ export default function SupplierProfile360Dialog({
                       t('scm.supplier_profile.k63'),
                       t('scm.supplier_profile.k60'),
                     ],
-                    workspace.certificates.slice(0, 6).map((c) => [
-                      c.certName ?? '-',
-                      `${c.validTo ?? '-'}${
-                        c.daysLeft === null || c.daysLeft === undefined
-                          ? ''
-                          : c.daysLeft < 0
-                            ? ` ${t('scm.supplier_profile.k66', { n: -c.daysLeft })}`
-                            : ` ${t('scm.supplier_profile.k67', { n: c.daysLeft })}`
-                      }`,
-                      certStatusText(c.status),
-                    ]),
+                    workspace.certificates
+                      .slice(0, 6)
+                      .map((c) => [
+                        c.certName ?? '-',
+                        `${c.validTo ?? '-'}${
+                          c.daysLeft === null || c.daysLeft === undefined
+                            ? ''
+                            : c.daysLeft < 0
+                              ? ` ${t('scm.supplier_profile.k66', { n: -c.daysLeft })}`
+                              : ` ${t('scm.supplier_profile.k67', { n: c.daysLeft })}`
+                        }`,
+                        certStatusText(c.status),
+                      ]),
                     onOpenDoc
                       ? (idx) => {
                           const c = workspace.certificates[idx];
@@ -631,11 +725,13 @@ export default function SupplierProfile360Dialog({
                       t('scm.supplier_profile.k59'),
                       t('scm.supplier_profile.k60'),
                     ],
-                    workspace.claims.slice(0, 6).map((c) => [
-                      c.followupNumber ?? c.returnNumber ?? '-',
-                      formatMoney(c.amount),
-                      c.status ?? '-',
-                    ]),
+                    workspace.claims
+                      .slice(0, 6)
+                      .map((c) => [
+                        c.followupNumber ?? c.returnNumber ?? '-',
+                        formatMoney(c.amount),
+                        c.status ?? '-',
+                      ]),
                     onOpenDoc
                       ? (idx) => {
                           const c = workspace.claims[idx];
@@ -659,17 +755,19 @@ export default function SupplierProfile360Dialog({
                       t('scm.supplier_profile.k80'),
                       t('scm.supplier_profile.k81'),
                     ],
-                    workspace.certRequests.slice(0, 6).map((r) => [
-                      r.certName ?? '-',
-                      `${r.dueDate ?? '-'}${
-                        r.overdueDays > 0
-                          ? ` ${t('scm.supplier_profile.k66', { n: r.overdueDays })}`
-                          : r.daysLeft === null || r.daysLeft === undefined
-                            ? ''
-                            : ` ${t('scm.supplier_profile.k67', { n: r.daysLeft })}`
-                      }`,
-                      r.owner ?? '-',
-                    ]),
+                    workspace.certRequests
+                      .slice(0, 6)
+                      .map((r) => [
+                        r.certName ?? '-',
+                        `${r.dueDate ?? '-'}${
+                          r.overdueDays > 0
+                            ? ` ${t('scm.supplier_profile.k66', { n: r.overdueDays })}`
+                            : r.daysLeft === null || r.daysLeft === undefined
+                              ? ''
+                              : ` ${t('scm.supplier_profile.k67', { n: r.daysLeft })}`
+                        }`,
+                        r.owner ?? '-',
+                      ]),
                     onOpenDoc
                       ? () => {
                           onOpenDoc(

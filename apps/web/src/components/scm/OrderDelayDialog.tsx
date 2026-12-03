@@ -97,7 +97,6 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
       setLastMessage(null);
       void load(horizon);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const openUrge = (row: DelayRow) => {
@@ -201,13 +200,25 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
   const items = ledger?.items ?? [];
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='xl' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='xl'
+      fullWidth
+    >
       <DialogTitle sx={{ pb: 1 }}>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <Clock size={20} />
           <Box sx={{ flex: 1 }}>
             <Typography variant='h6'>{t('scm.order_delay.k0')}</Typography>
-            <Typography variant='caption' color='text.secondary'>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.order_delay.k1')}
             </Typography>
           </Box>
@@ -219,7 +230,10 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
           spacing={1.5}
           sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 1.5 }}
         >
-          <Typography variant='caption' color='text.secondary'>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.order_delay.k3')}
           </Typography>
           <ToggleButtonGroup
@@ -248,37 +262,77 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
           </Button>
         </Stack>
 
-        <Stack direction='row' spacing={1.5} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1.5}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.order_delay.k13')}
             </Typography>
             <Typography variant='h6'>{summary?.orders ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.order_delay.k14')}
             </Typography>
-            <Typography variant='h6' color='error.main'>
+            <Typography
+              variant='h6'
+              color='error.main'
+            >
               {summary?.overdueOrders ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.order_delay.k15')}
             </Typography>
-            <Typography variant='h6' color='error.main'>
+            <Typography
+              variant='h6'
+              color='error.main'
+            >
               {summary?.critical ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.order_delay.k16')}
             </Typography>
             <Typography variant='h6'>{qty(summary?.overdueQuantity)}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.order_delay.k17')}
             </Typography>
             <Typography variant='h6'>
@@ -288,7 +342,11 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
         </Stack>
 
         {lastMessage ? (
-          <Alert severity='success' icon={<CheckCircle size={18} />} sx={{ mb: 2 }}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle size={18} />}
+            sx={{ mb: 2 }}
+          >
             {lastMessage}
           </Alert>
         ) : null}
@@ -310,18 +368,46 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
                 <TableRow>
                   <TableCell sx={{ width: 136 }}>{t('scm.order_delay.k23')}</TableCell>
                   <TableCell sx={{ width: 120 }}>{t('scm.order_delay.k24')}</TableCell>
-                  <TableCell align='right' sx={{ width: 92 }}>{t('scm.order_delay.k25')}</TableCell>
-                  <TableCell align='right' sx={{ width: 80 }}>{t('scm.order_delay.k26')}</TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 92 }}
+                  >
+                    {t('scm.order_delay.k25')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 80 }}
+                  >
+                    {t('scm.order_delay.k26')}
+                  </TableCell>
                   <TableCell sx={{ width: 88 }}>{t('scm.order_delay.k27')}</TableCell>
-                  <TableCell align='right' sx={{ width: 76 }}>{t('scm.order_delay.k28')}</TableCell>
-                  <TableCell align='right' sx={{ width: 80 }}>{t('scm.order_delay.k29')}</TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 76 }}
+                  >
+                    {t('scm.order_delay.k28')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 80 }}
+                  >
+                    {t('scm.order_delay.k29')}
+                  </TableCell>
                   <TableCell sx={{ width: 104 }}>{t('scm.order_delay.k30')}</TableCell>
-                  <TableCell align='right' sx={{ width: 188 }}>{t('scm.order_delay.k31')}</TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 188 }}
+                  >
+                    {t('scm.order_delay.k31')}
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {items.map((row) => (
-                  <TableRow key={row.id} hover>
+                  <TableRow
+                    key={row.id}
+                    hover
+                  >
                     <TableCell>
                       <Typography
                         variant='body2'
@@ -335,7 +421,11 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
                       >
                         {row.poNo}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ fontSize: 11 }}
+                      >
                         {row.status}
                       </Typography>
                     </TableCell>
@@ -353,10 +443,16 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
                         {row.supplierName ?? '-'}
                       </Typography>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {row.promisedDate}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       <Typography
                         variant='body2'
                         color={row.overdueDays > 0 ? 'error.main' : 'text.secondary'}
@@ -375,26 +471,50 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
                         color={LEVEL_COLOR[row.level] ?? 'default'}
                       />
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {qty(row.remainingQuantity)}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {row.urgeCount}
                     </TableCell>
                     <TableCell>
-                      <Typography variant='caption' sx={{ fontSize: 11 }} color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        sx={{ fontSize: 11 }}
+                        color='text.secondary'
+                      >
                         {row.lastUrgeAt ?? '-'}
                       </Typography>
                     </TableCell>
                     <TableCell align='right'>
-                      <Stack direction='row' spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
-                        <Button size='small' onClick={() => openUrge(row)}>
+                      <Stack
+                        direction='row'
+                        spacing={0.5}
+                        sx={{ justifyContent: 'flex-end' }}
+                      >
+                        <Button
+                          size='small'
+                          onClick={() => openUrge(row)}
+                        >
                           {t('scm.order_delay.k34')}
                         </Button>
-                        <Button size='small' onClick={() => openPromise(row)}>
+                        <Button
+                          size='small'
+                          onClick={() => openPromise(row)}
+                        >
                           {t('scm.order_delay.k56')}
                         </Button>
-                        <Button size='small' color='inherit' onClick={() => void openHistory(row)}>
+                        <Button
+                          size='small'
+                          color='inherit'
+                          onClick={() => void openHistory(row)}
+                        >
                           {t('scm.order_delay.k57')}
                         </Button>
                       </Stack>
@@ -407,7 +527,11 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, ml: 1 }}
+        >
           {t('scm.order_delay.k37')}
         </Typography>
         <Button onClick={onClose}>{t('scm.order_delay.k38')}</Button>
@@ -420,19 +544,32 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
         fullWidth
       >
         <DialogTitle sx={{ pb: 1 }}>
-          <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+          <Stack
+            direction='row'
+            spacing={1}
+            sx={{ alignItems: 'center' }}
+          >
             {mode === 'urge' ? <Send size={18} /> : <Truck size={18} />}
-            <Typography variant='h6' sx={{ fontSize: 16 }}>
+            <Typography
+              variant='h6'
+              sx={{ fontSize: 16 }}
+            >
               {mode === 'urge' ? t('scm.order_delay.k34') : t('scm.order_delay.k35')}
             </Typography>
           </Stack>
         </DialogTitle>
         <DialogContent>
-          <Typography variant='body2' sx={{ mb: 1.5 }}>
+          <Typography
+            variant='body2'
+            sx={{ mb: 1.5 }}
+          >
             {target?.poNo} · {target?.supplierName ?? '-'} ·{' '}
             {t('scm.order_delay.k39', { qty: qty(target?.remainingQuantity) })}
           </Typography>
-          <Stack spacing={2} sx={{ mt: 1 }}>
+          <Stack
+            spacing={2}
+            sx={{ mt: 1 }}
+          >
             {mode === 'urge' ? (
               <TextField
                 select
@@ -491,7 +628,10 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
         fullWidth
       >
         <DialogTitle sx={{ pb: 1 }}>
-          <Typography variant='h6' sx={{ fontSize: 16 }}>
+          <Typography
+            variant='h6'
+            sx={{ fontSize: 16 }}
+          >
             {t('scm.order_delay.k36')} · {target?.poNo}
           </Typography>
         </DialogTitle>
@@ -499,21 +639,36 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
           {history.length === 0 ? (
             <Alert severity='info'>{t('scm.order_delay.k50')}</Alert>
           ) : (
-            <Stack divider={<Divider />} spacing={1.5}>
+            <Stack
+              divider={<Divider />}
+              spacing={1.5}
+            >
               {history.map((h) => (
                 <Box key={h.id}>
-                  <Stack direction='row' spacing={1} sx={{ alignItems: 'center', mb: 0.5 }}>
+                  <Stack
+                    direction='row'
+                    spacing={1}
+                    sx={{ alignItems: 'center', mb: 0.5 }}
+                  >
                     <Chip
                       size='small'
-                      label={h.action === 'urge' ? t('scm.order_delay.k51') : t('scm.order_delay.k52')}
+                      label={
+                        h.action === 'urge' ? t('scm.order_delay.k51') : t('scm.order_delay.k52')
+                      }
                       color={h.action === 'urge' ? 'warning' : 'success'}
                       variant='outlined'
                     />
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {h.createdAt ?? '-'}
                     </Typography>
                     {h.owner ? (
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         · {h.owner}
                       </Typography>
                     ) : null}

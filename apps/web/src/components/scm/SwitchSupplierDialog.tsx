@@ -92,7 +92,6 @@ export default function SwitchSupplierDialog({
       setPick(null);
       void load();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, supplierId]);
 
   const submit = async () => {
@@ -133,12 +132,22 @@ export default function SwitchSupplierDialog({
       sx={{ '& .MuiDialog-paper': { width: 1180, maxWidth: 'calc(100vw - 80px)' } }}
     >
       <DialogTitle>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <Shield size={18} />
-          <Typography variant='h6' component='span'>
+          <Typography
+            variant='h6'
+            component='span'
+          >
             {t('scm.switch_supplier.k1')}
           </Typography>
-          <Typography variant='body2' color='text.secondary'>
+          <Typography
+            variant='body2'
+            color='text.secondary'
+          >
             {supplierName ?? ''}
           </Typography>
         </Stack>
@@ -161,10 +170,16 @@ export default function SwitchSupplierDialog({
                   </Alert>
                 ) : null}
                 <Box>
-                  <Typography variant='subtitle2' sx={{ mb: 1 }}>
+                  <Typography
+                    variant='subtitle2'
+                    sx={{ mb: 1 }}
+                  >
                     {t('scm.switch_supplier.k2', { count: board.materials.length })}
                   </Typography>
-                  <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 1 }}>
+                  <Stack
+                    direction='row'
+                    sx={{ flexWrap: 'wrap', gap: 1 }}
+                  >
                     {board.materials.map((m) => (
                       <Chip
                         key={m.materialCode}
@@ -180,14 +195,26 @@ export default function SwitchSupplierDialog({
                   </Stack>
                 </Box>
 
-                <Stack direction='row' spacing={3}>
-                  <Typography variant='body2' color='text.secondary'>
+                <Stack
+                  direction='row'
+                  spacing={3}
+                >
+                  <Typography
+                    variant='body2'
+                    color='text.secondary'
+                  >
                     {t('scm.switch_supplier.k4', { count: board.candidates.length })}
                   </Typography>
-                  <Typography variant='body2' color='success.main'>
+                  <Typography
+                    variant='body2'
+                    color='success.main'
+                  >
                     {t('scm.switch_supplier.k5', { count: enabledCount })}
                   </Typography>
-                  <Typography variant='body2' color={board.gaps.length ? 'warning.main' : 'text.secondary'}>
+                  <Typography
+                    variant='body2'
+                    color={board.gaps.length ? 'warning.main' : 'text.secondary'}
+                  >
                     {t('scm.switch_supplier.k6', { count: board.gaps.length })}
                   </Typography>
                 </Stack>
@@ -203,26 +230,70 @@ export default function SwitchSupplierDialog({
                   <Table size='small'>
                     <TableHead>
                       <TableRow>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.switch_supplier.k8')}</TableCell>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.switch_supplier.k9')}</TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{t('scm.switch_supplier.k10')}</TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{t('scm.switch_supplier.k11')}</TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{t('scm.switch_supplier.k12')}</TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{t('scm.switch_supplier.k13')}</TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{t('scm.switch_supplier.k14')}</TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{t('scm.switch_supplier.k15')}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                          {t('scm.switch_supplier.k8')}
+                        </TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                          {t('scm.switch_supplier.k9')}
+                        </TableCell>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
+                          {t('scm.switch_supplier.k10')}
+                        </TableCell>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
+                          {t('scm.switch_supplier.k11')}
+                        </TableCell>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
+                          {t('scm.switch_supplier.k12')}
+                        </TableCell>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
+                          {t('scm.switch_supplier.k13')}
+                        </TableCell>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
+                          {t('scm.switch_supplier.k14')}
+                        </TableCell>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
+                          {t('scm.switch_supplier.k15')}
+                        </TableCell>
                         <TableCell align='right' />
                       </TableRow>
                     </TableHead>
                     <TableBody>
                       {board.candidates.map((c) => (
-                        <TableRow key={c.supplierId} hover>
+                        <TableRow
+                          key={c.supplierId}
+                          hover
+                        >
                           <TableCell sx={{ minWidth: 200 }}>
                             <Stack spacing={0.25}>
-                              <Typography variant='body2' noWrap>
+                              <Typography
+                                variant='body2'
+                                noWrap
+                              >
                                 {c.supplierName ?? '-'}
                               </Typography>
-                              <Typography variant='caption' color='text.secondary' noWrap>
+                              <Typography
+                                variant='caption'
+                                color='text.secondary'
+                                noWrap
+                              >
                                 {c.supplierNo ?? '-'}
                               </Typography>
                               {c.blockedLast30 > 0 ? (
@@ -238,7 +309,11 @@ export default function SwitchSupplierDialog({
                           </TableCell>
                           <TableCell sx={{ whiteSpace: 'nowrap' }}>
                             {c.enabled ? (
-                              <Chip size='small' color='success' label={t('scm.switch_supplier.k19')} />
+                              <Chip
+                                size='small'
+                                color='success'
+                                label={t('scm.switch_supplier.k19')}
+                              />
                             ) : (
                               <Chip
                                 size='small'
@@ -268,10 +343,16 @@ export default function SwitchSupplierDialog({
                           <TableCell align='right'>
                             {c.avgLeadDays ? `${c.avgLeadDays.toFixed(0)} 天` : '-'}
                           </TableCell>
-                          <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                          <TableCell
+                            align='right'
+                            sx={{ whiteSpace: 'nowrap' }}
+                          >
                             <Typography
                               variant='body2'
-                              sx={{ fontWeight: 600, color: c.enabled ? 'text.primary' : 'text.disabled' }}
+                              sx={{
+                                fontWeight: 600,
+                                color: c.enabled ? 'text.primary' : 'text.disabled',
+                              }}
                             >
                               {c.score.toFixed(1)}
                             </Typography>
@@ -296,8 +377,15 @@ export default function SwitchSupplierDialog({
                       ))}
                       {board.candidates.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={9} align='center' sx={{ py: 4 }}>
-                            <Typography variant='body2' color='text.secondary'>
+                          <TableCell
+                            colSpan={9}
+                            align='center'
+                            sx={{ py: 4 }}
+                          >
+                            <Typography
+                              variant='body2'
+                              color='text.secondary'
+                            >
                               {t('scm.switch_supplier.k23')}
                             </Typography>
                           </TableCell>
@@ -308,11 +396,17 @@ export default function SwitchSupplierDialog({
                 </TableContainer>
 
                 <Box>
-                  <Typography variant='subtitle2' sx={{ mb: 1 }}>
+                  <Typography
+                    variant='subtitle2'
+                    sx={{ mb: 1 }}
+                  >
                     {t('scm.switch_supplier.k24')}
                   </Typography>
                   {board.shortlists.length === 0 ? (
-                    <Typography variant='body2' color='text.secondary'>
+                    <Typography
+                      variant='body2'
+                      color='text.secondary'
+                    >
                       {t('scm.switch_supplier.k25')}
                     </Typography>
                   ) : (
@@ -329,9 +423,15 @@ export default function SwitchSupplierDialog({
                             pb: 0.75,
                           }}
                         >
-                          <CheckCircle size={14} color={theme.palette.success.main} />
+                          <CheckCircle
+                            size={14}
+                            color={theme.palette.success.main}
+                          />
                           <Typography variant='body2'>{s.targetSupplierName ?? '-'}</Typography>
-                          <Typography variant='caption' color='text.secondary'>
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                          >
                             {t('scm.switch_supplier.k26', {
                               n: s.sharedMaterials,
                               p: pct(s.coveragePct),
@@ -339,15 +439,25 @@ export default function SwitchSupplierDialog({
                             })}
                           </Typography>
                           {s.owner ? (
-                            <Typography variant='caption' color='text.secondary'>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                            >
                               {s.owner}
                             </Typography>
                           ) : null}
-                          <Typography variant='caption' color='text.secondary'>
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                          >
                             {s.createdAt ?? ''}
                           </Typography>
                           {s.note ? (
-                            <Typography variant='caption' color='text.secondary' noWrap>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                              noWrap
+                            >
                               {s.note}
                             </Typography>
                           ) : null}
@@ -362,7 +472,11 @@ export default function SwitchSupplierDialog({
                               {t('scm.switch_supplier.k36')}
                             </Button>
                           ) : (
-                            <Chip size='small' color='success' label={t('scm.switch_supplier.k37')} />
+                            <Chip
+                              size='small'
+                              color='success'
+                              label={t('scm.switch_supplier.k37')}
+                            />
                           )}
                         </Stack>
                       ))}
@@ -375,10 +489,18 @@ export default function SwitchSupplierDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, ml: 1 }}
+        >
           {t('scm.switch_supplier.k27')}
         </Typography>
-        <Button size='small' startIcon={<RefreshCw size={14} />} onClick={() => void load()}>
+        <Button
+          size='small'
+          startIcon={<RefreshCw size={14} />}
+          onClick={() => void load()}
+        >
           {t('scm.switch_supplier.k28')}
         </Button>
         <Button onClick={onClose}>{t('scm.switch_supplier.k29')}</Button>
@@ -393,7 +515,12 @@ export default function SwitchSupplierDialog({
         onDone={() => void load()}
       />
 
-      <Dialog open={pick !== null} onClose={() => setPick(null)} maxWidth='sm' fullWidth>
+      <Dialog
+        open={pick !== null}
+        onClose={() => setPick(null)}
+        maxWidth='sm'
+        fullWidth
+      >
         <DialogTitle>{t('scm.switch_supplier.k30')}</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2}>
@@ -426,7 +553,11 @@ export default function SwitchSupplierDialog({
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setPick(null)}>{t('scm.switch_supplier.k29')}</Button>
-          <Button variant='contained' disabled={busy} onClick={() => void submit()}>
+          <Button
+            variant='contained'
+            disabled={busy}
+            onClick={() => void submit()}
+          >
             {t('scm.switch_supplier.k35')}
           </Button>
         </DialogActions>

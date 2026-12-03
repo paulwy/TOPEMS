@@ -100,7 +100,6 @@ export default function RequisitionIntegrityDialog({
       setLastResult(null);
       void load();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const runBackfill = async (row: RequisitionIntegrityRow) => {
@@ -165,33 +164,66 @@ export default function RequisitionIntegrityDialog({
   const fixableCount = items.filter((i) => i.fixable).length;
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='xl' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='xl'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <ShieldAlert size={20} />
         {t('scm.requisition_integrity.k0')}
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_integrity.k6')}
             </Typography>
             <Typography variant='h6'>{summary?.problemRequisitions ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_integrity.k7')}
             </Typography>
             <Typography variant='h6'>{summary?.noSupplier ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_integrity.k8')}
             </Typography>
             <Typography variant='h6'>{summary?.missingPrice ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_integrity.k9')}
             </Typography>
             <Typography variant='h6'>{summary?.zeroAmount ?? 0}</Typography>
@@ -199,13 +231,20 @@ export default function RequisitionIntegrityDialog({
         </Stack>
 
         {lastResult ? (
-          <Alert severity='success' icon={<CheckCircle size={18} />} sx={{ mb: 2 }}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle size={18} />}
+            sx={{ mb: 2 }}
+          >
             {lastResult}
           </Alert>
         ) : null}
 
         {summary && summary.problemRequisitions === 0 ? (
-          <Alert severity='success' icon={<CheckCircle size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle size={18} />}
+          >
             {t('scm.requisition_integrity.k10')}
           </Alert>
         ) : null}
@@ -234,11 +273,19 @@ export default function RequisitionIntegrityDialog({
                   <TableCell sx={{ width: 150, whiteSpace: 'nowrap' }}>
                     {t('scm.requisition_integrity.k22')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.requisition_integrity.k24')}
                   </TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.requisition_integrity.k25')}</TableCell>
-                  <TableCell align='right' sx={{ width: 96, whiteSpace: 'nowrap' }}>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    {t('scm.requisition_integrity.k25')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 96, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.requisition_integrity.k26')}
                   </TableCell>
                 </TableRow>
@@ -249,7 +296,10 @@ export default function RequisitionIntegrityDialog({
                     (a, b) => (ISSUE_ORDER[a] ?? 9) - (ISSUE_ORDER[b] ?? 9)
                   );
                   return (
-                    <TableRow key={row.id} hover>
+                    <TableRow
+                      key={row.id}
+                      hover
+                    >
                       <TableCell>
                         <Typography
                           variant='body2'
@@ -280,19 +330,33 @@ export default function RequisitionIntegrityDialog({
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.status}</TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>
                         {row.supplierName ?? (
-                          <Typography component='span' variant='body2' color='error'>
+                          <Typography
+                            component='span'
+                            variant='body2'
+                            color='error'
+                          >
                             {t('scm.requisition_integrity.k11')}
                           </Typography>
                         )}
                       </TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
                         <Typography
                           variant='body2'
-                          sx={{ color: row.totalAmount > 0 ? 'inherit' : 'error.main', fontWeight: 600 }}
+                          sx={{
+                            color: row.totalAmount > 0 ? 'inherit' : 'error.main',
+                            fontWeight: 600,
+                          }}
                         >
                           {formatMoney(row.totalAmount)}
                         </Typography>
-                        <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
                           {t('scm.requisition_integrity.k23', {
                             priced: row.pricedItems,
                             total: row.itemCount,
@@ -300,7 +364,10 @@ export default function RequisitionIntegrityDialog({
                         </Typography>
                       </TableCell>
                       <TableCell>
-                        <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 0.5, mb: 0.5 }}>
+                        <Stack
+                          direction='row'
+                          sx={{ flexWrap: 'wrap', gap: 0.5, mb: 0.5 }}
+                        >
                           {sorted.map((issue) => (
                             <Chip
                               key={issue}
@@ -310,11 +377,18 @@ export default function RequisitionIntegrityDialog({
                             />
                           ))}
                         </Stack>
-                        <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                          sx={{ display: 'block' }}
+                        >
                           {row.advice}
                         </Typography>
                       </TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
                         <Button
                           size='small'
                           variant='outlined'
@@ -337,7 +411,11 @@ export default function RequisitionIntegrityDialog({
       </DialogContent>
       <Divider />
       <DialogActions sx={{ px: 3, py: 2 }}>
-        <Typography variant='caption' color='text.secondary' sx={{ mr: 'auto' }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ mr: 'auto' }}
+        >
           {t('scm.requisition_integrity.k28', { count: summary?.openRequisitions ?? 0 })}
         </Typography>
         <Button onClick={onClose}>{t('scm.requisition_integrity.k29')}</Button>

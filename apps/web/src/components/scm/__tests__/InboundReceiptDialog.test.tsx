@@ -5,8 +5,8 @@ import userEvent from '@testing-library/user-event';
 
 import InboundReceiptDialog from '@/components/scm/InboundReceiptDialog';
 
-const { summaryFixture, pendingFixture, receiveMock, refetchMock, addNotificationMock } = vi.hoisted(
-  () => ({
+const { summaryFixture, pendingFixture, receiveMock, refetchMock, addNotificationMock } =
+  vi.hoisted(() => ({
     summaryFixture: {
       pending_count: 2,
       pending_quantity: 24,
@@ -34,8 +34,7 @@ const { summaryFixture, pendingFixture, receiveMock, refetchMock, addNotificatio
     receiveMock: vi.fn(),
     refetchMock: vi.fn().mockResolvedValue({}),
     addNotificationMock: vi.fn(),
-  })
-);
+  }));
 
 vi.mock('@/api/scm', () => ({
   scmApi: {
@@ -131,7 +130,10 @@ describe('InboundReceiptDialog', () => {
   });
 
   it('收货接口失败时展示错误，不通知成功', async () => {
-    receiveMock.mockResolvedValue({ success: false, message: '该入库单不是待收货状态，无法重复收货' });
+    receiveMock.mockResolvedValue({
+      success: false,
+      message: '该入库单不是待收货状态，无法重复收货',
+    });
 
     render(
       <InboundReceiptDialog

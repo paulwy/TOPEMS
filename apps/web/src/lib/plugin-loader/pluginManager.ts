@@ -672,7 +672,9 @@ export class PluginManager {
             '[PluginManager] Navigation config fetched from server:',
             this.navigationConfigCache.size,
             'modules',
-            configChanged ? `(signature changed -> ${nextSignature})` : `(signature ${nextSignature})`
+            configChanged
+              ? `(signature changed -> ${nextSignature})`
+              : `(signature ${nextSignature})`
           );
         }
       } catch (error) {

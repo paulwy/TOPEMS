@@ -23,7 +23,7 @@ const num = (v: string | undefined, fallback = 0) => {
  */
 export default function PolicyImpactPanel({ scope, impact, values }: PolicyImpactPanelProps) {
   if (!impact) {
-    return <Alert severity="info">影响面统计加载中…</Alert>;
+    return <Alert severity='info'>影响面统计加载中…</Alert>;
   }
 
   const cards: { label: string; value: string; sub: string; color?: string }[] = [];
@@ -135,10 +135,17 @@ export default function PolicyImpactPanel({ scope, impact, values }: PolicyImpac
 
   return (
     <Box>
-      <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1.5 }}>
+      <Typography
+        variant='subtitle2'
+        color='text.secondary'
+        sx={{ mb: 1.5 }}
+      >
         影响面（按当前填写值估算）
       </Typography>
-      <Stack direction="row" spacing={2}>
+      <Stack
+        direction='row'
+        spacing={2}
+      >
         {cards.map((c) => (
           <Paper
             key={c.label}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import styles from './ProjectCreateWizardPage.module.css';
-import { WizardPageTemplate, type WizardStep } from '../../components/templates/WizardPageTemplate';
+import { WizardPageTemplate, type WizardStep } from '../templates/WizardPageTemplate';
 import {
   TextField,
   Select,

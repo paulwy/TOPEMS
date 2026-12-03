@@ -81,7 +81,8 @@ const MasterDisasterRecoveryPage: React.FC = () => {
     queryFn: () => disasterRecoveryApi.listRecoveryPoints({ page: page + 1, pageSize }),
   });
   const points = useMemo(
-    () => ((pointsQuery.data?.data as ListLike)?.items as Record<string, unknown>[] | undefined) ?? [],
+    () =>
+      ((pointsQuery.data?.data as ListLike)?.items as Record<string, unknown>[] | undefined) ?? [],
     [pointsQuery.data]
   );
   const pointsTotal = useMemo(
@@ -116,7 +117,8 @@ const MasterDisasterRecoveryPage: React.FC = () => {
   });
   const continuity = useMemo(
     () =>
-      ((continuityQuery.data?.data as ListLike)?.items as Record<string, unknown>[] | undefined) ?? [],
+      ((continuityQuery.data?.data as ListLike)?.items as Record<string, unknown>[] | undefined) ??
+      [],
     [continuityQuery.data]
   );
 
@@ -304,45 +306,45 @@ const MasterDisasterRecoveryPage: React.FC = () => {
         {pointsQuery.isError ? (
           <ErrorState onRetry={() => void pointsQuery.refetch()} />
         ) : (
-        <>
-        <TableContainer>
-          <Table size='small'>
-            <TableHead>
-              <TableRow>
-                <TableCell>{t('master.disasterRecovery.k14')}</TableCell>
-                <TableCell>{t('master.disasterRecovery.k15')}</TableCell>
-                <TableCell>{t('master.disasterRecovery.k16')}</TableCell>
-                <TableCell>{t('master.disasterRecovery.k17')}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {points.length === 0 && emptyRow(4)}
-              {points.map((p) => (
-                <TableRow key={String(p.id)}>
-                  <TableCell sx={cellStyle}>
-                    {p.created_at ? formatDateTime(p.created_at as string) : '-'}
-                  </TableCell>
-                  <TableCell>{String(p.snapshot_type)}</TableCell>
-                  <TableCell>{String(p.size_bytes)}</TableCell>
-                  <TableCell sx={cellStyle}>{String(p.created_by || '-')}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-        <TablePagination
-          component='div'
-          count={pointsTotal}
-          page={page}
-          rowsPerPage={pageSize}
-          onPageChange={(_, p) => setPage(p)}
-          onRowsPerPageChange={(e) => {
-            setPageSize(Number(e.target.value));
-            setPage(0);
-          }}
-          labelRowsPerPage={t('master.disasterRecovery.k18')}
-        />
-        </>
+          <>
+            <TableContainer>
+              <Table size='small'>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{t('master.disasterRecovery.k14')}</TableCell>
+                    <TableCell>{t('master.disasterRecovery.k15')}</TableCell>
+                    <TableCell>{t('master.disasterRecovery.k16')}</TableCell>
+                    <TableCell>{t('master.disasterRecovery.k17')}</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {points.length === 0 && emptyRow(4)}
+                  {points.map((p) => (
+                    <TableRow key={String(p.id)}>
+                      <TableCell sx={cellStyle}>
+                        {p.created_at ? formatDateTime(p.created_at as string) : '-'}
+                      </TableCell>
+                      <TableCell>{String(p.snapshot_type)}</TableCell>
+                      <TableCell>{String(p.size_bytes)}</TableCell>
+                      <TableCell sx={cellStyle}>{String(p.created_by || '-')}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+            <TablePagination
+              component='div'
+              count={pointsTotal}
+              page={page}
+              rowsPerPage={pageSize}
+              onPageChange={(_, p) => setPage(p)}
+              onRowsPerPageChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(0);
+              }}
+              labelRowsPerPage={t('master.disasterRecovery.k18')}
+            />
+          </>
         )}
       </Card>
     </Stack>
@@ -378,43 +380,43 @@ const MasterDisasterRecoveryPage: React.FC = () => {
         {planQuery.isError ? (
           <ErrorState onRetry={() => void planQuery.refetch()} />
         ) : (
-        <>
-        <Typography
-          variant='subtitle2'
-          sx={{ mb: 1 }}
-        >
-          {t('master.disasterRecovery.k22')}
-        </Typography>
-        {planProgress ? (
           <>
-            <Typography variant='body2'>
-              {t('master.disasterRecovery.k23')}: {planProgress.current_step ?? 0} /{' '}
-              {planProgress.total_steps ?? 0}
-            </Typography>
             <Typography
-              variant='body2'
-              color='text.secondary'
+              variant='subtitle2'
+              sx={{ mb: 1 }}
             >
-              {t('master.disasterRecovery.k24')}: {planProgress.status}
+              {t('master.disasterRecovery.k22')}
             </Typography>
-            {planProgress.error && (
+            {planProgress ? (
+              <>
+                <Typography variant='body2'>
+                  {t('master.disasterRecovery.k23')}: {planProgress.current_step ?? 0} /{' '}
+                  {planProgress.total_steps ?? 0}
+                </Typography>
+                <Typography
+                  variant='body2'
+                  color='text.secondary'
+                >
+                  {t('master.disasterRecovery.k24')}: {planProgress.status}
+                </Typography>
+                {planProgress.error && (
+                  <Typography
+                    variant='body2'
+                    color='error.main'
+                  >
+                    {planProgress.error}
+                  </Typography>
+                )}
+              </>
+            ) : (
               <Typography
                 variant='body2'
-                color='error.main'
+                color='text.secondary'
               >
-                {planProgress.error}
+                {t('master.disasterRecovery.k7')}
               </Typography>
             )}
           </>
-        ) : (
-          <Typography
-            variant='body2'
-            color='text.secondary'
-          >
-            {t('master.disasterRecovery.k7')}
-          </Typography>
-        )}
-        </>
         )}
       </Card>
     </Stack>
@@ -454,41 +456,41 @@ const MasterDisasterRecoveryPage: React.FC = () => {
         {continuityQuery.isError ? (
           <ErrorState onRetry={() => void continuityQuery.refetch()} />
         ) : (
-        <TableContainer>
-          <Table size='small'>
-            <TableHead>
-              <TableRow>
-                <TableCell>{t('master.disasterRecovery.k29')}</TableCell>
-                <TableCell>{t('master.disasterRecovery.k30')}</TableCell>
-                <TableCell>{t('master.disasterRecovery.k31')}</TableCell>
-                <TableCell>{t('master.disasterRecovery.k32')}</TableCell>
-                <TableCell>{t('master.disasterRecovery.k33')}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {continuity.length === 0 && emptyRow(5)}
-              {continuity.map((c) => (
-                <TableRow key={String(c.id)}>
-                  <TableCell>{String(c.name)}</TableCell>
-                  <TableCell sx={cellStyle}>{String(c.critical_function)}</TableCell>
-                  <TableCell>
-                    {String(c.rto_minutes)}/{String(c.rpo_minutes)}
-                  </TableCell>
-                  <TableCell>{statusChip(c.status)}</TableCell>
-                  <TableCell>
-                    <Button
-                      size='small'
-                      variant='outlined'
-                      onClick={() => testContinuity.mutate(String(c.id))}
-                    >
-                      {t('master.disasterRecovery.k21')}
-                    </Button>
-                  </TableCell>
+          <TableContainer>
+            <Table size='small'>
+              <TableHead>
+                <TableRow>
+                  <TableCell>{t('master.disasterRecovery.k29')}</TableCell>
+                  <TableCell>{t('master.disasterRecovery.k30')}</TableCell>
+                  <TableCell>{t('master.disasterRecovery.k31')}</TableCell>
+                  <TableCell>{t('master.disasterRecovery.k32')}</TableCell>
+                  <TableCell>{t('master.disasterRecovery.k33')}</TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+              </TableHead>
+              <TableBody>
+                {continuity.length === 0 && emptyRow(5)}
+                {continuity.map((c) => (
+                  <TableRow key={String(c.id)}>
+                    <TableCell>{String(c.name)}</TableCell>
+                    <TableCell sx={cellStyle}>{String(c.critical_function)}</TableCell>
+                    <TableCell>
+                      {String(c.rto_minutes)}/{String(c.rpo_minutes)}
+                    </TableCell>
+                    <TableCell>{statusChip(c.status)}</TableCell>
+                    <TableCell>
+                      <Button
+                        size='small'
+                        variant='outlined'
+                        onClick={() => testContinuity.mutate(String(c.id))}
+                      >
+                        {t('master.disasterRecovery.k21')}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
         )}
       </Card>
     </Stack>
@@ -525,76 +527,76 @@ const MasterDisasterRecoveryPage: React.FC = () => {
         {healthQuery.isError ? (
           <ErrorState onRetry={() => void healthQuery.refetch()} />
         ) : (
-        <>
-        <Typography
-          variant='subtitle2'
-          sx={{ p: 2 }}
-        >
-          {t('master.disasterRecovery.k38')}
-        </Typography>
-        <TableContainer>
-          <Table size='small'>
-            <TableHead>
-              <TableRow>
-                <TableCell>{t('master.disasterRecovery.k39')}</TableCell>
-                <TableCell>{t('master.disasterRecovery.k40')}</TableCell>
-                <TableCell>{t('master.disasterRecovery.k41')}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {regions.length === 0 && emptyRow(3)}
-              {regions.map((r) => (
-                <TableRow key={String(r.region)}>
-                  <TableCell>{String(r.region)}</TableCell>
-                  <TableCell>{statusChip(r.status)}</TableCell>
-                  <TableCell sx={cellStyle}>{String(r.latency_ms)}ms</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-        </>
+          <>
+            <Typography
+              variant='subtitle2'
+              sx={{ p: 2 }}
+            >
+              {t('master.disasterRecovery.k38')}
+            </Typography>
+            <TableContainer>
+              <Table size='small'>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{t('master.disasterRecovery.k39')}</TableCell>
+                    <TableCell>{t('master.disasterRecovery.k40')}</TableCell>
+                    <TableCell>{t('master.disasterRecovery.k41')}</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {regions.length === 0 && emptyRow(3)}
+                  {regions.map((r) => (
+                    <TableRow key={String(r.region)}>
+                      <TableCell>{String(r.region)}</TableCell>
+                      <TableCell>{statusChip(r.status)}</TableCell>
+                      <TableCell sx={cellStyle}>{String(r.latency_ms)}ms</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </>
         )}
       </Card>
       <Card>
         {failoverQuery.isError ? (
           <ErrorState onRetry={() => void failoverQuery.refetch()} />
         ) : (
-        <>
-        <Typography
-          variant='subtitle2'
-          sx={{ p: 2 }}
-        >
-          {t('master.disasterRecovery.k42')}
-        </Typography>
-        <TableContainer>
-          <Table size='small'>
-            <TableHead>
-              <TableRow>
-                <TableCell>{t('master.disasterRecovery.k43')}</TableCell>
-                <TableCell>{t('master.disasterRecovery.k44')}</TableCell>
-                <TableCell>{t('master.disasterRecovery.k45')}</TableCell>
-                <TableCell>{t('master.disasterRecovery.k46')}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {failovers.length === 0 && emptyRow(4)}
-              {failovers.map((f) => (
-                <TableRow key={String(f.id)}>
-                  <TableCell sx={cellStyle}>
-                    {String(f.from_region)} → {String(f.to_region)}
-                  </TableCell>
-                  <TableCell>{statusChip(f.status)}</TableCell>
-                  <TableCell sx={cellStyle}>{String(f.triggered_by || '-')}</TableCell>
-                  <TableCell sx={cellStyle}>
-                    {f.started_at ? formatDateTime(f.started_at as string) : '-'}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-        </>
+          <>
+            <Typography
+              variant='subtitle2'
+              sx={{ p: 2 }}
+            >
+              {t('master.disasterRecovery.k42')}
+            </Typography>
+            <TableContainer>
+              <Table size='small'>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{t('master.disasterRecovery.k43')}</TableCell>
+                    <TableCell>{t('master.disasterRecovery.k44')}</TableCell>
+                    <TableCell>{t('master.disasterRecovery.k45')}</TableCell>
+                    <TableCell>{t('master.disasterRecovery.k46')}</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {failovers.length === 0 && emptyRow(4)}
+                  {failovers.map((f) => (
+                    <TableRow key={String(f.id)}>
+                      <TableCell sx={cellStyle}>
+                        {String(f.from_region)} → {String(f.to_region)}
+                      </TableCell>
+                      <TableCell>{statusChip(f.status)}</TableCell>
+                      <TableCell sx={cellStyle}>{String(f.triggered_by || '-')}</TableCell>
+                      <TableCell sx={cellStyle}>
+                        {f.started_at ? formatDateTime(f.started_at as string) : '-'}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </>
         )}
       </Card>
     </Stack>

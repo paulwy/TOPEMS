@@ -77,10 +77,7 @@ export default function DeliveryReceiveDialog({
 
   // 后端一定给 items，但 mock/旧数据可能缺字段；这里做一次防御，
   // 否则弹窗在工作台里会因为一个 undefined 整块白屏。
-  const items = useMemo(
-    () => (Array.isArray(preview?.items) ? preview!.items : []),
-    [preview]
-  );
+  const items = useMemo(() => (Array.isArray(preview?.items) ? preview!.items : []), [preview]);
   const candidates = useMemo(
     () => (Array.isArray(preview?.candidates) ? preview!.candidates : []),
     [preview]
@@ -228,7 +225,9 @@ export default function DeliveryReceiveDialog({
                     {t('k10')}
                   </Typography>
                   <Typography variant='body2'>
-                    {preview.purchase_order ? formatNumber(preview.purchase_order.total_amount) : '-'}
+                    {preview.purchase_order
+                      ? formatNumber(preview.purchase_order.total_amount)
+                      : '-'}
                   </Typography>
                 </Box>
                 <Box sx={{ minWidth: 96 }}>
@@ -275,9 +274,24 @@ export default function DeliveryReceiveDialog({
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('k12')}</TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('k13')}</TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('k14')}</TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{t('k15')}</TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{t('k16')}</TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{t('k17')}</TableCell>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
+                        {t('k15')}
+                      </TableCell>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
+                        {t('k16')}
+                      </TableCell>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
+                        {t('k17')}
+                      </TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -285,18 +299,38 @@ export default function DeliveryReceiveDialog({
                       <TableRow key={it.line_no}>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{it.line_no}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{it.item_name || '-'}</TableCell>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{it.specification || '-'}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                          {it.specification || '-'}
+                        </TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{it.unit || '-'}</TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{num(it.quantity)}</TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{formatNumber(it.unit_price)}</TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{formatNumber(it.total_price)}</TableCell>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
+                          {num(it.quantity)}
+                        </TableCell>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
+                          {formatNumber(it.unit_price)}
+                        </TableCell>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
+                          {formatNumber(it.total_price)}
+                        </TableCell>
                       </TableRow>
                     ))}
                     <TableRow>
                       <TableCell colSpan={6}>
                         <strong>{t('k18')}</strong>
                       </TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
                         <strong>{formatNumber(totalAmount)}</strong>
                       </TableCell>
                     </TableRow>
@@ -318,8 +352,18 @@ export default function DeliveryReceiveDialog({
                     <TableRow>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('k8')}</TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('k5')}</TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{t('k38')}</TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{t('k9')}</TableCell>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
+                        {t('k38')}
+                      </TableCell>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
+                        {t('k9')}
+                      </TableCell>
                       <TableCell align='right' />
                     </TableRow>
                   </TableHead>
@@ -328,14 +372,25 @@ export default function DeliveryReceiveDialog({
                       <TableRow key={c.id}>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{c.po_no}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{c.supplier_name}</TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{formatNumber(c.total_amount)}</TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
+                          {formatNumber(c.total_amount)}
+                        </TableCell>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
                           <Chip
                             size='small'
                             label={c.status}
                           />
                         </TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
                           <Button
                             size='small'
                             variant='outlined'

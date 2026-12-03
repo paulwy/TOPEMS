@@ -113,11 +113,23 @@ export default function ReturnSettlementDialog({
 
   return (
     <>
-      <Dialog open={open} onClose={onClose} maxWidth='lg' fullWidth>
+      <Dialog
+        open={open}
+        onClose={onClose}
+        maxWidth='lg'
+        fullWidth
+      >
         <DialogTitle>
-          <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+          <Stack
+            direction='row'
+            spacing={1}
+            sx={{ alignItems: 'center' }}
+          >
             <Wallet size={18} />
-            <Typography variant='h6' sx={{ fontWeight: 600 }}>
+            <Typography
+              variant='h6'
+              sx={{ fontWeight: 600 }}
+            >
               {t('scm.return_settlement.k0')}
             </Typography>
             <Box sx={{ flex: 1 }} />
@@ -134,7 +146,10 @@ export default function ReturnSettlementDialog({
         </DialogTitle>
         <DialogContent dividers>
           {errorText ? (
-            <Alert severity='error' sx={{ mb: 1 }}>
+            <Alert
+              severity='error'
+              sx={{ mb: 1 }}
+            >
               {errorText}
             </Alert>
           ) : null}
@@ -146,9 +161,19 @@ export default function ReturnSettlementDialog({
 
           {board ? (
             <Stack spacing={1.5}>
-              <Stack direction='row' spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
-                <Paper variant='outlined' sx={{ px: 1.5, py: 1, minWidth: 130 }}>
-                  <Typography variant='caption' color='text.secondary'>
+              <Stack
+                direction='row'
+                spacing={1}
+                sx={{ flexWrap: 'wrap', gap: 1 }}
+              >
+                <Paper
+                  variant='outlined'
+                  sx={{ px: 1.5, py: 1, minWidth: 130 }}
+                >
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {t('scm.return_settlement.k2')}
                   </Typography>
                   <Typography
@@ -158,20 +183,38 @@ export default function ReturnSettlementDialog({
                     {board.summary.openReturns}
                   </Typography>
                 </Paper>
-                <Paper variant='outlined' sx={{ px: 1.5, py: 1, minWidth: 130 }}>
-                  <Typography variant='caption' color='text.secondary'>
+                <Paper
+                  variant='outlined'
+                  sx={{ px: 1.5, py: 1, minWidth: 130 }}
+                >
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {t('scm.return_settlement.k3')}
                   </Typography>
                   <Typography variant='h6'>{board.summary.openQuantity}</Typography>
                 </Paper>
-                <Paper variant='outlined' sx={{ px: 1.5, py: 1, minWidth: 130 }}>
-                  <Typography variant='caption' color='text.secondary'>
+                <Paper
+                  variant='outlined'
+                  sx={{ px: 1.5, py: 1, minWidth: 130 }}
+                >
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {t('scm.return_settlement.k4')}
                   </Typography>
                   <Typography variant='h6'>{board.summary.settledReturns}</Typography>
                 </Paper>
-                <Paper variant='outlined' sx={{ px: 1.5, py: 1, minWidth: 130 }}>
-                  <Typography variant='caption' color='text.secondary'>
+                <Paper
+                  variant='outlined'
+                  sx={{ px: 1.5, py: 1, minWidth: 130 }}
+                >
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {t('scm.return_settlement.k5')}
                   </Typography>
                   <Typography variant='h6'>¥{board.summary.settledAmount.toFixed(2)}</Typography>
@@ -192,12 +235,19 @@ export default function ReturnSettlementDialog({
               </Alert>
 
               {done ? (
-                <Alert severity='success' onClose={() => setDone(null)}>
+                <Alert
+                  severity='success'
+                  onClose={() => setDone(null)}
+                >
                   {done}
                 </Alert>
               ) : null}
 
-              <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+              <Stack
+                direction='row'
+                spacing={1}
+                sx={{ alignItems: 'center' }}
+              >
                 <Button
                   size='small'
                   variant={onlyOpen ? 'contained' : 'outlined'}
@@ -215,11 +265,18 @@ export default function ReturnSettlementDialog({
               </Stack>
 
               {items.length === 0 ? (
-                <Typography variant='body2' color='text.secondary' sx={{ py: 2 }}>
+                <Typography
+                  variant='body2'
+                  color='text.secondary'
+                  sx={{ py: 2 }}
+                >
                   {t('scm.return_settlement.k8')}
                 </Typography>
               ) : (
-                <TableContainer component={Paper} variant='outlined'>
+                <TableContainer
+                  component={Paper}
+                  variant='outlined'
+                >
                   <Table size='small'>
                     <TableHead>
                       <TableRow>
@@ -234,7 +291,10 @@ export default function ReturnSettlementDialog({
                     </TableHead>
                     <TableBody>
                       {items.map((it) => (
-                        <TableRow key={it.id} hover>
+                        <TableRow
+                          key={it.id}
+                          hover
+                        >
                           <TableCell sx={{ whiteSpace: 'nowrap' }}>{it.returnNumber}</TableCell>
                           <TableCell sx={{ whiteSpace: 'nowrap' }}>
                             {it.supplierName ?? '—'}
@@ -246,9 +306,7 @@ export default function ReturnSettlementDialog({
                             {it.returnQuantity} {it.unit ?? ''}
                           </TableCell>
                           <TableCell>{it.status}</TableCell>
-                          <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                            {it.shippedAt ?? '—'}
-                          </TableCell>
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>{it.shippedAt ?? '—'}</TableCell>
                           <TableCell>
                             {it.settlementMode ? (
                               <Chip
@@ -263,7 +321,11 @@ export default function ReturnSettlementDialog({
                                 sx={{ width: 'fit-content' }}
                               />
                             ) : (
-                              <Button size='small' variant='outlined' onClick={() => openForm(it)}>
+                              <Button
+                                size='small'
+                                variant='outlined'
+                                onClick={() => openForm(it)}
+                              >
                                 {t('scm.return_settlement.k16')}
                               </Button>
                             )}
@@ -282,11 +344,22 @@ export default function ReturnSettlementDialog({
         </DialogActions>
       </Dialog>
 
-      <Dialog open={Boolean(target)} onClose={() => setTarget(null)} maxWidth='xs' fullWidth>
+      <Dialog
+        open={Boolean(target)}
+        onClose={() => setTarget(null)}
+        maxWidth='xs'
+        fullWidth
+      >
         <DialogTitle>{t('scm.return_settlement.k18')}</DialogTitle>
         <DialogContent>
-          <Stack spacing={1.5} sx={{ pt: 1 }}>
-            <Typography variant='body2' color='text.secondary'>
+          <Stack
+            spacing={1.5}
+            sx={{ pt: 1 }}
+          >
+            <Typography
+              variant='body2'
+              color='text.secondary'
+            >
               {target
                 ? `${target.returnNumber} · ${target.supplierName ?? '—'} · ${target.returnQuantity} ${
                     target.unit ?? ''
@@ -301,7 +374,10 @@ export default function ReturnSettlementDialog({
               onChange={(e) => setMode(e.target.value as SettleMode)}
             >
               {MODES.map((m) => (
-                <MenuItem key={m} value={m}>
+                <MenuItem
+                  key={m}
+                  value={m}
+                >
                   {t(`scm.return_settlement.mode_${m}`)}
                 </MenuItem>
               ))}
@@ -312,7 +388,9 @@ export default function ReturnSettlementDialog({
               label={needAmount ? t('scm.return_settlement.k21') : t('scm.return_settlement.k22')}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              helperText={needAmount ? t('scm.return_settlement.k23') : t('scm.return_settlement.k24')}
+              helperText={
+                needAmount ? t('scm.return_settlement.k23') : t('scm.return_settlement.k24')
+              }
             />
             <TextField
               size='small'

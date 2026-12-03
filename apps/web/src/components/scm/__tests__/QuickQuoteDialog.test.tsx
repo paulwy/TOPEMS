@@ -70,7 +70,13 @@ describe('QuickQuoteDialog', () => {
     lines.mockResolvedValue({ success: true, data: [baseLine], message: '' });
     create.mockResolvedValue({
       success: true,
-      data: { quoteId: 'q1', quoteNo: 'QT-1', status: 'submitted', totalAmount: 18000, lineCount: 1 },
+      data: {
+        quoteId: 'q1',
+        quoteNo: 'QT-1',
+        status: 'submitted',
+        totalAmount: 18000,
+        lineCount: 1,
+      },
       message: '',
     });
     const onDone = vi.fn();
@@ -120,7 +126,13 @@ describe('QuickQuoteDialog', () => {
     });
     replace.mockResolvedValue({
       success: true,
-      data: { quoteId: 'q1', quoteNo: 'QT-1', status: 'submitted', totalAmount: 22000, lineCount: 1 },
+      data: {
+        quoteId: 'q1',
+        quoteNo: 'QT-1',
+        status: 'submitted',
+        totalAmount: 22000,
+        lineCount: 1,
+      },
       message: '',
     });
     const onDone = vi.fn();

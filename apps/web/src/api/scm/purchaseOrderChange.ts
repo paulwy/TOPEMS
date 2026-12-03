@@ -70,10 +70,7 @@ export const purchaseOrderChange = {
   ): Promise<ApiResponse<PoChangeResult>> => {
     return apiClient.scm.post(`/purchase-orders/${orderId}/change`, payload);
   },
-  terminate: async (
-    orderId: string,
-    reason: string
-  ): Promise<ApiResponse<PoTerminateResult>> => {
+  terminate: async (orderId: string, reason: string): Promise<ApiResponse<PoTerminateResult>> => {
     return apiClient.scm.post(`/purchase-orders/${orderId}/terminate`, { reason });
   },
 };

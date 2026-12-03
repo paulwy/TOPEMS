@@ -1,14 +1,11 @@
 import * as React from 'react';
 import MuiLink from '@mui/material/Link';
+import type { EntitySchema } from '@/schema-dsl';
+import i18n from '@/i18n';
+import { loadScmPurchaseContractOptions, loadScmSupplierOptions } from '@/schemas/dynamicLoaders';
 
 // createElement 下 MUI Link 的 component 泛型推断不到 'button'，这里放宽为通用组件类型
 const ItemCountLink = MuiLink as unknown as React.ElementType;
-import type { EntitySchema } from '@/schema-dsl';
-import i18n from '@/i18n';
-import {
-  loadScmPurchaseContractOptions,
-  loadScmSupplierOptions,
-} from '@/schemas/dynamicLoaders';
 
 /**
  * 明细下钻回调：列表"明细行数"列点击后交给页面打开明细弹窗。

@@ -94,7 +94,6 @@ export default function FreezeDispositionDialog({
     if (open && supplierId) {
       void load();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, supplierId]);
 
   useEffect(() => {
@@ -175,23 +174,42 @@ export default function FreezeDispositionDialog({
 
   return (
     <>
-      <Dialog open={open} onClose={onClose} maxWidth='xl' fullWidth>
+      <Dialog
+        open={open}
+        onClose={onClose}
+        maxWidth='xl'
+        fullWidth
+      >
         <DialogTitle>
-          <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+          <Stack
+            direction='row'
+            spacing={1}
+            sx={{ alignItems: 'center' }}
+          >
             <Shield size={18} />
             <Box sx={{ flex: 1 }}>
-              <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>
+              <Typography
+                variant='subtitle1'
+                sx={{ fontWeight: 600 }}
+              >
                 {t('scm.freeze_disposition.k0')}
                 {supplierName ? ` · ${supplierName}` : ''}
               </Typography>
-              <Typography variant='caption' color='text.secondary'>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {t('scm.freeze_disposition.k1')}
               </Typography>
             </Box>
           </Stack>
         </DialogTitle>
         <DialogContent dividers>
-          <Stack direction='row' spacing={1} sx={{ mb: 2, alignItems: 'center' }}>
+          <Stack
+            direction='row'
+            spacing={1}
+            sx={{ mb: 2, alignItems: 'center' }}
+          >
             <Button
               size='small'
               variant='contained'
@@ -213,50 +231,106 @@ export default function FreezeDispositionDialog({
           </Stack>
 
           {message ? (
-            <Alert severity='success' sx={{ mb: 2 }} onClose={() => setMessage(null)}>
+            <Alert
+              severity='success'
+              sx={{ mb: 2 }}
+              onClose={() => setMessage(null)}
+            >
               {message}
             </Alert>
           ) : null}
           {errorText ? (
-            <Alert severity='error' sx={{ mb: 2 }} onClose={() => setErrorText(null)}>
+            <Alert
+              severity='error'
+              sx={{ mb: 2 }}
+              onClose={() => setErrorText(null)}
+            >
               {errorText}
             </Alert>
           ) : null}
 
-          <Stack direction='row' spacing={1.5} sx={{ mb: 2, flexWrap: 'wrap', gap: 1.5 }}>
-            <Paper variant='outlined' sx={{ px: 2, py: 1, minWidth: 128 }}>
-              <Typography variant='caption' color='text.secondary'>
+          <Stack
+            direction='row'
+            spacing={1.5}
+            sx={{ mb: 2, flexWrap: 'wrap', gap: 1.5 }}
+          >
+            <Paper
+              variant='outlined'
+              sx={{ px: 2, py: 1, minWidth: 128 }}
+            >
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {t('scm.freeze_disposition.k4')}
               </Typography>
               <Typography variant='h6'>{summary?.inflightOrders ?? 0}</Typography>
             </Paper>
-            <Paper variant='outlined' sx={{ px: 2, py: 1, minWidth: 128 }}>
-              <Typography variant='caption' color='text.secondary'>
+            <Paper
+              variant='outlined'
+              sx={{ px: 2, py: 1, minWidth: 128 }}
+            >
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {t('scm.freeze_disposition.k5')}
               </Typography>
-              <Typography variant='h6' component='div'>{formatMoney(summary?.inflightAmount)}</Typography>
+              <Typography
+                variant='h6'
+                component='div'
+              >
+                {formatMoney(summary?.inflightAmount)}
+              </Typography>
             </Paper>
-            <Paper variant='outlined' sx={{ px: 2, py: 1, minWidth: 128 }}>
-              <Typography variant='caption' color='text.secondary'>
+            <Paper
+              variant='outlined'
+              sx={{ px: 2, py: 1, minWidth: 128 }}
+            >
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {t('scm.freeze_disposition.k6')}
               </Typography>
-              <Typography variant='h6' color='warning.main'>
+              <Typography
+                variant='h6'
+                color='warning.main'
+              >
                 {summary?.pending ?? 0}
               </Typography>
             </Paper>
-            <Paper variant='outlined' sx={{ px: 2, py: 1, minWidth: 128 }}>
-              <Typography variant='caption' color='text.secondary'>
+            <Paper
+              variant='outlined'
+              sx={{ px: 2, py: 1, minWidth: 128 }}
+            >
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {t('scm.freeze_disposition.k7')}
               </Typography>
-              <Typography variant='h6' color='success.main'>
+              <Typography
+                variant='h6'
+                color='success.main'
+              >
                 {(summary?.keep ?? 0) + (summary?.transfer ?? 0)}
               </Typography>
             </Paper>
-            <Paper variant='outlined' sx={{ px: 2, py: 1, minWidth: 128 }}>
-              <Typography variant='caption' color='text.secondary'>
+            <Paper
+              variant='outlined'
+              sx={{ px: 2, py: 1, minWidth: 128 }}
+            >
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {t('scm.freeze_disposition.k8')}
               </Typography>
-              <Typography variant='h6' color='text.secondary'>
+              <Typography
+                variant='h6'
+                color='text.secondary'
+              >
                 {summary?.cancel ?? 0}
               </Typography>
             </Paper>
@@ -269,14 +343,20 @@ export default function FreezeDispositionDialog({
           ) : items.length === 0 ? (
             <Alert severity='info'>{t('scm.freeze_disposition.k9')}</Alert>
           ) : (
-            <TableContainer component={Paper} variant='outlined'>
+            <TableContainer
+              component={Paper}
+              variant='outlined'
+            >
               <Table size='small'>
                 <TableHead>
                   <TableRow>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                       {t('scm.freeze_disposition.k10')}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {t('scm.freeze_disposition.k11')}
                     </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
@@ -288,24 +368,40 @@ export default function FreezeDispositionDialog({
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                       {t('scm.freeze_disposition.k14')}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {t('scm.freeze_disposition.k17')}
                     </TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {items.map((row) => (
-                    <TableRow key={row.orderId} hover>
+                    <TableRow
+                      key={row.orderId}
+                      hover
+                    >
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                        <Typography variant='body2' sx={{ fontSize: 12 }}>
+                        <Typography
+                          variant='body2'
+                          sx={{ fontSize: 12 }}
+                        >
                           {row.poNo ?? '-'}
                         </Typography>
-                        <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                          sx={{ fontSize: 11 }}
+                        >
                           {row.orderStatus ?? '-'}
                           {row.expectedDate ? ` · ${row.expectedDate}` : ''}
                         </Typography>
                       </TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
                         {formatMoney(row.orderAmount)}
                       </TableCell>
                       <TableCell sx={{ maxWidth: 220 }}>
@@ -337,12 +433,23 @@ export default function FreezeDispositionDialog({
                       </TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>
                         {row.owner ?? '-'}
-                        <Typography variant='caption' color='text.secondary' sx={{ ml: 1 }}>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                          sx={{ ml: 1 }}
+                        >
                           {row.resolvedAt ?? ''}
                         </Typography>
                       </TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
-                        <Stack direction='row' spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
+                        <Stack
+                          direction='row'
+                          spacing={0.5}
+                          sx={{ justifyContent: 'flex-end' }}
+                        >
                           <Button
                             size='small'
                             color='success'
@@ -375,14 +482,23 @@ export default function FreezeDispositionDialog({
           )}
         </DialogContent>
         <DialogActions>
-          <Typography variant='caption' color='text.secondary' sx={{ flex: 1, ml: 1 }}>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+            sx={{ flex: 1, ml: 1 }}
+          >
             {t('scm.freeze_disposition.k24')}
           </Typography>
           <Button onClick={onClose}>{t('scm.freeze_disposition.k25')}</Button>
         </DialogActions>
       </Dialog>
 
-      <Dialog open={target !== null} onClose={() => setTarget(null)} maxWidth='xs' fullWidth>
+      <Dialog
+        open={target !== null}
+        onClose={() => setTarget(null)}
+        maxWidth='xs'
+        fullWidth
+      >
         <DialogTitle>
           {mode === 'keep'
             ? t('scm.freeze_disposition.k18')
@@ -392,7 +508,10 @@ export default function FreezeDispositionDialog({
           {target?.poNo ? ` · ${target.poNo}` : ''}
         </DialogTitle>
         <DialogContent dividers>
-          <Stack spacing={2} sx={{ pt: 1 }}>
+          <Stack
+            spacing={2}
+            sx={{ pt: 1 }}
+          >
             {mode === 'keep' ? (
               <Alert severity='info'>{t('scm.freeze_disposition.h_keep')}</Alert>
             ) : null}
@@ -437,10 +556,17 @@ export default function FreezeDispositionDialog({
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setTarget(null)} disabled={busy}>
+          <Button
+            onClick={() => setTarget(null)}
+            disabled={busy}
+          >
             {t('scm.freeze_disposition.k29')}
           </Button>
-          <Button variant='contained' onClick={() => void submit()} disabled={busy}>
+          <Button
+            variant='contained'
+            onClick={() => void submit()}
+            disabled={busy}
+          >
             {t('scm.freeze_disposition.k30')}
           </Button>
         </DialogActions>

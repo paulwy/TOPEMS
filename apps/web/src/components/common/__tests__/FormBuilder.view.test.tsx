@@ -2,11 +2,11 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 
+import FormBuilder from '@/components/common/FormBuilder';
+
 // 全局 setup-mocks 把 FormBuilder 换成了占位 div（供 smoke 测试用），
 // 本文件要验证真实组件，先解除该 mock。
 vi.unmock('@/components/common/FormBuilder');
-
-import FormBuilder from '@/components/common/FormBuilder';
 
 // A-11（W4 详情侧）/ A-09 回归：view 模式改为只读排版，提交期间按钮禁用且不接受重复提交
 describe('FormBuilder · view 模式与提交锁', () => {

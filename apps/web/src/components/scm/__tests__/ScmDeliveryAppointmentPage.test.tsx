@@ -6,20 +6,18 @@ import ScmDeliveryAppointmentPage from '@/components/scm/ScmDeliveryAppointmentP
 
 const { overviewFixture } = vi.hoisted(() => ({
   overviewFixture: {
-  total: 2,
-  by_status: { pending: 2 },
-  schedule: { overdue: 2, today: 0, next_7_days: 0, later: 0 },
-  pending_approval: 2,
-  awaiting_arrival: 0,
-  in_progress: 0,
-  completed: 0,
-  canceled: 0,
-  completion_rate: 0,
-  on_time_rate: 0,
-  late: 0,
-
-
-},
+    total: 2,
+    by_status: { pending: 2 },
+    schedule: { overdue: 2, today: 0, next_7_days: 0, later: 0 },
+    pending_approval: 2,
+    awaiting_arrival: 0,
+    in_progress: 0,
+    completed: 0,
+    canceled: 0,
+    completion_rate: 0,
+    on_time_rate: 0,
+    late: 0,
+  },
 }));
 
 vi.mock('@/components/templates/CrudPage', () => ({
@@ -89,9 +87,7 @@ describe('ScmDeliveryAppointmentPage 概览卡', () => {
 
   it('逾期只算未完结的排期桶，不再重复计入总数', () => {
     render(<ScmDeliveryAppointmentPage />);
-    const overdue = screen
-      .getByText('scm.delivery_receipt.k41')
-      .parentElement?.textContent;
+    const overdue = screen.getByText('scm.delivery_receipt.k41').parentElement?.textContent;
     expect(overdue).toContain('2');
   });
 });

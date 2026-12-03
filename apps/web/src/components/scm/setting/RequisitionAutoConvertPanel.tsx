@@ -27,10 +27,16 @@ function Stat({ label, value, tone }: { label: string; value: React.ReactNode; t
         p: 1.5,
       }}
     >
-      <Typography variant='caption' color='text.secondary'>
+      <Typography
+        variant='caption'
+        color='text.secondary'
+      >
         {label}
       </Typography>
-      <Typography variant='h6' sx={{ mt: 0.5, color: tone }}>
+      <Typography
+        variant='h6'
+        sx={{ mt: 0.5, color: tone }}
+      >
         {value}
       </Typography>
     </Box>
@@ -92,13 +98,20 @@ export default function RequisitionAutoConvertPanel() {
       </Alert>
 
       <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-        <Stat label='可自动转单' value={s.convertible} tone='success.main' />
+        <Stat
+          label='可自动转单'
+          value={s.convertible}
+          tone='success.main'
+        />
         <Stat
           label='缺供应商'
           value={s.missingSupplier}
           tone={s.missingSupplier ? 'warning.main' : undefined}
         />
-        <Stat label='已转过单' value={s.converted} />
+        <Stat
+          label='已转过单'
+          value={s.converted}
+        />
       </Box>
 
       <Box sx={{ overflowX: 'auto' }}>
@@ -113,24 +126,42 @@ export default function RequisitionAutoConvertPanel() {
           </TableHead>
           <TableBody>
             {data.candidates.map((row) => (
-              <TableRow key={row.requisitionId} hover>
+              <TableRow
+                key={row.requisitionId}
+                hover
+              >
                 <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.requisitionNo}</TableCell>
                 <TableCell>{row.title}</TableCell>
                 <TableCell align='right'>{formatNumber(row.totalAmount)}</TableCell>
                 <TableCell>
                   {row.state === 'converted' ? (
-                    <Chip size='small' label='已转过单' />
+                    <Chip
+                      size='small'
+                      label='已转过单'
+                    />
                   ) : row.state === 'missing_supplier' ? (
-                    <Chip size='small' color='warning' label={row.reason || '缺供应商'} />
+                    <Chip
+                      size='small'
+                      color='warning'
+                      label={row.reason || '缺供应商'}
+                    />
                   ) : (
-                    <Chip size='small' color='success' label='开关开启即转单' />
+                    <Chip
+                      size='small'
+                      color='success'
+                      label='开关开启即转单'
+                    />
                   )}
                 </TableCell>
               </TableRow>
             ))}
             {data.candidates.length === 0 && (
               <TableRow>
-                <TableCell colSpan={4} align='center' sx={{ color: 'text.secondary', py: 3 }}>
+                <TableCell
+                  colSpan={4}
+                  align='center'
+                  sx={{ color: 'text.secondary', py: 3 }}
+                >
                   暂无已审批的采购申请
                 </TableCell>
               </TableRow>

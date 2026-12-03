@@ -80,7 +80,6 @@ export default function SupplierDeliveryDialog({
       setLastMessage(null);
       void load(days);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const changeDays = (next: number) => {
@@ -149,19 +148,51 @@ export default function SupplierDeliveryDialog({
   const scoreChip = (row: SupplierDeliveryRow) => {
     const score = row.deliveryScore;
     if (score === null || score === undefined) {
-      return <Chip size='small' variant='outlined' label={t('scm.supplier_delivery.k6')} />;
+      return (
+        <Chip
+          size='small'
+          variant='outlined'
+          label={t('scm.supplier_delivery.k6')}
+        />
+      );
     }
     if (score >= 90) {
-      return <Chip size='small' color='success' icon={<CheckCircle size={14} />} label={fixed(score)} />;
+      return (
+        <Chip
+          size='small'
+          color='success'
+          icon={<CheckCircle size={14} />}
+          label={fixed(score)}
+        />
+      );
     }
     if (score >= 75) {
-      return <Chip size='small' color='warning' icon={<Clock size={14} />} label={fixed(score)} />;
+      return (
+        <Chip
+          size='small'
+          color='warning'
+          icon={<Clock size={14} />}
+          label={fixed(score)}
+        />
+      );
     }
-    return <Chip size='small' color='error' icon={<ShieldAlert size={14} />} label={fixed(score)} />;
+    return (
+      <Chip
+        size='small'
+        color='error'
+        icon={<ShieldAlert size={14} />}
+        label={fixed(score)}
+      />
+    );
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='xl' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='xl'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Truck size={20} />
         {t('scm.supplier_delivery.k0')}
@@ -180,49 +211,94 @@ export default function SupplierDeliveryDialog({
         </ToggleButtonGroup>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_delivery.k19')}
             </Typography>
             <Typography variant='h6'>{summary?.suppliers ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_delivery.k20')}
             </Typography>
             <Typography variant='h6'>{fixed(summary?.avgOtdRate, 1)}%</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_delivery.k21')}
             </Typography>
             <Typography variant='h6'>{summary?.overdueOrders ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_delivery.k22')}
             </Typography>
             <Typography variant='h6'>{fixed(summary?.avgDelayDays, 1)}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_delivery.k23')}
             </Typography>
-            <Typography variant='h6' color='error.main'>
+            <Typography
+              variant='h6'
+              color='error.main'
+            >
               {summary?.droppedSuppliers ?? 0}
             </Typography>
           </Paper>
         </Stack>
 
         {lastMessage ? (
-          <Alert severity='success' icon={<CheckCircle size={18} />} sx={{ mb: 2 }}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle size={18} />}
+            sx={{ mb: 2 }}
+          >
             {lastMessage}
           </Alert>
         ) : null}
 
         {summary?.worstSupplier && (summary?.worstScore ?? 100) < 75 ? (
-          <Alert severity='warning' icon={<ShieldAlert size={18} />} sx={{ mb: 2 }}>
+          <Alert
+            severity='warning'
+            icon={<ShieldAlert size={18} />}
+            sx={{ mb: 2 }}
+          >
             {t('scm.supplier_delivery.k24', {
               name: summary.worstSupplier,
               score: fixed(summary.worstScore),
@@ -236,9 +312,7 @@ export default function SupplierDeliveryDialog({
             <CircularProgress size={24} />
           </Box>
         ) : items.length === 0 ? (
-          <Alert severity='info'>
-            {t('scm.supplier_delivery.k10', { days })}
-          </Alert>
+          <Alert severity='info'>{t('scm.supplier_delivery.k10', { days })}</Alert>
         ) : (
           <TableContainer sx={{ maxHeight: 460 }}>
             <Table
@@ -249,20 +323,63 @@ export default function SupplierDeliveryDialog({
               <TableHead>
                 <TableRow>
                   <TableCell sx={{ width: 176 }}>{t('scm.supplier_delivery.k25')}</TableCell>
-                  <TableCell align='right' sx={{ width: 56 }}>{t('scm.supplier_delivery.k26')}</TableCell>
-                  <TableCell align='right' sx={{ width: 62 }}>{t('scm.supplier_delivery.k27')}</TableCell>
-                  <TableCell align='right' sx={{ width: 56 }}>{t('scm.supplier_delivery.k28')}</TableCell>
-                  <TableCell align='right' sx={{ width: 56 }}>{t('scm.supplier_delivery.k29')}</TableCell>
-                  <TableCell align='right' sx={{ width: 88 }}>{t('scm.supplier_delivery.k30')}</TableCell>
-                  <TableCell align='right' sx={{ width: 70 }}>{t('scm.supplier_delivery.k31')}</TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 56 }}
+                  >
+                    {t('scm.supplier_delivery.k26')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 62 }}
+                  >
+                    {t('scm.supplier_delivery.k27')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 56 }}
+                  >
+                    {t('scm.supplier_delivery.k28')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 56 }}
+                  >
+                    {t('scm.supplier_delivery.k29')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 88 }}
+                  >
+                    {t('scm.supplier_delivery.k30')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 70 }}
+                  >
+                    {t('scm.supplier_delivery.k31')}
+                  </TableCell>
                   <TableCell sx={{ width: 124 }}>{t('scm.supplier_delivery.k32')}</TableCell>
-                  <TableCell align='right' sx={{ width: 96 }}>{t('scm.supplier_delivery.k33')}</TableCell>
-                  <TableCell align='right' sx={{ width: 96 }}>{t('scm.supplier_delivery.k34')}</TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 96 }}
+                  >
+                    {t('scm.supplier_delivery.k33')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 96 }}
+                  >
+                    {t('scm.supplier_delivery.k34')}
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {items.map((row) => (
-                  <TableRow key={row.supplierId} hover>
+                  <TableRow
+                    key={row.supplierId}
+                    hover
+                  >
                     <TableCell>
                       <Typography
                         variant='body2'
@@ -277,15 +394,37 @@ export default function SupplierDeliveryDialog({
                         {row.supplierName ?? '-'}
                       </Typography>
                       {row.evaluationNo ? (
-                        <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                          sx={{ fontSize: 11 }}
+                        >
                           {row.evaluationNo}
                         </Typography>
                       ) : null}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{row.orders}</TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{row.deliveredOrders}</TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{row.onTimeOrders}</TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
+                      {row.orders}
+                    </TableCell>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
+                      {row.deliveredOrders}
+                    </TableCell>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
+                      {row.onTimeOrders}
+                    </TableCell>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       <Typography
                         variant='body2'
                         sx={{ color: row.lateOrders > 0 ? 'warning.main' : 'inherit' }}
@@ -293,21 +432,34 @@ export default function SupplierDeliveryDialog({
                         {row.lateOrders}
                       </Typography>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       <Typography
                         variant='body2'
-                        sx={{ color: row.overdueOrders > 0 ? 'error.main' : 'inherit', fontWeight: row.overdueOrders > 0 ? 600 : 400 }}
+                        sx={{
+                          color: row.overdueOrders > 0 ? 'error.main' : 'inherit',
+                          fontWeight: row.overdueOrders > 0 ? 600 : 400,
+                        }}
                       >
                         {row.overdueOrders > 0
                           ? t('scm.supplier_delivery.k36', { n: row.overdueOrders })
                           : '-'}
                       </Typography>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {row.deliveredOrders > 0 ? `${fixed(row.otdRate, 1)}%` : '-'}
                     </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                      <Stack direction='row' spacing={0.5} sx={{ alignItems: 'center' }}>
+                      <Stack
+                        direction='row'
+                        spacing={0.5}
+                        sx={{ alignItems: 'center' }}
+                      >
                         {scoreChip(row)}
                         {row.scoreGap !== null &&
                         row.scoreGap !== undefined &&
@@ -327,12 +479,21 @@ export default function SupplierDeliveryDialog({
                         ) : null}
                       </Stack>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {fixed(row.evaluationScore, 1)}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {row.deliveryScore === null || row.deliveryScore === undefined ? (
-                        <Typography variant='caption' color='text.disabled'>
+                        <Typography
+                          variant='caption'
+                          color='text.disabled'
+                        >
                           -
                         </Typography>
                       ) : (
@@ -357,7 +518,11 @@ export default function SupplierDeliveryDialog({
       </DialogContent>
       <Divider />
       <DialogActions sx={{ px: 3, py: 2 }}>
-        <Typography variant='caption' color='text.secondary' sx={{ mr: 'auto' }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ mr: 'auto' }}
+        >
           {t('scm.supplier_delivery.k38', {
             orders: summary?.orders ?? 0,
             onTime: summary?.onTimeOrders ?? 0,

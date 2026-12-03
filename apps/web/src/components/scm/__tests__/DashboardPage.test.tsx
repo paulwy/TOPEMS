@@ -41,7 +41,9 @@ vi.mock('@/components/templates', () => ({
     <div data-testid='dashboard-template'>
       <span data-testid='stat-count'>{props.stats?.length ?? 0}</span>
       <span data-testid='chart-count'>{props.charts?.length ?? 0}</span>
-      <span data-testid='turnover'>{props.stats?.find((s: any) => s.id === 'turnover')?.value}</span>
+      <span data-testid='turnover'>
+        {props.stats?.find((s: any) => s.id === 'turnover')?.value}
+      </span>
       <span data-testid='turnover-days'>
         {props.stats?.find((s: any) => s.id === 'turnoverDays')?.value}
       </span>

@@ -52,11 +52,7 @@ export default function DeliveryLinkOrderDialog({
     i18n.t(`scm.delivery_receipt.${k}`, opts) as string;
 
   const previewQuery = useQuery<ReceivePreview | null>({
-    queryKey: [
-      ...QUERY_KEYS.SCM.DELIVERY_APPOINTMENTS,
-      'link-candidates',
-      appointment?.id,
-    ],
+    queryKey: [...QUERY_KEYS.SCM.DELIVERY_APPOINTMENTS, 'link-candidates', appointment?.id],
     queryFn: async () => {
       if (!appointment) return null;
       const res = await scmApi.deliveryReceipt.preview(appointment.id);
@@ -132,8 +128,18 @@ export default function DeliveryLinkOrderDialog({
               <TableRow>
                 <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('k8')}</TableCell>
                 <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('k5')}</TableCell>
-                <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{t('k38')}</TableCell>
-                <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{t('k9')}</TableCell>
+                <TableCell
+                  align='right'
+                  sx={{ whiteSpace: 'nowrap' }}
+                >
+                  {t('k38')}
+                </TableCell>
+                <TableCell
+                  align='right'
+                  sx={{ whiteSpace: 'nowrap' }}
+                >
+                  {t('k9')}
+                </TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -147,8 +153,16 @@ export default function DeliveryLinkOrderDialog({
                 >
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{c.po_no}</TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{c.supplier_name}</TableCell>
-                  <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{formatNumber(c.total_amount)}</TableCell>
-                  <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ whiteSpace: 'nowrap' }}
+                  >
+                    {formatNumber(c.total_amount)}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ whiteSpace: 'nowrap' }}
+                  >
                     <Chip
                       size='small'
                       label={c.status}

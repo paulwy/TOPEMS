@@ -94,7 +94,6 @@ export default function SupplierExitDialog({ open, onClose }: SupplierExitDialog
       setErrorText(null);
       void loadOptions();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const submit = async () => {
@@ -135,12 +134,22 @@ export default function SupplierExitDialog({ open, onClose }: SupplierExitDialog
       sx={{ '& .MuiDialog-paper': { width: 1100, maxWidth: 'calc(100vw - 80px)' } }}
     >
       <DialogTitle>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <LogOut size={18} />
-          <Typography variant='h6' component='span'>
+          <Typography
+            variant='h6'
+            component='span'
+          >
             {t('scm.supplier_exit.k1')}
           </Typography>
-          <Typography variant='caption' color='text.secondary'>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.supplier_exit.k2')}
           </Typography>
         </Stack>
@@ -162,7 +171,11 @@ export default function SupplierExitDialog({ open, onClose }: SupplierExitDialog
               if (v) void loadReview(v.supplier_no || v.id);
             }}
             renderInput={(params) => (
-              <TextField {...params} size='small' label={t('scm.supplier_exit.k3')} />
+              <TextField
+                {...params}
+                size='small'
+                label={t('scm.supplier_exit.k3')}
+              />
             )}
             sx={{ maxWidth: 460 }}
           />
@@ -178,10 +191,21 @@ export default function SupplierExitDialog({ open, onClose }: SupplierExitDialog
 
           {review && !loading ? (
             <>
-              <Stack direction='row' spacing={3} sx={{ alignItems: 'center' }}>
+              <Stack
+                direction='row'
+                spacing={3}
+                sx={{ alignItems: 'center' }}
+              >
                 <Typography variant='subtitle2'>{review.supplierName}</Typography>
-                <Chip size='small' variant='outlined' label={review.supplierStatus ?? '-'} />
-                <Typography variant='body2' color='text.secondary'>
+                <Chip
+                  size='small'
+                  variant='outlined'
+                  label={review.supplierStatus ?? '-'}
+                />
+                <Typography
+                  variant='body2'
+                  color='text.secondary'
+                >
                   {t('scm.supplier_exit.k4', { amount: formatMoney(review.inflightAmount) })}
                 </Typography>
                 <Typography
@@ -195,7 +219,9 @@ export default function SupplierExitDialog({ open, onClose }: SupplierExitDialog
               {review.canExit ? (
                 <Alert severity='success'>{t('scm.supplier_exit.k6')}</Alert>
               ) : (
-                <Alert severity='error'>{t('scm.supplier_exit.k7', { n: review.blockerCount })}</Alert>
+                <Alert severity='error'>
+                  {t('scm.supplier_exit.k7', { n: review.blockerCount })}
+                </Alert>
               )}
 
               <TableContainer>
@@ -205,10 +231,16 @@ export default function SupplierExitDialog({ open, onClose }: SupplierExitDialog
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>
                         {t('scm.supplier_exit.k8')}
                       </TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
                         {t('scm.supplier_exit.k9')}
                       </TableCell>
-                      <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                      <TableCell
+                        align='right'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
                         {t('scm.supplier_exit.k10')}
                       </TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>
@@ -219,19 +251,36 @@ export default function SupplierExitDialog({ open, onClose }: SupplierExitDialog
                   </TableHead>
                   <TableBody>
                     {review.items.map((item) => (
-                      <TableRow key={item.key} hover>
+                      <TableRow
+                        key={item.key}
+                        hover
+                      >
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{item.label}</TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
                           {item.hits}
                         </TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                        <TableCell
+                          align='right'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
                           {item.amount ? formatMoney(item.amount) : '-'}
                         </TableCell>
                         <TableCell>
                           {item.severity === 'blocker' ? (
-                            <Chip size='small' color='error' label={t('scm.supplier_exit.k13')} />
+                            <Chip
+                              size='small'
+                              color='error'
+                              label={t('scm.supplier_exit.k13')}
+                            />
                           ) : item.severity === 'warning' ? (
-                            <Chip size='small' color='warning' label={t('scm.supplier_exit.k14')} />
+                            <Chip
+                              size='small'
+                              color='warning'
+                              label={t('scm.supplier_exit.k14')}
+                            />
                           ) : (
                             <Chip
                               size='small'
@@ -242,7 +291,10 @@ export default function SupplierExitDialog({ open, onClose }: SupplierExitDialog
                           )}
                         </TableCell>
                         <TableCell>
-                          <Typography variant='caption' color='text.secondary'>
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                          >
                             {item.detail ?? ''}
                           </Typography>
                         </TableCell>
@@ -252,7 +304,11 @@ export default function SupplierExitDialog({ open, onClose }: SupplierExitDialog
                 </Table>
               </TableContainer>
 
-              <Stack direction='row' spacing={2} sx={{ alignItems: 'center' }}>
+              <Stack
+                direction='row'
+                spacing={2}
+                sx={{ alignItems: 'center' }}
+              >
                 <RadioGroup
                   row
                   value={action}
@@ -288,13 +344,22 @@ export default function SupplierExitDialog({ open, onClose }: SupplierExitDialog
 
               {review.recentExits.length > 0 ? (
                 <Box>
-                  <Typography variant='subtitle2' sx={{ mb: 0.5 }}>
+                  <Typography
+                    variant='subtitle2'
+                    sx={{ mb: 0.5 }}
+                  >
                     {t('scm.supplier_exit.k24')}
                   </Typography>
                   <Stack spacing={0.5}>
                     {review.recentExits.map((r) => (
-                      <Typography key={r.id} variant='caption' color='text.secondary'>
-                        {r.action === 'archive' ? t('scm.supplier_exit.k16') : t('scm.supplier_exit.k17')}
+                      <Typography
+                        key={r.id}
+                        variant='caption'
+                        color='text.secondary'
+                      >
+                        {r.action === 'archive'
+                          ? t('scm.supplier_exit.k16')
+                          : t('scm.supplier_exit.k17')}
                         {` · ${r.fromStatus ?? '-'} → ${r.toStatus ?? '-'} · `}
                         {t('scm.supplier_exit.k25', { n: r.blockers, w: r.warnings })}
                         {` ${r.owner ?? ''} ${r.createdAt ?? ''} ${r.note ?? ''}`}
@@ -308,7 +373,11 @@ export default function SupplierExitDialog({ open, onClose }: SupplierExitDialog
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, ml: 1 }}
+        >
           {t('scm.supplier_exit.k26')}
         </Typography>
         <Button
