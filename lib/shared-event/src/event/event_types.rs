@@ -2155,6 +2155,8 @@ mod tests {
             address: None,
             status: Some("draft".into()),
             remark: None,
+            category: None,
+            credit_rating: None,
             source_updated_at: None,
         };
         let back: SearchableEntityChangedPayload =
