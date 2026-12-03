@@ -21,6 +21,7 @@
 | `seed_demo_qms_inspections.sql` | 演示：14 张质检单（覆盖 5 种状态） | `inspection_no`（UPSERT 刷新） | ❌ 有守卫 | ✅ |
 | `seed_demo_finance_sales_data.sql` | 演示：3 客户 / 3 销售订单 / 3 销售发票 / 3 应收 / 3 应付（财务销售闭环） | 业务码 + `tenant_id` | ❌ 有守卫 | ✅ |
 | `seed_demo_asset_budget_data.sql` | 演示：1 公司 / 3 车辆 / 3 银行账户 / 3 年度预算（资产/资金/预算域） | 业务码 + `tenant_id` | ❌ 有守卫 | ✅ |
+| `seed_demo_expense_admin_data.sql` | 演示：3 费用 / 3 审批 / 3 公告 / 3 会议室 / 2 预约 / 3 用品 / 2 用车（费用 + 行政域） | 业务码 + `tenant_id`（用品按 name） | ❌ 有守卫 | ✅ |
 
 三个 `seed_demo_*` 文件在库名含 `prod` / `production` 时直接 `RAISE EXCEPTION`，
 避免“演示数据进生产”。
@@ -48,7 +49,8 @@ psql -v ON_ERROR_STOP=1 -d topems_dev \
   -f database/seeds/seed_demo_mes_data.sql \
   -f database/seeds/seed_demo_qms_inspections.sql \
   -f database/seeds/seed_demo_finance_sales_data.sql \
-  -f database/seeds/seed_demo_asset_budget_data.sql
+  -f database/seeds/seed_demo_asset_budget_data.sql \
+  -f database/seeds/seed_demo_expense_admin_data.sql
 ```
 
 ## 3. 前置条件
