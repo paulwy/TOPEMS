@@ -165,3 +165,29 @@ disk-guard 的取舍：可用 <20G 才动手；只清 cargo 下载缓存（30 �
 
 > 这同时解释了 12-02 上午那次"构建跑到一半 `target/` 被删"的事故：守护作业本身是坏的，
 > 实际动手的是人工 `rm -rf`。以后磁盘压力由脚本按门限处理，不再靠人拍脑袋删目录。
+
+### 11.6 air 侧 worktree 缓存回收作业（12-04）
+
+**起因**：12-04 air 磁盘再次逼近 **98%（仅 9.1G）**，全程由 worktree 堆积造成——
+`tp-hook` 的 `target`+`target-web-smoke` 82G、`topems-closeout/target` 41G、`/private/tmp/topems-main/target` 26G，
+三个就占 150G，且都停在 12-02/12-03。
+
+**一次性清理结果**（只删可再生缓存，`~/TOPEMS/target` 当时正在编译，未触碰）：
+
+| 机器 | 清理前 | 清理后 |
+|---|---|---|
+| air | 9.1G 可用（98%） | **162G 可用（63%）** |
+| xingzhai | 36G 可用（83%） | **74G 可用（64%）**（disk-guard 清 debug 40G） |
+
+**常态化**：新增 `scripts/ops/worktree-cache-reaper.sh` + launchd `net.topmap.topems-worktree-cache-reaper`
+（每日 09:45，日志 `~/Library/Logs/topems-worktree-cache.log`）。边界：
+
+1. 只处理 `git worktree list` 中的非主仓路径，**主仓 `~/TOPEMS/target` 永不处理**；
+2. 只删 `target/`、`target-*/`、`node_modules/`，源码与 `.git` 不动；
+3. 有进程 cwd 在其中 → 跳过；
+4. 有未提交改动 → 跳过；
+5. **活跃判定看缓存自身**：缓存目录 7 天无写入才清（源码 mtime 会被 checkout 刷新，不可用）；
+6. 可用 >40G 时整体跳过，只在低水位动手。
+
+踩坑记录：首版用"源码 7 天内有 mtime"判定，结果每个 worktree 都因 `.lintstagedrc.json` 被 checkout 刷新而
+永远 KEEP——判定口径必须落在缓存本身。
