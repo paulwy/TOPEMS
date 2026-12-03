@@ -40,6 +40,7 @@ P99_RATIO_MAX = 1.5
 TPS_RATIO_MIN = 0.6
 THREADS = 20
 TXNS = 3000          # 每客户端事务数；20×3000 = 6 万样本，够算 p99 且几十秒内跑完
+WARMUP_TXNS = 500    # 预热丢弃样本：暖连接/计划/缓存，不计入 p99 与吞吐判据
 RETRY_ON_FAIL = True  # p99 抖动会让临界通过变失败，失败时加大样本复测一次再判
 
 
@@ -79,6 +80,10 @@ def measure(bench, txns: int, sleep_s: float = 0.0) -> dict:
         out = {}
         for name, sql in (('short', bench.SHORT_SQL), ('long', long_sql)):
             bench.psql(bench.RESET_SQL, check=True)
+            # 预热轮：跑一小段丢弃样本暖缓存/连接/计划，压低冷样本首轮偏差；
+            # 读数不计入判据，RESET 后再从同一基线正式压测。
+            bench.run_form(f'{name}_warm', sql, THREADS, 0, workdir, WARMUP_TXNS)
+            bench.psql(bench.RESET_SQL, check=True)
             out[name] = bench.run_form(name, sql, THREADS, 0, workdir, txns)
         return out
     finally:
@@ -92,12 +97,17 @@ def judge(res: dict) -> tuple[list[str], list[str]]:
 
     sp99, lp99 = s['latency_ms']['p99'], l['latency_ms']['p99']
     ratio = lp99 / sp99 if sp99 else float('inf')
-    notes.append(f'p99 {sp99} ms → {lp99} ms（{ratio:.2f}×，上限 {P99_RATIO_MAX}×）')
+    p99_margin = (P99_RATIO_MAX - ratio) / P99_RATIO_MAX if ratio != float('inf') else None
+    margin_txt = f'{p99_margin:+.0%}' if p99_margin is not None else '—'
+    notes.append(f'p99 {sp99} ms → {lp99} ms（{ratio:.2f}×，上限 {P99_RATIO_MAX}×，'
+                 f'距上限 {margin_txt}）')
     if ratio > P99_RATIO_MAX:
         fails.append(f'p99 劣化 {ratio:.2f}× 超过 {P99_RATIO_MAX}×')
 
     tpsr = l['tps'] / s['tps'] if s['tps'] else 0.0
-    notes.append(f'吞吐 {s["tps"]} → {l["tps"]} TPS（保留 {tpsr:.0%}，下限 {TPS_RATIO_MIN:.0%}）')
+    tps_margin = tpsr - TPS_RATIO_MIN
+    notes.append(f'吞吐 {s["tps"]} → {l["tps"]} TPS（保留 {tpsr:.0%}，下限 {TPS_RATIO_MIN:.0%}，'
+                 f'距下限 {tps_margin * 100:+.0f}pp）')
     if tpsr < TPS_RATIO_MIN:
         fails.append(f'吞吐只剩 {tpsr:.0%}，低于 {TPS_RATIO_MIN:.0%}')
 
@@ -174,13 +184,22 @@ def main() -> int:
 
     res = measure(bench, a.txns, a.probe_degrade)
     fails, notes = judge(res)
+    first = {'fails': list(fails), 'notes': list(notes)}
+    retried = False
 
     if fails and RETRY_ON_FAIL and not a.probe_degrade:
+        retried = True
         print('[Gate WMS-LOCK-BUDGET] 首轮未通过，加大样本复测一次（p99 抖动重跑是标准做法）')
         res = measure(bench, a.txns * 2)
         fails, notes = judge(res)
 
     tag = 'probe' if a.probe_degrade else 'gate'
+    # 首轮读数留痕：终态以复测为准（与既有 RETRY 口径一致），首轮一并打印供追溯。
+    if retried:
+        print('  [首轮] ' + ('；'.join(first['fails']) if first['fails'] else '通过'))
+        for n in first['notes']:
+            print(f'  - [首轮] {n}')
+        print('  [复测终态]')
     if a.verbose or fails:
         for n in notes:
             print(f'  - {n}')
