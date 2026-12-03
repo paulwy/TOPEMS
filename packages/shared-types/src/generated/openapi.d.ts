@@ -1,8 +1,8 @@
 /**
  * 此文件由 scripts/openapi/gen-types.mjs 自动生成，请勿手动编辑。
- * 生成时间: 2026-12-03T19:54:04.449Z
+ * 生成时间: 2026-12-03T20:39:44.645Z
  * 输入源: /Users/xingzhai/TOPEMS/docs/api/openapi.json
- * 路径数: 4248 | Schema 数: 961
+ * 路径数: 4249 | Schema 数: 961
  */
 
 /**
@@ -7201,6 +7201,27 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/doc/documents/{document_id}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 登记文档签出（持久登记表）。
+         * @description 与短时编辑锁 /lock 不同：签出落 core_doc_document_checkouts 持久表，留备注与归还留痕；同一文档同一时刻只允许一个有效签出。
+         */
+        post: operations["checkout_document"];
+        /** 释放（归还）文档签出。 */
+        delete: operations["release_checkout"];
         options?: never;
         head?: never;
         patch?: never;
@@ -96953,6 +96974,87 @@ export interface operations {
                 content?: never;
             };
             /** @description 对比失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    checkout_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 文档ID */
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": unknown;
+            };
+        };
+        responses: {
+            /** @description 签出成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 文档不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 文档已被他人签出 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 签出失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    release_checkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 文档ID */
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 释放成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 无有效签出 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 释放失败 */
             500: {
                 headers: {
                     [name: string]: unknown;

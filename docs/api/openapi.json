@@ -15772,6 +15772,94 @@
         ]
       }
     },
+    "/api/core/doc/documents/{document_id}/checkout": {
+      "post": {
+        "tags": [
+          "Doc"
+        ],
+        "summary": "登记文档签出（持久登记表）。",
+        "description": "与短时编辑锁 /lock 不同：签出落 core_doc_document_checkouts 持久表，留备注与归还留痕；同一文档同一时刻只允许一个有效签出。",
+        "operationId": "checkout_document",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "description": "文档ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "签出成功"
+          },
+          "404": {
+            "description": "文档不存在"
+          },
+          "409": {
+            "description": "文档已被他人签出"
+          },
+          "500": {
+            "description": "签出失败"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "unified-core:doc:write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Doc"
+        ],
+        "summary": "释放（归还）文档签出。",
+        "operationId": "release_checkout",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "description": "文档ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "释放成功"
+          },
+          "404": {
+            "description": "无有效签出"
+          },
+          "500": {
+            "description": "释放失败"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "unified-core:doc:write"
+            ]
+          }
+        ]
+      }
+    },
     "/api/core/doc/documents/{document_id}/lock": {
       "get": {
         "tags": [
