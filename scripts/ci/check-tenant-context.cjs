@@ -118,6 +118,19 @@ function scanFile(rel) {
     return null;
   }
   const lines = text.split('\n');
+  // 文件内置了会 set_config('app.tenant_id') 的事务 helper 时，`begin(&state.pool, &scope)`
+  // 这类调用已经把租户写进事务级 GUC，属已作用域化，不计 R2（2026-12-03）。
+  const hasScopedTxHelper = /set_config\(\s*'app\.tenant_id'/.test(text);
+  const isScopedTxCall = (idx) => {
+    if (!hasScopedTxHelper) return false;
+    const snippet = lines.slice(Math.max(0, idx - 4), Math.min(lines.length, idx + 5)).join('\n');
+    return /\bbegin\s*\(/.test(snippet) && /&\s*scope\b/.test(snippet);
+  };
+  // 权限校验只读系统权限表（不进业务租户数据），传池属预期用法，不计 R2。
+  const isPermissionCheckPool = (idx) => {
+    const snippet = lines.slice(Math.max(0, idx - 6), Math.min(lines.length, idx + 7)).join('\n');
+    return /check_module_permission\s*::|check_permission\s*::/.test(snippet);
+  };
   const isEventHandler = /^svc\/[^/]+\/src\/.*\/?event_handlers\//.test(rel);
   const isModule = /^svc\/[^/]+\/src\/modules\//.test(rel);
   const r1 = [];
@@ -135,7 +148,7 @@ function scanFile(rel) {
       const key = `${rel}:${i + 1}`;
       if (SCOPED_CONSTRUCTION_WHITELIST.includes(key) && isScopedConstruction(lines, i)) {
         scopedHits.push(key);
-      } else {
+      } else if (!isScopedTxCall(i) && !isPermissionCheckPool(i)) {
         r2.push({ line: i + 1, text: raw.trim() });
       }
     }
