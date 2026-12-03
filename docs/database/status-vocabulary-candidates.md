@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-02T14:34:49.500Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-03T17:40:29.510Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,7 +8,7 @@
 
 ## 汇总
 
-- 前端：41 个域、496 个不同值
+- 前端：41 个域、498 个不同值
 - 后端：28 个服务、675 个不同值
 - 代码用到但库内无任何约束覆盖的值：557 个（前端+后端合计）
 
@@ -28,7 +28,7 @@
 | doc | 3 | 14 | 3（该 schema 无任何 status 约束） |
 | ehs | 19 | 31 | 4 |
 | erp | 29 | 64 | 11 |
-| finance | 18 | 40 | 7 |
+| finance | 20 | 43 | 7 |
 | gis | 1 | 8 | 0 |
 | hrm | 17 | 45 | 4 |
 | iam | 1 | 2 | 0 |
@@ -110,7 +110,7 @@ success(10)、draft(8)、active(5)、approved(4)、pending(3)、in_stock(3)、**
 
 ### finance
 
-active(8)、posted(4)、completed(3)、approved(3)、draft(2)、pending(2)、**disabled**(2)、**all**(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、closed(1)、open(1)、closing(1)、**partial_received**(1)
+active(8)、posted(4)、completed(3)、pending(3)、approved(3)、draft(2)、**disabled**(2)、**all**(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、closed(1)、open(1)、closing(1)、confirmed(1)、paid(1)、**partial_received**(1)
 
 ### gis
 
@@ -236,7 +236,7 @@ pending(9)、completed(7)、confirmed(5)、received(5)、shipped(4)、cancelled(
 | crm | 29 | 109 | 4 |
 | ehs | 33 | 82 | 4 |
 | erp | 62 | 239 | 26 |
-| finance | 47 | 237 | 4 |
+| finance | 47 | 230 | 4 |
 | gis | 7 | 17 | 5 |
 | hrm | 30 | 130 | 5 |
 | integration | 12 | 76 | 2 |
@@ -251,7 +251,7 @@ pending(9)、completed(7)、confirmed(5)、received(5)、shipped(4)、cancelled(
 | portal | 20 | 46 | 19 |
 | qms | 21 | 79 | 3 |
 | rd | 26 | 90 | 19 |
-| scm | 40 | 395 | 10 |
+| scm | 40 | 402 | 10 |
 | server | 3 | 3 | 3（该 schema 无任何 status 约束） |
 | srm | 21 | 91 | 4 |
 | ticket | 6 | 17 | 0 |
@@ -287,7 +287,7 @@ active(49)、pending(26)、draft(13)、approved(11)、inactive(8)、confirmed(7)
 
 ### finance
 
-draft(22)、approved(22)、**unpaid**(22)、pending(21)、active(15)、rejected(10)、completed(9)、cancelled(9)、submitted(8)、matched(8)、diff(8)、posted(7)、**x**(6)、open(5)、inactive(5)、confirmed(4)、written_off(4)、unmatched(4)、resolved(3)、archived(3)、locked(3)、linked(3)、closed(3)、**sent**(2)、**success**(2)、processing(2)、acknowledged(2)、paid(2)、disputed(2)、issued(2)、verified(2)、recognized(2)、failed(1)、frozen(1)、exhausted(1)、reimbursed(1)、suppressed(1)、running(1)、suspended(1)、error(1)、in_progress(1)、overdue(1)、manual(1)、accepted(1)、calculated(1)、rolled_back(1)、closing(1)
+draft(22)、approved(22)、pending(21)、active(15)、**unpaid**(14)、rejected(10)、completed(9)、cancelled(9)、submitted(8)、matched(8)、diff(8)、posted(7)、**x**(6)、open(5)、inactive(5)、confirmed(4)、written_off(4)、unmatched(4)、resolved(3)、archived(3)、paid(3)、locked(3)、linked(3)、closed(3)、**sent**(2)、**success**(2)、processing(2)、acknowledged(2)、disputed(2)、issued(2)、verified(2)、recognized(2)、failed(1)、frozen(1)、exhausted(1)、reimbursed(1)、suppressed(1)、running(1)、suspended(1)、error(1)、in_progress(1)、overdue(1)、manual(1)、accepted(1)、calculated(1)、rolled_back(1)、closing(1)
 
 ### gis
 
@@ -347,7 +347,7 @@ completed(17)、in_progress(16)、pending(9)、rejected(4)、open(4)、resolved(
 
 ### scm
 
-pending(77)、approved(35)、draft(35)、active(35)、completed(22)、**open**(17)、**frozen**(16)、rejected(15)、failed(15)、**received**(13)、submitted(12)、arrived(12)、done(12)、inactive(10)、cancelled(9)、confirmed(8)、passed(6)、closed(5)、released(4)、declined(3)、waived(3)、converted(3)、**shortlisted**(3)、**receiving**(2)、**shipped**(2)、quoted(2)、invited(2)、success(2)、in_progress(2)、**resolved**(2)、expired(2)、deleted(1)、calculated(1)、reviewing(1)、signed(1)、terminated(1)、**renewed**(1)、running(1)、**healthy**(1)、**degraded**(1)
+pending(78)、approved(37)、draft(37)、active(35)、completed(22)、**open**(17)、**frozen**(16)、rejected(15)、failed(15)、**received**(13)、submitted(12)、arrived(12)、done(12)、cancelled(11)、inactive(10)、confirmed(8)、passed(6)、closed(5)、released(4)、declined(3)、waived(3)、converted(3)、**shortlisted**(3)、**receiving**(2)、**shipped**(2)、quoted(2)、invited(2)、success(2)、in_progress(2)、**resolved**(2)、expired(2)、deleted(1)、calculated(1)、reviewing(1)、signed(1)、terminated(1)、**renewed**(1)、running(1)、**healthy**(1)、**degraded**(1)
 
 ### server
 
