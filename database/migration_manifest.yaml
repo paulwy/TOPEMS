@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 1013
+    ledger_rows: 1016
     ledger_rows_14digit: 999
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261202130000"
+    anchor: "20261203132000"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -1251,20 +1251,20 @@ pending_forward_patches:
     effect: "供应商分类归一：master_data.mdm_suppliers 中 category='direct_material' 归并为 'raw_material'（生产核实命中 0 行），消除列表/检索漏出未翻译原始码"
     destructive_scan: "1 条 UPDATE（WHERE category='direct_material' AND deleted_at IS NULL，固定行条件）；已加 destructive-gate 标记块，ticket=CHG-2026-1203-SUPPLIER-NORMALIZE，max-rows=0，backup=/tmp/suppliers_6rows_20261203.dump"
     note: "2026-12-03：生产发布被该 pending 阻断（build-prod-mac.sh 校验账本 max=01100 与磁盘差集）。核实生产 mdm_suppliers 共 6 行、无 direct_material 数据后，补闸门标记并登记豁免 B20261203-120000-destructive-marker（仅加注释，SQL 语义不变）。"
-  - version: "20261202001300"
-    file: "database/migrations/20261202001300_monitor_thresholds_menu.sql"
-    status: to_apply
-    ledger_evidence: "待应用（2026-12-03 新增，生产窗口经 apply-forward 落地后回填：应用条数、账本行数/max/failed、菜单复核结论）"
+  - version: "20261203132000"
+    file: "database/migrations/20261203132000_monitor_thresholds_menu.sql"
+    status: applied
+    ledger_evidence: "2026-12-03 14:18:42 生产 topems_prod 经 apply-forward（--prod --anchor 20261203130000 --only 20261203131000,20261203132000）应用成功（1 条、无失败）；复核 core_menus 存在 code=monitor-thresholds、path=/monitor/thresholds、sort_order=2、status=active、permissions={"permission":"monitor:threshold:read"}；账本 max 前移至 20261203132000（1016 行、failed 0）"
     effect: "补登 monitor-thresholds 菜单 global 行：挂 monitor_setting 组，path /monitor/thresholds，权限 monitor:threshold:read，icon SlidersHorizontal，sort_order 2，NOT EXISTS 幂等"
     destructive_scan: "仅 INSERT core_menus（WHERE NOT EXISTS 幂等）；无 UPDATE/DELETE/TRUNCATE/DROP TABLE"
-    note: "2026-12-03：0700 只补权限码与角色授权、漏种菜单入口，menu-db-verify 报 runtime:missing=1。模块门仍在 svc/server（require_module_access(\"monitor\")），菜单行只控入口可见性；showInSidebar=false 为前端展示态不落库。组内现有 rules=4/settings=7，order 2 无冲突"
-  - version: "20261202001200"
-    file: "database/migrations/20261202001200_bi_reports_status_tighten.sql"
-    status: to_apply
-    ledger_evidence: "待应用（生产窗口经 apply-forward 落地后回填：应用条数、账本行数/max/failed、约束复核结论）"
+    note: "2026-12-03 插队改号：原号 20261202001300 低于账本 max 20261203130000，apply-forward 正常模式永不扫描（MIG-ORDER R2），改号 20261203132000，文件内容未改。2026-12-03：0700 只补权限码与角色授权、漏种菜单入口，menu-db-verify 报 runtime:missing=1。模块门仍在 svc/server（require_module_access(\"monitor\")），菜单行只控入口可见性；showInSidebar=false 为前端展示态不落库。组内现有 rules=4/settings=7，order 2 无冲突"
+  - version: "20261203131000"
+    file: "database/migrations/20261203131000_bi_reports_status_tighten.sql"
+    status: applied
+    ledger_evidence: "2026-12-03 14:18:42 生产 topems_prod 经 apply-forward 应用成功；复核 pg_get_constraintdef(ck_reports_status_sc)=CHECK (status IS NULL OR status = ANY (ARRAY['draft','published','archived']))，VALIDATE 通过；账本 max 20261203132000"
     effect: "收紧 bi.reports.status 约束 ck_reports_status_sc 到前端/代码权威 3 值 draft/published/archived，对齐 20261202000020 磁盘终态"
     destructive_scan: "含 DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT / VALIDATE；无 DELETE/TRUNCATE/DROP TABLE；收窄前断言无 3 值外存量行"
-    note: "2026-12-03 落地迁移文件：修 020 被 72bd6759e 回改造成的结构 + checksum 漂移。落地后另跑 rebaseline-ledger.sh 重锚 020 账本摘要（B 步，同窗口）。PG 枚举 bi.report_status 残留 6 标签另议，不在本条范围"
+    note: "2026-12-03 插队改号：原号 20261202001200 低于账本 max 20261203130000（MIG-ORDER R2），改号 20261203131000，文件内容未改。2026-12-03 落地迁移文件：修 020 被 72bd6759e 回改造成的结构 + checksum 漂移。落地后另跑 rebaseline-ledger.sh 重锚 020 账本摘要（B 步，同窗口）。PG 枚举 bi.report_status 残留 6 标签另议，不在本条范围"
   - version: "20261202001100"
     file: "database/migrations/20261202001100_qms_defect_read_code.sql"
     status: to_apply

@@ -451,7 +451,7 @@ fi
 
 if $CHECKSUM_OK; then
   if (( CHECK_ONLY == 1 )); then
-    log_ok "Checksums verified（只读模式，未改写 $CHECKSUM_FILE）"
+    log_ok "Checksums verified（只读模式，未改写 ${CHECKSUM_FILE}）"
   else
     log_ok "Checksums verified / updated at $CHECKSUM_FILE"
   fi
