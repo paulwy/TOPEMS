@@ -1229,6 +1229,20 @@ entries:
 # RENAME，需单独窗口与豁免票据执行。
 
 pending_forward_patches:
+  - version: "20261203140000"
+    file: "database/migrations/20261203140000_naive_timestamp_to_timestamptz.sql"
+    status: to_apply
+    ledger_evidence: "2026-12-03 dev 库 topems 经 rebuild-from-baseline + apply-forward 应用成功（账本 max 20261203160000 / failed 0）；生产未应用（生产锚点 20261203132000）"
+    effect: "date-type 巡检收口：把 15 列历史 naive timestamp（timestamp without time zone）就地改为 timestamptz，历史值按 UTC 解释，与后端 DateTime<Utc> 序列化口径一致；每个分支先判表存在且列仍为 naive，缺表的库上是纯 no-op；不新建/删除表"
+    destructive_scan: "仅 ALTER TABLE ... ALTER COLUMN TYPE ... USING；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "2026-12-03：scripts/date-type-audit.py B4 静态巡检报基线外 15 列。分两类：3 列（pdm_change_notices.approved_at/effective_date、qa_qms_sync_records.created_at）现网已是 timestamptz 仅建表语句残留 naive；其余 12 列（conversion_executions/conversion_rules/rs.equipment*）所在表现网不存在。回滚见 database/rollback/20261203120000_naive_timestamp_to_timestamptz.rollback.sql"
+  - version: "20261203160000"
+    file: "database/migrations/20261203160000_wms_inbound_orders_order_date_not_null.sql"
+    status: to_apply
+    ledger_evidence: "2026-12-03 dev 库 topems 经 rebuild-from-baseline + apply-forward 应用成功，即 dev 账本 max（failed 0）；生产未应用（生产锚点 20261203132000）"
+    effect: "wms.inbound_orders.order_date 由可空收成 NOT NULL + DEFAULT now()：先把 NULL 回填为 COALESCE(created_at, now())，再加约束。修复 Rust 实体非 Option 解码在坏行上直接 500（query_as 报 unexpected null），覆盖 SCM 事件建单/同步建单两条不写该列的路径"
+    destructive_scan: "含 1 条 UPDATE（wms.inbound_orders WHERE order_date IS NULL，回填 created_at）+ ALTER COLUMN SET DEFAULT/SET NOT NULL；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "2026-12-03：读路径另在 svc/wms/src/modules/inbound_order.rs 加 COALESCE(order_date, created_at) 双保险，迁移未跑的库不再 500。回滚见 database/rollback/20261203160000_wms_inbound_orders_order_date_not_null.rollback.sql"
   - version: "20261203130000"
     file: "database/migrations/20261203130000_iam_users_read_dead_code_cleanup.sql"
     status: to_apply
