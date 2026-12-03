@@ -1943,5 +1943,14 @@
   "finance.receipt.k49": "核销",
   "finance.receipt.k50": "确认核销",
   "finance.receipt.k51": "收款单 {{v1}}（{{v2}}）将核销并回写挂接的应收台账。",
-  "finance.receipt.k52": "收款已核销并回写应收"
+  "finance.receipt.k52": "收款已核销并回写应收",
+  "finance.receipt.k53": "认领核销",
+  "finance.receipt.k54": "选择应收台账",
+  "finance.receipt.k55": "核销金额",
+  "finance.receipt.k56": "应收余额",
+  "finance.receipt.k57": "请先选择要挂接的应收台账",
+  "finance.receipt.k58": "核销金额不能超过收款金额",
+  "finance.receipt.k59": "核销金额不能超过应收余额",
+  "finance.receipt.k60": "收款与应收币种不一致，请换汇或另立台账后再核销",
+  "finance.receipt.k61": "核销金额必须大于 0"
 }

@@ -2035,5 +2035,14 @@
   "finance.receipt.k49": "Write off",
   "finance.receipt.k50": "Confirm write-off",
   "finance.receipt.k51": "Collection {{v1}} ({{v2}}) will be written off and posted back to the linked receivable.",
-  "finance.receipt.k52": "Collection written off and posted back"
+  "finance.receipt.k52": "Collection written off and posted back",
+  "finance.receipt.k53": "Claim & Write off",
+  "finance.receipt.k54": "Select AR Ledger",
+  "finance.receipt.k55": "Write-off Amount",
+  "finance.receipt.k56": "AR Balance",
+  "finance.receipt.k57": "Please select the AR ledger to link",
+  "finance.receipt.k58": "Write-off amount exceeds the collection amount",
+  "finance.receipt.k59": "Write-off amount exceeds the AR balance",
+  "finance.receipt.k60": "Currency mismatch between collection and AR ledger",
+  "finance.receipt.k61": "Write-off amount must be greater than 0"
 }
