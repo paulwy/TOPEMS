@@ -19,7 +19,23 @@ BEGIN
 END $role$;
 
 -- 1) 清理 200 早期残留（doc schema 两张残缺表，实测 0 行）。
+-- destructive-gate: allow
+-- destructive-kind: DROP TABLE
+-- destructive-reason: doc.document_shares 为 20261202000200 早期残缺表，prod/dev 0 行，权威主表已归位 public.core_doc_documents
+-- destructive-owner: B2-2 文档协作线
+-- destructive-ticket: TOPEMS-DOC-B2-2-20261203
+-- destructive-expires: 2027-01-15
+-- destructive-rows-at-review: 0
+-- destructive-backup: /Users/xingzhai/topems-backups/topems_prod-20261203-204014-pre-20261203170000.dump
 DROP TABLE IF EXISTS doc.document_shares;
+-- destructive-gate: allow
+-- destructive-kind: DROP TABLE
+-- destructive-reason: doc.document_checkouts 为 20261202000200 早期残缺表，prod/dev 0 行，签出登记已改为 public.core_doc_document_checkouts
+-- destructive-owner: B2-2 文档协作线
+-- destructive-ticket: TOPEMS-DOC-B2-2-20261203
+-- destructive-expires: 2027-01-15
+-- destructive-rows-at-review: 0
+-- destructive-backup: /Users/xingzhai/topems-backups/topems_prod-20261203-204014-pre-20261203170000.dump
 DROP TABLE IF EXISTS doc.document_checkouts;
 
 -- 2) collaborators 补授权人列（可空；老行为 NULL；upsert 冲突时不覆盖首次授权人）。
