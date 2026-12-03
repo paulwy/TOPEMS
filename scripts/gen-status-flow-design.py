@@ -41,6 +41,14 @@ OUT_JSON = ROOT / 'docs/database/status-flow-design-2026-11-30.json'
 SCAN_ROOTS = ['svc', 'lib']
 WINDOW = 1600
 
+# 历史残留 `plugin_*` schema → 真身服务 schema 的显式白名单归一（与 evidence/dead-column 同口径）。
+SCHEMA_ALIAS = {'plugin_finance': 'finance', 'plugin_wms': 'wms', 'plugin_mes': 'mes'}
+
+
+def resolve_schema(schema: str) -> str:
+    """归一到真身服务 schema；未登记的旧 schema 原样返回。"""
+    return SCHEMA_ALIAS.get(schema, schema)
+
 
 def load_targets() -> list[dict]:
     live = json.loads(LIVENESS.read_text(encoding='utf-8'))
@@ -148,33 +156,38 @@ def set_clause_assignments(body: str) -> list[tuple[str, str]]:
     return out
 
 
-def scan_column(full: str, col: str, src: dict[str, str]) -> dict:
+def scan_column(full: str, col: str, src: dict[str, str], real: str | None = None) -> dict:
     """在「包含该表的 SQL 字面量」内部取证据。
 
     两条铁律：
     - 只在 SQL 字面量内匹配，不能用文件级窗口 —— 相邻两条 SQL 会互相污染，
       `update_document()` 里的 UPDATE 会把别的表的状态算到这一列头上；
     - SET / WHERE 必须落在同一段 SQL 里，跨语句拼出来的边是假的。
+
+    `real` 为真身 schema 全名（旧名归一后）；文件 / SQL 体匹配旧名或真身名任一即认。
     """
+    names = [full] + ([real] if real and real != full else [])
     ins: list[tuple[str, int, str, str]] = []
     edges: list[tuple[str, int, str, str, str]] = []
     checks: list[tuple[str, int, str, str]] = []
 
     for path, text in src.items():
-        if full not in text.lower():
+        low = text.lower()
+        if not any(n in low for n in names):
             continue
         # 该文件的比较点（Rust 侧的 == / != 判断），用于确认值「有分支语义」
         for m in sql_free_cmp(text, col):
             checks.append((path, line_of(text, m[0]), enclosing_fn(text, m[0]), m[1]))
         for sm in SQL_LIT.finditer(text):
             body = sm.group(2) if sm.group(2) is not None else sm.group(0)
-            if not body or full not in body.lower():
+            if not body or not any(n in body.lower() for n in names):
                 continue
             offset = sm.start() + (sm.group(0).find(body) if sm.group(2) is not None else 0)
             fn = enclosing_fn(text, sm.start())
             ln = line_of(text, sm.start())
 
-            m = re.search(rf'(?is)INSERT\s+INTO\s+{re.escape(full)}\s*\(([^)]*)\)\s*VALUES\s*\((.*?)\)', body)
+            full_pat = '|'.join(re.escape(n) for n in names)
+            m = re.search(rf'(?is)INSERT\s+INTO\s+(?:{full_pat})\s*\(([^)]*)\)\s*VALUES\s*\((.*?)\)', body)
             if m:
                 cols = [c.strip().strip('"').lower() for c in split_top(m.group(1))]
                 vals = split_top(m.group(2))
@@ -237,7 +250,9 @@ def build() -> tuple[str, dict]:
     rows = []
     for it in items:
         full = f"{it['schema']}.{it['table']}"
-        scan = scan_column(full, it['column'], src)
+        real_schema = resolve_schema(it['schema'])
+        real = f"{real_schema}.{it['table']}" if real_schema != it['schema'] else None
+        scan = scan_column(full, it['column'], src, real)
         vals = declared_values(it, scan)
         written = {v for _, _, _, v in scan['insert']}
         written |= {b for _, _, _, _, b in scan['edges']}

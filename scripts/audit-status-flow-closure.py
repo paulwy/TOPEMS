@@ -34,6 +34,15 @@ EVIDENCE = ROOT / 'docs/database/status-evidence-2026-11-30.json'
 OUT_JSON = ROOT / 'docs/database/status-flow-closure-2026-11-30.json'
 OUT_MD = ROOT / 'docs/database/status-flow-closure-2026-11-30.md'
 
+# 历史残留 `plugin_*` schema → 真身服务 schema 的显式白名单归一（与 evidence/dead-column 同口径）。
+# 只列已核实真身的映射；规则推导可能误伤 plugin_code / plugin_crm 等其他 plugin_ 前缀。
+SCHEMA_ALIAS = {'plugin_finance': 'finance', 'plugin_wms': 'wms', 'plugin_mes': 'mes'}
+
+
+def resolve_schema(schema: str) -> str:
+    """归一到真身服务 schema；未登记的旧 schema 原样返回。"""
+    return SCHEMA_ALIAS.get(schema, schema)
+
 LIT = re.compile(r"\b([a-z_]+)\s*=\s*'([a-z][a-z0-9_]*)'")
 
 STMT_START = re.compile(r"\b(SELECT|UPDATE|INSERT\s+INTO|DELETE\s+FROM)\b", re.I)
@@ -150,15 +159,24 @@ def owners(pairs: set[tuple[str, str]]) -> dict[str, str]:
     """
     if not pairs:
         return {}
-    full = re.compile(r'\b(' + '|'.join(sorted(re.escape(f'{s}.{t}') for s, t in pairs)) + r')\b')
+    # 全名线索同时登记旧 schema 名与真身名，命中真身名归回旧 key（生成物 key 保留旧名）。
+    full_names: dict[str, str] = {}
+    for s, t in pairs:
+        old = f'{s}.{t}'
+        full_names[old] = old
+        real = resolve_schema(s)
+        if real != s:
+            full_names[f'{real}.{t}'] = old
+    full = re.compile(r'\b(' + '|'.join(sorted(re.escape(k) for k in full_names)) + r')\b')
     bare = re.compile(r'\b(' + '|'.join(sorted({re.escape(t) for _, t in pairs})) + r')\b')
     score: dict[str, dict[str, int]] = {}
     for p in walk_rs(ROOT / 'svc'):
         svc = p.relative_to(ROOT / 'svc').parts[0]
         src = read(p)
         for m in full.finditer(src):
-            score.setdefault(m.group(1), {}).setdefault(svc, 0)
-            score[m.group(1)][svc] += 10
+            old = full_names[m.group(1)]
+            score.setdefault(old, {}).setdefault(svc, 0)
+            score[old][svc] += 10
         for m in bare.finditer(src):
             score.setdefault(m.group(1), {}).setdefault(svc, 0)
             score[m.group(1)][svc] += 1
