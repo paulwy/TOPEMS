@@ -10,6 +10,7 @@ import { designTokens } from '@/theme/tokens';
 import type { Account } from '@/types/finance';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { normalizeListResponse } from '@/schema-dsl';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
 
@@ -33,8 +34,8 @@ const ledgerApiAdapter: CrudApiAdapter = {
       return { data: [], total: 0 };
     }
 
-    const items = response.data.items || [];
-    const total = response.data.total || items.length;
+    // 后端 list_accounts 返回裸 Vec<Account>（data 为数组），与 {items} 信封兼容归一化，避免数组误读 .items 恒空
+    const { items, total } = normalizeListResponse<Account>(response);
     return { data: items as unknown as Record<string, unknown>[], total };
   },
   create: async (data) => {
@@ -63,7 +64,7 @@ const LedgerStats: React.FC = () => {
     queryFn: async () => {
       const response = await accountApi.list({ page_size: 200 });
       if (response.success && response.data) {
-        return response.data.items || [];
+        return normalizeListResponse<Account>(response).items;
       }
       return [];
     },

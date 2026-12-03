@@ -21,6 +21,7 @@ import CrudPage, { type CrudApiAdapter } from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { costSchema } from '@/schemas/finance/cost';
 import { accountApi } from '@/api/finance/account';
+import { normalizeListResponse } from '@/schema-dsl';
 import type { Account, AccountBalance } from '@/types/finance';
 import { BackButton, PageContainer } from '@/components/common';
 import { StatCardGroup } from '@/components';
@@ -55,7 +56,7 @@ const FinanceCostPage: React.FC = () => {
           return { data: [], total: 0 };
         }
 
-        const accounts = response.data.items || [];
+        const { items: accounts, total } = normalizeListResponse<Account>(response);
 
         // 获取余额数据并合并
         let balances: AccountBalance[] = [];
@@ -81,7 +82,7 @@ const FinanceCostPage: React.FC = () => {
 
         return {
           data: merged as unknown as Record<string, unknown>[],
-          total: response.data.total || accounts.length,
+          total: total || accounts.length,
         };
       },
       create: async (data) => {
