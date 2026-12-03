@@ -1132,6 +1132,15 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-prefix: "route-graph-ast-2026-12"
+
+      - name: Build AST route extractor (avoid regex-fallback false positives)
+        # 正则抽取器假阳性 ~3.4%，会把 /api/communication/* 等正确路径判成 missing，
+        # 导致门禁常红；AST 版本（tools/route-graph）假阳性 ~0.3%，这里预构建。
+        run: cargo build --release --manifest-path tools/route-graph/Cargo.toml
+
       - name: Run OpenAPI coverage gate (authoritative openapi.json)
         run: node scripts/ci/check-openapi-coverage.cjs
 
