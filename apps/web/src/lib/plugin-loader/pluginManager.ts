@@ -289,14 +289,31 @@ export class PluginManager {
         this.emitter.emit('pluginsUpdated', updatedPlugins);
 
         this.detectChanges(previousPlugins);
-        // F-32：插件集变化后服务端导航配置可能同时变化，先失效缓存再重建导航
-        this.invalidateNavigationConfig('plugins-refreshed');
-        await this.fetchNavigationConfig(true);
+        // B-5：轮询（默认 30s）刷新插件清单时，仅在插件集增删/启停确实变化后才
+        // 失效并强拉导航配置；清单未变则复用 5 分钟 TTL 缓存与 inflight 去重，
+        // 避免每轮轮询都 force 绕过缓存重复 GET /navigation-config。
+        const navChanged = this.pluginSetChanged(previousPlugins);
+        if (navChanged) {
+          this.invalidateNavigationConfig('plugins-refreshed');
+          await this.fetchNavigationConfig(true);
+        } else {
+          await this.fetchNavigationConfig();
+        }
         await this.syncNavigationRegistry();
       }
     } catch (error) {
       apiLogger.error('[PluginManager] Failed to refresh plugins:', error);
     }
+  }
+
+  /** 比较刷新前后插件集是否存在增删或启停状态变化。 */
+  private pluginSetChanged(previous: Map<string, PluginState>): boolean {
+    if (previous.size !== this.plugins.size) return true;
+    for (const [code, prev] of previous) {
+      const cur = this.plugins.get(code);
+      if (!cur || cur.status !== prev.status) return true;
+    }
+    return false;
   }
 
   private detectChanges(previousPlugins: Map<string, PluginState>): void {
@@ -496,7 +513,9 @@ export class PluginManager {
   }
 
   private async syncNavigationRegistry(): Promise<void> {
-    await this.fetchNavigationConfig(true);
+    // B-5：注册表同步不强制绕过导航缓存；首次缓存为空时会自然拉取，
+    // 后续走 TTL/inflight 复用。插件集真正变化时由 refreshPlugins 先 invalidate + force。
+    await this.fetchNavigationConfig();
 
     // MONO 内建模式：全部内建模块（含 source='plugin' 的专业模块，如 bi/crm/finance）
     // 已由 lib/navigation/index.ts 统一注册进 navigationRegistryV2。插件市场模式下
@@ -672,7 +691,9 @@ export class PluginManager {
             '[PluginManager] Navigation config fetched from server:',
             this.navigationConfigCache.size,
             'modules',
-            configChanged ? `(signature changed -> ${nextSignature})` : `(signature ${nextSignature})`
+            configChanged
+              ? `(signature changed -> ${nextSignature})`
+              : `(signature ${nextSignature})`
           );
         }
       } catch (error) {
