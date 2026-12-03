@@ -4719,28 +4719,6 @@ crm|tags|deleted_at|timestamp with time zone|f|r
 crm|tags|is_system|boolean|f|r
 crm|tags|updated_by|uuid|f|r
 crm|tags|usage_count|integer|f|r
-doc|document_checkouts|id|uuid|t|r
-doc|document_checkouts|tenant_id|uuid|t|r
-doc|document_checkouts|document_id|uuid|t|r
-doc|document_checkouts|checked_out_by|uuid|t|r
-doc|document_checkouts|checked_out_at|timestamp with time zone|t|r
-doc|document_checkouts|expires_at|timestamp with time zone|f|r
-doc|document_checkouts|released_at|timestamp with time zone|f|r
-doc|document_checkouts|note|text|f|r
-doc|document_checkouts|created_at|timestamp with time zone|t|r
-doc|document_checkouts|updated_at|timestamp with time zone|t|r
-doc|document_checkouts|deleted_at|timestamp with time zone|f|r
-doc|document_shares|id|uuid|t|r
-doc|document_shares|tenant_id|uuid|t|r
-doc|document_shares|document_id|uuid|t|r
-doc|document_shares|shared_with_user_id|uuid|t|r
-doc|document_shares|permission|character varying(16)|t|r
-doc|document_shares|shared_by|uuid|f|r
-doc|document_shares|shared_at|timestamp with time zone|t|r
-doc|document_shares|expires_at|timestamp with time zone|f|r
-doc|document_shares|created_at|timestamp with time zone|t|r
-doc|document_shares|updated_at|timestamp with time zone|t|r
-doc|document_shares|deleted_at|timestamp with time zone|f|r
 ehs|hazard_control_measures|id|uuid|t|r
 ehs|hazard_control_measures|hazard_id|uuid|t|r
 ehs|hazard_control_measures|measure_type|character varying(32)|t|r
@@ -6901,6 +6879,7 @@ finance|erp_collection_records|fiscal_year|integer|f|r
 finance|erp_collection_records|collected_amount|numeric|f|r
 finance|erp_collection_records|reference_no|text|f|r
 finance|erp_collection_records|updated_at|timestamp with time zone|t|r
+finance|erp_collection_records|receivable_id|uuid|f|r
 finance|erp_payables|id|uuid|t|r
 finance|erp_payables|deleted_at|timestamp with time zone|f|r
 finance|erp_payables|payable_no|text|f|r
@@ -6956,6 +6935,7 @@ finance|erp_receivables|description|text|f|r
 finance|erp_receivables|created_by|uuid|f|r
 finance|erp_receivables|created_at|timestamp with time zone|t|r
 finance|erp_receivables|updated_at|timestamp with time zone|t|r
+finance|erp_receivables|settlement_status|text|t|r
 finance|expense_approvals|id|uuid|t|r
 finance|expense_approvals|expense_no|character varying(64)|t|r
 finance|expense_approvals|employee_id|uuid|f|r
@@ -10575,6 +10555,10 @@ master_data|mdm_supplier_categories|tenant_id|uuid|t|r
 master_data|mdm_supplier_categories|created_at|timestamp with time zone|t|r
 master_data|mdm_supplier_categories|updated_at|timestamp with time zone|t|r
 master_data|mdm_supplier_categories|deleted_at|timestamp with time zone|f|r
+master_data|mdm_supplier_credit_rating_bak_20261127|supplier_id|uuid|t|r
+master_data|mdm_supplier_credit_rating_bak_20261127|old_credit_rating|character varying(16)|f|r
+master_data|mdm_supplier_credit_rating_bak_20261127|new_credit_rating|character varying(16)|t|r
+master_data|mdm_supplier_credit_rating_bak_20261127|backed_up_at|timestamp with time zone|t|r
 master_data|mdm_suppliers|id|uuid|t|r
 master_data|mdm_suppliers|supplier_no|character varying|t|r
 master_data|mdm_suppliers|name|character varying|t|r
@@ -14410,6 +14394,17 @@ public|core_dict_types|name|character varying(200)|t|r
 public|core_dict_types|status|character varying(20)|t|r
 public|core_dict_types|updated_at|timestamp with time zone|t|r
 public|core_dict_types|tenant_id|uuid|f|r
+public|core_doc_document_checkouts|id|uuid|t|r
+public|core_doc_document_checkouts|tenant_id|uuid|t|r
+public|core_doc_document_checkouts|document_id|uuid|t|r
+public|core_doc_document_checkouts|checked_out_by|uuid|t|r
+public|core_doc_document_checkouts|checked_out_at|timestamp with time zone|t|r
+public|core_doc_document_checkouts|expires_at|timestamp with time zone|f|r
+public|core_doc_document_checkouts|released_at|timestamp with time zone|f|r
+public|core_doc_document_checkouts|note|text|f|r
+public|core_doc_document_checkouts|created_at|timestamp with time zone|t|r
+public|core_doc_document_checkouts|updated_at|timestamp with time zone|t|r
+public|core_doc_document_checkouts|deleted_at|timestamp with time zone|f|r
 public|core_doc_document_collaborators|id|uuid|t|r
 public|core_doc_document_collaborators|tenant_id|uuid|t|r
 public|core_doc_document_collaborators|document_id|uuid|t|r
@@ -14419,6 +14414,7 @@ public|core_doc_document_collaborators|role|character varying(32)|t|r
 public|core_doc_document_collaborators|created_at|timestamp with time zone|t|r
 public|core_doc_document_collaborators|updated_at|timestamp with time zone|t|r
 public|core_doc_document_collaborators|deleted_at|timestamp with time zone|f|r
+public|core_doc_document_collaborators|created_by|character varying(128)|f|r
 public|core_doc_document_comments|id|uuid|t|r
 public|core_doc_document_comments|tenant_id|uuid|t|r
 public|core_doc_document_comments|document_id|uuid|t|r
@@ -15084,7 +15080,7 @@ public|monitor_settings|updated_at|timestamp with time zone|t|r
 public|monitor_settings|company_id|uuid|f|r
 public|monitor_settings|override_policy|character varying(32)|t|r
 public|monitor_thresholds|id|uuid|t|r
-public|monitor_thresholds|tenant_id|uuid|f|r
+public|monitor_thresholds|tenant_id|uuid|t|r
 public|monitor_thresholds|name|character varying(200)|t|r
 public|monitor_thresholds|metric_type|character varying(50)|t|r
 public|monitor_thresholds|operator|character varying(50)|t|r
@@ -15243,6 +15239,8 @@ public|search_entity_projections|status|text|f|r
 public|search_entity_projections|remark|text|f|r
 public|search_entity_projections|source_updated_at|timestamp with time zone|f|r
 public|search_entity_projections|projected_at|timestamp with time zone|t|r
+public|search_entity_projections|category|text|f|r
+public|search_entity_projections|credit_rating|text|f|r
 public|search_entity_projections_v2|tenant_id|uuid|t|r
 public|search_entity_projections_v2|company_id|uuid|f|r
 public|search_entity_projections_v2|entity_type|character varying(32)|t|r
@@ -15256,6 +15254,10 @@ public|search_entity_projections_v2|status|text|f|r
 public|search_entity_projections_v2|remark|text|f|r
 public|search_entity_projections_v2|source_updated_at|timestamp with time zone|f|r
 public|search_entity_projections_v2|projected_at|timestamp with time zone|t|r
+public|search_entity_tombstones|tenant_id|uuid|t|r
+public|search_entity_tombstones|entity_type|text|t|r
+public|search_entity_tombstones|entity_id|uuid|t|r
+public|search_entity_tombstones|deleted_at|timestamp with time zone|t|r
 public|search_logs|id|uuid|t|r
 public|search_logs|deleted_at|timestamp with time zone|f|r
 public|search_logs|query|text|t|r
@@ -17970,7 +17972,7 @@ wms|inbound_orders|deleted_at|timestamp with time zone|f|r
 wms|inbound_orders|tenant_id|uuid|f|r
 wms|inbound_orders|approved_by|uuid|f|r
 wms|inbound_orders|approved_at|timestamp with time zone|f|r
-wms|inbound_orders|order_date|timestamp with time zone|f|r
+wms|inbound_orders|order_date|timestamp with time zone|t|r
 wms|inventory|id|uuid|t|r
 wms|inventory|warehouse_id|uuid|t|r
 wms|inventory|location_id|uuid|f|r
