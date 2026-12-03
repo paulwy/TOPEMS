@@ -11,12 +11,7 @@
 //! - 投递层：`send_web_push` —— 只负责 HTTP 头与状态码语义（404/410 = 订阅失效）；
 //! - HTTP 层：`pub async fn ...` 若干 handler —— 只做鉴权、RLS 事务与 JSON 封装。
 
-use axum::{
-    extract::State,
-    http::HeaderMap,
-    Extension,
-    Json,
-};
+use axum::{extract::State, http::HeaderMap, Extension, Json};
 use base64::Engine as _;
 use hmac::{Hmac, KeyInit, Mac};
 use p256::ecdsa::signature::{Signer, Verifier};
@@ -50,10 +45,7 @@ const VAPID_TTL_SECS: i64 = 12 * 60 * 60;
 pub fn generate_vapid_keys() -> Result<(String, String), String> {
     let secret = SecretKey::random(&mut OsRng);
     let public = EncodedPoint::from(secret.public_key());
-    Ok((
-        B64.encode(secret.to_bytes()),
-        B64.encode(public.as_bytes()),
-    ))
+    Ok((B64.encode(secret.to_bytes()), B64.encode(public.as_bytes())))
 }
 
 fn signing_key_from_b64(private_b64: &str) -> Result<SigningKey, String> {
@@ -67,7 +59,8 @@ fn public_key_from_b64(public_b64: &str) -> Result<VerifyingKey, String> {
     let raw = B64
         .decode(public_b64)
         .map_err(|e| format!("VAPID 公钥不是合法 base64url: {e}"))?;
-    let pk = PublicKey::from_sec1_bytes(&raw).map_err(|e| format!("VAPID 公钥不是合法 P-256 点: {e}"))?;
+    let pk = PublicKey::from_sec1_bytes(&raw)
+        .map_err(|e| format!("VAPID 公钥不是合法 P-256 点: {e}"))?;
     Ok(VerifyingKey::from(pk))
 }
 
@@ -174,7 +167,13 @@ struct ContentKeys {
 }
 
 /// RFC 8291 §3.4 + RFC 8188 §2.2 的密钥派生。
-fn derive_content_keys(ecdh_secret: &[u8], auth_secret: &[u8], salt: &[u8], ua_public: &[u8], as_public: &[u8]) -> ContentKeys {
+fn derive_content_keys(
+    ecdh_secret: &[u8],
+    auth_secret: &[u8],
+    salt: &[u8],
+    ua_public: &[u8],
+    as_public: &[u8],
+) -> ContentKeys {
     let prk_key = hkdf_extract(auth_secret, ecdh_secret);
     let mut key_info = Vec::with_capacity(19 + 65 + 65);
     key_info.extend_from_slice(b"WebPush: info\x00");
@@ -188,7 +187,10 @@ fn derive_content_keys(ecdh_secret: &[u8], auth_secret: &[u8], salt: &[u8], ua_p
     cek_arr.copy_from_slice(&cek);
     let mut nonce_arr = [0u8; 12];
     nonce_arr.copy_from_slice(&nonce);
-    ContentKeys { cek: cek_arr, nonce: nonce_arr }
+    ContentKeys {
+        cek: cek_arr,
+        nonce: nonce_arr,
+    }
 }
 
 /// 用指定盐与指定应用服务器私钥加密（测试用；生产走 `encrypt_web_push`）。
@@ -238,7 +240,9 @@ pub fn encrypt_web_push_with(
     let mut body = Vec::with_capacity(16 + 4 + 1 + 65 + ciphertext.len());
     body.extend_from_slice(salt);
     body.extend_from_slice(&RECORD_SIZE.to_be_bytes());
-    body.push(as_public.len() as u8);
+    let as_public_len =
+        u8::try_from(as_public.len()).map_err(|_| "应用服务器公钥长度超出 u8".to_string())?;
+    body.push(as_public_len);
     body.extend_from_slice(as_public);
     body.extend_from_slice(&ciphertext);
     Ok(body)
@@ -301,9 +305,18 @@ pub async fn send_web_push(
             }
         }
     };
-    let body = match encrypt_web_push(&serde_json::to_vec(payload).unwrap_or_default(), &ua_public, &auth_secret) {
+    let body = match encrypt_web_push(
+        &serde_json::to_vec(payload).unwrap_or_default(),
+        &ua_public,
+        &auth_secret,
+    ) {
         Ok(b) => b,
-        Err(e) => return SendOutcome::Failed { status: None, detail: e },
+        Err(e) => {
+            return SendOutcome::Failed {
+                status: None,
+                detail: e,
+            }
+        }
     };
     let authz = match vapid_authorization(
         endpoint,
@@ -313,7 +326,12 @@ pub async fn send_web_push(
         chrono::Utc::now().timestamp(),
     ) {
         Ok(v) => v,
-        Err(e) => return SendOutcome::Failed { status: None, detail: e },
+        Err(e) => {
+            return SendOutcome::Failed {
+                status: None,
+                detail: e,
+            }
+        }
     };
 
     let resp = client
@@ -340,11 +358,17 @@ pub async fn send_web_push(
                 other => {
                     let text = r.text().await.unwrap_or_default();
                     let text: String = text.chars().take(200).collect();
-                    SendOutcome::Failed { status: Some(other), detail: format!("{other}: {text}") }
+                    SendOutcome::Failed {
+                        status: Some(other),
+                        detail: format!("{other}: {text}"),
+                    }
                 }
             }
         }
-        Err(e) => SendOutcome::Failed { status: None, detail: format!("请求失败: {e}") },
+        Err(e) => SendOutcome::Failed {
+            status: None,
+            detail: format!("请求失败: {e}"),
+        },
     }
 }
 
@@ -475,7 +499,7 @@ pub async fn get_push_config(
         Ok(v) => v,
         Err(e) => return err(500, &e),
     };
-    let count: i64 = sqlx::query_scalar(
+    let count: i64 = match sqlx::query_scalar(
         "SELECT COUNT(*) FROM communication.notification_push_subscriptions \
          WHERE tenant_id = $1 AND user_id = $2 AND enabled",
     )
@@ -483,7 +507,10 @@ pub async fn get_push_config(
     .bind(user_id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(c) => c,
+        Err(e) => return err(500, &format!("统计推送订阅失败: {e}")),
+    };
 
     Json(json!({
         "success": true,
@@ -527,7 +554,10 @@ pub async fn subscribe_push(
     let p256dh_len = B64.decode(&req.keys.p256dh).map(|v| v.len()).unwrap_or(0);
     let auth_len = B64.decode(&req.keys.auth).map(|v| v.len()).unwrap_or(0);
     if p256dh_len != 65 || auth_len != 16 {
-        return err(400, "keys.p256dh / keys.auth 不是合法的 PushSubscription 密钥");
+        return err(
+            400,
+            "keys.p256dh / keys.auth 不是合法的 PushSubscription 密钥",
+        );
     }
     let user_agent = headers
         .get("user-agent")
@@ -653,7 +683,7 @@ pub async fn list_push_subscriptions(
         Ok(s) => s,
         Err(e) => return err(500, &format!("建立 RLS 事务作用域失败: {e}")),
     };
-    let rows = sqlx::query(
+    let rows = match sqlx::query(
         "SELECT id, endpoint, locale, enabled, failure_count, last_error, \
                 created_at::timestamptz AS created_at, last_seen_at::timestamptz AS last_seen_at \
          FROM communication.notification_push_subscriptions \
@@ -664,7 +694,10 @@ pub async fn list_push_subscriptions(
     .bind(user_id)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    {
+        Ok(r) => r,
+        Err(e) => return err(500, &format!("读取推送订阅失败: {e}")),
+    };
 
     let items: Vec<serde_json::Value> = rows
         .iter()
@@ -717,7 +750,10 @@ pub async fn test_push(
             Ok(u) if u == self_user => self_user,
             Ok(u) => {
                 let is_admin = claims.is_superuser
-                    || claims.permissions.iter().any(|p| p == "communication:admin");
+                    || claims
+                        .permissions
+                        .iter()
+                        .any(|p| p == "communication:admin");
                 if !is_admin {
                     return err(403, "向其他用户发送测试推送需要 communication:admin");
                 }
@@ -781,7 +817,9 @@ pub async fn test_push(
         .title
         .filter(|t| !t.trim().is_empty())
         .unwrap_or_else(|| "测试通知".to_string());
-    let body = req.content.unwrap_or_else(|| "这是一条来自 TOPEMS 的测试推送".to_string());
+    let body = req
+        .content
+        .unwrap_or_else(|| "这是一条来自 TOPEMS 的测试推送".to_string());
     let payload = json!({
         "title": title,
         "body": body,
@@ -814,7 +852,9 @@ pub async fn test_push(
         match outcome {
             SendOutcome::Delivered { status } => {
                 delivered += 1;
-                results.push(json!({"endpoint_origin": origin, "status": status, "result": "delivered"}));
+                results.push(
+                    json!({"endpoint_origin": origin, "status": status, "result": "delivered"}),
+                );
             }
             SendOutcome::Gone { status, detail } => {
                 removed += 1;
@@ -881,11 +921,14 @@ mod tests {
     // RFC 8291 Appendix A 官方测试向量（字节级对照，不是自说自话的 round-trip）。
     const RFC_PLAINTEXT: &str = "V2hlbiBJIGdyb3cgdXAsIEkgd2FudCB0byBiZSBhIHdhdGVybWVsb24";
     const RFC_AS_PRIVATE: &str = "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw";
-    const RFC_AS_PUBLIC: &str = "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
-    const RFC_UA_PUBLIC: &str = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4";
+    const RFC_AS_PUBLIC: &str =
+        "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
+    const RFC_UA_PUBLIC: &str =
+        "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4";
     const RFC_SALT: &str = "DGv6ra1nlYgDCS1FRnbzlw";
     const RFC_AUTH: &str = "BTBZMqHH6r4Tts7J_aSIgg";
-    const RFC_CIPHERTEXT: &str = "8pfeW0KbunFT06SuDKoJH9Ql87S1QUrdirN6GcG7sFz1y1sqLgVi1VhjVkHsUoEsbI_0LpXMuGvnzQ";
+    const RFC_CIPHERTEXT: &str =
+        "8pfeW0KbunFT06SuDKoJH9Ql87S1QUrdirN6GcG7sFz1y1sqLgVi1VhjVkHsUoEsbI_0LpXMuGvnzQ";
 
     #[test]
     fn rfc8291_appendix_a_byte_exact() {
@@ -896,7 +939,8 @@ mod tests {
         let as_private_raw = B64.decode(RFC_AS_PRIVATE).unwrap();
         let as_private = SecretKey::from_slice(&as_private_raw).unwrap();
 
-        let body = encrypt_web_push_with(&plaintext, &ua_public, &auth, &salt, &as_private).unwrap();
+        let body =
+            encrypt_web_push_with(&plaintext, &ua_public, &auth, &salt, &as_private).unwrap();
 
         let mut expected = Vec::new();
         expected.extend_from_slice(&salt);
@@ -984,7 +1028,8 @@ mod tests {
                         })
                         .unwrap_or(0);
                     if buf.len() >= pos + 4 + len {
-                        *captured_clone.lock().unwrap() = Some((head, buf[pos + 4..pos + 4 + len].to_vec()));
+                        *captured_clone.lock().unwrap() =
+                            Some((head, buf[pos + 4..pos + 4 + len].to_vec()));
                         break;
                     }
                 }
@@ -996,7 +1041,9 @@ mod tests {
 
         // 浏览器侧密钥对（UA），以及订阅里的 auth secret
         let ua_secret = SecretKey::random(&mut OsRng);
-        let ua_public = EncodedPoint::from(ua_secret.public_key()).as_bytes().to_vec();
+        let ua_public = EncodedPoint::from(ua_secret.public_key())
+            .as_bytes()
+            .to_vec();
         let mut auth = [0u8; 16];
         OsRng.fill_bytes(&mut auth);
         let (vapid_private, vapid_public) = generate_vapid_keys().unwrap();
@@ -1022,7 +1069,10 @@ mod tests {
 
         let (head, body) = captured.lock().unwrap().clone().expect("未捕获请求");
         let lower = head.to_ascii_lowercase();
-        assert!(lower.contains("content-encoding: aes128gcm"), "缺 aes128gcm 头");
+        assert!(
+            lower.contains("content-encoding: aes128gcm"),
+            "缺 aes128gcm 头"
+        );
         assert!(lower.contains("content-type: application/octet-stream"));
         assert!(lower.contains("authorization: vapid t="), "缺 VAPID 头");
         let token = head
@@ -1036,12 +1086,13 @@ mod tests {
             .next()
             .unwrap()
             .trim();
-        let claims = verify_vapid_token(token, &vapid_public, chrono::Utc::now().timestamp()).unwrap();
+        let claims =
+            verify_vapid_token(token, &vapid_public, chrono::Utc::now().timestamp()).unwrap();
         assert_eq!(claims["aud"], format!("http://{addr}"));
 
         // 用 UA 私钥解回明文
         let salt = &body[0..16];
-        let idlen = body[20] as usize;
+        let idlen = usize::from(body[20]);
         let as_public_bytes = &body[21..21 + idlen];
         let ciphertext = &body[21 + idlen..];
         let as_public_key = PublicKey::from_sec1_bytes(as_public_bytes).unwrap();
