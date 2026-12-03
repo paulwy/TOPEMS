@@ -2,104 +2,52 @@
  "levels": [
   {
    "threads": 20,
-   "txns": 5000,
+   "txns": 10655,
    "results": [
     {
      "form": "short",
      "threads": 20,
      "seconds": 20,
-     "elapsed_s": 10.88,
-     "txns": 100000,
+     "elapsed_s": 20.63,
+     "txns": 213100,
      "failed": 0,
-     "tps": 9220.2,
+     "tps": 10374.2,
      "latency_ms": {
-      "p50": 1.462,
-      "p95": 6.438,
-      "p99": 10.364,
-      "max": 56.902,
-      "avg": 2.156
+      "p50": 1.151,
+      "p95": 6.354,
+      "p99": 10.27,
+      "max": 28.117,
+      "avg": 1.912
      },
      "lock_wait": {
-      "samples": 146,
-      "samples_with_wait": 145,
+      "samples": 229,
+      "samples_with_wait": 228,
       "max_waiters": 19,
-      "avg_waiters": 15.45,
-      "share_pct": 99.3
+      "avg_waiters": 11.24,
+      "share_pct": 99.6
      }
     },
     {
      "form": "long",
      "threads": 20,
      "seconds": 20,
-     "elapsed_s": 15.51,
-     "txns": 100000,
+     "elapsed_s": 35.58,
+     "txns": 213100,
      "failed": 0,
-     "tps": 6462.9,
+     "tps": 6004.7,
      "latency_ms": {
-      "p50": 2.115,
-      "p95": 9.11,
-      "p99": 14.134,
-      "max": 53.422,
-      "avg": 3.074
+      "p50": 2.253,
+      "p95": 9.599,
+      "p99": 15.646,
+      "max": 51.729,
+      "avg": 3.311
      },
      "lock_wait": {
-      "samples": 207,
-      "samples_with_wait": 206,
-      "max_waiters": 19,
-      "avg_waiters": 15.35,
+      "samples": 394,
+      "samples_with_wait": 392,
+      "max_waiters": 18,
+      "avg_waiters": 13.05,
       "share_pct": 99.5
-     }
-    }
-   ]
-  },
-  {
-   "threads": 4,
-   "txns": 5000,
-   "results": [
-    {
-     "form": "short",
-     "threads": 4,
-     "seconds": 20,
-     "elapsed_s": 1.41,
-     "txns": 20000,
-     "failed": 0,
-     "tps": 14413.9,
-     "latency_ms": {
-      "p50": 0.237,
-      "p95": 0.53,
-      "p99": 0.777,
-      "max": 6.763,
-      "avg": 0.276
-     },
-     "lock_wait": {
-      "samples": 20,
-      "samples_with_wait": 19,
-      "max_waiters": 3,
-      "avg_waiters": 2.3,
-      "share_pct": 95.0
-     }
-    },
-    {
-     "form": "long",
-     "threads": 4,
-     "seconds": 20,
-     "elapsed_s": 1.99,
-     "txns": 20000,
-     "failed": 0,
-     "tps": 10120.4,
-     "latency_ms": {
-      "p50": 0.369,
-      "p95": 0.658,
-      "p99": 0.882,
-      "max": 6.038,
-      "avg": 0.393
-     },
-     "lock_wait": {
-      "samples": 28,
-      "samples_with_wait": 22,
-      "max_waiters": 3,
-      "avg_waiters": 1.36,
-      "share_pct": 78.6
      }
     }
    ]
