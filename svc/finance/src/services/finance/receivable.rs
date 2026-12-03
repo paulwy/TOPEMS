@@ -349,24 +349,24 @@ impl FinanceService {
         let rows = sqlx::query(
             only_own_schema_query!("finance", "SELECT
                 '0-30天' as bucket,
-                COALESCE(SUM(CASE WHEN due_date >= CURRENT_DATE - INTERVAL '30 days' AND status = 'unpaid' THEN amount ELSE 0 END), 0) as amount,
-                COUNT(*) FILTER (WHERE due_date >= CURRENT_DATE - INTERVAL '30 days' AND status = 'unpaid') as cnt
-             FROM finance.erp_receivables WHERE (tenant_id = $1::uuid)
+                COALESCE(SUM(CASE WHEN due_date >= CURRENT_DATE - INTERVAL '30 days' AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0) as amount,
+                COUNT(*) FILTER (WHERE due_date >= CURRENT_DATE - INTERVAL '30 days' AND settlement_status IN ('unpaid', 'partial')) as cnt
+             FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)
              UNION ALL
              SELECT '31-60天',
-                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - INTERVAL '30 days' AND due_date >= CURRENT_DATE - INTERVAL '60 days' AND status = 'unpaid' THEN amount ELSE 0 END), 0),
-                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - INTERVAL '30 days' AND due_date >= CURRENT_DATE - INTERVAL '60 days' AND status = 'unpaid')
-             FROM finance.erp_receivables WHERE (tenant_id = $1::uuid)
+                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - INTERVAL '30 days' AND due_date >= CURRENT_DATE - INTERVAL '60 days' AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
+                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - INTERVAL '30 days' AND due_date >= CURRENT_DATE - INTERVAL '60 days' AND settlement_status IN ('unpaid', 'partial'))
+             FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)
              UNION ALL
              SELECT '61-90天',
-                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - INTERVAL '60 days' AND due_date >= CURRENT_DATE - INTERVAL '90 days' AND status = 'unpaid' THEN amount ELSE 0 END), 0),
-                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - INTERVAL '60 days' AND due_date >= CURRENT_DATE - INTERVAL '90 days' AND status = 'unpaid')
-             FROM finance.erp_receivables WHERE (tenant_id = $1::uuid)
+                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - INTERVAL '60 days' AND due_date >= CURRENT_DATE - INTERVAL '90 days' AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
+                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - INTERVAL '60 days' AND due_date >= CURRENT_DATE - INTERVAL '90 days' AND settlement_status IN ('unpaid', 'partial'))
+             FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)
              UNION ALL
              SELECT '90天以上',
-                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - INTERVAL '90 days' AND status = 'unpaid' THEN amount ELSE 0 END), 0),
-                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - INTERVAL '90 days' AND status = 'unpaid')
-             FROM finance.erp_receivables WHERE (tenant_id = $1::uuid)"),
+                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - INTERVAL '90 days' AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
+                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - INTERVAL '90 days' AND settlement_status IN ('unpaid', 'partial'))
+             FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)"),
         )
         .bind(tenant_id)
         .fetch_all(&mut scope)
@@ -610,6 +610,7 @@ mod b3_db_tests {
                 received_amount NUMERIC DEFAULT 0,
                 status TEXT DEFAULT 'active',
                 settlement_status TEXT NOT NULL DEFAULT 'unpaid',
+                due_date TIMESTAMPTZ,
                 deleted_at TIMESTAMPTZ,
                 created_at TIMESTAMPTZ DEFAULT NOW(),
                 updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -626,6 +627,12 @@ mod b3_db_tests {
         .unwrap();
         sqlx::query(
             "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS settlement_status TEXT NOT NULL DEFAULT 'unpaid'",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS due_date TIMESTAMPTZ",
         )
         .execute(pool)
         .await
@@ -657,9 +664,11 @@ mod b3_db_tests {
     /// T1/T2：部分核销累计 → partial；补足到全额 → paid，且不跳 written_off。
     #[tokio::test]
     async fn apply_partial_then_paid_accumulates() {
-        let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_URL").unwrap())
-            .await
-            .expect("测试库连接");
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
         ensure_receivable_table(&pool).await;
 
         let tenant = Uuid::new_v4();
@@ -719,9 +728,11 @@ mod b3_db_tests {
     /// T3：超应收余额核销应整体拒绝，应收已收金额不变。
     #[tokio::test]
     async fn apply_over_balance_is_rejected() {
-        let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_URL").unwrap())
-            .await
-            .expect("测试库连接");
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
         ensure_receivable_table(&pool).await;
 
         let tenant = Uuid::new_v4();
@@ -755,5 +766,74 @@ mod b3_db_tests {
 
         let msg = err.to_string();
         assert!(msg.contains("超出应收余额"), "错误应指明超收：{msg}");
+    }
+
+    /// C5：账龄只统计未收讫（unpaid/partial）应收；已收讫 paid、已核销 written_off、软删应收均不计入。
+    #[tokio::test]
+    async fn aging_counts_only_open_settlements() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_receivable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+
+        // (amount, settlement_status, soft-deleted)；仅前两条应进入账龄。
+        let cases: &[(i64, &str, bool)] = &[
+            (100, "unpaid", false),
+            (100, "partial", false),
+            (100, "paid", false),
+            (100, "written_off", false),
+            (100, "unpaid", true),
+        ];
+        {
+            let mut sys = db.scope_system().await.expect("系统作用域开启");
+            for (amount, status, soft_deleted) in cases {
+                let deleted_at = soft_deleted.then(chrono::Utc::now);
+                sqlx::query(
+                    r#"INSERT INTO finance.erp_receivables
+                       (id, tenant_id, amount, currency, received_amount, status, settlement_status, due_date, deleted_at)
+                       VALUES ($1,$2,$3,'CNY',0,'active',$4, NOW() - INTERVAL '10 days',$5)"#,
+                )
+                .bind(Uuid::new_v4())
+                .bind(tenant)
+                .bind(Decimal::new(*amount, 0))
+                .bind(*status)
+                .bind(deleted_at)
+                .execute(&mut sys)
+                .await
+                .expect("测试应收插入");
+            }
+            sys.commit().await.expect("测试应收提交");
+        }
+
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let aging = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .get_receivable_aging(tenant, &mut txn)
+                .await
+                .expect("账龄查询");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        let amt = aging["total_overdue_amount"]
+            .as_str()
+            .unwrap()
+            .parse::<i64>()
+            .unwrap();
+        let cnt = aging["total_overdue_count"].as_i64().unwrap();
+        assert_eq!(amt, 200, "账龄金额只含 unpaid/partial 未软删应收");
+        assert_eq!(cnt, 2, "账龄条数只含 unpaid/partial 未软删应收");
     }
 }
