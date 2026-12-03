@@ -671,7 +671,10 @@ pub async fn send_billing_notification(
     .bind(tenant_id)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "exists 统计失败，按 0 展示");
+        0
+    });
 
     if exists == 0 {
         return ApiResponse::from(TopemsError::ResourceNotFound("账单不存在".to_string()));

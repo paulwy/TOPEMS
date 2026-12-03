@@ -1010,7 +1010,10 @@ pub async fn get_sales_funnel(
         .bind(stage)
         .fetch_one(&mut **txn)
         .await
-        .unwrap_or(0);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "count 统计失败，按 0 展示");
+            0
+        });
 
         let total_value: Option<f64> = sqlx::query_scalar(
             "SELECT COALESCE(SUM(value), 0) FROM crm.opportunities WHERE deleted_at IS NULL AND stage = $1 AND value IS NOT NULL"
@@ -1070,7 +1073,10 @@ pub async fn get_opportunity_stats(
         sqlx::query_scalar("SELECT COUNT(*) FROM crm.opportunities WHERE deleted_at IS NULL")
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "total_count 统计失败，按 0 展示");
+                0
+            });
 
     let total_value: Option<f64> = sqlx::query_scalar(
         "SELECT COALESCE(SUM(value), 0) FROM crm.opportunities WHERE deleted_at IS NULL AND value IS NOT NULL",
@@ -1091,7 +1097,10 @@ pub async fn get_opportunity_stats(
     )
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "won_count 统计失败，按 0 展示");
+        0
+    });
 
     let won_value: Option<f64> = sqlx::query_scalar(
         "SELECT COALESCE(SUM(value), 0) FROM crm.opportunities WHERE deleted_at IS NULL AND stage = 'won' AND value IS NOT NULL"
@@ -1105,7 +1114,10 @@ pub async fn get_opportunity_stats(
     )
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "lost_count 统计失败，按 0 展示");
+        0
+    });
 
     let lost_value: Option<f64> = sqlx::query_scalar(
         "SELECT COALESCE(SUM(value), 0) FROM crm.opportunities WHERE deleted_at IS NULL AND stage = 'lost' AND value IS NOT NULL"
@@ -1265,7 +1277,10 @@ pub async fn get_stage_transitions(
     )
     .fetch_all(&mut **txn)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "transitions 查询失败，按空集返回");
+        Vec::new()
+    });
 
     ApiResponse::success(transitions, "获取阶段转换统计成功")
 }

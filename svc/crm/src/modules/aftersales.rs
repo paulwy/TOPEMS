@@ -101,7 +101,10 @@ async fn generate_return_no(
     .bind(format!("{}%", prefix))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "seq 统计失败，按 0 展示");
+        0
+    });
 
     let seq_num = seq + 1;
     format!("{}-{:06}", prefix, seq_num)
@@ -1535,7 +1538,10 @@ pub(crate) async fn add_return_item(
     .bind(id)
     .fetch_optional(&mut **txn)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "exists 查询失败，按不存在处理");
+        None
+    });
 
     if exists.is_none() {
         return ApiResponse::from(TopemsError::ResourceNotFound("退换货不存在".to_string()));
@@ -1841,7 +1847,8 @@ pub async fn get_return_finance_status(
 
     // 校验退换单存在（租户隔离由严格 RLS 承担）
     let db_values = db_status_values();
-    let exists: Option<Uuid> = sqlx::query_scalar(
+    // 查询失败不能当成"记录不存在"：DB 故障时报 404 会让调用方以为数据没了。
+    let exists: Option<Uuid> = match sqlx::query_scalar(
         "SELECT id FROM crm.returns \
          WHERE deleted_at IS NULL AND id = $1 AND status = ANY($2::text[])",
     )
@@ -1849,8 +1856,13 @@ pub async fn get_return_finance_status(
     .bind(&db_values)
     .fetch_optional(&mut **txn)
     .await
-    .ok()
-    .flatten();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询退换货记录失败");
+            return ApiResponse::from(TopemsError::Internal("查询退换货记录失败".to_string()));
+        }
+    };
 
     if exists.is_none() {
         return ApiResponse::from(TopemsError::ResourceNotFound("退换货不存在".to_string()));
@@ -1933,7 +1945,8 @@ pub async fn get_return_inventory_status(
 
     // 校验退换单存在（租户隔离由严格 RLS 承担）
     let db_values = db_status_values();
-    let exists: Option<Uuid> = sqlx::query_scalar(
+    // 查询失败不能当成"记录不存在"：DB 故障时报 404 会让调用方以为数据没了。
+    let exists: Option<Uuid> = match sqlx::query_scalar(
         "SELECT id FROM crm.returns \
          WHERE deleted_at IS NULL AND id = $1 AND status = ANY($2::text[])",
     )
@@ -1941,8 +1954,13 @@ pub async fn get_return_inventory_status(
     .bind(&db_values)
     .fetch_optional(&mut **txn)
     .await
-    .ok()
-    .flatten();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询退换货记录失败");
+            return ApiResponse::from(TopemsError::Internal("查询退换货记录失败".to_string()));
+        }
+    };
 
     if exists.is_none() {
         return ApiResponse::from(TopemsError::ResourceNotFound("退换货不存在".to_string()));

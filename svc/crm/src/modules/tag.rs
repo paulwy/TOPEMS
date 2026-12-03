@@ -847,7 +847,10 @@ pub async fn get_tagged_customers(
                 .bind(customer_id)
                 .fetch_all(&mut **txn)
                 .await
-                .unwrap_or_default();
+                .unwrap_or_else(|e| {
+                    tracing::warn!(error = %e, "tags 查询失败，按空集返回");
+                    Vec::new()
+                });
 
                 result.push(CustomerWithTags {
                     customer_id,

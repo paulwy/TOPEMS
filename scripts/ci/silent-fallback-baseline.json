@@ -2,7 +2,7 @@
   "gate": "silent-fallback",
   "note": "DB 查询失败静默归零的现存存量（棘轮基线）。新增命中一律拦截；清理一条即从基线删除，不回填。",
   "generated_at": "2026-12-03",
-  "count": 467,
+  "count": 425,
   "entries": [
     {
       "fp": "0f9bb0058e52cb67",
@@ -250,44 +250,9 @@
       "since": "2026-12-02"
     },
     {
-      "fp": "09b244f95e2254f7",
-      "file": "svc/crm/src/modules/aftersales.rs",
-      "line": 103,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "5e3318d9c2b0c1c6",
-      "file": "svc/crm/src/modules/aftersales.rs",
-      "line": 1537,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "bb8603f7a9cf8cda",
-      "file": "svc/crm/src/modules/aftersales.rs",
-      "line": 1851,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "7c1fd98946d3e519",
-      "file": "svc/crm/src/modules/aftersales.rs",
-      "line": 1943,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
       "fp": "dfa4c2f9da8f34ee",
       "file": "svc/crm/src/modules/billing.rs",
       "line": 240,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "80aea36b88ef5422",
-      "file": "svc/crm/src/modules/billing.rs",
-      "line": 673,
       "rule": "silent-db-default",
       "since": "2026-12-02"
     },
@@ -299,142 +264,37 @@
       "since": "2026-12-02"
     },
     {
-      "fp": "12905cfdc37e48d4",
-      "file": "svc/crm/src/modules/customer_scoring.rs",
-      "line": 601,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "17c4c534ae6a2e86",
-      "file": "svc/crm/src/modules/customer_scoring.rs",
-      "line": 613,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "990dce5c2062fc24",
-      "file": "svc/crm/src/modules/customer_scoring.rs",
-      "line": 622,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "7117e8a768472878",
-      "file": "svc/crm/src/modules/customer_scoring.rs",
-      "line": 631,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "a93345732a749d6b",
-      "file": "svc/crm/src/modules/customer_scoring.rs",
-      "line": 640,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
       "fp": "93b2bbcaad78cef1",
       "file": "svc/crm/src/modules/customer_scoring.rs",
-      "line": 666,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "c5a388b08ffde547",
-      "file": "svc/crm/src/modules/opportunity.rs",
-      "line": 1012,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "5e017199c0f90cba",
-      "file": "svc/crm/src/modules/opportunity.rs",
-      "line": 1020,
+      "line": 681,
       "rule": "silent-db-default",
       "since": "2026-12-02"
     },
     {
       "fp": "74bdb7cb9bd28af2",
       "file": "svc/crm/src/modules/opportunity.rs",
-      "line": 1028,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "8dd8141e13c0d99b",
-      "file": "svc/crm/src/modules/opportunity.rs",
-      "line": 1072,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "9b72e5d7614c33a1",
-      "file": "svc/crm/src/modules/opportunity.rs",
-      "line": 1079,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "099071025c0796b7",
-      "file": "svc/crm/src/modules/opportunity.rs",
-      "line": 1086,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "d158dd990f88b1bc",
-      "file": "svc/crm/src/modules/opportunity.rs",
-      "line": 1093,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "66e5fdffeeba1f48",
-      "file": "svc/crm/src/modules/opportunity.rs",
-      "line": 1100,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "b28bc17494dead25",
-      "file": "svc/crm/src/modules/opportunity.rs",
-      "line": 1107,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "f975c605a27d2b8b",
-      "file": "svc/crm/src/modules/opportunity.rs",
-      "line": 1114,
+      "line": 1031,
       "rule": "silent-db-default",
       "since": "2026-12-02"
     },
     {
       "fp": "87d30e06aff526e5",
       "file": "svc/crm/src/modules/opportunity.rs",
-      "line": 1189,
+      "line": 1201,
       "rule": "silent-db-default",
       "since": "2026-12-02"
     },
     {
       "fp": "6fef108cf2e81ca9",
       "file": "svc/crm/src/modules/opportunity.rs",
-      "line": 1203,
+      "line": 1215,
       "rule": "silent-db-default",
       "since": "2026-12-02"
     },
     {
       "fp": "336ac06b4f89af5d",
       "file": "svc/crm/src/modules/opportunity.rs",
-      "line": 1217,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "b2c83b49bebfe023",
-      "file": "svc/crm/src/modules/opportunity.rs",
-      "line": 1267,
+      "line": 1229,
       "rule": "silent-db-default",
       "since": "2026-12-02"
     },
@@ -3092,107 +2952,23 @@
       "since": "2026-12-02"
     },
     {
-      "fp": "8907256d59be8128",
-      "file": "svc/wms/src/modules/analytics.rs",
-      "line": 1162,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "1d8b87b8d4b1e834",
-      "file": "svc/wms/src/modules/analytics.rs",
-      "line": 1171,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "db807b6d4bbbb2ba",
-      "file": "svc/wms/src/modules/analytics.rs",
-      "line": 1180,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "8c338fd7ad50694f",
-      "file": "svc/wms/src/modules/analytics.rs",
-      "line": 1189,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
       "fp": "f942a64e0f178b92",
       "file": "svc/wms/src/modules/analytics.rs",
-      "line": 1198,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "82853ac702f0e587",
-      "file": "svc/wms/src/modules/analytics.rs",
-      "line": 1362,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "c02d493672890210",
-      "file": "svc/wms/src/modules/data_sync.rs",
-      "line": 223,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "e2fa484d7b426d6f",
-      "file": "svc/wms/src/modules/inventory_alert.rs",
-      "line": 944,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "6e0234677ceca62d",
-      "file": "svc/wms/src/modules/inventory_alert.rs",
-      "line": 1494,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "d1b92b000b4eb140",
-      "file": "svc/wms/src/modules/inventory_movement.rs",
-      "line": 41,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "3bec97eb2b81046e",
-      "file": "svc/wms/src/modules/inventory.rs",
-      "line": 113,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "1cb79fd3b4a3d24e",
-      "file": "svc/wms/src/modules/inventory.rs",
-      "line": 121,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "e94af3a9f337ba26",
-      "file": "svc/wms/src/modules/inventory.rs",
-      "line": 129,
+      "line": 1207,
       "rule": "silent-db-default",
       "since": "2026-12-02"
     },
     {
       "fp": "8ab2c59b70bef6c4",
       "file": "svc/wms/src/modules/inventory.rs",
-      "line": 156,
+      "line": 165,
       "rule": "silent-db-default",
       "since": "2026-12-02"
     },
     {
       "fp": "2996b6f4436195cc",
       "file": "svc/wms/src/modules/inventory.rs",
-      "line": 177,
+      "line": 186,
       "rule": "silent-db-default",
       "since": "2026-12-02"
     },
@@ -3200,76 +2976,6 @@
       "fp": "aa5fbba2bcf2d3fb",
       "file": "svc/wms/src/modules/labor.rs",
       "line": 469,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "e79647656cb70ab6",
-      "file": "svc/wms/src/modules/picking.rs",
-      "line": 114,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "270d0ff0dd14c016",
-      "file": "svc/wms/src/modules/picking.rs",
-      "line": 197,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "2b0a2718c35c1daa",
-      "file": "svc/wms/src/modules/picking.rs",
-      "line": 251,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "5f445de5e215d7bf",
-      "file": "svc/wms/src/modules/picking.rs",
-      "line": 260,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "4dc4794560fc3b20",
-      "file": "svc/wms/src/modules/picking.rs",
-      "line": 268,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "d9126bac5f3b629c",
-      "file": "svc/wms/src/modules/picking.rs",
-      "line": 276,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "b6cb62a30c5677cd",
-      "file": "svc/wms/src/modules/picking.rs",
-      "line": 287,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "95c72e50f01c8d2e",
-      "file": "svc/wms/src/modules/slotting.rs",
-      "line": 265,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "8f098cb83787415a",
-      "file": "svc/wms/src/modules/smart_replenishment/orders.rs",
-      "line": 106,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "4e73f3cbe67bba86",
-      "file": "svc/wms/src/modules/smart_replenishment/safety_stock.rs",
-      "line": 66,
       "rule": "silent-db-default",
       "since": "2026-12-02"
     }

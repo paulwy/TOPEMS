@@ -263,7 +263,10 @@ pub async fn run_optimization(
     .bind(tenant)
     .fetch_all(&mut **txn)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "rules 查询失败，按空集返回");
+        Vec::new()
+    });
 
     let suggestion_count: i64;
     let degraded: bool;

@@ -217,12 +217,15 @@ pub async fn create_shipping_from_outbound_internal(
     let now = Utc::now();
     let shipping_order_number = format!("SHP-{}", outbound_order.order_number);
 
-    let tenant_id: Option<Uuid> =
-        sqlx::query_scalar("SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid")
-            .fetch_optional(&mut **txn)
-            .await
-            .ok()
-            .flatten();
+    let tenant_id: Option<Uuid> = sqlx::query_scalar(
+        "SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid",
+    )
+    .fetch_optional(&mut **txn)
+    .await
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取当前租户失败，事件 payload 不带租户，下游需按事件主键回查");
+        None
+    });
     let payload = ShippingOrderRequestedPayload {
         outbound_order_id,
         outbound_order_number: outbound_order.order_number.clone(),
