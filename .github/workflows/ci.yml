@@ -626,6 +626,25 @@ jobs:
         run: python3 scripts/check-schema-defense-drift.py
 
   # ──────────────────────────────────────────────────────────────────────────
+  # nullable-nonoption：库可空列 × Rust 非 Option 的棘轮门禁（2026-12-03 新增）
+  # 为什么单列一个 job：decode-contract 已能识别该形态但只报告不改退出码，导致
+  # 「一条 NULL 行打挂整页列表」两次漏网（wms order_date、master-data risk_level）。
+  # 纯静态：读仓库内 scripts/ci/data/prod_cols.psv 快照，不连库；存量见
+  #   scripts/ci/nullable-nonoption-baseline.json（只减不增）。
+  # 本地复现：node scripts/ci/check-nullable-mapping.mjs --gate
+  # ──────────────────────────────────────────────────────────────────────────
+  nullable-nonoption-gate:
+    name: Gate · nullable column × non-Option field
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Run nullable × non-Option gate (ratchet, fail on new)
+        run: node scripts/ci/check-nullable-mapping.mjs --gate
+
+  # ──────────────────────────────────────────────────────────────────────────
   # seed-quality：种子/演示迁移质量门禁（2026-12-01 种子审计后新增）
   # 规则：事务化、幂等（ON CONFLICT/NOT EXISTS）、禁止会话级 SET app.*、
   #       文件名含 demo 必须带生产库守卫；历史遗留演示迁移见
