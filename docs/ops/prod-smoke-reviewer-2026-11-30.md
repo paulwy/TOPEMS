@@ -2728,7 +2728,7 @@ spec 未改动，仍是 4097 paths / 5582 operations。
 2. 宏生成的 route 是 AST 盲区，目前靠与正则版 diff 兜底；当前仓库未出现该情形。
 3. 跨 crate 挂载时前缀以引用方 nest 段为准，若引用方本身用变量段（非 `api_prefix`）仍会失准。
 
-## §42 按 AST 口径补齐 176 条未文档化路由
+## §42 按 AST 口径补齐 182 条未文档化路由
 
 ### 42.1 出发点
 
@@ -2781,7 +2781,7 @@ fn _doc_core_x_get() {}
 请求体和响应 schema、还会改动业务模块的 use 列表；影子函数只登记 method/path/tag/200/500
 骨架，不碰 handler，也不影响运行时（`#[cfg(test)]` 之外的空函数，无调用点）。
 
-### 42.4 覆盖明细（176 条）
+### 42.4 覆盖明细（182 条）
 
 | crate / 文件 | 条数 |
 | --- | --- |
@@ -2794,22 +2794,23 @@ fn _doc_core_x_get() {}
 | ai（dify/models/dashboard） | 6 |
 | communication（im 联系人/群组） | 5 |
 | server（`/api/search/`、`/api/subscriptions/current`、`/api/subscriptions/{id}/cancel`） | 3 |
-| 合计 | 176 |
+| scm（T148 采购申请返工队列 6 条：`recovery-board`、`rework-board`、`{id}/reopen`、`{id}/terminate`、`{id}/rework/resubmit`、`{id}/rework/abandon`，handler 有注解但未注册） | 6 |
+| 合计 | 182 |
 
 ### 42.5 结果
 
 | 项 | 补前 | 补后 |
 | --- | --- | --- |
-| spec paths | 4097 | 4242 |
-| spec operations | 5582 | 5758 |
-| spec 体积 | 5,021,307 B | 5,122,986 B |
+| spec paths | 4097 | 4248 |
+| spec operations | 5582 | 5764 |
+| spec 体积 | 5,021,307 B | 5,128,252 B |
 | baseline missing | 346 | 170 |
 | baseline extra | 31 | 31 |
 | 白名单总计 | 377 | 201 |
 
 `cargo check` 对 8 个 crate 全绿；`openapi-gen` 重建 0 error；三门禁
 （`spec-floor-check` / `check-openapi-coverage` / `spec-superset-check`）全部通过，
-地板线已抬到 4242 / 5758。
+地板线已抬到 4248 / 5764。
 
 ### 42.6 剩余 40 条（全部豁免，逐类写明理由）
 

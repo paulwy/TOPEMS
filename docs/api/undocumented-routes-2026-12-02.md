@@ -594,10 +594,11 @@ health / metrics / GraphQL / internal / 系统杂项，不进业务契约：
   ├─ 线上 404（源码有 route、运行时未挂载）  130 条  → 假缺口，清单见 route-graph-known-gaps.md
   └─ 线上存活                                216 条  → 真缺口
        ├─ 本轮补入 spec                      176 条
+       │    （另有 scm 1 条：T148 提交的 terminate 漏注册，随本轮一并补入）
        └─ 继续豁免                             40 条
 ```
 
-### 补入 176 条
+### 补入 182 条
 
 | crate / 文件 | 条数 | 内容 |
 | --- | --- | --- |
@@ -610,6 +611,7 @@ health / metrics / GraphQL / internal / 系统杂项，不进业务契约：
 | ai | 6 | dify、models、dashboard |
 | communication | 5 | im 联系人/群组 |
 | server | 3 | `/api/search/`、`/api/subscriptions/current`、`/api/subscriptions/{id}/cancel` |
+| scm | 6 | `purchase-requisitions/{recovery,rework}-board`、`{id}/reopen`、`{id}/terminate`、`{id}/rework/{resubmit,abandon}`（T148 漏注册） |
 
 补入后：spec 4097→4242 paths、5582→5758 operations；baseline missing 346→170、extra 31 不变。
 
@@ -628,6 +630,6 @@ health / metrics / GraphQL / internal / 系统杂项，不进业务契约：
 
 ### 复验口径
 
-补入的 176 条全部来自线上 OPTIONS 探测的存活集合（`200/400/405`，401 单列复核）；
+补入的 176 条全部来自线上 OPTIONS 探测的存活集合（scm 那 1 条来自路由表比对，handler 已有注解）（`200/400/405`，401 单列复核）；
 批量补入后未再逐条重探，靠 `spec-superset-check` 保证「文档不新增线上不存在的路径」——
 该检查只对 `extra` 方向生效，`missing` 方向的存活判断以上述探测结果为准。

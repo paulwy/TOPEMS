@@ -361,7 +361,15 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::supplier_evaluation::update_evaluation,
         crate::modules::supplier_evaluation::delete_evaluation,
         crate::modules::sync_records::scm_health,
-        crate::modules::sync_records::create_sync_record,        _doc_scm_draft_from_coverage,
+        crate::modules::sync_records::create_sync_record,
+        // T148：采购申请返工队列（terminate 动作此前有注解但漏注册）
+        crate::modules::requisition_recovery::terminate_requisition,
+        crate::modules::requisition_rework::resubmit_requisition,
+        crate::modules::requisition_rework::abandon_requisition,
+        crate::modules::requisition_recovery::recovery_board,
+        crate::modules::requisition_recovery::reopen_requisition,
+        crate::modules::requisition_rework::rework_board,
+        _doc_scm_draft_from_coverage,
         _doc_scm_draft_from_coverage_batch,
 ),
     components(
