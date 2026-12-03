@@ -1251,6 +1251,20 @@ pending_forward_patches:
     effect: "供应商分类归一：master_data.mdm_suppliers 中 category='direct_material' 归并为 'raw_material'（生产核实命中 0 行），消除列表/检索漏出未翻译原始码"
     destructive_scan: "1 条 UPDATE（WHERE category='direct_material' AND deleted_at IS NULL，固定行条件）；已加 destructive-gate 标记块，ticket=CHG-2026-1203-SUPPLIER-NORMALIZE，max-rows=0，backup=/tmp/suppliers_6rows_20261203.dump"
     note: "2026-12-03：生产发布被该 pending 阻断（build-prod-mac.sh 校验账本 max=01100 与磁盘差集）。核实生产 mdm_suppliers 共 6 行、无 direct_material 数据后，补闸门标记并登记豁免 B20261203-120000-destructive-marker（仅加注释，SQL 语义不变）。"
+  - version: "20261202001300"
+    file: "database/migrations/20261202001300_monitor_thresholds_menu.sql"
+    status: to_apply
+    ledger_evidence: "待应用（2026-12-03 新增，生产窗口经 apply-forward 落地后回填：应用条数、账本行数/max/failed、菜单复核结论）"
+    effect: "补登 monitor-thresholds 菜单 global 行：挂 monitor_setting 组，path /monitor/thresholds，权限 monitor:threshold:read，icon SlidersHorizontal，sort_order 2，NOT EXISTS 幂等"
+    destructive_scan: "仅 INSERT core_menus（WHERE NOT EXISTS 幂等）；无 UPDATE/DELETE/TRUNCATE/DROP TABLE"
+    note: "2026-12-03：0700 只补权限码与角色授权、漏种菜单入口，menu-db-verify 报 runtime:missing=1。模块门仍在 svc/server（require_module_access(\"monitor\")），菜单行只控入口可见性；showInSidebar=false 为前端展示态不落库。组内现有 rules=4/settings=7，order 2 无冲突"
+  - version: "20261202001200"
+    file: "database/migrations/20261202001200_bi_reports_status_tighten.sql"
+    status: to_apply
+    ledger_evidence: "待应用（生产窗口经 apply-forward 落地后回填：应用条数、账本行数/max/failed、约束复核结论）"
+    effect: "收紧 bi.reports.status 约束 ck_reports_status_sc 到前端/代码权威 3 值 draft/published/archived，对齐 20261202000020 磁盘终态"
+    destructive_scan: "含 DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT / VALIDATE；无 DELETE/TRUNCATE/DROP TABLE；收窄前断言无 3 值外存量行"
+    note: "2026-12-03 落地迁移文件：修 020 被 72bd6759e 回改造成的结构 + checksum 漂移。落地后另跑 rebaseline-ledger.sh 重锚 020 账本摘要（B 步，同窗口）。PG 枚举 bi.report_status 残留 6 标签另议，不在本条范围"
   - version: "20261202001100"
     file: "database/migrations/20261202001100_qms_defect_read_code.sql"
     status: to_apply
