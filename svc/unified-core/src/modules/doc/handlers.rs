@@ -149,7 +149,7 @@ pub async fn list_shared_with_me(
     };
 
     let fetched = sqlx::query(only_own_schema_query!(
-        "unified-core",
+        "public",
         r#"
         SELECT jsonb_build_object(
                    'shareId', s.id,
@@ -226,7 +226,7 @@ pub async fn list_my_checkouts(
     };
 
     let fetched = sqlx::query(only_own_schema_query!(
-        "unified-core",
+        "public",
         r#"
         SELECT jsonb_build_object(
                    'checkoutId', c.id,

@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 1002
-    ledger_rows_14digit: 988
+    ledger_rows: 1013
+    ledger_rows_14digit: 999
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261202000800"
+    anchor: "20261202130000"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -1229,10 +1229,25 @@ entries:
 # RENAME，需单独窗口与豁免票据执行。
 
 pending_forward_patches:
+  - version: "20261203130000"
+    file: "database/migrations/20261203130000_iam_users_read_dead_code_cleanup.sql"
+    status: to_apply
+    ledger_evidence: "2026-12-03 dev 库 topems 与干净库 topems_ci_verify 经 apply-forward 应用成功（码 1→0、授权 3→0；audit_permission_consistency --verify-db --gate 由 FAIL(authority_missing_in_fe=1) 转 PASS）；生产应用为 0 行（生产本无该码），仅对齐账本"
+    effect: "删除历史死码 iam:users_read 及其 core_role_permissions 授权。该码在权限细码化后已无端点/前端引用（svc 中仅存测试常量与 is_platform_code 字符串样例，不查表不鉴权），三端一致性门禁因此长期报 authority_missing_in_fe=1"
+    destructive_scan: "2 条 DELETE（先 core_role_permissions 授权，后 core_permissions 码），均带 destructive-gate 标记块：ticket=CHG-2026-1203-IAM-USERS-READ-CLEANUP，max-rows=3/1，backup=/tmp/core_permissions_iam_users_read_20261203.dump；无 UPDATE/TRUNCATE/DROP TABLE"
+    note: "2026-12-03：权限门禁 PASS 后的最后 1 个阻断项。补 FE 是错误方向（FE 权限块由迁移生成，不该为死码单开例外），故从库侧清理。迁移内 set_config('app.rls_system','on',true) 走系统通道绕过 FORCE RLS；生产和干净库应用均影响 0 行，幂等可重放"
+  - version: "20261202130000"
+    file: "database/migrations/20261202130000_search_tombstones_rls_and_grants.sql"
+    status: applied
+    ledger_evidence: "2026-12-03 08:2x 生产 topems_prod 经 apply-forward（--anchor 20261202120000 --only 20261202130000 --prod）应用成功：1 条、无失败；复核两张表 relrowsecurity/relforcerowsecurity 均 = true，墓碑表策略 tenant_isolation_search_entity_tombstones、备份表策略 rls_system_only 就位；本版本即当前 max 20261202130000"
+    effect: "补 public.search_entity_tombstones 与 master_data.mdm_supplier_credit_rating_bak_20261127 的 ENABLE/FORCE RLS + 策略 + GRANT（墓碑表本租户∪系统通道；无 tenant_id 的备份表仅系统通道，GRANT SELECT）"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ALTER TABLE ENABLE/FORCE RLS、DROP POLICY IF EXISTS + CREATE POLICY、GRANT、COMMENT"
+    note: "2026-12-03：两张表由 20261127251000 / 20261127252000 建表时未写 RLS 与 GRANT，生产实测 relrowsecurity=false 且无策略——墓碑表按 tenant_id 存跨租户删除事件，裸表越权可读。已应用迁移按 A2 规则不改原文件，统一走本前向补丁。回滚备份表前须 set_config('app.rls_system','on',true)，否则 FORCE RLS 会静默过滤为 0 行。"
+        2026-12-03 已同步补强 database/rollback/20261127252000_supplier_credit_rating_backfill.rollback.sql（事务内打开系统通道 + 守卫先断言 GUC 已开、再复查未还原行，失败即抛错不删备份表），并在生产以 topems_app / 属主两种身份演练（UPDATE 0 被守卫拦、UPDATE 3 全流程通过、事务回滚后生产无净变更）。"
   - version: "20261202120000"
     file: "database/migrations/20261202120000_supplier_category_normalize_direct_material.sql"
-    status: to_apply
-    ledger_evidence: "待应用（2026-12-02 新增；dev 账本已应用，生产 2026-12-03 投产前为 pending）"
+    status: applied
+    ledger_evidence: "2026-12-03 07:32 生产 topems_prod 已应用（installed_on 07:32:35，success；非本 agent 执行）。2026-12-03 复核：账本存在该版本、success"
     effect: "供应商分类归一：master_data.mdm_suppliers 中 category='direct_material' 归并为 'raw_material'（生产核实命中 0 行），消除列表/检索漏出未翻译原始码"
     destructive_scan: "1 条 UPDATE（WHERE category='direct_material' AND deleted_at IS NULL，固定行条件）；已加 destructive-gate 标记块，ticket=CHG-2026-1203-SUPPLIER-NORMALIZE，max-rows=0，backup=/tmp/suppliers_6rows_20261203.dump"
     note: "2026-12-03：生产发布被该 pending 阻断（build-prod-mac.sh 校验账本 max=01100 与磁盘差集）。核实生产 mdm_suppliers 共 6 行、无 direct_material 数据后，补闸门标记并登记豁免 B20261203-120000-destructive-marker（仅加注释，SQL 语义不变）。"
@@ -4080,3 +4095,31 @@ pending_forward_patches:
     effect: "B393 配套：把「原本靠 check_scm_code legacy 兜底生效」的 scm 访问固化成显式授予——持 scm:read/scm:write/scm:approve 的角色，按相同 action 补授同名 scm:* 细码（排除 scm:admin），PK (role_id, permission_id) ON CONFLICT DO NOTHING；smoke 实测新增 55 条，scm 域授予 298→353"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅幂等 INSERT ... SELECT（ON CONFLICT DO NOTHING，排除 deleted_at 非空）"
     note: "2026-12-02 B393 新增：删掉运行时模块级兜底后，用授予补齐保证既有角色不掉 403；证据 docs/audit/2026-11/scm-permission-contract-2026-11-30.md §15"
+
+backfilled_legacy_versions:
+  # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
+  # 由并行会话于 08:06:59–08:07:06 经 --apply-deferred 补投进生产账本（ticket CHG-2026-1203-MIG-BACKLOG）。
+  # 目的：让账本与仓库版本序对齐，消除 MIG-ORDER R2 / REMOTE-INSERTED 假插队。
+  - version: "20261004000001"
+    file: "database/migrations/20261004000001_u3c_public_qa_lab_tasks_skeleton.sql"
+    status: applied
+    ledger_evidence: "2026-12-03 08:06:59 生产 success；DO 块幂等（表已存在则跳过）"
+    note: "空库重放缺口补建，保留原版本号以维持 20261005000004 之前建表的顺序语义"
+  - version: "20261127250000"
+    file: "database/migrations/20261127250000_search_projection_supplier_extra.sql"
+    status: applied
+    ledger_evidence: "2026-12-03 08:07:01 生产 success；ADD COLUMN IF NOT EXISTS 幂等"
+  - version: "20261127251000"
+    file: "database/migrations/20261127251000_search_projection_tombstones.sql"
+    status: applied
+    ledger_evidence: "2026-12-03 08:07:03 生产 success；建表前 public.search_entity_tombstones 不存在，本次为真应用"
+    note: "该文件建表时未写 RLS/GRANT，已由 20261202130000 前向补齐"
+  - version: "20261127252000"
+    file: "database/migrations/20261127252000_supplier_credit_rating_backfill.sql"
+    status: applied
+    ledger_evidence: "2026-12-03 08:07:04 生产 success；应用后 mdm_suppliers 在册行 credit_rating 无 NULL"
+    note: "备份表 master_data.mdm_supplier_credit_rating_bak_20261127 无 RLS，已由 20261202130000 前向补齐"
+  - version: "20261127253000"
+    file: "database/migrations/20261127253000_supplier_credit_rating_domain.sql"
+    status: applied
+    ledger_evidence: "2026-12-03 08:07:06 生产 success；CHECK 约束 chk_mdm_suppliers_credit_rating 就位"

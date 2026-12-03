@@ -2,7 +2,7 @@
 /**
  * CI 门禁：Glossary Top50 术语一致性检查（R11 Z-P1 附加项）
  *
- * 规则（与 apply_glossary.js 完全对齐，保证"写脚本审计 = 修脚本替换"闭环）：
+ * 规则（与 apply_glossary.cjs 完全对齐，保证"写脚本审计 = 修脚本替换"闭环）：
  *   对 zh/en 相同 path 的叶子：
  *     if zh_value ∈ glossary (有标准译法条目)：
  *        if en_value ∉ glossary[zh].allowed (既不是 standard_en，也不在 allowed_aliases 中)：
@@ -32,7 +32,7 @@ const JSON_MODE = args.includes('--json');
 const termIdx = args.indexOf('--term');
 const FILTER_TERM = termIdx !== -1 && args[termIdx + 1] ? args[termIdx + 1] : null;
 
-// ───────────────────────── 工具函数（与 apply_glossary.js 保持一致）─────────────────────────
+// ───────────────────────── 工具函数（与 apply_glossary.cjs 保持一致）─────────────────────────
 
 function readGlossary(csvPath) {
   const raw = fs.readFileSync(csvPath, 'utf8').replace(/^\ufeff/, '');
@@ -158,7 +158,7 @@ function main() {
   if (STRICT && report.total_violations > 0) {
     if (!JSON_MODE) {
       console.error('\n❌ Glossary 一致性门禁未通过：存在 ' + report.total_violations + ' 处非标准译法。');
-      console.error('   修复：运行 `node scripts/i18n/apply_glossary.js` 自动对齐，然后跑 TSC 验证。');
+      console.error('   修复：运行 `node scripts/i18n/apply_glossary.cjs` 自动对齐，然后跑 TSC 验证。');
     }
     process.exit(1);
   }

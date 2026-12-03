@@ -228,6 +228,71 @@ def _nest_prefix_at(pos: int, blocks: list[tuple[int, int, str]]) -> str:
     return "".join(seg.rstrip("/") for _, seg in inside)
 
 
+LET_BLOCK_RE = re.compile(
+    r'let\s+(?P<ident>[A-Za-z_]\w*)\s*=\s*\{', re.MULTILINE
+)
+NEST_IDENT_RE = re.compile(
+    r'\.nest\(\s*"(?P<seg>[^"]+)"\s*,\s*(?P<ident>[A-Za-z_]\w*)\s*\)', re.MULTILINE
+)
+
+
+def _collect_ident_nests(content: str) -> tuple[list[tuple[int, int, str]], dict[str, str]]:
+    """跟踪 `let r = { ... }` + `.nest("/seg", r)` 这种跨语句挂载。
+
+    communication_real_module 里每个子路由先 `let im_router = { Router::new().route(...) };`
+    再 `.nest("/im", im_router)`，两句之间没有语法嵌套关系，正则看不到 →
+    抽取器产出 `/api/communication/notifications`，线上真实是
+    `/api/communication/notification/notifications`，整批 52 条被判 404。
+    """
+    blocks = []
+    for m in LET_BLOCK_RE.finditer(content):
+        brace = content.index("{", m.start())
+        end = _skip_balanced_call(content, brace - 1) if False else _skip_brace(content, brace)
+        blocks.append((brace, end, m.group("ident")))
+    ident_seg = {}
+    for m in NEST_IDENT_RE.finditer(content):
+        ident_seg[m.group("ident")] = m.group("seg")
+    return blocks, ident_seg
+
+
+def _skip_brace(text: str, open_index: int) -> int:
+    """从 `{` 位置找到配对 `}`，返回右括号后的下标。"""
+    depth = 0
+    quote = ""
+    escaped = False
+    i = open_index
+    while i < len(text):
+        ch = text[i]
+        if quote:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = ""
+        elif ch in ("\"", "'"):
+            quote = ch
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return len(text)
+
+
+def _ident_nest_prefix_at(pos: int, blocks, ident_seg) -> str:
+    inside = [(start, ident) for start, end, ident in blocks if start < pos < end]
+    inside.sort(key=lambda x: x[0])
+    out = []
+    for _, ident in inside:
+        seg = ident_seg.get(ident)
+        if seg:
+            out.append(seg.rstrip("/"))
+    return "".join(out)
+
+
 def extract_from_file(filepath: str, repo_root: str) -> list[dict]:
     """从单个 Rust 文件抽取路由。"""
     crate = resolve_crate(filepath, repo_root)
@@ -244,6 +309,7 @@ def extract_from_file(filepath: str, repo_root: str) -> list[dict]:
 
     results = []
     nest_blocks = _collect_nest_blocks(content)
+    ident_blocks, ident_seg = _collect_ident_nests(content)
     for m in ROUTE_RE.finditer(content):
         path = m.group("path") if m.group("path") is not None else m.group("path_raw")
 
@@ -254,7 +320,9 @@ def extract_from_file(filepath: str, repo_root: str) -> list[dict]:
         # 链式方法：.route("/x", get(a).post(b).put(c).delete(d))
         # ROUTE_RE 只匹配到第一个方法调用；其后紧跟的 `.<verb>(...)` 属于同一路由，
         # 必须逐个补抽，否则这些方法在 live 集合里凭空消失（openapi 侧会被判“文档多出”）。
-        nest_prefix = _nest_prefix_at(m.start(), nest_blocks)
+        nest_prefix = _nest_prefix_at(m.start(), nest_blocks) + _ident_nest_prefix_at(
+            m.start(), ident_blocks, ident_seg
+        )
         full_path = compute_full_path(
             nest_prefix + path, crate, os.path.relpath(filepath, repo_root)
         )

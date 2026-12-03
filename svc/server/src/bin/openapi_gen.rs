@@ -26,6 +26,9 @@ use utoipa::OpenApi;
     _doc_canary_config,
     _doc_bf_api_info_get,
     _doc_bf_api_server_ready_get,
+    _doc_search_trailing_slash_get,
+    _doc_subscriptions_current_get,
+    _doc_subscriptions_id_cancel_post,
 ))]
 struct DashboardDoc;
 
@@ -93,6 +96,34 @@ fn _doc_bf_api_info_get() {}
     responses((status = 200, description = "就绪探针（依赖连通的模块清单）"), (status = 503, description = "依赖未就绪")),
 )]
 fn _doc_bf_api_server_ready_get() {}
+
+/// 文档用：GET /api/search/（与 /api/search 同一 handler 的尾斜杠别名）
+#[utoipa::path(
+    get,
+    path = "/api/search/",
+    tag = "search",
+    responses((status = 200, description = "全局检索（尾斜杠别名）"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_search_trailing_slash_get() {}
+
+/// 文档用：GET /api/subscriptions/current
+#[utoipa::path(
+    get,
+    path = "/api/subscriptions/current",
+    tag = "communication",
+    responses((status = 200, description = "当前订阅与生效 tier（过期自动降级 free）"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_subscriptions_current_get() {}
+
+/// 文档用：POST /api/subscriptions/{id}/cancel
+#[utoipa::path(
+    post,
+    path = "/api/subscriptions/{id}/cancel",
+    tag = "communication",
+    params(("id" = String, Path, description = "订阅 ID")),
+    responses((status = 200, description = "取消订阅"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_subscriptions_id_cancel_post() {}
 
 fn normalize_path(path: &str, domain: &str) -> String {
     // 已带完整前缀（/api/... 或非域路径如 /mcp）保留

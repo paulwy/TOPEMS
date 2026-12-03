@@ -84,8 +84,8 @@
 | Script | Purpose |
 |--------|---------|
 | `scan-hardcoded-precise.cjs` | Hardcoded CJK scanner (CI + lefthook, `--strict`) |
-| `apply_glossary.js` | Apply glossary translations |
-| `audit_fake_en.js` | Audit fake `en` values |
+| `apply_glossary.cjs` | Apply glossary translations |
+| `audit_fake_en.cjs` | Audit fake `en` values |
 | `glossary.csv` | Translation glossary data |
 
 ## openapi/ · OpenAPI tooling

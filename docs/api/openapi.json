@@ -9654,6 +9654,26 @@
             "BearerAuth": []
           }
         ]
+      },
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "文档用：POST /api/communication/im/contact-groups",
+        "operationId": "_doc_communication_im_contact_groups_post",
+        "responses": {
+          "200": {
+            "description": "post /api/communication/im/contact-groups"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/api/communication/im/contacts": {
@@ -9756,6 +9776,46 @@
             "BearerAuth": [
               "communication:notification:write"
             ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "文档用：PUT /api/communication/im/contacts/{id}",
+        "operationId": "_doc_communication_im_contacts_id_put",
+        "responses": {
+          "200": {
+            "description": "put /api/communication/im/contacts/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "文档用：DELETE /api/communication/im/contacts/{id}",
+        "operationId": "_doc_communication_im_contacts_id_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/communication/im/contacts/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
           }
         ]
       }
@@ -173869,6 +173929,3752 @@
             "BearerAuth": []
           }
         ]
+      }
+    },
+    "/api/crm/plugins/health": {
+      "get": {
+        "tags": [
+          "CRM"
+        ],
+        "summary": "文档用：GET /api/crm/plugins/health",
+        "operationId": "_doc_crm_plugins_health_get",
+        "responses": {
+          "200": {
+            "description": "get /api/crm/plugins/health"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/crm/sales-funnel/conversion/{tail}": {
+      "get": {
+        "tags": [
+          "CRM"
+        ],
+        "summary": "文档用：GET /api/crm/sales-funnel/conversion/{tail}",
+        "operationId": "_doc_crm_sales_funnel_conversion_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/crm/sales-funnel/conversion/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/crm/sales-funnel/metrics/{tail}": {
+      "get": {
+        "tags": [
+          "CRM"
+        ],
+        "summary": "文档用：GET /api/crm/sales-funnel/metrics/{tail}",
+        "operationId": "_doc_crm_sales_funnel_metrics_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/crm/sales-funnel/metrics/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/crm/sales-funnel/stage/{stage}/{tail}": {
+      "get": {
+        "tags": [
+          "CRM"
+        ],
+        "summary": "文档用：GET /api/crm/sales-funnel/stage/{stage}/{tail}",
+        "operationId": "_doc_crm_sales_funnel_stage_stage_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/crm/sales-funnel/stage/{stage}/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/crm/sales-funnel/trend/{tail}": {
+      "get": {
+        "tags": [
+          "CRM"
+        ],
+        "summary": "文档用：GET /api/crm/sales-funnel/trend/{tail}",
+        "operationId": "_doc_crm_sales_funnel_trend_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/crm/sales-funnel/trend/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/crm/sales-funnel/{tail}": {
+      "get": {
+        "tags": [
+          "CRM"
+        ],
+        "summary": "文档用：GET /api/crm/sales-funnel/{tail}",
+        "operationId": "_doc_crm_sales_funnel_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/crm/sales-funnel/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/hrm/reports/attendance-summary/{tail}": {
+      "get": {
+        "tags": [
+          "HRM"
+        ],
+        "summary": "文档用：GET /api/hrm/reports/attendance-summary/{tail}",
+        "operationId": "_doc_hrm_reports_attendance_summary_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/hrm/reports/attendance-summary/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/hrm/reports/contract-summary/{tail}": {
+      "get": {
+        "tags": [
+          "HRM"
+        ],
+        "summary": "文档用：GET /api/hrm/reports/contract-summary/{tail}",
+        "operationId": "_doc_hrm_reports_contract_summary_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/hrm/reports/contract-summary/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/hrm/reports/department-summary/{tail}": {
+      "get": {
+        "tags": [
+          "HRM"
+        ],
+        "summary": "文档用：GET /api/hrm/reports/department-summary/{tail}",
+        "operationId": "_doc_hrm_reports_department_summary_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/hrm/reports/department-summary/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/hrm/reports/employee-summary/{tail}": {
+      "get": {
+        "tags": [
+          "HRM"
+        ],
+        "summary": "文档用：GET /api/hrm/reports/employee-summary/{tail}",
+        "operationId": "_doc_hrm_reports_employee_summary_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/hrm/reports/employee-summary/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/hrm/reports/payroll-summary/{tail}": {
+      "get": {
+        "tags": [
+          "HRM"
+        ],
+        "summary": "文档用：GET /api/hrm/reports/payroll-summary/{tail}",
+        "operationId": "_doc_hrm_reports_payroll_summary_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/hrm/reports/payroll-summary/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/hrm/reports/training-summary/{tail}": {
+      "get": {
+        "tags": [
+          "HRM"
+        ],
+        "summary": "文档用：GET /api/hrm/reports/training-summary/{tail}",
+        "operationId": "_doc_hrm_reports_training_summary_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/hrm/reports/training-summary/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/analytics/capacity-utilization/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/analytics/capacity-utilization/{_id}",
+        "operationId": "_doc_mes_analytics_capacity_utilization__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/analytics/capacity-utilization/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/analytics/delivery-analytics/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/analytics/delivery-analytics/{_id}",
+        "operationId": "_doc_mes_analytics_delivery_analytics__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/analytics/delivery-analytics/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/analytics/energy-cost/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/analytics/energy-cost/{_id}",
+        "operationId": "_doc_mes_analytics_energy_cost__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/analytics/energy-cost/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/analytics/equipment-mtbf/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/analytics/equipment-mtbf/{_id}",
+        "operationId": "_doc_mes_analytics_equipment_mtbf__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/analytics/equipment-mtbf/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/analytics/oee-dashboard/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/analytics/oee-dashboard/{_id}",
+        "operationId": "_doc_mes_analytics_oee_dashboard__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/analytics/oee-dashboard/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/analytics/quality-pareto/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/analytics/quality-pareto/{_id}",
+        "operationId": "_doc_mes_analytics_quality_pareto__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/analytics/quality-pareto/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/aps/schedule/bottleneck-analysis/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/aps/schedule/bottleneck-analysis/{_id}",
+        "operationId": "_doc_mes_aps_schedule_bottleneck_analysis__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/aps/schedule/bottleneck-analysis/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/equipment-oee/statistics/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/equipment-oee/statistics/{_id}",
+        "operationId": "_doc_mes_equipment_oee_statistics__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/equipment-oee/statistics/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/inspections/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/inspections/{_id}",
+        "operationId": "_doc_mes_inspections__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/inspections/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/kanban/dashboard/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/kanban/dashboard/{_id}",
+        "operationId": "_doc_mes_kanban_dashboard__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/kanban/dashboard/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/kanban/equipment-status/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/kanban/equipment-status/{_id}",
+        "operationId": "_doc_mes_kanban_equipment_status__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/kanban/equipment-status/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/kanban/order-progress/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/kanban/order-progress/{_id}",
+        "operationId": "_doc_mes_kanban_order_progress__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/kanban/order-progress/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/kanban/quality-trend/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/kanban/quality-trend/{_id}",
+        "operationId": "_doc_mes_kanban_quality_trend__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/kanban/quality-trend/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/maintenances/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/maintenances/{_id}",
+        "operationId": "_doc_mes_maintenances__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/maintenances/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/schedules/gantt/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/schedules/gantt/{_id}",
+        "operationId": "_doc_mes_schedules_gantt__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/schedules/gantt/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/traceability/chain/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/traceability/chain/{_id}",
+        "operationId": "_doc_mes_traceability_chain__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/traceability/chain/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mes/traceability/quality-records/{_id}": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：GET /api/mes/traceability/quality-records/{_id}",
+        "operationId": "_doc_mes_traceability_quality_records__id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mes/traceability/quality-records/{_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/audit-logs": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/audit-logs",
+        "operationId": "_doc_portal_graphql_audit_logs_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/audit-logs"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/cache-version": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/cache-version",
+        "operationId": "_doc_portal_graphql_cache_version_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/cache-version"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/events": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/events",
+        "operationId": "_doc_portal_graphql_events_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/events"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/ops/auto-approval-policy": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/ops/auto-approval-policy",
+        "operationId": "_doc_portal_graphql_ops_auto_approval_policy_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/ops/auto-approval-policy"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：PUT /api/portal/graphql/ops/auto-approval-policy",
+        "operationId": "_doc_portal_graphql_ops_auto_approval_policy_put",
+        "responses": {
+          "200": {
+            "description": "put /api/portal/graphql/ops/auto-approval-policy"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/ops/auto-approval/scan": {
+      "post": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：POST /api/portal/graphql/ops/auto-approval/scan",
+        "operationId": "_doc_portal_graphql_ops_auto_approval_scan_post",
+        "responses": {
+          "200": {
+            "description": "post /api/portal/graphql/ops/auto-approval/scan"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/ops/discovered-queries": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/ops/discovered-queries",
+        "operationId": "_doc_portal_graphql_ops_discovered_queries_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/ops/discovered-queries"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/ops/discovered-queries/{hash}/approve": {
+      "post": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：POST /api/portal/graphql/ops/discovered-queries/{hash}/approve",
+        "operationId": "_doc_portal_graphql_ops_discovered_queries_hash_approve_post",
+        "responses": {
+          "200": {
+            "description": "post /api/portal/graphql/ops/discovered-queries/{hash}/approve"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/ops/discovered-queries/{hash}/reject": {
+      "post": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：POST /api/portal/graphql/ops/discovered-queries/{hash}/reject",
+        "operationId": "_doc_portal_graphql_ops_discovered_queries_hash_reject_post",
+        "responses": {
+          "200": {
+            "description": "post /api/portal/graphql/ops/discovered-queries/{hash}/reject"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/ops/performance-analysis": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/ops/performance-analysis",
+        "operationId": "_doc_portal_graphql_ops_performance_analysis_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/ops/performance-analysis"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/ops/performance-tuning": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/ops/performance-tuning",
+        "operationId": "_doc_portal_graphql_ops_performance_tuning_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/ops/performance-tuning"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/ops/security-report": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/ops/security-report",
+        "operationId": "_doc_portal_graphql_ops_security_report_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/ops/security-report"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/ops/whitelist-health": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/ops/whitelist-health",
+        "operationId": "_doc_portal_graphql_ops_whitelist_health_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/ops/whitelist-health"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/security/blacklist": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/security/blacklist",
+        "operationId": "_doc_portal_graphql_security_blacklist_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/security/blacklist"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/security/blacklist/add": {
+      "post": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：POST /api/portal/graphql/security/blacklist/add",
+        "operationId": "_doc_portal_graphql_security_blacklist_add_post",
+        "responses": {
+          "200": {
+            "description": "post /api/portal/graphql/security/blacklist/add"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/security/blacklist/remove": {
+      "post": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：POST /api/portal/graphql/security/blacklist/remove",
+        "operationId": "_doc_portal_graphql_security_blacklist_remove_post",
+        "responses": {
+          "200": {
+            "description": "post /api/portal/graphql/security/blacklist/remove"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/security/config": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/security/config",
+        "operationId": "_doc_portal_graphql_security_config_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/security/config"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：PUT /api/portal/graphql/security/config",
+        "operationId": "_doc_portal_graphql_security_config_put",
+        "responses": {
+          "200": {
+            "description": "put /api/portal/graphql/security/config"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/security/data-change-audits": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/security/data-change-audits",
+        "operationId": "_doc_portal_graphql_security_data_change_audits_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/security/data-change-audits"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/security/events": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/security/events",
+        "operationId": "_doc_portal_graphql_security_events_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/security/events"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/security/field-access-audits": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/security/field-access-audits",
+        "operationId": "_doc_portal_graphql_security_field_access_audits_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/security/field-access-audits"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/security/field-permissions": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/security/field-permissions",
+        "operationId": "_doc_portal_graphql_security_field_permissions_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/security/field-permissions"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：POST /api/portal/graphql/security/field-permissions",
+        "operationId": "_doc_portal_graphql_security_field_permissions_post",
+        "responses": {
+          "200": {
+            "description": "post /api/portal/graphql/security/field-permissions"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：DELETE /api/portal/graphql/security/field-permissions",
+        "operationId": "_doc_portal_graphql_security_field_permissions_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/portal/graphql/security/field-permissions"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/security/masking-rules": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/security/masking-rules",
+        "operationId": "_doc_portal_graphql_security_masking_rules_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/security/masking-rules"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：POST /api/portal/graphql/security/masking-rules",
+        "operationId": "_doc_portal_graphql_security_masking_rules_post",
+        "responses": {
+          "200": {
+            "description": "post /api/portal/graphql/security/masking-rules"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：DELETE /api/portal/graphql/security/masking-rules",
+        "operationId": "_doc_portal_graphql_security_masking_rules_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/portal/graphql/security/masking-rules"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/security/stats": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/security/stats",
+        "operationId": "_doc_portal_graphql_security_stats_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/security/stats"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/subscription-stats": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/subscription-stats",
+        "operationId": "_doc_portal_graphql_subscription_stats_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/subscription-stats"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/whitelist": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/graphql/whitelist",
+        "operationId": "_doc_portal_graphql_whitelist_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/graphql/whitelist"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/graphql/whitelist/add": {
+      "post": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：POST /api/portal/graphql/whitelist/add",
+        "operationId": "_doc_portal_graphql_whitelist_add_post",
+        "responses": {
+          "200": {
+            "description": "post /api/portal/graphql/whitelist/add"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/health": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "summary": "文档用：GET /api/portal/health",
+        "operationId": "_doc_portal_health_get",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/health"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/communication/im/contact-groups/{id}": {
+      "put": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "文档用：PUT /api/communication/im/contact-groups/{id}",
+        "operationId": "_doc_communication_im_contact_groups_id_put",
+        "responses": {
+          "200": {
+            "description": "put /api/communication/im/contact-groups/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "文档用：DELETE /api/communication/im/contact-groups/{id}",
+        "operationId": "_doc_communication_im_contact_groups_id_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/communication/im/contact-groups/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/connections": {
+      "get": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：GET /api/integration/external-erp/connections",
+        "operationId": "_doc_integration_external_erp_connections_get",
+        "responses": {
+          "200": {
+            "description": "get /api/integration/external-erp/connections"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：POST /api/integration/external-erp/connections",
+        "operationId": "_doc_integration_external_erp_connections_post",
+        "responses": {
+          "200": {
+            "description": "post /api/integration/external-erp/connections"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/connections/test": {
+      "post": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：POST /api/integration/external-erp/connections/test",
+        "operationId": "_doc_integration_external_erp_connections_test_post",
+        "responses": {
+          "200": {
+            "description": "post /api/integration/external-erp/connections/test"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}": {
+      "put": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：PUT /api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}",
+        "operationId": "_doc_integration_external_erp_connections_id_company_mappings_mapping_id_put",
+        "responses": {
+          "200": {
+            "description": "put /api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：DELETE /api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}",
+        "operationId": "_doc_integration_external_erp_connections_id_company_mappings_mapping_id_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/connections/{id}/mappings/{entity}/auto-match": {
+      "post": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：POST /api/integration/external-erp/connections/{id}/mappings/{entity}/auto-match",
+        "operationId": "_doc_integration_external_erp_connections_id_mappings_entity_auto_match_post",
+        "responses": {
+          "200": {
+            "description": "post /api/integration/external-erp/connections/{id}/mappings/{entity}/auto-match"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/connections/{id}/mappings/{entity}/batch": {
+      "post": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：POST /api/integration/external-erp/connections/{id}/mappings/{entity}/batch",
+        "operationId": "_doc_integration_external_erp_connections_id_mappings_entity_batch_post",
+        "responses": {
+          "200": {
+            "description": "post /api/integration/external-erp/connections/{id}/mappings/{entity}/batch"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/connections/{id}/mappings/{entity}/{mapping_id}": {
+      "put": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：PUT /api/integration/external-erp/connections/{id}/mappings/{entity}/{mapping_id}",
+        "operationId": "_doc_integration_external_erp_connections_id_mappings_entity_mapping_id_put",
+        "responses": {
+          "200": {
+            "description": "put /api/integration/external-erp/connections/{id}/mappings/{entity}/{mapping_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：DELETE /api/integration/external-erp/connections/{id}/mappings/{entity}/{mapping_id}",
+        "operationId": "_doc_integration_external_erp_connections_id_mappings_entity_mapping_id_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/integration/external-erp/connections/{id}/mappings/{entity}/{mapping_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/connections/{id}/preview/{entity}": {
+      "get": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：GET /api/integration/external-erp/connections/{id}/preview/{entity}",
+        "operationId": "_doc_integration_external_erp_connections_id_preview_entity_get",
+        "responses": {
+          "200": {
+            "description": "get /api/integration/external-erp/connections/{id}/preview/{entity}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/connections/{id}/sync-statistics": {
+      "get": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：GET /api/integration/external-erp/connections/{id}/sync-statistics",
+        "operationId": "_doc_integration_external_erp_connections_id_sync_statistics_get",
+        "responses": {
+          "200": {
+            "description": "get /api/integration/external-erp/connections/{id}/sync-statistics"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/connections/{id}/sync-status": {
+      "post": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：POST /api/integration/external-erp/connections/{id}/sync-status",
+        "operationId": "_doc_integration_external_erp_connections_id_sync_status_post",
+        "responses": {
+          "200": {
+            "description": "post /api/integration/external-erp/connections/{id}/sync-status"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/connections/{id}/toggle": {
+      "put": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：PUT /api/integration/external-erp/connections/{id}/toggle",
+        "operationId": "_doc_integration_external_erp_connections_id_toggle_put",
+        "responses": {
+          "200": {
+            "description": "put /api/integration/external-erp/connections/{id}/toggle"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/export/mappings": {
+      "get": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：GET /api/integration/external-erp/export/mappings",
+        "operationId": "_doc_integration_external_erp_export_mappings_get",
+        "responses": {
+          "200": {
+            "description": "get /api/integration/external-erp/export/mappings"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/export/sync-logs": {
+      "get": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：GET /api/integration/external-erp/export/sync-logs",
+        "operationId": "_doc_integration_external_erp_export_sync_logs_get",
+        "responses": {
+          "200": {
+            "description": "get /api/integration/external-erp/export/sync-logs"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/sync-logs": {
+      "get": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：GET /api/integration/external-erp/sync-logs",
+        "operationId": "_doc_integration_external_erp_sync_logs_get",
+        "responses": {
+          "200": {
+            "description": "get /api/integration/external-erp/sync-logs"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/sync-logs/{log_id}": {
+      "get": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：GET /api/integration/external-erp/sync-logs/{log_id}",
+        "operationId": "_doc_integration_external_erp_sync_logs_log_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/integration/external-erp/sync-logs/{log_id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/sync-statistics": {
+      "get": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：GET /api/integration/external-erp/sync-statistics",
+        "operationId": "_doc_integration_external_erp_sync_statistics_get",
+        "responses": {
+          "200": {
+            "description": "get /api/integration/external-erp/sync-statistics"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/sync/{entity}": {
+      "post": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：POST /api/integration/external-erp/sync/{entity}",
+        "operationId": "_doc_integration_external_erp_sync_entity_post",
+        "responses": {
+          "200": {
+            "description": "post /api/integration/external-erp/sync/{entity}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/sync/{log_id}/cancel": {
+      "post": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：POST /api/integration/external-erp/sync/{log_id}/cancel",
+        "operationId": "_doc_integration_external_erp_sync_log_id_cancel_post",
+        "responses": {
+          "200": {
+            "description": "post /api/integration/external-erp/sync/{log_id}/cancel"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ai/conversations/{id}/messages/{tail}": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "文档用：GET /api/ai/conversations/{id}/messages/{tail}",
+        "operationId": "_doc_ai_conversations_id_messages_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/ai/conversations/{id}/messages/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ai/dashboard/activity-trend/{tail}": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "文档用：GET /api/ai/dashboard/activity-trend/{tail}",
+        "operationId": "_doc_ai_dashboard_activity_trend_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/ai/dashboard/activity-trend/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ai/dify/conversations/{conversation_id}/{tail}": {
+      "delete": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "文档用：DELETE /api/ai/dify/conversations/{conversation_id}/{tail}",
+        "operationId": "_doc_ai_dify_conversations_conversation_id_tail_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/ai/dify/conversations/{conversation_id}/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ai/dify/messages/{tail}": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "文档用：GET /api/ai/dify/messages/{tail}",
+        "operationId": "_doc_ai_dify_messages_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/ai/dify/messages/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ai/dify/parameters/{tail}": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "文档用：GET /api/ai/dify/parameters/{tail}",
+        "operationId": "_doc_ai_dify_parameters_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/ai/dify/parameters/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ai/models/usage/{tail}": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "文档用：GET /api/ai/models/usage/{tail}",
+        "operationId": "_doc_ai_models_usage_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/ai/models/usage/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/{tool}/health": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/business-tools/{tool}/health",
+        "operationId": "_doc_core_business_tools_tool_health_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/business-tools/{tool}/health"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-definitions": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/form-definitions",
+        "operationId": "_doc_core_flow_form_definitions_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/form-definitions"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/form-definitions",
+        "operationId": "_doc_core_flow_form_definitions_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/form-definitions"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-definitions/categories": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/form-definitions/categories",
+        "operationId": "_doc_core_flow_form_definitions_categories_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/form-definitions/categories"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-definitions/import": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/form-definitions/import",
+        "operationId": "_doc_core_flow_form_definitions_import_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/form-definitions/import"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-definitions/workflow/{id}": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/form-definitions/workflow/{id}",
+        "operationId": "_doc_core_flow_form_definitions_workflow_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/form-definitions/workflow/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-definitions/{id}": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/form-definitions/{id}",
+        "operationId": "_doc_core_flow_form_definitions_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/form-definitions/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：PUT /api/core/flow/form-definitions/{id}",
+        "operationId": "_doc_core_flow_form_definitions_id_put",
+        "responses": {
+          "200": {
+            "description": "put /api/core/flow/form-definitions/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：DELETE /api/core/flow/form-definitions/{id}",
+        "operationId": "_doc_core_flow_form_definitions_id_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/core/flow/form-definitions/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-definitions/{id}/activate": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/form-definitions/{id}/activate",
+        "operationId": "_doc_core_flow_form_definitions_id_activate_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/form-definitions/{id}/activate"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-definitions/{id}/copy": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/form-definitions/{id}/copy",
+        "operationId": "_doc_core_flow_form_definitions_id_copy_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/form-definitions/{id}/copy"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-definitions/{id}/deactivate": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/form-definitions/{id}/deactivate",
+        "operationId": "_doc_core_flow_form_definitions_id_deactivate_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/form-definitions/{id}/deactivate"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-definitions/{id}/export": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/form-definitions/{id}/export",
+        "operationId": "_doc_core_flow_form_definitions_id_export_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/form-definitions/{id}/export"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-definitions/{id}/preview": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/form-definitions/{id}/preview",
+        "operationId": "_doc_core_flow_form_definitions_id_preview_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/form-definitions/{id}/preview"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-definitions/{id}/publish": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/form-definitions/{id}/publish",
+        "operationId": "_doc_core_flow_form_definitions_id_publish_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/form-definitions/{id}/publish"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-definitions/{id}/validate": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/form-definitions/{id}/validate",
+        "operationId": "_doc_core_flow_form_definitions_id_validate_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/form-definitions/{id}/validate"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-definitions/{id}/versions": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/form-definitions/{id}/versions",
+        "operationId": "_doc_core_flow_form_definitions_id_versions_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/form-definitions/{id}/versions"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-definitions/{id}/versions/{sub}": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/form-definitions/{id}/versions/{sub}",
+        "operationId": "_doc_core_flow_form_definitions_id_versions_sub_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/form-definitions/{id}/versions/{sub}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-definitions/{id}/versions/{sub}/rollback": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/form-definitions/{id}/versions/{sub}/rollback",
+        "operationId": "_doc_core_flow_form_definitions_id_versions_sub_rollback_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/form-definitions/{id}/versions/{sub}/rollback"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-instances": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/form-instances",
+        "operationId": "_doc_core_flow_form_instances_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/form-instances"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/form-instances",
+        "operationId": "_doc_core_flow_form_instances_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/form-instances"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-instances/form-definition/{id}": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/form-instances/form-definition/{id}",
+        "operationId": "_doc_core_flow_form_instances_form_definition_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/form-instances/form-definition/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-instances/my": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/form-instances/my",
+        "operationId": "_doc_core_flow_form_instances_my_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/form-instances/my"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-instances/my/drafts": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/form-instances/my/drafts",
+        "operationId": "_doc_core_flow_form_instances_my_drafts_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/form-instances/my/drafts"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-instances/workflow-instance/{id}": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/form-instances/workflow-instance/{id}",
+        "operationId": "_doc_core_flow_form_instances_workflow_instance_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/form-instances/workflow-instance/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-instances/{id}": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/form-instances/{id}",
+        "operationId": "_doc_core_flow_form_instances_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/form-instances/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：PUT /api/core/flow/form-instances/{id}",
+        "operationId": "_doc_core_flow_form_instances_id_put",
+        "responses": {
+          "200": {
+            "description": "put /api/core/flow/form-instances/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：DELETE /api/core/flow/form-instances/{id}",
+        "operationId": "_doc_core_flow_form_instances_id_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/core/flow/form-instances/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-instances/{id}/data": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/form-instances/{id}/data",
+        "operationId": "_doc_core_flow_form_instances_id_data_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/form-instances/{id}/data"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：PUT /api/core/flow/form-instances/{id}/data",
+        "operationId": "_doc_core_flow_form_instances_id_data_put",
+        "responses": {
+          "200": {
+            "description": "put /api/core/flow/form-instances/{id}/data"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-instances/{id}/draft": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/form-instances/{id}/draft",
+        "operationId": "_doc_core_flow_form_instances_id_draft_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/form-instances/{id}/draft"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-instances/{id}/export": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/form-instances/{id}/export",
+        "operationId": "_doc_core_flow_form_instances_id_export_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/form-instances/{id}/export"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-instances/{id}/history": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/form-instances/{id}/history",
+        "operationId": "_doc_core_flow_form_instances_id_history_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/form-instances/{id}/history"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/form-instances/{id}/submit": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/form-instances/{id}/submit",
+        "operationId": "_doc_core_flow_form_instances_id_submit_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/form-instances/{id}/submit"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/instances/{id}/activate": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/instances/{id}/activate",
+        "operationId": "_doc_core_flow_instances_id_activate_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/instances/{id}/activate"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/instances/{id}/diagram": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/instances/{id}/diagram",
+        "operationId": "_doc_core_flow_instances_id_diagram_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/instances/{id}/diagram"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/instances/{id}/history": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/instances/{id}/history",
+        "operationId": "_doc_core_flow_instances_id_history_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/instances/{id}/history"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/instances/{id}/logs": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/instances/{id}/logs",
+        "operationId": "_doc_core_flow_instances_id_logs_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/instances/{id}/logs"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/instances/{id}/tasks": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/instances/{id}/tasks",
+        "operationId": "_doc_core_flow_instances_id_tasks_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/instances/{id}/tasks"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/instances/{id}/terminate": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/instances/{id}/terminate",
+        "operationId": "_doc_core_flow_instances_id_terminate_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/instances/{id}/terminate"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/instances/{id}/variables": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/instances/{id}/variables",
+        "operationId": "_doc_core_flow_instances_id_variables_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/instances/{id}/variables"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/instances/{id}/variables",
+        "operationId": "_doc_core_flow_instances_id_variables_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/instances/{id}/variables"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/monitor/instances/{id}/diagram": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/monitor/instances/{id}/diagram",
+        "operationId": "_doc_core_flow_monitor_instances_id_diagram_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/monitor/instances/{id}/diagram"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/monitor/instances/{id}/history": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/monitor/instances/{id}/history",
+        "operationId": "_doc_core_flow_monitor_instances_id_history_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/monitor/instances/{id}/history"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/monitor/instances/{id}/tasks": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/monitor/instances/{id}/tasks",
+        "operationId": "_doc_core_flow_monitor_instances_id_tasks_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/monitor/instances/{id}/tasks"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/monitor/instances/{id}/variables": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/monitor/instances/{id}/variables",
+        "operationId": "_doc_core_flow_monitor_instances_id_variables_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/monitor/instances/{id}/variables"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/performance": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/performance",
+        "operationId": "_doc_core_flow_performance_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/performance"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/performance/reset": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/performance/reset",
+        "operationId": "_doc_core_flow_performance_reset_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/performance/reset"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/rules/{id}/test": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/rules/{id}/test",
+        "operationId": "_doc_core_flow_rules_id_test_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/rules/{id}/test"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/tasks/{id}/add-sign": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/tasks/{id}/add-sign",
+        "operationId": "_doc_core_flow_tasks_id_add_sign_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/tasks/{id}/add-sign"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/tasks/{id}/attachments": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/tasks/{id}/attachments",
+        "operationId": "_doc_core_flow_tasks_id_attachments_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/tasks/{id}/attachments"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/tasks/{id}/attachments",
+        "operationId": "_doc_core_flow_tasks_id_attachments_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/tasks/{id}/attachments"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/tasks/{id}/attachments/{sub}": {
+      "delete": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：DELETE /api/core/flow/tasks/{id}/attachments/{sub}",
+        "operationId": "_doc_core_flow_tasks_id_attachments_sub_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/core/flow/tasks/{id}/attachments/{sub}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/tasks/{id}/comments": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/tasks/{id}/comments",
+        "operationId": "_doc_core_flow_tasks_id_comments_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/tasks/{id}/comments"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/tasks/{id}/comments",
+        "operationId": "_doc_core_flow_tasks_id_comments_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/tasks/{id}/comments"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/tasks/{id}/counter-sign": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/tasks/{id}/counter-sign",
+        "operationId": "_doc_core_flow_tasks_id_counter_sign_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/tasks/{id}/counter-sign"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/tasks/{id}/form": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/tasks/{id}/form",
+        "operationId": "_doc_core_flow_tasks_id_form_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/tasks/{id}/form"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/tasks/{id}/form",
+        "operationId": "_doc_core_flow_tasks_id_form_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/tasks/{id}/form"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/tasks/{id}/history": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/tasks/{id}/history",
+        "operationId": "_doc_core_flow_tasks_id_history_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/tasks/{id}/history"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/tasks/{id}/jump": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/tasks/{id}/jump",
+        "operationId": "_doc_core_flow_tasks_id_jump_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/tasks/{id}/jump"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/tasks/{id}/reassign": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/tasks/{id}/reassign",
+        "operationId": "_doc_core_flow_tasks_id_reassign_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/tasks/{id}/reassign"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/tasks/{id}/return": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/tasks/{id}/return",
+        "operationId": "_doc_core_flow_tasks_id_return_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/tasks/{id}/return"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/tasks/{id}/timeline": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/tasks/{id}/timeline",
+        "operationId": "_doc_core_flow_tasks_id_timeline_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/tasks/{id}/timeline"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/tasks/{id}/transfer": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/tasks/{id}/transfer",
+        "operationId": "_doc_core_flow_tasks_id_transfer_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/tasks/{id}/transfer"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/tasks/{id}/urge": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/tasks/{id}/urge",
+        "operationId": "_doc_core_flow_tasks_id_urge_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/tasks/{id}/urge"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/tasks/{id}/variables": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/tasks/{id}/variables",
+        "operationId": "_doc_core_flow_tasks_id_variables_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/tasks/{id}/variables"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/tasks/{id}/variables",
+        "operationId": "_doc_core_flow_tasks_id_variables_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/tasks/{id}/variables"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/tasks/{id}/withdraw": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/tasks/{id}/withdraw",
+        "operationId": "_doc_core_flow_tasks_id_withdraw_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/tasks/{id}/withdraw"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/workflows/{id}/compare/{sub}/{extra}": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/workflows/{id}/compare/{sub}/{extra}",
+        "operationId": "_doc_core_flow_workflows_id_compare_sub_extra_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/workflows/{id}/compare/{sub}/{extra}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/workflows/{id}/copy": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：POST /api/core/flow/workflows/{id}/copy",
+        "operationId": "_doc_core_flow_workflows_id_copy_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/flow/workflows/{id}/copy"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/flow/workflows/{id}/export": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：GET /api/core/flow/workflows/{id}/export",
+        "operationId": "_doc_core_flow_workflows_id_export_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/workflows/{id}/export"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/iam/auth/verify": {
+      "get": {
+        "tags": [
+          "Core-LoginLog"
+        ],
+        "summary": "文档用：GET /api/core/iam/auth/verify",
+        "operationId": "_doc_core_iam_auth_verify_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/iam/auth/verify"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-LoginLog"
+        ],
+        "summary": "文档用：PUT /api/core/iam/auth/verify",
+        "operationId": "_doc_core_iam_auth_verify_put",
+        "responses": {
+          "200": {
+            "description": "put /api/core/iam/auth/verify"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-LoginLog"
+        ],
+        "summary": "文档用：POST /api/core/iam/auth/verify",
+        "operationId": "_doc_core_iam_auth_verify_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/iam/auth/verify"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Core-LoginLog"
+        ],
+        "summary": "文档用：DELETE /api/core/iam/auth/verify",
+        "operationId": "_doc_core_iam_auth_verify_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/core/iam/auth/verify"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Core-LoginLog"
+        ],
+        "summary": "文档用：PATCH /api/core/iam/auth/verify",
+        "operationId": "_doc_core_iam_auth_verify_patch",
+        "responses": {
+          "200": {
+            "description": "patch /api/core/iam/auth/verify"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/iam/users/{user_id}/login-history/{tail}": {
+      "get": {
+        "tags": [
+          "Core-LoginLog"
+        ],
+        "summary": "文档用：GET /api/core/iam/users/{user_id}/login-history/{tail}",
+        "operationId": "_doc_core_iam_users_user_id_login_history_tail_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/iam/users/{user_id}/login-history/{tail}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/iam/v1/rate-limit/config": {
+      "get": {
+        "tags": [
+          "Core-LoginLog"
+        ],
+        "summary": "文档用：GET /api/core/iam/v1/rate-limit/config",
+        "operationId": "_doc_core_iam_v1_rate_limit_config_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/iam/v1/rate-limit/config"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-LoginLog"
+        ],
+        "summary": "文档用：PUT /api/core/iam/v1/rate-limit/config",
+        "operationId": "_doc_core_iam_v1_rate_limit_config_put",
+        "responses": {
+          "200": {
+            "description": "put /api/core/iam/v1/rate-limit/config"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/iam/v1/rate-limit/config/anti-replay": {
+      "get": {
+        "tags": [
+          "Core-LoginLog"
+        ],
+        "summary": "文档用：GET /api/core/iam/v1/rate-limit/config/anti-replay",
+        "operationId": "_doc_core_iam_v1_rate_limit_config_anti_replay_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/iam/v1/rate-limit/config/anti-replay"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-LoginLog"
+        ],
+        "summary": "文档用：PUT /api/core/iam/v1/rate-limit/config/anti-replay",
+        "operationId": "_doc_core_iam_v1_rate_limit_config_anti_replay_put",
+        "responses": {
+          "200": {
+            "description": "put /api/core/iam/v1/rate-limit/config/anti-replay"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/search/": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "summary": "文档用：GET /api/search/（与 /api/search 同一 handler 的尾斜杠别名）",
+        "operationId": "_doc_search_trailing_slash_get",
+        "responses": {
+          "200": {
+            "description": "全局检索（尾斜杠别名）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/subscriptions/current": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "文档用：GET /api/subscriptions/current",
+        "operationId": "_doc_subscriptions_current_get",
+        "responses": {
+          "200": {
+            "description": "当前订阅与生效 tier（过期自动降级 free）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/subscriptions/{id}/cancel": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "文档用：POST /api/subscriptions/{id}/cancel",
+        "operationId": "_doc_subscriptions_id_cancel_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "订阅 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "取消订阅"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
       }
     }
   },

@@ -39,7 +39,10 @@ pub async fn generate_movement_no(
     .bind(format!("{}%", prefix))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "seq 统计失败，按 0 展示");
+        0
+    });
 
     format!("{}-{:06}", prefix, seq + 1)
 }
@@ -140,7 +143,10 @@ async fn list_inventory_movements(
             .bind(params.material_id)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "total 统计失败，按 0 展示");
+                0
+            });
 
             ApiResponse::success(
                 serde_json::json!({

@@ -64,7 +64,10 @@ pub async fn list_safety_stock(
                 sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM wms.safety_stock_settings")
                     .fetch_one(&mut **txn)
                     .await
-                    .unwrap_or(0);
+                    .unwrap_or_else(|e| {
+                        tracing::warn!(error = %e, "total 统计失败，按 0 展示");
+                        0
+                    });
 
             let items_json: Vec<serde_json::Value> = items.iter().map(|row| serde_json::json!({
                 "id": row.try_get::<Uuid, _>("id").ok(),

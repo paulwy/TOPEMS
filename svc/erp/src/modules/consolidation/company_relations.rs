@@ -125,7 +125,10 @@ pub async fn get_company_tree(
     .bind(viewer)
     .fetch_all(&mut **txn)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "relations 查询失败，按空集返回");
+        Vec::new()
+    });
 
     fn build_tree(
         relations: &[CompanyRelation],

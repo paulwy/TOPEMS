@@ -95,7 +95,10 @@ pub async fn record_version(
     .bind(&master_data_id)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "max_version 统计失败，按 0 展示");
+        0
+    });
 
     let new_version = max_version + 1;
 
@@ -334,7 +337,10 @@ pub async fn rollback_to_version(
             .bind(&master_data_id)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "max_version 统计失败，按 0 展示");
+                0
+            });
             let new_version = max_version + 1;
 
             let _ = sqlx::query(

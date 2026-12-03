@@ -942,7 +942,10 @@ pub async fn list_alert_rules(
             .bind(tenant)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "total 统计失败，按 0 展示");
+                0
+            });
 
             let rules_json: Vec<serde_json::Value> = rules
                 .iter()
@@ -1492,7 +1495,10 @@ pub async fn list_alert_records(
             .bind(tenant)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "total 统计失败，按 0 展示");
+                0
+            });
 
             let records_json: Vec<serde_json::Value> = records
                 .iter()

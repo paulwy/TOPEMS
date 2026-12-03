@@ -1,5 +1,9 @@
 # 运行时存在但未文档化的端点（2026-12-02 实测）
 
+> **口径已更新（2026-12-03）**：抽取器已由正则升级为 AST Router 变量流向解析器
+> （见 `docs/ops/prod-smoke-reviewer-2026-11-30.md` §41、§42）。本文正文的 425 / 101 是正则口径，
+> 保留作历史记录；当前口径、补入清单与剩余豁免项见文末「第三轮：AST 口径」。
+
 口径：以生产机直连 `http://127.0.0.1:8099` 逐条发 `OPTIONS`（带 reviewer token）判定。
 
 ```
@@ -577,3 +581,53 @@ health / metrics / GraphQL / internal / 系统杂项，不进业务契约：
 2. 优先级：mobile（65）、core（52）、erp（43）、master-data（29）、gis（27）——这五个域占 216/295；
 3. 同一 handler 挂多路径的，只补主路径注解，别名交给 spec 显式声明（与 §28.7 同口径）；
 4. 每补一批，用本文件同款 `OPTIONS` 探测复验，确保「补进 spec 的路径确实存在」。
+
+---
+
+## 第三轮：AST 口径（2026-12-03）
+
+抽取器换成 AST 后，基线从 `missing 425 / extra 101` 变成 `missing 346 / extra 31`。
+346 条与线上 5888 条唯一 `method+path` 的 OPTIONS 探测结果交叉：
+
+```
+346 条 baseline missing
+  ├─ 线上 404（源码有 route、运行时未挂载）  130 条  → 假缺口，清单见 route-graph-known-gaps.md
+  └─ 线上存活                                216 条  → 真缺口
+       ├─ 本轮补入 spec                      176 条
+       └─ 继续豁免                             40 条
+```
+
+### 补入 176 条
+
+| crate / 文件 | 条数 | 内容 |
+| --- | --- | --- |
+| unified-core | 81 | flow 的 `stub_list`/`stub_action` 70、auth/verify 4、rate-limit 4、iam 3 |
+| portal | 32 | `embedded.rs` 的 GraphQL 运维 REST（graphiql/graphql/ws 除外） |
+| integration | 20 | `external_erp.rs` 真实业务 handler |
+| mes | 17 | analytics 6、kanban 4、equipment 2、traceability 2、aps 1、oee 1、scheduling 1 |
+| hrm | 6 | `reports.rs` 的 `summary_tail` |
+| crm | 6 | `sales_funnel.rs` 漏斗分析 |
+| ai | 6 | dify、models、dashboard |
+| communication | 5 | im 联系人/群组 |
+| server | 3 | `/api/search/`、`/api/subscriptions/current`、`/api/subscriptions/{id}/cancel` |
+
+补入后：spec 4097→4242 paths、5582→5758 operations；baseline missing 346→170、extra 31 不变。
+
+### 继续豁免 40 条
+
+| 类别 | 条数 | 例子 |
+| --- | --- | --- |
+| health / metrics | 11 | `/api/bi/health`、`/metrics` |
+| 文档端点自身 | 9 | `/api/core/swagger`、`/api-docs/openapi.json` |
+| GraphQL / WebSocket | 5 | `/api/portal/graphql`、`/api/gis/ws/gis/map` |
+| 根路径 | 3 | `GET /`、`GET /api`、`GET /api/{p}/health` |
+| erp 契约兜底 stub | 5 | `smoke_false_positive_stub_routes()` 的 `/{id}` 多探段 |
+| 跨服务 internal 面 | 5 | `/api/internal/lims/*`、`/api/internal/qms/*`、master-data snapshot |
+| 探针 | 1 | `/api/plugins/internal/marker` |
+| 插件自描述 | 1 | `/api/hrm/plugins/info` |
+
+### 复验口径
+
+补入的 176 条全部来自线上 OPTIONS 探测的存活集合（`200/400/405`，401 单列复核）；
+批量补入后未再逐条重探，靠 `spec-superset-check` 保证「文档不新增线上不存在的路径」——
+该检查只对 `extra` 方向生效，`missing` 方向的存活判断以上述探测结果为准。

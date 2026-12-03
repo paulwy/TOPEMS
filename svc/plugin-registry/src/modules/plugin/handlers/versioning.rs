@@ -180,7 +180,10 @@ pub async fn check_plugin_updates(
         .bind(locale)
         .fetch_optional(&mut scope)
         .await
-        .unwrap_or(None);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "plugin 查询失败，按不存在处理");
+            None
+        });
 
     let plugin = match plugin {
         Some(p) => p,
@@ -198,7 +201,10 @@ pub async fn check_plugin_updates(
     .bind(plugin.id)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "latest_version 查询失败，按不存在处理");
+        None
+    });
 
     let _ = scope.commit().await;
 
@@ -293,7 +299,10 @@ pub async fn rollback_plugin_version(
         .bind(locale)
         .fetch_optional(&mut scope)
         .await
-        .unwrap_or(None);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "plugin 查询失败，按不存在处理");
+            None
+        });
 
     let plugin = match plugin {
         Some(p) => p,
@@ -312,7 +321,10 @@ pub async fn rollback_plugin_version(
     .bind(&target_version)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "target_version_info 查询失败，按不存在处理");
+        None
+    });
 
     if target_version_info.is_none() {
         let _ = scope.rollback().await;
@@ -424,7 +436,10 @@ pub async fn check_all_updates(
         .bind(plugin.id)
         .fetch_optional(&mut scope)
         .await
-        .unwrap_or(None);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "latest_version 查询失败，按不存在处理");
+            None
+        });
 
         let latest_version_info = latest_version.clone();
         let latest_version_str = latest_version

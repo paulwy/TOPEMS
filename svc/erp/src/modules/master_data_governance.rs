@@ -62,7 +62,10 @@ pub async fn get_governance_dashboard(
     ))
     .fetch_one(&mut *db)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "total_domains 统计失败，按 0 展示");
+        0
+    });
 
     let total_records: i64 = sqlx::query_scalar(only_own_schema_query!(
         "erp",
@@ -70,7 +73,10 @@ pub async fn get_governance_dashboard(
     ))
     .fetch_one(&mut *db)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "total_records 统计失败，按 0 展示");
+        0
+    });
 
     let active_records: i64 = sqlx::query_scalar(only_own_schema_query!(
         "erp",
@@ -78,7 +84,10 @@ pub async fn get_governance_dashboard(
     ))
     .fetch_one(&mut *db)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "active_records 统计失败，按 0 展示");
+        0
+    });
 
     let archived_records: i64 = sqlx::query_scalar(only_own_schema_query!(
         "erp",
@@ -86,7 +95,10 @@ pub async fn get_governance_dashboard(
     ))
     .fetch_one(&mut *db)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "archived_records 统计失败，按 0 展示");
+        0
+    });
 
     let pending_destruction: i64 = sqlx::query_scalar(only_own_schema_query!(
         "erp",
@@ -94,7 +106,10 @@ pub async fn get_governance_dashboard(
     ))
     .fetch_one(&mut *db)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "pending_destruction 统计失败，按 0 展示");
+        0
+    });
 
     let destroyed_records: i64 = sqlx::query_scalar(only_own_schema_query!(
         "erp",
@@ -102,14 +117,20 @@ pub async fn get_governance_dashboard(
     ))
     .fetch_one(&mut *db)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "destroyed_records 统计失败，按 0 展示");
+        0
+    });
 
     let quality_rules_count: i64 = sqlx::query_scalar(
         only_own_schema_query!("erp", "SELECT COUNT(*) FROM erp.erp_master_data_quality_rules WHERE deleted_at IS NULL AND is_active = TRUE"),
     )
     .fetch_one(&mut *db)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "quality_rules_count 统计失败，按 0 展示");
+        0
+    });
 
     let latest_report = sqlx::query(only_own_schema_query!(
         "erp",
@@ -119,8 +140,10 @@ pub async fn get_governance_dashboard(
     ))
     .fetch_optional(&mut *db)
     .await
-    .ok()
-    .flatten();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取最近一次主数据质量报告失败，质量评分按无报告处理");
+        None
+    });
 
     let (quality_issues_count, quality_score) = if let Some(row) = latest_report {
         let total_checked: i64 = row.try_get("total_checked").unwrap_or(0);
@@ -145,14 +168,20 @@ pub async fn get_governance_dashboard(
     ))
     .fetch_one(&mut *db)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "conflict_count 统计失败，按 0 展示");
+        0
+    });
 
     let unresolved_conflicts: i64 = sqlx::query_scalar(
         only_own_schema_query!("erp", "SELECT COUNT(*) FROM erp.erp_master_data_conflicts WHERE status IN ('detected', 'pending_review')"),
     )
     .fetch_one(&mut *db)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "unresolved_conflicts 统计失败，按 0 展示");
+        0
+    });
 
     let version_count: i64 = sqlx::query_scalar(only_own_schema_query!(
         "erp",
@@ -160,7 +189,10 @@ pub async fn get_governance_dashboard(
     ))
     .fetch_one(&mut *db)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "version_count 统计失败，按 0 展示");
+        0
+    });
 
     let seven_days_ago = chrono::Utc::now() - chrono::Duration::days(7);
     let audit_events_last_7d: i64 = sqlx::query_scalar(only_own_schema_query!(
@@ -170,7 +202,10 @@ pub async fn get_governance_dashboard(
     .bind(seven_days_ago)
     .fetch_one(&mut *db)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "audit_events_last_7d 统计失败，按 0 展示");
+        0
+    });
 
     let synced_services_rows = sqlx::query_scalar::<_, String>(only_own_schema_query!(
         "erp",
@@ -178,7 +213,10 @@ pub async fn get_governance_dashboard(
     ))
     .fetch_all(&mut *db)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "synced_services_rows 查询失败，按空集返回");
+        Vec::new()
+    });
 
     let all_services = ["erp", "crm", "hrm", "finance", "mes", "workflow"];
     let synced_set: std::collections::HashSet<_> =

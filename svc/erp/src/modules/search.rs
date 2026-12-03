@@ -125,7 +125,10 @@ async fn global_search(
     })
     .fetch_all(&mut **txn)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "material_results 查询失败，按空集返回");
+        Vec::new()
+    });
     results.extend(material_results);
 
     let customer_results: Vec<SearchResult> = sqlx::query(only_own_schema_query!(
@@ -158,7 +161,10 @@ async fn global_search(
     })
     .fetch_all(&mut **txn)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "customer_results 查询失败，按空集返回");
+        Vec::new()
+    });
     results.extend(customer_results);
 
     // 供应商：直读主数据权威表 master_data.mdm_suppliers（scm/srm 已汇入，表内已去重，
@@ -194,7 +200,10 @@ async fn global_search(
     })
     .fetch_all(&mut **txn)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "supplier_results 查询失败，按空集返回");
+        Vec::new()
+    });
     results.extend(supplier_results);
 
     results.sort_by(|a, b| a.title.cmp(&b.title));

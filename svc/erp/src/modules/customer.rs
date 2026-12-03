@@ -994,28 +994,40 @@ pub async fn get_customer_stats(
     ))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "total 统计失败，按 0 展示");
+        0
+    });
     let active: i64 = sqlx::query_scalar(only_own_schema_query!(
         "erp",
         "SELECT COUNT(*) FROM erp.customers WHERE deleted_at IS NULL AND status = 'active'"
     ))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "active 统计失败，按 0 展示");
+        0
+    });
     let inactive: i64 = sqlx::query_scalar(only_own_schema_query!(
         "erp",
         "SELECT COUNT(*) FROM erp.customers WHERE deleted_at IS NULL AND status = 'inactive'"
     ))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "inactive 统计失败，按 0 展示");
+        0
+    });
     let blacklisted: i64 = sqlx::query_scalar(only_own_schema_query!(
         "erp",
         "SELECT COUNT(*) FROM erp.customers WHERE deleted_at IS NULL AND status = 'blacklisted'"
     ))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "blacklisted 统计失败，按 0 展示");
+        0
+    });
     let by_category: Vec<CategoryCount> = sqlx::query_as(only_own_schema_query!("erp", "SELECT customer_type AS category, COUNT(*) AS count FROM erp.customers WHERE deleted_at IS NULL GROUP BY customer_type ORDER BY count DESC")).fetch_all(&mut **txn).await.unwrap_or_default();
     ApiResponse::success(
         CustomerStatsResponse {
@@ -1061,7 +1073,10 @@ pub async fn list_recent_customers(
     ))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "total 统计失败，按 0 展示");
+        0
+    });
     ApiResponse::success(
         CustomerRecentResponse {
             customers,

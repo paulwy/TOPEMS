@@ -1,14 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Box, Button } from '@mui/material';
-import {
-  CheckCircle2,
-  ClipboardCheck,
-  List,
-  Send,
-  ShoppingCart,
-  ShieldAlert,
-  XCircle,
-} from 'lucide-react';
+import { CheckCircle2, ClipboardCheck, List, RotateCcw, Send, ShoppingCart, ShieldAlert, XCircle } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
@@ -21,6 +13,8 @@ import PurchaseRequisitionConvertDialog from '@/components/scm/PurchaseRequisiti
 import PurchaseRequisitionItemsDialog from '@/components/scm/PurchaseRequisitionItemsDialog';
 import RequisitionIntegrityDialog from '@/components/scm/RequisitionIntegrityDialog';
 import RequisitionLandingDialog from '@/components/scm/RequisitionLandingDialog';
+import RequisitionRecoveryDialog from '@/components/scm/RequisitionRecoveryDialog';
+import RequisitionReworkDialog from '@/components/scm/RequisitionReworkDialog';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -47,12 +41,18 @@ export default function PurchaseRequisitionPage() {
   const [integrityOpen, setIntegrityOpen] = useState(false);
   // T146：申请落地队列 —— 草稿久放 / 审批久等 / 批了缺供应商或明细 / 可转未转
   const [landingOpen, setLandingOpen] = useState(false);
+  // T147：已审批却转不了的申请 —— 退回草稿补齐，或填原因终止
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
+  // T148：退回后的返工队列 —— 补没补、有没有重提
+  const [reworkOpen, setReworkOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
     const check = searchParams.get('check');
-    if (check !== 'landing') return;
-    setLandingOpen(true);
+    if (check !== 'landing' && check !== 'recovery' && check !== 'rework') return;
+    if (check === 'recovery') setRecoveryOpen(true);
+    else if (check === 'rework') setReworkOpen(true);
+    else setLandingOpen(true);
     const next = new URLSearchParams(searchParams);
     next.delete('check');
     setSearchParams(next, { replace: true });
@@ -180,6 +180,23 @@ export default function PurchaseRequisitionPage() {
             <Button
               size='small'
               variant='outlined'
+              color='warning'
+              startIcon={<ShieldAlert size={16} />}
+              onClick={() => setRecoveryOpen(true)}
+            >
+              {i18n.t('scm.requisition_recovery.k0')}
+            </Button>
+            <Button
+              size='small'
+              variant='outlined'
+              startIcon={<RotateCcw size={16} />}
+              onClick={() => setReworkOpen(true)}
+            >
+              {i18n.t('scm.requisition_rework.k0')}
+            </Button>
+            <Button
+              size='small'
+              variant='outlined'
               startIcon={<ShieldAlert size={16} />}
               onClick={() => setIntegrityOpen(true)}
             >
@@ -199,6 +216,22 @@ export default function PurchaseRequisitionPage() {
         totalAmount={convertTarget?.total_amount ?? null}
         onClose={() => setConvertTarget(null)}
         onConverted={() => {
+          void queryClient.invalidateQueries();
+        }}
+      />
+
+      <RequisitionReworkDialog
+        open={reworkOpen}
+        onClose={() => setReworkOpen(false)}
+        onChanged={() => {
+          void queryClient.invalidateQueries();
+        }}
+      />
+
+      <RequisitionRecoveryDialog
+        open={recoveryOpen}
+        onClose={() => setRecoveryOpen(false)}
+        onChanged={() => {
           void queryClient.invalidateQueries();
         }}
       />

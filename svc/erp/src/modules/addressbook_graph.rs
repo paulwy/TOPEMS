@@ -875,7 +875,10 @@ pub async fn add_group_contacts(
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "base 统计失败，按 0 展示");
+            0
+        });
 
         let mut added = 0u64;
         for (idx, cid) in contact_ids.iter().enumerate() {

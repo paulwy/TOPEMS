@@ -599,7 +599,10 @@ pub async fn batch_calculate(
             .bind(tenant_id)
             .fetch_optional(&mut **txn)
             .await
-            .unwrap_or(None);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "customer_info 查询失败，按不存在处理");
+                None
+            });
 
         if let Some((name, created_at, status, revenue)) = customer_info {
             let id = Uuid::new_v4();
@@ -611,7 +614,10 @@ pub async fn batch_calculate(
             .bind(tenant_id)
             .fetch_optional(&mut **txn)
             .await
-            .unwrap_or(None);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "total_opportunity_value 查询失败，按不存在处理");
+                None
+            });
 
             let opportunity_count: i64 = sqlx::query_scalar(
                 "SELECT COUNT(*) FROM crm.opportunities WHERE customer_id = $1 AND tenant_id = $2",
@@ -620,7 +626,10 @@ pub async fn batch_calculate(
             .bind(tenant_id)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "opportunity_count 统计失败，按 0 展示");
+                0
+            });
 
             let interaction_count: i64 = sqlx::query_scalar(
                 "SELECT COUNT(*) FROM crm.interactions WHERE customer_id = $1 AND tenant_id = $2",
@@ -629,7 +638,10 @@ pub async fn batch_calculate(
             .bind(tenant_id)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "interaction_count 统计失败，按 0 展示");
+                0
+            });
 
             let won_opportunity_count: i64 = sqlx::query_scalar(
                 "SELECT COUNT(*) FROM crm.opportunities WHERE customer_id = $1 AND tenant_id = $2 AND stage = 'closed_won'",
@@ -638,7 +650,10 @@ pub async fn batch_calculate(
             .bind(tenant_id)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "won_opportunity_count 统计失败，按 0 展示");
+                0
+            });
 
             let days_since_created = (now - created_at).num_days();
             let years_since_created = days_since_created / 365;

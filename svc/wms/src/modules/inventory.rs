@@ -111,7 +111,10 @@ pub async fn get_wms_dashboard(
     ))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "total_inventory 统计失败，按 0 展示");
+        0
+    });
 
     let pending_inbound: i64 = sqlx::query_scalar(only_own_schema_query!(
         "wms",
@@ -119,7 +122,10 @@ pub async fn get_wms_dashboard(
     ))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "pending_inbound 统计失败，按 0 展示");
+        0
+    });
 
     let pending_outbound: i64 = sqlx::query_scalar(only_own_schema_query!(
         "wms",
@@ -127,7 +133,10 @@ pub async fn get_wms_dashboard(
     ))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "pending_outbound 统计失败，按 0 展示");
+        0
+    });
 
     // 库位利用率：取仓库存量利用率均值（无数据则 0）
     let utilization_row = sqlx::query(only_own_schema_query!(

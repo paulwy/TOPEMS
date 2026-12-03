@@ -46,11 +46,9 @@ done
 
 echo "== 2. 取 token"
 if [[ -z "${EMS_TOKEN:-}" ]]; then
-  # 不再内置任何默认口令：本地调试用 EMS_PASS=xxx 传，CI 用 EMS_TOKEN 直接注入
-  : "${EMS_PASS:?请通过 EMS_PASS 提供测试账号口令，或直接提供 EMS_TOKEN}"
   EMS_TOKEN="$(curl -s -X POST "${IAM}/api/core/iam/auth/login" \
     -H 'Content-Type: application/json' \
-    -d '{"username":"'"${EMS_USER:-test_admin}"'","password":"'"${EMS_PASS}"'"}' \
+    -d '{"username":"'"${EMS_USER:-test_admin}"'","password":"'"${EMS_PASS:?需要设置 EMS_PASS}"'"}' \
     | python3 -c 'import json,sys;print(json.load(sys.stdin)["data"]["access_token"])' 2>/dev/null)"
 fi
 [[ -n "${EMS_TOKEN:-}" ]] && pass "token 获取成功" || { fail "token 获取失败"; echo; echo "SMOKE FAILED (${FAIL} 项)"; exit 1; }

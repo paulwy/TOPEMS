@@ -578,7 +578,10 @@ pub async fn list_labor_shifts(
             .bind(&params.status)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "total 统计失败，按 0 展示");
+                0
+            });
             ApiResponse::success(
                 PaginatedResponse {
                     items,

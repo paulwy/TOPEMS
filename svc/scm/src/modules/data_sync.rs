@@ -428,15 +428,37 @@ pub async fn create_inbound_from_purchase_internal(
     if purchase_order.status != "approved" {
         // 行锁释放后读到非 approved：并发请求已被前一个请求回写（confirmed），
         // 或采购单本来就不在可转入库单的状态。
-        let existing_inbound_id: Option<Uuid> = sqlx::query_scalar(only_own_schema_query!(
+        // 查询失败不能当成"没有关联入库单"：那会把并发已转入库的单再转一次。
+        let existing_inbound_id: Option<Uuid> = match sqlx::query_scalar(only_own_schema_query!(
             "scm",
             "SELECT inbound_order_id FROM scm.purchase_orders WHERE id = $1"
         ))
         .bind(purchase_order_id)
         .fetch_optional(&mut **txn)
         .await
-        .ok()
-        .flatten();
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "查询采购订单已建入库单关联失败");
+                log_sync_failure(
+                    state,
+                    purchase_order_id,
+                    &purchase_order.order_number,
+                    "查询采购订单入库单关联失败",
+                    "failed",
+                    0,
+                    tenant_bind,
+                )
+                .await;
+                return (
+                    ApiResponse::from(TopemsError::Internal(
+                        "查询采购订单入库单关联失败".to_string(),
+                    )),
+                    None,
+                    None,
+                );
+            }
+        };
 
         let (message, log_status) = if existing_inbound_id.is_some() {
             ("该采购订单已创建入库单".to_string(), "skipped")
@@ -463,7 +485,9 @@ pub async fn create_inbound_from_purchase_internal(
     //
     // 旧实现把空明细兜底成 1 个到货单位，收货后数量、金额全对不上，
     // 而「订单明细」页还是一片空白，问题被藏在这里看不见。
-    let order_line_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    // 统计失败不能当成"0 行明细"：那会把 DB 故障报成"订单没有明细，请补行"，
+    // 让用户去补一堆其实已经存在的数据。
+    let order_line_count = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
         "SELECT (SELECT COUNT(*) FROM scm.purchase_order_items \
                   WHERE order_id = $1 AND deleted_at IS NULL) \
@@ -473,7 +497,27 @@ pub async fn create_inbound_from_purchase_internal(
     .bind(purchase_order_id)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计采购订单明细行失败");
+            log_sync_failure(
+                state,
+                purchase_order_id,
+                &purchase_order.order_number,
+                "统计采购订单明细行失败",
+                "failed",
+                0,
+                tenant_bind,
+            )
+            .await;
+            return (
+                ApiResponse::from(TopemsError::Internal("统计采购订单明细行失败".to_string())),
+                None,
+                None,
+            );
+        }
+    };
     if order_line_count <= 0 {
         let message = "采购订单没有任何明细行，无法生成入库单：请先在「订单明细」里补行";
         log_sync_failure(
@@ -575,8 +619,10 @@ pub async fn create_inbound_from_purchase_internal(
             )
             .fetch_optional(&mut **txn)
             .await
-            .ok()
-            .flatten();
+            .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取当前租户失败，事件 payload 不带租户，下游需按事件主键回查");
+        None
+    });
             let to_emit = Some(InboundOrderRequestedPayload {
                 inbound_order_id: inbound_id,
                 inbound_order_number: inbound_order_number.clone(),
@@ -1046,7 +1092,10 @@ pub async fn sync_supplier_from_srm(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "统计 统计失败，按 0 展示，同步统计看板可能偏低");
+        0
+    });
 
     let now = Utc::now();
     let action = if existing_count > 0 {
@@ -1702,7 +1751,10 @@ pub async fn get_sync_statistics(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "total_syncs 统计失败，按 0 展示，同步统计看板可能偏低");
+        0
+    });
 
     let success_count: i64 = sqlx::query_scalar(only_own_schema_query!(
         "scm",
@@ -1711,7 +1763,10 @@ pub async fn get_sync_statistics(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "success_count 统计失败，按 0 展示，同步统计看板可能偏低");
+        0
+    });
 
     let failed_count: i64 = sqlx::query_scalar(only_own_schema_query!(
         "scm",
@@ -1720,7 +1775,10 @@ pub async fn get_sync_statistics(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "failed_count 统计失败，按 0 展示，同步统计看板可能偏低");
+        0
+    });
 
     let pending_count: i64 = sqlx::query_scalar(only_own_schema_query!(
         "scm",
@@ -1729,7 +1787,10 @@ pub async fn get_sync_statistics(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "pending_count 统计失败，按 0 展示，同步统计看板可能偏低");
+        0
+    });
 
     let in_progress_count: i64 = sqlx::query_scalar(only_own_schema_query!(
         "scm",
@@ -1738,7 +1799,10 @@ pub async fn get_sync_statistics(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "in_progress_count 统计失败，按 0 展示，同步统计看板可能偏低");
+        0
+    });
 
     let retry_needed_count: i64 = sqlx::query_scalar(only_own_schema_query!(
         "scm",
@@ -1751,7 +1815,10 @@ pub async fn get_sync_statistics(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "retry_needed_count 统计失败，按 0 展示，同步统计看板可能偏低");
+        0
+    });
 
     let statistics = SyncStatistics {
         total_syncs,
@@ -1833,12 +1900,15 @@ async fn sync_single_purchase_order(
     .execute(&mut **txn)
     .await?;
 
-    let tenant_id: Option<Uuid> =
-        sqlx::query_scalar("SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid")
-            .fetch_optional(&mut **txn)
-            .await
-            .ok()
-            .flatten();
+    let tenant_id: Option<Uuid> = sqlx::query_scalar(
+        "SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid",
+    )
+    .fetch_optional(&mut **txn)
+    .await
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取当前租户失败，事件 payload 不带租户，下游需按事件主键回查");
+        None
+    });
 
     sqlx::query(only_own_schema_query!(
         "scm",

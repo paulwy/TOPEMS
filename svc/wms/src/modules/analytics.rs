@@ -1151,7 +1151,10 @@ pub async fn get_dashboard_summary(
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "warehouse_count 统计失败，按 0 展示");
+        0
+    });
 
     // 库存总量和SKU数
     let inventory_row: (Option<f64>, Option<i64>) = sqlx::query_as(
@@ -1169,7 +1172,10 @@ pub async fn get_dashboard_summary(
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "inbound_today 统计失败，按 0 展示");
+        0
+    });
 
     // 今日出库数
     let outbound_today: i64 = sqlx::query_scalar(
@@ -1178,7 +1184,10 @@ pub async fn get_dashboard_summary(
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "outbound_today 统计失败，按 0 展示");
+        0
+    });
 
     // 告警数
     let alert_row: (Option<i64>, Option<i64>) = sqlx::query_as(
@@ -1288,7 +1297,10 @@ pub async fn get_inventory_distribution(
     .bind(tenant)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "rows 查询失败，按空集返回");
+        Vec::new()
+    });
 
     let items: Vec<InventoryDistributionItem> = rows
         .into_iter()
@@ -1360,7 +1372,10 @@ pub async fn get_inventory_types(
     .bind(tenant)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "rows 查询失败，按空集返回");
+        Vec::new()
+    });
 
     let items: Vec<InventoryTypeItem> = rows
         .into_iter()
@@ -1442,7 +1457,10 @@ pub async fn get_daily_trend(
     .bind(tenant)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "rows 查询失败，按空集返回");
+        Vec::new()
+    });
 
     let items: Vec<DailyTrendItem> = rows
         .into_iter()

@@ -112,7 +112,10 @@ pub async fn list_picking_lists(
             .bind(&status_filter)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "total 统计失败，按 0 展示");
+                0
+            });
 
             ApiResponse::success(
                 PaginatedResponse {
@@ -195,7 +198,10 @@ pub async fn get_picking_list(
             .bind(id)
             .fetch_all(&mut **txn)
             .await
-            .unwrap_or_default();
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "items 查询失败，按空集返回");
+                Vec::new()
+            });
 
             ApiResponse::success(json!({"pick": pick, "items": items}), "拣货单详情获取成功")
         }
@@ -249,7 +255,10 @@ pub async fn picking_statistics(
     ))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "total_lists 统计失败，按 0 展示");
+        0
+    });
 
     let pending = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "wms",
@@ -258,7 +267,10 @@ pub async fn picking_statistics(
     ))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "pending 统计失败，按 0 展示");
+        0
+    });
 
     let in_progress = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "wms",
@@ -266,7 +278,10 @@ pub async fn picking_statistics(
     ))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "in_progress 统计失败，按 0 展示");
+        0
+    });
 
     let completed = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "wms",
@@ -274,7 +289,10 @@ pub async fn picking_statistics(
     ))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "completed 统计失败，按 0 展示");
+        0
+    });
 
     let overdue = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "wms",
@@ -285,7 +303,10 @@ pub async fn picking_statistics(
     ))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "overdue 统计失败，按 0 展示");
+        0
+    });
 
     let agg = sqlx::query(
         only_own_schema_query!(

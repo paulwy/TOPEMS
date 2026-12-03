@@ -130,6 +130,11 @@ fn _health() {}
         crate::notification::update_channel,
         crate::notification::delete_channel,
         crate::notification::test_channel,
+        _doc_communication_im_contact_groups_id_delete,
+        _doc_communication_im_contacts_id_delete,
+        _doc_communication_im_contact_groups_post,
+        _doc_communication_im_contact_groups_id_put,
+        _doc_communication_im_contacts_id_put,
 ),
     tags(
         (name = "notification", description = "站内通知消息 API"),
@@ -149,6 +154,57 @@ fn _health() {}
 // （health_handler 定义在 main.rs，lib 无法直接引用，仅用于生成 OpenAPI spec，
 //   运行期不会被调用）
 pub struct CommunicationApiDoc;
+
+
+/// 文档用：DELETE /api/communication/im/contact-groups/{id}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/communication/im/contact-groups/{id}",
+    tag = "communication",
+    responses((status = 200, description = "delete /api/communication/im/contact-groups/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_communication_im_contact_groups_id_delete() {}
+
+/// 文档用：DELETE /api/communication/im/contacts/{id}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/communication/im/contacts/{id}",
+    tag = "communication",
+    responses((status = 200, description = "delete /api/communication/im/contacts/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_communication_im_contacts_id_delete() {}
+
+/// 文档用：POST /api/communication/im/contact-groups
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/communication/im/contact-groups",
+    tag = "communication",
+    responses((status = 200, description = "post /api/communication/im/contact-groups"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_communication_im_contact_groups_post() {}
+
+/// 文档用：PUT /api/communication/im/contact-groups/{id}
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/communication/im/contact-groups/{id}",
+    tag = "communication",
+    responses((status = 200, description = "put /api/communication/im/contact-groups/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_communication_im_contact_groups_id_put() {}
+
+/// 文档用：PUT /api/communication/im/contacts/{id}
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/communication/im/contacts/{id}",
+    tag = "communication",
+    responses((status = 200, description = "put /api/communication/im/contacts/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_communication_im_contacts_id_put() {}
 
 #[cfg(test)]
 mod tests {

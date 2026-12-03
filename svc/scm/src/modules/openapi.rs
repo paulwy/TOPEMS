@@ -397,16 +397,16 @@ pub struct ScmApiDoc;
 // contract_draft_from_coverage.rs 的 draft_one / draft_batch 真实挂载但无注解。
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-contracts/draft-from-coverage",
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-contracts/draft-from-coverage",
     tag = "scm",
     responses((status = 200, description = "post /api/scm/purchase-contracts/draft-from-coverage"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_scm_draft_from_coverage() {}
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-contracts/draft-from-coverage-batch",
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-contracts/draft-from-coverage-batch",
     tag = "scm",
     responses((status = 200, description = "post /api/scm/purchase-contracts/draft-from-coverage-batch"), (status = 500, description = "服务内部错误")),
 )]

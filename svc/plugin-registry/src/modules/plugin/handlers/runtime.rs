@@ -336,7 +336,10 @@ pub async fn get_plugin_status(
     .bind(&plugin_code)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "instance 查询失败，按不存在处理");
+        None
+    });
 
     let _ = scope.commit().await;
 
@@ -445,7 +448,10 @@ pub async fn list_plugins_with_status(
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "plugins 查询失败，按空集返回");
+        Vec::new()
+    });
 
     let _ = scope.commit().await;
 

@@ -110,7 +110,10 @@ pub async fn start_plugin_upgrade(
         .bind(locale)
         .fetch_optional(&mut scope)
         .await
-        .unwrap_or(None);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "plugin 查询失败，按不存在处理");
+            None
+        });
 
     let plugin = match plugin {
         Some(p) => p,
@@ -133,7 +136,10 @@ pub async fn start_plugin_upgrade(
     .bind(&req.target_version)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "target_version_info 查询失败，按不存在处理");
+        None
+    });
 
     if target_version_info.is_none() {
         let _ = scope.rollback().await;
@@ -325,7 +331,10 @@ pub async fn verify_plugin_version(
         .bind(locale)
         .fetch_optional(&mut scope)
         .await
-        .unwrap_or(None);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "plugin 查询失败，按不存在处理");
+            None
+        });
 
     if plugin.is_none() {
         let _ = scope.rollback().await;
@@ -359,7 +368,10 @@ pub async fn verify_plugin_version(
     .bind(&version)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "version_exists 查询失败，按不存在处理");
+        None
+    });
 
     let _ = scope.commit().await;
 

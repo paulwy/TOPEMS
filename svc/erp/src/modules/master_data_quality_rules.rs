@@ -1099,8 +1099,10 @@ async fn check_reference(
             .bind(&val)
             .fetch_optional(&mut **txn)
             .await
-            .ok()
-            .flatten();
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, field = %rule.field_name, value = %val, "校验值存在性查询失败，将按值不存在记为问题");
+                None
+            });
         if exists.is_none() {
             issues.push(QualityIssue {
                 rule_id: rule.id,
