@@ -91,18 +91,14 @@ test.describe('SCM 供应商数据流（真后端断言）', () => {
     await navigateTo(page, '/scm/suppliers');
     await expect(page.locator('body')).toContainText(supplier.name, { timeout: 10000 });
 
-    // 打开首行「查看」详情弹窗（CrudPage 行操作，MUI Dialog + FormBuilder view 模式：
-    // 文本值渲染在禁用 input 的 value 上，不在文本流里，须用 toHaveValue 断言）
+    // 打开首行「查看」详情弹窗（CrudPage 行操作）：详情弹窗是描述列表纯文本，
+    // 不是 FormBuilder 的禁用 input（实测 dialog 内无 input[name=name]）
     await page.getByRole('button', { name: '查看' }).first().click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 5000 });
-    await expect(dialog.locator('input[name="name"]')).toHaveValue(supplier.name, {
-      timeout: 5000,
-    });
+    await expect(dialog).toContainText(supplier.name, { timeout: 5000 });
     if (supplier.email) {
-      await expect(dialog.locator('input[name="email"]')).toHaveValue(supplier.email, {
-        timeout: 5000,
-      });
+      await expect(dialog).toContainText(supplier.email, { timeout: 5000 });
     }
   });
 });

@@ -21,11 +21,18 @@ VALUES ('11111111-1111-4111-8111-111111111101',
 ON CONFLICT (id) DO NOTHING;
 
 -- 2. scm.suppliers（scm-supplier.spec.ts 依赖；scm.purchase_orders 外键父表）
-INSERT INTO scm.suppliers (id, tenant_id, name, status)
+--    spec 会从 /api/scm/suppliers 取「supplier_no + name」双键齐全的记录再断言页面，
+--    只给 name 会让该断言因「无双键记录」直接抛错；email 供详情弹窗断言。
+--    supplier_no 与主数据种子一致，保证两者指向同一业务对象。
+INSERT INTO scm.suppliers (id, tenant_id, supplier_no, name, status, email, contact_person, phone)
 VALUES ('11111111-1111-4111-8111-111111111102',
         '00000000-0000-0000-0000-000000000001',
-        'E2E种子供应商SCM', 'active')
-ON CONFLICT (id) DO NOTHING;
+        'SUP-SEED-001', 'E2E种子供应商', 'active', 'e2e-supplier@example.com', 'E2E联系人', '13800000000')
+ON CONFLICT (id) DO UPDATE SET
+    supplier_no = EXCLUDED.supplier_no,
+    name = EXCLUDED.name,
+    email = EXCLUDED.email,
+    status = EXCLUDED.status;
 
 -- 3. scm.purchase_orders（scm-purchase.spec.ts：列表断言 po_no）
 INSERT INTO scm.purchase_orders (id, tenant_id, po_no, supplier_id, status)
@@ -112,3 +119,17 @@ VALUES ('11111111-1111-4111-8111-1111111111c2',
         '00000000-0000-0000-0000-000000000001',
         '2001', '应付账款', 'liability', 1, 'CNY', true, 'active')
 ON CONFLICT (id) DO NOTHING;
+
+-- 12. master_data.mdm_suppliers（apps/web 供应商页面读的是主数据供应商，不是 srm/scm 各自表）
+--    /srm/supplier 与 /scm/supplier 列表实际请求 /api/master-data/suppliers；
+--    该表为空时页面显示「暂无数据」，srm/scm-supplier.spec.ts 的真数据断言全挂。
+--    supplier_no 与 srm.suppliers 种子保持同号，两类页面断言同一业务键。
+INSERT INTO master_data.mdm_suppliers (id, tenant_id, supplier_no, name, category, category_code, status, contact_person, phone, email)
+VALUES ('11111111-1111-4111-8111-1111111111d1',
+        '00000000-0000-0000-0000-000000000001',
+        'SUP-SEED-001', 'E2E种子供应商', '原材料', 'raw_material', 'active', 'E2E联系人', '13800000000', 'e2e-supplier@example.com')
+ON CONFLICT (id) DO UPDATE SET
+    supplier_no = EXCLUDED.supplier_no,
+    name = EXCLUDED.name,
+    email = EXCLUDED.email,
+    status = EXCLUDED.status;

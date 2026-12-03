@@ -117,9 +117,8 @@ test.describe('ERP 成本域数据流（真后端断言）', () => {
       .click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 5000 });
-    await expect(dialog.locator('input[name="fiscal_year"]')).toHaveValue(budget.fiscal_year, {
-      timeout: 5000,
-    });
+    // CrudPage 详情弹窗是描述列表（纯文本），不是 FormBuilder 的禁用 input
+    await expect(dialog).toContainText(budget.fiscal_year, { timeout: 5000 });
   });
 
   // TC-ERP-013：费用报销列表渲染后端报销记录（expense_number + expense_type 双真实键）
@@ -158,15 +157,9 @@ test.describe('ERP 成本域数据流（真后端断言）', () => {
       .click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 5000 });
-    await expect(dialog.locator('input[name="expense_number"]')).toHaveValue(
-      expense.expense_number,
-      { timeout: 5000 },
-    );
+    await expect(dialog).toContainText(expense.expense_number, { timeout: 5000 });
     if (expense.applicant_name) {
-      await expect(dialog.locator('input[name="applicant_name"]')).toHaveValue(
-        expense.applicant_name,
-        { timeout: 5000 },
-      );
+      await expect(dialog).toContainText(expense.applicant_name, { timeout: 5000 });
     }
   });
 });

@@ -1427,6 +1427,27 @@
         "detailTitle": "Expense Detail"
       },
       "label": "Created At",
+      "expense_number": { "label": "Expense No." },
+      "expense_type": { "label": "Expense Type" },
+      "applicant_name": { "label": "Applicant" },
+      "department_id": { "label": "Department" },
+      "amount": { "label": "Amount" },
+      "expense_date": { "label": "Expense Date" },
+      "receipt_count": { "label": "Receipts" },
+      "status": {
+        "label": "Status",
+        "option": {
+          "pending": "Pending Approval",
+          "active": "In Progress",
+          "completed": "Completed",
+          "cancelled": "Cancelled"
+        }
+      },
+      "approver_id": { "label": "Approver" },
+      "approved_at": { "label": "Approved At" },
+      "reimbursed_at": { "label": "Reimbursed At" },
+      "description": { "label": "Remarks" },
+      "created_at": { "label": "Created At" },
       "filter": {
         "status": {
           "label": "Status",
