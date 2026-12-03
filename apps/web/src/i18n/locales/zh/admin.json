@@ -1,7 +1,4 @@
 {
-  "accountmanagement": {},
-  "auditlog": {},
-  "bankaccountmanagement": {},
   "company_structure_page.confirm_delete": "确认删除",
   "company_structure_page.control": "控制比例",
   "company_structure_page.date": "生效日期",
@@ -11,9 +8,6 @@
   "company_structure_page.manage_report": "管理母子公司关系，用于多公司合并报表",
   "company_structure_page.search_name": "搜索公司名称或编码...",
   "company_structure_page.type": "关系类型",
-  "companystructure": {},
-  "configdebug": {},
-  "dashboard": {},
   "admin.database_structure_page.active_now": "如: 'active' 或 NOW()",
   "admin.database_structure_page.delete": "删除字段",
   "admin.database_structure_page.delete_fail": "删除字段失败",
@@ -29,7 +23,6 @@
   "admin.database_structure_page.search": "搜索表名...",
   "admin.database_structure_page.sql_fail": "生成SQL预览失败",
   "admin.database_structure_page.type": "数据类型",
-  "databasestructure": {},
   "dict_management_page.confirm_delete": "确认删除",
   "dict_management_page.create": "字典项已创建",
   "dict_management_page.create_fail": "创建失败",
@@ -50,8 +43,6 @@
   "dict_management_page.type_fail": "更新字典类型失败:",
   "admin.dictionary_management_page.create": "创建",
   "admin.dictionary_management_page.select_type": "请先选择字典类型",
-  "dictionarymanagement": {},
-  "dictmanagement": {},
   "admin.migration_admin_page.confirm": "确认批量迁移",
   "admin.migration_admin_page.success": "成功",
   "admin.migration_admin_page.apply_failed_log": "迁移执行失败:",
@@ -73,10 +64,7 @@
   "admin.migration_admin_page.unsupported_delete": "不支持删除迁移服务",
   "admin.migration_admin_page.unsupported_update": "不支持更新迁移服务",
   "admin.migration_admin_page.warning_title": "警告",
-  "migrationadmin": {},
-  "monitor": {},
   "admin.monitoring_alert_page.confirm": "已确认",
-  "monitoringalert": {},
   "operation_audit_log_page.ai": "AI 智能",
   "operation_audit_log_page.create": "创建",
   "operation_audit_log_page.delete": "删除",
@@ -95,11 +83,9 @@
   "operation_audit_log_page.success": "成功（当前页）",
   "operation_audit_log_page.trace_id": "按 Trace ID 筛选",
   "operation_audit_log_page.type": "资源类型",
-  "operationauditlog": {},
   "admin.performance_monitor_page.api": "API 调用历史",
   "admin.performance_monitor_page.api_success": "API 成功率",
   "admin.performance_monitor_page.time": "响应时间",
-  "performancemonitor": {},
   "admin.permission_audit_page.search": "搜索用户、角色或权限",
   "admin.permission_audit_page.type": "类型筛选",
   "permission_management_page.create_fail": "创建权限失败",
@@ -110,16 +96,12 @@
   "permission_management_page.home": "首页",
   "permission_management_page.manage": "权限管理",
   "permission_management_page.success": "成功",
-  "permissionaudit": {},
-  "permissionmanagement": {},
   "admin.plugin_management_page.confirm": "确认",
   "admin.plugin_management_page.delete": "彻底删除插件",
-  "pluginmanagement": {},
   "admin.rate_limit_config_page.delete": "删除",
   "admin.rate_limit_config_page.save_config": "保存配置",
   "admin.rate_limit_config_page.save_fail": "保存失败",
   "admin.rate_limit_config_page.save_success": "保存成功",
-  "ratelimitconfig": {},
   "role_management_page.create_fail": "创建角色失败",
   "role_management_page.delete_fail": "删除角色失败",
   "role_management_page.fail": "移除权限失败",
@@ -127,12 +109,9 @@
   "role_management_page.manage": "角色管理",
   "role_management_page.manage_config": "管理用户角色、权限配置",
   "role_management_page.success": "权限移除成功",
-  "rolemanagement": {},
   "admin.system_settings_page.save": "保存",
   "admin.system_settings_page.smtp": "SMTP 端口",
   "admin.system_settings_page.tls": "使用 TLS",
-  "systemmanagement": {},
-  "systemsettings": {},
   "admin.tenant_billing_page.100": "最多 100 个用户",
   "admin.tenant_billing_page.25": "最多 25 个用户",
   "admin.tenant_billing_page.5": "最多 5 个用户",
@@ -150,16 +129,11 @@
   "tenant_detail_page.set": "未设置",
   "tenant_detail_page.sso": "SSO 单点登录",
   "tenant_detail_page.time": "会话超时时间",
-  "tenantbilling": {},
-  "tenantdetail": {},
-  "tenantmanagement": {},
-  "tenantsettings": {},
   "user_management_page.create_fail": "创建用户失败",
   "user_management_page.delete_fail": "删除用户失败",
   "user_management_page.fail": "移除角色失败",
   "user_management_page.manage": "用户管理",
   "user_management_page.success": "成功",
-  "usermanagement": {},
   "account_management_page": {
     "": "总账科目",
     "asset": "资产",
@@ -178,7 +152,6 @@
     "total": "科目总数",
     "type": "科目类型"
   },
-  "accountmanagementpage": {},
   "audit_log_page": {
     "": "审计日志",
     "create": "审计日志为只读数据，不支持创建",
@@ -226,7 +199,6 @@
     "log_f5869b": "Load Audit Log Parameter:",
     "message_d3ab82": "LoadAuditLog failed"
   },
-  "auditlogpage": {},
   "bank_account_management_page": {
     "": "账户总余额",
     "basic": "基本户",
@@ -241,7 +213,6 @@
     "log_7d7ff4": "Basic Account",
     "log_b990d4": "Create Row Account:"
   },
-  "bankaccountmanagementpage": {},
   "company_structure_page": {
     "": "架构视图",
     "confirm_delete": "确认删除",
@@ -254,7 +225,6 @@
     "search_name": "搜索公司名称或编码...",
     "type": "关系类型"
   },
-  "companystructurepage": {},
   "config_debug_page": {
     "": "前端运行时环境变量",
     "api_config": "API 端点和请求配置",
@@ -269,7 +239,6 @@
     "title_1d402a": "ServiceConfiguration",
     "description_201406": "Front Runtime Environment Variable"
   },
-  "configdebugpage": {},
   "dashboard_page": {
     "1": "审计员 · 1小时前",
     "2": "普通用户 · 2小时前",
@@ -289,7 +258,6 @@
     "description_d43276": "NormalUser · 30minutes ago",
     "changeLabel_4b5e34": "vs Last Cycle"
   },
-  "dashboardpage": {},
   "database_structure_page": {
     "": "默认值",
     "active_now": "如: 'active' 或 NOW()",
@@ -333,12 +301,9 @@
     "attr_f5f091": "FieldDelete successfully",
     "log_553e3d": "AddField failed",
     "loading_changes_fail": "Load Change History Failed:",
-    "confirm_delete_column": "ConfirmDeleteField \"{{columnName}}\" ??ActionRestore!",
     "add_column": "AddField",
     "tab_structure": "Table Structure",
     "tab_changes": "ChangeHistory",
-    "columns_count": "{{count}} itemField",
-    "rows_count": "{{count}} Row Data",
     "column_name": "Field Name",
     "column_type": "Type",
     "nullable": "Nullable",
@@ -356,7 +321,6 @@
     "preview_sql": "Preview SQL",
     "sql_preview": "SQL Preview"
   },
-  "databasestructurepage": {},
   "dict_management_page": {
     "": "默认",
     "confirm_delete": "确认删除",
@@ -430,8 +394,6 @@
     "log_c23773": "LoadDictionaryItem failed",
     "message_669f59": "LoadDictionaryType failed"
   },
-  "dictionarymanagementpage": {},
-  "dictmanagementpage": {},
   "migration_admin_page": {
     "": "迁移状态",
     "confirm": "确认批量迁移",
@@ -442,17 +404,10 @@
     "schema_index_audit": "查看各服务迁移状态，生成并执行 schema / index / audit 迁移",
     "success": "成功",
     "apply_failed_log": "Migration Execute Failed:",
-    "apply_failed_msg": "{{serviceName}} MigrationExecuteFailed",
     "apply_migration": "ExecuteMigration",
-    "apply_success_msg": "{{serviceName}} MigrationExecuteSuccess, Total {{count}} itemFile",
     "applied_migration": "ExecuteMigration",
-    "applied_with_count": "ExecuteMigration ({{count}})",
-    "batch_complete_msg": "QuantityMigrationComplete:Success {{succeeded}} item, Failed {{failed}} item",
-    "batch_failed_msg": "{{serviceName}} MigrationFailed:{{message}}",
     "batch_migration": "QuantityMigration",
-    "confirm_batch_msg": "willPairAll {{count}} itemServiceExecute schema Migration, Confirm?",
     "confirm_batch_title": "Confirm Quantity Migration",
-    "confirm_rollback_msg": "ConfirmRollback {{serviceName}} RecentOneTimeMigration?ActionRestore.",
     "confirm_rollback_title": "ConfirmRollback",
     "duration_ms": "Time-consuming(ms)",
     "error_title": "Error",
@@ -466,14 +421,9 @@
     "page_subtitle": "ViewServiceMigrationStatus, GenerateExecute schema / index / audit Migration",
     "page_title": "Database Migration Management",
     "pending_migration": "ExecuteMigration",
-    "pending_with_count": "ExecuteMigration ({{count}})",
     "removed_records": "RemovedRecord",
     "rollback": "Rollback",
     "rollback_failed_log": "RollbackFailed:",
-    "rollback_failed_msg": "{{serviceName}} RollbackFailed",
-    "rollback_success_msg": "{{serviceName}} RollbackComplete:{{result}}",
-    "schema_port_info": "Schema: {{schema}} ｜ Port: {{port}}",
-    "service_status_title": "{{serviceName}} · MigrationStatus",
     "success_title": "Success",
     "total_services": "ServiceTotal Count",
     "unknown_error": "UnknownError",
@@ -505,7 +455,6 @@
     "log_bbd90b": "Confirm Quantity Migration",
     "log_fe15d0": "Not SupportedCreateMigrationService"
   },
-  "migrationadminpage": {},
   "monitor_page": {
     "": "已解决",
     "confirm": "已确认",
@@ -591,8 +540,6 @@
     "notification_method_8": "NotificationMethod",
     "attr_c96df2": "NotificationMethod"
   },
-  "monitoringalertpage": {},
-  "monitorpage": {},
   "operation_audit_log_page": {
     "": "每页行数",
     "ai": "AI 智能",
@@ -614,7 +561,6 @@
     "trace_id": "按 Trace ID 筛选",
     "type": "资源类型"
   },
-  "operationauditlogpage": {},
   "permission_audit_page": {
     "": "拒绝",
     "api": "API访问",
@@ -696,9 +642,7 @@
     "loading": "Loading...",
     "status_success": "Success",
     "status_failed": "Failed",
-    "status_denied": "Reject",
-    "load_permission_changes_error": "LoadPermissionChangeRecordFailed: {{error}}",
-    "load_access_logs_error": "LoadAccessControlLogFailed: {{error}}"
+    "status_denied": "Reject"
   },
   "permission_management_page": {
     "create_fail": "创建权限失败",
@@ -710,8 +654,6 @@
     "manage": "权限管理",
     "success": "成功"
   },
-  "permissionauditpage": {},
-  "permissionmanagementpage": {},
   "plugin_management_page": {
     "90": "卸载：移除插件安装记录，数据保留90天",
     "": "已安装",
@@ -768,7 +710,6 @@
     "attr_d40b53": "Uninstall:RemovePluginInstallRecord, DataRetain90Day",
     "error_6b5f03": "AI SmartService"
   },
-  "pluginmanagementpage": {},
   "rate_limit_config_page": {
     "": "窗口(秒)",
     "config": "限流配置",
@@ -868,7 +809,6 @@
     "rate_limit_config_reset": "Rate LimitingConfigurationResetforDefault Value",
     "confirm_reset": "Confirm Resetfor Default Configuration??"
   },
-  "ratelimitconfigpage": {},
   "role_management_page": {
     "create_fail": "创建角色失败",
     "delete_fail": "删除角色失败",
@@ -878,7 +818,6 @@
     "manage_config": "管理用户角色、权限配置",
     "success": "权限移除成功"
   },
-  "rolemanagementpage": {},
   "system_management_page": {
     "": "查看系统操作审计记录",
     "config": "系统参数和运行时配置",
@@ -909,8 +848,6 @@
     "systemName_d87b93": "TOPEMS EnterpriseManagementSystem",
     "fromName_594a22": "TOPEMS System"
   },
-  "systemmanagementpage": {},
-  "systemsettingspage": {},
   "tenant_billing_page": {
     "5": "最多 5 个用户",
     "25": "最多 25 个用户",
@@ -1024,7 +961,6 @@
     "attr_521625": "For Example:crm.yourcompany.com",
     "attr_610016": "GetTenantContext failed",
     "attr_b885be": "LimitOnlyfrom IP RangeAccess",
-    "k0": "CurrentTenantTotalHas {{v0}} Members, MaximumAdd {{v1}}{{v2}} {{v3}}",
     "24_1": "24 Hour",
     "k2": "8 Hour",
     "k3": "2 Hour",
@@ -1032,10 +968,6 @@
     "30_5": "30 Minute",
     "15_6": "15 Minute"
   },
-  "tenantbillingpage": {},
-  "tenantdetailpage": {},
-  "tenantmanagementpage": {},
-  "tenantsettingspage": {},
   "user_management_page": {
     "": "角色已更新",
     "create_fail": "创建用户失败",
@@ -1044,26 +976,13 @@
     "manage": "用户管理",
     "success": "成功"
   },
-  "usermanagementpage": {},
   "admin": {
     "username": "用户名",
     "name": "名称",
-    "dictionary_management_page.attr_9427f4": "搜索字典类型...",
-    "dictionary_management_page.attr_e21e27": "编码 *",
-    "dictionary_management_page.attr_02123e": "如: status_type",
-    "dictionary_management_page.attr_456f3a": "名称 *",
-    "dictionary_management_page.attr_7bd820": "如: 状态类型",
-    "monitoring_alert_page.attr_c96df2": "例如: cpu_usage > 90",
-    "operation_audit_log_page.attr_22c443": "按 Trace ID 筛选",
     "module": "模块",
     "plugin_management_page.attr_d40b53": "搜索插件...",
-    "rate_limit_config_page.attr_3d3dbd": "时间戳容差(秒)",
-    "rate_limit_config_page.attr_cbecae": "nonce 缓存(秒)",
-    "rate_limit_config_page.attr_bfe154": "时间戳 Header",
     "use": "使用情况",
-    "tenant_detail_page.label_6d6418": "近30天登录",
     "tenant_detail_page.attr_66e1a1": "API 请求",
-    "tenant_detail_page.attr_b885be": "SSO 单点登录",
     "tenant_detail_page.attr_10f18c": "IP 白名单",
     "account": {
       "meta": {

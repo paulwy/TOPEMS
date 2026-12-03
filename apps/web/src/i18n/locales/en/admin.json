@@ -1391,11 +1391,6 @@
   "user_management_page.fail": "Remove Role failed",
   "user_management_page.manage": "User Management",
   "user_management_page.success": "Success",
-  "accountmanagement": {},
-  "auditlog": {},
-  "bankaccountmanagement": {},
-  "companystructure": {},
-  "configdebug": {},
   "dashboard": {
     "administrator": "Administrator",
     "auditor": "Auditor",
@@ -1421,10 +1416,6 @@
     "recently_active_users": "Recent Active Users",
     "quick_actions": "Quick Actions"
   },
-  "databasestructure": {},
-  "dictionarymanagement": {},
-  "dictmanagement": {},
-  "migrationadmin": {},
   "monitor": {
     "load_failed": "Load failed",
     "failed_to_load_system_metrics": "None Method Load System Metric",
@@ -1443,30 +1434,15 @@
     "latency_ms": "Latency (ms)",
     "real_time_monitoring_of_system_status_and_service_health": "Real-time monitoring of system operation status and service health"
   },
-  "monitoringalert": {},
   "operation_audit_log_page.ai": "AI Smart",
-  "operationauditlog": {},
-  "performancemonitor": {},
-  "permissionaudit": {},
-  "permissionmanagement": {},
-  "pluginmanagement": {},
-  "ratelimitconfig": {},
-  "rolemanagement": {},
   "admin.system_settings_page.smtp": "SMTP Port",
   "admin.system_settings_page.tls": "Use TLS",
-  "systemmanagement": {},
-  "systemsettings": {},
   "tenant_detail_page.30": "Near30Days Login",
   "tenant_detail_page.api": "API Request",
   "tenant_detail_page.confirm": "Confirm Remove Member",
   "tenant_detail_page.ip": "IP Whitelist",
   "tenant_detail_page.medium": "Trialing",
   "tenant_detail_page.sso": "SSO Login",
-  "tenantbilling": {},
-  "tenantdetail": {},
-  "tenantmanagement": {},
-  "tenantsettings": {},
-  "usermanagement": {},
   "account_management_page": {
     "": "General Ledger Target",
     "asset": "Asset",
@@ -1485,7 +1461,6 @@
     "total": "Target Total Count",
     "type": "Target Type"
   },
-  "accountmanagementpage": {},
   "audit_log_page": {
     "": "Audit Log",
     "create": "Audit Logfor Read Only Data, Not Supported Create",
@@ -1533,7 +1508,6 @@
     "log_f5869b": "Load Audit Log Parameter:",
     "message_d3ab82": "Load Audit Log failed"
   },
-  "auditlogpage": {},
   "bank_account_management_page": {
     "": "Account Total Balance",
     "basic": "Basic Account",
@@ -1548,7 +1522,6 @@
     "log_7d7ff4": "Basic Account",
     "log_b990d4": "Create Row Account:"
   },
-  "bankaccountmanagementpage": {},
   "company_structure_page": {
     "": "Structure View",
     "confirm_delete": "Confirm Delete",
@@ -1567,7 +1540,6 @@
     "attr_42177c": "View",
     "message_be4043": "Control Ratio"
   },
-  "companystructurepage": {},
   "config_debug_page": {
     "": "Front Runtime Environment Variable",
     "api_config": "API Endpointand Request Configuration",
@@ -1582,7 +1554,6 @@
     "title_1d402a": "Service Configuration",
     "description_201406": "Front Runtime Environment Variable"
   },
-  "configdebugpage": {},
   "dashboard_page": {
     "1": "Auditor · 1hours ago",
     "2": "Normal User · 2hours ago",
@@ -1602,7 +1573,6 @@
     "description_d43276": "Normal User · 30minutes ago",
     "changeLabel_4b5e34": "vs Last Cycle"
   },
-  "dashboardpage": {},
   "database_structure_page": {
     "": "Default Value",
     "active_now": "as: 'active' or NOW()",
@@ -1669,7 +1639,6 @@
     "preview_sql": "Preview SQL",
     "sql_preview": "SQL Preview"
   },
-  "databasestructurepage": {},
   "dict_management_page": {
     "": "Default",
     "confirm_delete": "Confirm Delete",
@@ -1787,8 +1756,6 @@
     "log_c23773": "Load Dictionary Item failed",
     "message_669f59": "Load Dictionary Type failed"
   },
-  "dictionarymanagementpage": {},
-  "dictmanagementpage": {},
   "migration_admin_page": {
     "": "Migration Status",
     "confirm": "Confirm Quantity Migration",
@@ -1862,7 +1829,6 @@
     "log_bbd90b": "Confirm Quantity Migration",
     "log_fe15d0": "Not Supported Create Migration Service"
   },
-  "migrationadminpage": {},
   "monitor_page": {
     "": "Resolved",
     "confirm": "Confirmed",
@@ -1948,8 +1914,6 @@
     "notification_method_8": "Notification Method",
     "attr_c96df2": "Notification Method"
   },
-  "monitoringalertpage": {},
-  "monitorpage": {},
   "operation_audit_log_page": {
     "": "Per Page Row Count",
     "ai": "AI Smart",
@@ -1993,7 +1957,6 @@
     "label_6fa16a": "Failed(Current Page)",
     "label_8bec0a": "Finance"
   },
-  "operationauditlogpage": {},
   "permission_audit_page": {
     "": "Reject",
     "api": "API Access",
@@ -2090,8 +2053,6 @@
     "success": "Success",
     "create_permission_failed": "Create Permission failed"
   },
-  "permissionauditpage": {},
-  "permissionmanagementpage": {},
   "plugin_management_page": {
     "90": "Uninstall:Remove Plugin Install Record, Data Retain90Day",
     "": "Installed",
@@ -2148,7 +2109,6 @@
     "attr_d40b53": "Uninstall:Remove Plugin Install Record, Data Retain90Day",
     "error_6b5f03": "AI Smart Service"
   },
-  "pluginmanagementpage": {},
   "rate_limit_config_page": {
     "": "Window(Second)",
     "config": "Rate Limiting Configuration",
@@ -2248,7 +2208,6 @@
     "rate_limit_config_reset": "Rate Limiting Configuration Resetfor Default Value",
     "confirm_reset": "Confirm Resetfor Default Configuration??"
   },
-  "ratelimitconfigpage": {},
   "role_management_page": {
     "create_fail": "Create Role failed",
     "delete_fail": "Failed to delete role",
@@ -2265,7 +2224,6 @@
     "k4": "Create Role failed",
     "attr_70db7c": "Create Role failed"
   },
-  "rolemanagementpage": {},
   "system_management_page": {
     "": "View System Action Audit Record",
     "config": "System Parameterand Runtime Configuration",
@@ -2296,8 +2254,6 @@
     "systemName_d87b93": "TOPEMS Enterprise Management System",
     "fromName_594a22": "TOPEMS System"
   },
-  "systemmanagementpage": {},
-  "systemsettingspage": {},
   "tenant_billing_page": {
     "5": "Maximum 5 item User",
     "25": "Maximum 25 item User",
@@ -2438,10 +2394,6 @@
     "30_5": "30 Minute",
     "15_6": "15 Minute"
   },
-  "tenantbillingpage": {},
-  "tenantdetailpage": {},
-  "tenantmanagementpage": {},
-  "tenantsettingspage": {},
   "user_management_page": {
     "": "Role Updated",
     "create_fail": "Failed to create user",
@@ -2456,27 +2408,14 @@
     "k2": "Role Updated",
     "k3": "Role Updated"
   },
-  "usermanagementpage": {},
   "admin": {
     "username": "Username",
     "name": "Name",
-    "dictionary_management_page.attr_9427f4": "Search dictionary type...",
     "dictionary_management_page.attr_e21e27": "Code *",
-    "dictionary_management_page.attr_02123e": "e.g. status_type",
-    "dictionary_management_page.attr_456f3a": "Name *",
-    "dictionary_management_page.attr_7bd820": "e.g. Status type",
-    "monitoring_alert_page.attr_c96df2": "e.g. cpu_usage > 90",
     "operation_audit_log_page.attr_22c443": "Filter by Trace ID",
     "module": "Module",
     "plugin_management_page.attr_d40b53": "Search plugins...",
-    "rate_limit_config_page.attr_3d3dbd": "Timestamp tolerance (seconds)",
-    "rate_limit_config_page.attr_cbecae": "Nonce cache (seconds)",
-    "rate_limit_config_page.attr_bfe154": "Timestamp header",
     "use": "Usage",
-    "tenant_detail_page.label_6d6418": "Logins in the last 30 days",
-    "tenant_detail_page.attr_66e1a1": "API request",
-    "tenant_detail_page.attr_b885be": "SSO single sign-on",
-    "tenant_detail_page.attr_10f18c": "IP whitelist",
     "audit_log_page": {
       "k13": "Tip",
       "k18": "Exported successfully",
@@ -2561,12 +2500,9 @@
       "select_type_prompt": "Disable",
       "page_title": "Disable",
       "create_dict": "Disable",
-      "attr_9427f4": "Delete failed",
       "export_action": "Disable",
       "import_button": "Disable",
       "attr_e21e27": "Code *",
-      "attr_456f3a": "Create failed",
-      "attr_7bd820": "as: Status Type",
       "export": "Disable",
       "import_override_tip": "Disable",
       "import": "Disable",
@@ -2575,7 +2511,6 @@
       "delete_type": "Disable",
       "select_type_empty": "Disable",
       "export_tip": "Disable",
-      "attr_02123e": "Disable",
       "create": "Create",
       "select_type": "Select Dictionary Type"
     },
@@ -2603,7 +2538,6 @@
       "no_alert_record": "No Alert Record",
       "resolve": "Resolve",
       "upgrade": "Upgrade",
-      "attr_c96df2": "For Example: cpu_usage > 90",
       "confirm": "Confirmed"
     },
     "operation_audit_log_page": {
@@ -2697,12 +2631,8 @@
     },
     "tenant_detail_page": {
       "status": "Status",
-      "label_6d6418": "Near30Days Login",
-      "attr_66e1a1": "API Request",
       "member": "Member",
       "security_settings": "Security Settings",
-      "attr_b885be": "SSO Login",
-      "attr_10f18c": "IP Whitelist",
       "plan": "Plan",
       "minute": "Minute",
       "plan_quota": "Plan Quota",
@@ -2999,9 +2929,6 @@
       "skip_path": "Skip Path",
       "add_btn": "Add",
       "anti_replay_config": "Protect",
-      "attr_3d3dbd": "Timestamp Diff( Second)",
-      "attr_cbecae": "nonce Cache(Second)",
-      "attr_bfe154": "Timestamp Header",
       "force_enable_path": "Force Enable of Path",
       "save_configuration": "Save Configuration",
       "title": "Rate Limiting Configuration",
@@ -3565,8 +3492,7 @@
       "timestamp": "Timestamp",
       "action": "Actions",
       "target_id": "Target ID"
-    },
-    "nav": {}
+    }
   },
   "monitoring_alert": {
     "all_status": "All Statuses",
@@ -4596,7 +4522,6 @@
   "admin.audit_log.timestamp": "Timestamp",
   "admin.audit_log.action": "Actions",
   "admin.audit_log.target_id": "Target ID",
-  "performancemonitorpage": {},
   "admin.dashboard_page.k27": "Services Healthy",
   "admin.dashboard_page.k28": "Purchase Orders",
   "admin.dashboard_page.k29": "Inventory Items",

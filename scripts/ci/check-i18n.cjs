@@ -70,7 +70,9 @@ function parseArgs(argv) {
   const finalUpperBound = Object.keys(thresholdOverride).length ? { ...UPPER_BOUND, ...thresholdOverride } : UPPER_BOUND;
   const nsIdx = args.indexOf('--ns');
   const TARGET_NS = nsIdx !== -1 && args[nsIdx + 1] ? args[nsIdx + 1] : null;
+  const updateBaseline = args.includes('--update-baseline');
   return {
+    updateBaseline,
     mode,
     dryRun,
     failFast,
@@ -369,6 +371,52 @@ function detectMixedStructure(ns, enObj) {
   return issues;
 }
 
+// A-P3 结构门禁：同一「逻辑路径」在文件内出现多份时（点号扁平键 / 嵌套对象 /
+// 命名空间内再挂点号键三种写法混合），值必须完全一致；值不同的重复一律判红。
+// 值相同的重复属于历史遗留（体量很大），用 baseline 做 ratchet：只允许减少，不允许新增。
+const STRUCT_BASELINE_PATH = path.join(__dirname, 'i18n-structure-baseline.json');
+
+function collectLogicalLeaves(obj, prefix = '', out = new Map()) {
+  for (const [k, v] of Object.entries(obj)) {
+    const p = prefix ? `${prefix}.${k}` : k;
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      collectLogicalLeaves(v, p, out);
+    } else if (Array.isArray(v)) {
+      continue;
+    } else {
+      if (!out.has(p)) out.set(p, []);
+      out.get(p).push(typeof v === 'string' ? v : String(v));
+    }
+  }
+  return out;
+}
+
+function detectLogicalPathConflicts(ns, obj) {
+  const map = collectLogicalLeaves(obj);
+  const divergent = [];
+  let surplus = 0;
+  for (const [p, vals] of map) {
+    if (vals.length < 2) continue;
+    surplus += vals.length - 1;
+    if (new Set(vals).size > 1) {
+      divergent.push({ ns, key: p, values: vals.slice(0, 3).map((v) => v.slice(0, 80)) });
+    }
+  }
+  return { divergent, surplus };
+}
+
+function loadStructureBaseline() {
+  try {
+    return JSON.parse(fs.readFileSync(STRUCT_BASELINE_PATH, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function saveStructureBaseline(data) {
+  fs.writeFileSync(STRUCT_BASELINE_PATH, JSON.stringify(data, null, 2) + '\n', 'utf8');
+}
+
 function runR12SevenInOne() {
   let failures = 0;
   const report = [];
@@ -487,6 +535,11 @@ function runQualityCheck(opts) {
       samples: [],
     },
     mixed_structure: { total: 0, by_ns: {}, issues: [] },
+    structure: {
+      divergent: { total: 0, by_ns: {}, samples: [] },
+      duplicates: { total: 0, by_ns: {}, baseline_total: null, exceeded: [] },
+      baselinePath: STRUCT_BASELINE_PATH,
+    },
   };
   let strictFail = false;
   if (dirErrors.length === 0) {
@@ -568,10 +621,51 @@ function runQualityCheck(opts) {
         summary.mixed_structure.by_ns[ns] = (summary.mixed_structure.by_ns[ns] || 0) + nsMixed.length;
         summary.mixed_structure.issues.push(...nsMixed.slice(0, 5));
       }
+      for (const loc of ['en', 'zh']) {
+        const { divergent, surplus } = detectLogicalPathConflicts(ns, loc === 'en' ? enObj : zhObj);
+        const st = summary.structure;
+        if (surplus > 0) {
+          st.duplicates.total += surplus;
+          st.duplicates.by_ns[`${loc}/${ns}`] = surplus;
+        }
+        for (const d of divergent) {
+          st.divergent.total++;
+          const kk = `${loc}/${ns}`;
+          st.divergent.by_ns[kk] = (st.divergent.by_ns[kk] || 0) + 1;
+          if (st.divergent.samples.length < 10) st.divergent.samples.push({ ...d, locale: loc });
+        }
+      }
     }
     const hasFake = summary.fake_en.total > 0;
     const hasMixed = summary.mixed_structure.total > 0;
-    strictFail = hasFake || hasMixed;
+    const hasDivergent = summary.structure.divergent.total > 0;
+    const baseline = loadStructureBaseline();
+    if (baseline && Number.isFinite(baseline.total_duplicates)) {
+      summary.structure.duplicates.baseline_total = baseline.total_duplicates;
+      for (const [kk, cur] of Object.entries(summary.structure.duplicates.by_ns)) {
+        const allow = (baseline.by_ns && baseline.by_ns[kk]) || 0;
+        if (cur > allow) summary.structure.duplicates.exceeded.push({ key: kk, current: cur, allowed: allow });
+      }
+      if (summary.structure.duplicates.total > baseline.total_duplicates) {
+        summary.structure.duplicates.exceeded.push({
+          key: 'TOTAL',
+          current: summary.structure.duplicates.total,
+          allowed: baseline.total_duplicates,
+        });
+      }
+    }
+    const hasDupGrowth = summary.structure.duplicates.exceeded.length > 0;
+    strictFail = hasFake || hasMixed || hasDivergent || hasDupGrowth;
+    if (opts.updateBaseline) {
+      saveStructureBaseline({
+        generated_at: new Date().toISOString(),
+        total_duplicates: summary.structure.duplicates.total,
+        by_ns: summary.structure.duplicates.by_ns,
+      });
+      summary.structure.duplicates.baseline_total = summary.structure.duplicates.total;
+      summary.structure.duplicates.exceeded = [];
+      strictFail = hasFake || hasMixed || hasDivergent;
+    }
   }
   const sevenInOne = runR12SevenInOne();
   return {
@@ -678,7 +772,26 @@ function printQualityHuman(q) {
       console.log(`     · ${ns.padEnd(26)} ${n}`);
     }
   }
-  if (s.fake_en.samples.length > 0 || s.key_mismatch.samples.length > 0 || s.mixed_structure.issues.length > 0) {
+  console.log('');
+  console.log(`④ 同路径重复（结构门禁）: 分歧 ${s.structure.divergent.total} 处 / 同值冗余 ${s.structure.duplicates.total} 条`);
+  if (s.structure.divergent.total === 0) {
+    console.log('   ✅ 无「同路径值不一致」');
+  } else {
+    for (const [ns, n] of Object.entries(s.structure.divergent.by_ns)) {
+      console.log(`     · ${ns.padEnd(26)} ${n}`);
+    }
+  }
+  if (s.structure.duplicates.baseline_total === null) {
+    console.log('   · 同值冗余未设基线（可运行 --update-baseline 生成）');
+  } else if (s.structure.duplicates.exceeded.length === 0) {
+    console.log(`   ✅ 同值冗余未超基线（基线 ${s.structure.duplicates.baseline_total}）`);
+  } else {
+    console.log(`   ❌ 同值冗余超基线（基线 ${s.structure.duplicates.baseline_total}）`);
+    for (const x of s.structure.duplicates.exceeded.slice(0, 10)) {
+      console.log(`     · ${x.key.padEnd(26)} 当前 ${x.current} > 允许 ${x.allowed}`);
+    }
+  }
+  if (s.fake_en.samples.length > 0 || s.key_mismatch.samples.length > 0 || s.mixed_structure.issues.length > 0 || s.structure.divergent.samples.length > 0) {
     console.log('');
     console.log('─'.repeat(58));
     console.log('  违规样本 (最多各 10 条)');
@@ -705,6 +818,13 @@ function printQualityHuman(q) {
         } else {
           console.log(`    flat="${x.flatVal}"  nested="${x.nestedVal}"`);
         }
+      }
+    }
+    if (s.structure.divergent.samples.length > 0) {
+      console.log('\n【同路径值不一致样本】');
+      for (const x of s.structure.divergent.samples) {
+        console.log(`  ${x.locale}/${x.ns}:${x.key}`);
+        console.log(`    取值: ${x.values.map((v) => `"${v}"`).join('  vs  ')}`);
       }
     }
   }
