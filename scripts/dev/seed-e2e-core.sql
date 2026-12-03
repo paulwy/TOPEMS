@@ -75,13 +75,11 @@ VALUES ('11111111-1111-4111-8111-111111111107',
         'EXP2099', 'E2E复验人', 'E2E费用报销', '差旅费', '100.00', 'submitted', 'CNY')
 ON CONFLICT (id) DO NOTHING;
 
--- 8. finance.vouchers（finance-voucher.spec.ts + erp-finance.spec.ts：详情断言 voucher_no）
---    基线 schema 里 vouchers 只有 id/tenant_id/voucher_no/entity_id/status（没有 voucher_date/period）。
-INSERT INTO finance.vouchers (id, tenant_id, voucher_no)
-VALUES ('11111111-1111-4111-8111-111111111108',
-        '00000000-0000-0000-0000-000000000001',
-        '记2026110001')
-ON CONFLICT (id) DO NOTHING;
+-- 8. finance.core_finance_vouchers（finance-voucher.spec.ts + erp-finance.spec.ts：详情断言 voucher_no）
+--    注意：finance.vouchers 是历史遗留空壳表（只有 id/tenant_id/voucher_no/entity_id/status），
+--    /api/finance/vouchers 读的是 core_finance_vouchers；后者 company_id/created_by/period/
+--    voucher_type/voucher_date 全部 NOT NULL，只插 voucher_no 会插不进去，列表仍为空。
+--    公司行在下方第 11 段（hrm.companies），故凭证放在第 11 段之后（第 11b 段）。
 
 -- 9. erp.assets（erp-asset.spec.ts：列表断言 asset_number）
 INSERT INTO erp.assets (id, tenant_id, asset_number, name, status)
@@ -118,6 +116,22 @@ VALUES ('11111111-1111-4111-8111-1111111111c2',
        ('11111111-1111-4111-8111-1111111111c3',
         '00000000-0000-0000-0000-000000000001',
         '2001', '应付账款', 'liability', 1, 'CNY', true, 'active')
+ON CONFLICT (id) DO NOTHING;
+
+-- 11b. finance.core_finance_vouchers（erp-finance / finance-voucher 详情断言 voucher_no）
+--      依赖第 11 段的 hrm.companies（company_id NOT NULL）。status 用 posted：
+--      单据已入账态，列表/详情页均展示，不触发状态机流转。
+INSERT INTO finance.core_finance_vouchers (
+    id, tenant_id, voucher_no, voucher_date, period, voucher_type,
+    total_debit, total_credit, status, description, created_by,
+    company_id, voucher_number, year, month, total_amount, currency_code
+) VALUES (
+    '11111111-1111-4111-8111-111111111108',
+    '00000000-0000-0000-0000-000000000001',
+    '记2026110001', '2026-11-15 00:00:00+08', '202611', 'general',
+    100.0000, 100.0000, 'posted', 'E2E种子凭证', 'e2e',
+    '11111111-1111-4111-8111-1111111111c1', '记2026110001', 2026, 11, 100.00, 'CNY'
+)
 ON CONFLICT (id) DO NOTHING;
 
 -- 12. master_data.mdm_suppliers（apps/web 供应商页面读的是主数据供应商，不是 srm/scm 各自表）

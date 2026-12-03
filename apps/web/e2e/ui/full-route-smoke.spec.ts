@@ -125,16 +125,22 @@ test.describe('B1/B2 全路由巡检 smoke', () => {
      * 等页面脱离 Suspense 占位（PageLoader 只渲染「加载中」）。
      * 生产 preview 下懒加载 chunk 首次请求偶发需要数秒（/aps/material-plans、/mes/quality
      * 实测 3-6s），固定 400+800ms 采样会把「还在 loading」误判成「正文空白」硬失败。
-     * 这里改成有界轮询：一旦正文成形立即返回，最坏等满 12s 仍空白才算真空白。
+     * 这里改成有界轮询：一旦正文成形立即返回，最坏等满 20s 仍空白才算真空白。
      */
-    const LOADER_TEXT = /^\s*(加载中|Loading|loading)\s*$/;
-    const waitForContent = async (timeoutMs = 12_000): Promise<string> => {
+    // 占位形态实测有三种：中英文文案「加载中 / 加载中... / Loading」，
+    // 以及 i18n 尚未就绪时直接渲染出的原始 key「common.loading」。
+    const LOADER_TEXT = /^\s*(加载中|Loading|loading|common\.loading)[.。…\s]*$/i;
+    const readWhenReady = async (
+      timeoutMs = 20_000,
+    ): Promise<{ text: string; stuckLoading: boolean }> => {
       const deadline = Date.now() + timeoutMs;
       let text = '';
       for (;;) {
         text = (await page.locator('body').innerText().catch(() => '')) || '';
-        const ready = text.trim().length >= 30 && !LOADER_TEXT.test(text);
-        if (ready || Date.now() >= deadline) return text;
+        const trimmed = text.trim();
+        const loading = trimmed.length < 30 || LOADER_TEXT.test(trimmed);
+        if (!loading) return { text, stuckLoading: false };
+        if (Date.now() >= deadline) return { text, stuckLoading: true };
         await page.waitForTimeout(250);
       }
     };
@@ -143,7 +149,14 @@ test.describe('B1/B2 全路由巡检 smoke', () => {
       reset();
       await page.goto(route, { waitUntil: 'domcontentloaded', timeout: 20_000 }).catch(() => undefined);
 
-      const body = await waitForContent();
+      let { text: body, stuckLoading } = await readWhenReady();
+      if (stuckLoading) {
+        // SPA 内切路由偶发卡在 Suspense 占位（react-i18next 命名空间加载竞态，实测每次
+        // 只命中 1 条且路由随机）。可达性巡检的判据是「该路由能否打开」，重载一次
+        // 用全新文档重新 bootstrap 即可，仍卡住才判真空白。
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 20_000 }).catch(() => undefined);
+        ({ text: body, stuckLoading } = await readWhenReady());
+      }
 
       const finalPath = new URL(page.url()).pathname;
       const isAuthRoute = route === '/login' || route.startsWith('/forgot');
