@@ -44,10 +44,10 @@ BENCH = ROOT / 'scripts/wms/bench-lock-contention.py'
 P99_RATIO_MAX = 1.5
 TPS_RATIO_MIN = 0.6
 THREADS = 20
-TXNS = 3000
-MEASURE_ROUNDS = 5   # short/long 交替 3 轮取 p99 中位数：单轮先后测会让 CPU 频率与缓存
-                     # 状态漂移被误读成形态差异（实测 short p99 单轮可在 7.8~12.3ms 间跳）          # 每客户端事务数；20×3000 = 6 万样本，够算 p99 且几十秒内跑完
-RETRY_ON_FAIL = True  # p99 抖动会让临界通过变失败，失败时加大样本复测一次再判
+TXNS = 3000           # 每客户端事务数；20×3000 = 6 万样本，p99 够稳且几十秒内跑完
+WARMUP_TXNS = 500     # 预热丢弃样本：暖连接/计划/页缓存，压低冷样本的首轮偏差
+MEASURE_ROUNDS = 5    # short/long 每轮翻转先后跑 5 轮，逐轮配对取比值中位
+RETRY_ON_FAIL = True  # 首轮红时最多重测到三次，取比值中位那次的判定
 
 
 def load_bench():
@@ -130,6 +130,11 @@ def measure(bench, txns: int, sleep_s: float = 0.0) -> dict:
         # 会让 long 永远落在更差的状态（同一份数据 1.44× 与 1.64× 的差主要来自这个顺序
         # 偏置，而不是形态）。交替后偏置对称抵消，配对比值才反映形态差异本身。
         forms = (('short', bench.SHORT_SQL), ('long', long_sql))
+        # 预热丢弃样本（上游 e30cd0517d 引入）：每形态先跑一小段，暖连接/计划/页缓存，
+        # 不计入 p99 与吞吐，避免第一轮冷样本把中位拉偏。
+        for name, sql in forms:
+            bench.psql(bench.RESET_SQL, check=True)
+            bench.run_form(f'{name}_warm', sql, THREADS, 0, workdir, WARMUP_TXNS)
         for r in range(MEASURE_ROUNDS):
             order = forms if r % 2 == 0 else forms[::-1]
             for name, sql in order:
