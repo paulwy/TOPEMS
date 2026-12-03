@@ -442,9 +442,12 @@ LEDGER_MAX="$(psql "$DSN" -tAc "SELECT max(version) FROM _sqlx_migrations WHERE 
 [[ "$LEDGER_MAX" == "$ANCHOR" ]] || { echo "FAIL: 账本 max(version)=${LEDGER_MAX}，与锚点 ${ANCHOR} 不一致" >&2; exit 1; }
 phase_end "恢复基线"
 
+# 已知、计划内、且版本早于锚点的补链迁移（空库重放专用；锚点快照已含其效果）。
+# 不 defer 会被 apply-forward 判为「插队迁移」而拒绝；改号会破坏空库重放顺序。
+DRILL_DEFER_VERSIONS="20261004000001"
 echo "[2/6] 前向迁移（apply-forward.sh，只应用 version > ${ANCHOR}）"
 phase
-bash scripts/migration/apply-forward.sh --dsn "$DSN" --drill-gate-guc-auto || { echo "FAIL: 前向迁移失败" >&2; exit 1; }
+bash scripts/migration/apply-forward.sh --dsn "$DSN" --defer "$DRILL_DEFER_VERSIONS" --drill-gate-guc-auto || { echo "FAIL: 前向迁移失败" >&2; exit 1; }
 phase_end "前向迁移"
 
 echo "[3/6] 迁移静态校验 + 权限码审计"
@@ -468,7 +471,7 @@ psql "$DSN" -v ON_ERROR_STOP=1 -q -f "$LEDGER_SQL" >/dev/null
 gzip -dc "$DATA_GZ" | psql "$DSN" -v ON_ERROR_STOP=1 -q >/dev/null
 restore_forced_rls || { echo "FAIL: 重放前恢复 FORCE RLS 失败" >&2; exit 1; }
 ensure_baseline_schemas || exit 1
-bash scripts/migration/apply-forward.sh --dsn "$DSN" --drill-gate-guc-auto >/dev/null || { echo "FAIL: 重放前向迁移失败" >&2; exit 1; }
+bash scripts/migration/apply-forward.sh --dsn "$DSN" --defer "$DRILL_DEFER_VERSIONS" --drill-gate-guc-auto >/dev/null || { echo "FAIL: 重放前向迁移失败" >&2; exit 1; }
 phase_end "up-down-up"
 
 echo "[4b/6] W9-A 回滚→重放 ×3（逐表断言策略名/命令/roles/表达式）"
