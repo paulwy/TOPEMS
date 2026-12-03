@@ -35,13 +35,66 @@ cargo build --release --manifest-path tools/route-graph/Cargo.toml
 - `unmounted` —— router 单元入度为 0 且所在模块全仓零 `module::` 引用，即**死代码**
 - `unreached` —— 被引用但 DFS 未走到（一般为解析盲区，需人工看）
 
-## 前缀规则（踩过的坑）
+## 前缀规则（现状）
 
 - 路径本身以 `/api` 开头 → 视为绝对路径，不再叠加 crate 前缀
 - `svc/lims` 混写：部分 route 自带 `/lims/...`，部分只写模块段
 - `.nest(config.api_prefix, …)` 的段是 `Expr::Field`，值从同 crate 的
   `ServiceConfig { api_prefix: "..." }` 字面量按文件预扫描取
 - 跨 crate 挂载（server 组装各模块）时，前缀以引用方的 nest 段为准
+
+## 常量路由表展开（审计用，默认关闭）
+
+大量 stub 路由写成 `for p in NOTIF_STUB_GET { r = r.route(p, get(comm_stub)) }`，
+路径来自同文件的 `const NOTIF_STUB_GET: &[&str] = &[...]`。默认行为不展开，保持历史输出
+与基线稳定；设 `RG_EXPAND_CONSTS=1` 才解析常量数组并把 `for` 循环变量逐值展开。
+
+```bash
+RG_EXPAND_CONSTS=1 ./target/release/route-graph --repo . --out /tmp/routes-const.csv
+```
+
+实测（2026-12-03）：默认 6189 行 → 展开 6314 行，**净增 125 条、零减少**，全部为
+`comm_stub` 兼容占位（`/api/communication/{im,notification}/...`）。其中 2 条命中
+`route-graph-known-gaps.json` 的 `ast-dropped-push-config-segment`（
+`GET|POST /api/communication/notification/push-config/channels`）。
+
+## 构建与运行（踩过的坑）
+
+- worktree 里存在旧的 `target/release/route-graph`，直接 `./target/release/route-graph`
+  会**静默跑到旧二进制**，改动看似"完全没效果"。构建与调用都请显式指定同一目录：
+
+```bash
+CARGO_TARGET_DIR=/Users/air/TOPEMS/target cargo build --release --manifest-path tools/route-graph/Cargo.toml
+/Users/air/TOPEMS/target/release/route-graph --repo . --out /tmp/routes.csv
+```
+
+- 改了规则后先 `diff` 新旧 CSV，再决定是否纳入门禁；默认模式必须与历史输出逐行一致。
+
+## 已排除的规则改动（实测反证，勿重试）
+
+| 改动 | 结果 |
+| --- | --- |
+| 把「path 以 `/api` 开头即绝对」改成「已含当前 prefix 才绝对」 | 新增 100 条错路径、丢 48 条正确路径 |
+| 保留拼接后折叠重复 `/api` 段（`/api/api/…` → `/api/…`） | finance 的 19 条被修对，但 ai 的 3 条（`/api/core/ai-form/*`）被改错为 `/api/ai/api/core/...`；166 增 164 减 |
+
+根因是源码写法不一致，纯路径规则无法区分：finance 的 `settlement_center/routes.rs` 写
+`.route("/api/core/settlement-center/...")` 并 **nest** 到 `/api/finance`（线上真实
+`/api/finance/api/core/...`）；ai 的 `create_routes` 内部已注册完整前缀，在
+`ai_real_module.rs` 里是 **merge 到根**（注释明确"不可再 nest"），线上就是
+`/api/core/ai-form/*`。是否拼接取决于**挂载方式**，而不是路径长相。
+
+## 剩余漏抽的 7 类根因（31 条，已登记进 `docs/api/route-graph-known-gaps.json`）
+
+| 类别 | 条数 | 根因 |
+| --- | --- | --- |
+| `ast-dropped-finance-segment` | 19 | 绝对路径写法 + nest 到 `/api/finance`，工具按绝对路径处理 |
+| `ast-dropped-push-config-segment` | 4 | 同文件常量数组 / `for` 循环内注册 |
+| `ast-dropped-core-segment` | 3 | ai 的 merge 到根 + 完整前缀注册 |
+| `inline-closure-not-extracted` | 2 | handler 由内联闭包包装，路径在闭包内拼接 |
+| `alias-not-extracted` | 1 | 同一 handler 的两条挂载别名 |
+| `param-variant-not-extracted` | 1 | 参数名归一化差异（`{p}` vs `{id}`） |
+| `trailing-slash-mismatch` | 1 | 裸路径与影子函数（`openapi_gen.rs`）不一致 |
+
 
 ## 实测精度（2026-12-03，b54 线上，5888 条唯一 method+path）
 

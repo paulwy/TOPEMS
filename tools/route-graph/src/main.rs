@@ -214,6 +214,77 @@ fn lit_str(e: &Expr) -> Option<String> {
     None
 }
 
+// ─── 常量路由表展开（审计用，默认关闭） ──────────────────────────────────
+// 大量 stub 路由写成 `for p in NOTIF_STUB_GET { r = r.route(p, get(..)) }`，
+// 路径来自 `const NOTIF_STUB_GET: &[&str] = &[...]`。默认行为不展开（保持历史输出稳定，
+// 避免一次性引入上百条新路径打乱基线）；设 RG_EXPAND_CONSTS=1 才展开，用于人工审计盲区规模。
+static CONST_ARRAYS: std::sync::Mutex<Option<HashMap<String, Vec<String>>>> =
+    std::sync::Mutex::new(None);
+/// 当前正在展开的 `for` 循环变量 → 常量值列表（栈式，支持嵌套）。
+static LOOP_VARS: std::sync::Mutex<Vec<(String, Vec<String>)>> = std::sync::Mutex::new(Vec::new());
+
+fn expand_consts_enabled() -> bool {
+    std::env::var("RG_EXPAND_CONSTS").map(|v| v == "1").unwrap_or(false)
+}
+
+fn file_const_arrays(f: &syn::File) -> HashMap<String, Vec<String>> {
+    fn walk(items: &[Item], out: &mut HashMap<String, Vec<String>>) {
+        for it in items {
+            match it {
+                Item::Const(c) => {
+                    let arr = match &*c.expr {
+                        Expr::Reference(r) => match &*r.expr {
+                            Expr::Array(a) => Some(a),
+                            _ => None,
+                        },
+                        Expr::Array(a) => Some(a),
+                        _ => None,
+                    };
+                    if let Some(a) = arr {
+                        let vals: Vec<String> = a.elems.iter().filter_map(lit_str).collect();
+                        if !vals.is_empty() {
+                            out.insert(c.ident.to_string(), vals);
+                        }
+                    }
+                }
+                Item::Mod(m) => {
+                    if let Some((_, inner)) = &m.content {
+                        walk(inner, out);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut out = HashMap::new();
+    walk(&f.items, &mut out);
+    out
+}
+
+/// `.route(p, ...)` 的路径参数：字面量直取；变量名在开启展开时从常量表回溯。
+fn route_paths(e: &Expr) -> Vec<String> {
+    if let Some(p) = lit_str(e) {
+        return vec![p];
+    }
+    if expand_consts_enabled() {
+        if let Expr::Path(pe) = e {
+            if let Some(ident) = pe.path.segments.last().map(|s| s.ident.to_string()) {
+                let guard = CONST_ARRAYS.lock().unwrap();
+                if let Some(vals) = guard.as_ref().and_then(|m| m.get(&ident)) {
+                    return vals.clone();
+                }
+                drop(guard);
+                for (name, vals) in LOOP_VARS.lock().unwrap().iter().rev() {
+                    if name == &ident {
+                        return vals.clone();
+                    }
+                }
+            }
+        }
+    }
+    Vec::new()
+}
+
 /// 从 `get(h).post(h2)` 这类表达式里收集 HTTP 方法。
 fn collect_verbs(e: &Expr, out: &mut Vec<String>) {
     match e {
@@ -315,28 +386,29 @@ fn parse_expr(e: &Expr, env: &HashMap<String, Chain>) -> Chain {
             let name = m.method.to_string();
             match name.as_str() {
                 "route" => {
-                    if let Some(p) = m.args.first().and_then(lit_str) {
-                        let mut verbs = Vec::new();
-                        for a in m.args.iter().skip(1) {
-                            collect_verbs(a, &mut verbs);
-                        }
-                        let handler = m
-                            .args
-                            .iter()
-                            .skip(1)
-                            .filter_map(handler_name)
-                            .collect::<Vec<_>>()
-                            .join(",");
-                        if verbs.is_empty() {
-                            verbs.push("any".into());
-                        }
-                        verbs.sort();
-                        verbs.dedup();
+                    let paths = m.args.first().map(route_paths).unwrap_or_default();
+                    let mut verbs = Vec::new();
+                    for a in m.args.iter().skip(1) {
+                        collect_verbs(a, &mut verbs);
+                    }
+                    let handler = m
+                        .args
+                        .iter()
+                        .skip(1)
+                        .filter_map(handler_name)
+                        .collect::<Vec<_>>()
+                        .join(",");
+                    if verbs.is_empty() {
+                        verbs.push("any".into());
+                    }
+                    verbs.sort();
+                    verbs.dedup();
+                    for p in paths {
                         base.routes.push(Route {
-                            verbs,
+                            verbs: verbs.clone(),
                             path: p,
                             line: line_of(m.method.span()),
-                            handler,
+                            handler: handler.clone(),
                         });
                     }
                 }
@@ -430,6 +502,34 @@ fn parse_expr(e: &Expr, env: &HashMap<String, Chain>) -> Chain {
             }
             c
         }
+        // `for p in CONST_ARRAY { r = r.route(p, ..) }`：循环变量绑定到常量表，逐值展开。
+        Expr::ForLoop(f) => {
+            let mut bound: Option<String> = None;
+            if expand_consts_enabled() {
+                if let (syn::Pat::Ident(pi), Expr::Path(pe)) = (&*f.pat, &*f.expr) {
+                    let vname = pi.ident.to_string();
+                    if let Some(cname) = pe.path.segments.last().map(|s| s.ident.to_string()) {
+                        let vals = CONST_ARRAYS
+                            .lock()
+                            .unwrap()
+                            .as_ref()
+                            .and_then(|m| m.get(&cname))
+                            .cloned();
+                        if let Some(vals) = vals {
+                            LOOP_VARS.lock().unwrap().push((vname.clone(), vals));
+                            bound = Some(vname);
+                        }
+                    }
+                }
+            }
+            let c = parse_block(&f.body, env);
+            if bound.is_some() {
+                LOOP_VARS.lock().unwrap().pop();
+            }
+            c
+        }
+        Expr::While(w) => parse_block(&w.body, env),
+        Expr::Loop(l) => parse_block(&l.body, env),
         _ => Chain::default(),
     }
 }
@@ -1026,6 +1126,11 @@ fn main() {
             }
             *API_PREFIX.lock().unwrap() = Some(v);
         }
+        let consts = file_const_arrays(&ast);
+        if std::env::var("RG_DEBUG").is_ok() && !consts.is_empty() {
+            eprintln!("DBG file {} const_arrays={}", rel, consts.len());
+        }
+        *CONST_ARRAYS.lock().unwrap() = Some(consts);
         walk_items(&ast.items, &rel, &crate_name, &mut units);
     }
 
