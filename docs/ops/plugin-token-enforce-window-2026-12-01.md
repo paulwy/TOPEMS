@@ -66,6 +66,8 @@ k8s（`deploy/k8s/base/configmap.yaml` 的占位值改引用 Secret）：
 #     valueFrom: { secretKeyRef: { name: topems-secrets, key: plugin-registration-token } }
 ```
 
+> **部署边界（2026-12-04 勘查）**：本仓 `deploy/k8s/base/` 仅中间件（postgres/rabbitmq/redis）+ configmap，**业务 Deployment 不在本仓**——上面的 `secretKeyRef` 由部署编排侧的业务工作负载挂载，不在此仓库改。systemd 形态下 29 个业务单元走主机 `EnvironmentFile=/opt/topems/config/*.env`（grafana / prometheus 监控单元除外），token / `PLUGIN_TOKEN_ENFORCE` / `PROFILE` 写在主机 env 文件，不进仓库。探针 `--readiness` / `--require-deployed` 仓内静态只覆盖 compose 与 k8s configmap 两处。
+
 验证：`--require-deployed` 此时仍会因「无强制开关」失败，但**占位值与空默认两项应当消失**。
 
 ### 步骤 3：滚动重启（先 registry，后 20 个注册方）
