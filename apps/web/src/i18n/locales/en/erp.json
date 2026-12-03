@@ -1052,7 +1052,7 @@
         "summary": "Summary",
         "maker": "Maker",
         "checker": "Review By",
-        "period": "Label",
+        "period": "Period",
         "voucher_items": "items",
         "line_number": "Row No.",
         "subject_code": "Subject Code",
@@ -1075,8 +1075,8 @@
         "operation": "Actions",
         "view_detail": "Details",
         "edit": "Edit",
-        "audit": "Title",
-        "post": "Title",
+        "audit": "Audit",
+        "post": "Post",
         "delete": "Delete",
         "rows_per_page": "Page"
       },
@@ -1084,13 +1084,13 @@
         "receipt": "Receipt",
         "payment": "Payment",
         "transfer": "Transfer",
-        "accounting": "Label"
+        "accounting": "Accounting"
       },
       "voucher_type": {
         "receipt": "Receipt",
         "payment": "Payment",
         "transfer": "Transfer",
-        "accounting": "Label"
+        "accounting": "Accounting Voucher"
       },
       "period": {
         "2024_01": "2024 Year1 Month",
@@ -1113,23 +1113,23 @@
         "unbalanced_voucher": "Unbalanced Voucher",
         "failure": "Operation failed",
         "create_failed": "Create",
-        "voucher_audited": "Title",
+        "voucher_audited": "Voucher Audited",
         "audit_failed": "Failed",
-        "voucher_posted": "Title",
+        "voucher_posted": "Voucher Posted",
         "post_failed": "Failed",
         "delete_failed": "Deletefailed",
         "export_success": "Exported successfully",
         "voucher_data_exported": "Data",
-        "close_period_success": "Title",
-        "period_closed": "Title"
+        "close_period_success": "Period Closed Successfully",
+        "period_closed": "Period Already Closed"
       },
       "status": {
         "draft": "Draft",
         "pending": "Pending",
         "approved": "Approved",
-        "posted": "Label",
-        "closed": "Label",
-        "imported": "Label",
+        "posted": "Posted",
+        "closed": "Closed",
+        "imported": "Imported",
         "all": "All"
       }
     },
