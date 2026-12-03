@@ -223,6 +223,15 @@ static CONST_ARRAYS: std::sync::Mutex<Option<HashMap<String, Vec<String>>>> =
 /// 当前正在展开的 `for` 循环变量 → 常量值列表（栈式，支持嵌套）。
 static LOOP_VARS: std::sync::Mutex<Vec<(String, Vec<String>)>> = std::sync::Mutex::new(Vec::new());
 
+/// 这些 crate 内部写的 `/api/...` 不是全路径，而是挂在自身前缀下的子路径。
+///
+/// 依据：用 docs/api/openapi.json 做命中率校准（2026-12-03）——通用口径下 finance
+/// 命中 509/529（96.2%），改为拼接后 528/529（99.8%）；其余所有 crate 拼接后命中率
+/// 反而下降（ai 92.7%→90.9%、portal 92.1%→50.5%），因此只对下列 crate 生效。
+/// 例：`settlement_center/routes.rs` 写 `.route("/api/core/settlement-center/...")`，
+/// nest 到 `/api/finance` 后线上真实是 `/api/finance/api/core/settlement-center/...`。
+const ABS_JOIN_CRATES: &[&str] = &["finance"];
+
 fn expand_consts_enabled() -> bool {
     std::env::var("RG_EXPAND_CONSTS").map(|v| v == "1").unwrap_or(false)
 }
@@ -786,7 +795,8 @@ impl<'a> Walker<'a> {
         owner: usize,
     ) {
         for r in &chain.routes {
-            let full = if r.path == "/api" || r.path.starts_with("/api/") {
+            let join_abs = ABS_JOIN_CRATES.contains(&crate_name);
+            let full = if (r.path == "/api" || r.path.starts_with("/api/")) && !join_abs {
                 // 源码里直接写全路径（`/api/portal/graphql`、`/api/core/iam/...`）
                 r.path.clone()
             } else if crate_name == "lims" && (r.path == "/lims" || r.path.starts_with("/lims/")) {
@@ -850,7 +860,8 @@ impl<'a> Walker<'a> {
                         let next = if crossing {
                             // 跨 crate：外面前缀由引用方决定。
                             // `nest("/api/lims", lims::create_routes())` → 前缀就是 /api/lims；
-                            // 段不带 /api 时退回目标 crate 的标准前缀。
+                            // `merge(x::create_routes())` 不改变前缀（x 内部已注册完整前缀时才这么写，
+                            // 如 ai_real_module 的 merge，注释明确"不可再 nest"）。
                             if seg.starts_with("/api") {
                                 seg.to_string()
                             } else if seg.is_empty() {

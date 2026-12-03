@@ -1,9 +1,9 @@
 {
-  "note": "AST 解析器（route-graph）静态解析与线上实测不一致的「假缺口」清单：AST 抽到了，线上 OPTIONS 返回 404，说明该路由实际未挂载（同一 router 被多处引用 / 子链未挂载 / 绝对前缀误判）。这些条目不属于待补文档，也不算文档漂移，门禁单独统计，不计入白名单。复现来源：docs/api/route-graph-known-gaps.md。若某条已从实测 missing 中消失（AST 修复或路由真的挂了），门禁会提示可收紧。",
+  "note": "AST 解析器（route-graph）静态解析与线上实测不一致的「假缺口」清单：AST 抽到了，线上 OPTIONS 返回 404，说明该路由实际未挂载（同一 router 被多处引用 / 子链未挂载 / 绝对前缀误判）。这些条目不属于待补文档，也不算文档漂移，门禁单独统计，不计入白名单。复现来源：docs/api/route-graph-known-gaps.md。若某条已从实测 missing 中消失（AST 修复或路由真的挂了），门禁会提示可收紧。 2026-12-03：/api/core/settlement-center/* 19 条随 finance 前缀修复而失效，已移除。",
   "source": "docs/api/route-graph-known-gaps.md",
   "verified_at": "2026-12-03",
   "verified_against": "topems-server b55（线上 OPTIONS 全量探测，130/130 返回 404）",
-  "count": 130,
+  "count": 111,
   "gaps": [
     {
       "method": "DELETE",
@@ -13,11 +13,6 @@
     {
       "method": "DELETE",
       "path": "/api/communication/notification/channels/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "DELETE",
-      "path": "/api/core/settlement-center/links/{p}",
       "reason": "ast-false-positive: 线上 404"
     },
     {
@@ -123,46 +118,6 @@
     {
       "method": "GET",
       "path": "/api/core/metrics",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/core/settlement-center/dashboard",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/core/settlement-center/differences",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/core/settlement-center/links",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/core/settlement-center/reconciliations",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/core/settlement-center/reconciliations/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/core/settlement-center/settlements",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/core/settlement-center/settlements/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/core/settlement-center/statistics",
       "reason": "ast-false-positive: 线上 404"
     },
     {
@@ -547,56 +502,6 @@
     },
     {
       "method": "POST",
-      "path": "/api/core/settlement-center/auto-reconcile",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/settlement-center/differences",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/settlement-center/differences/{p}/approve",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/settlement-center/differences/{p}/reject",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/settlement-center/links",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/settlement-center/reconciliations",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/settlement-center/reconciliations/{p}/approve",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/settlement-center/reconciliations/{p}/reconcile",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/settlement-center/settlements",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/settlement-center/settlements/{p}/approve",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
       "path": "/api/dev/runtime/{p}/register",
       "reason": "ast-false-positive: 线上 404"
     },
@@ -656,19 +561,13 @@
       "reason": "ast-false-positive: 线上 404"
     }
   ],
-  "missed_by_ast_note": "反向清单：spec 声明正确、线上真实存在，但 AST 抽不到或路径变形导致对不上（extra_in_openapi 的来源）。处理方式只能是修 AST 或长期登记，不能删 spec —— 每条都附线上实测码。",
+  "missed_by_ast_note": "反向清单：spec 声明正确、线上真实存在，但 AST 抽不到或路径变形导致对不上（extra_in_openapi 的来源）。处理方式只能是修 AST 或长期登记，不能删 spec —— 每条都附线上实测码。 2026-12-03：finance 的 19 条已由 ABS_JOIN_CRATES 特例修复（AST 现在输出 /api/finance/api/core/settlement-center/...），从清单移除。",
   "missed_by_ast": [
     {
       "method": "DELETE",
       "path": "/api/communication/notification/push-config/channels/{p}",
       "class": "ast-dropped-push-config-segment",
       "reason": "AST 把 push-config/channels 解析成 channels（丢 push-config 段），线上 /channels 实测 404"
-    },
-    {
-      "method": "DELETE",
-      "path": "/api/finance/api/core/settlement-center/links/{p}",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
     },
     {
       "method": "GET",
@@ -701,54 +600,6 @@
       "reason": "handler 同时挂 /api/erp/master-data/matching/duplicates（AST 只抽到这版），注解声明的别名路径漏抽；两条线上均 400"
     },
     {
-      "method": "GET",
-      "path": "/api/finance/api/core/settlement-center/dashboard",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/finance/api/core/settlement-center/differences",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/finance/api/core/settlement-center/links",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/finance/api/core/settlement-center/reconciliations",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/finance/api/core/settlement-center/reconciliations/{p}",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/finance/api/core/settlement-center/settlements",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/finance/api/core/settlement-center/settlements/{p}",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/finance/api/core/settlement-center/statistics",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
       "method": "POST",
       "path": "/api/communication/im/contacts/{p}",
       "class": "param-variant-not-extracted",
@@ -771,66 +622,6 @@
       "path": "/api/core/api/migrations/services/{p}/rollback",
       "class": "ast-dropped-core-segment",
       "reason": "AST 把 /api/core/api/migrations/... 解析成 /api/migrations/...（丢 /core 段），线上 /api/migrations/... 实测 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/finance/api/core/settlement-center/auto-reconcile",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/finance/api/core/settlement-center/differences",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/finance/api/core/settlement-center/differences/{p}/approve",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/finance/api/core/settlement-center/differences/{p}/reject",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/finance/api/core/settlement-center/links",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/finance/api/core/settlement-center/reconciliations",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/finance/api/core/settlement-center/reconciliations/{p}/approve",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/finance/api/core/settlement-center/reconciliations/{p}/reconcile",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/finance/api/core/settlement-center/settlements",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/finance/api/core/settlement-center/settlements/{p}/approve",
-      "class": "ast-dropped-finance-segment",
-      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
     },
     {
       "method": "POST",

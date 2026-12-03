@@ -139,14 +139,14 @@ AST 解析器输出 5888 条唯一 `method + path`，对线上逐个 OPTIONS 探
 | 129 | `PUT /api/communication/notification/channels/{id}` |
 | 130 | `PUT /api/integration/external-erp/connections/{id}/` |
 
-## 附：反向清单 —— AST 漏抽 31 条（2026-12-03，b55）
+## 附：反向清单 —— AST 漏抽 12 条（2026-12-03，b55）
 
 上表是「AST 抽到、线上 404」。还有一类相反：**spec 声明正确、线上真实存在，但 AST 抽不到或路径变形**，
 在覆盖门禁里表现为 `extra_in_openapi`。逐条 GET 实测后全部存在（对照：不存在的路径返回 404）：
 
 | 归因 | 条数 | 表现 |
 | --- | --- | --- |
-| 丢 `/finance` 段 | 19 | 真实 `/api/finance/api/core/settlement-center/*`，AST 输出 `/api/core/settlement-center/*`（线上 404） |
+| ~~丢 `/finance` 段~~ | ~~19~~ | **已修复**：`ABS_JOIN_CRATES = ["finance"]`，AST 现输出 `/api/finance/api/core/settlement-center/*` |
 | 丢 `push-config` 段 | 4 | 真实 `/api/communication/notification/push-config/channels`，AST 输出 `/channels`（线上 404） |
 | 丢 `/core` 段 | 3 | 真实 `/api/core/api/migrations/*`，AST 输出 `/api/migrations/*`（线上 404） |
 | 内联闭包漏抽 | 2 | `/api/core/flow/monitor/analysis/{bottleneck,nodes}`，AST 完全没抽到（线上 400） |
@@ -154,5 +154,9 @@ AST 解析器输出 5888 条唯一 `method + path`，对线上逐个 OPTIONS 探
 | 参数变体未抽 | 1 | `/api/communication/im/contacts/{id}`，AST 只抽到无参版本（线上 400） |
 | 尾斜杠差异 | 1 | AST 输出 `/api/subscriptions/`，线上该形式 404、无斜杠形式 405 |
 
-机器可读版在同目录 `route-graph-known-gaps.json` 的 `missed_by_ast` 字段。**这 31 条不能删 spec** ——
+机器可读版在同目录 `route-graph-known-gaps.json` 的 `missed_by_ast` 字段。**这 12 条不能删 spec** ——
 删掉才是真正的文档缺失；只能修 AST 或长期登记，门禁单列统计并在条目消失时提示收紧。
+
+2026-12-03 收口：finance 19 条已随「按 crate 校准前缀」修复（整体 spec 命中率 96.72%→97.03%），
+`missed_by_ast` 31 → 12，假缺口清单同步由 130 → 111（`/api/core/settlement-center/*` 19 条失效移除）。
+剩余 12 条里，push-config 4 条可由 `RG_EXPAND_CONSTS=1` 常量展开能力补回一部分（实测命中 2 条）。

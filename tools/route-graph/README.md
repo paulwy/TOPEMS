@@ -70,24 +70,44 @@ CARGO_TARGET_DIR=/Users/air/TOPEMS/target cargo build --release --manifest-path 
 
 - 改了规则后先 `diff` 新旧 CSV，再决定是否纳入门禁；默认模式必须与历史输出逐行一致。
 
-## 已排除的规则改动（实测反证，勿重试）
+## 前缀口径：按 crate 校准，而非全局规则
+
+早期实现里「path 以 `/api` 开头 = 全路径」是全局规则。实测发现各 crate 写法不一致，
+改用 `ABS_JOIN_CRATES`（当前只有 `finance`）：名单内的 crate 内部 `/api/...` 会与自身
+前缀拼接，其余保持绝对路径。
+
+校准方法：用 `docs/api/openapi.json` 做命中率打分（2026-12-03）。对每个 crate 比较
+「绝对」与「拼接」两种口径下 live 路径命中 spec 的比例：
+
+| crate | 绝对 | 拼接 | 采用 |
+| --- | --- | --- | --- |
+| finance | 509/529（96.2%） | 528/529（99.8%） | 拼接 |
+| ai | 204/220（92.7%） | 200/220（90.9%） | 绝对 |
+| portal | 93/101（92.1%） | 51/101（50.5%） | 绝对 |
+| 其余 21 个 crate | 均高于拼接 | — | 绝对 |
+
+整体命中率 96.72% → **97.03%**（6004/6188），finance 19 条 `ast-dropped-finance-segment`
+从 `missed_by_ast` 中消除。
+
+被实测否决的两种"通用规则"：
 
 | 改动 | 结果 |
 | --- | --- |
-| 把「path 以 `/api` 开头即绝对」改成「已含当前 prefix 才绝对」 | 新增 100 条错路径、丢 48 条正确路径 |
-| 保留拼接后折叠重复 `/api` 段（`/api/api/…` → `/api/…`） | finance 的 19 条被修对，但 ai 的 3 条（`/api/core/ai-form/*`）被改错为 `/api/ai/api/core/...`；166 增 164 减 |
+| 「已含当前 prefix 才视为绝对」 | 100 条错路径、丢 48 条 |
+| 拼接后折叠重复 `/api` 段（`/api/api/…`→`/api/…`） | finance 修对但 ai 3 条被改错；整体命中率 95.17% |
+| 跨 crate `merge` 保持父前缀 | 整体 96.58%，无净收益 |
 
-根因是源码写法不一致，纯路径规则无法区分：finance 的 `settlement_center/routes.rs` 写
-`.route("/api/core/settlement-center/...")` 并 **nest** 到 `/api/finance`（线上真实
+根因是**挂载方式不同**：finance 的 `settlement_center/routes.rs` 写
+`.route("/api/core/settlement-center/...")` 并 nest 到 `/api/finance`（线上真实
 `/api/finance/api/core/...`）；ai 的 `create_routes` 内部已注册完整前缀，在
-`ai_real_module.rs` 里是 **merge 到根**（注释明确"不可再 nest"），线上就是
-`/api/core/ai-form/*`。是否拼接取决于**挂载方式**，而不是路径长相。
+`ai_real_module.rs` 里是 merge 到根（注释明确"不可再 nest"），线上就是
+`/api/core/ai-form/*`。纯路径规则无法区分，只能按 crate 校准。
 
-## 剩余漏抽的 7 类根因（31 条，已登记进 `docs/api/route-graph-known-gaps.json`）
+## 剩余漏抽的根因（12 条，已登记进 `docs/api/route-graph-known-gaps.json`）
 
 | 类别 | 条数 | 根因 |
 | --- | --- | --- |
-| `ast-dropped-finance-segment` | 19 | 绝对路径写法 + nest 到 `/api/finance`，工具按绝对路径处理 |
+| ~~`ast-dropped-finance-segment`~~ | ~~19~~ | 已修复（`ABS_JOIN_CRATES = ["finance"]`） |
 | `ast-dropped-push-config-segment` | 4 | 同文件常量数组 / `for` 循环内注册 |
 | `ast-dropped-core-segment` | 3 | ai 的 merge 到根 + 完整前缀注册 |
 | `inline-closure-not-extracted` | 2 | handler 由内联闭包包装，路径在闭包内拼接 |
