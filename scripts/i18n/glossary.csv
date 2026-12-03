@@ -1,7 +1,7 @@
 # TOPEMS i18n 术语表 (glossary.csv)
 # V227 X-P0 Phase-1b · 2026-08-15
 # 规则: zh_term (中文词条) → standard_en (标准英文译法)
-# 非标准译法在 Phase-2 通过 apply_glossary.js 脚本跨 66 命名空间强制替换
+# 非标准译法在 Phase-2 通过 apply_glossary.cjs 脚本跨 66 命名空间强制替换
 #
 # 列说明:
 #   zh_term:            精确匹配的中文 (exact-match，对 zh.json 的叶子值做整体比较)
