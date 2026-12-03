@@ -310,9 +310,10 @@ async fn handle_socket(
                                                     "claims 存在时租户上下文必然已在连接建立时解析"
                                                 ),
                                             };
+                                            // 失败关闭：校验查询失败 != 「设备无权订阅」，否则会把故障报成权限拒绝。
                                             let allowed: Vec<String> = match scope_res {
                                                 Ok(mut scope) => {
-                                                    let rows = sqlx::query_scalar(
+                                                    match sqlx::query_scalar::<_, String>(
                                                         only_own_schema_query!(
                                                             "gis",
                                                             "SELECT device_code FROM gis.devices WHERE deleted_at IS NULL AND device_code = ANY($1)"
@@ -321,11 +322,34 @@ async fn handle_socket(
                                                     .bind(&device_codes)
                                                     .fetch_all(&mut scope)
                                                     .await
-                                                    .unwrap_or_default();
-                                                    let _ = scope.commit().await;
-                                                    rows
+                                                    {
+                                                        Ok(rows) => {
+                                                            let _ = scope.commit().await;
+                                                            rows
+                                                        }
+                                                        Err(e) => {
+                                                            tracing::error!(error = %e, "设备订阅校验查询失败");
+                                                            let _ = scope.commit().await;
+                                                            send_ws_error(
+                                                                &ws_manager_clone,
+                                                                conn_id_clone,
+                                                                "设备订阅校验失败，请稍后重试".to_string(),
+                                                            )
+                                                            .await;
+                                                            continue;
+                                                        }
+                                                    }
                                                 }
-                                                Err(_) => Vec::new(),
+                                                Err(e) => {
+                                                    tracing::error!(error = %e, "打开设备订阅校验作用域失败");
+                                                    send_ws_error(
+                                                        &ws_manager_clone,
+                                                        conn_id_clone,
+                                                        "设备订阅校验失败，请稍后重试".to_string(),
+                                                    )
+                                                    .await;
+                                                    continue;
+                                                }
                                             };
                                             let rejected: Vec<&str> = device_codes
                                                 .iter()
@@ -480,25 +504,30 @@ async fn handle_device_socket(
                     db.scope_read_for_tenant_stream(tenant_filter.unwrap_or_else(Uuid::nil))
                         .await
                 };
-                let status: Option<String> = match scope_res {
+                // 失败关闭：查询失败 != 「设备不存在」，否则会把数据库故障报成设备无权访问。
+                let status: Result<Option<String>, String> = match scope_res {
                     Ok(mut scope) => {
-                        let status = sqlx::query_scalar(only_own_schema_query!(
+                        let status_row = sqlx::query_scalar::<_, String>(only_own_schema_query!(
                             "gis",
                             "SELECT status FROM gis.devices WHERE deleted_at IS NULL AND device_code = $1"
                         ))
                         .bind(&device_code)
                         .fetch_optional(&mut scope)
                         .await
-                        .unwrap_or(None);
+                        .map_err(|e| e.to_string());
                         let _ = scope.commit().await;
-                        status
+                        status_row
                     }
-                    Err(_) => None,
+                    Err(e) => Err(e.to_string()),
                 };
                 match status {
-                    Some(s) if s == "active" => None,
-                    Some(_) => Some("设备未启用".to_string()),
-                    None => Some("设备不存在或无权访问".to_string()),
+                    Ok(Some(s)) if s == "active" => None,
+                    Ok(Some(_)) => Some("设备未启用".to_string()),
+                    Ok(None) => Some("设备不存在或无权访问".to_string()),
+                    Err(e) => {
+                        tracing::error!(error = %e, "设备状态校验查询失败");
+                        Some("设备状态校验失败，请稍后重试".to_string())
+                    }
                 }
             }
         },

@@ -242,7 +242,8 @@ pub async fn list_plugins(
         }
     };
 
-    let total: (i64,) = sqlx::query_as(
+    // 纯翻页计数：失败不影响条目内容，但必须显形。
+    let total: (i64,) = match sqlx::query_as::<_, (i64,)>(
         "SELECT COUNT(*) FROM core.core_plugins WHERE tenant_id = '00000000-0000-0000-0000-000000000000' AND is_published = true AND deleted_at IS NULL AND ($1::text IS NULL OR category = $1) AND ($2::text IS NULL OR (name ILIKE $2 OR description ILIKE $2)) AND ($3::boolean IS NULL OR is_free = $3)",
     )
     .bind(category)
@@ -250,7 +251,13 @@ pub async fn list_plugins(
     .bind(is_free)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or((0,));
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "[Plugin] 统计插件市场总数失败");
+            (0,)
+        }
+    };
 
     let sort_order = match filters.sort_by.as_deref() {
         Some("popular") => "install_count DESC",

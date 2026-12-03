@@ -504,7 +504,7 @@ pub async fn get_navigation_config(
     let rows: Vec<(String, String, Option<String>, Option<String>, bool, bool)> =
         if use_tenant_filter {
             let tid = tenant_uuid.unwrap();
-            sqlx::query_as(
+            match sqlx::query_as(
                 r#"
             SELECT p.code, p.name, p.category, p.entry_point,
                    COALESCE(tp.is_active, false) AS is_active,
@@ -521,9 +521,15 @@ pub async fn get_navigation_config(
             .bind(tid)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default()
+            {
+                Ok(rows) => rows,
+                Err(e) => {
+                    tracing::error!(error = %e, "[Plugin] 查询租户插件导航失败");
+                    Vec::new()
+                }
+            }
         } else {
-            sqlx::query_as(
+            match sqlx::query_as(
                 r#"
             SELECT p.code, p.name, p.category, p.entry_point,
                    COALESCE(p.is_active, false),
@@ -535,7 +541,13 @@ pub async fn get_navigation_config(
             )
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default()
+            {
+                Ok(rows) => rows,
+                Err(e) => {
+                    tracing::error!(error = %e, "[Plugin] 查询已发布插件导航失败");
+                    Vec::new()
+                }
+            }
         };
 
     let _ = scope.commit().await;

@@ -764,14 +764,14 @@ pub async fn run_schema_defense(
     for (tbl, cols_arr) in table_defs {
         let mut expected: Vec<&str> = Vec::new();
         // 仅当表实际存在 id 列时才将其纳入预期（兼容复合 PK 表如 core_user_roles）
-        let has_id: bool = sqlx::query_scalar(
+        // 失败关闭：元数据探测失败会误判「表无 id 列」，进而漏掉 id 列并触发错误的结构告警。
+        let has_id: bool = sqlx::query_scalar::<_, bool>(
             "SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 AND column_name = 'id')",
         )
         .bind(schema)
         .bind(tbl)
         .fetch_one(pool)
-        .await
-        .unwrap_or(false);
+        .await?;
         if has_id {
             expected.push("id");
         }

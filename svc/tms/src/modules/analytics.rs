@@ -251,20 +251,34 @@ pub async fn get_status_distribution(
         }
     };
 
-    let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tms.tms_shipments")
+    // 失败关闭：分布与占比是统计结论，查询失败不能出「全部为空」的图。
+    let total: i64 = match sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM tms.tms_shipments")
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计运单总数失败");
+            return ApiResponse::server_error("获取运单状态分布失败");
+        }
+    };
 
-    let rows: Vec<(Option<String>, Option<i64>)> = sqlx::query_as(
-        "SELECT status, COUNT(*) as count
+    let rows: Vec<(Option<String>, Option<i64>)> =
+        match sqlx::query_as::<_, (Option<String>, Option<i64>)>(
+            "SELECT status, COUNT(*) as count
          FROM tms.tms_shipments
          GROUP BY status
          ORDER BY count DESC",
-    )
-    .fetch_all(&mut scope)
-    .await
-    .unwrap_or_default();
+        )
+        .fetch_all(&mut scope)
+        .await
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "查询运单状态分布失败");
+                return ApiResponse::server_error("获取运单状态分布失败");
+            }
+        };
 
     let items: Vec<StatusDistributionItem> = rows
         .into_iter()
@@ -657,14 +671,23 @@ pub async fn get_vehicle_utilization(
     };
 
     // 先获取总运单数
-    let total_shipments: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM tms.tms_shipments WHERE vehicle_id IS NOT NULL")
-            .fetch_one(&mut scope)
-            .await
-            .unwrap_or(0);
+    // 失败关闭：利用率分母与明细任一失败都会输出错误的利用率。
+    let total_shipments: i64 = match sqlx::query_scalar::<_, i64>(
+        "SELECT COUNT(*) FROM tms.tms_shipments WHERE vehicle_id IS NOT NULL",
+    )
+    .fetch_one(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计有车辆运单总数失败");
+            return ApiResponse::server_error("获取车辆利用率失败");
+        }
+    };
 
-    let rows: Vec<(Option<String>, Option<String>, Option<i64>)> = sqlx::query_as(
-        "SELECT 
+    let rows: Vec<(Option<String>, Option<String>, Option<i64>)> =
+        match sqlx::query_as::<_, (Option<String>, Option<String>, Option<i64>)>(
+            "SELECT 
             v.id::text as vehicle_id,
             v.vehicle_no,
             COUNT(s.id) as shipment_count
@@ -673,10 +696,16 @@ pub async fn get_vehicle_utilization(
          GROUP BY v.id, v.vehicle_no
          ORDER BY shipment_count DESC
          LIMIT 20",
-    )
-    .fetch_all(&mut scope)
-    .await
-    .unwrap_or_default();
+        )
+        .fetch_all(&mut scope)
+        .await
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "查询车辆利用率明细失败");
+                return ApiResponse::server_error("获取车辆利用率失败");
+            }
+        };
 
     let items: Vec<VehicleUtilizationItem> = rows
         .into_iter()

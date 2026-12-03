@@ -456,7 +456,11 @@ pub async fn labor_performance_dashboard(
             row.get::<i64, _>(5),
             row.get::<i64, _>(6),
         ),
-        Err(_) => (0, 0, 0, 0, 0, 0, 0),
+        Err(e) => {
+            // 失败关闭：聚合失败按 0 会让完成率显示 0%。
+            tracing::error!(error = %e, "统计拣货绩效聚合失败");
+            return ApiResponse::server_error("获取拣货绩效失败");
+        }
     };
 
     let top_workers = efficiency_query(
@@ -467,7 +471,11 @@ pub async fn labor_performance_dashboard(
         None,
     )
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        // 纯榜单展示：失败返回空榜，但必须显形。
+        tracing::error!(error = %e, "查询拣货员绩效榜单失败");
+        Vec::new()
+    });
 
     let overall_completion_rate = if total_items > 0 {
         (picked_items as f64 / total_items as f64 * 100.0 * 100.0).round() / 100.0

@@ -152,7 +152,8 @@ pub async fn get_wms_dashboard(
         .unwrap_or(0.0);
 
     // 出入库趋势（近 7 日）—— 防御式：失败返回空数组
-    let inbound_trend: Vec<serde_json::Value> = sqlx::query(only_own_schema_query!(
+    // 失败关闭：趋势图是看板结论，失败出空图会被误读为「近 7 日无入库」。
+    let inbound_trend: Vec<serde_json::Value> = match sqlx::query(only_own_schema_query!(
         "wms",
         r#"
         SELECT to_char(created_at, 'MM-DD') AS day, COUNT(*) AS cnt
@@ -163,7 +164,13 @@ pub async fn get_wms_dashboard(
     ))
     .fetch_all(&mut **txn)
     .await
-    .unwrap_or_default()
+    {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!(error = %e, "查询入库趋势失败");
+            return ApiResponse::server_error("获取WMS看板失败");
+        }
+    }
     .into_iter()
     .map(|r| {
         serde_json::json!({
@@ -173,7 +180,8 @@ pub async fn get_wms_dashboard(
     })
     .collect();
 
-    let outbound_trend: Vec<serde_json::Value> = sqlx::query(only_own_schema_query!(
+    // 失败关闭：趋势图是看板结论，失败出空图会被误读为「近 7 日无出库」。
+    let outbound_trend: Vec<serde_json::Value> = match sqlx::query(only_own_schema_query!(
         "wms",
         r#"
         SELECT to_char(created_at, 'MM-DD') AS day, COUNT(*) AS cnt
@@ -184,7 +192,13 @@ pub async fn get_wms_dashboard(
     ))
     .fetch_all(&mut **txn)
     .await
-    .unwrap_or_default()
+    {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!(error = %e, "查询出库趋势失败");
+            return ApiResponse::server_error("获取WMS看板失败");
+        }
+    }
     .into_iter()
     .map(|r| {
         serde_json::json!({

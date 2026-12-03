@@ -1199,13 +1199,20 @@ pub async fn get_dashboard_summary(
     .unwrap_or((Some(0), Some(0)));
 
     // 库位利用率（简化：已使用库位/总库位）
-    let location_util: f64 = sqlx::query_scalar(
+    // 失败关闭：库位利用率是看板结论，失败按 0 会显示「库位全空」。
+    let location_util: f64 = match sqlx::query_scalar::<_, f64>(
         "SELECT CASE WHEN COUNT(*) > 0 THEN (COUNT(*) FILTER (WHERE status = 'occupied')::float / COUNT(*)::float) * 100 ELSE 0 END FROM wms.locations WHERE deleted_at IS NULL AND tenant_id = $1::uuid"
     )
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0.0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计库位利用率失败");
+            return ApiResponse::server_error("获取WMS看板汇总失败");
+        }
+    };
 
     let summary = DashboardSummary {
         warehouse_count,

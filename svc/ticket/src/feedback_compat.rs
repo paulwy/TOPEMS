@@ -349,7 +349,11 @@ pub async fn list_feedbacks(
             for arg in &args {
                 count_sqlx = count_sqlx.bind(arg);
             }
-            let total = count_sqlx.fetch_one(&mut scope).await.unwrap_or(0);
+            // 纯翻页计数：失败不影响条目内容，但必须显形。
+            let total = count_sqlx.fetch_one(&mut scope).await.unwrap_or_else(|e| {
+                tracing::error!(error = %e, "统计反馈总数失败");
+                0
+            });
             let _ = scope.commit().await;
             let feedbacks: Vec<FeedbackCompat> = tickets.into_iter().map(Into::into).collect();
 

@@ -366,21 +366,38 @@ pub async fn get_session(
                 .into_response()
         }
     };
-    let row: Option<(
-        String,
-        String,
-        i32,
-        chrono::DateTime<chrono::Utc>,
-        chrono::DateTime<chrono::Utc>,
-    )> = sqlx::query_as(
+    // 失败关闭：查询失败不等于「会话不存在」，否则会把数据库故障报成 404。
+    let row_row = sqlx::query_as::<
+        _,
+        (
+            String,
+            String,
+            i32,
+            chrono::DateTime<chrono::Utc>,
+            chrono::DateTime<chrono::Utc>,
+        ),
+    >(
         "SELECT module, user_id, jsonb_array_length(messages), created_at, updated_at
          FROM core.ai_conversations WHERE id = $1 AND deleted_at IS NULL",
     )
     .bind(sid)
     .fetch_optional(&mut scope)
-    .await
-    .unwrap_or(None);
+    .await;
     let _ = scope.commit().await;
+    let row = match row_row {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!(error = %e, "查询 AI 会话失败");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ApiError {
+                    error: "session_query_failed".to_string(),
+                    message: "查询会话失败，请稍后重试".to_string(),
+                }),
+            )
+                .into_response();
+        }
+    };
 
     match row {
         Some((module, user_id, msg_count, created_at, updated_at)) => (
@@ -673,6 +690,7 @@ pub async fn list_active_sessions(
     State(state): State<CopilotAppState>,
 ) -> impl IntoResponse {
     // A-2b：真表计数
+    // 失败关闭：统计失败显示 0 会被误读为「无活跃会话」。
     let total: i64 = {
         let mut guard = txn_arc.lock().await;
         let Some(txn) = guard.as_mut() else {
@@ -680,16 +698,24 @@ pub async fn list_active_sessions(
         };
         let x = match state.db.scope_with(txn).await {
             Ok(mut scope) => {
-                let total = sqlx::query_scalar(
+                let total_row = sqlx::query_scalar::<_, i64>(
                     "SELECT COUNT(*) FROM core.ai_conversations WHERE deleted_at IS NULL",
                 )
                 .fetch_one(&mut scope)
-                .await
-                .unwrap_or(0);
+                .await;
                 let _ = scope.commit().await;
-                total
+                match total_row {
+                    Ok(v) => v,
+                    Err(e) => {
+                        tracing::error!(error = %e, "统计活跃会话失败");
+                        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                    }
+                }
             }
-            Err(_) => 0,
+            Err(e) => {
+                tracing::error!(error = %e, "打开会话统计作用域失败");
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            }
         };
         x
     };

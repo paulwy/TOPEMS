@@ -659,7 +659,8 @@ pub async fn pay_payroll_run(
 
     // 前置校验：仅当该 run 存在真实待发（pending）明细时才允许发放，
     // 避免把无明细/未计算的 run 直接置为 paid。
-    let pending_count: i64 = sqlx::query_scalar(only_own_schema_query!(
+    // 失败关闭：统计失败按 0 会误报「无可发放明细」，把计算故障挡成业务拒绝。
+    let pending_count: i64 = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
         r#"
         SELECT COUNT(*) FROM hrm.payroll_items
@@ -670,7 +671,13 @@ pub async fn pay_payroll_run(
     .bind(PayrollItemStatus::Pending.as_db_str())
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计待发薪资明细失败");
+            return ApiResponse::<PayrollRun>::server_error("发放薪资失败");
+        }
+    };
 
     if pending_count == 0 {
         return ApiResponse::<PayrollRun>::bad_request("无可发放的薪资明细，请先执行薪资计算");
@@ -1015,13 +1022,21 @@ pub async fn generate_payroll_voucher(
     let mut guard = txn_arc.lock().await;
     let txn = guard.as_mut().expect("rls txn missing");
     // 获取薪资发放记录
-    let payroll_run: Option<PayrollRun> = sqlx::query_as(
+    // 失败关闭：查询失败不等于「薪资记录不存在」。
+    let payroll_run_row = sqlx::query_as::<_, PayrollRun>(
         only_own_schema_query!("hrm", "SELECT id, pay_period, status, total_amount, employee_count, paid_at, created_at, updated_at FROM hrm.payroll_runs WHERE deleted_at IS NULL AND id = $1")
     )
     .bind(id)
     .fetch_optional(&mut **txn)
-    .await
-    .unwrap_or(None);
+    .await;
+
+    let payroll_run: Option<PayrollRun> = match payroll_run_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询薪资记录失败");
+            return ApiResponse::<PayrollVoucherResponse>::server_error("查询薪资记录失败");
+        }
+    };
 
     let payroll_run = match payroll_run {
         Some(r) => r,

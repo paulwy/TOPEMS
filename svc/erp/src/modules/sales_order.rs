@@ -1372,21 +1372,45 @@ pub async fn get_sales_order_stats(
     });
     let by_status: Vec<StatusCount> = sqlx::query_as(only_own_schema_query!("erp", "SELECT status, COUNT(*) AS count FROM erp.sales_orders WHERE deleted_at IS NULL AND status IN ('draft','pending','approved','shipped','completed','cancelled') GROUP BY 1 ORDER BY count DESC")).fetch_all(&mut **txn).await.unwrap_or_default();
     let by_customer: Vec<CustomerOrderCount> = sqlx::query_as(only_own_schema_query!("erp", "SELECT customer_id, customer_name, COUNT(*) AS total FROM erp.sales_orders WHERE deleted_at IS NULL GROUP BY customer_id, customer_name ORDER BY total DESC LIMIT 10")).fetch_all(&mut **txn).await.unwrap_or_default();
-    let pending_total_amount: f64 = sqlx::query_scalar(only_own_schema_query!("erp", "SELECT COALESCE(SUM(total_amount), 0) FROM erp.sales_orders WHERE deleted_at IS NULL AND status = ANY($1)"))
+    // 失败关闭 + 显式 float8：total_amount 为 numeric，SUM 返回 NUMERIC 按 f64 解码会失败，
+    // 此前被 unwrap_or(0.0) 掩盖成「金额 0」。
+    let pending_total_amount: f64 = match sqlx::query_scalar::<_, f64>(only_own_schema_query!("erp", "SELECT COALESCE(SUM(total_amount), 0)::float8 FROM erp.sales_orders WHERE deleted_at IS NULL AND status = ANY($1)"))
         .bind(&[SalesOrderStatus::Pending.as_db_str(), SalesOrderStatus::Draft.as_db_str()][..])
         .fetch_one(&mut **txn)
         .await
-        .unwrap_or(0.0);
-    let shipped_total_amount: f64 = sqlx::query_scalar(only_own_schema_query!("erp", "SELECT COALESCE(SUM(total_amount), 0) FROM erp.sales_orders WHERE deleted_at IS NULL AND status = ANY($1)"))
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "pending_total_amount 统计失败");
+            return ApiResponse::server_error("获取销售订单统计失败，请重试");
+        }
+    };
+    // 失败关闭 + 显式 float8：total_amount 为 numeric，SUM 返回 NUMERIC 按 f64 解码会失败，
+    // 此前被 unwrap_or(0.0) 掩盖成「金额 0」。
+    let shipped_total_amount: f64 = match sqlx::query_scalar::<_, f64>(only_own_schema_query!("erp", "SELECT COALESCE(SUM(total_amount), 0)::float8 FROM erp.sales_orders WHERE deleted_at IS NULL AND status = ANY($1)"))
         .bind(&[SalesOrderStatus::Shipped.as_db_str()][..])
         .fetch_one(&mut **txn)
         .await
-        .unwrap_or(0.0);
-    let completed_total_amount: f64 = sqlx::query_scalar(only_own_schema_query!("erp", "SELECT COALESCE(SUM(total_amount), 0) FROM erp.sales_orders WHERE deleted_at IS NULL AND status = ANY($1)"))
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "shipped_total_amount 统计失败");
+            return ApiResponse::server_error("获取销售订单统计失败，请重试");
+        }
+    };
+    // 失败关闭 + 显式 float8：total_amount 为 numeric，SUM 返回 NUMERIC 按 f64 解码会失败，
+    // 此前被 unwrap_or(0.0) 掩盖成「金额 0」。
+    let completed_total_amount: f64 = match sqlx::query_scalar::<_, f64>(only_own_schema_query!("erp", "SELECT COALESCE(SUM(total_amount), 0)::float8 FROM erp.sales_orders WHERE deleted_at IS NULL AND status = ANY($1)"))
         .bind(&[SalesOrderStatus::Completed.as_db_str()][..])
         .fetch_one(&mut **txn)
         .await
-        .unwrap_or(0.0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "completed_total_amount 统计失败");
+            return ApiResponse::server_error("获取销售订单统计失败，请重试");
+        }
+    };
     ApiResponse::success(
         SalesOrderStatsResponse {
             total,

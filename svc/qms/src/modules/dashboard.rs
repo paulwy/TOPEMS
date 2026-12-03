@@ -59,22 +59,33 @@ pub async fn get_today_quality_pass_rate(
     //   status='passed' 合格数   → COUNT(*) WHERE status='completed' AND (result='qualified')
     //
     // 跟踪: docs/project/TODO.md "V62.x Mobile BFF 数据迁移" 章节
-    let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    // 失败关闭：合格率是业务结论，任一计数失败都不能按 0 出具。
+    let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "qms",
         "SELECT COUNT(*) FROM qms.qa_quality_inspections WHERE created_at >= CURRENT_DATE"
     ))
     .fetch_one(&mut scope)
     .await
-    .ok()
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计今日质检总数失败");
+            return ApiResponse::server_error("获取今日质量合格率失败");
+        }
+    };
 
-    let passed = sqlx::query_scalar::<_, i64>(
+    let passed = match sqlx::query_scalar::<_, i64>(
         only_own_schema_query!("qms", "SELECT COUNT(*) FROM qms.qa_quality_inspections WHERE status = 'completed' AND result = 'qualified' AND created_at >= CURRENT_DATE"),
     )
     .fetch_one(&mut scope)
     .await
-    .ok()
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计今日质检合格数失败");
+            return ApiResponse::server_error("获取今日质量合格率失败");
+        }
+    };
 
     let pass_rate = if total == 0 {
         0.0

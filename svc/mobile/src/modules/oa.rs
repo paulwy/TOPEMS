@@ -1372,13 +1372,20 @@ pub async fn list_oa_tasks(
         .await
         {
             Ok(rows) => {
-                let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+                // 纯翻页计数：失败不影响列表内容，但必须显形。
+                let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                     "mobile",
                     "SELECT COUNT(*) FROM mobile.oa_tasks"
                 ))
                 .fetch_one(&mut scope)
                 .await
-                .unwrap_or(0);
+                {
+                    Ok(v) => v,
+                    Err(e) => {
+                        tracing::error!(error = %e, "统计 OA 任务总数失败");
+                        0
+                    }
+                };
                 ApiResponse::success(
                     serde_json::json!({"items": rows, "total": total, "page": page, "page_size": page_size}),
                     "ok",
@@ -1740,13 +1747,20 @@ pub async fn list_announcements(
         .await
         {
             Ok(rows) => {
-                let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+                // 纯翻页计数：失败不影响列表内容，但必须显形。
+                let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                     "mobile",
                     "SELECT COUNT(*) FROM mobile.oa_announcements"
                 ))
                 .fetch_one(&mut scope)
                 .await
-                .unwrap_or(0);
+                {
+                    Ok(v) => v,
+                    Err(e) => {
+                        tracing::error!(error = %e, "统计 OA 公告总数失败");
+                        0
+                    }
+                };
                 ApiResponse::success(
                     serde_json::json!({"items": rows, "total": total, "page": page, "page_size": page_size}),
                     "ok",
@@ -1893,27 +1907,46 @@ pub async fn get_oa_stats(
             return ApiResponse::server_error("数据库作用域创建失败");
         }
     };
-    let meetings_today = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    // 失败关闭：统计失败按 0 会让 OA 概览显示「今日无会议/无待办」。
+    let meetings_today = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "mobile",
         "SELECT COUNT(*) FROM mobile.oa_meetings WHERE start_time::date = CURRENT_DATE"
     ))
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
-    let pending_tasks = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计今日会议数失败");
+            return ApiResponse::server_error("获取 OA 统计数据失败");
+        }
+    };
+    let pending_tasks = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "mobile",
         "SELECT COUNT(*) FROM mobile.oa_tasks WHERE status != 'completed'"
     ))
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
-    let total_announcements = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计待办任务数失败");
+            return ApiResponse::server_error("获取 OA 统计数据失败");
+        }
+    };
+    let total_announcements = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "mobile",
         "SELECT COUNT(*) FROM mobile.oa_announcements"
     ))
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计公告总数失败");
+            return ApiResponse::server_error("获取 OA 统计数据失败");
+        }
+    };
 
     let __mobile_response = {
         ApiResponse::success(

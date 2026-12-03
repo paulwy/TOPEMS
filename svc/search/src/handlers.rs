@@ -802,6 +802,7 @@ pub async fn list_recent(
     let Ok(mut scope) = db.scope_with(txn).await else {
         return api_success(Vec::new());
     };
+    // best-effort 展示列表：失败返回空，但必须显形。
     let rows = sqlx::query_as::<_, (String,)>(
         "SELECT keyword FROM public.search_recent \
          WHERE user_id = $1 ORDER BY searched_at DESC LIMIT 10",
@@ -809,7 +810,10 @@ pub async fn list_recent(
     .bind(user_id)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "查询最近搜索关键词失败，按空列表返回");
+        Vec::new()
+    });
     api_success(rows.into_iter().map(|(k,)| k).collect())
 }
 

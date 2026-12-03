@@ -99,7 +99,10 @@ async fn budget_caps_concurrent_connections() {
                 .bind(APP)
                 .fetch_one(&monitor)
                 .await
-                .unwrap_or(0);
+                .unwrap_or_else(|e| {
+                    tracing::error!(error = %e, "连接数采样失败，本次采样按 0 记");
+                    0
+                });
                 let count = u32::try_from(count).unwrap_or(u32::MAX);
                 peak.fetch_max(count, Ordering::Relaxed);
                 tokio::time::sleep(Duration::from_millis(20)).await;
