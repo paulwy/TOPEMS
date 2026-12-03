@@ -93,12 +93,35 @@ impl FinanceService {
                 let status: Option<String> = sqlx::Row::try_get(row, "status").ok();
                 let created_at: Option<chrono::DateTime<chrono::Utc>> =
                     sqlx::Row::try_get(row, "created_at").ok();
+                let payable_no: Option<String> = sqlx::Row::try_get(row, "payable_no").ok();
+                let supplier_id: Option<Uuid> =
+                    sqlx::Row::try_get(row, "supplier_id").ok().flatten();
+                let invoice_no: Option<String> = sqlx::Row::try_get(row, "invoice_no").ok();
+                let invoice_date: Option<chrono::DateTime<chrono::Utc>> =
+                    sqlx::Row::try_get(row, "invoice_date").ok();
+                let due_date: Option<chrono::DateTime<chrono::Utc>> =
+                    sqlx::Row::try_get(row, "due_date").ok();
+                let currency: Option<String> = sqlx::Row::try_get(row, "currency").ok();
+                let paid_amount: Decimal =
+                    sqlx::Row::try_get(row, "paid_amount").unwrap_or(Decimal::ZERO);
+                let description: Option<String> = sqlx::Row::try_get(row, "description").ok();
+                let updated_at: Option<chrono::DateTime<chrono::Utc>> =
+                    sqlx::Row::try_get(row, "updated_at").ok();
                 json!({
                     "id": id.to_string(),
+                    "payable_no": payable_no,
+                    "supplier_id": supplier_id.map(|v| v.to_string()),
                     "supplier_name": supplier_name,
+                    "invoice_no": invoice_no,
                     "amount": amount,
+                    "currency": currency,
+                    "paid_amount": paid_amount,
                     "status": status,
+                    "description": description,
+                    "invoice_date": invoice_date.map(|d| d.to_rfc3339()),
+                    "due_date": due_date.map(|d| d.to_rfc3339()),
                     "created_at": created_at.map(|d| d.to_rfc3339()),
+                    "updated_at": updated_at.map(|d| d.to_rfc3339()),
                 })
             })
             .collect();
@@ -133,12 +156,33 @@ impl FinanceService {
         let supplier_name: Option<String> = sqlx::Row::try_get(&row, "supplier_name").ok();
         let amount: Option<Decimal> = sqlx::Row::try_get(&row, "amount").ok();
         let status: Option<String> = sqlx::Row::try_get(&row, "status").ok();
+        let payable_no: Option<String> = sqlx::Row::try_get(&row, "payable_no").ok();
+        let supplier_id: Option<Uuid> = sqlx::Row::try_get(&row, "supplier_id").ok().flatten();
+        let invoice_no: Option<String> = sqlx::Row::try_get(&row, "invoice_no").ok();
+        let invoice_date: Option<chrono::DateTime<chrono::Utc>> =
+            sqlx::Row::try_get(&row, "invoice_date").ok();
+        let due_date: Option<chrono::DateTime<chrono::Utc>> =
+            sqlx::Row::try_get(&row, "due_date").ok();
+        let currency: Option<String> = sqlx::Row::try_get(&row, "currency").ok();
+        let paid_amount: Decimal = sqlx::Row::try_get(&row, "paid_amount").unwrap_or(Decimal::ZERO);
+        let description: Option<String> = sqlx::Row::try_get(&row, "description").ok();
+        let updated_at: Option<chrono::DateTime<chrono::Utc>> =
+            sqlx::Row::try_get(&row, "updated_at").ok();
 
         Ok(json!({
             "id": id.to_string(),
+            "payable_no": payable_no,
+            "supplier_id": supplier_id.map(|v| v.to_string()),
             "supplier_name": supplier_name,
+            "invoice_no": invoice_no,
             "amount": amount,
+            "currency": currency,
+            "paid_amount": paid_amount,
             "status": status,
+            "description": description,
+            "invoice_date": invoice_date.map(|d| d.to_rfc3339()),
+            "due_date": due_date.map(|d| d.to_rfc3339()),
+            "updated_at": updated_at.map(|d| d.to_rfc3339()),
         }))
     }
 
