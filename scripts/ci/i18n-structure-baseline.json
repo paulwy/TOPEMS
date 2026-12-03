@@ -1,9 +1,41 @@
 {
-  "generated_at": "2026-12-03T11:14:35.076Z",
+  "generated_at": "2026-12-03T11:46:15.670Z",
   "total_duplicates": 0,
   "by_ns": {},
   "todo_translate_total": 363,
   "todo_translate_by_ns": {
     "en/common": 363
+  },
+  "header_word_total": 519,
+  "header_word_by_ns": {
+    "admin": 19,
+    "ai": 1,
+    "asset": 14,
+    "bi": 54,
+    "common": 5,
+    "components": 9,
+    "crm": 10,
+    "doc": 5,
+    "ehs": 23,
+    "erp": 12,
+    "finance": 117,
+    "gis": 8,
+    "hrm": 80,
+    "lims": 3,
+    "master": 6,
+    "mes": 1,
+    "microfrontend": 7,
+    "mobile": 8,
+    "oa": 2,
+    "pages": 20,
+    "pm": 8,
+    "qms": 3,
+    "rd": 27,
+    "scm": 13,
+    "shared": 7,
+    "srm": 14,
+    "system": 1,
+    "tms": 2,
+    "wms": 40
   }
 }

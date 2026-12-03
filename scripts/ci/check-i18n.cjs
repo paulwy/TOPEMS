@@ -310,6 +310,20 @@ function flatten(obj, prefix = '', out = new Map()) {
   }
   return out;
 }
+// 通用表头词 → 合规 zh 译文白名单。en 恰为这些词、zh 却是别的具体词，说明英文值是抽取残渣。
+const HEADER_WORD_ZH = {
+  Status: ['状态'],
+  Type: ['类型'],
+  Name: ['名称'],
+  Title: ['标题'],
+  Label: ['标签'],
+  Value: ['值', '价值'],
+  Order: ['订单'],
+  Supplier: ['供应商'],
+  Item: ['项目', '条目'],
+  Text: ['文本'],
+};
+
 function classifyEn(enVal, zhVal) {
   const ev = (enVal || '').trim();
   const zv = (zhVal || '').trim();
@@ -546,6 +560,7 @@ function runQualityCheck(opts) {
     placeholders: { total: 0, by_ns: {}, samples: [] },
     ph_parity: { total: 0, by_ns: {}, samples: [] },
     todo_translate: { total: 0, by_ns: {}, samples: [], baseline_total: null, exceeded: [] },
+    header_word: { total: 0, by_ns: {}, samples: [], baseline_total: null, exceeded: [] },
   };
   let strictFail = false;
   if (dirErrors.length === 0) {
@@ -687,6 +702,21 @@ function runQualityCheck(opts) {
           summary.ph_parity.samples.push({ ns, path: p, en: a, zh: b });
         }
       }
+      // ⑧ 裸表头词：en 值是 Title/Status 这类通用表头，zh 却是另一个具体词 → 抽取残渣
+      for (const [p, ev] of enFlat) {
+        const allowed = HEADER_WORD_ZH[String(ev).trim()];
+        if (!allowed) continue;
+        const zv = String(zhFlat.get(p) || '').trim();
+        if (!zv || allowed.includes(zv)) continue;
+        // zh 侧还是英文（未翻译）不属于本类，交给 ②/其他门禁
+        if (!CJK_RE.test(zv)) continue;
+        summary.header_word.total++;
+        const kk = `${ns}`;
+        summary.header_word.by_ns[kk] = (summary.header_word.by_ns[kk] || 0) + 1;
+        if (summary.header_word.samples.length < 10) {
+          summary.header_word.samples.push({ ns, path: p, en: String(ev).trim(), zh: zv });
+        }
+      }
       // ⑦ 英文侧不允许残留 TODO: translate（按命名空间 ratchet，不超基线即放行）
       for (const [p, ev] of enFlat) {
         if (typeof ev !== 'string' || ev.trim() !== 'TODO: translate') continue;
@@ -734,10 +764,28 @@ function runQualityCheck(opts) {
         });
       }
     }
+    if (baseline && Number.isFinite(baseline.header_word_total)) {
+      summary.header_word.baseline_total = baseline.header_word_total;
+      const allowMap = (baseline.header_word_by_ns) || {};
+      for (const [kk, cur] of Object.entries(summary.header_word.by_ns)) {
+        const allow = allowMap[kk] || 0;
+        if (cur > allow) summary.header_word.exceeded.push({ key: kk, current: cur, allowed: allow });
+      }
+      if (summary.header_word.total > baseline.header_word_total) {
+        summary.header_word.exceeded.push({
+          key: 'TOTAL',
+          current: summary.header_word.total,
+          allowed: baseline.header_word_total,
+        });
+      }
+    }
+    const hasHeaderWord = summary.header_word.baseline_total === null
+      ? false
+      : summary.header_word.exceeded.length > 0;
     const hasTodoGrowth = summary.todo_translate.total > 0 && summary.todo_translate.baseline_total === null
       ? false
       : summary.todo_translate.exceeded.length > 0;
-    strictFail = hasFake || hasMixed || hasDivergent || hasDupGrowth || hasBadPh || hasPhParity || hasTodoGrowth;
+    strictFail = hasFake || hasMixed || hasDivergent || hasDupGrowth || hasBadPh || hasPhParity || hasTodoGrowth || hasHeaderWord;
     if (opts.updateBaseline) {
       saveStructureBaseline({
         generated_at: new Date().toISOString(),
@@ -745,6 +793,8 @@ function runQualityCheck(opts) {
         by_ns: summary.structure.duplicates.by_ns,
         todo_translate_total: summary.todo_translate.total,
         todo_translate_by_ns: summary.todo_translate.by_ns,
+        header_word_total: summary.header_word.total,
+        header_word_by_ns: summary.header_word.by_ns,
       });
       summary.structure.duplicates.baseline_total = summary.structure.duplicates.total;
       summary.structure.duplicates.exceeded = [];
@@ -908,7 +958,24 @@ function printQualityHuman(q) {
       }
     }
   }
-  if (s.fake_en.samples.length > 0 || s.key_mismatch.samples.length > 0 || s.mixed_structure.issues.length > 0 || s.structure.divergent.samples.length > 0 || s.placeholders.samples.length > 0 || s.ph_parity.samples.length > 0) {
+  console.log('');
+  console.log(`⑧ 裸表头词残渣: ${s.header_word.total} 处`);
+  if (s.header_word.total === 0) {
+    console.log('   ✅ 无「en 是通用表头词、zh 是具体词」的错配');
+  } else {
+    for (const [ns, n] of Object.entries(s.header_word.by_ns)) {
+      console.log(`     · ${ns.padEnd(26)} ${n}`);
+    }
+    if (s.header_word.exceeded.length > 0) {
+      console.log('   ❌ 超出基线：');
+      for (const x of s.header_word.exceeded) {
+        console.log(`     · ${x.key}: ${x.current} > ${x.allowed}`);
+      }
+    } else {
+      console.log(`   ⚠ 未超基线（基线 ${s.header_word.baseline_total}），存量待清理`);
+    }
+  }
+  if (s.fake_en.samples.length > 0 || s.key_mismatch.samples.length > 0 || s.header_word.samples.length > 0 || s.mixed_structure.issues.length > 0 || s.structure.divergent.samples.length > 0 || s.placeholders.samples.length > 0 || s.ph_parity.samples.length > 0) {
     console.log('');
     console.log('─'.repeat(58));
     console.log('  违规样本 (最多各 10 条)');
@@ -948,6 +1015,12 @@ function printQualityHuman(q) {
       console.log('\n【非法占位符样本】');
       for (const x of s.placeholders.samples) {
         console.log(`  ${x.locale}/${x.ns}:${x.path} → {{${x.placeholder}}}`);
+      }
+    }
+    if (s.header_word.samples.length > 0) {
+      console.log('\n【裸表头词样本】');
+      for (const x of s.header_word.samples) {
+        console.log(`  ${x.ns}:${x.path} → en="${x.en}" zh="${x.zh}"`);
       }
     }
     if (s.ph_parity.samples.length > 0) {
