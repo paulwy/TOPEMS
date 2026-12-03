@@ -150,8 +150,8 @@
       "k56": "Procurement Report",
       "k57": "Inventory Report",
       "k58": "My Task",
-      "k59": "Item",
-      "k60": "Item",
+      "k59": "Pending Tasks",
+      "k60": "Completed Tasks",
       "k61": "Notification Middle",
       "k62": "Message Notification"
     },
@@ -266,7 +266,7 @@
       "k13": "Purchase",
       "k14": "Install",
       "k15": "Installed",
-      "k16": "Title",
+      "k16": "Review Title",
       "k17": "Content"
     },
     "crud_page": {
@@ -290,9 +290,9 @@
       "k2": "Delete",
       "k4": "Select Action of Record",
       "k5": "Confirm Action",
-      "k6": "Item",
+      "k6": "items",
       "k7": "Confirm Execute Operation?",
-      "k21": "Item",
+      "k21": "items",
       "k22": "Selected",
       "k23": "Search",
       "k24": "Create New",
@@ -751,7 +751,7 @@
       "k30": "Preview",
       "k31": "Edit",
       "k32": "Click Button Add Component",
-      "k33": "Title",
+      "k33": "Chart Title",
       "k34": "Width",
       "k35": "Width",
       "k36": "Height",
@@ -861,7 +861,7 @@
       "topems_1": "TOPEMS Enterprise Number Platform",
       "k2": "One-stop digital management solution for the chemical new materials industry",
       "k3": "Enter Workbench",
-      "k4": "Item",
+      "k4": "Pending Tasks",
       "k6": "Recent Dynamic",
       "k7": "View All",
       "k8": "Common Contact",
@@ -1245,7 +1245,7 @@
       "k13": "Records??",
       "k14": "Export Failed:",
       "k15": "Total",
-      "k16": "Item",
+      "k16": "items",
       "k17": "Project",
       "k18": "Exporting...",
       "k19": "Cancelled",
@@ -1549,7 +1549,7 @@
       "k3": "Toggle theme"
     },
     "dashboard_sections": {
-      "k0": "Item",
+      "k0": "items",
       "k1": "Collapsed",
       "k2": "Item, Click",
       "k3": "Expand All"

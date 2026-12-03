@@ -563,14 +563,14 @@
         "completed": "Completed",
         "workstation": "Workstation",
         "production_progress": "Product",
-        "qualified_count": "Label",
-        "defective_count": "Label",
+        "qualified_count": "Qualified Qty",
+        "defective_count": "Defective Qty",
         "count_unit": "Count unit",
         "running_hours": "Running Hours",
-        "current_order": "Order",
+        "current_order": "Current Work Order",
         "report_quantity": "Report",
-        "good_quantity": "Label",
-        "bad_quantity": "Label"
+        "good_quantity": "Good Quantity",
+        "bad_quantity": "Defective Quantity"
       },
       "action": {
         "start": "Start",
@@ -621,10 +621,10 @@
         "report_failed_retry": "Report",
         "operation_success": "Operation succeeded",
         "order_status_updated": "Order",
-        "enter_quantity": "Title",
+        "enter_quantity": "Enter Quantity",
         "enter_report_quantity": "Report",
-        "quantity_mismatch": "Title",
-        "quantity_mismatch_desc": "Title"
+        "quantity_mismatch": "Quantity Mismatch",
+        "quantity_mismatch_desc": "Quantity Does Not Match Plan"
       }
     },
     "mobile_production_page": {

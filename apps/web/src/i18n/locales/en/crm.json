@@ -13,11 +13,11 @@
     "dashboard": {
       "title": "CRM Dashboard",
       "kpi_customers": "Customer",
-      "kpi_open_opps": "Title",
-      "kpi_win_rate": "Title",
-      "kpi_new_signed": "Title",
-      "kpi_active_contacts": "Title",
-      "kpi_pending_returns": "Title",
+      "kpi_open_opps": "Open Opportunities",
+      "kpi_win_rate": "Win Rate",
+      "kpi_new_signed": "New Signings",
+      "kpi_active_contacts": "Active Contacts",
+      "kpi_pending_returns": "Pending Collections",
       "chart_funnel": "Chart",
       "chart_forecast": "Chart",
       "chart_scoring": "Chart"
@@ -575,10 +575,10 @@
       "k0": "Return Detail"
     },
     "period": {
-      "mtd": "Label",
-      "qtd": "Label",
-      "ytd": "Label",
-      "r12": "Label"
+      "mtd": "Month to Date",
+      "qtd": "Quarter to Date",
+      "ytd": "Year to Date",
+      "r12": "Last 12 Months"
     },
     "opportunity_redesign": {
       "stage_qualified": "Confirmed"
@@ -596,7 +596,7 @@
       "saveFailed": "Failed to save tag",
       "deleteSuccess": "Tag deleted",
       "deleteFailed": "Failed to delete tag",
-      "name": "Name",
+      "name": "Tag Name",
       "color": "Color",
       "description": "Description"
     },

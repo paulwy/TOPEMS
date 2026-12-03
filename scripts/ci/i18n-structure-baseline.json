@@ -1,29 +1,23 @@
 {
-  "generated_at": "2026-12-03T13:16:57.844Z",
+  "generated_at": "2026-12-03T15:30:39.328Z",
   "total_duplicates": 0,
   "by_ns": {},
   "todo_translate_total": 363,
   "todo_translate_by_ns": {
     "en/common": 363
   },
-  "header_word_total": 100,
+  "header_word_total": 43,
   "header_word_by_ns": {
     "ai": 1,
     "common": 5,
-    "components": 9,
-    "crm": 10,
     "doc": 5,
-    "gis": 8,
     "lims": 3,
     "master": 6,
     "mes": 1,
     "microfrontend": 7,
-    "mobile": 8,
     "oa": 2,
-    "pm": 8,
     "qms": 3,
     "shared": 7,
-    "srm": 14,
     "system": 1,
     "tms": 2
   }
