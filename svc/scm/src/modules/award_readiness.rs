@@ -672,7 +672,10 @@ async fn award_one(
     .bind(tenant)
     .fetch_optional(&mut *scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        None
+    });
 
     let detail = match detail {
         Some(d) => d,

@@ -229,7 +229,7 @@ pub async fn create_quick_quote(
     }
 
     // 2. 只有受邀供应商能报价（受邀名单存在时）
-    let invited = sqlx::query_scalar::<_, bool>(only_own_schema_query!(
+    let invited = match sqlx::query_scalar::<_, bool>(only_own_schema_query!(
         "scm",
         r#"
         SELECT EXISTS (
@@ -244,7 +244,13 @@ pub async fn create_quick_quote(
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(false);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "受邀供应商校验失败，拒绝录入报价");
+            return ApiResponse::from(TopemsError::internal("受邀供应商校验失败，拒绝录入报价", e));
+        }
+    };
     if !invited {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "该供应商不在受邀名单中，请先在「受邀供应商」里补邀".to_string(),
@@ -252,7 +258,7 @@ pub async fn create_quick_quote(
     }
 
     // 3. 已提交过报价的不要重复录
-    let already = sqlx::query_scalar::<_, bool>(only_own_schema_query!(
+    let already = match sqlx::query_scalar::<_, bool>(only_own_schema_query!(
         "scm",
         r#"
         SELECT EXISTS (
@@ -267,7 +273,13 @@ pub async fn create_quick_quote(
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(false);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "已提交报价校验失败，拒绝重复录入");
+            return ApiResponse::from(TopemsError::internal("已提交报价校验失败，拒绝重复录入", e));
+        }
+    };
     if already {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "该供应商已经提交过这张询价单的报价".to_string(),

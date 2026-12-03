@@ -487,7 +487,10 @@ pub async fn get_plan(
     .bind(tenant)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        Default::default()
+    });
 
     let items: Vec<serde_json::Value> = rows
         .iter()

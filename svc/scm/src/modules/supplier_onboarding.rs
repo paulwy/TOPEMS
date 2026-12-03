@@ -371,7 +371,10 @@ pub async fn overview(
     .bind(tenant)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        0
+    });
 
     let recent_rows = sqlx::query(only_own_schema_query!(
         "scm",
@@ -529,8 +532,10 @@ pub async fn profile(
             .bind(tenant)
             .fetch_optional(&mut **txn)
             .await
-            .ok()
-            .flatten()
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+                None
+            })
             .map(|r| LinkedSupplier {
                 id: r.try_get("id").unwrap_or_default(),
                 code: r.try_get("code").ok().flatten(),

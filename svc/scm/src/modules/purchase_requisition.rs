@@ -977,7 +977,10 @@ pub(crate) async fn insert_order_from_requisition(
     .bind(tenant_bind)
     .fetch_one(&mut *scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        0
+    });
     if requisition_lines <= 0 {
         return Err(OrderInsertError::MissingItems(
             "采购申请没有明细行：请先在「申请明细」里补一行物料再转采购订单，\

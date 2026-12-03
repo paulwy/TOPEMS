@@ -324,7 +324,7 @@ pub async fn recalc_total(
     let po_no: String = head.try_get("po_no").unwrap_or_default();
     let before_total: f64 = head.try_get("total_amount").unwrap_or(0.0);
 
-    let line_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    let line_count = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
         "SELECT (SELECT COUNT(*) FROM scm.purchase_order_items \
                   WHERE order_id = $1 AND deleted_at IS NULL) \
@@ -334,7 +334,16 @@ pub async fn recalc_total(
     .bind(id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "订单明细行数校验失败，拒绝重算金额");
+            return ApiResponse::from(TopemsError::internal(
+                "订单明细行数校验失败，拒绝重算金额",
+                e,
+            ));
+        }
+    };
     if line_count <= 0 {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "订单没有任何明细行，重算只会把金额清零：请先补明细或生成占位明细".to_string(),
@@ -471,7 +480,7 @@ pub async fn placeholder_line(
     let po_no: String = head.try_get("po_no").unwrap_or_default();
     let total_amount: f64 = head.try_get("total_amount").unwrap_or(0.0);
 
-    let existing = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    let existing = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
         "SELECT (SELECT COUNT(*) FROM scm.purchase_order_items \
                   WHERE order_id = $1 AND deleted_at IS NULL) \
@@ -481,7 +490,16 @@ pub async fn placeholder_line(
     .bind(id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "订单明细行数校验失败，拒绝生成占位明细");
+            return ApiResponse::from(TopemsError::internal(
+                "订单明细行数校验失败，拒绝生成占位明细",
+                e,
+            ));
+        }
+    };
     if existing > 0 {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "订单已有明细行，不需要生成占位明细".to_string(),

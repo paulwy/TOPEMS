@@ -425,7 +425,7 @@ pub async fn remove_inquiry_supplier(
 
     // T67：已发布后只允许撤销「还没报价」的邀请，已提交报价的不能撤
     if status == "active" {
-        let quoted = sqlx::query_scalar::<_, bool>(only_own_schema_query!(
+        let quoted = match sqlx::query_scalar::<_, bool>(only_own_schema_query!(
             "scm",
             r#"
             SELECT EXISTS (
@@ -444,7 +444,16 @@ pub async fn remove_inquiry_supplier(
         .bind(tenant_bind)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(false);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "报价状态校验失败，拒绝撤销邀请");
+                return ApiResponse::from(TopemsError::internal(
+                    "报价状态校验失败，拒绝撤销邀请",
+                    e,
+                ));
+            }
+        };
 
         if quoted {
             return ApiResponse::from(TopemsError::ValidationFailed(

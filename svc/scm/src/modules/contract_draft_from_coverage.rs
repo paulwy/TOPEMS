@@ -348,8 +348,10 @@ async fn build_draft(
     .bind(supplier_id.to_string())
     .fetch_optional(&mut *txn)
     .await
-    .ok()
-    .flatten();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+        None
+    });
     let existing_pair = existing.as_ref().and_then(|r| {
         let no: Option<String> = r.try_get("contract_no").ok();
         let st: Option<String> = r.try_get("status").ok();
@@ -395,17 +397,26 @@ async fn build_draft(
     .fetch_one(&mut *txn)
     .await
     .unwrap_or_else(|_| "00000000".to_string());
-    let year: i32 = sqlx::query_scalar(only_own_schema_query!(
+    let year: i32 = match sqlx::query_scalar(only_own_schema_query!(
         "scm",
         "SELECT EXTRACT(YEAR FROM CURRENT_DATE)::int4"
     ))
     .fetch_one(&mut *txn)
     .await
-    .unwrap_or(2026);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "取当前年份失败，无法生成合同号");
+            return Err(ApiResponse::from(TopemsError::internal(
+                "取当前年份失败，无法生成合同号",
+                e,
+            )));
+        }
+    };
 
     // 合同号顺延：HT-FR-YYYYMMDD-NN
     let prefix = format!("HT-FR-{today}-");
-    let used: i64 = sqlx::query_scalar(only_own_schema_query!(
+    let used: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "scm",
         "SELECT COUNT(*)::bigint FROM scm.purchase_contracts WHERE tenant_id = $1::uuid AND deleted_at IS NULL AND contract_no LIKE $2 || '%'"
     ))
@@ -413,7 +424,13 @@ async fn build_draft(
     .bind(&prefix)
     .fetch_one(&mut *txn)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计当日合同号占用失败，无法顺延合同号");
+            return Err(ApiResponse::from(TopemsError::internal("统计当日合同号占用失败，无法顺延合同号", e)));
+        }
+    };
     let mut seq = used + 1;
     let mut contract_no = draft_no(&today, seq);
     loop {
@@ -425,8 +442,10 @@ async fn build_draft(
         .bind(&contract_no)
         .fetch_optional(&mut *txn)
         .await
-        .ok()
-        .flatten();
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+            None
+        });
         if exists.is_none() {
             break;
         }

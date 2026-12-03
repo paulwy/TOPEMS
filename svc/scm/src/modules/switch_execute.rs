@@ -382,16 +382,21 @@ async fn build_check(
         Err(e) => return Err(TopemsError::internal("load target failed", e)),
     };
     let dest_status: Option<String> = dest_row.try_get("status").ok();
-    let dest_level = super::supplier_freeze::active_block(&mut *txn, dest)
-        .await
-        .ok()
-        .flatten()
-        .map(|l| l.level);
+    let dest_level = match super::supplier_freeze::active_block(&mut *txn, dest).await {
+        Ok(v) => v.map(|l| l.level),
+        Err(e) => {
+            tracing::error!(error = %e, "加载接管方冻结状态失败，拒绝执行换供");
+            return Err(TopemsError::internal("加载供应商冻结状态失败", e));
+        }
+    };
 
     let mut blockers: Vec<String> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
 
-    if !is_shortlisted(txn, source, dest).await.unwrap_or(false) {
+    if !is_shortlisted(txn, source, dest).await.unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        false
+    }) {
         blockers.push("候选还没在换供候选里锁定：先锁定再执行，别换到一半换个人".into());
     }
     if !super::switch_supplier::eligible(dest_status.as_deref(), dest_level.as_deref()) {
@@ -446,7 +451,10 @@ async fn build_check(
 
     let pairs = load_quota_pairs(txn, source, dest)
         .await
-        .unwrap_or_default();
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+            Default::default()
+        });
     if let Some(w) = quota_warning(count_i64(pairs.len())) {
         warnings.push(w);
     }
@@ -528,12 +536,17 @@ async fn build_plan(
         Err(e) => return Err(TopemsError::internal("load target failed", e)),
     };
 
-    let shortlisted = is_shortlisted(txn, source, dest).await.unwrap_or(false);
-    let dest_level = super::supplier_freeze::active_block(&mut *txn, dest)
-        .await
-        .ok()
-        .flatten()
-        .map(|l| l.level);
+    let shortlisted = is_shortlisted(txn, source, dest).await.unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        false
+    });
+    let dest_level = match super::supplier_freeze::active_block(&mut *txn, dest).await {
+        Ok(v) => v.map(|l| l.level),
+        Err(e) => {
+            tracing::error!(error = %e, "加载接管方冻结状态失败，拒绝执行换供");
+            return Err(TopemsError::internal("加载供应商冻结状态失败", e));
+        }
+    };
     let dest_status: Option<String> = t.try_get("status").ok();
     let blocked_reason = if !shortlisted {
         Some("这家候选还没在换供候选里锁定，先锁定再执行".to_string())
@@ -577,7 +590,10 @@ async fn build_plan(
 
     let quotas = load_quota_pairs(txn, source, dest)
         .await
-        .unwrap_or_default();
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+            Default::default()
+        });
 
     Ok(SwitchPlan {
         supplier_id: source.to_string(),

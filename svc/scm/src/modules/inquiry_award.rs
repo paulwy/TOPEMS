@@ -334,8 +334,10 @@ async fn build_comparison(
                 .bind(tenant_id)
                 .fetch_optional(&mut *scope)
                 .await
-                .ok()
-                .flatten(),
+                .unwrap_or_else(|e| {
+                    tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+                    None
+                }),
             };
             Some(json!({
                 "quoteId": quote_id,
@@ -548,8 +550,10 @@ pub async fn award_inquiry_quote(
     .bind(tenant_bind)
     .fetch_optional(&mut scope)
     .await
-    .ok()
-    .flatten();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+        None
+    });
 
     let now = Utc::now();
     let updated = sqlx::query(only_own_schema_query!(

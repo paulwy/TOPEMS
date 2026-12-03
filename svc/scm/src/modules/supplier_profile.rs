@@ -687,7 +687,10 @@ pub async fn profile(
 
     let blacklist = super::supplier_blacklist::active_block(&mut **txn, supplier)
         .await
-        .unwrap_or(None);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+            None
+        });
     let (blacklisted, blacklist_severity) = match blacklist {
         Some(b) => (true, Some(b.severity)),
         None => (false, None),

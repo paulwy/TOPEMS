@@ -1691,7 +1691,10 @@ pub async fn appointment_stats(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        0
+    });
 
     let today = chrono::Local::now().date_naive();
     let upcoming = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
@@ -1706,7 +1709,10 @@ pub async fn appointment_stats(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        0
+    });
 
     let overdue = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
@@ -1720,7 +1726,10 @@ pub async fn appointment_stats(
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        0
+    });
 
     let mut by_status_map = serde_json::Map::new();
     if let Ok(rows) = by_status {

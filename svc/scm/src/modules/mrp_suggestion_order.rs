@@ -421,8 +421,10 @@ async fn to_orders(
         .bind(&g.code)
         .fetch_optional(&mut **txn)
         .await
-        .ok()
-        .flatten()
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+            None
+        })
         .flatten()
         .and_then(|d| d.to_f64())
         .filter(|v| *v > 0.0)

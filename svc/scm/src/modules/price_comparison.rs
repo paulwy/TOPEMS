@@ -928,7 +928,10 @@ pub async fn get_quote(
             .bind(tenant_bind)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default();
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+                Default::default()
+            });
 
             ApiResponse::success(
                 serde_json::json!({

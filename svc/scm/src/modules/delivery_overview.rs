@@ -208,7 +208,10 @@ pub async fn delivery_overview(
     .bind(tenant_bind)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        0
+    });
     overview.late = late;
 
     overview.completion_rate = completion_rate(

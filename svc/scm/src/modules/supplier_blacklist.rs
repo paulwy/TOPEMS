@@ -826,9 +826,10 @@ pub async fn create_entry(
         Err(e) => return ApiResponse::from(TopemsError::internal("load supplier", e)),
     };
 
-    let evidence = build_evidence(txn, supplier)
-        .await
-        .unwrap_or_else(|_| Vec::new());
+    let evidence = build_evidence(txn, supplier).await.unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取供应商证据失败，快照按空证据落库（降级）");
+        Vec::new()
+    });
     let snapshot = serde_json::json!({
         "evidence": evidence.iter().map(|e| serde_json::json!({
             "key": e.key, "value": e.value, "unit": e.unit, "level": e.level, "available": e.available

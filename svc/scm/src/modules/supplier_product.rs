@@ -257,14 +257,23 @@ pub async fn create_supplier_product(
         return ApiResponse::from(e);
     }
 
-    let supplier_exists = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    let supplier_exists = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
         "SELECT COUNT(*) FROM scm.suppliers WHERE id = $1 AND deleted_at IS NULL"
     ))
     .bind(req.supplier_id)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "供应商存在性校验失败，拒绝新增供应关系");
+            return ApiResponse::from(TopemsError::internal(
+                "供应商存在性校验失败，拒绝新增供应关系",
+                e,
+            ));
+        }
+    };
     if supplier_exists == 0 {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "供应商不存在或已删除".to_string(),
@@ -275,7 +284,7 @@ pub async fn create_supplier_product(
 
     // 同一供应商 + 同一物料只保留一条供应关系，否则 MRP 选供应商会有歧义
     if let Some(code) = material_code.as_deref() {
-        let dup = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        let dup = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
             "scm",
             r#"
             SELECT COUNT(*) FROM scm.supplier_products
@@ -288,7 +297,16 @@ pub async fn create_supplier_product(
         .bind(tenant_bind)
         .fetch_one(&mut **txn)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "供应商物料重复校验失败，拒绝新增供应关系");
+                return ApiResponse::from(TopemsError::internal(
+                    "供应商物料重复校验失败，拒绝新增供应关系",
+                    e,
+                ));
+            }
+        };
         if dup > 0 {
             return ApiResponse::from(TopemsError::ValidationFailed(
                 "该供应商已维护此物料，请直接编辑已有记录".to_string(),
@@ -493,14 +511,23 @@ pub async fn update_supplier_product(
     }
 
     if let Some(supplier_id) = req.supplier_id {
-        let exists = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        let exists = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
             "scm",
             "SELECT COUNT(*) FROM scm.suppliers WHERE id = $1 AND deleted_at IS NULL"
         ))
         .bind(supplier_id)
         .fetch_one(&mut **txn)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "供应商存在性校验失败，拒绝更新供应关系");
+                return ApiResponse::from(TopemsError::internal(
+                    "供应商存在性校验失败，拒绝更新供应关系",
+                    e,
+                ));
+            }
+        };
         if exists == 0 {
             return ApiResponse::from(TopemsError::ValidationFailed(
                 "供应商不存在或已删除".to_string(),
@@ -515,7 +542,7 @@ pub async fn update_supplier_product(
         .map(|s| normalize_optional(Some(s)))
         .unwrap_or(cur_material);
     if let (Some(supplier_id), Some(code)) = (supplier_for_check, material_for_check.as_deref()) {
-        let dup = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        let dup = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
             "scm",
             r#"
             SELECT COUNT(*) FROM scm.supplier_products
@@ -529,7 +556,16 @@ pub async fn update_supplier_product(
         .bind(tenant_bind)
         .fetch_one(&mut **txn)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "供应商物料重复校验失败，拒绝更新供应关系");
+                return ApiResponse::from(TopemsError::internal(
+                    "供应商物料重复校验失败，拒绝更新供应关系",
+                    e,
+                ));
+            }
+        };
         if dup > 0 {
             return ApiResponse::from(TopemsError::ValidationFailed(
                 "该供应商已维护此物料，请直接编辑已有记录".to_string(),

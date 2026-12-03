@@ -340,7 +340,10 @@ async fn push_batch(
             .bind(tenant)
             .fetch_all(&mut **txn)
             .await
-            .unwrap_or_default()
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+                Default::default()
+            })
             .into_iter()
             .filter_map(|r| r.try_get::<Uuid, _>("id").ok())
             .collect();
@@ -560,8 +563,10 @@ async fn push_in_txn(
     .bind(&p.supplier_no)
     .fetch_optional(&mut **txn)
     .await
-    .ok()
-    .flatten();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+        None
+    });
 
     let (mdm_id, created) = match existing {
         Some(found) => (found, false),

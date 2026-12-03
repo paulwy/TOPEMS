@@ -171,7 +171,10 @@ pub async fn list_inbound_orders(
     .bind(keyword.clone())
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        0
+    });
 
     let rows = sqlx::query(only_own_schema_query!(
         "scm",

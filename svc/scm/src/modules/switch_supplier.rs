@@ -352,8 +352,14 @@ pub async fn candidates(
         }
     };
 
-    let frozen_map = load_frozen_map(txn).await.unwrap_or_default();
-    let blocked_map = load_blocked_map(txn).await.unwrap_or_default();
+    let frozen_map = load_frozen_map(txn).await.unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        Default::default()
+    });
+    let blocked_map = load_blocked_map(txn).await.unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        Default::default()
+    });
 
     let rows = if codes.is_empty() {
         Vec::new()
@@ -647,7 +653,13 @@ pub async fn shortlist(
     };
     let target_status: Option<String> = target_row.try_get("status").ok();
     let target_name: Option<String> = target_row.try_get("name").ok();
-    let frozen_map = load_frozen_map(txn).await.unwrap_or_default();
+    let frozen_map = match load_frozen_map(txn).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "加载供应商冻结状态失败，拒绝锁定候选");
+            return ApiResponse::from(TopemsError::internal("加载供应商冻结状态失败", e));
+        }
+    };
     let level = frozen_map.get(&target_uuid.to_string()).cloned();
     if !eligible(target_status.as_deref(), level.as_deref()) {
         return ApiResponse::from(TopemsError::ValidationFailed(
