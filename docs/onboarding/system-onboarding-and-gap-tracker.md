@@ -4,7 +4,7 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | v1.94（D-1 通用统计卡标题/金额折行样式适配；typecheck/lint/卡片回归绿；见文末变更日志） |
+| 版本 | v1.95（二轮会话复核：B-6 排除、总账 0 归因旧包未部署、B-2 未复现、补核列表信封；见文末变更日志） |
 | 最近更新 | 2026-12-03 |
 | 维护人 | 开发协作（随迭代更新） |
 | 关联待办 | [`TODO.md`](../../TODO.md)「系统启用与查漏补缺」块 |
@@ -585,3 +585,4 @@
 | 2026-12-03 | v1.92 | 待提交（前端第三批） | **巡检整改 · 同源解包错位再收口**：会计科目管理页 `admin/AccountManagementPage` 与两处上级科目下拉 loader（`schemas/admin/account.ts`、`schemas/finance/ledger.ts`）同源 `accountApi.list`（后端裸 `Vec<Account>`），原读 `response.data.items` 恒空；改用 `normalizeListResponse<Account>` 归一化。typecheck 绿、eslint 绿；Asset/Module 回归 13 例全过。未触碰既有 svc/database 未提交改动，未写库。 |
 | 2026-12-03 | v1.93 | 待提交（前端第四批） | **B-4 凭证状态字典局部对齐**：凭证表单/筛选选项原误用审批态 `pending`，对照权威生成字典 `VOUCHER_STATUS_VALUES`（draft/submitted/approved/posted/reversed/rejected/cancelled）改为 `submitted`（`schemas/finance/voucher.ts` 两处）。展示层 Badge 本就走 `VOUCHER_STATUS_LABELS`，7 态颜色齐全。typecheck 绿、eslint 绿；凭证组件/Module 5 例全过。残留：选项值 `imported` 后端枚举无对应，映射待契约确认；编号规则与全量字典对齐另档。未写库。 |
 | 2026-12-03 | v1.94 | 已提交 c01a15a0a（前端第五批） | **D-1 统计卡折行适配**：通用 `MuiStatCard` 标题 `nowrap+ellipsis`、数值 `nowrap`、文本容器 `minWidth:0`、图标 `flexShrink:0`，消除窄卡内「已审批/待审批」与金额中途折行；标题超长省略、悬停走 tooltip。typecheck 绿、eslint 绿；MuiStatCard/StatCard 34 例 + FinanceDashboard/Asset/Module 15 例全过。未写库。 |
+| 2026-12-03 | v1.95 | 待提交（二轮会话复核，纯文档结论） | **第二类运行时复核收口**：① B-6 排除——`/finance/approval-config` 直达未重定向，正确渲染审批配置 CrudPage、`/api/finance/approval-configs` 200，0 条为空态，原「回退工作台」系误判；② 总账 0——后端 `/accounts` 裸 `Vec<Account>`，真实表 `finance.core_finance_accounts` 默认租户 28 行（`public.core_finance_accounts` 为空壳），reviewer 回落默认租户、非 RLS 过滤；线上显 0 系生产包未部署本地解包修复，部署后复跑；③ B-2 未复现——凭证页全扫 `*.kNN` raw key 为 0，词条齐全，残留慢网冷启动瞬时风险另档；④ 信封补核：`/accounting-subjects`、`/dict/dict-types`、`/periods`、`/expense-approvals`、`/payments` 分页对象前端读 `.items` 命中；`/aux-accounts` 裸数组前端已 `Array.isArray` 兼容；`/tax/forms` 裸 Vec 当前无列表消费，接入时须走 `normalizeListResponse`。会话另观察 navigation-config 与 accounts 多变体重复订阅，佐证 B-5 待去重。未写库、未改前端代码。 |
