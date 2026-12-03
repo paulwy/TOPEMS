@@ -1,17 +1,16 @@
 {
-  "generated_at": "2026-12-03T12:25:17.770Z",
+  "generated_at": "2026-12-03T12:31:38.559Z",
   "total_duplicates": 0,
   "by_ns": {},
   "todo_translate_total": 363,
   "todo_translate_by_ns": {
     "en/common": 363
   },
-  "header_word_total": 282,
+  "header_word_total": 228,
   "header_word_by_ns": {
     "admin": 19,
     "ai": 1,
     "asset": 14,
-    "bi": 54,
     "common": 5,
     "components": 9,
     "crm": 10,
