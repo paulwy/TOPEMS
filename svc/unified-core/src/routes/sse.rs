@@ -10,9 +10,7 @@
 
 use axum::extract::{Path, State};
 use axum::response::sse::{Event, KeepAlive, Sse};
-use axum::routing::{get, post};
 use axum::Json;
-use axum::Router;
 use futures_util::stream::Stream;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -211,11 +209,6 @@ pub async fn sse_session_handler(
 ///
 /// These are public routes (no auth required) because SSE connections
 /// may be established before authentication.
-pub fn sse_routes() -> Router<AppState> {
-    Router::new()
-        .route("/sse/connect", get(sse_connect_handler))
-        .route("/sse/session/{session_id}", post(sse_session_handler))
-}
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]

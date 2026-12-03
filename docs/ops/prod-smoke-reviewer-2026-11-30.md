@@ -2558,3 +2558,62 @@ spec 里真实是 `/api/core/flow/monitor/analysis/nodes`，归一化后才变�
 这批路径在源码里能找到 `.route()`，线上稳定 404。它们不是文档问题，是**代码卫生问题**：子 router 写了但没 merge 进主 router，或者被后来的重构替换掉而遗留。
 
 建议单独做一次「死路由清理」：按文件聚合输出清单，逐个子 router 确认是否应该挂载——挂载就补 merge，不挂载就删代码。这次不做，因为它会改动路由表，超出文档收口的范围。
+
+## 40. 死路由普查：311 条里没有 311 条死代码（2026-12-03）
+
+§39 留下 311 条 404，当时的判断是「源码写了 route 但运行时未挂载的死代码」。本轮逐个文件查证，**这个判断是错的**。
+
+### 40.1 抽样查证
+
+把 311 条按源文件聚合，前四大头占了 89 条：
+
+| 文件 | 条数 | 实际性质 |
+| --- | --- | --- |
+| `svc/server/src/modules/communication_real_module.rs` | 52 | `let notification_router = {...}` 再 `.nest("/notification", notification_router)`，跨语句挂载 |
+| `svc/integration/src/external_erp.rs` | 19 | `routes.rs:94` 的 `.nest("/external-erp", external_erp::create_routes())`，跨文件挂载 |
+| `svc/finance/src/modules/settlement_center/routes.rs` | 11 | `modules/mod.rs:9343` 的 `.merge(settlement_center::create_routes())`，已挂载 |
+| `svc/finance/src/modules/cqrs_routes.rs` | 7 | 同上，handler 被直接 `.route()` 引用 |
+
+三个都实测过真实路径：`/api/communication/notification/notifications` 返回 400（参数解析失败，路由存在），`/api/communication/notifications` 返回 404。**问题是抽取器丢了前缀段，不是代码里有死路由。**
+
+### 40.2 修抽取器：变量式 nest
+
+```python
+LET_BLOCK_RE  = re.compile(r'let\s+(?P<ident>[A-Za-z_]\w*)\s*=\s*\{')
+NEST_IDENT_RE = re.compile(r'\.nest\(\s*"(?P<seg>[^"]+)"\s*,\s*(?P<ident>[A-Za-z_]\w*)\s*\)')
+```
+
+对每个 `.route()`，找包含它的 `let` 块、查该变量是否被 `.nest("/seg", ...)` 挂载，命中就补段。修完后 communication 的 52 条路径变成真实形式。
+
+代价是 missing 421 → 425、extra 99 → 101：路径修对之后，spec 侧几处（如 notification-templates）暴露出抽取器仍未覆盖的定义位置。**数字略升但集合更真。**
+
+### 40.3 精确死代码扫描
+
+不再靠覆盖率猜，直接扫源码：收集所有 `fn (*routes|create_routes)(...) -> Router`，统计全仓库调用次数并减去定义处。
+
+结果：**42 个 router 构造函数，零调用 1 个**。
+
+```rust
+// svc/unified-core/src/routes/sse.rs
+pub fn sse_routes() -> Router<AppState> {
+    Router::new()
+        .route("/sse/connect", get(sse_connect_handler))
+        .route("/sse/session/{session_id}", post(sse_session_handler))
+}
+```
+
+而 `routes/mod.rs:118` 已经直接把两个 handler 挂上了：
+
+```rust
+.route("/api/sse/connect", get(sse::sse_connect_handler))
+.route("/api/sse/session/{session_id}", post(sse::sse_session_handler))
+```
+
+功能没丢，`sse_routes()` 是一个从未被调用、且挂了错误前缀（`/sse/*` 而非 `/api/sse/*`）的冗余包装。已删除，连同两条随之失效的 `use`。
+
+### 40.4 结论
+
+1. **311 条 404 里没有 311 条死路由。** 抽样 82 条全部是抽取器前缀推导不全，真实路由都在别处正常挂载。
+2. **真正的死代码只有 1 个函数**，而且它连挂载都没做对（少了 `/api`），删掉不影响任何端点——这一点由 b53 的 5582 全量探测全 ok 反证。
+3. **判断死代码不能看覆盖率报告。** 覆盖率比较的是「抽取结果 vs 文档」，两边都可能错；判定挂载与否要看 `.merge()`/`.nest()` 的调用图，或者直接发请求。
+4. 想彻底消灭这 311 条噪声，需要把抽取器升级成能追踪 `Router` 变量流向的解析器（目前是正则 + 作用域），投入产出比不高——文档侧已经 5582 全 ok，噪声只在开发期报告里出现，不进门禁。
