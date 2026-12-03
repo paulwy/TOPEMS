@@ -417,12 +417,6 @@
       },
       {
         "method": "GET",
-        "path": "/api/communication/notification/push-config",
-        "class": "stub-compat",
-        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
-      },
-      {
-        "method": "GET",
         "path": "/api/communication/notification/push-config/preferences",
         "class": "stub-compat",
         "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
@@ -790,12 +784,6 @@
       {
         "method": "POST",
         "path": "/api/communication/notification/notify/broadcast-with-template",
-        "class": "stub-compat",
-        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
-      },
-      {
-        "method": "POST",
-        "path": "/api/communication/notification/push-config/test",
         "class": "stub-compat",
         "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
       },
