@@ -810,6 +810,15 @@ pre-commit:
           exit "$rc"
         fi
 
+    # [Gate ALLOWLIST] allow 名单防腐化：条目依据非空 / 容器形态一致 / 计数自洽（B4-2，预研 §1）。
+    # 默认 warn 不阻断；待缺依据 / 裸串条目补齐、跑稳一段后，再把脚本切到 --gate 转阻断。
+    allowlist-integrity:
+      tags: ci allowlist
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^scripts/ci/.*\.json$|^scripts/ci/check-allowlist-integrity\.mjs$' || true)
+        [ -z "$STAGED" ] && exit 0
+        node scripts/ci/check-allowlist-integrity.mjs --changed-only
+
 pre-push:
   # V300: parallel:true → false。四个 cargo 命令共享 target/包缓存锁，并行会竞争
   # 导致随机失败（曾实测 cargo-test-workspace 并行失败、串行全绿）。
