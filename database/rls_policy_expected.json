@@ -8658,6 +8658,24 @@
     },
     {
       "schema": "master_data",
+      "table": "mdm_supplier_credit_rating_bak_20261127",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_system_only",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text)",
+          "with_check": "(COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text)"
+        }
+      ]
+    },
+    {
+      "schema": "master_data",
       "table": "mdm_suppliers",
       "rls_enabled": true,
       "force_rls": true,
@@ -13291,6 +13309,24 @@
           ],
           "using": "(COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text)",
           "with_check": "(COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text)"
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "search_entity_tombstones",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "tenant_isolation_search_entity_tombstones",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid) OR (COALESCE(current_setting('app.rls_system'::text, true), ''::text) = 'on'::text))",
+          "with_check": "((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid) OR (COALESCE(current_setting('app.rls_system'::text, true), ''::text) = 'on'::text))"
         }
       ]
     },
