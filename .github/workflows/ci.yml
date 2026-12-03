@@ -1150,6 +1150,12 @@ jobs:
         # 低于 scripts/ci/spec-floor.json 记录的地板线即失败。
         run: node scripts/ci/spec-floor-check.mjs
 
+      - name: Run OpenAPI legacy registry gate（防绕过登记手改 spec）
+        # openapi-gen 默认 prune：只保留「注解集 ∪ SERVER_OWNED ∪ legacy 清单」。
+        # 本步重新算一遍纯注解集，断言 spec - 注解集 正好等于
+        # docs/api/spec-legacy-paths.json，任何绕过登记直接手改 spec 的新路径都会红。
+        run: node scripts/ci/spec-legacy-check.mjs
+
       - name: Run aggregated OpenAPI ratchet gate
         # 聚合产物自 2026-11-19 起不再入库，由 openapi-aggregated.yml 生成并校验；
         # 主 CI 无产物时跳过，避免每次 rust/docs 变更必红。

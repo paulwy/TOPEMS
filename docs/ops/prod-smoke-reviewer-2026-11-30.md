@@ -2929,3 +2929,22 @@ fn _doc_core_x_get() {}
 - 从此「删注解 / 下线端点」会真正反映到 spec，不再需要手工改 JSON 和手工下调地板线；
 - 新增幽灵路径会在下一次生成时被自动裁掉，`spec-superset-check` 的「无回退」判定也随之可信；
 - spec 与注解集之间的差额变成一个可度量、可清零的清单（209 → 0）。
+
+### 43.6 闭环守卫：`spec-legacy-check.mjs`
+
+prune + legacy 只是「允许删」，但如果有人直接把路径手写进 `docs/api/openapi.json`（历史上大量路径就是这么来的），
+prune 下次生成时照样会把它裁掉，而差额清单里又多出一条无人认领的条目——机制本身不会报警。
+
+新增 `scripts/ci/spec-legacy-check.mjs`，重新算一遍纯注解集并断言两条不变量：
+
+1. legacy 清单里的路径必须仍在 spec 中（防清单腐化成废条目）；
+2. `spec - 纯注解集` 必须正好等于 legacy 清单（防绕过登记手改 spec）。
+
+实现上是「临时移走 legacy → 跑一次 openapi-gen → 还原 → 比对」，与人工核算口径完全一致。
+
+自测：往 spec 注入 `GET /api/ghost/guard-test` 后运行，脚本以 `未登记多出 1` 报 FAIL 并列出路径；
+恢复后重跑 `未登记多出: 0 / 已可认领: 0`，判定 OK。已挂进 `.github/workflows/ci.yml` 的 `openapi-gate`，
+排在 `spec-floor-check` 之后。
+
+配套脚本 `scripts/ci/register_annotated_handlers.py`（默认 dry-run，`--apply` 落盘）可批量找出
+「有注解未登记」的 handler；本轮 scm 22 条就是它的手工版，后续应直接用它。
