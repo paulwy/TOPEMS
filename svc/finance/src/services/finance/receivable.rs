@@ -487,6 +487,8 @@ impl FinanceService {
         receivable_id: Uuid,
         amount: Decimal,
         collection_currency: Option<&str>,
+        collection_customer_id: Option<Uuid>,
+        collection_customer_name: Option<&str>,
         scope: &mut ScopedTxn<'_>,
     ) -> Result<Value, TopemsError> {
         let tenant_id = super::require_tenant(tenant_id)?;
@@ -501,7 +503,7 @@ impl FinanceService {
         let row = sqlx::query(only_own_schema_query!(
             "finance",
             "SELECT id, amount, currency, COALESCE(received_amount, 0) AS received_amount,
-                    status, settlement_status
+                    status, settlement_status, customer_id, customer_name
              FROM finance.erp_receivables
              WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
              FOR UPDATE"
@@ -533,6 +535,16 @@ impl FinanceService {
                 "balance": archived_amount - archived_received,
             }));
         }
+
+        // 同客户强校（决策 7）：id 优先、名称兜底；跨客户 / 依据不对称拒绝。
+        let rec_customer_id: Option<Uuid> = sqlx::Row::try_get(&row, "customer_id").ok().flatten();
+        let rec_customer_name: Option<String> = sqlx::Row::try_get(&row, "customer_name").ok();
+        super::assert_same_customer(
+            collection_customer_id,
+            collection_customer_name,
+            rec_customer_id,
+            rec_customer_name.as_deref(),
+        )?;
 
         let receivable_amount: Decimal =
             sqlx::Row::try_get(&row, "amount").unwrap_or(Decimal::ZERO);
@@ -944,6 +956,8 @@ mod b3_db_tests {
                         rid,
                         Decimal::new(30, 0),
                         Some("CNY"),
+                        None,
+                        None,
                         &mut scope,
                     )
                     .await
@@ -959,6 +973,8 @@ mod b3_db_tests {
                         rid,
                         Decimal::new(70, 0),
                         Some("CNY"),
+                        None,
+                        None,
                         &mut scope,
                     )
                     .await
@@ -1006,6 +1022,8 @@ mod b3_db_tests {
                     rid,
                     Decimal::new(150, 0),
                     Some("CNY"),
+                    None,
+                    None,
                     &mut scope,
                 )
                 .await
