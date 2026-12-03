@@ -79,6 +79,17 @@ export interface DocumentLock {
   version: number;
 }
 
+/** 持久签出登记（区别于短时编辑锁 DocumentLock）。 */
+export interface CheckoutRecord {
+  checkout_id: string;
+  document_id: string;
+  checked_out_by: string;
+  checked_out_at: string;
+  expires_at?: string | null;
+  note?: string | null;
+  released_at?: string | null;
+}
+
 export const docVersionApi = {
   // ==================== 版本列表 ====================
 
@@ -174,6 +185,17 @@ export const docVersionApi = {
 
   getLock: async (documentId: string): Promise<ApiResponse<DocumentLock | null>> => {
     return apiClient.doc.get(`/documents/${documentId}/lock`);
+  },
+
+  checkout: async (
+    documentId: string,
+    data?: { note?: string; expires_in_days?: number },
+  ): Promise<ApiResponse<CheckoutRecord>> => {
+    return apiClient.doc.post(`/documents/${documentId}/checkout`, data || {});
+  },
+
+  releaseCheckout: async (documentId: string): Promise<ApiResponse<CheckoutRecord>> => {
+    return apiClient.doc.delete(`/documents/${documentId}/checkout`);
   },
 
   listMyCheckouts: async (params?: {

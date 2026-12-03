@@ -1243,6 +1243,13 @@ pending_forward_patches:
     effect: "wms.inbound_orders.order_date 从可空收成 NOT NULL DEFAULT now()：先把 NULL 回填成 created_at（语义「下单时间缺省=创建时间」），再改列约束。生产复核 is_nullable=NO、column_default=now()。修复非 Option 解码在坏行上直接 500（query_as 报 unexpected null），覆盖 SCM 事件建单/同步建单两条不写该列的路径"
     destructive_scan: "含一条 UPDATE 回填（order_date IS NULL → created_at），无 DELETE/TRUNCATE/DROP；回填已按 apply-forward 破坏性门禁判定后执行"
     note: "2026-12-03：读路径另在 svc/wms/src/modules/inbound_order.rs 加 COALESCE(order_date, created_at) 双保险，迁移未跑的库不再 500。回滚见 database/rollback/20261203160000_wms_inbound_orders_order_date_not_null.rollback.sql"
+  - version: "20261203170000"
+    file: "database/migrations/20261203170000_doc_checkouts_relocate_collaborator_owner.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203160000）"
+    effect: "B2-2 文档协作表归位：清理 200 早期在 doc schema 建的残缺残留表 document_shares / document_checkouts（实测 0 行）；新建 public.core_doc_document_checkouts 持久签出登记表（外键主表 ON DELETE CASCADE、有效签出唯一部分索引、RLS 强制 + topems_app 四权）；core_doc_document_collaborators 补 created_by（授权人 username，可空，冲突 upsert 不覆盖首次授权人）。支撑 shared-with-me 改读 collaborators、my-checkouts 读 public.checkouts 及签出/释放写入端点"
+    destructive_scan: "含 DROP TABLE IF EXISTS doc.document_shares / doc.document_checkouts（0 行残缺残留，非业务表）；其余为 CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / ALTER TABLE ADD COLUMN IF NOT EXISTS / CREATE POLICY / GRANT，无业务 DELETE/UPDATE/TRUNCATE"
+    note: "2026-12-03 B2-2 拍板落地：定向授权落 collaborators（不另建定向关系表），链接分享仍走既有 public.core_doc_document_shares（token/share_type/expires_at）；签出持久登记区别于主表短时编辑锁 locked_by。200（20261202000200）已在 prod success 应用，本迁移不改其字节，改走后续迁移归位"
   - version: "20261203130000"
     file: "database/migrations/20261203130000_iam_users_read_dead_code_cleanup.sql"
     status: to_apply
