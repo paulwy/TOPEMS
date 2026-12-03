@@ -154,18 +154,25 @@ done
 HEAD_SHA="$(git -C "$SOURCE_ROOT" rev-parse HEAD)"
 
 # 演练被强杀（SIGKILL / 会话中断 / timeout -s KILL）时 EXIT trap 不执行，会留下
-# topems-drill-head.XXXXXX 与 .git/worktrees 元数据，多次堆积可占数十 G。
-# 开跑前清掉「3 小时前的陈旧演练目录且当前没有演练进程」，只碰本脚本自己创建的目录。
+# topems-drill-head.XXXXXX（worktree 目录 + .git/worktrees 元数据）与
+# topems-drill-{conn,force-rls,w9-assert,w9-fwd}.XXXXXX 临时文件，多次堆积可占数十 G。
+# 开跑前清掉「3 小时前的陈旧残留且当前没有演练进程」，只碰本脚本自己创建产物：
+# 目录走 git worktree remove（失败退化为 rm -rf），普通文件直接删。
 sweep_stale_drill_worktrees() {
     if pgrep -f "run-migration-drill.sh" | grep -qv "^$$\$"; then
         return 0  # 还有别的演练在跑，不动手
     fi
     local d
-    for d in "${TMPDIR:-/tmp}"/topems-drill-head.*; do
-        [[ -d "$d" ]] || continue
+    for d in "${TMPDIR:-/tmp}"/topems-drill-*; do
+        [[ -e "$d" ]] || continue
         [[ -n "$(find "$d" -maxdepth 0 -mmin +180 2>/dev/null)" ]] || continue
-        git -C "$SOURCE_ROOT" worktree remove --force "$d" >/dev/null 2>&1 || rm -rf "$d"
-        echo "[worktree] 已清理陈旧演练目录 $d"
+        if [[ -d "$d" ]]; then
+            git -C "$SOURCE_ROOT" worktree remove --force "$d" >/dev/null 2>&1 || rm -rf "$d"
+            echo "[worktree] 已清理陈旧演练目录 $d"
+        else
+            rm -f "$d" 2>/dev/null || true
+            echo "[worktree] 已清理陈旧演练临时文件 $d"
+        fi
     done
     git -C "$SOURCE_ROOT" worktree prune >/dev/null 2>&1 || true
 }
@@ -180,6 +187,28 @@ cleanup_worktree() {
     git -C "$SOURCE_ROOT" worktree remove --force "$DRILL_WORKTREE" >/dev/null 2>&1 || rm -rf "$DRILL_WORKTREE"
     git -C "$SOURCE_ROOT" worktree prune >/dev/null 2>&1 || true
 }
+
+# 所有演练产物的唯一收尾点：演练库、worktree、临时 SQL/日志一次清完。
+# trap 挂在 EXIT/INT/TERM/HUP 上且只挂一次（早期失败路径也覆盖），DRILL_CLEANED 防重入。
+CONN_ERR=""
+FORCE_RLS_SQL=""
+W9_ASSERT_SQL=""
+W9_FWD_SQL=""
+DRILL_CLEANED=0
+cleanup_drill() {
+    if [[ "$DRILL_CLEANED" == 1 ]]; then return 0; fi
+    DRILL_CLEANED=1
+    if [[ -n "${ADMIN_DSN:-}" && -n "${DB:-}" ]]; then
+        dropdb --if-exists --maintenance-db="${ADMIN_DSN:-}" "$DB" >/dev/null 2>&1 || true
+    fi
+    cleanup_worktree
+    local f
+    for f in "${CONN_ERR}" "${FORCE_RLS_SQL}" "${W9_ASSERT_SQL}" "${W9_FWD_SQL}"; do
+        if [[ -n "$f" ]]; then rm -f "$f" 2>/dev/null || true; fi
+    done
+}
+trap cleanup_drill EXIT INT TERM HUP
+
 if ! git -C "$SOURCE_ROOT" worktree add --detach --quiet "$DRILL_WORKTREE" "$HEAD_SHA"; then
     echo "FAIL: 无法在 ${DRILL_WORKTREE} 创建 HEAD(${HEAD_SHA}) 的干净检出" >&2
     rm -rf "$DRILL_WORKTREE"
@@ -202,7 +231,6 @@ done
 ROOT="$DRILL_WORKTREE"
 cd "$ROOT"
 echo "[worktree] HEAD ${HEAD_SHA} → ${DRILL_WORKTREE}；迁移/基线/校验只读该检出"
-trap 'cleanup_worktree' EXIT INT TERM HUP
 
 for dir in "${SVC_DIRS[@]:-}"; do
     [[ -z "$dir" ]] && continue
@@ -296,13 +324,6 @@ EOF
     exit 1
 fi
 echo "[template] ${TEMPLATE_DB}（IS_TEMPLATE=true）"
-
-cleanup() {
-    dropdb --if-exists --maintenance-db="$ADMIN_DSN" "$DB" >/dev/null 2>&1 || true
-    cleanup_worktree
-    rm -f "${FORCE_RLS_SQL:-}" "${CONN_ERR:-}" 2>/dev/null || true
-}
-trap cleanup EXIT
 
 phase() { PHASE_START=$(date +%s); }
 phase_end() { echo "  ↳ $1 耗时 $(( $(date +%s) - PHASE_START ))s"; }
