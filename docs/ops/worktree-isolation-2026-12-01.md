@@ -18,10 +18,23 @@ worktree 隔离后，两棵树有各自独立的 `HEAD`、`index`、工作区；
 
 | 路径 | 分支 | 职责 | 禁止 |
 |---|---|---|---|
-| `/Users/xingzhai/TOPEMS` | `main` | 并行会话业务线（dp1 数值格式化、T95–T99 scm/pm）、本机 launchd（server 8099、巡检）、生产部署 | — |
+| `/Users/xingzhai/TOPEMS` | 随当前业务线 owner（**不固定 main**） | 业务线主工作树：并行会话按自己的 feature 分支 checkout、改业务代码；本机 launchd（server 8099、巡检）与 `ops/patrol/*.log` 按该路径写 | 非该分支 owner 在此提交、rebase、checkout 切分支 |
 | `/Users/xingzhai/TOPEMS/.worktrees/gov` | `gov/audit` | 治理线：门禁脚本（`scripts/ci/*`）、审计报告（`docs/audit/*`）、运维约定（`docs/ops/*`）、架构文档 | 改 `apps/web/src/components/**` 业务组件、在主树里 rebase/push |
+| `/Users/xingzhai/TOPEMS/.worktrees/release` | `release/main`（track `origin/main`） | 发布线：只做 `fetch` + 对齐 `origin/main` + release 构建 + `build-prod-mac.sh deploy` + 端点实测 | 在树里改任何源码/迁移；把未进 main 的改动带进构建 |
 
-边界口径：**谁改业务代码谁在主树**；治理线只碰脚本与文档，需要动业务代码时先在主树由业务线改完、`origin/main` 拉下来再继续。
+边界口径（2026-12-03 修订）：**主树只归当前业务分支的 owner**，其它会话一律不进主树写；治理线在 `gov`、发布线在 `release`。
+**谁改业务代码谁在主树**仍然成立，但「主树此刻是 main」不再假设——主树被 owner 切到任意 feature 分支都是合法的，所以任何「主线」动作都不能再依赖主树。
+
+### 2.1 2026-12-03 事故与本次修订
+
+当日治理线（本会话）仍在主树操作，而主树已被 B-3 并行会话切到 `feat/b3-ar-collection-writeback`,
+结果迁移登记提交 `a5c25dc76` 落在**他人 feature 分支**上；内容靠 `git push origin HEAD:main` 才正确进入 main（`8b3cf96bd`）。
+同日发布被 `build-prod-mac.sh` 的 pending 门禁拦住：主树磁盘上有该分支两条**未提交**迁移
+（`20261203170000_doc_checkouts_relocate_collaborator_owner.sql`、`20261203171000_finance_ar_collection_writeback.sql`），
+而生产账本 max 停在 `20261203160000` —— 门禁只看「磁盘有、账本无」，不区分这些文件是否已在 main。
+
+两条结论落到本方案：①治理线/发布线不再使用主树；②发布改用 `release` 树，该树只含已进 main 的迁移，pending 门禁天然一致，
+主树的未提交迁移不再阻塞发布。
 
 ## 3. 落点与配置清单
 
@@ -37,6 +50,10 @@ worktree 隔离后，两棵树有各自独立的 `HEAD`、`index`、工作区；
 | git hooks | 不做任何操作 | hooks 在 common dir（`TOPEMS/.git/hooks`），两树天然共享同一套 pre-commit / pre-push |
 | cargo target | **不预建** | 治理线默认不编译 Rust；确需编译时显式 `CARGO_TARGET_DIR=~/.cache/topems/target-gov`，收尾 `scripts/clean_target.sh --auto` 兜底。不共享主树 `target`（54 G，cargo 有 build lock，会让两树互相等待） |
 | ops 日志 / launchd | 只在主树 | `ops/patrol/*.log` 与 `com.topems.patrol-migration-drift` 都按主树路径写，新树不启动任何 launchd |
+| **发布线建树** | `git worktree add -b release/main .worktrees/release origin/main` | 与 gov 树同一套共享对象库；工作区必须干净，不带任何未提交改动 |
+| **发布线 target** | `CARGO_TARGET_DIR=~/.cache/topems/target-release` | 与主树 `target` 完全隔离，不与业务线的 debug 构建抢 cargo lock |
+| **发布线发布** | `TOPEMS_BIN=/Users/xingzhai/topems/bin/topems-server ./scripts/deploy/build-prod-mac.sh deploy` | `BIN` 默认取 `<repo>/bin`，生产实际由 `~/topems/scripts/deploy/launch-with-keychain.sh` 启动 `~/topems/bin/topems-server`，故必须显式给 `TOPEMS_BIN` |
+| **发布线同步** | `git fetch origin main && git reset --hard origin/main` | 发布线不 rebase、不提交；只允许 fast 对齐（树内无改动时 `reset --hard` 安全） |
 
 ## 4. 提交与合并流程（治理线 → main）
 
@@ -68,8 +85,18 @@ rebase 改写已推送的 `gov/audit` 后，用 `--force-with-lease` 覆盖自�
 ## 5. 校验口径
 
 ```bash
-git -C /Users/xingzhai/TOPEMS worktree list        # 期望恰好 2 行：TOPEMS(main) + .worktrees/gov(gov/audit)
+git -C /Users/xingzhai/TOPEMS worktree list        # 期望 3 行：主树(业务分支) + .worktrees/gov(gov/audit) + .worktrees/release(release/main)
 ls -d ~/TOPEMS-* 2>/dev/null                        # 期望空（之前误建的 ~/TOPEMS-gov 已移走）
+git -C /Users/xingzhai/TOPEMS/.worktrees/release status --porcelain   # 期望空：发布线永不承载改动
+```
+
+发布线放行前置检查（发布前逐条确认，任一不满足先停）：
+
+```bash
+cd /Users/xingzhai/TOPEMS/.worktrees/release
+git log --oneline -1                                # 打印本次发布的确切提交号，写进回执
+ls database/migrations/*.sql | sed 's/.*\// /' | cut -c1-14 | sort -n | tail -1   # 应与账本 max 一致
+psql -h /tmp -U xingzhai -d topems_prod -Atc "select max(version) from public._sqlx_migrations where success"
 ```
 
 新树最小自检（均应为 rc=0）：
@@ -88,7 +115,9 @@ TOPEMS_AUDIT_DSN="dbname=topems_prod" python3 scripts/ci/check-migration-order.p
 ```bash
 cd /Users/xingzhai/TOPEMS
 git worktree remove .worktrees/gov      # 有未提交改动会拒绝，先确认/提交
+git worktree remove .worktrees/release  # 发布线回收，前提：无正在进行的发布
 git worktree prune
 ```
 
-回收即释放 1.9 G（`node_modules` 1.7 G + 工作区源码）。pnpm store 不动。
+回收即释放 1.9 G（`node_modules` 1.7 G + 工作区源码）。pnpm store 不动。发布线的 release target 独立在
+`~/.cache/topems/target-release`，回收后按 `scripts/clean_target.sh --auto` 清理，不随工作树回收自动删除。
