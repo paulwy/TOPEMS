@@ -4,7 +4,7 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | v1.92（巡检整改第三批：会计科目管理页 + 两处上级科目下拉 loader 同源解包归一化；typecheck/lint/回归绿；见文末变更日志） |
+| 版本 | v1.93（凭证状态选项键名对齐后端枚举 pending→submitted；typecheck/lint/回归绿；见文末变更日志） |
 | 最近更新 | 2026-12-03 |
 | 维护人 | 开发协作（随迭代更新） |
 | 关联待办 | [`TODO.md`](../../TODO.md)「系统启用与查漏补缺」块 |
@@ -583,3 +583,4 @@
 | 2026-12-03 | v1.90 | 待提交（前端先行） | **财务含 ERP 巡检整改 · 批1/批2 确定性项落地**：① A-1 凭证/科目统计查询改 `normalizeListResponse` 归一化解包，兼容后端 `data` 为数组与 `{items}` 信封，修复统计卡恒 0；② B-3 凭证列 `maker_name` 缺省回退后端真键 `created_by`；③ A-3 报表 409 拦截带出后端 message（`ReportOutcome.conflictMessage` + `getConflictMessage`，`ChecksAlert` 增 message），利润表/资产负债表/科目余额表三页 checks 为空也展示拦截原因。typecheck 绿、eslint 受影响文件绿、i18n nav check OK(1164)；凭证/ERP 凭证/路由契约 27 例 + finance-api/Module 67 例全过。未触碰既有 svc/scm 未提交改动，未写库/未做 DDL。残留待前置：A-2/C-2 后端超时与三态竞态、B-2 i18n 命名空间组装定位、B-3 收款→应收链路、B-4 凭证契约/字典、B-5 去重、B-6 审批配置回退、B-7 membership、C-1 种子/旧表收口/菜单 IA。报告：`docs/audit/2026-12/20261203111000-finance-erp-线上巡检缺陷报告.md`；方案：`docs/audit/2026-12/20261203111000-财务ERP整改实施方案.md`。 |
 | 2026-12-03 | v1.91 | 待提交（前端第二批） | **巡检整改 · 同源解包错位收口**：总账/成本/资产三页同源 `accountApi.list`（后端 `list_accounts` 返回 `ApiResponse<Vec<Account>>`，`data` 裸数组），原前端读 `response.data.items` 恒空；改用 `normalizeListResponse` 归一化，兼容裸数组与 `{items,total}` 信封。测试全局 mock `@/schema-dsl` 补 `importOriginal` 透传，避免 `normalizeListResponse` 未导出。typecheck 绿、eslint 绿；Asset 11 + Expense 5 例、CrudPages 套件 58 例全过。未触碰既有 svc 未提交改动，未写库。残留待核实：receivablePayable/department/budget 等其他端点信封、总账 claims 租户/RLS、B-2 i18n 命名空间运行时定位。 |
 | 2026-12-03 | v1.92 | 待提交（前端第三批） | **巡检整改 · 同源解包错位再收口**：会计科目管理页 `admin/AccountManagementPage` 与两处上级科目下拉 loader（`schemas/admin/account.ts`、`schemas/finance/ledger.ts`）同源 `accountApi.list`（后端裸 `Vec<Account>`），原读 `response.data.items` 恒空；改用 `normalizeListResponse<Account>` 归一化。typecheck 绿、eslint 绿；Asset/Module 回归 13 例全过。未触碰既有 svc/database 未提交改动，未写库。 |
+| 2026-12-03 | v1.93 | 待提交（前端第四批） | **B-4 凭证状态字典局部对齐**：凭证表单/筛选选项原误用审批态 `pending`，对照权威生成字典 `VOUCHER_STATUS_VALUES`（draft/submitted/approved/posted/reversed/rejected/cancelled）改为 `submitted`（`schemas/finance/voucher.ts` 两处）。展示层 Badge 本就走 `VOUCHER_STATUS_LABELS`，7 态颜色齐全。typecheck 绿、eslint 绿；凭证组件/Module 5 例全过。残留：选项值 `imported` 后端枚举无对应，映射待契约确认；编号规则与全量字典对齐另档。未写库。 |
