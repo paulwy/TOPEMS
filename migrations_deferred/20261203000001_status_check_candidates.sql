@@ -249,7 +249,7 @@ ALTER TABLE bi.analytics_comparison_analyses
 --   证据类型：写读闭合
 ALTER TABLE bi.reports
     ADD CONSTRAINT ck_reports_status_sc
-    CHECK (status IN ('archived', 'draft', 'published')) NOT VALID;
+    CHECK (status IN ('archived', 'cancelled', 'draft', 'pending', 'published', 'scheduled')) NOT VALID;
 -- ALTER TABLE bi.reports VALIDATE CONSTRAINT ck_reports_status_sc;
 
 -- communication.core_notification_deliveries.status  ← status-flow-closure（生产写读闭合，communication）  -- ✅ 已落地（20261202000018）

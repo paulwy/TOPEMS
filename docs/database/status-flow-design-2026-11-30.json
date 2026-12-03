@@ -133,13 +133,13 @@
     {
      "from": "*",
      "to": "pending",
-     "where": "svc/communication/src/notification.rs:6082",
+     "where": "svc/communication/src/notification.rs:6215",
      "fn": "retry_delivery"
     },
     {
      "from": "failed",
      "to": "pending",
-     "where": "svc/communication/src/notification.rs:6441",
+     "where": "svc/communication/src/notification.rs:6574",
      "fn": "retry_all_failed"
     }
    ],
@@ -157,13 +157,13 @@
     {
      "from": "*",
      "to": "paused",
-     "where": "svc/communication/src/notification.rs:5373",
+     "where": "svc/communication/src/notification.rs:5506",
      "fn": "pause_subscription"
     },
     {
      "from": "*",
      "to": "active",
-     "where": "svc/communication/src/notification.rs:5445",
+     "where": "svc/communication/src/notification.rs:5578",
      "fn": "resume_subscription"
     }
    ],

@@ -172,8 +172,8 @@
     "svc/lims/src/modules/instrument_data/instrument_data_crud.rs:380 SET status = <运行期值>"
    ],
    "reads": [
-    "svc/lims/src/modules/instrument_data/statistics.rs:50 reads parsed",
-    "svc/lims/src/modules/instrument_data/statistics.rs:57 reads parse_failed"
+    "svc/lims/src/modules/instrument_data/statistics.rs:63 reads parsed",
+    "svc/lims/src/modules/instrument_data/statistics.rs:76 reads parse_failed"
    ],
    "closed": false
   },
