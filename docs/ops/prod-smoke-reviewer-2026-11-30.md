@@ -2629,3 +2629,101 @@ spec 与 bin 尺寸都没变，正好反证删掉的 `sse_routes()` 确实不在
 2. **真正的死代码只有 1 个函数**，而且它连挂载都没做对（少了 `/api`），删掉不影响任何端点——这一点由 b53 的 5582 全量探测全 ok 反证。
 3. **判断死代码不能看覆盖率报告。** 覆盖率比较的是「抽取结果 vs 文档」，两边都可能错；判定挂载与否要看 `.merge()`/`.nest()` 的调用图，或者直接发请求。
 4. 想彻底消灭这 311 条噪声，需要把抽取器升级成能追踪 `Router` 变量流向的解析器（目前是正则 + 作用域），投入产出比不高——文档侧已经 5582 全 ok，噪声只在开发期报告里出现，不进门禁。
+
+## §41 抽取器升级：从正则到 Router 变量流向解析器
+
+### 41.1 出发点
+
+§40 结论 4 说「把抽取器升级成能追踪变量流向的解析器，投入产出比不高」。这个判断错了。
+错在只算了「文档侧已 5582 全 ok」，没算抽取器本身的噪声会持续污染每一次覆盖率判断：
+`missing 425 / extra 101` 里到底哪些是真缺口，每轮都要重新抽样实测才能确定。
+
+于是新建独立 crate `tools/route-graph/`（`syn` 2 + `walkdir`，`[workspace]` 空表隔离，
+不污染主 workspace 构建），把「正则猜前缀」换成「AST 还原挂载图」。
+
+### 41.2 设计
+
+1. 按 crate 解析 `svc/*`、`lib/*` 全部 `.rs`，把每个函数体还原成一张路由链图：
+   `route` 记录方法与子路径，`nest`/`merge` 记录子链与挂载段，`layer`/`with_state` 透传 receiver。
+2. 同作用域 `let` 变量内联，`x = x.route(..)` 这类重赋值累加，`if/match/block` 分支合并。
+3. `mod::create_routes()` 按「末段函数名 + 前缀模块名 + 同 crate 优先」解析到具体函数体，跨 crate 也能展开。
+4. 从入度为 0 的 router 单元出发 DFS，逐层叠前缀；前缀规则里把「路径本身已 `/api` 开头」视为绝对路径。
+5. 额外产出未挂载清单：入度为 0 且所在模块全仓零 `module::` 引用的单元，判定为死代码。
+
+### 41.3 迭代过程（每轮都全量重跑 + 与正则版 diff + 线上探测）
+
+| 轮次 | 改动 | 条数 | 与正则差异 |
+| --- | --- | --- | --- |
+| 1 | 首版：函数体 + nest/merge 链 | 4471 | 少 1667——大量 crate 在 `fn main()` 的 `let app` 里组装 |
+| 2 | 放开函数过滤，局部 router 变量也算根 | 5035 | 单元 45609，噪声过大 |
+| 3 | 普通函数调用不再当引用（只在 nest/merge 位置展开） | 5006 | 单元降到 16244 |
+| 4 | `merge(x)` 里的局部变量内联（原来只告警不展开） | 6338 | DELETE 类路由此前整片丢失 |
+| 5 | 未知标识符返回空链，不再伪造 Root 边 | 6338 | 单元 16244 → 670，告警 17253 → 33 |
+| 6 | `guarded(state, code, Router::new()...)` 等包装函数提取参数内联链 | 6497 | 修回 analytics/srm/finance 整域 |
+| 7 | 路径已 `/api` 开头视为绝对 | 6497 | ast-only 623 → 468 |
+| 8 | lims 双写规则（`/lims/...` 与模块段混用） | 6497 | 修掉 `/api/lims/lims/*` 46 条 |
+| 9 | `read.merge(write)` 的 receiver 不再当独立根 | 6205 | 消除 flow.rs 的 `/api/core/monitor` 30 条重复前缀 |
+| 10 | `config.api_prefix` 按文件预扫描取值（AST 里是 `Expr::Field`） | 6298 | `/api/notification/*` 77 条归位到 `/api/communication` |
+| 11 | 零引用模块整体跳过 | 6182 | 剔除 `aps_compat` 的 30 条死路由 |
+
+中途试过「从 main 做严格可达性」，直接掉到 3572 条：多数 crate 的路由经
+`shared-bootstrap` 的通用装配函数传入，AST 追不到参数流动。这条路走不通，回滚。
+
+### 41.4 线上实测对比
+
+对 AST 输出的全部唯一 `method + path` 逐条发 OPTIONS（`CONC=32`，生产 8099）：
+
+```text
+total 5888   200:1141   401:6   404:130   405:4611
+```
+
+对与正则版的差集分别探测：
+
+```text
+AST 独有 205：alive 189 / 404 16
+正则独有 211：alive 2 / 404 209        ← 正则的差集几乎全是假阳性
+```
+
+| 抽取器 | 条数 | 线上假阳性 | 漏掉的真实路由 |
+| --- | --- | --- | --- |
+| 正则 `extract-live-routes.py` | 6137 | 209（3.4%） | 189 |
+| AST `route-graph` | 6182 | 16（0.26%） | — |
+
+正则漏掉的 189 条里，占比最大的是 `/api/core/iam/*`（82 条）——正则把 `iam` 层吃掉了，
+与 `check-openapi-coverage.cjs:73` 的 `normalizePath` 是同一类错误；其次是
+`/api/integration/external-erp/*`（27 条）和 `/api/mes/{capacities,production-plans}`（34 条）。
+
+### 41.5 死代码判定
+
+零引用模块过滤顺带查出两处：
+
+| 单元 | 位置 | 结论 |
+| --- | --- | --- |
+| `aps_compat::create_routes()` | `svc/mes/src/modules/aps_compat.rs:25` | 全仓 `aps_compat::` 零调用，25 条 `/api/mes/forecasts` 从不存在 |
+| `report_plugin::create_routes()` | `svc/analytics/src/modules/report/report_plugin.rs` | 同上，零引用 |
+
+加上 §40 删掉的 `sse_routes()`，全仓 router 构造函数里的死代码共 3 处，都不是靠覆盖率报告发现的。
+
+### 41.6 门禁接入与基线重算
+
+`scripts/ci/check-openapi-coverage.cjs` 现在优先调用 `target/release/route-graph`
+（未编译时回退 Python 正则版，可用 `USE_REGEX_EXTRACTOR=1` 强制回退）。
+基线重算后：
+
+| 项 | 旧（正则） | 新（AST） |
+| --- | --- | --- |
+| missing_in_openapi | 425 | 346 |
+| extra_in_openapi | 101 | 31 |
+| 白名单总计 | 526 | 377 |
+
+`extra` 从 101 掉到 31，正是因为正则那 70 条「文档里没有、线上也没有」的假路由被清掉了。
+三门禁（`spec-floor-check` / `check-openapi-coverage` / `spec-superset-check`）全部通过，
+spec 未改动，仍是 4097 paths / 5582 operations。
+
+### 41.7 遗留
+
+1. 静态输出仍有 130 条与线上不符（清单见 `docs/api/route-graph-known-gaps.md`），
+   集中在「同一 router 被多处引用时选错父链」（settlement-center 19、ai-form 9）、
+   「子链未挂载」（notification/channels 7）、「`*/api-docs/openapi.json` 只存在全局一份」（4）。
+2. 宏生成的 route 是 AST 盲区，目前靠与正则版 diff 兜底；当前仓库未出现该情形。
+3. 跨 crate 挂载时前缀以引用方 nest 段为准，若引用方本身用变量段（非 `api_prefix`）仍会失准。

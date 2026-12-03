@@ -31,6 +31,12 @@ const REPO_ROOT = path.resolve(__dirname, '../..');
 const DEFAULT_OPENAPI = path.join(REPO_ROOT, 'docs/api/openapi.json');
 const DEFAULT_BASELINE = path.join(REPO_ROOT, 'docs/api/openapi-baseline-gaps.json');
 const EXTRACTOR = path.join(REPO_ROOT, 'scripts/dev/extract-live-routes.py');
+// AST 解析器（tools/route-graph）优先：能追踪 Router 变量流向、跨函数/跨 crate 挂载，
+// 假阳性率 ~0.3%，明显优于正则抽取器（~3.4%）。未编译时回退到 Python 版本。
+const ROUTE_GRAPH = [
+  path.join(REPO_ROOT, 'target/release/route-graph'),
+  path.join(REPO_ROOT, 'tools/route-graph/target/release/route-graph'),
+].find((p) => fs.existsSync(p));
 
 // ─── 参数解析 ────────────────────────────────────────────────────────────
 const args = process.argv.slice(2);
@@ -205,8 +211,21 @@ function main() {
   let liveCsvText;
   if (liveCsvPath) {
     liveCsvText = fs.readFileSync(liveCsvPath, 'utf-8');
+  } else if (ROUTE_GRAPH && process.env.USE_REGEX_EXTRACTOR !== '1') {
+    console.log('[info] 运行 AST 解析器 tools/route-graph 获取 live 路由...');
+    const tmp = path.join(require('os').tmpdir(), `live-routes-${process.pid}.csv`);
+    execSync(`"${ROUTE_GRAPH}" --repo "${REPO_ROOT}" --out "${tmp}"`, {
+      cwd: REPO_ROOT,
+      encoding: 'utf-8',
+      maxBuffer: 10 * 1024 * 1024,
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
+    liveCsvText = fs.readFileSync(tmp, 'utf-8');
+    try {
+      fs.unlinkSync(tmp);
+    } catch (_) {}
   } else {
-    console.log('[info] 自动运行 extractor 获取 live 路由...');
+    console.log('[info] 自动运行 extractor 获取 live 路由（正则回退）...');
     liveCsvText = execSync(`python3 "${EXTRACTOR}"`, {
       cwd: REPO_ROOT,
       encoding: 'utf-8',

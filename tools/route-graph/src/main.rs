@@ -1,0 +1,1181 @@
+//! route-graph — 用 AST 追踪 TOPEMS 的 axum Router 变量流向，输出实际挂载路径。
+//!
+//! 与 `scripts/dev/extract-live-routes.py`（正则 + 作用域）相比，本工具：
+//!   - 解析 `let x = Router::new()...` 的定义与 `.nest("/seg", x)` / `.merge(x)` 的引用关系
+//!   - 解析跨文件、跨函数（`mod::create_routes()`）的挂载，逐层叠加前缀
+//!   - 从每个 crate 的「入度为 0」的 router 函数出发做 DFS，未被任何链引用的函数单独列出
+//!
+//! 用法：
+//!   cargo run --release --manifest-path tools/route-graph/Cargo.toml -- --repo . --out /tmp/routes.csv
+//!   （加 --unmounted /tmp/unmounted.txt 输出未挂载的 router）
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use proc_macro2::Span;
+use syn::{Expr, Item, Lit, Stmt};
+use walkdir::WalkDir;
+
+// ─── crate → 对外 API 前缀（与 extract-live-routes.py 同口径，经实测校验） ───
+fn crate_prefix(c: &str) -> &'static str {
+    match c {
+        "ai" => "/api/ai",
+        "analytics" => "/api/bi",
+        "communication" => "/api/communication",
+        "crm" => "/api/crm",
+        "ehs" => "/api/ehs",
+        "erp" => "/api/erp",
+        "finance" => "/api/finance",
+        "gis" => "/api/gis",
+        "hrm" => "/api/hrm",
+        "integration" => "/api/integration",
+        // lims 混写：部分 route 自带 `/lims/...`，部分只写模块段，见 walk_chain 特判
+        "lims" => "/api/lims",
+        "master-data" => "/api/master-data",
+        "mes" => "/api/mes",
+        "mobile" => "/api/mobile",
+        "monitor" => "/api/monitor",
+        "pdm" => "/api/pdm",
+        "plugin-registry" => "/api",
+        "pm" => "/api/pm",
+        "portal" => "/api/portal",
+        "qms" => "/api/qms",
+        "rd" => "/api/rd",
+        "scm" => "/api/scm",
+        "search" => "/api/search",
+        "server" => "/api",
+        "srm" => "/api/srm",
+        "ticket" => "/api/ticket",
+        "tms" => "/api/tms",
+        "unified-core" => "/api/core",
+        "wms" => "/api/wms",
+        _ => "",
+    }
+}
+
+const VERBS: &[&str] = &["get", "post", "put", "delete", "patch", "head", "options"];
+
+/// 当前函数里 `ServiceConfig { api_prefix: "..." }` 的字面量值。
+static API_PREFIX: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+fn file_api_prefix(f: &syn::File) -> Option<String> {
+    fn from_items(items: &[Item]) -> Option<String> {
+        for it in items {
+            match it {
+                Item::Fn(fun) => {
+                    if let Some(v) = find_struct_field(&fun.block, "api_prefix") {
+                        return Some(v);
+                    }
+                }
+                Item::Mod(m) => {
+                    if let Some((_, inner)) = &m.content {
+                        if let Some(v) = from_items(inner) {
+                            return Some(v);
+                        }
+                    }
+                }
+                Item::Impl(i) => {
+                    for it2 in &i.items {
+                        if let syn::ImplItem::Fn(fun) = it2 {
+                            if let Some(v) = find_struct_field(&fun.block, "api_prefix") {
+                                return Some(v);
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+    from_items(&f.items)
+}
+
+fn find_struct_field(block: &syn::Block, field: &str) -> Option<String> {
+    let mut found = None;
+    for stmt in &block.stmts {
+        match stmt {
+            Stmt::Local(l) => {
+                if let Some(i) = &l.init {
+                    scan_struct_field(&i.expr, field, &mut found);
+                }
+            }
+            Stmt::Expr(e, _) => scan_struct_field(e, field, &mut found),
+            _ => {}
+        }
+    }
+    found
+}
+
+fn scan_struct_field(e: &Expr, field: &str, out: &mut Option<String>) {
+    if out.is_some() {
+        return;
+    }
+    match e {
+        Expr::Struct(s) => {
+            for f in &s.fields {
+                if let syn::Member::Named(n) = &f.member {
+                    if n == field {
+                        if let Some(v) = lit_str(&f.expr) {
+                            *out = Some(v);
+                            return;
+                        }
+                    }
+                }
+            }
+            for f in &s.fields {
+                scan_struct_field(&f.expr, field, out);
+            }
+        }
+        Expr::Call(c) => {
+            for a in &c.args {
+                scan_struct_field(a, field, out);
+            }
+        }
+        Expr::MethodCall(m) => {
+            scan_struct_field(&m.receiver, field, out);
+            for a in &m.args {
+                scan_struct_field(a, field, out);
+            }
+        }
+        Expr::Block(b) => {
+            for s in &b.block.stmts {
+                match s {
+                    Stmt::Local(l) => {
+                        if let Some(i) = &l.init {
+                            scan_struct_field(&i.expr, field, out);
+                        }
+                    }
+                    Stmt::Expr(e2, _) => scan_struct_field(e2, field, out),
+                    _ => {}
+                }
+            }
+        }
+        Expr::Let(l) => scan_struct_field(&l.expr, field, out),
+        Expr::If(i) => {
+            for s in &i.then_branch.stmts {
+                if let Stmt::Expr(e2, _) = s {
+                    scan_struct_field(e2, field, out);
+                }
+            }
+            if let Some((_, els)) = &i.else_branch {
+                scan_struct_field(els, field, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+struct Chain {
+    routes: Vec<Route>,
+    children: Vec<Child>,
+}
+
+#[derive(Clone, Debug)]
+struct Route {
+    verbs: Vec<String>,
+    path: String,
+    line: usize,
+    handler: String,
+}
+
+#[derive(Clone, Debug)]
+struct Child {
+    kind: ChildKind,
+    seg: Option<String>,
+    target: RefT,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum ChildKind {
+    Nest,
+    Merge,
+    Root,
+}
+
+#[derive(Clone, Debug)]
+enum RefT {
+    Local(String),
+    FnPath(String),
+    Inline(Box<Chain>),
+    Unknown(String),
+}
+
+// ─── AST 解析 ────────────────────────────────────────────────────────────
+
+fn lit_str(e: &Expr) -> Option<String> {
+    if let Expr::Lit(l) = e {
+        if let Lit::Str(s) = &l.lit {
+            return Some(s.value());
+        }
+    }
+    None
+}
+
+/// 从 `get(h).post(h2)` 这类表达式里收集 HTTP 方法。
+fn collect_verbs(e: &Expr, out: &mut Vec<String>) {
+    match e {
+        Expr::Call(c) => {
+            if let Some(last) = path_last(&c.func) {
+                if VERBS.contains(&last.as_str()) {
+                    out.push(last);
+                    return;
+                }
+                if last == "any" {
+                    out.extend(["get", "post", "put", "delete", "patch"].map(String::from));
+                    return;
+                }
+            }
+            for a in &c.args {
+                collect_verbs(a, out);
+            }
+        }
+        Expr::MethodCall(m) => {
+            let name = m.method.to_string();
+            if VERBS.contains(&name.as_str()) {
+                out.push(name);
+            }
+            collect_verbs(&m.receiver, out);
+        }
+        Expr::Paren(p) => collect_verbs(&p.expr, out),
+        Expr::Reference(r) => collect_verbs(&r.expr, out),
+        _ => {}
+    }
+}
+
+fn path_last(e: &Expr) -> Option<String> {
+    if let Expr::Path(p) = e {
+        return p.path.segments.last().map(|s| s.ident.to_string());
+    }
+    None
+}
+
+/// 取表达式的末段标识符：`config.api_prefix` 在 AST 里是 Expr::Field，不是 Path。
+fn expr_last_ident(e: &Expr) -> Option<String> {
+    match e {
+        Expr::Path(p) => p.path.segments.last().map(|s| s.ident.to_string()),
+        Expr::Field(f) => match &f.member {
+            syn::Member::Named(n) => Some(n.to_string()),
+            syn::Member::Unnamed(_) => None,
+        },
+        Expr::Reference(r) => expr_last_ident(&r.expr),
+        Expr::Paren(p) => expr_last_ident(&p.expr),
+        _ => None,
+    }
+}
+
+fn path_string(e: &Expr) -> Option<String> {
+    if let Expr::Path(p) = e {
+        let mut parts = Vec::new();
+        let mut qualified = false;
+        for (i, seg) in p.path.segments.iter().enumerate() {
+            let s = seg.ident.to_string();
+            if i == 0 && matches!(s.as_str(), "crate" | "super" | "self") {
+                qualified = true;
+            }
+            if matches!(s.as_str(), "crate" | "super" | "self") {
+                continue;
+            }
+            parts.push(s);
+        }
+        if parts.is_empty() {
+            return None;
+        }
+        if qualified {
+            parts.push("-q".into());
+        }
+        return Some(parts.join("::"));
+    }
+    None
+}
+
+fn line_of(sp: Span) -> usize {
+    sp.start().line
+}
+
+/// 把表达式解析成 Chain；env 用于内联同作用域的 let 变量。
+fn parse_expr(e: &Expr, env: &HashMap<String, Chain>) -> Chain {
+    match e {
+        Expr::MethodCall(m) => {
+            let mut base = parse_expr(&m.receiver, env);
+            let name = m.method.to_string();
+            match name.as_str() {
+                "route" => {
+                    if let Some(p) = m.args.first().and_then(lit_str) {
+                        let mut verbs = Vec::new();
+                        for a in m.args.iter().skip(1) {
+                            collect_verbs(a, &mut verbs);
+                        }
+                        let handler = m
+                            .args
+                            .iter()
+                            .skip(1)
+                            .filter_map(path_last)
+                            .collect::<Vec<_>>()
+                            .join(",");
+                        if verbs.is_empty() {
+                            verbs.push("any".into());
+                        }
+                        verbs.sort();
+                        verbs.dedup();
+                        base.routes.push(Route {
+                            verbs,
+                            path: p,
+                            line: line_of(m.method.span()),
+                            handler,
+                        });
+                    }
+                }
+                "nest" | "nest_service" => {
+                    let seg = m.args.first().and_then(lit_str).or_else(|| {
+                        // `.nest(config.api_prefix, ...)`：段是变量，用同文件里的字面量兜底
+                        m.args
+                            .first()
+                            .and_then(expr_last_ident)
+                            .filter(|n| n == "api_prefix")
+                            .and_then(|_| API_PREFIX.lock().unwrap().clone())
+                    });
+                    if let Some(inner) = m.args.get(1) {
+                        if std::env::var("RG_DEBUG").is_ok() {
+                            eprintln!("DBG nest line={} seg={:?}", line_of(m.method.span()), seg);
+                        }
+                        base.children.push(Child {
+                            kind: ChildKind::Nest,
+                            seg,
+                            target: parse_ref(inner, env),
+                        });
+                    }
+                }
+                "merge" => {
+                    if let Some(inner) = m.args.first() {
+                        base.children.push(Child {
+                            kind: ChildKind::Merge,
+                            seg: None,
+                            target: parse_ref(inner, env),
+                        });
+                    }
+                }
+                // 这些方法不影响路径，直接透传 receiver
+                "layer" | "route_layer" | "with_state" | "fallback" | "fallback_service"
+                | "route_service" | "boxed" | "into_make_service" => {}
+                _ => {
+                    // 未知方法：仍透传 receiver，避免丢链
+                    for a in &m.args {
+                        if let Some(seg) = lit_str(a) {
+                            let _ = seg;
+                        }
+                    }
+                }
+            }
+            base
+        }
+        Expr::Call(c) => {
+            // 包装函数：`guarded(&state, "code", Router::new()...)` / `layer(x, router)`。
+            // 参数里的内联 router 链要提取出来；纯标识符/字面量参数跳过，
+            // 避免把 `run(app)` 里的 app 再算一遍（它已作为独立根输出）。
+            let mut ch = Chain::default();
+            for a in &c.args {
+                if let Expr::Lit(_) = a {
+                    continue;
+                }
+                let sub = parse_expr(a, env);
+                merge_chain(&mut ch, sub);
+            }
+            ch
+        }
+        Expr::Path(_) => {
+            if let Some(p) = path_string(e) {
+                if !p.contains("::") {
+                    if let Some(c) = env.get(&p) {
+                        return c.clone();
+                    }
+                }
+            }
+            // 未知标识符：普通参数/外部值，不是 router
+            Chain::default()
+        }
+        Expr::Block(b) => parse_block(&b.block, env),
+        Expr::Paren(p) => parse_expr(&p.expr, env),
+        Expr::Reference(r) => parse_expr(&r.expr, env),
+        Expr::Try(t) => parse_expr(&t.expr, env),
+        Expr::If(i) => {
+            let mut c = parse_block(&i.then_branch, env);
+            if let Some((_, els)) = &i.else_branch {
+                let mut e2 = parse_expr(els, env);
+                c.routes.append(&mut e2.routes);
+                c.children.append(&mut e2.children);
+            }
+            c
+        }
+        Expr::Match(m) => {
+            let mut c = Chain::default();
+            for arm in &m.arms {
+                let mut a = parse_expr(&arm.body, env);
+                c.routes.append(&mut a.routes);
+                c.children.append(&mut a.children);
+            }
+            c
+        }
+        _ => Chain::default(),
+    }
+}
+
+fn parse_ref(e: &Expr, env: &HashMap<String, Chain>) -> RefT {
+    match e {
+        Expr::Path(_) => {
+            if let Some(p) = path_string(e) {
+                if !p.contains("::") {
+                    // 同作用域 let 变量：直接内联其链，不能留成未解析引用
+                    if let Some(c) = env.get(&p) {
+                        return RefT::Inline(Box::new(c.clone()));
+                    }
+                }
+                return RefT::FnPath(p);
+            }
+            RefT::Unknown("path".into())
+        }
+        Expr::Call(c) => RefT::FnPath(
+            path_string(&c.func).unwrap_or_else(|| path_last(&c.func).unwrap_or_default()),
+        ),
+        Expr::MethodCall(_) | Expr::Block(_) | Expr::Paren(_) | Expr::Reference(_) => {
+            RefT::Inline(Box::new(parse_expr(e, env)))
+        }
+        other => RefT::Unknown(format!("{}", quote_kind(other))),
+    }
+}
+
+fn quote_kind(e: &Expr) -> &'static str {
+    match e {
+        Expr::Await(_) => "await",
+        Expr::Field(_) => "field",
+        Expr::Index(_) => "index",
+        Expr::Lit(_) => "lit",
+        Expr::Macro(_) => "macro",
+        Expr::Struct(_) => "struct",
+        Expr::Tuple(_) => "tuple",
+        _ => "expr",
+    }
+}
+
+/// 解析 block：收集 let 绑定、重赋值（`r = r.route(...)`）与所有表达式语句。
+///
+/// router 组装最常见两种写法：
+///   `Router::new().route(..).route(..)`            —— 单条链，尾表达式
+///   `let mut r = Router::new(); r = r.route(..); r` —— 重赋值，必须逐句累加
+/// 只取 tail 会把第二种的后半截全部丢掉。
+fn parse_block(block: &syn::Block, outer: &HashMap<String, Chain>) -> Chain {
+    parse_block_full(block, outer).0
+}
+
+/// 返回（尾链/累积链，本 block 的 let 变量表）
+fn parse_block_full(
+    block: &syn::Block,
+    outer: &HashMap<String, Chain>,
+) -> (Chain, HashMap<String, Chain>) {
+    let mut env = outer.clone();
+    let mut acc = Chain::default();
+    let mut last_is_tail = false;
+    let n = block.stmts.len();
+
+    for (idx, stmt) in block.stmts.iter().enumerate() {
+        match stmt {
+            Stmt::Local(l) => {
+                if let Some(init) = &l.init {
+                    let c = parse_expr(&init.expr, &env);
+                    if let Some(name) = pattern_ident(&l.pat) {
+                        env.insert(name, c);
+                    }
+                }
+            }
+            Stmt::Expr(e, semi) => {
+                if semi.is_none() && idx + 1 == n {
+                    // 尾表达式：作为本 block 的返回值
+                    let c = parse_expr(e, &env);
+                    merge_chain(&mut acc, c);
+                    last_is_tail = true;
+                } else if let Expr::Assign(a) = e {
+                    // r = r.route(...)：把右侧累加进左侧变量
+                    if let Some(name) = assign_target(&a.left) {
+                        let rhs = parse_expr(&a.right, &env);
+                        if let Some(existing) = env.get_mut(&name) {
+                            let mut merged = existing.clone();
+                            merge_chain(&mut merged, rhs);
+                            *existing = merged;
+                        }
+                        // 同时把 rhs 的 routes 计入本 block（幂等，去重在后）
+                        let again = parse_expr(&a.right, &env);
+                        merge_chain(&mut acc, again);
+                    }
+                } else {
+                    let c = parse_expr(e, &env);
+                    merge_chain(&mut acc, c);
+                }
+            }
+            Stmt::Macro(_) => {}
+            Stmt::Item(_) => {}
+        }
+    }
+    if !last_is_tail {
+        // 没有尾表达式时，返回累积链
+        return (acc, env);
+    }
+    (acc, env)
+}
+
+fn merge_chain(into: &mut Chain, from: Chain) {
+    into.routes.extend(from.routes);
+    into.children.extend(from.children);
+}
+
+fn assign_target(e: &Expr) -> Option<String> {
+    match e {
+        Expr::Path(p) => p.path.segments.last().map(|s| s.ident.to_string()),
+        Expr::Field(f) => match &*f.base {
+            Expr::Path(p) => p.path.segments.last().map(|s| s.ident.to_string()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn pattern_ident(p: &syn::Pat) -> Option<String> {
+    match p {
+        syn::Pat::Ident(i) => Some(i.ident.to_string()),
+        syn::Pat::Type(t) => pattern_ident(&t.pat),
+        _ => None,
+    }
+}
+
+// ─── 符号表 ──────────────────────────────────────────────────────────────
+
+#[derive(Clone, Debug)]
+struct FnUnit {
+    crate_name: String,
+    file: String,
+    name: String,
+    chain: Chain,
+}
+
+struct Index {
+    units: Vec<FnUnit>,
+    by_name: HashMap<String, Vec<usize>>,
+}
+
+fn module_hint(file: &str) -> Vec<String> {
+    // svc/communication/src/im_location.rs → ["im_location"]
+    // svc/communication/src/modules/doc/handlers.rs → ["modules","doc","handlers"]
+    let p = Path::new(file);
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(parent) = p.parent() {
+        for c in parent.components() {
+            let s = c.as_os_str().to_string_lossy().to_string();
+            if matches!(s.as_str(), "svc" | "lib" | "src") || s.is_empty() || s == "." {
+                continue;
+            }
+            parts.push(s);
+        }
+    }
+    parts
+}
+
+impl Index {
+    fn new(units: Vec<FnUnit>) -> Self {
+        let mut by_name: HashMap<String, Vec<usize>> = HashMap::new();
+        for (i, u) in units.iter().enumerate() {
+            by_name.entry(u.name.clone()).or_default().push(i);
+        }
+        Index { units, by_name }
+    }
+
+    /// 解析 `mod::create_routes` / `create_routes` 到具体单元。先同 crate，再全局。
+    fn resolve(&self, path: &str, crate_name: &str, from_file: &str) -> Vec<usize> {
+        let segs: Vec<&str> = path.split("::").collect();
+        let name = segs.last().copied().unwrap_or("");
+        let all: Vec<usize> = self.by_name.get(name).cloned().unwrap_or_default();
+        let mut cands: Vec<usize> = all
+            .iter()
+            .copied()
+            .filter(|&i| self.units[i].crate_name == crate_name)
+            .collect();
+        // 跨 crate 挂载（server 组装其它模块的 create_routes）时，同 crate 找不到就放宽
+        if cands.is_empty() {
+            cands = all;
+        }
+        if cands.is_empty() {
+            return cands;
+        }
+        if cands.len() <= 1 {
+            return cands;
+        }
+        // 多候选：用倒数第二个段（模块名）与文件目录做匹配
+        if segs.len() >= 2 {
+            let module = segs[segs.len() - 2];
+            let by_mod: Vec<usize> = cands
+                .iter()
+                .copied()
+                .filter(|&i| self.units[i].file.contains(&format!("/{module}/")))
+                .collect();
+            if !by_mod.is_empty() {
+                return by_mod;
+            }
+        }
+        // 再退一步：同 crate 全部保留（宁多勿漏）
+        let same: Vec<usize> = cands
+            .iter()
+            .copied()
+            .filter(|&i| self.units[i].crate_name == crate_name)
+            .collect();
+        if !same.is_empty() {
+            return same;
+        }
+        cands
+    }
+}
+
+// ─── 遍历产物 ────────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone)]
+struct OutRoute {
+    verb: String,
+    full_path: String,
+    path: String,
+    handler: String,
+    crate_name: String,
+    file: String,
+    line: usize,
+}
+
+fn normalize(seg: &str) -> String {
+    if seg.starts_with('/') {
+        seg.to_string()
+    } else {
+        format!("/{seg}")
+    }
+}
+
+struct Walker<'a> {
+    index: &'a Index,
+    src: &'a str,
+    out: Vec<OutRoute>,
+    visited: HashSet<(usize, String)>,
+    reached: HashSet<usize>,
+    warn: Vec<String>,
+}
+
+impl<'a> Walker<'a> {
+    fn walk_chain(
+        &mut self,
+        chain: &Chain,
+        prefix: &str,
+        crate_name: &str,
+        file: &str,
+        owner: usize,
+    ) {
+        for r in &chain.routes {
+            let full = if r.path == "/api" || r.path.starts_with("/api/") {
+                // 源码里直接写全路径（`/api/portal/graphql`、`/api/core/iam/...`）
+                r.path.clone()
+            } else if crate_name == "lims" && (r.path == "/lims" || r.path.starts_with("/lims/")) {
+                // lims 的 main.rs 里有一半路由写死 `/lims/...`，一半只写模块段
+                format!("/api{}", r.path)
+            } else {
+                join(prefix, &r.path)
+            };
+            for v in &r.verbs {
+                self.out.push(OutRoute {
+                    verb: v.to_uppercase(),
+                    full_path: full.clone(),
+                    path: r.path.clone(),
+                    handler: r.handler.clone(),
+                    crate_name: crate_name.to_string(),
+                    file: file.to_string(),
+                    line: r.line,
+                });
+            }
+        }
+        for ch in &chain.children {
+            match &ch.target {
+                RefT::Inline(inner) => {
+                    let next = match ch.kind {
+                        ChildKind::Nest => nest_prefix(prefix, ch.seg.as_deref().unwrap_or("")),
+                        _ => prefix.to_string(),
+                    };
+                    self.walk_chain(inner, &next, crate_name, file, owner);
+                }
+                RefT::Local(name) => {
+                    // 局部变量已在解析期内联，走到这里说明跨函数引用，标记告警
+                    self.warn
+                        .push(format!("{file}: 未解析的局部变量 {name}"));
+                }
+                RefT::FnPath(p) => {
+                    let targets = self.index.resolve(p, crate_name, file);
+                    if targets.is_empty() {
+                        self.warn
+                            .push(format!("{file}: 未找到函数 {p}（crate {crate_name}）"));
+                        continue;
+                    }
+                    for ti in targets {
+                        if ti == owner {
+                            continue;
+                        }
+                        let tu = &self.index.units[ti];
+                        // 目标模块在全仓零 `module::` 引用 → 死代码，不参与路径拼接
+                        let stem = Path::new(&tu.file)
+                            .file_stem()
+                            .map(|x| x.to_string_lossy().to_string())
+                            .unwrap_or_default();
+                        if !is_assembly_file(&stem) && count_qual_ref(self.src, &stem) == 0 {
+                            self.warn.push(format!(
+                                "{}: 跳过零引用模块 {}::{}({})",
+                                file, tu.crate_name, tu.name, tu.file
+                            ));
+                            continue;
+                        }
+                        let crossing = tu.crate_name != crate_name;
+                        let seg = ch.seg.as_deref().unwrap_or("");
+                        let next = if crossing {
+                            // 跨 crate：外面前缀由引用方决定。
+                            // `nest("/api/lims", lims::create_routes())` → 前缀就是 /api/lims；
+                            // 段不带 /api 时退回目标 crate 的标准前缀。
+                            if seg.starts_with("/api") {
+                                seg.to_string()
+                            } else if seg.is_empty() {
+                                crate_prefix(&tu.crate_name).to_string()
+                            } else {
+                                join(crate_prefix(&tu.crate_name), seg)
+                            }
+                        } else {
+                            match ch.kind {
+                                ChildKind::Nest => nest_prefix(prefix, seg),
+                                _ => prefix.to_string(),
+                            }
+                        };
+                        let key = (ti, next.clone());
+                        if !self.visited.insert(key) {
+                            continue;
+                        }
+                        self.reached.insert(ti);
+                        let u = tu.clone();
+                        self.walk_chain(&u.chain, &next, &u.crate_name, &u.file, ti);
+                    }
+                }
+                RefT::Unknown(k) => {
+                    self.warn.push(format!("{file}: 未解析的挂载目标类型 {k}"));
+                }
+            }
+        }
+    }
+}
+
+/// nest 段若本身已是 /api 开头的绝对前缀（`nest(config.api_prefix, ..)`），不再叠加。
+fn nest_prefix(base: &str, seg: &str) -> String {
+    if seg == "/api" || seg.starts_with("/api/") {
+        seg.to_string()
+    } else {
+        join(base, seg)
+    }
+}
+
+fn join(base: &str, seg: &str) -> String {
+    let s = normalize(seg);
+    if base.is_empty() {
+        return s;
+    }
+    let b = base.trim_end_matches('/');
+    if s == "/" {
+        format!("{b}/")
+    } else {
+        format!("{b}{s}")
+    }
+}
+
+// ─── 主流程 ──────────────────────────────────────────────────────────────
+
+fn crate_of(file: &str) -> Option<String> {
+    let p = Path::new(file);
+    let parts: Vec<String> = p
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().to_string())
+        .collect();
+    if parts.len() >= 3 && (parts[0] == "svc" || parts[0] == "lib") {
+        return Some(parts[1].clone());
+    }
+    None
+}
+
+fn collect_fn(name: String, file: &str, crate_name: &str, block: &syn::Block, out: &mut Vec<FnUnit>) {
+    // `.nest(config.api_prefix, router)` 的段是变量，值来自同 crate 的
+    // `ServiceConfig { api_prefix: "/api/communication", .. }`，但定义和使用常在不同函数，
+    // 所以按文件级预扫描（见 file_api_prefix），这里不再逐函数设置。
+    let (chain, env) = parse_block_full(block, &HashMap::new());
+    if !chain.routes.is_empty() || !chain.children.is_empty() {
+        out.push(FnUnit {
+            crate_name: crate_name.to_string(),
+            file: file.to_string(),
+            name: name.clone(),
+            chain,
+        });
+    }
+    // 函数体里 local 变量自己持有 router 时（`let app = Router::new()...` 然后交给 run），
+    // 若该变量没有被 .nest/.merge 挂进别的链，它就是一个独立根。
+    let mounted = scan_mounts(block);
+    for (var, c) in &env {
+        if mounted.contains(var) {
+            continue;
+        }
+        if c.routes.is_empty() && c.children.is_empty() {
+            continue;
+        }
+        out.push(FnUnit {
+            crate_name: crate_name.to_string(),
+            file: file.to_string(),
+            name: format!("{name}::{var}"),
+            chain: c.clone(),
+        });
+    }
+}
+
+/// 收集本 block 内被 `.nest(_, x)` / `.merge(x)` 引用的标识符。
+fn scan_mounts(block: &syn::Block) -> HashSet<String> {
+    let mut out = HashSet::new();
+    for stmt in &block.stmts {
+        match stmt {
+            Stmt::Local(l) => {
+                if let Some(i) = &l.init {
+                    scan_expr_mounts(&i.expr, &mut out);
+                }
+            }
+            Stmt::Expr(e, _) => scan_expr_mounts(e, &mut out),
+            _ => {}
+        }
+    }
+    out
+}
+
+fn scan_expr_mounts(e: &Expr, out: &mut HashSet<String>) {
+    match e {
+        Expr::MethodCall(m) => {
+            let n = m.method.to_string();
+            if matches!(n.as_str(), "nest" | "merge" | "nest_service") {
+                let idx = if n == "merge" { 0 } else { 1 };
+                if let Some(Expr::Path(p)) = m.args.get(idx) {
+                    if let Some(s) = p.path.segments.last() {
+                        out.insert(s.ident.to_string());
+                    }
+                }
+            }
+            // receiver 也是链的一部分：`read.merge(write)` 里的 read 已通过父链输出，
+            // 不能把它再当成独立根（否则会重复产出一条缺层的假路径）。
+            if matches!(
+                n.as_str(),
+                "merge" | "nest" | "nest_service" | "layer" | "route_layer" | "with_state"
+                    | "route" | "fallback" | "fallback_service" | "route_service"
+            ) {
+                if let Expr::Path(p) = &*m.receiver {
+                    if let Some(s) = p.path.segments.last() {
+                        out.insert(s.ident.to_string());
+                    }
+                }
+            }
+            scan_expr_mounts(&m.receiver, out);
+            for a in &m.args {
+                scan_expr_mounts(a, out);
+            }
+        }
+        Expr::Call(c) => {
+            for a in &c.args {
+                scan_expr_mounts(a, out);
+            }
+        }
+        Expr::Block(b) => {
+            for s in &b.block.stmts {
+                match s {
+                    Stmt::Local(l) => {
+                        if let Some(i) = &l.init {
+                            scan_expr_mounts(&i.expr, out);
+                        }
+                    }
+                    Stmt::Expr(e2, _) => scan_expr_mounts(e2, out),
+                    _ => {}
+                }
+            }
+        }
+        Expr::Paren(p) => scan_expr_mounts(&p.expr, out),
+        Expr::Reference(r) => scan_expr_mounts(&r.expr, out),
+        Expr::Assign(a) => {
+            scan_expr_mounts(&a.left, out);
+            scan_expr_mounts(&a.right, out);
+        }
+        Expr::If(i) => {
+            for s in &i.then_branch.stmts {
+                match s {
+                    Stmt::Local(l) => {
+                        if let Some(i2) = &l.init {
+                            scan_expr_mounts(&i2.expr, out);
+                        }
+                    }
+                    Stmt::Expr(e2, _) => scan_expr_mounts(e2, out),
+                    _ => {}
+                }
+            }
+            if let Some((_, els)) = &i.else_branch {
+                scan_expr_mounts(els, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn walk_items(items: &[Item], file: &str, crate_name: &str, out: &mut Vec<FnUnit>) {
+    for it in items {
+        match it {
+            Item::Fn(f) => {
+                let name = f.sig.ident.to_string();
+                collect_fn(name, file, crate_name, &f.block, out);
+            }
+            Item::Mod(m) => {
+                if let Some((_, inner)) = &m.content {
+                    walk_items(inner, file, crate_name, out);
+                }
+            }
+            Item::Impl(i) => {
+                for it2 in &i.items {
+                    if let syn::ImplItem::Fn(f) = it2 {
+                        let name = f.sig.ident.to_string();
+                        collect_fn(name, file, crate_name, &f.block, out);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn main() {
+    let mut repo = PathBuf::from(".");
+    let mut out = PathBuf::from("/tmp/routes.csv");
+    let mut unmounted_out: Option<PathBuf> = None;
+
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--repo" => {
+                repo = PathBuf::from(&args[i + 1]);
+                i += 2;
+            }
+            "--out" => {
+                out = PathBuf::from(&args[i + 1]);
+                i += 2;
+            }
+            "--unmounted" => {
+                unmounted_out = Some(PathBuf::from(&args[i + 1]));
+                i += 2;
+            }
+            _ => i += 1,
+        }
+    }
+
+    let mut files: Vec<PathBuf> = Vec::new();
+    for root in ["svc", "lib"] {
+        for e in WalkDir::new(repo.join(root)).into_iter().flatten() {
+            let p = e.path();
+            if p.extension().map(|x| x == "rs").unwrap_or(false) {
+                if p.to_string_lossy().contains("/target/") {
+                    continue;
+                }
+                files.push(p.to_path_buf());
+            }
+        }
+    }
+
+    let mut units: Vec<FnUnit> = Vec::new();
+    let mut all_src = String::new();
+    let mut parse_fail = 0usize;
+    for f in &files {
+        let rel = f
+            .strip_prefix(&repo)
+            .unwrap_or(f)
+            .to_string_lossy()
+            .to_string();
+        let Some(crate_name) = crate_of(&rel) else { continue };
+        let Ok(src) = fs::read_to_string(f) else { continue };
+        all_src.push_str(&src);
+        all_src.push('\n');
+        let Ok(ast) = syn::parse_file(&src) else {
+            parse_fail += 1;
+            continue;
+        };
+        if let Some(v) = file_api_prefix(&ast) {
+            if std::env::var("RG_DEBUG").is_ok() {
+                eprintln!("DBG file {} api_prefix={}", rel, v);
+            }
+            *API_PREFIX.lock().unwrap() = Some(v);
+        }
+        walk_items(&ast.items, &rel, &crate_name, &mut units);
+    }
+
+    let index = Index::new(units);
+    // 入度：被引用的函数
+    let mut referenced: HashSet<usize> = HashSet::new();
+    for (i, u) in index.units.iter().enumerate() {
+        let mut stack = vec![&u.chain];
+        while let Some(c) = stack.pop() {
+            for ch in &c.children {
+                if let RefT::FnPath(p) = &ch.target {
+                    for t in index.resolve(p, &u.crate_name, &u.file) {
+                        if t != i {
+                            referenced.insert(t);
+                        }
+                    }
+                }
+                if let RefT::Inline(inner) = &ch.target {
+                    stack.push(inner);
+                }
+            }
+        }
+    }
+
+    let mut walker = Walker {
+        index: &index,
+        src: &all_src,
+        out: Vec::new(),
+        visited: HashSet::new(),
+        reached: HashSet::new(),
+        warn: Vec::new(),
+    };
+
+    // 根：入度为 0 的 router 单元。不能从 main 做严格可达性——多数 crate 的 router
+    // 经 shared-bootstrap 的通用装配函数传入，AST 追不到参数流动，会大面积漏。
+    let all_roots: Vec<usize> = (0..index.units.len())
+        .filter(|i| !referenced.contains(i))
+        .collect();
+    let roots: Vec<usize> = all_roots
+        .iter()
+        .copied()
+        .filter(|&i| {
+            let u = &index.units[i];
+            let stem = Path::new(&u.file)
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_default();
+            if is_assembly_file(&stem) {
+                return true;
+            }
+            count_qual_ref(&all_src, &stem) > 0
+        })
+        .collect();
+    for &r in &roots {
+        let u = &index.units[r];
+        let prefix = crate_prefix(&u.crate_name).to_string();
+        walker.walk_chain(&u.chain, &prefix, &u.crate_name, &u.file, r);
+    }
+
+    // 输出 CSV（去重）
+    let mut seen = BTreeSet::new();
+    let mut rows: Vec<&OutRoute> = Vec::new();
+    for r in &walker.out {
+        let key = (r.verb.clone(), r.full_path.clone(), r.file.clone(), r.line);
+        if seen.insert(key) {
+            rows.push(r);
+        }
+    }
+    rows.sort_by(|a, b| (&a.full_path, &a.verb).cmp(&(&b.full_path, &b.verb)));
+
+    let mut csv = String::from("method,full_path,path,handler,crate,file,line\n");
+    for r in &rows {
+        csv.push_str(&format!(
+            "{},{},{},{},{},{},{}\n",
+            r.verb,
+            csv_escape(&r.full_path),
+            csv_escape(&r.path),
+            csv_escape(&r.handler),
+            r.crate_name,
+            csv_escape(&r.file),
+            r.line
+        ));
+    }
+    fs::write(&out, csv).expect("write csv");
+    eprintln!(
+        "AST 抽取完成：{} 文件（解析失败 {}），{} 个 router 单元，{} 条路由 → {}",
+        files.len(),
+        parse_fail,
+        index.units.len(),
+        rows.len(),
+        out.display()
+    );
+
+    if let Some(p) = unmounted_out {
+        let mut lines = String::new();
+        // 入度为 0 但不在 main 链路里：定义了 router 却没人挂载（死代码）
+        for &i in &all_roots {
+            if roots.contains(&i) {
+                continue;
+            }
+            let u = &index.units[i];
+            lines.push_str(&format!(
+                "unmounted\t{}::{}({})\n",
+                u.crate_name, u.name, u.file
+            ));
+        }
+        // 被引用但 DFS 从未走到
+        for (i, u) in index.units.iter().enumerate() {
+            if referenced.contains(&i) && !walker.reached.contains(&i) {
+                lines.push_str(&format!(
+                    "unreached\t{}::{}({})\n",
+                    u.crate_name, u.name, u.file
+                ));
+            }
+        }
+        fs::write(&p, lines).expect("write unmounted");
+        eprintln!(
+            "未挂载 {} 个 / 未到达 {} 个 → {}",
+            all_roots.iter().filter(|i| !roots.contains(i)).count(),
+            index
+                .units
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| referenced.contains(i) && !walker.reached.contains(i))
+                .count(),
+            p.display()
+        );
+    }
+
+    for w in walker.warn.iter().take(40) {
+        eprintln!("WARN {}", w);
+    }
+    if walker.warn.len() > 40 {
+        eprintln!("... 另有 {} 条告警", walker.warn.len() - 40);
+    }
+}
+
+/// 统计 `name::` 这种限定引用的出现次数，用于判定模块是否真的被别处调用。
+fn count_qual_ref(src: &str, name: &str) -> usize {
+    let pat = format!("{}::", name);
+    src.match_indices(&pat)
+        .filter(|(i, _)| {
+            // 前一个字符不能是标识符字符，避免子串误匹配
+            let bytes = src.as_bytes();
+            if *i == 0 {
+                return true;
+            }
+            let c = bytes[i - 1] as char;
+            !(c.is_alphanumeric() || c == '_')
+        })
+        .count()
+}
+
+/// 这些文件名是装配入口，不该用「模块是否被 :: 引用」来判定死代码。
+fn is_assembly_file(stem: &str) -> bool {
+    matches!(stem, "mod" | "lib" | "main" | "routes" | "embedded" | "openapi" | "router")
+}
+
+fn csv_escape(s: &str) -> String {
+    if s.contains(',') || s.contains('"') || s.contains('\n') {
+        format!("\"{}\"", s.replace('"', "\"\""))
+    } else {
+        s.to_string()
+    }
+}
