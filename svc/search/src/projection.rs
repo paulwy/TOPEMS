@@ -365,8 +365,7 @@ pub async fn start_projection_subscriber(db: Db) -> Result<(), TopemsError> {
     init_v2_retry_worker(db.clone());
 
     // 订阅者按需在重建循环内创建（见下方 spawn），此处仅做一次环境自检。
-    EventSubscriber::new("search")
-        .map_err(|e| TopemsError::internal("构建事件订阅者失败", e))?;
+    EventSubscriber::new("search").map_err(|e| TopemsError::internal("构建事件订阅者失败", e))?;
 
     tokio::spawn(async move {
         // 订阅者长驻：`start_listening` 在首连失败时直接返回错误（本地实测启动瞬间
@@ -397,7 +396,10 @@ pub async fn start_projection_subscriber(db: Db) -> Result<(), TopemsError> {
                         match event.parse_payload::<SearchableEntityChangedPayload>() {
                             Ok(payload) => apply_event(&db, payload).await,
                             Err(e) => {
-                                tracing::error!("[search] 解析 SearchableEntityChanged 失败: {}", e);
+                                tracing::error!(
+                                    "[search] 解析 SearchableEntityChanged 失败: {}",
+                                    e
+                                );
                                 // 载荷不可恢复错误不应无限重试进 DLQ 风暴；返回 Ok 让其 ACK。
                                 Ok(())
                             }
@@ -414,7 +416,10 @@ pub async fn start_projection_subscriber(db: Db) -> Result<(), TopemsError> {
                     backoff_secs
                 );
             } else {
-                tracing::warn!("[search] 投影事件订阅者正常返回（不应发生），{}s 后重建", backoff_secs);
+                tracing::warn!(
+                    "[search] 投影事件订阅者正常返回（不应发生），{}s 后重建",
+                    backoff_secs
+                );
             }
             tokio::time::sleep(Duration::from_secs(backoff_secs)).await;
             backoff_secs = (backoff_secs * 2).min(60);
@@ -471,16 +476,18 @@ impl BackfillEndpoint {
                 "[search] 未配置 MDM_URL：供应商投影只依赖事件增量，启动对账不会补历史供应商"
             );
         }
-        Some(Self { erp_base, mdm_base, token })
+        Some(Self {
+            erp_base,
+            mdm_base,
+            token,
+        })
     }
 }
 
 /// 启动时差距对账（独立部署形态）：从环境读取 `ERP_URL`/`BACKFILL_TOKEN` 后回填。
 pub async fn backfill_projections(db: &Db) -> bool {
     match BackfillEndpoint::from_env() {
-        Some(ep) => {
-            backfill_projections_with(db, &ep.erp_base, &ep.mdm_base, &ep.token).await
-        }
+        Some(ep) => backfill_projections_with(db, &ep.erp_base, &ep.mdm_base, &ep.token).await,
         None => false,
     }
 }
@@ -489,22 +496,26 @@ pub async fn backfill_projections(db: &Db) -> bool {
 ///
 /// 差异重发的判据就靠它：快照里的 `source_updated_at` 不比库里新，就说明这条源端没动过，
 /// 不必重写（省掉每次启动把 N 行全部 UPDATE 一遍，也让日志能说清到底变了几条）。
-async fn load_supplier_index(db: &Db) -> HashMap<Uuid, Option<sqlx::types::chrono::DateTime<sqlx::types::chrono::Utc>>> {
+async fn load_supplier_index(
+    db: &Db,
+) -> HashMap<Uuid, Option<sqlx::types::chrono::DateTime<sqlx::types::chrono::Utc>>> {
     let mut index = HashMap::new();
     let Ok(mut scope) = db.scope_read_system().await else {
         return index;
     };
-    let rows: Vec<(Uuid, Option<sqlx::types::chrono::DateTime<sqlx::types::chrono::Utc>>)> =
-        sqlx::query_as(
-            "SELECT entity_id, source_updated_at FROM public.search_entity_projections
+    let rows: Vec<(
+        Uuid,
+        Option<sqlx::types::chrono::DateTime<sqlx::types::chrono::Utc>>,
+    )> = sqlx::query_as(
+        "SELECT entity_id, source_updated_at FROM public.search_entity_projections
              WHERE entity_type = 'supplier'",
-        )
-        .fetch_all(&mut scope)
-        .await
-        .unwrap_or_else(|e| {
-            tracing::warn!(error = %e, "读取供应商投影索引失败，按空索引处理（会触发全量重写）");
-            Vec::new()
-        });
+    )
+    .fetch_all(&mut scope)
+    .await
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "读取供应商投影索引失败，按空索引处理（会触发全量重写）");
+        Vec::new()
+    });
     for (id, ts) in rows {
         index.insert(id, ts);
     }
@@ -558,7 +569,11 @@ async fn fetch_mdm_suppliers(
             None
         }
         Err(e) => {
-            tracing::error!("[search] backfill 拉取 MDM 快照失败（endpoint={}）: {}", url, e);
+            tracing::error!(
+                "[search] backfill 拉取 MDM 快照失败（endpoint={}）: {}",
+                url,
+                e
+            );
             None
         }
     }
@@ -744,8 +759,7 @@ pub async fn backfill_projections_with(
     if failed == 0 {
         const ERP_OWNED_TYPES: [&str; 4] =
             ["customer", "sales_order", "purchase_order", "material"];
-        let mut types: HashSet<String> =
-            ERP_OWNED_TYPES.iter().map(|t| t.to_string()).collect();
+        let mut types: HashSet<String> = ERP_OWNED_TYPES.iter().map(|t| t.to_string()).collect();
         // supplier 由 MDM 快照负责：MDM 拉取成功才纳入清理（失败时保留旧行，避免误删）。
         if mdm_ok {
             types.insert("supplier".to_string());
@@ -850,7 +864,10 @@ pub fn spawn_supplier_reconcile(db: Db) {
         tracing::info!("[search] 供应商周期对账已关闭（SEARCH_SUPPLIER_RECONCILE_SECS=0）");
         return;
     }
-    tracing::info!("[search] 供应商周期对账已启动：每 {} 秒一次（差异重发）", secs);
+    tracing::info!(
+        "[search] 供应商周期对账已启动：每 {} 秒一次（差异重发）",
+        secs
+    );
     tokio::spawn(async move {
         // interval 的第一次 tick 立即返回，这里先消耗掉——启动 backfill 已经做过同一件事。
         let mut tick = tokio::time::interval(Duration::from_secs(secs));
@@ -931,7 +948,12 @@ pub async fn reconcile_suppliers_once(db: &Db) -> bool {
     if ins + upd + cleaned > 0 || fail + clean_failed > 0 {
         tracing::info!(
             "[search] 供应商周期对账：快照 {} 条，新增 {}，更新 {}，未变 {}，清理 {}，失败 {}",
-            total, ins, upd, skip, cleaned, fail + clean_failed
+            total,
+            ins,
+            upd,
+            skip,
+            cleaned,
+            fail + clean_failed
         );
     }
     fail == 0 && clean_failed == 0

@@ -235,7 +235,6 @@ pub struct LimsApiDoc;
 )]
 fn _doc_lims_samples_lifecycle_event() {}
 
-
 // ==================== 检测报告文档补齐（2026-12-02）====================
 // report.rs 的 5 个 handler 无注解；generate_report 另挂 GET /uncertainty-projects/{id}/report。
 #[utoipa::path(

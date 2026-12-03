@@ -594,8 +594,6 @@ fn _doc_bf_api_mobile_schedule_events_id_delete() {}
 )]
 fn _doc_bf_api_mobile_schedule_events_id_put() {}
 
-
-
 // =============================================================================
 // 占位函数：为 main.rs 中的 bin-only handler 承载 utoipa::path 注解
 #[derive(OpenApi)]

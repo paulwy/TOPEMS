@@ -783,7 +783,6 @@ pub async fn update_supplier(
     }
 }
 
-
 /// 登记「请求事务提交后」发布供应商可搜索快照事件。
 ///
 /// MDM 写路径复用请求级 RLS 事务（中间件在 2xx 后统一提交），因此不能在 handler 内

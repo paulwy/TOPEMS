@@ -138,7 +138,10 @@ pub async fn emit_after_commit(
 ) {
     let Some(publisher) = publisher else { return };
     let Some(payload) = build_payload(db, entity_id).await else {
-        tracing::warn!("[master-data] emit 跳过：快照通道不可用 supplier id={}", entity_id);
+        tracing::warn!(
+            "[master-data] emit 跳过：快照通道不可用 supplier id={}",
+            entity_id
+        );
         return;
     };
     if let Err(e) = publisher
@@ -181,7 +184,8 @@ pub async fn searchable_snapshot(
     use topems_shared_core::response::ApiResponse;
 
     // scope-exempt: no-request-txn
-    let scoped_db = topems_shared_db::scope::Db::new(state.system_pool.clone(), "master_data, public, shared");
+    let scoped_db =
+        topems_shared_db::scope::Db::new(state.system_pool.clone(), "master_data, public, shared");
     let mut scope = match scoped_db.scope_read_system().await {
         Ok(s) => s,
         Err(e) => {

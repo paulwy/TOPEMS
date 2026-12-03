@@ -82,7 +82,6 @@ use utoipa::OpenApi;
 )]
 pub struct ApiDoc;
 
-
 // ==================== portal 4 条端点文档补齐（2026-12-02）====================
 // announcements/pinned、announcements/{id}/pin、navigation/pinned/reorder、monitoring/logs
 // 均为 embedded.rs 挂载的真实端点，实测 200 存活。graphiql 为 GraphQL 调试页（同 swagger UI）豁免。

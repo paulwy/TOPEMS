@@ -107,5 +107,7 @@ pub(crate) async fn redis_conn(
     let cfg = redis::AsyncConnectionConfig::new()
         .set_response_timeout(Some(std::time::Duration::from_secs(10)))
         .set_connection_timeout(Some(std::time::Duration::from_secs(10)));
-    client.get_multiplexed_async_connection_with_config(&cfg).await
+    client
+        .get_multiplexed_async_connection_with_config(&cfg)
+        .await
 }

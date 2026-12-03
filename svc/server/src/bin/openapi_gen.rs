@@ -12,7 +12,6 @@
 use serde_json::{Map, Value};
 use utoipa::OpenApi;
 
-
 /// 进程内 dashboard 模块（svc/server/src/modules/dashboard_module.rs）的契约文档。
 ///
 /// 该模块直接挂 `/api/dashboard/*`，不走各域 crate，也没有 utoipa 注解；
@@ -54,7 +53,6 @@ fn _doc_dashboard_account_balance() {}
     responses((status = 200, description = "进程内调用链路说明"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_dashboard_info() {}
-
 
 #[utoipa::path(
     get,

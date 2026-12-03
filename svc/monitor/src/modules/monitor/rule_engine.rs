@@ -14,6 +14,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::time::Duration;
+use topems_shared_core::error::TopemsError;
 
 use serde_json::Value;
 use sqlx::Row;
@@ -82,7 +83,7 @@ pub fn spawn_rule_engine(state: AppState) {
 }
 
 /// 单轮评估（供循环调用，也便于测试/手工触发）
-pub async fn evaluate_once(state: &AppState) -> anyhow::Result<()> {
+pub async fn evaluate_once(state: &AppState) -> Result<(), TopemsError> {
     let rules = load_rules(state).await?;
     let thresholds = load_thresholds(state).await?;
     if rules.is_empty() && thresholds.is_empty() {
@@ -106,7 +107,7 @@ pub async fn evaluate_once(state: &AppState) -> anyhow::Result<()> {
 }
 
 /// 读全部启用规则（无请求上下文，必须走系统作用域）
-async fn load_rules(state: &AppState) -> anyhow::Result<Vec<RuleRow>> {
+async fn load_rules(state: &AppState) -> Result<Vec<RuleRow>, TopemsError> {
     let mut scope = state.db.scope_read_system().await?;
     let rows = sqlx::query(
         "SELECT id, tenant_id, name, service_name, severity, condition_json, actions, \
@@ -146,7 +147,7 @@ async fn load_rules(state: &AppState) -> anyhow::Result<Vec<RuleRow>> {
 }
 
 /// 读全部启用阈值（`tenant_id` 可空，NULL 视为全局配置）
-async fn load_thresholds(state: &AppState) -> anyhow::Result<Vec<ThresholdRow>> {
+async fn load_thresholds(state: &AppState) -> Result<Vec<ThresholdRow>, TopemsError> {
     let mut scope = state.db.scope_read_system().await?;
     let rows = sqlx::query(
         "SELECT id, tenant_id, name, metric_type, operator, threshold_value, severity, service_name \
@@ -230,7 +231,7 @@ async fn evaluate_rule(
     state: &AppState,
     rule: &RuleRow,
     values: &HashMap<&'static str, f64>,
-) -> anyhow::Result<()> {
+) -> Result<(), TopemsError> {
     let Some(field) = rule.condition.get("field").and_then(Value::as_str) else {
         debug!(rule_id = %rule.id, "规则缺少 condition.field，跳过");
         return Ok(());
@@ -296,7 +297,7 @@ async fn evaluate_threshold_row(
     threshold: &ThresholdRow,
     values: &HashMap<&'static str, f64>,
     snapshot_service: &str,
-) -> anyhow::Result<()> {
+) -> Result<(), TopemsError> {
     // 全量阈值已统一归属租户（迁移 20261202000500）：tenant_id 为平台租户即全局阈值，
     // 命中后落平台级告警，所有租户只读可见。NULL 仅为防御旧数据，同样按平台处理。
     let tenant_id = threshold.tenant_id.unwrap_or(PLATFORM_TENANT_ID);
@@ -354,7 +355,7 @@ async fn insert_alert_if_absent(
     title: &str,
     message: &str,
     window_minutes: i32,
-) -> anyhow::Result<Option<Uuid>> {
+) -> Result<Option<Uuid>, TopemsError> {
     // 平台行（全零租户）不在任何租户作用域内：写平台告警必须走系统通道，
     // 否则 scope_for_tenant(nil) 会按「缺少租户上下文」报 Protocol。
     let mut scope = if tenant_id.is_nil() {

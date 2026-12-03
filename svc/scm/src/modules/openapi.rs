@@ -393,7 +393,6 @@ pub struct SupplierDeliveryAppointment {
 )]
 pub struct ScmApiDoc;
 
-
 // ==================== 覆盖缺口起草合同文档补齐（2026-12-02）====================
 // contract_draft_from_coverage.rs 的 draft_one / draft_batch 真实挂载但无注解。
 #[utoipa::path(
