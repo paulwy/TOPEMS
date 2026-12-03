@@ -767,26 +767,38 @@ pub async fn get_version_statistics(
     let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM public.core_api_version_configs")
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, metric = "total", "API 版本配置按 0 计");
+            0
+        });
 
     let active: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM public.core_api_version_configs WHERE deleted_at IS NULL AND status = 'active'")
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "active", "API 版本配置按 0 计");
+                0
+            });
 
     let deprecated: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_api_version_configs WHERE deleted_at IS NULL AND status = 'deprecated'",
     )
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "deprecated", "API 版本配置按 0 计");
+        0
+    });
 
     let sunset: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM public.core_api_version_configs WHERE deleted_at IS NULL AND status = 'sunset'")
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "sunset", "API 版本配置按 0 计");
+                0
+            });
 
     let current_version: String =
         sqlx::query_scalar("SELECT version FROM public.core_api_version_configs WHERE deleted_at IS NULL AND is_current = true")
@@ -805,14 +817,20 @@ pub async fn get_version_statistics(
     )
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "oldest_version", "API 版本配置按空值返回");
+        None
+    });
 
     let newest_version: Option<String> = sqlx::query_scalar(
         "SELECT version FROM public.core_api_version_configs ORDER BY version DESC LIMIT 1",
     )
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "newest_version", "API 版本配置按空值返回");
+        None
+    });
 
     let stats = VersionStatistics {
         total_versions: total,
@@ -852,7 +870,10 @@ async fn reload_version_config(state: &AppState) {
         sqlx::query_scalar("SELECT version FROM public.core_api_version_configs WHERE deleted_at IS NULL AND is_default = true")
             .fetch_optional(&mut scope)
             .await
-            .unwrap_or(None);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "default", "API 版本配置按空值返回");
+                None
+            });
 
     if let Some(v) = current {
         config.current_version = v;

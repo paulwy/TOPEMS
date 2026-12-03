@@ -128,7 +128,10 @@ pub async fn list_instances(
         .bind_tenant_scope(&scope)
         .fetch_one(&mut db_scope)
         .await
-        .unwrap_or(0)
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, metric = "total", "工作流实例按 0 计");
+            0
+        })
     } else {
         match sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             r#"SELECT COUNT(*) FROM public.core_workflow_instances

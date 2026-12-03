@@ -157,7 +157,10 @@ pub async fn list_users(
             .bind(&user_ids)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default()
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "real_roles", "IAM 用户按空列表返回");
+                Vec::new()
+            })
             .into_iter()
             .fold(std::collections::HashMap::new(), |mut m, (uid, name)| {
                 m.entry(uid).or_default().push(name);
@@ -175,7 +178,10 @@ pub async fn list_users(
                 .bind(&user_ids)
                 .fetch_all(&mut scope)
                 .await
-                .unwrap_or_default()
+                .unwrap_or_else(|e| {
+                    tracing::warn!(error = %e, metric = "real_permissions", "IAM 用户按空列表返回");
+                    Vec::new()
+                })
                 .into_iter()
                 .fold(std::collections::HashMap::new(), |mut m, (uid, code)| {
                     m.entry(uid).or_default().push(code);
@@ -689,7 +695,10 @@ pub async fn get_user(
             .bind(u.id)
             .fetch_all(&mut rls_scope)
             .await
-            .unwrap_or_default();
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "real_permissions", "IAM 用户按空列表返回");
+                Vec::new()
+            });
 
             let roles = if u.is_superuser {
                 superuser_role_names(&state.db).await

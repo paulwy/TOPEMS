@@ -307,7 +307,10 @@ pub async fn unassign_position(
             .bind(user_id)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default();
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "rows", "IAM 用户岗位按空列表返回");
+                Vec::new()
+            });
             user_positions_response(rows)
         }
         _ => Json(topems_shared_core::response::error_value(

@@ -39,61 +39,88 @@ pub async fn get_statistics(State(state): State<AppState>) -> ApiResponse<Statis
         sqlx::query_scalar("SELECT COUNT(*) FROM public.core_workflows WHERE status = 'active'")
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "active_workflows", "工作流统计按 0 计");
+                0
+            });
 
     let total_instances: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM public.core_workflow_instances")
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "total_instances", "工作流统计按 0 计");
+                0
+            });
 
     let running_instances: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'pending'",
     )
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "running_instances", "工作流统计按 0 计");
+        0
+    });
 
     let completed_instances: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'completed'",
     )
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "completed_instances", "工作流统计按 0 计");
+        0
+    });
 
     let rejected_instances: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'rejected'",
     )
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "rejected_instances", "工作流统计按 0 计");
+        0
+    });
 
     let total_approvals: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM public.core_workflow_tasks")
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "total_approvals", "工作流统计按 0 计");
+                0
+            });
 
     let pending_approvals: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_tasks WHERE status = 'pending'",
     )
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "pending_approvals", "工作流统计按 0 计");
+        0
+    });
 
     let approved_approvals: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_tasks WHERE status = 'completed'",
     )
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "approved_approvals", "工作流统计按 0 计");
+        0
+    });
 
     let rejected_approvals: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_tasks WHERE status = 'rejected'",
     )
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "rejected_approvals", "工作流统计按 0 计");
+        0
+    });
 
     let approval_rate = if total_approvals > 0 {
         (approved_approvals as f64 / total_approvals as f64) * 100.0

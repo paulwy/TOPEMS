@@ -91,7 +91,10 @@ pub async fn list_tasks(
         sqlx::query_scalar("SELECT COUNT(*) FROM public.core_workflow_tasks")
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(0)
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "total", "工作流任务按 0 计");
+                0
+            })
     } else {
         let assignee_uuid = assignee_id.clone().and_then(|s| Uuid::parse_str(&s).ok());
         let instance_uuid = instance_id.clone().and_then(|s| Uuid::parse_str(&s).ok());

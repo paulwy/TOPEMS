@@ -194,14 +194,19 @@ async fn verify_user_permission(
     permission_code: &str,
 ) -> bool {
     // 超级管理员拥有所有权限
-    let is_superuser: Option<bool> = sqlx::query_scalar(
+    let is_superuser: Option<bool> = match sqlx::query_scalar(
         "SELECT is_superuser FROM iam.users WHERE deleted_at IS NULL AND id = $1",
     )
     .bind(user_id)
     .fetch_optional(&mut *scope)
     .await
-    .ok()
-    .flatten();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!(error = %e, "用户超管标记查询失败，按非超管处理（拒绝）");
+            None
+        }
+    };
 
     match is_superuser {
         Some(true) => return true,
@@ -223,7 +228,10 @@ async fn verify_user_permission(
     .bind(permission_code)
     .fetch_one(&mut *scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "角色权限计数查询失败，按无权限处理（拒绝）");
+        0
+    });
 
     count > 0
 }
@@ -446,7 +454,10 @@ pub async fn get_my_permissions(
         sqlx::query_scalar("SELECT code FROM public.core_permissions ORDER BY code")
             .fetch_all(&mut rls_scope)
             .await
-            .unwrap_or_default()
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "permissions", "IAM 权限按空列表返回");
+                Vec::new()
+            })
     } else {
         // 普通用户返回通过角色关联的权限
         sqlx::query_scalar(
@@ -462,7 +473,10 @@ pub async fn get_my_permissions(
         .bind(user_id)
         .fetch_all(&mut rls_scope)
         .await
-        .unwrap_or_default()
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, metric = "permissions", "IAM 权限按空列表返回");
+            Vec::new()
+        })
     };
 
     Json(serde_json::json!({
