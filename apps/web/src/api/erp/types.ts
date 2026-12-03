@@ -63,6 +63,7 @@ export interface Receivable {
   /** 发票号（后端 invoice_no）；旧字段 invoice_number 保留兼容 */
   invoice_no?: string;
   invoice_number?: string;
+  customer_id?: string;
   customer_name?: string;
   supplier_name?: string;
   project_name?: string;
