@@ -82,3 +82,39 @@ WHERE u.username = 'operator'
   AND r.name = 'tenant_admin'
   AND r.deleted_at IS NULL
 ON CONFLICT DO NOTHING;
+
+-- -------------------------------------------------------------
+-- 冒烟/流程型 spec 的默认账号：apps/web/e2e/ui 多个 spec（tms-shipment、
+-- navigation、auth、export-deep、mobile 等）仍以 test_admin / admin123 登录，
+-- 基线不含用户行时这些 spec 在 beforeEach 就 401 挂掉。
+-- 这里按超管建同名账号（与 admin 同权限），避免逐个 spec 改账号口径。
+-- 密码哈希同 admin123。
+-- -------------------------------------------------------------
+INSERT INTO iam.users (
+    username, email, password_hash, full_name,
+    status, email_verified, is_active, is_superuser
+) VALUES (
+    'test_admin', 'test_admin@e2e.local',
+    '$2b$10$ECWlEOw87Lufej1.C7HgeOtjy/N.bvp477vRJhfza5zlLJsjODj/2',
+    'E2E Test Admin',
+    'active', true, true, true
+)
+ON CONFLICT (username) DO UPDATE SET
+    password_hash = EXCLUDED.password_hash,
+    status = 'active',
+    is_active = true,
+    is_superuser = true,
+    email_verified = true,
+    deleted_at = NULL,
+    failed_login_attempts = 0,
+    locked_until = NULL,
+    updated_at = now();
+
+INSERT INTO public.core_user_roles (user_id, role_id)
+SELECT u.id, r.id
+FROM iam.users u
+CROSS JOIN public.core_roles r
+WHERE u.username = 'test_admin'
+  AND r.name = 'admin'
+  AND r.deleted_at IS NULL
+ON CONFLICT DO NOTHING;
