@@ -369,12 +369,36 @@ function selectScope(q) {
 // 解析解码目标列。strength=strong 表示类型可由列/CAST/聚合直接推出；
 // weak 表示表达式（EXTRACT/拼接/日期运算等）推断不可靠，只作 medium 提示。
 function resolveTarget(q, tables, name) {
+  const nameEsc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // ① 保守版：跨 SELECT 片段（含 CTE 外层 SELECT）识别显式 CAST 别名：
+  //   `col::type AS name` 或 `CAST(col AS type) AS name`。命中即以 CAST 传出类型
+  //   为准（外层收敛后 Rust 按 text/... 解码）；不强解嵌套 CTE 全貌，未命中回落
+  //   下方按首个 SELECT 片段的原逻辑。
+  const castAliasRe = new RegExp(
+    `(?:CAST\\(\\s*([A-Za-z_][A-Za-z0-9_.]*)\\s+AS\\s*([a-zA-Z_][a-zA-Z0-9_ ]*)|([A-Za-z_][A-Za-z0-9_.]*)\\s*::\\s*([a-zA-Z_][a-zA-Z0-9_ ]*))\\s+AS\\s+${nameEsc}\\b`,
+    'i'
+  );
+  const cam = castAliasRe.exec(q);
+  if (cam) {
+    const castKey = (cam[2] || cam[4]).trim().toLowerCase();
+    const castType = CAST_CAT[castKey] || null;
+    const base = (cam[1] || cam[3] || name).split('.').pop();
+    if (castType) {
+      let info = null;
+      let table = null;
+      for (const t of tables) {
+        const ci = colInfo(t, base);
+        if (ci) { info = ci; table = t; break; }
+      }
+      return { col: base, table, expr: cam[0].replace(/\s+/g, ' ').trim(), cast: { type: castType, key: castKey }, agg: null, info, strength: 'strong' };
+    }
+  }
   const scope = selectScope(q);
   // 解码名必须真的出现在该查询的选择列表里（别名或裸列），否则属于跨查询误关联
-  if (!scope || !new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(scope)) {
+  if (!scope || !new RegExp(`\\b${nameEsc}\\b`, 'i').test(scope)) {
     return { col: null, expr: name, cast: null, agg: null, info: null, strength: 'weak' };
   }
-  const aliasRe = new RegExp(`\\bAS\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+  const aliasRe = new RegExp(`\\bAS\\s+${nameEsc}\\b`, 'i');
   const am = aliasRe.exec(scope);
   let expr = name;
   if (am) {
@@ -510,6 +534,8 @@ if (process.argv.includes('--selftest')) {
     ['f64 解 INTEGER 列', 'f64', T('integer'), 'high'],
     ['可空列 + 非 Option', 'String', T('text', { notNull: false }), 'medium'],
     ['表达式类型推断不确定', 'String', T('text', { strength: 'weak' }), 'medium'],
+    ['CAST 别名收敛 text：String 放行（cast 优先于基表 uuid）', 'String', T('uuid', { cast: { type: 'text', key: 'text' } }), null],
+    ['CAST 别名收敛 text：i64 仍跨族 high', 'i64', T('uuid', { cast: { type: 'text', key: 'text' } }), 'high'],
   ];
   const bad = [];
   for (const [label, code, target, want] of cases) {
@@ -646,6 +672,10 @@ for (const file of files) {
     let queries = [];
     let anchor = null;
     let fallback = false;
+    // ③ 保守版：解码点落在自身无 SQL 的通用行映射 helper（经 callersOf 关联调用方）。
+    // 这类 helper 的解码类型随调用方 SQL；若跨调用方传出类型族不一致，类型族冲突
+    // 不强判 high，降 medium 交人工复核（避免把通用 helper 误报成跨族解码崩溃）。
+    let isHelper = false;
     const escCol = d.colName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     if (d.sqlOverride) {
       queries = [d.sqlOverride];
@@ -671,6 +701,7 @@ for (const file of files) {
         const prev = outLit || selLit || cands[cands.length - 1];
         queries = [prev ? prev.text : own[own.length - 1].text];
       } else {
+        isHelper = true;
         const cfs = callersOf.get(fn.name) || [];
         // 只取会产生行集的语句（SELECT 或 INSERT/UPDATE ... RETURNING），跳过 INSERT 列清单
         for (const cf of cfs) {
@@ -713,6 +744,19 @@ for (const file of files) {
     // 同一列在多个查询中的类型取并集，任一不一致即报告
     let resolvedAny = false;
     const seen = new Set();
+    // ③ 预扫通用 helper 跨调用方的传出类型族；不一致时类型族冲突不强判 high。
+    const helperDcs = new Set();
+    if (isHelper) {
+      for (const q of queries) {
+        const t0 = tablesIn(q);
+        if (!t0.length) continue;
+        const tgt = resolveTarget(q, t0, d.colName);
+        if (tgt.col) {
+          const dc = effectiveCat(tgt);
+          if (dc) helperDcs.add(dc);
+        }
+      }
+    }
     for (const q of queries) {
       const tables = tablesIn(q);
       if (!tables.length) continue;
@@ -724,10 +768,18 @@ for (const file of files) {
       seen.add(key);
       const res = classify(rustCat(d.rustType), target, d.rustType);
       if (!res) continue;
-      if (res.risk === 'high' && target.cast) stats.castSafe++;
+      let risk = res.risk;
+      if (isHelper && risk === 'high') {
+        // 通用 helper 体内的解码类型由各调用方 SQL 决定，静态无法在 helper 签名上
+        // 死判跨族崩溃；high 降 medium 交人工复核（仍入报告，不静默丢弃）。
+        risk = 'medium';
+        const dcNote = helperDcs.size ? `，跨调用方传出类型：${[...helperDcs].join('/')}` : '';
+        res.why = `通用行映射 helper，解码类型随调用方${dcNote}；helper 体内静态判定不可靠，降级人工复核，不判 high。`;
+      }
+      if (risk === 'high' && target.cast) stats.castSafe++;
       const aliasNote = d.colName !== target.col ? `（别名 ${d.colName}）` : '';
       findings.push({
-        risk: res.risk,
+        risk,
         file,
         line: lineAt(src, d.pos),
         subject: `${anchor ? anchor.name + '()' : 'decode'}.${d.colName}`,
