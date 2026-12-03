@@ -1,18 +1,18 @@
 {
   "_comment": "OpenAPI 覆盖漂移基线白名单。missing_in_openapi / extra_in_openapi 只登记「真待办缺口」；AST 抽多的走 gaps[]、AST 抽不到的走 missed_by_ast[]（docs/api/route-graph-known-gaps.json），设计豁免在 classification.design_exemptions。新增漂移若不属任何一类 → CI 失败。",
-  "generated_at": "2026-12-03T16:58:08.738Z",
-  "live_routes_count": 6016,
-  "openapi_paths_count": 5754,
+  "generated_at": "2026-12-03T22:20:56.683Z",
+  "live_routes_count": 6015,
+  "openapi_paths_count": 5758,
   "gaps": {
     "missing_in_openapi": [],
     "extra_in_openapi": []
   },
   "classification": {
-    "raw_missing_count": 262,
+    "raw_missing_count": 257,
     "raw_extra_count": 0,
     "known_false_gaps": {
       "source": "docs/api/route-graph-known-gaps.json",
-      "count": 102
+      "count": 100
     },
     "missed_by_ast": {
       "source": "docs/api/route-graph-known-gaps.json",
@@ -126,12 +126,6 @@
         "path": "/api/communication/notification/push-config/quiet-hours",
         "class": "stub-compat",
         "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/",
-        "class": "root",
-        "reason": "根路径/前缀根，无实体 handler"
       },
       {
         "method": "GET",

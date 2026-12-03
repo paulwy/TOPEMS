@@ -1,9 +1,9 @@
 {
-  "note": "AST 解析器（route-graph）静态解析与线上实测不一致的「假缺口」清单：AST 抽到了，线上 OPTIONS 返回 404，说明该路由实际未挂载（同一 router 被多处引用 / 子链未挂载 / 绝对前缀误判）。这些条目不属于待补文档，也不算文档漂移，门禁单独统计，不计入白名单。复现来源：docs/api/route-graph-known-gaps.md。若某条已从实测 missing 中消失（AST 修复或路由真的挂了），门禁会提示可收紧。 2026-12-03：/api/core/settlement-center/* 19 条随 finance 前缀修复而失效，已移除；2026-12-04 尾斜杠修正后，26 条带斜杠条目重建为 18 条裸路径条目，4 条 external-erp 子路由实测 200 已补文档。",
+  "note": "AST 解析器（route-graph）静态解析与线上实测不一致的「假缺口」清单：AST 抽到了，线上 OPTIONS 返回 404，说明该路由实际未挂载（同一 router 被多处引用 / 子链未挂载 / 绝对前缀误判）。这些条目不属于待补文档，也不算文档漂移，门禁单独统计，不计入白名单。复现来源：docs/api/route-graph-known-gaps.md。若某条已从实测 missing 中消失（AST 修复或路由真的挂了），门禁会提示可收紧。 2026-12-03：/api/core/settlement-center/* 19 条随 finance 前缀修复而失效，已移除；2026-12-04 尾斜杠修正后，26 条带斜杠条目重建为 18 条裸路径条目，4 条 external-erp 子路由实测 200 已补文档；2026-12-04 抽取器跳过 #[cfg(test)] 后，测试夹具 /fail、/ping、/protected、/test 四条失效移除。",
   "source": "docs/api/route-graph-known-gaps.md",
   "verified_at": "2026-12-04",
   "verified_against": "topems-server b55（线上 OPTIONS 全量探测，130/130 返回 404）",
-  "count": 104,
+  "count": 100,
   "gaps": [
     {
       "method": "GET",
@@ -505,26 +505,6 @@
     {
       "method": "GET",
       "path": "/audit-logs/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/fail",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/ping",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/protected",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/test",
       "reason": "ast-false-positive: 线上 404"
     }
   ],

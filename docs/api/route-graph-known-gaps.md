@@ -1,6 +1,6 @@
 # route-graph 线上 404 清单（2026-12-04，b55）
 
-AST 解析器输出 6315 条唯一 `method + path`，对线上逐个探测，104 条返回 404。
+AST 解析器输出 6315 条唯一 `method + path`，对线上逐个探测，100 条返回 404。
 
 这些是静态解析仍与线上不一致的部分，集中在「同一 router 被多处引用」「子链未挂载」「绝对前缀判定」三类。
 
@@ -108,10 +108,6 @@ AST 解析器输出 6315 条唯一 `method + path`，对线上逐个探测，104
 | 98 | `GET /api/ws/{id}/{id}` |
 | 99 | `GET /audit-logs` |
 | 100 | `GET /audit-logs/{id}` |
-| 101 | `GET /fail` |
-| 102 | `GET /ping` |
-| 103 | `GET /protected` |
-| 104 | `GET /test` |
 
 ## AST 漏抽（missed_by_ast）
 
