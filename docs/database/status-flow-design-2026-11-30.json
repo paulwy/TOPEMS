@@ -222,7 +222,7 @@
     {
      "from": "*",
      "to": "stopped",
-     "where": "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:387",
+     "where": "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:390",
      "fn": "unregister_plugin"
     }
    ],

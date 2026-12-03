@@ -182,7 +182,7 @@
 - running → `offline` ← `svc/unified-core/src/main.rs:632` · `main()`
 - running → `offline` ← `svc/unified-core/src/main.rs:653` · `main()`
 - 任意 → `running` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:182` · `register_plugin()`
-- 任意 → `stopped` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:387` · `unregister_plugin()`
+- 任意 → `stopped` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:390` · `unregister_plugin()`
 
 ### `core.knowledge_bases.status`
 
