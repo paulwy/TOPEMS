@@ -245,6 +245,18 @@ fn collect_verbs(e: &Expr, out: &mut Vec<String>) {
     }
 }
 
+/// 从 `get(handler)` / `post(stub_action)` / `get(|| async {})` 里取出 handler 名。
+fn handler_name(e: &Expr) -> Option<String> {
+    match e {
+        Expr::Call(c) => c.args.first().and_then(handler_name),
+        Expr::MethodCall(mt) => handler_name(&mt.receiver),
+        Expr::Path(_) => path_last(e),
+        Expr::Reference(r) => handler_name(&r.expr),
+        Expr::Paren(p) => handler_name(&p.expr),
+        _ => None,
+    }
+}
+
 fn path_last(e: &Expr) -> Option<String> {
     if let Expr::Path(p) = e {
         return p.path.segments.last().map(|s| s.ident.to_string());
@@ -312,7 +324,7 @@ fn parse_expr(e: &Expr, env: &HashMap<String, Chain>) -> Chain {
                             .args
                             .iter()
                             .skip(1)
-                            .filter_map(path_last)
+                            .filter_map(handler_name)
                             .collect::<Vec<_>>()
                             .join(",");
                         if verbs.is_empty() {
