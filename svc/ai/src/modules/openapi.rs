@@ -217,7 +217,6 @@ use utoipa::OpenApi;
 )]
 pub struct ApiDoc;
 
-
 /// 文档用：DELETE /api/ai/dify/conversations/{conversation_id}/{tail}
 #[utoipa::path(
     delete,

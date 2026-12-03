@@ -155,7 +155,6 @@ fn _health() {}
 //   运行期不会被调用）
 pub struct CommunicationApiDoc;
 
-
 /// 文档用：DELETE /api/communication/im/contact-groups/{id}
 #[utoipa::path(
     delete,

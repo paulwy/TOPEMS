@@ -454,7 +454,6 @@ fn _doc_production_orders_get() {}
 #[allow(dead_code)]
 fn _doc_production_orders_post() {}
 
-
 /// 文档用：GET /api/mes/analytics/capacity-utilization/{_id}
 #[utoipa::path(
     get,

@@ -154,7 +154,6 @@ fn _doc_portal_navigation_pinned_reorder() {}
 )]
 fn _doc_portal_monitoring_logs() {}
 
-
 /// 文档用：DELETE /api/portal/graphql/security/field-permissions
 #[utoipa::path(
     delete,
