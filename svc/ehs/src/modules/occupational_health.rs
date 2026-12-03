@@ -29,7 +29,13 @@ async fn oh_count(
     if let Some(t) = tenant {
         q = q.bind(t);
     }
-    q.fetch_one(&mut *scope).await.unwrap_or(0)
+    match q.fetch_one(&mut *scope).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!(error = %e, "职业健康统计计数查询失败，按 0 计");
+            0
+        }
+    }
 }
 
 // ── 写接口共用：编号生成与行映射 ──
@@ -48,19 +54,24 @@ async fn next_serial(
     column: &str,
     prefix: &str,
     tenant: Uuid,
-) -> String {
+) -> Option<String> {
     let like = format!("{}-{}-%", prefix, ehs_today());
     let sql = format!(
         "SELECT COALESCE(MAX(NULLIF(regexp_replace({column}, '^.*-', ''), '')::int), 0) \
          FROM {table} WHERE tenant_id = $1 AND {column} LIKE $2"
     );
-    let max: i32 = sqlx::query_scalar::<_, i32>(sqlx::AssertSqlSafe(sql))
+    match sqlx::query_scalar::<_, i32>(sqlx::AssertSqlSafe(sql))
         .bind(tenant)
         .bind(&like)
         .fetch_one(&mut *scope)
         .await
-        .unwrap_or(0);
-    format!("{}-{}-{:03}", prefix, ehs_today(), max + 1)
+    {
+        Ok(max) => Some(format!("{}-{}-{:03}", prefix, ehs_today(), max + 1)),
+        Err(e) => {
+            tracing::error!(error = %e, table = %table, column = %column, "职业健康流水号查询失败，拒绝生成单号");
+            None
+        }
+    }
 }
 
 fn exam_plan_from_row(row: &PgRow) -> HealthExamPlan {
@@ -757,14 +768,18 @@ pub async fn create_exam_plan(
             return ApiResponse::server_error("数据库事务不可用");
         }
     };
-    let plan_no = next_serial(
+    let plan_no = match next_serial(
         &mut scope,
         "ehs.qa_ehs_health_exam_plans",
         "plan_no",
         "HEP",
         tenant,
     )
-    .await;
+    .await
+    {
+        Some(v) => v,
+        None => return ApiResponse::server_error("体检计划编号生成失败，请重试"),
+    };
     let sql = format!(
         "INSERT INTO ehs.qa_ehs_health_exam_plans
             (plan_no, title, description, exam_type, plan_date, end_date, location, hospital,
@@ -1005,14 +1020,20 @@ pub async fn delete_exam_plan(
         Ok(v) => v,
         Err(_) => return ApiResponse::bad_request("计划 ID 不合法"),
     };
-    let record_count: i64 = sqlx::query_scalar(
+    let record_count: i64 = match sqlx::query_scalar(
         "SELECT COUNT(*) FROM ehs.qa_ehs_health_exam_records \
          WHERE plan_id = $1 AND deleted_at IS NULL",
     )
     .bind(plan_id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "体检计划关联记录数查询失败");
+            return ApiResponse::server_error("体检计划记录校验失败，请重试");
+        }
+    };
     if record_count > 0 {
         return ApiResponse::bad_request("该计划下已有体检记录，请先删除记录后再删除计划");
     }
@@ -1176,14 +1197,18 @@ pub async fn create_exam_record(
             return ApiResponse::bad_request("所属体检计划不存在");
         }
     }
-    let record_no = next_serial(
+    let record_no = match next_serial(
         &mut scope,
         "ehs.qa_ehs_health_exam_records",
         "record_no",
         "HER",
         tenant,
     )
-    .await;
+    .await
+    {
+        Some(v) => v,
+        None => return ApiResponse::server_error("体检记录编号生成失败，请重试"),
+    };
     let abnormal_items = req
         .abnormal_items
         .as_ref()

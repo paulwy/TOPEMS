@@ -431,14 +431,18 @@ pub async fn create_hazard_factor(
             return ApiResponse::server_error("数据库事务不可用");
         }
     };
-    let factor_no = ods_next_serial(
+    let factor_no = match ods_next_serial(
         &mut scope,
         "ehs.qa_ehs_hazard_factors",
         "factor_no",
         "HF",
         tenant,
     )
-    .await;
+    .await
+    {
+        Some(v) => v,
+        None => return ApiResponse::server_error("危害因素编号生成失败，请重试"),
+    };
     let sources = req
         .sources
         .as_ref()
@@ -929,7 +933,7 @@ pub async fn create_detection_record(
     {
         None => None,
         Some(Ok(v)) => {
-            let factor: Option<(String, String)> = sqlx::query_as(
+            let factor: Option<(String, String)> = match sqlx::query_as(
                 "SELECT name, factor_type FROM ehs.qa_ehs_hazard_factors \
                  WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
             )
@@ -937,7 +941,13 @@ pub async fn create_detection_record(
             .bind(tenant)
             .fetch_optional(&mut scope)
             .await
-            .unwrap_or(None);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "关联危害因素名称查询失败");
+                    return ApiResponse::server_error("关联危害因素校验失败，请重试");
+                }
+            };
             match factor {
                 Some((name, ftype)) => {
                     factor_name = name;
@@ -952,14 +962,18 @@ pub async fn create_detection_record(
     if factor_id.is_none() && factor_name.is_empty() {
         return ApiResponse::bad_request("危害因素名称不能为空");
     }
-    let record_no = ods_next_serial(
+    let record_no = match ods_next_serial(
         &mut scope,
         "ehs.qa_ehs_detection_records",
         "record_no",
         "DR",
         tenant,
     )
-    .await;
+    .await
+    {
+        Some(v) => v,
+        None => return ApiResponse::server_error("检测记录编号生成失败，请重试"),
+    };
     let detect_date = req.detect_date.as_deref().and_then(ods_date);
     let sql = format!(
         r#"
@@ -1797,14 +1811,18 @@ pub async fn create_protection_measure(
             return ApiResponse::server_error("数据库事务不可用");
         }
     };
-    let measure_no = ods_next_serial(
+    let measure_no = match ods_next_serial(
         &mut scope,
         "ehs.qa_ehs_protection_measures",
         "measure_no",
         "PM",
         tenant,
     )
-    .await;
+    .await
+    {
+        Some(v) => v,
+        None => return ApiResponse::server_error("防护措施编号生成失败，请重试"),
+    };
     let related_factors = req
         .related_factors
         .as_ref()
@@ -2102,14 +2120,20 @@ pub async fn get_disease_statistics(
             .bind(tenant)
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "职业病看板计数查询失败，按 0 计");
+                0
+            });
     let total_detections: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(count_sql(
         "ehs.qa_ehs_detection_records",
     )))
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "职业病看板计数查询失败，按 0 计");
+        0
+    });
     let qualified_detections: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM ehs.qa_ehs_detection_records \
          WHERE tenant_id = $1 AND deleted_at IS NULL AND result = 'qualified'",
@@ -2117,13 +2141,19 @@ pub async fn get_disease_statistics(
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "职业病看板计数查询失败，按 0 计");
+        0
+    });
     let total_cases: i64 =
         sqlx::query_scalar(sqlx::AssertSqlSafe(count_sql("ehs.qa_ehs_disease_cases")))
             .bind(tenant)
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(0);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "职业病看板计数查询失败，按 0 计");
+                0
+            });
     let active_cases: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM ehs.qa_ehs_disease_cases \
          WHERE tenant_id = $1 AND deleted_at IS NULL AND status IN ('suspected','confirmed','chronic')",
@@ -2131,7 +2161,10 @@ pub async fn get_disease_statistics(
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "职业病看板计数查询失败，按 0 计");
+        0
+    });
     let by_factor_type_rows = sqlx::query(
         "SELECT factor_type AS k, COUNT(*)::int AS c FROM ehs.qa_ehs_hazard_factors \
          WHERE tenant_id = $1 AND deleted_at IS NULL GROUP BY factor_type ORDER BY c DESC LIMIT 20",
@@ -2139,7 +2172,10 @@ pub async fn get_disease_statistics(
     .bind(tenant)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "职业病看板分组统计失败，按空计");
+        Vec::new()
+    });
     let by_department_rows = sqlx::query(
         "SELECT COALESCE(department, '未填写') AS k, COUNT(*)::int AS c \
          FROM ehs.qa_ehs_disease_cases WHERE tenant_id = $1 AND deleted_at IS NULL \
@@ -2148,7 +2184,10 @@ pub async fn get_disease_statistics(
     .bind(tenant)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "职业病看板分组统计失败，按空计");
+        Vec::new()
+    });
     let to_values = |rows: Vec<sqlx::postgres::PgRow>| -> Vec<serde_json::Value> {
         rows.iter()
             .map(|r| {
@@ -2250,7 +2289,7 @@ pub async fn update_detection_record(
     {
         None => None,
         Some(Ok(v)) => {
-            let factor: Option<(String, String)> = sqlx::query_as(
+            let factor: Option<(String, String)> = match sqlx::query_as(
                 "SELECT name, factor_type FROM ehs.qa_ehs_hazard_factors \
                  WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
             )
@@ -2258,7 +2297,13 @@ pub async fn update_detection_record(
             .bind(tenant)
             .fetch_optional(&mut scope)
             .await
-            .unwrap_or(None);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "关联危害因素名称查询失败");
+                    return ApiResponse::server_error("关联危害因素校验失败，请重试");
+                }
+            };
             match factor {
                 Some((name, ftype)) => {
                     factor_name = Some(name);
@@ -2272,7 +2317,7 @@ pub async fn update_detection_record(
     };
     // 记录已关联危害因素时，名称与类型以档案为准，忽略客户端手写值
     if factor_id.is_none() && (factor_name.is_some() || factor_type.is_some()) {
-        let existing: Option<Option<Uuid>> = sqlx::query_scalar(
+        let existing: Option<Option<Uuid>> = match sqlx::query_scalar(
             "SELECT factor_id FROM ehs.qa_ehs_detection_records \
              WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
         )
@@ -2280,7 +2325,13 @@ pub async fn update_detection_record(
         .bind(tenant)
         .fetch_optional(&mut scope)
         .await
-        .unwrap_or(None);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "记录已关联危害因素查询失败");
+                return ApiResponse::server_error("记录关联危害因素校验失败，请重试");
+            }
+        };
         if existing.flatten().is_some() {
             factor_name = None;
             factor_type = None;
@@ -2456,19 +2507,24 @@ async fn ods_next_serial(
     column: &str,
     prefix: &str,
     tenant: Uuid,
-) -> String {
+) -> Option<String> {
     let like = format!("{}-{}-%", prefix, ods_today());
     let sql = format!(
         "SELECT COALESCE(MAX(NULLIF(regexp_replace({column}, '^.*-', ''), '')::int), 0) \
          FROM {table} WHERE tenant_id = $1 AND {column} LIKE $2"
     );
-    let max: i32 = sqlx::query_scalar::<_, i32>(sqlx::AssertSqlSafe(sql))
+    match sqlx::query_scalar::<_, i32>(sqlx::AssertSqlSafe(sql))
         .bind(tenant)
         .bind(&like)
         .fetch_one(&mut *scope)
         .await
-        .unwrap_or(0);
-    format!("{}-{}-{:03}", prefix, ods_today(), max + 1)
+    {
+        Ok(max) => Some(format!("{}-{}-{:03}", prefix, ods_today(), max + 1)),
+        Err(e) => {
+            tracing::error!(error = %e, table = %table, column = %column, "职业病流水号查询失败，拒绝生成单号");
+            None
+        }
+    }
 }
 
 /// 日期字符串归一化：空串与非法值返回 None，`2026-01-02T00:00:00` 截成 `2026-01-02`。

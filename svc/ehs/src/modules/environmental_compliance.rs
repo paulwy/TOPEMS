@@ -28,7 +28,13 @@ async fn compliance_scalar_i64(
     if let Some(t) = tenant {
         q = q.bind(t);
     }
-    q.fetch_one(&mut *scope).await.unwrap_or(0)
+    match q.fetch_one(&mut *scope).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!(error = %e, "环保合规统计计数查询失败，按 0 计");
+            0
+        }
+    }
 }
 
 async fn compliance_scalar_opt_f64(
@@ -40,7 +46,13 @@ async fn compliance_scalar_opt_f64(
     if let Some(t) = tenant {
         q = q.bind(t);
     }
-    q.fetch_one(&mut *scope).await.ok().flatten()
+    match q.fetch_one(&mut *scope).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!(error = %e, "环保合规统计均值查询失败，按空计");
+            None
+        }
+    }
 }
 pub fn create_routes() -> Router<AppState> {
     Router::new()

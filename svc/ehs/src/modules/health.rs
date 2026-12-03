@@ -23,7 +23,13 @@ async fn health_count(
     if let Some(t) = tenant {
         q = q.bind(t);
     }
-    q.fetch_one(&mut *scope).await.unwrap_or(0)
+    match q.fetch_one(&mut *scope).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!(error = %e, "EHS 健康统计计数查询失败，按 0 计");
+            0
+        }
+    }
 }
 pub fn create_routes() -> Router<AppState> {
     // 注意：业务集合路由不再挂在 `/health` 下。`/api/ehs/health` 保留给外层探活

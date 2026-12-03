@@ -29,7 +29,13 @@ async fn material_count(
     if let Some(t) = tenant {
         q = q.bind(t);
     }
-    q.fetch_one(&mut *scope).await.unwrap_or(0)
+    match q.fetch_one(&mut *scope).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!(error = %e, "危险品统计计数查询失败，按 0 计");
+            0
+        }
+    }
 }
 pub fn create_routes() -> Router<AppState> {
     Router::new()
@@ -1205,7 +1211,10 @@ pub async fn get_material_statistics(
     let by_category: Vec<serde_json::Value> = category_query
         .fetch_all(&mut scope)
         .await
-        .unwrap_or_default()
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "危险品分组统计查询失败，按空计");
+            Vec::new()
+        })
         .iter()
         .map(|r| {
             let cat: String = r.try_get("category").unwrap_or_default();
@@ -1225,7 +1234,10 @@ pub async fn get_material_statistics(
     let by_hazard_level: Vec<serde_json::Value> = level_query
         .fetch_all(&mut scope)
         .await
-        .unwrap_or_default()
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "危险品分组统计查询失败，按空计");
+            Vec::new()
+        })
         .iter()
         .map(|r| {
             let level: String = r.try_get("hazard_level").unwrap_or_default();
@@ -1454,20 +1466,25 @@ async fn hm_next_serial(
     column: &str,
     prefix: &str,
     tenant: Uuid,
-) -> String {
+) -> Option<String> {
     let date = hm_today_cn();
     let like = format!("{prefix}-{date}-%");
     let sql = format!(
         "SELECT COALESCE(MAX(NULLIF(substring({column} from '[0-9]+$'), '')::int), 0) \
          FROM {table} WHERE {column} LIKE $1 AND tenant_id = $2"
     );
-    let max: i32 = sqlx::query_scalar::<_, i32>(sqlx::AssertSqlSafe(sql))
+    match sqlx::query_scalar::<_, i32>(sqlx::AssertSqlSafe(sql))
         .bind(&like)
         .bind(tenant)
         .fetch_one(&mut *scope)
         .await
-        .unwrap_or(0);
-    format!("{prefix}-{date}-{:03}", max + 1)
+    {
+        Ok(max) => Some(format!("{prefix}-{date}-{:03}", max + 1)),
+        Err(e) => {
+            tracing::error!(error = %e, table = %table, column = %column, "危险品流水号查询失败，拒绝生成单号");
+            None
+        }
+    }
 }
 
 fn stock_record_from_row(r: &sqlx::postgres::PgRow) -> StockRecord {
@@ -1546,14 +1563,18 @@ pub async fn create_stock_record(
         None => return ApiResponse::bad_request("关联的危险品不存在"),
     };
     let unit = req.unit.clone().or(material_unit);
-    let record_no = hm_next_serial(
+    let record_no = match hm_next_serial(
         &mut scope,
         "ehs.qa_ehs_stock_records",
         "record_no",
         "ST",
         tenant,
     )
-    .await;
+    .await
+    {
+        Some(v) => v,
+        None => return ApiResponse::server_error("出入库流水号生成失败，请重试"),
+    };
     let sql = format!(
         r#"
         INSERT INTO ehs.qa_ehs_stock_records
@@ -1652,7 +1673,7 @@ pub async fn update_stock_record(
             Ok(v) => v,
             Err(_) => return ApiResponse::bad_request("危险品 ID 不合法"),
         };
-        let found: Option<String> = sqlx::query_scalar(
+        let found: Option<String> = match sqlx::query_scalar(
             "SELECT name FROM ehs.qa_ehs_hazardous_materials \
              WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
         )
@@ -1660,7 +1681,13 @@ pub async fn update_stock_record(
         .bind(tenant)
         .fetch_optional(&mut scope)
         .await
-        .unwrap_or(None);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "关联危险品名称查询失败");
+                return ApiResponse::server_error("关联危险品校验失败，请重试");
+            }
+        };
         match found {
             Some(name) => {
                 material_name = Some(name);
@@ -1881,7 +1908,7 @@ pub async fn create_msds(
             return ApiResponse::server_error("数据库事务不可用");
         }
     };
-    let material: Option<String> = sqlx::query_scalar(
+    let material: Option<String> = match sqlx::query_scalar(
         "SELECT name FROM ehs.qa_ehs_hazardous_materials \
          WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
     )
@@ -1889,12 +1916,18 @@ pub async fn create_msds(
     .bind(tenant)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "MSDS 关联危险品名称查询失败");
+            return ApiResponse::server_error("关联危险品校验失败，请重试");
+        }
+    };
     let material_name = match material {
         Some(v) => v,
         None => return ApiResponse::bad_request("关联的危险品不存在"),
     };
-    let existing: i64 = sqlx::query_scalar(
+    let existing: i64 = match sqlx::query_scalar(
         "SELECT COUNT(*) FROM ehs.qa_ehs_msds \
          WHERE material_id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
     )
@@ -1902,7 +1935,13 @@ pub async fn create_msds(
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "MSDS 重复校验计数查询失败");
+            return ApiResponse::server_error("MSDS 重复校验失败，请重试");
+        }
+    };
     if existing > 0 {
         return ApiResponse::bad_request("该危险品已有 MSDS，请直接编辑现有记录");
     }
@@ -2444,7 +2483,7 @@ pub async fn delete_material_category(
         Some(v) => v,
         None => return ApiResponse::not_found("危险品分类不存在"),
     };
-    let in_use: i64 = sqlx::query_scalar(
+    let in_use: i64 = match sqlx::query_scalar(
         "SELECT COUNT(*) FROM ehs.qa_ehs_hazardous_materials \
          WHERE category = $1 AND tenant_id = $2 AND deleted_at IS NULL",
     )
@@ -2452,7 +2491,13 @@ pub async fn delete_material_category(
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "分类在用危险品计数查询失败");
+            return ApiResponse::server_error("分类在用校验失败，请重试");
+        }
+    };
     if in_use > 0 {
         return ApiResponse::bad_request(&format!(
             "该分类下还有 {} 个危险品，请先调整这些危险品的分类",

@@ -2,7 +2,7 @@
   "gate": "silent-fallback",
   "note": "DB 查询失败静默归零的现存存量（棘轮基线）。新增命中一律拦截；清理一条即从基线删除，不回填。",
   "generated_at": "2026-12-03",
-  "count": 425,
+  "count": 398,
   "entries": [
     {
       "fp": "0f9bb0058e52cb67",
@@ -302,195 +302,6 @@
       "fp": "4ce817e03aab4be3",
       "file": "svc/crm/src/modules/tag.rs",
       "line": 628,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "3db5b7564aeb6fee",
-      "file": "svc/ehs/src/modules/dashboard.rs",
-      "line": 40,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "daf7bf014183a2ee",
-      "file": "svc/ehs/src/modules/emergency_drill.rs",
-      "line": 1440,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "329e901ab41c953f",
-      "file": "svc/ehs/src/modules/emergency_drill.rs",
-      "line": 1452,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "2f8fcd2b3d01f96d",
-      "file": "svc/ehs/src/modules/environmental_compliance.rs",
-      "line": 31,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "1fd8f9da66628a86",
-      "file": "svc/ehs/src/modules/environmental_compliance.rs",
-      "line": 43,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "fe90ea15ee8c65d0",
-      "file": "svc/ehs/src/modules/hazardous_material.rs",
-      "line": 32,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "1051dd51100f5e87",
-      "file": "svc/ehs/src/modules/hazardous_material.rs",
-      "line": 1207,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "4e386d64886715fc",
-      "file": "svc/ehs/src/modules/hazardous_material.rs",
-      "line": 1227,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "a9c4cea2bdb545fe",
-      "file": "svc/ehs/src/modules/hazardous_material.rs",
-      "line": 1468,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "2dc4e67389c7a1f9",
-      "file": "svc/ehs/src/modules/hazardous_material.rs",
-      "line": 1662,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "ca12f835ca1c108f",
-      "file": "svc/ehs/src/modules/hazardous_material.rs",
-      "line": 1904,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "0d5a0d455c6cbdad",
-      "file": "svc/ehs/src/modules/hazardous_material.rs",
-      "line": 2454,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "283a6c4684f8e1d1",
-      "file": "svc/ehs/src/modules/health.rs",
-      "line": 26,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "f3866bcbb5695ea6",
-      "file": "svc/ehs/src/modules/occupational_disease.rs",
-      "line": 939,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "9852692e040c482e",
-      "file": "svc/ehs/src/modules/occupational_disease.rs",
-      "line": 2104,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "f5032cbb9ced78dc",
-      "file": "svc/ehs/src/modules/occupational_disease.rs",
-      "line": 2111,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "1c2797925a0f14de",
-      "file": "svc/ehs/src/modules/occupational_disease.rs",
-      "line": 2119,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "3d8296a00b744728",
-      "file": "svc/ehs/src/modules/occupational_disease.rs",
-      "line": 2125,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "716888f8345403e7",
-      "file": "svc/ehs/src/modules/occupational_disease.rs",
-      "line": 2133,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "db9cc2d0a85e75ad",
-      "file": "svc/ehs/src/modules/occupational_disease.rs",
-      "line": 2141,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "4cdd52bc7c6a4043",
-      "file": "svc/ehs/src/modules/occupational_disease.rs",
-      "line": 2260,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "13c22b9ea7bcc14f",
-      "file": "svc/ehs/src/modules/occupational_disease.rs",
-      "line": 2282,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "5bf2a5ed4a6cfff3",
-      "file": "svc/ehs/src/modules/occupational_disease.rs",
-      "line": 2469,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "784906069d833b8d",
-      "file": "svc/ehs/src/modules/occupational_health.rs",
-      "line": 32,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "bc8c16d562950603",
-      "file": "svc/ehs/src/modules/occupational_health.rs",
-      "line": 61,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "96661a9badbd907a",
-      "file": "svc/ehs/src/modules/occupational_health.rs",
-      "line": 1014,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "69dde293a786d928",
-      "file": "svc/ehs/src/modules/training.rs",
-      "line": 32,
       "rule": "silent-db-default",
       "since": "2026-12-02"
     },
@@ -1946,7 +1757,7 @@
     {
       "fp": "7172cfb59c4d9d11",
       "file": "svc/search/src/handlers.rs",
-      "line": 775,
+      "line": 811,
       "rule": "silent-db-default",
       "since": "2026-12-02"
     },
