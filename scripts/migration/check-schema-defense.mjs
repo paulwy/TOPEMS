@@ -160,7 +160,7 @@ const SELF_BUILT_ALLOWLIST = new Set(["schema_defense_ledger"]);
 // 用括号配对扫描 mod tests { ... }（任意嵌套深度），再删孤立 #[cfg(test)] 属性行。
 function stripTestCode(src) {
   let out = src;
-  const modRe = /mod\s+tests\s*\{/g;
+  const modRe = /mod\s+\w*test\w*\s*\{/g;
   let m;
   while ((m = modRe.exec(out)) !== null) {
     const open = out.indexOf("{", m.index);
