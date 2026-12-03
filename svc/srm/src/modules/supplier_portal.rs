@@ -163,7 +163,7 @@ pub async fn get_supplier_portal_stats(
     };
 
     let total_amount = sqlx::query_scalar::<_, Option<f64>>(
-        only_own_schema_query!("srm", "SELECT COALESCE(SUM(total_amount), 0) FROM srm.purchase_orders WHERE supplier_id = $1 AND status != 'cancelled'", "srm"),
+        only_own_schema_query!("srm", "SELECT COALESCE(SUM(total_amount), 0)::float8 FROM srm.purchase_orders WHERE supplier_id = $1 AND status != 'cancelled'", "srm"),
     )
     .bind(supplier_uuid)
     .fetch_one(&mut **txn)
@@ -180,7 +180,7 @@ pub async fn get_supplier_portal_stats(
     };
 
     let avg_score = sqlx::query_scalar::<_, Option<f64>>(
-        only_own_schema_query!("srm", "SELECT AVG(overall_score) FROM srm.supplier_evaluations WHERE supplier_id = $1 AND overall_score IS NOT NULL", "srm"),
+        only_own_schema_query!("srm", "SELECT AVG(overall_score)::float8 FROM srm.supplier_evaluations WHERE supplier_id = $1 AND overall_score IS NOT NULL", "srm"),
     )
     .bind(supplier_uuid)
     .fetch_one(&mut **txn)
@@ -198,7 +198,7 @@ pub async fn get_supplier_portal_stats(
 
     let on_time_delivery_rate = sqlx::query_scalar::<_, Option<f64>>(
         only_own_schema_query!("srm", r#"
-        SELECT ROUND(CASE WHEN COUNT(*) > 0 THEN (SUM(CASE WHEN delivery_score >= 80 THEN 1 ELSE 0 END) * 100.0 / COUNT(*)) ELSE NULL END, 2)
+        SELECT ROUND(CASE WHEN COUNT(*) > 0 THEN (SUM(CASE WHEN delivery_score >= 80 THEN 1 ELSE 0 END) * 100.0 / COUNT(*)) ELSE NULL END, 2)::float8
         FROM srm.supplier_evaluations WHERE supplier_id = $1
         "#, "srm"),
     )
