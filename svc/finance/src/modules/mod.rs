@@ -5182,7 +5182,15 @@ pub async fn write_off_collection_handler(
         .get("receivable_id")
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    let amount = req.get("amount").and_then(|v| v.as_f64()).unwrap_or(0.0);
+    let amount = req
+        .get("amount")
+        .and_then(|v| {
+            v.as_str()
+                .map(String::from)
+                .or_else(|| v.as_number().map(|n| n.to_string()))
+        })
+        .and_then(|st| std::str::FromStr::from_str(&st).ok())
+        .unwrap_or(Decimal::ZERO);
 
     match (
         uuid::Uuid::parse_str(collection_id_str),

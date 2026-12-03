@@ -9,9 +9,22 @@ fn decimal_from_value(v: Option<&Value>) -> Option<Decimal> {
         .and_then(Decimal::from_f64_retain)
 }
 
+/// 由应收总额与已收金额派生收款进度态（不落库冗余，服务层计算）。
+/// `received <= 0` → `unpaid`；`received >= amount` → `paid`；其余 → `partial`。
+fn derive_settlement(amount: Decimal, received: Decimal) -> &'static str {
+    if received <= Decimal::ZERO {
+        "unpaid"
+    } else if received >= amount {
+        "paid"
+    } else {
+        "partial"
+    }
+}
+
 use super::erp_ar_ap_status::ErpLedgerStatus;
 use super::FinanceService;
 use topems_shared_core::error::TopemsError;
+use topems_shared_db::scope::ScopedTxn;
 
 impl FinanceService {
     pub async fn list_receivables(
@@ -421,5 +434,326 @@ impl FinanceService {
             "fail_count": fail_count,
             "results": results
         }))
+    }
+
+    /// P1 核销回写：把一笔收款累计到指定应收台账，重算收款进度态。
+    ///
+    /// 在调用方（收款核销）的同一事务 / 作用域内执行；不自行提交。口径见方案
+    /// §2.2 / §2.3 / §五：币种一致才核销；超应收余额拒绝（不造负应收）；进度态派生
+    /// `unpaid/partial/paid`，`paid → written_off` 闭环动作不在此触发；条件更新带
+    /// 已收金额快照，防并发重复累计。
+    pub(crate) async fn apply_collection_to_receivable(
+        &self,
+        tenant_id: Uuid,
+        receivable_id: Uuid,
+        amount: Decimal,
+        collection_currency: Option<&str>,
+        scope: &mut ScopedTxn<'_>,
+    ) -> Result<Value, TopemsError> {
+        let tenant_id = super::require_tenant(tenant_id)?;
+
+        if amount <= Decimal::ZERO {
+            return Err(TopemsError::ValidationFailed(
+                "核销金额必须大于 0".to_string(),
+            ));
+        }
+
+        // 锁读应收行：同事务内防并发改动这笔应收
+        let row = sqlx::query(only_own_schema_query!(
+            "finance",
+            "SELECT id, amount, currency, COALESCE(received_amount, 0) AS received_amount,
+                    status, settlement_status
+             FROM finance.erp_receivables
+             WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+             FOR UPDATE"
+        ))
+        .bind(tenant_id)
+        .bind(receivable_id)
+        .fetch_optional(&mut *scope)
+        .await?
+        .ok_or_else(|| TopemsError::NotFound("应收账款不存在".to_string()))?;
+
+        let status: String = sqlx::Row::get(&row, "status");
+        if status == ErpLedgerStatus::Archived.as_str() {
+            return Err(TopemsError::ValidationFailed(
+                "已归档应收账款不可核销".to_string(),
+            ));
+        }
+
+        let existing_settlement: Option<String> =
+            sqlx::Row::try_get(&row, "settlement_status").ok();
+        if existing_settlement.as_deref() == Some("written_off") {
+            // 已闭环：幂等返回当前应收，不二次累计
+            let archived_amount: Decimal =
+                sqlx::Row::try_get(&row, "amount").unwrap_or(Decimal::ZERO);
+            let archived_received: Decimal = sqlx::Row::get(&row, "received_amount");
+            return Ok(json!({
+                "id": receivable_id.to_string(),
+                "received_amount": archived_received,
+                "settlement_status": "written_off",
+                "balance": archived_amount - archived_received,
+            }));
+        }
+
+        let receivable_amount: Decimal =
+            sqlx::Row::try_get(&row, "amount").unwrap_or(Decimal::ZERO);
+        let received_before: Decimal = sqlx::Row::get(&row, "received_amount");
+        let receivable_currency: Option<String> = sqlx::Row::try_get(&row, "currency").ok();
+
+        // 币种一致校验（空值按 CNY 归一，大小写不敏感）
+        let normalize_currency = |c: Option<&str>| -> String {
+            c.map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("CNY")
+                .to_uppercase()
+        };
+        if normalize_currency(receivable_currency.as_deref())
+            != normalize_currency(collection_currency)
+        {
+            return Err(TopemsError::ValidationFailed(
+                "收款与应收币种不一致，请换汇或另立台账后再核销".to_string(),
+            ));
+        }
+
+        let balance = receivable_amount - received_before;
+        if amount > balance {
+            return Err(TopemsError::ValidationFailed(format!(
+                "核销金额超出应收余额 ¥{}，超出部分需转预收或退款，不能累计到当前应收",
+                balance
+            )));
+        }
+
+        let new_received = received_before + amount;
+        let new_settlement = derive_settlement(receivable_amount, new_received);
+
+        // 条件更新：带已收金额快照，并发改了这笔即冲突回滚
+        let updated = sqlx::query(only_own_schema_query!(
+            "finance",
+            "UPDATE finance.erp_receivables
+             SET received_amount = $3, settlement_status = $4, updated_at = CURRENT_TIMESTAMP
+             WHERE tenant_id = $1 AND id = $2 AND COALESCE(received_amount, 0) = $5 AND deleted_at IS NULL
+             RETURNING id, amount, received_amount, settlement_status"
+        ))
+        .bind(tenant_id)
+        .bind(receivable_id)
+        .bind(new_received)
+        .bind(new_settlement)
+        .bind(received_before)
+        .fetch_optional(&mut *scope)
+        .await?
+        .ok_or_else(|| TopemsError::ValidationFailed("应收账款已变化，请刷新后重试".to_string()))?;
+
+        let final_amount: Decimal = sqlx::Row::get(&updated, "amount");
+        let final_received: Decimal = sqlx::Row::get(&updated, "received_amount");
+        let final_settlement: String = sqlx::Row::get(&updated, "settlement_status");
+
+        Ok(json!({
+            "id": receivable_id.to_string(),
+            "received_amount": final_received,
+            "settlement_status": final_settlement,
+            "balance": final_amount - final_received,
+        }))
+    }
+}
+
+#[cfg(test)]
+mod b3_settlement_tests {
+    use super::*;
+
+    fn dec(v: i64) -> Decimal {
+        Decimal::new(v, 0)
+    }
+
+    #[test]
+    fn derive_unpaid_when_nothing_received() {
+        assert_eq!(derive_settlement(dec(100), dec(0)), "unpaid");
+    }
+
+    #[test]
+    fn derive_partial_when_partial_received() {
+        assert_eq!(derive_settlement(dec(100), dec(30)), "partial");
+    }
+
+    #[test]
+    fn derive_paid_when_fully_received() {
+        assert_eq!(derive_settlement(dec(100), dec(100)), "paid");
+    }
+
+    #[test]
+    fn derive_paid_when_over_received() {
+        // 超收在服务层已被拦截；这里只校验派生边界：>= amount 即 paid。
+        assert_eq!(derive_settlement(dec(100), dec(120)), "paid");
+    }
+}
+
+#[cfg(test)]
+mod b3_db_tests {
+    use super::*;
+    use topems_shared_auth::middleware::tenant::{scope_request_tenant, RlsRequestTenant};
+    use topems_shared_db::scope::Db;
+    use topems_shared_service_client::service_client::{TypedServiceClient, WorkflowApi};
+    use uuid::Uuid;
+
+    topems_test_support::sqlx_dsn_guard!();
+
+    async fn ensure_receivable_table(pool: &sqlx::PgPool) {
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS finance.erp_receivables (
+                id UUID PRIMARY KEY,
+                tenant_id UUID,
+                amount NUMERIC,
+                currency TEXT,
+                received_amount NUMERIC DEFAULT 0,
+                status TEXT DEFAULT 'active',
+                settlement_status TEXT NOT NULL DEFAULT 'unpaid',
+                deleted_at TIMESTAMPTZ,
+                created_at TIMESTAMPTZ DEFAULT NOW(),
+                updated_at TIMESTAMPTZ DEFAULT NOW()
+            )"#,
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS received_amount NUMERIC DEFAULT 0",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS settlement_status TEXT NOT NULL DEFAULT 'unpaid'",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    fn test_service(db: Db) -> FinanceService {
+        let client = TypedServiceClient::new(WorkflowApi::default(), "http://localhost:0")
+            .expect("空壳 workflow 客户端");
+        FinanceService::new(db, client)
+    }
+
+    /// 经系统作用域插入测试应收（绕过 RLS 插数；业务校验仍走租户通道）。
+    async fn seed_receivable(db: &Db, tenant: Uuid, rid: Uuid, amount: i64) {
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query(
+            r#"INSERT INTO finance.erp_receivables (id, tenant_id, amount, currency, received_amount, status)
+               VALUES ($1, $2, $3, 'CNY', 0, 'active')"#,
+        )
+        .bind(rid)
+        .bind(tenant)
+        .bind(Decimal::new(amount, 0))
+        .execute(&mut sys)
+        .await
+        .expect("测试应收插入");
+        sys.commit().await.expect("测试应收提交");
+    }
+
+    /// T1/T2：部分核销累计 → partial；补足到全额 → paid，且不跳 written_off。
+    #[tokio::test]
+    async fn apply_partial_then_paid_accumulates() {
+        let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_URL").unwrap())
+            .await
+            .expect("测试库连接");
+        ensure_receivable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let rid = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_receivable(&db, tenant, rid, 100).await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let (first, second) = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+
+            let first = {
+                let mut scope = svc.db.scope_with(&mut txn).await.unwrap();
+                let r = svc
+                    .apply_collection_to_receivable(
+                        tenant,
+                        rid,
+                        Decimal::new(30, 0),
+                        Some("CNY"),
+                        &mut scope,
+                    )
+                    .await
+                    .expect("部分核销应成功");
+                r
+            };
+
+            let second = {
+                let mut scope = svc.db.scope_with(&mut txn).await.unwrap();
+                let r = svc
+                    .apply_collection_to_receivable(
+                        tenant,
+                        rid,
+                        Decimal::new(70, 0),
+                        Some("CNY"),
+                        &mut scope,
+                    )
+                    .await
+                    .expect("补足核销应成功");
+                r
+            };
+
+            txn.rollback().await.unwrap();
+            (first, second)
+        })
+        .await;
+
+        assert_eq!(first["received_amount"].as_str().unwrap(), "30");
+        assert_eq!(first["settlement_status"].as_str().unwrap(), "partial");
+        assert_eq!(second["received_amount"].as_str().unwrap(), "100");
+        assert_eq!(second["settlement_status"].as_str().unwrap(), "paid");
+    }
+
+    /// T3：超应收余额核销应整体拒绝，应收已收金额不变。
+    #[tokio::test]
+    async fn apply_over_balance_is_rejected() {
+        let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_URL").unwrap())
+            .await
+            .expect("测试库连接");
+        ensure_receivable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let rid = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_receivable(&db, tenant, rid, 100).await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = {
+                let mut scope = svc.db.scope_with(&mut txn).await.unwrap();
+                svc.apply_collection_to_receivable(
+                    tenant,
+                    rid,
+                    Decimal::new(150, 0),
+                    Some("CNY"),
+                    &mut scope,
+                )
+                .await
+                .expect_err("超收必须被拒绝")
+            };
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        let msg = err.to_string();
+        assert!(msg.contains("超出应收余额"), "错误应指明超收：{msg}");
     }
 }

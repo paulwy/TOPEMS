@@ -1250,6 +1250,13 @@ pending_forward_patches:
     effect: "B2-2 文档协作表归位：清理 200 早期在 doc schema 建的残缺残留表 document_shares / document_checkouts（实测 0 行）；新建 public.core_doc_document_checkouts 持久签出登记表（外键主表 ON DELETE CASCADE、有效签出唯一部分索引、RLS 强制 + topems_app 四权）；core_doc_document_collaborators 补 created_by（授权人 username，可空，冲突 upsert 不覆盖首次授权人）。支撑 shared-with-me 改读 collaborators、my-checkouts 读 public.checkouts 及签出/释放写入端点"
     destructive_scan: "含 DROP TABLE IF EXISTS doc.document_shares / doc.document_checkouts（0 行残缺残留，非业务表）；其余为 CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / ALTER TABLE ADD COLUMN IF NOT EXISTS / CREATE POLICY / GRANT，无业务 DELETE/UPDATE/TRUNCATE"
     note: "2026-12-03 B2-2 拍板落地：定向授权落 collaborators（不另建定向关系表），链接分享仍走既有 public.core_doc_document_shares（token/share_type/expires_at）；签出持久登记区别于主表短时编辑锁 locked_by。200（20261202000200）已在 prod success 应用，本迁移不改其字节，改走后续迁移归位。2026-12-03 20:5x 上产前补 destructive-gate 标记块（仅新增注释，SQL 语义不变），受控修改登记 database/migration-exemptions.json: B20261203170000-destructive-marker"
+  - version: "20261203171000"
+    file: "database/migrations/20261203171000_finance_ar_collection_writeback.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203170000）"
+    effect: "B-3 P1 收款↔应收核销回写闭环 schema 基础：erp_receivables 增 settlement_status 收款进度态列（unpaid/partial/paid/written_off）；erp_collection_records 增 receivable_id 外键关联应收（ON DELETE SET NULL）；两表补 tenant_id+invoice_no/customer_id 业务索引与收款 receivable_id 索引；补进度态枚举 CHECK 与 received_amount 0..=amount 金额范围 CHECK；存量行进度态兜底 unpaid"
+    destructive_scan: "含 1 条 UPDATE 兜底（settlement_status IS NULL → unpaid，prod 应收 0 行无实际回填；列已 NOT NULL DEFAULT 覆盖新行）；其余为 ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / ADD CONSTRAINT NOT VALID→VALIDATE / ADD FK，无业务 DELETE/TRUNCATE/DROP TABLE"
+    note: "2026-12-03 B-3 P1：服务层核销同事务回写应收 received_amount/进度态；待认领由 receivable_id IS NULL 派生，不扩收款状态枚举；paid→written_off 闭环动作列 P2/P3"
   - version: "20261203130000"
     file: "database/migrations/20261203130000_iam_users_read_dead_code_cleanup.sql"
     status: to_apply
