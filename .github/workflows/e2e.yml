@@ -54,7 +54,9 @@ jobs:
   e2e-smoke:
     name: E2E Smoke (auth + production)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 30 分钟不够：基线恢复（1345 表 + 730 账本 + 283 条前向迁移）本身就要 6-10 分钟，
+    # 再叠 cargo build 与 playwright deps 安装，实测容易压线。
+    timeout-minutes: 45
 
     services:
       postgres:
@@ -243,7 +245,9 @@ jobs:
   e2e-business:
     name: E2E Business (purchase + finance)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 30 分钟不够：基线恢复（1345 表 + 730 账本 + 283 条前向迁移）本身就要 6-10 分钟，
+    # 再叠 cargo build 与 playwright deps 安装，实测容易压线。
+    timeout-minutes: 45
     needs: e2e-smoke
 
     services:
