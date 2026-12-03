@@ -17,6 +17,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_auth::middleware::tenant_scope::TenantScope;
+use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::{
     response::{ApiResponse, PaginatedResponse},
     TopemsError,
@@ -147,7 +148,8 @@ pub async fn list_shared_with_me(
         }
     };
 
-    let fetched = sqlx::query(
+    let fetched = sqlx::query(only_own_schema_query!(
+        "unified-core",
         r#"
         SELECT jsonb_build_object(
                    'shareId', s.id,
@@ -172,7 +174,8 @@ pub async fn list_shared_with_me(
         ORDER BY s.shared_at DESC
         LIMIT 200
         "#,
-    )
+        "doc"
+    ))
     .bind(user_id)
     .fetch_all(&mut scope)
     .await;
@@ -222,7 +225,8 @@ pub async fn list_my_checkouts(
         }
     };
 
-    let fetched = sqlx::query(
+    let fetched = sqlx::query(only_own_schema_query!(
+        "unified-core",
         r#"
         SELECT jsonb_build_object(
                    'checkoutId', c.id,
@@ -244,7 +248,8 @@ pub async fn list_my_checkouts(
         ORDER BY c.checked_out_at DESC
         LIMIT 200
         "#,
-    )
+        "doc"
+    ))
     .bind(user_id)
     .fetch_all(&mut scope)
     .await;

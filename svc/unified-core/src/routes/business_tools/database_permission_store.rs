@@ -314,8 +314,8 @@ impl DatabasePermissionStore {
             .into_iter()
             .map(|r| ToolPermission {
                 tool: r.tool_name,
-                allowed_operations: r.allowed_operations.unwrap_or_default(),
-                denied_operations: r.denied_operations.unwrap_or_default(),
+                allowed_operations: r.allowed_operations,
+                denied_operations: r.denied_operations,
                 max_permission: super::MaxPermission::from_str(&r.max_permission)
                     .unwrap_or(super::MaxPermission::Read),
             })

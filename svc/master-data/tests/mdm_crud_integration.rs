@@ -37,6 +37,7 @@ fn make_test_state() -> AppState {
         .expect("Failed to create lazy pool");
     AppState {
         rls_db: topems_shared_db::Db::new(pool.clone(), "master_data, public, shared"),
+        system_pool: pool.clone(),
         db: pool,
         auth_state: AuthState::new(
             "test-jwt-secret-for-integration-tests-32chars".to_string(),
@@ -45,6 +46,8 @@ fn make_test_state() -> AppState {
         ),
         metrics: Arc::new(SystemMetrics::new()),
         start_time: Instant::now(),
+        // 测试态不启事件（投影事件静默跳过）；系统池复用同一惰性连接池
+        event_publisher: None,
     }
 }
 

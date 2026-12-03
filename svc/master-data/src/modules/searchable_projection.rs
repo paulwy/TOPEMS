@@ -65,6 +65,7 @@ impl SupplierSnapshot {
 
 /// 单条供应商快照（软删/不存在 → None）。走显式系统只读通道，不裸借连接。
 async fn fetch_supplier(db: &PgPool, entity_id: Uuid) -> Option<SupplierSnapshot> {
+    // scope-exempt: no-request-txn
     let scoped_db = topems_shared_db::scope::Db::new(db.clone(), "master_data, public, shared");
     let mut scope = scoped_db.scope_read_system().await.ok()?;
     let row = match sqlx::query(
@@ -179,6 +180,7 @@ pub async fn searchable_snapshot(
 ) -> topems_shared_core::response::ApiResponse<Vec<SearchableEntityChangedPayload>> {
     use topems_shared_core::response::ApiResponse;
 
+    // scope-exempt: no-request-txn
     let scoped_db = topems_shared_db::scope::Db::new(state.system_pool.clone(), "master_data, public, shared");
     let mut scope = match scoped_db.scope_read_system().await {
         Ok(s) => s,

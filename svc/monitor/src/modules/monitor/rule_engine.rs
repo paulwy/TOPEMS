@@ -360,7 +360,7 @@ async fn insert_alert_if_absent(
     let mut scope = if tenant_id.is_nil() {
         state.db.scope_system().await?
     } else {
-        state.db.scope_for_tenant(tenant_id).await?
+        state.db.scope_for_tenant(tenant_id).await? // scope-exempt: bg-event
     };
 
     let existing = sqlx::query(
