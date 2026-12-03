@@ -14,10 +14,14 @@
 use axum::{extract::State, http::HeaderMap, Extension, Json};
 use base64::Engine as _;
 use hmac::{Hmac, KeyInit, Mac};
-use p256::ecdsa::signature::{Signer, Verifier};
-use p256::ecdsa::{Signature, SigningKey, VerifyingKey};
-use p256::{EncodedPoint, PublicKey, SecretKey};
-use rand_core::{OsRng, RngCore};
+use openssl::bn::{BigNum, BigNumContext};
+use openssl::derive::Deriver;
+use openssl::ec::{EcGroup, EcKey, EcPoint, PointConversionForm};
+use openssl::ecdsa::EcdsaSig;
+use openssl::hash::MessageDigest;
+use openssl::nid::Nid;
+use openssl::pkey::{PKey, Private, Public};
+use openssl::sign::{Signer as EcSigner, Verifier as EcVerifier};
 use serde::Deserialize;
 use serde_json::json;
 use sha2::Sha256;
@@ -43,25 +47,104 @@ const VAPID_TTL_SECS: i64 = 12 * 60 * 60;
 /// 私钥为 32 字节标量；公钥为未压缩点（65 字节，0x04 开头）——浏览器
 /// `applicationServerKey` 接受的就是这个形态。
 pub fn generate_vapid_keys() -> Result<(String, String), String> {
-    let secret = SecretKey::random(&mut OsRng);
-    let public = EncodedPoint::from(secret.public_key());
-    Ok((B64.encode(secret.to_bytes()), B64.encode(public.as_bytes())))
+    let group = p256_group()?;
+    let key = EcKey::generate(&group).map_err(|e| format!("生成 P-256 私钥失败: {e}"))?;
+    let public = p256_public_from_key(&key, &group)?;
+    Ok((B64.encode(key.private_key().to_vec()), B64.encode(public)))
 }
 
-fn signing_key_from_b64(private_b64: &str) -> Result<SigningKey, String> {
+fn p256_group() -> Result<EcGroup, String> {
+    EcGroup::from_curve_name(Nid::X9_62_PRIME256V1).map_err(|e| format!("加载 P-256 曲线失败: {e}"))
+}
+
+fn p256_public_from_key(
+    key: &EcKey<Private>,
+    group: &openssl::ec::EcGroupRef,
+) -> Result<Vec<u8>, String> {
+    let mut ctx = BigNumContext::new().map_err(|e| format!("初始化大数上下文失败: {e}"))?;
+    key.public_key()
+        .to_bytes(group, PointConversionForm::UNCOMPRESSED, &mut ctx)
+        .map_err(|e| format!("导出 P-256 公钥失败: {e}"))
+}
+
+/// 由 32 字节标量重建私钥（公钥由标量乘基点导出）。
+/// 之所以不直接 `EVP_PKEY_new_raw_private_key`：OpenSSL 对 EC 不提供裸私钥导入，
+/// 必须走 EC_KEY 组件构造。私钥只来自本服务的库内存储或 RFC 测试向量。
+fn p256_private_from_raw(raw: &[u8]) -> Result<PKey<Private>, String> {
+    if raw.len() != 32 {
+        return Err("P-256 私钥必须是 32 字节标量".into());
+    }
+    let group = p256_group()?;
+    let private = BigNum::from_slice(raw).map_err(|e| format!("私钥标量非法: {e}"))?;
+    let mut ctx = BigNumContext::new().map_err(|e| format!("初始化大数上下文失败: {e}"))?;
+    let mut public = EcPoint::new(&group).map_err(|e| format!("初始化 P-256 点失败: {e}"))?;
+    public
+        .mul_generator2(&group, &private, &mut ctx)
+        .map_err(|e| format!("推导 P-256 公钥失败: {e}"))?;
+    let key = EcKey::from_private_components(&group, &private, &public)
+        .map_err(|e| format!("构造 P-256 私钥失败: {e}"))?;
+    key.check_key()
+        .map_err(|e| format!("P-256 私钥自检失败: {e}"))?;
+    PKey::from_ec_key(key).map_err(|e| format!("封装 P-256 私钥失败: {e}"))
+}
+
+fn p256_public_of(key: &PKey<Private>) -> Result<Vec<u8>, String> {
+    let ec = key
+        .ec_key()
+        .map_err(|e| format!("读取 P-256 私钥失败: {e}"))?;
+    p256_public_from_key(&ec, ec.group())
+}
+
+/// 由 65 字节未压缩点重建公钥。
+/// `PKey::public_key_from_raw_bytes(.., Id::EC)` 在 OpenSSL 3 上不受支持（和裸私钥同理），
+/// 必须走 EC_KEY 组件构造。
+fn p256_public_from_sec1(raw: &[u8]) -> Result<PKey<Public>, String> {
+    if raw.len() != 65 || raw[0] != 0x04 {
+        return Err("P-256 公钥必须是 65 字节未压缩点".into());
+    }
+    let group = p256_group()?;
+    let mut ctx = BigNumContext::new().map_err(|e| format!("初始化大数上下文失败: {e}"))?;
+    let point = EcPoint::from_bytes(&group, raw, &mut ctx)
+        .map_err(|e| format!("解析 P-256 公钥点失败: {e}"))?;
+    let key =
+        EcKey::from_public_key(&group, &point).map_err(|e| format!("构造 P-256 公钥失败: {e}"))?;
+    PKey::from_ec_key(key).map_err(|e| format!("封装 P-256 公钥失败: {e}"))
+}
+
+fn p256_private_from_b64(private_b64: &str) -> Result<PKey<Private>, String> {
     let raw = B64
         .decode(private_b64)
         .map_err(|e| format!("VAPID 私钥不是合法 base64url: {e}"))?;
-    SigningKey::from_slice(&raw).map_err(|e| format!("VAPID 私钥不是合法 P-256 标量: {e}"))
+    p256_private_from_raw(&raw)
 }
 
-fn public_key_from_b64(public_b64: &str) -> Result<VerifyingKey, String> {
+fn p256_public_from_b64(public_b64: &str) -> Result<PKey<Public>, String> {
     let raw = B64
         .decode(public_b64)
         .map_err(|e| format!("VAPID 公钥不是合法 base64url: {e}"))?;
-    let pk = PublicKey::from_sec1_bytes(&raw)
-        .map_err(|e| format!("VAPID 公钥不是合法 P-256 点: {e}"))?;
-    Ok(VerifyingKey::from(pk))
+    p256_public_from_sec1(&raw).map_err(|e| format!("VAPID 公钥不是合法 P-256 点: {e}"))
+}
+
+/// ECDSA DER 签名 → JWS ES256 要求的定长 r||s（各 32 字节）。
+fn ecdsa_der_to_raw(der: &[u8]) -> Result<Vec<u8>, String> {
+    let sig = EcdsaSig::from_der(der).map_err(|e| format!("ECDSA 签名 DER 解析失败: {e}"))?;
+    let r = sig.r().to_vec();
+    let s = sig.s().to_vec();
+    let mut out = vec![0u8; 64];
+    out[32 - r.len()..32].copy_from_slice(&r);
+    out[64 - s.len()..].copy_from_slice(&s);
+    Ok(out)
+}
+
+fn ecdsa_raw_to_der(raw: &[u8]) -> Result<Vec<u8>, String> {
+    if raw.len() != 64 {
+        return Err("ES256 签名必须是 64 字节 r||s".into());
+    }
+    let r = BigNum::from_slice(&raw[..32]).map_err(|e| e.to_string())?;
+    let s = BigNum::from_slice(&raw[32..]).map_err(|e| e.to_string())?;
+    EcdsaSig::from_private_components(r, s)
+        .and_then(|sig| sig.to_der())
+        .map_err(|e| format!("ECDSA 签名转 DER 失败: {e}"))
 }
 
 /// 推送服务 origin：VAPID JWT 的 `aud` 必须是推送服务的 scheme://host[:port]。
@@ -97,11 +180,18 @@ pub fn vapid_authorization(
         B64.encode(serde_json::to_vec(&header).map_err(|e| e.to_string())?),
         B64.encode(serde_json::to_vec(&claims).map_err(|e| e.to_string())?)
     );
-    let key = signing_key_from_b64(private_b64)?;
-    // ecdsa::SigningKey 对 NistP256 用 SHA-256，签名输出是 r||s 定长 64 字节，
-    // 正好是 JWS ES256 要求的形态（不是 DER）。
-    let signature: Signature = key.sign(signing_input.as_bytes());
-    let token = format!("{signing_input}.{}", B64.encode(signature.to_bytes()));
+    let key = p256_private_from_b64(private_b64)?;
+    // OpenSSL 输出 DER 签名，JWS ES256 要求定长 r||s（各 32 字节），必须转换。
+    let mut signer = EcSigner::new(MessageDigest::sha256(), &key)
+        .map_err(|e| format!("初始化 ES256 签名器失败: {e}"))?;
+    signer
+        .update(signing_input.as_bytes())
+        .map_err(|e| format!("ES256 签名输入失败: {e}"))?;
+    let der = signer
+        .sign_to_vec()
+        .map_err(|e| format!("ES256 签名失败: {e}"))?;
+    let raw_sig = ecdsa_der_to_raw(&der)?;
+    let token = format!("{signing_input}.{}", B64.encode(raw_sig));
     Ok(format!("vapid t={token}, k={public_b64}"))
 }
 
@@ -117,10 +207,16 @@ pub fn verify_vapid_token(
         _ => return Err("token 不是三段式 JWT".into()),
     };
     let sig_bytes = B64.decode(s).map_err(|e| e.to_string())?;
-    let signature = Signature::from_slice(&sig_bytes).map_err(|e| e.to_string())?;
-    let vk = public_key_from_b64(public_b64)?;
-    vk.verify(format!("{h}.{c}").as_bytes(), &signature)
-        .map_err(|_| "VAPID 签名校验失败".to_string())?;
+    let der = ecdsa_raw_to_der(&sig_bytes)?;
+    let key = p256_public_from_b64(public_b64)?;
+    let mut verifier = EcVerifier::new(MessageDigest::sha256(), &key)
+        .map_err(|e| format!("初始化 ES256 校验器失败: {e}"))?;
+    verifier
+        .update(format!("{h}.{c}").as_bytes())
+        .map_err(|e| e.to_string())?;
+    if !verifier.verify(&der).map_err(|e| e.to_string())? {
+        return Err("VAPID 签名校验失败".into());
+    }
     let claims: serde_json::Value =
         serde_json::from_slice(&B64.decode(c).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
@@ -200,7 +296,7 @@ pub fn encrypt_web_push_with(
     ua_public_sec1: &[u8],
     auth_secret: &[u8],
     salt: &[u8],
-    as_private: &SecretKey,
+    as_private_raw: &[u8],
 ) -> Result<Vec<u8>, String> {
     if payload.is_empty() {
         return Err("空载荷".into());
@@ -214,18 +310,21 @@ pub fn encrypt_web_push_with(
     if auth_secret.len() != 16 {
         return Err("auth secret 必须是 16 字节".into());
     }
+    if ua_public_sec1.len() != 65 || ua_public_sec1[0] != 0x04 {
+        return Err("ua_public 必须是 65 字节未压缩点".into());
+    }
+    let as_private = p256_private_from_raw(as_private_raw)?;
+    let as_public = p256_public_of(&as_private)?;
     let ua_public =
-        PublicKey::from_sec1_bytes(ua_public_sec1).map_err(|e| format!("ua_public 非法: {e}"))?;
-    let as_public_point = EncodedPoint::from(as_private.public_key());
-    let as_public = as_public_point.as_bytes();
-    let shared = p256::ecdh::diffie_hellman(as_private.to_nonzero_scalar(), ua_public.as_affine());
-    let keys = derive_content_keys(
-        shared.raw_secret_bytes().as_slice(),
-        auth_secret,
-        salt,
-        ua_public_sec1,
-        as_public,
-    );
+        p256_public_from_sec1(ua_public_sec1).map_err(|e| format!("ua_public 非法: {e}"))?;
+    let mut deriver = Deriver::new(&as_private).map_err(|e| format!("初始化 ECDH 失败: {e}"))?;
+    deriver
+        .set_peer(&ua_public)
+        .map_err(|e| format!("设置 ECDH 对端公钥失败: {e}"))?;
+    let shared = deriver
+        .derive_to_vec()
+        .map_err(|e| format!("ECDH 共享密钥计算失败: {e}"))?;
+    let keys = derive_content_keys(&shared, auth_secret, salt, ua_public_sec1, &as_public);
 
     use aes_gcm::aead::{Aead, KeyInit};
     let cipher = aes_gcm::Aes128Gcm::new_from_slice(&keys.cek).map_err(|e| e.to_string())?;
@@ -243,7 +342,7 @@ pub fn encrypt_web_push_with(
     let as_public_len =
         u8::try_from(as_public.len()).map_err(|_| "应用服务器公钥长度超出 u8".to_string())?;
     body.push(as_public_len);
-    body.extend_from_slice(as_public);
+    body.extend_from_slice(&as_public);
     body.extend_from_slice(&ciphertext);
     Ok(body)
 }
@@ -255,8 +354,11 @@ pub fn encrypt_web_push(
     auth_secret: &[u8],
 ) -> Result<Vec<u8>, String> {
     let mut salt = [0u8; 16];
-    OsRng.fill_bytes(&mut salt);
-    let as_private = SecretKey::random(&mut OsRng);
+    openssl::rand::rand_bytes(&mut salt).map_err(|e| format!("生成 salt 失败: {e}"))?;
+    let (private_b64, _) = generate_vapid_keys()?;
+    let as_private = B64
+        .decode(private_b64)
+        .map_err(|e| format!("生成的 P-256 私钥解码失败: {e}"))?;
     encrypt_web_push_with(payload, ua_public_sec1, auth_secret, &salt, &as_private)
 }
 
@@ -937,10 +1039,9 @@ mod tests {
         let auth = B64.decode(RFC_AUTH).unwrap();
         let salt = B64.decode(RFC_SALT).unwrap();
         let as_private_raw = B64.decode(RFC_AS_PRIVATE).unwrap();
-        let as_private = SecretKey::from_slice(&as_private_raw).unwrap();
 
         let body =
-            encrypt_web_push_with(&plaintext, &ua_public, &auth, &salt, &as_private).unwrap();
+            encrypt_web_push_with(&plaintext, &ua_public, &auth, &salt, &as_private_raw).unwrap();
 
         let mut expected = Vec::new();
         expected.extend_from_slice(&salt);
@@ -1040,12 +1141,11 @@ mod tests {
         });
 
         // 浏览器侧密钥对（UA），以及订阅里的 auth secret
-        let ua_secret = SecretKey::random(&mut OsRng);
-        let ua_public = EncodedPoint::from(ua_secret.public_key())
-            .as_bytes()
-            .to_vec();
+        let (ua_private_b64, ua_public_b64) = generate_vapid_keys().unwrap();
+        let ua_private_raw = B64.decode(ua_private_b64).unwrap();
+        let ua_public = B64.decode(ua_public_b64).unwrap();
         let mut auth = [0u8; 16];
-        OsRng.fill_bytes(&mut auth);
+        openssl::rand::rand_bytes(&mut auth).unwrap();
         let (vapid_private, vapid_public) = generate_vapid_keys().unwrap();
         let payload = json!({"title": "库存预警", "body": "SKU-001 低于安全库存", "data": {"url": "/wms/inventory"}});
 
@@ -1095,16 +1195,12 @@ mod tests {
         let idlen = usize::from(body[20]);
         let as_public_bytes = &body[21..21 + idlen];
         let ciphertext = &body[21 + idlen..];
-        let as_public_key = PublicKey::from_sec1_bytes(as_public_bytes).unwrap();
-        let shared =
-            p256::ecdh::diffie_hellman(ua_secret.to_nonzero_scalar(), as_public_key.as_affine());
-        let keys = derive_content_keys(
-            shared.raw_secret_bytes().as_slice(),
-            &auth,
-            salt,
-            &ua_public,
-            as_public_bytes,
-        );
+        let ua_private = p256_private_from_raw(&ua_private_raw).unwrap();
+        let as_public_key = p256_public_from_sec1(as_public_bytes).unwrap();
+        let mut deriver = Deriver::new(&ua_private).unwrap();
+        deriver.set_peer(&as_public_key).unwrap();
+        let shared = deriver.derive_to_vec().unwrap();
+        let keys = derive_content_keys(&shared, &auth, salt, &ua_public, as_public_bytes);
         use aes_gcm::aead::{Aead, KeyInit};
         let cipher = aes_gcm::Aes128Gcm::new_from_slice(&keys.cek).unwrap();
         let nonce = aes_gcm::Nonce::from(keys.nonce);
