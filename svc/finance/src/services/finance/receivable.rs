@@ -101,6 +101,8 @@ impl FinanceService {
             .iter()
             .map(|row| {
                 let id: Uuid = sqlx::Row::get(row, "id");
+                let customer_id: Option<Uuid> =
+                    sqlx::Row::try_get(row, "customer_id").ok().flatten();
                 let customer_name: Option<String> = sqlx::Row::try_get(row, "customer_name").ok();
                 let amount: Option<Decimal> = sqlx::Row::try_get(row, "amount").ok();
                 let status: Option<String> = sqlx::Row::try_get(row, "status").ok();
@@ -120,6 +122,7 @@ impl FinanceService {
                 json!({
                     "id": id.to_string(),
                     "receivable_no": receivable_no,
+                    "customer_id": customer_id.map(|v| v.to_string()),
                     "customer_name": customer_name,
                     "invoice_no": invoice_no,
                     "amount": amount,
