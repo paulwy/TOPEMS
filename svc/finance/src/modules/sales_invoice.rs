@@ -1194,14 +1194,20 @@ pub async fn create_collection(
 
     // 前端传销售发票 uuid → 落库存发票号文本（erp_collection_records.invoice_no）
     let invoice_number: Option<String> = match payload.invoice_id {
-        Some(inv_id) => sqlx::query_scalar(
+        Some(inv_id) => match sqlx::query_scalar(
             "SELECT invoice_number FROM finance.sales_invoices WHERE id = $1 AND tenant_id = $2",
         )
         .bind(inv_id)
         .bind(tenant_id)
         .fetch_optional(&mut scope)
         .await
-        .unwrap_or(None),
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "查询销售发票号失败，拒绝落库无发票号的收款单");
+                return ApiResponse::server_error("发票信息查询失败，请重试");
+            }
+        },
         None => None,
     };
 

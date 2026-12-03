@@ -1882,7 +1882,7 @@ pub async fn list_sessions(
                 .bind(&tenant_ctx)
                 .execute(&mut *tx)
                 .await;
-                let r = sqlx::query_scalar::<_, Uuid>(
+                let r = match sqlx::query_scalar::<_, Uuid>(
                     "SELECT id FROM public.core_sessions \
                      WHERE token_hash = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL",
                 )
@@ -1890,8 +1890,13 @@ pub async fn list_sessions(
                 .bind(&tenant_ctx)
                 .fetch_optional(&mut *tx)
                 .await
-                .ok()
-                .flatten();
+                {
+                    Ok(v) => v,
+                    Err(e) => {
+                        tracing::warn!(error = %e, "当前会话标记查询失败，is_current 按 false 返回");
+                        None
+                    }
+                };
                 let _ = tx.rollback().await;
                 r
             }

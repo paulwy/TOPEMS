@@ -1132,6 +1132,15 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-prefix: "route-graph-ast-2026-12"
+
+      - name: Build AST route extractor (avoid regex-fallback false positives)
+        # 正则抽取器假阳性 ~3.4%，会把 /api/communication/* 等正确路径判成 missing，
+        # 导致门禁常红；AST 版本（tools/route-graph）假阳性 ~0.3%，这里预构建。
+        run: cargo build --release --manifest-path tools/route-graph/Cargo.toml
+
       - name: Run OpenAPI coverage gate (authoritative openapi.json)
         run: node scripts/ci/check-openapi-coverage.cjs
 
@@ -1140,6 +1149,12 @@ jobs:
         # 其他分支刚补的路径（2026-11-29 SCM 询价单 5 paths/9 ops 事故）。
         # 低于 scripts/ci/spec-floor.json 记录的地板线即失败。
         run: node scripts/ci/spec-floor-check.mjs
+
+      - name: Run OpenAPI legacy registry gate（防绕过登记手改 spec）
+        # openapi-gen 默认 prune：只保留「注解集 ∪ SERVER_OWNED ∪ legacy 清单」。
+        # 本步重新算一遍纯注解集，断言 spec - 注解集 正好等于
+        # docs/api/spec-legacy-paths.json，任何绕过登记直接手改 spec 的新路径都会红。
+        run: node scripts/ci/spec-legacy-check.mjs
 
       - name: Run aggregated OpenAPI ratchet gate
         # 聚合产物自 2026-11-19 起不再入库，由 openapi-aggregated.yml 生成并校验；

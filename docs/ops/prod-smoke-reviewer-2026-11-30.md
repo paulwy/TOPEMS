@@ -2728,7 +2728,7 @@ spec 未改动，仍是 4097 paths / 5582 operations。
 2. 宏生成的 route 是 AST 盲区，目前靠与正则版 diff 兜底；当前仓库未出现该情形。
 3. 跨 crate 挂载时前缀以引用方 nest 段为准，若引用方本身用变量段（非 `api_prefix`）仍会失准。
 
-## §42 按 AST 口径补齐 176 条未文档化路由
+## §42 按 AST 口径补齐 182 条未文档化路由
 
 ### 42.1 出发点
 
@@ -2781,7 +2781,7 @@ fn _doc_core_x_get() {}
 请求体和响应 schema、还会改动业务模块的 use 列表；影子函数只登记 method/path/tag/200/500
 骨架，不碰 handler，也不影响运行时（`#[cfg(test)]` 之外的空函数，无调用点）。
 
-### 42.4 覆盖明细（176 条）
+### 42.4 覆盖明细（182 条）
 
 | crate / 文件 | 条数 |
 | --- | --- |
@@ -2794,22 +2794,23 @@ fn _doc_core_x_get() {}
 | ai（dify/models/dashboard） | 6 |
 | communication（im 联系人/群组） | 5 |
 | server（`/api/search/`、`/api/subscriptions/current`、`/api/subscriptions/{id}/cancel`） | 3 |
-| 合计 | 176 |
+| scm（T148 采购申请返工队列 6 条：`recovery-board`、`rework-board`、`{id}/reopen`、`{id}/terminate`、`{id}/rework/resubmit`、`{id}/rework/abandon`，handler 有注解但未注册） | 6 |
+| 合计 | 182 |
 
 ### 42.5 结果
 
 | 项 | 补前 | 补后 |
 | --- | --- | --- |
-| spec paths | 4097 | 4242 |
-| spec operations | 5582 | 5758 |
-| spec 体积 | 5,021,307 B | 5,122,986 B |
+| spec paths | 4097 | 4248 |
+| spec operations | 5582 | 5764 |
+| spec 体积 | 5,021,307 B | 5,128,252 B |
 | baseline missing | 346 | 170 |
 | baseline extra | 31 | 31 |
 | 白名单总计 | 377 | 201 |
 
 `cargo check` 对 8 个 crate 全绿；`openapi-gen` 重建 0 error；三门禁
 （`spec-floor-check` / `check-openapi-coverage` / `spec-superset-check`）全部通过，
-地板线已抬到 4242 / 5758。
+地板线已抬到 4248 / 5764。
 
 ### 42.6 剩余 40 条（全部豁免，逐类写明理由）
 
@@ -2841,3 +2842,183 @@ fn _doc_core_x_get() {}
 
 4. **剩余缺口要从线上反查，不要从基线减。** 346 里有 130 条线上根本不存在，直接当成工作项会
    白写 130 个影子函数，还会把假路由固化进契约。
+
+5. **rebase 时 `&&` 链条不能直接串 `git rebase`。** `git rebase ... | tail -3` 的退出码来自
+   `tail`（恒 0），rebase 冲突时会继续执行后面的 `git push`，把「rebase 中途的 detached HEAD」
+   推到远端。本轮就这样把 main 推到了只含部分提交的状态（`b079e59fcb`），随后立刻补推修正。
+   正确写法是 `git rebase ... || exit 1`，或在 push 前先确认 `git status` 不在 rebase 中。
+
+### 42.8 部署（b55）
+
+| 项 | 值 |
+| --- | --- |
+| 构建 | 本机 release，13m38s，`-j 6` |
+| 二进制 | 329,774,176 B |
+| 备份 | `bin/topems-server.bak-20261203-1118`（289,875,024 B） |
+| 重启 | `launchctl kickstart -k gui/$(id -u)/com.topems.server` |
+| 健康 | `/health` → 200（等待 34s 后探测） |
+| 契约 | `/api-docs/openapi.json` = **4248 paths / 5764 operations**，5,128,252 B |
+
+上线后与仓库 spec 做 operation 级比对（`path` + `method` 集合）：**两边各 5764 条，0 差异**；
+6 条 T148 返工队列端点逐条确认存在于线上契约。
+
+部署前的生产版本是 4242 / 5758（由另一条会话按 `ece8edd8e5` 部署，即本轮第一批 176 条），
+本次补上第二批 6 条 scm。
+
+## §43 根治「只增不减」：prune 默认开启 + legacy 清单
+
+### 43.1 问题
+
+`openapi-gen` 自 §30 起默认「只增不减」：以 `docs/api/openapi.json` 当 base，注解集只往里补，
+不删。根因是当时注解覆盖率不够，一开修剪就会把「真实存在但没有 utoipa 注解」的端点删掉。
+代价是：**删掉注解、下线端点，spec 里的路径都不会消失**，历史上已经两次靠手工改 JSON 清理，
+每次都要重新核 `spec-floor`。
+
+本轮试跑 `--prune`（纯注解集）的结果是 **4039 条**，比当前 4248 少 209 条——说明 spec 里有两百多条
+路径是「线上真实存在、但注解集枚举不到」的，直接开修剪就是一次大规模误删。
+
+### 43.2 方案：显式 legacy 白名单 + 默认修剪
+
+1. 新增 `docs/api/spec-legacy-paths.json`，记录这 209 条（`basis` 写明是「当前 spec − prune 产物」）；
+2. `openapi-gen` 默认开启修剪，保留集合改为 **注解集 ∪ `SERVER_OWNED` ∪ legacy 清单**，
+   其余未注解路径一律裁掉；`--no-prune` 可回退旧行为（逃生口）；
+3. legacy 文件缺失或解析失败时回退为空集，行为退化为原有修剪，不会误保。
+
+### 43.3 验证
+
+| 验证项 | 结果 |
+| --- | --- |
+| 新默认重生成 vs 当前 spec | paths 4248 / operations 5764，**operation 级 0 差异** |
+| 幽灵注入（往 base 塞 `GET /api/ghost/should-be-pruned`） | 重生成后该条被裁掉，仍 4248 |
+| 幽灵注入后还原 | `git status` 干净，spec 未被污染 |
+
+### 43.4 legacy 清单分布（209 → 181 条，待逐模块消化）
+
+| 前缀 | 条数 |
+| --- | --- |
+| `/api/scm` | 73（已补注册 22 条） |
+| `/api/core` | 32（已补注册 3 条） |
+| `/api/master-data` | 23 |
+| `/api/bi` | 12 |
+| `/api/erp` | 12 |
+| `/api/ehs` | 9 |
+| `/api/communication` | 4（已补注册 1 条） |
+| `/api/finance` | 5 |
+| `/api/mobile` | 4 |
+| `/api/wms` | 4 |
+| `/api/integration` | 2 |
+| `/api/search` | 1（已补注册 2 条） |
+| `/api/plugins` | 1 |
+
+这 182 条都是历史累积：早期没有注解、靠手工写进 spec，后来注解体系建起来了也没回头补注册。
+处理方式是「补注册 → 从清单删一条」，不需要一次做完；清单在，就不会再长出新的幽灵。
+
+本轮已消化 27 条（209 → 182），全部是「handler 有 `#[utoipa::path]` 但没进 `paths()`」：
+
+| crate | 补注册 | 说明 |
+| --- | --- | --- |
+| scm | 22 | 282 个注解 handler 里 23 个未注册；顺带修掉 6 处重复注册（同一 handler 进 `paths()` 两次会触发 utoipa 的 `_config` 重名） |
+| unified-core | 3 | |
+| communication | 1 | |
+| search | 2 | |
+
+剩余 182 条没有注解来源，需要给真实 handler 补 `#[utoipa::path]`，属逐模块推进的欠账。
+
+### 43.5 效果
+
+- 从此「删注解 / 下线端点」会真正反映到 spec，不再需要手工改 JSON 和手工下调地板线；
+- 新增幽灵路径会在下一次生成时被自动裁掉，`spec-superset-check` 的「无回退」判定也随之可信；
+- spec 与注解集之间的差额变成一个可度量、可清零的清单（209 → 0）。
+
+### 43.6 闭环守卫：`spec-legacy-check.mjs`
+
+prune + legacy 只是「允许删」，但如果有人直接把路径手写进 `docs/api/openapi.json`（历史上大量路径就是这么来的），
+prune 下次生成时照样会把它裁掉，而差额清单里又多出一条无人认领的条目——机制本身不会报警。
+
+新增 `scripts/ci/spec-legacy-check.mjs`，重新算一遍纯注解集并断言两条不变量：
+
+1. legacy 清单里的路径必须仍在 spec 中（防清单腐化成废条目）；
+2. `spec - 纯注解集` 必须正好等于 legacy 清单（防绕过登记手改 spec）。
+
+实现上是「临时移走 legacy → 跑一次 openapi-gen → 还原 → 比对」，与人工核算口径完全一致。
+
+自测：往 spec 注入 `GET /api/ghost/guard-test` 后运行，脚本以 `未登记多出 1` 报 FAIL 并列出路径；
+恢复后重跑 `未登记多出: 0 / 已可认领: 0`，判定 OK。已挂进 `.github/workflows/ci.yml` 的 `openapi-gate`，
+排在 `spec-floor-check` 之后。
+
+配套脚本 `scripts/ci/register_annotated_handlers.py`（默认 dry-run，`--apply` 落盘）可批量找出
+「有注解未登记」的 handler；本轮 scm 22 条就是它的手工版，后续应直接用它。
+
+### 43.7 legacy 182 条定性：全是真路由，零幻影
+
+补注解之前必须先确认这 182 条不是历史垃圾。做法：生产机 `OPTIONS` 全量探测（404 才判幻影，非 404 一律算真实挂载），
+结果 **182/182 全部存活，0 条 404** —— 典型返回 200（OPTIONS 被显式处理）或 400（路由匹配到 handler、参数校验失败）。
+
+再用 `route-graph` 的 AST 输出（6189 条 live 路由，带 `handler/crate/file/line` 列）反查挂载点：
+
+| 项 | 结果 |
+| --- | --- |
+| legacy 路径 | 182 |
+| 线上实测 404 | 0 |
+| AST 可定位 file:line + handler | 178 条 / **216 operations** |
+| AST 未抽到但线上非 404 | 4 条（router 变量流经函数返回，属抽取器边界，不是幽灵） |
+
+工作清单落库为 `docs/api/legacy-annotation-worklist.md`，按模块分节、每条带 `文件:行` 与 handler 名，可直接照单开刀。
+
+分布（路径 / 可定位 operations）：scm 73/76、core 32/32、master-data 23/33、bi 12/17、erp 12/12、
+ehs 9/16、finance 5/7、communication 4/7、mobile 4/4、wms 4/4、integration 2/5、plugins 1/1、search 1/2。
+
+**一个已确认的典型形态**：`/api/plugins/my` 与 `/api/plugin/tenant/my/plugins` 是同一个 handler
+（`tenant_plugins::list_my_plugins`）的两条路由，注解只声明了后者。这类「一 handler 多路径」的欠账要按阶段一的做法
+补**影子函数**（只写 `#[utoipa::path]` 的声明，不挂 axum 路由），不能改原注解的 path。
+
+### 43.8 216 个 operation 的两种形态，以及一个被回滚的改法
+
+按「handler 有没有注解」把 216 个 operation 分开，直接决定补法：
+
+| 形态 | operations | 补法 |
+| --- | --- | --- |
+| alias | 101 | handler 已有注解、主路径已覆盖，缺的是**别名/兼容路径** → 影子函数 |
+| no_ann | 115 | handler 完全没有注解 → 补完整 `#[utoipa::path]` + 注册 `paths()` |
+
+**踩过的坑（已回滚）**：一度以为这 101 条是「注解里写的是相对 path，所以没生成全路径」，
+于是脚本批量把注解 `path = "/summary"` 改成 `path = "/api/bi/analytics/summary"`（7 处）。
+
+实测证伪：`openapi-gen` 的 `normalize_path(path, domain)` 已经做过这件事——
+相对 `/summary` + domain `bi` → `/api/bi/summary`，而且 `/api/bi/summary` 确实在注解集里。
+手改成全路径等于把**主路径**的注解挪到**兼容路径**上，主路径反而失去覆盖。`git diff` 一出现
+`svc/lims`、`svc/pm` 被同名 handler 误伤，立刻整批回滚。
+
+结论写进 `docs/api/legacy-annotation-worklist.md`：这 101 条只能写影子函数，不能动原注解的 path；
+剩下 115 条才是真正没有注解的硬骨头。
+
+### 43.9 影子函数试点成功，顺带救回 6 条被误删的注册
+
+**试点**：legacy 里最小的 `/api/plugins/my`（与 `/api/plugin/tenant/my/plugins` 同 handler）。
+在 `svc/plugin-registry/src/openapi.rs` 里加占位声明并注册：
+
+```rust
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["plugin-registry:read"])),
+    path = "/api/plugins/my",
+    tag = "tenant_plugins",
+    responses((status = 200, description = "list_my_plugins OK"))
+)]
+fn _plugins_my_get() {}
+```
+
+纯注解集 4066 → 4067，`/api/plugins/my` 出现在注解产物里，legacy 182 → **181**。
+这条路验证通过，剩下 100 条 alias 可以照抄。
+
+**意外发现**：重算注解集时发现少 6 条 —— T148 的 `recovery_board / rework_board / {id}/reopen /
+{id}/terminate / {id}/rework/{resubmit,abandon}`。追到提交 `58b4eb32dc`（"修 clippy 三处红项…去重复登记"）
+把 `svc/scm/src/modules/openapi.rs` 里这 6 行整段删了，但这些 handler 的注解路径与
+`purchase_requisition` 的列表并不重复，`requisition_recovery.rs` / `requisition_rework.rs` 里的
+`#[utoipa::path]` 也还在。
+
+后果：`docs/api/openapi.json` 靠历史产物仍是 4248，但**下一次重新生成会把这 6 条裁掉**，掉到 4242 并触发地板线。
+已按原位置恢复注册并注明来由。恢复后纯注解集回到 4067，spec 4248/5764 校验 **diff 0**。
+
+三门禁复验：`spec-floor-check` OK（4248/5764）、`spec-superset-check` OK（无回退）、
+`spec-legacy-check` OK（legacy 181，未登记 0，已可认领 0）。

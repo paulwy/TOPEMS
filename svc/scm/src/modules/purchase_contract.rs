@@ -266,7 +266,10 @@ pub async fn list_contracts(
     .bind(search_filter)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        0
+    });
 
     match contracts {
         Ok(mut items) => {

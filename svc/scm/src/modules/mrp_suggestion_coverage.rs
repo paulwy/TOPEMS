@@ -243,7 +243,10 @@ async fn supply_for_material(
     .bind(material_name)
     .fetch_all(&mut *conn)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        Default::default()
+    });
 
     Ok((supply, refs))
 }

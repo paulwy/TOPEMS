@@ -133187,6 +133187,239 @@
         ]
       }
     },
+    "/api/scm/purchase-requisitions/{id}/terminate": {
+      "post": {
+        "tags": [
+          "SCM/purchase-requisition"
+        ],
+        "operationId": "terminate_requisition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-requisition:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-requisitions/{id}/rework/resubmit": {
+      "post": {
+        "tags": [
+          "SCM/purchase-requisition"
+        ],
+        "operationId": "resubmit_requisition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-requisition:write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/scm/purchase-requisitions/{id}/rework/abandon": {
+      "post": {
+        "tags": [
+          "SCM/purchase-requisition"
+        ],
+        "operationId": "abandon_requisition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-requisition:write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/scm/purchase-requisitions/recovery-board": {
+      "get": {
+        "tags": [
+          "SCM/purchase-requisition"
+        ],
+        "operationId": "recovery_board",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-requisition:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-requisitions/rework-board": {
+      "get": {
+        "tags": [
+          "SCM/purchase-requisition"
+        ],
+        "operationId": "rework_board",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-requisition:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-requisitions/{id}/reopen": {
+      "post": {
+        "tags": [
+          "SCM/purchase-requisition"
+        ],
+        "operationId": "reopen_requisition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-requisition:write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
     "/api/scm/purchase-requisitions/{id}/convert-to-order": {
       "post": {
         "tags": [

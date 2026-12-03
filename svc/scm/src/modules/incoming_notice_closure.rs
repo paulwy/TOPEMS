@@ -424,9 +424,13 @@ pub async fn assign_warehouse(
     let notice_number: String = row.try_get("notice_number").unwrap_or_default();
 
     // 已经入过库的通知不允许再换仓库：库存流水与结存都按当时的仓库记过账。
-    let inbound = first_inbound_number(&mut scope, id, tenant)
-        .await
-        .unwrap_or_default();
+    let inbound = match first_inbound_number(&mut scope, id, tenant).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "入库单查询失败，拒绝变更收货仓库");
+            return ApiResponse::from(TopemsError::internal("入库单查询失败，拒绝变更收货仓库", e));
+        }
+    };
     if !inbound.is_empty() {
         return ApiResponse::from(TopemsError::ValidationFailed(format!(
             "该通知已生成质检入库单 {}，不能再改收货仓库",

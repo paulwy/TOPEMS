@@ -1240,8 +1240,10 @@ async fn resolve_supplier_for_material(
     .bind(tenant_bind)
     .fetch_optional(&mut *txn)
     .await
-    .ok()
-    .flatten();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+        None
+    });
 
     if by_relation.is_some() {
         return by_relation;
@@ -1265,8 +1267,10 @@ async fn resolve_supplier_for_material(
     .bind(tenant_bind)
     .fetch_optional(&mut *txn)
     .await
-    .ok()
-    .flatten()
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+        None
+    })
 }
 
 /// 由 MRP 建议生成采购申请（采购申请的"申请→订单"链路已存在，
@@ -1380,8 +1384,10 @@ pub async fn suggestion_to_requisition(
             .bind(supplier_id)
             .fetch_optional(&mut **txn)
             .await
-            .ok()
-            .flatten();
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+                None
+            });
         }
     }
 
@@ -1399,8 +1405,10 @@ pub async fn suggestion_to_requisition(
     .bind(&material_code)
     .fetch_optional(&mut **txn)
     .await
-    .ok()
-    .flatten()
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+        None
+    })
     .unwrap_or(0.0);
     let total_amount = (qty * unit_price * 100.0).round() / 100.0;
 

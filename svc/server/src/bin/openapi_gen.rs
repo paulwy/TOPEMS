@@ -369,12 +369,31 @@ fn collect_docs() -> Vec<(&'static str, Value)> {
 // server 根层自有路由（无 crate 注解来源，但属真实端点，修剪时必须保留）
 const SERVER_OWNED: &[&str] = &["/api/openapi.json", "/api/docs"];
 
+// 历史遗留清单：spec 里存在、但注解集不覆盖的路径（线上真实存在）。
+// 修剪时与注解集、SERVER_OWNED 一起视为保留项；逐 crate 补注册后从清单删除即可清零。
+const LEGACY_FILE: &str = "docs/api/spec-legacy-paths.json";
+
+fn load_legacy() -> std::collections::HashSet<String> {
+    std::fs::read_to_string(LEGACY_FILE)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| {
+            v.get("paths").and_then(|p| p.as_array()).map(|arr| {
+                arr.iter()
+                    .filter_map(|x| x.as_str().map(str::to_string))
+                    .collect()
+            })
+        })
+        .unwrap_or_default()
+}
+
 fn main() {
-    // 默认「只增不减」：base（手工维护的 docs/api/openapi.json）全部保留，注解集只补新路径。
-    // 传 --prune 才恢复旧行为（用注解集反向裁剪 base）——仅当注解覆盖率达标后可用，
-    // 否则会把大量"真实存在但没有 utoipa 注解"的端点删掉。
+    // 默认开启修剪：保留「注解集 ∪ SERVER_OWNED ∪ legacy 清单」，其余未注解路径一律裁掉，
+    // 根治「只增不减」导致的历史幽灵路径复发。传 --no-prune 可回退到旧的只增不减行为
+    // （legacy 清单一律保留，不会误删真实但未注解的端点）。
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let prune = args.iter().any(|a| a == "--prune");
+    let prune = !args.iter().any(|a| a == "--no-prune");
+    let legacy = load_legacy();
     let out_path = args
         .iter()
         .position(|a| a == "--out")
@@ -413,7 +432,8 @@ fn main() {
                     if prune {
                         k.starts_with("/api/")
                             && (anno_paths.contains_key(k.as_str())
-                                || SERVER_OWNED.contains(&k.as_str()))
+                                || SERVER_OWNED.contains(&k.as_str())
+                                || legacy.contains(k.as_str()))
                     } else {
                         // 只增不减：base 全保留，注解集仅通过 merge_doc 补新路径/新 method
                         k.starts_with("/api/") || SERVER_OWNED.contains(&k.as_str())

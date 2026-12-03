@@ -388,35 +388,50 @@ pub async fn get_monitor_statistics(
     )
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "running_instances", "工作流监控按 0 计");
+        0
+    });
 
     let completed_instances: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'completed'",
     )
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "completed_instances", "工作流监控按 0 计");
+        0
+    });
 
     let rejected_instances: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'rejected'",
     )
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "rejected_instances", "工作流监控按 0 计");
+        0
+    });
 
     let suspended_instances: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'suspended'",
     )
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "suspended_instances", "工作流监控按 0 计");
+        0
+    });
 
     let error_instances: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'error'",
     )
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "error_instances", "工作流监控按 0 计");
+        0
+    });
 
     let avg_duration: f64 = sqlx::query_scalar(
         r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)
@@ -424,7 +439,10 @@ pub async fn get_monitor_statistics(
     )
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0.0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "avg_duration", "工作流监控按 0 计");
+        0.0
+    });
 
     let completion_rate = if total_instances > 0 {
         (completed_instances as f64 / total_instances as f64) * 100.0
@@ -438,7 +456,10 @@ pub async fn get_monitor_statistics(
     )
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "by_status", "工作流监控按空列表返回");
+        Vec::new()
+    });
 
     let by_workflow: Vec<WorkflowCount> = sqlx::query_as(
         r#"SELECT w.id::text as workflow_id, w.name as workflow_name, COUNT(i.id) as count
@@ -448,7 +469,10 @@ pub async fn get_monitor_statistics(
     )
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "by_workflow", "工作流监控按空列表返回");
+        Vec::new()
+    });
 
     ApiResponse::success(
         MonitorStatistics {
@@ -509,7 +533,10 @@ pub async fn get_workflow_analysis(
     .bind(workflow_id)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "total", "工作流监控按 0 计");
+        0
+    });
 
     let completed: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE workflow_id = $1 AND status = 'completed'",
@@ -517,7 +544,10 @@ pub async fn get_workflow_analysis(
     .bind(workflow_id)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "completed", "工作流监控按 0 计");
+        0
+    });
 
     let running: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE workflow_id = $1 AND status IN ('running','pending')",
@@ -525,7 +555,10 @@ pub async fn get_workflow_analysis(
     .bind(workflow_id)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "running", "工作流监控按 0 计");
+        0
+    });
 
     let avg_duration: f64 = sqlx::query_scalar(
         r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)
@@ -534,7 +567,10 @@ pub async fn get_workflow_analysis(
     .bind(workflow_id)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0.0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "avg_duration", "工作流监控按 0 计");
+        0.0
+    });
 
     let completion_rate = if total > 0 {
         (completed as f64 / total as f64) * 100.0
@@ -554,7 +590,10 @@ pub async fn get_workflow_analysis(
     .bind(workflow_id)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "node_stats", "工作流监控按空列表返回");
+        Vec::new()
+    });
 
     let bottlenecks: Vec<Bottleneck> = node_stats
         .iter()
@@ -730,19 +769,28 @@ pub async fn get_efficiency_analysis(
     )
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0.0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "avg_duration", "工作流监控按 0 计");
+        0.0
+    });
 
     let total_all: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM public.core_workflow_instances")
         .fetch_one(&mut db_scope)
         .await
-        .unwrap_or(0);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, metric = "total_all", "工作流监控按 0 计");
+            0
+        });
 
     let completed: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'completed'",
     )
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "completed", "工作流监控按 0 计");
+        0
+    });
 
     let completion_rate = if total_all > 0 {
         (completed as f64 / total_all as f64) * 100.0
@@ -763,7 +811,10 @@ pub async fn get_efficiency_analysis(
     )
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "by_workflow", "工作流监控按空列表返回");
+        Vec::new()
+    });
 
     ApiResponse::success(
         EfficiencyAnalysis {
@@ -914,7 +965,10 @@ pub async fn get_department_stats(
     )
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "stats", "工作流监控按空列表返回");
+        Vec::new()
+    });
 
     ApiResponse::success(stats, "查询成功")
 }
@@ -968,7 +1022,10 @@ pub async fn list_logs(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "total", "工作流监控按 0 计");
+        0
+    });
 
     let items: Vec<ProcessLog> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT t.id, t.tenant_id as tenant_id,
@@ -991,7 +1048,10 @@ pub async fn list_logs(
     .bind_tenant_scope(&scope)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "items", "工作流监控按空列表返回");
+        Vec::new()
+    });
 
     ApiResponse::success(
         PaginatedResponse::new(items, total, page, page_size),
@@ -1123,7 +1183,10 @@ pub async fn get_logs_by_instance(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "total", "工作流监控按 0 计");
+        0
+    });
 
     let items: Vec<ProcessLog> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT t.id, t.tenant_id as tenant_id,
@@ -1147,7 +1210,10 @@ pub async fn get_logs_by_instance(
     .bind_tenant_scope(&scope)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "items", "工作流监控按空列表返回");
+        Vec::new()
+    });
 
     ApiResponse::success(
         PaginatedResponse::new(items, total, page, page_size),
@@ -1209,7 +1275,10 @@ pub async fn get_logs_by_workflow(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "total", "工作流监控按 0 计");
+        0
+    });
 
     let items: Vec<ProcessLog> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT t.id, t.tenant_id as tenant_id,
@@ -1233,7 +1302,10 @@ pub async fn get_logs_by_workflow(
     .bind_tenant_scope(&scope)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "items", "工作流监控按空列表返回");
+        Vec::new()
+    });
 
     ApiResponse::success(
         PaginatedResponse::new(items, total, page, page_size),
@@ -1297,7 +1369,10 @@ pub async fn get_logs_by_node(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "total", "工作流监控按 0 计");
+        0
+    });
 
     let items: Vec<ProcessLog> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT t.id, t.tenant_id as tenant_id,
@@ -1322,7 +1397,10 @@ pub async fn get_logs_by_node(
     .bind_tenant_scope(&scope)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "items", "工作流监控按空列表返回");
+        Vec::new()
+    });
 
     ApiResponse::success(
         PaginatedResponse::new(items, total, page, page_size),
@@ -1382,7 +1460,10 @@ pub async fn get_logs_by_user(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "total", "工作流监控按 0 计");
+        0
+    });
 
     let items: Vec<ProcessLog> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT t.id, t.tenant_id as tenant_id,
@@ -1406,7 +1487,10 @@ pub async fn get_logs_by_user(
     .bind_tenant_scope(&scope)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "items", "工作流监控按空列表返回");
+        Vec::new()
+    });
 
     ApiResponse::success(
         PaginatedResponse::new(items, total, page, page_size),
@@ -1458,7 +1542,10 @@ pub async fn get_realtime_stats(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "active", "工作流监控按 0 计");
+        0
+    });
 
     let pending_tasks: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM public.core_workflow_tasks WHERE status = 'pending' AND completed_at IS NULL AND {}",
@@ -1467,7 +1554,10 @@ pub async fn get_realtime_stats(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "pending_tasks", "工作流监控按 0 计");
+        0
+    });
 
     let completed_today: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE completed_at >= CURRENT_DATE AND {}",
@@ -1476,7 +1566,10 @@ pub async fn get_realtime_stats(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "completed_today", "工作流监控按 0 计");
+        0
+    });
 
     let error_count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'error' AND {}",
@@ -1485,7 +1578,10 @@ pub async fn get_realtime_stats(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "error_count", "工作流监控按 0 计");
+        0
+    });
 
     ApiResponse::success(
         RealtimeStats {
@@ -1545,7 +1641,10 @@ pub async fn get_dashboard_data(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "total_instances", "工作流监控按 0 计");
+        0
+    });
     let running: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status IN ('running','pending') AND {}",
         scope.sql_predicate("tenant_id", "$1")
@@ -1553,7 +1652,10 @@ pub async fn get_dashboard_data(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "running", "工作流监控按 0 计");
+        0
+    });
     let completed: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'completed' AND {}",
         scope.sql_predicate("tenant_id", "$1")
@@ -1561,7 +1663,10 @@ pub async fn get_dashboard_data(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "completed", "工作流监控按 0 计");
+        0
+    });
     let rejected: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'rejected' AND {}",
         scope.sql_predicate("tenant_id", "$1")
@@ -1569,7 +1674,10 @@ pub async fn get_dashboard_data(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "rejected", "工作流监控按 0 计");
+        0
+    });
     let suspended: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'suspended' AND {}",
         scope.sql_predicate("tenant_id", "$1")
@@ -1577,7 +1685,10 @@ pub async fn get_dashboard_data(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "suspended", "工作流监控按 0 计");
+        0
+    });
     let error: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'error' AND {}",
         scope.sql_predicate("tenant_id", "$1")
@@ -1585,7 +1696,10 @@ pub async fn get_dashboard_data(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "error", "工作流监控按 0 计");
+        0
+    });
 
     let avg_duration: f64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)
@@ -1595,7 +1709,10 @@ pub async fn get_dashboard_data(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0.0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "avg_duration", "工作流监控按 0 计");
+        0.0
+    });
 
     let completion_rate = if total_instances > 0 {
         (completed as f64 / total_instances as f64) * 100.0
@@ -1610,7 +1727,10 @@ pub async fn get_dashboard_data(
     .bind_tenant_scope(&scope)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "by_status", "工作流监控按空列表返回");
+        Vec::new()
+    });
 
     let by_workflow: Vec<WorkflowCount> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT w.id::text as workflow_id, w.name as workflow_name, COUNT(i.id) as count
@@ -1624,7 +1744,10 @@ pub async fn get_dashboard_data(
     .bind_tenant_scope(&scope)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "by_workflow", "工作流监控按空列表返回");
+        Vec::new()
+    });
 
     let recent: Vec<WorkflowInstance> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT id, tenant_id,
@@ -1637,7 +1760,10 @@ pub async fn get_dashboard_data(
     .bind_tenant_scope(&scope)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "recent", "工作流监控按空列表返回");
+        Vec::new()
+    });
 
     let pending_tasks: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM public.core_workflow_tasks WHERE status = 'pending' AND completed_at IS NULL AND {}",
@@ -1646,7 +1772,10 @@ pub async fn get_dashboard_data(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "pending_tasks", "工作流监控按 0 计");
+        0
+    });
 
     let completed_today: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE completed_at >= CURRENT_DATE AND {}",
@@ -1655,7 +1784,10 @@ pub async fn get_dashboard_data(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "completed_today", "工作流监控按 0 计");
+        0
+    });
 
     ApiResponse::success(
         MonitorDashboard {
@@ -1737,7 +1869,10 @@ pub async fn get_performance_metrics(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "total", "工作流监控按 0 计");
+        0
+    });
 
     let avg_duration: f64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)
@@ -1747,7 +1882,10 @@ pub async fn get_performance_metrics(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0.0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "avg_duration", "工作流监控按 0 计");
+        0.0
+    });
 
     let total_all: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE {}",
@@ -1756,7 +1894,10 @@ pub async fn get_performance_metrics(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "total_all", "工作流监控按 0 计");
+        0
+    });
 
     let error_count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'error' AND {}",
@@ -1765,7 +1906,10 @@ pub async fn get_performance_metrics(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "error_count", "工作流监控按 0 计");
+        0
+    });
 
     let error_rate = if total_all > 0 {
         (error_count as f64 / total_all as f64) * 100.0
@@ -1790,7 +1934,10 @@ pub async fn get_performance_metrics(
     .bind_tenant_scope(&scope)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "by_workflow", "工作流监控按空列表返回");
+        Vec::new()
+    });
 
     ApiResponse::success(
         PerformanceMetrics {
@@ -1851,7 +1998,10 @@ pub async fn get_sla_compliance(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "total", "工作流监控按 0 计");
+        0
+    });
 
     let completed: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'completed' AND {}",
@@ -1860,7 +2010,10 @@ pub async fn get_sla_compliance(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "completed", "工作流监控按 0 计");
+        0
+    });
 
     let error: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'error' AND {}",
@@ -1869,7 +2022,10 @@ pub async fn get_sla_compliance(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "error", "工作流监控按 0 计");
+        0
+    });
 
     let rejected: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'rejected' AND {}",
@@ -1878,7 +2034,10 @@ pub async fn get_sla_compliance(
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "rejected", "工作流监控按 0 计");
+        0
+    });
 
     let compliance_rate = if total > 0 {
         (completed as f64 / total as f64) * 100.0
@@ -1904,7 +2063,10 @@ pub async fn get_sla_compliance(
     .bind_tenant_scope(&scope)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "by_workflow", "工作流监控按空列表返回");
+        Vec::new()
+    });
 
     let by_status: Vec<StatusCount> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT status, COUNT(*) as count FROM public.core_workflow_instances WHERE {} GROUP BY status ORDER BY count DESC",
@@ -1913,7 +2075,10 @@ pub async fn get_sla_compliance(
     .bind_tenant_scope(&scope)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "by_status", "工作流监控按空列表返回");
+        Vec::new()
+    });
 
     ApiResponse::success(
         SlaCompliance {

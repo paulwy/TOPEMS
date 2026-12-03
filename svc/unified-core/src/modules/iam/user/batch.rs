@@ -118,7 +118,10 @@ pub async fn get_effective_permissions(
         )
         .fetch_all(&mut rls_scope)
         .await
-        .unwrap_or_default()
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, metric = "role_permissions", "IAM 用户批量按空列表返回");
+            Vec::new()
+        })
     } else {
         sqlx::query_as::<_, EffectivePermissionRow>(
             r#"
@@ -133,7 +136,10 @@ pub async fn get_effective_permissions(
         .bind(user_uuid)
         .fetch_all(&mut rls_scope)
         .await
-        .unwrap_or_default()
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, metric = "role_permissions", "IAM 用户批量按空列表返回");
+            Vec::new()
+        })
     };
 
     let to_json = |p: &EffectivePermissionRow| {

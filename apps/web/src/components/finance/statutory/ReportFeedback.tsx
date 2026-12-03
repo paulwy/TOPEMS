@@ -99,7 +99,13 @@ export function UnpostedBanner({ unposted }: { unposted: UnpostedInfo }) {
 }
 
 /** 409：展示勾稽差异明细，而不是弹一个“保存失败”了事。 */
-export function ChecksAlert({ checks }: { checks: BalanceCheckIssue[] }) {
+export function ChecksAlert({
+  checks,
+  message,
+}: {
+  checks: BalanceCheckIssue[];
+  message?: string;
+}) {
   const { t } = useTranslation();
   return (
     <Alert
@@ -107,6 +113,14 @@ export function ChecksAlert({ checks }: { checks: BalanceCheckIssue[] }) {
       sx={{ mb: 2 }}
     >
       <AlertTitle>{t('finance.statutory.common.checksTitle')}</AlertTitle>
+      {message && (
+        <Typography
+          variant='body2'
+          sx={{ mb: 1 }}
+        >
+          {message}
+        </Typography>
+      )}
       {checks.length === 0 ? (
         <Typography variant='body2'>{t('finance.statutory.common.checksEmpty')}</Typography>
       ) : (

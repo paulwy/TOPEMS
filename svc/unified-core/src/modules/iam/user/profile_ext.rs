@@ -328,7 +328,10 @@ pub async fn update_current_user(
             .bind(user_id)
             .fetch_optional(&mut rls_scope)
             .await
-            .unwrap_or(None);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "user", "IAM 当前用户按空值返回");
+                None
+            });
 
             let data = match user {
                 Some(u) => {
@@ -694,7 +697,10 @@ pub async fn update_my_avatar(
             .bind(user_id)
             .fetch_optional(&mut rls_scope)
             .await
-            .unwrap_or(None);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "user", "IAM 当前用户按空值返回");
+                None
+            });
 
             let data = match user {
                 Some(u) => {

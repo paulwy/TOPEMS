@@ -382,7 +382,10 @@ pub async fn attached_orders(
     .bind(tenant)
     .fetch_optional(&mut **txn)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        Default::default()
+    });
     let Some(head) = head else {
         return ApiResponse::not_found("合同不存在");
     };
@@ -403,7 +406,10 @@ pub async fn attached_orders(
     .bind(tenant)
     .fetch_all(&mut **txn)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        Default::default()
+    });
 
     let mut total_amount = 0.0_f64;
     let mut orders = Vec::with_capacity(rows.len());

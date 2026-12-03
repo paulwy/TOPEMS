@@ -87,7 +87,8 @@ async fn call(
     }
     .expect("HTTP 请求失败");
     let status = resp.status().as_u16();
-    let body: Value = resp.json().await.unwrap_or(Value::Null);
+    // 非 JSON 响应（如 502 网关错误页）按空体处理，断言会因 status 不符先失败
+    let body: Value = resp.json().await.unwrap_or_else(|_| Value::Null);
     (status, body)
 }
 

@@ -721,7 +721,10 @@ async fn post_one_in(
         .bind(tenant)
         .fetch_optional(&mut *scope)
         .await
-        .unwrap_or(None);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+            None
+        });
     }
     if item_id.is_none() {
         if let Some(name) = material_name.as_deref() {
@@ -737,7 +740,10 @@ async fn post_one_in(
             .bind(tenant)
             .fetch_optional(&mut *scope)
             .await
-            .unwrap_or(None);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+                None
+            });
         }
     }
 

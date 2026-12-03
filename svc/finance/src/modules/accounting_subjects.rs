@@ -548,12 +548,17 @@ where
         TABLE
     );
 
-    sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+    match sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .bind(code)
         .fetch_optional(executor)
         .await
-        .ok()
-        .flatten()
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!(error = %e, code = %code, "查询会计科目名称失败，按无名称返回");
+            None
+        }
+    }
 }
 
 #[cfg(test)]

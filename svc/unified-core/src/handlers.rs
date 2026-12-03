@@ -36,7 +36,7 @@ pub(crate) async fn plugin_proxy(
             format!("open scope: {e}"),
         )
     })?;
-    let plugin_info: Option<(String, String)> = sqlx::query_as(
+    let plugin_info: Option<(String, String)> = match sqlx::query_as(
         r#"
         SELECT pi.runtime_url, pi.base_path
         FROM core.core_plugin_instances pi
@@ -47,7 +47,16 @@ pub(crate) async fn plugin_proxy(
     .bind(&plugin_code)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, plugin_code = %plugin_code, "插件路由信息查询失败");
+            return Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("query plugin: {e}"),
+            ));
+        }
+    };
     drop(scope);
 
     let (runtime_url, base_path) = match plugin_info {

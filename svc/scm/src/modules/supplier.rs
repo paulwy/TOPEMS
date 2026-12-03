@@ -200,8 +200,10 @@ fn spawn_scm_supplier_to_mdm(db: PgPool, scm_supplier_id: Uuid) {
                 .bind(scm_cat)
                 .fetch_optional(&db)
                 .await
-                .ok()
-                .flatten()
+                .unwrap_or_else(|e| {
+                    tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+                    None
+                })
             }
         } else {
             None

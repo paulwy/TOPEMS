@@ -71,6 +71,11 @@ export const voucherSchema: EntitySchema = {
       label: i18n.t('finance.voucher.k7'),
       type: 'text',
       listWidth: 120,
+      // 后端真键为 created_by；旧字段 maker_name 缺省时回退 created_by，避免制单人恒为空占位。
+      renderCell: (row: Record<string, unknown>) => {
+        const maker = (row.maker_name ?? row.created_by ?? '') as string;
+        return maker || '-';
+      },
     },
     {
       name: 'total_debit',

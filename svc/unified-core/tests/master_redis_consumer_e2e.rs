@@ -235,7 +235,7 @@ async fn redis_publish_twice_converges_to_one_ref_and_acks() {
                 .arg(10)
                 .query_async(&mut con)
                 .await
-                .unwrap_or_default();
+                .unwrap_or_else(|e| panic!("XINFO GROUPS 查询失败，无法判断积压: {e}"));
             pending.is_empty()
         }
     })

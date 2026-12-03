@@ -29,7 +29,13 @@ async fn training_count(
     if let Some(t) = tenant {
         q = q.bind(t);
     }
-    q.fetch_one(&mut *scope).await.unwrap_or(0)
+    match q.fetch_one(&mut *scope).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!(error = %e, "EHS 培训统计计数查询失败，按 0 计");
+            0
+        }
+    }
 }
 
 pub fn create_routes() -> Router<AppState> {

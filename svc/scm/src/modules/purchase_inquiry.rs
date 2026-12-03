@@ -475,7 +475,10 @@ pub async fn list_inquiries(
     .bind(tenant_bind)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        0
+    });
 
     // 批量装载明细与报价数，避免 N+1
     let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
@@ -495,7 +498,10 @@ pub async fn list_inquiries(
         .bind(tenant_bind)
         .fetch_all(&mut scope)
         .await
-        .unwrap_or_default();
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+            Default::default()
+        });
         for item in items {
             items_by_inquiry
                 .entry(item.inquiry_id)
@@ -513,7 +519,10 @@ pub async fn list_inquiries(
         .bind(tenant_bind)
         .fetch_all(&mut scope)
         .await
-        .unwrap_or_default();
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+            Default::default()
+        });
         for (inquiry_id, count) in counts {
             quotes_by_inquiry.insert(inquiry_id, count);
         }
@@ -655,8 +664,10 @@ pub async fn get_inquiry(
             .bind(tenant_bind)
             .fetch_optional(&mut scope)
             .await
-            .ok()
-            .flatten();
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+                None
+            });
             let supplier_name = sqlx::query_scalar::<_, String>(only_own_schema_query!(
                 "scm",
                 "SELECT name FROM scm.suppliers WHERE id = $1 AND tenant_id = $2::uuid LIMIT 1"
@@ -665,8 +676,10 @@ pub async fn get_inquiry(
             .bind(tenant_bind)
             .fetch_optional(&mut scope)
             .await
-            .ok()
-            .flatten();
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+                None
+            });
             Some(serde_json::json!({
                 "quoteId": quote_id,
                 "quoteNo": quote_no,

@@ -223,7 +223,10 @@ pub async fn board(
         Err(e) => return ApiResponse::from(TopemsError::internal("load certificates", e)),
     };
 
-    let frozen = load_frozen_levels(&mut **txn).await.unwrap_or_default();
+    let frozen = load_frozen_levels(&mut **txn).await.unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        Default::default()
+    });
 
     let mut valid_count = 0i64;
     let mut expiring_count = 0i64;

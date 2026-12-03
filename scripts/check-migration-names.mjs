@@ -105,9 +105,11 @@ function validTimestamp08(s) {
 // 中央链历史「序列秒」hack：YYYYMMDD0000NN（NN=60..99 作为批序号塞进秒位）。
 // 2026-09 批量建表迁移遗留（40 个），grandfathered 为 WARN；新文件若秒≥60 同样只告警。
 function isSeqHackTs(s) {
-  const m = +s.slice(10, 12),
+  const h = +s.slice(8, 10),
+    m = +s.slice(10, 12),
     sec = +s.slice(12, 14);
-  return m > 59 || sec > 59;
+  // 早期中心链用「小时 24+ / 分秒 60+」承载序号；这类已进账本的版本视为历史序号编码，不再判红。
+  return h > 23 || m > 59 || sec > 59;
 }
 
 // --- Classify ---------------------------------------------------------------

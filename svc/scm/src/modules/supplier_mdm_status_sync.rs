@@ -384,7 +384,10 @@ async fn align_batch(
         .bind(tenant)
         .fetch_all(&mut **txn)
         .await
-        .unwrap_or_default()
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+            Default::default()
+        })
         .into_iter()
         .filter_map(|r| r.try_get::<Uuid, _>("id").ok())
         .collect(),

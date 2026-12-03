@@ -173,7 +173,10 @@ pub async fn list_audit_logs(
     .bind(offset)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "items", "系统审计按空列表返回");
+        Vec::new()
+    });
 
     let _ = scope.commit().await;
 
@@ -385,7 +388,10 @@ pub async fn get_audit_stats(
     .bind(&params.end_date)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "success_count", "系统审计按 0 计");
+        0
+    });
 
     let failed_count: i64 = sqlx::query_scalar(
         r#"SELECT COUNT(*) FROM public.audit_logs WHERE status != 'success'
@@ -396,7 +402,10 @@ pub async fn get_audit_stats(
     .bind(&params.end_date)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "failed_count", "系统审计按 0 计");
+        0
+    });
 
     let by_group: Vec<(String, i64)> = match group_by.as_str() {
         "action" => sqlx::query_as(
@@ -409,7 +418,10 @@ pub async fn get_audit_stats(
         .bind(&params.end_date)
         .fetch_all(&mut scope)
         .await
-        .unwrap_or_default(),
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, metric = "by_group", "系统审计按空列表返回");
+            Vec::new()
+        }),
         "resource" => sqlx::query_as(
             r#"SELECT entity_type as key, COUNT(*) as count FROM public.audit_logs
                WHERE ($1::timestamptz IS NULL OR created_at >= $1::timestamptz)
@@ -420,7 +432,10 @@ pub async fn get_audit_stats(
         .bind(&params.end_date)
         .fetch_all(&mut scope)
         .await
-        .unwrap_or_default(),
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, metric = "by_group", "系统审计按空列表返回");
+            Vec::new()
+        }),
         "user" => sqlx::query_as(
             r#"SELECT COALESCE(user_name, user_id::text, 'unknown') as key, COUNT(*) as count
                FROM public.audit_logs
@@ -432,7 +447,10 @@ pub async fn get_audit_stats(
         .bind(&params.end_date)
         .fetch_all(&mut scope)
         .await
-        .unwrap_or_default(),
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, metric = "count", "系统审计按空列表返回");
+            Vec::new()
+        }),
         "date" => sqlx::query_as(
             r#"SELECT created_at::date::text as key, COUNT(*) as count FROM public.audit_logs
                WHERE ($1::timestamptz IS NULL OR created_at >= $1::timestamptz)
@@ -443,7 +461,10 @@ pub async fn get_audit_stats(
         .bind(&params.end_date)
         .fetch_all(&mut scope)
         .await
-        .unwrap_or_default(),
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, metric = "count", "系统审计按空列表返回");
+            Vec::new()
+        }),
         _ => Vec::new(),
     };
 

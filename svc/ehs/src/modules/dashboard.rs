@@ -36,11 +36,19 @@ async fn dashboard_count(
     if let Some(t) = tenant {
         q = q.bind(t);
     }
-    q.fetch_one(&mut *scope)
-        .await
-        .ok()
-        .and_then(|r| r.try_get::<i64, _>(0).ok())
-        .unwrap_or(0)
+    match q.fetch_one(&mut *scope).await {
+        Ok(r) => match r.try_get::<i64, _>(0) {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::warn!(error = %e, "EHS 看板计数值读取失败，按 0 计");
+                0
+            }
+        },
+        Err(e) => {
+            tracing::warn!(error = %e, "EHS 看板计数查询失败，按 0 计");
+            0
+        }
+    }
 }
 
 pub fn create_routes() -> Router<AppState> {

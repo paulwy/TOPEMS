@@ -398,7 +398,10 @@ async fn build_review(
     .bind(supplier)
     .fetch_all(&mut *txn)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        Default::default()
+    });
 
     let recent_exits: Vec<ExitRecord> = exit_rows
         .iter()

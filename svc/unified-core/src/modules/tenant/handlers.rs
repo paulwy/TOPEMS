@@ -778,7 +778,7 @@ pub async fn update_tenant(
         },
     };
 
-    let tenant: Option<Tenant> = sqlx::query_as(
+    let tenant: Option<Tenant> = match sqlx::query_as(
         r#"
         UPDATE public.core_tenants
         SET 
@@ -804,7 +804,13 @@ pub async fn update_tenant(
     .bind(&req.features)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, tenant = %id, "租户更新返回行查询失败");
+            return Json(CoreResponse::error("租户更新失败，请重试"));
+        }
+    };
 
     let _ = scope.commit().await;
 
@@ -987,7 +993,10 @@ pub async fn get_tenant_quota(
             .bind(id)
             .fetch_optional(&mut scope)
             .await
-            .unwrap_or(None)
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "租户当前周期用量查询失败，按空用量返回");
+                None
+            })
             .unwrap_or(TenantUsage {
                 id: Uuid::new_v4(),
                 tenant_id: id,
@@ -1326,7 +1335,10 @@ pub async fn get_tenant_users(
             .bind(offset)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default()
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "users", "租户按空列表返回");
+                Vec::new()
+            })
         }
         (Some(s), Some(r), None) => {
             sqlx::query_as(
@@ -1339,7 +1351,10 @@ pub async fn get_tenant_users(
             .bind(offset)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default()
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "count", "租户按空列表返回");
+                Vec::new()
+            })
         }
         (Some(s), None, Some(st)) => {
             sqlx::query_as(
@@ -1352,7 +1367,10 @@ pub async fn get_tenant_users(
             .bind(offset)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default()
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "count", "租户按空列表返回");
+                Vec::new()
+            })
         }
         (None, Some(r), Some(st)) => {
             sqlx::query_as(
@@ -1365,7 +1383,10 @@ pub async fn get_tenant_users(
             .bind(offset)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default()
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "count", "租户按空列表返回");
+                Vec::new()
+            })
         }
         (Some(s), None, None) => {
             sqlx::query_as(
@@ -1377,7 +1398,10 @@ pub async fn get_tenant_users(
             .bind(offset)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default()
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "count", "租户按空列表返回");
+                Vec::new()
+            })
         }
         (None, Some(r), None) => {
             sqlx::query_as(
@@ -1389,7 +1413,10 @@ pub async fn get_tenant_users(
             .bind(offset)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default()
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "count", "租户按空列表返回");
+                Vec::new()
+            })
         }
         (None, None, Some(st)) => {
             sqlx::query_as(
@@ -1401,7 +1428,10 @@ pub async fn get_tenant_users(
             .bind(offset)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default()
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "count", "租户按空列表返回");
+                Vec::new()
+            })
         }
         (None, None, None) => {
             sqlx::query_as(
@@ -1412,7 +1442,10 @@ pub async fn get_tenant_users(
             .bind(offset)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default()
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, metric = "count", "租户按空列表返回");
+                Vec::new()
+            })
         }
     };
 
@@ -1422,7 +1455,10 @@ pub async fn get_tenant_users(
     .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "total", "租户按 0 计");
+        0
+    });
 
     let _ = scope.commit().await;
 
@@ -1675,7 +1711,10 @@ pub async fn get_tenant_stats(
     .bind(id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "total_users", "租户按 0 计");
+        0
+    });
 
     let active_users: i32 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND status = 'active'",
@@ -1683,7 +1722,10 @@ pub async fn get_tenant_stats(
     .bind(id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "active_users", "租户按 0 计");
+        0
+    });
 
     let storage_used_gb: f64 = sqlx::query_scalar(
         r#"
@@ -1695,7 +1737,10 @@ pub async fn get_tenant_stats(
     .bind(id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0.0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "storage_used_gb", "租户按 0 计");
+        0.0
+    });
 
     let api_requests_today: i64 = sqlx::query_scalar(
         r#"
@@ -1707,7 +1752,10 @@ pub async fn get_tenant_stats(
     .bind(id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "api_requests_today", "租户按 0 计");
+        0
+    });
 
     let _ = scope.commit().await;
 
@@ -1768,7 +1816,10 @@ pub async fn get_usage_metrics(
     .bind(id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "users_count", "租户按 0 计");
+        0
+    });
 
     let storage_used_gb: f64 = sqlx::query_scalar(
         r#"
@@ -1780,7 +1831,10 @@ pub async fn get_usage_metrics(
     .bind(id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0.0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "storage_used_gb", "租户按 0 计");
+        0.0
+    });
 
     let api_requests_today: i64 = sqlx::query_scalar(
         r#"
@@ -1792,7 +1846,10 @@ pub async fn get_usage_metrics(
     .bind(id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "api_requests_today", "租户按 0 计");
+        0
+    });
 
     let _ = scope.commit().await;
 
@@ -2096,11 +2153,17 @@ pub async fn switch_tenant(
     };
 
     // 获取租户信息
-    let tenant: Option<Tenant> = sqlx::query_as("SELECT id, name, code, tenant_type, plan, license_type, license_expires_at, database_host, database_port, database_name, quota_users, quota_storage_gb, quota_api_calls, quota_plugins, features, status, trial_expires_at, created_at, updated_at, activated_at, suspended_at  FROM public.core_tenants WHERE deleted_at IS NULL AND id = $1")
+    let tenant: Option<Tenant> = match sqlx::query_as("SELECT id, name, code, tenant_type, plan, license_type, license_expires_at, database_host, database_port, database_name, quota_users, quota_storage_gb, quota_api_calls, quota_plugins, features, status, trial_expires_at, created_at, updated_at, activated_at, suspended_at  FROM public.core_tenants WHERE deleted_at IS NULL AND id = $1")
         .bind(tenant_id)
         .fetch_optional(&mut scope)
         .await
-        .unwrap_or(None);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, tenant = %tenant_id, "切换租户时的租户信息查询失败");
+                return Json(CoreResponse::error("租户信息查询失败，请重试"));
+            }
+        };
 
     let _ = scope.commit().await;
 
@@ -4388,7 +4451,10 @@ pub async fn get_tenant_usage(
     .bind(tenant_id)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default()
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "rows", "租户按空列表返回");
+        Vec::new()
+    })
     .into_iter()
     .map(|r| serde_json::json!({
         "period_start": r.get::<String,_>("period_start"),
@@ -4455,7 +4521,10 @@ pub async fn get_tenant_api_usage(
     .bind(tenant_id)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default()
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "breakdown", "租户按空列表返回");
+        Vec::new()
+    })
     .into_iter()
     .map(|r| serde_json::json!({"action": r.get::<String, _>("action"), "count": r.get::<i64, _>("cnt")}))
     .collect();
@@ -4604,7 +4673,10 @@ pub async fn get_tenant_user_stats(
     .bind(tenant_id)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default()
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "by_role", "租户按空列表返回");
+        Vec::new()
+    })
     .into_iter()
     .map(|r| serde_json::json!({"role": r.get::<String,_>("role"), "count": r.get::<i64,_>("cnt")}))
     .collect();
@@ -4707,7 +4779,10 @@ pub async fn get_governance_trends(
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default()
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "rows", "租户按空列表返回");
+        Vec::new()
+    })
     .into_iter()
     .map(|r| serde_json::json!({
         "period_start": r.get::<String,_>("period_start"),

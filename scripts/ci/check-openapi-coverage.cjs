@@ -32,11 +32,30 @@ const DEFAULT_OPENAPI = path.join(REPO_ROOT, 'docs/api/openapi.json');
 const DEFAULT_BASELINE = path.join(REPO_ROOT, 'docs/api/openapi-baseline-gaps.json');
 const EXTRACTOR = path.join(REPO_ROOT, 'scripts/dev/extract-live-routes.py');
 // AST 解析器（tools/route-graph）优先：能追踪 Router 变量流向、跨函数/跨 crate 挂载，
-// 假阳性率 ~0.3%，明显优于正则抽取器（~3.4%）。未编译时回退到 Python 版本。
-const ROUTE_GRAPH = [
-  path.join(REPO_ROOT, 'target/release/route-graph'),
-  path.join(REPO_ROOT, 'tools/route-graph/target/release/route-graph'),
-].find((p) => fs.existsSync(p));
+// 假阳性率 ~0.3%，明显优于正则抽取器（~3.4%）。
+// 正则回退会多出约 140 条假 missing（把 /api/communication/* 等正确路径判成漂移），
+// 所以缺二进制时先尝试自动构建一次（20s 级），构建不了才回退 Python。
+function resolveRouteGraph() {
+  const candidates = [
+    path.join(REPO_ROOT, 'target/release/route-graph'),
+    path.join(REPO_ROOT, 'tools/route-graph/target/release/route-graph'),
+  ];
+  const found = candidates.find((p) => fs.existsSync(p));
+  if (found) return found;
+  const manifest = path.join(REPO_ROOT, 'tools/route-graph/Cargo.toml');
+  if (!fs.existsSync(manifest) || process.env.TOPEMS_ROUTE_GRAPH_AUTOBUILD === '0') return null;
+  try {
+    execSync(`cargo build --release --manifest-path "${manifest}"`, {
+      cwd: REPO_ROOT,
+      stdio: 'ignore',
+      timeout: 600000,
+    });
+  } catch {
+    return null;
+  }
+  return candidates.find((p) => fs.existsSync(p)) || null;
+}
+const ROUTE_GRAPH = resolveRouteGraph();
 
 // ─── 参数解析 ────────────────────────────────────────────────────────────
 const args = process.argv.slice(2);

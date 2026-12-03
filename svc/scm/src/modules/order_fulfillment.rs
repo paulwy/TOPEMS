@@ -416,7 +416,10 @@ pub async fn close_short(
     .bind(tenant)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0.0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        0.0
+    });
 
     if SETTLED_STATUSES.contains(&status.as_str()) {
         return ApiResponse::from(TopemsError::ValidationFailed(format!(
@@ -617,7 +620,10 @@ pub async fn adopt_arrival(
     .bind(tenant)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0.0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        0.0
+    });
 
     let arrived = sqlx::query_scalar::<_, f64>(only_own_schema_query!(
         "scm",
@@ -632,7 +638,10 @@ pub async fn adopt_arrival(
     .bind(tenant)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0.0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        0.0
+    });
 
     if arrived <= received + QTY_EPSILON {
         return ApiResponse::from(TopemsError::ValidationFailed(

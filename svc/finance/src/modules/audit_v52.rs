@@ -1004,8 +1004,7 @@ impl AutoAuditEngine {
                 sqlx::query_as(sqlx::AssertSqlSafe(sql_with_tenant))
                     .bind(tenant_id)
                     .fetch_all(&mut scope)
-                    .await
-                    .unwrap_or_default();
+                    .await?;
             scope.commit().await?;
 
             let mut findings = Vec::new();

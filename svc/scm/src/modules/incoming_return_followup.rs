@@ -581,7 +581,10 @@ pub async fn create_followup(
     .bind(&followup_type)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        None
+    });
 
     if let Some(row) = existing {
         return ApiResponse::success(
@@ -618,8 +621,10 @@ pub async fn create_followup(
         .bind(&notice_number)
         .fetch_optional(&mut scope)
         .await
-        .ok()
-        .flatten()
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+            None
+        })
         .and_then(|row| row.try_get::<String, _>("id").ok());
 
         if let Some(notice_id) = existing_notice {

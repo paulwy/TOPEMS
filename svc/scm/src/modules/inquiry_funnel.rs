@@ -568,8 +568,10 @@ async fn create_one(
             .bind(tenant)
             .fetch_optional(&mut *scope)
             .await
-            .ok()
-            .flatten();
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+                None
+            });
             match sid {
                 Some(s) => s,
                 None => return Err(fail("中标报价单已不存在，请重新定标")),
@@ -586,7 +588,10 @@ async fn create_one(
     .bind(tenant)
     .fetch_optional(&mut *scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        None
+    });
     if let Some((id, no)) = existing {
         return Err(CreateOrderResult {
             inquiry_id: inquiry_id.to_string(),
@@ -611,8 +616,10 @@ async fn create_one(
     .bind(tenant)
     .fetch_optional(&mut *scope)
     .await
-    .ok()
-    .flatten();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+        None
+    });
     match quote_status.as_deref() {
         Some("submitted") => {}
         Some(_) => return Err(fail("中标报价还没提交，不能转单")),
@@ -668,8 +675,10 @@ async fn create_one(
     .bind(tenant)
     .fetch_optional(&mut *scope)
     .await
-    .ok()
-    .flatten();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
+        None
+    });
 
     if dry_run {
         return Ok(CreateOrderResult {

@@ -89,7 +89,7 @@ impl ReconciliationService {
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .map_err(|e| TopemsError::Database(e.to_string()))?;
 
         let now = Utc::now();
         Ok(format!("RC{}{:06}", now.format("%Y%m%d"), count + 1))
@@ -182,7 +182,10 @@ impl ReconciliationService {
             count_qb = count_qb.bind(s);
         }
 
-        let total: i64 = count_qb.fetch_one(&mut scope).await.unwrap_or(0);
+        let total: i64 = count_qb.fetch_one(&mut scope).await.unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "对账会话总数统计失败，分页总数按 0 展示");
+            0
+        });
 
         Ok((sessions, total))
     }
@@ -748,7 +751,7 @@ impl ReconciliationService {
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .map_err(|e| TopemsError::Database(e.to_string()))?;
 
         let matched: i32 = sqlx::query_scalar(
             only_own_schema_query!("finance", "SELECT COUNT(*)::INT FROM finance.core_finance_reconciliation_items WHERE session_id = $1 AND (tenant_id = $2::uuid) AND deleted_at IS NULL AND match_status = 'matched'"),
@@ -757,7 +760,7 @@ impl ReconciliationService {
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .map_err(|e| TopemsError::Database(e.to_string()))?;
 
         let diff: i32 = sqlx::query_scalar(
             only_own_schema_query!("finance", "SELECT COUNT(*)::INT FROM finance.core_finance_reconciliation_items WHERE session_id = $1 AND (tenant_id = $2::uuid) AND deleted_at IS NULL AND match_status = 'diff'"),
@@ -766,7 +769,7 @@ impl ReconciliationService {
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .map_err(|e| TopemsError::Database(e.to_string()))?;
 
         let unmatched = total - matched - diff;
 
@@ -1142,7 +1145,7 @@ impl ReconciliationService {
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .map_err(|e| TopemsError::Database(e.to_string()))?;
 
         let total_diff_amount: Decimal = sqlx::query_scalar(only_own_schema_query!(
             "finance",

@@ -356,9 +356,7 @@ impl AntiFraudEngine {
         let mut total_score = 0.0f64;
 
         if let Some(ref did) = req.device_id {
-            let trust = Self::get_device_trust(db, txn, tenant_id, did)
-                .await
-                .unwrap_or(1.0);
+            let trust = Self::get_device_trust(db, txn, tenant_id, did).await?;
             if trust < 0.5 {
                 let signal = Self::create_signal(
                     db,
@@ -401,8 +399,7 @@ impl AntiFraudEngine {
         .bind(tenant_id)
         .bind(&req.transaction_id)
         .fetch_one(&mut scope)
-        .await
-        .unwrap_or(0);
+        .await?;
         scope.commit().await?;
 
         if recent_count > 5 {
@@ -1197,8 +1194,7 @@ impl StressTestEngine {
                 .bind(sid)
                 .bind(tenant_id)
                 .fetch_all(&mut scope)
-                .await
-                .unwrap_or_default();
+                .await?;
 
                 let total_impact: f64 = results.iter().map(|r| r.impact_value).sum();
                 let pass_count = results.iter().filter(|r| r.pass_fail).count() as i64;
@@ -1335,8 +1331,7 @@ impl StressTestEngine {
             )
             .bind(scenario.id)
             .fetch_all(&mut scope)
-            .await
-            .unwrap_or_default();
+            .await?;
 
             let scenario_impact: f64 = results.iter().map(|r| r.impact_value).sum();
             total_impact += scenario_impact;

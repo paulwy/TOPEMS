@@ -135,6 +135,7 @@ fn _health() {}
         _doc_communication_im_contact_groups_post,
         _doc_communication_im_contact_groups_id_put,
         _doc_communication_im_contacts_id_put,
+        crate::mail::mail_health,
 ),
     tags(
         (name = "notification", description = "站内通知消息 API"),

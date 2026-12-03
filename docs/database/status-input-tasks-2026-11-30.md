@@ -89,7 +89,7 @@
 
 | 列 | 类型 | 写入点 | 动作 |
 | --- | --- | --- | --- |
-| `unified_core.inter_module_sync.status` | insert_only | `svc/wms/src/modules/data_sync.rs:583` `record_sync_log` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `unified_core.inter_module_sync.status` | insert_only | `svc/wms/src/modules/data_sync.rs:586` `record_sync_log` | 插入时校验；值集确定后可加 NOT VALID 约束 |
 
 ### 平台公共（2 列）
 
@@ -102,7 +102,7 @@
 
 | 列 | 类型 | 写入点 | 动作 |
 | --- | --- | --- | --- |
-| `ehs.qa_ehs_disease_cases.compensation_status` | insert_only | `svc/ehs/src/modules/occupational_disease.rs:1318` `create_disease_case` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `ehs.qa_ehs_disease_cases.compensation_status` | insert_only | `svc/ehs/src/modules/occupational_disease.rs:1332` `create_disease_case` | 插入时校验；值集确定后可加 NOT VALID 约束 |
 
 ## 口径
 

@@ -103,7 +103,10 @@ async fn next_po_no(scope: &mut ScopedTxn<'_>, tenant_id: Uuid) -> Result<String
     .bind(tenant_id)
     .fetch_optional(&mut *scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        None
+    });
 
     let seq = last
         .as_deref()
@@ -190,7 +193,10 @@ pub async fn create_order_from_award(
             .bind(tenant_bind)
             .fetch_optional(&mut scope)
             .await
-            .unwrap_or(None);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+                None
+            });
             match sid {
                 Some(s) => (q, s),
                 None => {
@@ -224,7 +230,10 @@ pub async fn create_order_from_award(
     .bind(tenant_bind)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        None
+    });
     if let Some((order_id, po_no)) = existing {
         return ApiResponse::success(
             json!({

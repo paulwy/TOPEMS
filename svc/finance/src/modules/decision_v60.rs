@@ -740,8 +740,7 @@ impl DecisionEngine {
                 .bind(sid)
                 .bind(tenant_id)
                 .fetch_optional(&mut scope)
-                .await
-                .unwrap_or(None);
+                .await?;
 
                 comparisons.push(serde_json::json!({
                     "scenario_id": s.id,

@@ -118,7 +118,10 @@ pub async fn list_admissions(
     .bind(approval_status_filter)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
+        0
+    });
 
     match admissions {
         Ok(mut items) => {
