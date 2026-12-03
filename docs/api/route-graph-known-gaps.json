@@ -561,20 +561,8 @@
       "reason": "ast-false-positive: 线上 404"
     }
   ],
-  "missed_by_ast_note": "反向清单：spec 声明正确、线上真实存在，但 AST 抽不到或路径变形导致对不上（extra_in_openapi 的来源）。处理方式只能是修 AST 或长期登记，不能删 spec —— 每条都附线上实测码。 2026-12-03：finance 的 19 条已由 ABS_JOIN_CRATES 特例修复（AST 现在输出 /api/finance/api/core/settlement-center/...），从清单移除。",
+  "missed_by_ast_note": "反向清单：spec 声明正确、线上真实存在，但 AST 抽不到或路径变形导致对不上（extra_in_openapi 的来源）。处理方式只能是修 AST 或长期登记，不能删 spec —— 每条都附线上实测码。 2026-12-03：finance 的 19 条已由 ABS_JOIN_CRATES 特例修复（AST 现在输出 /api/finance/api/core/settlement-center/...），从清单移除。 2026-12-03：push-config 4 条与 POST contacts 1 条随常量数组展开修复，已移除。",
   "missed_by_ast": [
-    {
-      "method": "DELETE",
-      "path": "/api/communication/notification/push-config/channels/{p}",
-      "class": "ast-dropped-push-config-segment",
-      "reason": "AST 把 push-config/channels 解析成 channels（丢 push-config 段），线上 /channels 实测 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/communication/notification/push-config/channels",
-      "class": "ast-dropped-push-config-segment",
-      "reason": "AST 把 push-config/channels 解析成 channels（丢 push-config 段），线上 /channels 实测 404"
-    },
     {
       "method": "GET",
       "path": "/api/core/api/migrations/services",
@@ -601,18 +589,6 @@
     },
     {
       "method": "POST",
-      "path": "/api/communication/im/contacts/{p}",
-      "class": "param-variant-not-extracted",
-      "reason": "AST 只抽到无参 /contacts，{id} 版本漏抽；线上 POST /contacts/1 实测 400"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/notification/push-config/channels",
-      "class": "ast-dropped-push-config-segment",
-      "reason": "AST 把 push-config/channels 解析成 channels（丢 push-config 段），线上 /channels 实测 404"
-    },
-    {
-      "method": "POST",
       "path": "/api/core/api/migrations/services/{p}/apply",
       "class": "ast-dropped-core-segment",
       "reason": "AST 把 /api/core/api/migrations/... 解析成 /api/migrations/...（丢 /core 段），线上 /api/migrations/... 实测 404"
@@ -628,12 +604,6 @@
       "path": "/api/subscriptions",
       "class": "trailing-slash-mismatch",
       "reason": "AST 输出带尾斜杠 /api/subscriptions/，线上该形式 404、无斜杠形式 405"
-    },
-    {
-      "method": "PUT",
-      "path": "/api/communication/notification/push-config/channels/{p}",
-      "class": "ast-dropped-push-config-segment",
-      "reason": "AST 把 push-config/channels 解析成 channels（丢 push-config 段），线上 /channels 实测 404"
     }
   ]
 }

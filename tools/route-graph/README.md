@@ -43,20 +43,22 @@ cargo build --release --manifest-path tools/route-graph/Cargo.toml
   `ServiceConfig { api_prefix: "..." }` 字面量按文件预扫描取
 - 跨 crate 挂载（server 组装各模块）时，前缀以引用方的 nest 段为准
 
-## 常量路由表展开（审计用，默认关闭）
+## 常量路由表展开（默认开启）
 
 大量 stub 路由写成 `for p in NOTIF_STUB_GET { r = r.route(p, get(comm_stub)) }`，
-路径来自同文件的 `const NOTIF_STUB_GET: &[&str] = &[...]`。默认行为不展开，保持历史输出
-与基线稳定；设 `RG_EXPAND_CONSTS=1` 才解析常量数组并把 `for` 循环变量逐值展开。
+路径来自同文件的 `const NOTIF_STUB_GET: &[&str] = &[...]`。工具会解析常量数组，并把
+`for` 循环变量逐值展开；`RG_EXPAND_CONSTS=0` 可临时关闭做对比。
 
 ```bash
-RG_EXPAND_CONSTS=1 ./target/release/route-graph --repo . --out /tmp/routes-const.csv
+./target/release/route-graph --repo . --out /tmp/routes.csv
+RG_EXPAND_CONSTS=0 ./target/release/route-graph --repo . --out /tmp/routes-old.csv
 ```
 
-实测（2026-12-03）：默认 6189 行 → 展开 6314 行，**净增 125 条、零减少**，全部为
-`comm_stub` 兼容占位（`/api/communication/{im,notification}/...`）。其中 2 条命中
-`route-graph-known-gaps.json` 的 `ast-dropped-push-config-segment`（
-`GET|POST /api/communication/notification/push-config/channels`）。
+实测（2026-12-03）：关闭 6189 行 → 开启 6314 行，**净增 125 条、零减少**，全部为
+`comm_stub` 兼容占位（`/api/communication/{im,notification}/...`）。这 125 条里 7 条已在
+spec，120 条登记进 `docs/api/stub-routes.json`（覆盖率门禁的 `stub-compat` 设计豁免类，
+线上抽验 GET/POST 均 400，存在但非对外契约）。开启后 `missed_by_ast` 由 12 降到 7
+（push-config 4 条 + `POST /contacts/{id}` 1 条被补回）。
 
 ## 构建与运行（踩过的坑）
 
@@ -103,16 +105,16 @@ CARGO_TARGET_DIR=/Users/air/TOPEMS/target cargo build --release --manifest-path 
 `ai_real_module.rs` 里是 merge 到根（注释明确"不可再 nest"），线上就是
 `/api/core/ai-form/*`。纯路径规则无法区分，只能按 crate 校准。
 
-## 剩余漏抽的根因（12 条，已登记进 `docs/api/route-graph-known-gaps.json`）
+## 剩余漏抽的根因（7 条，已登记进 `docs/api/route-graph-known-gaps.json`）
 
 | 类别 | 条数 | 根因 |
 | --- | --- | --- |
 | ~~`ast-dropped-finance-segment`~~ | ~~19~~ | 已修复（`ABS_JOIN_CRATES = ["finance"]`） |
-| `ast-dropped-push-config-segment` | 4 | 同文件常量数组 / `for` 循环内注册 |
+| ~~`ast-dropped-push-config-segment`~~ | ~~4~~ | 已修复（常量数组展开，默认开启） |
 | `ast-dropped-core-segment` | 3 | ai 的 merge 到根 + 完整前缀注册 |
 | `inline-closure-not-extracted` | 2 | handler 由内联闭包包装，路径在闭包内拼接 |
 | `alias-not-extracted` | 1 | 同一 handler 的两条挂载别名 |
-| `param-variant-not-extracted` | 1 | 参数名归一化差异（`{p}` vs `{id}`） |
+| ~~`param-variant-not-extracted`~~ | ~~1~~ | 已修复（`POST /contacts/{id}` 随常量展开补回） |
 | `trailing-slash-mismatch` | 1 | 裸路径与影子函数（`openapi_gen.rs`）不一致 |
 
 

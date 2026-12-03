@@ -1,0 +1,728 @@
+{
+  "note": "communication crate 的兼容占位（comm_stub）：前端历史接口的兜底 handler，统一返回 400/501，不属于对外 API 契约，因此不入 OpenAPI。由 route-graph 的常量数组展开（NOTIF_STUB_* / IM_STUB_*）发现。2026-12-03 登记。 补记 GET/POST /contact-groups/{id}（同一 handler 的单参数变体，spec 仅登记 PUT/DELETE）。",
+  "source": "tools/route-graph（handler=comm_stub）",
+  "verified_at": "2026-12-03",
+  "count": 120,
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/communication/im/contact-groups/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/im/contact-groups/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/im/contact-groups/{id}/{sub}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/im/contact-groups/{id}/{sub}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/im/contact-groups/{id}/{sub}/members",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/im/contact-groups/{id}/{sub}/members/{extra}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/im/contacts/{id}/{sub}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/im/contacts/{id}/{sub}/accept",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/im/contacts/{id}/{sub}/reject",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/im/files/upload",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/im/health",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/im/messages/{id}/read",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/im/notifications",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/im/notifications/{id}/read",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/im/notifications/{id}/read-all",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/im/rooms/{id}/members/{sub}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/im/rooms/{id}/unmute",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/im/rooms/{id}/unpin",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification-templates/{id}/clone",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/notification-templates/{id}/status",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification-templates/{id}/test",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification-templates/{id}/variables",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification-templates/{id}/versions",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/batch-subscribe",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/notification/batch-unsubscribe",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/deliveries",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/deliveries/batch/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/deliveries/by-channel/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/deliveries/by-user/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/deliveries/failed",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/deliveries/retry-all",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/deliveries/stats",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/notification/deliveries/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/deliveries/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/deliveries/{id}/retry",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/digests",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/digests",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/digests/summary",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/notification/digests/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/digests/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/notification/digests/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/digests/{id}/history",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/digests/{id}/send",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/event-types",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/groups",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/groups",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/notification/groups/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/groups/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/notification/groups/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/groups/{id}/broadcast",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/groups/{id}/members",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/groups/{id}/members",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/notification/groups/{id}/members/{sub}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/notification/groups/{id}/members/{sub}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/groups/{id}/topics",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/my-scheduled",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/my-subscriptions",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/my-topics",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/preferences",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/notification/preferences",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/preferences/categories",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/notification/preferences/categories/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/preferences/defaults",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/notification/preferences/global-mute",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/preferences/global-mute",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/preferences/quiet-hours",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/notification/preferences/quiet-hours",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/preferences/reset",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/provider-types",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/providers",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/providers",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/notification/providers/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/providers/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/notification/providers/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/providers/{id}/test",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/scheduled",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/scheduled",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/notification/scheduled/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/scheduled/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/notification/scheduled/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/scheduled/{id}/cancel",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/scheduled/{id}/send",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/subscriptions",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/subscriptions",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/notification/subscriptions/event",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/notification/subscriptions/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/subscriptions/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/notification/subscriptions/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/subscriptions/{id}/pause",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/subscriptions/{id}/resume",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/topics",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/topics",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/notification/topics/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/topics/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/notification/topics/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/notification/topics/{id}/subscribe",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/topics/{id}/subscribe",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/webhooks",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/webhooks",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/webhooks/events/{id}/deliveries",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/notification/webhooks/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/webhooks/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/notification/webhooks/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/webhooks/{id}/disable",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/webhooks/{id}/enable",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notification/webhooks/{id}/events",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/webhooks/{id}/rotate-secret",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notification/webhooks/{id}/test",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notifications/bulk-progress/{id}",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/notifications/health/detailed",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/notify/broadcast-with-template",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/push-config",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/push-config",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/push-config/channels/{id}/disable",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/push-config/channels/{id}/enable",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/push-config/preferences",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/push-config/preferences",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/push-config/quiet-hours",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/push-config/quiet-hours",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/push-config/test",
+      "handler": "comm_stub",
+      "file": "svc/server/src/modules/communication_real_module.rs"
+    }
+  ]
+}

@@ -3284,3 +3284,33 @@ portal         93/101 (92.1%)   51/101 (50.5%)  绝对
 
 坑：worktree 内的 `target/release/route-graph` 是旧二进制，门禁与手工调用都会静默命中它；
 构建与调用必须指向同一 `CARGO_TARGET_DIR`（本轮用 `/Users/air/TOPEMS/target`）。
+
+## §48 常量数组展开转正 + 兼容占位登记（2026-12-03）
+
+`RG_EXPAND_CONSTS` 由「审计开关」改为默认开启：解析 `const X: &[&str]`，把
+`for p in X { r = r.route(p, …) }` 逐值展开。关/开对照 6189 → 6314 行，净增 125 条、零减少。
+
+新增条目的归属：
+
+| 归属 | 条数 | 处理 |
+| --- | --- | --- |
+| 已在 spec | 7 | 直接匹配，无需处理 |
+| `comm_stub` 兼容占位 | 120 | 登记 `docs/api/stub-routes.json`，门禁新增 `stub-compat` 豁免类 |
+| 其余 | 0 | — |
+
+`comm_stub` 是前端历史接口的兜底 handler，线上抽验（`/contact-groups/1`、`/rooms/1/members/x`、
+`/notification/batch-unsubscribe` 等）均返回 400 而非 404，说明路由真实存在但不属对外契约。
+
+门禁结果：
+
+```text
+覆盖门禁   missing 271 = 假缺口 111 + 设计豁免 160 + 待办 0
+           extra     7 = AST 漏抽 7 + 待办 0            PASS
+```
+
+`missed_by_ast` 12 → 7：push-config 4 条、`POST /contacts/{id}` 1 条随展开补回。
+剩余 7 条 = core 段 3（`/api/core/api/migrations/*`）+ 内联闭包 2（`monitor/analysis/*`）
++ 别名 1（erp `matching-find-duplicates`）+ 尾斜杠 1（`POST /api/subscriptions`）。
+
+清单口径提醒：`stub-routes.json` 必须按 method+path 登记。首版只按 path 判重，漏掉了
+`GET|POST /contact-groups/{id}`（spec 仅登记 PUT/DELETE），导致 2 条被判成待办。

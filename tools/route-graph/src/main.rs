@@ -232,8 +232,9 @@ static LOOP_VARS: std::sync::Mutex<Vec<(String, Vec<String>)>> = std::sync::Mute
 /// nest 到 `/api/finance` 后线上真实是 `/api/finance/api/core/settlement-center/...`。
 const ABS_JOIN_CRATES: &[&str] = &["finance"];
 
+/// 常量数组展开默认开启（2026-12-03 起）；`RG_EXPAND_CONSTS=0` 可临时关闭做对比。
 fn expand_consts_enabled() -> bool {
-    std::env::var("RG_EXPAND_CONSTS").map(|v| v == "1").unwrap_or(false)
+    std::env::var("RG_EXPAND_CONSTS").map(|v| v != "0").unwrap_or(true)
 }
 
 fn file_const_arrays(f: &syn::File) -> HashMap<String, Vec<String>> {

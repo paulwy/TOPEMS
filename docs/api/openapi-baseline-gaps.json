@@ -1,24 +1,132 @@
 {
   "_comment": "OpenAPI 覆盖漂移基线白名单。missing_in_openapi / extra_in_openapi 只登记「真待办缺口」；AST 抽多的走 gaps[]、AST 抽不到的走 missed_by_ast[]（docs/api/route-graph-known-gaps.json），设计豁免在 classification.design_exemptions。新增漂移若不属任何一类 → CI 失败。",
-  "generated_at": "2026-12-03T11:27:48.753Z",
-  "live_routes_count": 5890,
+  "generated_at": "2026-12-03T12:41:32.740Z",
+  "live_routes_count": 6015,
   "openapi_paths_count": 5751,
   "gaps": {
     "missing_in_openapi": [],
     "extra_in_openapi": []
   },
   "classification": {
-    "raw_missing_count": 151,
-    "raw_extra_count": 12,
+    "raw_missing_count": 271,
+    "raw_extra_count": 7,
     "known_false_gaps": {
       "source": "docs/api/route-graph-known-gaps.json",
       "count": 111
     },
     "missed_by_ast": {
       "source": "docs/api/route-graph-known-gaps.json",
-      "count": 12
+      "count": 7
     },
     "design_exemptions": [
+      {
+        "method": "DELETE",
+        "path": "/api/communication/im/contact-groups/{p}/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/im/contact-groups/{p}/{p}/members/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/im/contacts/{p}/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/im/rooms/{p}/members/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/batch-unsubscribe",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/deliveries/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/digests/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/groups/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/groups/{p}/members/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/preferences/global-mute",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/providers/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/scheduled/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/subscriptions/event",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/subscriptions/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/topics/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/topics/{p}/subscribe",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/webhooks/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/push-config/quiet-hours",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
       {
         "method": "GET",
         "path": "/",
@@ -54,6 +162,270 @@
         "path": "/api/communication/health",
         "class": "health-metrics",
         "reason": "健康检查与指标，属运维面，不进公开契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/contact-groups/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/health",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification-templates/{p}/variables",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification-templates/{p}/versions",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/deliveries",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/deliveries/batch/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/deliveries/by-channel/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/deliveries/by-user/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/deliveries/failed",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/deliveries/stats",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/deliveries/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/digests",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/digests/summary",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/digests/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/digests/{p}/history",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/event-types",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/groups",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/groups/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/groups/{p}/members",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/groups/{p}/topics",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/my-scheduled",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/my-subscriptions",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/my-topics",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/preferences",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/preferences/categories",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/preferences/defaults",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/preferences/quiet-hours",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/provider-types",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/providers",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/providers/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/scheduled",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/scheduled/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/subscriptions",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/subscriptions/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/topics",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/topics/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/webhooks",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/webhooks/events/{p}/deliveries",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/webhooks/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/webhooks/{p}/events",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notifications/bulk-progress/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notifications/health/detailed",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/push-config",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/push-config/preferences",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
       },
       {
         "method": "GET",
@@ -231,6 +603,204 @@
       },
       {
         "method": "POST",
+        "path": "/api/communication/im/contact-groups/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/im/contact-groups/{p}/{p}/members",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/im/files/upload",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/im/notifications",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification-templates/{p}/clone",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification-templates/{p}/test",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/batch-subscribe",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/deliveries/retry-all",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/deliveries/{p}/retry",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/digests",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/digests/{p}/send",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/groups",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/groups/{p}/broadcast",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/groups/{p}/members",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/preferences/global-mute",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/preferences/reset",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/providers",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/providers/{p}/test",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/scheduled",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/scheduled/{p}/cancel",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/scheduled/{p}/send",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/subscriptions",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/subscriptions/{p}/pause",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/subscriptions/{p}/resume",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/topics",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/topics/{p}/subscribe",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/webhooks",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/webhooks/{p}/disable",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/webhooks/{p}/enable",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/webhooks/{p}/rotate-secret",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/webhooks/{p}/test",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notify/broadcast-with-template",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/push-config/test",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
         "path": "/api/internal/lims/samples/integration",
         "class": "internal-only",
         "reason": "内部服务间接口（internal 面），不对外发布"
@@ -258,6 +828,156 @@
         "path": "/api/portal/graphql",
         "class": "graphql",
         "reason": "GraphQL 端点，契约由 schema 描述，不在 OpenAPI 范围"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/im/contact-groups/{p}/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/im/contacts/{p}/{p}/accept",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/im/contacts/{p}/{p}/reject",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/im/messages/{p}/read",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/im/notifications/{p}/read",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/im/notifications/{p}/read-all",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/im/rooms/{p}/unmute",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/im/rooms/{p}/unpin",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification-templates/{p}/status",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/digests/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/groups/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/groups/{p}/members/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/preferences",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/preferences/categories/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/preferences/quiet-hours",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/providers/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/scheduled/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/subscriptions/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/topics/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/webhooks/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/push-config",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/push-config/channels/{p}/disable",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/push-config/channels/{p}/enable",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/push-config/preferences",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/push-config/quiet-hours",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
       }
     ]
   }

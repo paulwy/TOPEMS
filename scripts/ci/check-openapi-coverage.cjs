@@ -33,6 +33,7 @@ const DEFAULT_BASELINE = path.join(REPO_ROOT, 'docs/api/openapi-baseline-gaps.js
 // 假缺口清单：AST 静态抽到、线上实测 404 的路由（不是待补文档，也不是文档漂移）。
 // 单独统计，不占白名单名额，避免 130 条噪声长期掩盖真实新增。
 const KNOWN_FALSE_GAPS = path.join(REPO_ROOT, 'docs/api/route-graph-known-gaps.json');
+const STUB_ROUTES = path.join(REPO_ROOT, 'docs/api/stub-routes.json');
 const EXTRACTOR = path.join(REPO_ROOT, 'scripts/dev/extract-live-routes.py');
 // AST 解析器（tools/route-graph）优先：能追踪 Router 变量流向、跨函数/跨 crate 挂载，
 // 假阳性率 ~0.3%，明显优于正则抽取器（~3.4%）。
@@ -237,6 +238,23 @@ function loadKnownGaps() {
 }
 
 /**
+ * 加载兼容占位清单（comm_stub）：前端历史接口的兜底 handler，线上存在但统一返回 400/501，
+ * 不进 OpenAPI 契约。由 route-graph 的常量数组展开发现，清单需人工核对后登记。
+ */
+function loadStubRoutes() {
+  if (!fs.existsSync(STUB_ROUTES)) return new Set();
+  try {
+    const j = JSON.parse(fs.readFileSync(STUB_ROUTES, 'utf-8'));
+    return new Set((j.routes || []).map((r) => `${r.method.toUpperCase()} ${normalizePath(r.path)}`));
+  } catch (e) {
+    console.warn(`[warn] 兼容占位清单解析失败，按空集处理: ${e.message}`);
+    return new Set();
+  }
+}
+
+const STUB_KEYS = loadStubRoutes();
+
+/**
  * 设计豁免分类：这些路径线上存在但不进 OpenAPI 契约（健康检查、spec 入口、GraphQL/WS、内部面等）。
  * 返回 class 标签；判断顺序即优先级。
  */
@@ -249,11 +267,13 @@ const EXEMPTION_LABELS = {
   'internal-only': '内部服务间接口（internal 面），不对外发布',
   'erp-param-fallback': 'ERP 参数化兜底路由，无法静态枚举为独立 path',
   'plugin-info': '插件运行时信息端点，非业务契约',
+  'stub-compat': '兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约',
   other: '设计豁免（待归类）',
 };
 
 function classifyExemption(key) {
   const p = key.split(' ')[1];
+  if (STUB_KEYS.has(key)) return 'stub-compat';
   if (p === '/' || p === '/api') return 'root';
   if (p === '/metrics' || p.endsWith('/metrics') || p.endsWith('/health')) return 'health-metrics';
   if (/api-docs|openapi\.json|swagger|graphiql/.test(p) || p === '/api/docs' || /\/docs(\/|$)/.test(p)) {
