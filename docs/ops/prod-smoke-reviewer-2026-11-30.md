@@ -2948,3 +2948,26 @@ prune 下次生成时照样会把它裁掉，而差额清单里又多出一条�
 
 配套脚本 `scripts/ci/register_annotated_handlers.py`（默认 dry-run，`--apply` 落盘）可批量找出
 「有注解未登记」的 handler；本轮 scm 22 条就是它的手工版，后续应直接用它。
+
+### 43.7 legacy 182 条定性：全是真路由，零幻影
+
+补注解之前必须先确认这 182 条不是历史垃圾。做法：生产机 `OPTIONS` 全量探测（404 才判幻影，非 404 一律算真实挂载），
+结果 **182/182 全部存活，0 条 404** —— 典型返回 200（OPTIONS 被显式处理）或 400（路由匹配到 handler、参数校验失败）。
+
+再用 `route-graph` 的 AST 输出（6189 条 live 路由，带 `handler/crate/file/line` 列）反查挂载点：
+
+| 项 | 结果 |
+| --- | --- |
+| legacy 路径 | 182 |
+| 线上实测 404 | 0 |
+| AST 可定位 file:line + handler | 178 条 / **216 operations** |
+| AST 未抽到但线上非 404 | 4 条（router 变量流经函数返回，属抽取器边界，不是幽灵） |
+
+工作清单落库为 `docs/api/legacy-annotation-worklist.md`，按模块分节、每条带 `文件:行` 与 handler 名，可直接照单开刀。
+
+分布（路径 / 可定位 operations）：scm 73/76、core 32/32、master-data 23/33、bi 12/17、erp 12/12、
+ehs 9/16、finance 5/7、communication 4/7、mobile 4/4、wms 4/4、integration 2/5、plugins 1/1、search 1/2。
+
+**一个已确认的典型形态**：`/api/plugins/my` 与 `/api/plugin/tenant/my/plugins` 是同一个 handler
+（`tenant_plugins::list_my_plugins`）的两条路由，注解只声明了后者。这类「一 handler 多路径」的欠账要按阶段一的做法
+补**影子函数**（只写 `#[utoipa::path]` 的声明，不挂 axum 路由），不能改原注解的 path。
