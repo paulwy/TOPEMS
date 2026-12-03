@@ -1,4 +1,5 @@
 import React from 'react';
+import { Chip, LinearProgress, Stack, Typography } from '@mui/material';
 import type { EntitySchema } from '@/schema-dsl';
 import type { SchemaExtensions, NestedTableConfig } from '@/schema-dsl/schemaExtensions';
 import { columnsFromFields } from '@/schema-dsl/schemaExtensions';
@@ -9,6 +10,48 @@ import { formatMoney as formatMoneyText } from '@/utils/format';
 const formatMoney = (amount?: number | string | null) => {
   const style: React.CSSProperties = { fontWeight: 'medium' };
   return React.createElement('span', { style }, formatMoneyText(amount));
+};
+
+// 台账态（active/inactive/archived）徽标字典，与收款进度态徽章分属两个维度
+const ledgerColorMap: Record<string, 'success' | 'default'> = {
+  active: 'success',
+  inactive: 'default',
+  archived: 'default',
+};
+
+const renderLedgerChip = (row: Record<string, unknown>) => {
+  const value = String(row.status ?? '');
+  const color = ledgerColorMap[value] || 'default';
+  const label = i18n.t(
+    `finance.receivable_payable.${value === 'active' ? 'k91' : value === 'inactive' ? 'k92' : value === 'archived' ? 'k93' : value}`
+  );
+  return React.createElement(Chip, {
+    label,
+    size: 'small',
+    color: color === 'default' ? 'default' : color,
+    variant: color === 'default' ? 'outlined' : 'filled',
+  });
+};
+
+// 收款进度条：received_amount / amount，clamp 0–100
+const renderCollectionRatio = (row: Record<string, unknown>) => {
+  const amount = Number(row.amount ?? 0);
+  const received = Number(row.received_amount ?? 0);
+  const pct = amount > 0 ? Math.min(100, Math.max(0, Math.round((received / amount) * 100))) : 0;
+  return React.createElement(
+    Stack,
+    { direction: 'row', spacing: 1, sx: { alignItems: 'center', width: '100%' } },
+    React.createElement(LinearProgress, {
+      variant: 'determinate',
+      value: pct,
+      sx: { width: 80, flex: 1 },
+    }),
+    React.createElement(
+      Typography,
+      { variant: 'body2', sx: { minWidth: 36, textAlign: 'right' } },
+      `${pct}%`
+    )
+  );
 };
 
 const paymentDetailFields = [
@@ -183,8 +226,19 @@ export const receivableSchema: EntitySchema & SchemaExtensions = {
           { value: 'archived', label: i18n.t('finance.receivable_payable.k93') },
         ],
       },
-      listWidth: 100,
+      listWidth: 110,
+      renderCell: renderLedgerChip,
       validation: [{ type: 'maxLength', value: 50 }],
+    },
+    {
+      name: 'collection_progress',
+      label: i18n.t('finance.receivable_payable.k94'),
+      type: 'number',
+      readonly: true,
+      hideInForm: true,
+      defaultValue: 0,
+      listWidth: 150,
+      renderCell: renderCollectionRatio,
     },
   ],
 
@@ -196,8 +250,10 @@ export const receivableSchema: EntitySchema & SchemaExtensions = {
       'amount',
       'received_amount',
       'balance',
-      'due_date',
+      'collection_progress',
       'settlement_status',
+      'status',
+      'due_date',
     ],
     searchFields: ['receivable_no', 'invoice_no', 'customer_name'],
     pageSize: 10,

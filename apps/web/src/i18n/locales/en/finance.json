@@ -2044,5 +2044,14 @@
   "finance.receivable_payable.k90": "Ledger status",
   "finance.receivable_payable.k91": "Active",
   "finance.receivable_payable.k92": "Inactive",
-  "finance.receivable_payable.k93": "Archived"
+  "finance.receivable_payable.k93": "Archived",
+  "finance.receivable_payable.k94": "Collected",
+  "finance.receivable_payable.k95": "Close & write off",
+  "finance.receivable_payable.k96": "Confirm closure",
+  "finance.receivable_payable.k97": "Receivable {{v1}} is fully collected. Once closed, it will be written off and excluded from outstanding receivables.",
+  "finance.receivable_payable.k98": "Receivable closed and written off",
+  "finance.receipt.k49": "Write off",
+  "finance.receipt.k50": "Confirm write-off",
+  "finance.receipt.k51": "Collection {{v1}} ({{v2}}) will be written off and posted back to the linked receivable.",
+  "finance.receipt.k52": "Collection written off and posted back"
 }

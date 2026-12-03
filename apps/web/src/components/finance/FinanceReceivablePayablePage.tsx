@@ -1,15 +1,17 @@
 import { useState, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
-import { PageContainer, StatCardGroup } from '@/components/common';
+import { PageContainer, StatCardGroup, ConfirmDialog } from '@/components/common';
 import { formatMoney } from '@/utils/format';
 import { Tabs, Tab, Box, Typography, Chip } from '@mui/material';
-import { ArrowUpRight, ArrowDownRight, CreditCard } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight, CreditCard, CheckCheck } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
+import type { RowAction } from '@/components/templates';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { receivableSchema, payableSchema } from '@/schemas/finance';
 import { financeApi } from '@/api/finance';
 import { useTranslation } from 'react-i18next';
+import { useNotificationStore } from '@/store';
 import type { EntitySchema } from '@/schema-dsl';
 import type { SchemaExtensions } from '@/schema-dsl/schemaExtensions';
 import i18n from '@/i18n';
@@ -69,7 +71,50 @@ const payableAdapter = createCrudPageAdapter({
 
 export default function FinanceReceivablePayablePage() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const addNotification = useNotificationStore((state) => state.addNotification);
   const [activeTab, setActiveTab] = useState('receivable');
+  const [settleTarget, setSettleTarget] = useState<Record<string, unknown> | null>(null);
+
+  // 应收闭环：仅已收讫（paid）可执行闭环核销 → written_off；后端对非 paid / 归档台账态拒绝
+  const settleActions: RowAction[] = useMemo(
+    () => [
+      {
+        key: 'settle-receivable',
+        label: i18n.t('finance.receivable_payable.k95'),
+        icon: <CheckCheck size={16} />,
+        color: 'success',
+        show: (row) => row.settlement_status === 'paid',
+        onClick: (row) => setSettleTarget(row),
+      },
+    ],
+    []
+  );
+
+  const confirmSettle = async () => {
+    if (!settleTarget) return;
+    const id = String(settleTarget.id);
+    const res = await financeApi.receivablePayable.settleReceivable(id);
+    if (!res.success) {
+      throw new Error(res.message || i18n.t('finance.receivable_payable.k98'));
+    }
+    addNotification({
+      title: i18n.t('common.success'),
+      message: i18n.t('finance.receivable_payable.k98'),
+      type: 'success',
+    });
+    // 统计卡独立 queryKey 与 CrudPage 列表（schema.entity 前缀）分别失效
+    queryClient.invalidateQueries({
+      queryKey: QUERY_KEYS.FINANCE.RECEIVABLES,
+      exact: false,
+      refetchType: 'active',
+    });
+    queryClient.invalidateQueries({
+      queryKey: ['financeReceivable'],
+      exact: false,
+      refetchType: 'active',
+    });
+  };
 
   const receivablesQuery = useQuery({
     queryKey: QUERY_KEYS.FINANCE.RECEIVABLES,
@@ -249,6 +294,7 @@ export default function FinanceReceivablePayablePage() {
         <CrudPage
           schema={receivableSchema as EntitySchema & SchemaExtensions}
           apiAdapter={receivableAdapter}
+          customRowActions={settleActions}
           breadcrumbs={[
             { label: t('finance.finance_receivable_payable_page.k4') },
             { label: t('finance.finance_receivable_payable_page.k3') },
@@ -268,6 +314,23 @@ export default function FinanceReceivablePayablePage() {
           ]}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={!!settleTarget}
+        onClose={() => setSettleTarget(null)}
+        onConfirm={confirmSettle}
+        onError={(err) =>
+          addNotification({
+            title: i18n.t('common.error'),
+            message: err.message,
+            type: 'error',
+          })
+        }
+        title={i18n.t('finance.receivable_payable.k96')}
+        message={i18n.t('finance.receivable_payable.k97', {
+          v1: settleTarget?.receivable_no ?? '',
+        })}
+      />
     </PageContainer>
   );
 }
