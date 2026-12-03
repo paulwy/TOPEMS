@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Box, Button } from '@mui/material';
-import { CheckCircle2, ClipboardCheck, List, Send, ShoppingCart, ShieldAlert, XCircle } from 'lucide-react';
+import { CheckCircle2, ClipboardCheck, List, RotateCcw, Send, ShoppingCart, ShieldAlert, XCircle } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
@@ -14,6 +14,7 @@ import PurchaseRequisitionItemsDialog from '@/components/scm/PurchaseRequisition
 import RequisitionIntegrityDialog from '@/components/scm/RequisitionIntegrityDialog';
 import RequisitionLandingDialog from '@/components/scm/RequisitionLandingDialog';
 import RequisitionRecoveryDialog from '@/components/scm/RequisitionRecoveryDialog';
+import RequisitionReworkDialog from '@/components/scm/RequisitionReworkDialog';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -42,12 +43,15 @@ export default function PurchaseRequisitionPage() {
   const [landingOpen, setLandingOpen] = useState(false);
   // T147：已审批却转不了的申请 —— 退回草稿补齐，或填原因终止
   const [recoveryOpen, setRecoveryOpen] = useState(false);
+  // T148：退回后的返工队列 —— 补没补、有没有重提
+  const [reworkOpen, setReworkOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
     const check = searchParams.get('check');
-    if (check !== 'landing' && check !== 'recovery') return;
+    if (check !== 'landing' && check !== 'recovery' && check !== 'rework') return;
     if (check === 'recovery') setRecoveryOpen(true);
+    else if (check === 'rework') setReworkOpen(true);
     else setLandingOpen(true);
     const next = new URLSearchParams(searchParams);
     next.delete('check');
@@ -185,6 +189,14 @@ export default function PurchaseRequisitionPage() {
             <Button
               size='small'
               variant='outlined'
+              startIcon={<RotateCcw size={16} />}
+              onClick={() => setReworkOpen(true)}
+            >
+              {i18n.t('scm.requisition_rework.k0')}
+            </Button>
+            <Button
+              size='small'
+              variant='outlined'
               startIcon={<ShieldAlert size={16} />}
               onClick={() => setIntegrityOpen(true)}
             >
@@ -204,6 +216,14 @@ export default function PurchaseRequisitionPage() {
         totalAmount={convertTarget?.total_amount ?? null}
         onClose={() => setConvertTarget(null)}
         onConverted={() => {
+          void queryClient.invalidateQueries();
+        }}
+      />
+
+      <RequisitionReworkDialog
+        open={reworkOpen}
+        onClose={() => setReworkOpen(false)}
+        onChanged={() => {
           void queryClient.invalidateQueries();
         }}
       />
