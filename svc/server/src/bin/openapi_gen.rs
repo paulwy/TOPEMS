@@ -656,8 +656,12 @@ fn main() {
     // 未交付端点：源码已有注解但线上尚未部署，默认不写入 spec。
     // 清单 docs/api/spec-undelivered.json（与 --out 同目录），{"paths": ["/api/..."]}。
     // 部署完成后从清单删除并重跑生成器即可回归。
+    // 清单固定从仓库根的 docs/api 读取（生成到 /tmp 时行为也一致），退回 --out 同目录
+    let mut cands = vec![std::path::PathBuf::from("docs/api/spec-undelivered.json")];
     if let Some(dir) = std::path::Path::new(&out_path).parent() {
-        let f = dir.join("spec-undelivered.json");
+        cands.push(dir.join("spec-undelivered.json"));
+    }
+    for f in cands {
         if let Ok(txt) = std::fs::read_to_string(&f) {
             if let Ok(v) = serde_json::from_str::<Value>(&txt) {
                 if let Some(arr) = v.get("paths").and_then(|p| p.as_array()) {
