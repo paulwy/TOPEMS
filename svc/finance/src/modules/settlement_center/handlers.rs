@@ -41,7 +41,7 @@ fn current_user_id(claims: &Claims) -> Option<Uuid> {
 #[utoipa::path(
     security(("BearerAuth" = [])),
     get,
-    path = "/api/core/settlement-center/reconciliations",
+    path = "/api/finance/api/core/settlement-center/reconciliations",
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:read"])),
@@ -82,7 +82,7 @@ pub async fn list_reconciliations(
 #[utoipa::path(
     security(("BearerAuth" = [])),
     post,
-    path = "/api/core/settlement-center/reconciliations",
+    path = "/api/finance/api/core/settlement-center/reconciliations",
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:write"])),
@@ -154,12 +154,12 @@ pub async fn create_reconciliation(
 #[utoipa::path(
     get,
     security(("BearerAuth" = [])),
-    path = "/api/core/settlement-center/reconciliations/{id}",
+    path = "/api/finance/api/core/settlement-center/reconciliations/{id}",
     tag = "Auto-Backfill",
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "get /api/core/settlement-center/reconciliations/{id}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /api/finance/api/core/settlement-center/reconciliations/{id}"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_reconciliation(
     State(state): State<AppState>,
@@ -191,12 +191,12 @@ pub async fn get_reconciliation(
 #[utoipa::path(
     post,
     security(("BearerAuth" = [])),
-    path = "/api/core/settlement-center/reconciliations/{id}/reconcile",
+    path = "/api/finance/api/core/settlement-center/reconciliations/{id}/reconcile",
     tag = "Auto-Backfill",
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "post /api/core/settlement-center/reconciliations/{id}/reconcile"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/api/core/settlement-center/reconciliations/{id}/reconcile"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn reconcile(
     State(state): State<AppState>,
@@ -237,7 +237,7 @@ pub async fn reconcile(
 #[utoipa::path(
     security(("BearerAuth" = [])),
     post,
-    path = "/api/core/settlement-center/auto-reconcile",
+    path = "/api/finance/api/core/settlement-center/auto-reconcile",
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:write"])),
@@ -278,7 +278,7 @@ pub async fn auto_reconcile(
 #[utoipa::path(
     security(("BearerAuth" = [])),
     get,
-    path = "/api/core/settlement-center/settlements",
+    path = "/api/finance/api/core/settlement-center/settlements",
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:read"])),
@@ -319,7 +319,7 @@ pub async fn list_settlements(
 #[utoipa::path(
     security(("BearerAuth" = [])),
     post,
-    path = "/api/core/settlement-center/settlements",
+    path = "/api/finance/api/core/settlement-center/settlements",
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:write"])),
@@ -386,12 +386,12 @@ pub async fn create_settlement(
 #[utoipa::path(
     get,
     security(("BearerAuth" = [])),
-    path = "/api/core/settlement-center/settlements/{id}",
+    path = "/api/finance/api/core/settlement-center/settlements/{id}",
     tag = "Auto-Backfill",
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "get /api/core/settlement-center/settlements/{id}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /api/finance/api/core/settlement-center/settlements/{id}"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_settlement(
     State(state): State<AppState>,
@@ -423,7 +423,7 @@ pub async fn get_settlement(
 #[utoipa::path(
     security(("BearerAuth" = [])),
     post,
-    path = "/api/core/settlement-center/reconciliations/{id}/approve",
+    path = "/api/finance/api/core/settlement-center/reconciliations/{id}/approve",
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:approve"])),
@@ -470,7 +470,7 @@ pub async fn approve_reconciliation(
 #[utoipa::path(
     security(("BearerAuth" = [])),
     post,
-    path = "/api/core/settlement-center/settlements/{id}/approve",
+    path = "/api/finance/api/core/settlement-center/settlements/{id}/approve",
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:approve"])),
@@ -521,7 +521,7 @@ pub async fn approve_settlement(
 #[utoipa::path(
     security(("BearerAuth" = [])),
     post,
-    path = "/api/core/settlement-center/links",
+    path = "/api/finance/api/core/settlement-center/links",
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:write"])),
@@ -562,12 +562,12 @@ pub async fn create_link(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = [])),
-    path = "/api/core/settlement-center/links/{id}",
+    path = "/api/finance/api/core/settlement-center/links/{id}",
     tag = "Auto-Backfill",
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "delete /api/core/settlement-center/links/{id}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "delete /api/finance/api/core/settlement-center/links/{id}"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn delete_link(
     State(state): State<AppState>,
@@ -601,7 +601,7 @@ pub async fn delete_link(
 #[utoipa::path(
     security(("BearerAuth" = [])),
     get,
-    path = "/api/core/settlement-center/links",
+    path = "/api/finance/api/core/settlement-center/links",
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:read"])),
@@ -646,7 +646,7 @@ pub async fn list_links(
 #[utoipa::path(
     security(("BearerAuth" = [])),
     get,
-    path = "/api/core/settlement-center/differences",
+    path = "/api/finance/api/core/settlement-center/differences",
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:read"])),
@@ -688,7 +688,7 @@ pub async fn list_differences(
 #[utoipa::path(
     security(("BearerAuth" = [])),
     post,
-    path = "/api/core/settlement-center/differences",
+    path = "/api/finance/api/core/settlement-center/differences",
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:write"])),
@@ -743,7 +743,7 @@ pub async fn create_difference(
 #[utoipa::path(
     security(("BearerAuth" = [])),
     post,
-    path = "/api/core/settlement-center/differences/{id}/approve",
+    path = "/api/finance/api/core/settlement-center/differences/{id}/approve",
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:approve"])),
@@ -784,7 +784,7 @@ pub async fn approve_difference(
 #[utoipa::path(
     security(("BearerAuth" = [])),
     post,
-    path = "/api/core/settlement-center/differences/{id}/reject",
+    path = "/api/finance/api/core/settlement-center/differences/{id}/reject",
     tag = "Filled",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:approve"])),
@@ -829,9 +829,9 @@ pub async fn reject_difference(
 #[utoipa::path(
     get,
     security(("BearerAuth" = [])),
-    path = "/api/core/settlement-center/dashboard",
+    path = "/api/finance/api/core/settlement-center/dashboard",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/core/settlement-center/dashboard"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /api/finance/api/core/settlement-center/dashboard"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_dashboard(
     State(state): State<AppState>,
@@ -861,7 +861,7 @@ pub async fn get_dashboard(
 #[utoipa::path(
     security(("BearerAuth" = [])),
     get,
-    path = "/api/core/settlement-center/statistics",
+    path = "/api/finance/api/core/settlement-center/statistics",
     tag = "Settlement-Center",
     responses((status = 200, description = "ok")),
     security(("BearerAuth" = ["finance:settlement:read"])),
