@@ -4137,3 +4137,17 @@ backfilled_legacy_versions:
     file: "database/migrations/20261127253000_supplier_credit_rating_domain.sql"
     status: applied
     ledger_evidence: "2026-12-03 08:07:06 生产 success；CHECK 约束 chk_mdm_suppliers_credit_rating 就位"
+  - version: "20261203140000"
+    file: "database/migrations/20261203140000_naive_timestamp_to_timestamptz.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203132000）"
+    effect: "待人工补写：说明本迁移建/改了什么"
+    destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "regen-assets 自动补登 2026-12-03；effect/destructive_scan 需人工补齐后再 apply-forward"
+  - version: "20261203160000"
+    file: "database/migrations/20261203160000_wms_inbound_orders_order_date_not_null.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203132000）"
+    effect: "待人工补写：说明本迁移建/改了什么"
+    destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "regen-assets 自动补登 2026-12-03；effect/destructive_scan 需人工补齐后再 apply-forward"
