@@ -513,6 +513,8 @@ pub struct Permission {
         crate::modules::doc::handlers::list_documents,
         crate::modules::doc::handlers::list_shared_with_me,
         crate::modules::doc::handlers::list_my_checkouts,
+        crate::modules::doc::handlers::checkout_document,
+        crate::modules::doc::handlers::release_checkout,
         crate::modules::doc::handlers::get_document,
         crate::modules::doc::handlers::create_document,
         crate::modules::doc::handlers::update_document,
