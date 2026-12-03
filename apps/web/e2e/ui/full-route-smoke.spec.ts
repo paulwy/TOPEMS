@@ -97,7 +97,9 @@ test.describe('B1/B2 全路由巡检 smoke', () => {
       return;
     }
 
-    const context = await createAuthenticatedContext(browser, 'test_admin', 'admin123');
+    // 用超管 admin（种子基线内置）；test_admin 不在基线种子内，且未绑模块角色会被权限守卫拦
+    // 到 403 页面，巡检会把「渲染成功但无内容」误判。admin 超管视角可覆盖全部路由。
+    const context = await createAuthenticatedContext(browser, 'admin', 'admin123');
     const page = await context.newPage();
     await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -119,16 +121,29 @@ test.describe('B1/B2 全路由巡检 smoke', () => {
     const consoleHits: Array<Record<string, unknown>> = [];
     const httpHits: Array<Record<string, unknown>> = [];
 
+    /**
+     * 等页面脱离 Suspense 占位（PageLoader 只渲染「加载中」）。
+     * 生产 preview 下懒加载 chunk 首次请求偶发需要数秒（/aps/material-plans、/mes/quality
+     * 实测 3-6s），固定 400+800ms 采样会把「还在 loading」误判成「正文空白」硬失败。
+     * 这里改成有界轮询：一旦正文成形立即返回，最坏等满 12s 仍空白才算真空白。
+     */
+    const LOADER_TEXT = /^\s*(加载中|Loading|loading)\s*$/;
+    const waitForContent = async (timeoutMs = 12_000): Promise<string> => {
+      const deadline = Date.now() + timeoutMs;
+      let text = '';
+      for (;;) {
+        text = (await page.locator('body').innerText().catch(() => '')) || '';
+        const ready = text.trim().length >= 30 && !LOADER_TEXT.test(text);
+        if (ready || Date.now() >= deadline) return text;
+        await page.waitForTimeout(250);
+      }
+    };
+
     for (const { group, route } of inventory) {
       reset();
       await page.goto(route, { waitUntil: 'domcontentloaded', timeout: 20_000 }).catch(() => undefined);
-      await page.waitForTimeout(400);
 
-      let body = (await page.locator('body').innerText().catch(() => '')) || '';
-      if (body.trim().length < 30) {
-        await page.waitForTimeout(800);
-        body = (await page.locator('body').innerText().catch(() => '')) || '';
-      }
+      const body = await waitForContent();
 
       const finalPath = new URL(page.url()).pathname;
       const isAuthRoute = route === '/login' || route.startsWith('/forgot');
