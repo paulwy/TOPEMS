@@ -44,10 +44,11 @@ ON CONFLICT (id) DO NOTHING;
 -- 5. mes.equipment（mes-equipment.spec.ts：列表断言 equipment_no←equipment_code）
 --    状态值必须是枚举内值（idle/running/maintenance/fault/scrapped），
 --    历史值 available 不在枚举内（P1-6）。
-INSERT INTO mes.equipment (id, tenant_id, equipment_code, equipment_name, status)
+--    description 在基线 schema 里是 NOT NULL 且无默认值，必须显式给值。
+INSERT INTO mes.equipment (id, tenant_id, equipment_code, equipment_name, description, status)
 VALUES ('11111111-1111-4111-8111-111111111105',
         '00000000-0000-0000-0000-000000000001',
-        'EQ-SEED-001', 'E2E种子设备', 'idle')
+        'EQ-SEED-001', 'E2E种子设备', 'E2E 种子设备', 'idle')
 ON CONFLICT (id) DO NOTHING;
 
 -- 6. finance.budgets（erp-cost.spec.ts：fiscal_year=2099 标记预算 + 首页分页真值）
@@ -57,18 +58,22 @@ VALUES ('11111111-1111-4111-8111-111111111106',
         'department', '2099', '100000', 'active')
 ON CONFLICT (id) DO NOTHING;
 
--- 7. finance.expenses（erp-cost.spec.ts：EXP2099 标记报销单）
-INSERT INTO finance.expenses (id, tenant_id, expense_number, expense_no, applicant_name, title, expense_type, amount, status, currency)
+-- 7. finance.expenses（erp-cost.spec.ts：expense_number=EXP2099 列表/详情断言）
+--    基线 schema 用 expense_number，没有 expense_no / title 两列（历史漂移）；
+--    status 受 ck_expenses_status_standard 约束（draft/submitted/approved/rejected/paid），
+--    历史别名 pending 已在 2026-11-24 清洗为 submitted。
+INSERT INTO finance.expenses (id, tenant_id, expense_number, applicant_name, description, expense_type, amount, status, currency)
 VALUES ('11111111-1111-4111-8111-111111111107',
         '00000000-0000-0000-0000-000000000001',
-        'EXP2099', 'EXP2099', 'E2E复验人', 'E2E费用报销', '差旅费', '100.00', 'pending', 'CNY')
+        'EXP2099', 'E2E复验人', 'E2E费用报销', '差旅费', '100.00', 'submitted', 'CNY')
 ON CONFLICT (id) DO NOTHING;
 
 -- 8. finance.vouchers（finance-voucher.spec.ts + erp-finance.spec.ts：详情断言 voucher_no）
-INSERT INTO finance.vouchers (id, tenant_id, voucher_no, voucher_date, period)
+--    基线 schema 里 vouchers 只有 id/tenant_id/voucher_no/entity_id/status（没有 voucher_date/period）。
+INSERT INTO finance.vouchers (id, tenant_id, voucher_no)
 VALUES ('11111111-1111-4111-8111-111111111108',
         '00000000-0000-0000-0000-000000000001',
-        '记2026110001', CURRENT_DATE, '202611')
+        '记2026110001')
 ON CONFLICT (id) DO NOTHING;
 
 -- 9. erp.assets（erp-asset.spec.ts：列表断言 asset_number）
