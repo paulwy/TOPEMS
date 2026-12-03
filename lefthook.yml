@@ -1067,7 +1067,9 @@ pre-push:
           printf '\033[33m[Gate RESOURCE-READ] SKIP\033[0m 未配置 DSN，跳过只读授权校验\n'
           exit 0
         fi
-        python3 scripts/audit-resource-read-gaps.py --gate
+        DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"
+        if [ -z "$DSN" ] && [ -f .env ]; then DSN="$(sed -nE 's/^DATABASE_URL=(.*)/\1/p' .env | head -1)"; fi
+        if [ -n "$DSN" ]; then python3 scripts/audit-resource-read-gaps.py --gate --dsn "$DSN"; else python3 scripts/audit-resource-read-gaps.py --gate; fi
 
     # [Gate STATUS-VOCAB] 状态字面量防新增（C4）：前端 status === 'x' / 后端 status = 'x'
     # 出现基线外的值即阻断。词表散落 800+ 处、库里约束只覆盖一小部分（B1 borrowed 已撤回），
