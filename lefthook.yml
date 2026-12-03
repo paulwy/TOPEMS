@@ -811,13 +811,14 @@ pre-commit:
         fi
 
     # [Gate ALLOWLIST] allow 名单防腐化：条目依据非空 / 容器形态一致 / 计数自洽（B4-2，预研 §1）。
-    # 默认 warn 不阻断；待缺依据 / 裸串条目补齐、跑稳一段后，再把脚本切到 --gate 转阻断。
+    # 2026-12-04 转阻断：全量 13 个名单 error 0 / warn 0（0.03s），pre-commit 只扫改动文件，
+    # pre-push 再跑一次全量兜底——新增缺依据条目会当场被拦，而不是留到评审。
     allowlist-integrity:
       tags: ci allowlist
       run: |
         STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^scripts/ci/.*\.json$|^scripts/ci/check-allowlist-integrity\.mjs$' || true)
         [ -z "$STAGED" ] && exit 0
-        node scripts/ci/check-allowlist-integrity.mjs --changed-only
+        node scripts/ci/check-allowlist-integrity.mjs --changed-only --gate
 
 pre-push:
   # V300: parallel:true → false。四个 cargo 命令共享 target/包缓存锁，并行会竞争
@@ -832,6 +833,12 @@ pre-push:
     shellcheck-workspace:
       tags: shellcheck
       run: bash scripts/ci/check-shellcheck.sh
+
+    # [Gate ALLOWLIST] 业务豁免名单防腐化（B4-2 转阻断）：13 个 allow 型名单全量扫一遍，
+    # 可解析 / 容器形态一致 / 每条依据非空，0.03s。pre-commit 只扫改动文件，这里兜底全量。
+    allowlist-integrity:
+      tags: ci allowlist
+      run: node scripts/ci/check-allowlist-integrity.mjs --gate
 
     # [Gate DT] Design Token 全量复核（与 pre-commit 的暂存文件检查互补：
     # 防止绕过钩子或跨文件累积的偏差漏网；基线 0，全量必须 0）

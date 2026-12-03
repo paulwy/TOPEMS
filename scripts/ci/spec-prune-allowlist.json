@@ -1336,10 +1336,12 @@
       "reason": "被 /api/core/flow/monitor/analysis/{id} 兜底捕获：带 UUID 租户头请求返回 Invalid URL: Cannot parse id with value nodes/bottleneck，且 routes/flow.rs 无对应注册（真实路径为 /{id}/nodes、/{id}/bottlenecks，已在 spec）"
     },
     {
-      "path": "/api/erp/master-data-refs/matching-find-duplicates"
+      "path": "/api/erp/master-data-refs/matching-find-duplicates",
+      "reason": "handler 注解写了旧别名：真实挂载只有 /api/erp/master-data/matching/duplicates（svc/erp/src/modules/master_data_refs.rs:464），旧路径线上 404。注解已改为真实路径并删掉重复影子函数，spec 因此少一条，本路径进剪枝豁免（见 docs/api/route-graph-known-gaps.md）"
     },
     {
-      "path": "/api/core/doc/documents/{document_id}/checkout"
+      "path": "/api/core/doc/documents/{document_id}/checkout",
+      "reason": "源码已有 #[utoipa::path] 注解（svc/unified-core/src/modules/doc/handlers.rs），但生产尚未部署该端点；已登记 docs/api/spec-undelivered.json，由 openapi-gen 按清单从 spec 剔除，部署完成后删清单条目即可回归"
     }
   ]
 }
