@@ -47,15 +47,21 @@
    "column": "status",
    "allowed": [
     "archived",
+    "cancelled",
     "draft",
-    "published"
+    "pending",
+    "published",
+    "scheduled"
    ],
    "enum": {
     "type": "report_status",
     "values": [
      "draft",
      "published",
-     "archived"
+     "archived",
+     "pending",
+     "scheduled",
+     "cancelled"
     ]
    },
    "test_only": true,
