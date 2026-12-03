@@ -1936,5 +1936,14 @@
   "finance.receivable_payable.k90": "台账状态",
   "finance.receivable_payable.k91": "启用",
   "finance.receivable_payable.k92": "停用",
-  "finance.receivable_payable.k93": "已归档"
+  "finance.receivable_payable.k93": "已归档",
+  "finance.receivable_payable.k94": "收款比例",
+  "finance.receivable_payable.k95": "闭环核销",
+  "finance.receivable_payable.k96": "确认闭环核销",
+  "finance.receivable_payable.k97": "应收单 {{v1}} 已收讫，闭环后将登记为已核销，不再计入未收应收。",
+  "finance.receivable_payable.k98": "应收已闭环核销",
+  "finance.receipt.k49": "核销",
+  "finance.receipt.k50": "确认核销",
+  "finance.receipt.k51": "收款单 {{v1}}（{{v2}}）将核销并回写挂接的应收台账。",
+  "finance.receipt.k52": "收款已核销并回写应收"
 }
