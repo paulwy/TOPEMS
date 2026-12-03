@@ -56,7 +56,7 @@ DOMAIN = {
     'rs': ('研发', 'rd'),
     'unified_core': ('平台核心', 'wms'),
     'wms': ('仓储 WMS', 'wms'),
-    'plugin_finance': ('财务插件', 'plugin-registry'),
+    'plugin_finance': ('财务插件', 'finance'),
 }
 
 # 表名 → 业务对象中文名。没收录的直接用表名，不硬造。
@@ -147,19 +147,52 @@ FIELD = {
 
 FN_RE = re.compile(r'\b(?:pub\s+)?(?:async\s+)?fn\s+([a-z_][a-z0-9_]*)')
 
+# 旧 schema 仅作为生成物 key 保留；源码 / 服务目录定位按真身 schema 扫描。
+# 只列已核实真身的映射，不做「去 plugin_ 前缀」规则推导（会误伤 plugin_code 等）。
+SCHEMA_ALIAS = {'plugin_finance': 'finance', 'plugin_wms': 'wms', 'plugin_mes': 'mes'}
+
+
+def resolve_schema(schema: str) -> str:
+    """归一到真身服务 schema；未登记的旧 schema 原样返回。"""
+    return SCHEMA_ALIAS.get(schema, schema)
+
+
+# 单表模块把表名收进 `const TABLE: &str = "schema.table"`，SQL 用
+# `format!("INSERT/UPDATE {} ...", TABLE)` 或 `{TABLE}` 占位——静态正则在 SQL
+# 文本里看不到表名。这里解析文件级常量作为占位 SQL 的表名绑定；只认显式
+# `const TABLE: &str = "s.t"` 形态，不做变量名规则推导。
+CONST_TABLE = re.compile(
+    r'const\s+TABLE\s*:\s*&str\s*=\s*"([a-z][a-z0-9_]*)\.([a-z0-9_]*)"')
+PLACEHOLDER = re.compile(r'\{\s*(?:TABLE)?\s*\}')
+
+
+def const_table_of(src: str) -> tuple[str, str] | None:
+    m = CONST_TABLE.search(src)
+    return (m.group(1), m.group(2)) if m else None
+
+
+def const_bound(src: str, real: str, table: str) -> bool:
+    """该文件的 `const TABLE` 是否就绑定当前列所属的表。"""
+    c = const_table_of(src)
+    return c is not None and c == (real, table)
 
 
 def find_writers(schema: str, table: str, col: str, owner: str | None) -> list[str]:
     """找写这一列的位置：`SET <col> =` 或 INSERT 列表里带它的文件:行。
     只扫该 schema 归属服务的源码，不扫全仓（46G，全仓 grep 会超时）。"""
-    svc = DOMAIN.get(schema, (None, None))[1] or owner
+    real = resolve_schema(schema)
+    # 服务目录按真身 schema 定位；回退原始 schema / owner。
+    svc = DOMAIN.get(real, DOMAIN.get(schema, (None, None)))[1] or owner
     base = ROOT / 'svc' / (svc or '')
     if not base.is_dir():
         return []
     c = re.escape(col)
     # SET 后面必须真的是「赋值列表里含这一列」，不是 300 字符内随便出现。
     set_pat = re.compile(rf'\bSET\s+(?:[a-z_][a-z0-9_]*\s*=\s*[^,;)]*?,\s*)*{c}\s*=', re.I)
-    ins_pat = re.compile(rf'\bINSERT\s+INTO\s+{re.escape(table)}\s*\(([^){{}}]{{0,600}}?)\)', re.I)
+    ins_pat = re.compile(
+        rf'\bINSERT\s+INTO\s+(?:{re.escape(real)}\.)?{re.escape(table)}\s*\(([^){{}}]{{0,600}}?)\)', re.I)
+    ins_const = re.compile(r'INSERT\s+INTO\s*(?:\{\}|\{TABLE\})\s*\(([^){{}}]{0,600}?)\)', re.I)
+    upd_pat = re.compile(rf'\bUPDATE\s+(?:{re.escape(real)}\.)?{re.escape(table)}\b', re.I)
     hits: list[str] = []
     for f in sorted(base.rglob('*.rs')):
         rel = str(f.relative_to(ROOT))
@@ -171,7 +204,7 @@ def find_writers(schema: str, table: str, col: str, owner: str | None) -> list[s
             continue
         if col not in text:
             continue
-        upd_pat = re.compile(rf'\bUPDATE\s+(?:[a-z_][a-z0-9_]*\.)?{re.escape(table)}\b', re.I)
+        const_ok = const_bound(text, real, table)
         found: list[int] = []
         for m in set_pat.finditer(text):
             # 同一服务里常有通用更新函数，`SET status = $1` 对任何表都成立；
@@ -180,9 +213,17 @@ def find_writers(schema: str, table: str, col: str, owner: str | None) -> list[s
             ups = list(upd_pat.finditer(back))
             if ups:
                 found.append(ups[-1].start() + max(0, m.start() - 900))
-        for m in ins_pat.finditer(text):
-            if re.search(rf'\b{re.escape(col)}\b', m.group(1)):
+            elif const_ok and PLACEHOLDER.search(back):
+                # 占位 UPDATE：表名走 const TABLE，SQL 文本是 `{}`/`{TABLE}`。
                 found.append(m.start())
+        for m in ins_pat.finditer(text):
+            if re.search(rf'\b{c}\b', m.group(1)):
+                found.append(m.start())
+        if const_ok:
+            for m in ins_const.finditer(text):
+                if re.search(rf'\b{c}\b', m.group(1)):
+                    found.append(m.start())
+                    break
         for start in found:
             fn = '?'
             for fm in FN_RE.finditer(text, 0, start):
