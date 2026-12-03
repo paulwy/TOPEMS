@@ -2971,3 +2971,23 @@ ehs 9/16、finance 5/7、communication 4/7、mobile 4/4、wms 4/4、integration 
 **一个已确认的典型形态**：`/api/plugins/my` 与 `/api/plugin/tenant/my/plugins` 是同一个 handler
 （`tenant_plugins::list_my_plugins`）的两条路由，注解只声明了后者。这类「一 handler 多路径」的欠账要按阶段一的做法
 补**影子函数**（只写 `#[utoipa::path]` 的声明，不挂 axum 路由），不能改原注解的 path。
+
+### 43.8 216 个 operation 的两种形态，以及一个被回滚的改法
+
+按「handler 有没有注解」把 216 个 operation 分开，直接决定补法：
+
+| 形态 | operations | 补法 |
+| --- | --- | --- |
+| alias | 101 | handler 已有注解、主路径已覆盖，缺的是**别名/兼容路径** → 影子函数 |
+| no_ann | 115 | handler 完全没有注解 → 补完整 `#[utoipa::path]` + 注册 `paths()` |
+
+**踩过的坑（已回滚）**：一度以为这 101 条是「注解里写的是相对 path，所以没生成全路径」，
+于是脚本批量把注解 `path = "/summary"` 改成 `path = "/api/bi/analytics/summary"`（7 处）。
+
+实测证伪：`openapi-gen` 的 `normalize_path(path, domain)` 已经做过这件事——
+相对 `/summary` + domain `bi` → `/api/bi/summary`，而且 `/api/bi/summary` 确实在注解集里。
+手改成全路径等于把**主路径**的注解挪到**兼容路径**上，主路径反而失去覆盖。`git diff` 一出现
+`svc/lims`、`svc/pm` 被同名 handler 误伤，立刻整批回滚。
+
+结论写进 `docs/api/legacy-annotation-worklist.md`：这 101 条只能写影子函数，不能动原注解的 path；
+剩下 115 条才是真正没有注解的硬骨头。
