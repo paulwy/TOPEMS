@@ -1016,7 +1016,7 @@ pub async fn get_sales_funnel(
         });
 
         let total_value_row = sqlx::query_scalar::<_, Option<f64>>(
-            "SELECT COALESCE(SUM(value), 0) FROM crm.opportunities WHERE deleted_at IS NULL AND stage = $1 AND value IS NOT NULL"
+            "SELECT COALESCE(SUM(value), 0)::float8 FROM crm.opportunities WHERE deleted_at IS NULL AND stage = $1 AND value IS NOT NULL"
         )
         .bind(stage)
         .fetch_optional(&mut **txn)
@@ -1030,7 +1030,7 @@ pub async fn get_sales_funnel(
         };
 
         let avg_probability_row = sqlx::query_scalar::<_, Option<f64>>(
-            "SELECT COALESCE(AVG(probability), 0) FROM crm.opportunities WHERE deleted_at IS NULL AND stage = $1 AND probability IS NOT NULL"
+            "SELECT COALESCE(AVG(probability), 0)::float8 FROM crm.opportunities WHERE deleted_at IS NULL AND stage = $1 AND probability IS NOT NULL"
         )
         .bind(stage)
         .fetch_optional(&mut **txn)
@@ -1202,7 +1202,7 @@ pub async fn get_opportunity_forecast(
 
         let forecast_value_row = sqlx::query_scalar::<_, Option<f64>>(
             r#"
-            SELECT COALESCE(SUM(value * probability / 100), 0) 
+            SELECT COALESCE(SUM(value * probability / 100), 0)::float8 
             FROM crm.opportunities 
             WHERE close_date >= $1 AND close_date < $2 AND stage NOT IN ('won', 'lost', 'closed')
             "#,
@@ -1240,7 +1240,7 @@ pub async fn get_opportunity_forecast(
 
         let avg_probability_row = sqlx::query_scalar::<_, Option<f64>>(
             r#"
-            SELECT COALESCE(AVG(probability), 0) 
+            SELECT COALESCE(AVG(probability), 0)::float8 
             FROM crm.opportunities 
             WHERE close_date >= $1 AND close_date < $2 AND stage NOT IN ('won', 'lost', 'closed') AND probability IS NOT NULL
             "#,
