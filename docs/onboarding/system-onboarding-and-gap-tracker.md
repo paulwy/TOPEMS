@@ -4,7 +4,7 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | v2.04（B-3 P1 实施任务卡拆解；见文末变更日志） |
+| 版本 | v2.05（B-3 P1 后端批次落地；见文末变更日志） |
 | 最近更新 | 2026-12-03 |
 | 维护人 | 开发协作（随迭代更新） |
 | 关联待办 | [`TODO.md`](../../TODO.md)「系统启用与查漏补缺」块 |
@@ -595,3 +595,4 @@
 | 2026-12-03 | v2.02 | cc570ccb8（B-3 拍板回填） | **B-3 四项未决项按一步到位/通用原则拍板定稿**：① 终态两步分离——全额收讫置 `paid`，显式核销闭环（勾稽/坏账/红冲）才置 `written_off`，不合并；② 超收不造负应收，超出余额拒绝累计、转预收台账或退款，预收随 P2/P3 立项承接；③ 无票/匹配失败收款落 `unmatched` 待认领，不自动建账、不按客户名模糊摊派，人工挂接后再核销；④ 端点归 finance 服务，统一 `/finance/collections`、`/finance/receivables`，旧 `/ar/collections`、`/sales-collections` 别名过渡一批下线，不拆 erp。方案稿 §2.2/2.3/2.4/2.5/§三/§五固化，排期表 B7-1、巡检报告 §9.3 回写。仅设计文档，未改 svc/迁移/生产库。 |
 | 2026-12-03 | v2.03 | f3b34258e（B-3 方案补全） | **B-3 方案补齐两处实施口径 + 准入清单**：① 待认领不扩 `CollectionStatus` 三值枚举，由 `receivable_id IS NULL AND status<>written_off` 派生匹配维度；② 区分收款表 `written_off`（款项已核销使用）与应收台账 `settlement_status=written_off`（台账闭环终态），`paid→written_off` 由独立闭环动作触发、不在收款核销事务内跳转；P1 核销事务应收至多到 `paid`，闭环动作列 P2/P3；P2 测试去掉与决策冲突的"自动补建应收"，改为唯一命中挂接 / 歧义拒绝 / 待认领不建账；新增 §4.0 实施准入清单（finance 批次入场、测试库两遍幂等、前后端契约联调、存量样本复核）。仅设计文档，未改 svc/迁移/生产库。 |
 | 2026-12-03 | v2.04 | e8e84638b（B-3 P1 任务卡） | **B-3 P1 核销回写闭环拆为可勾选实施任务卡**：对照现状源码范式落 M1-M4（迁移：`settlement_status` 列 / `receivable_id` FK / 索引 / CHECK / 存量兜底）、S1-S3（服务层：`apply_collection_to_receivable` 条件更新与派生重算、`write_off_collection` 收进同一事务去提前 commit、P1 不建账）、R1-R3（路由：Decimal 入参、响应补应收块、权限码维持、别名归 P3）、T1-T7（单测：累计 / 到 paid 不跳 written_off / 超收 / 币种 / 幂等 / 并发 / 锁 P2 行为）、A1-A4（测试库两遍幂等 / 门禁 / 只读核对 / 窗口前复核）；列明不属 P1 另档项。排期表 B7-1 挂任务卡指针。待办按仓内纪律未写回 TODO.md（双源禁令），条目随遗留清单 / 排期表流转。仅设计文档，未改 svc/迁移/生产库。 |
+| 2026-12-03 | v2.05 | 0915ed501（B-3 P1 后端批次） | **B-3 P1 收款↔应收核销回写闭环落地**：迁移 `20261203171000`——`erp_receivables.settlement_status` 进度态列（unpaid/partial/paid/written_off）+ 枚举 CHECK 与 `received_amount` 0..=amount 金额范围 CHECK；`erp_collection_records.receivable_id` FK（ON DELETE SET NULL）+ 两表 tenant/invoice/customer 业务索引；存量行兜底 unpaid；两段式 NOT VALID→VALIDATE。服务层 `apply_collection_to_receivable` 同事务回写 `received_amount/settlement_status`，纯函数 `derive_settlement` 派生进度态，金额改 Decimal 累计幂等；`write_off_collection` 收进同一事务去提前 commit；路由单笔核销金额 Decimal 解析。补纯逻辑 4 例 + DB 集成 2 例。测试库两遍幂等通过；lib 1209 passed / 0 failed / 1 ignored；fmt/clippy/migration validate 0 错。待认领由 `receivable_id IS NULL` 派生、不扩收款状态枚举；`paid→written_off` 闭环动作列 P2/P3。未写生产库、未做 prod DDL。既有非本批门禁漂移（并行 170000 DROP 标记、`bi:read` 权限码、status-catalog 基线库、RLS DSN）不在本批处理。 |
