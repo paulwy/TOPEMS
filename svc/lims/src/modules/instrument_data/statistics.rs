@@ -34,55 +34,106 @@ pub async fn get_instrument_data_statistics(
         }
     };
 
-    let total_data: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM lims.qa_lims_instrument_data")
-        .fetch_one(&mut scope)
-        .await
-        .unwrap_or(0);
+    let total_data_row =
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM lims.qa_lims_instrument_data")
+            .fetch_one(&mut scope)
+            .await;
+    let total_data: i64 = match total_data_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "仪器数据统计计数查询失败");
+            return ApiResponse::server_error("获取统计数据失败，请重试");
+        }
+    };
 
-    let today_count: i64 = sqlx::query_scalar(
+    let today_count_row = sqlx::query_scalar::<_, i64>(
         "SELECT COUNT(*) FROM lims.qa_lims_instrument_data WHERE created_at >= CURRENT_DATE",
     )
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(0);
+    .await;
+    let today_count: i64 = match today_count_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "仪器数据统计计数查询失败");
+            return ApiResponse::server_error("获取统计数据失败，请重试");
+        }
+    };
 
-    let success_count: i64 = sqlx::query_scalar(
+    let success_count_row = sqlx::query_scalar::<_, i64>(
         "SELECT COUNT(*) FROM lims.qa_lims_instrument_data WHERE status = 'parsed'",
     )
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(0);
+    .await;
+    let success_count: i64 = match success_count_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "仪器数据统计计数查询失败");
+            return ApiResponse::server_error("获取统计数据失败，请重试");
+        }
+    };
 
-    let failed_count: i64 = sqlx::query_scalar(
+    let failed_count_row = sqlx::query_scalar::<_, i64>(
         "SELECT COUNT(*) FROM lims.qa_lims_instrument_data WHERE status = 'parse_failed'",
     )
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(0);
+    .await;
+    let failed_count: i64 = match failed_count_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "仪器数据统计计数查询失败");
+            return ApiResponse::server_error("获取统计数据失败，请重试");
+        }
+    };
 
-    let pending_count: i64 = sqlx::query_scalar(
+    let pending_count_row = sqlx::query_scalar::<_, i64>(
         "SELECT COUNT(*) FROM lims.qa_lims_instrument_data WHERE status = 'pending' OR status = 'collected'",
     )
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(0);
+    .await;
+    let pending_count: i64 = match pending_count_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "仪器数据统计计数查询失败");
+            return ApiResponse::server_error("获取统计数据失败，请重试");
+        }
+    };
 
-    let total_tasks: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM lims.qa_lims_collection_tasks")
-        .fetch_one(&mut scope)
-        .await
-        .unwrap_or(0);
+    let total_tasks_row =
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM lims.qa_lims_collection_tasks")
+            .fetch_one(&mut scope)
+            .await;
+    let total_tasks: i64 = match total_tasks_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "仪器数据统计计数查询失败");
+            return ApiResponse::server_error("获取统计数据失败，请重试");
+        }
+    };
 
-    let running_tasks: i64 = sqlx::query_scalar(
+    let running_tasks_row = sqlx::query_scalar::<_, i64>(
         "SELECT COUNT(*) FROM lims.qa_lims_collection_tasks WHERE status = 'active'",
     )
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(0);
+    .await;
+    let running_tasks: i64 = match running_tasks_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "仪器数据统计计数查询失败");
+            return ApiResponse::server_error("获取统计数据失败，请重试");
+        }
+    };
 
-    let total_rules: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM lims.qa_lims_parse_rules")
-        .fetch_one(&mut scope)
-        .await
-        .unwrap_or(0);
+    let total_rules_row =
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM lims.qa_lims_parse_rules")
+            .fetch_one(&mut scope)
+            .await;
+    let total_rules: i64 = match total_rules_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "仪器数据统计计数查询失败");
+            return ApiResponse::server_error("获取统计数据失败，请重试");
+        }
+    };
 
     let protocol_rows = sqlx::query(
         r#"

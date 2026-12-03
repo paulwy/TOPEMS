@@ -375,15 +375,16 @@ async fn fetch_kg_edges(scope: &mut topems_shared_db::ScopedTxn<'_>) -> Vec<KGEd
     .unwrap_or_default()
 }
 
-async fn fetch_kg_graph(scope: &mut topems_shared_db::ScopedTxn<'_>) -> Option<KnowledgeGraph> {
-    sqlx::query(sqlx::AssertSqlSafe(format!(
+async fn fetch_kg_graph(
+    scope: &mut topems_shared_db::ScopedTxn<'_>,
+) -> Result<Option<KnowledgeGraph>, TopemsError> {
+    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {KG_GRAPH_COLS} FROM master_data.mdm_kg_graphs ORDER BY id LIMIT 1"
     )))
     .fetch_optional(&mut *scope)
     .await
-    .ok()
-    .flatten()
-    .map(|r| kg_graph_from_row(&r))
+    .map_err(|e| TopemsError::BusinessLogic(format!("读取知识图谱失败: {e}")))?;
+    Ok(row.as_ref().map(kg_graph_from_row))
 }
 
 async fn refresh_kg_graph(
@@ -670,7 +671,7 @@ impl KnowledgeGraphEngine {
         scope: &mut topems_shared_db::ScopedTxn<'_>,
         format: &str,
     ) -> Result<String, TopemsError> {
-        let graph = fetch_kg_graph(&mut *scope).await;
+        let graph = fetch_kg_graph(&mut *scope).await?;
         let graph = match graph {
             Some(g) if !g.nodes.is_empty() || !g.edges.is_empty() => g,
             _ => return Err(TopemsError::BusinessLogic("没有可用的知识图谱".to_string())),
@@ -1315,16 +1316,17 @@ async fn upsert_search_index(
 
     for key in keys {
         // 追加 asset id 到既有索引值（去重由 jsonb 内含实现：读→合并→写）。
-        let existing: Vec<String> =
+        // 读→合并→写：读失败必须失败关闭，否则用空列表覆盖已有索引会丢数据。
+        let existing_row =
             sqlx::query("SELECT value FROM master_data.mdm_search_indexes WHERE key = $1")
                 .bind(&key)
                 .fetch_optional(&mut *scope)
                 .await
-                .ok()
-                .flatten()
-                .and_then(|r| r.try_get::<serde_json::Value, _>("value").ok())
-                .and_then(|v| serde_json::from_value::<Vec<String>>(v).ok())
-                .unwrap_or_default();
+                .map_err(|e| TopemsError::BusinessLogic(format!("读取搜索索引失败: {e}")))?;
+        let existing: Vec<String> = existing_row
+            .and_then(|r| r.try_get::<serde_json::Value, _>("value").ok())
+            .and_then(|v| serde_json::from_value::<Vec<String>>(v).ok())
+            .unwrap_or_default();
 
         let mut merged = existing;
         if !merged.contains(&asset.id) {

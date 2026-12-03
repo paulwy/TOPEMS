@@ -207,7 +207,7 @@ fn spawn_srm_supplier_to_mdm(db: PgPool, srm_supplier_id: Uuid, tenant_id: Uuid)
             if srm_cat.is_empty() {
                 None
             } else {
-                sqlx::query_scalar::<_, String>(only_own_schema_query!(
+                let code_row = sqlx::query_scalar::<_, String>(only_own_schema_query!(
                     "srm",
                     r#"
                         SELECT code FROM master_data.mdm_supplier_categories
@@ -219,9 +219,17 @@ fn spawn_srm_supplier_to_mdm(db: PgPool, srm_supplier_id: Uuid, tenant_id: Uuid)
                 ))
                 .bind(srm_cat)
                 .fetch_optional(&mut scope)
-                .await
-                .ok()
-                .flatten()
+                .await;
+                match code_row {
+                    Ok(v) => v,
+                    Err(e) => {
+                        tracing::error!(
+                            error = %e,
+                            "反向查供应商类别字典失败，category_code 留空"
+                        );
+                        None
+                    }
+                }
             }
         } else {
             None

@@ -1,0 +1,848 @@
+{
+  "note": "AST 解析器（route-graph）静态解析与线上实测不一致的「假缺口」清单：AST 抽到了，线上 OPTIONS 返回 404，说明该路由实际未挂载（同一 router 被多处引用 / 子链未挂载 / 绝对前缀误判）。这些条目不属于待补文档，也不算文档漂移，门禁单独统计，不计入白名单。复现来源：docs/api/route-graph-known-gaps.md。若某条已从实测 missing 中消失（AST 修复或路由真的挂了），门禁会提示可收紧。",
+  "source": "docs/api/route-graph-known-gaps.md",
+  "verified_at": "2026-12-03",
+  "verified_against": "topems-server b55（线上 OPTIONS 全量探测，130/130 返回 404）",
+  "count": 130,
+  "gaps": [
+    {
+      "method": "DELETE",
+      "path": "/api/communication/locations/geofences/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/channels/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/core/settlement-center/links/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/integration/external-erp/connections/{p}/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/health/detailed",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/mcp/sse",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai/metrics",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/bi/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/bi/ws/bi/dashboard/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/im/locations/geofences/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/im/locations/rooms/{p}/messages",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/locations/geofences",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/locations/geofences/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/locations/rooms/{p}/messages",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/channels",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/channels/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/channels/{p}/metrics",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notify/list",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/ai-form/forms",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/ai-form/forms/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/metrics",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/settlement-center/dashboard",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/settlement-center/differences",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/settlement-center/links",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/settlement-center/reconciliations",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/settlement-center/reconciliations/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/settlement-center/settlements",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/settlement-center/settlements/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/settlement-center/statistics",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/ws/core/im",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/ws/core/notifications",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/ws/healthz",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/ws/{p}/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ehs/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ehs/metrics",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/gis/api-docs/openapi.json",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/gis/health/detailed",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/gis/metrics",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health/detailed",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/integration/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/integration/api-docs/openapi.json",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/integration/external-erp/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/integration/external-erp/connections/{p}/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/integration/external-erp/connections/{p}/company-mappings/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/integration/external-erp/connections/{p}/mappings/{p}/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/integration/external-erp/health",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/integration/metrics",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/internal/im/rooms/{p}/access",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lims/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lims/calibration-schedules",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lims/calibrations/overdue",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lims/metrics",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/master-data/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/master-data/health/detailed",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/master-data/metrics",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mes/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/mes/ws/mes/dashboard",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/metrics",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/migrations/services",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/monitor/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/monitor/health/detailed",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/pdm/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/pdm/metrics",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/plugin-health/{p}/api/plugins/health",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/plugin-health/{p}/api/plugins/info",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/portal/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/portal/api-docs/openapi.json",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/portal/metrics",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/qms/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/qms/metrics",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/rd/health/detailed",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/rd/metrics",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/rd/metrics/json",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sse/connect",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ticket/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ticket/api-docs/openapi.json",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ws/core/notifications",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ws/healthz",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ws/mes/dashboard",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ws/{p}/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/audit-logs",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/audit-logs/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/fail",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/ping",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/protected",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "GET",
+      "path": "/test",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/mcp",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/locations/geofences",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/locations/message",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/channels",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/channels/{p}/test",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notify/broadcast",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notify/read-all",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notify/send",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notify/{p}/read",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/pois/search",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/ai-form/assist",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/ai-form/enhance",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/ai-form/forms/{p}/enhance",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/ai-form/forms/{p}/suggest",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/ai-form/suggest",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/ai-form/translate",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/ai-form/validate",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/settlement-center/auto-reconcile",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/settlement-center/differences",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/settlement-center/differences/{p}/approve",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/settlement-center/differences/{p}/reject",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/settlement-center/links",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/settlement-center/reconciliations",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/settlement-center/reconciliations/{p}/approve",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/settlement-center/reconciliations/{p}/reconcile",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/settlement-center/settlements",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/settlement-center/settlements/{p}/approve",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/dev/runtime/{p}/register",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/integration/external-erp/connections/{p}/company-mappings/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/integration/external-erp/connections/{p}/mappings/{p}/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/lims/calibration-records",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/migrations/services/{p}/apply",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/migrations/services/{p}/rollback",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/search/mcp",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/sse/session/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/subscriptions/",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/locations/geofences/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/channels/{p}",
+      "reason": "ast-false-positive: 线上 404"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/integration/external-erp/connections/{p}/",
+      "reason": "ast-false-positive: 线上 404"
+    }
+  ],
+  "missed_by_ast_note": "反向清单：spec 声明正确、线上真实存在，但 AST 抽不到或路径变形导致对不上（extra_in_openapi 的来源）。处理方式只能是修 AST 或长期登记，不能删 spec —— 每条都附线上实测码。",
+  "missed_by_ast": [
+    {
+      "method": "DELETE",
+      "path": "/api/communication/notification/push-config/channels/{p}",
+      "class": "ast-dropped-push-config-segment",
+      "reason": "AST 把 push-config/channels 解析成 channels（丢 push-config 段），线上 /channels 实测 404"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/finance/api/core/settlement-center/links/{p}",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/communication/notification/push-config/channels",
+      "class": "ast-dropped-push-config-segment",
+      "reason": "AST 把 push-config/channels 解析成 channels（丢 push-config 段），线上 /channels 实测 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/api/migrations/services",
+      "class": "ast-dropped-core-segment",
+      "reason": "AST 把 /api/core/api/migrations/... 解析成 /api/migrations/...（丢 /core 段），线上 /api/migrations/... 实测 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/monitor/analysis/bottleneck",
+      "class": "inline-closure-not-extracted",
+      "reason": "内联闭包挂载，AST 完全漏抽；线上 /api/core/flow/... 实测 400"
+    },
+    {
+      "method": "GET",
+      "path": "/api/core/monitor/analysis/nodes",
+      "class": "inline-closure-not-extracted",
+      "reason": "内联闭包挂载，AST 完全漏抽；线上 /api/core/flow/... 实测 400"
+    },
+    {
+      "method": "GET",
+      "path": "/api/erp/master-data-refs/matching-find-duplicates",
+      "class": "alias-not-extracted",
+      "reason": "handler 同时挂 /api/erp/master-data/matching/duplicates（AST 只抽到这版），注解声明的别名路径漏抽；两条线上均 400"
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance/api/core/settlement-center/dashboard",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance/api/core/settlement-center/differences",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance/api/core/settlement-center/links",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance/api/core/settlement-center/reconciliations",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance/api/core/settlement-center/reconciliations/{p}",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance/api/core/settlement-center/settlements",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance/api/core/settlement-center/settlements/{p}",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance/api/core/settlement-center/statistics",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/im/contacts/{p}",
+      "class": "param-variant-not-extracted",
+      "reason": "AST 只抽到无参 /contacts，{id} 版本漏抽；线上 POST /contacts/1 实测 400"
+    },
+    {
+      "method": "POST",
+      "path": "/api/communication/notification/push-config/channels",
+      "class": "ast-dropped-push-config-segment",
+      "reason": "AST 把 push-config/channels 解析成 channels（丢 push-config 段），线上 /channels 实测 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/api/migrations/services/{p}/apply",
+      "class": "ast-dropped-core-segment",
+      "reason": "AST 把 /api/core/api/migrations/... 解析成 /api/migrations/...（丢 /core 段），线上 /api/migrations/... 实测 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/api/migrations/services/{p}/rollback",
+      "class": "ast-dropped-core-segment",
+      "reason": "AST 把 /api/core/api/migrations/... 解析成 /api/migrations/...（丢 /core 段），线上 /api/migrations/... 实测 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/finance/api/core/settlement-center/auto-reconcile",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/finance/api/core/settlement-center/differences",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/finance/api/core/settlement-center/differences/{p}/approve",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/finance/api/core/settlement-center/differences/{p}/reject",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/finance/api/core/settlement-center/links",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/finance/api/core/settlement-center/reconciliations",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/finance/api/core/settlement-center/reconciliations/{p}/approve",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/finance/api/core/settlement-center/reconciliations/{p}/reconcile",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/finance/api/core/settlement-center/settlements",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/finance/api/core/settlement-center/settlements/{p}/approve",
+      "class": "ast-dropped-finance-segment",
+      "reason": "AST 把 /api/finance/api/core/... 解析成 /api/core/...（丢 /finance 段），线上 /api/core/... 实测 404"
+    },
+    {
+      "method": "POST",
+      "path": "/api/subscriptions",
+      "class": "trailing-slash-mismatch",
+      "reason": "AST 输出带尾斜杠 /api/subscriptions/，线上该形式 404、无斜杠形式 405"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/communication/notification/push-config/channels/{p}",
+      "class": "ast-dropped-push-config-segment",
+      "reason": "AST 把 push-config/channels 解析成 channels（丢 push-config 段），线上 /channels 实测 404"
+    }
+  ]
+}

@@ -94,7 +94,17 @@ pub async fn get_supplier_portal_stats(
     .fetch_one(&mut **txn)
     .await;
 
-    if supplier_exists.unwrap_or(0) == 0 {
+    // 存在性判断失败必须失败关闭：按 0 处理会把「查询失败」误报成 404 供应商不存在。
+    let supplier_exists = match supplier_exists {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "校验供应商是否存在失败");
+            return ApiResponse::<serde_json::Value>::server_error(&format!(
+                "校验供应商是否存在失败: {e}"
+            ));
+        }
+    };
+    if supplier_exists == 0 {
         return ApiResponse::<serde_json::Value>::not_found("供应商不存在或已删除");
     }
 
@@ -105,8 +115,16 @@ pub async fn get_supplier_portal_stats(
     ))
     .bind(supplier_uuid)
     .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    .await;
+    let total_orders = match total_orders {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计供应商订单总数失败");
+            return ApiResponse::<serde_json::Value>::server_error(&format!(
+                "统计供应商订单总数失败: {e}"
+            ));
+        }
+    };
 
     let pending_orders = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "srm",
@@ -115,8 +133,16 @@ pub async fn get_supplier_portal_stats(
     ))
     .bind(supplier_uuid)
     .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    .await;
+    let pending_orders = match pending_orders {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计待处理订单数失败");
+            return ApiResponse::<serde_json::Value>::server_error(&format!(
+                "统计待处理订单数失败: {e}"
+            ));
+        }
+    };
 
     let completed_orders = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "srm",
@@ -125,38 +151,70 @@ pub async fn get_supplier_portal_stats(
     ))
     .bind(supplier_uuid)
     .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    .await;
+    let completed_orders = match completed_orders {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计已完成订单数失败");
+            return ApiResponse::<serde_json::Value>::server_error(&format!(
+                "统计已完成订单数失败: {e}"
+            ));
+        }
+    };
 
     let total_amount = sqlx::query_scalar::<_, Option<f64>>(
-        only_own_schema_query!("srm", "SELECT COALESCE(SUM(total_amount), 0) FROM srm.purchase_orders WHERE supplier_id = $1 AND status != 'cancelled'", "srm"),
+        only_own_schema_query!("srm", "SELECT COALESCE(SUM(total_amount), 0)::float8 FROM srm.purchase_orders WHERE supplier_id = $1 AND status != 'cancelled'", "srm"),
     )
     .bind(supplier_uuid)
     .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(Some(0.0))
-    .unwrap_or(0.0);
+.await;
+    let total_amount = match total_amount {
+        Ok(Some(v)) => v,
+        Ok(None) => 0.0,
+        Err(e) => {
+            tracing::error!(error = %e, "统计供应商订单金额失败");
+            return ApiResponse::<serde_json::Value>::server_error(&format!(
+                "统计供应商订单金额失败: {e}"
+            ));
+        }
+    };
 
     let avg_score = sqlx::query_scalar::<_, Option<f64>>(
-        only_own_schema_query!("srm", "SELECT AVG(overall_score) FROM srm.supplier_evaluations WHERE supplier_id = $1 AND overall_score IS NOT NULL", "srm"),
+        only_own_schema_query!("srm", "SELECT AVG(overall_score)::float8 FROM srm.supplier_evaluations WHERE supplier_id = $1 AND overall_score IS NOT NULL", "srm"),
     )
     .bind(supplier_uuid)
     .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(None)
-    .unwrap_or(0.0);
+.await;
+    let avg_score = match avg_score {
+        Ok(Some(v)) => v,
+        Ok(None) => 0.0,
+        Err(e) => {
+            tracing::error!(error = %e, "统计供应商平均评分失败");
+            return ApiResponse::<serde_json::Value>::server_error(&format!(
+                "统计供应商平均评分失败: {e}"
+            ));
+        }
+    };
 
     let on_time_delivery_rate = sqlx::query_scalar::<_, Option<f64>>(
         only_own_schema_query!("srm", r#"
-        SELECT ROUND(CASE WHEN COUNT(*) > 0 THEN (SUM(CASE WHEN delivery_score >= 80 THEN 1 ELSE 0 END) * 100.0 / COUNT(*)) ELSE NULL END, 2)
+        SELECT ROUND(CASE WHEN COUNT(*) > 0 THEN (SUM(CASE WHEN delivery_score >= 80 THEN 1 ELSE 0 END) * 100.0 / COUNT(*)) ELSE NULL END, 2)::float8
         FROM srm.supplier_evaluations WHERE supplier_id = $1
         "#, "srm"),
     )
     .bind(supplier_uuid)
     .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(None)
-    .unwrap_or(0.0);
+.await;
+    let on_time_delivery_rate = match on_time_delivery_rate {
+        Ok(Some(v)) => v,
+        Ok(None) => 0.0,
+        Err(e) => {
+            tracing::error!(error = %e, "统计准时交付率失败");
+            return ApiResponse::<serde_json::Value>::server_error(&format!(
+                "统计准时交付率失败: {e}"
+            ));
+        }
+    };
 
     let stats = serde_json::json!({
         "total_orders": total_orders,

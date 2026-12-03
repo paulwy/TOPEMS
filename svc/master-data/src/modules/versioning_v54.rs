@@ -757,7 +757,6 @@ pub async fn get_version(
         .bind(ver)
         .fetch_optional(&mut db_scope)
         .await
-        .unwrap_or(None)
     } else {
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {SNAPSHOT_COLS} FROM master_data.mdm_version_snapshots
@@ -768,7 +767,13 @@ pub async fn get_version(
         .bind(&entity_id)
         .fetch_optional(&mut db_scope)
         .await
-        .unwrap_or(None)
+    };
+    let row = match row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询版本快照失败");
+            return ApiResponse::from(TopemsError::internal("查询版本快照失败", e));
+        }
     };
 
     match row {

@@ -80,7 +80,10 @@ pub async fn list_reports(
     )
     .fetch_all(&mut *tx)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "查询报表列表失败，按空集继续");
+        Vec::new()
+    });
 
     let result: Vec<serde_json::Value> = reports
         .into_iter()

@@ -445,17 +445,25 @@ async fn approve_settlement(
     match settlement {
         Ok(s) => {
             // 项目名称用于事件与下游应收/凭证显示；取不到就留空，不编造。
-            let project: Option<(String, Option<chrono::DateTime<Utc>>)> =
-                sqlx::query_as(only_own_schema_query!(
+            let project = sqlx::query_as::<_, (String, Option<chrono::DateTime<Utc>>)>(
+                only_own_schema_query!(
                     "pm",
                     "SELECT name, settled_at FROM pm.projects WHERE id = $1 AND deleted_at IS NULL"
-                ))
-                .bind(s.project_id)
-                .fetch_optional(&mut scope)
-                .await
-                .ok()
-                .flatten();
+                ),
+            )
+            .bind(s.project_id)
+            .fetch_optional(&mut scope)
+            .await;
 
+            let project = match project {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, project_id = %s.project_id, "查询项目名称失败");
+                    return ApiResponse::server_error("查询项目名称失败，请重试");
+                }
+            };
+
+            // 查询失败不能当成「已结算」：那会跳过首次结算落账与事件发布。
             let (project_name, already_settled) = match project {
                 Some((name, settled_at)) => (name, settled_at.is_some()),
                 None => (String::new(), true),

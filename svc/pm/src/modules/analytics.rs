@@ -135,15 +135,22 @@ pub async fn get_project_status(
         }
     };
 
-    let total: i64 = sqlx::query_scalar(
+    let total_row = sqlx::query_scalar::<_, i64>(
         "SELECT COUNT(*) FROM pm.projects WHERE deleted_at IS NULL AND tenant_id = $1::uuid",
     )
     .bind_tenant_scope(&tenant_scope)
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(0);
+    .await;
+    // 看板统计失败必须失败关闭：按 0 会显示「零项目」这种不存在的结论。
+    let total: i64 = match total_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计项目总数失败");
+            return ApiResponse::server_error("统计项目总数失败");
+        }
+    };
 
-    let rows: Vec<(Option<String>, Option<i64>)> = sqlx::query_as(
+    let rows_row = sqlx::query_as::<_, (Option<String>, Option<i64>)>(
         "SELECT status, COUNT(*) as count
          FROM pm.projects
          WHERE deleted_at IS NULL AND tenant_id = $1::uuid
@@ -152,8 +159,14 @@ pub async fn get_project_status(
     )
     .bind_tenant_scope(&tenant_scope)
     .fetch_all(&mut scope)
-    .await
-    .unwrap_or_default();
+    .await;
+    let rows: Vec<(Option<String>, Option<i64>)> = match rows_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询项目状态分布失败");
+            return ApiResponse::server_error("查询项目状态分布失败");
+        }
+    };
 
     let items: Vec<ProjectStatusItem> = rows
         .into_iter()

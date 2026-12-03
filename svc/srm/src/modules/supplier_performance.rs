@@ -385,8 +385,14 @@ pub async fn get_performance_report(
     )
     .bind(id)
     .fetch_all(&mut **txn)
-    .await
-    .unwrap_or_default();
+    .await;
+    let evaluation_history = match evaluation_history {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询供应商评价历史失败");
+            return ApiResponse::server_error(&format!("查询供应商评价历史失败: {e}"));
+        }
+    };
 
     let contracts = sqlx::query_as::<
         _,
@@ -410,8 +416,14 @@ pub async fn get_performance_report(
     ))
     .bind(id)
     .fetch_all(&mut **txn)
-    .await
-    .unwrap_or_default();
+    .await;
+    let contracts = match contracts {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询供应商生效合同失败");
+            return ApiResponse::server_error(&format!("查询供应商生效合同失败: {e}"));
+        }
+    };
 
     let products =
         sqlx::query_as::<_, (String, String, Option<f64>, Option<i32>)>(only_own_schema_query!(
@@ -427,8 +439,14 @@ pub async fn get_performance_report(
         ))
         .bind(id)
         .fetch_all(&mut **txn)
-        .await
-        .unwrap_or_default();
+        .await;
+    let products = match products {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询供应商在供产品失败");
+            return ApiResponse::server_error(&format!("查询供应商在供产品失败: {e}"));
+        }
+    };
 
     let result = serde_json::json!({
         "supplier_info": {
@@ -754,8 +772,14 @@ pub async fn get_top_suppliers(
     )
     .bind(Locale::from_headers(&headers).as_sql())
     .fetch_all(&mut **txn)
-    .await
-    .unwrap_or_default();
+    .await;
+    let top_by_score = match top_by_score {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询评分榜失败");
+            return ApiResponse::server_error(&format!("查询评分榜失败: {e}"));
+        }
+    };
 
     let top_by_orders = sqlx::query_as::<_, SupplierPerformance>(
         only_own_schema_query!("srm", r#"
@@ -795,8 +819,14 @@ pub async fn get_top_suppliers(
     )
     .bind(Locale::from_headers(&headers).as_sql())
     .fetch_all(&mut **txn)
-    .await
-    .unwrap_or_default();
+    .await;
+    let top_by_orders = match top_by_orders {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询订单榜失败");
+            return ApiResponse::server_error(&format!("查询订单榜失败: {e}"));
+        }
+    };
 
     let result = serde_json::json!({
         "top_by_score": top_by_score,
@@ -985,8 +1015,14 @@ pub async fn get_score_level_distribution(
         "srm"
     ))
     .fetch_all(&mut **txn)
-    .await
-    .unwrap_or_default();
+    .await;
+    let distribution = match distribution {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询绩效等级分布失败");
+            return ApiResponse::server_error(&format!("查询绩效等级分布失败: {e}"));
+        }
+    };
 
     let level_labels: Vec<serde_json::Value> = distribution
         .into_iter()
@@ -1054,8 +1090,14 @@ pub async fn get_performance_summary(
         "srm"
     ))
     .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    .await;
+    let total_suppliers = match total_suppliers {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计供应商总数失败");
+            return ApiResponse::server_error(&format!("统计供应商总数失败: {e}"));
+        }
+    };
 
     let evaluated_suppliers = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "srm",
@@ -1063,8 +1105,14 @@ pub async fn get_performance_summary(
         "srm"
     ))
     .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    .await;
+    let evaluated_suppliers = match evaluated_suppliers {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计已评价供应商数失败");
+            return ApiResponse::server_error(&format!("统计已评价供应商数失败: {e}"));
+        }
+    };
 
     let avg_score = sqlx::query_scalar::<_, Option<f64>>(only_own_schema_query!(
         "srm",
@@ -1072,9 +1120,14 @@ pub async fn get_performance_summary(
         "srm"
     ))
     .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(None)
-    .unwrap_or(0.0);
+    .await;
+    let avg_score = match avg_score {
+        Ok(v) => v.unwrap_or(0.0),
+        Err(e) => {
+            tracing::error!(error = %e, "统计平均绩效分失败");
+            return ApiResponse::server_error(&format!("统计平均绩效分失败: {e}"));
+        }
+    };
 
     let top_supplier = sqlx::query_as::<_, (String, f64)>(only_own_schema_query!(
         "srm",
@@ -1090,8 +1143,14 @@ pub async fn get_performance_summary(
     ))
     .bind(Locale::from_headers(&headers).as_sql())
     .fetch_optional(&mut **txn)
-    .await
-    .unwrap_or(None);
+    .await;
+    let top_supplier = match top_supplier {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询绩效最高供应商失败");
+            return ApiResponse::server_error(&format!("查询绩效最高供应商失败: {e}"));
+        }
+    };
 
     let bottom_supplier = sqlx::query_as::<_, (String, f64)>(only_own_schema_query!(
         "srm",
@@ -1107,8 +1166,14 @@ pub async fn get_performance_summary(
     ))
     .bind(Locale::from_headers(&headers).as_sql())
     .fetch_optional(&mut **txn)
-    .await
-    .unwrap_or(None);
+    .await;
+    let bottom_supplier = match bottom_supplier {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询绩效最低供应商失败");
+            return ApiResponse::server_error(&format!("查询绩效最低供应商失败: {e}"));
+        }
+    };
 
     let category_scores = sqlx::query_as::<_, (String, f64, i64)>(only_own_schema_query!(
         "srm",
@@ -1122,8 +1187,14 @@ pub async fn get_performance_summary(
         "srm"
     ))
     .fetch_all(&mut **txn)
-    .await
-    .unwrap_or_default();
+    .await;
+    let category_scores = match category_scores {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询分类绩效分失败");
+            return ApiResponse::server_error(&format!("查询分类绩效分失败: {e}"));
+        }
+    };
 
     let category_scores_json: Vec<serde_json::Value> = category_scores
         .into_iter()

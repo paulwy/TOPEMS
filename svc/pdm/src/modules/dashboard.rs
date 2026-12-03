@@ -82,21 +82,33 @@ pub async fn get_dashboard(
         return ApiResponse::bad_request("缺少租户上下文");
     };
 
-    let pending_reviews = sqlx::query_scalar::<_, i64>(
+    let pending_reviews_row = sqlx::query_scalar::<_, i64>(
         "SELECT COUNT(*) FROM pdm.pdm_documents WHERE tenant_id = $1 AND status IN ('review', 'pending')",
     )
     .bind(tenant_id)
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(0);
+    .await;
+    let pending_reviews = match pending_reviews_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计待审核文档数失败");
+            return ApiResponse::server_error("获取 PDM 仪表盘失败");
+        }
+    };
 
-    let active_boms = sqlx::query_scalar::<_, i64>(
+    let active_boms_row = sqlx::query_scalar::<_, i64>(
         "SELECT COUNT(*) FROM pdm.pdm_boms WHERE tenant_id = $1 AND status = 'active'",
     )
     .bind(tenant_id)
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(0);
+    .await;
+    let active_boms = match active_boms_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计生效 BOM 数失败");
+            return ApiResponse::server_error("获取 PDM 仪表盘失败");
+        }
+    };
 
     let total_boms =
         sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM pdm.pdm_boms WHERE tenant_id = $1")
@@ -176,7 +188,10 @@ async fn fetch_named_counts(
         .bind(tenant_id)
         .fetch_all(scope)
         .await
-        .unwrap_or_default()
+        .unwrap_or_else(|e| {
+            tracing::error!(error = %e, "PDM 仪表盘分组计数查询失败，分组明细留空");
+            Vec::new()
+        })
         .into_iter()
         .map(|row| NamedCount {
             name: row.name.unwrap_or_else(|| "unknown".to_string()),

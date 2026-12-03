@@ -1,213 +1,264 @@
 {
-  "_comment": "OpenAPI 覆盖漂移基线白名单。新增路由若出现在 live 但不在 openapi，且不在此白名单中 → CI 失败。",
-  "generated_at": "2026-12-03T02:12:01.673Z",
-  "live_routes_count": 5884,
-  "openapi_paths_count": 5745,
+  "_comment": "OpenAPI 覆盖漂移基线白名单。missing_in_openapi / extra_in_openapi 只登记「真待办缺口」；AST 抽多的走 gaps[]、AST 抽不到的走 missed_by_ast[]（docs/api/route-graph-known-gaps.json），设计豁免在 classification.design_exemptions。新增漂移若不属任何一类 → CI 失败。",
+  "generated_at": "2026-12-03T08:08:00.113Z",
+  "live_routes_count": 5890,
+  "openapi_paths_count": 5751,
   "gaps": {
-    "missing_in_openapi": [
-      "DELETE /api/communication/locations/geofences/{p}",
-      "DELETE /api/communication/notification/channels/{p}",
-      "DELETE /api/core/settlement-center/links/{p}",
-      "DELETE /api/integration/external-erp/connections/{p}/",
-      "GET /",
-      "GET /api",
-      "GET /api-docs/openapi.json",
-      "GET /api/",
-      "GET /api/ai/",
-      "GET /api/ai/health/detailed",
-      "GET /api/ai/mcp/sse",
-      "GET /api/ai/metrics",
-      "GET /api/bi/",
-      "GET /api/bi/health",
-      "GET /api/bi/metrics",
-      "GET /api/bi/ws/bi/dashboard/{p}",
-      "GET /api/communication/health",
-      "GET /api/communication/im/locations/geofences/{p}",
-      "GET /api/communication/im/locations/rooms/{p}/messages",
-      "GET /api/communication/locations/geofences",
-      "GET /api/communication/locations/geofences/{p}",
-      "GET /api/communication/locations/rooms/{p}/messages",
-      "GET /api/communication/notification/channels",
-      "GET /api/communication/notification/channels/{p}",
-      "GET /api/communication/notification/channels/{p}/metrics",
-      "GET /api/communication/notify/list",
-      "GET /api/core/",
-      "GET /api/core/ai-form/forms",
-      "GET /api/core/ai-form/forms/{p}",
-      "GET /api/core/api-docs",
-      "GET /api/core/api-docs/openapi.json",
-      "GET /api/core/docs",
-      "GET /api/core/docs/openapi.json",
-      "GET /api/core/metrics",
-      "GET /api/core/settlement-center/dashboard",
-      "GET /api/core/settlement-center/differences",
-      "GET /api/core/settlement-center/links",
-      "GET /api/core/settlement-center/reconciliations",
-      "GET /api/core/settlement-center/reconciliations/{p}",
-      "GET /api/core/settlement-center/settlements",
-      "GET /api/core/settlement-center/settlements/{p}",
-      "GET /api/core/settlement-center/statistics",
-      "GET /api/core/swagger",
-      "GET /api/core/swagger.json",
-      "GET /api/core/ws/core/im",
-      "GET /api/core/ws/core/notifications",
-      "GET /api/core/ws/healthz",
-      "GET /api/core/ws/{p}/{p}",
-      "GET /api/docs",
-      "GET /api/ehs/",
-      "GET /api/ehs/health",
-      "GET /api/ehs/metrics",
-      "GET /api/erp/db/changes/{p}",
-      "GET /api/erp/master-data-refs/archived/{p}",
-      "GET /api/erp/master-data-refs/pending-destruction/{p}",
-      "GET /api/erp/system/dict-types/{p}/items/{p}",
-      "GET /api/erp/vehicles/{p}/requests/{p}",
-      "GET /api/finance/",
-      "GET /api/gis/api-docs/openapi.json",
-      "GET /api/gis/health/detailed",
-      "GET /api/gis/metrics",
-      "GET /api/gis/ws/gis/map",
-      "GET /api/health",
-      "GET /api/health/detailed",
-      "GET /api/hrm/plugins/health",
-      "GET /api/hrm/plugins/info",
-      "GET /api/integration/",
-      "GET /api/integration/api-docs/openapi.json",
-      "GET /api/integration/external-erp/",
-      "GET /api/integration/external-erp/connections/{p}/",
-      "GET /api/integration/external-erp/connections/{p}/company-mappings/",
-      "GET /api/integration/external-erp/connections/{p}/mappings/{p}/",
-      "GET /api/integration/external-erp/health",
-      "GET /api/integration/metrics",
-      "GET /api/internal/im/rooms/{p}/access",
-      "GET /api/lims/",
-      "GET /api/lims/calibration-schedules",
-      "GET /api/lims/calibrations/overdue",
-      "GET /api/lims/metrics",
-      "GET /api/master-data/",
-      "GET /api/master-data/health",
-      "GET /api/master-data/health/detailed",
-      "GET /api/master-data/internal/searchable-snapshot",
-      "GET /api/master-data/metrics",
-      "GET /api/mes/",
-      "GET /api/mes/ws/mes/dashboard",
-      "GET /api/metrics",
-      "GET /api/migrations/services",
-      "GET /api/monitor/",
-      "GET /api/monitor/health/detailed",
-      "GET /api/openapi.json",
-      "GET /api/pdm/",
-      "GET /api/pdm/metrics",
-      "GET /api/plugin-health/{p}/api/plugins/health",
-      "GET /api/plugin-health/{p}/api/plugins/info",
-      "GET /api/plugin/health",
-      "GET /api/plugins/internal/marker",
-      "GET /api/portal/",
-      "GET /api/portal/api-docs/openapi.json",
-      "GET /api/portal/graphiql",
-      "GET /api/portal/graphql",
-      "GET /api/portal/graphql/ws",
-      "GET /api/portal/metrics",
-      "GET /api/qms/",
-      "GET /api/qms/metrics",
-      "GET /api/rd/health/detailed",
-      "GET /api/rd/metrics",
-      "GET /api/rd/metrics/json",
-      "GET /api/server/health",
-      "GET /api/sse/connect",
-      "GET /api/ticket/",
-      "GET /api/ticket/api-docs/openapi.json",
-      "GET /api/ticket/health",
-      "GET /api/ws/core/notifications",
-      "GET /api/ws/healthz",
-      "GET /api/ws/mes/dashboard",
-      "GET /api/ws/{p}/{p}",
-      "GET /api/{p}/health",
-      "GET /audit-logs",
-      "GET /audit-logs/{p}",
-      "GET /fail",
-      "GET /health",
-      "GET /metrics",
-      "GET /ping",
-      "GET /protected",
-      "GET /test",
-      "POST /api/ai/mcp",
-      "POST /api/communication/locations/geofences",
-      "POST /api/communication/locations/message",
-      "POST /api/communication/notification/channels",
-      "POST /api/communication/notification/channels/{p}/test",
-      "POST /api/communication/notify/broadcast",
-      "POST /api/communication/notify/read-all",
-      "POST /api/communication/notify/send",
-      "POST /api/communication/notify/{p}/read",
-      "POST /api/communication/pois/search",
-      "POST /api/core/ai-form/assist",
-      "POST /api/core/ai-form/enhance",
-      "POST /api/core/ai-form/forms/{p}/enhance",
-      "POST /api/core/ai-form/forms/{p}/suggest",
-      "POST /api/core/ai-form/suggest",
-      "POST /api/core/ai-form/translate",
-      "POST /api/core/ai-form/validate",
-      "POST /api/core/settlement-center/auto-reconcile",
-      "POST /api/core/settlement-center/differences",
-      "POST /api/core/settlement-center/differences/{p}/approve",
-      "POST /api/core/settlement-center/differences/{p}/reject",
-      "POST /api/core/settlement-center/links",
-      "POST /api/core/settlement-center/reconciliations",
-      "POST /api/core/settlement-center/reconciliations/{p}/approve",
-      "POST /api/core/settlement-center/reconciliations/{p}/reconcile",
-      "POST /api/core/settlement-center/settlements",
-      "POST /api/core/settlement-center/settlements/{p}/approve",
-      "POST /api/dev/runtime/{p}/register",
-      "POST /api/integration/external-erp/connections/{p}/company-mappings/",
-      "POST /api/integration/external-erp/connections/{p}/mappings/{p}/",
-      "POST /api/internal/lims/samples/integration",
-      "POST /api/internal/lims/tasks/integration",
-      "POST /api/internal/qms/actions/integration",
-      "POST /api/internal/qms/inspections/{p}/result",
-      "POST /api/lims/calibration-records",
-      "POST /api/migrations/services/{p}/apply",
-      "POST /api/migrations/services/{p}/rollback",
-      "POST /api/portal/graphql",
-      "POST /api/search/mcp",
-      "POST /api/sse/session/{p}",
-      "POST /api/subscriptions/",
-      "PUT /api/communication/locations/geofences/{p}",
-      "PUT /api/communication/notification/channels/{p}",
-      "PUT /api/integration/external-erp/connections/{p}/"
-    ],
-    "extra_in_openapi": [
-      "DELETE /api/communication/notification/push-config/channels/{p}",
-      "DELETE /api/finance/api/core/settlement-center/links/{p}",
-      "GET /api/communication/notification/push-config/channels",
-      "GET /api/core/api/migrations/services",
-      "GET /api/core/monitor/analysis/bottleneck",
-      "GET /api/core/monitor/analysis/nodes",
-      "GET /api/erp/master-data-refs/matching-find-duplicates",
-      "GET /api/finance/api/core/settlement-center/dashboard",
-      "GET /api/finance/api/core/settlement-center/differences",
-      "GET /api/finance/api/core/settlement-center/links",
-      "GET /api/finance/api/core/settlement-center/reconciliations",
-      "GET /api/finance/api/core/settlement-center/reconciliations/{p}",
-      "GET /api/finance/api/core/settlement-center/settlements",
-      "GET /api/finance/api/core/settlement-center/settlements/{p}",
-      "GET /api/finance/api/core/settlement-center/statistics",
-      "POST /api/communication/im/contacts/{p}",
-      "POST /api/communication/notification/push-config/channels",
-      "POST /api/core/api/migrations/services/{p}/apply",
-      "POST /api/core/api/migrations/services/{p}/rollback",
-      "POST /api/finance/api/core/settlement-center/auto-reconcile",
-      "POST /api/finance/api/core/settlement-center/differences",
-      "POST /api/finance/api/core/settlement-center/differences/{p}/approve",
-      "POST /api/finance/api/core/settlement-center/differences/{p}/reject",
-      "POST /api/finance/api/core/settlement-center/links",
-      "POST /api/finance/api/core/settlement-center/reconciliations",
-      "POST /api/finance/api/core/settlement-center/reconciliations/{p}/approve",
-      "POST /api/finance/api/core/settlement-center/reconciliations/{p}/reconcile",
-      "POST /api/finance/api/core/settlement-center/settlements",
-      "POST /api/finance/api/core/settlement-center/settlements/{p}/approve",
-      "POST /api/subscriptions",
-      "PUT /api/communication/notification/push-config/channels/{p}"
+    "missing_in_openapi": [],
+    "extra_in_openapi": []
+  },
+  "classification": {
+    "raw_missing_count": 170,
+    "raw_extra_count": 31,
+    "known_false_gaps": {
+      "source": "docs/api/route-graph-known-gaps.json",
+      "count": 130
+    },
+    "missed_by_ast": {
+      "source": "docs/api/route-graph-known-gaps.json",
+      "count": 31
+    },
+    "design_exemptions": [
+      {
+        "method": "GET",
+        "path": "/",
+        "class": "root",
+        "reason": "根路径/前缀根，无实体 handler"
+      },
+      {
+        "method": "GET",
+        "path": "/api",
+        "class": "root",
+        "reason": "根路径/前缀根，无实体 handler"
+      },
+      {
+        "method": "GET",
+        "path": "/api-docs/openapi.json",
+        "class": "docs-endpoint",
+        "reason": "OpenAPI/Swagger/文档入口，spec 自身或静态资源"
+      },
+      {
+        "method": "GET",
+        "path": "/api/bi/health",
+        "class": "health-metrics",
+        "reason": "健康检查与指标，属运维面，不进公开契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/bi/metrics",
+        "class": "health-metrics",
+        "reason": "健康检查与指标，属运维面，不进公开契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/health",
+        "class": "health-metrics",
+        "reason": "健康检查与指标，属运维面，不进公开契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core/api-docs",
+        "class": "docs-endpoint",
+        "reason": "OpenAPI/Swagger/文档入口，spec 自身或静态资源"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core/api-docs/openapi.json",
+        "class": "docs-endpoint",
+        "reason": "OpenAPI/Swagger/文档入口，spec 自身或静态资源"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core/docs",
+        "class": "docs-endpoint",
+        "reason": "OpenAPI/Swagger/文档入口，spec 自身或静态资源"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core/docs/openapi.json",
+        "class": "docs-endpoint",
+        "reason": "OpenAPI/Swagger/文档入口，spec 自身或静态资源"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core/swagger",
+        "class": "docs-endpoint",
+        "reason": "OpenAPI/Swagger/文档入口，spec 自身或静态资源"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core/swagger.json",
+        "class": "docs-endpoint",
+        "reason": "OpenAPI/Swagger/文档入口，spec 自身或静态资源"
+      },
+      {
+        "method": "GET",
+        "path": "/api/docs",
+        "class": "docs-endpoint",
+        "reason": "OpenAPI/Swagger/文档入口，spec 自身或静态资源"
+      },
+      {
+        "method": "GET",
+        "path": "/api/ehs/health",
+        "class": "health-metrics",
+        "reason": "健康检查与指标，属运维面，不进公开契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/erp/db/changes/{p}",
+        "class": "erp-param-fallback",
+        "reason": "ERP 参数化兜底路由，无法静态枚举为独立 path"
+      },
+      {
+        "method": "GET",
+        "path": "/api/erp/master-data-refs/archived/{p}",
+        "class": "erp-param-fallback",
+        "reason": "ERP 参数化兜底路由，无法静态枚举为独立 path"
+      },
+      {
+        "method": "GET",
+        "path": "/api/erp/master-data-refs/pending-destruction/{p}",
+        "class": "erp-param-fallback",
+        "reason": "ERP 参数化兜底路由，无法静态枚举为独立 path"
+      },
+      {
+        "method": "GET",
+        "path": "/api/erp/system/dict-types/{p}/items/{p}",
+        "class": "erp-param-fallback",
+        "reason": "ERP 参数化兜底路由，无法静态枚举为独立 path"
+      },
+      {
+        "method": "GET",
+        "path": "/api/erp/vehicles/{p}/requests/{p}",
+        "class": "erp-param-fallback",
+        "reason": "ERP 参数化兜底路由，无法静态枚举为独立 path"
+      },
+      {
+        "method": "GET",
+        "path": "/api/gis/ws/gis/map",
+        "class": "websocket",
+        "reason": "WebSocket 端点，OpenAPI 不描述"
+      },
+      {
+        "method": "GET",
+        "path": "/api/hrm/plugins/health",
+        "class": "health-metrics",
+        "reason": "健康检查与指标，属运维面，不进公开契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/hrm/plugins/info",
+        "class": "plugin-info",
+        "reason": "插件运行时信息端点，非业务契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/health",
+        "class": "health-metrics",
+        "reason": "健康检查与指标，属运维面，不进公开契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/internal/searchable-snapshot",
+        "class": "internal-only",
+        "reason": "内部服务间接口（internal 面），不对外发布"
+      },
+      {
+        "method": "GET",
+        "path": "/api/openapi.json",
+        "class": "docs-endpoint",
+        "reason": "OpenAPI/Swagger/文档入口，spec 自身或静态资源"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugin/health",
+        "class": "health-metrics",
+        "reason": "健康检查与指标，属运维面，不进公开契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/internal/marker",
+        "class": "internal-only",
+        "reason": "内部服务间接口（internal 面），不对外发布"
+      },
+      {
+        "method": "GET",
+        "path": "/api/portal/graphiql",
+        "class": "docs-endpoint",
+        "reason": "OpenAPI/Swagger/文档入口，spec 自身或静态资源"
+      },
+      {
+        "method": "GET",
+        "path": "/api/portal/graphql",
+        "class": "graphql",
+        "reason": "GraphQL 端点，契约由 schema 描述，不在 OpenAPI 范围"
+      },
+      {
+        "method": "GET",
+        "path": "/api/portal/graphql/ws",
+        "class": "graphql",
+        "reason": "GraphQL 端点，契约由 schema 描述，不在 OpenAPI 范围"
+      },
+      {
+        "method": "GET",
+        "path": "/api/server/health",
+        "class": "health-metrics",
+        "reason": "健康检查与指标，属运维面，不进公开契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/ticket/health",
+        "class": "health-metrics",
+        "reason": "健康检查与指标，属运维面，不进公开契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/{p}/health",
+        "class": "health-metrics",
+        "reason": "健康检查与指标，属运维面，不进公开契约"
+      },
+      {
+        "method": "GET",
+        "path": "/health",
+        "class": "health-metrics",
+        "reason": "健康检查与指标，属运维面，不进公开契约"
+      },
+      {
+        "method": "GET",
+        "path": "/metrics",
+        "class": "health-metrics",
+        "reason": "健康检查与指标，属运维面，不进公开契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/internal/lims/samples/integration",
+        "class": "internal-only",
+        "reason": "内部服务间接口（internal 面），不对外发布"
+      },
+      {
+        "method": "POST",
+        "path": "/api/internal/lims/tasks/integration",
+        "class": "internal-only",
+        "reason": "内部服务间接口（internal 面），不对外发布"
+      },
+      {
+        "method": "POST",
+        "path": "/api/internal/qms/actions/integration",
+        "class": "internal-only",
+        "reason": "内部服务间接口（internal 面），不对外发布"
+      },
+      {
+        "method": "POST",
+        "path": "/api/internal/qms/inspections/{p}/result",
+        "class": "internal-only",
+        "reason": "内部服务间接口（internal 面），不对外发布"
+      },
+      {
+        "method": "POST",
+        "path": "/api/portal/graphql",
+        "class": "graphql",
+        "reason": "GraphQL 端点，契约由 schema 描述，不在 OpenAPI 范围"
+      }
     ]
   }
 }

@@ -229,8 +229,15 @@ pub async fn forward_traceability(
         order_id,
     )
     .fetch_all(&mut scope)
-    .await
-    .unwrap_or_default();
+    .await;
+
+    let records = match records {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, order_id = %order_id, "查询生产记录失败，追溯链无法构建");
+            return ApiResponse::server_error("查询质量追溯记录失败，请重试");
+        }
+    };
 
     let mut prev_node_id = order_node_id.clone();
     for record in &records {

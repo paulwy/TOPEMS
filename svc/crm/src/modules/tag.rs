@@ -625,8 +625,14 @@ pub(crate) async fn add_tag_to_customer(
     .bind(tag_id)
     .bind(tenant_id)
     .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(false);
+    .await;
+    let exists = match exists {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "校验客户标签是否已存在失败");
+            return ApiResponse::server_error("校验标签失败，请重试");
+        }
+    };
 
     if exists {
         return ApiResponse::from(TopemsError::ValidationFailed(

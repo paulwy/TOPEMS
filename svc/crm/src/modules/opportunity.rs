@@ -1015,21 +1015,33 @@ pub async fn get_sales_funnel(
             0
         });
 
-        let total_value: Option<f64> = sqlx::query_scalar(
-            "SELECT COALESCE(SUM(value), 0) FROM crm.opportunities WHERE deleted_at IS NULL AND stage = $1 AND value IS NOT NULL"
+        let total_value_row = sqlx::query_scalar::<_, Option<f64>>(
+            "SELECT COALESCE(SUM(value), 0)::float8 FROM crm.opportunities WHERE deleted_at IS NULL AND stage = $1 AND value IS NOT NULL"
         )
         .bind(stage)
         .fetch_optional(&mut **txn)
-        .await
-        .unwrap_or(Some(0.0));
+        .await;
+        let total_value: Option<f64> = match total_value_row {
+            Ok(v) => v.flatten(),
+            Err(e) => {
+                tracing::error!(error = %e, stage = %stage, "统计漏斗阶段金额失败");
+                return ApiResponse::server_error("统计销售漏斗失败，请重试");
+            }
+        };
 
-        let avg_probability: Option<f64> = sqlx::query_scalar(
-            "SELECT COALESCE(AVG(probability), 0) FROM crm.opportunities WHERE deleted_at IS NULL AND stage = $1 AND probability IS NOT NULL"
+        let avg_probability_row = sqlx::query_scalar::<_, Option<f64>>(
+            "SELECT COALESCE(AVG(probability), 0)::float8 FROM crm.opportunities WHERE deleted_at IS NULL AND stage = $1 AND probability IS NOT NULL"
         )
         .bind(stage)
         .fetch_optional(&mut **txn)
-        .await
-        .unwrap_or(Some(0.0));
+        .await;
+        let avg_probability: Option<f64> = match avg_probability_row {
+            Ok(v) => v.flatten(),
+            Err(e) => {
+                tracing::error!(error = %e, stage = %stage, "统计漏斗阶段平均赢率失败");
+                return ApiResponse::server_error("统计销售漏斗失败，请重试");
+            }
+        };
 
         funnel_stages.push(FunnelStage {
             stage: stage.to_string(),
@@ -1188,9 +1200,9 @@ pub async fn get_opportunity_forecast(
         };
         let month_end = month_start + chrono::Duration::days(31);
 
-        let forecast_value: f64 = sqlx::query_scalar(
+        let forecast_value_row = sqlx::query_scalar::<_, Option<f64>>(
             r#"
-            SELECT COALESCE(SUM(value * probability / 100), 0) 
+            SELECT COALESCE(SUM(value * probability / 100), 0)::float8 
             FROM crm.opportunities 
             WHERE close_date >= $1 AND close_date < $2 AND stage NOT IN ('won', 'lost', 'closed')
             "#,
@@ -1198,11 +1210,16 @@ pub async fn get_opportunity_forecast(
         .bind(month_start)
         .bind(month_end)
         .fetch_optional(&mut **txn)
-        .await
-        .unwrap_or(Some(0.0))
-        .unwrap_or(0.0);
+        .await;
+        let forecast_value: f64 = match forecast_value_row {
+            Ok(v) => v.flatten().unwrap_or(0.0),
+            Err(e) => {
+                tracing::error!(error = %e, "统计月度预测金额失败");
+                return ApiResponse::server_error("统计销售预测失败，请重试");
+            }
+        };
 
-        let opportunity_count: i64 = sqlx::query_scalar(
+        let opportunity_count_row = sqlx::query_scalar::<_, Option<i64>>(
             r#"
             SELECT COUNT(*) 
             FROM crm.opportunities 
@@ -1212,13 +1229,18 @@ pub async fn get_opportunity_forecast(
         .bind(month_start)
         .bind(month_end)
         .fetch_optional(&mut **txn)
-        .await
-        .unwrap_or(Some(0))
-        .unwrap_or(0);
+        .await;
+        let opportunity_count: i64 = match opportunity_count_row {
+            Ok(v) => v.flatten().unwrap_or(0),
+            Err(e) => {
+                tracing::error!(error = %e, "统计月度预测商机数失败");
+                return ApiResponse::server_error("统计销售预测失败，请重试");
+            }
+        };
 
-        let avg_probability: f64 = sqlx::query_scalar(
+        let avg_probability_row = sqlx::query_scalar::<_, Option<f64>>(
             r#"
-            SELECT COALESCE(AVG(probability), 0) 
+            SELECT COALESCE(AVG(probability), 0)::float8 
             FROM crm.opportunities 
             WHERE close_date >= $1 AND close_date < $2 AND stage NOT IN ('won', 'lost', 'closed') AND probability IS NOT NULL
             "#,
@@ -1226,9 +1248,14 @@ pub async fn get_opportunity_forecast(
         .bind(month_start)
         .bind(month_end)
         .fetch_optional(&mut **txn)
-        .await
-        .unwrap_or(Some(0.0))
-        .unwrap_or(0.0);
+        .await;
+        let avg_probability: f64 = match avg_probability_row {
+            Ok(v) => v.flatten().unwrap_or(0.0),
+            Err(e) => {
+                tracing::error!(error = %e, "统计月度预测平均赢率失败");
+                return ApiResponse::server_error("统计销售预测失败，请重试");
+            }
+        };
 
         forecasts.push(OpportunityForecast {
             forecast_month: forecast_month.format("%Y-%m").to_string(),

@@ -65,8 +65,17 @@ pub async fn create_share_link(
     .bind(id)
     .bind(tenant_scope.tenant_id())
     .fetch_one(&mut db_scope)
-    .await
-    .unwrap_or(0);
+    .await;
+    let owns_dashboard = match owns_dashboard {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "校验看板归属失败");
+            return Json(topems_shared_core::response::error_value(
+                500,
+                "校验看板归属失败，请重试",
+            ));
+        }
+    };
     if owns_dashboard == 0 {
         return Json(topems_shared_core::response::error_value(
             404,

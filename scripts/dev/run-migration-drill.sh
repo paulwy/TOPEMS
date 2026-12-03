@@ -337,6 +337,24 @@ restore_forced_rls() {
     fi
 }
 
+# 基线 pg_dump 不导出空 schema：anchor 时点还没有任何对象的业务 schema 不会进快照，
+# 而「建 schema」已剥离到 database/scripts/bootstrap_schemas.sql（迁移不再自建）。
+# 前向迁移会落到这些空 schema（如 archive 归档元数据表），故在基线恢复后、前向迁移
+# 前，按 bootstrap 清单幂等补齐缺失的空 schema 骨架。只取 CREATE SCHEMA 行的 schema
+# 名，不跑整份 bootstrap——其中 ALTER SCHEMA OWNER / CREATE EXTENSION 需特权，演练
+# 角色做不了也不需要；CREATE SCHEMA IF NOT EXISTS 对已存在的 schema 是空操作。
+ensure_baseline_schemas() {
+    local bootstrap="$SOURCE_ROOT/database/scripts/bootstrap_schemas.sql"
+    [[ -f "$bootstrap" ]] || { echo "FAIL: 找不到 ${bootstrap}" >&2; return 1; }
+    local names n sql=""
+    names="$(grep -E '^CREATE SCHEMA IF NOT EXISTS [a-z_]+' "$bootstrap" | awk '{print $6}')"
+    [[ -n "$names" ]] || { echo "FAIL: bootstrap 未解析出任何 schema 名" >&2; return 1; }
+    while IFS= read -r n; do
+        [[ -n "$n" ]] && sql+="CREATE SCHEMA IF NOT EXISTS ${n};"$'\n'
+    done <<< "$names"
+    psql "$DSN" -v ON_ERROR_STOP=1 -q <<<"$sql" || { echo "FAIL: 补齐基线空 schema 骨架失败" >&2; return 1; }
+}
+
 TOTAL_START=$(date +%s)
 echo "== 迁移演练 / ${MODE}（隔离库 ${DB}）=="
 
@@ -419,6 +437,7 @@ capture_and_disable_forced_rls || { echo "FAIL: 临时关闭 FORCE RLS 失败" >
 psql "$DSN" -v ON_ERROR_STOP=1 -q -f "$LEDGER_SQL" >/dev/null || { echo "FAIL: 账本恢复失败" >&2; exit 1; }
 gzip -dc "$DATA_GZ" | psql "$DSN" -v ON_ERROR_STOP=1 -q >/dev/null || { echo "FAIL: 参考数据恢复失败" >&2; exit 1; }
 restore_forced_rls || { echo "FAIL: 恢复 FORCE RLS 失败" >&2; exit 1; }
+ensure_baseline_schemas || exit 1
 LEDGER_MAX="$(psql "$DSN" -tAc "SELECT max(version) FROM _sqlx_migrations WHERE success")"
 [[ "$LEDGER_MAX" == "$ANCHOR" ]] || { echo "FAIL: 账本 max(version)=${LEDGER_MAX}，与锚点 ${ANCHOR} 不一致" >&2; exit 1; }
 phase_end "恢复基线"
@@ -448,6 +467,7 @@ capture_and_disable_forced_rls || { echo "FAIL: 重放前临时关闭 FORCE RLS 
 psql "$DSN" -v ON_ERROR_STOP=1 -q -f "$LEDGER_SQL" >/dev/null
 gzip -dc "$DATA_GZ" | psql "$DSN" -v ON_ERROR_STOP=1 -q >/dev/null
 restore_forced_rls || { echo "FAIL: 重放前恢复 FORCE RLS 失败" >&2; exit 1; }
+ensure_baseline_schemas || exit 1
 bash scripts/migration/apply-forward.sh --dsn "$DSN" --drill-gate-guc-auto >/dev/null || { echo "FAIL: 重放前向迁移失败" >&2; exit 1; }
 phase_end "up-down-up"
 

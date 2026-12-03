@@ -3086,3 +3086,134 @@ spec-legacy-check        → 注解集 4248 / legacy 0 / 未登记 0 / 已可认
 
 新增的 122 个 `_doc_*` 占位声明全部带注释说明来由，`cargo run` 编译无 `snake_case` 警告
 （`{idOrNo}` 这类参数名要预先折叠成 `id_or_no`）。
+
+## 44. OpenAPI 覆盖基线三分法：假缺口 / 设计豁免 / 待办（2026-12-03）
+
+### 44.1 问题
+
+`docs/api/openapi-baseline-gaps.json` 此前是一个「混装白名单」：170 条 `missing_in_openapi` 里，130 条是
+AST 静态解析的假阳性（线上实测 404），40 条是设计上不进 OpenAPI 的端点。两者混在一起导致：
+
+- 白名单条目数看起来很大（201），无法判断「还有几条真缺口要补」；
+- 任何新增假阳性只要重跑一次 `--gen-baseline` 就被无声吸收，白名单只会变胖。
+
+### 44.2 做法
+
+1. 新增机器可读清单 `docs/api/route-graph-known-gaps.json`（130 条，由 `route-graph-known-gaps.md` 派生，
+   带 `verified_against: b55`、`130/130 线上 404` 证据）。
+2. `check-openapi-coverage.cjs` 的 `--gen-baseline` 改为三分：
+   `实测 missing − 假缺口 − 设计豁免 = 待办`，只有待办写入 `gaps.missing_in_openapi`；
+   豁免带 `class/reason` 内嵌 `classification.design_exemptions`。
+3. 检查模式按同一规则分类后再判定：新出现的待办 → FAIL；假缺口不再复现 → 只提示收紧，不阻断。
+4. 分类归不进去（`other`）的条目一律落到待办，逼人工判定，不允许静默豁免。
+
+### 44.3 结果
+
+```text
+实测 missing 170 = 假缺口 130 + 设计豁免 40 + 待办 0
+实测 extra   31（保持白名单，来源待逐条复核）
+live 5890 / spec 5751（归一化后）
+```
+
+设计豁免 40 条构成：health/metrics 12、文档/spec 入口 10、GraphQL 4、internal 面 6、ERP 参数化兜底 5、
+根路径 2、插件信息 1。
+
+### 44.4 自测
+
+| 场景 | 期望 | 实测 |
+| --- | --- | --- |
+| 原样跑 | PASS，待办 0 | PASS，`170 = 130+40+0` |
+| 注入 `GET /api/ghost/nonexistent-test` | FAIL，点名该条 | FAIL，`不属假缺口也不属设计豁免` |
+| 从 CSV 移除一条假缺口 | PASS + 收紧提示 | PASS，提示 `DELETE /api/communication/locations/geofences/{p}` 可收紧 |
+
+### 44.5 结论
+
+白名单从「201 条混装」变成「0 条待办 + 130 条有实测证据的假缺口 + 40 条有理由的豁免」。
+以后一眼就能看出是否有真缺口，`--gen-baseline` 也不再是「一键吞掉所有漂移」的橡皮图章。
+下一步只剩 31 条 `extra_in_openapi` 需要逐条实测定性（已抽查 3 条，返回 400/400/404 不一致，不能一刀切）。
+
+### 44.6 31 条 extra 的定性结果（同日）
+
+对 31 条 `extra_in_openapi` 逐条用 GET 实测（对照探测确认不存在的路径确实返回 404）：
+
+```text
+28 条返回 400（存在，业务校验拒绝）
+ 1 条返回 405（/api/subscriptions，路径存在但 POST 不允许）
+ 2 条返回 404（/api/core/monitor/analysis/{bottleneck,nodes} 的归一化形式）
+```
+
+那 2 条 404 是归一化产物：spec 里的真实 key 是 `/api/core/flow/monitor/analysis/bottleneck`，带 `flow`
+探针返回 400（存在），只是 AST 没抽到、归一化后又折叠掉了 `flow`，才显出 404。
+
+结论：**31 条里没有一条是 spec 幽灵**，全部是 AST 漏抽/路径变形。曾准备删掉
+`/api/core/monitor/analysis/{bottleneck,nodes}`、`POST /api/subscriptions` 三条，动手前用带 `flow` 的真实
+key 复测才发现它们线上都在（400/405），随即回滚了删除（spec 保持 4248/5764 未变）。
+
+处理方式：登记到 `route-graph-known-gaps.json` 的 `missed_by_ast`，门禁把 `extra` 也拆成
+「AST 漏抽 / 待办」，待办归零；条目消失时提示收紧。分组归因见 `route-graph-known-gaps.md` 附表。
+
+## 45. `_doc_*` 占位声明治理（2026-12-03）
+
+### 45.1 现状比预估大
+
+之前按 legacy 清零时新增的占位记为 122 个，实际全仓扫出来是 **650 个** `fn _doc_xxx() {}`
+（历史遗留 + 本次新增混在一起）：
+
+| crate | 数量 | crate | 数量 |
+| --- | --- | --- | --- |
+| unified-core | 227 | analytics | 13 |
+| master-data | 85 | communication | 12 |
+| scm | 78 | server / hrm | 11 / 11 |
+| portal | 36 | mobile / crm | 7 / 7 |
+| gis | 29 | lims / ai | 6 / 6 |
+| ehs | 26 | wms | 4 |
+| integration | 25 | search / qms | 1 / 1 |
+| erp | 24 | | |
+| finance | 22 | | |
+| mes | 19 | | |
+
+这些函数体是空的，唯一作用是挂 `#[utoipa::path]` 让路径进 spec。它们不挂在真实 handler 上，
+所以 handler 下线、改路径、换方法时都不会自动同步 —— 这是真正的长期维护债。
+
+### 45.2 三类失效模式
+
+1. **死占位**：占位还在，但没注册进 `paths(...)` 或已被 prune → spec 里查不到，占位纯浪费；
+2. **删了没清**：handler 下线、占位被删，spec 条目却还在 → 文档描述一个不存在的端点；
+3. **无声增长**：新加占位不登记，没人知道这条路径是谁加的、为什么加。
+
+### 45.3 做法
+
+新增 `scripts/ci/spec-doc-placeholder-check.mjs` + 清单 `docs/api/doc-placeholders.json`：
+
+- 扫描 `svc/**/*.rs` 抽出每个 `_doc_*` 的 method/path/crate/文件（path 按 `openapi_gen::normalize_path`
+  同口径补 `/api/<domain>` 前缀，`{id}` 归一成 `{p}`）；
+- 三方对齐：**源码占位 ↔ 清单快照 ↔ spec**；
+- 死占位 / 未登记新增 / 已删未清理 → FAIL；
+- `--with-live <csv>`：占位路径不在 live AST 输出、也不在已知缺口清单 → WARN（疑似 handler 下线，人工确认）。
+
+已挂进 `ci.yml` 的 `openapi-gate`（纯文本扫描，不编译 Rust，秒级）与 `run-local-gates.sh`。
+
+### 45.4 实测
+
+```text
+源码占位 650 / 清单 650 / 死占位 0 / 未登记新增 0 / 已删未清理 0
+--with-live（6190 条 AST 路由）→ 疑似下线 0
+```
+
+`--with-live` 首跑报了 2 条 WARN（`/api/core/flow/monitor/analysis/{bottleneck,nodes}`），
+原因是已知缺口清单里记的是折叠后的无 `flow` 形式；比较时统一折叠 `/api/core/flow|iam/` 后归零。
+这 2 条线上实测 400（见 §44.6），本来就不是下线。
+
+### 45.5 自测
+
+| 场景 | 期望 | 实测 |
+| --- | --- | --- |
+| 清单里塞一条假占位 | FAIL「已删未清理 1」 | FAIL，点名条目 |
+| 源码加一个未注册占位 | FAIL「未登记新增 1 + 死占位 1」 | FAIL，两处都点名 |
+
+### 45.6 边界（说清楚，免得误解）
+
+这套守卫能保证「占位 ↔ 清单 ↔ spec」不漂移，也能发现「handler 可能下线」，但**不能**让占位自动跟随 handler：
+占位和真实 handler 之间没有机器可读的绑定，只能靠 `--with-live` 的 AST 对比近似判断。
+彻底解决需要把占位改成数据驱动的清单、由生成器直接注入 spec（改 utoipa 的 ApiDoc 架构），成本远大于收益，
+当前不划算。现在的定位是：**漂移可发现、变更有记录、下线有提示**，人工成本从「定期全量审计」降到「CI 红了看一眼」。

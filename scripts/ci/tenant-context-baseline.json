@@ -81,7 +81,7 @@
     "svc/server/src/modules/finance_real_module.rs": 2,
     "svc/server/src/modules/qms_real_module.rs": 2,
     "svc/unified-core/src/modules/automation/mod.rs": 43,
-    "svc/unified-core/src/modules/doc/handlers.rs": 20,
+    "svc/unified-core/src/modules/doc/handlers.rs": 29,
     "svc/unified-core/src/modules/engagement/handlers.rs": 9,
     "svc/unified-core/src/modules/file/download.rs": 3,
     "svc/unified-core/src/modules/file/manage.rs": 13,
@@ -113,7 +113,8 @@
     "svc/unified-core/src/modules/iam/user_position.rs": 5,
     "svc/unified-core/src/modules/master/handlers.rs": 19,
     "svc/unified-core/src/modules/migration/handlers.rs": 3,
-    "svc/unified-core/src/modules/system_audit/mod.rs": 4
+    "svc/unified-core/src/modules/system_audit/mod.rs": 4,
+    "svc/unified-core/src/modules/doc/governance_handlers.rs": 1
   },
   "r4": {}
 }

@@ -547,9 +547,14 @@ pub async fn create_production_schedule(
             tenant_id
         )
         .fetch_optional(&mut scope)
-        .await
-        .ok()
-        .flatten();
+        .await;
+        let order = match order {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "查询排产来源订单号失败");
+                return ApiResponse::server_error("查询订单信息失败，请重试");
+            }
+        };
         order.map(|o| o.order_no)
     } else {
         None
@@ -558,15 +563,21 @@ pub async fn create_production_schedule(
 
     // 产品信息兜底：非宏查询，无需更新 sqlx 离线缓存
     let order_product = if let Some(order_id) = req.order_id {
-        sqlx::query_as::<_, (String, Option<String>)>(
+        let order_product_row = sqlx::query_as::<_, (String, Option<String>)>(
             r#"SELECT product_name, product_code FROM mes.production_orders WHERE id = $1 AND tenant_id = $2::uuid"#,
         )
         .bind(order_id)
         .bind(tenant_id)
         .fetch_optional(&mut scope)
-        .await
-        .ok()
-        .flatten()
+        .await;
+        let order_product = match order_product_row {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "查询排产产品信息失败");
+                return ApiResponse::server_error("查询订单产品信息失败，请重试");
+            }
+        };
+        order_product
     } else {
         None
     };

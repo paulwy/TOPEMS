@@ -53,78 +53,150 @@ pub async fn get_statistics(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    let total_projects: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM rs.rs_projects")
+    let total_projects_row = sqlx::query_as("SELECT COUNT(*) FROM rs.rs_projects")
         .fetch_one(&mut **txn)
-        .await
-        .unwrap_or((0,));
+        .await;
+    let total_projects: (i64,) = match total_projects_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "研发统计计数查询失败：total_projects");
+            return ApiResponse::server_error("研发统计查询失败，请重试");
+        }
+    };
 
-    let pending_projects: (i64,) =
+    let pending_projects_row =
         sqlx::query_as("SELECT COUNT(*) FROM rs.rs_projects WHERE status = $1")
             .bind(RdProjectStatus::Pending.as_db_str())
             .fetch_one(&mut **txn)
-            .await
-            .unwrap_or((0,));
+            .await;
+    let pending_projects: (i64,) = match pending_projects_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "研发统计计数查询失败：pending_projects");
+            return ApiResponse::server_error("研发统计查询失败，请重试");
+        }
+    };
 
-    let in_progress_projects: (i64,) =
+    let in_progress_projects_row =
         sqlx::query_as("SELECT COUNT(*) FROM rs.rs_projects WHERE status = $1")
             .bind(RdProjectStatus::InProgress.as_db_str())
             .fetch_one(&mut **txn)
-            .await
-            .unwrap_or((0,));
+            .await;
+    let in_progress_projects: (i64,) = match in_progress_projects_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "研发统计计数查询失败：in_progress_projects");
+            return ApiResponse::server_error("研发统计查询失败，请重试");
+        }
+    };
 
-    let completed_projects: (i64,) =
+    let completed_projects_row =
         sqlx::query_as("SELECT COUNT(*) FROM rs.rs_projects WHERE status = $1")
             .bind(RdProjectStatus::Completed.as_db_str())
             .fetch_one(&mut **txn)
-            .await
-            .unwrap_or((0,));
+            .await;
+    let completed_projects: (i64,) = match completed_projects_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "研发统计计数查询失败：completed_projects");
+            return ApiResponse::server_error("研发统计查询失败，请重试");
+        }
+    };
 
-    let cancelled_projects: (i64,) =
+    let cancelled_projects_row =
         sqlx::query_as("SELECT COUNT(*) FROM rs.rs_projects WHERE status = $1")
             .bind(RdProjectStatus::Cancelled.as_db_str())
             .fetch_one(&mut **txn)
-            .await
-            .unwrap_or((0,));
+            .await;
+    let cancelled_projects: (i64,) = match cancelled_projects_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "研发统计计数查询失败：cancelled_projects");
+            return ApiResponse::server_error("研发统计查询失败，请重试");
+        }
+    };
 
-    let total_experiments: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM rs.rs_experiments")
+    let total_experiments_row = sqlx::query_as("SELECT COUNT(*) FROM rs.rs_experiments")
         .fetch_one(&mut **txn)
-        .await
-        .unwrap_or((0,));
+        .await;
+    let total_experiments: (i64,) = match total_experiments_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "研发统计计数查询失败：total_experiments");
+            return ApiResponse::server_error("研发统计查询失败，请重试");
+        }
+    };
 
-    let pending_experiments: (i64,) =
+    let pending_experiments_row =
         sqlx::query_as("SELECT COUNT(*) FROM rs.rs_experiments WHERE status = 'pending'")
             .fetch_one(&mut **txn)
-            .await
-            .unwrap_or((0,));
+            .await;
+    let pending_experiments: (i64,) = match pending_experiments_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "研发统计计数查询失败：pending_experiments");
+            return ApiResponse::server_error("研发统计查询失败，请重试");
+        }
+    };
 
-    let in_progress_experiments: (i64,) =
+    let in_progress_experiments_row =
         sqlx::query_as("SELECT COUNT(*) FROM rs.rs_experiments WHERE status = 'in_progress'")
             .fetch_one(&mut **txn)
-            .await
-            .unwrap_or((0,));
+            .await;
+    let in_progress_experiments: (i64,) = match in_progress_experiments_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "研发统计计数查询失败：in_progress_experiments");
+            return ApiResponse::server_error("研发统计查询失败，请重试");
+        }
+    };
 
-    let completed_experiments: (i64,) =
+    let completed_experiments_row =
         sqlx::query_as("SELECT COUNT(*) FROM rs.rs_experiments WHERE status = 'completed'")
             .fetch_one(&mut **txn)
-            .await
-            .unwrap_or((0,));
+            .await;
+    let completed_experiments: (i64,) = match completed_experiments_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "研发统计计数查询失败：completed_experiments");
+            return ApiResponse::server_error("研发统计查询失败，请重试");
+        }
+    };
 
-    let total_formulas: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM rs.rs_formulas")
+    let total_formulas_row = sqlx::query_as("SELECT COUNT(*) FROM rs.rs_formulas")
         .fetch_one(&mut **txn)
-        .await
-        .unwrap_or((0,));
+        .await;
+    let total_formulas: (i64,) = match total_formulas_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "研发统计计数查询失败：total_formulas");
+            return ApiResponse::server_error("研发统计查询失败，请重试");
+        }
+    };
 
-    let draft_formulas: (i64,) =
+    let draft_formulas_row =
         sqlx::query_as("SELECT COUNT(*) FROM rs.rs_formulas WHERE status = 'draft'")
             .fetch_one(&mut **txn)
-            .await
-            .unwrap_or((0,));
+            .await;
+    let draft_formulas: (i64,) = match draft_formulas_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "研发统计计数查询失败：draft_formulas");
+            return ApiResponse::server_error("研发统计查询失败，请重试");
+        }
+    };
 
-    let approved_formulas: (i64,) =
+    let approved_formulas_row =
         sqlx::query_as("SELECT COUNT(*) FROM rs.rs_formulas WHERE status = 'approved'")
             .fetch_one(&mut **txn)
-            .await
-            .unwrap_or((0,));
+            .await;
+    let approved_formulas: (i64,) = match approved_formulas_row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "研发统计计数查询失败：approved_formulas");
+            return ApiResponse::server_error("研发统计查询失败，请重试");
+        }
+    };
 
     let stats = RsStatistics {
         total_projects: total_projects.0,

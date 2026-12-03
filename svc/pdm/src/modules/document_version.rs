@@ -489,7 +489,13 @@ pub async fn create_version(
     }
     let changes = req.changes.unwrap_or_default();
     let created_by = req.created_by.unwrap_or_else(|| "system".to_string());
-    let doc_type = get_document_type(&mut scope, tenant_id, document_id).await;
+    let doc_type = match get_document_type(&mut scope, tenant_id, document_id).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询文档类型失败");
+            return ApiResponse::server_error("查询文档类型失败，请重试");
+        }
+    };
     let result = sqlx::query_as::<_, DocumentVersion>(sqlx::AssertSqlSafe(format!(
         r#"
         INSERT INTO pdm.pdm_document_versions (
@@ -839,8 +845,21 @@ pub async fn upload_version(
         Some(b) if !b.is_empty() => b,
         _ => return ApiResponse::bad_request("上传文件不能为空"),
     };
-    let doc_type = get_document_type(&mut scope, tenant_id, document_id).await;
-    let version_number = next_version_number(&mut scope, tenant_id, document_id).await;
+    let doc_type = match get_document_type(&mut scope, tenant_id, document_id).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询文档类型失败");
+            return ApiResponse::server_error("查询文档类型失败，请重试");
+        }
+    };
+    let version_number = match next_version_number(&mut scope, tenant_id, document_id).await {
+        Ok(v) => v,
+        Err(e) => {
+            // 版本号推导失败不能落回 "1.0"：会与既有版本号撞车
+            tracing::error!(error = %e, "推导文档版本号失败");
+            return ApiResponse::server_error("推导文档版本号失败，请重试");
+        }
+    };
     let title = filename
         .clone()
         .unwrap_or_else(|| format!("版本 {}", version_number));
@@ -962,33 +981,30 @@ async fn get_document_type(
     scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
     tenant_id: Uuid,
     document_id: Uuid,
-) -> Option<String> {
-    sqlx::query_scalar::<_, Option<String>>(
+) -> Result<Option<String>, sqlx::Error> {
+    Ok(sqlx::query_scalar::<_, Option<String>>(
         "SELECT document_type FROM pdm.pdm_documents WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL",
     )
     .bind(tenant_id)
     .bind(document_id)
     .fetch_optional(scope)
-    .await
-    .ok()
-    .flatten()
-    .flatten()
+    .await?
+    .flatten())
 }
 
 async fn next_version_number(
     scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
     tenant_id: Uuid,
     document_id: Uuid,
-) -> String {
+) -> Result<String, sqlx::Error> {
     let count = sqlx::query_scalar::<_, i64>(
         "SELECT COUNT(*) FROM pdm.pdm_document_versions WHERE tenant_id = $1 AND document_id = $2",
     )
     .bind(tenant_id)
     .bind(document_id)
     .fetch_one(scope)
-    .await
-    .unwrap_or(0);
-    format!("{}.0", count + 1)
+    .await?;
+    Ok(format!("{}.0", count + 1))
 }
 
 #[cfg(test)]

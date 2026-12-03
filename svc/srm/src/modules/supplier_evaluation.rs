@@ -288,8 +288,14 @@ pub async fn create_evaluation(
             "srm"
         ))
         .fetch_all(&mut **txn)
-        .await
-        .unwrap_or_default();
+        .await;
+        let dimensions = match dimensions {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "查询评分维度失败，拒绝用默认权重算总分");
+                return ApiResponse::server_error(&format!("查询评分维度失败: {e}"));
+            }
+        };
 
         if !dimensions.is_empty() {
             let mut total_weighted_score = 0.0;

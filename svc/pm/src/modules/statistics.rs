@@ -773,7 +773,10 @@ async fn build_project_statistics(db: &mut ScopedTxn<'_>) -> ProjectStatistics {
     ))
     .fetch_all(&mut *db)
     .await
-    .unwrap_or_default()
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "统计查询失败，按降级值继续");
+        Vec::new()
+    })
     .into_iter()
     .map(|(project_type, count)| TypeCount {
         project_type,
@@ -786,7 +789,10 @@ async fn build_project_statistics(db: &mut ScopedTxn<'_>) -> ProjectStatistics {
     )
     .fetch_all(&mut *db)
     .await
-    .unwrap_or_default()
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "统计查询失败，按降级值继续");
+        Vec::new()
+    })
     .into_iter()
     .map(|(leader, count)| LeaderCount { leader, count })
     .collect();
@@ -797,7 +803,10 @@ async fn build_project_statistics(db: &mut ScopedTxn<'_>) -> ProjectStatistics {
     ))
     .fetch_one(&mut *db)
     .await
-    .unwrap_or(0.0);
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "统计查询失败，按降级值继续");
+        0.0
+    });
 
     let high_risk_count = query_count(
         db,
@@ -847,7 +856,10 @@ async fn build_contract_statistics(db: &mut ScopedTxn<'_>) -> ContractStatistics
     ))
     .fetch_all(&mut *db)
     .await
-    .unwrap_or_default()
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "统计查询失败，按降级值继续");
+        Vec::new()
+    })
     .into_iter()
     .map(|(project_type, count)| TypeCount {
         project_type,
@@ -861,7 +873,10 @@ async fn build_contract_statistics(db: &mut ScopedTxn<'_>) -> ContractStatistics
     ))
     .fetch_one(&mut *db)
     .await
-    .unwrap_or(0.0);
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "统计查询失败，按降级值继续");
+        0.0
+    });
 
     let avg_amount = if total_contracts > 0 {
         total_amount / total_contracts as f64
@@ -885,7 +900,10 @@ async fn build_budget_statistics(db: &mut ScopedTxn<'_>) -> BudgetStatistics {
     ))
     .fetch_one(&mut *db)
     .await
-    .unwrap_or(0.0);
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "统计查询失败，按降级值继续");
+        0.0
+    });
 
     let allocated_budget: f64 = sqlx::query_scalar(only_own_schema_query!(
         "pm",
@@ -893,7 +911,10 @@ async fn build_budget_statistics(db: &mut ScopedTxn<'_>) -> BudgetStatistics {
     ))
     .fetch_one(&mut *db)
     .await
-    .unwrap_or(0.0);
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "统计查询失败，按降级值继续");
+        0.0
+    });
 
     let spent_budget: f64 = sqlx::query_scalar(only_own_schema_query!(
         "pm",
@@ -901,7 +922,10 @@ async fn build_budget_statistics(db: &mut ScopedTxn<'_>) -> BudgetStatistics {
     ))
     .fetch_one(&mut *db)
     .await
-    .unwrap_or(0.0);
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "统计查询失败，按降级值继续");
+        0.0
+    });
 
     let remaining_budget = total_budget - spent_budget;
     let budget_usage_rate = if total_budget > 0.0 {
@@ -915,7 +939,10 @@ async fn build_budget_statistics(db: &mut ScopedTxn<'_>) -> BudgetStatistics {
     )
     .fetch_all(&mut *db)
     .await
-    .unwrap_or_default()
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "统计查询失败，按降级值继续");
+        Vec::new()
+    })
     .into_iter()
     .map(|(category, total, spent)| CategoryCount { category, total, spent })
     .collect();
@@ -947,7 +974,10 @@ async fn build_risk_statistics(db: &mut ScopedTxn<'_>) -> RiskStatistics {
     ))
     .fetch_all(&mut *db)
     .await
-    .unwrap_or_default()
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "统计查询失败，按降级值继续");
+        Vec::new()
+    })
     .into_iter()
     .map(|(level, count)| LevelCount { level, count })
     .collect();
@@ -957,7 +987,10 @@ async fn build_risk_statistics(db: &mut ScopedTxn<'_>) -> RiskStatistics {
     )
     .fetch_all(&mut *db)
     .await
-    .unwrap_or_default()
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "统计查询失败，按降级值继续");
+        Vec::new()
+    })
     .into_iter()
     .map(|(category, total, spent)| CategoryCount {
         category,
@@ -992,7 +1025,10 @@ async fn build_task_statistics(db: &mut ScopedTxn<'_>) -> TaskStatistics {
         ))
         .fetch_all(&mut *db)
         .await
-        .unwrap_or_default()
+        .unwrap_or_else(|e| {
+            tracing::error!(error = %e, "统计查询失败，按降级值继续");
+            Vec::new()
+        })
         .into_iter()
         .map(|(priority, count)| PriorityCount { priority, count })
         .collect();
@@ -1311,21 +1347,30 @@ async fn query_count(db: &mut ScopedTxn<'_>, sql: &str) -> i64 {
     sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .fetch_one(&mut *db)
         .await
-        .unwrap_or(0)
+        .unwrap_or_else(|e| {
+            tracing::error!(error = %e, "统计查询失败，按降级值继续");
+            0
+        })
 }
 
 async fn query_sum(db: &mut ScopedTxn<'_>, sql: &str) -> f64 {
     sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .fetch_one(&mut *db)
         .await
-        .unwrap_or(0.0)
+        .unwrap_or_else(|e| {
+            tracing::error!(error = %e, "统计查询失败，按降级值继续");
+            0.0
+        })
 }
 
 async fn query_status_counts(db: &mut ScopedTxn<'_>, sql: &str) -> Vec<StatusCount> {
     sqlx::query_as::<_, (String, i64)>(sqlx::AssertSqlSafe(sql))
         .fetch_all(&mut *db)
         .await
-        .unwrap_or_default()
+        .unwrap_or_else(|e| {
+            tracing::error!(error = %e, "统计查询失败，按降级值继续");
+            Vec::new()
+        })
         .into_iter()
         .map(|(status, count)| StatusCount { status, count })
         .collect()

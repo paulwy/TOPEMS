@@ -649,8 +649,14 @@ pub async fn get_metadata(
     )))
     .bind(&id)
     .fetch_optional(&mut db_scope)
-    .await
-    .unwrap_or(None);
+    .await;
+    let row = match row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询元数据对象失败");
+            return ApiResponse::from(TopemsError::internal("查询元数据对象失败", e));
+        }
+    };
 
     match row {
         Some(r) => ApiResponse::success(metadata_from_row(&r), "元数据对象"),
@@ -693,7 +699,10 @@ pub async fn list_metadata(
     .bind(params.object_type.as_deref())
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "查询元数据对象列表失败，按空列表继续");
+        Vec::new()
+    });
     let list: Vec<MetadataObject> = rows.iter().map(metadata_from_row).collect();
     ApiResponse::success(list, "元数据对象列表")
 }
@@ -845,8 +854,14 @@ pub async fn update_metadata(
     )))
     .bind(&id)
     .fetch_optional(&mut db_scope)
-    .await
-    .unwrap_or(None);
+    .await;
+    let row = match row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "更新后读取元数据对象失败");
+            return ApiResponse::from(TopemsError::internal("更新后读取元数据对象失败", e));
+        }
+    };
 
     match row {
         Some(r) => ApiResponse::success(metadata_from_row(&r), "元数据对象已更新"),

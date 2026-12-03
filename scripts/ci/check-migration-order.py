@@ -51,6 +51,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 MIG_DIR = ROOT / "database" / "migrations"
 ALLOW_PATH = ROOT / "scripts" / "ci" / "migration-ledger-only-allow.json"
+FROZEN_PATH = ROOT / "database" / "baseline" / "post-anchor-frozen.json"
 VER_RE = re.compile(r"^(\d+)_")
 
 
@@ -65,6 +66,29 @@ def load_allow() -> dict[int, str]:
         if not str(reason).strip():
             raise RuntimeError(f"{ALLOW_PATH.name} 中 {k} 缺 reason")
         out[int(k)] = str(reason).strip()
+    return out
+
+
+def load_frozen() -> dict[int, str]:
+    """冻结版本登记表：版本 → reason。
+
+    冻结 = 锚点之后合入、但版本号必须早于锚点，才能复现「空库重放顺序」的迁移
+    （见 database/baseline/post-anchor-frozen.json 的 _doc）。它们在账本 max 之前
+    且永不前向应用是**设计如此**，只 WARN 不判红；缺 reason 直接抛错。
+    """
+    if not FROZEN_PATH.exists():
+        return {}
+    data = json.loads(FROZEN_PATH.read_text(encoding="utf-8"))
+    out: dict[int, str] = {}
+    for item in data.get("frozen") or []:
+        name = str(item.get("file", ""))
+        m = VER_RE.match(name)
+        reason = str(item.get("reason", "")).strip()
+        if not m:
+            raise RuntimeError(f"{FROZEN_PATH.name} 中 {name!r} 文件名无版本前缀")
+        if not reason:
+            raise RuntimeError(f"{FROZEN_PATH.name} 中 {name} 缺 reason")
+        out[int(m.group(1))] = reason
     return out
 
 
@@ -103,7 +127,10 @@ def ledger_versions(dsn: str) -> tuple[set[int], str]:
 
 
 def evaluate(
-    disk: dict[int, list[str]], ledger: set[int], allow: dict[int, str] | None = None
+    disk: dict[int, list[str]],
+    ledger: set[int],
+    allow: dict[int, str] | None = None,
+    frozen: dict[int, str] | None = None,
 ) -> dict:
     dups = {v: fs for v, fs in disk.items() if len(fs) > 1}
     ledger_max = max(ledger) if ledger else 0
@@ -112,6 +139,10 @@ def evaluate(
     ahead = {v: fs for v, fs in pending.items() if v > ledger_max}
     orphan = sorted(ledger - set(disk))
     allow = allow or {}
+    frozen = frozen or {}
+    # 冻结版本（design-intentionally 早于锚点）从 R2 失败集里摘出来，只 WARN
+    frozen_pending = {v: fs for v, fs in inserted.items() if v in frozen}
+    inserted = {v: fs for v, fs in inserted.items() if v not in frozen}
     orphan_unexplained = [v for v in orphan if v not in allow]
     return {
         "ledger_max": ledger_max,
@@ -120,6 +151,7 @@ def evaluate(
         "duplicates": dups,
         "pending": pending,
         "inserted": inserted,
+        "frozen_pending": frozen_pending,
         "ahead": ahead,
         "ledger_only": orphan,
         "ledger_only_unexplained": orphan_unexplained,
@@ -152,6 +184,7 @@ def report(r: dict, as_json: bool) -> int:
                     "ledger_count": r["ledger_count"],
                     "fail": fails,
                     "warn_ledger_only": r["ledger_only"],
+                    "warn_frozen": sorted(r["frozen_pending"]),
                     "ledger_only_registered": r["ledger_only_registered"],
                     "ledger_only_unexplained": r["ledger_only_unexplained"],
                     "pending_ahead": sorted(r["ahead"]),
@@ -178,6 +211,12 @@ def report(r: dict, as_json: bool) -> int:
                     "\n说明：插在账本 max 之前的版本，apply-forward 正常模式（anchor=账本 max、"
                     "只收 version > anchor）永远扫不到；manifest 不变量也禁止旧版本 in-place 重放。"
                 )
+        if r["frozen_pending"]:
+            print(
+                f"[Gate MIG-ORDER] WARN 冻结版本 {len(r['frozen_pending'])} 条"
+                f"（{'、'.join(str(v) for v in sorted(r['frozen_pending']))}）："
+                "版本号必须早于锚点才能复现空库重放顺序，见 database/baseline/post-anchor-frozen.json"
+            )
         if r["ledger_only_registered"]:
             print(
                 f"[Gate MIG-ORDER] WARN 账本有、磁盘无 {len(r['ledger_only_registered'])} 条"
@@ -268,7 +307,13 @@ def main() -> int:
         print(f"❌ [Gate MIG-ORDER] 登记表读取失败：{exc}", file=sys.stderr)
         return 2
 
-    return report(evaluate(disk, ledger, allow), args.json)
+    try:
+        frozen = load_frozen()
+    except Exception as exc:  # noqa: BLE001
+        print(f"❌ [Gate MIG-ORDER] 冻结表读取失败：{exc}", file=sys.stderr)
+        return 2
+
+    return report(evaluate(disk, ledger, allow, frozen), args.json)
 
 
 if __name__ == "__main__":

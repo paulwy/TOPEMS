@@ -749,10 +749,14 @@ pub async fn update_supplier(
             )
             .bind(&sno)
             .fetch_optional(&mut db_scope)
-            .await
-            .ok()
-            .flatten()
-            .flatten();
+            .await;
+            let tenant_id = match tenant_id {
+                Ok(v) => v.flatten(),
+                Err(e) => {
+                    tracing::error!(error = %e, "查询供应商租户失败，下游同步将不带 tenant_id");
+                    None
+                }
+            };
             let payload = SupplierSyncPayload {
                 supplier_no: s.supplier_no.clone(),
                 name: s.name.clone(),

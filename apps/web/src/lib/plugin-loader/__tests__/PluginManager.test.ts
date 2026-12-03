@@ -342,6 +342,51 @@ describe('PluginManager - refreshPlugins / detectChanges', () => {
     expect(onUpdated).toHaveBeenCalledTimes(1);
   });
 
+  const navConfigSuccess = () =>
+    navigationConfigGetMock.mockResolvedValue({
+      success: true,
+      data: { modules: [{ code: 'crm', navigation: [] }] },
+    });
+
+  it('B-5a: unchanged plugin set reuses TTL and does not force-refetch navigation-config', async () => {
+    navConfigSuccess();
+    const pm = newPM();
+
+    listInstalledMock.mockResolvedValueOnce({
+      data: [makeTenantPlugin({ plugin_code: 'crm', isactive: true })],
+    });
+    await pm.refreshPlugins();
+    expect(navigationConfigGetMock).toHaveBeenCalledTimes(1);
+
+    // 第二轮轮询：清单完全相同 -> 未变化，复用 5min TTL / inflight，不再强拉导航
+    listInstalledMock.mockResolvedValueOnce({
+      data: [makeTenantPlugin({ plugin_code: 'crm', isactive: true })],
+    });
+    await pm.refreshPlugins();
+    expect(navigationConfigGetMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('B-5a: added plugin invalidates cache and force-refetches navigation-config', async () => {
+    navConfigSuccess();
+    const pm = newPM();
+
+    listInstalledMock.mockResolvedValueOnce({
+      data: [makeTenantPlugin({ plugin_code: 'crm', isactive: true })],
+    });
+    await pm.refreshPlugins();
+    expect(navigationConfigGetMock).toHaveBeenCalledTimes(1);
+
+    // 第二轮：新增 scm -> 插件集变化，invalidate + force 重拉导航配置
+    listInstalledMock.mockResolvedValueOnce({
+      data: [
+        makeTenantPlugin({ plugin_code: 'crm', isactive: true }),
+        makeTenantPlugin({ plugin_code: 'scm', isactive: true, plugin_name: '供应链' }),
+      ],
+    });
+    await pm.refreshPlugins();
+    expect(navigationConfigGetMock).toHaveBeenCalledTimes(2);
+  });
+
   it('detects manual plugin removal (via Map.delete) as uninstalled event', async () => {
     const pm = newPM();
     listInstalledMock.mockResolvedValueOnce({

@@ -171,7 +171,10 @@ pub async fn list_recent_activities(
         .bind_tenant_scope(&scope)
         .fetch_all(&mut db_scope)
         .await
-        .unwrap_or_default();
+        .unwrap_or_else(|e| {
+            tracing::error!(error = %e, "查询最近访问记录失败，按空列表继续");
+            Vec::new()
+        });
     let items: Vec<Value> = rows
         .iter()
         .map(|r| {
@@ -229,8 +232,14 @@ pub async fn get_recent_activity(
         .bind(&id)
         .bind_tenant_scope(&scope)
         .fetch_optional(&mut db_scope)
-        .await
-        .unwrap_or(None);
+        .await;
+    let row = match row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "查询最近访问记录详情失败");
+            return ApiResponse::from(TopemsError::internal("查询最近访问记录详情失败", e));
+        }
+    };
 
     match row {
         Some(r) => ApiResponse::success(
