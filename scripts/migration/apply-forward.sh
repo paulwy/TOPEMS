@@ -118,6 +118,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 MIG_DIR="$ROOT/database/migrations"
+MANIFEST="$ROOT/database/migration_manifest.yaml"
 DSN=""
 DB=""
 ANCHOR=""
@@ -219,6 +220,36 @@ check_backlog_insertions() {
   return 0
 }
 
+# 从 manifest 的 backfilled_legacy_versions 段提取 status: applied 的版本号。
+# 这些是历史窗口遗留、已经 --apply-deferred 补投进生产账本的低版本迁移：
+# 演练基线快照账本里没有对应 success 行，但它们在仓库侧已登记并已知情，
+# 防线 0 不得把它们误判为插队；仅提取 applied，to_apply/pending 条目仍按
+# 正常 pending 流程扫描，不豁免。
+backfilled_applied_versions() {
+  local manifest="$1"
+  [[ -f "$manifest" ]] || return 0
+  python3 - "$manifest" <<'PY'
+import re, sys
+in_sec = False
+v = None
+for line in open(sys.argv[1], encoding="utf-8"):
+    if re.match(r'^backfilled_legacy_versions:\s*$', line):
+        in_sec = True
+        continue
+    if in_sec and re.match(r'^[A-Za-z_]', line):
+        break
+    if not in_sec:
+        continue
+    m = re.match(r'^\s*-\s*version:\s*"?(\d{14})"?', line)
+    if m:
+        v = m.group(1)
+        continue
+    m = re.match(r'^\s*status:\s*([A-Za-z_]+)', line)
+    if m and v and m.group(1) == "applied":
+        print(v)
+PY
+}
+
 backlog_selftest() {
   local tmp rc=0 out ledger
   tmp="$(mktemp -d)"
@@ -249,8 +280,26 @@ backlog_selftest() {
     echo "[selftest] FAIL 误报（> anchor 的文件不该算插队）：[$out]"; rc=1
   fi
 
+  # manifest backfilled 段：只提取 status: applied，to_apply/pending 不豁免
+  cat > "$tmp/mf.yaml" <<'YAML'
+schema_version: 1
+backfilled_legacy_versions:
+  - version: "20260101000001"
+    file: "x.sql"
+    status: applied
+  - version: "20260101000002"
+    file: "y.sql"
+    status: to_apply
+YAML
+  out="$(backfilled_applied_versions "$tmp/mf.yaml")"
+  if [[ "$out" == "20260101000001" ]]; then
+    echo "[selftest] PASS backfilled 段仅 applied 版本被提取"
+  else
+    echo "[selftest] FAIL backfilled 提取口径错误：[$out]"; rc=1
+  fi
+
   rm -rf "$tmp"
-  (( rc == 0 )) && echo "[selftest] 3/3 组通过"
+  (( rc == 0 )) && echo "[selftest] 4/4 组通过"
   return $rc
 }
 
@@ -436,10 +485,14 @@ done
 # 已知 defer 计划）。--apply-deferred 补投模式跳过（它本来就允许 version <= 水位）。
 if [[ "$ANCHOR" == "$LEDGER_MAX" && -z "$DEFER_APPLY_VERSION" ]]; then
   backlog_ledger="$(psql_exec -tA -c "SELECT version FROM _sqlx_migrations WHERE success" </dev/null)"
+  BACKFILLED=()
+  while IFS= read -r bv; do
+    [[ -n "$bv" ]] && BACKFILLED+=("$bv")
+  done < <(backfilled_applied_versions "$MANIFEST")
   backlog_arr=()
   while IFS=$'\t' read -r bv bb; do
     [[ -n "$bv" ]] && backlog_arr+=("$bv	$bb")
-  done < <(check_backlog_insertions "$MIG_DIR" "$backlog_ledger" "$ANCHOR" ${ONLY[@]+"${ONLY[@]}"} ${DEFER[@]+"${DEFER[@]}"})
+  done < <(check_backlog_insertions "$MIG_DIR" "$backlog_ledger" "$ANCHOR" ${ONLY[@]+"${ONLY[@]}"} ${DEFER[@]+"${DEFER[@]}"} ${BACKFILLED[@]+"${BACKFILLED[@]}"})
   if [[ ${#backlog_arr[@]} -gt 0 ]]; then
     echo "== 拒绝：发现 ${#backlog_arr[@]} 个插队迁移（版本 < 账本水位 ${ANCHOR} 且未登记），未产生任何 DDL" >&2
     for row in "${backlog_arr[@]}"; do
