@@ -62,6 +62,27 @@ def resolve_schema(schema: str) -> str:
     return SCHEMA_ALIAS.get(schema, schema)
 
 
+# 单表模块常把表名收进 `const TABLE: &str = "schema.table"`，SQL 再用
+# `format!("INSERT/UPDATE {} ...", TABLE)` 或 `{TABLE}` 占位——静态正则在 SQL
+# 文本里看不到表名，会把现役列误判成死列。这里把文件级常量解析出来，作为占位 SQL
+# 的表名绑定。只认 `const TABLE: &str = "s.t"` 这一种显式形态，不做变量名规则推导。
+CONST_TABLE = re.compile(
+    r'const\s+TABLE\s*:\s*&str\s*=\s*"([a-z][a-z0-9_]*)\.([a-z0-9_]*)"')
+# format! 位置占位 `{}` 或命名占位 `{TABLE}`（其余 `{COLS}` 等不是表名槽位）。
+PLACEHOLDER = re.compile(r'\{\s*(?:TABLE)?\s*\}')
+
+
+def const_table_of(src: str) -> tuple[str, str] | None:
+    m = CONST_TABLE.search(src)
+    return (m.group(1), m.group(2)) if m else None
+
+
+def const_bound(src: str, real: str, table: str) -> bool:
+    """该文件的 `const TABLE` 是否就绑定当前裁决列所属的表。"""
+    c = const_table_of(src)
+    return c is not None and c == (real, table)
+
+
 def pg_enums() -> dict[str, list[str]]:
     """库里已有的枚举类型：`schema.typname -> [值...]`。
 
@@ -144,6 +165,7 @@ def write_sites(files: list[Path], schema: str, table: str, column: str) -> list
     svc_dir = schema_svc_dir(schema)
     set_pat = re.compile(rf'\bSET\b[^;]{{0,400}}?\b{re.escape(column)}\s*=')
     ins_pat = re.compile(rf'INSERT\s+INTO\s+(?:{re.escape(real)}\.)?{re.escape(table)}\b', re.I)
+    ins_const = re.compile(r'INSERT\s+INTO\s*(?:\{\}|\{TABLE\})\b', re.I)
     hits = []
     for p in files:
         raw = p.read_text(encoding='utf-8', errors='ignore')
@@ -151,13 +173,16 @@ def write_sites(files: list[Path], schema: str, table: str, column: str) -> list
             continue
         src = strip_comments(raw)
         rel = p.relative_to(ROOT)
+        const_bound_here = const_bound(src, real, table)
         done = False
         for m in set_pat.finditer(src):
             ctx = src[max(0, m.start() - 1200):m.start()]
             # 全名或裸表名都认：`lims` 服务大量用 search_path + `qa_lims_test_methods` 这种裸名。
             # `\b` 保证 `qa_lab_inspection_reports` 不会被当成 `reports`。
             bare_ok = bool(svc_dir) and svc_dir in p.parents
-            if f'{real}.{table}' in ctx or (bare_ok and re.search(rf'\b{re.escape(table)}\b', ctx)):
+            # 常量绑定：SQL 表名是 `{}`/`{TABLE}` 占位时，靠文件级 const TABLE 认定本表。
+            const_ok = const_bound_here and bool(PLACEHOLDER.search(ctx))
+            if f'{real}.{table}' in ctx or (bare_ok and re.search(rf'\b{re.escape(table)}\b', ctx)) or const_ok:
                 line = src[:m.start()].count('\n') + 1
                 tail = src[m.start():m.start() + 160]
                 kind = 'SET(param)' if ('$' in tail.split('\n')[0]) else 'SET(literal)'
@@ -176,6 +201,17 @@ def write_sites(files: list[Path], schema: str, table: str, column: str) -> list
                 line = src[:m.start()].count('\n') + 1
                 hits.append(f'{rel}:{line} INSERT')
                 break
+        if not done:
+            # 占位 INSERT：表名走 const TABLE，SQL 文本里是 `{}`/`{TABLE}`。
+            for m in ins_const.finditer(src):
+                if not const_bound_here:
+                    break
+                seg = src[m.end():m.end() + 1200]
+                cols = seg.split(')', 1)[0]
+                if re.search(rf'\b{re.escape(column)}\b', cols):
+                    line = src[:m.start()].count('\n') + 1
+                    hits.append(f'{rel}:{line} INSERT')
+                    break
     return hits
 
 
@@ -184,12 +220,15 @@ def table_wired(files: list[Path], schema: str, table: str) -> bool:
     real = resolve_schema(schema)
     full = re.compile(rf'(INSERT\s+INTO|UPDATE)\s+{re.escape(real)}\.{re.escape(table)}\b', re.I)
     bare = re.compile(rf'(INSERT\s+INTO|UPDATE)\s+{re.escape(table)}\b', re.I)
+    const_write = re.compile(r'(INSERT\s+INTO|UPDATE)\s*(?:\{\}|\{TABLE\})\b', re.I)
     svc_dir = schema_svc_dir(schema)
     for p in files:
         src = strip_comments(p.read_text(encoding='utf-8', errors='ignore'))
         if full.search(src):
             return True
         if svc_dir and svc_dir in p.parents and bare.search(src):
+            return True
+        if const_bound(src, real, table) and const_write.search(src):
             return True
     return False
 
@@ -200,17 +239,28 @@ def read_mentions(files: list[Path], schema: str, table: str, column: str) -> li
     读比写更难判：列被读但从不写，说明读它的逻辑恒为空转（NULL 不参与比较），
     这种列不能删——删了接口契约就断——但也不能加约束，得先决定补写入还是删过滤。
     """
-    from_pat = re.compile(rf'FROM\s+(?:{re.escape(resolve_schema(schema))}\.)?{re.escape(table)}\b', re.I)
+    real = resolve_schema(schema)
+    from_pat = re.compile(rf'FROM\s+(?:{re.escape(real)}\.)?{re.escape(table)}\b', re.I)
+    from_const = re.compile(r'FROM\s*(?:\{\}|\{TABLE\})\b', re.I)
     hits = []
     for p in files:
         src = strip_comments(p.read_text(encoding='utf-8', errors='ignore'))
         rel = p.relative_to(ROOT)
+        matched = False
         for m in from_pat.finditer(src):
             seg = src[max(0, m.start() - 900):m.start() + 500]
             if re.search(rf'\b{re.escape(column)}\b', seg) or re.search(r'SELECT\s+\*', seg, re.I):
                 line = src[:m.start()].count('\n') + 1
                 hits.append(f'{rel}:{line} SELECT')
+                matched = True
                 break
+        if not matched and const_bound(src, real, table):
+            for m in from_const.finditer(src):
+                seg = src[max(0, m.start() - 900):m.start() + 500]
+                if re.search(rf'\b{re.escape(column)}\b', seg) or re.search(r'SELECT\s+\*', seg, re.I):
+                    line = src[:m.start()].count('\n') + 1
+                    hits.append(f'{rel}:{line} SELECT')
+                    break
     return hits
 
 
