@@ -14,6 +14,32 @@ import {
   type TypedPaginatedResponse,
 } from '@topems/shared-types';
 
+/**
+ * 后端科目出参为生成命名（`account_type` / `is_enabled`），前端手写模型用
+ * `category` / `isactive`。逐条重映射字段名；幂等兜底——目标键已存在时不覆盖，
+ * 二次适配（缓存/重试）不会丢值。
+ */
+const adaptAccountRecord = (record: unknown): Account => {
+  if (record === null || typeof record !== 'object') return record as Account;
+  const r = record as Record<string, unknown>;
+  return {
+    ...r,
+    category: (r.account_type ?? r.category) as Account['category'],
+    isactive:
+      typeof r.is_enabled === 'boolean' ? r.is_enabled : (r.isactive as boolean | undefined),
+  } as unknown as Account;
+};
+
+/** 兼容裸数组与 `{ items }` 信封两种 data 形状，逐条适配。 */
+const adaptAccountList = (data: unknown): unknown => {
+  if (Array.isArray(data)) return data.map(adaptAccountRecord);
+  if (data && typeof data === 'object' && Array.isArray((data as { items: unknown[] }).items)) {
+    const envelope = data as Record<string, unknown>;
+    return { ...envelope, items: (envelope.items as unknown[]).map(adaptAccountRecord) };
+  }
+  return data;
+};
+
 export const accountApi = {
   /**
    * V72.5 第二批 绑定样板：GET /finance/accounts 列表。
@@ -30,24 +56,36 @@ export const accountApi = {
     page?: number;
     page_size?: number;
   }): Promise<TypedPaginatedResponse<Account>> => {
-    return apiClient.finance.get('/accounts', {
+    const response = await apiClient.finance.get('/accounts', {
       params: params ? toOpenApiParams(params as Record<string, unknown>) : undefined,
     });
+    if (response?.data) {
+      response.data = adaptAccountList(response.data) as TypedPaginatedResponse<Account>['data'];
+    }
+    return response;
   },
 
-  getTree: (params?: {
+  getTree: async (params?: {
     category?: string;
     status?: string;
     include_disabled?: boolean;
   }): Promise<ApiResponse<Account[]>> => {
-    return apiClient.finance.get('/accounts/tree', { params });
+    const response = await apiClient.finance.get('/accounts/tree', { params });
+    if (response?.data) {
+      response.data = adaptAccountList(response.data) as Account[];
+    }
+    return response;
   },
 
   /**
    * V72.5 第二批 绑定样板：get_account operation（openapi: GET /finance/accounts/{account_id}）
    */
   get: async (id: string): Promise<TypedApiResponse<Account>> => {
-    return apiClient.finance.get(`/accounts/${id}`);
+    const response = await apiClient.finance.get(`/accounts/${id}`);
+    if (response?.data) {
+      response.data = adaptAccountRecord(response.data) as Account;
+    }
+    return response;
   },
 
   /**
