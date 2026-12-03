@@ -6,6 +6,8 @@ use utoipa::OpenApi;
     paths(
         crate::handlers::search_handler,
         crate::handlers::health_handler,
+        crate::handlers::clear_recent,
+        crate::handlers::list_recent,
     ),
     tags(
         (name = "fulltext",  description = "全文检索 API"),

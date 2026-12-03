@@ -825,6 +825,9 @@ pub struct Permission {
         _doc_core_flow_form_instances_id_data_put,
         _doc_core_iam_v1_rate_limit_config_put,
         _doc_core_iam_v1_rate_limit_config_anti_replay_put,
+        crate::modules::migration::handlers::apply_migration,
+        crate::modules::migration::handlers::list_services,
+        crate::modules::migration::handlers::rollback_migration,
     ),
     tags(
         (name = "IAM", description = "身份与访问管理 - 用户、角色、权限管理"),

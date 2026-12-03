@@ -2892,26 +2892,37 @@ fn _doc_core_x_get() {}
 | 幽灵注入（往 base 塞 `GET /api/ghost/should-be-pruned`） | 重生成后该条被裁掉，仍 4248 |
 | 幽灵注入后还原 | `git status` 干净，spec 未被污染 |
 
-### 43.4 legacy 清单分布（209 → 187 条，待逐 crate 消化）
+### 43.4 legacy 清单分布（209 → 182 条，待逐模块消化）
 
 | 前缀 | 条数 |
 | --- | --- |
-| `/api/scm` | 95 → 73（已补注册 22 条） |
-| `/api/core` | 35 |
+| `/api/scm` | 73（已补注册 22 条） |
+| `/api/core` | 32（已补注册 3 条） |
 | `/api/master-data` | 23 |
 | `/api/bi` | 12 |
 | `/api/erp` | 12 |
 | `/api/ehs` | 9 |
-| `/api/communication` | 5 |
+| `/api/communication` | 4（已补注册 1 条） |
 | `/api/finance` | 5 |
 | `/api/mobile` | 4 |
 | `/api/wms` | 4 |
 | `/api/integration` | 2 |
-| `/api/search` | 2 |
+| `/api/search` | 1（已补注册 2 条） |
 | `/api/plugins` | 1 |
 
-这 209 条都是历史累积：早期没有注解、靠手工写进 spec，后来注解体系建起来了也没回头补注册。
+这 182 条都是历史累积：早期没有注解、靠手工写进 spec，后来注解体系建起来了也没回头补注册。
 处理方式是「补注册 → 从清单删一条」，不需要一次做完；清单在，就不会再长出新的幽灵。
+
+本轮已消化 27 条（209 → 182），全部是「handler 有 `#[utoipa::path]` 但没进 `paths()`」：
+
+| crate | 补注册 | 说明 |
+| --- | --- | --- |
+| scm | 22 | 282 个注解 handler 里 23 个未注册；顺带修掉 6 处重复注册（同一 handler 进 `paths()` 两次会触发 utoipa 的 `_config` 重名） |
+| unified-core | 3 | |
+| communication | 1 | |
+| search | 2 | |
+
+剩余 182 条没有注解来源，需要给真实 handler 补 `#[utoipa::path]`，属逐模块推进的欠账。
 
 ### 43.5 效果
 
