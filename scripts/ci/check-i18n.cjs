@@ -549,19 +549,29 @@ function runQualityCheck(opts) {
   };
   let strictFail = false;
   if (dirErrors.length === 0) {
-    let nsFiles = fs.readdirSync(EN_DIR).filter((f) => f.endsWith('.json'));
-    if (TARGET_NS) nsFiles = nsFiles.filter((f) => f.replace('.json', '') === TARGET_NS);
-    for (const f of nsFiles) {
-      const ns = f.replace('.json', '');
+    let nsItems = fs.readdirSync(EN_DIR).filter((f) => f.endsWith('.json')).map((f) => ({
+      ns: f.replace('.json', ''),
+      enFile: path.join(EN_DIR, f),
+      zhFile: path.join(ZH_DIR, f),
+    }));
+    // 根语言包 locales/en.json / zh.json（namespace 'translation'）同样纳入检查
+    const ROOT_EN = path.join(EN_DIR, '..', 'en.json');
+    const ROOT_ZH = path.join(ZH_DIR, '..', 'zh.json');
+    if (fs.existsSync(ROOT_EN) && fs.existsSync(ROOT_ZH)) {
+      nsItems.push({ ns: 'translation', enFile: ROOT_EN, zhFile: ROOT_ZH });
+    }
+    if (TARGET_NS) nsItems = nsItems.filter((x) => x.ns === TARGET_NS);
+    for (const item of nsItems) {
+      const ns = item.ns;
       summary.namespaces_scanned++;
       let enObj, zhObj;
       try {
-        enObj = JSON.parse(fs.readFileSync(path.join(EN_DIR, f), 'utf8'));
+        enObj = JSON.parse(fs.readFileSync(item.enFile, 'utf8'));
       } catch (e) {
         continue;
       }
       try {
-        zhObj = JSON.parse(fs.readFileSync(path.join(ZH_DIR, f), 'utf8'));
+        zhObj = JSON.parse(fs.readFileSync(item.zhFile, 'utf8'));
       } catch (e) {
         zhObj = {};
       }
