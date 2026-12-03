@@ -404,6 +404,11 @@ verify_key_data() {
 
 probe() { "${TARGET_PSQL[@]}" -X -q -v ON_ERROR_STOP=1 -tAc "$1" 2>/dev/null; }
 
+# 表数口径：排除扩展自有表（如 PostGIS 的 public.spatial_ref_sys）。
+# baseline 元数据 table_count 来自 pg_dump 导出集（不含扩展表），CREATE EXTENSION 后
+# 扩展表由扩展自动创建，若计入总表数会恒定多 1，导致恢复后断言假红。
+TABLE_COUNT_SQL="SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_class'::regclass AND d.objid=c.oid AND d.deptype='e')"
+
 # 终态必需表（不按总表数断言：前向迁移允许合法 DROP/重命名）
 # 归属口径对齐 prod 现网：审计/会话/审批/文档迁 public，看板归 bi，检验项改名 qa_inspection_items。
 REQUIRED_TABLES=(
@@ -416,7 +421,7 @@ REQUIRED_TABLES=(
   erp.asset_categories erp.assets
   mes.production_orders
   qms.qa_inspection_items
-  lims.inspection_records
+  lims.lims_inspection_records
   scm.demand_forecast
   wms.batches
   finance.budgets
@@ -570,8 +575,7 @@ if [[ -z "$exists" ]]; then
   ok "已创建 ${DB}"
 else
   info "目标库已存在：${DB}，执行非空探测"
-  if ! TABLES="$("${TARGET_PSQL[@]}" -X -q -v ON_ERROR_STOP=1 -tAc \
-      "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast')" 2>&1)"; then
+  if ! TABLES="$("${TARGET_PSQL[@]}" -X -q -v ON_ERROR_STOP=1 -tAc "$TABLE_COUNT_SQL" 2>&1)"; then
     die "非空探测失败（连接/权限/超时，fail-closed）：$(printf '%s' "$TABLES" | head -1)"
   fi
   TABLES="${TABLES//[^0-9]/}"; TABLES="${TABLES:-0}"
@@ -721,8 +725,22 @@ else
   warn "跳过参考数据恢复（--no-reference-data）"
 fi
 
+# ── 字典参考数据补齐 ───────────────────────────────────────────────────────
+# baseline_20261117235500 的数据快照只含 10 张表，漏采 core_dict_types / core_dict_items，
+# 导致新建库字典为空、终态校验 fail-closed。用独立 seed（生产导出，幂等）补齐。
+DICT_TYPES="$(probe "SELECT count(*) FROM public.core_dict_types")" || die "字典探测失败"
+DICT_TYPES="${DICT_TYPES//[^0-9]/}"; DICT_TYPES="${DICT_TYPES:-0}"
+if (( DICT_TYPES == 0 )); then
+  DICT_SEED="$ROOT/database/baseline/dict_reference_seed.sql"
+  [[ -f "$DICT_SEED" ]] || die "字典表为空且缺少参考种子：$DICT_SEED"
+  info "字典表为空，导入参考字典：$(basename "$DICT_SEED")"
+  "${TARGET_PSQL[@]}" -X -q -v ON_ERROR_STOP=1 -f "$DICT_SEED" || die "字典参考数据导入失败"
+  DICT_TYPES="$(probe "SELECT count(*) FROM public.core_dict_types")"
+  ok "字典参考数据已恢复：类型 ${DICT_TYPES} 条"
+fi
+
 # ── 恢复后锚点校验 ─────────────────────────────────────────────────────────
-TABLES_AFTER="$(probe "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast')")" \
+TABLES_AFTER="$(probe "$TABLE_COUNT_SQL")" \
   || die "恢复后表数探测失败"
 ROWS_AFTER="$(probe "SELECT count(*) FROM public._sqlx_migrations WHERE success")" || die "恢复后账本探测失败"
 MAX_AFTER="$(probe "SELECT COALESCE(max(version),0) FROM public._sqlx_migrations WHERE success")" || die "恢复后最大版本探测失败"
@@ -749,13 +767,33 @@ else
   # 与系统通道；--prod 模式禁止该参数（apply-forward 互斥守卫）。
   FORWARD_ARGS+=(--drill-gate-guc-auto)
 fi
+
+# baseline 之后才入仓的「补投型」旧迁移（version <= anchor 且恢复的账本里没有）：
+# baseline 快照已覆盖其结构，生产侧按 --apply-deferred 单独补投；provision 显式
+# defer，避免 apply-forward 按「插队迁移」整轮拒跑（20261004000001 即此类）。
+BACKLOG_DEFER=()
+if [[ "$ENV_NAME" != "prod-replica" ]] && LEDGER_SEEN="$(probe "SELECT version FROM public._sqlx_migrations WHERE success")"; then
+  shopt -s nullglob
+  for f in "$ROOT"/database/migrations/*.sql; do
+    v="$(basename "$f" | cut -d_ -f1)"
+    [[ "$v" =~ ^[0-9]{14}$ ]] || continue
+    (( 10#$v < 10#$ANCHOR )) || continue
+    printf '%s\n' "$LEDGER_SEEN" | grep -qx "$v" && continue
+    BACKLOG_DEFER+=("$v")
+  done
+  shopt -u nullglob
+fi
+if (( ${#BACKLOG_DEFER[@]} > 0 )); then
+  warn "显式 defer baseline 期旧迁移 ${#BACKLOG_DEFER[@]} 条（结构已由 baseline 覆盖，生产按补投处理）：${BACKLOG_DEFER[*]}"
+  FORWARD_ARGS+=(--defer "$(IFS=,; echo "${BACKLOG_DEFER[*]}")")
+fi
 PGHOST="${TARGET_HOST}" PGUSER="${PGUSER:-$(id -un)}" bash "$ROOT/scripts/migration/apply-forward.sh" "${FORWARD_ARGS[@]}" \
   || die "前向迁移失败（禁止回退 sqlx migrate run）"
 
 ROWS_POST="$(probe "SELECT count(*) FROM public._sqlx_migrations WHERE success")" || die "前向后账本探测失败"
 MAX_POST="$(probe "SELECT COALESCE(max(version),0) FROM public._sqlx_migrations WHERE success")" || die "前向后最大版本探测失败"
 APPLIED=$(( ROWS_POST - ROWS_AFTER ))
-TABLES_POST="$(probe "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast')")" \
+TABLES_POST="$(probe "$TABLE_COUNT_SQL")" \
   || die "前向后表数探测失败"
 
 TABLES_DELTA=$(( TABLES_POST - TABLES_AFTER ))

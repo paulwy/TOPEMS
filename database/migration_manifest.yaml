@@ -1229,6 +1229,13 @@ entries:
 # RENAME，需单独窗口与豁免票据执行。
 
 pending_forward_patches:
+  - version: "20261203130000"
+    file: "database/migrations/20261203130000_iam_users_read_dead_code_cleanup.sql"
+    status: to_apply
+    ledger_evidence: "2026-12-03 dev 库 topems 与干净库 topems_ci_verify 经 apply-forward 应用成功（码 1→0、授权 3→0；audit_permission_consistency --verify-db --gate 由 FAIL(authority_missing_in_fe=1) 转 PASS）；生产应用为 0 行（生产本无该码），仅对齐账本"
+    effect: "删除历史死码 iam:users_read 及其 core_role_permissions 授权。该码在权限细码化后已无端点/前端引用（svc 中仅存测试常量与 is_platform_code 字符串样例，不查表不鉴权），三端一致性门禁因此长期报 authority_missing_in_fe=1"
+    destructive_scan: "2 条 DELETE（先 core_role_permissions 授权，后 core_permissions 码），均带 destructive-gate 标记块：ticket=CHG-2026-1203-IAM-USERS-READ-CLEANUP，max-rows=3/1，backup=/tmp/core_permissions_iam_users_read_20261203.dump；无 UPDATE/TRUNCATE/DROP TABLE"
+    note: "2026-12-03：权限门禁 PASS 后的最后 1 个阻断项。补 FE 是错误方向（FE 权限块由迁移生成，不该为死码单开例外），故从库侧清理。迁移内 set_config('app.rls_system','on',true) 走系统通道绕过 FORCE RLS；生产和干净库应用均影响 0 行，幂等可重放"
   - version: "20261202130000"
     file: "database/migrations/20261202130000_search_tombstones_rls_and_grants.sql"
     status: applied
