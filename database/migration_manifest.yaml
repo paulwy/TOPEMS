@@ -34,7 +34,7 @@ ledger_evidence:
     ledger_rows_14digit: 999
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261203132000"
+    anchor: "20261203160000"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -4153,15 +4153,29 @@ backfilled_legacy_versions:
     ledger_evidence: "2026-12-03 08:07:06 生产 success；CHECK 约束 chk_mdm_suppliers_credit_rating 就位"
   - version: "20261203140000"
     file: "database/migrations/20261203140000_naive_timestamp_to_timestamptz.sql"
+    status: applied
+    ledger_evidence: "2026-12-03 18:1x 生产 topems_prod 经 apply-forward（--prod --anchor 20261203132000 --only 20261203140000,20261203160000 --defer 20261203170000）应用成功：2 条、无失败；账本 1018 行 / max 20261203160000 / failed 0"
+    effect: "把 15 个历史遗留的无时区 timestamp 列就地改为 timestamptz（历史值按 UTC 解释，与实体层 DateTime<Utc> 口径一致）；每个分支先判「表存在且列仍是 timestamp without time zone」，缺表的库上是 no-op，不建/删表。生产复核：pdm.pdm_change_notices.{approved_at,effective_date}、qms.qa_qms_sync_records.created_at 均为 timestamp with time zone"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ALTER COLUMN TYPE（DO 块内条件化 ALTER）"
+    note: "上游并行会话提交（4d1b008a5 前的 main），本轮发布前窗口应用"
+  - version: "20261203160000"
+    file: "database/migrations/20261203160000_wms_inbound_orders_order_date_not_null.sql"
+    status: applied
+    ledger_evidence: "同窗口应用成功（见 20261203140000 条目）；应用后账本 max=20261203160000（1018 行 / failed 0）"
+    effect: "wms.inbound_orders.order_date 从可空收成 NOT NULL DEFAULT now()：先把 NULL 回填成 created_at（语义「下单时间缺省=创建时间」），再改列约束。生产复核 is_nullable=NO、column_default=now()"
+    destructive_scan: "含一条 UPDATE 回填（order_date IS NULL → created_at），无 DELETE/TRUNCATE/DROP；回填已按 apply-forward 破坏性门禁判定后执行"
+    note: "上游并行会话提交（4d1b008a5），修复一条空值行把入库单列表打成 500；读路径另有 COALESCE 兜底"
+  - version: "20261203170000"
+    file: "database/migrations/20261203170000_doc_checkouts_relocate_collaborator_owner.sql"
     status: to_apply
     ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203132000）"
     effect: "待人工补写：说明本迁移建/改了什么"
     destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "regen-assets 自动补登 2026-12-03；effect/destructive_scan 需人工补齐后再 apply-forward"
-  - version: "20261203160000"
-    file: "database/migrations/20261203160000_wms_inbound_orders_order_date_not_null.sql"
+  - version: "20261203171000"
+    file: "database/migrations/20261203171000_finance_ar_collection_writeback.sql"
     status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203132000）"
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203160000）"
     effect: "待人工补写：说明本迁移建/改了什么"
     destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "regen-assets 自动补登 2026-12-03；effect/destructive_scan 需人工补齐后再 apply-forward"
