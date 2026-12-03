@@ -38,6 +38,14 @@ FROM master_data.mdm_suppliers s
 WHERE s.credit_rating IS NULL AND s.deleted_at IS NULL
 ON CONFLICT (supplier_id) DO NOTHING;
 
+-- destructive-gate: allow
+-- destructive-kind: UPDATE
+-- destructive-reason: 供应商信用等级按 risk_level + supplier_no 稳定哈希初始化，仅补 NULL 在册行，生产核实 3 行
+-- destructive-owner: paulwy
+-- destructive-ticket: CHG-2026-1203-SUPPLIER-CREDIT
+-- destructive-expires: 2026-12-31
+-- destructive-max-rows: 3
+-- destructive-backup: /tmp/suppliers_credit_before_20261203.dump
 WITH ranked AS (
     SELECT s.id,
            s.risk_level,

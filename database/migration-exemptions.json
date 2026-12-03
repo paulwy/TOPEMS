@@ -299,6 +299,17 @@
       ],
       "evidence": "生产 topems_prod 核实 category='direct_material' 且 deleted_at is null 命中 0 行（mdm_suppliers 共 6 行，无该分类）；备份 /tmp/suppliers_6rows_20261203.dump（18949 字节）；check-destructive-sql.mjs --approve-ticket CHG-2026-1203-SUPPLIER-NORMALIZE PASS。",
       "approved": true
+    },
+    {
+      "id": "B20261203-1127252000-destructive-marker",
+      "date": "2026-12-03",
+      "committer": "paulwy",
+      "reason": "20261127252000 已于 dev 应用（11 月窗口）。生产补投（--apply-deferred）需过破坏性闸门，遂在 WITH...UPDATE 语句前紧邻补 destructive-gate 标记块（gate/kind/reason/owner/ticket/expires/max-rows/backup），ticket=CHG-2026-1203-SUPPLIER-CREDIT，max-rows=3。SQL 语义、幂等性与回滚路径均未改变，仅新增注释行；checksums 同步。",
+      "files": [
+        "20261127252000_supplier_credit_rating_backfill.sql"
+      ],
+      "evidence": "生产 topems_prod 核实 mdm_suppliers 在册 3 行且 credit_rating 全为 NULL（0 行空串、0 行域外值）；备份 /tmp/suppliers_credit_before_20261203.dump（18949 字节）；check-destructive-sql.mjs --approve-ticket CHG-2026-1203-SUPPLIER-CREDIT PASS。",
+      "approved": true
     }
   ]
 }
