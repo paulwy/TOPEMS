@@ -554,6 +554,187 @@ impl FinanceService {
             "balance": final_amount - final_received,
         }))
     }
+
+    /// P2：发票开具同事务生成应收台账（按 `invoice_no` 幂等，重复开具不重复建账）。
+    ///
+    /// 金额取发票含税合计；币种缺省 CNY；新建应收 `received_amount=0`、进度态 `unpaid`、
+    /// 台账态 `active`。同事务内执行，不自行另开事务；调用方（发票开具）持有事务。
+    #[allow(clippy::too_many_arguments)]
+    pub async fn ensure_receivable_from_invoice(
+        &self,
+        tenant_id: Uuid,
+        invoice_no: &str,
+        customer_id: Option<Uuid>,
+        customer_name: &str,
+        invoice_date: Option<chrono::DateTime<chrono::Utc>>,
+        due_date: Option<chrono::DateTime<chrono::Utc>>,
+        amount: Decimal,
+        currency: &str,
+        created_by: &str,
+        scope: &mut ScopedTxn<'_>,
+    ) -> Result<Value, TopemsError> {
+        let tenant_id = super::require_tenant(tenant_id)?;
+        let created_by = Uuid::parse_str(created_by)
+            .map_err(|_| TopemsError::ValidationFailed("无效的操作人ID".to_string()))?;
+
+        // 幂等：同票号已有有效应收则直接返回既有台账，不重复建账。
+        if let Some(existing) = sqlx::query(only_own_schema_query!(
+            "finance",
+            "SELECT id, receivable_no, amount, received_amount, settlement_status
+             FROM finance.erp_receivables
+             WHERE tenant_id = $1 AND invoice_no = $2 AND deleted_at IS NULL
+             LIMIT 1"
+        ))
+        .bind(tenant_id)
+        .bind(invoice_no)
+        .fetch_optional(&mut *scope)
+        .await?
+        {
+            let id: Uuid = sqlx::Row::get(&existing, "id");
+            let no: Option<String> = sqlx::Row::try_get(&existing, "receivable_no").ok();
+            let amt: Decimal = sqlx::Row::try_get(&existing, "amount").unwrap_or(Decimal::ZERO);
+            let recv: Decimal = sqlx::Row::get(&existing, "received_amount");
+            let st: String = sqlx::Row::get(&existing, "settlement_status");
+            return Ok(json!({
+                "id": id.to_string(),
+                "receivable_no": no,
+                "amount": amt,
+                "received_amount": recv,
+                "settlement_status": st,
+                "created": false,
+            }));
+        }
+
+        if amount <= Decimal::ZERO {
+            return Err(TopemsError::ValidationFailed(
+                "应收金额必须大于 0".to_string(),
+            ));
+        }
+
+        let month_tag = chrono::Utc::now().format("%Y%m").to_string();
+        let seq: i64 = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+            "finance",
+            "SELECT COUNT(*) FROM finance.erp_receivables
+             WHERE tenant_id = $1 AND receivable_no LIKE $2"
+        ))
+        .bind(tenant_id)
+        .bind(format!("AR{month_tag}%"))
+        .fetch_one(&mut *scope)
+        .await?;
+        let receivable_no = format!("AR{month_tag}{:04}", seq + 1);
+        let currency = currency.trim().to_uppercase();
+        let currency = if currency.is_empty() {
+            "CNY".to_string()
+        } else {
+            currency
+        };
+
+        let row = sqlx::query(only_own_schema_query!(
+            "finance",
+            "INSERT INTO finance.erp_receivables
+                (tenant_id, receivable_no, customer_id, customer_name, invoice_no, invoice_date,
+                 due_date, amount, currency, received_amount, status, settlement_status, created_by)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,0,'active','unpaid',$10)
+             RETURNING id, receivable_no, amount, received_amount, settlement_status"
+        ))
+        .bind(tenant_id)
+        .bind(receivable_no)
+        .bind(customer_id)
+        .bind(customer_name)
+        .bind(invoice_no)
+        .bind(invoice_date)
+        .bind(due_date)
+        .bind(amount)
+        .bind(currency)
+        .bind(created_by)
+        .fetch_one(&mut *scope)
+        .await?;
+
+        let id: Uuid = sqlx::Row::get(&row, "id");
+        let no: String = sqlx::Row::get(&row, "receivable_no");
+        let amt: Decimal = sqlx::Row::get(&row, "amount");
+        let recv: Decimal = sqlx::Row::get(&row, "received_amount");
+        let st: String = sqlx::Row::get(&row, "settlement_status");
+
+        Ok(json!({
+            "id": id.to_string(),
+            "receivable_no": no,
+            "amount": amt,
+            "received_amount": recv,
+            "settlement_status": st,
+            "created": true,
+        }))
+    }
+
+    /// P2 应收闭环动作：已收讫（`paid`）应收经勾稽 / 坏账 / 红冲后置 `written_off`。
+    ///
+    /// 独立于收款核销事务触发；非 `paid` 不可闭环；已 `written_off` 幂等返回。
+    pub async fn settle_receivable(
+        &self,
+        tenant_id: Uuid,
+        receivable_id: Uuid,
+        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    ) -> Result<Value, TopemsError> {
+        let tenant_id = super::require_tenant(tenant_id)?;
+        let mut scope = self.write_scope(txn).await?;
+
+        let row = sqlx::query(only_own_schema_query!(
+            "finance",
+            "SELECT id, amount, received_amount, status, settlement_status
+             FROM finance.erp_receivables
+             WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+             FOR UPDATE"
+        ))
+        .bind(tenant_id)
+        .bind(receivable_id)
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| TopemsError::NotFound("应收账款不存在".to_string()))?;
+
+        let status: String = sqlx::Row::get(&row, "status");
+        if status == ErpLedgerStatus::Archived.as_str() {
+            return Err(TopemsError::ValidationFailed(
+                "已归档应收账款不可闭环核销".to_string(),
+            ));
+        }
+        let current: String = sqlx::Row::get(&row, "settlement_status");
+        if current == "written_off" {
+            let amt: Decimal = sqlx::Row::try_get(&row, "amount").unwrap_or(Decimal::ZERO);
+            let recv: Decimal = sqlx::Row::get(&row, "received_amount");
+            return Ok(json!({
+                "id": receivable_id.to_string(),
+                "settlement_status": "written_off",
+                "received_amount": recv,
+                "balance": amt - recv,
+            }));
+        }
+        if current != "paid" {
+            return Err(TopemsError::ValidationFailed(format!(
+                "仅已收讫(paid)应收可闭环核销，当前进度态为 {current}"
+            )));
+        }
+
+        let updated = sqlx::query(only_own_schema_query!(
+            "finance",
+            "UPDATE finance.erp_receivables
+             SET settlement_status = 'written_off', updated_at = CURRENT_TIMESTAMP
+             WHERE tenant_id = $1 AND id = $2 AND settlement_status = 'paid' AND deleted_at IS NULL
+             RETURNING received_amount"
+        ))
+        .bind(tenant_id)
+        .bind(receivable_id)
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| TopemsError::ValidationFailed("应收账款已变化，请刷新后重试".to_string()))?;
+
+        let recv: Decimal = sqlx::Row::get(&updated, "received_amount");
+        scope.commit().await?;
+        Ok(json!({
+            "id": receivable_id.to_string(),
+            "settlement_status": "written_off",
+            "received_amount": recv,
+        }))
+    }
 }
 
 #[cfg(test)]
@@ -637,6 +818,38 @@ mod b3_db_tests {
         .execute(pool)
         .await
         .unwrap();
+        sqlx::query(
+            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS receivable_no TEXT",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS customer_id UUID",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS customer_name TEXT",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query("ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS invoice_no TEXT")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS invoice_date TIMESTAMPTZ",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query("ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS created_by UUID")
+            .execute(pool)
+            .await
+            .unwrap();
     }
 
     fn test_service(db: Db) -> FinanceService {
@@ -835,5 +1048,147 @@ mod b3_db_tests {
         let cnt = aging["total_overdue_count"].as_i64().unwrap();
         assert_eq!(amt, 200, "账龄金额只含 unpaid/partial 未软删应收");
         assert_eq!(cnt, 2, "账龄条数只含 unpaid/partial 未软删应收");
+    }
+
+    /// 向测试库经系统作用域插入一条指定进度态应收。
+    async fn seed_receivable_status(db: &Db, tenant: Uuid, rid: Uuid, amount: i64, status: &str) {
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query(
+            r#"INSERT INTO finance.erp_receivables
+               (id, tenant_id, amount, currency, received_amount, status, settlement_status)
+               VALUES ($1, $2, $3, 'CNY', $4, 'active', $5)"#,
+        )
+        .bind(rid)
+        .bind(tenant)
+        .bind(Decimal::new(amount, 0))
+        .bind(Decimal::new(amount, 0))
+        .bind(status)
+        .execute(&mut sys)
+        .await
+        .expect("测试应收插入");
+        sys.commit().await.expect("测试应收提交");
+    }
+
+    /// P2-S1：发票开具建账幂等——同票号重复建账只生成一条应收，第二次返回 created=false。
+    #[tokio::test]
+    async fn ensure_receivable_from_invoice_is_idempotent() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_receivable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+        let actor = Uuid::new_v4().to_string();
+        let inv_no = format!("INV-P2-{}", Uuid::new_v4());
+
+        let (first, second) = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let first = {
+                let mut scope = svc.db.scope_with(&mut txn).await.unwrap();
+                svc.ensure_receivable_from_invoice(
+                    tenant,
+                    &inv_no,
+                    None,
+                    "测试客户",
+                    None,
+                    None,
+                    Decimal::new(1000, 0),
+                    "CNY",
+                    &actor,
+                    &mut scope,
+                )
+                .await
+                .expect("首次建账成功")
+            };
+            let second = {
+                let mut scope = svc.db.scope_with(&mut txn).await.unwrap();
+                svc.ensure_receivable_from_invoice(
+                    tenant,
+                    &inv_no,
+                    None,
+                    "测试客户",
+                    None,
+                    None,
+                    Decimal::new(1000, 0),
+                    "CNY",
+                    &actor,
+                    &mut scope,
+                )
+                .await
+                .expect("重复建账幂等返回")
+            };
+            txn.rollback().await.unwrap();
+            (first, second)
+        })
+        .await;
+
+        assert!(first["created"].as_bool().unwrap());
+        assert!(!second["created"].as_bool().unwrap());
+        assert_eq!(
+            first["receivable_no"].as_str().unwrap(),
+            second["receivable_no"].as_str().unwrap(),
+            "幂等返回既有台账编号"
+        );
+    }
+
+    /// P2-S3：已收讫(paid)应收可闭环置 written_off；重复闭环幂等返回；非 paid 拒绝。
+    #[tokio::test]
+    async fn settle_paid_to_written_off_and_rejects_others() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_receivable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let paid_id = Uuid::new_v4();
+        let unpaid_id = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_receivable_status(&db, tenant, paid_id, 100, "paid").await;
+        seed_receivable_status(&db, tenant, unpaid_id, 100, "unpaid").await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let (settled, again, rejected) = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let settled = svc
+                .settle_receivable(tenant, paid_id, &mut txn)
+                .await
+                .expect("paid 应收闭环成功");
+            let again = svc
+                .settle_receivable(tenant, paid_id, &mut txn)
+                .await
+                .expect("重复闭环幂等返回");
+            let rejected = svc
+                .settle_receivable(tenant, unpaid_id, &mut txn)
+                .await
+                .expect_err("unpaid 应收不可闭环");
+            txn.rollback().await.unwrap();
+            (settled, again, rejected)
+        })
+        .await;
+
+        assert_eq!(
+            settled["settlement_status"].as_str().unwrap(),
+            "written_off"
+        );
+        assert_eq!(again["settlement_status"].as_str().unwrap(), "written_off");
+        assert!(
+            rejected.to_string().contains("仅已收讫"),
+            "非 paid 拒绝：{}",
+            rejected
+        );
     }
 }

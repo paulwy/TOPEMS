@@ -256,12 +256,12 @@ impl FinanceService {
         .bind(currency)
         .bind(collection_date)
         .bind(payment_method)
-        .bind(invoice_no)
+        .bind(invoice_no.clone())
         .bind(reference_no)
         .bind(remark)
         .bind(status)
         .bind(created_by)
-        .fetch_one(executor)
+        .fetch_one(&mut *executor)
         .await
         .map_err(|e| {
             if let sqlx::Error::Database(ref dbe) = e {
@@ -278,12 +278,66 @@ impl FinanceService {
         let amount: Decimal = sqlx::Row::get(&row, "amount");
         let status: Option<String> = sqlx::Row::get(&row, "status");
 
+        // P2 收款匹配挂接：按票号（+客户）唯一命中应收才回填 receivable_id；
+        // 0 命中 / 多命中（歧义）保持 NULL 落待认领，不补建应收、不按客户名摊派。
+        let mut matched_receivable: Option<Uuid> = None;
+        let inv_no = invoice_no.filter(|s| !s.is_empty());
+        if let Some(inv_no) = inv_no {
+            let rows = sqlx::query(only_own_schema_query!(
+                "finance",
+                "SELECT id, customer_id FROM finance.erp_receivables
+                 WHERE tenant_id = $1 AND invoice_no = $2 AND deleted_at IS NULL
+                   AND settlement_status <> 'written_off'"
+            ))
+            .bind(tenant_id)
+            .bind(inv_no)
+            .fetch_all(&mut *executor)
+            .await?;
+
+            // 先落纯数据，脱离 Row 借用；客户二次收敛：双方都带 customer_id 时不符者剔除。
+            let candidates: Vec<(Uuid, Option<Uuid>)> = rows
+                .iter()
+                .map(|row| {
+                    let rid: Uuid = sqlx::Row::get(row, "id");
+                    let cid: Option<Uuid> = sqlx::Row::try_get(row, "customer_id").ok().flatten();
+                    (rid, cid)
+                })
+                .collect();
+            let mut hits =
+                candidates
+                    .into_iter()
+                    .filter(|(_, rec_cid)| match (customer_id, *rec_cid) {
+                        (Some(cid), Some(rec_cid)) => cid == rec_cid,
+                        _ => true,
+                    });
+            let first = hits.next();
+            let second = hits.next();
+            if let (Some((rid, _)), None) = (first, second) {
+                sqlx::query(only_own_schema_query!(
+                    "finance",
+                    "UPDATE finance.erp_collection_records
+                     SET receivable_id = $3, updated_at = CURRENT_TIMESTAMP
+                     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL"
+                ))
+                .bind(tenant_id)
+                .bind(id)
+                .bind(rid)
+                .execute(&mut *executor)
+                .await?;
+                matched_receivable = Some(rid);
+            }
+        }
+        // 待认领派生标记：未挂接应收且非已核销收款（不扩收款状态枚举）。
+        let unmatched = matched_receivable.is_none() && status.as_deref() != Some("written_off");
+
         Ok(json!({
             "id": id.to_string(),
             "collection_no": collection_no,
             "customer_name": customer_name,
             "amount": amount,
             "status": status,
+            "receivable_id": matched_receivable.map(|u| u.to_string()),
+            "unmatched": unmatched,
         }))
     }
 
@@ -600,5 +654,250 @@ impl FinanceService {
             "fail_count": fail_count,
             "results": results
         }))
+    }
+}
+
+#[cfg(test)]
+mod b3_collection_tests {
+    use super::*;
+    use topems_shared_auth::middleware::tenant::{scope_request_tenant, RlsRequestTenant};
+    use topems_shared_db::scope::Db;
+    use topems_shared_service_client::service_client::{TypedServiceClient, WorkflowApi};
+
+    topems_test_support::sqlx_dsn_guard!();
+
+    async fn ensure_tables(pool: &sqlx::PgPool) {
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS finance.erp_receivables (
+                id UUID PRIMARY KEY, tenant_id UUID, customer_id UUID, customer_name TEXT,
+                invoice_no TEXT, amount NUMERIC, received_amount NUMERIC DEFAULT 0,
+                status TEXT DEFAULT 'active', settlement_status TEXT NOT NULL DEFAULT 'unpaid',
+                deleted_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT NOW(),
+                updated_at TIMESTAMPTZ DEFAULT NOW()
+            )"#,
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS customer_id UUID",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS customer_name TEXT",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query("ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS invoice_no TEXT")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS receivable_no TEXT",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS finance.erp_collection_records (
+                id UUID PRIMARY KEY, tenant_id UUID, collection_no TEXT, customer_id UUID,
+                customer_name TEXT, amount NUMERIC, collected_amount NUMERIC, currency TEXT,
+                collection_date DATE, payment_method TEXT, invoice_no TEXT, reference_no TEXT,
+                remark TEXT, status TEXT, receivable_id UUID, created_by UUID,
+                created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW()
+            )"#,
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    fn test_service(db: Db) -> FinanceService {
+        let client = TypedServiceClient::new(WorkflowApi::default(), "http://localhost:0")
+            .expect("空壳 workflow 客户端");
+        FinanceService::new(db, client)
+    }
+
+    async fn seed_receivable(
+        db: &Db,
+        tenant: Uuid,
+        rid: Uuid,
+        invoice_no: &str,
+        customer_id: Option<Uuid>,
+    ) {
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query(
+            r#"INSERT INTO finance.erp_receivables
+               (id, tenant_id, customer_id, customer_name, invoice_no, amount, settlement_status)
+               VALUES ($1,$2,$3,'测试客户',$4,100,'unpaid')"#,
+        )
+        .bind(rid)
+        .bind(tenant)
+        .bind(customer_id)
+        .bind(invoice_no)
+        .execute(&mut sys)
+        .await
+        .expect("应收插入");
+        sys.commit().await.expect("应收提交");
+    }
+
+    /// S2 唯一命中：票号+客户唯一匹配，收款回填 receivable_id，非待认领。
+    #[tokio::test]
+    async fn collection_matches_unique_receivable() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let cid = Uuid::new_v4();
+        let rid = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_receivable(&db, tenant, rid, "INV-UNIQUE", Some(cid)).await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+        let actor = Uuid::new_v4().to_string();
+        let req = json!({
+            "collection_no": format!("COL-{}", Uuid::new_v4()),
+            "customer_id": cid.to_string(),
+            "customer_name": "测试客户",
+            "amount": "100",
+            "invoice_no": "INV-UNIQUE",
+            "currency": "CNY"
+        });
+
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = {
+                let mut scope = svc.db.scope_with(&mut txn).await.unwrap();
+                svc.create_collection(tenant, req, &actor, &mut scope)
+                    .await
+                    .expect("收款创建成功")
+            };
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(
+            out["receivable_id"].as_str().unwrap(),
+            rid.to_string(),
+            "唯一命中应挂接应收"
+        );
+        assert!(!out["unmatched"].as_bool().unwrap());
+    }
+
+    /// S2 多命中歧义：同票号两条应收，不摊派、保持待认领。
+    #[tokio::test]
+    async fn collection_leaves_unmatched_on_ambiguity() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        seed_receivable(
+            &Db::new(pool.clone(), "finance, public, shared"),
+            tenant,
+            Uuid::new_v4(),
+            "INV-DUP",
+            None,
+        )
+        .await;
+        seed_receivable(
+            &Db::new(pool.clone(), "finance, public, shared"),
+            tenant,
+            Uuid::new_v4(),
+            "INV-DUP",
+            None,
+        )
+        .await;
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+        let actor = Uuid::new_v4().to_string();
+        let req = json!({
+            "collection_no": format!("COL-{}", Uuid::new_v4()),
+            "customer_name": "测试客户",
+            "amount": "100",
+            "invoice_no": "INV-DUP",
+            "currency": "CNY"
+        });
+
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = {
+                let mut scope = svc.db.scope_with(&mut txn).await.unwrap();
+                svc.create_collection(tenant, req, &actor, &mut scope)
+                    .await
+                    .expect("收款创建成功")
+            };
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert!(out["receivable_id"].is_null(), "歧义命中不挂接");
+        assert!(out["unmatched"].as_bool().unwrap());
+    }
+
+    /// S2 无命中：票号无对应应收，落待认领，不补建应收。
+    #[tokio::test]
+    async fn collection_unmatched_when_no_hit() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+        let actor = Uuid::new_v4().to_string();
+        let req = json!({
+            "collection_no": format!("COL-{}", Uuid::new_v4()),
+            "customer_name": "测试客户",
+            "amount": "100",
+            "invoice_no": "INV-NONE",
+            "currency": "CNY"
+        });
+
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = {
+                let mut scope = svc.db.scope_with(&mut txn).await.unwrap();
+                svc.create_collection(tenant, req, &actor, &mut scope)
+                    .await
+                    .expect("收款创建成功")
+            };
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert!(out["receivable_id"].is_null(), "无命中不挂接");
+        assert!(out["unmatched"].as_bool().unwrap());
     }
 }

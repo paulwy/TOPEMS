@@ -563,6 +563,7 @@ use crate::modules::*;
         crate::modules::report_center::get_enhanced_balance_sheet_handler,
         crate::modules::test_rule_handler,
         crate::modules::write_off_collection_handler,
+        crate::modules::settle_receivable_handler,
 
         crate::modules::financial_reports::get_monthly_trend,
         crate::modules::financial_reports::get_department_summary,
