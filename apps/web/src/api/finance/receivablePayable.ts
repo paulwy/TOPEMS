@@ -124,6 +124,11 @@ export const receivablePayableApi = {
     });
   },
 
+  // 收款解绑：清空挂接关系回待认领（不改金额/币种/状态），pending/confirmed 可解绑，终态锁定
+  detachCollection: (collection_id: string): Promise<ApiResponse<CollectionRecord>> => {
+    return apiClient.finance.post(`/collections/${collection_id}/detach`);
+  },
+
   // 应收闭环：paid → written_off 显式核销闭环（无 body）
   settleReceivable: (id: string): Promise<ApiResponse<Receivable>> => {
     return apiClient.finance.post(`/receivables/${id}/settle`);

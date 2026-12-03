@@ -178043,6 +178043,49 @@
           }
         ]
       }
+    },
+    "/api/finance/collections/{collection_id}/detach": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "detach_collection_handler",
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "description": "收款记录 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
     }
   },
   "components": {

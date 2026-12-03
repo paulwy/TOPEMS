@@ -564,6 +564,7 @@ use crate::modules::*;
         crate::modules::test_rule_handler,
         crate::modules::write_off_collection_handler,
         crate::modules::attach_collection_handler,
+        crate::modules::detach_collection_handler,
         crate::modules::settle_receivable_handler,
 
         crate::modules::financial_reports::get_monthly_trend,

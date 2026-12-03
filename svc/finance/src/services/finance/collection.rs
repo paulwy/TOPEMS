@@ -731,6 +731,88 @@ impl FinanceService {
         }))
     }
 
+    /// B2 解绑（决策 6③）：把收款行的 `receivable_id` 清空回待认领（`unmatched`），
+    /// 不改金额 / 币种 / 收款状态；仅 `pending/confirmed` 可解绑，`written_off` 终态锁定。
+    /// 挂接阶段不累计应收已收，解绑不回冲应收金额。
+    pub async fn detach_collection(
+        &self,
+        tenant_id: Uuid,
+        collection_id: Uuid,
+        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    ) -> Result<Value, TopemsError> {
+        let tenant_id = super::require_tenant(tenant_id)?;
+        let mut scope = self.write_scope(txn).await?;
+
+        // 锁读收款行：取状态与当前挂接关系，同事务内防并发改关系
+        let row = sqlx::query(only_own_schema_query!(
+            "finance",
+            "SELECT id, collection_no, COALESCE(status, 'pending') AS status, receivable_id
+             FROM finance.erp_collection_records
+             WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+             FOR UPDATE"
+        ))
+        .bind(tenant_id)
+        .bind(collection_id)
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| {
+            TopemsError::ValidationFailed("收款记录不存在、已删除或当前状态不可解绑".to_string())
+        })?;
+
+        let id: Uuid = sqlx::Row::get(&row, "id");
+        let status: String = sqlx::Row::get(&row, "status");
+        let current_receivable_id: Option<Uuid> =
+            sqlx::Row::try_get(&row, "receivable_id").ok().flatten();
+
+        let can_detach = CollectionStatus::from_db_str(&status)
+            .map(|s| s.can_write_off())
+            .unwrap_or(false);
+        if !can_detach {
+            return Err(TopemsError::ValidationFailed(
+                "收款记录已核销，终态不可解绑".to_string(),
+            ));
+        }
+
+        // 幂等：本就未挂接，无需重复解绑
+        if current_receivable_id.is_none() {
+            return Ok(json!({
+                "id": id.to_string(),
+                "status": status,
+                "receivable_id": Value::Null,
+                "message": "当前未挂接应收台账，无需解绑"
+            }));
+        }
+
+        // 仅清空 receivable_id；不改金额 / 币种 / 收款状态
+        let updated = sqlx::query(only_own_schema_query!(
+            "finance",
+            "UPDATE finance.erp_collection_records
+             SET receivable_id = NULL, updated_at = CURRENT_TIMESTAMP
+             WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+               AND COALESCE(status, 'pending') IN ('pending', 'confirmed')
+             RETURNING id, collection_no, COALESCE(status, 'pending') AS status, receivable_id"
+        ))
+        .bind(tenant_id)
+        .bind(collection_id)
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| {
+            TopemsError::ValidationFailed("收款记录状态已变化，请刷新后重试".to_string())
+        })?;
+
+        scope.commit().await?;
+
+        let updated_id: Uuid = sqlx::Row::get(&updated, "id");
+        let updated_status: String = sqlx::Row::get(&updated, "status");
+
+        Ok(json!({
+            "id": updated_id.to_string(),
+            "status": updated_status,
+            "receivable_id": Value::Null,
+            "message": "解绑成功"
+        }))
+    }
+
     pub async fn batch_write_off(
         &self,
         tenant_id: Uuid,

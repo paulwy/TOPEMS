@@ -5266,6 +5266,50 @@ pub async fn attach_collection_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receivable:update"])),
+    path = "/collections/{collection_id}/detach",
+    params(("collection_id" = String, Path, description = "收款记录 ID")),
+    responses(
+        (status = 200, description = "成功"),
+        (status = 400, description = "请求参数错误"),
+        (status = 401, description = "未授权"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "Finance",
+    operation_id = "detach_collection_handler",
+)]
+pub async fn detach_collection_handler(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
+    Path(collection_id): Path<uuid::Uuid>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return crate::shared::err_resp(TopemsError::DatabaseTransaction(
+            "请求事务缺失".to_string(),
+        ));
+    };
+
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+
+    match service
+        .detach_collection(tenant_id, collection_id, txn)
+        .await
+    {
+        Ok(data) => ApiResponse::success(data, "解绑成功"),
+        Err(e) => crate::shared::err_resp(e),
+    }
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:receivable:update"])),
     path = "/receivables/{id}/settle",
     params(("id" = String, Path, description = "应收台账ID")),
     responses(
@@ -10245,6 +10289,10 @@ pub fn create_routes() -> Router<AppState> {
         .route(
             "/collections/{collection_id}/attach",
             axum::routing::post(attach_collection_handler),
+        )
+        .route(
+            "/collections/{collection_id}/detach",
+            axum::routing::post(detach_collection_handler),
         )
         .route(
             "/collections/batch-write-off",
