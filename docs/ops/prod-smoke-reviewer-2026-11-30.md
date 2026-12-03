@@ -3151,3 +3151,69 @@ key 复测才发现它们线上都在（400/405），随即回滚了删除（spe
 
 处理方式：登记到 `route-graph-known-gaps.json` 的 `missed_by_ast`，门禁把 `extra` 也拆成
 「AST 漏抽 / 待办」，待办归零；条目消失时提示收紧。分组归因见 `route-graph-known-gaps.md` 附表。
+
+## 45. `_doc_*` 占位声明治理（2026-12-03）
+
+### 45.1 现状比预估大
+
+之前按 legacy 清零时新增的占位记为 122 个，实际全仓扫出来是 **650 个** `fn _doc_xxx() {}`
+（历史遗留 + 本次新增混在一起）：
+
+| crate | 数量 | crate | 数量 |
+| --- | --- | --- | --- |
+| unified-core | 227 | analytics | 13 |
+| master-data | 85 | communication | 12 |
+| scm | 78 | server / hrm | 11 / 11 |
+| portal | 36 | mobile / crm | 7 / 7 |
+| gis | 29 | lims / ai | 6 / 6 |
+| ehs | 26 | wms | 4 |
+| integration | 25 | search / qms | 1 / 1 |
+| erp | 24 | | |
+| finance | 22 | | |
+| mes | 19 | | |
+
+这些函数体是空的，唯一作用是挂 `#[utoipa::path]` 让路径进 spec。它们不挂在真实 handler 上，
+所以 handler 下线、改路径、换方法时都不会自动同步 —— 这是真正的长期维护债。
+
+### 45.2 三类失效模式
+
+1. **死占位**：占位还在，但没注册进 `paths(...)` 或已被 prune → spec 里查不到，占位纯浪费；
+2. **删了没清**：handler 下线、占位被删，spec 条目却还在 → 文档描述一个不存在的端点；
+3. **无声增长**：新加占位不登记，没人知道这条路径是谁加的、为什么加。
+
+### 45.3 做法
+
+新增 `scripts/ci/spec-doc-placeholder-check.mjs` + 清单 `docs/api/doc-placeholders.json`：
+
+- 扫描 `svc/**/*.rs` 抽出每个 `_doc_*` 的 method/path/crate/文件（path 按 `openapi_gen::normalize_path`
+  同口径补 `/api/<domain>` 前缀，`{id}` 归一成 `{p}`）；
+- 三方对齐：**源码占位 ↔ 清单快照 ↔ spec**；
+- 死占位 / 未登记新增 / 已删未清理 → FAIL；
+- `--with-live <csv>`：占位路径不在 live AST 输出、也不在已知缺口清单 → WARN（疑似 handler 下线，人工确认）。
+
+已挂进 `ci.yml` 的 `openapi-gate`（纯文本扫描，不编译 Rust，秒级）与 `run-local-gates.sh`。
+
+### 45.4 实测
+
+```text
+源码占位 650 / 清单 650 / 死占位 0 / 未登记新增 0 / 已删未清理 0
+--with-live（6190 条 AST 路由）→ 疑似下线 0
+```
+
+`--with-live` 首跑报了 2 条 WARN（`/api/core/flow/monitor/analysis/{bottleneck,nodes}`），
+原因是已知缺口清单里记的是折叠后的无 `flow` 形式；比较时统一折叠 `/api/core/flow|iam/` 后归零。
+这 2 条线上实测 400（见 §44.6），本来就不是下线。
+
+### 45.5 自测
+
+| 场景 | 期望 | 实测 |
+| --- | --- | --- |
+| 清单里塞一条假占位 | FAIL「已删未清理 1」 | FAIL，点名条目 |
+| 源码加一个未注册占位 | FAIL「未登记新增 1 + 死占位 1」 | FAIL，两处都点名 |
+
+### 45.6 边界（说清楚，免得误解）
+
+这套守卫能保证「占位 ↔ 清单 ↔ spec」不漂移，也能发现「handler 可能下线」，但**不能**让占位自动跟随 handler：
+占位和真实 handler 之间没有机器可读的绑定，只能靠 `--with-live` 的 AST 对比近似判断。
+彻底解决需要把占位改成数据驱动的清单、由生成器直接注入 spec（改 utoipa 的 ApiDoc 架构），成本远大于收益，
+当前不划算。现在的定位是：**漂移可发现、变更有记录、下线有提示**，人工成本从「定期全量审计」降到「CI 红了看一眼」。

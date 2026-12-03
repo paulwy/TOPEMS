@@ -1156,6 +1156,13 @@ jobs:
         # docs/api/spec-legacy-paths.json，任何绕过登记直接手改 spec 的新路径都会红。
         run: node scripts/ci/spec-legacy-check.mjs
 
+      - name: Run OpenAPI doc placeholder gate（_doc_* 占位一致性）
+        # 仓库里有 650 个 `fn _doc_xxx() {}` 空函数，只为挂 #[utoipa::path] 让路径进 spec，
+        # 不挂在真实 handler 上：handler 下线/改路径时不会自动同步，是长期维护债。
+        # 本步校验「源码占位 ↔ docs/api/doc-placeholders.json 快照 ↔ spec」三方一致：
+        # 死占位、未登记新增、已删未清理都会 FAIL，必须重跑 --update 显式确认。
+        run: node scripts/ci/spec-doc-placeholder-check.mjs
+
       - name: Run aggregated OpenAPI ratchet gate
         # 聚合产物自 2026-11-19 起不再入库，由 openapi-aggregated.yml 生成并校验；
         # 主 CI 无产物时跳过，避免每次 rust/docs 变更必红。
