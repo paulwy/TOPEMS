@@ -151,6 +151,31 @@ impl Claims {
         })
     }
 
+    /// 子域写权限判定：要求 `<module>:<scope>:<写动作>` 或模块管理伞码。
+    ///
+    /// 用于把模块写门细化为「资源域（子域）级」：同一模块内 `/spc/**` 与 `/fmea/**`
+    /// 各认自己的写码，不再是「模块内任一写码即可写全部」。
+    /// 写动作集与 [`Self::has_module_write_permission`] 一致，但不含 `admin`
+    /// （`<module>:admin` 单独按伞码判，避免把 `<module>:<scope>:admin` 也当写码）。
+    pub fn has_scope_write_permission(&self, module: &str, scope: &str) -> bool {
+        if self.is_superuser {
+            return true;
+        }
+        let prefix = format!("{module}:{scope}:");
+        let umbrella = format!("{module}:admin");
+        self.permissions.iter().any(|p| {
+            if p == "all" || p == "*" || p == &umbrella {
+                return true;
+            }
+            match p.strip_prefix(prefix.as_str()) {
+                Some(action) => {
+                    matches!(action, "write" | "create" | "update" | "delete" | "approve")
+                }
+                None => false,
+            }
+        })
+    }
+
     pub fn has_all_permissions(&self, permissions: &[&str]) -> bool {
         if self.is_superuser {
             return true;

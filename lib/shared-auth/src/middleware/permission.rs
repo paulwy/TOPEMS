@@ -197,6 +197,94 @@ pub fn require_module_write(
     }
 }
 
+/// 子域写门：按请求路径的最长前缀匹配资源域，要求该域的写码。
+///
+/// - `GET/HEAD/OPTIONS` 与 public 路径直接放行（读由 `require_module_access` 管）；
+/// - 命中映射 → 要求 `<module>:<scope>:write|create|update|delete|approve` 或 `<module>:admin`；
+/// - 未命中映射 → **退回模块级写门**（`require_module_write` 的判据），保守兜底，
+///   不因漏配映射而放开；漏配由 `scopes` 所在模块的棘轮单测拦截。
+///
+/// 前缀匹配按长度从长到短，且要求边界为路径分隔符：`/spc` 不会误匹配 `/spcx`。
+/// 典型用途：把「模块内任一写码可写全模块」细化为「资源域各认自己的写码」。
+pub fn require_scope_write(
+    module: &'static str,
+    scopes: &'static [(&'static str, &'static str)],
+) -> impl Fn(
+    Request<Body>,
+    Next,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = axum::response::Response> + Send>>
+       + Clone
+       + Send
+       + Sync {
+    move |req: Request<Body>, next: Next| {
+        let module = module;
+        let scopes = scopes;
+        Box::pin(async move {
+            use axum::http::Method;
+            if matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS) {
+                return next.run(req).await;
+            }
+            if is_public_path(req.uri().path()) {
+                return next.run(req).await;
+            }
+            let claims = match extract_claims(&req) {
+                Some(c) => c,
+                None => {
+                    return (
+                        StatusCode::UNAUTHORIZED,
+                        [(header::CONTENT_TYPE, "application/json")],
+                        r#"{"success":false,"message":"未授权：缺少认证信息","code":401}"#,
+                    )
+                        .into_response();
+                }
+            };
+
+            let path = req.uri().path();
+            let mut matched: Option<&'static str> = None;
+            let mut matched_len = 0;
+            for (prefix, scope) in scopes {
+                if prefix.len() <= matched_len || !path.starts_with(prefix) {
+                    continue;
+                }
+                let rest = &path[prefix.len()..];
+                if rest.is_empty() || rest.starts_with('/') {
+                    matched = Some(scope);
+                    matched_len = prefix.len();
+                }
+            }
+
+            let allowed = match matched {
+                Some(scope) => claims.has_scope_write_permission(module, scope),
+                None => claims.has_module_write_permission(module),
+            };
+            if !allowed {
+                tracing::warn!(
+                    "Scope write denied: user={}, module={}, path={}, scope={:?}",
+                    claims.username,
+                    module,
+                    path,
+                    matched
+                );
+                let detail = match matched {
+                    Some(scope) => format!("{module}:{scope}:write|create|update|delete"),
+                    None => format!("{module}:<resource>:write 或 {module}:admin"),
+                };
+                return (
+                    StatusCode::FORBIDDEN,
+                    [(header::CONTENT_TYPE, "application/json")],
+                    format!(
+                        r#"{{"success":false,"message":"权限不足：需要 {}","code":403}}"#,
+                        detail
+                    ),
+                )
+                    .into_response();
+            }
+
+            next.run(req).await
+        })
+    }
+}
+
 pub fn require_role(
     role: &'static str,
 ) -> impl Fn(
@@ -671,6 +759,178 @@ mod tests {
         let claims = make_claims(&["qms:read"], false, &[]);
         assert_eq!(
             send(require_module_write("qms"), Some(claims)).await,
+            StatusCode::OK
+        );
+    }
+
+    // ===== require_scope_write（B2-1b：按资源域判写码）=====
+    const QMS_SCOPES: &[(&str, &str)] = &[
+        ("/quality-tasks/today-pass-rate", "dashboard"),
+        ("/quality-tasks", "quality_task"),
+        ("/fmea", "fmea"),
+        ("/spc", "spc"),
+        ("/standards", "standard"),
+    ];
+
+    async fn send_any<F>(mw: F, claims: Option<Claims>, method: &str, uri: &str) -> StatusCode
+    where
+        F: Fn(
+                Request<Body>,
+                Next,
+            ) -> std::pin::Pin<
+                Box<dyn std::future::Future<Output = axum::response::Response> + Send>,
+            > + Clone
+            + Send
+            + Sync
+            + 'static,
+    {
+        let app = Router::new()
+            .fallback(|| async { "ok" })
+            .layer(axum::middleware::from_fn(mw));
+        let mut req = Request::builder()
+            .method(method)
+            .uri(uri)
+            .body(Body::empty())
+            .unwrap();
+        if let Some(c) = claims {
+            req.extensions_mut().insert(c);
+        }
+        app.oneshot(req).await.expect("infallible").status()
+    }
+
+    #[tokio::test]
+    async fn test_scope_write_ok_with_matching_domain_code() {
+        let claims = make_claims(&["qms:spc:create"], false, &[]);
+        assert_eq!(
+            send_any(
+                require_scope_write("qms", QMS_SCOPES),
+                Some(claims),
+                "POST",
+                "/spc/charts"
+            )
+            .await,
+            StatusCode::OK
+        );
+    }
+
+    #[tokio::test]
+    async fn test_scope_write_forbidden_cross_domain() {
+        let claims = make_claims(&["qms:standard:update"], false, &[]);
+        assert_eq!(
+            send_any(
+                require_scope_write("qms", QMS_SCOPES),
+                Some(claims),
+                "POST",
+                "/spc/charts"
+            )
+            .await,
+            StatusCode::FORBIDDEN
+        );
+    }
+
+    #[tokio::test]
+    async fn test_scope_write_forbidden_with_read_only_domain_code() {
+        let claims = make_claims(&["qms:spc:read", "qms:spc:delete"], false, &[]);
+        let status = send_any(
+            require_scope_write("qms", QMS_SCOPES),
+            Some(make_claims(&["qms:spc:read"], false, &[])),
+            "POST",
+            "/spc/charts",
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(
+            send_any(
+                require_scope_write("qms", QMS_SCOPES),
+                Some(claims),
+                "DELETE",
+                "/spc/charts/1"
+            )
+            .await,
+            StatusCode::OK
+        );
+    }
+
+    #[tokio::test]
+    async fn test_scope_write_longest_prefix_wins() {
+        // /quality-tasks/today-pass-rate 属 dashboard：只有 dashboard 写码才放行
+        let dash = make_claims(&["qms:dashboard:write"], false, &[]);
+        assert_eq!(
+            send_any(
+                require_scope_write("qms", QMS_SCOPES),
+                Some(dash),
+                "POST",
+                "/quality-tasks/today-pass-rate"
+            )
+            .await,
+            StatusCode::OK
+        );
+        let task = make_claims(&["qms:quality_task:write"], false, &[]);
+        assert_eq!(
+            send_any(
+                require_scope_write("qms", QMS_SCOPES),
+                Some(task),
+                "POST",
+                "/quality-tasks/today-pass-rate"
+            )
+            .await,
+            StatusCode::FORBIDDEN
+        );
+        // /quality-tasks 本身归 quality_task
+        let task2 = make_claims(&["qms:quality_task:write"], false, &[]);
+        assert_eq!(
+            send_any(
+                require_scope_write("qms", QMS_SCOPES),
+                Some(task2),
+                "POST",
+                "/quality-tasks"
+            )
+            .await,
+            StatusCode::OK
+        );
+    }
+
+    #[tokio::test]
+    async fn test_scope_write_unmapped_falls_back_to_module_gate() {
+        let claims = make_claims(&["qms:defect:write"], false, &[]);
+        assert_eq!(
+            send_any(
+                require_scope_write("qms", QMS_SCOPES),
+                Some(claims),
+                "POST",
+                "/unknown/x"
+            )
+            .await,
+            StatusCode::OK
+        );
+    }
+
+    #[tokio::test]
+    async fn test_scope_write_ok_with_module_admin_umbrella() {
+        let claims = make_claims(&["qms:admin"], false, &[]);
+        assert_eq!(
+            send_any(
+                require_scope_write("qms", QMS_SCOPES),
+                Some(claims),
+                "POST",
+                "/spc/charts"
+            )
+            .await,
+            StatusCode::OK
+        );
+    }
+
+    #[tokio::test]
+    async fn test_scope_write_get_always_passes() {
+        let claims = make_claims(&["qms:spc:read"], false, &[]);
+        assert_eq!(
+            send_any(
+                require_scope_write("qms", QMS_SCOPES),
+                Some(claims),
+                "GET",
+                "/spc/charts"
+            )
+            .await,
             StatusCode::OK
         );
     }

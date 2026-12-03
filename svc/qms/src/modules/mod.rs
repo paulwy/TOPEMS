@@ -19,6 +19,7 @@ pub mod quality_inspection;
 pub mod quality_issue;
 pub mod quality_standard;
 pub mod quality_task;
+pub mod scopes;
 pub mod spc;
 
 use crate::AppState;

@@ -263,8 +263,22 @@ function changedMigrationFiles() {
     .map((f) => path.join(ROOT, f));
 }
 
-function migrationTables(file) {
+/// 迁移是否只写数据（无任何表/约束 DDL）。纯 DML 迁移不可能改状态 CHECK，
+/// `--changed-only` 不应因它回退全量（否则任何权限种子迁移都会撞上校验库的既有漂移）。
+const DDL_RE =
+  /\b(ALTER|CREATE|DROP)\s+(TABLE|POLICY|INDEX|TYPE|VIEW|MATERIALIZED|FUNCTION|TRIGGER|SCHEMA|EXTENSION|SEQUENCE)\b/i;
+
+function isDataOnlyMigration(file) {
   let sql = "";
+  try {
+    sql = fs.readFileSync(file, "utf8");
+  } catch {
+    return false;
+  }
+  return !DDL_RE.test(sql.replace(/--[^\n]*/g, ""));
+}
+
+function migrationTables(file) {  let sql = "";
   try {
     sql = fs.readFileSync(file, "utf8");
   } catch {
@@ -360,6 +374,12 @@ function main() {
       scopeNote = `涉及表 ${involved.size} 张（${[...involved].sort().join("、")}）`;
     } else {
       scopeNote = files.length ? "改动迁移未解析出表" : "无改动迁移";
+      if (files.length > 0 && files.every(isDataOnlyMigration)) {
+        console.log(
+          `${TAG} PASS: 改动迁移仅数据写入（无表/约束 DDL，不涉及状态 CHECK）（db=${dbLabel(url)}，连接来源=${source}）`,
+        );
+        return;
+      }
     }
   }
 
