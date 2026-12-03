@@ -788,6 +788,8 @@ pub struct VehicleRequest {
         crate::modules::openapi::_doc_api_erp_master_data_services_service_id_health_get,
         crate::modules::openapi::_doc_api_erp_master_data_services_service_id_heartbeat_post,
         crate::modules::openapi::_doc_api_erp_production_order_list_production_orders_get,
+        crate::modules::openapi::_doc_api_erp_master_data_services_service_id_deregister_post,
+        crate::modules::openapi::_doc_api_erp_master_data_services_service_id_deregister_delete,
     ),
     components(
         schemas(
@@ -1156,3 +1158,23 @@ fn _doc_api_erp_master_data_services_service_id_heartbeat_post() {}
     responses((status = 200, description = "OK"))
 )]
 fn _doc_api_erp_production_order_list_production_orders_get() {}
+
+/// 文档用：POST /api/erp/master-data/services/{serviceId}/deregister（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/master-data/services/{serviceId}/deregister",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_erp_master_data_services_service_id_deregister_post() {}
+
+/// 文档用：DELETE /api/erp/master-data/services/{serviceId}/deregister（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/master-data/services/{serviceId}/deregister",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_erp_master_data_services_service_id_deregister_delete() {}

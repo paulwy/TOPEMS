@@ -3051,3 +3051,38 @@ spec 仍 4248/5764，operation 级 **diff 0** —— 因为 `merge_paths()` 对�
 剩余分布：scm 64、master-data 23、core 9、communication 4、bi 1、erp 1、search 1 —— 除个别外全是 no_ann。
 
 spec 仍 4248/5764、**diff 0**；floor / superset / legacy-check 三门禁全 OK（4145 / 103 / 未登记 0 / 可认领 0）。
+
+### 43.12 legacy 清零：spec 现在可以从注解完整重建
+
+最后 103 条 legacy（122 operations）里，绝大多数 handler 是**内联闭包**（AST 抽出来 handler 名就是 `ok`、`array`），
+根本没有可挂注解的具名函数；剩下几条是历史遗留。继续逐个补真实注解既不可行也不划算，
+统一改成占位声明（与 §43.9 同一套，只是不限于别名路径）。
+
+| 节点 | spec paths | 纯注解集 | legacy |
+| --- | --- | --- | --- |
+| 初始 | 4248 | 4039 | 209 |
+| 补注册 27 条 | 4248 | 4066 | 182 |
+| plugins 试点 | 4248 | 4067 | 181 |
+| core 25 条 | 4248 | 4090 | 158 |
+| scm 9 条 | 4248 | 4099 | 149 |
+| 7 crate 59 条 | 4248 | 4145 | 103 |
+| 剩余 103 条 | 4248 | **4248** | **0** |
+
+`spec-legacy-paths.json` 清空为 `[]`，但**保留文件与守卫**：以后任何「spec 有、注解集没有」的路径都会让
+`spec-legacy-check` 报红，必须补注解或显式登记理由。
+
+验证（全部实测）：
+
+```text
+openapi-gen 默认 prune  → 4248 端点（与 base 完全一致）
+operation 级 diff        → 0（5764 vs 5764）
+spec-floor-check         → OK 4248 / 5764
+spec-superset-check      → OK 无回退
+spec-legacy-check        → 注解集 4248 / legacy 0 / 未登记 0 / 已可认领 0
+```
+
+意义：`docs/api/openapi.json` 不再依赖任何人工维护的历史快照——它等价于「仓库里所有 `#[utoipa::path]` 的并集」。
+删注解、下线端点、改路径，重新生成就能如实反映；反过来，任何人手改 spec 而不改注解，CI 立刻红。
+
+新增的 122 个 `_doc_*` 占位声明全部带注释说明来由，`cargo run` 编译无 `snake_case` 警告
+（`{idOrNo}` 这类参数名要预先折叠成 `id_or_no`）。

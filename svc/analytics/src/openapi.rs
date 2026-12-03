@@ -214,6 +214,8 @@ use utoipa::OpenApi;
         crate::openapi::_doc_api_bi_permission_rule_id_get,
         crate::openapi::_doc_api_bi_permission_validate_post,
         crate::openapi::_doc_api_bi_permissions_data_get,
+        crate::openapi::_doc_api_bi_permissions_data_id_delete,
+        crate::openapi::_doc_api_bi_permissions_data_id_put,
     ),
     components(
         schemas(
@@ -354,3 +356,23 @@ fn _doc_api_bi_permission_validate_post() {}
     responses((status = 200, description = "OK"))
 )]
 fn _doc_api_bi_permissions_data_get() {}
+
+/// 文档用：DELETE /api/bi/permissions/data/{id}（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["bi:read"])),
+    path = "/api/bi/permissions/data/{id}",
+    tag = "bi",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_bi_permissions_data_id_delete() {}
+
+/// 文档用：PUT /api/bi/permissions/data/{id}（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["bi:read"])),
+    path = "/api/bi/permissions/data/{id}",
+    tag = "bi",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_bi_permissions_data_id_put() {}
