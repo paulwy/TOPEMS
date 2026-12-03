@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 1016
-    ledger_rows_14digit: 999
+    ledger_rows: 1019
+    ledger_rows_14digit: 1002
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261203160000"
+    anchor: "20261203170000"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -1245,11 +1245,11 @@ pending_forward_patches:
     note: "2026-12-03：读路径另在 svc/wms/src/modules/inbound_order.rs 加 COALESCE(order_date, created_at) 双保险，迁移未跑的库不再 500。回滚见 database/rollback/20261203160000_wms_inbound_orders_order_date_not_null.rollback.sql"
   - version: "20261203170000"
     file: "database/migrations/20261203170000_doc_checkouts_relocate_collaborator_owner.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203160000）"
+    status: applied
+    ledger_evidence: "2026-12-03 20:59 生产 topems_prod 经 apply-forward（--prod --db topems_prod --anchor 20261203160000 --only 20261203170000 --allow-destructive=20261203170000，票据 TOPEMS-DOC-B2-2-20261203）应用成功：1 条、无失败；破坏性预演两条 DROP TABLE 均 0 行（上限 0）；应用后账本 1019 行 / max 20261203170000 / failed 0 / 14 位 1002 / 旧 3 位 14。复核：public.core_doc_document_checkouts relrowsecurity=relforcerowsecurity=true、策略 rls_tenant_isolation 就位、topems_app 具备 SELECT/INSERT/UPDATE/DELETE；core_doc_document_collaborators.created_by 为 character varying；doc.document_shares / doc.document_checkouts 均已不存在"
     effect: "B2-2 文档协作表归位：清理 200 早期在 doc schema 建的残缺残留表 document_shares / document_checkouts（实测 0 行）；新建 public.core_doc_document_checkouts 持久签出登记表（外键主表 ON DELETE CASCADE、有效签出唯一部分索引、RLS 强制 + topems_app 四权）；core_doc_document_collaborators 补 created_by（授权人 username，可空，冲突 upsert 不覆盖首次授权人）。支撑 shared-with-me 改读 collaborators、my-checkouts 读 public.checkouts 及签出/释放写入端点"
     destructive_scan: "含 DROP TABLE IF EXISTS doc.document_shares / doc.document_checkouts（0 行残缺残留，非业务表）；其余为 CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / ALTER TABLE ADD COLUMN IF NOT EXISTS / CREATE POLICY / GRANT，无业务 DELETE/UPDATE/TRUNCATE"
-    note: "2026-12-03 B2-2 拍板落地：定向授权落 collaborators（不另建定向关系表），链接分享仍走既有 public.core_doc_document_shares（token/share_type/expires_at）；签出持久登记区别于主表短时编辑锁 locked_by。200（20261202000200）已在 prod success 应用，本迁移不改其字节，改走后续迁移归位"
+    note: "2026-12-03 B2-2 拍板落地：定向授权落 collaborators（不另建定向关系表），链接分享仍走既有 public.core_doc_document_shares（token/share_type/expires_at）；签出持久登记区别于主表短时编辑锁 locked_by。200（20261202000200）已在 prod success 应用，本迁移不改其字节，改走后续迁移归位。2026-12-03 20:5x 上产前补 destructive-gate 标记块（仅新增注释，SQL 语义不变），受控修改登记 database/migration-exemptions.json: B20261203170000-destructive-marker"
   - version: "20261203130000"
     file: "database/migrations/20261203130000_iam_users_read_dead_code_cleanup.sql"
     status: to_apply
