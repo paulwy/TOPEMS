@@ -4,7 +4,7 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | v2.00（C-1 第三批费用/审批/行政域演示种子落地 + B-4 凭证状态枚举收口；见文末变更日志） |
+| 版本 | v2.01（B-3 收款→应收链路改造方案设计稿；见文末变更日志） |
 | 最近更新 | 2026-12-03 |
 | 维护人 | 开发协作（随迭代更新） |
 | 关联待办 | [`TODO.md`](../../TODO.md)「系统启用与查漏补缺」块 |
@@ -591,3 +591,4 @@
 | 2026-12-03 | v1.98 | 已提交 d0c4b04c9（种子第二批） | **C-1 空白域演示种子 · 第二批资产/资金/预算域**：新增 `seed_demo_asset_budget_data.sql`，1 演示公司（`hrm.companies` 固定 id 与生产基线对齐）/ 3 车辆 / 3 银行账户 / 3 年度预算。同范式单事务、生产守卫、事务级 GUC、业务键 + `tenant_id` `NOT EXISTS` 判重、末尾计数 + 非法状态断言；状态值对齐前端字典（车辆 `available/in_use/maintenance/unavailable`、账户 `active/frozen/closed/pending`、预算 `active/inactive/frozen/exhausted/archived`）。`topems_test_runner` 两遍幂等验证通过：无重复、断言通过、RLS 带租户 GUC 可见；**未在 `topems_prod` 执行**，生产灌数待窗口。seed-quality 0 错误。第三批待补费用/费用审批（关联员工部门）及行政域（会议室/用品/公告/预约/用车）。 |
 | 2026-12-03 | v2.00 | d9ef45578（种子第三批） | **C-1 空白域演示种子 · 第三批费用 + 行政域**：新增 `seed_demo_expense_admin_data.sql`，3 费用 / 3 审批 / 3 公告 / 3 会议室 / 2 预约 / 3 用品 / 2 用车。同范式单事务、生产守卫、事务级 GUC、业务键 + `tenant_id` `NOT EXISTS` 判重、末尾计数 + 非法状态断言；状态对齐前端/后端权威字典。预约 FK→会议室、用车 FK→第二批车辆；用品表无 `tenant_id` 按 name 判重；测试库无员工/部门基线，`employee_id/department_id` 留 NULL、人员部门落文本列。`topems_test_runner` 两遍幂等验证通过；**未在 `topems_prod` 执行**，生产灌数待窗口。seed-quality 0 错误。 |
 | 2026-12-03 | v2.00 | f9f077479（B-4 前端） | **B-4 凭证状态枚举收口 + B-3 链路源码核查**：后端权威枚举 `VoucherStatus` = draft/submitted/approved/posted/reversed/rejected/cancelled（无 imported/pending）；前端 `schemas/finance/voucher.ts` 移除两处 `imported` 选项与 badge 中 `imported`/`pending` 映射，colorMap 补齐后端 7 态语义色，labelMap 保留有词条 4 态、其余值回退；修复前批制单人回退 `renderCell` 单参 arity 护栏违例（补第二参）。编号规则源码结论：凭证号单轨 `{记/付/收/转}{YYYYMM}{:04}`，`AUTO-receipt-…` 属收款记录实体编号，非凭证号，无双轨混用。B-3 源码核查：收款创建不联动生成应收单、核销仅回写收款状态、不回写应收台账（源码注释明示待应收台账立项），属后端链路未实现、非前端解包错位，另档改造；本轮不改后端写链路、不写生产库。typecheck/eslint/i18n nav/2656 例单测全绿。 |
+| 2026-12-03 | v2.01 | 7f71993a0（B-3 方案稿） | **B-3 收款→应收链路后端改造方案设计**：新增 `docs/audit/2026-12/20261203-b3-收款应收链路改造方案.md`。坐实收款/应收/发票三表结构、状态字典与代码断点；定三期落地——P1 核销同事务回写应收 `received_amount/settlement_status`（超收/币种/并发/幂等保护）、P2 发票/收款联动建账与匹配、P3 台账态与收款进度态正交拆分 + 账龄口径对齐 + 关联列/索引/约束。列出终态语义、超收预收、无票收款、路由归属等待拍板项。生产应收 0 行 / 收款 1 行，无回填压力。仅设计稿，未改 svc/迁移/生产库；排期表登记 B7-1。 |
