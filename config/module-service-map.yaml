@@ -47,14 +47,14 @@ services:
     service_dir: erp
     schemas: [erp, public, crm, finance, hrm, master_data]
     api_prefixes: [/api/erp]
-    table_count: 514
+    table_count: 516
   - name: finance
     group: erp
     port: 8011
     service_dir: finance
     schemas: [finance, public, erp, hrm]
     api_prefixes: [/api/finance]
-    table_count: 397
+    table_count: 399
   - name: gis
     group: infrastructure
     port: 8071
