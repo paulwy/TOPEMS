@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-03T11:46:15.670Z",
+  "generated_at": "2026-12-03T11:52:36.082Z",
   "total_duplicates": 0,
   "by_ns": {},
   "todo_translate_total": 363,
   "todo_translate_by_ns": {
     "en/common": 363
   },
-  "header_word_total": 519,
+  "header_word_total": 402,
   "header_word_by_ns": {
     "admin": 19,
     "ai": 1,
@@ -18,7 +18,6 @@
     "doc": 5,
     "ehs": 23,
     "erp": 12,
-    "finance": 117,
     "gis": 8,
     "hrm": 80,
     "lims": 3,
