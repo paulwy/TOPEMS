@@ -139,7 +139,7 @@ export const StatCard: React.FC<StatCardProps> = ({
             justifyContent: 'space-between',
           }}
         >
-          <Box sx={{ flex: 1 }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
             {/* 标题 */}
             <Typography
               variant='body2'
@@ -147,6 +147,9 @@ export const StatCard: React.FC<StatCardProps> = ({
                 color: gradient ? 'glass.topLight' : 'text.secondary',
                 mb: 1,
                 fontWeight: 500,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
               }}
             >
               {title}
@@ -167,13 +170,21 @@ export const StatCard: React.FC<StatCardProps> = ({
               </>
             ) : (
               <>
-                <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.5 }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'baseline',
+                    gap: 0.5,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
                   <Typography
                     variant='h4'
                     sx={{
                       fontWeight: 700,
                       color: gradient ? 'var(--color-primary-foreground)' : 'text.primary',
                       lineHeight: 1.2,
+                      whiteSpace: 'nowrap',
                     }}
                   >
                     {typeof value === 'number' ? value.toLocaleString() : value || '–'}
@@ -223,6 +234,7 @@ export const StatCard: React.FC<StatCardProps> = ({
               sx={{
                 width: 48,
                 height: 48,
+                flexShrink: 0,
                 borderRadius: 2,
                 display: 'flex',
                 alignItems: 'center',
