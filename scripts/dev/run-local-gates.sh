@@ -181,6 +181,8 @@ stage_fast() {
   # 本地/夜间链路在产物缺失时跳过该棘轮；CI 侧仍按原口径传产物
   need_file scripts/ci/check-openapi-aggregated.cjs && run_gate "OpenAPI 聚合棘轮" "node scripts/ci/check-openapi-aggregated.cjs --allow-missing"
   need_file scripts/ci/check-decode-contract.mjs && run_gate "解码契约" "node scripts/ci/check-decode-contract.mjs scripts/ci/data/prod_cols.psv"
+  # 「库可空列 × Rust 非 Option」阻断（decode-contract 的报告子类升为棘轮门禁）
+  need_file scripts/ci/check-nullable-mapping.mjs && run_gate "可空列×非Option 阻断" "node scripts/ci/check-nullable-mapping.mjs --gate"
 
   # 前端
   need_file scripts/ci/frontend-lint.sh && run_gate "前端 lint" "bash scripts/ci/frontend-lint.sh"

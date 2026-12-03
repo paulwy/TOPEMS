@@ -1,0 +1,120 @@
+name: Cache Cleanup
+
+# GitHub Actions 缓存治理（2026-12-03 新增）
+#
+# 背景：仓库缓存曾长期贴着 10 GB 配额上限（实测 917 条 / 11.4 GB），超限后 GitHub
+# 按 LRU 自动淘汰，刚写进去的构建缓存会被别的分支挤掉，表现为「每次构建都全量重编」。
+# 本 workflow 做三件事：
+#   1) PR 关闭即删该 PR 的 merge ref 缓存（PR 缓存本体量最大、复用率最低）；
+#   2) 每周一清理超过 7 天的缓存，并把总量压到 QUOTA_GB 以下（按最久未用优先）；
+#   3) 手动可全量清空（workflow_dispatch → mode=all），仅在配额被严重挤占时使用。
+#
+# 说明：缓存不是正确性依赖，删了只会让下一次构建慢一点，不会让构建失败。
+
+on:
+  pull_request:
+    types: [closed]
+  schedule:
+    - cron: '30 3 * * 1' # 每周一 03:30 UTC
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'stale=按年龄/配额清理（默认）；all=清空全部缓存'
+        required: false
+        default: stale
+        type: choice
+        options: [stale, all]
+
+permissions:
+  actions: write # 删除缓存需要的权限
+  contents: read
+
+concurrency:
+  group: cache-cleanup
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    name: Prune Actions caches
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      MAX_AGE_DAYS: '7'
+      QUOTA_GB: '8'
+    steps:
+      - name: Delete caches of the closed PR
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          REF="refs/pull/${{ github.event.pull_request.number }}/merge"
+          echo "删除 PR 缓存：$REF"
+          gh cache delete --ref "$REF" --succeed-on-no-caches || true
+          # head 分支缓存同样不再需要（PR 合并后分支通常已删）
+          gh cache delete --ref "refs/heads/${{ github.event.pull_request.head.ref }}" --succeed-on-no-caches || true
+
+      - name: Delete all caches (manual full reset)
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'all'
+        run: gh cache delete --all --succeed-on-no-caches
+
+      - name: Prune by age and quota
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'all')
+        run: |
+          set -euo pipefail
+          gh cache list --limit 10000 --json id,key,ref,sizeInBytes,createdAt > /tmp/caches.json
+          python3 - <<'PY'
+          import json, os, subprocess, datetime, sys
+
+          max_age = int(os.environ['MAX_AGE_DAYS'])
+          quota = float(os.environ['QUOTA_GB']) * 1_000_000_000
+          now = datetime.datetime.now(datetime.timezone.utc)
+
+          rows = json.load(open('/tmp/caches.json'))
+          def created(r):
+              return datetime.datetime.fromisoformat(r['createdAt'].replace('Z', '+00:00'))
+
+          total = sum(r['sizeInBytes'] for r in rows)
+          print(f"清理前：{len(rows)} 条 / {total/1e9:.2f} GB（配额目标 {quota/1e9:.0f} GB）")
+
+          victims, kept = [], []
+          for r in rows:
+              age = (now - created(r)).days
+              if age > max_age:
+                  victims.append(r)
+              else:
+                  kept.append(r)
+
+          # 年龄清理后仍超配额：按最久未写优先继续删
+          size_kept = sum(r['sizeInBytes'] for r in kept)
+          for r in sorted(kept, key=created):
+              if size_kept <= quota:
+                  break
+              victims.append(r)
+              size_kept -= r['sizeInBytes']
+
+          if not victims:
+              print("无需清理")
+              sys.exit(0)
+
+          freed = sum(r['sizeInBytes'] for r in victims)
+          print(f"待删 {len(victims)} 条 / 约 {freed/1e9:.2f} GB")
+          failed = 0
+          for i, r in enumerate(victims, 1):
+              p = subprocess.run(['gh', 'cache', 'delete', str(r['id'])],
+                                 capture_output=True, text=True)
+              if p.returncode != 0:
+                  failed += 1
+                  if failed <= 3:
+                      print(f"  删除失败 id={r['id']}: {p.stderr.strip()[:200]}")
+              if i % 100 == 0:
+                  print(f"  进度 {i}/{len(victims)}")
+          print(f"完成：成功 {len(victims)-failed} 条，失败 {failed} 条")
+          if failed and failed == len(victims):
+              sys.exit(1)
+          PY
+
+      - name: Report remaining usage
+        if: always()
+        run: |
+          gh cache list --limit 10000 --json sizeInBytes \
+            | python3 -c "import sys,json;d=json.load(sys.stdin);print(f'剩余缓存：{len(d)} 条 / {sum(x[\"sizeInBytes\"] for x in d)/1e9:.2f} GB')"
