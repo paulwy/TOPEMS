@@ -72,7 +72,7 @@ export const voucherSchema: EntitySchema = {
       type: 'text',
       listWidth: 120,
       // 后端真键为 created_by；旧字段 maker_name 缺省时回退 created_by，避免制单人恒为空占位。
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index?: number) => {
         const maker = (row.maker_name ?? row.created_by ?? '') as string;
         return maker || '-';
       },
@@ -111,7 +111,6 @@ export const voucherSchema: EntitySchema = {
           { value: 'submitted', label: i18n.t('finance.voucher.k12') },
           { value: 'approved', label: i18n.t('finance.voucher.k13') },
           { value: 'posted', label: i18n.t('finance.voucher.k14') },
-          { value: 'imported', label: i18n.t('finance.voucher.k15') },
         ],
       },
       listWidth: 100,
@@ -145,17 +144,18 @@ export const voucherSchema: EntitySchema = {
       field: 'status',
       colorMap: {
         draft: 'default',
-        pending: 'warning',
-        approved: 'success',
+        submitted: 'warning',
+        approved: 'primary',
         posted: 'success',
-        imported: 'info',
+        reversed: 'error',
+        rejected: 'error',
+        cancelled: 'default',
       },
       labelMap: {
         draft: i18n.t('finance.voucher.k17'),
-        pending: i18n.t('finance.voucher.k18'),
+        submitted: i18n.t('finance.voucher.k18'),
         approved: i18n.t('finance.voucher.k19'),
         posted: i18n.t('finance.voucher.k20'),
-        imported: i18n.t('finance.voucher.k21'),
       },
     },
     filters: [
@@ -169,7 +169,6 @@ export const voucherSchema: EntitySchema = {
           { label: i18n.t('finance.voucher.k25'), value: 'submitted' },
           { label: i18n.t('finance.voucher.k26'), value: 'approved' },
           { label: i18n.t('finance.voucher.k27'), value: 'posted' },
-          { label: i18n.t('finance.voucher.k28'), value: 'imported' },
         ],
       },
       {
