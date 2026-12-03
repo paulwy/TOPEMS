@@ -471,7 +471,7 @@ describe('Finance Module API Tests', () => {
       expect(instance.delete).toHaveBeenCalledWith('/payables/inv-002');
     });
 
-    it('listCollections should call GET /ar/collections with params', async () => {
+    it('listCollections should call GET /collections with params', async () => {
       const { receivablePayableApi } = await import('../receivablePayable');
       await receivablePayableApi.listCollections({
         customer_id: 'cust-001',
@@ -479,17 +479,32 @@ describe('Finance Module API Tests', () => {
         page_size: 10,
       });
       const instance = mockInstance;
-      expect(instance.get).toHaveBeenCalledWith('/ar/collections', {
+      expect(instance.get).toHaveBeenCalledWith('/collections', {
         params: { customer_id: 'cust-001', page: 1, page_size: 10 },
       });
     });
 
-    it('createCollection should call POST /ar/collections with data', async () => {
+    it('createCollection should call POST /collections with data', async () => {
       const { receivablePayableApi } = await import('../receivablePayable');
       const data = { customer_id: 'cust-001', amount: 5000 };
       await receivablePayableApi.createCollection(data);
       const instance = mockInstance;
-      expect(instance.post).toHaveBeenCalledWith('/ar/collections', data);
+      expect(instance.post).toHaveBeenCalledWith('/collections', data);
+    });
+
+    it('writeOffCollection should call POST /collections/write-off with payload', async () => {
+      const { receivablePayableApi } = await import('../receivablePayable');
+      const payload = { collection_id: 'col-001', receivable_id: 'rec-001', amount: 2000 };
+      await receivablePayableApi.writeOffCollection(payload);
+      const instance = mockInstance;
+      expect(instance.post).toHaveBeenCalledWith('/collections/write-off', payload);
+    });
+
+    it('settleReceivable should call POST /receivables/:id/settle', async () => {
+      const { receivablePayableApi } = await import('../receivablePayable');
+      await receivablePayableApi.settleReceivable('rec-001');
+      const instance = mockInstance;
+      expect(instance.post).toHaveBeenCalledWith('/receivables/rec-001/settle');
     });
 
     it('listPayments should call GET /ap/payments with params', async () => {

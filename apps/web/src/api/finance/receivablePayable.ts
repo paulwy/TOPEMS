@@ -98,11 +98,25 @@ export const receivablePayableApi = {
     page?: number;
     page_size?: number;
   }): Promise<ApiResponse<PaginatedResult<CollectionRecord>>> => {
-    return apiClient.finance.get('/ar/collections', { params });
+    return apiClient.finance.get('/collections', { params });
   },
 
   createCollection: (data: Partial<CollectionRecord>): Promise<ApiResponse<CollectionRecord>> => {
-    return apiClient.finance.post('/ar/collections', data);
+    return apiClient.finance.post('/collections', data);
+  },
+
+  // 收款核销：把收款单挂接到指定应收台账并核销（同事务回写应收已收/进度态）
+  writeOffCollection: (payload: {
+    collection_id: string;
+    receivable_id: string;
+    amount: number | string;
+  }): Promise<ApiResponse<CollectionRecord>> => {
+    return apiClient.finance.post('/collections/write-off', payload);
+  },
+
+  // 应收闭环：paid → written_off 显式核销闭环（无 body）
+  settleReceivable: (id: string): Promise<ApiResponse<Receivable>> => {
+    return apiClient.finance.post(`/receivables/${id}/settle`);
   },
 
   // 收款单编辑/删除：后端 /collections/{id} 早已实现 PUT/DELETE，

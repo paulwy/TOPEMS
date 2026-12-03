@@ -58,16 +58,27 @@ export interface Budget {
 
 export interface Receivable {
   id: string;
-  invoice_number: string;
+  /** 应收台账编号（后端 receivable_no） */
+  receivable_no?: string;
+  /** 发票号（后端 invoice_no）；旧字段 invoice_number 保留兼容 */
+  invoice_no?: string;
+  invoice_number?: string;
   customer_name?: string;
   supplier_name?: string;
   project_name?: string;
   category?: string;
   amount: number;
+  currency?: string;
   invoice_date?: string;
   due_date?: string;
+  /** 台账态：active / inactive / archived */
   status: string;
+  /** 进度态：unpaid / partial / paid / written_off */
+  settlement_status?: 'unpaid' | 'partial' | 'paid' | 'written_off' | string;
+  /** 已收金额 */
   received_amount?: number;
+  /** 应收余额 = amount - received_amount */
+  balance?: number;
   paid_amount?: number;
   created_at: string;
   updated_at: string;
