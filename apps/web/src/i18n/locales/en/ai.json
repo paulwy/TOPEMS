@@ -658,7 +658,7 @@
         "result_copied": "Result copied"
       },
       "placeholder": {
-        "enter_var": "Enter value of {{Var}}...",
+        "enter_var": "Enter value of {{var}}...",
         "search": "Search prompts..."
       },
       "subtitle": "Prompt template management and reuse",

@@ -544,6 +544,7 @@ function runQualityCheck(opts) {
       baselinePath: STRUCT_BASELINE_PATH,
     },
     placeholders: { total: 0, by_ns: {}, samples: [] },
+    ph_parity: { total: 0, by_ns: {}, samples: [] },
   };
   let strictFail = false;
   if (dirErrors.length === 0) {
@@ -654,11 +655,33 @@ function runQualityCheck(opts) {
           }
         }
       }
+      // ⑥ en/zh 占位符名单必须一致：不一致时一侧取不到参数，界面渲染为空
+      for (const [p, ev] of enFlat) {
+        const zv = zhFlat.get(p);
+        if (typeof ev !== 'string' || typeof zv !== 'string') continue;
+        if (!ev.includes('{{') && !zv.includes('{{')) continue;
+        const ids = (s) => {
+          const out = [];
+          PH_RE.lastIndex = 0;
+          let m;
+          while ((m = PH_RE.exec(s)) !== null) out.push(m[1]);
+          return out.sort().join(',');
+        };
+        const a = ids(ev);
+        const b = ids(zv);
+        if (a === b) continue;
+        summary.ph_parity.total++;
+        summary.ph_parity.by_ns[ns] = (summary.ph_parity.by_ns[ns] || 0) + 1;
+        if (summary.ph_parity.samples.length < 10) {
+          summary.ph_parity.samples.push({ ns, path: p, en: a, zh: b });
+        }
+      }
     }
     const hasFake = summary.fake_en.total > 0;
     const hasMixed = summary.mixed_structure.total > 0;
     const hasDivergent = summary.structure.divergent.total > 0;
     const hasBadPh = summary.placeholders.total > 0;
+    const hasPhParity = summary.ph_parity.total > 0;
     const baseline = loadStructureBaseline();
     if (baseline && Number.isFinite(baseline.total_duplicates)) {
       summary.structure.duplicates.baseline_total = baseline.total_duplicates;
@@ -675,7 +698,7 @@ function runQualityCheck(opts) {
       }
     }
     const hasDupGrowth = summary.structure.duplicates.exceeded.length > 0;
-    strictFail = hasFake || hasMixed || hasDivergent || hasDupGrowth || hasBadPh;
+    strictFail = hasFake || hasMixed || hasDivergent || hasDupGrowth || hasBadPh || hasPhParity;
     if (opts.updateBaseline) {
       saveStructureBaseline({
         generated_at: new Date().toISOString(),
@@ -684,7 +707,7 @@ function runQualityCheck(opts) {
       });
       summary.structure.duplicates.baseline_total = summary.structure.duplicates.total;
       summary.structure.duplicates.exceeded = [];
-      strictFail = hasFake || hasMixed || hasDivergent || hasBadPh;
+      strictFail = hasFake || hasMixed || hasDivergent || hasBadPh || hasPhParity;
     }
   }
   const sevenInOne = runR12SevenInOne();
@@ -820,7 +843,16 @@ function printQualityHuman(q) {
       console.log(`     · ${ns.padEnd(26)} ${n}`);
     }
   }
-  if (s.fake_en.samples.length > 0 || s.key_mismatch.samples.length > 0 || s.mixed_structure.issues.length > 0 || s.structure.divergent.samples.length > 0 || s.placeholders.samples.length > 0) {
+  console.log('');
+  console.log(`⑥ en/zh 占位符一致性: ${s.ph_parity.total} 处不一致`);
+  if (s.ph_parity.total === 0) {
+    console.log('   ✅ 同名 key 的占位符名单完全一致');
+  } else {
+    for (const [ns, n] of Object.entries(s.ph_parity.by_ns)) {
+      console.log(`     · ${ns.padEnd(26)} ${n}`);
+    }
+  }
+  if (s.fake_en.samples.length > 0 || s.key_mismatch.samples.length > 0 || s.mixed_structure.issues.length > 0 || s.structure.divergent.samples.length > 0 || s.placeholders.samples.length > 0 || s.ph_parity.samples.length > 0) {
     console.log('');
     console.log('─'.repeat(58));
     console.log('  违规样本 (最多各 10 条)');
@@ -860,6 +892,13 @@ function printQualityHuman(q) {
       console.log('\n【非法占位符样本】');
       for (const x of s.placeholders.samples) {
         console.log(`  ${x.locale}/${x.ns}:${x.path} → {{${x.placeholder}}}`);
+      }
+    }
+    if (s.ph_parity.samples.length > 0) {
+      console.log('\n【占位符不一致样本】');
+      for (const x of s.ph_parity.samples) {
+        console.log(`  ${x.ns}:${x.path}`);
+        console.log(`    en=[${x.en}]  zh=[${x.zh}]`);
       }
     }
   }

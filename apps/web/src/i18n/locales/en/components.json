@@ -1278,10 +1278,10 @@
   "components.mode_toggle.k1": "Dark Mode",
   "components.mode_toggle.k2": "System",
   "components.quick_search.query_0": "Search \"{query}\"",
-  "components.amap_layer.pointstatus_1": "Status: ${point.status}",
-  "components.amap_layer.k2": "Coordinate: ${point.latitude}, ${point.longitude}",
-  "components.amap_layer.k3": "Type: ${location.location_type}",
-  "components.amap_layer.k4": "Coordinate: ${location.latitude}, ${location.longitude}",
+  "components.amap_layer.pointstatus_1": "Status: {{point.status}}",
+  "components.amap_layer.k2": "Coordinate: {{point.latitude}}, {{point.longitude}}",
+  "components.amap_layer.k3": "Type: {{location.location_type}}",
+  "components.amap_layer.k4": "Coordinate: {{location.latitude}}, {{location.longitude}}",
   "components.map_layers.k3": "Current: {location.current_usage}",
   "components.project_template_card.k1": "{{template.phases_count}} item Phase",
   "components.form_page_template.index1_0": "Draft #{index + 1}",
@@ -2252,10 +2252,10 @@
     },
     "amap_layer": {
       "k0": "High Map Load Failed:",
-      "pointstatus_1": "Status: ${point.status}",
-      "k2": "Coordinate: ${point.latitude}, ${point.longitude}",
-      "k3": "Type: ${location.location_type}",
-      "k4": "Coordinate: ${location.latitude}, ${location.longitude}"
+      "pointstatus_1": "Status: {{point.status}}",
+      "k2": "Coordinate: {{point.latitude}}, {{point.longitude}}",
+      "k3": "Type: {{location.location_type}}",
+      "k4": "Coordinate: {{location.latitude}}, {{location.longitude}}"
     },
     "device_track_panel": {
       "k0": "Meter",

@@ -3944,7 +3944,7 @@
   "pages.pm_contract_detail_page.index1_0": "No. {index + 1} Period",
   "pages.pm_report_page.pipi_2": "CPI/SPI Trend Analysis",
   "pages.pm_report_page.index1_3": "No.{index + 1}Period",
-  "pages.pm_report_benefits_table.index1_0": "No. {index + 1} Period",
+  "pages.pm_report_benefits_table.index1_0": "No. {{index}} Period",
   "pages.qms_cost_analysis_page.k0": "Compliance / Compliance Cost:{ratio}",
   "pages.qms_cost_analysis_page.pf_1": "PAF Cost Structure(Pie Chart)",
   "pages.template_list.templatecode_0": "Encoding: {template.code}",
@@ -6312,7 +6312,7 @@
     "wms_order_fulfillment_page": {
       "sla_0": "Order Aboutand SLA Analysis"
     },
-        "inventory_cycle_page": {
+    "inventory_cycle_page": {
       "k0": "Cycle Configuration",
       "k1": "Warehousing Management · System Settings",
       "k2": "Cycle Configuration"
@@ -8570,7 +8570,7 @@
       "k13": "Administrator Configuration"
     },
     "pm_report_benefits_table": {
-      "index1_0": "No. {index + 1} Period"
+      "index1_0": "No. {{index}} Period"
     },
     "qms_cost_analysis_page": {
       "k0": "Compliance / Compliance Cost:{ratio}",
