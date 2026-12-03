@@ -3244,3 +3244,43 @@ bash scripts/dev/run-local-gates.sh --fast
 ```
 
 其中 OpenAPI 六项全 PASS，与 GitHub Actions 的 `openapi-gate` 步骤一一对应，可视为等价验证。
+
+## §47 AST 解析器前缀口径按 crate 校准（2026-12-03）
+
+覆盖门禁的 extra 31 条里，19 条同属「finance 路径少了 `/api/finance` 段」。根因不在工具
+路径拼接逻辑，而在**各 crate 写法本身不一致**，全局规则无法同时满足。
+
+| 现象 | 根因 | 处理 |
+| --- | --- | --- |
+| finance 19 条：AST 输出 `/api/core/settlement-center/*`，线上真实 `/api/finance/api/core/*` | `settlement_center/routes.rs` 写绝对路径但被 nest 到 `/api/finance` | `ABS_JOIN_CRATES = ["finance"]`，该 crate 内绝对路径参与拼接 |
+| ai 3 条：线上就是 `/api/core/ai-form/*` | `ai_real_module.rs` 是 merge 到根，`create_routes` 内部已注册完整前缀（注释"不可再 nest"） | 维持绝对路径 |
+| portal 等：拼接后大面积变形 | 同上，各 crate 自注册前缀 | 维持绝对路径 |
+
+校准方式是把 `docs/api/openapi.json` 当判据，对每个 crate 比较两种口径的命中率：
+
+```text
+crate           绝对命中        拼接命中       采用
+finance       509/529 (96.2%)  528/529 (99.8%)  拼接
+ai            204/220 (92.7%)  200/220 (90.9%)  绝对
+portal         93/101 (92.1%)   51/101 (50.5%)  绝对
+整体          5985/6188 (96.72%) → 6004/6188 (97.03%)
+```
+
+三种试过并被否决的"通用规则"：①「已含 prefix 才视为绝对」→ 100 条错、丢 48 条；
+② 拼接后折叠 `/api/api/…` → 整体降到 95.17%；③ 跨 crate merge 保持父前缀 → 96.58%，无净收益。
+
+结果：
+
+```text
+覆盖门禁   missing 151 = 假缺口 111 + 设计豁免 40 + 待办 0
+           extra    12 = AST 漏抽 12 + 待办 0        PASS
+地板线     4248 paths / 5764 operations              OK
+占位三方   650/650，已删未清理 0                      PASS
+```
+
+`missed_by_ast` 31 → 12，假缺口 130 → 111（`/api/core/settlement-center/*` 19 条随修复失效）。
+另新增 `RG_EXPAND_CONSTS=1` 常量数组展开能力（默认关闭）：实测净增 125 条 `comm_stub`
+兼容占位路由，命中 push-config 2 条，供后续按需审计。
+
+坑：worktree 内的 `target/release/route-graph` 是旧二进制，门禁与手工调用都会静默命中它；
+构建与调用必须指向同一 `CARGO_TARGET_DIR`（本轮用 `/Users/air/TOPEMS/target`）。
