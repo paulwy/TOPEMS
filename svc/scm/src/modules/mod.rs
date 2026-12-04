@@ -17,6 +17,7 @@ pub mod contract_draft_from_coverage;
 pub mod contract_execution;
 pub mod contract_quota_guard;
 pub mod contract_renewal_board;
+pub mod contract_renewal_followup;
 pub mod dashboard_kpi;
 pub mod dashboard_summary;
 pub mod data_sync;
@@ -186,6 +187,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(contract_quota_guard::create_routes())
         .merge(contract_execution::create_routes())
         .merge(contract_renewal_board::create_routes())
+        .merge(contract_renewal_followup::create_routes())
         .merge(po_inbound::create_routes())
         .merge(inbound_receipt::create_routes())
         .merge(inventory_ledger::create_routes())

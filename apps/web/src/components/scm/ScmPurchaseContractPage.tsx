@@ -5,6 +5,7 @@ import {
   BarChart3,
   CalendarCheck,
   CheckCircle2,
+  ClipboardCheck,
   List,
   RotateCcw,
   Send,
@@ -33,6 +34,7 @@ import type { PurchaseContract, ExecutionSummary } from '@/api/scm';
 import PurchaseContractItemsDialog from '@/components/scm/PurchaseContractItemsDialog';
 import ContractExecutionDialog from '@/components/scm/ContractExecutionDialog';
 import ContractRenewalDialog from '@/components/scm/ContractRenewalDialog';
+import ContractRenewalFollowupDialog from '@/components/scm/ContractRenewalFollowupDialog';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -145,11 +147,15 @@ export default function ScmPurchaseContractPage() {
   const [dialog, setDialog] = useState<WorkflowDialogState | null>(null);
   // T151：合同快到期却只能等它过期后才续签 —— 集中看板 + 提前发起续签
   const [renewalOpen, setRenewalOpen] = useState(false);
+  // T152：续签退回草稿后没人重新提审 —— 单独队列 + 一键提审
+  const [followupOpen, setFollowupOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
-    if (searchParams.get('check') !== 'renewal') return;
-    setRenewalOpen(true);
+    const check = searchParams.get('check');
+    if (check !== 'renewal' && check !== 'renewal-followup') return;
+    if (check === 'renewal') setRenewalOpen(true);
+    else setFollowupOpen(true);
     const next = new URLSearchParams(searchParams);
     next.delete('check');
     setSearchParams(next, { replace: true });
@@ -331,6 +337,15 @@ export default function ScmPurchaseContractPage() {
               >
                 {i18n.t('scm.contract_renewal.k33')}
               </Button>
+              <Button
+                size='small'
+                variant='outlined'
+                color='warning'
+                startIcon={<ClipboardCheck size={16} />}
+                onClick={() => setFollowupOpen(true)}
+              >
+                {i18n.t('scm.contract_renewal_followup.k29')}
+              </Button>
             </Box>
           </>
         }
@@ -354,6 +369,12 @@ export default function ScmPurchaseContractPage() {
       <ContractRenewalDialog
         open={renewalOpen}
         onClose={() => setRenewalOpen(false)}
+        onChanged={() => void queryClient.invalidateQueries()}
+      />
+
+      <ContractRenewalFollowupDialog
+        open={followupOpen}
+        onClose={() => setFollowupOpen(false)}
         onChanged={() => void queryClient.invalidateQueries()}
       />
 
