@@ -46,7 +46,7 @@ scripts/mes_guard.sh --db-url "postgresql://..."  # 指定编译库（CI 传 ser
 
 ### 2.3 CI 门禁 `.github/workflows/ci.yml → mes-online-check`
 
-- 启动 `postgres:16` service → 导入快照 → 在线编译 mes → 断言 0 error。
+- 启动 `postgres:18` service → 导入快照 → 在线编译 mes → 断言 0 error。
 - **任何把 mes 改回旧写法、遮蔽漂移、快照过期的提交都会在此变红，阻止进入 main。**
 - 触发条件与 `cargo-check` 一致（Rust/CI 文件变更时）。
 

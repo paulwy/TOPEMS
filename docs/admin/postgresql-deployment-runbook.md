@@ -2,7 +2,7 @@
 
 **日期**：2026-09-11
 **版本**：v1.0
-**适用环境**：生产环境（Linux，PostgreSQL 16+，16GB 内存，SSD）
+**适用环境**：生产环境（Linux，PostgreSQL 18+，16GB 内存，SSD）
 **执行人员**：DBA / 运维工程师
 **预计耗时**：30-60 分钟（含验证）
 
@@ -86,7 +86,7 @@ df -h
 ```bash
 # 确认 PostgreSQL 版本
 psql --version
-# 要求：PostgreSQL 16 或以上
+# 要求：PostgreSQL 18 或以上
 
 # 确认配置文件路径
 psql -U postgres -c "SHOW config_file;"

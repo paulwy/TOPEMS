@@ -418,7 +418,7 @@ git commit -m "chore(baseline): 锚点前移至 <new-anchor> 并入库结构+参
 
 ### 11.1 依赖
 
-- 本机 PostgreSQL 16+，`psql` / `createdb` / `dropdb` / `gzip` / `python3` 可用。
+- 本机 PostgreSQL 18+，`psql` / `createdb` / `dropdb` / `gzip` / `python3` 可用。
 - 基线三件套随仓库可取：`database/baseline/prod_schema_<anchor>.sql.gz`、
   `prod_ledger_<anchor>.sql`、`baseline_<anchor>_data.sql.gz`（当前锚点见 `anchors.json`）。
 - 角色 `topems_gate` 已存在（集群级角色，不属于任何单个库）。建库脚本**不会创建角色**，
@@ -502,7 +502,7 @@ pre-push 的 `migration-drill-anchor` 从生产基线快照恢复隔离库，只
 
 **依赖**
 
-- 本机 PostgreSQL 16+；`psql` / `createdb` / `dropdb` / `sqlx` / `gzip` / `python3` / `node` 可用。
+- 本机 PostgreSQL 18+；`psql` / `createdb` / `dropdb` / `sqlx` / `gzip` / `python3` / `node` 可用。
 - 模板库 `topems_drill_template`（`datistemplate=true`，预装 `pgcrypto` / `uuid-ossp` / `vector`）。
   anchor 快照含 `CREATE EXTENSION`，非特权角色无法在空库创建，必须从模板复制。
   一次性 bootstrap（仅本机特权）：`bash scripts/dev/bootstrap-migration-drill-template.sh`。

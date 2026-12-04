@@ -99,7 +99,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_USER: topems_ai
           POSTGRES_PASSWORD: topems_ai_secret
@@ -179,7 +179,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_USER: topems_ai
           POSTGRES_PASSWORD: topems_ai_secret
@@ -293,7 +293,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_USER: topems_ai
           POSTGRES_PASSWORD: topems_ai_secret

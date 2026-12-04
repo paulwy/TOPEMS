@@ -75,10 +75,10 @@ cargo build --workspace
 
 ```bash
 # 安装 PostgreSQL 和 Redis
-brew install postgresql@16 redis
+brew install postgresql@18 redis
 
 # 启动服务
-brew services start postgresql@16
+brew services start postgresql@18
 brew services start redis
 
 # 创建数据库

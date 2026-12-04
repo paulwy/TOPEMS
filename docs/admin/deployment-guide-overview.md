@@ -55,8 +55,8 @@ git clone https://github.com/your-org/topems.git
 cd topems
 
 # 2. 安装系统依赖（macOS 示例）
-brew install rust node pnpm postgresql@16 redis ollama
-brew services start postgresql@16
+brew install rust node pnpm postgresql@18 redis ollama
+brew services start postgresql@18
 brew services start redis
 
 # 3. 配置环境

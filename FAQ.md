@@ -42,7 +42,7 @@ A: TOPEMS 支持主流操作系统：
 A: TOPEMS 使用现代化技术栈：
 - **后端**：Rust + Axum + SQLx
 - **前端**：React + TypeScript + Vite + MUI
-- **数据库**：PostgreSQL 16+（主）、MySQL 8.0+（可选）
+- **数据库**：PostgreSQL 18+（主）、MySQL 8.0+（可选）
 - **缓存**：Redis 7+
 - **AI**：Ollama 本地 LLM + 向量搜索
 - **桌面端**：Tauri 2.0
@@ -97,7 +97,7 @@ pnpm install
 A: 最低系统要求：
 - **前端**：Node.js 20+, pnpm 8+
 - **后端**：Rust 1.75+, Cargo
-- **数据库**：PostgreSQL 16+
+- **数据库**：PostgreSQL 18+
 - **缓存**：Redis 7+（可选）
 - **内存**：至少 4GB（推荐 8GB+）
 - **磁盘**：至少 10GB 可用空间
@@ -117,7 +117,7 @@ docker compose up -d
 
 ### Q12: 支持哪些数据库？
 
-A: TOPEMS 主要支持 PostgreSQL 16+，也支持 MySQL 8.0+。开发和测试环境可以使用 SQLite。生产环境推荐使用 PostgreSQL。
+A: TOPEMS 主要支持 PostgreSQL 18+，也支持 MySQL 8.0+。开发和测试环境可以使用 SQLite。生产环境推荐使用 PostgreSQL。
 
 ### Q13: 如何初始化数据库？
 
@@ -303,7 +303,7 @@ A: 文档管理功能：
 ### Q28: 如何搭建开发环境？
 
 A: 开发环境搭建步骤：
-1. 安装 Node.js 20+、Rust 1.75+、PostgreSQL 16+、Redis 7+
+1. 安装 Node.js 20+、Rust 1.75+、PostgreSQL 18+、Redis 7+
 2. 克隆项目：`git clone <repository-url>`
 3. 安装依赖：`pnpm install`
 4. 配置环境变量：`cp .env.example .env` 并修改

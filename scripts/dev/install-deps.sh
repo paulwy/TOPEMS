@@ -60,12 +60,12 @@ install_postgres() {
   info "安装 PostgreSQL..."
   
   if [ "$OS" == "macos" ]; then
-    brew install postgresql@16
-    brew services start postgresql@16
+    brew install postgresql@18
+    brew services start postgresql@18
   else
     # Ubuntu/Debian
     sudo apt update
-    sudo apt install -y postgresql-16 postgresql-contrib
+    sudo apt install -y postgresql-18 postgresql-contrib
     sudo systemctl enable postgresql
     sudo systemctl start postgresql
   fi
