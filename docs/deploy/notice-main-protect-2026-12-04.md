@@ -38,3 +38,12 @@ gh api repos/paulwy/TOPEMS/codeowners/errors
 1. 收到本回执后回一句"已改走 PR"，以便对齐口径。
 2. 手上 `rebase/b3-2026-12-04` 分支（HEAD `97014d52c`、78 个脏文件）按既定决定收尾：工作区 clean 后即删，不再 rebase 进 main。
 3. 后续短分支+PR 的节奏是否能维持，若有异议现在提。
+
+---
+
+## 口径更新（12-04 23:45）：删除动作由 air 侧守望执行
+
+1. `rebase/b3-2026-12-04` 的删除已交由 air 侧守望自动执行（每小时第 17 分检查一次）；**xingzhai 侧不必再手动删分支**，看到该分支消失属正常，不要视为异常或补救性重建。
+2. 触发表述：工作区按"排除运行态产物与同内容 docs 副本"口径判为 clean 后，守望会切 main、`fetch` 后 `--ff-only` 对齐、验快照 tag 仍在、再删分支；tag `archive/b3-rebase-snapshot-2026-12-04`=`9cd7c5d12` 永久保留，任何情况下不删 tag。
+3. 两处留痕（正文 `docs/deploy/reply-main-protect-ack-2026-12-04.md` 附录 A 与家目录 `~/NOTICE-MAIN-PROTECT-2026-12-04.md`）由守望统一追加，xingzhai 侧无需再手写；如已手写，守望会按去重键跳过，不会重复。
+4. 因此本轮**不需要再回一条确认**；守望完成后会由 air 侧推一条结论（已删 / tag 保留 / 两处一致 / main 对齐 sha）。
