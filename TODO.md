@@ -36,7 +36,7 @@
 
 仍待拍板：身份域归属（iam vs public）、主数据唯一写入口（见 `docs/data/主数据与菜单层级治理结论-2026-12-04.md`）、EHS/财务外部数据源。
 
-遗留门禁：`status-catalog` 在**变更提交范围内**已绿（B6/B7/B8 三次提交均直接跑通，无需 `LEFTHOOK_EXCLUDE`），但**全量（`--check` 不带 `--changed-only`）仍漂移**：基线库 `topems_status_baseline_verify` 账本停在 `20261202000070`（964 条，主干已 1027），重算得 157 条状态 CHECK，与目录 476 条不一致（差异集中在 `ck_*_standard` → `ck_*_sc` 改名后的旧约束残留，以及基线库缺 12-03 之后的迁移）。修法：先把基线库前向重放到主干 tip，再 `node scripts/ci/dump-status-checks.mjs` 重生成目录，单独一批做。已把 `status-catalog` 门禁 glob 从 `database/migrations/**` 收紧为 `*.sql`，避免目录内文档增删触发全量校验。
+遗留门禁：`status-catalog` **全量已对齐**（2026-12-05）。基线库 `topems_status_baseline_verify` 原停在 `20261202000070`（964 条），已用 `ALLOW_ANCHOR_REWIND=1 PROD_CHANGE_TICKET=CHG-LOCAL-BASELINE-REPLAY bash scripts/migration/apply-forward.sh --dsn postgres:///topems_status_baseline_verify --anchor 20261003000000 --only <57 条> --drill-gate-guc-auto` 前向回放至主干 tip：应用 57 条（33 条历史未登记 + 41 条待补，含 `20261204340000`/`20261205000000`），账本 1038 条 / max `20261205000000`。随后 `node scripts/ci/dump-status-checks.mjs` 重生成目录：**476 → 163 条状态 CHECK**（减少的 313 条是 dev 库遗留 `ck_*_standard` 旧约束与 archive/deprecated 表，干净重建库里不存在），158 个约束名中 156 条可在 `database/migrations` 溯源，2 条（`ai_models_status_check`、`sales_invoices_status_check`）来自 prod 基线快照。`status-set-classification` 随之新增 33 条（primitive=null 待判读）、清理 146 条失效；`status-registry.generated.ts` 已重生成；`--check` 全量 PASS。
 
 ### 本地测试环境读数（2026-12-05，重要）
 
