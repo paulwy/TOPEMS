@@ -178488,6 +178488,883 @@
         ]
       }
     },
+    "/api/scm/purchase-orders/health-check/export": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "export",
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "risk",
+            "in": "query",
+            "description": "只看有风险的订单",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV 附件",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      }
+    },
+    "/api/scm/purchase-orders/price-trend": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "board",
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "description": "回溯天数",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "item",
+            "in": "query",
+            "description": "物料名关键字",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      }
+    },
+    "/api/scm/suppliers/risk-profile": {
+      "get": {
+        "tags": [
+          "SCM/suppliers"
+        ],
+        "operationId": "board",
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:supplier:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "risk",
+            "in": "query",
+            "description": "只看有风险的供应商",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      }
+    },
+    "/api/scm/purchase-orders/health-actions": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "board",
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "unfinished",
+            "in": "query",
+            "description": "只看未闭环",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "save",
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "参数不合法"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      }
+    },
+    "/api/scm/purchase-orders/health-actions/reminders": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_purchase_orders_health_action_reminders",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "description": "临期窗口（天），默认 3",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_purchase_orders_health_action_reminder_register",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "参数不合法"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/health-actions/closure-audit": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_purchase_orders_health_closure_audit",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_purchase_orders_health_closure_audit_run",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "参数不合法"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/health-actions/closure-audit/batches": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_purchase_orders_health_closure_audit_batches",
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "单号或批次号关键字",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "verdict",
+            "in": "query",
+            "description": "只看该结论：pass/suspect/changed",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/health-actions/closure-audit/batches/export": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_purchase_orders_health_closure_audit_batches_export",
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "单号或批次号关键字",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "verdict",
+            "in": "query",
+            "description": "只看该结论：pass/suspect/changed",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV 附件"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/health-actions/escalation": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_purchase_orders_health_actions_escalation",
+        "parameters": [
+          {
+            "name": "alertedOnly",
+            "in": "query",
+            "description": "只看红/黄/蓝库存",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/health-actions/owners": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_purchase_orders_health_actions_owners",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/collections/export": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "export_collections_handler",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/collections/{collection_id}/confirm": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "confirm_collection_handler",
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "description": "收款记录 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "409": {
+            "description": "状态冲突 / 重复确认"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "list_refunds_handler",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "每页条数",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "退款状态 pending/approved/refunded/rejected",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source_type",
+            "in": "query",
+            "description": "来源类型 prepayment/receivable/collection",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "description": "客户 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "create_refund_handler",
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:create"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds/{refund_id}": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "get_refund_handler",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "description": "退款单 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds/{refund_id}/approve": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "approve_refund_handler",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "description": "退款单 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds/{refund_id}/cancel": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "cancel_refund_handler",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "description": "退款单 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds/{refund_id}/execute": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "execute_refund_handler",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "description": "退款单 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds/{refund_id}/reject": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "reject_refund_handler",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "description": "退款单 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
     "/api/subscriptions/{id}/cancel": {
       "post": {
         "tags": [
@@ -178687,661 +179564,6 @@
             "description": "服务内部错误"
           }
         }
-      }
-    },
-    "/api/scm/purchase-orders/health-check/export": {
-      "get": {
-        "tags": [
-          "SCM/purchase-orders"
-        ],
-        "operationId": "export",
-        "security": [
-          {
-            "BearerAuth": [
-              "scm:purchase-order:read"
-            ]
-          }
-        ],
-        "parameters": [
-          {
-            "name": "risk",
-            "in": "query",
-            "description": "只看有风险的订单",
-            "required": false,
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "CSV 附件",
-            "content": {
-              "text/csv": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        }
-      }
-    },
-    "/api/scm/purchase-orders/price-trend": {
-      "get": {
-        "tags": [
-          "SCM/purchase-orders"
-        ],
-        "operationId": "board",
-        "security": [
-          {
-            "BearerAuth": [
-              "scm:purchase-order:read"
-            ]
-          }
-        ],
-        "parameters": [
-          {
-            "name": "days",
-            "in": "query",
-            "description": "回溯天数",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "item",
-            "in": "query",
-            "description": "物料名关键字",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        }
-      }
-    },
-    "/api/scm/suppliers/risk-profile": {
-      "get": {
-        "tags": [
-          "SCM/suppliers"
-        ],
-        "operationId": "board",
-        "security": [
-          {
-            "BearerAuth": [
-              "scm:supplier:read"
-            ]
-          }
-        ],
-        "parameters": [
-          {
-            "name": "risk",
-            "in": "query",
-            "description": "只看有风险的供应商",
-            "required": false,
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        }
-      }
-    },
-    "/api/scm/purchase-orders/health-actions": {
-      "get": {
-        "tags": [
-          "SCM/purchase-orders"
-        ],
-        "operationId": "board",
-        "security": [
-          {
-            "BearerAuth": [
-              "scm:purchase-order:read"
-            ]
-          }
-        ],
-        "parameters": [
-          {
-            "name": "unfinished",
-            "in": "query",
-            "description": "只看未闭环",
-            "required": false,
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "SCM/purchase-orders"
-        ],
-        "operationId": "save",
-        "security": [
-          {
-            "BearerAuth": [
-              "scm:purchase-order:write"
-            ]
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "description": "参数不合法"
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        }
-      }
-    },
-    "/api/finance/collections/{collection_id}/confirm": {
-      "post": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "confirm_collection_handler",
-        "parameters": [
-          {
-            "name": "collection_id",
-            "in": "path",
-            "description": "收款记录 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "400": {
-            "description": "请求参数错误"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "404": {
-            "description": "资源不存在"
-          },
-          "409": {
-            "description": "状态冲突 / 重复确认"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:update"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/finance/collections/export": {
-      "get": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "export_collections_handler",
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:read"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/finance/refunds": {
-      "get": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "list_refunds_handler",
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "description": "页码",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "page_size",
-            "in": "query",
-            "description": "每页条数",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "description": "退款状态 pending/approved/refunded/rejected",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "source_type",
-            "in": "query",
-            "description": "来源类型 prepayment/receivable/collection",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "customer_id",
-            "in": "query",
-            "description": "客户 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:read"
-            ]
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "create_refund_handler",
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "500": {
-            "description": "服务内部错误"
-          },
-          "400": {
-            "description": "请求参数错误"
-          },
-          "404": {
-            "description": "资源不存在"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:create"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/finance/refunds/{refund_id}": {
-      "get": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "get_refund_handler",
-        "parameters": [
-          {
-            "name": "refund_id",
-            "in": "path",
-            "description": "退款单 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "500": {
-            "description": "服务内部错误"
-          },
-          "404": {
-            "description": "资源不存在"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:read"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/finance/refunds/{refund_id}/approve": {
-      "post": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "approve_refund_handler",
-        "parameters": [
-          {
-            "name": "refund_id",
-            "in": "path",
-            "description": "退款单 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "500": {
-            "description": "服务内部错误"
-          },
-          "400": {
-            "description": "请求参数错误"
-          },
-          "404": {
-            "description": "资源不存在"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:update"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/finance/refunds/{refund_id}/reject": {
-      "post": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "reject_refund_handler",
-        "parameters": [
-          {
-            "name": "refund_id",
-            "in": "path",
-            "description": "退款单 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "500": {
-            "description": "服务内部错误"
-          },
-          "400": {
-            "description": "请求参数错误"
-          },
-          "404": {
-            "description": "资源不存在"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:update"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/finance/refunds/{refund_id}/execute": {
-      "post": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "execute_refund_handler",
-        "parameters": [
-          {
-            "name": "refund_id",
-            "in": "path",
-            "description": "退款单 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "500": {
-            "description": "服务内部错误"
-          },
-          "400": {
-            "description": "请求参数错误"
-          },
-          "404": {
-            "description": "资源不存在"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:update"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/finance/refunds/{refund_id}/cancel": {
-      "post": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "cancel_refund_handler",
-        "parameters": [
-          {
-            "name": "refund_id",
-            "in": "path",
-            "description": "退款单 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "500": {
-            "description": "服务内部错误"
-          },
-          "400": {
-            "description": "请求参数错误"
-          },
-          "404": {
-            "description": "资源不存在"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:update"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/scm/purchase-orders/health-actions/reminders": {
-      "get": {
-        "tags": [
-          "SCM/purchase-orders"
-        ],
-        "operationId": "scm_purchase_orders_health_action_reminders",
-        "parameters": [
-          {
-            "name": "days",
-            "in": "query",
-            "description": "临期窗口（天），默认 3",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "scm:purchase-order:read"
-            ]
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "SCM/purchase-orders"
-        ],
-        "operationId": "scm_purchase_orders_health_action_reminder_register",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "description": "参数不合法"
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "scm:purchase-order:write"
-            ]
-          }
-        ]
       }
     }
   },

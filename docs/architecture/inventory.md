@@ -12,9 +12,9 @@
 |------|------|
 | 后端服务（`svc/`） | 29 |
 | 前端业务模块（`module-configs/`） | 35 |
-| 前端路由 / 导航项 | 1072 / 463 |
-| 数据库迁移 active / drills / retired | 1046 / 23 / 18 |
-| 后端 Rust 源文件 | 1749 |
+| 前端路由 / 导航项 | 1074 / 464 |
+| 数据库迁移 active / drills / retired | 1050 / 23 / 18 |
+| 后端 Rust 源文件 | 1753 |
 | docs Markdown / 一级目录 | 1276 / 24 |
 
 ---
@@ -29,7 +29,7 @@
 | 4 | crm | topems-crm | 8029 | 65 |
 | 5 | ehs | topems-ehs | 8052 | 46 |
 | 6 | erp | topems-erp | 8010 | 133 |
-| 7 | finance | topems-finance | 8011 | 103 |
+| 7 | finance | topems-finance | 8011 | 104 |
 | 8 | gis | topems-gis | 8071 | 34 |
 | 9 | hrm | topems-hrm | 8020 | 54 |
 | 10 | integration | topems-integration | 8072 | 40 |
@@ -44,7 +44,7 @@
 | 19 | portal | topems-portal | 8063 | 70 |
 | 20 | qms | topems-qms | 8050 | 46 |
 | 21 | rd | topems-rd | 8053 | 46 |
-| 22 | scm | topems-scm | 8040 | 176 |
+| 22 | scm | topems-scm | 8040 | 179 |
 | 23 | search | topems-search | 8082 | 10 |
 | 24 | server | topems-server | 8099（services.yaml） | 40 |
 | 25 | srm | topems-srm | 8042 | 48 |
@@ -53,7 +53,7 @@
 | 28 | unified-core | topems-unified-core | 8000 | 160 |
 | 29 | wms | topems-wms | 8041 | 81 |
 
-**Totals**: 29 services · 1046 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1749 Rust source files
+**Totals**: 29 services · 1050 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1753 Rust source files
 
 ---
 
@@ -71,7 +71,7 @@
 | 8 | doc | doc | 14 | 6 | 1 |
 | 9 | ehs | ehs | 33 | 15 | 1 |
 | 10 | erp | erp | 45 | 21 | 1 |
-| 11 | finance | finance | 57 | 25 | 2 |
+| 11 | finance | finance | 59 | 26 | 2 |
 | 12 | gis | gis | 12 | 5 | 1 |
 | 13 | hrm | hrm | 48 | 21 | 1 |
 | 14 | iam | iam | 14 | 6 | 1 |
@@ -97,7 +97,7 @@
 | 34 | wms | wms | 62 | 26 | 1 |
 | 35 | workflow | workflow | 26 | 11 | 1 |
 
-**Totals**: 35 modules · 1072 routes · 463 navItems · 36 TS/TSX files
+**Totals**: 35 modules · 1074 routes · 464 navItems · 36 TS/TSX files
 
 ---
 
