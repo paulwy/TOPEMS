@@ -22,7 +22,8 @@ import {
   Typography,
   FormControlLabel,
 } from '@mui/material';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Megaphone, RefreshCw } from 'lucide-react';
+import PoHealthEscalationNoticeDialog from './PoHealthEscalationNoticeDialog';
 import { poHealthEscalationApi } from '@/api/scm/poHealthEscalation';
 import type { EscalationBoard, EscalationRow, EscalationTier } from '@/api/scm/poHealthEscalation';
 import { formatNumber } from '@/utils/format';
@@ -57,6 +58,7 @@ export default function PoHealthEscalationDialog({
   const [data, setData] = useState<EscalationBoard | null>(null);
   const [loading, setLoading] = useState(false);
   const [alertedOnly, setAlertedOnly] = useState(true);
+  const [noticeOpen, setNoticeOpen] = useState(false);
 
   const fetchData = useCallback(
     async (onlyAlerted: boolean) => {
@@ -279,8 +281,20 @@ export default function PoHealthEscalationDialog({
         <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
           {t('scm.po_health_escalation.k21')}
         </Typography>
+        <Button
+          size='small'
+          startIcon={<Megaphone size={14} />}
+          onClick={() => setNoticeOpen(true)}
+        >
+          {t('scm.po_health_escalation_notice.k0')}
+        </Button>
         <Button onClick={onClose}>{t('scm.po_health_escalation.k30')}</Button>
       </DialogActions>
+      <PoHealthEscalationNoticeDialog
+        open={noticeOpen}
+        onClose={() => setNoticeOpen(false)}
+        redPoNos={rows.filter((r) => r.tier === 'red').map((r) => r.poNo)}
+      />
     </Dialog>
   );
 }
