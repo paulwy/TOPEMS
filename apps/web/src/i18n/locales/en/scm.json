@@ -4148,7 +4148,7 @@
   "scm.supplier_risk_profile.k24": "Score: missing master 1, no contract 2, invalid contract 2, above contract price 2, no requisition 1; >=4 is high",
   "scm.supplier_risk_profile.k25": "Close",
   "scm.supplier_risk_profile.k26": "Risk profile",
-  "scm.material_trend.k0": "Item",
+  "scm.material_trend.k0": "Material",
   "scm.material_trend.k1": "Deals",
   "scm.material_trend.k2": "Latest",
   "scm.material_trend.k3": "Previous",
