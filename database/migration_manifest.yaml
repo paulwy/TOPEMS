@@ -4229,8 +4229,8 @@ backfilled_legacy_versions:
     effect: "补 wms 子域码 16 条（alert/discrepancy/picking/slotting/sync 读写 + inventory_cycle/inventory_threshold/wavepick 写 + labor/settings/audit 读），授 wms_manager/tenant_admin/admin；wms 此前无写门，本次为纯收紧"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
     note: "regen-assets 自动补登 2026-12-04；effect/destructive_scan 已人工补齐"
-  - version: "20261204140100"
-    file: "database/migrations/20261204140100_b2_3_finance_menu_ownership.sql"
+  - version: "20261204220000"
+    file: "database/migrations/20261204220000_b2_3_finance_menu_ownership.sql"
     status: to_apply
     ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
     effect: "B2-3 财务菜单归属归位：补 finance:bank_account read/create/update/delete 四码并授 admin/finance_manager/tenant_admin；admin-bank-account 迁 finance_business 换 finance:bank_account:read，erp-financial-analysis 迁 finance_analytics 复用 finance:report:read，erp-financial-statements 与既有报表重复软删退役；旧码 admin:bank:read / erp:financial_statement:read / erp:financial_analysis:read 清授权后软删"
