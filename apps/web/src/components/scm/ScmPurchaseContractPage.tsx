@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Send,
   ShieldCheck,
+  TrendingDown,
   XCircle,
 } from 'lucide-react';
 import {
@@ -37,6 +38,7 @@ import ContractExecutionDialog from '@/components/scm/ContractExecutionDialog';
 import ContractRenewalDialog from '@/components/scm/ContractRenewalDialog';
 import ContractRenewalFollowupDialog from '@/components/scm/ContractRenewalFollowupDialog';
 import ContractOrderabilityDialog from '@/components/scm/ContractOrderabilityDialog';
+import ContractExecutionDeviationDialog from '@/components/scm/ContractExecutionDeviationDialog';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -153,13 +155,23 @@ export default function ScmPurchaseContractPage() {
   const [followupOpen, setFollowupOpen] = useState(false);
   // T153：下单前的合同额度体检 —— 过期/超额度会被后端拦，先在这里看
   const [orderabilityOpen, setOrderabilityOpen] = useState(false);
+  // T155：合同执行得跟不跟得上时间 —— 时间进度 vs 金额执行进度
+  const [deviationOpen, setDeviationOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
     const check = searchParams.get('check');
-    if (check !== 'renewal' && check !== 'renewal-followup' && check !== 'orderability') return;
+    if (
+      check !== 'renewal' &&
+      check !== 'renewal-followup' &&
+      check !== 'orderability' &&
+      check !== 'deviation'
+    ) {
+      return;
+    }
     if (check === 'renewal') setRenewalOpen(true);
     else if (check === 'renewal-followup') setFollowupOpen(true);
+    else if (check === 'deviation') setDeviationOpen(true);
     else setOrderabilityOpen(true);
     const next = new URLSearchParams(searchParams);
     next.delete('check');
@@ -360,6 +372,15 @@ export default function ScmPurchaseContractPage() {
               >
                 {i18n.t('scm.contract_orderability.k24')}
               </Button>
+              <Button
+                size='small'
+                variant='outlined'
+                color='warning'
+                startIcon={<TrendingDown size={16} />}
+                onClick={() => setDeviationOpen(true)}
+              >
+                {i18n.t('scm.contract_deviation.k26')}
+              </Button>
             </Box>
           </>
         }
@@ -395,6 +416,11 @@ export default function ScmPurchaseContractPage() {
       <ContractOrderabilityDialog
         open={orderabilityOpen}
         onClose={() => setOrderabilityOpen(false)}
+      />
+
+      <ContractExecutionDeviationDialog
+        open={deviationOpen}
+        onClose={() => setDeviationOpen(false)}
       />
 
       <ContractExecutionDialog
