@@ -181,6 +181,8 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::purchase_requisition::cancel_requisition,
         crate::modules::purchase_requisition::convert_to_order,
         crate::modules::purchase_requisition::list_requisition_items,
+        crate::modules::requisition_resubmit_approval::resubmit_board,
+        crate::modules::requisition_resubmit_approval::withdraw_requisition,
         crate::modules::supplier_admission::list_admissions,
         crate::modules::supplier_admission::get_admission,
         crate::modules::supplier_admission::submit_admission,

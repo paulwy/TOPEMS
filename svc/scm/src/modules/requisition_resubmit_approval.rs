@@ -161,7 +161,7 @@ pub fn append_note(
     ),
     tag = "SCM/purchase-requisition"
 )]
-async fn resubmit_board(
+pub async fn resubmit_board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -297,7 +297,7 @@ pub struct WithdrawOutcome {
     ),
     tag = "SCM/purchase-requisition"
 )]
-async fn withdraw_requisition(
+pub async fn withdraw_requisition(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
