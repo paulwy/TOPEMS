@@ -18,7 +18,6 @@ interface AdminUserListProps {
   pageSize?: number;
   filters?: Record<string, unknown>;
 }
-interface BankAccountManagementPageProps {}
 interface DictionaryManagementPageProps {}
 interface AuditLogPageProps {
   entityType?: string;
@@ -37,7 +36,6 @@ export const ADMIN_PATHS = {
   tenantSettings: '/admin/tenant-settings',
   tenantBilling: '/admin/tenant-billing',
   account: '/admin/account',
-  bankAccount: '/admin/bank-account',
   dictionary: '/admin/dictionary',
   system: '/admin/system',
   systemSettings: '/admin/system-settings',
@@ -217,23 +215,6 @@ const adminRoutes: RouteConfigV2[] = [
 
   // ========== 账号管理 ==========
   adminUserListRoute,
-  {
-    path: ADMIN_PATHS.bankAccount,
-    element: lazyWithRetry(
-      () => import('@/components/admin/BankAccountManagementPage'),
-      'BankAccountManagementPage'
-    ),
-    module: 'admin',
-    get title() {
-      return i18n.t('admin.nav.admin-bank-account');
-    },
-    titleKey: 'admin.nav.admin-bank-account',
-    code: 'admin-bank-account',
-    requiredPermissions: ['admin:bank:read', 'admin:dashboard:read'],
-    action: 'read',
-    template: 'list',
-    group: 'master',
-  } as RouteConfigV2<BankAccountManagementPageProps>,
 
   // ========== 系统配置 ==========
   {
@@ -547,21 +528,6 @@ export const adminNavConfig: ModuleNavConfig = {
       group: 'master',
       get description() {
         return i18n.t('admin.nav.admin-account_desc');
-      },
-    },
-    {
-      code: 'admin-bank-account',
-      get label() {
-        return i18n.t('admin.nav.admin-bank-account');
-      },
-      labelKey: 'admin.nav.admin-bank-account',
-      icon: 'CreditCard',
-      path: ADMIN_PATHS.bankAccount,
-      permission: 'admin:bank:read',
-      order: 14,
-      group: 'master',
-      get description() {
-        return i18n.t('admin.nav.admin-bank-account_desc');
       },
     },
     {

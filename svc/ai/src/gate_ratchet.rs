@@ -38,7 +38,12 @@ mod tests {
     #[test]
     fn personal_routes_bind_actor_identity() {
         let modules = read("src/modules/qa.rs");
-        for handler in ["history", "delete_history", "batch_delete_history", "feedback"] {
+        for handler in [
+            "history",
+            "delete_history",
+            "batch_delete_history",
+            "feedback",
+        ] {
             let start = modules
                 .find(&format!("pub async fn {handler}("))
                 .unwrap_or_else(|| panic!("找不到 handler {handler}"));
@@ -63,7 +68,10 @@ mod tests {
             checked += 1;
             let is_insert = block.contains("INSERT INTO ai.qa_history");
             if is_insert {
-                assert!(block.contains("user_id"), "INSERT 未写 user_id 列:\n{block}");
+                assert!(
+                    block.contains("user_id"),
+                    "INSERT 未写 user_id 列:\n{block}"
+                );
                 continue;
             }
             assert!(
@@ -75,7 +83,10 @@ mod tests {
                 "qa_history 查询未按 tenant_id 过滤:\n{block}"
             );
         }
-        assert!(checked >= 5, "未扫到足够的 qa_history 语句（实际 {checked}）");
+        assert!(
+            checked >= 5,
+            "未扫到足够的 qa_history 语句（实际 {checked}）"
+        );
     }
 
     /// 断言 3：本人数据组不得声明需要权限码（运行时并不校验）。

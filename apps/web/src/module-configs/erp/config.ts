@@ -16,7 +16,6 @@ export const ERP_PATHS = {
   materialManagement: '/erp/material-management',
   purchaseOrder: '/erp/purchase-order',
   salesOrder: '/erp/sales-orders',
-  financialReport: '/erp/financial-report',
   dictManagement: '/erp/dict-management',
   databaseManagement: '/erp/database-management',
   auditLog: '/erp/audit-log',
@@ -30,7 +29,6 @@ export const ERP_PATHS = {
   meetingRoom: '/erp/meeting-room',
   announcement: '/erp/announcement',
   vehicleRequest: '/erp/vehicle-request',
-  financialAnalysis: '/erp/financial-analysis',
   salesOrders: '/erp/sales-orders',
   inventory: '/erp/inventory',
 } as const;
@@ -71,8 +69,6 @@ interface PurchaseOrderPageProps {
   pageSize?: number;
   filters?: Record<string, unknown>;
 }
-
-interface FinancialReportPageProps {}
 
 interface DictManagementPageProps {}
 
@@ -147,8 +143,6 @@ interface VehicleRequestPageProps {
   pageSize?: number;
   filters?: Record<string, unknown>;
 }
-
-interface FinancialAnalysisPageProps {}
 
 const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   path: ERP_PATHS.dashboard,
@@ -273,24 +267,6 @@ const purchaseOrderRoute: RouteConfigV2<PurchaseOrderPageProps> = {
   template: 'list',
   group: 'process',
   requiredPermissions: ['erp:purchase_order:read', 'erp:dashboard:read'],
-  action: 'read',
-};
-
-const financialReportRoute: RouteConfigV2<FinancialReportPageProps> = {
-  path: ERP_PATHS.financialReport,
-  element: lazyWithRetry(
-    () => import('@/components/erp/FinancialReportPage'),
-    'FinancialReportPage'
-  ),
-  module: 'erp',
-  code: 'erp-financial-statements',
-  get title() {
-    return i18n.t('erp.nav.erp-financial-statements');
-  },
-  titleKey: 'erp.nav.erp-financial-statements',
-  template: 'stats',
-  group: 'analytics',
-  requiredPermissions: ['erp:financial_statement:read', 'erp:dashboard:read'],
   action: 'read',
 };
 
@@ -504,24 +480,6 @@ const vehicleRequestRoute: RouteConfigV2<VehicleRequestPageProps> = {
   action: 'read',
 };
 
-const financialAnalysisRoute: RouteConfigV2<FinancialAnalysisPageProps> = {
-  path: ERP_PATHS.financialAnalysis,
-  element: lazyWithRetry(
-    () => import('@/components/erp/FinancialAnalysisPage'),
-    'FinancialAnalysisPage'
-  ),
-  module: 'erp',
-  code: 'erp-financial-analysis',
-  get title() {
-    return i18n.t('erp.nav.erp-financial-analysis');
-  },
-  titleKey: 'erp.nav.erp-financial-analysis',
-  template: 'stats',
-  group: 'analytics',
-  requiredPermissions: ['erp:financial_analysis:read', 'erp:dashboard:read'],
-  action: 'read',
-};
-
 const erpSalesOrdersRoute: RouteConfigV2<Record<string, never>> = {
   path: ERP_PATHS.salesOrders,
   element: lazyWithRetry(
@@ -585,7 +543,6 @@ export const erpModuleConfig: RouteModuleConfig = {
     inventoryManagementRoute,
     materialManagementRoute,
     purchaseOrderRoute,
-    financialReportRoute,
     dictManagementRoute,
     databaseManagementRoute,
     auditLogRoute,
@@ -599,7 +556,6 @@ export const erpModuleConfig: RouteModuleConfig = {
     meetingRoomRoute,
     announcementRoute,
     vehicleRequestRoute,
-    financialAnalysisRoute,
     erpSalesOrdersRoute,
     erpInventoryRoute,
   ],
@@ -760,23 +716,6 @@ export const erpNavConfig: ModuleNavConfig = {
       },
       crossModuleRef: true, // overlaps with CRM(crm-sales-funnel) -- sales domain
       showInSidebar: false, // P3 跨模块归属：销售订单归属 CRM 销售域，erp 保留路由只读引用
-    },
-    {
-      code: 'erp-financial-statements',
-      get label() {
-        return i18n.t('erp.nav.erp-financial-statements');
-      },
-      labelKey: 'erp.nav.erp-financial-statements',
-      icon: 'FileSpreadsheet',
-      path: ERP_PATHS.financialReport,
-      permission: 'erp:financial_statement:read',
-      order: 1,
-      group: 'analytics',
-      showInTabs: true,
-      get description() {
-        return i18n.t('erp.nav.erp-financial-statements_desc');
-      },
-      showInSidebar: false, // P3 跨模块归属：财务报表归属 FINANCE(finance-reports)，erp 保留路由只读引用
     },
     {
       code: 'erp-dictionaries',
@@ -979,23 +918,6 @@ export const erpNavConfig: ModuleNavConfig = {
       group: 'business',
       get description() {
         return i18n.t('erp.nav.erp-vehicle-request_desc');
-      },
-    },
-    {
-      code: 'erp-financial-analysis',
-      get label() {
-        return i18n.t('erp.nav.erp-financial-analysis');
-      },
-      labelKey: 'erp.nav.erp-financial-analysis',
-      icon: 'BarChart3',
-      path: ERP_PATHS.financialAnalysis,
-      permission: 'erp:financial_analysis:read',
-      order: 2,
-      group: 'analytics',
-      // P3 批4：财务域唯一归属 finance（erp-financial-analysis 页面实为调用 finance financeReportApi）。
-      showInSidebar: false,
-      get description() {
-        return i18n.t('erp.nav.erp-financial-analysis_desc');
       },
     },
   ],

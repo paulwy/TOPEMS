@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 
-import FinancialAnalysisPage from '@/components/erp/FinancialAnalysisPage';
+import FinancialAnalysisPage from '@/components/finance/FinancialAnalysisPage';
 
 vi.mock('@/components/templates/StatsPageTemplate', () => ({
   default: (props: any) => (

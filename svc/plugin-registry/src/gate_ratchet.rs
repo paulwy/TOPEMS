@@ -104,11 +104,17 @@ mod tests {
     fn read_and_write_verbs_match_their_permission_code() {
         let src = routes_source();
         let groups = parse_groups(&src);
-        assert!(groups.len() >= 12, "分组解析异常，只拿到 {} 组", groups.len());
+        assert!(
+            groups.len() >= 12,
+            "分组解析异常，只拿到 {} 组",
+            groups.len()
+        );
 
         let mut problems = Vec::new();
         for (name, code, routes) in &groups {
-            let Some(code) = code.as_deref() else { continue };
+            let Some(code) = code.as_deref() else {
+                continue;
+            };
             let is_read_code = code.ends_with(":read");
             for (path, methods) in routes {
                 let has_write_verb = methods
@@ -116,7 +122,9 @@ mod tests {
                     .any(|m| matches!(m.as_str(), "post" | "put" | "delete" | "patch"));
                 let has_get = methods.iter().any(|m| m == "get");
                 if is_read_code && has_write_verb {
-                    problems.push(format!("组 {name} 挂 {code} 却含写动词 {methods:?}（{path}）"));
+                    problems.push(format!(
+                        "组 {name} 挂 {code} 却含写动词 {methods:?}（{path}）"
+                    ));
                 }
                 if !is_read_code && has_get {
                     problems.push(format!("组 {name} 挂 {code} 却含 GET（{path}）"));
@@ -126,7 +134,11 @@ mod tests {
                 }
             }
         }
-        assert!(problems.is_empty(), "读写分组不一致：\n{}", problems.join("\n"));
+        assert!(
+            problems.is_empty(),
+            "读写分组不一致：\n{}",
+            problems.join("\n")
+        );
     }
 
     /// 每条路由都必须落在某个组里（不存在裸挂在 `all` 上的路由）。

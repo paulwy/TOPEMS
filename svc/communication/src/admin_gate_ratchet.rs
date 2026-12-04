@@ -111,7 +111,9 @@ fn verb_positions(call: &str) -> Vec<(&'static str, usize)> {
             let at = idx + pos;
             // 避免把 `.post(` 之外的 `xxx_post(` 当作动词：要求前一个字符不是标识符
             let prev = call[..at].chars().last();
-            let boundary = prev.map(|c| !c.is_alphanumeric() && c != '_').unwrap_or(true);
+            let boundary = prev
+                .map(|c| !c.is_alphanumeric() && c != '_')
+                .unwrap_or(true);
             if boundary {
                 out.push((verb, at));
             }

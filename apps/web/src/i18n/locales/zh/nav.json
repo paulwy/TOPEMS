@@ -10,7 +10,6 @@
       "admin-permission-audit": "权限审计",
       "admin-tenant-settings": "租户设置",
       "admin-tenant-billing": "租户计费",
-      "admin-bank-account": "银行账户",
       "admin-dictionary": "数据字典",
       "admin-system": "系统管理",
       "admin-system-settings": "系统设置",
@@ -29,7 +28,6 @@
       "admin-tenant_desc": "租户管理",
       "admin-tenant-billing_desc": "租户计费",
       "admin-account_desc": "账号管理",
-      "admin-bank-account_desc": "银行账户",
       "admin-dictionary_desc": "数据字典",
       "admin-system_desc": "系统管理",
       "admin-system-settings_desc": "系统设置",
@@ -44,7 +42,9 @@
       "admin-monitor_desc": "系统监控",
       "admin-performance_desc": "性能监控",
       "admin-permission-audit_desc": "权限审计",
-      "admin-monitoring-alert_desc": "监控告警"
+      "admin-monitoring-alert_desc": "监控告警",
+      "admin-bank-account": "银行账户",
+      "admin-bank-account_desc": "银行账户"
     }
   },
   "shared": {
@@ -403,7 +403,6 @@
       "erp-inventory-management": "库存管理",
       "erp-material-management": "物料管理",
       "erp-purchase-order": "采购订单",
-      "erp-financial-statements": "财务报表",
       "erp-dictionaries": "数据字典",
       "erp-database-management": "数据库管理",
       "erp-audit-log": "审计日志",
@@ -417,7 +416,6 @@
       "erp-meeting-room": "会议室管理",
       "erp-announcement": "公告管理",
       "erp-vehicle-request": "用车申请",
-      "erp-financial-analysis": "财务分析",
       "erp-sales-orders": "销售订单",
       "erp-inventory": "库存管理",
       "module_name": "企业资源",
@@ -430,7 +428,6 @@
       "erp-material-management_desc": "物料管理",
       "erp-purchase-order_desc": "采购订单",
       "erp-sales-orders_desc": "销售订单",
-      "erp-financial-statements_desc": "财务报表",
       "erp-dictionaries_desc": "ERP 业务数据字典管理",
       "erp-database-management_desc": "数据库管理",
       "erp-audit-log_desc": "审计日志",
@@ -444,6 +441,7 @@
       "erp-meeting-room_desc": "会议室管理",
       "erp-announcement_desc": "公告管理",
       "erp-vehicle-request_desc": "用车申请",
+      "erp-financial-analysis": "财务分析",
       "erp-financial-analysis_desc": "财务分析"
     }
   },
@@ -1182,7 +1180,7 @@
       "srm-scoring-dimension": "评分维度",
       "srm-inquiry": "询价管理",
       "srm-bidding": "招标管理",
-      "srm-finance": "财务结算",
+      "srm-finance": "采购应付",
       "srm-portal": "供应商门户",
       "srm-quotation": "报价管理",
       "module_name": "供应商关系",
@@ -1199,7 +1197,7 @@
       "srm-inquiry_desc": "询价管理",
       "srm-bidding_desc": "招标管理",
       "srm-quotation_desc": "报价管理",
-      "srm-finance_desc": "财务结算",
+      "srm-finance_desc": "供应商结算应付视图，收付款执行归财务",
       "srm-portal_desc": "供应商门户"
     }
   },

@@ -70,10 +70,7 @@ mod tests {
 
     fn all_route_paths() -> Vec<String> {
         let mut out = Vec::new();
-        collect_routes(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-            &mut out,
-        );
+        collect_routes(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut out);
         out
     }
 

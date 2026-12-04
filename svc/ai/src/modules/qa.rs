@@ -867,7 +867,14 @@ pub async fn feedback(
     let actor_id = actor_id_of(&claims);
     match state
         .qa_service
-        .submit_feedback(req.qa_id, &req.feedback, req.rating, tenant_id, actor_id, &txn_arc)
+        .submit_feedback(
+            req.qa_id,
+            &req.feedback,
+            req.rating,
+            tenant_id,
+            actor_id,
+            &txn_arc,
+        )
         .await
     {
         Ok(_) => Json(ApiResponse::success(

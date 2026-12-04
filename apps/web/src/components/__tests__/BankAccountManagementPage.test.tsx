@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import BankAccountManagementPage from '../admin/BankAccountManagementPage';
+import BankAccountManagementPage from '../finance/BankAccountManagementPage';
 
 vi.mock('@/i18n', () => ({
   default: {
@@ -23,7 +23,7 @@ vi.mock('@/components/templates/CrudPage', () => ({
   },
 }));
 
-vi.mock('@/schemas/admin', () => ({
+vi.mock('@/schemas/finance', () => ({
   bankAccountSchema: { name: 'bankAccountSchema' },
 }));
 
@@ -34,7 +34,7 @@ const mockApi = vi.hoisted(() => ({
   delete: vi.fn(),
 }));
 
-vi.mock('@/api/erp/bankAccount', () => ({
+vi.mock('@/api/finance/bankAccount', () => ({
   bankAccountApi: mockApi,
   default: mockApi,
 }));

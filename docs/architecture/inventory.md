@@ -12,10 +12,10 @@
 |------|------|
 | 后端服务（`svc/`） | 29 |
 | 前端业务模块（`module-configs/`） | 35 |
-| 前端路由 / 导航项 | 1072 / 463 |
+| 前端路由 / 导航项 | 1070 / 462 |
 | 数据库迁移 active / drills / retired | 1038 / 23 / 18 |
 | 后端 Rust 源文件 | 1742 |
-| docs Markdown / 一级目录 | 1263 / 24 |
+| docs Markdown / 一级目录 | 1264 / 24 |
 
 ---
 
@@ -61,7 +61,7 @@
 
 | # | Directory | Module Name | Routes (`path:`) | NavItems (`labelKey:`) | TS/TSX Files |
 |---|-----------|-------------|------------------|------------------------|--------------|
-| 1 | admin | admin | 44 | 20 | 1 |
+| 1 | admin | admin | 42 | 19 | 1 |
 | 2 | ai | ai | 28 | 13 | 1 |
 | 3 | aps | aps | 32 | 12 | 1 |
 | 4 | asset | asset | 12 | 5 | 1 |
@@ -70,8 +70,8 @@
 | 7 | crm | crm | 39 | 15 | 1 |
 | 8 | doc | doc | 14 | 6 | 1 |
 | 9 | ehs | ehs | 33 | 15 | 1 |
-| 10 | erp | erp | 49 | 23 | 1 |
-| 11 | finance | finance | 51 | 22 | 2 |
+| 10 | erp | erp | 45 | 21 | 1 |
+| 11 | finance | finance | 55 | 24 | 2 |
 | 12 | gis | gis | 12 | 5 | 1 |
 | 13 | hrm | hrm | 48 | 21 | 1 |
 | 14 | iam | iam | 14 | 6 | 1 |
@@ -97,7 +97,7 @@
 | 34 | wms | wms | 62 | 26 | 1 |
 | 35 | workflow | workflow | 26 | 11 | 1 |
 
-**Totals**: 35 modules · 1072 routes · 463 navItems · 36 TS/TSX files
+**Totals**: 35 modules · 1070 routes · 462 navItems · 36 TS/TSX files
 
 ---
 

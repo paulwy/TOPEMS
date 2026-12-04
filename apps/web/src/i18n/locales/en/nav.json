@@ -10,7 +10,6 @@
       "admin-permission-audit": "Permission Audit",
       "admin-tenant-settings": "admin-tenant-settings",
       "admin-tenant-billing": "Tenant Billing",
-      "admin-bank-account": "Bank Accounts",
       "admin-dictionary": "Data Dictionary",
       "admin-system": "System",
       "admin-system-settings": "System Settings",
@@ -29,7 +28,6 @@
       "admin-tenant_desc": "Tenant Management",
       "admin-tenant-billing_desc": "Tenant Billing",
       "admin-account_desc": "Account Management",
-      "admin-bank-account_desc": "Bank Accounts",
       "admin-dictionary_desc": "Data Dictionary",
       "admin-system_desc": "System",
       "admin-system-settings_desc": "System Settings",
@@ -44,7 +42,9 @@
       "admin-monitor_desc": "Monitoring",
       "admin-performance_desc": "Performance",
       "admin-permission-audit_desc": "Permission Audit",
-      "admin-monitoring-alert_desc": "Monitoring Alerts"
+      "admin-monitoring-alert_desc": "Monitoring Alerts",
+      "admin-bank-account": "Bank Accounts",
+      "admin-bank-account_desc": "Bank Accounts"
     }
   },
   "shared": {
@@ -403,7 +403,6 @@
       "erp-inventory-management": "Inventory",
       "erp-material-management": "Materials",
       "erp-purchase-order": "Purchase Orders",
-      "erp-financial-statements": "Financial Statements",
       "erp-dictionaries": "Data Dictionaries",
       "erp-database-management": "Database",
       "erp-audit-log": "Audit Logs",
@@ -417,7 +416,6 @@
       "erp-meeting-room": "Meeting Rooms",
       "erp-announcement": "Announcements",
       "erp-vehicle-request": "Vehicle Requests",
-      "erp-financial-analysis": "Financial Analysis",
       "erp-sales-orders": "Sales Orders",
       "erp-inventory": "Inventory",
       "module_name": "ERP",
@@ -430,7 +428,6 @@
       "erp-material-management_desc": "Materials",
       "erp-purchase-order_desc": "Purchase Orders",
       "erp-sales-orders_desc": "Sales Orders",
-      "erp-financial-statements_desc": "Financial Statements",
       "erp-dictionaries_desc": "ERP business dictionaries",
       "erp-database-management_desc": "Database",
       "erp-audit-log_desc": "Audit Logs",
@@ -444,6 +441,7 @@
       "erp-meeting-room_desc": "Meeting Rooms",
       "erp-announcement_desc": "Announcements",
       "erp-vehicle-request_desc": "Vehicle Requests",
+      "erp-financial-analysis": "Financial Analysis",
       "erp-financial-analysis_desc": "Financial Analysis"
     }
   },
@@ -1182,7 +1180,7 @@
       "srm-scoring-dimension": "Scoring Dimensions",
       "srm-inquiry": "Inquiries",
       "srm-bidding": "Bidding",
-      "srm-finance": "Finance",
+      "srm-finance": "Procurement Payables",
       "srm-portal": "Portal",
       "srm-quotation": "Quotations",
       "module_name": "SRM",
@@ -1199,7 +1197,7 @@
       "srm-inquiry_desc": "Inquiries",
       "srm-bidding_desc": "Bidding",
       "srm-quotation_desc": "Quotations",
-      "srm-finance_desc": "Finance",
+      "srm-finance_desc": "Supplier settlement payables; payment execution handled by finance",
       "srm-portal_desc": "Portal"
     }
   },

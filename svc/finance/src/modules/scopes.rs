@@ -183,7 +183,10 @@ mod tests {
         assert_eq!(pick("/vouchers/9/post"), Some("voucher"));
         assert_eq!(pick("/vouchers"), Some("voucher"));
         assert_eq!(pick("/voucher-templates/2"), Some("voucher"));
-        assert_eq!(pick("/api/core/settlement-center/settlements"), Some("settlement"));
+        assert_eq!(
+            pick("/api/core/settlement-center/settlements"),
+            Some("settlement")
+        );
         assert_eq!(pick("/reports/consolidated/entities/4"), Some("report"));
         assert_eq!(pick("/sales-invoices/1/issue"), Some("sales_invoice"));
         assert_eq!(pick("/payments"), Some("payment"));

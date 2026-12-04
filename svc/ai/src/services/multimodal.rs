@@ -271,7 +271,15 @@ impl MultimodalService {
 
         let response = self
             .qa_service
-            .ask(&prompt_text, None, 5, Uuid::nil(), Uuid::nil(), None, txn_arc)
+            .ask(
+                &prompt_text,
+                None,
+                5,
+                Uuid::nil(),
+                Uuid::nil(),
+                None,
+                txn_arc,
+            )
             .await
             .map(|r| r.0)?;
 

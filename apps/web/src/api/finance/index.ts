@@ -19,6 +19,7 @@ import { riskV54Api } from './riskV54';
 import { taxApi } from './tax';
 import { currencyApi } from './currency';
 import { openingBalanceApi } from './openingBalance';
+import { bankAccountApi } from './bankAccount';
 
 export { accountApi } from './account';
 // 客户财务（原 api/crmFinance，2026-11-30 并入；实际打 finance 服务）
@@ -36,6 +37,7 @@ export { budgetApi } from './budget';
 export { taxApi } from './tax';
 export { accountingSubjectApi } from './accountingSubject';
 export { openingBalanceApi } from './openingBalance';
+export { bankAccountApi } from './bankAccount';
 export type { OpeningBalance } from './openingBalance';
 export { currencyApi } from './currency';
 export { auxAccountApi } from './auxAccount';

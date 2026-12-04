@@ -275,11 +275,11 @@ modules:
   - name: crm
     route_prefix: /crm
     api_dirs: [crm, finance]
-    clients: [crm, finance]
-    api_prefixes: [/api/crm, /api/finance]
-    services: [crm, finance]
-    schemas: [crm, erp, finance, hrm, public, shared]
-    primary_tables: [crm.audit_logs, crm.contacts, crm.customers, crm.interactions, crm.opportunities, crm.returns, crm.tags, erp.audit_logs, erp.customers, erp.vouchers]
+    clients: [crm, erp, finance]
+    api_prefixes: [/api/crm, /api/erp, /api/finance]
+    services: [crm, erp, finance]
+    schemas: [crm, erp, finance, hrm, master_data, public, shared]
+    primary_tables: [crm.audit_logs, crm.contacts, crm.customers, crm.interactions, crm.opportunities, crm.returns, crm.tags, erp.audit_logs, erp.bank_accounts, erp.customers]
     unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, customer-profiles, customer-scoring, expense-approvals, forecast, forecasting, income-statement, ledger, payment-records, payments, period, periods, receivables, recommendations, sagas, sales-collections, sales-funnel, segments, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
   - name: doc
     route_prefix: /doc
@@ -310,13 +310,13 @@ modules:
     unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, erp-plugin, expense-approvals, forecasting, hr, income-statement, kg-v53, ledger, lineage-v52, master-data, master-data-refs, mdm-v49, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, payment-records, payments, payroll-slips, period, periods, production-orders, quality-v51, receivables, sagas, sales-collections, setup, supplier-categories, system, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
   - name: finance
     route_prefix: /finance
-    api_dirs: [finance, hrm]
-    clients: [crm, finance, hrm]
-    api_prefixes: [/api/crm, /api/finance, /api/hrm]
-    services: [crm, finance, hrm]
-    schemas: [crm, erp, finance, hrm, iam, mobile, public, shared]
-    primary_tables: [crm.audit_logs, crm.contracts, crm.customers, erp.audit_logs, erp.customers, erp.vouchers, finance.accounting_subjects, finance.expenses, finance.payables, finance.sales_invoices]
-    unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, expense-approvals, forecasting, income-statement, ledger, payment-records, payments, payroll-slips, period, periods, receivables, sagas, sales-collections, setup, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
+    api_dirs: [erp, finance, hrm]
+    clients: [crm, erp, finance, hrm]
+    api_prefixes: [/api/crm, /api/erp, /api/finance, /api/hrm]
+    services: [crm, erp, finance, hrm]
+    schemas: [crm, erp, finance, hrm, iam, master_data, mobile, public, shared]
+    primary_tables: [crm.audit_logs, crm.contracts, crm.customers, erp.audit_logs, erp.bank_accounts, erp.customers, erp.vouchers, finance.accounting_subjects, finance.expenses, finance.payables]
+    unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, erp-plugin, expense-approvals, forecasting, hr, income-statement, ledger, master-data, master-data-refs, mdm-v49, payment-records, payments, payroll-slips, period, periods, production-orders, receivables, sagas, sales-collections, setup, system, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
   - name: gis
     route_prefix: /gis
     api_dirs: [gis]

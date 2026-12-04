@@ -356,6 +356,23 @@ export const financeModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2<FinanceReceiptPageProps>,
     {
+      path: FINANCE_PATHS.bankAccounts,
+      element: lazyWithRetry(
+        () => import('@/components/finance/BankAccountManagementPage'),
+        'BankAccountManagementPage'
+      ),
+      module: 'finance',
+      code: 'admin-bank-account',
+      get title() {
+        return i18n.t('admin.nav.admin-bank-account');
+      },
+      titleKey: 'admin.nav.admin-bank-account',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:bank_account:read', 'finance:dashboard:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<Record<string, never>>,
+    {
       path: FINANCE_PATHS.payments,
       element: lazyWithRetry(
         () => import('@/components/finance/FinancePaymentPage'),
@@ -629,6 +646,23 @@ export const financeModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2<FinanceReportsPageProps>,
     {
+      path: FINANCE_PATHS.financialAnalysis,
+      element: lazyWithRetry(
+        () => import('@/components/finance/FinancialAnalysisPage'),
+        'FinancialAnalysisPage'
+      ),
+      module: 'finance',
+      code: 'erp-financial-analysis',
+      get title() {
+        return i18n.t('erp.nav.erp-financial-analysis');
+      },
+      titleKey: 'erp.nav.erp-financial-analysis',
+      template: 'stats',
+      group: 'analytics',
+      requiredPermissions: ['finance:report:read', 'finance:dashboard:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<Record<string, never>>,
+    {
       path: FINANCE_PATHS.accountBalanceReport,
       element: lazyWithRetry(
         () => import('@/components/finance/statutory/AccountBalanceReportPage'),
@@ -775,6 +809,21 @@ export const financeNavConfig: ModuleNavConfig = {
       group: 'business',
       get description() {
         return i18n.t('finance.nav.finance-receipts_desc');
+      },
+    },
+    {
+      code: 'admin-bank-account',
+      get label() {
+        return i18n.t('admin.nav.admin-bank-account');
+      },
+      labelKey: 'admin.nav.admin-bank-account',
+      icon: 'CreditCard',
+      path: FINANCE_PATHS.bankAccounts,
+      permission: 'finance:bank_account:read',
+      order: 6,
+      group: 'business',
+      get description() {
+        return i18n.t('admin.nav.admin-bank-account_desc');
       },
     },
     {
@@ -934,6 +983,21 @@ export const financeNavConfig: ModuleNavConfig = {
       showInTabs: true,
       get description() {
         return i18n.t('finance.nav.finance-reports_desc');
+      },
+    },
+    {
+      code: 'erp-financial-analysis',
+      get label() {
+        return i18n.t('erp.nav.erp-financial-analysis');
+      },
+      labelKey: 'erp.nav.erp-financial-analysis',
+      icon: 'BarChart3',
+      path: FINANCE_PATHS.financialAnalysis,
+      permission: 'finance:report:read',
+      order: 2,
+      group: 'analytics',
+      get description() {
+        return i18n.t('erp.nav.erp-financial-analysis_desc');
       },
     },
     {

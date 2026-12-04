@@ -295,14 +295,27 @@ def parse_backfill(sql_path):
         items.append({'code': m.group(2), 'name': m.group(1), 'path': m.group(4),
                       'permission': m.group(5), 'group': m.group(6)})
     # UPDATE core_menus SET path='...' ... AND code = '...' 形式的路径同步迁移
-    upd = re.compile(r"UPDATE\s+(?:(?:mes|iam|flow|public)\.)?core_menus\s+SET\s+path\s*=\s*'([^']+)'[\s\S]*?code\s*=\s*'([^']+)'", re.I)
-    for m in upd.finditer(text):
-        matched = [it for it in items if it['code'] == m.group(2)]
-        if matched:
-            matched[0]['path'] = m.group(1)
-        else:
-            items.append({'code': m.group(2), 'name': m.group(2), 'path': m.group(1),
-                          'permission': '', 'group': ''})
+    # 兼容 path 作为 SET 多列之一（group_id/name/permissions 在前），按语句块提取；
+    # 先剥离 -- 注释行，code 优先取菜单别名 m.code（排除 g.code 组 code）。
+    text_nc = '\n'.join(line.split('--', 1)[0] for line in text.splitlines())
+    upd_block = re.compile(
+        r"UPDATE\s+(?:(?:public|mes|iam|flow|erp|finance|unified|admin)\.)?core_menus\b[\s\S]*?;",
+        re.I,
+    )
+    upd_path = re.compile(r"path\s*=\s*'([^']+)'")
+    upd_code_alias = re.compile(r"\bm\.code\s*=\s*'([^']+)'")
+    upd_code = re.compile(r"\bcode\s*=\s*'([^']+)'")
+    for blk in upd_block.finditer(text_nc):
+        b = blk.group(0)
+        pm = upd_path.search(b)
+        cm = upd_code_alias.search(b) or upd_code.search(b)
+        if pm and cm:
+            matched = [it for it in items if it['code'] == cm.group(1)]
+            if matched:
+                matched[0]['path'] = pm.group(1)
+            else:
+                items.append({'code': cm.group(1), 'name': cm.group(1), 'path': pm.group(1),
+                              'permission': '', 'group': ''})
     # 软删迁移：UPDATE ... SET status='inactive', deleted_at=now() WHERE ... code='...'
     # 标记 deleted，audit 时从种子集合剔除（对应 orphan_DB 的清理）
     delpat = re.compile(

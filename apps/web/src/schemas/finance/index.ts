@@ -15,3 +15,4 @@ export { openingBalanceSchema } from './openingBalance';
 export { approvalConfigSchema } from './approvalConfig';
 export { taxSchema, TAX_TYPE_LABELS, STATUS_LABELS } from './tax';
 export { fixedAssetSchema } from './fixedAsset';
+export { bankAccountSchema } from './bankAccount';
