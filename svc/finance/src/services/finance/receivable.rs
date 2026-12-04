@@ -850,7 +850,7 @@ mod b3_db_tests {
             .unwrap();
         sqlx::query(
             r#"CREATE TABLE IF NOT EXISTS finance.erp_receivables (
-                id UUID PRIMARY KEY,
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 tenant_id UUID,
                 amount NUMERIC,
                 currency TEXT,
@@ -916,6 +916,12 @@ mod b3_db_tests {
             .execute(pool)
             .await
             .unwrap();
+        sqlx::query(
+            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS description TEXT",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
     }
 
     fn test_service(db: Db) -> FinanceService {

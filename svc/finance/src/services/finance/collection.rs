@@ -1244,7 +1244,7 @@ mod b3_collection_tests {
             .unwrap();
         sqlx::query(
             r#"CREATE TABLE IF NOT EXISTS finance.erp_receivables (
-                id UUID PRIMARY KEY, tenant_id UUID, customer_id UUID, customer_name TEXT,
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id UUID, customer_id UUID, customer_name TEXT,
                 invoice_no TEXT, amount NUMERIC, received_amount NUMERIC DEFAULT 0,
                 status TEXT DEFAULT 'active', settlement_status TEXT NOT NULL DEFAULT 'unpaid',
                 deleted_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -1277,11 +1277,38 @@ mod b3_collection_tests {
         .await
         .unwrap();
         sqlx::query(
+            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS invoice_date TIMESTAMPTZ",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS due_date TIMESTAMPTZ",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query("ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS currency TEXT")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS description TEXT",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query("ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS created_by UUID")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query(
             r#"CREATE TABLE IF NOT EXISTS finance.erp_collection_records (
-                id UUID PRIMARY KEY, tenant_id UUID, collection_no TEXT, customer_id UUID,
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id UUID, collection_no TEXT, customer_id UUID,
                 customer_name TEXT, amount NUMERIC, collected_amount NUMERIC, currency TEXT,
                 collection_date DATE, payment_method TEXT, invoice_no TEXT, reference_no TEXT,
-                remark TEXT, status TEXT, receivable_id UUID, created_by UUID,
+                remark TEXT, status TEXT, receivable_id UUID, applied_amount NUMERIC DEFAULT 0,
+                remaining_amount NUMERIC, created_by UUID,
                 created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW()
             )"#,
         )
@@ -1584,7 +1611,7 @@ mod b1_allocation_db_tests {
             .unwrap();
         sqlx::query(
             r#"CREATE TABLE IF NOT EXISTS finance.erp_receivables (
-                id UUID PRIMARY KEY, tenant_id UUID, customer_id UUID, customer_name TEXT,
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id UUID, customer_id UUID, customer_name TEXT,
                 invoice_no TEXT, currency TEXT, amount NUMERIC, received_amount NUMERIC DEFAULT 0,
                 status TEXT DEFAULT 'active', settlement_status TEXT NOT NULL DEFAULT 'unpaid',
                 deleted_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -1596,7 +1623,7 @@ mod b1_allocation_db_tests {
         .unwrap();
         sqlx::query(
             r#"CREATE TABLE IF NOT EXISTS finance.erp_collection_records (
-                id UUID PRIMARY KEY, tenant_id UUID, collection_no TEXT, customer_id UUID,
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id UUID, collection_no TEXT, customer_id UUID,
                 customer_name TEXT, amount NUMERIC, collected_amount NUMERIC, currency TEXT,
                 collection_date DATE, payment_method TEXT, invoice_no TEXT, reference_no TEXT,
                 remark TEXT, status TEXT, receivable_id UUID, applied_amount NUMERIC DEFAULT 0,

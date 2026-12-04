@@ -346,7 +346,7 @@ mod b1_prepayment_db_tests {
             .unwrap();
         sqlx::query(
             r#"CREATE TABLE IF NOT EXISTS finance.erp_receivables (
-                id UUID PRIMARY KEY, tenant_id UUID, customer_id UUID, customer_name TEXT,
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id UUID, customer_id UUID, customer_name TEXT,
                 invoice_no TEXT, currency TEXT, amount NUMERIC, received_amount NUMERIC DEFAULT 0,
                 status TEXT DEFAULT 'active', settlement_status TEXT NOT NULL DEFAULT 'unpaid',
                 deleted_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT NOW(),
