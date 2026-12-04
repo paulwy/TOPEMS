@@ -567,6 +567,28 @@ describe('Finance Module API Tests', () => {
       expect(instance.post).toHaveBeenCalledWith('/collections/write-off', payload);
     });
 
+    it('confirmCollection should call POST /collections/:id/confirm', async () => {
+      const { receivablePayableApi } = await import('../receivablePayable');
+      await receivablePayableApi.confirmCollection('col-001');
+      const instance = mockInstance;
+      expect(instance.post).toHaveBeenCalledWith('/collections/col-001/confirm');
+    });
+
+    it('exportCollectionRecords should call GET /collections/export and return a CSV Blob', async () => {
+      const { receivablePayableApi } = await import('../receivablePayable');
+      mockInstance.get.mockResolvedValueOnce({ success: true, data: '单号,客户\nC-1,张三\n' });
+      const blob = await receivablePayableApi.exportCollectionRecords({
+        customer_id: 'cust-001',
+        format: 'csv',
+      });
+      const instance = mockInstance;
+      expect(instance.get).toHaveBeenCalledWith('/collections/export', {
+        params: { customer_id: 'cust-001', format: 'csv' },
+      });
+      expect(blob).toBeInstanceOf(Blob);
+      expect(await blob.text()).toBe('单号,客户\nC-1,张三\n');
+    });
+
     it('settleReceivable should call POST /receivables/:id/settle', async () => {
       const { receivablePayableApi } = await import('../receivablePayable');
       await receivablePayableApi.settleReceivable('rec-001');

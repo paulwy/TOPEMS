@@ -5319,6 +5319,88 @@ pub async fn detach_collection_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receivable:update"])),
+    path = "/collections/{collection_id}/confirm",
+    params(("collection_id" = String, Path, description = "收款记录 ID")),
+    responses(
+        (status = 200, description = "成功"),
+        (status = 400, description = "请求参数错误"),
+        (status = 401, description = "未授权"),
+        (status = 404, description = "资源不存在"),
+        (status = 409, description = "状态冲突 / 重复确认"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "Finance",
+    operation_id = "confirm_collection_handler",
+)]
+pub async fn confirm_collection_handler(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
+    Path(collection_id): Path<uuid::Uuid>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return crate::shared::err_resp(TopemsError::DatabaseTransaction(
+            "请求事务缺失".to_string(),
+        ));
+    };
+
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+
+    match service
+        .confirm_collection(tenant_id, collection_id, txn)
+        .await
+    {
+        Ok(data) => ApiResponse::success(data, "确认成功"),
+        Err(e) => crate::shared::err_resp(e),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:receivable:read"])),
+    path = "/collections/export",
+    responses(
+        (status = 200, description = "OK", body = String),
+        (status = 401, description = "未授权"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "Finance",
+    operation_id = "export_collections_handler",
+)]
+pub async fn export_collections_handler(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
+) -> ApiResponse<String> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return crate::shared::err_resp(TopemsError::DatabaseTransaction(
+            "请求事务缺失".to_string(),
+        ));
+    };
+
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+
+    match service.export_collections(tenant_id, txn).await {
+        Ok(csv) => ApiResponse::success(csv, "导出成功"),
+        Err(e) => crate::shared::err_resp(e),
+    }
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:receivable:update"])),
     path = "/collections/{collection_id}/allocate",
     params(("collection_id" = String, Path, description = "收款记录 ID")),
     responses(
@@ -10498,6 +10580,10 @@ pub fn create_routes() -> Router<AppState> {
             "/collections/{collection_id}",
             axum::routing::get(get_collection_handler),
         )
+        .route(
+            "/collections/export",
+            axum::routing::get(export_collections_handler),
+        )
         .route("/prepayments", axum::routing::get(list_prepayments_handler))
         .route(
             "/prepayments/{prepayment_id}",
@@ -10568,6 +10654,10 @@ pub fn create_routes() -> Router<AppState> {
         .route(
             "/collections/{collection_id}/detach",
             axum::routing::post(detach_collection_handler),
+        )
+        .route(
+            "/collections/{collection_id}/confirm",
+            axum::routing::post(confirm_collection_handler),
         )
         .route(
             "/collections/{collection_id}/allocate",

@@ -31,7 +31,8 @@ import {
   useExportSalesInvoices,
   useExportCollectionRecords,
 } from '@/hooks/useCrmFinance';
-import type { SalesInvoice, CollectionRecord } from '@/api/finance/crmFinance';
+import type { SalesInvoice } from '@/api/finance/crmFinance';
+import type { CollectionRecord } from '@/types/finance';
 import { DetailPageTemplate, type TabConfig, type SectionConfig } from '@/components/templates';
 import { PageContainer } from '@/components/common';
 import { CRM_PATHS } from '@/module-configs/crm/config';
@@ -721,7 +722,7 @@ const CustomerDetailPage: React.FC = () => {
                   alignItems: 'center',
                 }}
               >
-                <Typography sx={{ fontWeight: 'medium' }}>{record.collection_number}</Typography>
+                <Typography sx={{ fontWeight: 'medium' }}>{record.collection_no ?? record.collection_number}</Typography>
                 <Typography align='right'>{formatMoney(record.amount)}</Typography>
                 <Typography>
                   {record.payment_method === 'bank_transfer'
