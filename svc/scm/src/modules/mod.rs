@@ -64,6 +64,7 @@ pub mod inventory_turnover;
 pub mod master_data_ref_status;
 pub mod material_order;
 pub mod material_price_spread;
+pub mod material_price_trend;
 pub mod mrp;
 pub mod mrp_plan;
 pub mod mrp_suggestion_coverage;
@@ -275,6 +276,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(purchase_item_catalog::create_routes())
         .merge(material_order::create_routes())
         .merge(material_price_spread::create_routes())
+        .merge(material_price_trend::create_routes())
         .merge(draft_readiness::create_routes())
         .merge(draft_fix::create_routes())
         .merge(draft_supplier_swap::create_routes())

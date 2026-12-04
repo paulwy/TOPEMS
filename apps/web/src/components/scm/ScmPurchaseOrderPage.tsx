@@ -27,6 +27,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   HeartPulse,
+  TrendingUp,
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
@@ -55,6 +56,7 @@ import ContractLinkAuditDialog from '@/components/scm/ContractLinkAuditDialog';
 import SupplierCoverageDialog from '@/components/scm/SupplierCoverageDialog';
 import ContractPriceCheckDialog from '@/components/scm/ContractPriceCheckDialog';
 import MaterialPriceSpreadDialog from '@/components/scm/MaterialPriceSpreadDialog';
+import MaterialPriceTrendDialog from '@/components/scm/MaterialPriceTrendDialog';
 import PoHealthCheckDialog from '@/components/scm/PoHealthCheckDialog';
 import RequisitionSourceDialog from '@/components/scm/RequisitionSourceDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
@@ -200,6 +202,7 @@ export default function ScmPurchaseOrderPage() {
   const [supplierCoverageOpen, setSupplierCoverageOpen] = useState(false);
   const [contractPriceOpen, setContractPriceOpen] = useState(false);
   const [materialSpreadOpen, setMaterialSpreadOpen] = useState(false);
+  const [priceTrendOpen, setPriceTrendOpen] = useState(false);
   const [healthCheckOpen, setHealthCheckOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -430,6 +433,14 @@ export default function ScmPurchaseOrderPage() {
               <Button
                 size='small'
                 variant='outlined'
+                startIcon={<TrendingUp size={16} />}
+                onClick={() => setPriceTrendOpen(true)}
+              >
+                {i18n.t('scm.material_trend.k22')}
+              </Button>
+              <Button
+                size='small'
+                variant='outlined'
                 startIcon={<HeartPulse size={16} />}
                 onClick={() => setHealthCheckOpen(true)}
               >
@@ -598,6 +609,11 @@ export default function ScmPurchaseOrderPage() {
       <MaterialPriceSpreadDialog
         open={materialSpreadOpen}
         onClose={() => setMaterialSpreadOpen(false)}
+      />
+
+      <MaterialPriceTrendDialog
+        open={priceTrendOpen}
+        onClose={() => setPriceTrendOpen(false)}
       />
 
       <PoHealthCheckDialog
