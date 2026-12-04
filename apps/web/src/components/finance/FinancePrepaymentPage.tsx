@@ -3,12 +3,23 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CACHE_DURATIONS, QUERY_KEYS } from '@/lib/reactQuery';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates';
-import { FormDialog, FormSelect } from '@/components/common';
+import { FormDialog, FormSelect, Dialog } from '@/components/common';
 import { prepaymentSchema } from '@/schemas/finance';
 import { financeApi } from '@/api/finance';
 import { useNotificationStore } from '@/store';
 import { formatMoney } from '@/utils/format';
-import { Stack, TextField, Typography, FormHelperText } from '@mui/material';
+import {
+  Stack,
+  TextField,
+  Typography,
+  FormHelperText,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  Box,
+} from '@mui/material';
 import type { ApiResponse } from '@/types/finance';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
@@ -92,6 +103,10 @@ export default function FinancePrepaymentPage() {
   const [amountInput, setAmountInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // F-U3 详情抽屉：列表行先行展示，再远程拉详情回填冲抵追溯明细
+  const [detailRow, setDetailRow] = useState<Record<string, unknown> | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+
   const receivableOptions = useQuery({
     queryKey: [...QUERY_KEYS.FINANCE.RECEIVABLES, 'prepay-apply-options'],
     queryFn: async (): Promise<ClaimReceivable[]> => {
@@ -124,6 +139,12 @@ export default function FinancePrepaymentPage() {
   const applyActions: RowAction[] = useMemo(
     () => [
       {
+        key: 'view-prepayment',
+        label: i18n.t('common.view', i18n.t('components.crud_page.k0')),
+        color: 'primary',
+        onClick: (row) => void openDetail(row),
+      },
+      {
         key: 'apply-prepayment',
         label: i18n.t('finance.prepayment.k13'),
         color: 'success',
@@ -133,6 +154,24 @@ export default function FinancePrepaymentPage() {
     ],
     []
   );
+
+  const openDetail = async (row: Record<string, unknown>) => {
+    setDetailRow(row);
+    setDetailLoading(true);
+    try {
+      const full = await apiAdapter.get(String(row.id));
+      setDetailRow((prev) => ({ ...(prev ?? {}), ...full }));
+    } catch {
+      // 详情拉取失败保留列表行，冲抵明细按空态展示
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const closeDetail = () => {
+    setDetailRow(null);
+    setDetailLoading(false);
+  };
 
   const openApply = (row: Record<string, unknown>) => {
     setApplyTarget(row);
@@ -217,6 +256,32 @@ export default function FinancePrepaymentPage() {
     }
   };
 
+  const detailApplications = Array.isArray(detailRow?.applications)
+    ? (detailRow!.applications as Record<string, unknown>[])
+    : [];
+
+  const detailStatusLabel =
+    detailRow?.status === 'settled'
+      ? i18n.t('finance.prepayment.k9')
+      : i18n.t('finance.prepayment.k8');
+
+  const formatDate = (v: unknown): string => (typeof v === 'string' && v ? v.slice(0, 10) : '-');
+
+  const detailFields: Array<{ label: string; value: React.ReactNode }> = [
+    { label: i18n.t('finance.prepayment.k24'), value: String(detailRow?.customer_name ?? '-') },
+    { label: i18n.t('finance.prepayment.k2'), value: String(detailRow?.currency ?? '-') },
+    { label: i18n.t('finance.prepayment.k3'), value: formatMoney(detailRow?.amount as number) },
+    { label: i18n.t('finance.prepayment.k4'), value: formatMoney(detailRow?.balance as number) },
+    { label: i18n.t('finance.prepayment.k5'), value: detailStatusLabel },
+    {
+      label: i18n.t('finance.prepayment.k25'),
+      value: String(detailRow?.source_collection_id ?? '-'),
+    },
+    { label: i18n.t('finance.prepayment.k7'), value: formatDate(detailRow?.created_at) },
+    { label: i18n.t('finance.prepayment.k26'), value: formatDate(detailRow?.updated_at) },
+    { label: i18n.t('finance.prepayment.k6'), value: String(detailRow?.remark ?? '-') },
+  ];
+
   return (
     <>
       <CrudPage
@@ -228,6 +293,76 @@ export default function FinancePrepaymentPage() {
           { label: t('finance.finance_prepayment_page.k0') },
         ]}
       />
+
+      <Dialog
+        open={!!detailRow}
+        onClose={closeDetail}
+        title={i18n.t('finance.prepayment.k0')}
+        maxWidth='md'
+      >
+        <Stack
+          spacing={2}
+          sx={{ mt: 1 }}
+        >
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+              gap: 1.5,
+            }}
+          >
+            {detailFields.map((f) => (
+              <Box key={f.label}>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
+                  {f.label}
+                </Typography>
+                <Typography variant='body2'>{f.value}</Typography>
+              </Box>
+            ))}
+          </Box>
+
+          <Typography variant='subtitle2'>{i18n.t('finance.prepayment.k27')}</Typography>
+          <Table size='small'>
+            <TableHead>
+              <TableRow sx={{ bgcolor: 'grey.100' }}>
+                <TableCell sx={{ fontWeight: 600 }}>{i18n.t('finance.prepayment.k28')}</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>{i18n.t('finance.prepayment.k29')}</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>{i18n.t('finance.prepayment.k30')}</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {detailLoading ? (
+                <TableRow>
+                  <TableCell colSpan={3}>
+                    <FormHelperText>{i18n.t('common.loading')}</FormHelperText>
+                  </TableCell>
+                </TableRow>
+              ) : detailApplications.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={3}>
+                    <FormHelperText>{i18n.t('finance.prepayment.k31')}</FormHelperText>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                detailApplications.map((app) => (
+                  <TableRow key={String(app.id)}>
+                    <TableCell>
+                      {String(app.invoice_no ?? app.customer_name ?? app.receivable_id ?? '-')}
+                    </TableCell>
+                    <TableCell>
+                      {formatMoney(app.amount as number)} {String(app.currency ?? '')}
+                    </TableCell>
+                    <TableCell>{formatDate(app.applied_at)}</TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </Stack>
+      </Dialog>
 
       <FormDialog
         open={!!applyTarget}

@@ -174,6 +174,47 @@ impl FinanceService {
         let updated_at: Option<chrono::DateTime<chrono::Utc>> =
             sqlx::Row::try_get(&row, "updated_at").ok();
 
+        // F-U3 详情回传冲抵追溯明细（erp_prepayment_applications），join 应收取票号/客户便于追溯
+        let app_rows = sqlx::query(only_own_schema_query!(
+            "finance",
+            "SELECT a.id, a.receivable_id, a.amount, a.currency, a.applied_at,
+                    r.invoice_no, r.customer_name
+             FROM finance.erp_prepayment_applications a
+             LEFT JOIN finance.erp_receivables r ON r.id = a.receivable_id
+             WHERE a.tenant_id = $1 AND a.prepayment_id = $2
+             ORDER BY a.applied_at ASC"
+        ))
+        .bind(tenant_id)
+        .bind(id)
+        .fetch_all(&mut scope)
+        .await?;
+
+        let applications: Vec<Value> = app_rows
+            .iter()
+            .map(|ar| {
+                let aid: Uuid = sqlx::Row::get(ar, "id");
+                let receivable_id: Option<Uuid> =
+                    sqlx::Row::try_get(ar, "receivable_id").ok().flatten();
+                let amount: Decimal =
+                    sqlx::Row::try_get(ar, "amount").unwrap_or(Decimal::ZERO);
+                let currency: Option<String> = sqlx::Row::try_get(ar, "currency").ok();
+                let applied_at: Option<chrono::DateTime<chrono::Utc>> =
+                    sqlx::Row::try_get(ar, "applied_at").ok();
+                let invoice_no: Option<String> = sqlx::Row::try_get(ar, "invoice_no").ok();
+                let app_customer_name: Option<String> =
+                    sqlx::Row::try_get(ar, "customer_name").ok();
+                json!({
+                    "id": aid.to_string(),
+                    "receivable_id": receivable_id.map(|v| v.to_string()),
+                    "invoice_no": invoice_no,
+                    "customer_name": app_customer_name,
+                    "amount": amount,
+                    "currency": currency,
+                    "applied_at": applied_at.map(|d| d.to_rfc3339()),
+                })
+            })
+            .collect();
+
         Ok(json!({
             "id": id.to_string(),
             "customer_id": customer_id.map(|v| v.to_string()),
@@ -186,6 +227,7 @@ impl FinanceService {
             "remark": remark,
             "created_at": created_at.map(|d| d.to_rfc3339()),
             "updated_at": updated_at.map(|d| d.to_rfc3339()),
+            "applications": applications,
         }))
     }
 

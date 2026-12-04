@@ -4,6 +4,17 @@ import type { ApiResponse, PaginatedResult } from '../../types/finance';
 /** B1-S3 预收台账状态：open 有余额可继续冲抵 / settled 余额为 0 已结清 */
 export type PrepaymentStatus = 'open' | 'settled';
 
+/** 预收冲抵追溯明细（erp_prepayment_applications，随详情回传） */
+export interface PrepaymentApplication {
+  id: string;
+  receivable_id?: string | null;
+  invoice_no?: string | null;
+  customer_name?: string | null;
+  amount: number;
+  currency?: string | null;
+  applied_at?: string | null;
+}
+
 /** 客户预收台账项（对齐后端 GET /prepayments 与 GET /prepayments/{id} 出参） */
 export interface Prepayment {
   id: string;
@@ -17,6 +28,8 @@ export interface Prepayment {
   remark?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
+  /** 冲抵追溯明细，仅详情接口回传 */
+  applications?: PrepaymentApplication[];
 }
 
 /** 显式登记预收入参（POST /prepayments）；amount 必须大于 0，currency 缺省后端按 CNY */
