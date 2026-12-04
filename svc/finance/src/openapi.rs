@@ -571,6 +571,7 @@ use crate::modules::*;
         crate::modules::list_prepayments_handler,
         crate::modules::get_prepayment_handler,
         crate::modules::apply_prepayment_handler,
+        crate::modules::reconcile_prepayments_handler,
 
         crate::modules::financial_reports::get_monthly_trend,
         crate::modules::financial_reports::get_department_summary,

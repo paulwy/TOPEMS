@@ -567,6 +567,28 @@ describe('Finance Module API Tests', () => {
       expect(instance.post).toHaveBeenCalledWith('/collections/write-off', payload);
     });
 
+    it('confirmCollection should call POST /collections/:id/confirm', async () => {
+      const { receivablePayableApi } = await import('../receivablePayable');
+      await receivablePayableApi.confirmCollection('col-001');
+      const instance = mockInstance;
+      expect(instance.post).toHaveBeenCalledWith('/collections/col-001/confirm');
+    });
+
+    it('exportCollectionRecords should call GET /collections/export and return a CSV Blob', async () => {
+      const { receivablePayableApi } = await import('../receivablePayable');
+      mockInstance.get.mockResolvedValueOnce({ success: true, data: '单号,客户\nC-1,张三\n' });
+      const blob = await receivablePayableApi.exportCollectionRecords({
+        customer_id: 'cust-001',
+        format: 'csv',
+      });
+      const instance = mockInstance;
+      expect(instance.get).toHaveBeenCalledWith('/collections/export', {
+        params: { customer_id: 'cust-001', format: 'csv' },
+      });
+      expect(blob).toBeInstanceOf(Blob);
+      expect(await blob.text()).toBe('单号,客户\nC-1,张三\n');
+    });
+
     it('settleReceivable should call POST /receivables/:id/settle', async () => {
       const { receivablePayableApi } = await import('../receivablePayable');
       await receivablePayableApi.settleReceivable('rec-001');
@@ -693,6 +715,67 @@ describe('Finance Module API Tests', () => {
           end_period: '2024-03',
         },
       });
+    });
+  });
+
+  describe('prepaymentApi', () => {
+    it('reconcile should call GET /prepayments/reconciliation', async () => {
+      const { prepaymentApi } = await import('../prepayment');
+      await prepaymentApi.reconcile();
+      expect(mockInstance.get).toHaveBeenCalledWith('/prepayments/reconciliation');
+    });
+  });
+
+  describe('refundApi', () => {
+    it('list should call GET /refunds with params', async () => {
+      const { refundApi } = await import('../refund');
+      await refundApi.list({ status: 'pending', source_type: 'prepayment' });
+      expect(mockInstance.get).toHaveBeenCalledWith('/refunds', {
+        params: { status: 'pending', source_type: 'prepayment' },
+      });
+    });
+
+    it('get should call GET /refunds/:id', async () => {
+      const { refundApi } = await import('../refund');
+      await refundApi.get('refund-1');
+      expect(mockInstance.get).toHaveBeenCalledWith('/refunds/refund-1');
+    });
+
+    it('create should call POST /refunds with payload', async () => {
+      const { refundApi } = await import('../refund');
+      await refundApi.create({ source_id: 'prep-1', amount: 100, reason: '退款', currency: 'CNY' });
+      expect(mockInstance.post).toHaveBeenCalledWith('/refunds', {
+        source_id: 'prep-1',
+        amount: 100,
+        reason: '退款',
+        currency: 'CNY',
+      });
+    });
+
+    it('approve should call POST /refunds/:id/approve', async () => {
+      const { refundApi } = await import('../refund');
+      await refundApi.approve('refund-1');
+      expect(mockInstance.post).toHaveBeenCalledWith('/refunds/refund-1/approve');
+    });
+
+    it('reject should call POST /refunds/:id/reject with reason', async () => {
+      const { refundApi } = await import('../refund');
+      await refundApi.reject('refund-1', { reason: '资料不全' });
+      expect(mockInstance.post).toHaveBeenCalledWith('/refunds/refund-1/reject', {
+        reason: '资料不全',
+      });
+    });
+
+    it('execute should call POST /refunds/:id/execute', async () => {
+      const { refundApi } = await import('../refund');
+      await refundApi.execute('refund-1');
+      expect(mockInstance.post).toHaveBeenCalledWith('/refunds/refund-1/execute');
+    });
+
+    it('cancel should call POST /refunds/:id/cancel', async () => {
+      const { refundApi } = await import('../refund');
+      await refundApi.cancel('refund-1');
+      expect(mockInstance.post).toHaveBeenCalledWith('/refunds/refund-1/cancel');
     });
   });
 });

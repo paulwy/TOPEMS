@@ -7,6 +7,7 @@ export { expenseApprovalSchema } from './expenseApproval';
 export { paymentSchema } from './payment';
 export { receiptSchema } from './receipt';
 export { prepaymentSchema } from './prepayment';
+export { refundSchema } from './refund';
 export { invoiceSchema } from './invoice';
 export { receivableSchema, payableSchema } from './receivablePayable';
 export { ledgerSchema } from './ledger';

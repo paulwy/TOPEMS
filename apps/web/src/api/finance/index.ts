@@ -21,6 +21,7 @@ import { currencyApi } from './currency';
 import { openingBalanceApi } from './openingBalance';
 import { bankAccountApi } from './bankAccount';
 import { prepaymentApi } from './prepayment';
+import { refundApi } from './refund';
 
 export { accountApi } from './account';
 // 客户财务（原 api/crmFinance，2026-11-30 并入；实际打 finance 服务）
@@ -46,7 +47,19 @@ export type {
   PrepaymentStatus,
   CreatePrepaymentPayload,
   ApplyPrepaymentPayload,
+  PrepaymentReconcileResult,
+  PrepaymentReconcileStatus,
+  PrepaymentReconcileCustomer,
 } from './prepayment';
+export { refundApi } from './refund';
+export type {
+  RefundRecord,
+  RefundStatus,
+  RefundSourceType,
+  CreateRefundPayload,
+  RejectRefundPayload,
+  RefundActionResult,
+} from './refund';
 export { currencyApi } from './currency';
 export { auxAccountApi } from './auxAccount';
 
@@ -104,6 +117,7 @@ export const financeApi = {
   currency: currencyApi,
   openingBalance: openingBalanceApi,
   prepayment: prepaymentApi,
+  refund: refundApi,
 
   async getDashboard(): Promise<ApiResponse<FinanceDashboardStats>> {
     return apiClient.finance.get<FinanceDashboardStats>('/dashboard');

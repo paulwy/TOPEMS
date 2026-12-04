@@ -19,10 +19,12 @@ import {
   TableHead,
   TableRow,
   Box,
+  Button,
 } from '@mui/material';
 import type { ApiResponse } from '@/types/finance';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
+import PrepaymentReconciliationDialog from './PrepaymentReconciliationDialog';
 
 const normalizeCurrency = (c: unknown): string =>
   String(c ?? '')
@@ -106,6 +108,9 @@ export default function FinancePrepaymentPage() {
   // F-U3 详情抽屉：列表行先行展示，再远程拉详情回填冲抵追溯明细
   const [detailRow, setDetailRow] = useState<Record<string, unknown> | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+
+  // F-L3 预收 ↔ 2203 只读对账视图
+  const [reconcileOpen, setReconcileOpen] = useState(false);
 
   const receivableOptions = useQuery({
     queryKey: [...QUERY_KEYS.FINANCE.RECEIVABLES, 'prepay-apply-options'],
@@ -288,6 +293,16 @@ export default function FinancePrepaymentPage() {
         schema={prepaymentSchema}
         apiAdapter={apiAdapter}
         customRowActions={applyActions}
+        headerContent={
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <Button
+              variant='outlined'
+              onClick={() => setReconcileOpen(true)}
+            >
+              {t('finance.prepayment.k32')}
+            </Button>
+          </Box>
+        }
         breadcrumbs={[
           { label: t('finance.finance_prepayment_page.k1') },
           { label: t('finance.finance_prepayment_page.k0') },
@@ -429,6 +444,11 @@ export default function FinancePrepaymentPage() {
           {validationError && <FormHelperText error>{validationError}</FormHelperText>}
         </Stack>
       </FormDialog>
+
+      <PrepaymentReconciliationDialog
+        open={reconcileOpen}
+        onClose={() => setReconcileOpen(false)}
+      />
     </>
   );
 }

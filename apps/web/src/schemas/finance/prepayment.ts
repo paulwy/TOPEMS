@@ -153,7 +153,7 @@ export const prepaymentSchema: EntitySchema = {
     ],
   },
 
-  actions: ['create'],
+  actions: ['create', 'detail'],
 
   formSections: [
     {

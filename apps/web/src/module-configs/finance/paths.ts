@@ -9,6 +9,7 @@ export const FINANCE_PATHS = {
   bankAccounts: '/finance/bank-accounts',
   receipts: '/finance/receipts',
   prepayments: '/finance/prepayments',
+  refunds: '/finance/refunds',
   payments: '/finance/payments',
   approvalConfig: '/finance/approval-config',
   invoices: '/finance/invoices',

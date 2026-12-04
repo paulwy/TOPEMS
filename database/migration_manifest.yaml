@@ -4411,3 +4411,34 @@ backfilled_legacy_versions:
     effect: "core_menus 运行时数据对齐：admin-bank-account 的 path 由 /admin/bank-account 修为 /finance/bank-accounts、erp-financial-analysis 由 /erp/financial-analysis 修为 /finance/financial-analysis（apps/web/src/module-configs/finance/paths.ts 为权威）；并按 finance_business 组自身 tenant_id 补种 finance-prepayments 菜单（/finance/prepayments，finance:receivable:read）。修复 20261204380000 以 tenant …0001 硬关联菜单组、在菜单组 tenant 为 NULL 的库上 JOIN 失配、INSERT 0 行的空转。"
     destructive_scan: "含 2 条 UPDATE（仅改 core_menus.path，且 WHERE path <> 目标值，不改其他列）；无 DELETE/TRUNCATE/DROP；补种 INSERT 带 NOT EXISTS(code) 幂等守卫"
     note: "audit_menu_consistency.py --gate 复核转为 PASS（orphan_FE=0 / path_mismatch=0）。生产库若菜单组 tenant 为 …0001 亦自然生效（按组行 tenant 关联，不写死租户）。"
+
+  - version: "20261204420000"
+    file: "database/migrations/20261204420000_finance_refund_records.sql"
+    status: to_apply
+    ledger_evidence: "未应用；账本 max 20261204410000，本笔 version > max（天然不插队）。原始号 20261204230000 与 main 的 lims_scope_write_permissions 撞号，收口时迁让至 20261204420000。"
+    effect: "新建 finance.erp_refund_records（原路退款单据台账，决策 10）：source_type 多态溯源 prepayment/receivable/collection + source_id；独立状态机 pending→approved→refunded，旁路 rejected；amount > 0 与 status 约束；三个租户/状态/来源索引；ENABLE + FORCE RLS + rls_tenant_isolation 策略 + GRANT SELECT,INSERT,UPDATE,DELETE TO topems_app。仅落台账 schema，退款凭证由事件联动批次异步生成。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / ALTER TABLE ADD CONSTRAINT 与策略、授权"
+    note: "配套回滚 database/rollback/20261204420000_finance_refund_records.rollback.sql（只回滚表/约束/索引/策略，不还原业务数据）。上产前需补 destructive 标记（新建表 + 备份）并走 --allow-destructive=20261204420000。"
+
+  - version: "20261204430000"
+    file: "database/migrations/20261204430000_menu_seed_finance_refund.sql"
+    status: to_apply
+    ledger_evidence: "未应用；账本 max 20261204410000，本笔 version > max。原始号 20261205000000，收口时随 F-R3 批次改至 20261204430000。"
+    effect: "core_menus 补种「原路退款」入口（code finance-refunds、path /finance/refunds、group finance_business、权限 finance:receivable:read），消 audit_menu_consistency.py 的 orphan_FE。按菜单组行 tenant 关联（不硬写租户），修 20261204380000 式空转；ON CONFLICT (tenant_id, code) DO UPDATE 幂等。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；单条 INSERT ... SELECT 带 ON CONFLICT DO UPDATE 幂等守卫"
+    note: "与 F-R3 前端退款页面（/finance/refunds 路由 + nav order 7）配套；菜单 path 与 apps/web/src/module-configs/finance/paths.ts 的 refunds 对齐。"
+  - version: "20261204440000"
+    file: "database/migrations/20261204440000_scm_po_health_closure_audits.sql"
+    status: to_apply
+    ledger_evidence: "未应用；账本 20261204360000 一行 success 已被 b2_1b_role_grant_backfill 占用，本笔同号导致永久无法应用（生产 to_regclass('scm.po_health_closure_audits') = null 佐证）。收口时改号至 20261204440000。"
+    effect: "新建 scm.po_health_closure_audits（T171/T173 体检闭环复核记录表）：记录每次复核结论 pass / suspect，「未挂合同」闭环单可被反查打回。含租户/单号索引、ENABLE + FORCE RLS + rls_tenant_isolation 策略与 topems_app 授权。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；CREATE TABLE/INDEX IF NOT EXISTS，策略先 DROP 再建"
+    note: "原号 20261204360000 与 b2_1b_role_grant_backfill 撞号（审计 §8.81 撞号缺陷的第二例）；T173 闭环复核接口依赖本表，需与 scm 体检批次一起上产。"
+
+  - version: "20261204450000"
+    file: "database/migrations/20261204450000_scm_po_health_closure_batch_meta.sql"
+    status: to_apply
+    ledger_evidence: "未应用；账本无 success 行（T174 带入，原号 20261204370000）。本笔依赖 20261204440000 建的 scm.po_health_closure_audits，故迁让至 20261204450000，保证 apply-forward 版本序不早于建表版本。"
+    effect: "为 scm.po_health_closure_audits 增 batch_no（CA-YYYYMMDD-HHMM）与 operator_name 两列，把每次复核变成可翻查批次；历史行按 created_at 分钟回填 batch_no（含 16 位旧格式重算）；新增 (tenant_id,batch_no,created_at DESC) 索引。"
+    destructive_scan: "含 2 条 UPDATE（仅回填 batch_no，WHERE batch_no IS NULL 或旧格式 16 位，不改其他列）；无 DELETE/TRUNCATE/DROP；ADD COLUMN IF NOT EXISTS + CREATE INDEX IF NOT EXISTS 幂等"
+    note: "T174 配套（复核批次历史 + CSV 导出）。原号 20261204370000 早于建表 20261204440000，按版本序会先于建表执行而失败，故迁让；账本无该号记录，迁让零风险。该表 FORCE RLS，迁移内以 set_config('app.rls_system','on',false) 走系统通道回填。"
