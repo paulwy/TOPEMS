@@ -171,12 +171,14 @@ stage_fast() {
   need_file scripts/ci/check-api.cjs && run_gate "API 三合一审计" "node scripts/ci/check-api.cjs --mode=all"
   need_file scripts/ci/check-api-boundary.cjs && run_gate "API 边界" "node scripts/ci/check-api-boundary.cjs"
   need_file scripts/ci/check-openapi-coverage.cjs && run_gate "OpenAPI 覆盖" "node scripts/ci/check-openapi-coverage.cjs"
-  # spec 三门禁 + 占位一致性：GitHub Actions 不可用期间由本地 gate 顶替 openapi-gate job。
-  # legacy 检查会跑一次 openapi-gen：优先用不比源码旧的预构建二进制，否则 cargo run。
+  # spec 三门禁 + 占位一致性 + 注解路径：GitHub Actions 不可用期间由本地 gate 顶替 openapi-gate job。
+  # legacy 检查会跑一次 openapi-gen：默认 cargo run 现编（增量），要复用预构建二进制须显式设 OPENAPI_GEN_BIN。
+  # 注解路径门禁需要 route-graph 二进制；本机没编过时自动 SKIP，CI 侧用 --strict 不放过。
   need_file scripts/ci/spec-floor-check.mjs && run_gate "OpenAPI 地板线" "node scripts/ci/spec-floor-check.mjs"
   need_file scripts/ci/spec-superset-check.mjs && run_gate "OpenAPI 超集" "node scripts/ci/spec-superset-check.mjs"
   need_file scripts/ci/spec-legacy-check.mjs && run_gate "OpenAPI legacy 登记" "node scripts/ci/spec-legacy-check.mjs"
   need_file scripts/ci/spec-doc-placeholder-check.mjs && run_gate "OpenAPI 占位一致性" "node scripts/ci/spec-doc-placeholder-check.mjs"
+  need_file scripts/ci/check-route-annotation-paths.py && run_gate "OpenAPI 注解路径" "python3 scripts/ci/check-route-annotation-paths.py"
   # 聚合产物自 2026-11-19 起不再入库（见 docs/audit/2026-11/openapi-aggregated-artifact-policy-2026-11-19.md），
   # 本地/夜间链路在产物缺失时跳过该棘轮；CI 侧仍按原口径传产物
   need_file scripts/ci/check-openapi-aggregated.cjs && run_gate "OpenAPI 聚合棘轮" "node scripts/ci/check-openapi-aggregated.cjs --allow-missing"
