@@ -114,9 +114,8 @@ if [ -f "$OPS/backup-state.json" ]; then
   esac
 fi
 
-# 5) 磁盘余量：<15% FAIL，<25% 提前 WARN
+# 5) 磁盘余量：可用 <20G FAIL，<30G 提前 WARN（与 disk-guard 同口径）
 AVAIL=$(df -k /System/Volumes/Data | awk 'NR==2 {print $4}')
-TOTAL=$(df -k /System/Volumes/Data | awk 'NR==2 {print $2}')
 AVAIL_GB=$(( AVAIL / 1048576 ))
 if [ "$AVAIL_GB" -lt 20 ]; then bad "磁盘可用仅 ${AVAIL_GB}G（阈值 20G，与 disk-guard 一致）"
 elif [ "$AVAIL_GB" -lt 30 ]; then warn "磁盘可用 ${AVAIL_GB}G（<30G 提前预警）"
