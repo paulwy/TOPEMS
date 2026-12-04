@@ -409,6 +409,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       requiredPermissions: ['finance:bank_account:read', 'finance:dashboard:read'],
       action: 'read',
     } satisfies RouteConfigV2<Record<string, never>>,
+    {
       path: FINANCE_PATHS.refunds,
       element: lazyWithRetry(
         () => import('@/components/finance/FinanceRefundPage'),
@@ -892,6 +893,9 @@ export const financeNavConfig: ModuleNavConfig = {
       group: 'business',
       get description() {
         return i18n.t('admin.nav.admin-bank-account_desc');
+      },
+    },
+    {
       code: 'finance-refunds',
       get label() {
         return i18n.t('finance.nav.finance-refunds');

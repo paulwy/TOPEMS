@@ -8,11 +8,11 @@
 -- ============================================================
 
 INSERT INTO core_menus (id, tenant_id, group_id, name, code, path, icon, sort_order, status, permissions)
-SELECT gen_random_uuid(), '00000000-0000-0000-0000-000000000001', g.id, v.name, v.code, v.path, v.icon, v.sort_order, 'active', json_build_object('permission', v.permission)
+SELECT gen_random_uuid(), g.tenant_id, g.id, v.name, v.code, v.path, v.icon, v.sort_order, 'active', json_build_object('permission', v.permission)
 FROM (VALUES
     ('原路退款', 'finance-refunds', 'RotateCcw', 10, '/finance/refunds', 'finance:receivable:read', 'finance_business')
 ) AS v(name, code, icon, sort_order, path, permission, group_code)
-JOIN core_menu_groups g ON g.code = v.group_code AND g.tenant_id = '00000000-0000-0000-0000-000000000001'
+JOIN core_menu_groups g ON g.code = v.group_code
 ON CONFLICT (tenant_id, code) DO UPDATE SET
     name = EXCLUDED.name,
     path = EXCLUDED.path,
