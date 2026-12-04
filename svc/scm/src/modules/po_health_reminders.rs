@@ -322,7 +322,7 @@ pub async fn board(
             )
     });
 
-    let total = rows.len() as i64;
+    let total = i64::try_from(rows.len()).unwrap_or(i64::MAX);
     let hint = format!(
         "{} 张待催办：已逾期 {overdue}、{} 天内到期 {due_soon}、高危无承诺日期 {unplanned}；其中 {no_owner} 张未指派责任人（需先指派才能催办）",
         total, window
