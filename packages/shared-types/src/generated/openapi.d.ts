@@ -1,8 +1,8 @@
 /**
  * 此文件由 scripts/openapi/gen-types.mjs 自动生成，请勿手动编辑。
- * 生成时间: 2026-12-04T07:09:07.223Z
+ * 生成时间: 2026-12-04T07:55:37.317Z
  * 输入源: /Users/xingzhai/TOPEMS/docs/api/openapi.json
- * 路径数: 4255 | Schema 数: 961
+ * 路径数: 4258 | Schema 数: 961
  */
 
 /**
@@ -70670,6 +70670,54 @@ export interface paths {
         };
         /** 文档用：GET /api/subscriptions/current */
         get: operations["_doc_subscriptions_current_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scm/purchase-contracts/completeness-audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["scm_purchase_contracts_completeness_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scm/purchase-orders/contract-link-audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["scm_purchase_orders_contract_link_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scm/purchase-orders/requisition-source-audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["scm_purchase_orders_requisition_source_audit"];
         put?: never;
         post?: never;
         delete?: never;
@@ -240252,6 +240300,100 @@ export interface operations {
                 content?: never;
             };
             /** @description 服务内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    scm_purchase_contracts_completeness_audit: {
+        parameters: {
+            query?: {
+                /** @description 只看某个缺失项：supplier/payment/delivery/file/signer */
+                item?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    scm_purchase_orders_contract_link_audit: {
+        parameters: {
+            query?: {
+                /** @description 问题类型过滤 */
+                issue?: string;
+                /** @description 最近多少天，默认 180 */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    scm_purchase_orders_requisition_source_audit: {
+        parameters: {
+            query?: {
+                /** @description 最近多少天订单，默认 180 */
+                days?: number;
+                /** @description 只看无请购且无合同 */
+                severe?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Internal server error */
             500: {
                 headers: {
                     [name: string]: unknown;
