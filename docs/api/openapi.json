@@ -178060,6 +178060,27 @@
         ],
         "summary": "termination_ledger"
       }
+    },
+    "/api/scm/purchase-orders/contract-link-audit": {
+      "get": {
+        "tags": [
+          "SCM/purchase-contract"
+        ],
+        "operationId": "contract_link_audit",
+        "responses": {
+          "200": {
+            "description": "get_contract OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:read"
+            ]
+          }
+        ],
+        "summary": "contract_link_audit"
+      }
     }
   },
   "components": {
