@@ -14,6 +14,7 @@ mod qms_lims_ehs;
 mod retry_handler;
 mod routes;
 mod rule_engine;
+mod scopes;
 mod sync_retry;
 
 use axum::{routing::get, Router};

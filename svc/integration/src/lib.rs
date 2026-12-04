@@ -17,6 +17,7 @@ pub mod mes_erp_sync_status;
 pub mod mes_qms_integration;
 pub mod models;
 pub mod openapi;
+pub mod scopes;
 pub mod permission;
 pub mod plugin;
 pub mod qms_lims_ehs;
