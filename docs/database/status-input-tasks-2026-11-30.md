@@ -25,7 +25,7 @@
 | 列 | 类型 | 写入点 | 动作 |
 | --- | --- | --- | --- |
 | `gis.business_locations.status` | handler | `svc/gis/src/modules/business.rs:266` `update_business_location`<br>`svc/gis/src/modules/business.rs:148` `create_business_location` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
-| `gis.device_locations.status` | handler | `svc/gis/src/embedded.rs:619` `update_device_location`<br>`svc/gis/src/embedded.rs:554` `create_device_location` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
+| `gis.device_locations.status` | handler | `svc/gis/src/embedded.rs:622` `update_device_location`<br>`svc/gis/src/embedded.rs:557` `create_device_location` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
 | `gis.geodata.status` | handler | `svc/gis/src/modules/geodata.rs:309` `update_geodata` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
 | `gis.geofences.status` | handler | `svc/gis/src/modules/geofence.rs:369` `update_geofence`<br>`svc/gis/src/modules/geofence.rs:255` `create_geofence` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
 | `gis.maps.status` | handler | `svc/gis/src/modules/map.rs:264` `update_map` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |

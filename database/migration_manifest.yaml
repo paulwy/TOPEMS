@@ -4355,3 +4355,10 @@ backfilled_legacy_versions:
     effect: "待人工补写：说明本迁移建/改了什么"
     destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "regen-assets 自动补登 2026-12-04；effect/destructive_scan 需人工补齐后再 apply-forward"
+  - version: "20261204340000"
+    file: "database/migrations/20261204340000_scm_po_health_actions.sql"
+    status: to_apply
+    ledger_evidence: "手工补登：账本无 success 行（version > 锚点 20261203171000）"
+    effect: "新建 scm.po_health_actions 订单体检整改跟踪表：按租户+单号记处置状态(open/notified/closed)、责任人、承诺关闭日期、命中项快照 flags、备注；建 (tenant_id, po_no) 未删记录唯一索引与 (tenant_id, status) 索引；授权 topems_app；启用 fail-closed RLS 租户隔离策略。"
+    destructive_scan: "无存量业务数据 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 DROP POLICY IF EXISTS 后重建同名 RLS 策略；CREATE TABLE/INDEX/COMMENT 均 IF NOT EXISTS 幂等。"
+    note: "T171 体检整改跟踪；手工补登 2026-12-04，effect/destructive_scan 已按 SQL 扫描补齐。"
