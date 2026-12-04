@@ -9,6 +9,7 @@ import {
   List,
   RotateCcw,
   Send,
+  ShieldAlert,
   ShieldCheck,
   TrendingDown,
   XCircle,
@@ -39,6 +40,7 @@ import ContractRenewalDialog from '@/components/scm/ContractRenewalDialog';
 import ContractRenewalFollowupDialog from '@/components/scm/ContractRenewalFollowupDialog';
 import ContractOrderabilityDialog from '@/components/scm/ContractOrderabilityDialog';
 import ContractExecutionDeviationDialog from '@/components/scm/ContractExecutionDeviationDialog';
+import ContractCompletenessDialog from '@/components/scm/ContractCompletenessDialog';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -157,6 +159,7 @@ export default function ScmPurchaseContractPage() {
   const [orderabilityOpen, setOrderabilityOpen] = useState(false);
   // T155：合同执行得跟不跟得上时间 —— 时间进度 vs 金额执行进度
   const [deviationOpen, setDeviationOpen] = useState(false);
+  const [completenessOpen, setCompletenessOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
@@ -381,6 +384,15 @@ export default function ScmPurchaseContractPage() {
               >
                 {i18n.t('scm.contract_deviation.k26')}
               </Button>
+              <Button
+                size='small'
+                variant='outlined'
+                color='error'
+                startIcon={<ShieldAlert size={16} />}
+                onClick={() => setCompletenessOpen(true)}
+              >
+                {i18n.t('scm.contract_completeness.k23')}
+              </Button>
             </Box>
           </>
         }
@@ -421,6 +433,11 @@ export default function ScmPurchaseContractPage() {
       <ContractExecutionDeviationDialog
         open={deviationOpen}
         onClose={() => setDeviationOpen(false)}
+      />
+
+      <ContractCompletenessDialog
+        open={completenessOpen}
+        onClose={() => setCompletenessOpen(false)}
       />
 
       <ContractExecutionDialog
