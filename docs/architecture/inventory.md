@@ -12,10 +12,10 @@
 |------|------|
 | 后端服务（`svc/`） | 29 |
 | 前端业务模块（`module-configs/`） | 35 |
-| 前端路由 / 导航项 | 1070 / 462 |
-| 数据库迁移 active / drills / retired | 1041 / 23 / 18 |
+| 前端路由 / 导航项 | 1072 / 463 |
+| 数据库迁移 active / drills / retired | 1043 / 23 / 18 |
 | 后端 Rust 源文件 | 1748 |
-| docs Markdown / 一级目录 | 1271 / 24 |
+| docs Markdown / 一级目录 | 1272 / 24 |
 
 ---
 
@@ -53,7 +53,7 @@
 | 28 | unified-core | topems-unified-core | 8000 | 160 |
 | 29 | wms | topems-wms | 8041 | 81 |
 
-**Totals**: 29 services · 1041 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1748 Rust source files
+**Totals**: 29 services · 1043 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1748 Rust source files
 
 ---
 
@@ -71,7 +71,7 @@
 | 8 | doc | doc | 14 | 6 | 1 |
 | 9 | ehs | ehs | 33 | 15 | 1 |
 | 10 | erp | erp | 45 | 21 | 1 |
-| 11 | finance | finance | 55 | 24 | 2 |
+| 11 | finance | finance | 57 | 25 | 2 |
 | 12 | gis | gis | 12 | 5 | 1 |
 | 13 | hrm | hrm | 48 | 21 | 1 |
 | 14 | iam | iam | 14 | 6 | 1 |
@@ -97,7 +97,7 @@
 | 34 | wms | wms | 62 | 26 | 1 |
 | 35 | workflow | workflow | 26 | 11 | 1 |
 
-**Totals**: 35 modules · 1070 routes · 462 navItems · 36 TS/TSX files
+**Totals**: 35 modules · 1072 routes · 463 navItems · 36 TS/TSX files
 
 ---
 
