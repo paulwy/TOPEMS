@@ -4110,7 +4110,7 @@
   "scm.po_health.k23": "What to do",
   "scm.po_health.risk.high": "High",
   "scm.po_health.risk.medium": "Watch",
-  "scm.po_health.risk.ok": "OK",
+  "scm.po_health.risk.ok": "Normal",
   "scm.contract_price_fix.k0": "Fix to contract price",
   "scm.contract_price_fix.k1": "Apply",
   "scm.contract_price_fix.k2": "Close",

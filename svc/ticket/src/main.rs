@@ -3,7 +3,7 @@
 //! V2 shared-bootstrap 模板：bootstrap_service_shared + build_application + run
 
 use axum::{routing::get, Router};
-use topems_shared_auth::middleware::{require_module_access, require_module_write};
+use topems_shared_auth::middleware::{require_module_access, require_scope_write};
 use topems_shared_bootstrap::{bootstrap_service_shared, build_application, run, ServiceConfig};
 use topems_shared_db::scope::Db;
 use utoipa::OpenApi;
@@ -12,6 +12,7 @@ mod feedback_compat;
 mod handlers;
 mod models;
 mod openapi;
+mod scopes;
 pub mod sla_service;
 mod ticket_ext;
 mod util;
@@ -58,7 +59,10 @@ async fn main() -> anyhow::Result<()> {
             topems_shared_auth::tenant_middleware(),
         ))
         // 模块门只负责「能进 ticket + 读」；写仍要求 ticket:admin（避免只读提权）。
-        .layer(axum::middleware::from_fn(require_module_write("ticket")))
+        .layer(axum::middleware::from_fn(require_scope_write(
+            "ticket",
+            scopes::WRITE_SCOPES,
+        )))
         .layer(axum::middleware::from_fn(require_module_access("ticket")))
         .with_state(db);
 

@@ -4306,3 +4306,10 @@ backfilled_legacy_versions:
     effect: "新增 38 条 erp 子域权限码（addressbook/consolidation/document/leave_request/master_data/production_order/system_settings 7 个新域 29 条 + database:write + dictionary c/u/d + sales_order c/u/d/approve + purchase_order:approve），授予 erp_manager、tenant_admin、admin；纯 INSERT 幂等"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 INSERT 到 core_permissions 与 core_role_permissions"
     note: "B2-1b 第十四批：erp 首次引入写门（此前只有模块访问门，erp:read 即可写），382 路由 / 230 写端点；MDM 三代 API 统一归 erp:master_data"
+  - version: "20261204270000"
+    file: "database/migrations/20261204270000_ticket_scope_write_permissions.sql"
+    status: applied
+    ledger_evidence: "dev 库 _sqlx_migrations 有 success 行（Applied 20261204270000）"
+    effect: "给 public.core_permissions 补 ticket 子域写码 24 条（sla/automation/knowledge/feedback/workflow/ticket_tag 各 r/c/u/d）；给 ticket_manager/tenant_admin/admin 授这 24 条。B2-1b ticket 子域写门配套。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；两条 INSERT ... SELECT，均带 NOT EXISTS 幂等守卫"
+    note: "B2-1b 第十五批；切 require_module_write(ticket) → require_scope_write(ticket, scopes::WRITE_SCOPES)"
