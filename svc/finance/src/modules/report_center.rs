@@ -25,12 +25,17 @@ use std::collections::HashMap;
 
 use axum::{
     extract::{Extension, Json, Path, State},
+    response::{IntoResponse, Response},
     Router,
 };
 use rust_decimal::{prelude::ToPrimitive, Decimal};
 use serde::{Deserialize, Serialize};
 
 use crate::models::{BalanceItem, BalanceSheet, IncomeItem, IncomeStatement};
+use crate::modules::report_export::{
+    balance_sheet_table, csv_attachment, ensure_csv_only, income_statement_table, safe_filename,
+    to_csv,
+};
 use crate::services::FinanceService;
 use crate::shared::AppState;
 use topems_shared_auth::auth::Claims;
@@ -1062,22 +1067,87 @@ pub async fn get_comparative_report_handler(
     )
 }
 
-/// 报表导出：无真实文件生成/落盘，诚实返回 501（不再伪造 file_size 与 download_url）。
+/// 报表导出：真实 CSV 流直出（2026-12-04 导出契约）。
+///
+/// 契约：接口直接返回 `text/csv` + `Content-Disposition: attachment`，不落对象存储、
+/// 不返回下载地址。资产负债表/利润表取自真实账务聚合；现金流/财务分析/多期对比
+/// 仍无数据源，保持 501 并说明原因（不再返回伪造 file_size / download_url）。
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/reports/export",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/reports/export"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "CSV 附件流（text/csv + Content-Disposition）"),
+        (status = 400, description = "格式或期间参数非法"),
+        (status = 501, description = "该报表类型无真实数据源"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn export_report_handler(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-    Json(_req): Json<ExportReportRequest>,
-) -> ApiResponse<ExportReportResponse> {
-    ApiResponse::not_implemented(
-        "报表导出尚未实现真实文件生成与存储，已下线模拟导出（不再返回伪造的文件大小与下载地址）。",
-    )
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
+    Json(req): Json<ExportReportRequest>,
+) -> Response {
+    if let Err(message) = ensure_csv_only(req.format.as_deref()) {
+        return ApiResponse::<()>::bad_request(&message).into_response();
+    }
+
+    let period = req.period.trim().to_string();
+    if period.is_empty() {
+        return ApiResponse::<()>::bad_request("period 不能为空").into_response();
+    }
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::<()>::server_error("数据库事务上下文缺失").into_response();
+    };
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = get_tenant_id_from_claims(&claims);
+
+    match req.report_type.trim() {
+        "balance_sheet" => {
+            let sheet = match service.get_balance_sheet(tenant_id, &period, txn).await {
+                Ok(s) => s,
+                Err(e) => {
+                    return crate::shared::err_resp::<(), _>(TopemsError::internal(
+                        "finance.reports.export_balance_sheet",
+                        e,
+                    ))
+                    .into_response()
+                }
+            };
+            let (headers, rows) = balance_sheet_table(&sheet);
+            csv_attachment(
+                &safe_filename(&format!("balance_sheet_{}_{}", tenant_id, period), "csv"),
+                to_csv(&headers, &rows),
+            )
+        }
+        "income_statement" => {
+            let stmt = match service.get_income_statement(tenant_id, &period, txn).await {
+                Ok(s) => s,
+                Err(e) => {
+                    return crate::shared::err_resp::<(), _>(TopemsError::internal(
+                        "finance.reports.export_income_statement",
+                        e,
+                    ))
+                    .into_response()
+                }
+            };
+            let (headers, rows) = income_statement_table(&stmt);
+            csv_attachment(
+                &safe_filename(&format!("income_statement_{}_{}", tenant_id, period), "csv"),
+                to_csv(&headers, &rows),
+            )
+        }
+        other => {
+            let response: ApiResponse<()> = ApiResponse::not_implemented(&format!(
+            "报表类型 {other} 暂不支持导出：现金流无按活动分类的账务数据源、财务分析与多期对比需多期汇总口径，均未接通；资产负债表与利润表已支持 CSV 直出"
+            ));
+            response.into_response()
+        }
+    }
 }
 
 // ==================== 路由 ====================

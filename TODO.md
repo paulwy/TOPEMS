@@ -19,12 +19,23 @@
 | B2 假数据清零 | 财务合并公司下拉、APS 对比实际值、AI 模型、报表类型、DOC 知识库 | D1–D2 | **已完成 12-04**（5 页假数据清零；tsc/eslint/prettier 0；16 条测试通过） |
 | B3 数据一致性 | 菜单层级结论、状态域纪律、跨 schema 主数据权威表清单 | D3–D4 | **已完成 12-04**（两级菜单确认；主数据权威表清单落文档；不做猜测迁移） |
 | B4 功能收口 | 501 逐条决策、portal 归属、ticket/im 收口 | D4–D5 | **已完成 12-04**（36 条路由有决策 + `check:stubs` 门禁；IM 120 条 stub 只登记；portal 定 API-only；回正外部批次引入的 2 条菜单死链，死链 0） |
+| B5 导出契约 | 导出类 501 改真实 CSV 流（不落对象存储） | 12-04 | **已完成 12-04**（合并报表导出 / BI 报表中心导出 / finance 单报表导出（资产负债+利润表）直出 CSV；前端改 blob 下载；登记表 27 handler / 34 路由） |
 
-需拍板、不排代码：身份域归属（iam vs public）、主数据唯一写入口（见 `docs/data/主数据与菜单层级治理结论-2026-12-04.md`）、EHS/财务外部数据源。
+### 已拍板（2026-12-04，代为决断）
+
+| 议题 | 决定 | 执行口径 |
+|---|---|---|
+| 导出契约 | **接受**「接口直接返回 CSV 流 + `Content-Disposition`」，不落对象存储 | 已落地（B5）。格式只收 csv，xlsx/pdf 回 400 说明需模板层；不新增文件服务 |
+| 财务法人维度 | **用既有 `company_id` 列**（`finance.core_finance_ledger` / `core_finance_vouchers` 都已存在该列、当前 0 行），**科目表不加**；`core_user_company_scopes` 只作可见性授权，不作归集维度 | 新迁移：`core_finance_vouchers.company_id` 置 NOT NULL、写入路径必填；ledger 行从所属凭证继承；合并取数按 `company_id` 切分；科目表保持全局唯一 COA |
+| 质量修复落表 | **新建 `erp.repair_workflows` / `repair_steps`**，废弃内存 `OnceLock` | 两表带 `tenant_id` + 状态机（pending→executing→completed/failed）+ 审计字段（actor/时间/备注）；`repair_steps` 以 `workflow_id + seq` 排序；工单引用 `pm.defects` 或质量检测问题 ID；服务层读写全部改库 |
+
+理由（一句话）：导出是只读一次性产物，落存储只增加生命周期与清理成本；法人维度必须落在分录层，才能让合并报表按法人切分余额，授权表解决不了「这笔账属于谁的」；修复流程是有状态的业务对象，内存存储在多实例/重启后丢状态且无法审计。
+
+仍待拍板：身份域归属（iam vs public）、主数据唯一写入口（见 `docs/data/主数据与菜单层级治理结论-2026-12-04.md`）、EHS/财务外部数据源。
 
 遗留门禁：`status-catalog` 与验证库 `topems_status_baseline_verify` 漂移（外部迁移未同步该库），本次提交以 `LEFTHOOK_EXCLUDE=status-catalog` 跳过；需在基线库重放后刷新 `docs/database/status-check-catalog.json`。
 
-后续前置（不在审计批次内）：501 的 16 条原「补」复核后全部为硬阻塞，先决条件分别是——财务账簿补法人主体维度（公司财务归集）、导出定文件存储与下载契约（4 条导出）、修复工作流从内存落表（2 条）、合并/抵消保持 ERP 唯一写入口（5 条）；IM 120 条 stub 按「改挂载或下线」逐条收口。
+后续前置（不在审计批次内）：501 的 16 条原「补」复核后全部为硬阻塞。三条先决条件已处置——导出契约已落地（B5，3 个 handler 真实化）、法人维度已拍板用既有 `company_id`、修复工作流已拍板落表；**仍阻塞的只剩**合并/抵消保持 ERP 唯一写入口（5 条，属设计约定不改）；IM 120 条 stub 按「改挂载或下线」逐条收口。
 
 > **2026-12-01**：B392「SCM 权限契约三张皮收口」已合入 main——51 细码入字典（迁移 `20261202000072`（原 070 与主线退货结算、供应商 MDM 撞号后两次顺延）排在账本 anchor 之后才真正生效）+ 运行时 `check_scm_code` 与 utoipa 声明同码 + 8 条棘轮（`cargo test -p topems-scm --lib` 796 通过）+ `permissions.ts` 1243 码 + 门禁真绿。遗留 B393（legacy 兜底断链，已闭环见下条）/ B394（scm 裸事务 418 收敛）/ B415（24 条板式路由缺 spec 声明）见遗留清单 §8.75。
 

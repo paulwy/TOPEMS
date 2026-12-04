@@ -25,6 +25,7 @@ pub mod reconcile_orders;
 pub mod reconcile_status;
 pub mod reconciliation;
 pub mod report_center;
+pub mod report_export;
 pub mod reports_v57;
 pub mod risk_v54;
 pub mod risk_v59;

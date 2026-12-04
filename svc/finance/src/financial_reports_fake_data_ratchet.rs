@@ -89,10 +89,15 @@ fn exports_never_return_fabricated_urls() {
             "导出不得伪造文件地址/任务状态（发现 `{forbidden}`）"
         );
     }
+    // 单报表导出已按 2026-12-04 导出契约改为真实 CSV 流（csv_attachment + Content-Disposition）；
+    // 批量导出仍无文件存储方案，必须继续显式声明未实现，不得回「批量导出成功」。
     assert!(
-        FINANCIAL_REPORTS.contains("批量导出尚未实现真实文件生成与存储")
-            && FINANCIAL_REPORTS.contains("单报表导出尚未实现真实文件生成与存储"),
-        "批量导出与单报表导出都必须显式声明真实文件生成未实现"
+        FINANCIAL_REPORTS.contains("批量导出尚未实现真实文件生成与存储"),
+        "批量导出必须显式声明真实文件生成未实现"
+    );
+    assert!(
+        FINANCIAL_REPORTS.contains("csv_attachment"),
+        "单报表导出必须走 csv_attachment 真实文件流，不得只是删除假地址"
     );
 }
 

@@ -5,6 +5,7 @@
 
 use axum::{
     extract::{Extension, Path, State},
+    response::{IntoResponse, Response},
     routing::{delete, get, post, put},
     Router,
 };
@@ -1167,17 +1168,235 @@ pub async fn reports_center_stats(
     tag = "BI-Reports-Center",
     operation_id = "reports_center_export",
     params(("report_type" = String, Path, description = "users | permissions | activities")),
-    responses((status = 200, description = "Export result with file metadata"))
+    responses(
+        (status = 200, description = "CSV 附件流（text/csv + Content-Disposition）"),
+        (status = 400, description = "report_type 非法"),
+        (status = 503, description = "统计快照不可用"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn reports_center_export(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(report_type): Path<String>,
-) -> ApiResponse<serde_json::Value> {
-    // 无真实导出引擎：不存在文件生成/落盘与下载通道。此前返回写死的 row_count
-    // (156/87/621) 与 placeholder download_url 属假导出，已下线，诚实返回 501。
-    ApiResponse::not_implemented(
-        &format!(
-            "报表中心导出（{}）尚未实现真实文件生成与落盘下载，已停止返回伪造的 row_count 与 placeholder download_url；待导出引擎接入后再启用。",
-            report_type
-        ),
-    )
+) -> Response {
+    // 2026-12-04 导出契约：真实查询导成 CSV 流，不落对象存储、不返回下载地址。
+    // 口径与 reports_center_stats 一致：用户取 iam.users（经 public.core_tenant_users 落租户），
+    // 权限取 public.core_permissions，活动取 public.audit_logs 近 30 天。
+    let kind = report_type.trim().to_ascii_lowercase();
+    if !matches!(kind.as_str(), "users" | "permissions" | "activities") {
+        return ApiResponse::<()>::bad_request(
+            "report_type 仅支持 users / permissions / activities",
+        )
+        .into_response();
+    }
+
+    let scope = match TenantScope::from_claims(
+        &claims,
+        "analytics.reports_center_export",
+        "iam.users,public.core_tenant_users,public.core_permissions,public.audit_logs",
+    ) {
+        Ok(scope) => scope,
+        Err((_, message)) => {
+            return ApiResponse::<()>::from(TopemsError::ValidationFailed(message)).into_response();
+        }
+    };
+
+    let mut txn_guard = txn_cell.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::<()>::server_error("数据库事务上下文缺失").into_response();
+    };
+    let mut db_scope = match crate::shared::open_read_scope(&state.db, &scope, txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("[analytics] 报表导出打开只读作用域失败: {}", e);
+            return ApiResponse::<()>::server_error("导出查询失败，请重试").into_response();
+        }
+    };
+
+    let result: Result<(Vec<&'static str>, Vec<Vec<String>>), sqlx::Error> = match kind.as_str() {
+        "users" => {
+            use sqlx::Row as _;
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                r#"
+                SELECT u.username, u.full_name, u.email, u.status, u.is_active,
+                       u.last_login_at, u.created_at
+                FROM iam.users u
+                JOIN public.core_tenant_users ctu
+                     ON ctu.user_id = u.id AND ctu.deleted_at IS NULL
+                WHERE u.deleted_at IS NULL AND {0}
+                ORDER BY u.created_at DESC
+                "#,
+                scope.sql_predicate("ctu.tenant_id", "$1"),
+            )))
+            .bind_tenant_scope(&scope)
+            .fetch_all(&mut db_scope)
+            .await
+            .map(|rows| {
+                let headers = vec![
+                    "用户名",
+                    "姓名",
+                    "邮箱",
+                    "状态",
+                    "是否启用",
+                    "最后登录",
+                    "创建时间",
+                ];
+                let data = rows
+                    .iter()
+                    .map(|r| {
+                        vec![
+                            r.try_get::<Option<String>, _>("username")
+                                .ok()
+                                .flatten()
+                                .unwrap_or_default(),
+                            r.try_get::<Option<String>, _>("full_name")
+                                .ok()
+                                .flatten()
+                                .unwrap_or_default(),
+                            r.try_get::<Option<String>, _>("email")
+                                .ok()
+                                .flatten()
+                                .unwrap_or_default(),
+                            r.try_get::<Option<String>, _>("status")
+                                .ok()
+                                .flatten()
+                                .unwrap_or_default(),
+                            r.try_get::<Option<bool>, _>("is_active")
+                                .ok()
+                                .flatten()
+                                .map(|v| if v { "是" } else { "否" }.to_string())
+                                .unwrap_or_default(),
+                            r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("last_login_at")
+                                .ok()
+                                .flatten()
+                                .map(|t| t.to_rfc3339())
+                                .unwrap_or_default(),
+                            r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at")
+                                .ok()
+                                .flatten()
+                                .map(|t| t.to_rfc3339())
+                                .unwrap_or_default(),
+                        ]
+                    })
+                    .collect::<Vec<_>>();
+                (headers, data)
+            })
+        }
+        "permissions" => {
+            use sqlx::Row as _;
+            sqlx::query(
+                r#"
+                SELECT code, name, resource, action, level
+                FROM public.core_permissions
+                WHERE deleted_at IS NULL
+                ORDER BY resource, code
+                "#,
+            )
+            .fetch_all(&mut db_scope)
+            .await
+            .map(|rows| {
+                let headers = vec!["权限编码", "权限名称", "资源", "动作", "层级"];
+                let data = rows
+                    .iter()
+                    .map(|r| {
+                        vec![
+                            r.try_get::<Option<String>, _>("code")
+                                .ok()
+                                .flatten()
+                                .unwrap_or_default(),
+                            r.try_get::<Option<String>, _>("name")
+                                .ok()
+                                .flatten()
+                                .unwrap_or_default(),
+                            r.try_get::<Option<String>, _>("resource")
+                                .ok()
+                                .flatten()
+                                .unwrap_or_default(),
+                            r.try_get::<Option<String>, _>("action")
+                                .ok()
+                                .flatten()
+                                .unwrap_or_default(),
+                            r.try_get::<Option<String>, _>("level")
+                                .ok()
+                                .flatten()
+                                .unwrap_or_default(),
+                        ]
+                    })
+                    .collect::<Vec<_>>();
+                (headers, data)
+            })
+        }
+        _ => {
+            use sqlx::Row as _;
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                r#"
+                SELECT action, entity_type, user_name, success, created_at
+                FROM public.audit_logs
+                WHERE created_at >= NOW() - INTERVAL '30 days'
+                  AND deleted_at IS NULL
+                  AND {0}
+                ORDER BY created_at DESC
+                "#,
+                scope.sql_predicate("tenant_id", "$1"),
+            )))
+            .bind_tenant_scope(&scope)
+            .fetch_all(&mut db_scope)
+            .await
+            .map(|rows| {
+                let headers = vec!["动作", "对象类型", "操作人", "是否成功", "时间"];
+                let data = rows
+                    .iter()
+                    .map(|r| {
+                        vec![
+                            r.try_get::<Option<String>, _>("action")
+                                .ok()
+                                .flatten()
+                                .unwrap_or_default(),
+                            r.try_get::<Option<String>, _>("entity_type")
+                                .ok()
+                                .flatten()
+                                .unwrap_or_default(),
+                            r.try_get::<Option<String>, _>("user_name")
+                                .ok()
+                                .flatten()
+                                .unwrap_or_default(),
+                            r.try_get::<Option<bool>, _>("success")
+                                .ok()
+                                .flatten()
+                                .map(|v| if v { "成功" } else { "失败" }.to_string())
+                                .unwrap_or_default(),
+                            r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at")
+                                .ok()
+                                .flatten()
+                                .map(|t| t.to_rfc3339())
+                                .unwrap_or_default(),
+                        ]
+                    })
+                    .collect::<Vec<_>>();
+                (headers, data)
+            })
+        }
+    };
+
+    if let Err(e) = db_scope.commit().await {
+        // 只读事务：数据已在手，提交失败仅显形记录，不改变本次读取结果
+        tracing::error!(error = %e, "[analytics] 报表导出读取后提交只读事务失败");
+    }
+
+    match result {
+        Ok((headers, rows)) => {
+            let today = chrono::Utc::now().format("%Y%m%d").to_string();
+            let filename = crate::report_export::safe_filename(&format!("{kind}_{today}"), "csv");
+            crate::report_export::csv_attachment(
+                &filename,
+                crate::report_export::to_csv(&headers, &rows),
+            )
+        }
+        Err(e) => {
+            tracing::error!(error = %e, "[analytics] 报表导出查询失败");
+            ApiResponse::<()>::server_error("导出查询失败，请重试").into_response()
+        }
+    }
 }

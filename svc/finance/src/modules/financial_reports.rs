@@ -2,6 +2,7 @@
 
 use axum::{
     extract::{Extension, Json, Path, Query, State},
+    response::{IntoResponse, Response},
     Router,
 };
 use chrono::Utc;
@@ -14,6 +15,10 @@ use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
 use crate::modules::financial_report_status::{can_regenerate, normalize_financial_report};
+use crate::modules::report_export::{
+    amount, balance_sheet_table, csv_attachment, ensure_csv_only, income_statement_table,
+    safe_filename, text, to_csv,
+};
 use crate::services::FinanceService;
 use crate::shared::AppState;
 use topems_shared_auth::auth::Claims;
@@ -1217,19 +1222,158 @@ pub struct ConsolidatedExportQuery {
     path = "/reports/consolidated/{consolidation_id}/export",
     tag = "Financial-Reports",
     operation_id = "export_consolidated_report",
-    responses((status = 200, description = "OK")),
+    responses(
+        (status = 200, description = "CSV 附件流（text/csv + Content-Disposition）"),
+        (status = 400, description = "参数非法"),
+        (status = 404, description = "合并报表不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn export_consolidated_report(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(consolidation_id): Path<String>,
-    Query(_params): Query<ConsolidatedExportQuery>,
-) -> ApiResponse<serde_json::Value> {
-    // 无真实文件生成与存储，不再拼假下载地址；数据可经 GET /api/finance/reports/consolidated/{id} 取全量后由调用方导出
-    ApiResponse::not_implemented(&format!(
-        "合并报表导出尚未实现文件生成与存储：请先 GET /api/finance/reports/consolidated/{} 获取全量数据后自行导出",
-        consolidation_id
+    Query(params): Query<ConsolidatedExportQuery>,
+) -> Response {
+    // 2026-12-04 导出契约：直接把 erp.consolidation_reports + 明细行导成 CSV 流，
+    // 不落对象存储、不返回下载地址。`report_type` / `period` / `currency_code` 中
+    // period 仅用于校验（明细行本就属于该报表期间），不参与筛选。
+    if let Err(message) = ensure_csv_only(params.format.as_deref()) {
+        return ApiResponse::<()>::bad_request(&message).into_response();
+    }
+    let Ok(report_id) = Uuid::parse_str(&consolidation_id) else {
+        return ApiResponse::<()>::bad_request("consolidation_id 不是合法 UUID").into_response();
+    };
+
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::<()>::server_error("数据库事务上下文缺失").into_response();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return crate::shared::err_resp::<(), _>(e).into_response(),
+    };
+
+    let header = sqlx::query(only_own_schema_query!(
+        "finance",
+        "SELECT report_no, report_type, scope_name, period, status
+         FROM erp.consolidation_reports
+         WHERE id = $1 AND deleted_at IS NULL",
+        "erp"
     ))
+    .bind(report_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    let lines = sqlx::query(only_own_schema_query!(
+        "finance",
+        "SELECT line_no, item_code, item_name, item_level, current_period, prior_period,
+                formula, notes
+         FROM erp.consolidation_report_lines
+         WHERE report_id = $1 AND deleted_at IS NULL
+         ORDER BY line_no",
+        "erp"
+    ))
+    .bind(report_id)
+    .fetch_all(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        // 只读事务：数据已在手，提交失败仅显形记录，不改变本次读取结果
+        tracing::error!(error = %e, "合并报表导出读取后提交只读事务失败");
+    }
+
+    let header = match header {
+        Ok(Some(r)) => r,
+        Ok(None) => return ApiResponse::<()>::not_found("合并报表不存在").into_response(),
+        Err(e) => {
+            tracing::error!("合并报表导出读表头失败: {}", e);
+            return crate::shared::err_resp::<(), _>(e).into_response();
+        }
+    };
+    let lines = match lines {
+        Ok(rs) => rs,
+        Err(e) => {
+            tracing::error!("合并报表导出读明细失败: {}", e);
+            return crate::shared::err_resp::<(), _>(e).into_response();
+        }
+    };
+    if lines.is_empty() {
+        return ApiResponse::<()>::not_found(
+            "该合并报表没有明细行（可能尚未生成完成），无可导出内容",
+        )
+        .into_response();
+    }
+
+    let report_no = header
+        .try_get::<Option<String>, _>("report_no")
+        .ok()
+        .flatten();
+    let report_type = header
+        .try_get::<Option<String>, _>("report_type")
+        .ok()
+        .flatten();
+    let period = header.try_get::<Option<String>, _>("period").ok().flatten();
+    let scope_name = header
+        .try_get::<Option<String>, _>("scope_name")
+        .ok()
+        .flatten();
+
+    let headers = vec![
+        "报表编号",
+        "报表类型",
+        "合并范围",
+        "期间",
+        "行次",
+        "项目编码",
+        "项目名称",
+        "层级",
+        "本期金额",
+        "上期金额",
+        "计算公式",
+        "备注",
+    ];
+    let mut rows: Vec<Vec<String>> = Vec::with_capacity(lines.len());
+    for r in &lines {
+        rows.push(vec![
+            text(report_no.clone()),
+            text(report_type.clone()),
+            text(scope_name.clone()),
+            text(period.clone()),
+            r.try_get::<Option<i32>, _>("line_no")
+                .ok()
+                .flatten()
+                .map(|v| v.to_string())
+                .unwrap_or_default(),
+            text(r.try_get::<Option<String>, _>("item_code").ok().flatten()),
+            text(r.try_get::<Option<String>, _>("item_name").ok().flatten()),
+            r.try_get::<Option<i32>, _>("item_level")
+                .ok()
+                .flatten()
+                .map(|v| v.to_string())
+                .unwrap_or_default(),
+            amount(
+                r.try_get::<Option<Decimal>, _>("current_period")
+                    .ok()
+                    .flatten(),
+            ),
+            amount(
+                r.try_get::<Option<Decimal>, _>("prior_period")
+                    .ok()
+                    .flatten(),
+            ),
+            text(r.try_get::<Option<String>, _>("formula").ok().flatten()),
+            text(r.try_get::<Option<String>, _>("notes").ok().flatten()),
+        ]);
+    }
+
+    let stem = format!(
+        "consolidated_{}_{}",
+        report_no.unwrap_or_else(|| consolidation_id.clone()),
+        period.unwrap_or_default()
+    );
+    csv_attachment(&safe_filename(&stem, "csv"), to_csv(&headers, &rows))
 }
 
 // ========== Phase 4: 批量导出 ==========
@@ -3118,18 +3262,84 @@ pub struct ExportQuery {
     path = "/reports/export",
     tag = "Financial-Reports",
     operation_id = "export_report",
-    responses((status = 200, description = "OK")),
+    responses(
+        (status = 200, description = "CSV 附件流（text/csv + Content-Disposition）"),
+        (status = 400, description = "格式或期间参数非法"),
+        (status = 501, description = "该报表类型无真实数据源"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn export_report(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-    Query(_params): Query<ExportQuery>,
-) -> ApiResponse<serde_json::Value> {
-    // 原实现拼出 /exports/{type}_{org}_{period}.{fmt} 的地址并回「导出成功」，
-    // 该路径没有任何文件产出与下载服务。与 report_center::export_report_handler 同口径下线。
-    ApiResponse::not_implemented(
-        "单报表导出尚未实现真实文件生成与存储，已下线伪造下载地址（/exports/... 不存在）。",
-    )
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<ExportQuery>,
+) -> Response {
+    // 2026-12-04 导出契约：直接返回 CSV 流，不落对象存储、不再拼 /exports/... 假地址。
+    if let Err(message) = ensure_csv_only(params.format.as_deref()) {
+        return ApiResponse::<()>::bad_request(&message).into_response();
+    }
+    let period = match params.period.as_deref().map(str::trim) {
+        Some(p) if !p.is_empty() => p.to_string(),
+        _ => return ApiResponse::<()>::bad_request("period 不能为空").into_response(),
+    };
+    let report_type = params
+        .report_type
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .unwrap_or("balance_sheet")
+        .to_string();
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::<()>::server_error("数据库事务上下文缺失").into_response();
+    };
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = get_tenant_id_from_claims(&claims);
+
+    match report_type.as_str() {
+        "balance_sheet" => {
+            let sheet = match service.get_balance_sheet(tenant_id, &period, txn).await {
+                Ok(s) => s,
+                Err(e) => {
+                    return crate::shared::err_resp::<(), _>(TopemsError::internal(
+                        "finance.reports.export_balance_sheet",
+                        e,
+                    ))
+                    .into_response()
+                }
+            };
+            let (headers, rows) = balance_sheet_table(&sheet);
+            csv_attachment(
+                &safe_filename(&format!("balance_sheet_{}_{}", tenant_id, period), "csv"),
+                to_csv(&headers, &rows),
+            )
+        }
+        "income_statement" => {
+            let stmt = match service.get_income_statement(tenant_id, &period, txn).await {
+                Ok(s) => s,
+                Err(e) => {
+                    return crate::shared::err_resp::<(), _>(TopemsError::internal(
+                        "finance.reports.export_income_statement",
+                        e,
+                    ))
+                    .into_response()
+                }
+            };
+            let (headers, rows) = income_statement_table(&stmt);
+            csv_attachment(
+                &safe_filename(&format!("income_statement_{}_{}", tenant_id, period), "csv"),
+                to_csv(&headers, &rows),
+            )
+        }
+        other => {
+            let response: ApiResponse<()> = ApiResponse::not_implemented(&format!(
+            "报表类型 {other} 暂不支持导出：现金流无按活动分类的账务数据源、财务分析与多期对比需多期汇总口径，均未接通；资产负债表与利润表已支持 CSV 直出"
+            ));
+            response.into_response()
+        }
+    }
 }
 
 // ============================================================================// V321: 10 个分析报表 handler

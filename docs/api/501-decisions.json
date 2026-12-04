@@ -2,29 +2,11 @@
   "generated_at": "2026-12-04",
   "source": "svc/**/*.rs ApiResponse::not_implemented",
   "summary": {
-    "保持": 19,
     "降级": 8,
+    "保持": 16,
     "隐藏": 3
   },
   "entries": [
-    {
-      "key": "svc/analytics/src/main.rs#reports_center_export",
-      "handler": "reports_center_export",
-      "file": "svc/analytics/src/main.rs",
-      "messages": [],
-      "count": 1,
-      "decision": "保持",
-      "reason": "无导出引擎与下载通道，返回 501 正确"
-    },
-    {
-      "key": "svc/analytics/src/routes.rs#reports_center_export",
-      "handler": "reports_center_export",
-      "file": "svc/analytics/src/routes.rs",
-      "messages": [],
-      "count": 1,
-      "decision": "保持",
-      "reason": "无导出引擎与下载通道，返回 501 正确"
-    },
     {
       "key": "svc/ehs/src/modules/data_sync.rs#batch_retry_sync",
       "handler": "batch_retry_sync",
@@ -204,22 +186,13 @@
       "reason": "同创建：归属 ERP，避免 finance/erp 双写"
     },
     {
-      "key": "svc/finance/src/modules/financial_reports.rs#export_consolidated_report",
-      "handler": "export_consolidated_report",
-      "file": "svc/finance/src/modules/financial_reports.rs",
-      "messages": [],
-      "count": 1,
-      "decision": "保持",
-      "reason": "无文件生成与存储契约，正确做法是取全量 JSON 后由调用方导出；补齐需先定存储/下载方案"
-    },
-    {
       "key": "svc/finance/src/modules/financial_reports.rs#export_report",
       "handler": "export_report",
       "file": "svc/finance/src/modules/financial_reports.rs",
       "messages": [],
       "count": 1,
       "decision": "保持",
-      "reason": "无文件生成与存储，已下线伪造下载地址；补齐需先定存储/下载方案"
+      "reason": "部分实现：资产负债表/利润表已改真实 CSV 流直出（Content-Disposition，不落对象存储）；现金流/财务分析/多期对比无数据源，保留 501"
     },
     {
       "key": "svc/finance/src/modules/financial_reports.rs#generate_consolidated_report",
@@ -255,7 +228,7 @@
       "messages": [],
       "count": 1,
       "decision": "保持",
-      "reason": "同 export_report：无文件存储与下载通道"
+      "reason": "同 export_report：资产负债表/利润表 CSV 直出，其余报表类型仍 501"
     },
     {
       "key": "svc/finance/src/modules/report_center.rs#get_comparative_report_handler",
@@ -295,5 +268,6 @@
       "decision": "保持",
       "reason": "外部能耗数据源未接入，保留 501 并提示，不伪造实时能耗"
     }
-  ]
+  ],
+  "note": "2026-12-04 导出契约落地后重算：合并报表导出、BI 报表中心导出已改为真实 CSV 流（移出登记）；finance 单报表导出保留 501 仅覆盖无数据源的报表类型。"
 }

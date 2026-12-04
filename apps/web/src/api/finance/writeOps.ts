@@ -1,4 +1,4 @@
-import apiClient from '../client';
+import apiClient, { downloadBlob } from '../client';
 import type { ApiResponse } from '../client';
 // 2026-11-26：此文件是 v74「端点绑定」占位（页面未接入）。动作型接口按后端实际方法对齐为 POST，
 // 之前用 GET 只会拿到 405。详见 docs/developer/api-contract-audit-20261126.md
@@ -16,18 +16,25 @@ export const financeWriteApi = {
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.finance.post('/reports/consolidated/entities', data ?? {}),
-  exportConsolidatedReport: async (
-    consolidationId: string
-  ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.finance.get(`/reports/consolidated/${consolidationId}/export`),
+  /** 合并报表导出：后端直接回 CSV 流（text/csv + Content-Disposition），不落对象存储。 */
+  exportConsolidatedReport: async (consolidationId: string): Promise<Blob> =>
+    downloadBlob('finance', `/reports/consolidated/${consolidationId}/export`, {
+      params: { format: 'csv' },
+    }),
   createReportSubscription: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.finance.post('/reports/subscriptions', data ?? {}),
-  exportReport: async (
-    data?: Record<string, unknown>
-  ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.finance.post('/reports/export', data ?? {}),
+  /** 单报表导出：POST /reports/export 直接回 CSV 流。report_type 支持 balance_sheet / income_statement。 */
+  exportReport: async (data: {
+    report_type: string;
+    period: string;
+    format?: 'csv';
+  }): Promise<Blob> =>
+    downloadBlob('finance', '/reports/export', {
+      method: 'post',
+      body: { ...data, format: data.format ?? 'csv' },
+    }),
   createAuditRule: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>

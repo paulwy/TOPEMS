@@ -6,7 +6,7 @@
  *
  * Service path: /api/bi/ (via apiClient.bi)
  */
-import apiClient from '../client';
+import apiClient, { downloadBlob } from '../client';
 import type { ApiResponse } from '../client';
 
 export type ReportType =
@@ -418,12 +418,14 @@ export const reportApi = {
     return apiClient.bi.get<ReportsCenterStats>('/reports-center/stats');
   },
 
-  exportStatsReport: async (
-    reportType: 'users' | 'permissions' | 'activities',
-    format: ExportFormat
-  ): Promise<ApiResponse<ExportResult>> => {
-    return apiClient.bi.post<ExportResult>(`/reports-center/export/${reportType}`, {
-      format,
+  /**
+   * 报表中心导出：后端直接回 CSV 流（text/csv + Content-Disposition），不落对象存储。
+   * 返回 Blob，由调用方用 utils/fileDownload 的 saveBlob 触发保存。
+   */
+  exportStatsReport: async (reportType: 'users' | 'permissions' | 'activities'): Promise<Blob> => {
+    return downloadBlob('bi', `/reports-center/export/${reportType}`, {
+      method: 'post',
+      body: { format: 'csv' },
     });
   },
 };

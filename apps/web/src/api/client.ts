@@ -796,16 +796,27 @@ export const createBaseAxiosClient = (baseURL: string): AxiosInstance => {
 export const downloadBlob = async (
   serviceName: string,
   url: string,
-  options?: { params?: Record<string, unknown>; timeout?: number }
+  options?: {
+    params?: Record<string, unknown>;
+    timeout?: number;
+    /** 导出端点的方法：多数是 GET；finance 的 /reports/export 是 POST。 */
+    method?: 'get' | 'post';
+    /** POST 导出时的请求体（如 { report_type, period, format }）。 */
+    body?: unknown;
+  }
 ): Promise<Blob> => {
   const serviceClient = apiClient.getClient(serviceName);
-  const response = await serviceClient.get(url, {
+  const requestConfig = {
     responseType: 'blob' as const,
     params: options?.params,
     // P3-3：大报表/Excel 导出生成耗时远超全局 5s 超时，默认放宽到 120s（可按需覆盖）
     timeout: options?.timeout ?? 120_000,
     validateStatus: () => true,
-  });
+  };
+  const response =
+    options?.method === 'post'
+      ? await serviceClient.post(url, options.body ?? {}, requestConfig)
+      : await serviceClient.get(url, requestConfig);
 
   const responseData = response as unknown as AxiosResponse<Blob>;
   const responseUrl = `${serviceClient.defaults.baseURL}${url}`;
