@@ -69,6 +69,9 @@ def resolve_schema(schema: str) -> str:
 COMMON = {'status', 'approval_status', 'quality_status', 'adjustment_status',
           'inspection_status', 'sync_status', 'overall_status', 'review_status'}
 
+AUDIT_FIELDS = {'request_details', 'response_details', 'user_agent', 'ip_address',
+                'entity_type', 'entity_ids'}
+
 UNION_FIELD = re.compile(r"(\w+)\??\s*:\s*((?:'[a-z_]+'\s*\|\s*)*'[a-z_]+')")
 INTERFACE = re.compile(r'(?:export\s+)?interface\s+\w+[^{]*\{(.*?)\n\}', re.S)
 FIELD_NAME = re.compile(r'\b([a-z][a-z0-9_]*)\??\s*:')
@@ -126,6 +129,14 @@ def collect(tabs: dict[str, set[str]], be: dict[str, set[str]]) -> list[dict]:
             for im in INTERFACE.finditer(txt):
                 body = im.group(1)
                 names = set(FIELD_NAME.findall(body))
+                # 跨域通用审计 DTO 不参与本 schema 的表绑定。
+                # rd/types.ts 的 AuditLog（status 'success'|'partial'|'error'）是 audit_logs
+                # 的行，审计日志统一落 public.audit_logs，不由本 schema 的表承载；但 rd schema
+                # 的 uncovered 只有 deploys.status 一列，唯一归属规则会把它错绑到
+                # rd.deploys.status，与后端 7 值集（active/archived/failed/inactive/
+                # pending/running/success）比出假 diff。含审计专属字段即跳过。
+                if AUDIT_FIELDS & names:
+                    continue
                 unions = {m.group(1): re.findall(r"'([a-z_]+)'", m.group(2))
                           for m in UNION_FIELD.finditer(body)}
                 if not unions:
