@@ -133,7 +133,7 @@ fn normalize_window(days: Option<i64>) -> i64 {
     ),
     tag = "SCM/purchase-contracts"
 )]
-async fn renewal_board(
+pub async fn renewal_board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -288,7 +288,7 @@ pub struct RenewEarlyOutcome {
     ),
     tag = "SCM/purchase-contracts"
 )]
-async fn renew_early(
+pub async fn renew_early(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

@@ -102,7 +102,18 @@ pub fn followup_hint(wait_days: i64, days_to_expiry: i64) -> String {
     format!("{waited}；{expiry}")
 }
 
-async fn followup_board(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-contract:read"])),
+    path = "/purchase-contracts/renewal-followup-board",
+    params(("days" = Option<i64>, Query, description = "仅保留新到期日剩余天数不超过该值的行；0/不传表示不过滤")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-contracts"
+)]
+pub async fn followup_board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

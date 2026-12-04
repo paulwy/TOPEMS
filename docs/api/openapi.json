@@ -177873,6 +177873,88 @@
         ],
         "description": "返工重提后的审批队列（重提单不再沉底）"
       }
+    },
+    "/api/scm/purchase-contracts/renewal-board": {
+      "get": {
+        "tags": [
+          "SCM/purchase-contract"
+        ],
+        "operationId": "renewal_board",
+        "responses": {
+          "200": {
+            "description": "get_contract OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:read"
+            ]
+          }
+        ],
+        "summary": "renewal-board"
+      }
+    },
+    "/api/scm/purchase-contracts/renewal-followup-board": {
+      "get": {
+        "tags": [
+          "SCM/purchase-contract"
+        ],
+        "operationId": "renewal_followup_board",
+        "responses": {
+          "200": {
+            "description": "get_contract OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:read"
+            ]
+          }
+        ],
+        "summary": "renewal-followup-board"
+      }
+    },
+    "/api/scm/purchase-contracts/{p}/renew-early": {
+      "post": {
+        "tags": [
+          "SCM/purchase-contract"
+        ],
+        "operationId": "renew_early",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-contract:write"
+            ]
+          }
+        ],
+        "summary": "提前续签"
+      }
     }
   },
   "components": {
