@@ -19,6 +19,7 @@ import {
   List,
   PackageCheck,
   Gauge,
+  History,
   PackageOpen,
   Pencil,
   Scale,
@@ -46,6 +47,7 @@ import InboundTransferDialog from '@/components/scm/InboundTransferDialog';
 import ReceiptBoardDialog from '@/components/scm/ReceiptBoardDialog';
 import PoPriceBoardDialog from '@/components/scm/PoPriceBoardDialog';
 import ChangeQuotaBoardDialog from '@/components/scm/ChangeQuotaBoardDialog';
+import PoChangeLedgerDialog from '@/components/scm/PoChangeLedgerDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
 import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
 import type { IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
@@ -180,6 +182,8 @@ export default function ScmPurchaseOrderPage() {
   const [priceOpen, setPriceOpen] = useState(false);
   // T154：改单前的合同额度预检（额度不够的单提前标出来）
   const [changeQuotaOpen, setChangeQuotaOpen] = useState(false);
+  // T156：改单留痕的查询台账（加价/减价/交期调整/原因）
+  const [changeLedgerOpen, setChangeLedgerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // T144：从「采购异常总览」跳进来时带 ?check=，落地直接打开对应体检面板
@@ -420,6 +424,14 @@ export default function ScmPurchaseOrderPage() {
               >
                 {i18n.t('scm.change_quota.k1')}
               </Button>
+              <Button
+                size='small'
+                variant='outlined'
+                startIcon={<History size={16} />}
+                onClick={() => setChangeLedgerOpen(true)}
+              >
+                {i18n.t('scm.change_ledger.k22')}
+              </Button>
             </Stack>
           </>
         }
@@ -477,6 +489,11 @@ export default function ScmPurchaseOrderPage() {
       <ChangeQuotaBoardDialog
         open={changeQuotaOpen}
         onClose={() => setChangeQuotaOpen(false)}
+      />
+
+      <PoChangeLedgerDialog
+        open={changeLedgerOpen}
+        onClose={() => setChangeLedgerOpen(false)}
       />
 
       <PurchaseOrderChangeDialog
