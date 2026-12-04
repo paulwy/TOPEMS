@@ -17,7 +17,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { Save } from 'lucide-react';
+import { AlertTriangle, Save } from 'lucide-react';
 import { purchaseOrderChange } from '@/api/scm/purchaseOrderChange';
 import type { PoChangePreview } from '@/api/scm/purchaseOrderChange';
 import { useNotificationStore } from '@/store';
@@ -157,6 +157,24 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
     }
   };
 
+  // T154：变更总额不得超出合同剩余额度，后端会拦，这里提前提示
+  const quotaNotice = (() => {
+    if (!preview?.contractNo || preview.contractRemainingAmount == null) return null;
+    const remaining = preview.contractRemainingAmount ?? 0;
+    const over = Math.round((newTotal - remaining) * 100) / 100;
+    const overQuota = over > 0.005;
+    return (
+      <Alert severity={overQuota ? 'error' : 'warning'} icon={<AlertTriangle size={18} />}>
+        合同 {preview.contractNo}
+        {preview.contractDaysLeft != null && preview.contractDaysLeft >= 0
+          ? `（还有 ${preview.contractDaysLeft} 天到期）`
+          : ''}
+        ：剩余可下单额度 {fmt(preview.contractRemainingAmount)}，变更后订单 {fmt(newTotal)}
+        {overQuota ? `，将超出 ${fmt(over)}，提交会被拦下` : '，额度内可提交'}
+      </Alert>
+    );
+  })();
+
   return (
     <Dialog
       open={open}
@@ -183,6 +201,7 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
               已审批订单的变更会留痕：记录第几次变更、逐行前后值、金额差额与原因。
               已有收货记录的订单不允许变更，请改用「终止剩余」。
             </Alert>
+            {quotaNotice}
             <TableContainer sx={{ overflowX: 'auto' }}>
               <Table
                 size='small'

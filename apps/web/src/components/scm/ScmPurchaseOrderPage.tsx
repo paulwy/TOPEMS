@@ -18,6 +18,7 @@ import {
   Clock,
   List,
   PackageCheck,
+  Gauge,
   PackageOpen,
   Pencil,
   Scale,
@@ -44,6 +45,7 @@ import OrderApprovalDialog from '@/components/scm/OrderApprovalDialog';
 import InboundTransferDialog from '@/components/scm/InboundTransferDialog';
 import ReceiptBoardDialog from '@/components/scm/ReceiptBoardDialog';
 import PoPriceBoardDialog from '@/components/scm/PoPriceBoardDialog';
+import ChangeQuotaBoardDialog from '@/components/scm/ChangeQuotaBoardDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
 import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
 import type { IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
@@ -176,6 +178,8 @@ export default function ScmPurchaseOrderPage() {
   const [receiptBoardOpen, setReceiptBoardOpen] = useState(false);
   // T145：待下单明细级价格体检 + 批量改价
   const [priceOpen, setPriceOpen] = useState(false);
+  // T154：改单前的合同额度预检（额度不够的单提前标出来）
+  const [changeQuotaOpen, setChangeQuotaOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // T144：从「采购异常总览」跳进来时带 ?check=，落地直接打开对应体检面板
@@ -408,6 +412,14 @@ export default function ScmPurchaseOrderPage() {
               >
                 {i18n.t('scm.order_delay.k55')}
               </Button>
+              <Button
+                size='small'
+                variant='outlined'
+                startIcon={<Gauge size={16} />}
+                onClick={() => setChangeQuotaOpen(true)}
+              >
+                {i18n.t('scm.change_quota.k1')}
+              </Button>
             </Stack>
           </>
         }
@@ -460,6 +472,11 @@ export default function ScmPurchaseOrderPage() {
         onChanged={() => {
           void queryClient.invalidateQueries();
         }}
+      />
+
+      <ChangeQuotaBoardDialog
+        open={changeQuotaOpen}
+        onClose={() => setChangeQuotaOpen(false)}
       />
 
       <PurchaseOrderChangeDialog

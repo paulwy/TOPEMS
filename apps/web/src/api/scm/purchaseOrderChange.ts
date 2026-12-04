@@ -28,6 +28,13 @@ export interface PoChangePreview {
   changeCount: number;
   expectedDate?: string | null;
   totalAmount: number;
+  /** T154：订单挂着合同时带出合同额度，变更前可先看会不会超 */
+  contractId?: string | null;
+  contractNo?: string | null;
+  contractStatus?: string | null;
+  contractDaysLeft?: number | null;
+  contractTotalAmount?: number | null;
+  contractRemainingAmount?: number | null;
   items: PoChangePreviewItem[];
 }
 

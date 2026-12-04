@@ -87,6 +87,13 @@ pub struct ChangePreview {
     pub change_count: i64,
     pub expected_date: Option<String>,
     pub total_amount: f64,
+    /// T154：订单挂着合同时，变更前把额度一并亮出来
+    pub contract_id: Option<String>,
+    pub contract_no: Option<String>,
+    pub contract_status: Option<String>,
+    pub contract_days_left: Option<i64>,
+    pub contract_total_amount: Option<f64>,
+    pub contract_remaining_amount: Option<f64>,
     pub items: Vec<ChangePreviewItem>,
 }
 
@@ -179,7 +186,7 @@ pub async fn change_preview(
     let head = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT po.po_no, po.status, po.total_amount::float8 AS total_amount,
+        SELECT po.po_no, po.status, po.total_amount::float8 AS total_amount, po.contract_id,
                to_char(po.expected_date AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD')
                    AS expected_date_text,
                (SELECT COUNT(*) FROM scm.wms_inbound_order_snapshots s
@@ -187,8 +194,19 @@ pub async fn change_preview(
                   AND s.status = 'received' AND s.deleted_at IS NULL) AS received_inbounds,
                (SELECT COUNT(*) FROM scm.po_change_logs l
                 WHERE l.po_id = po.id AND l.tenant_id = po.tenant_id
-                  AND l.deleted_at IS NULL) AS change_count
+                  AND l.deleted_at IS NULL) AS change_count,
+               c.contract_no, c.status AS contract_status,
+               (c.expiry_date - CURRENT_DATE)::int AS contract_days_left,
+               COALESCE(c.total_amount, 0)::float8 AS contract_total_amount,
+               COALESCE((
+                   SELECT SUM(COALESCE(o.total_amount, 0))
+                   FROM scm.purchase_orders o
+                   WHERE o.contract_id = c.id AND o.tenant_id = c.tenant_id
+                     AND o.deleted_at IS NULL AND o.id <> po.id
+               ), 0)::float8 AS contract_ordered_amount
         FROM scm.purchase_orders po
+        LEFT JOIN scm.purchase_contracts c
+               ON c.id = po.contract_id AND c.deleted_at IS NULL
         WHERE po.id = $1 AND po.tenant_id = $2::uuid AND po.deleted_at IS NULL
         "#
     ))
@@ -240,6 +258,14 @@ pub async fn change_preview(
             let received: i64 = head.try_get("received_inbounds").unwrap_or(0);
             let expected = read_business_date(&head, "expected_date_text")
                 .map(|v| v.format("%Y-%m-%d").to_string());
+            let contract_total: Option<f64> = head
+                .try_get::<Option<f64>, _>("contract_total_amount")
+                .ok()
+                .flatten();
+            let contract_ordered: Option<f64> = head
+                .try_get::<Option<f64>, _>("contract_ordered_amount")
+                .ok()
+                .flatten();
 
             ApiResponse::success(
                 ChangePreview {
@@ -252,6 +278,22 @@ pub async fn change_preview(
                     change_count: head.try_get("change_count").unwrap_or(0),
                     expected_date: expected,
                     total_amount: head.try_get("total_amount").unwrap_or(0.0),
+                    contract_id: head
+                        .try_get::<Option<Uuid>, _>("contract_id")
+                        .ok()
+                        .flatten()
+                        .map(|v| v.to_string()),
+                    contract_no: head.try_get("contract_no").ok().flatten(),
+                    contract_status: head.try_get("contract_status").ok().flatten(),
+                    contract_days_left: head
+                        .try_get::<Option<i32>, _>("contract_days_left")
+                        .ok()
+                        .flatten()
+                        .map(i64::from),
+                    contract_total_amount: contract_total,
+                    contract_remaining_amount: contract_total.map(|t| {
+                        ((t - contract_ordered.unwrap_or(0.0)).max(0.0) * 100.0).round() / 100.0
+                    }),
                     items,
                 },
                 "订单变更预检",
@@ -308,7 +350,7 @@ pub async fn apply_change(
     let head = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT po.po_no, po.status, po.total_amount::float8 AS total_amount,
+        SELECT po.po_no, po.status, po.total_amount::float8 AS total_amount, po.contract_id,
                to_char(po.expected_date AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD')
                    AS expected_date_text,
                (SELECT COUNT(*) FROM scm.wms_inbound_order_snapshots s
@@ -316,8 +358,19 @@ pub async fn apply_change(
                   AND s.status = 'received' AND s.deleted_at IS NULL) AS received_inbounds,
                (SELECT COUNT(*) FROM scm.po_change_logs l
                 WHERE l.po_id = po.id AND l.tenant_id = po.tenant_id
-                  AND l.deleted_at IS NULL) AS change_count
+                  AND l.deleted_at IS NULL) AS change_count,
+               c.contract_no, c.status AS contract_status,
+               (c.expiry_date - CURRENT_DATE)::int AS contract_days_left,
+               COALESCE(c.total_amount, 0)::float8 AS contract_total_amount,
+               COALESCE((
+                   SELECT SUM(COALESCE(o.total_amount, 0))
+                   FROM scm.purchase_orders o
+                   WHERE o.contract_id = c.id AND o.tenant_id = c.tenant_id
+                     AND o.deleted_at IS NULL AND o.id <> po.id
+               ), 0)::float8 AS contract_ordered_amount
         FROM scm.purchase_orders po
+        LEFT JOIN scm.purchase_contracts c
+               ON c.id = po.contract_id AND c.deleted_at IS NULL
         WHERE po.id = $1 AND po.tenant_id = $2::uuid AND po.deleted_at IS NULL
         "#
     ))
@@ -468,6 +521,67 @@ pub async fn apply_change(
     }
 
     let new_total = (new_total * 100.0).round() / 100.0;
+
+    // T154：变更单不重新传 contract_id，也要按变更后的总额复核合同额度
+    let contract_id: Option<Uuid> = head.try_get("contract_id").ok().flatten();
+    if let Some(cid) = contract_id {
+        let guard = sqlx::query(only_own_schema_query!(
+            "scm",
+            r#"
+            SELECT c.contract_no, c.status,
+                   (c.expiry_date - CURRENT_DATE)::int AS days_left,
+                   COALESCE(c.total_amount, 0)::float8 AS total_amount,
+                   COALESCE((
+                       SELECT SUM(COALESCE(o.total_amount, 0))
+                       FROM scm.purchase_orders o
+                       WHERE o.contract_id = c.id AND o.tenant_id = c.tenant_id
+                         AND o.deleted_at IS NULL AND o.id <> $3::uuid
+                   ), 0)::float8 AS ordered_amount
+            FROM scm.purchase_contracts c
+            WHERE c.id = $1 AND c.tenant_id = $2::uuid AND c.deleted_at IS NULL
+            "#
+        ))
+        .bind(cid)
+        .bind(tenant)
+        .bind(id)
+        .fetch_optional(&mut scope)
+        .await;
+
+        match guard {
+            Ok(Some(row)) => {
+                let contract_no: String = row.try_get("contract_no").unwrap_or_default();
+                let contract_status: String = row.try_get("status").unwrap_or_default();
+                let days_left = row
+                    .try_get::<Option<i32>, _>("days_left")
+                    .ok()
+                    .flatten()
+                    .map(i64::from);
+                let total: f64 = row.try_get("total_amount").unwrap_or(0.0);
+                let ordered: f64 = row.try_get("ordered_amount").unwrap_or(0.0);
+                if let Some(reason) = super::contract_orderability::order_block_reason(
+                    &contract_no,
+                    &contract_status,
+                    days_left,
+                    total,
+                    ordered,
+                    new_total,
+                ) {
+                    return ApiResponse::from(TopemsError::ValidationFailed(format!(
+                        "变更后金额超出合同可用额度：{reason}"
+                    )));
+                }
+            }
+            Ok(None) => {
+                return ApiResponse::from(TopemsError::ValidationFailed(
+                    "关联的采购合同不存在或已删除".to_string(),
+                ))
+            }
+            Err(e) => {
+                tracing::error!("校验变更后合同额度失败: {}", e);
+                return ApiResponse::from(TopemsError::internal("校验合同额度失败", e));
+            }
+        }
+    }
     let change_no = i32::try_from(change_count + 1).unwrap_or(1);
     let changed_by: Option<Uuid> = claims.sub.parse::<Uuid>().ok();
 
