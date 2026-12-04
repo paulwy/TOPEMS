@@ -72,6 +72,7 @@ pub mod order_approval;
 pub mod order_delay;
 pub mod order_fulfillment;
 pub mod po_change_ledger;
+pub mod po_contract_price;
 pub mod po_inbound;
 pub mod po_price_board;
 pub mod po_requisition_source_audit;
@@ -223,6 +224,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(inbound_transfer::create_routes())
         .merge(receipt_board::create_routes())
         .merge(po_change_ledger::create_routes())
+        .merge(po_contract_price::create_routes())
         .merge(po_price_board::create_routes())
         .merge(po_requisition_source_audit::create_routes())
         .merge(po_termination_ledger::create_routes())

@@ -52,6 +52,7 @@ import PoChangeLedgerDialog from '@/components/scm/PoChangeLedgerDialog';
 import PoTerminationLedgerDialog from '@/components/scm/PoTerminationLedgerDialog';
 import ContractLinkAuditDialog from '@/components/scm/ContractLinkAuditDialog';
 import SupplierCoverageDialog from '@/components/scm/SupplierCoverageDialog';
+import ContractPriceCheckDialog from '@/components/scm/ContractPriceCheckDialog';
 import RequisitionSourceDialog from '@/components/scm/RequisitionSourceDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
 import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
@@ -194,6 +195,7 @@ export default function ScmPurchaseOrderPage() {
   // T158：合同挂接体检（未挂/挂错供应商/挂到失效合同）
   const [linkAuditOpen, setLinkAuditOpen] = useState(false);
   const [supplierCoverageOpen, setSupplierCoverageOpen] = useState(false);
+  const [contractPriceOpen, setContractPriceOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -407,6 +409,14 @@ export default function ScmPurchaseOrderPage() {
               <Button
                 size='small'
                 variant='outlined'
+                startIcon={<ShieldAlert size={16} />}
+                onClick={() => setContractPriceOpen(true)}
+              >
+                {i18n.t('scm.contract_price_check.k0')}
+              </Button>
+              <Button
+                size='small'
+                variant='outlined'
                 onClick={() => setBatchOpen(true)}
               >
                 {i18n.t('scm.allocation_batch.k0')}
@@ -558,6 +568,11 @@ export default function ScmPurchaseOrderPage() {
       />
 
       <RequisitionSourceDialog open={sourceOpen} onClose={() => setSourceOpen(false)} />
+
+      <ContractPriceCheckDialog
+        open={contractPriceOpen}
+        onClose={() => setContractPriceOpen(false)}
+      />
 
       <PurchaseOrderChangeDialog
         open={Boolean(changeTarget)}
