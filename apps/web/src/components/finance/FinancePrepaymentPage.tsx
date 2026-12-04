@@ -234,8 +234,14 @@ export default function FinancePrepaymentPage() {
         disableSubmit={!canSubmit}
         confirmText={i18n.t('finance.prepayment.k14')}
       >
-        <Stack spacing={2} sx={{ mt: 1 }}>
-          <Typography variant='body2' color='text.secondary'>
+        <Stack
+          spacing={2}
+          sx={{ mt: 1 }}
+        >
+          <Typography
+            variant='body2'
+            color='text.secondary'
+          >
             {i18n.t('finance.prepayment.k23', {
               v1: applyTarget?.customer_name ?? '',
               v2: formatMoney(prepaymentBalance),

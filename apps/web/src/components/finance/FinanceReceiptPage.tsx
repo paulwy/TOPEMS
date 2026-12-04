@@ -216,8 +216,7 @@ export default function FinanceReceiptPage() {
   const confirmWriteOff = async () => {
     if (!writeOffTarget || !canSubmit) return;
     const receivableId = selectedReceivableId || String(writeOffTarget.receivable_id);
-    const successKey =
-      actionMode === 'allocate' ? 'finance.receipt.k68' : 'finance.receipt.k52';
+    const successKey = actionMode === 'allocate' ? 'finance.receipt.k68' : 'finance.receipt.k52';
     setSubmitting(true);
     try {
       const payload = {
@@ -284,9 +283,7 @@ export default function FinanceReceiptPage() {
         loading={submitting}
         disableSubmit={!canSubmit}
         confirmText={
-          actionMode === 'allocate'
-            ? i18n.t('finance.receipt.k65')
-            : i18n.t('finance.receipt.k50')
+          actionMode === 'allocate' ? i18n.t('finance.receipt.k65') : i18n.t('finance.receipt.k50')
         }
       >
         <Stack
