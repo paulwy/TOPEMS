@@ -44,4 +44,13 @@ export const poHealthCheckApi = {
       params: riskOnly ? { risk: true } : {},
     });
   },
+  /** 导出体检清单 CSV（T170）。与看板同一个聚合，勾了「只看有风险」就只导命中行。 */
+  exportCsv: async (riskOnly = false): Promise<Blob> => {
+    // scm 客户端 returnData=true，拦截器已把 axios response 拆成 body，这里拿到的就是 Blob。
+    const blob = await apiClient.scm.get<Blob>('/purchase-orders/health-check/export', {
+      params: riskOnly ? { risk: true } : {},
+      responseType: 'blob' as never,
+    });
+    return blob as unknown as Blob;
+  },
 };

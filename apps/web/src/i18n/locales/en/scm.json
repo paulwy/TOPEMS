@@ -4170,5 +4170,8 @@
   "scm.material_trend.k19": "Last {{n}} deals, range {{min}}–{{max}}, amplitude {{amp}}%",
   "scm.material_trend.k20": "Change compares with the previous deal; within ±2% counts as flat; items grouped by exact normalized name",
   "scm.material_trend.k21": "Close",
-  "scm.material_trend.k22": "Price trend"
+  "scm.material_trend.k22": "Price trend",
+  "scm.po_health.k24": "Health check list exported",
+  "scm.po_health.k25": "Export failed: {{message}}",
+  "scm.po_health.k26": "Export CSV"
 }

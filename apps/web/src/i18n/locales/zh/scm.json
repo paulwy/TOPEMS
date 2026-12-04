@@ -4084,5 +4084,8 @@
   "scm.material_trend.k19": "近 {{n}} 笔成交，区间 {{min}}–{{max}}，振幅 {{amp}}%",
   "scm.material_trend.k20": "涨跌幅为与上一笔成交价对比，±2% 内算走平；物料按名称归一化后完全相等分组，不做包含匹配",
   "scm.material_trend.k21": "关闭",
-  "scm.material_trend.k22": "价格走势"
+  "scm.material_trend.k22": "价格走势",
+  "scm.po_health.k24": "体检清单已导出",
+  "scm.po_health.k25": "导出失败：{{message}}",
+  "scm.po_health.k26": "导出 CSV"
 }

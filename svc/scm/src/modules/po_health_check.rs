@@ -16,17 +16,20 @@
 
 use axum::{
     extract::{Extension, Query, State},
+    http::{header, StatusCode},
+    response::{IntoResponse, Response},
     routing::get,
     Router,
 };
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
+use sqlx::{PgConnection, Row};
 use std::collections::HashMap;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
+use uuid::Uuid;
 
 use super::contract_item_execution::name_matches;
 use super::po_contract_price::{classify, PriceStatus};
@@ -37,7 +40,9 @@ use crate::shared::permission::{check_scm_code, require_tenant_bind};
 const HIGH_SCORE: i64 = 3;
 
 pub fn create_routes() -> Router<ApiState> {
-    Router::new().route("/purchase-orders/health-check", get(board))
+    Router::new()
+        .route("/purchase-orders/health-check", get(board))
+        .route("/purchase-orders/health-check/export", get(export))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,7 +169,171 @@ pub async fn board(
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::server_error("rls transaction unavailable");
     };
+    let result = collect(&mut *txn, tenant, risk_only).await;
+    if let Some(t) = guard.take() {
+        let _ = t.commit().await;
+    }
 
+    match result {
+        Ok(data) => ApiResponse::success(data, "ok"),
+        Err(e) => {
+            tracing::error!("查询订单综合体检失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询订单综合体检失败", e))
+        }
+    }
+}
+
+/// 体检清单导出（T170）。
+///
+/// 周会留档、给供应商发整改函都要这张表。为了不出现“看板和导出两张口径”，
+/// 导出直接复用 `collect`，只是把同样的行换成 CSV。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/health-check/export",
+    operation_id = "scm_purchase_orders_health_check_export",
+    params(("risk" = Option<bool>, Query, description = "只看有风险的订单")),
+    responses(
+        (status = 200, description = "CSV 附件"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub async fn export(
+    State(_state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(q): Query<BoardQuery>,
+) -> Response {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
+        // 这里返回的是 CSV 而不是 JSON，需要显式钉住 ApiResponse 的类型参数。
+        let denied: axum::Json<ApiResponse<HealthBoard>> = e;
+        return denied.0.into_response();
+    }
+    let tenant = match require_tenant_bind::<HealthBoard>(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0.into_response(),
+    };
+    let risk_only = q.risk.unwrap_or(false);
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return csv_failure("rls transaction unavailable");
+    };
+    let result = collect(&mut *txn, tenant, risk_only).await;
+    if let Some(t) = guard.take() {
+        let _ = t.commit().await;
+    }
+
+    let board = match result {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("导出订单综合体检失败: {}", e);
+            return csv_failure("导出订单综合体检失败");
+        }
+    };
+
+    let mut csv =
+        String::from("订单号,状态,供应商,订单金额,订单日期,合同号,风险分,风险档,命中项,结论\n");
+    for r in &board.rows {
+        let line = [
+            r.po_no.as_str(),
+            r.status.as_str(),
+            r.supplier_name.as_deref().unwrap_or(""),
+            &format!("{:.2}", r.total_amount),
+            r.order_date.as_deref().unwrap_or(""),
+            r.contract_no.as_deref().unwrap_or(""),
+            &r.score.to_string(),
+            risk_label(&r.risk),
+            &r.flag_labels.join("|"),
+            r.hint.as_str(),
+        ]
+        .iter()
+        .map(|v| csv_field(v))
+        .collect::<Vec<_>>()
+        .join(",");
+        csv.push_str(&line);
+        csv.push('\n');
+    }
+
+    // 汇总行留档，省得事后只看到明细对不上总数。
+    csv.push('\n');
+    csv.push_str(&csv_field(&board.hint));
+    csv.push('\n');
+
+    // Excel 打开 UTF-8 CSV 需要 BOM，否则中文列名会变乱码。
+    csv_to_response(format!("\u{feff}{csv}"), "采购订单体检清单")
+}
+
+fn risk_label(risk: &str) -> &'static str {
+    match risk {
+        "high" => "高危",
+        "medium" => "关注",
+        _ => "正常",
+    }
+}
+
+fn csv_field(v: &str) -> String {
+    if v.contains(',') || v.contains('"') || v.contains('\n') || v.contains('\r') {
+        format!("\"{}\"", v.replace('"', "\"\""))
+    } else {
+        v.to_string()
+    }
+}
+
+fn csv_to_response(body: String, stem: &str) -> Response {
+    let filename = format!("{stem}_{}.csv", chrono::Local::now().format("%Y%m%d_%H%M"));
+    // 中文文件名在部分客户端会乱码，同时给一个 ASCII 兜底名。
+    let ascii = format!(
+        "po_health_check_{}.csv",
+        chrono::Local::now().format("%Y%m%d_%H%M")
+    );
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_string()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!(
+                    "attachment; filename=\"{ascii}\"; filename*=UTF-8''{}",
+                    url_escape(&filename)
+                ),
+            ),
+        ],
+        body,
+    )
+        .into_response()
+}
+
+fn url_escape(raw: &str) -> String {
+    raw.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' => {
+                char::from(b).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+fn csv_failure(msg: &str) -> Response {
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        [(
+            header::CONTENT_TYPE,
+            "application/json; charset=utf-8".to_string(),
+        )],
+        format!("{{\"code\":500,\"message\":\"{}\"}}", msg),
+    )
+        .into_response()
+}
+
+/// 只读聚合，JSON 看板与 CSV 导出共用，保证两边口径一致。
+async fn collect(
+    txn: &mut PgConnection,
+    tenant: Uuid,
+    risk_only: bool,
+) -> Result<HealthBoard, sqlx::Error> {
     let order_rows = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
@@ -191,7 +360,7 @@ pub async fn board(
         "#
     ))
     .bind(tenant)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *txn)
     .await;
 
     let contract_item_rows = sqlx::query(only_own_schema_query!(
@@ -209,7 +378,7 @@ pub async fn board(
         "#
     ))
     .bind(tenant)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *txn)
     .await;
 
     let order_item_rows = sqlx::query(only_own_schema_query!(
@@ -227,24 +396,12 @@ pub async fn board(
         "#
     ))
     .bind(tenant)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *txn)
     .await;
 
-    if let Some(t) = guard.take() {
-        let _ = t.commit().await;
-    }
-
-    let (order_rows, contract_item_rows, order_item_rows) =
-        match (order_rows, contract_item_rows, order_item_rows) {
-            (Ok(a), Ok(b), Ok(c)) => (a, b, c),
-            (a, b, c) => {
-                let e = a.err().or(b.err()).or(c.err()).unwrap_or_else(|| {
-                    sqlx::Error::Protocol("contract health check query failed".to_string())
-                });
-                tracing::error!("查询订单综合体检失败: {}", e);
-                return ApiResponse::from(TopemsError::internal("查询订单综合体检失败", e));
-            }
-        };
+    let order_rows = order_rows?;
+    let contract_item_rows = contract_item_rows?;
+    let order_item_rows = order_item_rows?;
 
     let contract_items: Vec<(String, f64)> = contract_item_rows
         .iter()
@@ -424,23 +581,20 @@ pub async fn board(
         count.get("supplier_missing").copied().unwrap_or(0)
     );
 
-    ApiResponse::success(
-        HealthBoard {
-            total_orders: rows.len() as i64,
-            high,
-            medium,
-            ok,
-            no_contract: count.get("no_contract").copied().unwrap_or(0),
-            contract_invalid: count.get("contract_invalid").copied().unwrap_or(0),
-            over_quota: count.get("over_quota").copied().unwrap_or(0),
-            price_above_contract: count.get("price_above_contract").copied().unwrap_or(0),
-            no_requisition: count.get("no_requisition").copied().unwrap_or(0),
-            supplier_missing: count.get("supplier_missing").copied().unwrap_or(0),
-            hint,
-            rows,
-        },
-        "ok",
-    )
+    Ok(HealthBoard {
+        total_orders: rows.len() as i64,
+        high,
+        medium,
+        ok,
+        no_contract: count.get("no_contract").copied().unwrap_or(0),
+        contract_invalid: count.get("contract_invalid").copied().unwrap_or(0),
+        over_quota: count.get("over_quota").copied().unwrap_or(0),
+        price_above_contract: count.get("price_above_contract").copied().unwrap_or(0),
+        no_requisition: count.get("no_requisition").copied().unwrap_or(0),
+        supplier_missing: count.get("supplier_missing").copied().unwrap_or(0),
+        hint,
+        rows,
+    })
 }
 
 #[cfg(test)]
@@ -471,5 +625,28 @@ mod tests {
         assert_eq!(Flag::NoContract.code(), "no_contract");
         assert_eq!(Flag::SupplierMissing.code(), "supplier_missing");
         assert_eq!(Flag::NoContract.label(), "未挂合同");
+    }
+    #[test]
+    fn csv_fields_escape_separators_and_quotes() {
+        assert_eq!(csv_field("plain"), "plain");
+        assert_eq!(csv_field("a,b"), "\"a,b\"");
+        assert_eq!(csv_field("say \"hi\""), "\"say \"\"hi\"\"\"");
+        assert_eq!(csv_field("line\nbreak"), "\"line\nbreak\"");
+    }
+
+    #[test]
+    fn risk_labels_are_chinese_for_exports() {
+        assert_eq!(risk_label("high"), "高危");
+        assert_eq!(risk_label("medium"), "关注");
+        assert_eq!(risk_label("ok"), "正常");
+    }
+
+    #[test]
+    fn url_escape_keeps_ascii_and_encodes_cjk() {
+        assert_eq!(
+            url_escape("po_health_check_20260101.csv"),
+            "po_health_check_20260101.csv"
+        );
+        assert_eq!(url_escape("体检"), "%E4%BD%93%E6%A3%80");
     }
 }

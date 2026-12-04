@@ -22,7 +22,7 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { AlertTriangle, CheckCircle2, HeartPulse, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, HeartPulse, RefreshCw } from 'lucide-react';
 import { poHealthCheckApi } from '@/api/scm/poHealthCheck';
 import type { HealthBoard } from '@/api/scm/poHealthCheck';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -44,6 +44,33 @@ export default function PoHealthCheckDialog({ open, onClose }: PoHealthCheckDial
   const [data, setData] = useState<HealthBoard | null>(null);
   const [loading, setLoading] = useState(false);
   const [riskOnly, setRiskOnly] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  // 导出与看板同一个聚合，勾了「只看有风险」就只导命中行，避免会议材料和屏幕对不上。
+  const handleExport = useCallback(async () => {
+    setExporting(true);
+    try {
+      const blob = await poHealthCheckApi.exportCsv(riskOnly);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `po_health_check_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      addNotification({ type: 'success', message: t('scm.po_health.k24') });
+    } catch (err) {
+      addNotification({
+        type: 'error',
+        message: t('scm.po_health.k25', {
+          message: err instanceof Error ? err.message : String(err),
+        }),
+      });
+    } finally {
+      setExporting(false);
+    }
+  }, [addNotification, riskOnly, t]);
 
   const load = useCallback(
     async (onlyRisk: boolean) => {
@@ -86,6 +113,15 @@ export default function PoHealthCheckDialog({ open, onClose }: PoHealthCheckDial
         <HeartPulse size={20} />
         {t('scm.po_health.k0')}
         <Box sx={{ flex: 1 }} />
+        <Button
+          size='small'
+          variant='text'
+          startIcon={<Download size={16} />}
+          onClick={() => void handleExport()}
+          disabled={exporting || rows.length === 0}
+        >
+          {t('scm.po_health.k26')}
+        </Button>
         <Button size='small' variant='text' startIcon={<RefreshCw size={16} />} onClick={() => void load(riskOnly)} disabled={loading}>
           {t('scm.po_health.k2')}
         </Button>
