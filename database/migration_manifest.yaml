@@ -4222,3 +4222,17 @@ backfilled_legacy_versions:
     effect: "补 wms 子域码 16 条（alert/discrepancy/picking/slotting/sync 读写 + inventory_cycle/inventory_threshold/wavepick 写 + labor/settings/audit 读），授 wms_manager/tenant_admin/admin；wms 此前无写门，本次为纯收紧"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
     note: "regen-assets 自动补登 2026-12-04；effect/destructive_scan 已人工补齐"
+  - version: "20261204180000"
+    file: "database/migrations/20261204180000_pm_scope_write_permissions.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    effect: "补 pm 子域写码 43 条（task/report/template 由 read 补 c·u·d；acceptance/budget/risk/settlement/expense/benefit/member/phase/quality/defect/document/folder/notification/service_integration 从零建），授 pm_manager/tenant_admin/admin；配合 pm 子域写门切换（原写门只认 pm:admin/pm:write/pm:delete 伞码）"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
+    note: "regen-assets 补登 + effect/destructive_scan 人工补齐 2026-12-04"
+  - version: "20261204181000"
+    file: "database/migrations/20261204181000_pm_scope_read_permissions.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    effect: "补 pm 子域读码 14 条（acceptance/benefit/budget/defect/document/expense/folder/member/notification/phase/quality/risk/service_integration/settlement 的 :read），授 pm_manager/tenant_admin/admin；满足 resource-read-gaps 的「声明 resource 必须有 read」"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
+    note: "regen-assets 补登 + effect/destructive_scan 人工补齐 2026-12-04"

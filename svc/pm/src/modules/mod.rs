@@ -31,12 +31,12 @@ pub mod project_type_config;
 pub mod quality;
 pub mod report;
 pub mod risk;
+pub mod scopes;
 pub mod service_integration;
 pub mod settlement;
 pub mod statistics;
 pub mod task;
 pub mod task_status;
-pub mod scopes;
 
 use axum::{extract::Extension, Router};
 use std::sync::Arc;

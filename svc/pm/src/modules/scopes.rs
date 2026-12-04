@@ -1,19 +1,17 @@
-//! pm 子域写门映射（B2-1b pm 前置项：二级段匹配能力已就绪，门未切）。
+//! pm 子域写门映射（B2-1b：`/projects/{id}/...` 资源树 + 顶层资源域）。
 //!
-//! **状态：映射与棘轮先行，main.rs 仍挂 `require_module_write("pm")`。**
-//! 原因见排期表「B2-1b pm 前置项」：pm 的写端点 28/35 落在 `/projects/{id}/...`
-//! 资源树里，必须靠整段通配（`/projects/*/tasks`）才能切开；同时码字典只覆盖
-//! project / contract / report / resource / task / template / dashboard 七个域，
-//! 其余二级段（risks / budgets / expenses / members / milestones / phases /
-//! acceptance / documents / quality-checks / defects / settlements / notifications）
-//! 无码，切门前必须补码，否则会把 pm_manager 的写能力砍掉。
+//! 与 qms / crm / scm / srm / wms 同构：每条 route 必须被映射，最长（段数最多）模式优先。
+//! pm 的特殊点在于一半以上的资源挂在 `/projects/{id}/` 之下，必须靠整段通配
+//! （`/projects/*/tasks`）表达；通配语义见 shared-auth `write_scope_for_path`。
 //!
-//! 当前映射对无码二级段统一兜底到 `project` 域（pm_manager 持 project 全动作码），
-//! 保证「一旦切换，零削减」；补码批次再把它们拆成独立域。
+//! 码字典配套：`20261204180000_pm_scope_write_permissions.sql` 补齐 43 条域写码，
+//! 覆盖 task / report / template / acceptance / budget / risk / settlement / expense /
+//! benefit / member / phase / quality / defect / document / folder / notification /
+//! service_integration。仍复用既有码的域：project、contract、resource、dashboard。
 
-/// 路径模式 → 资源域。支持整段通配 `*`（见 shared-auth `write_scope_for_path`）。
+/// 路径模式 → 资源域。支持整段通配 `*`。
 pub const WRITE_SCOPES: &[(&str, &str)] = &[
-    // ---- 项目资源树二级段（段数多的先匹配，顺序无关但保持可读）----
+    // ---- 项目资源树二级段 ----
     ("/projects/milestones/timeline", "project"),
     ("/projects/kanban-board", "dashboard"),
     ("/projects/*/contracts", "contract"),
@@ -22,45 +20,45 @@ pub const WRITE_SCOPES: &[(&str, &str)] = &[
     ("/projects/*/resources", "resource"),
     ("/projects/*/dashboard", "dashboard"),
     ("/projects/*/gantt", "project"),
-    ("/projects/*/risks", "project"),
-    ("/projects/*/budgets", "project"),
-    ("/projects/*/expenses", "project"),
-    ("/projects/*/benefits", "project"),
-    ("/projects/*/members", "project"),
+    ("/projects/*/risks", "risk"),
+    ("/projects/*/budgets", "budget"),
+    ("/projects/*/expenses", "expense"),
+    ("/projects/*/benefits", "benefit"),
+    ("/projects/*/members", "member"),
     ("/projects/*/milestones", "project"),
-    ("/projects/*/phases", "project"),
+    ("/projects/*/phases", "phase"),
     ("/projects/*/approval", "project"),
-    ("/projects/*/settlements", "project"),
-    ("/projects/*/acceptance-plans", "project"),
-    ("/projects/*/acceptance-records", "project"),
-    ("/projects/*/quality-checks", "project"),
-    ("/projects/*/defects", "project"),
-    ("/projects/*/documents", "project"),
-    ("/projects/*/folders", "project"),
-    ("/projects/*/notifications", "project"),
-    ("/projects/*/notification-settings", "project"),
+    ("/projects/*/settlements", "settlement"),
+    ("/projects/*/acceptance-plans", "acceptance"),
+    ("/projects/*/acceptance-records", "acceptance"),
+    ("/projects/*/quality-checks", "quality"),
+    ("/projects/*/defects", "defect"),
+    ("/projects/*/documents", "document"),
+    ("/projects/*/folders", "folder"),
+    ("/projects/*/notifications", "notification"),
+    ("/projects/*/notification-settings", "notification"),
     ("/projects", "project"),
     // ---- 顶层资源 ----
     ("/contracts", "contract"),
     ("/contract-templates", "template"),
-    ("/budgets", "project"),
-    ("/settlements", "project"),
-    ("/settlement-items", "project"),
-    ("/acceptance-plans", "project"),
-    ("/acceptance-items", "project"),
-    ("/acceptance-records", "project"),
-    ("/documents", "project"),
-    ("/folders", "project"),
-    ("/risks", "project"),
-    ("/quality-checks", "project"),
-    ("/defects", "project"),
+    ("/budgets", "budget"),
+    ("/settlements", "settlement"),
+    ("/settlement-items", "settlement"),
+    ("/acceptance-plans", "acceptance"),
+    ("/acceptance-items", "acceptance"),
+    ("/acceptance-records", "acceptance"),
+    ("/documents", "document"),
+    ("/folders", "folder"),
+    ("/risks", "risk"),
+    ("/quality-checks", "quality"),
+    ("/defects", "defect"),
     ("/tasks", "task"),
     ("/report-templates", "template"),
     ("/reports", "report"),
     ("/project-types", "project"),
-    ("/notification-settings", "project"),
-    ("/notification-types", "project"),
-    ("/service-integrations", "project"),
+    ("/notification-settings", "notification"),
+    ("/notification-types", "notification"),
+    ("/service-integrations", "service_integration"),
     // ---- 统计/分析归 dashboard ----
     ("/statistics", "dashboard"),
     ("/analytics", "dashboard"),
@@ -83,10 +81,9 @@ mod tests {
         let mut best: Option<(&'static str, usize)> = None;
         for &(pattern, scope) in WRITE_SCOPES {
             let score = if pattern.contains('*') {
-                let mut ps = pattern.split('/');
                 let mut xs = path.split('/');
                 let mut ok = true;
-                for p in ps.by_ref() {
+                for p in pattern.split('/') {
                     match xs.next() {
                         Some(x) if p == "*" || p == x => {}
                         _ => {
@@ -110,6 +107,24 @@ mod tests {
             }
         }
         best.map(|(s, _)| s)
+    }
+
+    /// `/projects/{id}/tasks/{task_id}` → `/projects/*/tasks/*`
+    fn collapse_placeholders(path: &str) -> String {
+        let mut out = String::new();
+        let mut in_brace = false;
+        for ch in path.chars() {
+            match ch {
+                '{' => {
+                    in_brace = true;
+                    out.push('*');
+                }
+                '}' => in_brace = false,
+                _ if in_brace => {}
+                _ => out.push(ch),
+            }
+        }
+        out
     }
 
     fn all_route_paths() -> Vec<String> {
@@ -145,21 +160,8 @@ mod tests {
             }) {
                 continue;
             }
-            // 路由里的 `{id}` 占位按 `*` 处理后再匹配
-            let normalized: String = {
-                let mut s = String::new();
-                let mut depth = 0;
-                for ch in path.chars() {
-                    match ch {
-                        '{' => depth += 1,
-                        '}' => depth = 0,
-                        _ if depth > 0 => {}
-                        _ => s.push(ch),
-                    }
-                }
-                s.replace("//", "/*/")
-            };
-            if pick(&normalized).is_none() && pick(&path).is_none() {
+            let candidate = collapse_placeholders(&path);
+            if pick(&candidate).is_none() && pick(&path).is_none() {
                 unmapped.push(path);
             }
         }
@@ -177,12 +179,21 @@ mod tests {
         assert_eq!(pick("/projects/9/tasks"), Some("task"));
         assert_eq!(pick("/projects/9/tasks/3"), Some("task"));
         assert_eq!(pick("/projects/9/contracts/2"), Some("contract"));
-        assert_eq!(pick("/projects/9/risks"), Some("project"));
+        assert_eq!(pick("/projects/9/risks"), Some("risk"));
+        assert_eq!(pick("/projects/9/budgets/4"), Some("budget"));
+        assert_eq!(pick("/projects/9/members"), Some("member"));
+        assert_eq!(pick("/projects/9/quality-checks"), Some("quality"));
+        assert_eq!(pick("/projects/9/defects/7"), Some("defect"));
+        assert_eq!(
+            pick("/projects/9/notification-settings"),
+            Some("notification")
+        );
         assert_eq!(pick("/projects/kanban-board"), Some("dashboard"));
         assert_eq!(pick("/projects/milestones/timeline"), Some("project"));
         assert_eq!(pick("/contracts/5"), Some("contract"));
         assert_eq!(pick("/report-templates/2"), Some("template"));
         assert_eq!(pick("/tasks"), Some("task"));
+        assert_eq!(pick("/service-integrations/1"), Some("service_integration"));
         assert_eq!(pick("/unknown"), None);
     }
 }
