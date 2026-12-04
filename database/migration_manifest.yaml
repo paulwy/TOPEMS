@@ -4411,3 +4411,18 @@ backfilled_legacy_versions:
     effect: "core_menus 运行时数据对齐：admin-bank-account 的 path 由 /admin/bank-account 修为 /finance/bank-accounts、erp-financial-analysis 由 /erp/financial-analysis 修为 /finance/financial-analysis（apps/web/src/module-configs/finance/paths.ts 为权威）；并按 finance_business 组自身 tenant_id 补种 finance-prepayments 菜单（/finance/prepayments，finance:receivable:read）。修复 20261204380000 以 tenant …0001 硬关联菜单组、在菜单组 tenant 为 NULL 的库上 JOIN 失配、INSERT 0 行的空转。"
     destructive_scan: "含 2 条 UPDATE（仅改 core_menus.path，且 WHERE path <> 目标值，不改其他列）；无 DELETE/TRUNCATE/DROP；补种 INSERT 带 NOT EXISTS(code) 幂等守卫"
     note: "audit_menu_consistency.py --gate 复核转为 PASS（orphan_FE=0 / path_mismatch=0）。生产库若菜单组 tenant 为 …0001 亦自然生效（按组行 tenant 关联，不写死租户）。"
+
+  - version: "20261204361000"
+    file: "database/migrations/20261204361000_scm_po_health_closure_audits.sql"
+    status: to_apply
+    ledger_evidence: "dev 库已应用；账本无 success 行（version > 锚点 20261203171000）"
+    effect: "T173 采购订单体检整改闭环复核：新建 scm.po_health_closure_audits，按当前体检结果反查已闭环单据，输出 pass / suspect / changed 三类结论，避免闭环率自说自话。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP 既有表数据；CREATE TABLE / INDEX IF NOT EXISTS；策略 DROP 后重建（仅限本表）"
+    note: "原版本号 20261204360000 与 20261204360000_b2_1b_role_grant_backfill.sql 撞号，drill 干净库报 _sqlx_migrations_pkey 重复（version=20261204360000 已被 backfill 占用），改名为 20261204361000。"
+
+  - version: "20261204370000"
+    file: "database/migrations/20261204370000_scm_po_health_closure_batch_meta.sql"
+    status: to_apply
+    ledger_evidence: "dev 库已应用；账本无 success 行（version > 锚点 20261203171000）"
+    effect: "T174 复核批次：scm.po_health_closure_audits 增 batch_no（CA-YYYYMMDD-NNNN，按租户当日递增）与 operator_name，历史行按 created_at 分钟回填批次号，使复核可翻查/可导出。"
+    destructive_scan: "仅 ALTER TABLE ADD COLUMN IF NOT EXISTS + 按 created_at 回填 UPDATE（无 DELETE/TRUNCATE/DROP）"
