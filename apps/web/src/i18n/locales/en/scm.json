@@ -4327,7 +4327,7 @@
   "scm.po_health_escalation.k10": "Include normal & no-due",
   "scm.po_health_escalation.k11": "PO",
   "scm.po_health_escalation.k12": "Owner",
-  "scm.po_health_escalation.k13": "Status",
+  "scm.po_health_escalation.k13": "Review Status",
   "scm.po_health_escalation.k14": "Promised",
   "scm.po_health_escalation.k15": "Overdue / left",
   "scm.po_health_escalation.k16": "Level",
