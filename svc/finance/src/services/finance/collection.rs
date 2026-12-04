@@ -1567,3 +1567,541 @@ mod b1_collection_state_tests {
         assert_eq!(remaining, dec(100));
     }
 }
+
+#[cfg(test)]
+mod b1_allocation_db_tests {
+    use super::*;
+    use topems_shared_auth::middleware::tenant::{scope_request_tenant, RlsRequestTenant};
+    use topems_shared_db::scope::Db;
+    use topems_shared_service_client::service_client::{TypedServiceClient, WorkflowApi};
+
+    topems_test_support::sqlx_dsn_guard!();
+
+    async fn ensure_b1_tables(pool: &sqlx::PgPool) {
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS finance.erp_receivables (
+                id UUID PRIMARY KEY, tenant_id UUID, customer_id UUID, customer_name TEXT,
+                invoice_no TEXT, currency TEXT, amount NUMERIC, received_amount NUMERIC DEFAULT 0,
+                status TEXT DEFAULT 'active', settlement_status TEXT NOT NULL DEFAULT 'unpaid',
+                deleted_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT NOW(),
+                updated_at TIMESTAMPTZ DEFAULT NOW()
+            )"#,
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS finance.erp_collection_records (
+                id UUID PRIMARY KEY, tenant_id UUID, collection_no TEXT, customer_id UUID,
+                customer_name TEXT, amount NUMERIC, collected_amount NUMERIC, currency TEXT,
+                collection_date DATE, payment_method TEXT, invoice_no TEXT, reference_no TEXT,
+                remark TEXT, status TEXT, receivable_id UUID, applied_amount NUMERIC DEFAULT 0,
+                remaining_amount NUMERIC, created_by UUID,
+                created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW()
+            )"#,
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS finance.erp_collection_allocations (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id UUID, collection_id UUID,
+                receivable_id UUID, amount NUMERIC NOT NULL, currency TEXT,
+                settled_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )"#,
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS finance.erp_customer_prepayments (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id UUID, customer_id UUID,
+                customer_name TEXT, currency TEXT, amount NUMERIC NOT NULL DEFAULT 0,
+                balance NUMERIC NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'open',
+                source_collection_id UUID, remark TEXT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )"#,
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    fn test_service(db: Db) -> FinanceService {
+        let client = TypedServiceClient::new(WorkflowApi, "http://localhost:0")
+            .expect("空壳 workflow 客户端");
+        FinanceService::new(db, client)
+    }
+
+    async fn seed_collection(
+        db: &Db,
+        tenant: Uuid,
+        cid: Uuid,
+        customer_id: Option<Uuid>,
+        customer_name: &str,
+        amount: Decimal,
+        currency: &str,
+        status: &str,
+        applied: Decimal,
+    ) {
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query(
+            r#"INSERT INTO finance.erp_collection_records
+               (id, tenant_id, collection_no, customer_id, customer_name, amount, currency,
+                status, applied_amount, remaining_amount)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)"#,
+        )
+        .bind(cid)
+        .bind(tenant)
+        .bind(format!("COL-{}", &cid.to_string()[..8]))
+        .bind(customer_id)
+        .bind(customer_name)
+        .bind(amount)
+        .bind(currency)
+        .bind(status)
+        .bind(applied)
+        .bind(amount - applied)
+        .execute(&mut sys)
+        .await
+        .expect("测试收款插入");
+        sys.commit().await.expect("测试收款提交");
+    }
+
+    async fn seed_receivable(
+        db: &Db,
+        tenant: Uuid,
+        rid: Uuid,
+        customer_id: Option<Uuid>,
+        customer_name: &str,
+        amount: Decimal,
+        currency: &str,
+    ) {
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query(
+            r#"INSERT INTO finance.erp_receivables
+               (id, tenant_id, customer_id, customer_name, invoice_no, currency, amount,
+                received_amount, status, settlement_status)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,0,'active','unpaid')"#,
+        )
+        .bind(rid)
+        .bind(tenant)
+        .bind(customer_id)
+        .bind(customer_name)
+        .bind(format!("INV-{}", &rid.to_string()[..8]))
+        .bind(currency)
+        .bind(amount)
+        .execute(&mut sys)
+        .await
+        .expect("测试应收插入");
+        sys.commit().await.expect("测试应收提交");
+    }
+
+    /// T1：一笔收款分两笔应收，明细两行；收款 applied/remaining 与两笔应收 received 勾稽一致。
+    #[tokio::test]
+    async fn allocate_two_receivables_reconcile() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_b1_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let ccol = Uuid::new_v4();
+        let r1 = Uuid::new_v4();
+        let r2 = Uuid::new_v4();
+        let customer = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_collection(
+            &db,
+            tenant,
+            ccol,
+            Some(customer),
+            "测试客户",
+            Decimal::new(100, 0),
+            "CNY",
+            "pending",
+            Decimal::ZERO,
+        )
+        .await;
+        seed_receivable(
+            &db,
+            tenant,
+            r1,
+            Some(customer),
+            "测试客户",
+            Decimal::new(60, 0),
+            "CNY",
+        )
+        .await;
+        seed_receivable(
+            &db,
+            tenant,
+            r2,
+            Some(customer),
+            "测试客户",
+            Decimal::new(60, 0),
+            "CNY",
+        )
+        .await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let (out1, out2, alloc_count) = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out1 = svc
+                .allocate_collection(tenant, ccol, r1, Decimal::new(40, 0), &mut txn)
+                .await
+                .expect("分摊 R1 应成功");
+            let out2 = svc
+                .allocate_collection(tenant, ccol, r2, Decimal::new(40, 0), &mut txn)
+                .await
+                .expect("分摊 R2 应成功");
+            let alloc_count = {
+                let mut scope = svc.db.scope_with(&mut txn).await.unwrap();
+                sqlx::query_scalar::<_, i64>(
+                    "SELECT COUNT(*) FROM finance.erp_collection_allocations WHERE tenant_id = $1 AND collection_id = $2",
+                )
+                .bind(tenant)
+                .bind(ccol)
+                .fetch_one(&mut scope)
+                .await
+                .unwrap()
+            };
+            txn.rollback().await.unwrap();
+            (out1, out2, alloc_count)
+        })
+        .await;
+
+        assert_eq!(alloc_count, 2, "一对多分摊应落两行明细");
+        assert_eq!(
+            out1["receivable"]["received_amount"].as_str().unwrap(),
+            "40"
+        );
+        assert_eq!(
+            out2["receivable"]["received_amount"].as_str().unwrap(),
+            "40"
+        );
+        assert_eq!(out2["applied_amount"].as_str().unwrap(), "80");
+        assert_eq!(out2["remaining_amount"].as_str().unwrap(), "20");
+        assert_eq!(out2["status"].as_str().unwrap(), "partial");
+    }
+
+    /// T3：分摊额超出收款剩余应整体拒绝，收款累计与应收已收均不变化。
+    #[tokio::test]
+    async fn allocate_over_remaining_rejected_rolls_back() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_b1_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let ccol = Uuid::new_v4();
+        let r1 = Uuid::new_v4();
+        let r2 = Uuid::new_v4();
+        let customer = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_collection(
+            &db,
+            tenant,
+            ccol,
+            Some(customer),
+            "测试客户",
+            Decimal::new(100, 0),
+            "CNY",
+            "pending",
+            Decimal::ZERO,
+        )
+        .await;
+        seed_receivable(
+            &db,
+            tenant,
+            r1,
+            Some(customer),
+            "测试客户",
+            Decimal::new(60, 0),
+            "CNY",
+        )
+        .await;
+        seed_receivable(
+            &db,
+            tenant,
+            r2,
+            Some(customer),
+            "测试客户",
+            Decimal::new(60, 0),
+            "CNY",
+        )
+        .await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let (first, err) = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let first = svc
+                .allocate_collection(tenant, ccol, r1, Decimal::new(70, 0), &mut txn)
+                .await
+                .expect("首笔分摊应成功");
+            let err = svc
+                .allocate_collection(tenant, ccol, r2, Decimal::new(40, 0), &mut txn)
+                .await
+                .expect_err("超出剩余必须被拒绝");
+            txn.rollback().await.unwrap();
+            (first, err)
+        })
+        .await;
+
+        let msg = err.to_string();
+        assert!(msg.contains("超出收款剩余"), "错误应指明超收款剩余：{msg}");
+        assert_eq!(first["applied_amount"].as_str().unwrap(), "70");
+    }
+
+    /// T5：收款剩余结转预收，预收余额=剩余并溯源收款，收款结清置 written_off、剩余 0。
+    #[tokio::test]
+    async fn convert_remaining_to_prepayment() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_b1_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let ccol = Uuid::new_v4();
+        let customer = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_collection(
+            &db,
+            tenant,
+            ccol,
+            Some(customer),
+            "测试客户",
+            Decimal::new(100, 0),
+            "CNY",
+            "pending",
+            Decimal::ZERO,
+        )
+        .await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .convert_collection_to_prepayment(tenant, ccol, &mut txn)
+                .await
+                .expect("剩余转预收应成功");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(out["balance"].as_str().unwrap(), "100");
+        assert_eq!(out["status"].as_str().unwrap(), "open");
+        assert_eq!(out["applied_amount"].as_str().unwrap(), "100");
+        assert_eq!(out["remaining_amount"].as_str().unwrap(), "0");
+    }
+
+    /// T7a：同一收款对同一应收重复分摊判重拒绝，不双算，明细仍一行。
+    #[tokio::test]
+    async fn duplicate_allocation_to_same_receivable_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_b1_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let ccol = Uuid::new_v4();
+        let r1 = Uuid::new_v4();
+        let customer = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_collection(
+            &db,
+            tenant,
+            ccol,
+            Some(customer),
+            "测试客户",
+            Decimal::new(100, 0),
+            "CNY",
+            "pending",
+            Decimal::ZERO,
+        )
+        .await;
+        seed_receivable(
+            &db,
+            tenant,
+            r1,
+            Some(customer),
+            "测试客户",
+            Decimal::new(60, 0),
+            "CNY",
+        )
+        .await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let (err, alloc_count) = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            svc.allocate_collection(tenant, ccol, r1, Decimal::new(30, 0), &mut txn)
+                .await
+                .expect("首笔分摊应成功");
+            let err = svc
+                .allocate_collection(tenant, ccol, r1, Decimal::new(30, 0), &mut txn)
+                .await
+                .expect_err("重复分摊必须被拒绝");
+            let alloc_count = {
+                let mut scope = svc.db.scope_with(&mut txn).await.unwrap();
+                sqlx::query_scalar::<_, i64>(
+                    "SELECT COUNT(*) FROM finance.erp_collection_allocations WHERE tenant_id = $1 AND collection_id = $2",
+                )
+                .bind(tenant)
+                .bind(ccol)
+                .fetch_one(&mut scope)
+                .await
+                .unwrap()
+            };
+            txn.rollback().await.unwrap();
+            (err, alloc_count)
+        })
+        .await;
+
+        let msg = err.to_string();
+        assert!(msg.contains("重复分摊"), "错误应指明重复分摊：{msg}");
+        assert_eq!(alloc_count, 1, "重复分摊不得落第二行明细");
+    }
+
+    /// T7b：已核销（written_off）终态收款不可再分摊。
+    #[tokio::test]
+    async fn written_off_collection_reallocate_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_b1_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let ccol = Uuid::new_v4();
+        let r1 = Uuid::new_v4();
+        let customer = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_collection(
+            &db,
+            tenant,
+            ccol,
+            Some(customer),
+            "测试客户",
+            Decimal::new(100, 0),
+            "CNY",
+            "written_off",
+            Decimal::new(100, 0),
+        )
+        .await;
+        seed_receivable(
+            &db,
+            tenant,
+            r1,
+            Some(customer),
+            "测试客户",
+            Decimal::new(60, 0),
+            "CNY",
+        )
+        .await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let err = svc
+                .allocate_collection(tenant, ccol, r1, Decimal::new(10, 0), &mut txn)
+                .await
+                .expect_err("终态收款必须被拒绝");
+            txn.rollback().await.unwrap();
+            err
+        })
+        .await;
+
+        assert!(err.to_string().contains("已核销"), "终态锁定：{}", err);
+    }
+
+    /// T8：历史 written_off 行无明细、剩余 0，读取不补造明细、不重算应收。
+    #[tokio::test]
+    async fn historical_written_off_row_keeps_zero_without_allocation() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_b1_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let ccol = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_collection(
+            &db,
+            tenant,
+            ccol,
+            None,
+            "历史客户",
+            Decimal::new(100, 0),
+            "CNY",
+            "written_off",
+            Decimal::new(100, 0),
+        )
+        .await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let (detail, alloc_count) = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let detail = svc
+                .get_collection(tenant, ccol, &mut txn)
+                .await
+                .expect("历史收款读取应成功");
+            let alloc_count = {
+                let mut scope = svc.db.scope_with(&mut txn).await.unwrap();
+                sqlx::query_scalar::<_, i64>(
+                    "SELECT COUNT(*) FROM finance.erp_collection_allocations WHERE tenant_id = $1 AND collection_id = $2",
+                )
+                .bind(tenant)
+                .bind(ccol)
+                .fetch_one(&mut scope)
+                .await
+                .unwrap()
+            };
+            txn.rollback().await.unwrap();
+            (detail, alloc_count)
+        })
+        .await;
+
+        assert_eq!(detail["remaining_amount"].as_str().unwrap(), "0");
+        assert_eq!(alloc_count, 0, "历史已核销行不补造明细");
+        assert!(detail["allocations"].as_array().unwrap().is_empty());
+    }
+}

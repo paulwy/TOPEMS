@@ -21,6 +21,14 @@ fn derive_settlement(amount: Decimal, received: Decimal) -> &'static str {
     }
 }
 
+/// 币种归一：空值按 `CNY`，去空白并大写，供收款 ↔ 应收一致比对。
+fn currency_normalized(c: Option<&str>) -> String {
+    c.map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("CNY")
+        .to_uppercase()
+}
+
 use super::erp_ar_ap_status::ErpLedgerStatus;
 use super::FinanceService;
 use topems_shared_core::error::TopemsError;
@@ -552,14 +560,8 @@ impl FinanceService {
         let receivable_currency: Option<String> = sqlx::Row::try_get(&row, "currency").ok();
 
         // 币种一致校验（空值按 CNY 归一，大小写不敏感）
-        let normalize_currency = |c: Option<&str>| -> String {
-            c.map(str::trim)
-                .filter(|s| !s.is_empty())
-                .unwrap_or("CNY")
-                .to_uppercase()
-        };
-        if normalize_currency(receivable_currency.as_deref())
-            != normalize_currency(collection_currency)
+        if currency_normalized(receivable_currency.as_deref())
+            != currency_normalized(collection_currency)
         {
             return Err(TopemsError::ValidationFailed(
                 "收款与应收币种不一致，请换汇或另立台账后再核销".to_string(),
@@ -815,6 +817,19 @@ mod b3_settlement_tests {
     fn derive_paid_when_over_received() {
         // 超收在服务层已被拦截；这里只校验派生边界：>= amount 即 paid。
         assert_eq!(derive_settlement(dec(100), dec(120)), "paid");
+    }
+
+    #[test]
+    fn currency_normalized_treats_missing_as_cny_and_case_insensitive() {
+        assert_eq!(currency_normalized(None), "CNY");
+        assert_eq!(currency_normalized(Some("")), "CNY");
+        assert_eq!(currency_normalized(Some(" cny ")), "CNY");
+        assert_eq!(currency_normalized(Some("usd")), "USD");
+        assert!(currency_normalized(Some("CNY")) == currency_normalized(Some(" cny ")));
+        assert_ne!(
+            currency_normalized(Some("USD")),
+            currency_normalized(Some("CNY"))
+        );
     }
 }
 
