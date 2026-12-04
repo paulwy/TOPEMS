@@ -51,7 +51,7 @@
 | 26 | ticket | topems-ticket | 8086 | 9 |
 | 27 | tms | topems-tms | 8073 | 20 |
 | 28 | unified-core | topems-unified-core | 8000 | 159 |
-| 29 | wms | topems-wms | 8041 | 80 |
+| 29 | wms | topems-wms | 8041 | 81 |
 
 **Totals**: 29 services · 1016 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1701 Rust source files
 

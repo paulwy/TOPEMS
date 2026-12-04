@@ -38,6 +38,7 @@ pub mod outbound_execution_status;
 pub mod outbound_order;
 pub mod outbound_status;
 pub mod picking;
+pub mod scopes;
 pub mod serial_number;
 pub mod serial_number_status;
 pub mod smart_replenishment;

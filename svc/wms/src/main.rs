@@ -21,7 +21,7 @@ use topems_shared_bootstrap::{
 
 use modules::wms_plugin::{auto_register_to_core, get_plugin_info, plugin_health_check};
 use modules::ApiState;
-use topems_shared_auth::middleware::require_module_access;
+use topems_shared_auth::middleware::{require_module_access, require_scope_write};
 use topems_shared_core::cache::{
     CacheInvalidationEvent, CacheInvalidationListener, InvalidationLevel,
 };
@@ -239,6 +239,12 @@ async fn main() -> Result<()> {
             ctx.db.clone(),
             topems_shared_auth::tenant_middleware(),
         ))
+        // 子域写门（B2-1b）：切门前 wms 只有模块读门、handler 无 has_permission，
+        // 写端点全裸奔，本次为纯收紧。
+        .layer(axum::middleware::from_fn(require_scope_write(
+            "wms",
+            modules::scopes::WRITE_SCOPES,
+        )))
         .layer(axum::middleware::from_fn(require_module_access("wms")))
         .with_state(api_state);
 
