@@ -86,6 +86,14 @@ pre-commit:
           node scripts/ci/verify-glossary.cjs --strict
         fi
 
+    # [Gate] 501 决策登记：新增/删除 not_implemented 必须同步 docs/api/501-decisions.json
+    stub-registry:
+      tags: backend api
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^svc/.*\.rs$|^docs/api/501-decisions\.json$' || true)
+        [ -z "$STAGED" ] && exit 0
+        node scripts/ci/check-501-registry.mjs
+
     # [Gate E] Hardcoded CJK precise scan
     # 外部脚本避免 lefthook sh -c 内联引号冲突（Windows 兼容）
     hardcoded-precise:

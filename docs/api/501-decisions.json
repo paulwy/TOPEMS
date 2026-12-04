@@ -2,10 +2,9 @@
   "generated_at": "2026-12-04",
   "source": "svc/**/*.rs ApiResponse::not_implemented",
   "summary": {
-    "保持": 4,
+    "保持": 19,
     "降级": 8,
-    "补": 14,
-    "隐藏": 4
+    "隐藏": 3
   },
   "entries": [
     {
@@ -14,8 +13,8 @@
       "file": "svc/analytics/src/main.rs",
       "messages": [],
       "count": 1,
-      "decision": "补",
-      "reason": "P1：报表中心导出补真实文件流"
+      "decision": "保持",
+      "reason": "无导出引擎与下载通道，返回 501 正确"
     },
     {
       "key": "svc/analytics/src/routes.rs#reports_center_export",
@@ -23,8 +22,8 @@
       "file": "svc/analytics/src/routes.rs",
       "messages": [],
       "count": 1,
-      "decision": "补",
-      "reason": "P1：报表中心导出补真实文件流"
+      "decision": "保持",
+      "reason": "无导出引擎与下载通道，返回 501 正确"
     },
     {
       "key": "svc/ehs/src/modules/data_sync.rs#batch_retry_sync",
@@ -98,8 +97,8 @@
       "file": "svc/erp/src/modules/consolidation/company_relations.rs",
       "messages": [],
       "count": 1,
-      "decision": "补",
-      "reason": "P1：按 company_id 聚合 finance 凭证与余额"
+      "decision": "保持",
+      "reason": "财务账簿无法人主体维度，无法按 company_id 归集；先补维度再实现"
     },
     {
       "key": "svc/erp/src/modules/consolidation/reports.rs#export_report",
@@ -109,8 +108,8 @@
         "合并报表导出未接入：合并数据生成能力尚未开放"
       ],
       "count": 1,
-      "decision": "补",
-      "reason": "P1：报表导出补 CSV/XLSX 真实文件流"
+      "decision": "保持",
+      "reason": "无文件生成与存储，已下线伪造下载地址；补齐需先定存储/下载方案"
     },
     {
       "key": "svc/erp/src/modules/consolidation/reports.rs#generate_report",
@@ -156,8 +155,8 @@
       "file": "svc/erp/src/modules/master_data_quality_loop.rs",
       "messages": [],
       "count": 1,
-      "decision": "补",
-      "reason": "P2：同上，按步骤执行"
+      "decision": "保持",
+      "reason": "同上：无持久化数据源，单步执行不可用"
     },
     {
       "key": "svc/erp/src/modules/master_data_quality_loop.rs#execute_repair_workflow",
@@ -165,8 +164,8 @@
       "file": "svc/erp/src/modules/master_data_quality_loop.rs",
       "messages": [],
       "count": 1,
-      "decision": "补",
-      "reason": "P2：质量修复工作流表已存在，补执行器"
+      "decision": "保持",
+      "reason": "修复工作流仍为内存 OnceLock 存储，无持久化修复能力；先落表再谈执行器"
     },
     {
       "key": "svc/finance/src/modules/financial_reports.rs#add_intercompany_elimination",
@@ -174,8 +173,8 @@
       "file": "svc/finance/src/modules/financial_reports.rs",
       "messages": [],
       "count": 1,
-      "decision": "补",
-      "reason": "P2：内部交易抵消规则表已存在，补写入与校验"
+      "decision": "保持",
+      "reason": "抵消规则维护归属 ERP（erp 抵消规则表），finance 只读"
     },
     {
       "key": "svc/finance/src/modules/financial_reports.rs#batch_export_reports",
@@ -192,8 +191,8 @@
       "file": "svc/finance/src/modules/financial_reports.rs",
       "messages": [],
       "count": 1,
-      "decision": "补",
-      "reason": "P1：合并主体表已存在，补 CRUD"
+      "decision": "保持",
+      "reason": "写入口归属 ERP 合并模块（erp.consolidation_scope_companies），501 指路是正确语义，不建第二写入口"
     },
     {
       "key": "svc/finance/src/modules/financial_reports.rs#delete_consolidation_entity",
@@ -201,8 +200,8 @@
       "file": "svc/finance/src/modules/financial_reports.rs",
       "messages": [],
       "count": 1,
-      "decision": "补",
-      "reason": "P1：合并主体表已存在，补 CRUD"
+      "decision": "保持",
+      "reason": "同创建：归属 ERP，避免 finance/erp 双写"
     },
     {
       "key": "svc/finance/src/modules/financial_reports.rs#export_consolidated_report",
@@ -210,8 +209,8 @@
       "file": "svc/finance/src/modules/financial_reports.rs",
       "messages": [],
       "count": 1,
-      "decision": "隐藏",
-      "reason": "导出依赖合并结果，先在 UI 隐藏按钮"
+      "decision": "保持",
+      "reason": "无文件生成与存储契约，正确做法是取全量 JSON 后由调用方导出；补齐需先定存储/下载方案"
     },
     {
       "key": "svc/finance/src/modules/financial_reports.rs#export_report",
@@ -219,8 +218,8 @@
       "file": "svc/finance/src/modules/financial_reports.rs",
       "messages": [],
       "count": 1,
-      "decision": "补",
-      "reason": "P1：报表导出补 CSV/XLSX 真实文件流"
+      "decision": "保持",
+      "reason": "无文件生成与存储，已下线伪造下载地址；补齐需先定存储/下载方案"
     },
     {
       "key": "svc/finance/src/modules/financial_reports.rs#generate_consolidated_report",
@@ -228,8 +227,8 @@
       "file": "svc/finance/src/modules/financial_reports.rs",
       "messages": [],
       "count": 1,
-      "decision": "补",
-      "reason": "P1：合并引擎缺失，先实现单层汇总并可导出，再补抵消"
+      "decision": "保持",
+      "reason": "合并计算已由 ERP 真实实现（scope 校验/抵消/落 erp.consolidation_reports），finance 不再复制算法"
     },
     {
       "key": "svc/finance/src/modules/financial_reports.rs#send_report_now",
@@ -246,8 +245,8 @@
       "file": "svc/finance/src/modules/financial_reports.rs",
       "messages": [],
       "count": 1,
-      "decision": "补",
-      "reason": "P1：合并主体表已存在，补 CRUD"
+      "decision": "保持",
+      "reason": "同创建：归属 ERP，避免 finance/erp 双写"
     },
     {
       "key": "svc/finance/src/modules/report_center.rs#export_report_handler",
@@ -255,8 +254,8 @@
       "file": "svc/finance/src/modules/report_center.rs",
       "messages": [],
       "count": 1,
-      "decision": "补",
-      "reason": "P1：复用导出工具，输出真实文件"
+      "decision": "保持",
+      "reason": "同 export_report：无文件存储与下载通道"
     },
     {
       "key": "svc/finance/src/modules/report_center.rs#get_comparative_report_handler",
@@ -264,8 +263,8 @@
       "file": "svc/finance/src/modules/report_center.rs",
       "messages": [],
       "count": 1,
-      "decision": "补",
-      "reason": "P1：同期对比可基于现有凭证聚合实现"
+      "decision": "保持",
+      "reason": "缺多期真实现金流分类数据源，不能按比例缩放造假"
     },
     {
       "key": "svc/finance/src/modules/report_center.rs#get_enhanced_cash_flow_handler",
@@ -274,7 +273,7 @@
       "messages": [],
       "count": 1,
       "decision": "保持",
-      "reason": "现金流引擎未建，返回 501 并提示"
+      "reason": "现金流分类引擎未建，返回 501 是正确语义"
     },
     {
       "key": "svc/master-data/src/modules/semantic_v57.rs#compute_embeddings",
