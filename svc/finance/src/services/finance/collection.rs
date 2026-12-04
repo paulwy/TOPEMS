@@ -1600,7 +1600,7 @@ mod b1_allocation_db_tests {
                 customer_name TEXT, amount NUMERIC, collected_amount NUMERIC, currency TEXT,
                 collection_date DATE, payment_method TEXT, invoice_no TEXT, reference_no TEXT,
                 remark TEXT, status TEXT, receivable_id UUID, applied_amount NUMERIC DEFAULT 0,
-                remaining_amount NUMERIC, created_by UUID,
+                remaining_amount NUMERIC, created_by UUID, deleted_at TIMESTAMPTZ,
                 created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW()
             )"#,
         )
@@ -1828,7 +1828,7 @@ mod b1_allocation_db_tests {
             r1,
             Some(customer),
             "测试客户",
-            Decimal::new(60, 0),
+            Decimal::new(100, 0),
             "CNY",
         )
         .await;
