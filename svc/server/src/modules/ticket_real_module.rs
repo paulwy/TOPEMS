@@ -11,7 +11,7 @@
 use crate::module::{Module, ModuleContext, ModuleGroup, ModuleHealth};
 use axum::Router;
 use std::sync::Arc;
-use topems_shared_auth::middleware::{require_module_access, require_module_write};
+use topems_shared_auth::middleware::{require_module_access, require_module_write, require_scope_write};
 use topems_shared_bootstrap::{bootstrap_service_shared, ServiceConfig};
 use topems_shared_core::error::Result;
 use topems_shared_db::scope::Db;
@@ -70,6 +70,12 @@ impl TicketRealModule {
                 topems_shared_auth::tenant_middleware(),
             ))
             .layer(axum::middleware::from_fn(require_module_write("ticket")))
+            // 子域写门（B2-1b）：与独立部署 <svc> 的 require_scope_write 同口径，
+            // 否则从 BFF 单进程进来只剩模块级门，子域细码形同虚设。
+            .layer(axum::middleware::from_fn(require_scope_write(
+                "ticket",
+                topems_ticket::scopes::WRITE_SCOPES,
+            )))
             .layer(axum::middleware::from_fn(require_module_access("ticket")))
             .with_state(db.clone())
             // V1.3 tier 治理：ticket 为 Free 层模块（对照组，永不裁剪）

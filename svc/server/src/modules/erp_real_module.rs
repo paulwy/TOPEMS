@@ -15,7 +15,7 @@ use axum::Router;
 use std::sync::Arc;
 use std::time::Duration;
 use topems_erp::modules::ApiState;
-use topems_shared_auth::middleware::require_module_access;
+use topems_shared_auth::middleware::{require_module_access, require_scope_write};
 use topems_shared_auth::tenant_middleware;
 use topems_shared_bootstrap::{bootstrap_service_with_search_path, ServiceConfig};
 use topems_shared_core::error::Result;
@@ -171,6 +171,12 @@ impl ErpRealModule {
                 ctx.db.clone(),
                 tenant_middleware(),
             ))
+            // 子域写门（B2-1b）：与独立部署 <svc> 的 require_scope_write 同口径，
+            // 否则从 BFF 单进程进来只剩模块级门，子域细码形同虚设。
+            .layer(axum::middleware::from_fn(require_scope_write(
+                "erp",
+                topems_erp::modules::scopes::WRITE_SCOPES,
+            )))
             .layer(axum::middleware::from_fn(require_module_access("erp")))
             .with_state(api_state.clone());
         let routes = axum::Router::new()

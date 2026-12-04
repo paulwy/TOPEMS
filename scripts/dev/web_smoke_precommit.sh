@@ -235,6 +235,10 @@ export DATABASE_URL="$DB_URL" MIGRATE_URL="$DB_URL" TEST_DATABASE_URL="$DB_URL"
 export SERVER_PORT="$PORT" BIND_ADDR="127.0.0.1"
 export REDIS_URL="redis://127.0.0.1:$REDIS_PORT"
 export CORE_URL="http://127.0.0.1:$DEAD_PORT"
+# 隔离冒烟专用：.env 不带 *SECRET* 时 shared-auth 会硬 panic（拒绝默认 secret），
+# 这里注入仅用于本次冒烟进程的占位值，不进库、不外发。
+export JWT_SECRET="${JWT_SECRET:-topems-web-smoke-jwt-secret-0123456789abcdef}"
+export JWT_REFRESH_SECRET="${JWT_REFRESH_SECRET:-topems-web-smoke-refresh-secret-0123456789abcdef}"
 for v in WMS HRM NOTIFICATION MES QMS CRM WORKFLOW COMM FLOW IAM DOC FILE PORTAL \
          ERP FINANCE AI PM PDM SCM SRM LIMS EHS RD BI MONITOR MOBILE GIS \
          INTEGRATION SEARCH COMMUNICATION BILLING TICKET FEEDBACK MASTER_DATA \

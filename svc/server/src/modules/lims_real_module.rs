@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use topems_lims::modules;
 use topems_lims::shared::AppState;
-use topems_shared_auth::middleware::{require_module_access, require_module_write};
+use topems_shared_auth::middleware::{require_module_access, require_module_write, require_scope_write};
 use topems_shared_bootstrap::{bootstrap_service_with_search_path, ServiceConfig};
 use topems_shared_core::error::Result;
 use topems_shared_core::health::SimpleHealthConfig;
@@ -124,6 +124,12 @@ impl LimsRealModule {
                 topems_shared_auth::tenant_middleware(),
             ))
             .layer(axum::middleware::from_fn(require_module_write("lims")))
+            // 子域写门（B2-1b）：与独立部署 <svc> 的 require_scope_write 同口径，
+            // 否则从 BFF 单进程进来只剩模块级门，子域细码形同虚设。
+            .layer(axum::middleware::from_fn(require_scope_write(
+                "lims",
+                topems_lims::modules::scopes::WRITE_SCOPES,
+            )))
             .layer(axum::middleware::from_fn(require_module_access("lims")))
             .with_state(state.clone());
         let internal_routes = topems_lims::modules::integration::integration_routes()

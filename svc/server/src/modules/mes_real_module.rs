@@ -13,7 +13,7 @@ use axum::Router;
 use std::sync::Arc;
 use std::time::Duration;
 use topems_mes::{modules, AppState};
-use topems_shared_auth::middleware::{require_module_access, require_module_write};
+use topems_shared_auth::middleware::{require_module_access, require_module_write, require_scope_write};
 use topems_shared_bootstrap::{bootstrap_service_with_search_path, ServiceConfig};
 use topems_shared_core::error::Result;
 use topems_shared_core::health::SimpleHealthConfig;
@@ -82,6 +82,12 @@ impl MesRealModule {
         // 6. 业务路由（权限中间件 + 开发验证模拟认证）
         let protected_routes = modules::create_routes()
             .layer(axum::middleware::from_fn(require_module_write("mes")))
+            // 子域写门（B2-1b）：与独立部署 <svc> 的 require_scope_write 同口径，
+            // 否则从 BFF 单进程进来只剩模块级门，子域细码形同虚设。
+            .layer(axum::middleware::from_fn(require_scope_write(
+                "mes",
+                topems_mes::modules::scopes::WRITE_SCOPES,
+            )))
             .layer(axum::middleware::from_fn(require_module_access("mes")))
             .layer(axum::middleware::from_fn_with_state(
                 ctx.db.clone(),

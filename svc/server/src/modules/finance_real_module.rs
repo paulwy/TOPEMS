@@ -15,7 +15,7 @@ use crate::module::{Module, ModuleContext, ModuleGroup, ModuleHealth};
 use axum::response::IntoResponse;
 use axum::Router;
 use topems_finance::shared::AppState;
-use topems_shared_auth::middleware::require_module_access;
+use topems_shared_auth::middleware::{require_module_access, require_scope_write};
 use topems_shared_auth::tenant_middleware;
 use topems_shared_auth::Claims;
 use topems_shared_bootstrap::{bootstrap_service_with_search_path, ServiceConfig};
@@ -124,6 +124,12 @@ impl FinanceRealModule {
             // 模块门只回答「能否进入财务模块」：持有任一 `finance:` 前缀码即可；
             // 审批/执行/配置等敏感动作仍由内层 `finance:admin` / `finance:settlement:*`
             // 独立校验（见 svc/finance/src/modules/mod.rs 的 5 个 has_permission 点）。
+            // 子域写门（B2-1b）：与独立部署 <svc> 的 require_scope_write 同口径，
+            // 否则从 BFF 单进程进来只剩模块级门，子域细码形同虚设。
+            .layer(axum::middleware::from_fn(require_scope_write(
+                "finance",
+                topems_finance::modules::scopes::WRITE_SCOPES,
+            )))
             .layer(axum::middleware::from_fn(require_module_access("finance")))
             // 写操作独立权限点：模块门放宽到「只读码」后，非只读方法仍需 finance:admin，
             // 避免 finance:read 角色经模块门直达财务写端点（改门前所有写操作本就要求 admin）。

@@ -16,7 +16,7 @@ use axum::Router;
 use std::sync::Arc;
 use std::time::Duration;
 use topems_qms::shared::AppState;
-use topems_shared_auth::middleware::{require_module_access, require_module_write};
+use topems_shared_auth::middleware::{require_module_access, require_module_write, require_scope_write};
 use topems_shared_auth::tenant_middleware;
 use topems_shared_bootstrap::{bootstrap_service_with_search_path, ServiceConfig};
 use topems_shared_core::error::{Result, TopemsError};
@@ -88,6 +88,12 @@ impl QmsRealModule {
                 tenant_middleware(),
             ))
             .layer(axum::middleware::from_fn(require_module_write("qms")))
+            // 子域写门（B2-1b）：与独立部署 <svc> 的 require_scope_write 同口径，
+            // 否则从 BFF 单进程进来只剩模块级门，子域细码形同虚设。
+            .layer(axum::middleware::from_fn(require_scope_write(
+                "qms",
+                topems_qms::modules::scopes::WRITE_SCOPES,
+            )))
             .layer(axum::middleware::from_fn(require_module_access("qms")))
             .with_state(state.clone())
             // V1.3 tier 治理：QMS 模块要求 Basic 及以上订阅层级

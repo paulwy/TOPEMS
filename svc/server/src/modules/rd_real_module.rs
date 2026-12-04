@@ -11,9 +11,7 @@ use crate::module::{Module, ModuleContext, ModuleGroup, ModuleHealth};
 use axum::Router;
 use std::sync::Arc;
 use topems_rd::modules::{create_routes, ApiState};
-use topems_shared_auth::middleware::{
-    require_module_access, require_module_write, require_permission,
-};
+use topems_shared_auth::middleware::{require_module_access, require_module_write, require_permission, require_scope_write};
 use topems_shared_bootstrap::{bootstrap_service_with_search_path, ServiceConfig};
 use topems_shared_core::error::{Result, TopemsError};
 use topems_shared_event::event::EventPublisher;
@@ -69,6 +67,12 @@ impl RdRealModule {
         // 模块门只负责「能进 rd + 读」；其余写仍要求 rd:admin。
         // 配方写单独拆出，改判细粒度码 rd:formula:write（与 svc/rd 独立入口一致）。
         let protected_routes = create_routes()
+            // 子域写门（B2-1b）：与独立部署 <svc> 的 require_scope_write 同口径，
+            // 否则从 BFF 单进程进来只剩模块级门，子域细码形同虚设。
+            .layer(axum::middleware::from_fn(require_scope_write(
+                "rd",
+                topems_rd::modules::scopes::WRITE_SCOPES,
+            )))
             .layer(axum::middleware::from_fn(require_module_access("rd")))
             .layer(axum::middleware::from_fn(require_module_write("rd")))
             .with_state(api_state.clone())
