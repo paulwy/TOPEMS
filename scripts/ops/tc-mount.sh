@@ -45,6 +45,7 @@ fi
 PW=""
 PW_USER="$USER_NAME"
 if [ -f "$ENVF" ]; then
+  # shellcheck source=/dev/null  # 凭证文件运行时生成，非仓库内脚本
   . "$ENVF"
   PW="${TC_PASS:-}"
   PW_USER="${TC_USER:-$USER_NAME}"

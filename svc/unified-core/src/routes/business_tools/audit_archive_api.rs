@@ -311,7 +311,6 @@ pub fn audit_archive_routes(state: &AppState) -> Router<AppState> {
             "/business-tools/audit-logs/archives/{filename}",
             axum::routing::get(download_archive).delete(delete_archive),
         )
-
         // B2-1b：此前只被外层 auth_middleware 保护（任何登录用户可读写）。
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -408,7 +407,9 @@ mod tests {
     fn test_audit_archive_routes_creation() {
         // 该组现在需要 AppState 才能提前绑定读写门；构造真实 AppState 依赖数据库，
         // 单元测试改为静态断言门不缺失（行为覆盖见 route_gate_ratchet）。
-        assert!(include_str!("audit_archive_api.rs").contains(concat!("require_permission_rw", "(")));
+        assert!(
+            include_str!("audit_archive_api.rs").contains(concat!("require_permission_rw", "("))
+        );
     }
 
     #[test]

@@ -743,7 +743,6 @@ pub fn permission_routes(state: &AppState) -> Router<AppState> {
                 .put(bulk_update_permissions)
                 .delete(bulk_delete_permissions),
         )
-
         // B2-1b：此前只被外层 auth_middleware 保护（任何登录用户可读写）。
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),

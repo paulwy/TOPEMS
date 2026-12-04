@@ -11,7 +11,9 @@ use crate::module::{Module, ModuleContext, ModuleGroup, ModuleHealth};
 use axum::Router;
 use std::time::Instant;
 use topems_monitor::shared::AppState as MonitorAppState;
-use topems_shared_auth::middleware::{require_module_access, require_module_write, require_scope_write};
+use topems_shared_auth::middleware::{
+    require_module_access, require_module_write, require_scope_write,
+};
 use topems_shared_bootstrap::{bootstrap_service_shared, ServiceConfig};
 use topems_shared_core::error::Result;
 use topems_shared_db::scope::Db;

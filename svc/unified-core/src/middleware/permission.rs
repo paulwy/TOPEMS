@@ -120,9 +120,7 @@ pub fn require_permission_rw(
         Box::pin(async move {
             let code = if matches!(
                 req.method(),
-                &axum::http::Method::GET
-                    | &axum::http::Method::HEAD
-                    | &axum::http::Method::OPTIONS
+                &axum::http::Method::GET | &axum::http::Method::HEAD | &axum::http::Method::OPTIONS
             ) {
                 read_code
             } else {
