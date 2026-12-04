@@ -839,7 +839,7 @@ impl FinanceService {
             "finance",
             "SELECT COALESCE(collection_no, '') AS no, COALESCE(customer_name, '') AS cname,
                     CASE WHEN collection_date IS NULL THEN '' ELSE to_char(collection_date, 'YYYY-MM-DD') END AS d,
-                    amount::float8, COALESCE(payment_method, '') AS pm, COALESCE(status, '') AS st
+                    COALESCE(amount, 0)::float8 AS amount, COALESCE(payment_method, '') AS pm, COALESCE(status, '') AS st
              FROM finance.erp_collection_records
              WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY created_at"
         ))
@@ -854,7 +854,7 @@ impl FinanceService {
                 csv_escape(&r.get::<String, _>("no")),
                 csv_escape(&r.get::<String, _>("cname")),
                 r.get::<String, _>("d"),
-                r.get::<f64, _>("amount"),
+                r.get::<Option<f64>, _>("amount").unwrap_or(0.0),
                 csv_escape(&r.get::<String, _>("pm")),
                 csv_escape(&r.get::<String, _>("st")),
             ));
