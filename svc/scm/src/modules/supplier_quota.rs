@@ -306,7 +306,9 @@ pub async fn list_materials(
     for row in rows {
         let material_code: String = row.try_get("material_code").unwrap_or_default();
         let supplier_id: Option<String> = row.try_get("supplier_id").ok().flatten();
-        let Some(supplier_id) = supplier_id else { continue };
+        let Some(supplier_id) = supplier_id else {
+            continue;
+        };
         if !seen.insert((material_code.clone(), supplier_id.clone())) {
             continue;
         }
