@@ -4387,3 +4387,11 @@ backfilled_legacy_versions:
     ledger_evidence: "dev 库已按 psql 直跑；账本无 success 行（version > 锚点 20261203171000）"
     effect: "把 B2-1b 各批迁移里已声明的 54 组 (码集 → 角色集) 授权配对原样重放，并在语句前显式 set_config('app.rls_system','on')。根因：core_roles/core_role_permissions 均为 FORCE RLS，此前迁移在 topems_owner 下 SELECT 读到 0 行、INSERT 0 条，几十批授权全部空转。实测回填后 admin 1245→1376、tenant_admin 1155→1286、pm_manager 17→74，admin/tenant_admin/super_admin 均持全部 10 条新 system:* 码。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；54 条 INSERT ... SELECT 均带 NOT EXISTS(role_id, permission_id) 幂等守卫"
+
+  - version: "20261204400000"
+    file: "database/migrations/20261204400000_role_grant_business_confirm.sql"
+    status: to_apply
+    ledger_evidence: "dev 库已按 psql -1 -f 单事务应用（100 条全部落库）；账本无 success 行（version > 锚点 20261203171000）"
+    effect: "按业务拍板一次性补授 14 个模块 manager 本域内缺口 100 条码（A 档 87 模块级兜底 + B 档 13 死码动作；C 档 12 条 :admin 伞码与 6 条 erp:consolidation-* 明确不给）。每段 INSERT ... SELECT 前显式 set_config('app.rls_system','on',true) 与 NOT EXISTS(role_id, permission_id)。实测落地后各 manager 本域内持码：crm 44→51、ehs 55→57、erp 79→105、finance 110→117、hrm 67→75、lims 58→61、mes 115→129、pdm 69→74、pm 74→77、qms 46→49、report 8→13、scm 128→129、srm 57→58、wms 66→81；剩余缺口正好是 C 档 12 条 + erp:consolidation-* 6 条。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；14 段 INSERT ... SELECT 均带 NOT EXISTS(role_id, permission_id) 幂等守卫"
+    note: "配套前端修 apps/web/src/module-configs/lims/config.ts 3 处 lims:test-method:read → lims:test_method:read（连字符版与后端下划线版是同一权限两套码，前端用连字符会 403）。手工应用必须 psql -1 -f：set_config(...,true) 为事务局部，不带 -1 时每条语句独立成事务、上下文丢失，14 段全部打印 INSERT 0 0 而实际一条未插。"
