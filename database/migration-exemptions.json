@@ -321,6 +321,17 @@
       ],
       "evidence": "生产 topems_prod 实测 doc.document_shares=0 行、doc.document_checkouts=0 行；发布前备份 /Users/xingzhai/topems-backups/topems_prod-20261203-204014-pre-20261203170000.dump（103078639 字节）；check-destructive-sql.mjs --check-file --strict --approve-ticket TOPEMS-DOC-B2-2-20261203 输出 APPROVE 2 条（plan 两条 DROP TABLE，maxRows=0）；对照 WRONG-TICKET 时 DENY，票据绑定有效。",
       "approved": true
+    },
+    {
+      "id": "B20261204290000-resource-codes",
+      "date": "2026-12-04",
+      "committer": "paulwy",
+      "reason": "20261204290000 为当日 B2-1b 新增、仅本机 dev 应用，生产账本无 success 行、未产生 checksum 锁定，属『未应用迁移』例外窗口。该迁移 13 条 core_permissions INSERT 的 resource 写成 master_data_<域>（首段下划线全展开），与同域 read 行 master-data:<域> 不一致，被 check-insert-column-shape 的语义断言判错，且会让按 resource 分组的权限视图把读写拆成两簇。修改仅限 resource 字面量（master_data_x → master-data:x），code/action/name/授权角色与幂等条件均未变；dev 库已按同口径 UPDATE 13 行对齐。",
+      "files": [
+        "20261204290000_master_data_scope_write_permissions.sql"
+      ],
+      "evidence": "ssh xingzhai-mini psql topems_prod：select version from public._sqlx_migrations where version='20261204290000' → 0 行（生产未应用）；本机 dev topems 已应用并已 UPDATE 13 行 resource 为 master-data:<域>；core_permissions 同域 read 行（20261102000001_sync_frontend_permission_codes_batch4.sql）resource='master-data:quality' 为既有口径。",
+      "approved": true
     }
   ]
 }
