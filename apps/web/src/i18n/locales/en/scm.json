@@ -4110,5 +4110,15 @@
   "scm.po_health.k23": "What to do",
   "scm.po_health.risk.high": "High",
   "scm.po_health.risk.medium": "Watch",
-  "scm.po_health.risk.ok": "OK"
+  "scm.po_health.risk.ok": "OK",
+  "scm.contract_price_fix.k0": "Fix to contract price",
+  "scm.contract_price_fix.k1": "Apply",
+  "scm.contract_price_fix.k2": "Close",
+  "scm.contract_price_fix.k5": "Line amount",
+  "scm.contract_price_fix.k6": "Saved",
+  "scm.contract_price_fix.k7": "PO / line",
+  "scm.contract_price_fix.k8": "Item",
+  "scm.contract_price_fix.k9": "Price",
+  "scm.contract_price_fix.k10": "Failed: {{message}}",
+  "scm.contract_price_fix.k11": "Fix to contract price"
 }

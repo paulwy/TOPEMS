@@ -4024,5 +4024,15 @@
   "scm.po_health.k23": "处置提示",
   "scm.po_health.risk.high": "高危",
   "scm.po_health.risk.medium": "关注",
-  "scm.po_health.risk.ok": "正常"
+  "scm.po_health.risk.ok": "正常",
+  "scm.contract_price_fix.k0": "按合同价修正",
+  "scm.contract_price_fix.k1": "确认回填",
+  "scm.contract_price_fix.k2": "关闭",
+  "scm.contract_price_fix.k5": "行金额",
+  "scm.contract_price_fix.k6": "可省",
+  "scm.contract_price_fix.k7": "订单 / 行",
+  "scm.contract_price_fix.k8": "物料",
+  "scm.contract_price_fix.k9": "单价",
+  "scm.contract_price_fix.k10": "操作失败：{{message}}",
+  "scm.contract_price_fix.k11": "按合同价回填"
 }

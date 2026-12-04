@@ -52,3 +52,36 @@ export const contractPriceCheckApi = {
     });
   },
 };
+
+export interface FixOutcome {
+  itemId: string;
+  poNo: string;
+  lineNo: number;
+  itemName: string;
+  beforePrice: number;
+  afterPrice: number;
+  beforeTotal: number;
+  afterTotal: number;
+  changeNo?: number | null;
+  ok: boolean;
+  reason: string;
+}
+
+export interface FixSummary {
+  requested: number;
+  fixed: number;
+  skipped: number;
+  dryRun: boolean;
+  beforeAmount: number;
+  afterAmount: number;
+  saved: number;
+  results: FixOutcome[];
+  hint: string;
+}
+
+/** 按合同价回填超价明细（T167）：服务端取合同价，前端只负责确认。 */
+export const contractPriceFixApi = {
+  fix: async (payload: { orderIds?: string[]; dryRun: boolean; reason?: string }): Promise<ApiResponse<FixSummary>> => {
+    return apiClient.scm.post<FixSummary>('/purchase-orders/contract-price-fix', payload);
+  },
+};

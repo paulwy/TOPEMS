@@ -803,6 +803,23 @@ pub async fn revise_batch(
     )
 }
 
+/// T167：按给定单价改一条明细（复用 T145 的改价链路，含变更日志）。
+pub(crate) async fn revise_item_price(
+    state: &ApiState,
+    tenant: Uuid,
+    item_id: &str,
+    unit_price: f64,
+    dry_run: bool,
+    reason: &str,
+    changed_by: Option<Uuid>,
+) -> ReviseOutcome {
+    let item = ReviseItem {
+        item_id: item_id.to_string(),
+        unit_price,
+    };
+    revise_one(state, tenant, &item, dry_run, reason, changed_by).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

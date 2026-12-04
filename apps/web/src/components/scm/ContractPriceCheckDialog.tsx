@@ -22,9 +22,9 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { AlertTriangle, CheckCircle2, RefreshCw, ShieldAlert } from 'lucide-react';
-import { contractPriceCheckApi } from '@/api/scm/contractPriceCheck';
-import type { ContractPriceBoard, PriceStatus } from '@/api/scm/contractPriceCheck';
+import { AlertTriangle, CheckCircle2, RefreshCw, ShieldAlert, Wrench } from 'lucide-react';
+import { contractPriceCheckApi, contractPriceFixApi } from '@/api/scm/contractPriceCheck';
+import type { ContractPriceBoard, FixSummary, PriceStatus } from '@/api/scm/contractPriceCheck';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
 
@@ -53,6 +53,10 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
   const [data, setData] = useState<ContractPriceBoard | null>(null);
   const [loading, setLoading] = useState(false);
   const [overOnly, setOverOnly] = useState(false);
+  const [fixOpen, setFixOpen] = useState(false);
+  const [fixing, setFixing] = useState(false);
+  const [preview, setPreview] = useState<FixSummary | null>(null);
+  const [fixResult, setFixResult] = useState<FixSummary | null>(null);
 
   const load = useCallback(
     async (onlyOver: boolean) => {
@@ -82,6 +86,45 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
   }, [open]);
 
   const rows = data?.rows ?? [];
+  const fixable = (data?.high ?? 0) + (data?.over ?? 0);
+
+  const openFix = useCallback(async () => {
+    setFixOpen(true);
+    setFixResult(null);
+    setPreview(null);
+    setFixing(true);
+    try {
+      const res = await contractPriceFixApi.fix({ dryRun: true });
+      setPreview(res.data ?? null);
+    } catch (err) {
+      addNotification({
+        type: 'error',
+        message: t('scm.contract_price_fix.k10', {
+          message: err instanceof Error ? err.message : String(err),
+        }),
+      });
+    } finally {
+      setFixing(false);
+    }
+  }, [addNotification, t]);
+
+  const applyFix = useCallback(async () => {
+    setFixing(true);
+    try {
+      const res = await contractPriceFixApi.fix({ dryRun: false, reason: t('scm.contract_price_fix.k11') });
+      setFixResult(res.data ?? null);
+      await load(overOnly);
+    } catch (err) {
+      addNotification({
+        type: 'error',
+        message: t('scm.contract_price_fix.k10', {
+          message: err instanceof Error ? err.message : String(err),
+        }),
+      });
+    } finally {
+      setFixing(false);
+    }
+  }, [addNotification, load, overOnly, t]);
 
   return (
     <Dialog
@@ -328,8 +371,91 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
         )}
       </DialogContent>
       <DialogActions>
+        <Button
+          variant='contained'
+          color='warning'
+          startIcon={<Wrench size={16} />}
+          onClick={() => void openFix()}
+          disabled={fixable === 0 || loading}
+        >
+          {t('scm.contract_price_fix.k0')}
+        </Button>
         <Button onClick={onClose}>{t('scm.contract_price_check.k1')}</Button>
       </DialogActions>
+
+      <Dialog open={fixOpen} onClose={() => setFixOpen(false)} maxWidth='md' fullWidth>
+        <DialogTitle>{t('scm.contract_price_fix.k0')}</DialogTitle>
+        <DialogContent dividers>
+          {fixing && !preview && !fixResult ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+              <CircularProgress size={24} />
+            </Box>
+          ) : null}
+          {fixResult ? (
+            <>
+              <Alert severity={fixResult.fixed > 0 ? 'success' : 'info'} sx={{ mb: 2 }}>
+                {fixResult.hint}
+              </Alert>
+              <Stack direction='row' spacing={3} sx={{ mb: 2 }}>
+                <Typography variant='body2'>
+                  {t('scm.contract_price_fix.k5')}：{formatMoney(fixResult.beforeAmount)} →{' '}
+                  {formatMoney(fixResult.afterAmount)}
+                </Typography>
+                <Typography variant='body2' color='success.main'>
+                  {t('scm.contract_price_fix.k6')}：{formatMoney(fixResult.saved)}
+                </Typography>
+              </Stack>
+            </>
+          ) : preview ? (
+            <>
+              <Alert severity={preview.requested > 0 ? 'warning' : 'success'} sx={{ mb: 2 }}>
+                {preview.hint}
+              </Alert>
+              {preview.results.length > 0 ? (
+                <Table size='small'>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>{t('scm.contract_price_fix.k7')}</TableCell>
+                      <TableCell>{t('scm.contract_price_fix.k8')}</TableCell>
+                      <TableCell align='right'>{t('scm.contract_price_fix.k9')}</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {preview.results.map((r) => (
+                      <TableRow key={r.itemId}>
+                        <TableCell>
+                          {r.poNo} #{r.lineNo}
+                        </TableCell>
+                        <TableCell>{r.itemName}</TableCell>
+                        <TableCell align='right'>
+                          {formatMoney(r.beforePrice)} → {formatMoney(r.afterPrice)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : null}
+            </>
+          ) : null}
+        </DialogContent>
+        <DialogActions>
+          {fixResult ? (
+            <Button onClick={() => setFixOpen(false)}>{t('scm.contract_price_check.k1')}</Button>
+          ) : (
+            <>
+              <Button onClick={() => setFixOpen(false)}>{t('scm.contract_price_check.k1')}</Button>
+              <Button
+                variant='contained'
+                color='warning'
+                onClick={() => void applyFix()}
+                disabled={fixing || !preview || preview.requested === 0}
+              >
+                {t('scm.contract_price_fix.k1')}
+              </Button>
+            </>
+          )}
+        </DialogActions>
+      </Dialog>
     </Dialog>
   );
 }

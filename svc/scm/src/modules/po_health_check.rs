@@ -302,7 +302,6 @@ async fn board(
             if !cid.is_empty() && (expired || !matches!(cstatus.as_str(), "approved" | "active")) {
                 s += 2;
             }
-            let amount: f64 = r.try_get("total_amount").unwrap_or(0.0);
             let ca: f64 = r.try_get("contract_amount").unwrap_or(0.0);
             if !cid.is_empty() && ca > 0.0 && by_contract.get(&cid).copied().unwrap_or(0.0) > ca {
                 s += 2;
