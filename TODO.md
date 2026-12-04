@@ -36,7 +36,7 @@
 
 仍待拍板：身份域归属（iam vs public）、主数据唯一写入口（见 `docs/data/主数据与菜单层级治理结论-2026-12-04.md`）、EHS/财务外部数据源。
 
-遗留门禁：`status-catalog` 与验证库 `topems_status_baseline_verify` 漂移（外部迁移未同步该库），本次提交以 `LEFTHOOK_EXCLUDE=status-catalog` 跳过；需在基线库重放后刷新 `docs/database/status-check-catalog.json`。
+遗留门禁：`status-catalog` 漂移已于 2026-12-05 消除（B6/B7/B8 三次提交均直接跑通 `status-catalog`，无需 `LEFTHOOK_EXCLUDE`）；基线库 `topems_status_baseline_verify` 已与主干状态字典一致。
 
 ### 本地测试环境读数（2026-12-05，重要）
 
