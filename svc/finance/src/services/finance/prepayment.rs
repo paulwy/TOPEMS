@@ -12,6 +12,15 @@ fn decimal_from_value(v: Option<&Value>) -> Option<Decimal> {
         .and_then(Decimal::from_f64_retain)
 }
 
+/// 由预收余额派生预收状态：`balance <= 0` → `settled`，否则 `open`。
+fn derive_prepayment_status(balance: Decimal) -> &'static str {
+    if balance <= Decimal::ZERO {
+        "settled"
+    } else {
+        "open"
+    }
+}
+
 impl FinanceService {
     /// B1-R3 预收台账列表（只读）：按租户隔离，支持状态 / 客户筛选。
     pub async fn list_prepayments(
@@ -259,11 +268,7 @@ impl FinanceService {
             .await?;
 
         let new_balance = balance_before - amount;
-        let new_status = if new_balance <= Decimal::ZERO {
-            "settled"
-        } else {
-            "open"
-        };
+        let new_status = derive_prepayment_status(new_balance);
 
         // 扣减预收余额（balance 快照防并发）
         let updated = sqlx::query(only_own_schema_query!(
@@ -297,5 +302,300 @@ impl FinanceService {
             "receivable": receivable,
             "message": "冲抵成功"
         }))
+    }
+}
+
+#[cfg(test)]
+mod b1_prepayment_state_tests {
+    use super::*;
+
+    fn dec(v: i64) -> Decimal {
+        Decimal::new(v, 0)
+    }
+
+    #[test]
+    fn open_when_balance_remains() {
+        assert_eq!(derive_prepayment_status(dec(40)), "open");
+    }
+
+    #[test]
+    fn settled_when_balance_zero() {
+        assert_eq!(derive_prepayment_status(Decimal::ZERO), "settled");
+    }
+
+    #[test]
+    fn settled_on_non_positive_balance_boundary() {
+        // 余额为负在服务层已被余额校验拦截；派生边界只判 <= 0 即结清。
+        assert_eq!(derive_prepayment_status(dec(-5)), "settled");
+    }
+}
+
+#[cfg(test)]
+mod b1_prepayment_db_tests {
+    use super::*;
+    use topems_shared_auth::middleware::tenant::{scope_request_tenant, RlsRequestTenant};
+    use topems_shared_db::scope::Db;
+    use topems_shared_service_client::service_client::{TypedServiceClient, WorkflowApi};
+
+    topems_test_support::sqlx_dsn_guard!();
+
+    async fn ensure_b1_tables(pool: &sqlx::PgPool) {
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS finance.erp_receivables (
+                id UUID PRIMARY KEY, tenant_id UUID, customer_id UUID, customer_name TEXT,
+                invoice_no TEXT, currency TEXT, amount NUMERIC, received_amount NUMERIC DEFAULT 0,
+                status TEXT DEFAULT 'active', settlement_status TEXT NOT NULL DEFAULT 'unpaid',
+                deleted_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT NOW(),
+                updated_at TIMESTAMPTZ DEFAULT NOW()
+            )"#,
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS finance.erp_customer_prepayments (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id UUID, customer_id UUID,
+                customer_name TEXT, currency TEXT, amount NUMERIC NOT NULL DEFAULT 0,
+                balance NUMERIC NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'open',
+                source_collection_id UUID, remark TEXT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )"#,
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    fn test_service(db: Db) -> FinanceService {
+        let client = TypedServiceClient::new(WorkflowApi, "http://localhost:0")
+            .expect("空壳 workflow 客户端");
+        FinanceService::new(db, client)
+    }
+
+    async fn seed_receivable(
+        db: &Db,
+        tenant: Uuid,
+        rid: Uuid,
+        customer_id: Option<Uuid>,
+        customer_name: &str,
+        amount: Decimal,
+        currency: &str,
+    ) {
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query(
+            r#"INSERT INTO finance.erp_receivables
+               (id, tenant_id, customer_id, customer_name, invoice_no, currency, amount,
+                received_amount, status, settlement_status)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,0,'active','unpaid')"#,
+        )
+        .bind(rid)
+        .bind(tenant)
+        .bind(customer_id)
+        .bind(customer_name)
+        .bind(format!("INV-{}", &rid.to_string()[..8]))
+        .bind(currency)
+        .bind(amount)
+        .execute(&mut sys)
+        .await
+        .expect("测试应收插入");
+        sys.commit().await.expect("测试应收提交");
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn seed_prepayment(
+        db: &Db,
+        tenant: Uuid,
+        pid: Uuid,
+        customer_id: Option<Uuid>,
+        customer_name: &str,
+        amount: Decimal,
+        currency: &str,
+        balance: Decimal,
+        status: &str,
+    ) {
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query(
+            r#"INSERT INTO finance.erp_customer_prepayments
+               (id, tenant_id, customer_id, customer_name, currency, amount, balance, status)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8)"#,
+        )
+        .bind(pid)
+        .bind(tenant)
+        .bind(customer_id)
+        .bind(customer_name)
+        .bind(currency)
+        .bind(amount)
+        .bind(balance)
+        .bind(status)
+        .execute(&mut sys)
+        .await
+        .expect("测试预收插入");
+        sys.commit().await.expect("测试预收提交");
+    }
+
+    /// T6：分次冲抵累计应收、扣减预收余额；余额不足拒绝；冲抵至 0 置 settled。
+    #[tokio::test]
+    async fn apply_prepayment_accumulates_then_settles() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_b1_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let pid = Uuid::new_v4();
+        let r1 = Uuid::new_v4();
+        let r2 = Uuid::new_v4();
+        let customer = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_prepayment(
+            &db,
+            tenant,
+            pid,
+            Some(customer),
+            "测试客户",
+            Decimal::new(100, 0),
+            "CNY",
+            Decimal::new(100, 0),
+            "open",
+        )
+        .await;
+        seed_receivable(
+            &db,
+            tenant,
+            r1,
+            Some(customer),
+            "测试客户",
+            Decimal::new(80, 0),
+            "CNY",
+        )
+        .await;
+        seed_receivable(
+            &db,
+            tenant,
+            r2,
+            Some(customer),
+            "测试客户",
+            Decimal::new(20, 0),
+            "CNY",
+        )
+        .await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let (out1, out2, over_err, out3) = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out1 = svc
+                .apply_prepayment(tenant, pid, r1, Decimal::new(30, 0), &mut txn)
+                .await
+                .expect("首笔冲抵应成功");
+            let out2 = svc
+                .apply_prepayment(tenant, pid, r1, Decimal::new(50, 0), &mut txn)
+                .await
+                .expect("第二笔冲抵应成功");
+            let over_err = svc
+                .apply_prepayment(tenant, pid, r2, Decimal::new(30, 0), &mut txn)
+                .await
+                .expect_err("余额不足必须被拒绝");
+            let out3 = svc
+                .apply_prepayment(tenant, pid, r2, Decimal::new(20, 0), &mut txn)
+                .await
+                .expect("结清冲抵应成功");
+            txn.rollback().await.unwrap();
+            (out1, out2, over_err, out3)
+        })
+        .await;
+
+        assert_eq!(out1["balance"].as_str().unwrap(), "70");
+        assert_eq!(
+            out1["receivable"]["received_amount"].as_str().unwrap(),
+            "30"
+        );
+        assert_eq!(out2["balance"].as_str().unwrap(), "20");
+        assert_eq!(
+            out2["receivable"]["received_amount"].as_str().unwrap(),
+            "80"
+        );
+        assert_eq!(
+            out2["receivable"]["settlement_status"].as_str().unwrap(),
+            "paid"
+        );
+        assert!(
+            over_err.to_string().contains("超出预收余额"),
+            "错误应指明余额不足：{}",
+            over_err
+        );
+        assert_eq!(out3["balance"].as_str().unwrap(), "0");
+        assert_eq!(out3["status"].as_str().unwrap(), "settled");
+    }
+
+    /// T7：预收已 settled 后重复冲抵幂等返回，不二次累计应收。
+    #[tokio::test]
+    async fn settled_prepayment_reapply_idempotent() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_b1_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let pid = Uuid::new_v4();
+        let r1 = Uuid::new_v4();
+        let customer = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_prepayment(
+            &db,
+            tenant,
+            pid,
+            Some(customer),
+            "测试客户",
+            Decimal::new(20, 0),
+            "CNY",
+            Decimal::ZERO,
+            "settled",
+        )
+        .await;
+        seed_receivable(
+            &db,
+            tenant,
+            r1,
+            Some(customer),
+            "测试客户",
+            Decimal::new(20, 0),
+            "CNY",
+        )
+        .await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .apply_prepayment(tenant, pid, r1, Decimal::new(20, 0), &mut txn)
+                .await
+                .expect("已结清预收应幂等返回");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(out["status"].as_str().unwrap(), "settled");
+        assert!(
+            out["message"].as_str().unwrap().contains("已结清"),
+            "幂等提示：{}",
+            out["message"]
+        );
     }
 }
