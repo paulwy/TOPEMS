@@ -11,6 +11,8 @@
 判定：
   以下目录里的文件被删除（git 状态 D）即阻断：
     database/migrations/  database/rollback/  scripts/migration/
+  database/* 下只认 .sql 迁移文件；同目录的说明/报告类文档（如
+  docs/database/MISSING-ON-DISK.md 的旧位置）删除不阻断。
   - 纯重命名（git 识别为 R）不阻断，但 git 未能识别时会表现为 D+A。
   - 版本改号（本批 wave6/5900 从 2026112800xx 改到 2026120100xx）属于
     有意的删除 + 新增，必须在 allowlist 中逐条登记理由。
@@ -44,7 +46,15 @@ def git(*args: str) -> str:
 
 
 def guarded(path: str) -> bool:
-    return any(path.startswith(prefix) for prefix in GUARDED)
+    for prefix in GUARDED:
+        if not path.startswith(prefix):
+            continue
+        # database/migrations 与 database/rollback 只保护 .sql 迁移；
+        # 目录里的 md 等说明文档不是「历史事实」，允许移出。
+        if prefix.startswith("database/") and not path.endswith(".sql"):
+            return False
+        return True
+    return False
 
 
 def load_allowlist() -> set[str]:

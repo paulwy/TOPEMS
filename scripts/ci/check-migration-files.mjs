@@ -7,7 +7,7 @@
  *
  * 用法：
  *   node scripts/ci/check-migration-files.mjs            # 报告
- *   node scripts/ci/check-migration-files.mjs --write    # 另写 MISSING-ON-DISK.md
+ *   node scripts/ci/check-migration-files.mjs --write    # 另写 docs/database/MISSING-ON-DISK.md
  *   node scripts/ci/check-migration-files.mjs --strict   # 有缺失则退出 1
  */
 import fs from 'node:fs';
@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MIGRATIONS = path.join(ROOT, 'database/migrations');
+// 报告类文档不放 database/migrations（那里视作迁移文件，禁止内容变更），改落 docs/database
+const REPORT_FILE = path.join(ROOT, 'docs/database/MISSING-ON-DISK.md');
 const WRITE = process.argv.includes('--write');
 const STRICT = process.argv.includes('--strict');
 
@@ -95,9 +97,9 @@ if (WRITE) {
     ...missing.map((m) => `| ${m.version} | ${m.description} | ${m.success} | ${m.installedOn} |`),
     '',
   ];
-  const outFile = path.join(MIGRATIONS, 'MISSING-ON-DISK.md');
-  fs.writeFileSync(outFile, lines.join('\n'));
-  console.log(`[migrations] 已写 ${path.relative(ROOT, outFile)}`);
+  fs.mkdirSync(path.dirname(REPORT_FILE), { recursive: true });
+  fs.writeFileSync(REPORT_FILE, lines.join('\n'));
+  console.log(`[migrations] 已写 ${path.relative(ROOT, REPORT_FILE)}`);
 }
 
 if (STRICT && missing.length) process.exit(1);

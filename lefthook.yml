@@ -711,7 +711,8 @@ pre-commit:
     # 连接解析统一走 scripts/ci/lib/db-target.mjs（诊断：--hook status-catalog --explain）。
     status-catalog:
       tags: database status
-      glob: '{docs/database/status-check-catalog.json,database/migrations/**,svc/*/migrations/**}'
+      # 只认 .sql 迁移：目录里的 md 说明文档（如 MISSING-ON-DISK 旧位置）增删与状态 CHECK 无关
+      glob: '{docs/database/status-check-catalog.json,database/migrations/*.sql,svc/*/migrations/*.sql}'
       run: node scripts/ci/dump-status-checks.mjs --check --changed-only
 
     # [Gate STATUS-PALETTE] W5-B B20：Rust 状态值必须有前端色板，防止展示退化为灰色。
