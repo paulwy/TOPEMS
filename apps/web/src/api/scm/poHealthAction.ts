@@ -25,6 +25,8 @@ export interface ActionRow {
   note?: string | null;
   overdue: boolean;
   daysToDue?: number | null;
+  remindCount: number;
+  lastRemindedAt?: string | null;
   hint: string;
 }
 

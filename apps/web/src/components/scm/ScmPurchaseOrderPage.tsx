@@ -29,6 +29,7 @@ import {
   HeartPulse,
   TrendingUp,
   Wrench,
+  Bell,
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
@@ -59,6 +60,7 @@ import ContractPriceCheckDialog from '@/components/scm/ContractPriceCheckDialog'
 import MaterialPriceSpreadDialog from '@/components/scm/MaterialPriceSpreadDialog';
 import MaterialPriceTrendDialog from '@/components/scm/MaterialPriceTrendDialog';
 import PoHealthActionDialog from '@/components/scm/PoHealthActionDialog';
+import PoHealthReminderDialog from '@/components/scm/PoHealthReminderDialog';
 import PoHealthCheckDialog from '@/components/scm/PoHealthCheckDialog';
 import RequisitionSourceDialog from '@/components/scm/RequisitionSourceDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
@@ -206,6 +208,7 @@ export default function ScmPurchaseOrderPage() {
   const [materialSpreadOpen, setMaterialSpreadOpen] = useState(false);
   const [priceTrendOpen, setPriceTrendOpen] = useState(false);
   const [healthActionOpen, setHealthActionOpen] = useState(false);
+  const [healthReminderOpen, setHealthReminderOpen] = useState(false);
   const [healthCheckOpen, setHealthCheckOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -460,6 +463,14 @@ export default function ScmPurchaseOrderPage() {
               <Button
                 size='small'
                 variant='outlined'
+                startIcon={<Bell size={16} />}
+                onClick={() => setHealthReminderOpen(true)}
+              >
+                {i18n.t('scm.po_health_reminder.k39')}
+              </Button>
+              <Button
+                size='small'
+                variant='outlined'
                 onClick={() => setBatchOpen(true)}
               >
                 {i18n.t('scm.allocation_batch.k0')}
@@ -630,6 +641,11 @@ export default function ScmPurchaseOrderPage() {
       <PoHealthActionDialog
         open={healthActionOpen}
         onClose={() => setHealthActionOpen(false)}
+      />
+
+      <PoHealthReminderDialog
+        open={healthReminderOpen}
+        onClose={() => setHealthReminderOpen(false)}
       />
 
       <PoHealthCheckDialog

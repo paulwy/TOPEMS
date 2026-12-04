@@ -84,6 +84,10 @@ pub struct ActionRow {
     pub note: Option<String>,
     pub overdue: bool,
     pub days_to_due: Option<i64>,
+    /// 已催办次数（T172 留痕）。
+    pub remind_count: i64,
+    /// 最近一次催办时间（北京时间，精确到分）。
+    pub last_reminded_at: Option<String>,
     pub hint: String,
 }
 
@@ -162,6 +166,23 @@ pub async fn board(
     .fetch_all(&mut **txn)
     .await;
 
+    // 催办次数一起取，同一个 txn 里查完再提交（跨 txn 会拿到过期快照）。
+    let remind_rows = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT po_no,
+               COUNT(*) AS cnt,
+               to_char(MAX(created_at) AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') AS last_at
+        FROM scm.po_health_reminders
+        WHERE tenant_id = $1::uuid
+        GROUP BY po_no
+        LIMIT 2000
+        "#
+    ))
+    .bind(tenant)
+    .fetch_all(&mut **txn)
+    .await;
+
     if let Some(t) = guard.take() {
         let _ = t.commit().await;
     }
@@ -183,6 +204,20 @@ pub async fn board(
         let due: Option<String> = r.try_get("due_date").ok();
         let note: Option<String> = r.try_get("note").ok();
         actions.insert(po_no, (status, owner, due, note));
+    }
+
+    let remind_rows = match remind_rows {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询催办记录失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("查询催办记录失败", e));
+        }
+    };
+    let mut reminded: HashMap<String, (i64, Option<String>)> = HashMap::new();
+    for r in &remind_rows {
+        let po_no: String = r.try_get("po_no").unwrap_or_default();
+        let cnt: i64 = r.try_get("cnt").unwrap_or(0);
+        reminded.insert(po_no, (cnt, r.try_get("last_at").ok()));
     }
 
     let today = chrono::Local::now().date_naive();
@@ -242,6 +277,7 @@ pub async fn board(
             format!("{}，未约定关闭日期", status_label(&status))
         };
 
+        let (remind_count, last_reminded_at) = reminded.get(&h.po_no).cloned().unwrap_or((0, None));
         rows.push(ActionRow {
             po_no: h.po_no.clone(),
             supplier_name: h.supplier_name.clone(),
@@ -257,6 +293,8 @@ pub async fn board(
             note,
             overdue: is_overdue,
             days_to_due,
+            remind_count,
+            last_reminded_at,
             hint,
         });
     }

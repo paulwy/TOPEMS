@@ -20,6 +20,7 @@ import {
   TableHead,
   TableRow,
   TextField,
+  Tooltip,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
@@ -239,37 +240,45 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
               <Table
                 size='small'
                 stickyHeader
-                sx={{ tableLayout: 'fixed', minWidth: 1260 }}
+                sx={{ tableLayout: 'fixed', minWidth: 1295 }}
               >
                 <TableHead>
                   <TableRow>
-                    <TableCell sx={{ width: 190 }}>{t('scm.po_health_action.k10')}</TableCell>
-                    <TableCell sx={{ width: 140 }}>{t('scm.po_health_action.k11')}</TableCell>
+                    <TableCell sx={{ width: 170 }}>{t('scm.po_health_action.k10')}</TableCell>
+                    <TableCell sx={{ width: 114 }}>{t('scm.po_health_action.k11')}</TableCell>
                     <TableCell
                       align='right'
-                      sx={{ width: 110 }}
+                      sx={{ width: 94 }}
                     >
                       {t('scm.po_health_action.k12')}
                     </TableCell>
                     <TableCell
                       align='center'
-                      sx={{ width: 84 }}
+                      sx={{ width: 70 }}
                     >
                       {t('scm.po_health_action.k13')}
                     </TableCell>
-                    <TableCell sx={{ width: 230 }}>{t('scm.po_health_action.k14')}</TableCell>
+                    <TableCell sx={{ width: 196 }}>{t('scm.po_health_action.k14')}</TableCell>
                     <TableCell
                       align='center'
-                      sx={{ width: 96 }}
+                      sx={{ width: 86 }}
                     >
                       {t('scm.po_health_action.k15')}
                     </TableCell>
-                    <TableCell sx={{ width: 110 }}>{t('scm.po_health_action.k16')}</TableCell>
-                    <TableCell sx={{ width: 118 }}>{t('scm.po_health_action.k17')}</TableCell>
-                    <TableCell sx={{ width: 200 }}>{t('scm.po_health_action.k21')}</TableCell>
+                    <TableCell sx={{ width: 82 }}>{t('scm.po_health_action.k16')}</TableCell>
+                    <TableCell sx={{ width: 104, whiteSpace: 'nowrap' }}>
+                      {t('scm.po_health_action.k17')}
+                    </TableCell>
                     <TableCell
                       align='center'
-                      sx={{ width: 92 }}
+                      sx={{ width: 66, whiteSpace: 'nowrap' }}
+                    >
+                      {t('scm.po_health_action.k38')}
+                    </TableCell>
+                    <TableCell sx={{ width: 158 }}>{t('scm.po_health_action.k21')}</TableCell>
+                    <TableCell
+                      align='center'
+                      sx={{ width: 118, whiteSpace: 'nowrap' }}
                     >
                       {t('scm.po_health_action.k22')}
                     </TableCell>
@@ -279,7 +288,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
                   {rows.length === 0 ? (
                     <TableRow>
                       <TableCell
-                        colSpan={10}
+                        colSpan={11}
                         align='center'
                         sx={{ py: 5, color: 'text.secondary' }}
                       >
@@ -296,7 +305,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
                         <TableCell>
                           <Typography
                             variant='body2'
-                            sx={{ fontWeight: 600 }}
+                            sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}
                           >
                             {r.poNo}
                           </Typography>
@@ -336,7 +345,21 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
                           />
                         </TableCell>
                         <TableCell>{r.ownerName || '-'}</TableCell>
-                        <TableCell>{r.dueDate || '-'}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.dueDate || '-'}</TableCell>
+                        <TableCell align='center'>
+                          {r.remindCount > 0 ? (
+                            <Tooltip title={r.lastRemindedAt ?? ''}>
+                              <Typography
+                                variant='caption'
+                                color='text.secondary'
+                              >
+                                {r.remindCount}
+                              </Typography>
+                            </Tooltip>
+                          ) : (
+                            '-'
+                          )}
+                        </TableCell>
                         <TableCell>
                           <Typography
                             variant='caption'
@@ -355,6 +378,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
                         <TableCell align='center'>
                           <Button
                             size='small'
+                            sx={{ whiteSpace: 'nowrap' }}
                             onClick={() => openForm(r)}
                             startIcon={
                               r.status === 'closed' ? (
