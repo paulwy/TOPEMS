@@ -5,7 +5,7 @@ use std::time::Instant;
 use axum::{extract::State, routing::get, Router};
 
 use crate::modules::monitor::monitor_plugin;
-use topems_shared_auth::middleware::{require_module_access, require_module_write};
+use topems_shared_auth::middleware::{require_module_access, require_scope_write};
 use topems_shared_bootstrap::{
     bootstrap_service_shared, build_application, build_detailed_health_response_db,
     prometheus_metrics_handler, run, ServiceConfig,
@@ -17,6 +17,7 @@ use topems_shared_db::scope::Db;
 mod shared;
 
 pub mod modules;
+pub mod scopes;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -66,7 +67,10 @@ async fn main() -> anyhow::Result<()> {
         .merge(modules::create_routes())
         .route("/health/detailed", get(detailed_health))
         // 模块门只负责「能进 monitor + 读」；告警确认/规则增删等写仍要求 monitor:admin。
-        .layer(axum::middleware::from_fn(require_module_write("monitor")))
+        .layer(axum::middleware::from_fn(require_scope_write(
+            "monitor",
+            scopes::WRITE_SCOPES,
+        )))
         .layer(axum::middleware::from_fn(require_module_access("monitor")))
         .with_state(app_state.clone())
         .layer(axum::middleware::from_fn_with_state(

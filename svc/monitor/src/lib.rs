@@ -2,6 +2,7 @@
 
 pub mod modules;
 pub mod openapi;
+pub mod scopes;
 pub mod shared;
 
 // 兼容 modules/monitor/* 内 `use crate::AppState` 的绝对路径引用

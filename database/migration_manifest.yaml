@@ -4334,3 +4334,10 @@ backfilled_legacy_versions:
     effect: "给 public.core_permissions 补 integration 子域写码 8 条：mes_qms_sync 与通用 sync 各 r/c/u/d。授 integration_manager/tenant_admin/admin。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；两条 INSERT ... SELECT，均带 NOT EXISTS 幂等守卫"
     note: "B2-1b 第十八批；切 require_module_write(integration) → require_scope_write(integration, scopes::WRITE_SCOPES)"
+  - version: "20261204310000"
+    file: "database/migrations/20261204310000_monitor_scope_write_permissions.sql"
+    status: applied
+    ledger_evidence: "dev 库 _sqlx_migrations 有 success 行（Applied 20261204310000）"
+    effect: "给 public.core_permissions 补 monitor 子域写码 12 条：threshold c/u/d、metric write、slo r/c/u/d、settings r/c/u/d。授 monitor_manager/tenant_admin/admin。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；两条 INSERT ... SELECT，均带 NOT EXISTS 幂等守卫"
+    note: "B2-1b 第二十二批；切 require_module_write(monitor) → require_scope_write(monitor, scopes::WRITE_SCOPES)"
