@@ -28,6 +28,7 @@ pub mod report_center;
 pub mod reports_v57;
 pub mod risk_v54;
 pub mod risk_v59;
+pub mod scopes;
 pub mod sales_invoice;
 pub mod settlement_center;
 pub mod settlement_center_status;

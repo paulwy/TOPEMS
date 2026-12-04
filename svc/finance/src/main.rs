@@ -19,6 +19,7 @@ use topems_shared_bootstrap::{
     bootstrap_service_with_search_path, build_application, create_health_state,
     create_standard_health_routes, run, ServiceConfig,
 };
+use topems_shared_auth::middleware::require_scope_write;
 use topems_shared_service_client::service_client::{TypedServiceClient, WorkflowApi};
 
 #[derive(OpenApi)]
@@ -230,7 +231,13 @@ async fn main() -> anyhow::Result<()> {
             .layer(axum::middleware::from_fn_with_state(
                 ctx.db.clone(),
                 topems_shared_auth::tenant_middleware(),
-            ));
+            ))
+            // B2-1b：写门下沉到服务内（此前只靠网关 require_finance_write，
+            // 独立部署/直连端口时写端点对只读角色敞开）。
+            .layer(axum::middleware::from_fn(require_scope_write(
+                "finance",
+                modules::scopes::WRITE_SCOPES,
+            )));
 
     // OpenAPI 文档
     let openapi_json = Some(
