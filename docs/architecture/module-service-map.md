@@ -52,15 +52,15 @@
 | communication | extension | 8084 | communication | `/api/communication/im` `/api/communication/mail` `/api/communication/notification` | communication, public, iam | 265 |
 | crm | collaboration | 8029 | crm | `/api/crm` | crm, public, shared | 250 |
 | ehs | quality-rd | 8052 | ehs | `/api/ehs` | public, ehs | 287 |
-| erp | erp | 8010 | erp | `/api/erp` | erp, public, crm, finance, hrm, master_data | 518 |
-| finance | erp | 8011 | finance | `/api/finance` | finance, public, erp, hrm | 401 |
+| erp | erp | 8010 | erp | `/api/erp` | erp, public, crm, finance, hrm, master_data | 522 |
+| finance | erp | 8011 | finance | `/api/finance` | finance, public, erp, hrm | 405 |
 | gis | infrastructure | 8071 | gis | `/api/gis` | gis, public | 247 |
 | hrm | collaboration | 8020 | hrm | `/api/hrm` | hrm, public, shared, mobile, iam | 313 |
 | iam | core | 8000 | unified-core | `/api/core/iam` | public, hrm | 254 |
 | integration | infrastructure | 8072 | integration | `/api/integration` | integration, public | 240 |
 | lims | quality-rd | 8051 | lims | `/api/lims` | lims, public | 273 |
 | master-data | master-data | 8090 | master-data | `/api/master-data` | master_data, public, scm, srm | 401 |
-| mes | manufacturing | 8030 | mes | `/api/mes` | mes, public, erp | 335 |
+| mes | manufacturing | 8030 | mes | `/api/mes` | mes, public, erp | 339 |
 | mobile | infrastructure | 8070 | mobile | `/api/mobile` | mobile, public, iam | 285 |
 | monitor | infrastructure | 8095 | monitor | `/api/monitor` | public | 227 |
 | pdm | manufacturing | 8031 | pdm | `/api/pdm` | pdm, public | 248 |
@@ -69,7 +69,7 @@
 | portal | analytics | 8063 | portal | `/api/portal` | portal, public | 341 |
 | qms | quality-rd | 8050 | qms | `/api/qms` | qms, public | 261 |
 | rd | quality-rd | 8053 | rd | `/api/rd` | rs, public | 247 |
-| scm | supply-chain | 8040 | scm | `/api/scm` | scm, public, shared, master_data, wms, erp | 469 |
+| scm | supply-chain | 8040 | scm | `/api/scm` | scm, public, shared, master_data, wms, erp | 473 |
 | search | extension | 8082 | search | `/api/search` | public, iam | 252 |
 | server | extension | 8099 | server | — | — | 0 |
 | srm | supply-chain | 8042 | srm | `/api/srm` | srm, public, shared, master_data | 344 |

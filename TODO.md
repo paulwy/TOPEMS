@@ -21,6 +21,7 @@
 | B4 功能收口 | 501 逐条决策、portal 归属、ticket/im 收口 | D4–D5 | **已完成 12-04**（36 条路由有决策 + `check:stubs` 门禁；IM 120 条 stub 只登记；portal 定 API-only；回正外部批次引入的 2 条菜单死链，死链 0） |
 | B5 导出契约 | 导出类 501 改真实 CSV 流（不落对象存储） | 12-04 | **已完成 12-04**（合并报表导出 / BI 报表中心导出 / finance 单报表导出（资产负债+利润表）直出 CSV；前端改 blob 下载；登记表 27 handler / 34 路由；提交 `27bf0840a5`） |
 | B6 财务法人维度 | 凭证写入必填/校验 `company_id`，ledger 从凭证继承 | 12-04 | **已完成 12-05**（新增 `ensure_tenant_company` 校验归属+停用；`CreateVoucherRequest.company_id` 可选、缺省沿用单主体推断；模板冲销/重生成继承原凭证法人；payment 显式 `None`） |
+| B8 质量闭环落表 | 质量工单/工单轨迹/数据域/RACI 责任矩阵从内存改库 | 12-05 | **已完成 12-05**（迁移 `20261205000000` 四表 + RLS；9 个工单 handler 走状态机落库并写轨迹；数据域 CRUD、责任矩阵 UPSERT、`loop-stats` 全部查库；内存 `QualityLoopStore` 已删除） |
 | B7 质量修复落表 | 7 个 repair 工作流 handler 从 `OnceLock` 改 `erp.repair_workflows` / `repair_steps` | 12-04 | **已完成 12-05**（迁移 `20261204340000` 已应用 dev 库并登记 manifest/checksums；execute/单步执行保持 501 但如实落 `failed`+原因；`loop-stats` 自动修复计数改查库） |
 
 ### 已拍板（2026-12-04，代为决断）
@@ -42,6 +43,8 @@
 `docs/audit` 批次验收发现：`set -a && source .env` 后 `TEST_DATABASE_URL` 指向 `.../postgres`，`topems_test_runner` 无该库权限；改指 `topems_test` 后仍有 18 条 DB 测试失败（根因是 `finance.erp_receivables` 被多个 test 模块用**互相冲突的 DDL** `CREATE TABLE IF NOT EXISTS`，先建者决定列集，`currency` 列缺失即 `42703`）。属**测试基建预存缺陷**，与本批 B6/B7 无关（失败集中在 receivable/collection/prepayment，本批改动不触及）。后续单独建卡：统一测试 DDL 到迁移或每 test binary 独立库。
 
 本批实测：`cargo clippy -p topems-erp -p topems-finance --lib` 0 告警；`cargo test -p topems-finance --lib report_export` 4/4、`fake_data_ratchet` 6/6、`cargo test -p topems-erp --lib master_data_quality` 44/44 通过；`check:stubs` 27 handler/28 处一致；迁移账本 1050 / 磁盘 1026（已应用无文件 24，其中 2 条为外部批次 20261204350000/360000 无文件）。
+
+B8 落地后，`master_data_quality_loop` 已无任何进程内状态（`OnceLock`/`Mutex` 全部删除），质量闭环的工单状态机、轨迹、数据域、RACI、修复工作流均为库内唯一真相。
 
 后续前置（不在审计批次内）：501 的 16 条原「补」复核后全部为硬阻塞。三条先决条件已处置——导出契约已落地（B5，3 个 handler 真实化）、法人维度已拍板用既有 `company_id`、修复工作流已拍板落表；**仍阻塞的只剩**合并/抵消保持 ERP 唯一写入口（5 条，属设计约定不改）；IM 120 条 stub 按「改挂载或下线」逐条收口。
 

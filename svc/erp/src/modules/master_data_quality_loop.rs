@@ -8,8 +8,6 @@ use axum::Json;
 use serde::Deserialize;
 use sqlx::Row as _;
 use std::collections::HashMap;
-use std::sync::Arc;
-use tokio::sync::Mutex;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
@@ -314,29 +312,133 @@ pub struct QualityLoopStats {
     pub tickets_by_domain: HashMap<String, u64>,
 }
 
-// --- 内存存储 ---
+// ==================== 质量工单 Handlers（B8 落库：erp.quality_tickets / quality_ticket_history） ====================
 
-struct QualityLoopStore {
-    tickets: Mutex<Vec<QualityTicket>>,
-    data_domains: Mutex<Vec<DataDomain>>,
-    ownership_matrices: Mutex<HashMap<String, DataOwnershipMatrix>>,
+fn quality_tenant_id(claims: &Claims) -> Result<Uuid, String> {
+    claims
+        .tenant_id
+        .as_deref()
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .ok_or_else(|| "缺少租户上下文，无法操作质量闭环".to_string())
 }
 
-fn get_quality_loop_store() -> Arc<QualityLoopStore> {
-    use std::sync::OnceLock;
-    static STORE: OnceLock<Arc<QualityLoopStore>> = OnceLock::new();
-    STORE
-        .get_or_init(|| {
-            Arc::new(QualityLoopStore {
-                tickets: Mutex::new(Vec::new()),
-                data_domains: Mutex::new(Vec::new()),
-                ownership_matrices: Mutex::new(HashMap::new()),
-            })
+fn json_string_list(value: &serde_json::Value) -> Vec<String> {
+    value
+        .as_array()
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
         })
-        .clone()
+        .unwrap_or_default()
 }
 
-// ==================== 质量工单 Handlers ====================
+fn ticket_from_row(row: &sqlx::postgres::PgRow, history: Vec<TicketHistoryEntry>) -> QualityTicket {
+    let status_text: String = row.try_get("status").unwrap_or_else(|_| "open".to_string());
+    QualityTicket {
+        id: row
+            .try_get::<Uuid, _>("id")
+            .map(|v| v.to_string())
+            .unwrap_or_default(),
+        issue_id: row.try_get("issue_id").unwrap_or_default(),
+        entity_type: row.try_get("entity_type").unwrap_or_default(),
+        entity_id: row.try_get("entity_id").unwrap_or_default(),
+        rule_id: row.try_get("rule_id").unwrap_or_default(),
+        severity: row.try_get("severity").unwrap_or_default(),
+        status: QualityTicketStatus::from_str(&status_text),
+        assigned_to: row.try_get("assigned_to").ok(),
+        assigned_at: row.try_get("assigned_at").ok(),
+        resolution: row.try_get("resolution").ok(),
+        resolved_at: row.try_get("resolved_at").ok(),
+        verified_by: row.try_get("verified_by").ok(),
+        verified_at: row.try_get("verified_at").ok(),
+        created_at: row
+            .try_get("created_at")
+            .unwrap_or_else(|_| chrono::Utc::now()),
+        updated_at: row
+            .try_get("updated_at")
+            .unwrap_or_else(|_| chrono::Utc::now()),
+        history,
+    }
+}
+
+async fn load_ticket_history(
+    scope: &mut ScopedTxn<'_>,
+    ticket_id: Uuid,
+) -> Result<Vec<TicketHistoryEntry>, sqlx::Error> {
+    let rows = sqlx::query(only_own_schema_query!(
+        "erp",
+        "SELECT action, actor, comment, created_at
+         FROM erp.quality_ticket_history
+         WHERE ticket_id = $1
+         ORDER BY created_at ASC"
+    ))
+    .bind(ticket_id)
+    .fetch_all(&mut *scope)
+    .await?;
+
+    Ok(rows
+        .into_iter()
+        .map(|r| TicketHistoryEntry {
+            action: r.try_get("action").unwrap_or_default(),
+            actor: r.try_get("actor").unwrap_or_default(),
+            comment: r.try_get("comment").ok(),
+            timestamp: r
+                .try_get("created_at")
+                .unwrap_or_else(|_| chrono::Utc::now()),
+        })
+        .collect())
+}
+
+async fn load_ticket(
+    scope: &mut ScopedTxn<'_>,
+    tenant_id: Uuid,
+    ticket_id: Uuid,
+) -> Result<Option<QualityTicket>, sqlx::Error> {
+    let row = sqlx::query(only_own_schema_query!(
+        "erp",
+        "SELECT id, issue_id, entity_type, entity_id, rule_id, severity, status,
+                assigned_to, assigned_at, resolution, resolved_at, verified_by, verified_at,
+                created_at, updated_at
+         FROM erp.quality_tickets
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    ))
+    .bind(ticket_id)
+    .bind(tenant_id)
+    .fetch_optional(&mut *scope)
+    .await?;
+
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let history = load_ticket_history(scope, ticket_id).await?;
+    Ok(Some(ticket_from_row(&row, history)))
+}
+
+async fn append_ticket_history(
+    scope: &mut ScopedTxn<'_>,
+    tenant_id: Uuid,
+    ticket_id: Uuid,
+    action: &str,
+    actor: &str,
+    comment: Option<String>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(only_own_schema_query!(
+        "erp",
+        "INSERT INTO erp.quality_ticket_history (id, tenant_id, ticket_id, action, actor, comment)
+         VALUES ($1, $2, $3, $4, $5, $6)"
+    ))
+    .bind(Uuid::new_v4())
+    .bind(tenant_id)
+    .bind(ticket_id)
+    .bind(action)
+    .bind(actor)
+    .bind(comment)
+    .execute(&mut *scope)
+    .await
+    .map(|_| ())
+}
 
 /// V42.0 AC-14: 创建质量工单（从质量检测结果创建闭环工单）
 #[utoipa::path(
@@ -348,56 +450,103 @@ fn get_quality_loop_store() -> Arc<QualityLoopStore> {
 )]
 pub async fn create_quality_ticket(
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreateQualityTicketRequest>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let now = chrono::Utc::now();
-    let ticket_id = uuid::Uuid::new_v4().to_string();
-
-    let history_entry = TicketHistoryEntry {
-        action: "created".to_string(),
-        actor: "system".to_string(),
-        comment: Some(format!("质量工单创建，关联问题: {}", req.issue_id)),
-        timestamp: now,
+    let tenant_id = match quality_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
     };
 
-    let mut ticket = QualityTicket {
-        id: ticket_id,
-        issue_id: req.issue_id,
-        entity_type: req.entity_type,
-        entity_id: req.entity_id,
-        rule_id: req.rule_id,
-        severity: req.severity,
-        status: QualityTicketStatus::Open,
-        assigned_to: None,
-        assigned_at: None,
-        resolution: None,
-        resolved_at: None,
-        verified_by: None,
-        verified_at: None,
-        created_at: now,
-        updated_at: now,
-        history: vec![history_entry],
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
     };
 
-    // 如果指定了责任人，直接分配
-    if let Some(assignee) = req.assigned_to.as_deref() {
-        ticket.assigned_to = Some(assignee.to_string());
-        ticket.assigned_at = Some(now);
-        ticket.status = QualityTicketStatus::Assigned;
-        ticket.history.push(TicketHistoryEntry {
-            action: "assigned".to_string(),
-            actor: "system".to_string(),
-            comment: Some(format!("自动分配给: {}", assignee)),
-            timestamp: now,
-        });
+    let ticket_id = Uuid::new_v4();
+    let initial_status = if req.assigned_to.is_some() {
+        "assigned"
+    } else {
+        "open"
+    };
+    let assigned_at = req.assigned_to.as_ref().map(|_| chrono::Utc::now());
+
+    let insert = sqlx::query(only_own_schema_query!(
+        "erp",
+        "INSERT INTO erp.quality_tickets
+             (id, tenant_id, issue_id, entity_type, entity_id, rule_id, severity, status,
+              assigned_to, assigned_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)"
+    ))
+    .bind(ticket_id)
+    .bind(tenant_id)
+    .bind(&req.issue_id)
+    .bind(&req.entity_type)
+    .bind(&req.entity_id)
+    .bind(&req.rule_id)
+    .bind(&req.severity)
+    .bind(initial_status)
+    .bind(&req.assigned_to)
+    .bind(assigned_at)
+    .execute(&mut scope)
+    .await;
+
+    if let Err(e) = insert {
+        tracing::error!(error = %e, "创建质量工单失败");
+        return ApiResponse::server_error("创建质量工单失败");
     }
 
-    let store = get_quality_loop_store();
-    let mut tickets = store.tickets.lock().await;
-    tickets.push(ticket.clone());
+    let created_comment = format!("质量工单创建，关联问题: {}", req.issue_id);
+    if let Err(e) = append_ticket_history(
+        &mut scope,
+        tenant_id,
+        ticket_id,
+        "created",
+        "system",
+        Some(created_comment),
+    )
+    .await
+    {
+        tracing::error!(error = %e, "写入工单创建轨迹失败");
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("写入工单创建轨迹失败");
+    }
 
-    ApiResponse::success(ticket, "质量工单创建成功")
+    if let Some(assignee) = req.assigned_to.as_deref() {
+        if let Err(e) = append_ticket_history(
+            &mut scope,
+            tenant_id,
+            ticket_id,
+            "assigned",
+            "system",
+            Some(format!("自动分配给: {assignee}")),
+        )
+        .await
+        {
+            tracing::error!(error = %e, "写入工单分配轨迹失败");
+            drop(scope);
+            guard.take();
+            return ApiResponse::server_error("写入工单分配轨迹失败");
+        }
+    }
+
+    match load_ticket(&mut scope, tenant_id, ticket_id).await {
+        Ok(Some(ticket)) => ApiResponse::success(ticket, "质量工单创建成功"),
+        Ok(None) => ApiResponse::server_error("工单创建后读取失败"),
+        Err(e) => {
+            tracing::error!(error = %e, "创建后读取工单失败");
+            ApiResponse::server_error("创建后读取工单失败")
+        }
+    }
 }
 
 /// V42.0 AC-14: 列出质量工单（支持状态/严重级别/实体类型筛选）
@@ -409,52 +558,93 @@ pub async fn create_quality_ticket(
     responses((status = 200, description = "获取质量工单列表成功", body = ApiResponse<serde_json::Value>))
 )]
 #[allow(
+    clippy::cast_sign_loss,
     clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
+    clippy::cast_possible_truncation
 )]
 pub async fn list_quality_tickets(
     Query(params): Query<ListQualityTicketsQuery>,
     State(state): State<ApiState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    let _ = &state;
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).min(100);
+    let offset = (page - 1) * page_size;
 
-    let store = get_quality_loop_store();
-    let tickets = store.tickets.lock().await;
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
 
-    let filtered: Vec<&QualityTicket> = tickets
-        .iter()
-        .filter(|t| {
-            if let Some(ref st) = params.status {
-                if t.status.as_str() != st {
-                    return false;
-                }
-            }
-            if let Some(ref sev) = params.severity {
-                if &t.severity != sev {
-                    return false;
-                }
-            }
-            if let Some(ref et) = params.entity_type {
-                if &t.entity_type != et {
-                    return false;
-                }
-            }
-            true
-        })
-        .collect();
+    let rows = sqlx::query(only_own_schema_query!(
+        "erp",
+        "SELECT id, issue_id, entity_type, entity_id, rule_id, severity, status,
+                assigned_to, assigned_at, resolution, resolved_at, verified_by, verified_at,
+                created_at, updated_at
+         FROM erp.quality_tickets
+         WHERE deleted_at IS NULL
+           AND ($1::text IS NULL OR status = $1)
+           AND ($2::text IS NULL OR severity = $2)
+           AND ($3::text IS NULL OR entity_type = $3)
+         ORDER BY created_at DESC
+         LIMIT $4 OFFSET $5"
+    ))
+    .bind(&params.status)
+    .bind(&params.severity)
+    .bind(&params.entity_type)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut scope)
+    .await;
 
-    let total = filtered.len() as i64;
-    let offset = ((page - 1) * page_size) as usize;
-    let items: Vec<QualityTicket> = filtered
-        .into_iter()
-        .skip(offset)
-        .take(page_size as usize)
-        .cloned()
-        .collect();
+    let rows = match rows {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!(error = %e, "查询质量工单列表失败");
+            return ApiResponse::server_error("查询质量工单列表失败");
+        }
+    };
+
+    let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
+        "erp",
+        "SELECT COUNT(*) FROM erp.quality_tickets
+         WHERE deleted_at IS NULL
+           AND ($1::text IS NULL OR status = $1)
+           AND ($2::text IS NULL OR severity = $2)
+           AND ($3::text IS NULL OR entity_type = $3)"
+    ))
+    .bind(&params.status)
+    .bind(&params.severity)
+    .bind(&params.entity_type)
+    .fetch_one(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计质量工单失败");
+            return ApiResponse::server_error("统计质量工单失败");
+        }
+    };
+
+    let mut items: Vec<QualityTicket> = Vec::with_capacity(rows.len());
+    for row in &rows {
+        let ticket_id: Uuid = row.try_get("id").unwrap_or(Uuid::nil());
+        let history = match load_ticket_history(&mut scope, ticket_id).await {
+            Ok(h) => h,
+            Err(e) => {
+                tracing::warn!(error = %e, "读取工单轨迹失败，返回空轨迹");
+                Vec::new()
+            }
+        };
+        items.push(ticket_from_row(row, history));
+    }
 
     ApiResponse::success(
         serde_json::json!({
@@ -480,14 +670,36 @@ pub async fn list_quality_tickets(
 pub async fn get_quality_ticket(
     Path(id): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let tickets = store.tickets.lock().await;
+    let tenant_id = match quality_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
+    let Ok(ticket_id) = Uuid::parse_str(&id) else {
+        return ApiResponse::bad_request("工单 ID 不是合法 UUID");
+    };
 
-    match tickets.iter().find(|t| t.id == id) {
-        Some(ticket) => ApiResponse::success(ticket.clone(), "质量工单详情"),
-        None => ApiResponse::not_found("未找到质量工单"),
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
+
+    match load_ticket(&mut scope, tenant_id, ticket_id).await {
+        Ok(Some(ticket)) => ApiResponse::success(ticket, "质量工单详情"),
+        Ok(None) => ApiResponse::not_found("未找到质量工单"),
+        Err(e) => {
+            tracing::error!(error = %e, "读取质量工单失败");
+            ApiResponse::server_error("读取质量工单失败")
+        }
     }
 }
 
@@ -503,14 +715,36 @@ pub async fn get_quality_ticket(
 pub async fn get_quality_ticket_history(
     Path(id): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Vec<TicketHistoryEntry>> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let tickets = store.tickets.lock().await;
+    let tenant_id = match quality_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
+    let Ok(ticket_id) = Uuid::parse_str(&id) else {
+        return ApiResponse::bad_request("工单 ID 不是合法 UUID");
+    };
 
-    match tickets.iter().find(|t| t.id == id) {
-        Some(ticket) => ApiResponse::success(ticket.history.clone(), "工单历史记录"),
-        None => ApiResponse::not_found("未找到质量工单"),
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
+
+    match load_ticket(&mut scope, tenant_id, ticket_id).await {
+        Ok(Some(ticket)) => ApiResponse::success(ticket.history, "工单历史记录"),
+        Ok(None) => ApiResponse::not_found("未找到质量工单"),
+        Err(e) => {
+            tracing::error!(error = %e, "读取工单历史失败");
+            ApiResponse::server_error("读取工单历史失败")
+        }
     }
 }
 
@@ -523,34 +757,96 @@ pub async fn get_quality_ticket_history(
     params(("id" = String, Path, description = "质量工单ID")),
     responses((status = 200, description = "分配质量工单成功", body = ApiResponse<serde_json::Value>))
 )]
-#[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn assign_quality_ticket(
     Path(id): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<AssignTicketRequest>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut tickets = store.tickets.lock().await;
-
-    let pos = match tickets.iter().position(|t| t.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到质量工单"),
+    let tenant_id = match quality_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
+    let Ok(ticket_id) = Uuid::parse_str(&id) else {
+        return ApiResponse::bad_request("工单 ID 不是合法 UUID");
     };
 
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
+
+    let Some(mut ticket) = (match load_ticket(&mut scope, tenant_id, ticket_id).await {
+        Ok(t) => t,
+        Err(e) => {
+            tracing::error!(error = %e, "读取质量工单失败");
+            return ApiResponse::server_error("读取质量工单失败");
+        }
+    }) else {
+        return ApiResponse::not_found("未找到质量工单");
+    };
+    if ticket.status == QualityTicketStatus::Closed
+        || ticket.status == QualityTicketStatus::Rejected
+    {
+        return ApiResponse::bad_request("已关闭或已驳回的工单不能重新分配");
+    }
+
     let now = chrono::Utc::now();
-    tickets[pos].assigned_to = Some(req.assigned_to.clone());
-    tickets[pos].assigned_at = Some(now);
-    tickets[pos].status = QualityTicketStatus::Assigned;
-    tickets[pos].updated_at = now;
-    tickets[pos].history.push(TicketHistoryEntry {
+    let update = sqlx::query(only_own_schema_query!(
+        "erp",
+        "UPDATE erp.quality_tickets
+            SET assigned_to = $1, assigned_at = $2, status = 'assigned', updated_at = now()
+          WHERE id = $3 AND tenant_id = $4 AND deleted_at IS NULL"
+    ))
+    .bind(&req.assigned_to)
+    .bind(now)
+    .bind(ticket_id)
+    .bind(tenant_id)
+    .execute(&mut scope)
+    .await;
+
+    if let Err(e) = update {
+        tracing::error!(error = %e, "分配质量工单失败");
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("分配质量工单失败");
+    }
+
+    if let Err(e) = append_ticket_history(
+        &mut scope,
+        tenant_id,
+        ticket_id,
+        "assigned",
+        &req.assigned_to,
+        req.comment.clone(),
+    )
+    .await
+    {
+        tracing::error!(error = %e, "写入工单分配轨迹失败");
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("写入工单分配轨迹失败");
+    }
+
+    ticket.assigned_to = Some(req.assigned_to.clone());
+    ticket.assigned_at = Some(now);
+    ticket.status = QualityTicketStatus::Assigned;
+    ticket.updated_at = now;
+    ticket.history.push(TicketHistoryEntry {
         action: "assigned".to_string(),
         actor: req.assigned_to,
         comment: req.comment,
         timestamp: now,
     });
-
-    ApiResponse::success(tickets[pos].clone(), "工单已分配")
+    ApiResponse::success(ticket, "工单已分配")
 }
 
 /// V42.0 AC-14: 开始处理质量工单
@@ -562,42 +858,100 @@ pub async fn assign_quality_ticket(
     params(("id" = String, Path, description = "质量工单ID")),
     responses((status = 200, description = "启动质量工单成功", body = ApiResponse<serde_json::Value>))
 )]
-#[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn start_quality_ticket(
     Path(id): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<AssignTicketRequest>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut tickets = store.tickets.lock().await;
-
-    let pos = match tickets.iter().position(|t| t.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到质量工单"),
+    let tenant_id = match quality_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
+    let Ok(ticket_id) = Uuid::parse_str(&id) else {
+        return ApiResponse::bad_request("工单 ID 不是合法 UUID");
     };
 
-    if tickets[pos].status != QualityTicketStatus::Open
-        && tickets[pos].status != QualityTicketStatus::Assigned
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
+
+    let Some(mut ticket) = (match load_ticket(&mut scope, tenant_id, ticket_id).await {
+        Ok(t) => t,
+        Err(e) => {
+            tracing::error!(error = %e, "读取质量工单失败");
+            return ApiResponse::server_error("读取质量工单失败");
+        }
+    }) else {
+        return ApiResponse::not_found("未找到质量工单");
+    };
+    if ticket.status != QualityTicketStatus::Open && ticket.status != QualityTicketStatus::Assigned
     {
         return ApiResponse::bad_request("当前状态不可开始处理");
     }
 
     let now = chrono::Utc::now();
-    if tickets[pos].assigned_to.is_none() {
-        tickets[pos].assigned_to = Some(req.assigned_to.clone());
-        tickets[pos].assigned_at = Some(now);
+    let update = sqlx::query(only_own_schema_query!(
+        "erp",
+        "UPDATE erp.quality_tickets
+            SET status = 'in_progress',
+                assigned_to = COALESCE(assigned_to, $1),
+                assigned_at = COALESCE(assigned_at, $2),
+                updated_at = now()
+          WHERE id = $3 AND tenant_id = $4 AND deleted_at IS NULL"
+    ))
+    .bind(&req.assigned_to)
+    .bind(now)
+    .bind(ticket_id)
+    .bind(tenant_id)
+    .execute(&mut scope)
+    .await;
+
+    if let Err(e) = update {
+        tracing::error!(error = %e, "开始处理质量工单失败");
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("开始处理质量工单失败");
     }
-    tickets[pos].status = QualityTicketStatus::InProgress;
-    tickets[pos].updated_at = now;
-    tickets[pos].history.push(TicketHistoryEntry {
+
+    if let Err(e) = append_ticket_history(
+        &mut scope,
+        tenant_id,
+        ticket_id,
+        "started",
+        &req.assigned_to,
+        req.comment.clone(),
+    )
+    .await
+    {
+        tracing::error!(error = %e, "写入工单开始轨迹失败");
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("写入工单开始轨迹失败");
+    }
+
+    if ticket.assigned_to.is_none() {
+        ticket.assigned_to = Some(req.assigned_to.clone());
+        ticket.assigned_at = Some(now);
+    }
+    ticket.status = QualityTicketStatus::InProgress;
+    ticket.updated_at = now;
+    ticket.history.push(TicketHistoryEntry {
         action: "started".to_string(),
         actor: req.assigned_to,
         comment: req.comment,
         timestamp: now,
     });
-
-    ApiResponse::success(tickets[pos].clone(), "工单处理已开始")
+    ApiResponse::success(ticket, "工单处理已开始")
 }
 
 /// V42.0 AC-14: 提交修复方案
@@ -609,38 +963,94 @@ pub async fn start_quality_ticket(
     params(("id" = String, Path, description = "质量工单ID")),
     responses((status = 200, description = "提交质量工单成功", body = ApiResponse<serde_json::Value>))
 )]
-#[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn submit_quality_ticket(
     Path(id): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<SubmitTicketRequest>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut tickets = store.tickets.lock().await;
-
-    let pos = match tickets.iter().position(|t| t.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到质量工单"),
+    let tenant_id = match quality_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
+    let Ok(ticket_id) = Uuid::parse_str(&id) else {
+        return ApiResponse::bad_request("工单 ID 不是合法 UUID");
     };
 
-    if tickets[pos].status != QualityTicketStatus::InProgress {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
+
+    let Some(mut ticket) = (match load_ticket(&mut scope, tenant_id, ticket_id).await {
+        Ok(t) => t,
+        Err(e) => {
+            tracing::error!(error = %e, "读取质量工单失败");
+            return ApiResponse::server_error("读取质量工单失败");
+        }
+    }) else {
+        return ApiResponse::not_found("未找到质量工单");
+    };
+    if ticket.status != QualityTicketStatus::InProgress {
         return ApiResponse::bad_request("只有处理中的工单才能提交修复");
     }
 
     let now = chrono::Utc::now();
-    tickets[pos].resolution = Some(req.resolution.clone());
-    tickets[pos].resolved_at = Some(now);
-    tickets[pos].status = QualityTicketStatus::PendingReview;
-    tickets[pos].updated_at = now;
-    tickets[pos].history.push(TicketHistoryEntry {
+    let update = sqlx::query(only_own_schema_query!(
+        "erp",
+        "UPDATE erp.quality_tickets
+            SET resolution = $1, resolved_at = $2, status = 'pending_review', updated_at = now()
+          WHERE id = $3 AND tenant_id = $4 AND deleted_at IS NULL"
+    ))
+    .bind(&req.resolution)
+    .bind(now)
+    .bind(ticket_id)
+    .bind(tenant_id)
+    .execute(&mut scope)
+    .await;
+
+    if let Err(e) = update {
+        tracing::error!(error = %e, "提交修复方案失败");
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("提交修复方案失败");
+    }
+
+    if let Err(e) = append_ticket_history(
+        &mut scope,
+        tenant_id,
+        ticket_id,
+        "submitted",
+        &req.actor,
+        Some(format!("修复方案: {}", req.resolution)),
+    )
+    .await
+    {
+        tracing::error!(error = %e, "写入工单提交轨迹失败");
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("写入工单提交轨迹失败");
+    }
+
+    ticket.resolution = Some(req.resolution.clone());
+    ticket.resolved_at = Some(now);
+    ticket.status = QualityTicketStatus::PendingReview;
+    ticket.updated_at = now;
+    ticket.history.push(TicketHistoryEntry {
         action: "submitted".to_string(),
         actor: req.actor,
         comment: Some(format!("修复方案: {}", req.resolution)),
         timestamp: now,
     });
-
-    ApiResponse::success(tickets[pos].clone(), "修复方案已提交，等待审核")
+    ApiResponse::success(ticket, "修复方案已提交，等待审核")
 }
 
 /// V42.0 AC-14: 验证修复结果
@@ -652,40 +1062,96 @@ pub async fn submit_quality_ticket(
     params(("id" = String, Path, description = "质量工单ID")),
     responses((status = 200, description = "验证质量工单成功", body = ApiResponse<serde_json::Value>))
 )]
-#[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn verify_quality_ticket(
     Path(id): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<VerifyTicketRequest>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut tickets = store.tickets.lock().await;
-
-    let pos = match tickets.iter().position(|t| t.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到质量工单"),
+    let tenant_id = match quality_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
+    let Ok(ticket_id) = Uuid::parse_str(&id) else {
+        return ApiResponse::bad_request("工单 ID 不是合法 UUID");
     };
 
-    if tickets[pos].status != QualityTicketStatus::PendingReview
-        && tickets[pos].status != QualityTicketStatus::Resolved
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
+
+    let Some(mut ticket) = (match load_ticket(&mut scope, tenant_id, ticket_id).await {
+        Ok(t) => t,
+        Err(e) => {
+            tracing::error!(error = %e, "读取质量工单失败");
+            return ApiResponse::server_error("读取质量工单失败");
+        }
+    }) else {
+        return ApiResponse::not_found("未找到质量工单");
+    };
+    if ticket.status != QualityTicketStatus::PendingReview
+        && ticket.status != QualityTicketStatus::Resolved
     {
         return ApiResponse::bad_request("只有待审核或已解决的工单才能验证");
     }
 
     let now = chrono::Utc::now();
-    tickets[pos].verified_by = Some(req.verified_by.clone());
-    tickets[pos].verified_at = Some(now);
-    tickets[pos].status = QualityTicketStatus::Verified;
-    tickets[pos].updated_at = now;
-    tickets[pos].history.push(TicketHistoryEntry {
+    let update = sqlx::query(only_own_schema_query!(
+        "erp",
+        "UPDATE erp.quality_tickets
+            SET verified_by = $1, verified_at = $2, status = 'verified', updated_at = now()
+          WHERE id = $3 AND tenant_id = $4 AND deleted_at IS NULL"
+    ))
+    .bind(&req.verified_by)
+    .bind(now)
+    .bind(ticket_id)
+    .bind(tenant_id)
+    .execute(&mut scope)
+    .await;
+
+    if let Err(e) = update {
+        tracing::error!(error = %e, "验证质量工单失败");
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("验证质量工单失败");
+    }
+
+    if let Err(e) = append_ticket_history(
+        &mut scope,
+        tenant_id,
+        ticket_id,
+        "verified",
+        &req.verified_by,
+        req.comment.clone(),
+    )
+    .await
+    {
+        tracing::error!(error = %e, "写入工单验证轨迹失败");
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("写入工单验证轨迹失败");
+    }
+
+    ticket.verified_by = Some(req.verified_by.clone());
+    ticket.verified_at = Some(now);
+    ticket.status = QualityTicketStatus::Verified;
+    ticket.updated_at = now;
+    ticket.history.push(TicketHistoryEntry {
         action: "verified".to_string(),
         actor: req.verified_by,
         comment: req.comment,
         timestamp: now,
     });
-
-    ApiResponse::success(tickets[pos].clone(), "修复结果已验证通过")
+    ApiResponse::success(ticket, "修复结果已验证通过")
 }
 
 /// V42.0 AC-14: 关闭质量工单
@@ -697,38 +1163,92 @@ pub async fn verify_quality_ticket(
     params(("id" = String, Path, description = "质量工单ID")),
     responses((status = 200, description = "关闭质量工单成功", body = ApiResponse<serde_json::Value>))
 )]
-#[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn close_quality_ticket(
     Path(id): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CloseTicketRequest>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut tickets = store.tickets.lock().await;
-
-    let pos = match tickets.iter().position(|t| t.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到质量工单"),
+    let tenant_id = match quality_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
+    let Ok(ticket_id) = Uuid::parse_str(&id) else {
+        return ApiResponse::bad_request("工单 ID 不是合法 UUID");
     };
 
-    if tickets[pos].status != QualityTicketStatus::Verified
-        && tickets[pos].status != QualityTicketStatus::Resolved
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
+
+    let Some(mut ticket) = (match load_ticket(&mut scope, tenant_id, ticket_id).await {
+        Ok(t) => t,
+        Err(e) => {
+            tracing::error!(error = %e, "读取质量工单失败");
+            return ApiResponse::server_error("读取质量工单失败");
+        }
+    }) else {
+        return ApiResponse::not_found("未找到质量工单");
+    };
+    if ticket.status != QualityTicketStatus::Verified
+        && ticket.status != QualityTicketStatus::Resolved
     {
         return ApiResponse::bad_request("只有已验证或已解决的工单才能关闭");
     }
 
     let now = chrono::Utc::now();
-    tickets[pos].status = QualityTicketStatus::Closed;
-    tickets[pos].updated_at = now;
-    tickets[pos].history.push(TicketHistoryEntry {
+    let update = sqlx::query(only_own_schema_query!(
+        "erp",
+        "UPDATE erp.quality_tickets
+            SET status = 'closed', updated_at = now()
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    ))
+    .bind(ticket_id)
+    .bind(tenant_id)
+    .execute(&mut scope)
+    .await;
+
+    if let Err(e) = update {
+        tracing::error!(error = %e, "关闭质量工单失败");
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("关闭质量工单失败");
+    }
+
+    if let Err(e) = append_ticket_history(
+        &mut scope,
+        tenant_id,
+        ticket_id,
+        "closed",
+        &req.actor,
+        req.comment.clone(),
+    )
+    .await
+    {
+        tracing::error!(error = %e, "写入工单关闭轨迹失败");
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("写入工单关闭轨迹失败");
+    }
+
+    ticket.status = QualityTicketStatus::Closed;
+    ticket.updated_at = now;
+    ticket.history.push(TicketHistoryEntry {
         action: "closed".to_string(),
         actor: req.actor,
         comment: req.comment,
         timestamp: now,
     });
-
-    ApiResponse::success(tickets[pos].clone(), "工单已关闭")
+    ApiResponse::success(ticket, "工单已关闭")
 }
 
 /// V42.0 AC-14: 驳回质量工单
@@ -740,36 +1260,90 @@ pub async fn close_quality_ticket(
     params(("id" = String, Path, description = "质量工单ID")),
     responses((status = 200, description = "驳回质量工单成功", body = ApiResponse<serde_json::Value>))
 )]
-#[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn reject_quality_ticket(
     Path(id): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<RejectTicketRequest>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut tickets = store.tickets.lock().await;
-
-    let pos = match tickets.iter().position(|t| t.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到质量工单"),
+    let tenant_id = match quality_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
+    let Ok(ticket_id) = Uuid::parse_str(&id) else {
+        return ApiResponse::bad_request("工单 ID 不是合法 UUID");
     };
 
-    if tickets[pos].status != QualityTicketStatus::PendingReview {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
+
+    let Some(mut ticket) = (match load_ticket(&mut scope, tenant_id, ticket_id).await {
+        Ok(t) => t,
+        Err(e) => {
+            tracing::error!(error = %e, "读取质量工单失败");
+            return ApiResponse::server_error("读取质量工单失败");
+        }
+    }) else {
+        return ApiResponse::not_found("未找到质量工单");
+    };
+    if ticket.status != QualityTicketStatus::PendingReview {
         return ApiResponse::bad_request("只有待审核的工单才能驳回");
     }
 
     let now = chrono::Utc::now();
-    tickets[pos].status = QualityTicketStatus::Rejected;
-    tickets[pos].updated_at = now;
-    tickets[pos].history.push(TicketHistoryEntry {
+    let update = sqlx::query(only_own_schema_query!(
+        "erp",
+        "UPDATE erp.quality_tickets
+            SET status = 'rejected', updated_at = now()
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    ))
+    .bind(ticket_id)
+    .bind(tenant_id)
+    .execute(&mut scope)
+    .await;
+
+    if let Err(e) = update {
+        tracing::error!(error = %e, "驳回质量工单失败");
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("驳回质量工单失败");
+    }
+
+    if let Err(e) = append_ticket_history(
+        &mut scope,
+        tenant_id,
+        ticket_id,
+        "rejected",
+        &req.actor,
+        req.comment.clone(),
+    )
+    .await
+    {
+        tracing::error!(error = %e, "写入工单驳回轨迹失败");
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("写入工单驳回轨迹失败");
+    }
+
+    ticket.status = QualityTicketStatus::Rejected;
+    ticket.updated_at = now;
+    ticket.history.push(TicketHistoryEntry {
         action: "rejected".to_string(),
         actor: req.actor,
         comment: req.comment,
         timestamp: now,
     });
-
-    ApiResponse::success(tickets[pos].clone(), "工单已驳回")
+    ApiResponse::success(ticket, "工单已驳回")
 }
 
 /// V42.0 AC-14: 升级质量工单（按升级路径逐级升级）
@@ -781,85 +1355,139 @@ pub async fn reject_quality_ticket(
     params(("id" = String, Path, description = "质量工单ID")),
     responses((status = 200, description = "升级质量工单成功", body = ApiResponse<serde_json::Value>))
 )]
-#[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn escalate_ticket(
     Path(id): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<EscalateTicketRequest>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-
-    // Step 1: 获取工单信息和当前分配人
-    let (entity_type, current_assignee) = {
-        let tickets = store.tickets.lock().await;
-        let ticket = match tickets.iter().find(|t| t.id == id) {
-            Some(t) => t,
-            None => return ApiResponse::not_found("未找到质量工单"),
-        };
-        (
-            ticket.entity_type.clone(),
-            ticket.assigned_to.clone().unwrap_or_default(),
-        )
+    let tenant_id = match quality_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
+    let Ok(ticket_id) = Uuid::parse_str(&id) else {
+        return ApiResponse::bad_request("工单 ID 不是合法 UUID");
     };
 
-    // Step 2: 查找升级路径
-    let escalation_path = {
-        let matrices = store.ownership_matrices.lock().await;
-        match matrices.get(&entity_type) {
-            Some(matrix) => matrix.escalation_path.clone(),
-            None => vec![
-                "data_steward".to_string(),
-                "data_owner".to_string(),
-                "cto".to_string(),
-            ],
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
         }
     };
 
-    if escalation_path.is_empty() {
-        return ApiResponse::bad_request("未配置升级路径，无法升级");
-    }
+    let Some(mut ticket) = (match load_ticket(&mut scope, tenant_id, ticket_id).await {
+        Ok(t) => t,
+        Err(e) => {
+            tracing::error!(error = %e, "读取质量工单失败");
+            return ApiResponse::server_error("读取质量工单失败");
+        }
+    }) else {
+        return ApiResponse::not_found("未找到质量工单");
+    };
 
-    // Step 3: 确定当前在升级路径中的位置，升级到下一级
+    // 升级路径优先取库内责任矩阵，未配置时回落到默认三级
+    let matrix_path: Option<serde_json::Value> = match sqlx::query_scalar(only_own_schema_query!(
+        "erp",
+        "SELECT escalation_path FROM erp.quality_ownership_matrices
+         WHERE tenant_id = $1 AND entity_type = $2"
+    ))
+    .bind(tenant_id)
+    .bind(&ticket.entity_type)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!(error = %e, "读取责任矩阵升级路径失败，使用默认路径");
+            None
+        }
+    };
+
+    let escalation_path: Vec<String> = matrix_path
+        .as_ref()
+        .map(json_string_list)
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| {
+            vec![
+                "data_steward".to_string(),
+                "data_owner".to_string(),
+                "cto".to_string(),
+            ]
+        });
+
+    let current_assignee = ticket.assigned_to.clone().unwrap_or_default();
     let current_idx = escalation_path
         .iter()
         .position(|p| *p == current_assignee)
         .unwrap_or(0);
-
-    if current_idx + 1 >= escalation_path.len() {
+    let Some(next_assignee) = escalation_path.get(current_idx + 1).cloned() else {
         return ApiResponse::bad_request("已达到最高升级级别，无法继续升级");
-    }
-
-    let next_assignee = escalation_path[current_idx + 1].clone();
-
-    // Step 4: 更新工单
-    let mut tickets = store.tickets.lock().await;
-    let pos = match tickets.iter().position(|t| t.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到质量工单"),
     };
 
     let now = chrono::Utc::now();
+    let update = sqlx::query(only_own_schema_query!(
+        "erp",
+        "UPDATE erp.quality_tickets
+            SET assigned_to = $1, assigned_at = $2, status = 'assigned', updated_at = now()
+          WHERE id = $3 AND tenant_id = $4 AND deleted_at IS NULL"
+    ))
+    .bind(&next_assignee)
+    .bind(now)
+    .bind(ticket_id)
+    .bind(tenant_id)
+    .execute(&mut scope)
+    .await;
+
+    if let Err(e) = update {
+        tracing::error!(error = %e, "升级质量工单失败");
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("升级质量工单失败");
+    }
+
     let prev_assignee = if current_assignee.is_empty() {
         "未分配".to_string()
     } else {
         current_assignee
     };
+    let comment = req
+        .comment
+        .clone()
+        .or_else(|| Some(format!("工单升级: {prev_assignee} → {next_assignee}")));
+    if let Err(e) = append_ticket_history(
+        &mut scope,
+        tenant_id,
+        ticket_id,
+        "escalated",
+        &req.actor,
+        comment.clone(),
+    )
+    .await
+    {
+        tracing::error!(error = %e, "写入工单升级轨迹失败");
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("写入工单升级轨迹失败");
+    }
 
-    tickets[pos].assigned_to = Some(next_assignee.clone());
-    tickets[pos].assigned_at = Some(now);
-    tickets[pos].status = QualityTicketStatus::Assigned;
-    tickets[pos].updated_at = now;
-    tickets[pos].history.push(TicketHistoryEntry {
+    ticket.assigned_to = Some(next_assignee);
+    ticket.assigned_at = Some(now);
+    ticket.status = QualityTicketStatus::Assigned;
+    ticket.updated_at = now;
+    ticket.history.push(TicketHistoryEntry {
         action: "escalated".to_string(),
         actor: req.actor,
-        comment: req
-            .comment
-            .or_else(|| Some(format!("工单升级: {} → {}", prev_assignee, next_assignee))),
+        comment,
         timestamp: now,
     });
-
-    ApiResponse::success(tickets[pos].clone(), "工单已升级")
+    ApiResponse::success(ticket, "工单已升级")
 }
 
 // ==================== 自动修复工作流 Handlers ====================
@@ -985,15 +1613,6 @@ pub async fn create_repair_workflow(
         Err(message) => return ApiResponse::bad_request(&message),
     };
 
-    // 关联工单仍由进程内工单表校验（工单落表属 B8，见 TODO）
-    {
-        let store = get_quality_loop_store();
-        let tickets = store.tickets.lock().await;
-        if !tickets.iter().any(|t| t.id == req.ticket_id) {
-            return ApiResponse::not_found("关联的质量工单不存在");
-        }
-    }
-
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::error(500, "数据库事务上下文缺失");
@@ -1005,6 +1624,27 @@ pub async fn create_repair_workflow(
             return ApiResponse::server_error("开启请求事务作用域失败");
         }
     };
+
+    // 关联工单必须存在（B8 起工单已落库，按库校验，不再看进程内缓存）
+    let ticket_exists: bool = match sqlx::query_scalar(only_own_schema_query!(
+        "erp",
+        "SELECT EXISTS(SELECT 1 FROM erp.quality_tickets
+                       WHERE (id)::text = $1 AND tenant_id = $2 AND deleted_at IS NULL)"
+    ))
+    .bind(&req.ticket_id)
+    .bind(tenant_id)
+    .fetch_one(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "校验关联质量工单失败");
+            return ApiResponse::server_error("校验关联质量工单失败");
+        }
+    };
+    if !ticket_exists {
+        return ApiResponse::not_found("关联的质量工单不存在");
+    }
 
     let workflow_id = Uuid::new_v4();
     let requires_approval = req.requires_approval.unwrap_or(false);
@@ -1564,7 +2204,92 @@ pub async fn verify_repair(
     }
 }
 
-// ==================== 数据所有权管理 Handlers ====================
+// ==================== 数据所有权管理 Handlers（B8 落库：erp.data_domains / quality_ownership_matrices） ====================
+
+fn domain_from_row(row: &sqlx::postgres::PgRow) -> DataDomain {
+    DataDomain {
+        id: row
+            .try_get::<Uuid, _>("id")
+            .map(|v| v.to_string())
+            .unwrap_or_default(),
+        name: row.try_get("name").unwrap_or_default(),
+        description: row.try_get("description").unwrap_or_default(),
+        owner: row.try_get("owner").unwrap_or_default(),
+        owner_email: row.try_get("owner_email").ok(),
+        stewards: row
+            .try_get::<serde_json::Value, _>("stewards")
+            .map(|v| json_string_list(&v))
+            .unwrap_or_default(),
+        entities: row
+            .try_get::<serde_json::Value, _>("entities")
+            .map(|v| json_string_list(&v))
+            .unwrap_or_default(),
+        sla_hours: u32::try_from(row.try_get::<i32, _>("sla_hours").unwrap_or(48).max(0))
+            .unwrap_or(48),
+        created_at: row
+            .try_get("created_at")
+            .unwrap_or_else(|_| chrono::Utc::now()),
+    }
+}
+
+async fn load_domain(
+    scope: &mut ScopedTxn<'_>,
+    tenant_id: Uuid,
+    domain_id: Uuid,
+) -> Result<Option<DataDomain>, sqlx::Error> {
+    let row = sqlx::query(only_own_schema_query!(
+        "erp",
+        "SELECT id, name, description, owner, owner_email, stewards, entities, sla_hours, created_at
+         FROM erp.data_domains
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    ))
+    .bind(domain_id)
+    .bind(tenant_id)
+    .fetch_optional(&mut *scope)
+    .await?;
+    Ok(row.as_ref().map(domain_from_row))
+}
+
+fn matrix_from_row(row: &sqlx::postgres::PgRow) -> DataOwnershipMatrix {
+    DataOwnershipMatrix {
+        entity_type: row.try_get("entity_type").unwrap_or_default(),
+        data_domain: row.try_get("data_domain").unwrap_or_default(),
+        data_owner: row.try_get("data_owner").unwrap_or_default(),
+        data_steward: row.try_get("data_steward").unwrap_or_default(),
+        approvers: row
+            .try_get::<serde_json::Value, _>("approvers")
+            .map(|v| json_string_list(&v))
+            .unwrap_or_default(),
+        viewers: row
+            .try_get::<serde_json::Value, _>("viewers")
+            .map(|v| json_string_list(&v))
+            .unwrap_or_default(),
+        auto_repair_enabled: row.try_get("auto_repair_enabled").unwrap_or_default(),
+        escalation_path: row
+            .try_get::<serde_json::Value, _>("escalation_path")
+            .map(|v| json_string_list(&v))
+            .unwrap_or_default(),
+    }
+}
+
+async fn load_matrix(
+    scope: &mut ScopedTxn<'_>,
+    tenant_id: Uuid,
+    entity_type: &str,
+) -> Result<Option<DataOwnershipMatrix>, sqlx::Error> {
+    let row = sqlx::query(only_own_schema_query!(
+        "erp",
+        "SELECT entity_type, data_domain, data_owner, data_steward, approvers, viewers,
+                auto_repair_enabled, escalation_path
+         FROM erp.quality_ownership_matrices
+         WHERE tenant_id = $1 AND entity_type = $2"
+    ))
+    .bind(tenant_id)
+    .bind(entity_type)
+    .fetch_optional(&mut *scope)
+    .await?;
+    Ok(row.as_ref().map(matrix_from_row))
+}
 
 /// V42.0 AC-14: 创建数据域
 #[utoipa::path(
@@ -1576,29 +2301,68 @@ pub async fn verify_repair(
 )]
 pub async fn create_data_domain(
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreateDataDomainRequest>,
 ) -> ApiResponse<DataDomain> {
-    let _ = &state;
-    let now = chrono::Utc::now();
-    let domain_id = uuid::Uuid::new_v4().to_string();
-
-    let domain = DataDomain {
-        id: domain_id,
-        name: req.name,
-        description: req.description.unwrap_or_default(),
-        owner: req.owner,
-        owner_email: req.owner_email,
-        stewards: req.stewards.unwrap_or_default(),
-        entities: req.entities.unwrap_or_default(),
-        sla_hours: req.sla_hours.unwrap_or(48),
-        created_at: now,
+    let tenant_id = match quality_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
     };
 
-    let store = get_quality_loop_store();
-    let mut domains = store.data_domains.lock().await;
-    domains.push(domain.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
 
-    ApiResponse::success(domain, "数据域创建成功")
+    let domain_id = Uuid::new_v4();
+    let stewards = serde_json::json!(req.stewards.unwrap_or_default());
+    let entities = serde_json::json!(req.entities.unwrap_or_default());
+    let insert = sqlx::query(only_own_schema_query!(
+        "erp",
+        "INSERT INTO erp.data_domains
+             (id, tenant_id, name, description, owner, owner_email, stewards, entities, sla_hours)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)"
+    ))
+    .bind(domain_id)
+    .bind(tenant_id)
+    .bind(&req.name)
+    .bind(req.description.clone().unwrap_or_default())
+    .bind(&req.owner)
+    .bind(&req.owner_email)
+    .bind(&stewards)
+    .bind(&entities)
+    .bind(i64::from(req.sla_hours.unwrap_or(48)))
+    .execute(&mut scope)
+    .await;
+
+    if let Err(e) = insert {
+        tracing::error!(error = %e, "创建数据域失败");
+        let is_dup = e
+            .as_database_error()
+            .map(|d| d.code().as_deref() == Some("23505"))
+            .unwrap_or(false);
+        if is_dup {
+            return ApiResponse::bad_request("同名数据域已存在");
+        }
+        return ApiResponse::server_error("创建数据域失败");
+    }
+
+    match load_domain(&mut scope, tenant_id, domain_id).await {
+        Ok(Some(domain)) => ApiResponse::success(domain, "数据域创建成功"),
+        Ok(None) => ApiResponse::server_error("数据域创建后读取失败"),
+        Err(e) => {
+            tracing::error!(error = %e, "创建后读取数据域失败");
+            ApiResponse::server_error("创建后读取数据域失败")
+        }
+    }
 }
 
 /// V42.0 AC-14: 列出数据域
@@ -1609,11 +2373,42 @@ pub async fn create_data_domain(
     tag = "Master Data",
     responses((status = 200, description = "获取数据域列表成功", body = ApiResponse<serde_json::Value>))
 )]
-pub async fn list_data_domains(State(state): State<ApiState>) -> ApiResponse<Vec<DataDomain>> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let domains = store.data_domains.lock().await;
-    ApiResponse::success(domains.clone(), "数据域列表")
+pub async fn list_data_domains(
+    State(state): State<ApiState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<Vec<DataDomain>> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
+
+    let rows = sqlx::query(only_own_schema_query!(
+        "erp",
+        "SELECT id, name, description, owner, owner_email, stewards, entities, sla_hours, created_at
+         FROM erp.data_domains
+         WHERE deleted_at IS NULL
+         ORDER BY created_at DESC"
+    ))
+    .fetch_all(&mut scope)
+    .await;
+
+    match rows {
+        Ok(rows) => ApiResponse::success(
+            rows.iter().map(domain_from_row).collect::<Vec<_>>(),
+            "数据域列表",
+        ),
+        Err(e) => {
+            tracing::error!(error = %e, "查询数据域列表失败");
+            ApiResponse::server_error("查询数据域列表失败")
+        }
+    }
 }
 
 /// V42.0 AC-14: 获取数据域详情
@@ -1628,14 +2423,36 @@ pub async fn list_data_domains(State(state): State<ApiState>) -> ApiResponse<Vec
 pub async fn get_data_domain(
     Path(id): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<DataDomain> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let domains = store.data_domains.lock().await;
+    let tenant_id = match quality_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
+    let Ok(domain_id) = Uuid::parse_str(&id) else {
+        return ApiResponse::bad_request("数据域 ID 不是合法 UUID");
+    };
 
-    match domains.iter().find(|d| d.id == id) {
-        Some(domain) => ApiResponse::success(domain.clone(), "数据域详情"),
-        None => ApiResponse::not_found("未找到数据域"),
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
+
+    match load_domain(&mut scope, tenant_id, domain_id).await {
+        Ok(Some(domain)) => ApiResponse::success(domain, "数据域详情"),
+        Ok(None) => ApiResponse::not_found("未找到数据域"),
+        Err(e) => {
+            tracing::error!(error = %e, "读取数据域失败");
+            ApiResponse::server_error("读取数据域失败")
+        }
     }
 }
 
@@ -1648,44 +2465,88 @@ pub async fn get_data_domain(
     params(("id" = String, Path, description = "数据域ID")),
     responses((status = 200, description = "更新数据域成功", body = ApiResponse<serde_json::Value>))
 )]
-#[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn update_data_domain(
     Path(id): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<UpdateDataDomainRequest>,
 ) -> ApiResponse<DataDomain> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut domains = store.data_domains.lock().await;
-
-    let pos = match domains.iter().position(|d| d.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到数据域"),
+    let tenant_id = match quality_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
+    let Ok(domain_id) = Uuid::parse_str(&id) else {
+        return ApiResponse::bad_request("数据域 ID 不是合法 UUID");
     };
 
-    if let Some(name) = req.name {
-        domains[pos].name = name;
-    }
-    if let Some(description) = req.description {
-        domains[pos].description = description;
-    }
-    if let Some(owner) = req.owner {
-        domains[pos].owner = owner;
-    }
-    if let Some(owner_email) = req.owner_email {
-        domains[pos].owner_email = Some(owner_email);
-    }
-    if let Some(stewards) = req.stewards {
-        domains[pos].stewards = stewards;
-    }
-    if let Some(entities) = req.entities {
-        domains[pos].entities = entities;
-    }
-    if let Some(sla_hours) = req.sla_hours {
-        domains[pos].sla_hours = sla_hours;
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
+
+    let exists = match load_domain(&mut scope, tenant_id, domain_id).await {
+        Ok(Some(_)) => true,
+        Ok(None) => return ApiResponse::not_found("未找到数据域"),
+        Err(e) => {
+            tracing::error!(error = %e, "读取数据域失败");
+            return ApiResponse::server_error("读取数据域失败");
+        }
+    };
+
+    let stewards = req.stewards.clone().map(|v| serde_json::json!(v));
+    let entities = req.entities.clone().map(|v| serde_json::json!(v));
+    let sla_hours = req.sla_hours.map(i64::from);
+
+    if exists {
+        let update = sqlx::query(only_own_schema_query!(
+            "erp",
+            "UPDATE erp.data_domains
+                SET name = COALESCE($1, name),
+                    description = COALESCE($2, description),
+                    owner = COALESCE($3, owner),
+                    owner_email = COALESCE($4, owner_email),
+                    stewards = COALESCE($5, stewards),
+                    entities = COALESCE($6, entities),
+                    sla_hours = COALESCE($7, sla_hours),
+                    updated_at = now()
+              WHERE id = $8 AND tenant_id = $9 AND deleted_at IS NULL"
+        ))
+        .bind(&req.name)
+        .bind(&req.description)
+        .bind(&req.owner)
+        .bind(&req.owner_email)
+        .bind(&stewards)
+        .bind(&entities)
+        .bind(sla_hours)
+        .bind(domain_id)
+        .bind(tenant_id)
+        .execute(&mut scope)
+        .await;
+
+        if let Err(e) = update {
+            tracing::error!(error = %e, "更新数据域失败");
+            drop(scope);
+            guard.take();
+            return ApiResponse::server_error("更新数据域失败");
+        }
     }
 
-    ApiResponse::success(domains[pos].clone(), "数据域更新成功")
+    match load_domain(&mut scope, tenant_id, domain_id).await {
+        Ok(Some(domain)) => ApiResponse::success(domain, "数据域更新成功"),
+        Ok(None) => ApiResponse::not_found("未找到数据域"),
+        Err(e) => {
+            tracing::error!(error = %e, "更新后读取数据域失败");
+            ApiResponse::server_error("更新后读取数据域失败")
+        }
+    }
 }
 
 /// V42.0 AC-14: 获取责任矩阵（RACI）
@@ -1700,14 +2561,33 @@ pub async fn update_data_domain(
 pub async fn get_ownership_matrix(
     Path(entity_type): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<DataOwnershipMatrix> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let matrices = store.ownership_matrices.lock().await;
+    let tenant_id = match quality_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
 
-    match matrices.get(&entity_type) {
-        Some(matrix) => ApiResponse::success(matrix.clone(), "责任矩阵"),
-        None => ApiResponse::not_found("未找到该实体的责任矩阵"),
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
+
+    match load_matrix(&mut scope, tenant_id, &entity_type).await {
+        Ok(Some(matrix)) => ApiResponse::success(matrix, "责任矩阵"),
+        Ok(None) => ApiResponse::not_found("未找到该实体的责任矩阵"),
+        Err(e) => {
+            tracing::error!(error = %e, "读取责任矩阵失败");
+            ApiResponse::server_error("读取责任矩阵失败")
+        }
     }
 }
 
@@ -1723,26 +2603,75 @@ pub async fn get_ownership_matrix(
 pub async fn set_ownership_matrix(
     Path(entity_type): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<SetOwnershipMatrixRequest>,
 ) -> ApiResponse<DataOwnershipMatrix> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut matrices = store.ownership_matrices.lock().await;
-
-    let matrix = DataOwnershipMatrix {
-        entity_type: entity_type.clone(),
-        data_domain: req.data_domain,
-        data_owner: req.data_owner,
-        data_steward: req.data_steward,
-        approvers: req.approvers,
-        viewers: req.viewers,
-        auto_repair_enabled: req.auto_repair_enabled.unwrap_or(false),
-        escalation_path: req.escalation_path,
+    let tenant_id = match quality_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
     };
 
-    matrices.insert(entity_type, matrix.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
 
-    ApiResponse::success(matrix, "责任矩阵设置成功")
+    let approvers = serde_json::json!(req.approvers);
+    let viewers = serde_json::json!(req.viewers);
+    let escalation_path = serde_json::json!(req.escalation_path);
+    let auto_repair_enabled = req.auto_repair_enabled.unwrap_or(false);
+
+    let upsert = sqlx::query(only_own_schema_query!(
+        "erp",
+        "INSERT INTO erp.quality_ownership_matrices
+             (tenant_id, entity_type, data_domain, data_owner, data_steward, approvers, viewers,
+              auto_repair_enabled, escalation_path)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT (tenant_id, entity_type) DO UPDATE
+            SET data_domain = EXCLUDED.data_domain,
+                data_owner = EXCLUDED.data_owner,
+                data_steward = EXCLUDED.data_steward,
+                approvers = EXCLUDED.approvers,
+                viewers = EXCLUDED.viewers,
+                auto_repair_enabled = EXCLUDED.auto_repair_enabled,
+                escalation_path = EXCLUDED.escalation_path,
+                updated_at = now()"
+    ))
+    .bind(tenant_id)
+    .bind(&entity_type)
+    .bind(&req.data_domain)
+    .bind(&req.data_owner)
+    .bind(&req.data_steward)
+    .bind(&approvers)
+    .bind(&viewers)
+    .bind(auto_repair_enabled)
+    .bind(&escalation_path)
+    .execute(&mut scope)
+    .await;
+
+    if let Err(e) = upsert {
+        tracing::error!(error = %e, "设置责任矩阵失败");
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("设置责任矩阵失败");
+    }
+
+    match load_matrix(&mut scope, tenant_id, &entity_type).await {
+        Ok(Some(matrix)) => ApiResponse::success(matrix, "责任矩阵设置成功"),
+        Ok(None) => ApiResponse::server_error("责任矩阵写入后读取失败"),
+        Err(e) => {
+            tracing::error!(error = %e, "设置后读取责任矩阵失败");
+            ApiResponse::server_error("设置后读取责任矩阵失败")
+        }
+    }
 }
 
 /// V42.0 AC-14: 获取实体所有者信息
@@ -1757,40 +2686,67 @@ pub async fn set_ownership_matrix(
 pub async fn get_entity_owner(
     Path(entity_type): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-
-    let matrix = {
-        let matrices = store.ownership_matrices.lock().await;
-        matrices.get(&entity_type).cloned()
+    let tenant_id = match quality_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
     };
 
-    match matrix {
-        Some(matrix) => {
-            let domain_info = {
-                let domains = store.data_domains.lock().await;
-                domains
-                    .iter()
-                    .find(|d| d.name == matrix.data_domain)
-                    .cloned()
-            };
-
-            ApiResponse::success(
-                serde_json::json!({
-                    "entity_type": matrix.entity_type,
-                    "data_owner": matrix.data_owner,
-                    "data_steward": matrix.data_steward,
-                    "data_domain": matrix.data_domain,
-                    "domain_info": domain_info,
-                    "auto_repair_enabled": matrix.auto_repair_enabled,
-                    "escalation_path": matrix.escalation_path,
-                }),
-                "实体所有者信息",
-            )
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
         }
-        None => ApiResponse::not_found("未找到该实体的所有权配置"),
-    }
+    };
+
+    let matrix = match load_matrix(&mut scope, tenant_id, &entity_type).await {
+        Ok(Some(m)) => m,
+        Ok(None) => return ApiResponse::not_found("未找到该实体的所有权配置"),
+        Err(e) => {
+            tracing::error!(error = %e, "读取责任矩阵失败");
+            return ApiResponse::server_error("读取责任矩阵失败");
+        }
+    };
+
+    let domain_info = match sqlx::query(only_own_schema_query!(
+        "erp",
+        "SELECT id, name, description, owner, owner_email, stewards, entities, sla_hours, created_at
+         FROM erp.data_domains
+         WHERE tenant_id = $1 AND name = $2 AND deleted_at IS NULL
+         LIMIT 1"
+    ))
+    .bind(tenant_id)
+    .bind(&matrix.data_domain)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(Some(row)) => Some(domain_from_row(&row)),
+        Ok(None) => None,
+        Err(e) => {
+            tracing::warn!(error = %e, "读取数据域信息失败，返回空域信息");
+            None
+        }
+    };
+
+    ApiResponse::success(
+        serde_json::json!({
+            "entity_type": matrix.entity_type,
+            "data_owner": matrix.data_owner,
+            "data_steward": matrix.data_steward,
+            "data_domain": matrix.data_domain,
+            "domain_info": domain_info,
+            "auto_repair_enabled": matrix.auto_repair_enabled,
+            "escalation_path": matrix.escalation_path,
+        }),
+        "实体所有者信息",
+    )
 }
 
 // ==================== 质量闭环统计 ====================
@@ -1808,76 +2764,78 @@ pub async fn get_quality_loop_stats(
     State(state): State<ApiState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<QualityLoopStats> {
-    let _ = &state;
-    let store = get_quality_loop_store();
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
 
-    // 克隆数据以避免长时间持锁（工单/数据域/所有权矩阵仍在内存，见 TODO B8）
-    let tickets: Vec<QualityTicket> = store.tickets.lock().await.clone();
-    let domains: Vec<DataDomain> = store.data_domains.lock().await.clone();
-    let matrices: HashMap<String, DataOwnershipMatrix> =
-        store.ownership_matrices.lock().await.clone();
+    let counts = sqlx::query(only_own_schema_query!(
+        "erp",
+        "SELECT COUNT(*) AS total,
+                COUNT(*) FILTER (WHERE status IN ('open', 'assigned')) AS open_cnt,
+                COUNT(*) FILTER (WHERE status IN ('in_progress', 'pending_review')) AS in_progress_cnt,
+                COUNT(*) FILTER (WHERE status = 'resolved') AS resolved_cnt,
+                COUNT(*) FILTER (WHERE status = 'verified') AS verified_cnt,
+                COUNT(*) FILTER (WHERE status = 'closed') AS closed_cnt,
+                COUNT(*) FILTER (WHERE status = 'rejected') AS rejected_cnt
+         FROM erp.quality_tickets
+         WHERE deleted_at IS NULL"
+    ))
+    .fetch_one(&mut scope)
+    .await;
 
-    let total_tickets = tickets.len() as u64;
-    let open_tickets = tickets
-        .iter()
-        .filter(|t| {
-            t.status == QualityTicketStatus::Open || t.status == QualityTicketStatus::Assigned
-        })
-        .count() as u64;
-    let in_progress = tickets
-        .iter()
-        .filter(|t| {
-            t.status == QualityTicketStatus::InProgress
-                || t.status == QualityTicketStatus::PendingReview
-        })
-        .count() as u64;
-    let resolved = tickets
-        .iter()
-        .filter(|t| t.status == QualityTicketStatus::Resolved)
-        .count() as u64;
-    let verified = tickets
-        .iter()
-        .filter(|t| t.status == QualityTicketStatus::Verified)
-        .count() as u64;
-    let closed = tickets
-        .iter()
-        .filter(|t| t.status == QualityTicketStatus::Closed)
-        .count() as u64;
-    let rejected = tickets
-        .iter()
-        .filter(|t| t.status == QualityTicketStatus::Rejected)
-        .count() as u64;
+    let (total_tickets, open_tickets, in_progress, resolved, verified, closed, rejected) =
+        match counts {
+            Ok(row) => (
+                u64::try_from(row.try_get::<i64, _>("total").unwrap_or(0).max(0)).unwrap_or(0),
+                u64::try_from(row.try_get::<i64, _>("open_cnt").unwrap_or(0).max(0)).unwrap_or(0),
+                u64::try_from(row.try_get::<i64, _>("in_progress_cnt").unwrap_or(0).max(0))
+                    .unwrap_or(0),
+                u64::try_from(row.try_get::<i64, _>("resolved_cnt").unwrap_or(0).max(0))
+                    .unwrap_or(0),
+                u64::try_from(row.try_get::<i64, _>("verified_cnt").unwrap_or(0).max(0))
+                    .unwrap_or(0),
+                u64::try_from(row.try_get::<i64, _>("closed_cnt").unwrap_or(0).max(0)).unwrap_or(0),
+                u64::try_from(row.try_get::<i64, _>("rejected_cnt").unwrap_or(0).max(0))
+                    .unwrap_or(0),
+            ),
+            Err(e) => {
+                tracing::error!(error = %e, "统计质量工单失败");
+                return ApiResponse::server_error("统计质量工单失败");
+            }
+        };
 
     // 自动修复统计：工作流已落库（erp.repair_workflows），按库内真实计数
     let (auto_repair_count, auto_repair_success): (i64, i64) = {
-        let mut guard = txn_arc.lock().await;
-        match guard.as_mut() {
-            Some(txn) => {
-                let total = sqlx::query_scalar(only_own_schema_query!(
-                    "erp",
-                    "SELECT COUNT(*) FROM erp.repair_workflows WHERE deleted_at IS NULL"
-                ))
-                .fetch_one(&mut **txn)
-                .await
-                .unwrap_or_else(|e| {
-                    tracing::warn!(error = %e, "统计修复工作流总数失败，降级为 0");
-                    0
-                });
-                let done = sqlx::query_scalar(only_own_schema_query!(
-                    "erp",
-                    "SELECT COUNT(*) FROM erp.repair_workflows
-                     WHERE deleted_at IS NULL AND status = 'completed'"
-                ))
-                .fetch_one(&mut **txn)
-                .await
-                .unwrap_or_else(|e| {
-                    tracing::warn!(error = %e, "统计修复工作流总数失败，降级为 0");
-                    0
-                });
-                (total, done)
-            }
-            None => (0, 0),
-        }
+        let total = sqlx::query_scalar(only_own_schema_query!(
+            "erp",
+            "SELECT COUNT(*) FROM erp.repair_workflows WHERE deleted_at IS NULL"
+        ))
+        .fetch_one(&mut scope)
+        .await
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "统计修复工作流总数失败，降级为 0");
+            0
+        });
+        let done = sqlx::query_scalar(only_own_schema_query!(
+            "erp",
+            "SELECT COUNT(*) FROM erp.repair_workflows
+             WHERE deleted_at IS NULL AND status = 'completed'"
+        ))
+        .fetch_one(&mut scope)
+        .await
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "统计已完成工作流失败，降级为 0");
+            0
+        });
+        (total, done)
     };
     let auto_repair_count = u64::try_from(auto_repair_count.max(0)).unwrap_or(0);
     let auto_repair_success = u64::try_from(auto_repair_success.max(0)).unwrap_or(0);
@@ -1887,57 +2845,142 @@ pub async fn get_quality_loop_stats(
         0.0
     };
 
-    // 平均解决时间（小时）— 基于 created_at 到 resolved_at
-    let resolution_times: Vec<f64> = tickets
-        .iter()
-        .filter_map(|t| {
-            t.resolved_at.map(|resolved| {
-                let duration = resolved - t.created_at;
-                duration.num_hours() as f64
-            })
-        })
-        .collect();
-    let avg_resolution_time_hours = if !resolution_times.is_empty() {
-        resolution_times.iter().sum::<f64>() / resolution_times.len() as f64
-    } else {
-        0.0
-    };
+    let severity_rows = sqlx::query(only_own_schema_query!(
+        "erp",
+        "SELECT severity, COUNT(*) AS cnt FROM erp.quality_tickets
+         WHERE deleted_at IS NULL GROUP BY severity"
+    ))
+    .fetch_all(&mut scope)
+    .await;
 
-    // SLA 合规率 — 基于 created_at 到 resolved_at 的时间差与 SLA 配置比较
-    let mut sla_compliant: u64 = 0;
-    let mut sla_total: u64 = 0;
-    for t in tickets.iter() {
-        if let Some(resolved) = t.resolved_at {
-            sla_total += 1;
-            // 查找实体对应的 SLA 小时数
-            let sla_hours = matrices
-                .get(&t.entity_type)
-                .and_then(|m| domains.iter().find(|d| d.name == m.data_domain))
-                .map(|d| d.sla_hours)
-                .unwrap_or(48) as i64;
-            let duration = resolved - t.created_at;
-            if duration.num_hours() <= sla_hours {
-                sla_compliant += 1;
+    let mut tickets_by_severity: HashMap<String, u64> = HashMap::new();
+    match severity_rows {
+        Ok(rows) => {
+            for row in &rows {
+                let severity: String = row.try_get("severity").unwrap_or_default();
+                let cnt =
+                    u64::try_from(row.try_get::<i64, _>("cnt").unwrap_or(0).max(0)).unwrap_or(0);
+                tickets_by_severity.insert(severity, cnt);
             }
         }
+        Err(e) => {
+            tracing::warn!(error = %e, "统计工单严重级别失败，降级为空");
+        }
     }
+
+    let entity_rows = sqlx::query(only_own_schema_query!(
+        "erp",
+        "SELECT entity_type, COUNT(*) AS cnt FROM erp.quality_tickets
+         WHERE deleted_at IS NULL GROUP BY entity_type"
+    ))
+    .fetch_all(&mut scope)
+    .await;
+
+    let mut tickets_by_domain: HashMap<String, u64> = HashMap::new();
+    match entity_rows {
+        Ok(rows) => {
+            for row in &rows {
+                let entity_type: String = row.try_get("entity_type").unwrap_or_default();
+                let cnt =
+                    u64::try_from(row.try_get::<i64, _>("cnt").unwrap_or(0).max(0)).unwrap_or(0);
+                tickets_by_domain.insert(entity_type, cnt);
+            }
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "统计工单实体类型失败，降级为空");
+        }
+    }
+
+    // 平均解决时间与 SLA 合规率：基于 created_at → resolved_at 与矩阵/域配置
+    let resolution_rows = sqlx::query(only_own_schema_query!(
+        "erp",
+        "SELECT entity_type, created_at, resolved_at FROM erp.quality_tickets
+         WHERE deleted_at IS NULL AND resolved_at IS NOT NULL"
+    ))
+    .fetch_all(&mut scope)
+    .await;
+
+    let matrices: Vec<DataOwnershipMatrix> = match sqlx::query(only_own_schema_query!(
+        "erp",
+        "SELECT entity_type, data_domain, data_owner, data_steward, approvers, viewers,
+                auto_repair_enabled, escalation_path
+         FROM erp.quality_ownership_matrices"
+    ))
+    .fetch_all(&mut scope)
+    .await
+    {
+        Ok(rows) => rows.iter().map(matrix_from_row).collect(),
+        Err(e) => {
+            tracing::warn!(error = %e, "读取责任矩阵失败，SLA 按默认 48 小时计");
+            Vec::new()
+        }
+    };
+
+    let domains: Vec<DataDomain> = match sqlx::query(only_own_schema_query!(
+        "erp",
+        "SELECT id, name, description, owner, owner_email, stewards, entities, sla_hours, created_at
+         FROM erp.data_domains WHERE deleted_at IS NULL"
+    ))
+    .fetch_all(&mut scope)
+    .await
+    {
+        Ok(rows) => rows.iter().map(domain_from_row).collect(),
+        Err(e) => {
+            tracing::warn!(error = %e, "读取数据域失败，SLA 按默认 48 小时计");
+            Vec::new()
+        }
+    };
+
+    let mut resolution_times: Vec<f64> = Vec::new();
+    let mut sla_compliant: u64 = 0;
+    let mut sla_total: u64 = 0;
+    match resolution_rows {
+        Ok(rows) => {
+            for row in &rows {
+                let created_at: chrono::DateTime<chrono::Utc> = row
+                    .try_get("created_at")
+                    .unwrap_or_else(|_| chrono::Utc::now());
+                let Some(resolved_at) = row
+                    .try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("resolved_at")
+                    .ok()
+                    .flatten()
+                else {
+                    continue;
+                };
+                let duration = resolved_at - created_at;
+                let hours = duration.num_hours();
+                resolution_times.push(hours as f64);
+
+                sla_total += 1;
+                let entity_type: String = row.try_get("entity_type").unwrap_or_default();
+                let sla_hours = i64::from(
+                    matrices
+                        .iter()
+                        .find(|m| m.entity_type == entity_type)
+                        .and_then(|m| domains.iter().find(|d| d.name == m.data_domain))
+                        .map(|d| d.sla_hours)
+                        .unwrap_or(48),
+                );
+                if hours <= sla_hours {
+                    sla_compliant += 1;
+                }
+            }
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "统计解决时长失败，降级为 0");
+        }
+    }
+
+    let avg_resolution_time_hours = if resolution_times.is_empty() {
+        0.0
+    } else {
+        resolution_times.iter().sum::<f64>() / resolution_times.len() as f64
+    };
     let sla_compliance_rate = if sla_total > 0 {
         (sla_compliant as f64) / (sla_total as f64) * 100.0
     } else {
         100.0
     };
-
-    // 按严重级别统计
-    let mut tickets_by_severity: HashMap<String, u64> = HashMap::new();
-    for t in tickets.iter() {
-        *tickets_by_severity.entry(t.severity.clone()).or_insert(0) += 1;
-    }
-
-    // 按数据域（实体类型）统计
-    let mut tickets_by_domain: HashMap<String, u64> = HashMap::new();
-    for t in tickets.iter() {
-        *tickets_by_domain.entry(t.entity_type.clone()).or_insert(0) += 1;
-    }
 
     ApiResponse::success(
         QualityLoopStats {

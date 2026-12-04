@@ -4271,3 +4271,10 @@ backfilled_legacy_versions:
     effect: "新建 erp.repair_workflows / erp.repair_steps（租户 RLS 双策略 + workflow_id+seq 唯一），承接主数据质量修复工作流的审批/状态/步骤轨迹落库，替代进程内 OnceLock 存储"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / CREATE POLICY，均带幂等守卫"
     note: "B7 质量修复落表（2026-12-04）；执行引擎仍未接入，execute/step 端点保持 501"
+  - version: "20261205000000"
+    file: "database/migrations/20261205000000_erp_quality_loop_tables.sql"
+    status: applied
+    ledger_evidence: "2026-12-05 开发库 topems 经 apply-forward（owner DSN，--anchor 20261204410000 --only 本版本）应用成功；macOS 本地 dev"
+    effect: "新建 erp.quality_tickets / quality_ticket_history / data_domains / quality_ownership_matrices（租户 RLS 双策略、工单轨迹级联删除、数据域名租户内唯一、责任矩阵 tenant+entity_type 主键），承接主数据质量闭环的工单状态机、审计轨迹、数据域与 RACI 配置落库，替代进程内 OnceLock 存储"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / CREATE POLICY，均带幂等守卫"
+    note: "B8 质量闭环落表（2026-12-05）；repair 工作流已在 B7 落库"

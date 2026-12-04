@@ -47,14 +47,14 @@ services:
     service_dir: erp
     schemas: [erp, public, crm, finance, hrm, master_data]
     api_prefixes: [/api/erp]
-    table_count: 518
+    table_count: 522
   - name: finance
     group: erp
     port: 8011
     service_dir: finance
     schemas: [finance, public, erp, hrm]
     api_prefixes: [/api/finance]
-    table_count: 401
+    table_count: 405
   - name: gis
     group: infrastructure
     port: 8071
@@ -103,7 +103,7 @@ services:
     service_dir: mes
     schemas: [mes, public, erp]
     api_prefixes: [/api/mes]
-    table_count: 335
+    table_count: 339
   - name: mobile
     group: infrastructure
     port: 8070
@@ -166,7 +166,7 @@ services:
     service_dir: scm
     schemas: [scm, public, shared, master_data, wms, erp]
     api_prefixes: [/api/scm]
-    table_count: 469
+    table_count: 473
   - name: search
     group: extension
     port: 8082
@@ -271,7 +271,7 @@ modules:
     services: [bi, erp, gis]
     schemas: [bi, crm, erp, finance, gis, hrm, iam, master_data, public]
     primary_tables: [bi.audit_logs, crm.audit_logs, crm.customers, erp.audit_logs, erp.bank_accounts, erp.customers, gis.business_locations, gis.devices, gis.factory_maps, gis.location_photos]
-    unmatched_resources: [annotations, comparison-analysis, data-sources, datasets, development, device-tracks, drilldown, erp-plugin, fences, geojson, hr, laboratory, master-data, master-data-refs, mdm-v49, overview, production, production-orders, qms, quality, rs, schedules, srm, subscriptions, summary, sync-records, system, templates, visualization, widget, widgets, ws]
+    unmatched_resources: [annotations, comparison-analysis, data-sources, datasets, development, device-tracks, drilldown, erp-plugin, fences, geojson, hr, laboratory, master-data, master-data-refs, mdm-v49, overview, production, production-orders, qms, rs, schedules, srm, subscriptions, summary, sync-records, system, templates, visualization, widget, widgets, ws]
   - name: crm
     route_prefix: /crm
     api_dirs: [crm, finance]
