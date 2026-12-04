@@ -28,6 +28,7 @@ pub const WRITE_SCOPES: &[(&str, &str)] = &[
     ("/supplier-onboarding", "supplier-onboarding"),
     ("/supplier-quality-alerts", "supplier_quality_alert"),
     ("/supplier-quota", "supplier-quota"),
+    ("/supplier-contracts", "purchase-contract"),
     // 寻源 / 报价 / 配额
     ("/sourcing", "sourcing_strategy"),
     ("/quotes", "quote"),
