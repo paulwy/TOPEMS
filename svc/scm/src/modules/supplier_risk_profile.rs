@@ -112,6 +112,7 @@ struct Agg {
 
 #[utoipa::path(
     get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
     path = "/suppliers/risk-profile",
     params(("risk" = Option<bool>, Query, description = "只看有风险的供应商")),
     responses(
@@ -121,7 +122,7 @@ struct Agg {
     security(("BearerAuth" = ["scm:supplier:read"])),
     tag = "SCM/suppliers"
 )]
-async fn board(
+pub(crate) async fn board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

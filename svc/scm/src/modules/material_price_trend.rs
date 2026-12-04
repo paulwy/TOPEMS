@@ -151,7 +151,7 @@ fn streak_of(prices: &[f64]) -> i64 {
     ),
     tag = "SCM/purchase-orders"
 )]
-async fn board(
+pub(crate) async fn board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
