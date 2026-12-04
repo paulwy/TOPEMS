@@ -22,6 +22,8 @@
 
 需拍板、不排代码：身份域归属（iam vs public）、主数据唯一写入口（见 `docs/data/主数据与菜单层级治理结论-2026-12-04.md`）、EHS/财务外部数据源。
 
+遗留门禁：`status-catalog` 与验证库 `topems_status_baseline_verify` 漂移（外部迁移未同步该库），本次提交以 `LEFTHOOK_EXCLUDE=status-catalog` 跳过；需在基线库重放后刷新 `docs/database/status-check-catalog.json`。
+
 后续开发排期（不在审计批次内）：501 决策中 16 条「补」按 P1（合并实体 CRUD/导出/同期对比/公司财务聚合）→ P2（抵消规则/质量修复）推进；IM 120 条 stub 按「改挂载或下线」逐条收口。
 
 > **2026-12-01**：B392「SCM 权限契约三张皮收口」已合入 main——51 细码入字典（迁移 `20261202000072`（原 070 与主线退货结算、供应商 MDM 撞号后两次顺延）排在账本 anchor 之后才真正生效）+ 运行时 `check_scm_code` 与 utoipa 声明同码 + 8 条棘轮（`cargo test -p topems-scm --lib` 796 通过）+ `permissions.ts` 1243 码 + 门禁真绿。遗留 B393（legacy 兜底断链，已闭环见下条）/ B394（scm 裸事务 418 收敛）/ B415（24 条板式路由缺 spec 声明）见遗留清单 §8.75。
