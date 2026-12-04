@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# 部署副本：/Users/xingzhai/bin/b3-archive-watch.sh（两边内容须一致，改动请同步 scp）
-# 用途：B3 分支归档守望的确定性执行部分，供「B3 归档守望」定时任务调用
+# 部署副本：/Users/xingzhai/bin/b3-archive-watch.sh（两处内容须一致：本文件仅比部署副本多下面两行头注）
 # b3-archive-watch.sh —— B3 分支归档守望（幂等，可重复跑）
 # 退出码：0=已完成或已无需处理；3=工作区仍脏（静默）；2=快照 tag 缺失（报警，绝不删）；4=执行失败
 set -uo pipefail
@@ -13,6 +12,15 @@ FALLBACK="$HOME/B3-ARCHIVED-CONFIRM-2026-12-04.md"
 DOCS=("docs/deploy/notice-b3-archive-2026-12-04.md" "docs/deploy/reply-b3-archive-ack-2026-12-04.md")
 
 cd "$REPO" 2>/dev/null || { echo "FAIL repo-missing $REPO"; exit 4; }
+
+# 互斥：同一时刻只允许一个实例做 git/留痕动作（macOS 无 flock，用 mkdir 原子目录）
+LOCKDIR="$HOME/.locks"; LOCK="$LOCKDIR/b3-archive-watch.lock.d"
+mkdir -p "$LOCKDIR" 2>/dev/null
+if ! mkdir "$LOCK" 2>/dev/null; then
+  if [ -d "$LOCK" ] && [ -n "$(find "$LOCK" -maxdepth 0 -mmin +180 2>/dev/null)" ]; then rm -rf "$LOCK"; fi
+  mkdir "$LOCK" 2>/dev/null || { echo "SKIP lock-busy"; exit 3; }
+fi
+trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 
 # 0) 幂等：分支已不在则直接成功
 git show-ref --verify --quiet "refs/heads/$BRANCH" || { echo "SKIP branch-already-gone"; exit 0; }
