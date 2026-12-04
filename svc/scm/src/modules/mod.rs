@@ -18,6 +18,7 @@ pub mod contract_coverage;
 pub mod contract_draft_from_coverage;
 pub mod contract_execution;
 pub mod contract_execution_deviation;
+pub mod contract_item_execution;
 pub mod contract_link_audit;
 pub mod contract_orderability;
 pub mod contract_quota_guard;
@@ -201,6 +202,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(contract_renewal_followup::create_routes())
         .merge(change_quota_board::create_routes())
         .merge(contract_execution_deviation::create_routes())
+        .merge(contract_item_execution::create_routes())
         .merge(contract_completeness::create_routes())
         .merge(contract_link_audit::create_routes())
         .merge(contract_orderability::create_routes())

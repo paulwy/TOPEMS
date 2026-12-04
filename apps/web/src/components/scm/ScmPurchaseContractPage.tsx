@@ -41,6 +41,7 @@ import ContractRenewalFollowupDialog from '@/components/scm/ContractRenewalFollo
 import ContractOrderabilityDialog from '@/components/scm/ContractOrderabilityDialog';
 import ContractExecutionDeviationDialog from '@/components/scm/ContractExecutionDeviationDialog';
 import ContractCompletenessDialog from '@/components/scm/ContractCompletenessDialog';
+import ContractItemExecutionDialog from '@/components/scm/ContractItemExecutionDialog';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -160,6 +161,7 @@ export default function ScmPurchaseContractPage() {
   // T155：合同执行得跟不跟得上时间 —— 时间进度 vs 金额执行进度
   const [deviationOpen, setDeviationOpen] = useState(false);
   const [completenessOpen, setCompletenessOpen] = useState(false);
+  const [itemExecOpen, setItemExecOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
@@ -393,6 +395,14 @@ export default function ScmPurchaseContractPage() {
               >
                 {i18n.t('scm.contract_completeness.k23')}
               </Button>
+              <Button
+                size='small'
+                variant='outlined'
+                startIcon={<List size={16} />}
+                onClick={() => setItemExecOpen(true)}
+              >
+                {i18n.t('scm.contract_item_exec.k24')}
+              </Button>
             </Box>
           </>
         }
@@ -438,6 +448,11 @@ export default function ScmPurchaseContractPage() {
       <ContractCompletenessDialog
         open={completenessOpen}
         onClose={() => setCompletenessOpen(false)}
+      />
+
+      <ContractItemExecutionDialog
+        open={itemExecOpen}
+        onClose={() => setItemExecOpen(false)}
       />
 
       <ContractExecutionDialog
