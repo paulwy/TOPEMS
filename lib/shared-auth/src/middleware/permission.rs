@@ -206,6 +206,52 @@ pub fn require_module_write(
 ///
 /// 前缀匹配按长度从长到短，且要求边界为路径分隔符：`/spc` 不会误匹配 `/spcx`。
 /// 典型用途：把「模块内任一写码可写全模块」细化为「资源域各认自己的写码」。
+/// 匹配分数：段数越多越具体（`/projects/*/tasks` 胜过 `/projects`），
+/// 同段数再比字面长度。
+fn scope_pattern_score(path: &str, pattern: &str) -> Option<usize> {
+    let seg_base = pattern.split('/').count() * 1_000_000;
+    if pattern.contains('*') {
+        let mut ps = pattern.split('/');
+        let mut xs = path.split('/');
+        // 模式段逐段匹配，path 允许更长（`/projects/{id}/tasks/3` 仍归 task 域）
+        for p in ps.by_ref() {
+            let Some(x) = xs.next() else { return None };
+            if p != "*" && p != x {
+                return None;
+            }
+        }
+        Some(seg_base + pattern.len())
+    } else if path == pattern
+        || (path.starts_with(pattern) && path.as_bytes().get(pattern.len()) == Some(&b'/'))
+    {
+        Some(seg_base + pattern.len())
+    } else {
+        None
+    }
+}
+
+/// 在 `scopes` 里为 `path` 找出最具体的资源域。
+///
+/// 支持两种模式：
+/// - 普通前缀（`/orders`）：等于前缀或后接 `/`；不匹配 `/ordersx`；
+/// - 整段通配（`/projects/*/tasks`）：段数相同、`*` 吃掉任意单段，
+///   用于 pm 这类「项目资源树」——`/projects/{id}/tasks` 归 task 域，
+///   `/projects/{id}` 仍归 project 域。
+pub fn write_scope_for_path(
+    path: &str,
+    scopes: &'static [(&'static str, &'static str)],
+) -> Option<&'static str> {
+    let mut best: Option<(&'static str, usize)> = None;
+    for (pattern, scope) in scopes {
+        if let Some(score) = scope_pattern_score(path, pattern) {
+            if best.is_none_or(|(_, s)| score > s) {
+                best = Some((scope, score));
+            }
+        }
+    }
+    best.map(|(scope, _)| scope)
+}
+
 pub fn require_scope_write(
     module: &'static str,
     scopes: &'static [(&'static str, &'static str)],
@@ -240,18 +286,7 @@ pub fn require_scope_write(
             };
 
             let path = req.uri().path();
-            let mut matched: Option<&'static str> = None;
-            let mut matched_len = 0;
-            for (prefix, scope) in scopes {
-                if prefix.len() <= matched_len || !path.starts_with(prefix) {
-                    continue;
-                }
-                let rest = &path[prefix.len()..];
-                if rest.is_empty() || rest.starts_with('/') {
-                    matched = Some(scope);
-                    matched_len = prefix.len();
-                }
-            }
+            let matched = write_scope_for_path(path, scopes);
 
             let allowed = match matched {
                 Some(scope) => claims.has_scope_write_permission(module, scope),
@@ -771,6 +806,42 @@ mod tests {
         ("/spc", "spc"),
         ("/standards", "standard"),
     ];
+
+    /// pm 形态：项目资源树，二级段需要整段通配。
+    const PM_SCOPES: &[(&str, &str)] = &[
+        ("/projects/*/tasks", "task"),
+        ("/projects/*/risks", "risk"),
+        ("/projects/*/budgets", "budget"),
+        ("/projects/*/contracts", "contract"),
+        ("/projects", "project"),
+        ("/tasks", "task"),
+    ];
+
+    #[test]
+    fn wildcard_segment_matching() {
+        let pick = |p: &str| write_scope_for_path(p, PM_SCOPES);
+        assert_eq!(pick("/projects"), Some("project"));
+        assert_eq!(pick("/projects/9"), Some("project"));
+        assert_eq!(pick("/projects/9/tasks"), Some("task"));
+        assert_eq!(pick("/projects/9/tasks/3"), Some("task"));
+        assert_eq!(pick("/projects/9/risks"), Some("risk"));
+        assert_eq!(pick("/projects/9/budgets/2"), Some("budget"));
+        // 未列出的二级段退回项目域（保守兜底仍判 project 码）
+        assert_eq!(pick("/projects/9/milestones"), Some("project"));
+        // 段数不同、通配不跨段
+        assert_eq!(pick("/projects/9/tasksx"), Some("project"));
+        assert_eq!(pick("/tasks"), Some("task"));
+        assert_eq!(pick("/unknown"), None);
+    }
+
+    #[test]
+    fn prefix_matching_still_wins_by_depth() {
+        let pick = |p: &str| write_scope_for_path(p, QMS_SCOPES);
+        assert_eq!(pick("/quality-tasks/today-pass-rate"), Some("dashboard"));
+        assert_eq!(pick("/quality-tasks/abc"), Some("quality_task"));
+        assert_eq!(pick("/spc"), Some("spc"));
+        assert_eq!(pick("/spcx"), None);
+    }
 
     async fn send_any<F>(mw: F, claims: Option<Claims>, method: &str, uri: &str) -> StatusCode
     where

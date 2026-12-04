@@ -36,6 +36,7 @@ pub mod settlement;
 pub mod statistics;
 pub mod task;
 pub mod task_status;
+pub mod scopes;
 
 use axum::{extract::Extension, Router};
 use std::sync::Arc;
