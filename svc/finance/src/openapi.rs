@@ -567,6 +567,8 @@ use crate::modules::*;
         crate::modules::detach_collection_handler,
         crate::modules::settle_receivable_handler,
         crate::modules::allocate_collection_handler,
+        crate::modules::confirm_collection_handler,
+        crate::modules::export_collections_handler,
         crate::modules::create_prepayment_handler,
         crate::modules::list_prepayments_handler,
         crate::modules::get_prepayment_handler,

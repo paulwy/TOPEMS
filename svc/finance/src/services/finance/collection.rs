@@ -1,5 +1,6 @@
 use rust_decimal::Decimal;
 use serde_json::{json, Value};
+use sqlx::Row;
 use topems_shared_boundary::only_own_schema_query;
 use uuid::Uuid;
 
@@ -13,6 +14,15 @@ use topems_shared_core::error::TopemsError;
 fn decimal_from_value(v: Option<&Value>) -> Option<Decimal> {
     v.and_then(|v| v.as_f64())
         .and_then(Decimal::from_f64_retain)
+}
+
+/// CSV 字段转义：含逗号 / 引号 / 换行时加双引号包裹，引号双写。
+fn csv_escape(v: &str) -> String {
+    if v.contains(',') || v.contains('"') || v.contains('\n') {
+        format!("\"{}\"", v.replace('"', "\"\""))
+    } else {
+        v.to_string()
+    }
 }
 
 /// 由收款总额与已核销累计派生收款状态与剩余额。
@@ -698,6 +708,158 @@ impl FinanceService {
             "receivable": receivable,
             "message": "核销成功"
         }))
+    }
+
+    /// 确认回款（F-U2，决策 11.2）：复刻旧 `/sales-collections/{id}/confirm` 口径，
+    /// 迁入新 collections 服务域。单事务 `FOR UPDATE` 锁回款记录 + 关联发票；
+    /// `pending → confirmed` 原子谓词防并发重复确认；回写发票 `paid_amount` 超收封顶。
+    /// 终态（confirmed/written_off/partial）锁定，不可重复确认。
+    pub async fn confirm_collection(
+        &self,
+        tenant_id: Uuid,
+        collection_id: Uuid,
+        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    ) -> Result<Value, TopemsError> {
+        let tenant_id = super::require_tenant(tenant_id)?;
+        let mut scope = self.write_scope(txn).await?;
+
+        // 锁读回款记录，取金额 / 归一状态 / 关联发票（按发票号文本匹配销售发票）
+        let row = sqlx::query(only_own_schema_query!(
+            "finance",
+            "SELECT erc.amount, COALESCE(erc.status, 'pending') AS status,
+                    (SELECT si.id FROM finance.sales_invoices si
+                     WHERE si.invoice_number = erc.invoice_no AND si.tenant_id = erc.tenant_id) AS invoice_id
+             FROM finance.erp_collection_records erc
+             WHERE erc.id = $1 AND erc.tenant_id = $2 AND erc.deleted_at IS NULL
+             FOR UPDATE"
+        ))
+        .bind(collection_id)
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| TopemsError::NotFound("回款记录不存在".to_string()))?;
+
+        let amount: Decimal = sqlx::Row::get(&row, "amount");
+        let raw_status: String = sqlx::Row::get(&row, "status");
+        let invoice_id: Option<Uuid> = sqlx::Row::try_get(&row, "invoice_id").ok();
+
+        let status = CollectionStatus::from_db_str(&raw_status).ok_or_else(|| {
+            TopemsError::ValidationFailed("回款记录状态不在规范集合内".to_string())
+        })?;
+        if !status.can_confirm() {
+            return Err(TopemsError::ValidationFailed(
+                "回款记录已确认或已核销，不能再次确认".to_string(),
+            ));
+        }
+
+        // 原子谓词：并发下另一事务已确认时 rows_affected=0，显式拒绝，不静默成功
+        let affected = sqlx::query(only_own_schema_query!(
+            "finance",
+            "UPDATE finance.erp_collection_records
+             SET status = 'confirmed', confirmed_at = NOW(), updated_at = NOW()
+             WHERE id = $1 AND tenant_id = $2
+               AND COALESCE(status, 'pending') = 'pending' AND deleted_at IS NULL"
+        ))
+        .bind(collection_id)
+        .bind(tenant_id)
+        .execute(&mut scope)
+        .await?
+        .rows_affected();
+        if affected == 0 {
+            return Err(TopemsError::ValidationFailed(
+                "回款记录已被其他请求确认，请刷新后重试".to_string(),
+            ));
+        }
+
+        // 回写销售发票：锁发票行，超收封顶（确认额 ≤ total − paid）
+        if let Some(inv_id) = invoice_id {
+            let inv = sqlx::query(only_own_schema_query!(
+                "finance",
+                "SELECT total_amount, paid_amount FROM finance.sales_invoices
+                 WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL FOR UPDATE"
+            ))
+            .bind(inv_id)
+            .bind(tenant_id)
+            .fetch_optional(&mut scope)
+            .await?
+            .ok_or_else(|| TopemsError::NotFound("关联发票不存在".to_string()))?;
+            let total: Decimal = sqlx::Row::get(&inv, "total_amount");
+            let paid: Decimal = sqlx::Row::get(&inv, "paid_amount");
+            let balance = total - paid;
+            if amount > balance {
+                return Err(TopemsError::ValidationFailed(format!(
+                    "确认金额 {} 超过应收余额 {}，拒绝超收",
+                    amount, balance
+                )));
+            }
+            let inv_updated = sqlx::query(only_own_schema_query!(
+                "finance",
+                "UPDATE finance.sales_invoices
+                 SET paid_amount = paid_amount + $3,
+                     status = CASE WHEN paid_amount + $3 >= total_amount THEN 'paid' ELSE status END,
+                     updated_at = NOW()
+                 WHERE id = $1 AND tenant_id = $2 AND status IN ('issued', 'overdue')
+                   AND deleted_at IS NULL"
+            ))
+            .bind(inv_id)
+            .bind(tenant_id)
+            .bind(amount)
+            .execute(&mut scope)
+            .await?
+            .rows_affected();
+            if inv_updated == 0 {
+                return Err(TopemsError::ValidationFailed(
+                    "仅已开具 / 逾期发票可回款".to_string(),
+                ));
+            }
+        }
+
+        scope.commit().await?;
+
+        Ok(json!({
+            "id": collection_id.to_string(),
+            "status": "confirmed",
+            "amount": amount,
+            "invoice_id": invoice_id.map(|id| id.to_string()),
+            "message": "回款确认成功"
+        }))
+    }
+
+    /// 回款分页导出（F-U2，决策 11.3）：复刻旧 `/sales-collections/export` CSV 口径，
+    /// 迁到新 collections 服务域；只读查询，不改列表数据口径。
+    pub async fn export_collections(
+        &self,
+        tenant_id: Uuid,
+        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    ) -> Result<String, TopemsError> {
+        let tenant_id = super::require_tenant(tenant_id)?;
+        let mut scope = self.read_scope(txn).await?;
+
+        let rows = sqlx::query(only_own_schema_query!(
+            "finance",
+            "SELECT COALESCE(collection_no, '') AS no, COALESCE(customer_name, '') AS cname,
+                    CASE WHEN collection_date IS NULL THEN '' ELSE to_char(collection_date, 'YYYY-MM-DD') END AS d,
+                    amount::float8, COALESCE(payment_method, '') AS pm, COALESCE(status, '') AS st
+             FROM finance.erp_collection_records
+             WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY created_at"
+        ))
+        .bind(tenant_id)
+        .fetch_all(&mut scope)
+        .await?;
+
+        let mut csv = String::from("回款单号,客户,回款日期,金额,支付方式,状态\n");
+        for r in rows {
+            csv.push_str(&format!(
+                "{},{},{},{},{},{}\n",
+                csv_escape(&r.get::<String, _>("no")),
+                csv_escape(&r.get::<String, _>("cname")),
+                r.get::<String, _>("d"),
+                r.get::<f64, _>("amount"),
+                csv_escape(&r.get::<String, _>("pm")),
+                csv_escape(&r.get::<String, _>("st")),
+            ));
+        }
+        Ok(csv)
     }
 
     /// B2 独立挂接（决策 6）：仅回填 `receivable_id` 建立收款 ↔ 应收关系，

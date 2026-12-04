@@ -5,7 +5,9 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { crmFinanceApi } from '../api/finance/crmFinance';
-import type { SalesInvoice, CollectionRecord } from '../api/finance/crmFinance';
+import { receivablePayableApi } from '../api/finance/receivablePayable';
+import type { SalesInvoice } from '../api/finance/crmFinance';
+import type { CollectionRecord } from '@/types/finance';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
 
@@ -68,7 +70,16 @@ export function useCollectionRecords(params?: {
 }) {
   return useQuery({
     queryKey: [...QUERY_KEYS.AD_HOC.CRM_COLLECTION_RECORDS_BASE, params],
-    queryFn: () => crmFinanceApi.getCollectionRecords(params),
+    queryFn: () =>
+      receivablePayableApi
+        .listCollections({
+          customer_id: params?.customer_id,
+          start_date: params?.start_date,
+          end_date: params?.end_date,
+          page: params?.page,
+          page_size: params?.page_size,
+        })
+        .then((r) => r.data),
     staleTime: 2 * 60 * 1000,
   });
 }
@@ -151,7 +162,8 @@ export function useDeleteSalesInvoice() {
 export function useCreateCollectionRecord() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: Partial<CollectionRecord>) => crmFinanceApi.createCollectionRecord(data),
+    mutationFn: (data: Partial<CollectionRecord>) =>
+      receivablePayableApi.createCollection(data).then((r) => r.data),
     onSuccess: () => invalidateCrmFinance(queryClient),
   });
 }
@@ -162,7 +174,8 @@ export function useCreateCollectionRecord() {
 export function useConfirmCollection() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (recordId: string) => crmFinanceApi.confirmCollection(recordId),
+    mutationFn: (recordId: string) =>
+      receivablePayableApi.confirmCollection(recordId).then((r) => r.data),
     onSuccess: () => invalidateCrmFinance(queryClient),
   });
 }
@@ -197,7 +210,7 @@ export function useExportCollectionRecords() {
       start_date?: string;
       end_date?: string;
       format: 'csv' | 'xlsx';
-    }) => crmFinanceApi.exportCollectionRecords(params),
+    }) => receivablePayableApi.exportCollectionRecords(params),
   });
 }
 

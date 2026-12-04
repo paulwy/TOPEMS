@@ -177919,6 +177919,78 @@
         ]
       }
     },
+    "/api/finance/collections/{collection_id}/confirm": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "confirm_collection_handler",
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "description": "收款记录 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "409": {
+            "description": "状态冲突 / 重复确认"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/collections/export": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "export_collections_handler",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:read"
+            ]
+          }
+        ]
+      }
+    },
     "/api/finance/prepayments": {
       "get": {
         "tags": [

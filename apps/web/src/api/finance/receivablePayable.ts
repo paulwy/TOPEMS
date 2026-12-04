@@ -160,6 +160,24 @@ export const receivablePayableApi = {
     return apiClient.finance.delete(`/collections/${id}`);
   },
 
+  // 收款确认：pending → confirmed，同事务回写应收/发票已收；终态或重复确认返回冲突
+  confirmCollection: (collection_id: string): Promise<ApiResponse<CollectionRecord>> => {
+    return apiClient.finance.post(`/collections/${collection_id}/confirm`);
+  },
+
+  // 收款记录导出：后端信封 data 为 CSV 文本，封装层转为 Blob 供前端下载
+  exportCollectionRecords: async (params: {
+    customer_id?: string;
+    start_date?: string;
+    end_date?: string;
+    format?: 'csv' | 'xlsx';
+  }): Promise<Blob> => {
+    const resp = await apiClient.finance.get<string>('/collections/export', {
+      params,
+    });
+    return new Blob([resp?.data ?? ''], { type: 'text/csv;charset=utf-8' });
+  },
+
   listPayments: (params?: {
     supplier_id?: string;
     start_date?: string;

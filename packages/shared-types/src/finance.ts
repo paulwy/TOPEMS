@@ -451,6 +451,16 @@ export interface CollectionRecord {
   receivable_id?: string | null;
   /** 待认领：未挂接应收且未核销 */
   unmatched?: boolean;
+  /** B1 分摊累计：已分摊到应收的金额 */
+  applied_amount?: number;
+  /** B1 分摊累计：收款剩余可分摊金额 */
+  remaining_amount?: number;
+  /** 旧 CRM 线单号字段，保留兼容（finance 链路以 collection_no 为准） */
+  collection_number?: string;
+  invoice_id?: string;
+  bank_account?: string;
+  confirmed_by?: string;
+  confirmed_at?: string;
   /** 后端 CollectionStatus：pending / confirmed / written_off */
   status: 'pending' | 'confirmed' | 'written_off';
   created_at: string;
