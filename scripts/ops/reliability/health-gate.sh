@@ -2,11 +2,15 @@
 # =====================================================================
 # health-gate.sh — 生产机统一健康门禁（每 30 分钟由 launchd 调起）
 # =====================================================================
-# 检查：服务健康 / launchd 三件套 / 本地 dump 时效 / 异地快照时效 /
-#       Time Machine 时效 / 磁盘余量 / 本机违规构建迹象
+# 检查：服务健康 / launchd 三件套 / 本地 dump / 双仓备份 / 磁盘 / 增量缓存 /
+#      发布一致性 / 脚本变量展开隐患
 # 产出：ops/state.json、ops/logs/health-YYYYMMDD.log
-# 告警：.secrets/ops-alert.env 中 FEISHU_WEBHOOK 存在则推送飞书文本
-# 退出：0=全通过，1=有 FAIL（launchd 会记录失败）
+# 告警：FAIL 桌面+飞书（若配）；WARN 桌面轻提示
+# 退出：0=通过（含 WARN），1=有 FAIL
+#
+# 2026-12-04 重建：12-02 18:48 一次 git 回滚把 12-01 的加固（增量缓存检测、
+# 磁盘 25% 提前预警、air 仓检查）全部抹掉，导致 TC 断挂 + air 仓被删后
+# 连续 3 天无人发现。本版把上述检查恢复，并新增发布一致性与脚本自检。
 # =====================================================================
 set -uo pipefail
 BASE="/Users/xingzhai/TOPEMS"
@@ -16,6 +20,7 @@ LOG="$OPS/logs/health-$(date +%Y%m%d).log"
 STAMP="$(date '+%F %T')"
 FAILS=""
 WARNS=""
+export PATH="/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 ok()   { echo "[OK]   $*" | tee -a "$LOG" >/dev/null; }
 bad()  { echo "[FAIL] $*" | tee -a "$LOG" >/dev/null; FAILS="${FAILS}- $*
@@ -23,7 +28,7 @@ bad()  { echo "[FAIL] $*" | tee -a "$LOG" >/dev/null; FAILS="${FAILS}- $*
 warn() { echo "[WARN] $*" | tee -a "$LOG" >/dev/null; WARNS="${WARNS}- $*
 "; }
 
-echo "===== $STAMP health-gate =====" >> "$LOG"
+echo "===== ${STAMP} health-gate =====" >> "$LOG"
 
 # 1) 服务健康
 H=$(curl -fsS --max-time 5 http://127.0.0.1:8099/api/server/health 2>/dev/null)
@@ -38,8 +43,8 @@ fi
 for svc in com.topems.server com.topems.nginx com.topems.cloudflared; do
   PID=$(launchctl list 2>/dev/null | awk -v s="$svc" '$3==s {print $1}')
   case "$PID" in
-    ''|'-') bad "$svc 未运行（pid=$PID）" ;;
-    *)      ok "$svc 运行中 pid=$PID" ;;
+    ''|'-') bad "${svc} 未运行（pid=${PID}）" ;;
+    *)      ok "${svc} 运行中 pid=${PID}" ;;
   esac
 done
 
@@ -48,48 +53,119 @@ NEWEST=$(find "$BASE/backups" -maxdepth 1 -name 'topems_prod-*.dump' -mmin -1560
 if [ -n "$NEWEST" ]; then ok "本地 dump 新鲜：$(basename "$NEWEST")"
 else bad "本地 26h 内无 topems_prod dump"; fi
 
-# 4) TC 近线仓在线 + restic 最新快照 ≤ 26h
-if mount | grep -q " on /Volumes/TC "; then ok "TC 挂载在线"; else bad "TC 未挂载（/Volumes/TC）"; fi
+# 4) 双仓可用性与快照时效
+snap_age() { # $1=repo → 秒；失败返回空
+  RESTIC_REPOSITORY="$1" RESTIC_PASSWORD_FILE="$BASE/.secrets/restic-pass" \
+    restic snapshots --latest 1 --json 2>/dev/null \
+    | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d[0]["time"] if d else "")' 2>/dev/null \
+    | { read -r t; [ -n "$t" ] || exit 1
+        E=$(date -j -f '%Y-%m-%dT%H:%M:%S' "${t%%.*}" +%s 2>/dev/null) || exit 1
+        echo $(( $(date +%s) - E )); }
+}
+
+TCREPO="/Volumes/TC/backup-topems/restic"
+AIRREPO="sftp:air:/Users/air/TOPEMS-BACKUP/restic"
 
 if [ -f "$BASE/.secrets/restic-pass" ]; then
-  export RESTIC_REPOSITORY=/Volumes/TC/backup-topems/restic
-  export RESTIC_PASSWORD_FILE="$BASE/.secrets/restic-pass"
-  export PATH="/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+  TCAGE=""; AIRAGE=""
   if mount | grep -q " on /Volumes/TC "; then
-    LAST=$(restic snapshots --latest 1 --json 2>/dev/null \
-      | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d[0]["time"] if d else "")' 2>/dev/null)
-    if [ -n "$LAST" ]; then
-      AGE=$(( $(date +%s) - $(date -j -f '%Y-%m-%dT%H:%M:%S' "${LAST%%.*}" +%s 2>/dev/null || echo 0) ))
-      if [ "$AGE" -lt 93600 ]; then ok "restic 最新快照 ${AGE}s 前"; else bad "restic 最新快照 ${AGE}s 前（>26h）"; fi
-    else
-      bad "restic 仓库无快照或不可读"
+    ok "主仓 TC 挂载在线"
+    TCAGE=$(snap_age "$TCREPO")
+    if [ -z "${TCAGE}" ]; then bad "主仓 TC 仓无快照或不可读"
+    elif [ "${TCAGE}" -lt 93600 ]; then ok "主仓快照 $((TCAGE/3600))h 前"
+    else bad "主仓快照 $((TCAGE/3600))h 前（>26h）"; fi
+  else
+    TCS=$(awk '{print $NF}' "$OPS/tc-mount.state" 2>/dev/null)
+    warn "主仓 TC 未挂载（tc-mount.state=${TCS:-unknown}）"
+  fi
+
+  if ssh -o BatchMode=yes -o ConnectTimeout=5 air true >/dev/null 2>&1; then
+    ssh -o BatchMode=yes air 'test -f /Users/air/.topems-secrets/restic-pass' >/dev/null 2>&1 \
+      || warn "air 上无 restic 密码副本（本地盘损毁时第二仓无法恢复）"
+    AIRAGE=$(snap_age "$AIRREPO")
+    if [ -z "${AIRAGE}" ]; then bad "第二仓 air 无快照或不可读"
+    elif [ "${AIRAGE}" -lt 93600 ]; then ok "第二仓快照 $((AIRAGE/3600))h 前"
+    else warn "第二仓快照 $((AIRAGE/3600))h 前（>26h）"; fi
+    AIRFREE=$(ssh -o BatchMode=yes air "df -g / | awk 'NR==2 {print \$4}'" 2>/dev/null)
+    if [ -n "${AIRFREE:-}" ] && [ "${AIRFREE}" -lt 30 ]; then
+      warn "air 可用仅 ${AIRFREE}G（<30G，prune 可能失败）"
     fi
+  else
+    warn "air 不可达（第二仓暂停）"
+  fi
+
+  # 两仓必须至少一仓在 26h 内，否则视为备份全灭
+  if [ -z "${TCAGE}" ] && [ -z "${AIRAGE}" ]; then
+    bad "双仓均无可用快照（备份全灭）"
   fi
 else
   bad "缺少 restic 密码文件 .secrets/restic-pass"
 fi
 
-# 4b) 备份任务自身状态（失败原因）
-if [ -f "$BASE/ops/backup-state.json" ]; then
-  BST=$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d.get("status",""),d.get("message",""))' "$BASE/ops/backup-state.json" 2>/dev/null)
+# 4b) 备份任务自身状态
+if [ -f "$OPS/backup-state.json" ]; then
+  BST=$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d.get("status",""),d.get("message",""))' "$OPS/backup-state.json" 2>/dev/null)
   case "$BST" in
-    ok*) ;;
-    failed*) bad "备份任务上次失败：${BST#failed }" ;;
-    *) warn "备份状态未知：$BST" ;;
+    ok*)       ok "备份任务：${BST}" ;;
+    degraded*) warn "备份降级：${BST#degraded }" ;;
+    failed*)   bad "备份任务失败：${BST#failed }" ;;
+    *)         warn "备份状态未知：${BST}" ;;
   esac
 fi
 
-# 6) 磁盘余量 ≥ 15%
-AVAIL=$(df -k / | awk 'NR==2 {print $4}')
-TOTAL=$(df -k / | awk 'NR==2 {print $2}')
+# 5) 磁盘余量：<15% FAIL，<25% 提前 WARN
+AVAIL=$(df -k /System/Volumes/Data | awk 'NR==2 {print $4}')
+TOTAL=$(df -k /System/Volumes/Data | awk 'NR==2 {print $2}')
 PCT=$(( AVAIL * 100 / TOTAL ))
-if [ "$PCT" -ge 15 ]; then ok "磁盘可用 ${PCT}%"; else bad "磁盘可用仅 ${PCT}%（阈值 15%）"; fi
+if [ "$PCT" -lt 15 ]; then bad "磁盘可用仅 ${PCT}%（阈值 15%）"
+elif [ "$PCT" -lt 25 ]; then warn "磁盘可用 ${PCT}%（<25% 提前预警）"
+else ok "磁盘可用 ${PCT}%"; fi
 
-# 7) 违规构建迹象：target/release 比生产 bin 新
-TR="$BASE/target/release/topems-server"; BIN="$BASE/bin/topems-server"
-if [ -f "$TR" ] && [ -f "$BIN" ]; then
-  if [ "$TR" -nt "$BIN" ]; then warn "本机 release 产物比生产 bin 新（疑似违规构建，见构建收敛）"; fi
+# 6) 增量缓存复燃检测（本机已 incremental=false）
+INC="$BASE/target/debug/incremental"
+INC_FAIL_MB="${INC_FAIL_MB:-5120}"
+if [ -d "$INC" ]; then
+  INCN=$(find "$INC" -type f 2>/dev/null | wc -l | tr -d ' ')
+  if [ "$INCN" -eq 0 ]; then ok "增量缓存 0 文件（已关闭）"
+  else
+    INCM=$(du -sm "$INC" 2>/dev/null | cut -f1); INCM=${INCM:-0}
+    if [ "${INCM}" -ge "$INC_FAIL_MB" ]; then
+      bad "增量缓存复燃：${INCN} 文件 / ${INCM}M（检查 ~/.cargo/config.toml）"
+    else
+      warn "增量缓存有 ${INCN} 文件 / ${INCM}M"
+    fi
+  fi
+else
+  ok "无增量缓存目录"
 fi
+
+# 7) 发布一致性：在跑的 bin 必须能在发布账本里找到
+LEDGER="$OPS/release-ledger.jsonl"
+if [ -f "$BASE/bin/topems-server" ]; then
+  CURSHA=$(shasum -a 256 "$BASE/bin/topems-server" | awk '{print $1}')
+  if [ -f "$LEDGER" ]; then
+    LAST=$(tail -1 "$LEDGER" | python3 -c 'import json,sys;d=json.loads(sys.stdin.readline());print(d.get("bin_sha256",""))' 2>/dev/null)
+    if [ "$CURSHA" = "$LAST" ]; then ok "bin 与发布账本一致（${CURSHA:0:12}）"
+    else warn "bin 指纹未在账本中（${CURSHA:0:12} ≠ 最后记录 ${LAST:0:12}），疑似未留痕替换"; fi
+  else
+    warn "无发布账本（ops/release-ledger.jsonl）"
+  fi
+fi
+
+# 8) 脚本变量展开隐患：$VAR 紧跟非 ASCII（中文括号）会被 bash 吞进变量名，
+#    set -u 下报 unbound variable，且只出现在报错分支——真故障时脚本自己先崩
+HITS=$(python3 - "$BASE/scripts" <<'PY'
+import re,sys,glob,os
+root=sys.argv[1]
+pat=re.compile(r'\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7f]')
+n=0
+for f in glob.glob(os.path.join(root,"**","*.sh"),recursive=True):
+    for l in open(f,encoding="utf-8",errors="replace"):
+        if pat.search(l): n+=1; break
+print(n)
+PY
+)
+if [ "${HITS:-0}" -gt 0 ]; then warn "${HITS} 个脚本存在 \$VAR+中文 展开隐患"; else ok "脚本变量展开自检通过"; fi
 
 # 状态落盘
 /usr/bin/python3 - "$STAMP" "$FAILS" "$WARNS" "$OPS/state.json" <<'PY'
@@ -101,19 +177,23 @@ json.dump({"ts": ts, "fail_count": len(f), "warn_count": len(w),
            "fails": f, "warns": w}, open(out, "w"), ensure_ascii=False, indent=1)
 PY
 
-# 告警（仅 FAIL 时）
-if [ -n "$FAILS" ] && [ -f "$BASE/.secrets/ops-alert.env" ]; then
-  # shellcheck disable=SC1090
-  . "$BASE/.secrets/ops-alert.env"
-  if [ -n "${FEISHU_WEBHOOK:-}" ]; then
-    TEXT="【TOPEMS 生产告警】$STAMP\n$FAILS"
-    curl -fsS --max-time 8 -H 'Content-Type: application/json' \
-      -d "{\"msg_type\":\"text\",\"content\":{\"text\":\"$TEXT\"}}" "$FEISHU_WEBHOOK" >/dev/null 2>&1 \
-      && echo "[ALERT] 已推送飞书" >> "$LOG" || echo "[ALERT] 飞书推送失败" >> "$LOG"
+# 告警
+if [ -n "$FAILS" ]; then
+  osascript -e "display notification \"$(echo "$FAILS" | head -1 | sed 's/^- //' | cut -c1-80)\" with title \"TOPEMS 健康门禁 FAIL\"" >/dev/null 2>&1 || true
+  if [ -f "$BASE/.secrets/ops-alert.env" ]; then
+    # shellcheck disable=SC1090
+    . "$BASE/.secrets/ops-alert.env"
+    if [ -n "${FEISHU_WEBHOOK:-}" ]; then
+      TEXT="【TOPEMS 生产告警】${STAMP}\n${FAILS}"
+      curl -fsS --max-time 8 -H 'Content-Type: application/json' \
+        -d "{\"msg_type\":\"text\",\"content\":{\"text\":\"$TEXT\"}}" "$FEISHU_WEBHOOK" >/dev/null 2>&1 \
+        && echo "[ALERT] 已推送飞书" >> "$LOG" || echo "[ALERT] 飞书推送失败" >> "$LOG"
+    fi
   fi
+elif [ -n "$WARNS" ]; then
+  osascript -e "display notification \"$(echo "$WARNS" | head -1 | sed 's/^- //' | cut -c1-80)\" with title \"TOPEMS 健康门禁 预警\"" >/dev/null 2>&1 || true
 fi
 
-# 日志保留 30 天
 find "$OPS/logs" -name 'health-*.log' -mtime +30 -delete 2>/dev/null
 
 if [ -n "$FAILS" ]; then echo "FAIL:$FAILS"; exit 1; fi

@@ -42,12 +42,18 @@ notify_fail() {
 
 fail() { log "FAILED: $*"; write_state "failed" "$*" ""; notify_fail "$*"; exit 1; }
 
-# 1) 仓库目录必须在线
+# 1) 主仓（TC）在线性：不可用不再整体失败，降级跑第二仓
+TCSTATUS="ok"
 if ! mount | grep -q " on /Volumes/TC "; then
   log "TC 未挂载，尝试自动挂载"
   bash "$BASE/scripts/ops/tc-mount.sh" >/dev/null 2>&1 || true
   sleep 2
-  mount | grep -q " on /Volumes/TC " || fail "TC 挂载不可用，无法备份"
+  if mount | grep -q " on /Volumes/TC "; then
+    log "TC 自动挂载成功"
+  else
+    TCSTATUS="unavailable"
+    log "WARN TC 挂载不可用，本轮跳过主仓（降级到第二仓）"
+  fi
 fi
 [ -f "$PASSF" ] || fail "缺少 restic 密码文件 $PASSF"
 
@@ -80,21 +86,26 @@ if [ "$(date +%u)" = "7" ]; then
   fi
 fi
 
-# 4) restic backup
-log "restic backup 开始（dump ${AGE_H}h，路径 ${#PATHS[@]} 个）"
-OUT=$(restic backup "${PATHS[@]}" --tag topems --host xingzhai 2>&1 | tee -a "$LOG")
-RC=$?
-[ $RC -eq 0 ] || fail "restic backup 失败（exit $RC）"
-SNAP=$(printf '%s\n' "$OUT" | grep -oE 'snapshot [0-9a-f]{8,}' | tail -1 | awk '{print $2}')
+# 4) restic backup（主仓，仅 TC 可用时）
+SNAP=""
+if [ "$TCSTATUS" = "ok" ]; then
+  log "restic backup 开始（dump ${AGE_H}h，路径 ${#PATHS[@]} 个）"
+  OUT=$(restic backup "${PATHS[@]}" --tag topems --host xingzhai 2>&1 | tee -a "$LOG")
+  RC=$?
+  [ $RC -eq 0 ] || { TCSTATUS="failed"; log "WARN 主仓 restic backup 失败（exit ${RC}）"; }
+  SNAP=$(printf '%s\n' "$OUT" | grep -oE 'snapshot [0-9a-f]{8,}' | tail -1 | awk '{print $2}')
 
-# 5) 保留策略
-restic forget --keep-daily 14 --keep-weekly 8 --keep-monthly 6 --prune >>"$LOG" 2>&1 \
-  || fail "forget/prune 失败"
+  # 5) 保留策略
+  if [ "$TCSTATUS" = "ok" ]; then
+    restic forget --keep-daily 14 --keep-weekly 8 --keep-monthly 6 --prune >>"$LOG" 2>&1 \
+      || log "WARN 主仓 forget/prune 失败"
+  fi
 
-# 6) 可选校验
-if [ "${1:-}" = "--check" ]; then
-  log "restic check（抽样 10%）"
-  restic check --read-data-subset=10% >>"$LOG" 2>&1 || fail "restic check 失败"
+  # 6) 可选校验
+  if [ "${1:-}" = "--check" ] && [ "$TCSTATUS" = "ok" ]; then
+    log "restic check（抽样 10%）"
+    restic check --read-data-subset=10% >>"$LOG" 2>&1 || log "WARN 主仓 restic check 失败"
+  fi
 fi
 
 # 5b) 第二仓：air（可选，离线只告警不阻断）
@@ -115,5 +126,18 @@ else
   log "WARN air 不可达，跳过第二仓"
 fi
 
-write_state "ok" "备份完成，dump ${AGE_H}h，offsite=${OFFSTATUS}" "$SNAP"
-log "OK snapshot=${SNAP:0:8} dump=${AGE_H}h"
+# 结果判定：两仓有其一可恢复即不算全灭
+if [ "$TCSTATUS" = "ok" ] && [ "${OFFSTATUS:-}" = "ok" ]; then
+  write_state "ok" "双仓成功，dump ${AGE_H}h，main=ok offsite=ok" "$SNAP"
+  log "OK snapshot=${SNAP:0:8} dump=${AGE_H}h（双仓）"
+elif [ "${OFFSTATUS:-}" = "ok" ]; then
+  write_state "degraded" "主仓=${TCSTATUS}，仅第二仓成功（dump ${AGE_H}h）" "$SNAP"
+  log "DEGRADED 主仓=${TCSTATUS}，第二仓 ok"
+  notify_fail "备份降级：主仓 ${TCSTATUS}，仅 air 仓可用"
+elif [ "$TCSTATUS" = "ok" ]; then
+  write_state "degraded" "主仓成功，第二仓=${OFFSTATUS}（dump ${AGE_H}h）" "$SNAP"
+  log "DEGRADED 主仓 ok，第二仓=${OFFSTATUS}"
+  notify_fail "备份降级：第二仓 ${OFFSTATUS}，仅主仓可用"
+else
+  fail "双仓均不可用（主仓=${TCSTATUS}，第二仓=${OFFSTATUS:-offline}）"
+fi

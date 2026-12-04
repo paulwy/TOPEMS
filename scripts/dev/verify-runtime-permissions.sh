@@ -61,7 +61,7 @@ check_write_denied() {
   if [ "$code" = "403" ]; then
     pass=$((pass + 1))
   else
-    echo "FAIL write $module $path -> $code（期望 403）" >&2
+    echo "FAIL write $module $path -> ${code}（期望 403）" >&2
     fail=$((fail + 1))
   fi
 }

@@ -29,7 +29,7 @@
 | 4 | crm | topems-crm | 8029 | 65 |
 | 5 | ehs | topems-ehs | 8052 | 45 |
 | 6 | erp | topems-erp | 8010 | 132 |
-| 7 | finance | topems-finance | 8011 | 101 |
+| 7 | finance | topems-finance | 8011 | 102 |
 | 8 | gis | topems-gis | 8071 | 33 |
 | 9 | hrm | topems-hrm | 8020 | 53 |
 | 10 | integration | topems-integration | 8072 | 39 |

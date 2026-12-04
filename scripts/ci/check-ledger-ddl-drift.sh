@@ -23,7 +23,7 @@ if [ "${1:-}" = "--selftest" ]; then
     local got
     if grep -Eq "$RELEVANT_RE" <<< "$1"; then got=hit; else got=miss; fi
     if [ "$got" != "$2" ]; then
-      echo "[Gate DRIFT] SELFTEST FAIL：路径 $1 判为 $got，期望 $2"
+      echo "[Gate DRIFT] SELFTEST FAIL：路径 $1 判为 ${got}，期望 $2"
       fail=1
     fi
   }

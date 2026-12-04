@@ -26,7 +26,7 @@ if [ "${1:-}" = "--selftest" ]; then
   check_path() { # path expect(label)
     local got; got="$(case_path "$1")"
     if [ "$got" != "$2" ]; then
-      echo "[Gate INSERT] SELFTEST FAIL：路径 $1 判为 $got，期望 $2"
+      echo "[Gate INSERT] SELFTEST FAIL：路径 $1 判为 ${got}，期望 $2"
       fail=1
     fi
   }

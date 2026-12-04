@@ -93,7 +93,7 @@ _assert_binaries_origin() {  # 用法: _assert_binaries_origin <svc>
   local verifier="$PROJECT_ROOT/scripts/ops/verify-binaries.sh"
   [ -f "$verifier" ] || return 0
   bash "$verifier" --static "$svc" || {
-    error "二进制来源校验失败（$svc）：target/release 下的产物不是从本分支构建的，或源码改动未编译"
+    error "二进制来源校验失败（${svc}）：target/release 下的产物不是从本分支构建的，或源码改动未编译"
     echo "  处理: SQLX_CHECK_SKIP=1 cargo build --release --bin topems-$svc  然后重试"
     return 1
   }

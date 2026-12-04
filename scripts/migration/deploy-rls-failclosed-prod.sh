@@ -104,7 +104,7 @@ preflight() {
   echo "== 前置检查"
   local env_file="$REPO_ROOT/.env"
   if [ ! -f "$env_file" ]; then
-    echo "!! 缺少 $env_file，无法确认租户上下文开关" >&2; exit 2
+    echo "!! 缺少 ${env_file}，无法确认租户上下文开关" >&2; exit 2
   fi
   if ! grep -qE '^TOPEMS_RLS_CTX=(1|true)$' "$env_file"; then
     echo "!! .env 未开启 TOPEMS_RLS_CTX=1。策略收口后旧二进制会把业务表读成 0 行。" >&2

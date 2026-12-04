@@ -64,7 +64,7 @@ EOS
   local rc=0
   CARGO_FMT_CARGO_BIN="$tmp/cargo_ok" bash "$0" > "$tmp/ok.log" 2>&1 || rc=$?
   if [[ "$rc" -ne 0 ]] || ! grep -q "PASS" "$tmp/ok.log"; then
-    log_err "SELFTEST FAIL：合规场景 rc=$rc（期望 0 且输出 PASS）"
+    log_err "SELFTEST FAIL：合规场景 rc=${rc}（期望 0 且输出 PASS）"
     st_fail=1
   fi
 
@@ -78,7 +78,7 @@ EOS
   rc=0
   CARGO_FMT_CARGO_BIN="$tmp/cargo_bad" bash "$0" > "$tmp/bad.log" 2>&1 || rc=$?
   if [[ "$rc" -ne 1 ]]; then
-    log_err "SELFTEST FAIL：违规场景 rc=$rc（期望 1）"
+    log_err "SELFTEST FAIL：违规场景 rc=${rc}（期望 1）"
     st_fail=1
   fi
   if ! grep -q "归属\|处格式违规" "$tmp/bad.log"; then

@@ -100,5 +100,16 @@ commit="$(grep '^commit=' "$stage/VERSION" | cut -d= -f2)"
   echo "- 回滚锚点: bin/topems-server.prev（$(stat -f '%Sm' -t '%Y-%m-%d %H:%M:%S' "$PREV")）"
   echo ""
 } >> "$RELEASES/RELEASES.md"
+
+# 发布账本：记录"哪一份二进制真的在跑"，供 health-gate 比对未留痕替换
+/usr/bin/python3 - "$REPO/ops/release-ledger.jsonl" "$BIN" "$commit" "$(basename "$pkg")" <<'PY'
+import hashlib, json, sys, datetime, os
+path, binp, commit, pkg = sys.argv[1:5]
+h = hashlib.sha256(open(binp, "rb").read()).hexdigest()
+os.makedirs(os.path.dirname(path), exist_ok=True)
+rec = {"installed_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+       "bin_sha256": h, "size": os.path.getsize(binp), "commit": commit, "pkg": pkg, "via": "install-release.sh"}
+open(path, "a", encoding="utf-8").write(json.dumps(rec, ensure_ascii=False) + "\n")
+PY
 installed=0
 log "[6/6] 发布完成，记录已写入 $RELEASES/RELEASES.md"
