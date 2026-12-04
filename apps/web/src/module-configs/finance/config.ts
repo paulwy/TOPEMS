@@ -382,6 +382,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       requiredPermissions: ['finance:receivable:read', 'finance:dashboard:read'],
       action: 'read',
     } satisfies RouteConfigV2<FinancePrepaymentPageProps>,
+    {
       path: FINANCE_PATHS.bankAccounts,
       element: lazyWithRetry(
         () => import('@/components/finance/BankAccountManagementPage'),
@@ -850,6 +851,9 @@ export const financeNavConfig: ModuleNavConfig = {
       group: 'business',
       get description() {
         return i18n.t('finance.nav.finance-prepayments_desc');
+      },
+    },
+    {
       code: 'admin-bank-account',
       get label() {
         return i18n.t('admin.nav.admin-bank-account');
