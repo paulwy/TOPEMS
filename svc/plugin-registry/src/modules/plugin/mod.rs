@@ -67,8 +67,10 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
             "admin:plugin:read",
         )));
 
-    // --- Runtime (management) ---
-    let runtime = Router::new()
+    // --- Runtime: read (状态查询) 与 write (注册/注销/改状态) 分组 ---
+    // 原先整组挂 admin:plugin:write，导致只有读权限的人看不到运行时清单、
+    // 插件状态与导航配置——GET 被关在写门后。按方法拆分，同路径不同方法由 merge 合并。
+    let runtime_read = Router::new()
         .route(
             "/plugin/runtime/list",
             get(runtime::list_plugins_with_status),
@@ -77,6 +79,15 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
             "/plugin/runtime/{code}/status",
             get(runtime::get_plugin_status),
         )
+        .route(
+            "/plugin/navigation-config",
+            get(runtime::get_navigation_config),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "admin:plugin:read",
+        )));
+
+    let runtime_write = Router::new()
         .route(
             "/plugin/runtime/{code}/register",
             post(runtime::register_plugin),
@@ -88,10 +99,6 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
         .route(
             "/plugin/runtime/{code}/status",
             post(runtime::update_plugin_status),
-        )
-        .route(
-            "/plugin/navigation-config",
-            get(runtime::get_navigation_config),
         )
         .layer(axum::middleware::from_fn(require_permission(
             "admin:plugin:write",
@@ -180,7 +187,9 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
             "admin:plugin:write",
         )));
 
-    // --- Versioning ---
+    // --- Versioning (read) ---
+    // 原先 rollback（POST，破坏性：把线上插件退回到旧版本）和三个 GET 同挂
+    // admin:plugin:read，等于「只读账号能回滚版本」。写入单独成组。
     let versioning_routes = Router::new()
         .route(
             "/plugin/plugins/{plugin_code}/versions/compare/{from_version}/{to_version}",
@@ -194,24 +203,21 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
             "/plugin/updates/check-all",
             get(versioning::check_all_updates),
         )
+        .layer(axum::middleware::from_fn(require_permission(
+            "admin:plugin:read",
+        )));
+
+    let versioning_write = Router::new()
         .route(
             "/plugin/plugins/{plugin_code}/rollback/{target_version}",
             post(versioning::rollback_plugin_version),
         )
         .layer(axum::middleware::from_fn(require_permission(
-            "admin:plugin:read",
+            "admin:plugin:write",
         )));
 
-    // --- Upgrade workflow ---
-    let upgrade_routes = Router::new()
-        .route(
-            "/plugin/plugins/{plugin_code}/upgrade",
-            post(upgrade_workflow::start_plugin_upgrade),
-        )
-        .route(
-            "/plugin/plugins/{plugin_code}/verify/{version}",
-            post(upgrade_workflow::verify_plugin_version),
-        )
+    // --- Upgrade workflow: 读任务进度 / 触发升级分组 ---
+    let upgrade_read = Router::new()
         .route(
             "/plugin/upgrade/tasks/{task_id}",
             get(upgrade_workflow::get_upgrade_task_status),
@@ -221,22 +227,44 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
             get(upgrade_workflow::list_upgrade_tasks),
         )
         .layer(axum::middleware::from_fn(require_permission(
+            "admin:plugin:read",
+        )));
+
+    let upgrade_write = Router::new()
+        .route(
+            "/plugin/plugins/{plugin_code}/upgrade",
+            post(upgrade_workflow::start_plugin_upgrade),
+        )
+        .route(
+            "/plugin/plugins/{plugin_code}/verify/{version}",
+            post(upgrade_workflow::verify_plugin_version),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
             "admin:plugin:write",
         )));
 
-    // --- Automated upgrade ---
-    let auto_upgrade_routes = Router::new()
+    // --- Automated upgrade: 看排期/队列/历史 与 改排期/入队/批量 分组 ---
+    let auto_upgrade_read = Router::new()
         .route(
             "/plugin/plugins/{plugin_code}/upgrade-schedule",
             get(automated_upgrade::get_upgrade_schedule),
         )
         .route(
-            "/plugin/plugins/{plugin_code}/upgrade-schedule",
-            put(automated_upgrade::configure_upgrade_schedule),
-        )
-        .route(
             "/plugin/upgrade/queue",
             get(automated_upgrade::get_upgrade_queue),
+        )
+        .route(
+            "/plugin/plugins/{plugin_code}/upgrade-history",
+            get(automated_upgrade::get_upgrade_history),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "admin:plugin:read",
+        )));
+
+    let auto_upgrade_write = Router::new()
+        .route(
+            "/plugin/plugins/{plugin_code}/upgrade-schedule",
+            put(automated_upgrade::configure_upgrade_schedule),
         )
         .route(
             "/plugin/upgrade/queue",
@@ -249,10 +277,6 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
         .route(
             "/plugin/upgrade/batch",
             post(automated_upgrade::batch_upgrade),
-        )
-        .route(
-            "/plugin/plugins/{plugin_code}/upgrade-history",
-            get(automated_upgrade::get_upgrade_history),
         )
         .layer(axum::middleware::from_fn(require_permission(
             "admin:plugin:write",
@@ -331,13 +355,17 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
         )));
 
     let all = marketplace_read
-        .merge(runtime)
+        .merge(runtime_read)
+        .merge(runtime_write)
         .merge(tenant_read)
         .merge(tenant_write)
         .merge(dev)
         .merge(versioning_routes)
-        .merge(upgrade_routes)
-        .merge(auto_upgrade_routes)
+        .merge(versioning_write)
+        .merge(upgrade_read)
+        .merge(upgrade_write)
+        .merge(auto_upgrade_read)
+        .merge(auto_upgrade_write)
         .merge(reviews_routes)
         .merge(simple_api_routes)
         .merge(plugin_prefix_marker);
