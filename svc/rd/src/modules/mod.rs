@@ -28,6 +28,7 @@ pub mod rd_ci_cd;
 pub mod rd_project_status;
 pub mod research_cost;
 pub mod rs_plugin;
+pub mod scopes;
 pub mod settings;
 pub mod statistics;
 

@@ -2,7 +2,7 @@ use axum::{routing::get, Json, Router};
 use prometheus::{default_registry, Gauge};
 use serde::Serialize;
 use topems_shared_auth::middleware::{
-    require_module_access, require_module_write, require_permission,
+    require_module_access, require_permission, require_scope_write,
 };
 use topems_shared_bootstrap::{
     bootstrap_service_with_search_path, build_application, build_detailed_service_health,
@@ -114,7 +114,10 @@ async fn main() -> anyhow::Result<()> {
     // 模块门只负责「能进 rd + 读」；其余写仍要求 rd:admin（避免 rd:read 提权），
     // 配方写单独走细粒度码 rd:formula:write（见下方 merge）。
     let protected_routes = modules::create_routes()
-        .layer(axum::middleware::from_fn(require_module_write("rd")))
+        .layer(axum::middleware::from_fn(require_scope_write(
+            "rd",
+            modules::scopes::WRITE_SCOPES,
+        )))
         .layer(axum::middleware::from_fn(require_module_access("rd")))
         .with_state(api_state.clone())
         .layer(axum::middleware::from_fn_with_state(

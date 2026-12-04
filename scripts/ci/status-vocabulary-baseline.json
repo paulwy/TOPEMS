@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T05:46:50.963Z",
+  "generated_at": "2026-12-04T06:10:02.450Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -3382,8 +3382,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:285",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:286",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:297"
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:289",
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:300"
           ]
         },
         {
@@ -9909,7 +9909,7 @@
     },
     "scm": {
       "value_count": 40,
-      "occurrences": 417,
+      "occurrences": 418,
       "values": [
         {
           "value": "pending",
@@ -10067,8 +10067,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:285",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:286",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:297"
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:289",
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:300"
           ]
         },
         {
@@ -10083,12 +10083,12 @@
         },
         {
           "value": "closed",
-          "count": 5,
+          "count": 6,
           "covered": true,
           "samples": [
             "svc/scm/src/modules/order_fulfillment.rs:446",
             "svc/scm/src/modules/order_fulfillment.rs:480",
-            "svc/scm/src/modules/purchase_order_change.rs:768"
+            "svc/scm/src/modules/po_termination_ledger.rs:145"
           ]
         },
         {
