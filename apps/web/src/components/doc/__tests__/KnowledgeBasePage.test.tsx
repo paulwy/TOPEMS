@@ -7,7 +7,7 @@ import type { TreePageTemplateProps } from '@/components/templates/TreePageTempl
 
 // §4C 覆盖 barrel mock：全局 TreePageTemplate 是 children-only stub（吞掉 detailPanel），
 // 这里覆盖为渲染 detailPanel 内容，使页面计算出的空态提示真正进入 DOM。
-// 该页无 API 调用（使用 MOCK_DOCS 常量），无需 mock @/api/doc。
+// 该页当前知识库文档为空态（后端接口未接入），无需 mock @/api/doc。
 vi.mock('@/components/templates', () => ({
   TreePageTemplate: ({ detailPanel, data }: TreePageTemplateProps) => (
     <div>

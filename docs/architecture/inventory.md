@@ -12,10 +12,10 @@
 |------|------|
 | 后端服务（`svc/`） | 29 |
 | 前端业务模块（`module-configs/`） | 35 |
-| 前端路由 / 导航项 | 1072 / 463 |
+| 前端路由 / 导航项 | 1075 / 465 |
 | 数据库迁移 active / drills / retired | 1025 / 23 / 18 |
 | 后端 Rust 源文件 | 1720 |
-| docs Markdown / 一级目录 | 1262 / 24 |
+| docs Markdown / 一级目录 | 1265 / 25 |
 
 ---
 
@@ -82,7 +82,7 @@
 | 19 | mes | mes | 82 | 39 | 1 |
 | 20 | mobile | mobile | 28 | 12 | 1 |
 | 21 | monitor | monitor | 18 | 8 | 1 |
-| 22 | notification | notification | 14 | 5 | 1 |
+| 22 | notification | notification | 17 | 7 | 1 |
 | 23 | oa | oa | 12 | 5 | 1 |
 | 24 | pdm | pdm | 44 | 21 | 1 |
 | 25 | plugin | plugin | 9 | 3 | 1 |
@@ -97,7 +97,7 @@
 | 34 | wms | wms | 62 | 26 | 1 |
 | 35 | workflow | workflow | 26 | 11 | 1 |
 
-**Totals**: 35 modules · 1072 routes · 463 navItems · 36 TS/TSX files
+**Totals**: 35 modules · 1075 routes · 465 navItems · 36 TS/TSX files
 
 ---
 

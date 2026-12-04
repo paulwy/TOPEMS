@@ -972,6 +972,13 @@
     },
     "supplier_quality_alert": {
       "level_ok": "Normal"
+    },
+    "contract_link": {},
+    "supplier_coverage": {
+      "risk": {}
+    },
+    "contract_completeness": {
+      "risk": {}
     }
   },
   "scm.nav.module_name": "SCM",
@@ -3872,7 +3879,7 @@
   "scm.contract_link.k15": "Failed to load contract link audit: {{message}}",
   "scm.contract_link.k16": "No approved order with contract link problem",
   "scm.contract_link.k17": "Created At",
-  "scm.contract_link.k18": "Hint",
+  "scm.contract_link.k18": "Tip",
   "scm.contract_link.k20": "{{days}}d",
   "scm.contract_link.k21": "Close",
   "scm.contract_link.k22": "Contract Link Audit",
@@ -3909,7 +3916,7 @@
   "scm.supplier_coverage.k26": "Supplier coverage",
   "scm.supplier_coverage.risk.high": "High",
   "scm.supplier_coverage.risk.medium": "Watch",
-  "scm.supplier_coverage.risk.ok": "OK",
+  "scm.supplier_coverage.risk.ok": "Normal",
   "scm.contract_completeness.k0": "Contract Requirements Audit",
   "scm.contract_completeness.k1": "Close",
   "scm.contract_completeness.k2": "Refresh",
@@ -3940,7 +3947,7 @@
   "scm.contract_completeness.item.signer": "No signer",
   "scm.contract_completeness.risk.high": "High",
   "scm.contract_completeness.risk.medium": "Watch",
-  "scm.contract_completeness.risk.ok": "OK",
+  "scm.contract_completeness.risk.ok": "Normal",
   "scm.requisition_source.k0": "Requisition Source Audit",
   "scm.requisition_source.k1": "Close",
   "scm.requisition_source.k2": "Refresh",

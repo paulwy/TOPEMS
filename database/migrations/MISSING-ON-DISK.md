@@ -1,7 +1,7 @@
 # 迁移账本有记录、磁盘无文件（自动生成）
 
-生成时间：2026-12-04T07:25:36.113Z
-账本：`_sqlx_migrations` 1033 条；磁盘 `database/migrations` 1025 个 .sql
+生成时间：2026-12-04T07:57:51.187Z
+账本：`_sqlx_migrations` 1037 条；磁盘 `database/migrations` 1025 个 .sql
 
 > 这些版本已在库中执行，但仓库没有对应 SQL。空库重建会缺这一段。
 > 补档方式：从生产/备份库导出该版本实际执行的 DDL，或由当次发布人补交原文；**不要**凭空重写。
@@ -17,3 +17,6 @@
 | 20261105190000 | db25 restore cascaded fks | t | 2026-11-05 10:14:57.783715+08 |
 | 20261105235000 | test baseline 20 reverse tables | t | 2026-11-05 13:49:24.833496+08 |
 | 20261204193000 | hrm scope write permissions | t | 2026-12-04 14:39:18.889184+08 |
+| 20261204210000 | hrm scope write permissions | t | 2026-12-04 15:45:27.790267+08 |
+| 20261204220000 | b2 3 finance menu ownership | t | 2026-12-04 15:45:27.792977+08 |
+| 20261204230000 | lims scope write permissions | t | 2026-12-04 15:45:27.802133+08 |

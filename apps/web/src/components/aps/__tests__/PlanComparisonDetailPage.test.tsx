@@ -77,7 +77,7 @@ describe('PlanComparisonDetailPage', () => {
     vi.clearAllMocks();
   });
 
-  it('fetches plan and renders chart & basic sections', async () => {
+  it('fetches plan and renders totals with unconnected actuals', async () => {
     renderWithProviders(<PlanComparisonDetailPage />);
 
     await waitFor(() => {
@@ -94,14 +94,14 @@ describe('PlanComparisonDetailPage', () => {
   it('renders info card with planned/actual totals and adherence rate', async () => {
     renderWithProviders(<PlanComparisonDetailPage />);
 
-    // MOCK_COMPARISON: planned=7500, actual=7230, adherence=96.4%
+    // 计划目标来自 API；实际值与达成率后端未接入，显示占位
     await waitFor(() => {
       expect(screen.getByTestId('info-stat-0')).toHaveTextContent('计划总量');
       expect(screen.getByTestId('info-stat-0')).toHaveTextContent('7,500');
       expect(screen.getByTestId('info-stat-1')).toHaveTextContent('实际总量');
-      expect(screen.getByTestId('info-stat-1')).toHaveTextContent('7,230');
+      expect(screen.getByTestId('info-stat-1')).toHaveTextContent('—');
       expect(screen.getByTestId('info-stat-2')).toHaveTextContent('达成率');
-      expect(screen.getByTestId('info-stat-2')).toHaveTextContent('96.4%');
+      expect(screen.getByTestId('info-stat-2')).toHaveTextContent('—');
     });
   });
 });

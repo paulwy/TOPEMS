@@ -1,0 +1,300 @@
+{
+  "generated_at": "2026-12-04",
+  "source": "svc/**/*.rs ApiResponse::not_implemented",
+  "summary": {
+    "保持": 4,
+    "降级": 8,
+    "补": 14,
+    "隐藏": 4
+  },
+  "entries": [
+    {
+      "key": "svc/analytics/src/main.rs#reports_center_export",
+      "handler": "reports_center_export",
+      "file": "svc/analytics/src/main.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "补",
+      "reason": "P1：报表中心导出补真实文件流"
+    },
+    {
+      "key": "svc/analytics/src/routes.rs#reports_center_export",
+      "handler": "reports_center_export",
+      "file": "svc/analytics/src/routes.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "补",
+      "reason": "P1：报表中心导出补真实文件流"
+    },
+    {
+      "key": "svc/ehs/src/modules/data_sync.rs#batch_retry_sync",
+      "handler": "batch_retry_sync",
+      "file": "svc/ehs/src/modules/data_sync.rs",
+      "messages": [
+        "数据同步数据源尚未启用"
+      ],
+      "count": 1,
+      "decision": "降级",
+      "reason": "无同步队列，重试入口禁用"
+    },
+    {
+      "key": "svc/ehs/src/modules/data_sync.rs#get_sync_config",
+      "handler": "get_sync_config",
+      "file": "svc/ehs/src/modules/data_sync.rs",
+      "messages": [
+        "数据同步数据源尚未启用"
+      ],
+      "count": 1,
+      "decision": "降级",
+      "reason": "同步配置表未落地，详情显示未启用"
+    },
+    {
+      "key": "svc/ehs/src/modules/data_sync.rs#list_sync_configs",
+      "handler": "list_sync_configs",
+      "file": "svc/ehs/src/modules/data_sync.rs",
+      "messages": [
+        "数据同步数据源尚未启用"
+      ],
+      "count": 1,
+      "decision": "降级",
+      "reason": "同步配置表未落地，页面显示未启用"
+    },
+    {
+      "key": "svc/ehs/src/modules/data_sync.rs#sync_accident_to_lims",
+      "handler": "sync_accident_to_lims",
+      "file": "svc/ehs/src/modules/data_sync.rs",
+      "messages": [
+        "数据同步数据源尚未启用"
+      ],
+      "count": 1,
+      "decision": "降级",
+      "reason": "EHS→LIMS 同步源未定，前端入口禁用并提示配置未启用"
+    },
+    {
+      "key": "svc/ehs/src/modules/data_sync.rs#sync_hazard_to_qms",
+      "handler": "sync_hazard_to_qms",
+      "file": "svc/ehs/src/modules/data_sync.rs",
+      "messages": [
+        "数据同步数据源尚未启用"
+      ],
+      "count": 1,
+      "decision": "降级",
+      "reason": "EHS→QMS 同步源未定，前端入口禁用并提示配置未启用"
+    },
+    {
+      "key": "svc/ehs/src/modules/data_sync.rs#update_sync_configs",
+      "handler": "update_sync_configs",
+      "file": "svc/ehs/src/modules/data_sync.rs",
+      "messages": [
+        "数据同步数据源尚未启用"
+      ],
+      "count": 1,
+      "decision": "降级",
+      "reason": "同步配置表未落地，保存入口禁用"
+    },
+    {
+      "key": "svc/erp/src/modules/consolidation/company_relations.rs#get_company_financial_data",
+      "handler": "get_company_financial_data",
+      "file": "svc/erp/src/modules/consolidation/company_relations.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "补",
+      "reason": "P1：按 company_id 聚合 finance 凭证与余额"
+    },
+    {
+      "key": "svc/erp/src/modules/consolidation/reports.rs#export_report",
+      "handler": "export_report",
+      "file": "svc/erp/src/modules/consolidation/reports.rs",
+      "messages": [
+        "合并报表导出未接入：合并数据生成能力尚未开放"
+      ],
+      "count": 1,
+      "decision": "补",
+      "reason": "P1：报表导出补 CSV/XLSX 真实文件流"
+    },
+    {
+      "key": "svc/erp/src/modules/consolidation/reports.rs#generate_report",
+      "handler": "generate_report",
+      "file": "svc/erp/src/modules/consolidation/reports.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "保持",
+      "reason": "ERP 合并报表依赖合并引擎，与 finance 合并统一后启用"
+    },
+    {
+      "key": "svc/erp/src/modules/consolidation/reports.rs#publish_report",
+      "handler": "publish_report",
+      "file": "svc/erp/src/modules/consolidation/reports.rs",
+      "messages": [
+        "合并报表发布未接入：合并数据生成能力尚未开放"
+      ],
+      "count": 1,
+      "decision": "隐藏",
+      "reason": "发布通道未接入，隐藏"
+    },
+    {
+      "key": "svc/erp/src/modules/erp_plugin.rs#auto_register_to_core",
+      "handler": "auto_register_to_core",
+      "file": "svc/erp/src/modules/erp_plugin.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "降级",
+      "reason": "内部插件注册不对外，网关层不暴露"
+    },
+    {
+      "key": "svc/erp/src/modules/erp_plugin.rs#register_to_core",
+      "handler": "register_to_core",
+      "file": "svc/erp/src/modules/erp_plugin.rs",
+      "messages": [],
+      "count": 2,
+      "decision": "降级",
+      "reason": "内部插件注册不对外，网关层不暴露"
+    },
+    {
+      "key": "svc/erp/src/modules/master_data_quality_loop.rs#execute_repair_step",
+      "handler": "execute_repair_step",
+      "file": "svc/erp/src/modules/master_data_quality_loop.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "补",
+      "reason": "P2：同上，按步骤执行"
+    },
+    {
+      "key": "svc/erp/src/modules/master_data_quality_loop.rs#execute_repair_workflow",
+      "handler": "execute_repair_workflow",
+      "file": "svc/erp/src/modules/master_data_quality_loop.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "补",
+      "reason": "P2：质量修复工作流表已存在，补执行器"
+    },
+    {
+      "key": "svc/finance/src/modules/financial_reports.rs#add_intercompany_elimination",
+      "handler": "add_intercompany_elimination",
+      "file": "svc/finance/src/modules/financial_reports.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "补",
+      "reason": "P2：内部交易抵消规则表已存在，补写入与校验"
+    },
+    {
+      "key": "svc/finance/src/modules/financial_reports.rs#batch_export_reports",
+      "handler": "batch_export_reports",
+      "file": "svc/finance/src/modules/financial_reports.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "隐藏",
+      "reason": "批量导出依赖合并结果，先隐藏"
+    },
+    {
+      "key": "svc/finance/src/modules/financial_reports.rs#create_consolidation_entity",
+      "handler": "create_consolidation_entity",
+      "file": "svc/finance/src/modules/financial_reports.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "补",
+      "reason": "P1：合并主体表已存在，补 CRUD"
+    },
+    {
+      "key": "svc/finance/src/modules/financial_reports.rs#delete_consolidation_entity",
+      "handler": "delete_consolidation_entity",
+      "file": "svc/finance/src/modules/financial_reports.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "补",
+      "reason": "P1：合并主体表已存在，补 CRUD"
+    },
+    {
+      "key": "svc/finance/src/modules/financial_reports.rs#export_consolidated_report",
+      "handler": "export_consolidated_report",
+      "file": "svc/finance/src/modules/financial_reports.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "隐藏",
+      "reason": "导出依赖合并结果，先在 UI 隐藏按钮"
+    },
+    {
+      "key": "svc/finance/src/modules/financial_reports.rs#export_report",
+      "handler": "export_report",
+      "file": "svc/finance/src/modules/financial_reports.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "补",
+      "reason": "P1：报表导出补 CSV/XLSX 真实文件流"
+    },
+    {
+      "key": "svc/finance/src/modules/financial_reports.rs#generate_consolidated_report",
+      "handler": "generate_consolidated_report",
+      "file": "svc/finance/src/modules/financial_reports.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "补",
+      "reason": "P1：合并引擎缺失，先实现单层汇总并可导出，再补抵消"
+    },
+    {
+      "key": "svc/finance/src/modules/financial_reports.rs#send_report_now",
+      "handler": "send_report_now",
+      "file": "svc/finance/src/modules/financial_reports.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "隐藏",
+      "reason": "报表投递通道未接入，隐藏发送按钮"
+    },
+    {
+      "key": "svc/finance/src/modules/financial_reports.rs#update_consolidation_entity",
+      "handler": "update_consolidation_entity",
+      "file": "svc/finance/src/modules/financial_reports.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "补",
+      "reason": "P1：合并主体表已存在，补 CRUD"
+    },
+    {
+      "key": "svc/finance/src/modules/report_center.rs#export_report_handler",
+      "handler": "export_report_handler",
+      "file": "svc/finance/src/modules/report_center.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "补",
+      "reason": "P1：复用导出工具，输出真实文件"
+    },
+    {
+      "key": "svc/finance/src/modules/report_center.rs#get_comparative_report_handler",
+      "handler": "get_comparative_report_handler",
+      "file": "svc/finance/src/modules/report_center.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "补",
+      "reason": "P1：同期对比可基于现有凭证聚合实现"
+    },
+    {
+      "key": "svc/finance/src/modules/report_center.rs#get_enhanced_cash_flow_handler",
+      "handler": "get_enhanced_cash_flow_handler",
+      "file": "svc/finance/src/modules/report_center.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "保持",
+      "reason": "现金流引擎未建，返回 501 并提示"
+    },
+    {
+      "key": "svc/master-data/src/modules/semantic_v57.rs#compute_embeddings",
+      "handler": "compute_embeddings",
+      "file": "svc/master-data/src/modules/semantic_v57.rs",
+      "messages": [
+        "Embedding 服务未接入：请配置 embedding_model 后由 AI 服务提供"
+      ],
+      "count": 1,
+      "decision": "保持",
+      "reason": "依赖 embedding 模型配置，AI 服务就绪后启用"
+    },
+    {
+      "key": "svc/mes/src/modules/energy_management.rs#energy_source_unavailable",
+      "handler": "energy_source_unavailable",
+      "file": "svc/mes/src/modules/energy_management.rs",
+      "messages": [],
+      "count": 1,
+      "decision": "保持",
+      "reason": "外部能耗数据源未接入，保留 501 并提示，不伪造实时能耗"
+    }
+  ]
+}
