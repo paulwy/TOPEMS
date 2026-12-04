@@ -16,14 +16,18 @@ export const financeWriteApi = {
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.finance.post('/reports/consolidated/entities', data ?? {}),
-  exportConsolidatedReport: async (): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.finance.get('/reports/consolidated/{consolidation_id}/export'),
+  exportConsolidatedReport: async (
+    consolidationId: string
+  ): Promise<ApiResponse<Record<string, unknown>>> =>
+    apiClient.finance.get(`/reports/consolidated/${consolidationId}/export`),
   createReportSubscription: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.finance.post('/reports/subscriptions', data ?? {}),
-  exportReport: async (): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.finance.get('/reports/export'),
+  exportReport: async (
+    data?: Record<string, unknown>
+  ): Promise<ApiResponse<Record<string, unknown>>> =>
+    apiClient.finance.post('/reports/export', data ?? {}),
   createAuditRule: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
