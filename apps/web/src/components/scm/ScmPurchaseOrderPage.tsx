@@ -53,6 +53,7 @@ import PoTerminationLedgerDialog from '@/components/scm/PoTerminationLedgerDialo
 import ContractLinkAuditDialog from '@/components/scm/ContractLinkAuditDialog';
 import SupplierCoverageDialog from '@/components/scm/SupplierCoverageDialog';
 import ContractPriceCheckDialog from '@/components/scm/ContractPriceCheckDialog';
+import MaterialPriceSpreadDialog from '@/components/scm/MaterialPriceSpreadDialog';
 import RequisitionSourceDialog from '@/components/scm/RequisitionSourceDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
 import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
@@ -196,6 +197,7 @@ export default function ScmPurchaseOrderPage() {
   const [linkAuditOpen, setLinkAuditOpen] = useState(false);
   const [supplierCoverageOpen, setSupplierCoverageOpen] = useState(false);
   const [contractPriceOpen, setContractPriceOpen] = useState(false);
+  const [materialSpreadOpen, setMaterialSpreadOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -417,6 +419,14 @@ export default function ScmPurchaseOrderPage() {
               <Button
                 size='small'
                 variant='outlined'
+                startIcon={<Scale size={16} />}
+                onClick={() => setMaterialSpreadOpen(true)}
+              >
+                {i18n.t('scm.material_spread.k0')}
+              </Button>
+              <Button
+                size='small'
+                variant='outlined'
                 onClick={() => setBatchOpen(true)}
               >
                 {i18n.t('scm.allocation_batch.k0')}
@@ -572,6 +582,11 @@ export default function ScmPurchaseOrderPage() {
       <ContractPriceCheckDialog
         open={contractPriceOpen}
         onClose={() => setContractPriceOpen(false)}
+      />
+
+      <MaterialPriceSpreadDialog
+        open={materialSpreadOpen}
+        onClose={() => setMaterialSpreadOpen(false)}
       />
 
       <PurchaseOrderChangeDialog
