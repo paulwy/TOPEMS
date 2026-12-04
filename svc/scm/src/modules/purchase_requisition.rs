@@ -18,10 +18,24 @@ use crate::models::purchase_requisition::{
     CreatePurchaseRequisitionRequest, PurchaseRequisition, PurchaseRequisitionQueryParams,
     UpdatePurchaseRequisitionRequest,
 };
+use crate::modules::requisition_resubmit_approval::append_note;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
+
+/// 审批动作的审计行：只追加、不覆盖原备注。
+///
+/// 审批/驳回此前用 `remarks = COALESCE($2, remarks)` 直接覆盖，操作说明一填，
+/// 「退回草稿 / 重新提交审批」的历史就整段丢失。这里把操作说明单独拼成一行，
+/// 由 SQL 追加到原备注末尾；无说明时返回 None，保持原备注不动。
+#[must_use]
+fn approval_audit_line(remarks: Option<&str>, operator: &str, action: &str) -> Option<String> {
+    remarks
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|reason| append_note(None, operator, action, reason, Utc::now()))
+}
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -649,6 +663,7 @@ pub async fn approve_requisition(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+    let audit_line = approval_audit_line(remarks.as_deref(), &claims.username, "审批通过");
     // T66：先读自动转单开关（审批事务内只读，不影响后续提交）
     let auto_convert =
         crate::modules::sourcing_rules::load_auto_convert_requisition(&mut **txn, tenant_bind)
@@ -659,13 +674,15 @@ pub async fn approve_requisition(
         r#"
         UPDATE scm.purchase_requisitions SET 
             status = $5, approval_status = $6, 
-            approver = $1, approved_at = NOW(), remarks = COALESCE($2, remarks)
+            approver = $1, approved_at = NOW(),
+            remarks = CASE WHEN $2::text IS NULL THEN remarks
+                           ELSE concat_ws(E'\n', NULLIF(btrim(remarks), ''), $2::text) END
         WHERE id = $3 AND deleted_at IS NULL AND status = 'pending' AND tenant_id = $4::uuid
         RETURNING *
         "#
     ))
     .bind(&claims.sub)
-    .bind(remarks)
+    .bind(audit_line)
     .bind(requisition_id)
     .bind(tenant_bind)
     .bind(PurchaseRequisitionStatus::Approved.as_db_str())
@@ -808,18 +825,21 @@ pub async fn reject_requisition(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+    let audit_line = approval_audit_line(remarks.as_deref(), &claims.username, "审批驳回");
     let requisition = sqlx::query_as::<_, PurchaseRequisition>(only_own_schema_query!(
         "scm",
         r#"
         UPDATE scm.purchase_requisitions SET 
             status = $5, approval_status = $6, 
-            approver = $1, approved_at = NOW(), remarks = COALESCE($2, remarks)
+            approver = $1, approved_at = NOW(),
+            remarks = CASE WHEN $2::text IS NULL THEN remarks
+                           ELSE concat_ws(E'\n', NULLIF(btrim(remarks), ''), $2::text) END
         WHERE id = $3 AND deleted_at IS NULL AND status = 'pending' AND tenant_id = $4::uuid
         RETURNING *
         "#
     ))
     .bind(&claims.sub)
-    .bind(remarks)
+    .bind(audit_line)
     .bind(requisition_id)
     .bind(tenant_bind)
     .bind(PurchaseRequisitionStatus::Rejected.as_db_str())
@@ -1871,6 +1891,22 @@ pub(crate) async fn load_requisition_order(
 mod tests {
     use super::*;
     use crate::models::purchase_requisition::PurchaseRequisitionQueryParams;
+
+    #[test]
+    fn approval_audit_line_skips_blank_reason() {
+        assert!(approval_audit_line(None, "admin", "审批通过").is_none());
+        assert!(approval_audit_line(Some("   "), "admin", "审批驳回").is_none());
+    }
+
+    #[test]
+    fn approval_audit_line_appends_one_line_without_leading_newline() {
+        let line =
+            approval_audit_line(Some("  已核对单价  "), "admin", "审批通过").expect("应有审计行");
+        assert!(line.contains("admin] 审批通过：已核对单价"), "{line}");
+        assert!(!line.starts_with('\n'), "{line}");
+        assert!(!line.ends_with('\n'), "{line}");
+        assert_eq!(line.lines().count(), 1, "{line}");
+    }
 
     #[test]
     fn purchase_requisition_query_params_defaults_via_serde() {
