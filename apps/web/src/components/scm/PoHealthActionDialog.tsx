@@ -25,7 +25,8 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { CheckCircle2, Clock, RefreshCw, Users, Wrench } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, RefreshCw, Users, Wrench } from 'lucide-react';
+import PoHealthEscalationDialog from './PoHealthEscalationDialog';
 import PoHealthOwnerClosureDialog from './PoHealthOwnerClosureDialog';
 import { poHealthActionApi } from '@/api/scm/poHealthAction';
 import type { ActionBoard, ActionRow, ActionStatus } from '@/api/scm/poHealthAction';
@@ -63,6 +64,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
   const [unfinishedOnly, setUnfinishedOnly] = useState(true);
   const [target, setTarget] = useState<ActionRow | null>(null);
   const [ownerOpen, setOwnerOpen] = useState(false);
+  const [escalationOpen, setEscalationOpen] = useState(false);
   const [form, setForm] = useState<{ status: ActionStatus; ownerName: string; dueDate: string; note: string }>({
     status: 'notified',
     ownerName: '',
@@ -411,6 +413,13 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
           </Typography>
           <Button
             size='small'
+            startIcon={<AlertTriangle size={14} />}
+            onClick={() => setEscalationOpen(true)}
+          >
+            {t('scm.po_health_escalation.k0')}
+          </Button>
+          <Button
+            size='small'
             startIcon={<Users size={14} />}
             onClick={() => setOwnerOpen(true)}
           >
@@ -420,6 +429,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
         </DialogActions>
       </Dialog>
 
+      <PoHealthEscalationDialog open={escalationOpen} onClose={() => setEscalationOpen(false)} />
       <PoHealthOwnerClosureDialog open={ownerOpen} onClose={() => setOwnerOpen(false)} />
 
       <Dialog
