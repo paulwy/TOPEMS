@@ -71,3 +71,41 @@
 3. 我再按"迁移 → 服务层 → 路由/契约 → 前端 → docs"顺序分批 rebase，每批跑 `cargo check -p topems-finance`；
 4. `collection.rs` / `receivable.rs` 的 24 处 hunk 逐段列出"main 版 / 分支版 / 建议"三栏，**由你或熟悉 B1/B2/B3 口径的人逐条拍板**，我不替你决定业务语义；
 5. 全绿后推 main、删分支、走 `build-release.sh` + `install-release.sh`。
+
+---
+
+
+---
+
+## 五、21:10 复核：rebase 可以停了（前提已变）
+
+你 12:41 的读数是 74/142/23/51，那时确实该 rebase。21:10 重跑后前提变了：
+
+| 项 | 12:41 | 21:10 |
+|---|---|---|
+| main 领先分支 | 142 | 278 |
+| patch-id 重复 | 23 | 62 |
+| 真正独有 | 51 | 12 |
+
+这 12 条逐项核对完，没有一条是真增量：
+
+1. `svc/finance/src/services/finance/collection.rs`：main vs 分支只差 2 行，都在 `#[cfg(test)]` 内（建表语句缺 `deleted_at`、金额初值 100 vs 60）。
+2. `svc/finance/src/modules/mod.rs`：只差少一行 `pub mod scopes;`（main 有 `scopes.rs`，197 行）。
+3. `receivable.rs`：两侧同为 1302 行，内容一致。
+4. attach / detach / allocate：main 已有 `attach_collection`(L707)、`detach_collection`(L831)、`allocate_collection`(L912)，路由也已注册。
+5. B1 迁移：main 已有 `database/migrations/20261204200000_finance_b1_allocation_prepayment.sql`。
+6. `check-schema-defense.mjs`：分支改的那行 `modRe` 在 main 已不存在（脚本已重写）。
+7. `finance.json` 孤儿键：main 键空间已重排（`k13` 现为 Enabled），分支删的是旧结构下的键。
+
+也就是说，分支能力已全部在 main 里，剩下的是旧生成物与旧文档。全仓 diff 为 `+8217 / -41496`，方向是分支落后。
+
+### 结论
+
+1. 停掉 rebase，不要再解那 24 处 hunk——解出来也要被改回 main 版本，等于白做 6–9 小时。
+2. 打 tag 归档：`git tag archive/b3-writeback-2026-12-04 origin/feat/b3-ar-collection-writeback`，推 tag 后 `git push origin --delete feat/b3-ar-collection-writeback`。
+3. `rebase/b3-2026-12-04` 这个中间分支不要合，直接删。
+4. main 冻结解除。否则会挡住别人的发布——21:10 前 xingzhai 已在 15:00 正常发过一版 `0bab1310d`。
+
+若已解了一部分，`git rebase --abort` 回 `backup/b3-before-rebase` 即可，损失为零。
+
+判定依据可复现：`git diff origin/main origin/feat/b3-ar-collection-writeback -- svc/ apps/web/src/components/finance apps/web/src/api/finance`
