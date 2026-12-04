@@ -1,6 +1,6 @@
 # TOPEMS Module Inventory
 
-> **Auto-generated**: 2026-12-03（勿手改，重跑 `node scripts/generate-inventory.mjs`）
+> **Auto-generated**: 2026-12-04（勿手改，重跑 `node scripts/generate-inventory.mjs`）
 > **Generator**: `scripts/generate-inventory.mjs`
 > **Backend services**: 29 | **Frontend modules**: 35
 
@@ -13,8 +13,8 @@
 | 后端服务（`svc/`） | 29 |
 | 前端业务模块（`module-configs/`） | 35 |
 | 前端路由 / 导航项 | 1072 / 463 |
-| 数据库迁移 active / drills / retired | 1015 / 23 / 18 |
-| 后端 Rust 源文件 | 1699 |
+| 数据库迁移 active / drills / retired | 1016 / 23 / 18 |
+| 后端 Rust 源文件 | 1700 |
 | docs Markdown / 一级目录 | 1251 / 24 |
 
 ---
@@ -26,7 +26,7 @@
 | 1 | ai | topems-ai | 8013 | 155 |
 | 2 | analytics | topems-analytics | 8060 | 43 |
 | 3 | communication | topems-communication | 8084 | 11 |
-| 4 | crm | topems-crm | 8029 | 64 |
+| 4 | crm | topems-crm | 8029 | 65 |
 | 5 | ehs | topems-ehs | 8052 | 45 |
 | 6 | erp | topems-erp | 8010 | 132 |
 | 7 | finance | topems-finance | 8011 | 101 |
@@ -53,7 +53,7 @@
 | 28 | unified-core | topems-unified-core | 8000 | 159 |
 | 29 | wms | topems-wms | 8041 | 80 |
 
-**Totals**: 29 services · 1015 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1699 Rust source files
+**Totals**: 29 services · 1016 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1700 Rust source files
 
 ---
 
