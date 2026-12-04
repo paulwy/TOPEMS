@@ -4299,7 +4299,13 @@ backfilled_legacy_versions:
     effect: "新建预收↔应收冲抵明细表 erp_prepayment_applications（prepayment_id FK→erp_customer_prepayments、receivable_id FK→erp_receivables，均 ON DELETE SET NULL；amount>0；按预收/应收双索引；RLS ENABLE+FORCE+rls_tenant_isolation+GRANT topems_app）；服务层 apply_prepayment 同事务写明细行逐笔追溯预收冲抵来源，不替代收款分摊明细表 erp_collection_allocations"
     destructive_scan: "无业务 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / ADD CONSTRAINT NOT VALID→VALIDATE / ADD FK / RLS ENABLE+FORCE+policy+GRANT；回滚另存 database/rollback/20261204390000_finance_prepayment_applications.rollback.sql"
     note: "2026-12-04 F-P2（方案稿 §五·补四 P 组）：只落冲抵追溯明细，不接 2203 过账/凭证/退款；详情追溯列前端展示归 F-U3"
-  - version: "20261204240000"
+  - version: "20261204230000"
+    file: "database/migrations/20261204230000_finance_refund_records.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    effect: "新建原路退款单据台账 erp_refund_records（refund_no / source_type∈prepayment·receivable·collection / source_id 多态不绑强 FK / customer_id·name / currency / amount>0 / status∈pending·approved·refunded·rejected / reject_reason / applicant·approver / approved_at·refunded_at / deleted_at；索引 tenant+status、tenant+source_type+source_id、tenant+customer_id；RLS ENABLE+FORCE+rls_tenant_isolation+GRANT topems_app）；服务层 create/approve/reject/execute/cancel 状态机同事务扣预收 balance，本期仅开放预收余额退款，应收/收款退回枚举预留"
+    destructive_scan: "无业务 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / ADD CONSTRAINT NOT VALID→VALIDATE / RLS ENABLE+FORCE+policy+GRANT；回滚另存 database/rollback/20261204230000_finance_refund_records.rollback.sql"
+    note: "2026-12-04 F-R2（方案稿 §五·补五 决策 10）：退款凭证借 2203/贷 1002 随决策 9 事件联动异步生成，不在台账事务直写；前端退款单列表/申请页归后续 R2 子批次"  - version: "20261204240000"
     file: "database/migrations/20261204240000_ehs_scope_write_permissions.sql"
     status: to_apply
     ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
