@@ -7,6 +7,27 @@ import { EmptyState } from '../feedback';
 
 export type DataTableAlign = 'left' | 'center' | 'right';
 
+/**
+ * 行点击需跳过的交互元素：命中即视为“操作”而非“选中/打开详情”。
+ * 覆盖原生控件 + ARIA 按钮/链接 + 显式忽略标记。
+ */
+const ROW_CLICK_IGNORE_SELECTOR = [
+  'button',
+  'a',
+  'input',
+  'select',
+  'textarea',
+  'label',
+  '[role="button"]',
+  '[role="link"]',
+  '[role="menuitem"]',
+  '[data-row-click-ignore]',
+].join(', ');
+
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(ROW_CLICK_IGNORE_SELECTOR) !== null;
+}
+
 export interface DataTableColumn<T> {
   key: string;
   header: React.ReactNode;
@@ -195,7 +216,11 @@ export function DataTable<T extends object>({
                 return (
                   <tr
                     key={id}
-                    onClick={() => onRowClick?.(row)}
+                    onClick={(event) => {
+                      // 点行内按钮/链接/输入时不触发整行点击（否则“删除”会先跳详情）
+                      if (isInteractiveTarget(event.target)) return;
+                      onRowClick?.(row);
+                    }}
                     style={{
                       backgroundColor: isSelected ? 'var(--surface-3)' : undefined,
                       borderLeft: isSelected
@@ -225,6 +250,12 @@ export function DataTable<T extends object>({
                       <td
                         key={column.key}
                         className={styles.il13}
+                        // 操作列整格阻止冒泡：点按钮以外的空白处也不跳详情
+                        onClick={
+                          column.writeOnly || column.key === 'actions'
+                            ? (event) => event.stopPropagation()
+                            : undefined
+                        }
                       >
                         {column.render
                           ? column.render(row ?? ({} as T), index)

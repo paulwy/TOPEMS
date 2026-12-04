@@ -29,7 +29,8 @@
 }
 
 .il5 {
-  flex: 1 1 0;
+  /* basis 用 auto：容器只有 max-height、没有确定高度时，1 1 0 会让内容区收缩到一行 */
+  flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
   padding: var(--space-5);

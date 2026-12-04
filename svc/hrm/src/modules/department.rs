@@ -103,7 +103,8 @@ pub async fn get_department_tree(
                CASE WHEN $3 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
                code, parent_id, manager_id, description, status, created_at, updated_at
         FROM hrm.departments
-        WHERE ($1::text IS NULL OR status = $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR status = $1)
           AND ($2::uuid IS NULL OR org_id = $2)
         ORDER BY created_at ASC
         "#
@@ -212,7 +213,8 @@ pub async fn list_departments(
                CASE WHEN $6 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
                code, parent_id, manager_id, description, status, created_at, updated_at
         FROM hrm.departments
-        WHERE ($1::text IS NULL OR name ILIKE $1 OR code ILIKE $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR name ILIKE $1 OR code ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
           AND ($3::uuid IS NULL OR org_id = $3)
         ORDER BY created_at DESC
@@ -410,7 +412,7 @@ pub async fn get_department(
         SELECT id, tenant_id, org_id,
                CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
                code, parent_id, manager_id, description, status, created_at, updated_at
-        FROM hrm.departments WHERE id = $1
+        FROM hrm.departments WHERE deleted_at IS NULL AND id = $1
         "#
     ))
     .bind(id)
