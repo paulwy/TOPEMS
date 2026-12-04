@@ -59,7 +59,7 @@ PGOPTIONS='-c default_transaction_read_only=on' pg_dump "$DATABASE_URL" \
     | grep -vE '^SET transaction_timeout' \
     | grep -vE '^-- Dumped (from|by) ' \
     | awk '
-        # CI 用 pgvector/pgvector:pg16 官方镜像起库：只有 contrib + vector，
+        # CI 用 pgvector/pgvector:pg18 官方镜像起库：只有 contrib + vector，
         # 没有 postgis；本地库装了 postgis/pg_trgm/btree_gin/pg_stat_statements，
         # 但 schema 并没有依赖它们的类型或操作符类，所以这几条 CREATE EXTENSION
         # 连注释块一起剔掉，保证 fixture 能导入任意 pg16 + vector 环境。

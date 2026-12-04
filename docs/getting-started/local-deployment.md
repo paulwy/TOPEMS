@@ -50,8 +50,8 @@
 
 ```bash
 # 使用 Homebrew
-brew install node@18 postgresql@16 redis rust
-brew services start postgresql@16
+brew install node@18 postgresql@18 redis rust
+brew services start postgresql@18
 brew services start redis
 
 # 创建数据库
@@ -272,8 +272,8 @@ rm -rf logs/*.log
 
 ```bash
 # macOS (Homebrew)
-brew services start postgresql@16
-brew services stop  postgresql@16
+brew services start postgresql@18
+brew services stop  postgresql@18
 
 # Linux (systemd)
 sudo systemctl start  postgresql
@@ -366,7 +366,7 @@ done
 psql -U topems -d topems -c "SELECT 1"
 
 # 重启数据库
-brew services restart postgresql@16  # macOS
+brew services restart postgresql@18  # macOS
 sudo systemctl restart postgresql     # Linux
 ```
 

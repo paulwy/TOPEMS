@@ -252,7 +252,7 @@ UI v3（Industrial OS 新布局）已默认启用，包含 35 个一级模块、
 
 - **前端**: Node.js 20+, pnpm 8+
 - **后端**: Rust 1.75, Cargo
-- **数据库**: PostgreSQL 16+ （本地安装，推荐 Homebrew 或 apt）
+- **数据库**: PostgreSQL 18+ （本地安装，推荐 Homebrew 或 apt）
 - **缓存**: Redis 7+ （本地安装，可选）
 - **工具**: 可选 Docker（仅用于容器化打包场景）
 
@@ -274,7 +274,7 @@ pnpm install
 ./scripts/topems.sh build-all                       # 全量编译（后端+前端）
 
 # 3. 启动本地 PostgreSQL/Redis（macOS）
-brew services start postgresql@16
+brew services start postgresql@18
 brew services start redis
 createdb topems
 
@@ -353,8 +353,8 @@ MIGRATION_DRIFT_DB_URL=<与 MIGRATE_URL 相同的 DSN>
 **macOS (Homebrew):**
 
 ```bash
-brew install postgresql@16 redis
-brew services start postgresql@16
+brew install postgresql@18 redis
+brew services start postgresql@18
 brew services start redis
 createdb topems
 ```

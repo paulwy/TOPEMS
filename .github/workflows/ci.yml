@@ -436,7 +436,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_DB: topems
           POSTGRES_USER: postgres
@@ -481,7 +481,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_DB: postgres
           POSTGRES_USER: postgres
@@ -555,7 +555,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: pgvector/pgvector:pg16
+        image: pgvector/pgvector:pg18
         env:
           POSTGRES_DB: topems
           POSTGRES_USER: postgres
@@ -687,7 +687,7 @@ jobs:
       DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_USER: topems_test
           POSTGRES_PASSWORD: topems_test_secret
@@ -731,7 +731,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_USER: topems_test
           POSTGRES_PASSWORD: topems_test_secret
@@ -830,7 +830,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_USER: topems_test
           POSTGRES_PASSWORD: topems_test_secret
@@ -2226,8 +2226,8 @@ jobs:
     services:
       postgres:
         # baseline schema 含 CREATE EXTENSION vector；本 job 已改为基线恢复 + 前向，
-        # 必须用带 pgvector 的镜像（postgres:16-alpine 无 vector）。
-        image: pgvector/pgvector:pg16
+        # 必须用带 pgvector 的镜像（postgres:18-alpine 无 vector）。
+        image: pgvector/pgvector:pg18
         env:
           POSTGRES_USER: topems_test
           POSTGRES_PASSWORD: topems_test_secret
@@ -2425,7 +2425,7 @@ jobs:
       JWT_REFRESH_SECRET: test-jwt-refresh-secret-for-testing-only-32chars
     services:
       postgres:
-        image: pgvector/pgvector:pg16
+        image: pgvector/pgvector:pg18
         env:
           POSTGRES_USER: topems_test
           POSTGRES_PASSWORD: topems_test_secret

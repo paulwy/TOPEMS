@@ -24,7 +24,7 @@
 
 ### 1. 环境要求
 
-- PostgreSQL 16+ （支持 pgvector 扩展）
+- PostgreSQL 18+ （支持 pgvector 扩展）
 - 数据库连接信息：
   ```bash
   Host: localhost
@@ -428,7 +428,7 @@ psql -h localhost -U postgres -d topems -f database/init/03_init_permissions.sql
 sudo apt-get install postgresql-contrib-16
 
 # macOS (Homebrew)
-brew install postgresql@16
+brew install postgresql@18
 ```
 
 ### Q3: 向量索引创建失败

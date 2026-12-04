@@ -222,7 +222,7 @@ WEB_SMOKE_REBUILD=1 bash scripts/dev/web_smoke_precommit.sh      # 用独立 tar
 
 ```bash
 # 1) brew 依赖
-brew install postgresql@16 nginx
+brew install postgresql@18 nginx
 # （pgvector：brew 无官方 formula，按仓库文档编译，或用 Homebrew PG 扩展）
 
 # 2) 构建

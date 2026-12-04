@@ -7,7 +7,7 @@
 # 的健壮性。
 #
 # 测试场景：
-#   1. 启动 postgres:16-alpine 容器，通过自定义 entrypoint 注入 sleep 延迟，
+#   1. 启动 postgres:18-alpine 容器，通过自定义 entrypoint 注入 sleep 延迟，
 #      模拟 DB 进程在但 user/db 未完成初始化的真实场景。
 #   2. 运行与 ci.yml schema-defense-gate job 完全相同的 wait 循环。
 #   3. 断言：
@@ -21,14 +21,14 @@
 #   DELAY_SECONDS=30 ./scripts/dev/test-slow-db-startup.sh
 #
 # 依赖：
-#   - Docker（运行 postgres:16-alpine 容器）
+#   - Docker（运行 postgres:18-alpine 容器）
 #   - pg_isready + psql（macOS: brew install libpq; export PATH="/opt/homebrew/opt/libpq/bin:$PATH"）
 # =============================================================================
 
 set -euo pipefail
 
 # ── 配置 ─────────────────────────────────────────────────────────────────────
-IMAGE="postgres:16-alpine"
+IMAGE="postgres:18-alpine"
 CONTAINER="topems-slow-db-test"
 CONTAINER_WEAK="topems-slow-db-test-weak"
 PGUSER="topems_test"

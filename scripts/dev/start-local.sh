@@ -131,7 +131,7 @@ check_env() {
   check_command "node"      "Node.js 18+"   || missing=1
   check_command "pnpm"      "pnpm 8+"       || missing=1
   check_command "cargo"     "Rust 1.76+"    || missing=1
-  check_command "psql"      "PostgreSQL 16+" || warn "psql 未找到，将使用 pg_isready 检查"
+  check_command "psql"      "PostgreSQL 18+" || warn "psql 未找到，将使用 pg_isready 检查"
   check_command "redis-cli" "Redis 7+"      || warn "redis-cli 未找到，可选"
 
   if [ "$missing" -eq 1 ]; then
@@ -153,7 +153,7 @@ start_db() {
   else
     if command -v brew >/dev/null 2>&1; then
       info "使用 Homebrew 启动 PostgreSQL..."
-      brew services start postgresql@16 2>/dev/null || brew services start postgresql 2>/dev/null || warn "无法启动 PostgreSQL，请手动启动"
+      brew services start postgresql@18 2>/dev/null || brew services start postgresql 2>/dev/null || warn "无法启动 PostgreSQL，请手动启动"
     else
       warn "未安装 Homebrew，请手动启动 PostgreSQL"
     fi

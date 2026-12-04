@@ -897,7 +897,7 @@ git clone <repo-url> && cd TOPEMS
 pnpm install
 
 # 3. 启动数据库（macOS Homebrew 推荐）
-brew services start postgresql@16
+brew services start postgresql@18
 brew services start redis
 createdb topems   # 默认库名
 

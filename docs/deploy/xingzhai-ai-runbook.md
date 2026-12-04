@@ -34,15 +34,15 @@ for p in 5432 8099 80 443; do lsof -nP -iTCP:$p -sTCP:LISTEN | tail -n +2 && ech
 
 PostgreSQL 版本确认（TOPEMS 兼容 16/17）：
 ```bash
-brew list --versions | grep -i postgres || echo "需安装: brew install postgresql@16"
+brew list --versions | grep -i postgres || echo "需安装: brew install postgresql@18"
 ```
 
 ## 2. 数据库
 
 ```bash
 # 若未安装
-brew install postgresql@16
-brew services start postgresql@16      # 常驻
+brew install postgresql@18
+brew services start postgresql@18      # 常驻
 
 # 建角色/库（密码自生成 32 位随机，记录到部署日志；勿写死在仓库）
 PGPASSWORD=$(openssl rand -hex 16)
