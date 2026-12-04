@@ -96,6 +96,7 @@ pub mod requisition_rework;
 pub mod return_followup_closure;
 pub mod return_stock_closure;
 pub mod scm_plugin;
+pub mod scopes;
 pub mod settings;
 pub mod settings_policy;
 pub mod sourcing_rules;

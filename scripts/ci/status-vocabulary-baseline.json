@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T03:34:00.200Z",
+  "generated_at": "2026-12-04T04:18:14.933Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -3323,7 +3323,7 @@
           "samples": [
             "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:131",
             "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:133",
-            "apps/web/src/components/scm/PurchaseRequisitionPage.tsx:154"
+            "apps/web/src/components/scm/PurchaseRequisitionPage.tsx:165"
           ]
         },
         {
@@ -9909,16 +9909,26 @@
     },
     "scm": {
       "value_count": 40,
-      "occurrences": 402,
+      "occurrences": 404,
       "values": [
         {
           "value": "pending",
-          "count": 78,
+          "count": 79,
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/DeliveryReceiveDialog.tsx:250",
             "apps/web/src/components/scm/InboundReceiptDialog.tsx:65",
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:269"
+          ]
+        },
+        {
+          "value": "draft",
+          "count": 38,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:434",
+            "apps/web/src/components/scm/MrpSuggestionPage.tsx:269",
+            "apps/web/src/components/scm/MrpSuggestionPage.tsx:277"
           ]
         },
         {
@@ -9928,17 +9938,7 @@
           "samples": [
             "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:131",
             "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:133",
-            "apps/web/src/components/scm/PurchaseRequisitionPage.tsx:154"
-          ]
-        },
-        {
-          "value": "draft",
-          "count": 37,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:434",
-            "apps/web/src/components/scm/MrpSuggestionPage.tsx:269",
-            "apps/web/src/components/scm/MrpSuggestionPage.tsx:277"
+            "apps/web/src/components/scm/PurchaseRequisitionPage.tsx:165"
           ]
         },
         {

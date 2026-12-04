@@ -20,7 +20,7 @@ use topems_shared_core::l2_cache::{AsyncL2Cache, L2CacheConfig};
 use topems_shared_event::redis::{RedisCacheService, RedisPool as RedisPoolTrait};
 use tower_http::{compression::CompressionLayer, timeout::TimeoutLayer};
 
-use topems_shared_auth::middleware::require_module_access;
+use topems_shared_auth::middleware::{require_module_access, require_scope_write};
 
 use modules::{scm_plugin, ApiState};
 
@@ -248,6 +248,11 @@ async fn main() -> Result<()> {
             ctx.db.clone(),
             topems_shared_auth::tenant_middleware(),
         ))
+        // 子域写门（B2-1b）：切门前 scm 只有模块读门，写端点全裸奔，本次为纯收紧。
+        .layer(axum::middleware::from_fn(require_scope_write(
+            "scm",
+            modules::scopes::WRITE_SCOPES,
+        )))
         .layer(axum::middleware::from_fn(require_module_access("scm")))
         .with_state(api_state);
 
