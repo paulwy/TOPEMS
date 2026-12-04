@@ -3792,7 +3792,7 @@
   "scm.contract_deviation.k9": "Deviated only",
   "scm.contract_deviation.k10": "Critical",
   "scm.contract_deviation.k11": "Deviated",
-  "scm.contract_deviation.k12": "On Track",
+  "scm.contract_deviation.k12": "Normal",
   "scm.contract_deviation.k13": "Risk",
   "scm.contract_deviation.k14": "Execution (Amount)",
   "scm.contract_deviation.k15": "Deviation Detail",

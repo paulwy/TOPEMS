@@ -10,7 +10,7 @@ mod shared;
 use axum::{extract::State, routing::get, Router};
 use utoipa::OpenApi;
 
-use topems_shared_auth::middleware::{require_module_access, require_module_write};
+use topems_shared_auth::middleware::{require_module_access, require_scope_write};
 use topems_shared_bootstrap::{
     bootstrap_service_shared, build_application, prometheus_metrics_handler, run, ServiceConfig,
 };
@@ -187,7 +187,10 @@ async fn main() -> anyhow::Result<()> {
             topems_shared_auth::tenant_middleware(),
         ))
         // 模块门只负责「能进 pdm + 读」；写仍要求 pdm:admin（避免 pdm:read 提权）。
-        .layer(axum::middleware::from_fn(require_module_write("pdm")))
+        .layer(axum::middleware::from_fn(require_scope_write(
+            "pdm",
+            modules::scopes::WRITE_SCOPES,
+        )))
         .layer(axum::middleware::from_fn(require_module_access("pdm")))
         .with_state(api_state.clone());
 

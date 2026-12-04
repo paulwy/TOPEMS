@@ -177997,6 +177997,48 @@
         ],
         "summary": "change_quota_board"
       }
+    },
+    "/api/scm/purchase-contracts/execution-deviation-board": {
+      "get": {
+        "tags": [
+          "SCM/purchase-contract"
+        ],
+        "operationId": "execution_deviation_board",
+        "responses": {
+          "200": {
+            "description": "get_contract OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:read"
+            ]
+          }
+        ],
+        "summary": "execution_deviation_board"
+      }
+    },
+    "/api/scm/purchase-orders/change-ledger": {
+      "get": {
+        "tags": [
+          "SCM/purchase-contract"
+        ],
+        "operationId": "change_ledger",
+        "responses": {
+          "200": {
+            "description": "get_contract OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:read"
+            ]
+          }
+        ],
+        "summary": "change_ledger"
+      }
     }
   },
   "components": {

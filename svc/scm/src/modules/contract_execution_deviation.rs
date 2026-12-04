@@ -178,7 +178,7 @@ pub struct DeviationBoard {
     ),
     tag = "SCM/purchase-contracts"
 )]
-async fn execution_deviation_board(
+pub async fn execution_deviation_board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

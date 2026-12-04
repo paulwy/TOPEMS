@@ -4243,3 +4243,10 @@ backfilled_legacy_versions:
     effect: "补 tms 子域写码 7 条（shipment c·u·d；assignment / freight 各 read + write），授 tms_manager/tenant_admin/admin；配合 tms 子域写门切换（原写门只认 tms:admin）"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
     note: "regen-assets 补登 + effect/destructive_scan 人工补齐 2026-12-04"
+  - version: "20261204191000"
+    file: "database/migrations/20261204191000_pdm_scope_write_permissions.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    effect: "补 pdm 子域写码 17 条（configuration c·r·u·d、drawing c·u·d、import read/write、settings read/update、workflow c·r·u·d、workflow_instance read/create），授 pdm_manager/tenant_admin/admin；配合 pdm 子域写门切换（原写门只认 pdm:admin）"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
+    note: "regen-assets 补登 + effect/destructive_scan 人工补齐 2026-12-04"

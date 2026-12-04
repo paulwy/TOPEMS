@@ -100,7 +100,7 @@ pub struct ChangeLedger {
     ),
     tag = "SCM/purchase-orders"
 )]
-async fn change_ledger(
+pub async fn change_ledger(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

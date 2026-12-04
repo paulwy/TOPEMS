@@ -16,6 +16,7 @@ pub mod production_process;
 pub mod production_statistics;
 pub mod production_step;
 pub mod project;
+pub mod scopes;
 pub mod settings;
 pub mod state_machine;
 pub mod version;

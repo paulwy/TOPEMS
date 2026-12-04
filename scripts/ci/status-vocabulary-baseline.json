@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T05:15:44.589Z",
+  "generated_at": "2026-12-04T05:46:50.963Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -3382,8 +3382,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:285",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:282",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:293"
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:286",
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:297"
           ]
         },
         {
@@ -10067,8 +10067,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:285",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:282",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:293"
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:286",
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:297"
           ]
         },
         {
