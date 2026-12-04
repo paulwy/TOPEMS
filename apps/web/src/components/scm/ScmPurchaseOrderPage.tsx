@@ -61,6 +61,7 @@ import MaterialPriceSpreadDialog from '@/components/scm/MaterialPriceSpreadDialo
 import MaterialPriceTrendDialog from '@/components/scm/MaterialPriceTrendDialog';
 import PoHealthActionDialog from '@/components/scm/PoHealthActionDialog';
 import PoHealthReminderDialog from '@/components/scm/PoHealthReminderDialog';
+import PoHealthClosureAuditDialog from '@/components/scm/PoHealthClosureAuditDialog';
 import PoHealthCheckDialog from '@/components/scm/PoHealthCheckDialog';
 import RequisitionSourceDialog from '@/components/scm/RequisitionSourceDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
@@ -209,6 +210,7 @@ export default function ScmPurchaseOrderPage() {
   const [priceTrendOpen, setPriceTrendOpen] = useState(false);
   const [healthActionOpen, setHealthActionOpen] = useState(false);
   const [healthReminderOpen, setHealthReminderOpen] = useState(false);
+  const [healthAuditOpen, setHealthAuditOpen] = useState(false);
   const [healthCheckOpen, setHealthCheckOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -471,6 +473,14 @@ export default function ScmPurchaseOrderPage() {
               <Button
                 size='small'
                 variant='outlined'
+                startIcon={<ShieldCheck size={16} />}
+                onClick={() => setHealthAuditOpen(true)}
+              >
+                {i18n.t('scm.po_health_audit.k25')}
+              </Button>
+              <Button
+                size='small'
+                variant='outlined'
                 onClick={() => setBatchOpen(true)}
               >
                 {i18n.t('scm.allocation_batch.k0')}
@@ -646,6 +656,11 @@ export default function ScmPurchaseOrderPage() {
       <PoHealthReminderDialog
         open={healthReminderOpen}
         onClose={() => setHealthReminderOpen(false)}
+      />
+
+      <PoHealthClosureAuditDialog
+        open={healthAuditOpen}
+        onClose={() => setHealthAuditOpen(false)}
       />
 
       <PoHealthCheckDialog

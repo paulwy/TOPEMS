@@ -274,7 +274,6 @@ pub async fn board(
         let (cnt, last_at) = reminded.get(&h.po_no).cloned().unwrap_or((0, None));
         // 话术里用中文标签（no_contract 这种码没人看得懂）；留痕的 flags 仍存码，便于统计。
         let labels = h.flag_labels.join("|");
-        let flags = h.flags.join("|");
         rows.push(ReminderRow {
             po_no: h.po_no.clone(),
             supplier_name: h.supplier_name.clone(),

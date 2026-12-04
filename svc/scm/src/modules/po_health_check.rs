@@ -87,6 +87,20 @@ impl Flag {
     }
 }
 
+/// 命中项编码 → 中文标签（复核、导出共用）。
+#[must_use]
+pub(crate) fn flag_label(code: &str) -> &'static str {
+    match code {
+        "no_contract" => "未挂合同",
+        "contract_invalid" => "合同失效",
+        "over_quota" => "超合同额度",
+        "price_above_contract" => "单价高于合同价",
+        "no_requisition" => "无请购来源",
+        "supplier_missing" => "供应商未登记",
+        _ => "其他",
+    }
+}
+
 /// 风险档：>=3 高危、1–2 关注、0 正常。
 #[must_use]
 pub fn risk_of(score: i64) -> &'static str {
