@@ -2050,6 +2050,8 @@
   "finance.prepayment.k22": "Prepayment ledger does not support edit or delete",
   "finance.prepayment.k23": "Prepayment {v1} · Balance {v2}",
   "finance.prepayment.k24": "Customer name",
+  "finance.prepayment.k25": "Source collection",
+  "finance.prepayment.k26": "Updated at",
   "finance.finance_prepayment_page.k0": "Prepayments",
   "finance.finance_prepayment_page.k1": "Finance",
   "finance.nav.finance-prepayments": "Prepayments",

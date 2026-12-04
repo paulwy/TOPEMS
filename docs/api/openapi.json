@@ -178021,6 +178021,49 @@
         ]
       }
     },
+    "/api/finance/prepayments/{prepayment_id}": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "get_prepayment_handler",
+        "parameters": [
+          {
+            "name": "prepayment_id",
+            "in": "path",
+            "description": "预收台账 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:read"
+            ]
+          }
+        ]
+      }
+    },
     "/api/finance/prepayments/{prepayment_id}/apply": {
       "post": {
         "tags": [

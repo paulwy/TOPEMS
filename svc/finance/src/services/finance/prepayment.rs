@@ -136,6 +136,59 @@ impl FinanceService {
         }))
     }
 
+    /// F-P1 预收台账单查：按租户隔离回传一条预收全字段，不存在返回 NotFound。
+    pub async fn get_prepayment(
+        &self,
+        tenant_id: Uuid,
+        prepayment_id: Uuid,
+        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    ) -> Result<Value, TopemsError> {
+        let tenant_id = super::require_tenant(tenant_id)?;
+        let mut scope = self.read_scope(txn).await?;
+
+        let row = sqlx::query(only_own_schema_query!(
+            "finance",
+            "SELECT id, tenant_id, customer_id, customer_name, currency, amount, balance, status, source_collection_id, remark, created_at, updated_at
+             FROM finance.erp_customer_prepayments
+             WHERE tenant_id = $1::uuid AND id = $2"
+        ))
+        .bind(tenant_id)
+        .bind(prepayment_id)
+        .fetch_optional(&mut scope)
+        .await?
+        .ok_or_else(|| TopemsError::NotFound("预收台账不存在".to_string()))?;
+
+        let id: Uuid = sqlx::Row::get(&row, "id");
+        let customer_id: Option<Uuid> = sqlx::Row::try_get(&row, "customer_id").ok().flatten();
+        let customer_name: Option<String> = sqlx::Row::try_get(&row, "customer_name").ok();
+        let currency: Option<String> = sqlx::Row::try_get(&row, "currency").ok();
+        let amount: Decimal = sqlx::Row::try_get(&row, "amount").unwrap_or(Decimal::ZERO);
+        let balance: Decimal = sqlx::Row::try_get(&row, "balance").unwrap_or(Decimal::ZERO);
+        let status: Option<String> = sqlx::Row::try_get(&row, "status").ok();
+        let source_collection_id: Option<Uuid> = sqlx::Row::try_get(&row, "source_collection_id")
+            .ok()
+            .flatten();
+        let remark: Option<String> = sqlx::Row::try_get(&row, "remark").ok();
+        let created_at: Option<chrono::DateTime<chrono::Utc>> =
+            sqlx::Row::try_get(&row, "created_at").ok();
+        let updated_at: Option<chrono::DateTime<chrono::Utc>> =
+            sqlx::Row::try_get(&row, "updated_at").ok();
+
+        Ok(json!({
+            "id": id.to_string(),
+            "customer_id": customer_id.map(|v| v.to_string()),
+            "customer_name": customer_name,
+            "currency": currency,
+            "amount": amount,
+            "balance": balance,
+            "status": status,
+            "source_collection_id": source_collection_id.map(|v| v.to_string()),
+            "remark": remark,
+            "created_at": created_at.map(|d| d.to_rfc3339()),
+            "updated_at": updated_at.map(|d| d.to_rfc3339()),
+        }))
+    }
+
     /// B1-S3 显式登记预收：独立于收款落一笔客户预收台账，`balance = amount`、`open`。
     pub async fn create_prepayment(
         &self,

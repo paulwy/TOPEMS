@@ -4,7 +4,7 @@ import type { ApiResponse, PaginatedResult } from '../../types/finance';
 /** B1-S3 预收台账状态：open 有余额可继续冲抵 / settled 余额为 0 已结清 */
 export type PrepaymentStatus = 'open' | 'settled';
 
-/** 客户预收台账项（对齐后端 GET /prepayments 列表出参） */
+/** 客户预收台账项（对齐后端 GET /prepayments 与 GET /prepayments/{id} 出参） */
 export interface Prepayment {
   id: string;
   customer_id?: string | null;
@@ -16,6 +16,7 @@ export interface Prepayment {
   source_collection_id?: string | null;
   remark?: string | null;
   created_at?: string | null;
+  updated_at?: string | null;
 }
 
 /** 显式登记预收入参（POST /prepayments）；amount 必须大于 0，currency 缺省后端按 CNY */
@@ -52,6 +53,10 @@ export interface ApplyPrepaymentResult {
 export const prepaymentApi = {
   list: (params?: PrepaymentQueryParams): Promise<ApiResponse<PaginatedResult<Prepayment>>> => {
     return apiClient.finance.get('/prepayments', { params });
+  },
+
+  get: (id: string): Promise<ApiResponse<Prepayment>> => {
+    return apiClient.finance.get(`/prepayments/${id}`);
   },
 
   create: (data: CreatePrepaymentPayload): Promise<ApiResponse<Prepayment>> => {

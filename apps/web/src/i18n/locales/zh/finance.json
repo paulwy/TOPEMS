@@ -1958,6 +1958,8 @@
   "finance.prepayment.k22": "预收台账不支持编辑或删除",
   "finance.prepayment.k23": "预收 {v1} · 余额 {v2}",
   "finance.prepayment.k24": "客户名称",
+  "finance.prepayment.k25": "溯源收款单",
+  "finance.prepayment.k26": "更新时间",
   "finance.finance_prepayment_page.k0": "预收台账",
   "finance.finance_prepayment_page.k1": "财务",
   "finance.nav.finance-prepayments": "预收台账",

@@ -5472,6 +5472,47 @@ pub async fn list_prepayments_handler(
 }
 
 #[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:receivable:read"])),
+    path = "/prepayments/{prepayment_id}",
+    params(("prepayment_id" = String, Path, description = "预收台账 ID")),
+    responses(
+        (status = 200, description = "成功"),
+        (status = 400, description = "请求参数错误"),
+        (status = 401, description = "未授权"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "Finance",
+    operation_id = "get_prepayment_handler",
+)]
+pub async fn get_prepayment_handler(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(prepayment_id): Path<Uuid>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return crate::shared::err_resp(TopemsError::DatabaseTransaction(
+            "请求事务缺失".to_string(),
+        ));
+    };
+
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+
+    match service.get_prepayment(tenant_id, prepayment_id, txn).await {
+        Ok(data) => ApiResponse::success(data, "查询成功"),
+        Err(e) => crate::shared::err_resp(e),
+    }
+}
+
+#[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receivable:update"])),
     path = "/prepayments/{prepayment_id}/apply",
@@ -10458,6 +10499,10 @@ pub fn create_routes() -> Router<AppState> {
             axum::routing::get(get_collection_handler),
         )
         .route("/prepayments", axum::routing::get(list_prepayments_handler))
+        .route(
+            "/prepayments/{prepayment_id}",
+            axum::routing::get(get_prepayment_handler),
+        )
         .route("/ar/aging", axum::routing::get(get_ar_aging))
         .route("/ap/aging", axum::routing::get(get_ap_aging))
         .route(

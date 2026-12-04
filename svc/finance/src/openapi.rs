@@ -569,6 +569,7 @@ use crate::modules::*;
         crate::modules::allocate_collection_handler,
         crate::modules::create_prepayment_handler,
         crate::modules::list_prepayments_handler,
+        crate::modules::get_prepayment_handler,
         crate::modules::apply_prepayment_handler,
 
         crate::modules::financial_reports::get_monthly_trend,

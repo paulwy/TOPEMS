@@ -63,6 +63,10 @@ const apiAdapter = {
       total: res.data?.total ?? 0,
     };
   },
+  get: async (id: string) => {
+    const res = await financeApi.prepayment.get(id);
+    return (res.data ?? {}) as unknown as Record<string, unknown>;
+  },
   create: async (data: Record<string, unknown>) => {
     const res = await financeApi.prepayment.create(
       data as unknown as Parameters<typeof financeApi.prepayment.create>[0]

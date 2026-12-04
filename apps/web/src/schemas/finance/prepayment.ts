@@ -12,8 +12,8 @@ const formatMoney = (amount?: number | string | null) => {
 /**
  * 客户预收台账（finance.erp_customer_prepayments）。
  *
- * 后端仅提供 list / create / apply（冲抵应收）三个端点，无编辑/删除/详情；
- * 表单只登记预收，余额与状态由后端冲抵事务回写，前端只读展示。
+ * 后端提供 list / get(详情) / create / apply（冲抵应收）端点，无编辑/删除；
+ * 表单只登记预收，余额与状态由后端冲抵事务回写，前端只读展示，详情抽屉只读。
  */
 export const prepaymentSchema: EntitySchema = {
   entity: 'financePrepayment',
@@ -106,6 +106,22 @@ export const prepaymentSchema: EntitySchema = {
       hideInForm: true,
       listWidth: 150,
     },
+    {
+      name: 'source_collection_id',
+      label: i18n.t('finance.prepayment.k25'),
+      type: 'text',
+      readonly: true,
+      hideInForm: true,
+      showInList: false,
+    },
+    {
+      name: 'updated_at',
+      label: i18n.t('finance.prepayment.k26'),
+      type: 'date',
+      readonly: true,
+      hideInForm: true,
+      showInList: false,
+    },
   ],
 
   list: {
@@ -137,7 +153,7 @@ export const prepaymentSchema: EntitySchema = {
     ],
   },
 
-  actions: ['create'],
+  actions: ['create', 'detail'],
 
   formSections: [
     {
