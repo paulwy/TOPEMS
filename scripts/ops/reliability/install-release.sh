@@ -11,6 +11,13 @@
 #       → 失败自动回滚 → 写审计 ops/release-history.jsonl
 # =====================================================================
 set -euo pipefail
+
+if [ "${ALLOW_LEGACY_INSTALL:-0}" != "1" ]; then
+  echo "ERROR: 该安装器已停用（2026-12-04 发布链路收敛，air 不再出包）。" >&2
+  echo "  正式链路：scripts/release/build-release.sh → scripts/release/install-release.sh" >&2
+  echo "  确需旧链路请显式 ALLOW_LEGACY_INSTALL=1。" >&2
+  exit 3
+fi
 BASE="/Users/xingzhai/TOPEMS"
 BIN="$BASE/bin/topems-server"
 AUDIT="$BASE/ops/release-history.jsonl"

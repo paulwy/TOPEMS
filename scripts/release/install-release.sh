@@ -111,5 +111,8 @@ rec = {"installed_at": datetime.datetime.now().astimezone().isoformat(timespec="
        "bin_sha256": h, "size": os.path.getsize(binp), "commit": commit, "pkg": pkg, "via": "install-release.sh"}
 open(path, "a", encoding="utf-8").write(json.dumps(rec, ensure_ascii=False) + "\n")
 PY
+# 落盘当前二进制的 sha，供人工核对（此前只有旧 installer 写这个文件，长期不同步）
+shasum -a 256 "$BIN" | awk '{print $1"  topems-server"}' > "$REPO/bin/topems-server.sha256"
+
 installed=0
 log "[6/6] 发布完成，记录已写入 $RELEASES/RELEASES.md"
