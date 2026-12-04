@@ -44,6 +44,7 @@ pub mod production_scheduling;
 pub mod quality_management;
 pub mod quality_traceability;
 pub mod quality_traceability_status;
+pub mod scopes;
 pub mod settings;
 pub mod team;
 pub mod team_status;

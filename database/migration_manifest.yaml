@@ -4292,3 +4292,10 @@ backfilled_legacy_versions:
     effect: "新增 4 条 ehs:data_sync:{read,create,update,delete} 权限码并授予 ehs_manager、tenant_admin、admin；纯 INSERT，NOT EXISTS 幂等"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 INSERT 到 core_permissions 与 core_role_permissions"
     note: "B2-1b 第十二批：ehs 从模块级写门切到子域写门，仅补对账同步域；/dicts 复用 ehs:admin、/occupational-health 复用 ehs:health"
+  - version: "20261204250000"
+    file: "database/migrations/20261204250000_mes_scope_write_permissions.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    effect: "新增 36 条 mes 子域权限码（aps/demand_forecast/capacity/material_plan/production_line/shift/work_calendar/audit 8 个新域 23 条 + workshop c/u/d + module:update + production_cost:write + 4 个域的 approve 动作/异常扫描更新共 10 条），授予 mes_manager、tenant_admin、admin；纯 INSERT 幂等"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 INSERT 到 core_permissions 与 core_role_permissions"
+    note: "B2-1b 第十三批：mes（208 路由 / 122 写端点）从模块级写门切到子域写门；补 approve 动作码是为避免审批端点对域管理员 403 的权限削减"
