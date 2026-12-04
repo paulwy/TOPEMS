@@ -4271,8 +4271,8 @@ backfilled_legacy_versions:
     effect: "补 rd 子域写码 23 条（ai read/write、audit read、change c·r·u·d、member c·r·u·d、patent c·r·u·d、phase c·r·u·d、research_cost c·r·u·d），授 rd_manager/tenant_admin/admin；配合 rd 子域写门切换（原写门只认 rd:admin）"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
     note: "regen-assets 补登 + effect/destructive_scan 人工补齐 2026-12-04"
-  - version: "20261204193000"
-    file: "database/migrations/20261204193000_hrm_scope_write_permissions.sql"
+  - version: "20261204210000"
+    file: "database/migrations/20261204210000_hrm_scope_write_permissions.sql"
     status: to_apply
     ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
     effect: "补 hrm 子域写码 15 条（attendance c·u·d、training_plan c·u·d、role r·c·u·d、settings read/update、setup read/write、audit read），授 hrm_manager/tenant_admin/admin；配合 hrm 子域写门切换（原写门只认 hrm:admin/hrm:write/hrm:delete）"
