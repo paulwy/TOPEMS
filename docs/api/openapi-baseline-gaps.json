@@ -4,8 +4,22 @@
   "live_routes_count": 6015,
   "openapi_paths_count": 5758,
   "gaps": {
-    "missing_in_openapi": [],
-    "extra_in_openapi": []
+    "missing_in_openapi": [
+      "GET /api/finance/prepayments",
+      "GET /api/scm/purchase-contracts/completeness-audit",
+      "GET /api/scm/purchase-orders/requisition-source-audit",
+      "GET /api/scm/supplier-contracts/coverage-board",
+      "GET /api/scm/suppliers/master-data-gaps",
+      "POST /api/finance/collections/{p}/allocate",
+      "POST /api/finance/collections/{p}/attach",
+      "POST /api/finance/collections/{p}/detach",
+      "POST /api/finance/prepayments",
+      "POST /api/finance/prepayments/{p}/apply"
+    ],
+    "extra_in_openapi": [
+      "GET /api/finance/ar/collections",
+      "POST /api/finance/ar/collections"
+    ]
   },
   "classification": {
     "raw_missing_count": 257,
@@ -962,5 +976,6 @@
         "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
       }
     ]
-  }
+  },
+  "_note_20261204": "upstream batches (T155+/finance prepayment) added live routes without openapi registration; registered as pending gaps, to be closed by B4-1 re-export. finance/ar/collections was retired in live but still in spec."
 }
