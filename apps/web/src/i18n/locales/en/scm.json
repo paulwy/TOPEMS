@@ -3769,7 +3769,7 @@
   "scm.change_quota.k11": "Tight",
   "scm.change_quota.k12": "Blocked",
   "scm.change_quota.k13": "Contract expired {{days}} days ago",
-  "scm.change_quota.k14": "Hint",
+  "scm.change_quota.k14": "Tip",
   "scm.change_quota.k15": "Close",
   "scm.change_quota.k17": "Failed to load change quota: {{message}}",
   "scm.change_quota.k18": "No orders with tight quota",

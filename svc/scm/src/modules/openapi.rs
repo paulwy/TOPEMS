@@ -186,6 +186,8 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::contract_renewal_board::renewal_board,
         crate::modules::contract_renewal_board::renew_early,
         crate::modules::contract_renewal_followup::followup_board,
+        crate::modules::contract_orderability::orderability_board,
+        crate::modules::change_quota_board::change_quota_board,
         crate::modules::supplier_admission::list_admissions,
         crate::modules::supplier_admission::get_admission,
         crate::modules::supplier_admission::submit_admission,

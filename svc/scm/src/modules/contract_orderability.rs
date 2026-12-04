@@ -205,7 +205,7 @@ pub struct OrderabilityBoard {
     ),
     tag = "SCM/purchase-contracts"
 )]
-async fn orderability_board(
+pub async fn orderability_board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

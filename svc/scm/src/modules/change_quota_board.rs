@@ -141,7 +141,7 @@ pub struct ChangeQuotaBoard {
     ),
     tag = "SCM/purchase-orders"
 )]
-async fn change_quota_board(
+pub async fn change_quota_board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

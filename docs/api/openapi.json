@@ -177955,6 +177955,48 @@
         ],
         "summary": "提前续签"
       }
+    },
+    "/api/scm/purchase-contracts/orderability-board": {
+      "get": {
+        "tags": [
+          "SCM/purchase-contract"
+        ],
+        "operationId": "orderability_board",
+        "responses": {
+          "200": {
+            "description": "get_contract OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:read"
+            ]
+          }
+        ],
+        "summary": "orderability_board"
+      }
+    },
+    "/api/scm/purchase-orders/change-quota-board": {
+      "get": {
+        "tags": [
+          "SCM/purchase-contract"
+        ],
+        "operationId": "change_quota_board",
+        "responses": {
+          "200": {
+            "description": "get_contract OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:read"
+            ]
+          }
+        ],
+        "summary": "change_quota_board"
+      }
     }
   },
   "components": {

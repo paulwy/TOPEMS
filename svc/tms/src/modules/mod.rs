@@ -8,6 +8,7 @@ pub mod driver;
 pub mod openapi;
 pub mod optimization;
 pub mod route;
+pub mod scopes;
 pub mod shipment;
 pub mod shipment_status;
 pub mod tms_plugin;

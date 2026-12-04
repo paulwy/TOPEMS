@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T04:53:56.322Z",
+  "generated_at": "2026-12-04T05:15:44.589Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -3284,7 +3284,7 @@
     },
     "scm": {
       "value_count": 22,
-      "occurrences": 101,
+      "occurrences": 102,
       "values": [
         {
           "value": "pending",
@@ -3307,6 +3307,16 @@
           ]
         },
         {
+          "value": "approved",
+          "count": 12,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/scm/ContractOrderabilityDialog.tsx:86",
+            "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:131",
+            "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:133"
+          ]
+        },
+        {
           "value": "active",
           "count": 11,
           "covered": true,
@@ -3314,16 +3324,6 @@
             "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:254",
             "apps/web/src/components/scm/ScmPurchaseInquiryPage.tsx:104",
             "apps/web/src/components/scm/ScmPurchaseInquiryPage.tsx:116"
-          ]
-        },
-        {
-          "value": "approved",
-          "count": 11,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:131",
-            "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:133",
-            "apps/web/src/components/scm/PurchaseRequisitionPage.tsx:165"
           ]
         },
         {
@@ -3382,8 +3382,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:285",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:278",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:289"
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:282",
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:293"
           ]
         },
         {
@@ -3489,8 +3489,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/SupplierCertificateDialog.tsx:286",
-            "svc/scm/src/modules/purchase_contract_status.rs:45",
-            "svc/scm/src/modules/supplier_blacklist.rs:428"
+            "svc/scm/src/modules/contract_orderability.rs:50",
+            "svc/scm/src/modules/purchase_contract_status.rs:45"
           ]
         },
         {
@@ -9909,11 +9909,11 @@
     },
     "scm": {
       "value_count": 40,
-      "occurrences": 411,
+      "occurrences": 417,
       "values": [
         {
           "value": "pending",
-          "count": 79,
+          "count": 80,
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/DeliveryReceiveDialog.tsx:250",
@@ -9923,17 +9923,17 @@
         },
         {
           "value": "approved",
-          "count": 41,
+          "count": 42,
           "covered": true,
           "samples": [
+            "apps/web/src/components/scm/ContractOrderabilityDialog.tsx:86",
             "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:131",
-            "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:133",
-            "apps/web/src/components/scm/PurchaseRequisitionPage.tsx:165"
+            "apps/web/src/components/scm/PriceComparisonItemsDialog.tsx:133"
           ]
         },
         {
           "value": "draft",
-          "count": 41,
+          "count": 42,
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:434",
@@ -9972,6 +9972,16 @@
           ]
         },
         {
+          "value": "rejected",
+          "count": 16,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/scm/ScmOverviewPage.tsx:288",
+            "svc/scm/src/models/supplier_admission.rs:225",
+            "svc/scm/src/models/supplier_delivery_appointment.rs:226"
+          ]
+        },
+        {
           "value": "frozen",
           "count": 16,
           "covered": false,
@@ -9979,16 +9989,6 @@
             "svc/scm/src/modules/contract_activation.rs:262",
             "svc/scm/src/modules/freeze_review.rs:225",
             "svc/scm/src/modules/freeze_review.rs:529"
-          ]
-        },
-        {
-          "value": "rejected",
-          "count": 15,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/scm/ScmOverviewPage.tsx:288",
-            "svc/scm/src/models/supplier_admission.rs:225",
-            "svc/scm/src/models/supplier_delivery_appointment.rs:226"
           ]
         },
         {
@@ -10067,8 +10067,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:285",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:278",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:289"
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:282",
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:293"
           ]
         },
         {
@@ -10088,7 +10088,7 @@
           "samples": [
             "svc/scm/src/modules/order_fulfillment.rs:446",
             "svc/scm/src/modules/order_fulfillment.rs:480",
-            "svc/scm/src/modules/purchase_order_change.rs:654"
+            "svc/scm/src/modules/purchase_order_change.rs:768"
           ]
         },
         {
@@ -10109,6 +10109,16 @@
             "svc/scm/src/modules/award_readiness.rs:810",
             "svc/scm/src/modules/inquiry_award.rs:602",
             "svc/scm/src/modules/inquiry_award.rs:718"
+          ]
+        },
+        {
+          "value": "expired",
+          "count": 3,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/scm/SupplierCertificateDialog.tsx:286",
+            "svc/scm/src/modules/contract_orderability.rs:50",
+            "svc/scm/src/modules/purchase_contract_status.rs:45"
           ]
         },
         {
@@ -10179,6 +10189,15 @@
           ]
         },
         {
+          "value": "terminated",
+          "count": 2,
+          "covered": true,
+          "samples": [
+            "svc/scm/src/modules/contract_orderability.rs:49",
+            "svc/scm/src/modules/purchase_contract_status.rs:46"
+          ]
+        },
+        {
           "value": "success",
           "count": 2,
           "covered": true,
@@ -10204,16 +10223,6 @@
             "apps/web/src/components/scm/PriceAnomalyDialog.tsx:224",
             "apps/web/src/components/scm/PriceAnomalyDialog.tsx:674",
             "svc/scm/src/modules/price_anomaly.rs:806"
-          ]
-        },
-        {
-          "value": "expired",
-          "count": 2,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/scm/SupplierCertificateDialog.tsx:286",
-            "svc/scm/src/modules/purchase_contract_status.rs:45",
-            "svc/scm/src/modules/supplier_blacklist.rs:428"
           ]
         },
         {
@@ -10246,14 +10255,6 @@
           "covered": true,
           "samples": [
             "svc/scm/src/modules/purchase_contract_status.rs:43"
-          ]
-        },
-        {
-          "value": "terminated",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "svc/scm/src/modules/purchase_contract_status.rs:46"
           ]
         },
         {
