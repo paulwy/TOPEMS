@@ -25,6 +25,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
+use crate::shared::cast::{clamp_i32, count_i64, ratio_i64};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const MAX_ROWS: i64 = 500;
@@ -251,7 +252,7 @@ pub async fn execution_deviation_board(
         "#
     ))
     .bind(tenant)
-    .bind(STALL_DAYS as i32)
+    .bind(clamp_i32(STALL_DAYS))
     .bind(MAX_ROWS)
     .fetch_all(&mut **txn)
     .await;
@@ -303,7 +304,7 @@ pub async fn execution_deviation_board(
         };
         let time_progress = match (span_days, elapsed_days) {
             (Some(span), Some(elapsed)) if span > 0 => {
-                Some((elapsed as f64 / span as f64 * 100.0).clamp(0.0, 100.0))
+                Some((ratio_i64(elapsed) / ratio_i64(span) * 100.0).clamp(0.0, 100.0))
             }
             _ => None,
         };
@@ -341,10 +342,10 @@ pub async fn execution_deviation_board(
         });
     }
 
-    let total = rows.len() as i64;
-    let high = rows.iter().filter(|r| r.risk == "high").count() as i64;
-    let medium = rows.iter().filter(|r| r.risk == "medium").count() as i64;
-    let ok = rows.iter().filter(|r| r.risk == "ok").count() as i64;
+    let total = count_i64(rows.len());
+    let high = count_i64(rows.iter().filter(|r| r.risk == "high").count());
+    let medium = count_i64(rows.iter().filter(|r| r.risk == "medium").count());
+    let ok = count_i64(rows.iter().filter(|r| r.risk == "ok").count());
     let stalled_orders: i64 = rows.iter().map(|r| r.stalled_orders).sum();
     if risk_only {
         rows.retain(|r| r.risk != "ok");

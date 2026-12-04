@@ -31,6 +31,7 @@ use uuid::Uuid;
 
 use super::po_health_check::collect;
 use super::ApiState;
+use crate::shared::cast::{count_i64, ratio_i64};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub fn create_routes() -> Router<ApiState> {
@@ -261,9 +262,9 @@ pub async fn board(
     }
 
     // 汇总永远按全量算，否则勾「未闭环」后问题单数会跟着变，闭环率也就没意义了。
-    let total_orders = rows.len() as i64;
+    let total_orders = count_i64(rows.len());
     let closure_rate = if total_orders > 0 {
-        closed as f64 / total_orders as f64 * 100.0
+        ratio_i64(closed) / ratio_i64(total_orders) * 100.0
     } else {
         0.0
     };

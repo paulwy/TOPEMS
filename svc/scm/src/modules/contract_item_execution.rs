@@ -29,6 +29,7 @@ use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
 use super::ApiState;
+use crate::shared::cast::count_i64;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 超量执行的容忍上限（合同量 105%）。
@@ -390,7 +391,7 @@ pub async fn board(
         }
     }
 
-    let total_items = rows.len() as i64;
+    let total_items = count_i64(rows.len());
     let execution_rate = if contract_amount > 0.0 {
         (ordered_amount / contract_amount * 100.0).min(999.0)
     } else {

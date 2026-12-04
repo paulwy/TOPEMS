@@ -24,6 +24,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
+use crate::shared::cast::{clamp_i32, count_i64};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const MAX_ROWS: i64 = 500;
@@ -170,7 +171,7 @@ pub async fn contract_link_audit(
         "#
     ))
     .bind(tenant)
-    .bind(days as i32)
+    .bind(clamp_i32(days))
     .bind(MAX_ROWS)
     .fetch_all(&mut **txn)
     .await;
@@ -282,7 +283,7 @@ pub async fn contract_link_audit(
         });
     }
 
-    let total = rows.len() as i64;
+    let total = count_i64(rows.len());
     let hint = if total == 0 {
         format!("最近 {days} 天已审批订单的合同挂接都正常")
     } else {

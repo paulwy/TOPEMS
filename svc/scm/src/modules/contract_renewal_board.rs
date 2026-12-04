@@ -33,6 +33,7 @@ use uuid::Uuid;
 use super::contract_execution::{execution_rate, remaining_amount};
 use super::requisition_resubmit_approval::append_note;
 use super::ApiState;
+use crate::shared::cast::{clamp_i32, count_i64};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const DEFAULT_WINDOW_DAYS: i64 = 90;
@@ -181,7 +182,7 @@ pub async fn renewal_board(
         "#
     ))
     .bind(tenant)
-    .bind(window_days as i32)
+    .bind(clamp_i32(window_days))
     .bind(MAX_ROWS)
     .fetch_all(&mut scope)
     .await;
@@ -229,12 +230,13 @@ pub async fn renewal_board(
         });
     }
 
-    let total = rows.len() as i64;
-    let overdue = rows.iter().filter(|r| r.days_left < 0).count() as i64;
-    let within30 = rows
-        .iter()
-        .filter(|r| (0..=30).contains(&r.days_left))
-        .count() as i64;
+    let total = count_i64(rows.len());
+    let overdue = count_i64(rows.iter().filter(|r| r.days_left < 0).count());
+    let within30 = count_i64(
+        rows.iter()
+            .filter(|r| (0..=30).contains(&r.days_left))
+            .count(),
+    );
     let amount = (rows.iter().map(|r| r.total_amount).sum::<f64>() * 100.0).round() / 100.0;
     let hint = if total == 0 {
         format!("未来 {window_days} 天内没有到期的生效合同")

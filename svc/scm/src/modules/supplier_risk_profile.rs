@@ -33,6 +33,7 @@ use topems_shared_core::TopemsError;
 use super::contract_item_execution::name_matches;
 use super::po_contract_price::{classify, PriceStatus};
 use super::ApiState;
+use crate::shared::cast::count_i64;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 风险分拿到这个数算高危。
@@ -117,6 +118,7 @@ struct Agg {
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
     ),
+    security(("BearerAuth" = ["scm:supplier:read"])),
     tag = "SCM/suppliers"
 )]
 async fn board(
@@ -450,7 +452,7 @@ async fn board(
 
     ApiResponse::success(
         SupplierRiskBoard {
-            total_suppliers: rows.len() as i64,
+            total_suppliers: count_i64(rows.len()),
             high,
             medium,
             ok,

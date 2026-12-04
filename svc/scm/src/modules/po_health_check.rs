@@ -34,6 +34,7 @@ use uuid::Uuid;
 use super::contract_item_execution::name_matches;
 use super::po_contract_price::{classify, PriceStatus};
 use super::ApiState;
+use crate::shared::cast::count_i64;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 风险分拿到这个数算高危。
@@ -582,7 +583,7 @@ pub(crate) async fn collect(
     );
 
     Ok(HealthBoard {
-        total_orders: rows.len() as i64,
+        total_orders: count_i64(rows.len()),
         high,
         medium,
         ok,

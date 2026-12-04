@@ -26,6 +26,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
+use crate::shared::cast::count_i64;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const MAX_ROWS: i64 = 500;
@@ -312,12 +313,13 @@ pub async fn orderability_board(
             reason,
         });
     }
-    let total = rows.len() as i64;
-    let blocked = rows.iter().filter(|r| !r.can_order).count() as i64;
-    let expired = rows
-        .iter()
-        .filter(|r| r.days_left.is_some_and(|d| d < 0))
-        .count() as i64;
+    let total = count_i64(rows.len());
+    let blocked = count_i64(rows.iter().filter(|r| !r.can_order).count());
+    let expired = count_i64(
+        rows.iter()
+            .filter(|r| r.days_left.is_some_and(|d| d < 0))
+            .count(),
+    );
     let mut available_amount = (rows
         .iter()
         .filter(|r| r.can_order)

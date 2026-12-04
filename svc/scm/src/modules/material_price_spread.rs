@@ -33,6 +33,7 @@ use topems_shared_core::TopemsError;
 
 use super::contract_item_execution::normalize_name;
 use super::ApiState;
+use crate::shared::cast::count_i64;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 价差高危线（%）。
@@ -304,7 +305,7 @@ pub async fn board(
 
         rows.push(SpreadRow {
             item_name,
-            supplier_count: count as i64,
+            supplier_count: count_i64(count),
             min_price,
             max_price,
             spread_pct: spread,
@@ -363,7 +364,7 @@ pub async fn board(
 
     ApiResponse::success(
         SpreadBoard {
-            total_items: rows.len() as i64,
+            total_items: count_i64(rows.len()),
             high,
             medium,
             ok,

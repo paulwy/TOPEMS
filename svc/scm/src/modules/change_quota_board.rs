@@ -24,6 +24,7 @@ use uuid::Uuid;
 
 use super::contract_orderability::{order_block_reason, status_label};
 use super::ApiState;
+use crate::shared::cast::count_i64;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const MAX_ROWS: i64 = 500;
@@ -256,9 +257,9 @@ pub async fn change_quota_board(
         });
     }
 
-    let total = rows.len() as i64;
-    let tight = rows.iter().filter(|r| r.tight).count() as i64;
-    let blocked = rows.iter().filter(|r| r.blocked_reason.is_some()).count() as i64;
+    let total = count_i64(rows.len());
+    let tight = count_i64(rows.iter().filter(|r| r.tight).count());
+    let blocked = count_i64(rows.iter().filter(|r| r.blocked_reason.is_some()).count());
     let headroom_amount: f64 = rows
         .iter()
         .filter(|r| r.blocked_reason.is_none())

@@ -24,6 +24,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
+use crate::shared::cast::{clamp_i32, count_i64};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const MAX_ROWS: i64 = 500;
@@ -147,7 +148,7 @@ pub async fn change_ledger(
         "#
     ))
     .bind(tenant)
-    .bind(days as i32)
+    .bind(clamp_i32(days))
     .bind(keyword)
     .bind(MAX_ROWS)
     .fetch_all(&mut **txn)
@@ -197,19 +198,20 @@ pub async fn change_ledger(
         });
     }
 
-    let total = rows.len() as i64;
-    let orders = rows
-        .iter()
-        .map(|r| r.order_id.as_str())
-        .collect::<std::collections::HashSet<_>>()
-        .len() as i64;
+    let total = count_i64(rows.len());
+    let orders = count_i64(
+        rows.iter()
+            .map(|r| r.order_id.as_str())
+            .collect::<std::collections::HashSet<_>>()
+            .len(),
+    );
     let increase_amount: f64 = rows.iter().filter(|r| r.delta > 0.0).map(|r| r.delta).sum();
     let decrease_amount: f64 = rows
         .iter()
         .filter(|r| r.delta < 0.0)
         .map(|r| -r.delta)
         .sum();
-    let date_changes = rows.iter().filter(|r| r.date_changed).count() as i64;
+    let date_changes = count_i64(rows.iter().filter(|r| r.date_changed).count());
     let hint = if total == 0 {
         format!("最近 {days} 天没有订单变更记录")
     } else {

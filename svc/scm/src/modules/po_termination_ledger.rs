@@ -25,6 +25,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
+use crate::shared::cast::{clamp_i32, count_i64, ratio_i64};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const MAX_ROWS: i64 = 500;
@@ -157,7 +158,7 @@ pub async fn termination_ledger(
         "#
     ))
     .bind(tenant)
-    .bind(days as i32)
+    .bind(clamp_i32(days))
     .bind(keyword)
     .bind(MAX_ROWS)
     .fetch_all(&mut **txn)
@@ -225,12 +226,12 @@ pub async fn termination_ledger(
         });
     }
 
-    let total = rows.len() as i64;
-    let suppliers = supplier_counts.len() as i64;
+    let total = count_i64(rows.len());
+    let suppliers = count_i64(supplier_counts.len());
     let closed_amount: f64 = rows.iter().map(|r| r.total_amount).sum();
-    let repeat_suppliers = supplier_counts.values().filter(|v| **v >= 2).count() as i64;
+    let repeat_suppliers = count_i64(supplier_counts.values().filter(|v| **v >= 2).count());
     let avg_open_days = if open_days_cnt > 0 {
-        open_days_sum as f64 / open_days_cnt as f64
+        ratio_i64(open_days_sum) / ratio_i64(open_days_cnt)
     } else {
         0.0
     };
@@ -283,7 +284,7 @@ mod tests {
         let sum = 0_i64;
         let cnt = 0_i64;
         let avg = if cnt > 0 {
-            sum as f64 / cnt as f64
+            ratio_i64(sum) / ratio_i64(cnt)
         } else {
             0.0
         };

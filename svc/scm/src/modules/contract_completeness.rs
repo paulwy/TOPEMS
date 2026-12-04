@@ -21,6 +21,7 @@ use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
 use super::ApiState;
+use crate::shared::cast::{count_i64, ratio_usize};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,7 +74,7 @@ pub struct CompletenessVerdict {
 #[must_use]
 pub fn assess(missing: &[MissingItem]) -> CompletenessVerdict {
     let total = 5.0_f64;
-    let completeness = ((total - missing.len() as f64) / total * 100.0).clamp(0.0, 100.0);
+    let completeness = ((total - ratio_usize(missing.len())) / total * 100.0).clamp(0.0, 100.0);
     let has_supplier_gap = missing.contains(&MissingItem::Supplier);
     let risk = if has_supplier_gap || missing.len() >= 3 {
         "high"
@@ -275,7 +276,7 @@ pub async fn audit(
         });
     }
 
-    let total = rows.len() as i64;
+    let total = count_i64(rows.len());
     let incomplete = high + medium;
     let hint = if total == 0 {
         "没有生效中或待生效的已审批合同".to_string()

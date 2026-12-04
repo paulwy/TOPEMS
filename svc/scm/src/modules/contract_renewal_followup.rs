@@ -24,6 +24,7 @@ use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
 use super::ApiState;
+use crate::shared::cast::count_i64;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const MAX_ROWS: i64 = 500;
@@ -206,12 +207,13 @@ pub async fn followup_board(
             .then(a.days_to_expiry.cmp(&b.days_to_expiry))
     });
 
-    let total = rows.len() as i64;
-    let stale = rows.iter().filter(|r| r.stale).count() as i64;
-    let expiring_soon = rows
-        .iter()
-        .filter(|r| (0..=30).contains(&r.days_to_expiry))
-        .count() as i64;
+    let total = count_i64(rows.len());
+    let stale = count_i64(rows.iter().filter(|r| r.stale).count());
+    let expiring_soon = count_i64(
+        rows.iter()
+            .filter(|r| (0..=30).contains(&r.days_to_expiry))
+            .count(),
+    );
     let amount = (rows.iter().map(|r| r.total_amount).sum::<f64>() * 100.0).round() / 100.0;
     let hint = if total == 0 {
         "没有续签后待重新提审的合同".to_string()

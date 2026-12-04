@@ -33,6 +33,7 @@ use topems_shared_core::TopemsError;
 
 use super::contract_item_execution::normalize_name;
 use super::ApiState;
+use crate::shared::cast::count_i64;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 少于两笔成交无法判断走势。
@@ -280,7 +281,7 @@ async fn board(
         }
 
         let total_quantity: f64 = points.iter().map(|p| p.quantity).sum();
-        let order_count = points.len() as i64;
+        let order_count = count_i64(points.len());
         let last_point = points.last().cloned();
         let last_supplier = last_point
             .as_ref()
@@ -353,9 +354,9 @@ async fn board(
             )
     });
 
-    let rising = out.iter().filter(|r| r.trend == "up").count() as i64;
-    let falling = out.iter().filter(|r| r.trend == "down").count() as i64;
-    let flat = out.iter().filter(|r| r.trend == "flat").count() as i64;
+    let rising = count_i64(out.iter().filter(|r| r.trend == "up").count());
+    let falling = count_i64(out.iter().filter(|r| r.trend == "down").count());
+    let flat = count_i64(out.iter().filter(|r| r.trend == "flat").count());
     let max_change_pct = out
         .iter()
         .filter_map(|r| r.change_pct)
@@ -373,7 +374,7 @@ async fn board(
 
     ApiResponse::success(
         TrendBoard {
-            total_items: out.len() as i64,
+            total_items: count_i64(out.len()),
             rising,
             falling,
             flat,

@@ -23,6 +23,7 @@ use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
 use super::ApiState;
+use crate::shared::cast::count_i64;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const MAX_ROWS: i64 = 200;
@@ -258,7 +259,7 @@ async fn board(
         });
     }
 
-    let total_gaps = rows.len() as i64;
+    let total_gaps = count_i64(rows.len());
     let kind_text = match kind_filter {
         Some("unregistered") => "未登记",
         Some("deleted") => "已删除",

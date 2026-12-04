@@ -33,6 +33,7 @@ use topems_shared_core::TopemsError;
 
 use super::contract_item_execution::name_matches;
 use super::ApiState;
+use crate::shared::cast::count_i64;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 容忍带：±2% 以内算持平（四舍五入与尾差不算问题）。
@@ -404,7 +405,7 @@ pub async fn board(
 
     ApiResponse::success(
         PriceComplianceBoard {
-            total_lines: rows.len() as i64,
+            total_lines: count_i64(rows.len()),
             high,
             over,
             under,

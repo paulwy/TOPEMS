@@ -23,6 +23,7 @@ use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
 use super::ApiState;
+use crate::shared::cast::{clamp_i32, ratio_i64};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const MAX_ROWS: i64 = 300;
@@ -163,7 +164,7 @@ pub async fn audit(
         "#
     ))
     .bind(tenant)
-    .bind(days as i32)
+    .bind(clamp_i32(days))
     .bind(MAX_ROWS)
     .fetch_all(&mut **txn)
     .await;
@@ -231,7 +232,7 @@ pub async fn audit(
     }
 
     let source_rate = if total_orders > 0 {
-        with_requisition as f64 / total_orders as f64 * 100.0
+        ratio_i64(with_requisition) / ratio_i64(total_orders) * 100.0
     } else {
         100.0
     };

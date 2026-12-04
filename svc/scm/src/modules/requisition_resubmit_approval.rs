@@ -94,9 +94,11 @@ struct RawRow {
 /// 备注里「重新提交审批」出现过几次，即返工重提轮次。
 #[must_use]
 pub fn resubmit_round(remarks: Option<&str>) -> i64 {
-    remarks
-        .map(|r| r.matches(RESUBMIT_MARKER).count())
-        .unwrap_or(0) as i64
+    count_i64(
+        remarks
+            .map(|r| r.matches(RESUBMIT_MARKER).count())
+            .unwrap_or(0),
+    )
 }
 
 /// 最近一条重提说明（备注里含标记的最后一行）。

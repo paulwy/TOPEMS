@@ -23,6 +23,7 @@ use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
 use super::ApiState;
+use crate::shared::cast::{clamp_i32, count_i64};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const MAX_ROWS: i64 = 500;
@@ -260,7 +261,7 @@ async fn coverage_board(
         "#
     ))
     .bind(tenant)
-    .bind(days as i32)
+    .bind(clamp_i32(days))
     .bind(MAX_ROWS)
     .fetch_all(&mut **txn)
     .await;
@@ -325,7 +326,7 @@ async fn coverage_board(
         ));
     }
 
-    let supplier_count = base.len() as i64;
+    let supplier_count = count_i64(base.len());
     let top = base.iter().max_by(|a, b| a.5.total_cmp(&b.5)).map(|v| {
         (
             v.1.clone(),
@@ -397,8 +398,8 @@ async fn coverage_board(
             .then(b.order_amount.total_cmp(&a.order_amount))
     });
 
-    let high = rows.iter().filter(|r| r.risk == "high").count() as i64;
-    let medium = rows.iter().filter(|r| r.risk == "medium").count() as i64;
+    let high = count_i64(rows.iter().filter(|r| r.risk == "high").count());
+    let medium = count_i64(rows.iter().filter(|r| r.risk == "medium").count());
     if risk_only {
         rows.retain(|r| r.risk != "ok");
     }
