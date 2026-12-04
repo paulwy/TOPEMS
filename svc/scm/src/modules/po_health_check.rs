@@ -288,7 +288,7 @@ fn risk_label(risk: &str) -> &'static str {
     }
 }
 
-fn csv_field(v: &str) -> String {
+pub(crate) fn csv_field(v: &str) -> String {
     if v.contains(',') || v.contains('"') || v.contains('\n') || v.contains('\r') {
         format!("\"{}\"", v.replace('"', "\"\""))
     } else {
@@ -296,7 +296,7 @@ fn csv_field(v: &str) -> String {
     }
 }
 
-fn csv_to_response(body: String, stem: &str) -> Response {
+pub(crate) fn csv_to_response(body: String, stem: &str) -> Response {
     let filename = format!("{stem}_{}.csv", chrono::Local::now().format("%Y%m%d_%H%M"));
     // 中文文件名在部分客户端会乱码，同时给一个 ASCII 兜底名。
     let ascii = format!(
@@ -331,7 +331,7 @@ fn url_escape(raw: &str) -> String {
         .collect()
 }
 
-fn csv_failure(msg: &str) -> Response {
+pub(crate) fn csv_failure(msg: &str) -> Response {
     (
         StatusCode::INTERNAL_SERVER_ERROR,
         [(

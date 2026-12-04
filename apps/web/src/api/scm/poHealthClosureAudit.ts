@@ -46,11 +46,58 @@ export interface AuditRunResult {
   hint: string;
 }
 
+export interface BatchRow {
+  batchNo: string;
+  auditedAt?: string | null;
+  operator?: string | null;
+  audited: number;
+  pass: number;
+  suspect: number;
+  changed: number;
+  poNos: string[];
+  summary: string;
+}
+
+export interface BatchList {
+  rows: BatchRow[];
+  total: number;
+  audited: number;
+  pass: number;
+  suspect: number;
+  changed: number;
+  filtered: boolean;
+  hint: string;
+}
+
+export interface BatchQuery {
+  keyword?: string;
+  verdict?: AuditVerdict;
+}
+
+const batchParams = (q?: BatchQuery) => {
+  const params: Record<string, string> = {};
+  if (q?.keyword?.trim()) params.keyword = q.keyword.trim();
+  if (q?.verdict) params.verdict = q.verdict;
+  return params;
+};
+
 export const poHealthClosureAuditApi = {
   board: async (): Promise<ApiResponse<AuditBoard>> => {
     return apiClient.scm.get('/purchase-orders/health-actions/closure-audit');
   },
   run: async (payload?: { poNos?: string[]; note?: string }): Promise<ApiResponse<AuditRunResult>> => {
     return apiClient.scm.post('/purchase-orders/health-actions/closure-audit', payload ?? {});
+  },
+  batches: async (q?: BatchQuery): Promise<ApiResponse<BatchList>> => {
+    return apiClient.scm.get('/purchase-orders/health-actions/closure-audit/batches', {
+      params: batchParams(q),
+    });
+  },
+  exportBatches: async (q?: BatchQuery): Promise<Blob> => {
+    const blob = await apiClient.scm.get<Blob>(
+      '/purchase-orders/health-actions/closure-audit/batches/export',
+      { params: batchParams(q), responseType: 'blob' as never },
+    );
+    return blob as unknown as Blob;
   },
 };
