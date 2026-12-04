@@ -14,7 +14,7 @@
 --   · M4 收款状态枚举扩中间态 partial（部分核销、剩余待挂）；展示键文案实施批次对齐前端字典。
 --   · M5 预收/明细金额约束 + RLS 对齐既有财务表。
 --
--- 回滚：database/rollback/20261204190000_finance_b1_allocation_prepayment.rollback.sql
+-- 回滚：database/rollback/20261204200000_finance_b1_allocation_prepayment.rollback.sql
 
 -- M1 收款-应收核销明细表
 CREATE TABLE IF NOT EXISTS finance.erp_collection_allocations (

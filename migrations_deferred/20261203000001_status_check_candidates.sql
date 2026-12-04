@@ -221,7 +221,7 @@ ALTER TABLE lims.inspection_records
 -- ALTER TABLE lims.inspection_records VALIDATE CONSTRAINT ck_inspection_records_status_sc;
 
 -- ======================================================================
--- S 级 · 继承 / 流转边 / 库内枚举（9 列）
+-- S 级 · 继承 / 流转边 / 库内枚举（8 列）
 -- ======================================================================
 
 -- wms.outbound_order_items.packing_status  ← 同主体词的表 outbound_orders 已确认词表（来源 evidence）  -- ✅ 已落地（20261202000019）
@@ -244,13 +244,6 @@ ALTER TABLE bi.analytics_comparison_analyses
     ADD CONSTRAINT ck_analytics_comparison_analyses_status_sc
     CHECK (status IN ('completed', 'draft', 'failed', 'running')) NOT VALID;
 -- ALTER TABLE bi.analytics_comparison_analyses VALIDATE CONSTRAINT ck_analytics_comparison_analyses_status_sc;
-
--- bi.reports.status  ← status-flow-closure（生产写读闭合，analytics）  -- ✅ 已落地（20261202000020）
---   证据类型：写读闭合
-ALTER TABLE bi.reports
-    ADD CONSTRAINT ck_reports_status_sc
-    CHECK (status IN ('archived', 'draft', 'published')) NOT VALID;
--- ALTER TABLE bi.reports VALIDATE CONSTRAINT ck_reports_status_sc;
 
 -- communication.core_notification_deliveries.status  ← status-flow-closure（生产写读闭合，communication）  -- ✅ 已落地（20261202000018）
 --   证据类型：写读闭合
