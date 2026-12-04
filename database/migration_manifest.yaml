@@ -4381,6 +4381,14 @@ backfilled_legacy_versions:
     effect: "给 public.core_permissions 补 unified-core 业务面 5 组 10 条三段码：system:automation / system:rate-limit / system:permission / system:audit-log / system:business-tool 各 read+write。除按角色名授 system_manager/tenant_admin/admin 外，另做「等能力补授」：持 system:write 的角色补 5 条写码、持 system:read 的补 5 条读码，避免切门后既有使用者 403。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；四条 INSERT ... SELECT 均带 NOT EXISTS 幂等守卫；授权段前显式 set_config('app.rls_system','on')"
 
+  - version: "20261204351000"
+    file: "database/migrations/20261204351000_scm_po_health_reminders.sql"
+    status: to_apply
+    ledger_evidence: "原号 20261204350000 与 unified_core 业务工具权限迁移撞号（账本每版本只允许一条），T172 这条从未在任何库落过 success 行，故按序改号为 20261204351000 后登记；prod 账本无 success 行（version > 锚点 20261204200000）"
+    effect: "新建 scm.po_health_reminders 订单体检整改催办留痕表：按 tenant_id+batch_no+po_no 记级别(overdue/due_soon/unplanned)、责任人 owner_name、承诺日期 due_date、risk_score、命中项快照 flags、话术 message、备注 note、created_by/created_at；建 (tenant_id, po_no, created_at DESC) 与 (tenant_id, batch_no) 两个索引；授权 topems_app SELECT/INSERT/UPDATE/DELETE；启用 fail-closed RLS 租户隔离策略（app.rls_system=on 系统通道放行）。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 DROP POLICY IF EXISTS 后重建同名 RLS 策略；CREATE TABLE/INDEX/COMMENT 均 IF NOT EXISTS 幂等。"
+    note: "T172 体检整改催办；2026-12-05 撞号修复：原文件 20261204350000_scm_po_health_reminders.sql 改名为 20261204351000，dev 账本 20261204350000 的 checksum 对应 unified_core 那条，证明本文件从未落库。"
+
   - version: "20261204360000"
     file: "database/migrations/20261204360000_b2_1b_role_grant_backfill.sql"
     status: to_apply
