@@ -128,6 +128,7 @@ struct Deal {
 
 #[utoipa::path(
     get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
     path = "/purchase-orders/material-price-spread",
     operation_id = "scm_purchase_orders_material_price_spread",
     params(("days" = Option<i32>, Query, description = "回看天数，默认 365")),

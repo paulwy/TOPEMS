@@ -487,7 +487,7 @@ modules:
     services: [scm]
     schemas: [erp, master_data, public, scm, shared, wms]
     primary_tables: [erp.audit_logs, erp.purchase_orders, erp.suppliers, master_data.schema_registry, public.schema_registry, scm.audit_logs, scm.incoming_inspections, scm.incoming_notices, scm.inspection_records, scm.mrp_plans]
-    unmatched_resources: [allocation-batches, comparisons, delivery, delivery-appointments, evaluations, freeze-dispositions, inquiries, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, price-anomalies, purchase-anomalies, quality-loss, quality-v51, quotes, return-followups, sourcing, supplier-categories, supplier-eval, supplier-materials, supplier-onboarding, supplier-quality-alerts, supplier-quota]
+    unmatched_resources: [allocation-batches, comparisons, delivery, delivery-appointments, evaluations, freeze-dispositions, inquiries, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, price-anomalies, purchase-anomalies, quality-loss, quality-v51, quotes, return-followups, sourcing, supplier-categories, supplier-contracts, supplier-eval, supplier-materials, supplier-onboarding, supplier-quality-alerts, supplier-quota]
   - name: srm
     route_prefix: /srm
     api_dirs: [master-data, srm]
@@ -523,7 +523,7 @@ modules:
     services: [scm, wms]
     schemas: [erp, master_data, public, scm, shared, wms]
     primary_tables: [erp.audit_logs, erp.purchase_orders, erp.suppliers, master_data.schema_registry, public.alerts, public.schema_registry, scm.audit_logs, scm.incoming_inspections, scm.incoming_notices, scm.inspection_records]
-    unmatched_resources: [allocation-batches, comparisons, delivery, delivery-appointments, discrepancies, evaluations, freeze-dispositions, inquiries, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, price-anomalies, purchase-anomalies, quality-loss, quality-v51, quotes, return-followups, smart-replenishment, sourcing, supplier-categories, supplier-eval, supplier-materials, supplier-onboarding, supplier-quality-alerts, supplier-quota]
+    unmatched_resources: [allocation-batches, comparisons, delivery, delivery-appointments, discrepancies, evaluations, freeze-dispositions, inquiries, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, price-anomalies, purchase-anomalies, quality-loss, quality-v51, quotes, return-followups, smart-replenishment, sourcing, supplier-categories, supplier-contracts, supplier-eval, supplier-materials, supplier-onboarding, supplier-quality-alerts, supplier-quota]
   - name: workflow
     route_prefix: /workflow
     api_dirs: [workflow]

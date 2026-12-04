@@ -175,7 +175,7 @@ struct ContractRef {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:purchase:read"])),
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
     path = "/purchase-orders/contract-price-check",
     operation_id = "scm_purchase_orders_contract_price_check",
     params(("over" = Option<bool>, Query, description = "只看高于合同价的明细")),

@@ -73,6 +73,7 @@ struct Candidate {
 
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/purchase-orders/contract-price-fix",
     operation_id = "scm_purchase_orders_contract_price_fix",
     request_body = serde_json::Value,

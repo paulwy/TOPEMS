@@ -4341,3 +4341,10 @@ backfilled_legacy_versions:
     effect: "给 public.core_permissions 补 monitor 子域写码 12 条：threshold c/u/d、metric write、slo r/c/u/d、settings r/c/u/d。授 monitor_manager/tenant_admin/admin。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；两条 INSERT ... SELECT，均带 NOT EXISTS 幂等守卫"
     note: "B2-1b 第二十二批；切 require_module_write(monitor) → require_scope_write(monitor, scopes::WRITE_SCOPES)"
+  - version: "20261204320000"
+    file: "database/migrations/20261204320000_gis_scope_write_permissions.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    effect: "待人工补写：说明本迁移建/改了什么"
+    destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "regen-assets 自动补登 2026-12-04；effect/destructive_scan 需人工补齐后再 apply-forward"

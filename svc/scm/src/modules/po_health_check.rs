@@ -135,6 +135,7 @@ pub struct HealthBoard {
 
 #[utoipa::path(
     get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
     path = "/purchase-orders/health-check",
     operation_id = "scm_purchase_orders_health_check",
     params(("risk" = Option<bool>, Query, description = "只看有风险的订单")),
