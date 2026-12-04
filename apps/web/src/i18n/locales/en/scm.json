@@ -4021,7 +4021,7 @@
   "scm.contract_item_exec.k24": "Item execution",
   "scm.contract_item_exec.status.not_started": "Not started",
   "scm.contract_item_exec.status.partial": "Partial",
-  "scm.contract_item_exec.status.done": "Done",
+  "scm.contract_item_exec.status.done": "Completed",
   "scm.contract_item_exec.status.over": "Over",
   "scm.contract_item_exec.risk.high": "High",
   "scm.contract_item_exec.risk.medium": "Medium",

@@ -189,6 +189,7 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::contract_orderability::orderability_board,
         crate::modules::change_quota_board::change_quota_board,
         crate::modules::contract_execution_deviation::execution_deviation_board,
+        crate::modules::contract_item_execution::board,
         crate::modules::po_change_ledger::change_ledger,
         crate::modules::po_termination_ledger::termination_ledger,
         crate::modules::contract_link_audit::contract_link_audit,

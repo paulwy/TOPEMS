@@ -178081,6 +178081,42 @@
         ],
         "summary": "contract_link_audit"
       }
+    },
+    "/api/scm/purchase-contracts/item-execution": {
+      "get": {
+        "tags": [
+          "SCM/purchase-contracts"
+        ],
+        "operationId": "board",
+        "parameters": [
+          {
+            "name": "unfinished",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "nullable": true
+            },
+            "description": "只看未完成明细"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-contract:read"
+            ]
+          }
+        ],
+        "summary": "board"
+      }
     }
   },
   "components": {

@@ -177,7 +177,7 @@ pub struct ItemExecutionBoard {
     ),
     tag = "SCM/purchase-contracts"
 )]
-async fn board(
+pub async fn board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

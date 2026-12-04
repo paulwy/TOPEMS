@@ -17,6 +17,7 @@ pub mod safety_task_status;
 pub mod sample;
 pub mod sample_barcode;
 pub mod sample_status;
+pub mod scopes;
 pub mod statistics;
 pub mod test_method;
 pub mod uncertainty;
