@@ -63,12 +63,13 @@ snap_age() { # $1=repo → 秒；失败返回空
         echo $(( $(date +%s) - E )); }
 }
 
-TCREPO="/Volumes/TC/backup-topems/restic"
+TCROOT=$(cat "/Users/xingzhai/TOPEMS/ops/tc-mount.root" 2>/dev/null || echo /Volumes)
+TCREPO="$TCROOT/TC/backup-topems/restic"
 AIRREPO="sftp:air:/Users/air/TOPEMS-BACKUP/restic"
 
 if [ -f "$BASE/.secrets/restic-pass" ]; then
   TCAGE=""; AIRAGE=""
-  if mount | grep -q " on /Volumes/TC "; then
+  if mount | grep -q " on $TCROOT/TC "; then
     ok "主仓 TC 挂载在线"
     TCAGE=$(snap_age "$TCREPO")
     if [ -z "${TCAGE}" ]; then bad "主仓 TC 仓无快照或不可读"
@@ -116,10 +117,10 @@ fi
 # 5) 磁盘余量：<15% FAIL，<25% 提前 WARN
 AVAIL=$(df -k /System/Volumes/Data | awk 'NR==2 {print $4}')
 TOTAL=$(df -k /System/Volumes/Data | awk 'NR==2 {print $2}')
-PCT=$(( AVAIL * 100 / TOTAL ))
-if [ "$PCT" -lt 15 ]; then bad "磁盘可用仅 ${PCT}%（阈值 15%）"
-elif [ "$PCT" -lt 25 ]; then warn "磁盘可用 ${PCT}%（<25% 提前预警）"
-else ok "磁盘可用 ${PCT}%"; fi
+AVAIL_GB=$(( AVAIL / 1048576 ))
+if [ "$AVAIL_GB" -lt 20 ]; then bad "磁盘可用仅 ${AVAIL_GB}G（阈值 20G，与 disk-guard 一致）"
+elif [ "$AVAIL_GB" -lt 30 ]; then warn "磁盘可用 ${AVAIL_GB}G（<30G 提前预警）"
+else ok "磁盘可用 ${AVAIL_GB}G"; fi
 
 # 6) 增量缓存复燃检测（本机已 incremental=false）
 INC="$BASE/target/debug/incremental"

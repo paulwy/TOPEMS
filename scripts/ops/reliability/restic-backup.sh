@@ -13,7 +13,9 @@
 set -uo pipefail
 
 BASE="/Users/xingzhai/TOPEMS"
-REPO="${RESTIC_REPOSITORY:-/Volumes/TC/backup-topems/restic}"
+ROOTF="$BASE/ops/tc-mount.root"
+TCROOT=$(cat "$ROOTF" 2>/dev/null || echo /Volumes)
+REPO="${RESTIC_REPOSITORY:-$TCROOT/TC/backup-topems/restic}"
 PASSF="${RESTIC_PASSWORD_FILE:-$BASE/.secrets/restic-pass}"
 LOG="$BASE/ops/restic.log"
 STATE="$BASE/ops/backup-state.json"
@@ -44,11 +46,11 @@ fail() { log "FAILED: $*"; write_state "failed" "$*" ""; notify_fail "$*"; exit 
 
 # 1) 主仓（TC）在线性：不可用不再整体失败，降级跑第二仓
 TCSTATUS="ok"
-if ! mount | grep -q " on /Volumes/TC "; then
+if ! mount | grep -q " on $TCROOT/TC "; then
   log "TC 未挂载，尝试自动挂载"
   bash "$BASE/scripts/ops/tc-mount.sh" >/dev/null 2>&1 || true
   sleep 2
-  if mount | grep -q " on /Volumes/TC "; then
+  if mount | grep -q " on $TCROOT/TC "; then
     log "TC 自动挂载成功"
   else
     TCSTATUS="unavailable"
