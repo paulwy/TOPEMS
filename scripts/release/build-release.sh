@@ -117,8 +117,13 @@ if [ -d "$LOCK" ]; then
     log "    回收陈旧锁: $LOCK"
   fi
 fi
-mkdir "$LOCK" 2>/dev/null || die "另一构建正持有 target 锁（$LOCK），稍后重试"
+mkdir "$LOCK" 2>/dev/null || die "另一构建正持有 target 锁（${LOCK}），稍后重试"
 trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
+# 防混用：清理 topems-server 自身产物，避免其它工作区（如 build-prod-mac.sh build）
+# 用同一 target 编出的旧 rlib/obj 被复用（2026-12-04 收敛决策）。依赖缓存不受影响。
+"$CARGO" clean -p topems-server --release >/dev/null 2>&1 || true
+log "     已清理 topems-server 旧产物（防异树混用）"
+
 log "[5/7] 串行锁已获取（mkdir 锁，macOS 无 flock），开始构建（-j ${JOBS}，共用 target）"
 
 export CARGO_TARGET_DIR="$CARGO_TARGET_DIR_SHARED"

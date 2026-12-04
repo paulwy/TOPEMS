@@ -65,6 +65,21 @@ PROC_MACRO_BAD_SIG='can.t find crate for|mis-aligned LINKEDIT'
 
 do_build() {
   check_tools
+  # 与 build-release.sh 共用 $ROOT/target（CARGO_TARGET_DIR_SHARED），必须共用同一把串行锁，
+  # 否则两条链路同时 cargo build --release 会争用同一份 release 产物。
+  LOCK="$ROOT/target/.release.lock.d"
+  mkdir -p "$ROOT/target"
+  if ! mkdir "$LOCK" 2>/dev/null; then
+    lock_age=$(( $(date +%s) - $(stat -f %m "$LOCK" 2>/dev/null || echo 0) ))
+    if [ "${lock_age}" -gt 10800 ]; then
+      log "回收陈旧锁（${lock_age}s）"
+      rmdir "$LOCK" 2>/dev/null || true
+      mkdir "$LOCK" 2>/dev/null || die "无法获取 release 锁 ${LOCK}"
+    else
+      die "另一构建正持有 release 锁 ${LOCK}（已 ${lock_age}s），稍后重试"
+    fi
+  fi
+  trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
   prepare_env
   local log_file="$ROOT/target/topems-release-build.log"
   mkdir -p "$(dirname "$log_file")"
@@ -145,7 +160,7 @@ do_check_pending_migrations() {
   log "迁移账本一致：max=${max}，无未应用迁移"
 }
 
-do_deploy() {
+do_deploy_legacy() {
   do_build
   do_check_pending_migrations
   [ -f "$BIN" ] || die "现有二进制不存在：${BIN}（首次部署请手动放置）"
@@ -180,6 +195,17 @@ do_deploy() {
     log "清理 Redis 僵尸消费者"
     bash "$prune" --yes 2>&1 | tail -3 | sed 's/^/[build-prod]   /' || log "消费者清理跳过（不影响发布）"
   fi
+  # 发布账本：记录"哪一份二进制真的在跑"（与 install-release.sh 同一账本）
+  /usr/bin/python3 - "$ROOT/ops/release-ledger.jsonl" "$BIN" "$(cd "$ROOT" && git rev-parse --short HEAD 2>/dev/null || echo UNKNOWN)" "${BIN}.${stamp}.nopkg" <<'PY' || log "账本写入跳过"
+import hashlib, json, sys, datetime, os
+path, binp, commit, pkg = sys.argv[1:5]
+h = hashlib.sha256(open(binp, "rb").read()).hexdigest()
+os.makedirs(os.path.dirname(path), exist_ok=True)
+rec = {"installed_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+       "bin_sha256": h, "size": os.path.getsize(binp), "commit": commit,
+       "pkg": None, "via": "build-prod-mac.sh"}
+open(path, "a", encoding="utf-8").write(json.dumps(rec, ensure_ascii=False) + "\n")
+PY
   log "发布完成"
 }
 
@@ -236,7 +262,7 @@ do_clean() {
   log "在线服务未受影响（运行的是 ${BIN}）"
 }
 
-do_rollback() {
+do_rollback_legacy() {
   local latest
   latest="$(find "${BIN%/*}" -maxdepth 1 -name "$(basename "$BIN").bak-*" -type f -print0 2>/dev/null \
     | xargs -0 stat -f '%m %N' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2- || true)"
@@ -245,6 +271,29 @@ do_rollback() {
   log "已回滚到：${latest}"
   do_restart
   do_verify
+}
+
+do_deploy() {
+  cat >&2 <<'MSG'
+[拒绝] deploy 已停用（2026-12-04）。发布走正式链路：
+  cd /Users/xingzhai/topems
+  ./scripts/release/build-release.sh
+  ./scripts/release/install-release.sh releases/topems-server-<sha>-<ts>.tar.gz
+原因：本命令拿当前工作区（可能是任意特性分支）编到 topems/target/release 并直接换 bin，
+不校验 commit、不写 RELEASES.md，还与 build-release.sh 的构建树混用同一 target。
+2026-11-30~12-04 因此产生 77 次无追溯 bak，含 12-04 02:34 那版 UNKNOWN。
+MSG
+  exit 3
+}
+
+do_rollback() {
+  cat >&2 <<'MSG'
+[拒绝] rollback 已停用（2026-12-04）。正式回滚：
+  cd /Users/xingzhai/topems
+  cp bin/topems-server.prev bin/topems-server
+  launchctl kickstart -k gui/$(id -u)/com.topems.server
+MSG
+  exit 3
 }
 
 case "${1:-}" in
