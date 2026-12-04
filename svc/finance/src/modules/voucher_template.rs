@@ -689,6 +689,7 @@ pub async fn generate_from_source(
                 req.source_type, source_id
             )),
             template_id: Some(req.template_id),
+            company_id: None,
         };
 
         match service
@@ -927,12 +928,38 @@ pub async fn regenerate(
         })
         .collect();
 
+    // 冲销凭证必须继承原凭证的记账主体（VoucherResponse 不暴露 company_id，直接读表）
+    let mut read_scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return crate::shared::err_resp(e),
+    };
+    let original_company_id: Uuid = match sqlx::query_scalar(only_own_schema_query!(
+        "finance",
+        "SELECT company_id FROM finance.core_finance_vouchers WHERE id = $1 AND tenant_id = $2"
+    ))
+    .bind(original_voucher_id)
+    .bind(tenant_id)
+    .fetch_one(&mut read_scope)
+    .await
+    {
+        Ok(id) => id,
+        Err(e) => {
+            return crate::shared::err_resp(TopemsError::DatabaseQuery(format!(
+                "读取原凭证记账主体失败: {e}"
+            )))
+        }
+    };
+    if let Err(e) = read_scope.commit().await {
+        tracing::error!(error = %e, "读取原凭证记账主体后提交只读作用域失败");
+    }
+
     let reversal_req = CreateVoucherRequest {
         voucher_date: chrono::Utc::now(),
         voucher_type: original.voucher_type.clone(),
         lines: reversal_lines,
         description: Some(format!("冲销凭证 {}", original.voucher_no)),
         template_id: None,
+        company_id: Some(original_company_id),
     };
 
     let reversal_voucher = match service
@@ -965,6 +992,7 @@ pub async fn regenerate(
         lines: new_lines,
         description: Some(format!("重新生成自凭证 {}", original.voucher_no)),
         template_id: None,
+        company_id: Some(original_company_id),
     };
 
     match service

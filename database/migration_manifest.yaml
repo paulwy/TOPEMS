@@ -4264,3 +4264,10 @@ backfilled_legacy_versions:
     effect: "补 rd 子域写码 23 条（ai read/write、audit read、change c·r·u·d、member c·r·u·d、patent c·r·u·d、phase c·r·u·d、research_cost c·r·u·d），授 rd_manager/tenant_admin/admin；配合 rd 子域写门切换（原写门只认 rd:admin）"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
     note: "regen-assets 补登 + effect/destructive_scan 人工补齐 2026-12-04"
+  - version: "20261204340000"
+    file: "database/migrations/20261204340000_erp_repair_workflows.sql"
+    status: applied
+    ledger_evidence: "2026-12-04 开发库 topems 经 apply-forward（owner DSN，--anchor 20261204330000 --only 本版本）应用成功；macOS 本地 dev"
+    effect: "新建 erp.repair_workflows / erp.repair_steps（租户 RLS 双策略 + workflow_id+seq 唯一），承接主数据质量修复工作流的审批/状态/步骤轨迹落库，替代进程内 OnceLock 存储"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / CREATE POLICY，均带幂等守卫"
+    note: "B7 质量修复落表（2026-12-04）；执行引擎仍未接入，execute/step 端点保持 501"

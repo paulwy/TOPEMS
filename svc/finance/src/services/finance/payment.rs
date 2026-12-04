@@ -81,6 +81,7 @@ impl FinanceService {
             lines: voucher_lines,
             description: req.remark.clone(),
             template_id: None,
+            company_id: None,
         };
 
         let voucher = self

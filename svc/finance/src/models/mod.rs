@@ -640,6 +640,10 @@ pub struct CreateVoucherRequest {
     pub description: Option<String>,
     #[serde(default)]
     pub template_id: Option<Uuid>,
+    /// 记账主体（法人）：多公司租户必填，单公司租户可省略（服务端解析唯一主体）。
+    /// 传入时必须属于本租户且未删除，否则拒绝生成。
+    #[serde(default)]
+    pub company_id: Option<Uuid>,
 }
 
 /// V39.0 Phase 7: 凭证更新请求（仅 draft/submitted/rejected 状态可更新）

@@ -7,7 +7,7 @@ use uuid::Uuid;
 use super::super::super::models::*;
 use topems_shared_core::error::TopemsError;
 
-use super::company::resolve_tenant_company;
+use super::company::{ensure_tenant_company, resolve_tenant_company};
 use super::FinanceService;
 
 pub(super) fn parse_period_str(s: &str) -> Result<(i32, i32), TopemsError> {
@@ -64,8 +64,11 @@ impl FinanceService {
 
         let mut scope = self.write_scope(txn).await?;
 
-        // 记账主体：凭证必须归属确定公司，多主体/无主体 fail-closed
-        let company_id = resolve_tenant_company(&mut scope, tenant_id).await?;
+        // 记账主体：显式指定优先（校验归属）；缺省时单主体解析，多主体/无主体 fail-closed
+        let company_id = match req.company_id {
+            Some(company_id) => ensure_tenant_company(&mut scope, tenant_id, company_id).await?,
+            None => resolve_tenant_company(&mut scope, tenant_id).await?,
+        };
 
         let total_debit: Decimal = req.lines.iter().map(|l| l.debit).sum();
         let total_credit: Decimal = req.lines.iter().map(|l| l.credit).sum();
@@ -1151,7 +1154,10 @@ impl FinanceService {
         let total_debit: Decimal = req.lines.iter().map(|l| l.debit).sum();
         let total_credit: Decimal = req.lines.iter().map(|l| l.credit).sum();
 
-        let company_id = resolve_tenant_company(&mut *tx, tenant_id).await?;
+        let company_id = match req.company_id {
+            Some(company_id) => ensure_tenant_company(&mut *tx, tenant_id, company_id).await?,
+            None => resolve_tenant_company(&mut *tx, tenant_id).await?,
+        };
 
         let voucher_no = self
             .generate_voucher_no_with_tx(tx, tenant_id, req.voucher_type.clone())

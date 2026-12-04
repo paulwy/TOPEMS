@@ -3,13 +3,19 @@
 //! 提供质量工单、自动修复工作流、数据所有权管理、质量闭环统计功能。
 //! 使用内存存储（非持久化）。从 master_data_refs.rs 拆分。
 
-use axum::extract::{Path, Query, State};
+use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use serde::Deserialize;
+use sqlx::Row as _;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::Mutex;
+use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
+use topems_shared_db::scope::ScopedTxn;
+use uuid::Uuid;
 
 use super::ApiState;
 
@@ -312,7 +318,6 @@ pub struct QualityLoopStats {
 
 struct QualityLoopStore {
     tickets: Mutex<Vec<QualityTicket>>,
-    repair_workflows: Mutex<Vec<RepairWorkflow>>,
     data_domains: Mutex<Vec<DataDomain>>,
     ownership_matrices: Mutex<HashMap<String, DataOwnershipMatrix>>,
 }
@@ -324,7 +329,6 @@ fn get_quality_loop_store() -> Arc<QualityLoopStore> {
         .get_or_init(|| {
             Arc::new(QualityLoopStore {
                 tickets: Mutex::new(Vec::new()),
-                repair_workflows: Mutex::new(Vec::new()),
                 data_domains: Mutex::new(Vec::new()),
                 ownership_matrices: Mutex::new(HashMap::new()),
             })
@@ -860,6 +864,108 @@ pub async fn escalate_ticket(
 
 // ==================== 自动修复工作流 Handlers ====================
 
+// ==================== 修复工作流（B7 落库：erp.repair_workflows / erp.repair_steps） ====================
+//
+// 2026-12-04：工作流与步骤落库，替代进程内 `Mutex<Vec<..>>`。审批人、审批时间、
+// 执行状态与步骤轨迹跨实例/重启保留、可追溯；执行引擎仍未接入，execute 与单步执行
+// 保持 501，但会如实把状态写成 failed（不伪造 completed）。
+
+fn repair_strategy_from_text(value: &str) -> RepairStrategy {
+    serde_json::from_value(serde_json::Value::String(value.to_string()))
+        .unwrap_or(RepairStrategy::ManualFix)
+}
+
+fn repair_strategy_to_text(strategy: &RepairStrategy) -> String {
+    serde_json::to_value(strategy)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_else(|| "manual_fix".to_string())
+}
+
+fn repair_tenant_id(claims: &Claims) -> Result<Uuid, String> {
+    claims
+        .tenant_id
+        .as_deref()
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .ok_or_else(|| "缺少租户上下文，无法操作质量修复工作流".to_string())
+}
+
+async fn load_repair_steps(
+    scope: &mut ScopedTxn<'_>,
+    workflow_id: Uuid,
+) -> Result<Vec<RepairStep>, sqlx::Error> {
+    let rows = sqlx::query(only_own_schema_query!(
+        "erp",
+        "SELECT id, step_name, action, target_field, new_value, status, error_message, executed_at
+         FROM erp.repair_steps
+         WHERE workflow_id = $1
+         ORDER BY seq ASC"
+    ))
+    .bind(workflow_id)
+    .fetch_all(&mut *scope)
+    .await?;
+
+    Ok(rows
+        .into_iter()
+        .map(|r| RepairStep {
+            step_id: r
+                .try_get::<Uuid, _>("id")
+                .map(|v| v.to_string())
+                .unwrap_or_default(),
+            step_name: r.try_get("step_name").unwrap_or_default(),
+            action: r.try_get("action").unwrap_or_default(),
+            target_field: r.try_get("target_field").unwrap_or_default(),
+            new_value: r.try_get("new_value").ok(),
+            status: r.try_get("status").unwrap_or_default(),
+            error_message: r.try_get("error_message").ok(),
+            executed_at: r.try_get("executed_at").ok(),
+        })
+        .collect())
+}
+
+async fn load_repair_workflow(
+    scope: &mut ScopedTxn<'_>,
+    workflow_id: Uuid,
+) -> Result<Option<RepairWorkflow>, sqlx::Error> {
+    let row = sqlx::query(only_own_schema_query!(
+        "erp",
+        "SELECT id, ticket_id, strategy, status, current_step, auto_execute, requires_approval,
+                approved_by, approved_at, executed_at, result, created_at
+         FROM erp.repair_workflows
+         WHERE id = $1 AND deleted_at IS NULL"
+    ))
+    .bind(workflow_id)
+    .fetch_optional(&mut *scope)
+    .await?;
+
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let steps = load_repair_steps(scope, workflow_id).await?;
+    let strategy_text: String = row.try_get("strategy").unwrap_or_default();
+    Ok(Some(RepairWorkflow {
+        id: workflow_id.to_string(),
+        ticket_id: row.try_get("ticket_id").unwrap_or_default(),
+        strategy: repair_strategy_from_text(&strategy_text),
+        status: row.try_get("status").unwrap_or_default(),
+        steps,
+        current_step: row.try_get("current_step").unwrap_or_default(),
+        auto_execute: row.try_get("auto_execute").unwrap_or_default(),
+        requires_approval: row.try_get("requires_approval").unwrap_or_default(),
+        approved_by: row.try_get("approved_by").ok(),
+        approved_at: row.try_get("approved_at").ok(),
+        executed_at: row.try_get("executed_at").ok(),
+        result: row
+            .try_get::<Option<serde_json::Value>, _>("result")
+            .ok()
+            .flatten()
+            .and_then(|v| serde_json::from_value::<RepairResult>(v).ok()),
+        created_at: row
+            .try_get("created_at")
+            .unwrap_or_else(|_| chrono::Utc::now()),
+    }))
+}
+
 /// V42.0 AC-14: 创建修复工作流
 #[utoipa::path(
     post,
@@ -870,11 +976,16 @@ pub async fn escalate_ticket(
 )]
 pub async fn create_repair_workflow(
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreateRepairWorkflowRequest>,
 ) -> ApiResponse<RepairWorkflow> {
-    let _ = &state;
+    let tenant_id = match repair_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
 
-    // 检查关联工单是否存在
+    // 关联工单仍由进程内工单表校验（工单落表属 B8，见 TODO）
     {
         let store = get_quality_loop_store();
         let tickets = store.tickets.lock().await;
@@ -883,65 +994,96 @@ pub async fn create_repair_workflow(
         }
     }
 
-    let now = chrono::Utc::now();
-    let workflow_id = uuid::Uuid::new_v4().to_string();
-
-    let steps: Vec<RepairStep> = req
-        .steps
-        .iter()
-        .enumerate()
-        .map(|(i, s)| RepairStep {
-            step_id: format!("step-{}-{}", workflow_id, i),
-            step_name: s.step_name.clone(),
-            action: s.action.clone(),
-            target_field: s.target_field.clone(),
-            new_value: s.new_value.clone(),
-            status: "pending".to_string(),
-            error_message: None,
-            executed_at: None,
-        })
-        .collect();
-
-    let requires_approval = req.requires_approval.unwrap_or(false);
-    let auto_execute = req.auto_execute.unwrap_or(false);
-
-    let workflow = RepairWorkflow {
-        id: workflow_id,
-        ticket_id: req.ticket_id,
-        strategy: req.strategy,
-        status: "pending".to_string(),
-        steps,
-        current_step: 0,
-        auto_execute,
-        requires_approval,
-        approved_by: None,
-        approved_at: None,
-        executed_at: None,
-        result: None,
-        created_at: now,
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
     };
 
-    let store = get_quality_loop_store();
-    {
-        let mut workflows = store.repair_workflows.lock().await;
-        workflows.push(workflow.clone());
+    let workflow_id = Uuid::new_v4();
+    let requires_approval = req.requires_approval.unwrap_or(false);
+    let auto_execute = req.auto_execute.unwrap_or(false);
+    // 自动执行但没有执行引擎：创建即置 failed 并写明原因，不回 pending 假装还能跑
+    let initial_status = if auto_execute && !requires_approval {
+        "failed"
+    } else {
+        "pending"
+    };
+
+    let insert_workflow = sqlx::query(only_own_schema_query!(
+        "erp",
+        "INSERT INTO erp.repair_workflows
+             (id, tenant_id, ticket_id, strategy, status, current_step, auto_execute,
+              requires_approval, executed_at, result)
+         VALUES ($1, $2, $3, $4, $5, 0, $6, $7,
+                 CASE WHEN $5 = 'failed' THEN now() ELSE NULL END,
+                 CASE WHEN $5 = 'failed'
+                      THEN jsonb_build_object('success', false, 'fields_changed', 0,
+                           'before_value', NULL, 'after_value', NULL,
+                           'verification_passed', false,
+                           'message', '自动修复引擎未接入，工作流未执行')
+                      ELSE NULL END)"
+    ))
+    .bind(workflow_id)
+    .bind(tenant_id)
+    .bind(&req.ticket_id)
+    .bind(repair_strategy_to_text(&req.strategy))
+    .bind(initial_status)
+    .bind(auto_execute)
+    .bind(requires_approval)
+    .execute(&mut scope)
+    .await;
+
+    if let Err(e) = insert_workflow {
+        tracing::error!(error = %e, "创建修复工作流失败");
+        return ApiResponse::server_error("创建修复工作流失败");
     }
 
-    // 如果自动执行且不需要审批，标记为降级（无真实数据源，不模拟成功）
-    if auto_execute && !requires_approval {
-        let mut workflows = store.repair_workflows.lock().await;
-        if let Some(wf) = workflows.iter_mut().find(|w| w.id == workflow.id) {
-            wf.status = "failed".to_string();
-        }
-        if let Some(wf) = workflows.iter().find(|w| w.id == workflow.id) {
-            return ApiResponse::success(
-                wf.clone(),
-                "修复工作流创建成功（自动修复未启用：无持久化数据源，501 degraded）",
-            );
+    for (i, step) in req.steps.iter().enumerate() {
+        let insert_step = sqlx::query(only_own_schema_query!(
+            "erp",
+            "INSERT INTO erp.repair_steps
+                 (id, workflow_id, tenant_id, seq, step_name, action, target_field, new_value, status)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending')"
+        ))
+        .bind(Uuid::new_v4())
+        .bind(workflow_id)
+        .bind(tenant_id)
+        .bind(i32::try_from(i + 1).unwrap_or(i32::MAX))
+        .bind(&step.step_name)
+        .bind(&step.action)
+        .bind(&step.target_field)
+        .bind(step.new_value.clone())
+        .execute(&mut scope)
+        .await;
+
+        if let Err(e) = insert_step {
+            tracing::error!(error = %e, "创建修复步骤失败");
+            return ApiResponse::server_error("创建修复步骤失败，工作流已回滚");
         }
     }
 
-    ApiResponse::success(workflow, "修复工作流创建成功")
+    match load_repair_workflow(&mut scope, workflow_id).await {
+        Ok(Some(workflow)) => {
+            let message = if initial_status == "failed" {
+                "修复工作流创建成功（自动修复未启用：执行引擎未接入，状态置 failed）"
+            } else {
+                "修复工作流创建成功"
+            };
+            ApiResponse::success(workflow, message)
+        }
+        Ok(None) => ApiResponse::server_error("工作流创建后读取失败"),
+        Err(e) => {
+            tracing::error!(error = %e, "创建后读取修复工作流失败");
+            ApiResponse::server_error("创建后读取修复工作流失败")
+        }
+    }
 }
 
 /// V42.0 AC-14: 执行修复工作流
@@ -956,42 +1098,67 @@ pub async fn create_repair_workflow(
 pub async fn execute_repair_workflow(
     Path(id): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<RepairWorkflow> {
-    let _ = &state;
+    let tenant_id = match repair_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
+    let Ok(workflow_id) = Uuid::parse_str(&id) else {
+        return ApiResponse::bad_request("工作流 ID 不是合法 UUID");
+    };
 
-    // 前置检查
-    {
-        let store = get_quality_loop_store();
-        let workflows = store.repair_workflows.lock().await;
-        let wf = match workflows.iter().find(|w| w.id == id) {
-            Some(w) => w,
-            None => return ApiResponse::not_found("未找到修复工作流"),
-        };
-
-        if wf.requires_approval && wf.approved_by.is_none() {
-            return ApiResponse::bad_request("该工作流需要审批后才能执行");
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
         }
+    };
 
-        if wf.status == "completed" || wf.status == "executing" {
-            return ApiResponse::bad_request("工作流已执行或正在执行中");
+    let wf = match load_repair_workflow(&mut scope, workflow_id).await {
+        Ok(Some(w)) => w,
+        Ok(None) => return ApiResponse::not_found("未找到修复工作流"),
+        Err(e) => {
+            tracing::error!(error = %e, "读取修复工作流失败");
+            return ApiResponse::server_error("读取修复工作流失败");
         }
+    };
+
+    if wf.requires_approval && wf.approved_by.is_none() {
+        return ApiResponse::bad_request("该工作流需要审批后才能执行");
+    }
+    if wf.status == "completed" || wf.status == "executing" {
+        return ApiResponse::bad_request("工作流已执行或正在执行中");
     }
 
-    // 诚实降级：当前质量修复工作流无真实数据表（erp_master_data_quality_tickets /
-    // repair_workflows 均为内存 OnceLock 存储），不具备落库修复能力。
-    // 返回 501 而非模拟成功，避免误报修复完成。
-    let store = get_quality_loop_store();
-    let mut workflows = store.repair_workflows.lock().await;
-    if let Some(pos) = workflows.iter().position(|w| w.id == id) {
-        if let Some(wf) = workflows.get_mut(pos) {
-            wf.status = "failed".to_string();
-        }
-        ApiResponse::not_implemented(
-            "自动修复暂不可用：质量修复工作流尚未接入真实数据表，请联系管理员手动处理",
-        )
-    } else {
-        ApiResponse::not_found("未找到修复工作流")
+    // 执行引擎未接入：如实落 failed + 原因，不伪造 completed
+    let update = sqlx::query(only_own_schema_query!(
+        "erp",
+        "UPDATE erp.repair_workflows
+            SET status = 'failed', executed_at = now(), updated_at = now(),
+                result = jsonb_build_object('success', false, 'fields_changed', 0,
+                    'verification_passed', false,
+                    'message', '自动修复引擎未接入，工作流未执行')
+          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    ))
+    .bind(workflow_id)
+    .bind(tenant_id)
+    .execute(&mut scope)
+    .await;
+    if let Err(e) = update {
+        tracing::error!(error = %e, "执行修复工作流失败");
+        return ApiResponse::server_error("记录工作流执行状态失败");
     }
+
+    ApiResponse::not_implemented(
+        "自动修复暂不可用：工作流状态与步骤轨迹已落库，但修复执行引擎尚未接入，请联系管理员手动处理",
+    )
 }
 
 /// V42.0 AC-14: 执行单个修复步骤
@@ -1006,32 +1173,66 @@ pub async fn execute_repair_workflow(
     ),
     responses((status = 200, description = "执行修复步骤成功", body = ApiResponse<serde_json::Value>))
 )]
-#[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn execute_repair_step(
     Path((workflow_id, step_index)): Path<(String, usize)>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<RepairStep> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut workflows = store.repair_workflows.lock().await;
-
-    let pos = match workflows.iter().position(|w| w.id == workflow_id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到修复工作流"),
+    let tenant_id = match repair_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
+    let Ok(workflow_uuid) = Uuid::parse_str(&workflow_id) else {
+        return ApiResponse::bad_request("工作流 ID 不是合法 UUID");
     };
 
-    if step_index >= workflows[pos].steps.len() {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
+
+    let steps = match load_repair_steps(&mut scope, workflow_uuid).await {
+        Ok(s) if s.is_empty() => return ApiResponse::not_found("未找到修复工作流"),
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "读取修复步骤失败");
+            return ApiResponse::server_error("读取修复步骤失败");
+        }
+    };
+
+    let Some(step) = steps.get(step_index) else {
         return ApiResponse::bad_request("步骤索引超出范围");
+    };
+    let Ok(step_uuid) = Uuid::parse_str(&step.step_id) else {
+        return ApiResponse::server_error("步骤标识损坏");
+    };
+
+    let update = sqlx::query(only_own_schema_query!(
+        "erp",
+        "UPDATE erp.repair_steps
+            SET status = 'failed', executed_at = now(),
+                error_message = '单步修复未启用：修复执行引擎未接入（501 degraded）'
+          WHERE id = $1 AND tenant_id = $2"
+    ))
+    .bind(step_uuid)
+    .bind(tenant_id)
+    .execute(&mut scope)
+    .await;
+    if let Err(e) = update {
+        tracing::error!(error = %e, "记录步骤执行状态失败");
+        return ApiResponse::server_error("记录步骤执行状态失败");
     }
 
-    let step = &mut workflows[pos].steps[step_index];
-    step.status = "failed".to_string();
-    step.executed_at = Some(chrono::Utc::now());
-    step.error_message =
-        Some("单步修复未启用：无持久化数据源，修复引擎暂不可用（501 degraded）".to_string());
-
     ApiResponse::not_implemented(
-        "单步修复暂不可用：质量修复尚未接入真实数据表，请联系管理员手动处理",
+        "单步修复暂不可用：步骤轨迹已落库，但修复执行引擎尚未接入，请联系管理员手动处理",
     )
 }
 
@@ -1044,30 +1245,76 @@ pub async fn execute_repair_step(
     params(("id" = String, Path, description = "修复工作流ID")),
     responses((status = 200, description = "审批修复工作流成功", body = ApiResponse<serde_json::Value>))
 )]
-#[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn approve_repair_workflow(
     Path(id): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<ApproveRepairRequest>,
 ) -> ApiResponse<RepairWorkflow> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut workflows = store.repair_workflows.lock().await;
-
-    let pos = match workflows.iter().position(|w| w.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到修复工作流"),
+    let tenant_id = match repair_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
+    let Ok(workflow_id) = Uuid::parse_str(&id) else {
+        return ApiResponse::bad_request("工作流 ID 不是合法 UUID");
     };
 
-    if workflows[pos].approved_by.is_some() {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
+
+    let wf = match load_repair_workflow(&mut scope, workflow_id).await {
+        Ok(Some(w)) => w,
+        Ok(None) => return ApiResponse::not_found("未找到修复工作流"),
+        Err(e) => {
+            tracing::error!(error = %e, "读取修复工作流失败");
+            return ApiResponse::server_error("读取修复工作流失败");
+        }
+    };
+    if wf.approved_by.is_some() {
         return ApiResponse::bad_request("该工作流已被审批");
     }
 
-    let now = chrono::Utc::now();
-    workflows[pos].approved_by = Some(req.approved_by);
-    workflows[pos].approved_at = Some(now);
+    // 写入后不再有其他失败分支：审批结果直接基于写入前读到的快照返回
+    let update = sqlx::query(only_own_schema_query!(
+        "erp",
+        "UPDATE erp.repair_workflows
+            SET approved_by = $1, approved_at = now(), updated_at = now()
+          WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL AND approved_by IS NULL"
+    ))
+    .bind(&req.approved_by)
+    .bind(workflow_id)
+    .bind(tenant_id)
+    .execute(&mut scope)
+    .await;
 
-    ApiResponse::success(workflows[pos].clone(), "修复工作流已审批通过")
+    match update {
+        Ok(result) if result.rows_affected() == 1 => {
+            let mut approved = wf;
+            approved.approved_by = Some(req.approved_by);
+            approved.approved_at = Some(chrono::Utc::now());
+            ApiResponse::success(approved, "修复工作流已审批通过")
+        }
+        Ok(_) => ApiResponse::bad_request("该工作流已被审批"),
+        Err(e) => {
+            tracing::error!(error = %e, "审批修复工作流失败");
+            // 写入失败时把事务从请求上下文取出并丢弃（Drop 即回滚），
+            // 避免请求事务带着半截状态返回非 2xx 后被中间件提交
+            drop(scope);
+            // 取出并丢弃请求事务（Drop 即回滚），避免非 2xx 后中间件提交半截写入
+            guard.take();
+            ApiResponse::server_error("审批修复工作流失败")
+        }
+    }
 }
 
 /// V42.0 AC-14: 获取修复工作流详情
@@ -1082,14 +1329,30 @@ pub async fn approve_repair_workflow(
 pub async fn get_repair_workflow(
     Path(id): Path<String>,
     State(state): State<ApiState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<RepairWorkflow> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let workflows = store.repair_workflows.lock().await;
+    let Ok(workflow_id) = Uuid::parse_str(&id) else {
+        return ApiResponse::bad_request("工作流 ID 不是合法 UUID");
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
 
-    match workflows.iter().find(|w| w.id == id) {
-        Some(wf) => ApiResponse::success(wf.clone(), "修复工作流详情"),
-        None => ApiResponse::not_found("未找到修复工作流"),
+    match load_repair_workflow(&mut scope, workflow_id).await {
+        Ok(Some(wf)) => ApiResponse::success(wf, "修复工作流详情"),
+        Ok(None) => ApiResponse::not_found("未找到修复工作流"),
+        Err(e) => {
+            tracing::error!(error = %e, "读取修复工作流失败");
+            ApiResponse::server_error("读取修复工作流失败")
+        }
     }
 }
 
@@ -1102,42 +1365,104 @@ pub async fn get_repair_workflow(
     responses((status = 200, description = "获取修复工作流列表成功", body = ApiResponse<serde_json::Value>))
 )]
 #[allow(
+    clippy::cast_sign_loss,
     clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
+    clippy::cast_possible_truncation
 )]
 pub async fn list_repair_workflows(
     Query(params): Query<ListQualityTicketsQuery>,
     State(state): State<ApiState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    let _ = &state;
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).min(100);
+    let offset = (page - 1) * page_size;
 
-    let store = get_quality_loop_store();
-    let workflows = store.repair_workflows.lock().await;
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
 
-    let filtered: Vec<&RepairWorkflow> = workflows
-        .iter()
-        .filter(|w| {
-            if let Some(ref st) = params.status {
-                if &w.status != st {
-                    return false;
-                }
+    let rows = sqlx::query(only_own_schema_query!(
+        "erp",
+        "SELECT id, ticket_id, strategy, status, current_step, auto_execute, requires_approval,
+                approved_by, approved_at, executed_at, result, created_at
+         FROM erp.repair_workflows
+         WHERE deleted_at IS NULL
+           AND ($1::text IS NULL OR status = $1)
+         ORDER BY created_at DESC
+         LIMIT $2 OFFSET $3"
+    ))
+    .bind(&params.status)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut scope)
+    .await;
+
+    let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
+        "erp",
+        "SELECT COUNT(*) FROM erp.repair_workflows
+         WHERE deleted_at IS NULL AND ($1::text IS NULL OR status = $1)"
+    ))
+    .bind(&params.status)
+    .fetch_one(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计修复工作流失败");
+            return ApiResponse::server_error("统计修复工作流失败");
+        }
+    };
+
+    let rows = match rows {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!(error = %e, "查询修复工作流列表失败");
+            return ApiResponse::server_error("查询修复工作流列表失败");
+        }
+    };
+
+    let mut items: Vec<RepairWorkflow> = Vec::with_capacity(rows.len());
+    for row in &rows {
+        let workflow_id: Uuid = row.try_get("id").unwrap_or(Uuid::nil());
+        let steps = match load_repair_steps(&mut scope, workflow_id).await {
+            Ok(s) => s,
+            Err(e) => {
+                tracing::error!(error = %e, "读取工作流步骤失败");
+                Vec::new()
             }
-            true
-        })
-        .collect();
-
-    let total = filtered.len() as i64;
-    let offset = ((page - 1) * page_size) as usize;
-    let items: Vec<RepairWorkflow> = filtered
-        .into_iter()
-        .skip(offset)
-        .take(page_size as usize)
-        .cloned()
-        .collect();
+        };
+        let strategy_text: String = row.try_get("strategy").unwrap_or_default();
+        items.push(RepairWorkflow {
+            id: workflow_id.to_string(),
+            ticket_id: row.try_get("ticket_id").unwrap_or_default(),
+            strategy: repair_strategy_from_text(&strategy_text),
+            status: row.try_get("status").unwrap_or_default(),
+            steps,
+            current_step: row.try_get("current_step").unwrap_or_default(),
+            auto_execute: row.try_get("auto_execute").unwrap_or_default(),
+            requires_approval: row.try_get("requires_approval").unwrap_or_default(),
+            approved_by: row.try_get("approved_by").ok(),
+            approved_at: row.try_get("approved_at").ok(),
+            executed_at: row.try_get("executed_at").ok(),
+            result: row
+                .try_get::<Option<serde_json::Value>, _>("result")
+                .ok()
+                .flatten()
+                .and_then(|v| serde_json::from_value::<RepairResult>(v).ok()),
+            created_at: row
+                .try_get("created_at")
+                .unwrap_or_else(|_| chrono::Utc::now()),
+        });
+    }
 
     ApiResponse::success(
         serde_json::json!({
@@ -1160,41 +1485,83 @@ pub async fn list_repair_workflows(
     params(("id" = String, Path, description = "修复工作流ID")),
     responses((status = 200, description = "验证修复工作流成功", body = ApiResponse<serde_json::Value>))
 )]
-#[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn verify_repair(
     Path(id): Path<String>,
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<RepairWorkflow> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut workflows = store.repair_workflows.lock().await;
-
-    let pos = match workflows.iter().position(|w| w.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到修复工作流"),
+    let tenant_id = match repair_tenant_id(&claims) {
+        Ok(id) => id,
+        Err(message) => return ApiResponse::bad_request(&message),
+    };
+    let Ok(workflow_id) = Uuid::parse_str(&id) else {
+        return ApiResponse::bad_request("工作流 ID 不是合法 UUID");
     };
 
-    if workflows[pos].status != "completed" {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "开启请求事务作用域失败");
+            return ApiResponse::server_error("开启请求事务作用域失败");
+        }
+    };
+
+    let wf = match load_repair_workflow(&mut scope, workflow_id).await {
+        Ok(Some(w)) => w,
+        Ok(None) => return ApiResponse::not_found("未找到修复工作流"),
+        Err(e) => {
+            tracing::error!(error = %e, "读取修复工作流失败");
+            return ApiResponse::server_error("读取修复工作流失败");
+        }
+    };
+    if wf.status != "completed" {
         return ApiResponse::bad_request("只有已完成的工作流才能验证");
     }
 
-    // 模拟重新运行质量规则验证（占位实现）
-    let verification_passed = workflows[pos]
-        .result
-        .as_ref()
-        .map(|r| r.success)
-        .unwrap_or(false);
+    let verification_passed = wf.result.as_ref().map(|r| r.success).unwrap_or(false);
+    let mut result = wf.result.unwrap_or(RepairResult {
+        success: verification_passed,
+        fields_changed: 0,
+        before_value: serde_json::Value::Null,
+        after_value: serde_json::Value::Null,
+        verification_passed,
+        message: String::new(),
+    });
+    result.verification_passed = verification_passed;
+    result.message = if verification_passed {
+        "修复验证通过，质量问题已解决".to_string()
+    } else {
+        "修复验证未通过，质量问题仍存在".to_string()
+    };
 
-    if let Some(result) = &mut workflows[pos].result {
-        result.verification_passed = verification_passed;
-        result.message = if verification_passed {
-            "修复验证通过，质量问题已解决".to_string()
-        } else {
-            "修复验证未通过，质量问题仍存在".to_string()
-        };
+    let update = sqlx::query(only_own_schema_query!(
+        "erp",
+        "UPDATE erp.repair_workflows SET result = $1, updated_at = now()
+          WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL"
+    ))
+    .bind(serde_json::to_value(&result).unwrap_or(serde_json::Value::Null))
+    .bind(workflow_id)
+    .bind(tenant_id)
+    .execute(&mut scope)
+    .await;
+    if let Err(e) = update {
+        tracing::error!(error = %e, "写入修复验证结果失败");
+        return ApiResponse::server_error("写入修复验证结果失败");
     }
 
-    ApiResponse::success(workflows[pos].clone(), "修复验证完成")
+    match load_repair_workflow(&mut scope, workflow_id).await {
+        Ok(Some(wf)) => ApiResponse::success(wf, "修复验证完成"),
+        Ok(None) => ApiResponse::not_found("未找到修复工作流"),
+        Err(e) => {
+            tracing::error!(error = %e, "验证后读取工作流失败");
+            ApiResponse::server_error("验证后读取工作流失败")
+        }
+    }
 }
 
 // ==================== 数据所有权管理 Handlers ====================
@@ -1439,13 +1806,13 @@ pub async fn get_entity_owner(
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
 pub async fn get_quality_loop_stats(
     State(state): State<ApiState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<QualityLoopStats> {
     let _ = &state;
     let store = get_quality_loop_store();
 
-    // 克隆数据以避免长时间持锁
+    // 克隆数据以避免长时间持锁（工单/数据域/所有权矩阵仍在内存，见 TODO B8）
     let tickets: Vec<QualityTicket> = store.tickets.lock().await.clone();
-    let workflows: Vec<RepairWorkflow> = store.repair_workflows.lock().await.clone();
     let domains: Vec<DataDomain> = store.data_domains.lock().await.clone();
     let matrices: HashMap<String, DataOwnershipMatrix> =
         store.ownership_matrices.lock().await.clone();
@@ -1481,9 +1848,39 @@ pub async fn get_quality_loop_stats(
         .filter(|t| t.status == QualityTicketStatus::Rejected)
         .count() as u64;
 
-    // 自动修复统计
-    let auto_repair_count = workflows.len() as u64;
-    let auto_repair_success = workflows.iter().filter(|w| w.status == "completed").count() as u64;
+    // 自动修复统计：工作流已落库（erp.repair_workflows），按库内真实计数
+    let (auto_repair_count, auto_repair_success): (i64, i64) = {
+        let mut guard = txn_arc.lock().await;
+        match guard.as_mut() {
+            Some(txn) => {
+                let total = sqlx::query_scalar(only_own_schema_query!(
+                    "erp",
+                    "SELECT COUNT(*) FROM erp.repair_workflows WHERE deleted_at IS NULL"
+                ))
+                .fetch_one(&mut **txn)
+                .await
+                .unwrap_or_else(|e| {
+                    tracing::warn!(error = %e, "统计修复工作流总数失败，降级为 0");
+                    0
+                });
+                let done = sqlx::query_scalar(only_own_schema_query!(
+                    "erp",
+                    "SELECT COUNT(*) FROM erp.repair_workflows
+                     WHERE deleted_at IS NULL AND status = 'completed'"
+                ))
+                .fetch_one(&mut **txn)
+                .await
+                .unwrap_or_else(|e| {
+                    tracing::warn!(error = %e, "统计修复工作流总数失败，降级为 0");
+                    0
+                });
+                (total, done)
+            }
+            None => (0, 0),
+        }
+    };
+    let auto_repair_count = u64::try_from(auto_repair_count.max(0)).unwrap_or(0);
+    let auto_repair_success = u64::try_from(auto_repair_success.max(0)).unwrap_or(0);
     let auto_repair_success_rate = if auto_repair_count > 0 {
         (auto_repair_success as f64) / (auto_repair_count as f64) * 100.0
     } else {
