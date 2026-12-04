@@ -1,0 +1,21 @@
+# 代码所有权（配合 main 分支保护：PR + 1 复审 + CODEOWNERS 复审）
+# 规则：最后匹配的模式优先；下面按"全局兜底 -> 重点模块"顺序书写。
+
+# 全局兜底：未被下列模块规则覆盖的改动
+*  @paulwy @topmap163
+
+# 财务模块（原 feat/b3-ar-collection-writeback 写作链路的归属地）
+/svc/finance/  @paulwy @topmap163
+
+# ERP 主模块
+/svc/erp/  @paulwy @topmap163
+
+# 线上发布链路与门禁脚本
+/scripts/release/  @paulwy
+/scripts/ops/  @paulwy
+
+# 数据库迁移与清单
+/database/  @paulwy @topmap163
+
+# CI 门禁
+/.github/  @paulwy
