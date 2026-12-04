@@ -338,18 +338,17 @@ pub async fn build_router(
                   axum::Extension(txn_arc): axum::Extension<
                 topems_shared_auth::middleware::tenant::RlsTxnCell,
             >,
-                  caller_claims: Option<
-                axum::Extension<topems_shared_auth::Claims>,
-            >,
+                  caller_claims: Option<axum::Extension<topems_shared_auth::Claims>>,
                   req: async_graphql_axum::GraphQLRequest| {
                 let schema = schema.clone();
                 async move {
                     let inner = req.into_inner();
 
                     // V40.0 Track E: 提取客户端 IP
-                    let client_ip = modules::graphql_schema::extract_client_ip_from_headers(
-                        |name| headers.get(name).and_then(|v| v.to_str().ok()),
-                    );
+                    let client_ip =
+                        modules::graphql_schema::extract_client_ip_from_headers(|name| {
+                            headers.get(name).and_then(|v| v.to_str().ok())
+                        });
 
                     // V40.0 Track E: 检查 IP 黑名单
                     if let Err(msg) = modules::graphql_schema::check_ip_blacklist(&client_ip) {
@@ -376,8 +375,7 @@ pub async fn build_router(
                     }
 
                     // V39.0 Track E: 提取 APQ 查询哈希
-                    let query_hash =
-                        modules::graphql_schema::extract_query_hash(&inner.extensions);
+                    let query_hash = modules::graphql_schema::extract_query_hash(&inner.extensions);
                     let operation_name = inner.operation_name.clone();
                     let query_clone = inner.query.clone();
 
@@ -515,20 +513,19 @@ pub async fn build_router(
                     let inner = req.into_inner();
 
                     // V40.0 Track E: 提取客户端 IP
-                    let client_ip = modules::graphql_schema::extract_client_ip_from_headers(
-                        |name| headers.get(name).and_then(|v| v.to_str().ok()),
-                    );
+                    let client_ip =
+                        modules::graphql_schema::extract_client_ip_from_headers(|name| {
+                            headers.get(name).and_then(|v| v.to_str().ok())
+                        });
 
                     // V40.0 Track E: 检查 IP 黑名单
                     if let Err(msg) = modules::graphql_schema::check_ip_blacklist(&client_ip) {
                         return (
                             axum::http::StatusCode::FORBIDDEN,
-                            [
-                                (
-                                    axum::http::header::CACHE_CONTROL,
-                                    axum::http::HeaderValue::from_static("no-store"),
-                                ),
-                            ],
+                            [(
+                                axum::http::header::CACHE_CONTROL,
+                                axum::http::HeaderValue::from_static("no-store"),
+                            )],
                             axum::Json(serde_json::json!({
                                 "errors": [{ "message": msg.to_string() }],
                                 "data": null
@@ -541,12 +538,10 @@ pub async fn build_router(
                     if let Err(msg) = modules::graphql_schema::check_rate_limit(&client_ip) {
                         return (
                             axum::http::StatusCode::TOO_MANY_REQUESTS,
-                            [
-                                (
-                                    axum::http::header::CACHE_CONTROL,
-                                    axum::http::HeaderValue::from_static("no-store"),
-                                ),
-                            ],
+                            [(
+                                axum::http::header::CACHE_CONTROL,
+                                axum::http::HeaderValue::from_static("no-store"),
+                            )],
                             axum::Json(serde_json::json!({
                                 "errors": [{ "message": msg.to_string() }],
                                 "data": null
@@ -556,8 +551,7 @@ pub async fn build_router(
                     }
 
                     // V39.0 Track E: 提取 APQ 查询哈希
-                    let query_hash =
-                        modules::graphql_schema::extract_query_hash(&inner.extensions);
+                    let query_hash = modules::graphql_schema::extract_query_hash(&inner.extensions);
                     let operation_name = inner.operation_name.clone();
                     let query_clone = inner.query.clone();
 
@@ -596,8 +590,7 @@ pub async fn build_router(
                             None => {
                                 let error_resp =
                                     modules::graphql_schema::create_no_hash_error_response();
-                                let body =
-                                    serde_json::to_string(&error_resp).unwrap_or_default();
+                                let body = serde_json::to_string(&error_resp).unwrap_or_default();
                                 return (
                                     [
                                         (
@@ -665,12 +658,10 @@ pub async fn build_router(
                         ) {
                             return (
                                 axum::http::StatusCode::BAD_REQUEST,
-                                [
-                                    (
-                                        axum::http::header::CACHE_CONTROL,
-                                        axum::http::HeaderValue::from_static("no-store"),
-                                    ),
-                                ],
+                                [(
+                                    axum::http::header::CACHE_CONTROL,
+                                    axum::http::HeaderValue::from_static("no-store"),
+                                )],
                                 axum::Json(serde_json::json!({
                                     "errors": [{ "message": msg.to_string() }],
                                     "data": null
@@ -689,12 +680,10 @@ pub async fn build_router(
                         ) {
                             return (
                                 axum::http::StatusCode::BAD_REQUEST,
-                                [
-                                    (
-                                        axum::http::header::CACHE_CONTROL,
-                                        axum::http::HeaderValue::from_static("no-store"),
-                                    ),
-                                ],
+                                [(
+                                    axum::http::header::CACHE_CONTROL,
+                                    axum::http::HeaderValue::from_static("no-store"),
+                                )],
                                 axum::Json(serde_json::json!({
                                     "errors": [{ "message": msg.to_string() }],
                                     "data": null
@@ -747,25 +736,22 @@ pub async fn build_router(
                     // V39.0 Track E: 基于查询复杂度设置差异化 Cache-Control 头
                     let cache_tier =
                         modules::graphql_schema::determine_cache_tier_for_query(&query_clone);
-                    let cache_control =
-                        axum::http::HeaderValue::from_static(
-                            modules::graphql_schema::cache_control_header(cache_tier),
-                        );
+                    let cache_control = axum::http::HeaderValue::from_static(
+                        modules::graphql_schema::cache_control_header(cache_tier),
+                    );
 
                     (
                         [
                             (axum::http::header::CACHE_CONTROL, cache_control),
                             (axum::http::header::ETAG, etag),
                         ],
-                        axum::Json(
-                            match serde_json::from_str::<serde_json::Value>(&body) {
-                                Ok(j) => j,
-                                Err(e) => {
-                                    tracing::warn!("Failed to deserialize GraphQL cache body: {}", e);
-                                    serde_json::Value::Null
-                                }
-                            },
-                        ),
+                        axum::Json(match serde_json::from_str::<serde_json::Value>(&body) {
+                            Ok(j) => j,
+                            Err(e) => {
+                                tracing::warn!("Failed to deserialize GraphQL cache body: {}", e);
+                                serde_json::Value::Null
+                            }
+                        }),
                     )
                         .into_response()
                 }
@@ -776,8 +762,7 @@ pub async fn build_router(
             db.clone(),
             topems_shared_auth::tenant_middleware(),
         )),
-    )
-    ;
+    );
 
     // ===== B2-1b：GraphQL 安全 / 运维面从 app 主链摘出 =====
     // 白名单、黑名单、字段权限、掩码规则、字段/数据变更审计、查询治理扫描与安全配置
@@ -1530,9 +1515,9 @@ pub async fn build_router(
         // --- 回滚策略 ---
         ;
 
-        // B2-1b：GraphQL 安全/运维面并入同一栈，一起套 portal:admin → tenant → auth。
-        let admin_ops_routes = admin_ops_routes.merge(graphql_ops_routes);
-        let admin_ops_routes = admin_ops_routes
+    // B2-1b：GraphQL 安全/运维面并入同一栈，一起套 portal:admin → tenant → auth。
+    let admin_ops_routes = admin_ops_routes.merge(graphql_ops_routes);
+    let admin_ops_routes = admin_ops_routes
         // 与上方 admin_routes 完全同栈：require_permission(portal:admin) → tenant → auth
         // 租户上下文由 tenant_middleware + Db::scope 提供（不重复挂 shared-db rls_middleware）
         .layer(axum::middleware::from_fn(require_permission(

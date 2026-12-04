@@ -72,7 +72,6 @@ use crate::modules::settings::*;
 use crate::modules::todos::*;
 use crate::modules::user::*;
 
-
 /// 个人面 mutation 的调用者身份（B2-1b）。
 ///
 /// 个人待办只能落在本人名下：`claims.sub` 是唯一来源，客户端传的 `user_id` 一律忽略

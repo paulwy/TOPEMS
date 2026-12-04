@@ -145,8 +145,14 @@ mod tests {
         assert!(authorize_mutation("createEntity", Some(&crm_admin)).is_err());
 
         let portal_admin = claims("u3", &["portal:admin"]);
-        assert_eq!(authorize_mutation("createEntity", Some(&portal_admin)), Ok(()));
-        assert_eq!(authorize_mutation("cdnCachePurgeAll", Some(&portal_admin)), Ok(()));
+        assert_eq!(
+            authorize_mutation("createEntity", Some(&portal_admin)),
+            Ok(())
+        );
+        assert_eq!(
+            authorize_mutation("cdnCachePurgeAll", Some(&portal_admin)),
+            Ok(())
+        );
     }
 
     #[test]
@@ -169,11 +175,13 @@ mod tests {
             .data(employee)
             .finish();
 
-        let resp = schema
-            .execute("mutation { resetGraphqlMetrics }")
-            .await;
+        let resp = schema.execute("mutation { resetGraphqlMetrics }").await;
         assert_eq!(resp.errors.len(), 1, "应被 guard 拦下：{resp:?}");
-        let first = resp.errors.first().map(|e| e.message.clone()).unwrap_or_default();
+        let first = resp
+            .errors
+            .first()
+            .map(|e| e.message.clone())
+            .unwrap_or_default();
         assert!(
             first.contains("portal:admin"),
             "错误应是权限不足而非别的：{first}"
@@ -185,11 +193,11 @@ mod tests {
             .extension(MutationAdminGuard::new())
             .data(admin)
             .finish();
-        let resp = schema
-            .execute("mutation { resetGraphqlMetrics }")
-            .await;
+        let resp = schema.execute("mutation { resetGraphqlMetrics }").await;
         assert!(
-            resp.errors.iter().all(|e| !e.message.contains("portal:admin")),
+            resp.errors
+                .iter()
+                .all(|e| !e.message.contains("portal:admin")),
             "admin 不应被 guard 拦：{resp:?}"
         );
     }
@@ -198,6 +206,9 @@ mod tests {
     fn superuser_short_circuit_passes_admin_gate() {
         let mut su = claims("root", &[]);
         su.is_superuser = true;
-        assert_eq!(authorize_mutation("createGovernancePolicy", Some(&su)), Ok(()));
+        assert_eq!(
+            authorize_mutation("createGovernancePolicy", Some(&su)),
+            Ok(())
+        );
     }
 }

@@ -303,7 +303,10 @@ mod tests {
         // 否则普通用户会静默 403。
         let extra: Vec<&String> = fields
             .iter()
-            .filter(|f| f.ends_with("Todo") && !crate::graphql_authz::PERSONAL_MUTATIONS.contains(&f.as_str()))
+            .filter(|f| {
+                f.ends_with("Todo")
+                    && !crate::graphql_authz::PERSONAL_MUTATIONS.contains(&f.as_str())
+            })
             .collect();
         assert!(
             extra.is_empty(),
