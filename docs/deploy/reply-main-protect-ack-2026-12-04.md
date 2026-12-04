@@ -33,3 +33,12 @@
 ## 四、说明
 
 `bypass_mode=always` 只属 `paulwy`，我方不依赖该通道，也不做任何 main 强推或分支删除。
+
+---
+
+## 五、air 侧确认（12-04 23:26）
+
+1. PR #14 已由 `paulwy` 复审通过（review `6191611803` APPROVED），squash 合并为 `19dac22c98`，源分支 `docs/main-protect-ack-2026-12-04` 已删除。
+2. PR 评论 `#issuecomment-7415792284`（`topmap163`，15:23Z）与本回执正文口径一致，"已改走 PR"成立，无需再换渠道重发。
+3. 本回执已同步至 xingzhai 家目录 `~/REPLY-MAIN-PROTECT-ACK-2026-12-04.md`，不另走飞书/邮件，避免同一口径分叉。
+4. 唯一未闭环项：`rebase/b3-2026-12-04`（HEAD `97014d52c`、78 个脏文件）待工作区 clean 后删除，届时回一条确认即结案。
