@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PageContainer } from '@/components/common';
 import { DashboardTemplate } from '@/components/templates';
-import type { StatCard, ChartCard, QuickAction } from '@/components/templates';
+import type { StatCardConfig, ChartCard, QuickAction } from '@/components/templates';
 import { useTranslation } from 'react-i18next';
 import { MessageSquare, Users, User, Hash } from 'lucide-react';
 import { imApi, type ChatRoom } from '@/api/im';
@@ -10,7 +10,7 @@ import { imApi, type ChatRoom } from '@/api/im';
 export const DashboardPage: React.FC = () => {
   const { t } = useTranslation('im');
 
-  const { data: rooms = [] } = useQuery<ChatRoom[]>({
+  const { data: rooms = [], isPending: roomsPending } = useQuery<ChatRoom[]>({
     queryKey: ['im-rooms'],
     queryFn: async () => {
       const res = await imApi.listChatRooms();
@@ -19,7 +19,7 @@ export const DashboardPage: React.FC = () => {
     },
   });
 
-  const stats: StatCard[] = useMemo(() => {
+  const stats: StatCardConfig[] = useMemo(() => {
     const total = rooms.length;
     const groups = rooms.filter((r) => r.room_type === 'group').length;
     const direct = rooms.filter(
@@ -33,6 +33,7 @@ export const DashboardPage: React.FC = () => {
         value: String(total),
         icon: <MessageSquare size={20} />,
         color: 'primary',
+        loading: roomsPending,
       },
       {
         id: 'group-rooms',
@@ -40,6 +41,7 @@ export const DashboardPage: React.FC = () => {
         value: String(groups),
         icon: <Users size={20} />,
         color: 'info',
+        loading: roomsPending,
       },
       {
         id: 'direct-rooms',
@@ -47,6 +49,7 @@ export const DashboardPage: React.FC = () => {
         value: String(direct),
         icon: <User size={20} />,
         color: 'success',
+        loading: roomsPending,
       },
       {
         id: 'total-members',
@@ -54,6 +57,7 @@ export const DashboardPage: React.FC = () => {
         value: String(members),
         icon: <Hash size={20} />,
         color: 'warning',
+        loading: roomsPending,
       },
     ];
   }, [rooms, t]);
@@ -72,11 +76,10 @@ export const DashboardPage: React.FC = () => {
         autoTitle={false}
         title=''
         subtitle=''
-        stats={stats}
+        statCards={stats}
         charts={charts}
         quickActions={quickActions}
         quickActionsTitle={t('im.dashboard_page.k2')}
-        loading={false}
       />
     </PageContainer>
   );
