@@ -13,9 +13,9 @@
 | 后端服务（`svc/`） | 29 |
 | 前端业务模块（`module-configs/`） | 35 |
 | 前端路由 / 导航项 | 1072 / 463 |
-| 数据库迁移 active / drills / retired | 1016 / 23 / 18 |
-| 后端 Rust 源文件 | 1701 |
-| docs Markdown / 一级目录 | 1252 / 24 |
+| 数据库迁移 active / drills / retired | 1019 / 23 / 18 |
+| 后端 Rust 源文件 | 1707 |
+| docs Markdown / 一级目录 | 1253 / 24 |
 
 ---
 
@@ -40,11 +40,11 @@
 | 15 | monitor | topems-monitor | 8095 | 16 |
 | 16 | pdm | topems-pdm | 8031 | 30 |
 | 17 | plugin-registry | topems-plugin-registry | 8096 | 18 |
-| 18 | pm | topems-pm | 8023 | 69 |
+| 18 | pm | topems-pm | 8023 | 70 |
 | 19 | portal | topems-portal | 8063 | 68 |
 | 20 | qms | topems-qms | 8050 | 46 |
 | 21 | rd | topems-rd | 8053 | 45 |
-| 22 | scm | topems-scm | 8040 | 154 |
+| 22 | scm | topems-scm | 8040 | 157 |
 | 23 | search | topems-search | 8082 | 9 |
 | 24 | server | topems-server | 8099（services.yaml） | 40 |
 | 25 | srm | topems-srm | 8042 | 48 |
@@ -53,7 +53,7 @@
 | 28 | unified-core | topems-unified-core | 8000 | 159 |
 | 29 | wms | topems-wms | 8041 | 81 |
 
-**Totals**: 29 services · 1016 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1701 Rust source files
+**Totals**: 29 services · 1019 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1707 Rust source files
 
 ---
 
