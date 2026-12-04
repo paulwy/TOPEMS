@@ -725,4 +725,57 @@ describe('Finance Module API Tests', () => {
       expect(mockInstance.get).toHaveBeenCalledWith('/prepayments/reconciliation');
     });
   });
+
+  describe('refundApi', () => {
+    it('list should call GET /refunds with params', async () => {
+      const { refundApi } = await import('../refund');
+      await refundApi.list({ status: 'pending', source_type: 'prepayment' });
+      expect(mockInstance.get).toHaveBeenCalledWith('/refunds', {
+        params: { status: 'pending', source_type: 'prepayment' },
+      });
+    });
+
+    it('get should call GET /refunds/:id', async () => {
+      const { refundApi } = await import('../refund');
+      await refundApi.get('refund-1');
+      expect(mockInstance.get).toHaveBeenCalledWith('/refunds/refund-1');
+    });
+
+    it('create should call POST /refunds with payload', async () => {
+      const { refundApi } = await import('../refund');
+      await refundApi.create({ source_id: 'prep-1', amount: 100, reason: '退款', currency: 'CNY' });
+      expect(mockInstance.post).toHaveBeenCalledWith('/refunds', {
+        source_id: 'prep-1',
+        amount: 100,
+        reason: '退款',
+        currency: 'CNY',
+      });
+    });
+
+    it('approve should call POST /refunds/:id/approve', async () => {
+      const { refundApi } = await import('../refund');
+      await refundApi.approve('refund-1');
+      expect(mockInstance.post).toHaveBeenCalledWith('/refunds/refund-1/approve');
+    });
+
+    it('reject should call POST /refunds/:id/reject with reason', async () => {
+      const { refundApi } = await import('../refund');
+      await refundApi.reject('refund-1', { reason: '资料不全' });
+      expect(mockInstance.post).toHaveBeenCalledWith('/refunds/refund-1/reject', {
+        reason: '资料不全',
+      });
+    });
+
+    it('execute should call POST /refunds/:id/execute', async () => {
+      const { refundApi } = await import('../refund');
+      await refundApi.execute('refund-1');
+      expect(mockInstance.post).toHaveBeenCalledWith('/refunds/refund-1/execute');
+    });
+
+    it('cancel should call POST /refunds/:id/cancel', async () => {
+      const { refundApi } = await import('../refund');
+      await refundApi.cancel('refund-1');
+      expect(mockInstance.post).toHaveBeenCalledWith('/refunds/refund-1/cancel');
+    });
+  });
 });

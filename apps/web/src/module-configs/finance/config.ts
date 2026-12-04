@@ -79,6 +79,16 @@ interface FinancePrepaymentPageProps {
   filters?: Record<string, unknown>;
 }
 
+/** FinanceRefundPage 路由 Props · 模板=list */
+interface FinanceRefundPageProps {
+  /** 分页页码，默认 1 */
+  page?: number;
+  /** 分页大小，默认 20 */
+  pageSize?: number;
+  /** 列表筛选条件键值对 */
+  filters?: Record<string, unknown>;
+}
+
 /** FinancePaymentPage 路由 Props · 模板=list */
 interface FinancePaymentPageProps {
   /** 分页页码，默认 1 */
@@ -399,6 +409,22 @@ export const financeModuleConfig: RouteModuleConfig = {
       requiredPermissions: ['finance:bank_account:read', 'finance:dashboard:read'],
       action: 'read',
     } satisfies RouteConfigV2<Record<string, never>>,
+      path: FINANCE_PATHS.refunds,
+      element: lazyWithRetry(
+        () => import('@/components/finance/FinanceRefundPage'),
+        'FinanceRefundPage'
+      ),
+      module: 'finance',
+      code: 'finance-refunds',
+      get title() {
+        return i18n.t('finance.nav.finance-refunds');
+      },
+      titleKey: 'finance.nav.finance-refunds',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:receivable:read', 'finance:dashboard:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<FinanceRefundPageProps>,
     {
       path: FINANCE_PATHS.payments,
       element: lazyWithRetry(
@@ -866,6 +892,18 @@ export const financeNavConfig: ModuleNavConfig = {
       group: 'business',
       get description() {
         return i18n.t('admin.nav.admin-bank-account_desc');
+      code: 'finance-refunds',
+      get label() {
+        return i18n.t('finance.nav.finance-refunds');
+      },
+      labelKey: 'finance.nav.finance-refunds',
+      icon: 'RotateCcw',
+      path: FINANCE_PATHS.refunds,
+      permission: 'finance:receivable:read',
+      order: 7,
+      group: 'business',
+      get description() {
+        return i18n.t('finance.nav.finance-refunds_desc');
       },
     },
     {
