@@ -16,6 +16,7 @@ import {
   Ban,
   ClipboardCheck,
   Clock,
+  Link,
   List,
   PackageCheck,
   Gauge,
@@ -49,6 +50,7 @@ import PoPriceBoardDialog from '@/components/scm/PoPriceBoardDialog';
 import ChangeQuotaBoardDialog from '@/components/scm/ChangeQuotaBoardDialog';
 import PoChangeLedgerDialog from '@/components/scm/PoChangeLedgerDialog';
 import PoTerminationLedgerDialog from '@/components/scm/PoTerminationLedgerDialog';
+import ContractLinkAuditDialog from '@/components/scm/ContractLinkAuditDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
 import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
 import type { IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
@@ -187,6 +189,8 @@ export default function ScmPurchaseOrderPage() {
   const [changeLedgerOpen, setChangeLedgerOpen] = useState(false);
   // T157：终止剩余台账（谁家、什么原因、关掉多少金额）
   const [terminationLedgerOpen, setTerminationLedgerOpen] = useState(false);
+  // T158：合同挂接体检（未挂/挂错供应商/挂到失效合同）
+  const [linkAuditOpen, setLinkAuditOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // T144：从「采购异常总览」跳进来时带 ?check=，落地直接打开对应体检面板
@@ -444,6 +448,15 @@ export default function ScmPurchaseOrderPage() {
               >
                 {i18n.t('scm.termination_ledger.k23')}
               </Button>
+              <Button
+                size='small'
+                variant='outlined'
+                color='warning'
+                startIcon={<Link size={16} />}
+                onClick={() => setLinkAuditOpen(true)}
+              >
+                {i18n.t('scm.contract_link.k22')}
+              </Button>
             </Stack>
           </>
         }
@@ -511,6 +524,11 @@ export default function ScmPurchaseOrderPage() {
       <PoTerminationLedgerDialog
         open={terminationLedgerOpen}
         onClose={() => setTerminationLedgerOpen(false)}
+      />
+
+      <ContractLinkAuditDialog
+        open={linkAuditOpen}
+        onClose={() => setLinkAuditOpen(false)}
       />
 
       <PurchaseOrderChangeDialog
