@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T08:12:01.535Z",
+  "generated_at": "2026-12-04T08:37:49.543Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -3459,7 +3459,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/ContractPriceCheckDialog.tsx:303"
+            "apps/web/src/components/scm/ContractPriceCheckDialog.tsx:346"
           ]
         },
         {
@@ -10314,7 +10314,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/scm/src/modules/po_contract_price.rs:66"
+            "svc/scm/src/modules/po_contract_price.rs:65"
           ]
         },
         {

@@ -91,6 +91,7 @@ pub mod purchase_order_status;
 pub mod receivable_status;
 pub mod sales_order;
 pub mod sales_order_status;
+pub mod scopes;
 pub mod search;
 pub mod searchable_projection;
 pub mod settings;

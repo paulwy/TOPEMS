@@ -14,7 +14,11 @@
       "POST /api/finance/collections/{p}/attach",
       "POST /api/finance/collections/{p}/detach",
       "POST /api/finance/prepayments",
-      "POST /api/finance/prepayments/{p}/apply"
+      "POST /api/finance/prepayments/{p}/apply",
+      "GET /api/integration/external-erp",
+      "GET /api/integration/external-erp/connections/{p}",
+      "DELETE /api/integration/external-erp/connections/{p}",
+      "PUT /api/integration/external-erp/connections/{p}"
     ],
     "extra_in_openapi": [
       "GET /api/finance/ar/collections",
@@ -974,8 +978,92 @@
         "path": "/api/communication/notification/push-config/quiet-hours",
         "class": "stub-compat",
         "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/ai",
+        "class": "framework-info",
+        "reason": "框架级服务信息端点（shared-core create_api_info_router 注册 /api 与 /api/info，nest 到 /api/<svc>），无参数无业务语义，不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/bi",
+        "class": "framework-info",
+        "reason": "框架级服务信息端点（shared-core create_api_info_router 注册 /api 与 /api/info，nest 到 /api/<svc>），无参数无业务语义，不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core",
+        "class": "framework-info",
+        "reason": "框架级服务信息端点（shared-core create_api_info_router 注册 /api 与 /api/info，nest 到 /api/<svc>），无参数无业务语义，不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/ehs",
+        "class": "framework-info",
+        "reason": "框架级服务信息端点（shared-core create_api_info_router 注册 /api 与 /api/info，nest 到 /api/<svc>），无参数无业务语义，不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/finance",
+        "class": "framework-info",
+        "reason": "框架级服务信息端点（shared-core create_api_info_router 注册 /api 与 /api/info，nest 到 /api/<svc>），无参数无业务语义，不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/integration",
+        "class": "framework-info",
+        "reason": "框架级服务信息端点（shared-core create_api_info_router 注册 /api 与 /api/info，nest 到 /api/<svc>），无参数无业务语义，不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/lims",
+        "class": "framework-info",
+        "reason": "框架级服务信息端点（shared-core create_api_info_router 注册 /api 与 /api/info，nest 到 /api/<svc>），无参数无业务语义，不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data",
+        "class": "framework-info",
+        "reason": "框架级服务信息端点（shared-core create_api_info_router 注册 /api 与 /api/info，nest 到 /api/<svc>），无参数无业务语义，不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/mes",
+        "class": "framework-info",
+        "reason": "框架级服务信息端点（shared-core create_api_info_router 注册 /api 与 /api/info，nest 到 /api/<svc>），无参数无业务语义，不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/monitor",
+        "class": "framework-info",
+        "reason": "框架级服务信息端点（shared-core create_api_info_router 注册 /api 与 /api/info，nest 到 /api/<svc>），无参数无业务语义，不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/pdm",
+        "class": "framework-info",
+        "reason": "框架级服务信息端点（shared-core create_api_info_router 注册 /api 与 /api/info，nest 到 /api/<svc>），无参数无业务语义，不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/portal",
+        "class": "framework-info",
+        "reason": "框架级服务信息端点（shared-core create_api_info_router 注册 /api 与 /api/info，nest 到 /api/<svc>），无参数无业务语义，不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/qms",
+        "class": "framework-info",
+        "reason": "框架级服务信息端点（shared-core create_api_info_router 注册 /api 与 /api/info，nest 到 /api/<svc>），无参数无业务语义，不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/ticket",
+        "class": "framework-info",
+        "reason": "框架级服务信息端点（shared-core create_api_info_router 注册 /api 与 /api/info，nest 到 /api/<svc>），无参数无业务语义，不属对外契约"
       }
     ]
   },
-  "_note_20261204": "upstream batches (T155+/finance prepayment) added live routes without openapi registration; registered as pending gaps, to be closed by B4-1 re-export. finance/ar/collections was retired in live but still in spec."
+  "_note_20261204": "upstream batches (T155+/finance prepayment) added live routes without openapi registration; registered as pending gaps, to be closed by B4-1 re-export. finance/ar/collections was retired in live but still in spec. 2026-12-04: /api/<svc> 服务信息端点（15 条）归 framework-info 设计豁免；integration external-erp 4 条登记待办。"
 }
