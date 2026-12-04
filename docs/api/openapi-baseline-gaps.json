@@ -8,7 +8,7 @@
     "extra_in_openapi": []
   },
   "classification": {
-    "raw_missing_count": 257,
+    "raw_missing_count": 469,
     "raw_extra_count": 0,
     "known_false_gaps": {
       "source": "docs/api/route-graph-known-gaps.json",
@@ -960,6 +960,1302 @@
         "path": "/api/communication/notification/push-config/quiet-hours",
         "class": "stub-compat",
         "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/im/contact-groups/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/im/contact-groups/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/im/contact-groups/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/contact-groups/{p}/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/im/contact-groups/{p}/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/im/contact-groups/{p}/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/im/contact-groups/{p}/{p}/members",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/contact-groups/{p}/{p}/members",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/im/contact-groups/{p}/{p}/members",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/im/contact-groups/{p}/{p}/members",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/contact-groups/{p}/{p}/members/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/im/contact-groups/{p}/{p}/members/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/im/contact-groups/{p}/{p}/members/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/im/contact-groups/{p}/{p}/members/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/contacts/{p}/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/im/contacts/{p}/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/im/contacts/{p}/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/im/contacts/{p}/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/im/contacts/{p}/{p}/accept",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/contacts/{p}/{p}/accept",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/im/contacts/{p}/{p}/accept",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/im/contacts/{p}/{p}/accept",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/im/contacts/{p}/{p}/reject",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/contacts/{p}/{p}/reject",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/im/contacts/{p}/{p}/reject",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/im/contacts/{p}/{p}/reject",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/im/files/upload",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/files/upload",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/im/files/upload",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/im/files/upload",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/im/messages/{p}/read",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/messages/{p}/read",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/im/messages/{p}/read",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/im/messages/{p}/read",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/im/notifications",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/notifications",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/im/notifications",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/im/notifications",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/im/notifications/{p}/read",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/notifications/{p}/read",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/im/notifications/{p}/read",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/im/notifications/{p}/read",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/im/notifications/{p}/read-all",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/notifications/{p}/read-all",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/im/notifications/{p}/read-all",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/im/notifications/{p}/read-all",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/rooms/{p}/members/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/im/rooms/{p}/members/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/im/rooms/{p}/members/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/im/rooms/{p}/members/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/im/rooms/{p}/unmute",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/rooms/{p}/unmute",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/im/rooms/{p}/unmute",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/im/rooms/{p}/unmute",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/im/rooms/{p}/unpin",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/rooms/{p}/unpin",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/im/rooms/{p}/unpin",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/im/rooms/{p}/unpin",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification-templates/{p}/clone",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification-templates/{p}/clone",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification-templates/{p}/clone",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification-templates/{p}/clone",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification-templates/{p}/status",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification-templates/{p}/status",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification-templates/{p}/status",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification-templates/{p}/status",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification-templates/{p}/test",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification-templates/{p}/test",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification-templates/{p}/test",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification-templates/{p}/test",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification-templates/{p}/variables",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification-templates/{p}/variables",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification-templates/{p}/variables",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification-templates/{p}/variables",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification-templates/{p}/versions",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification-templates/{p}/versions",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification-templates/{p}/versions",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification-templates/{p}/versions",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/digests",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/digests",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/digests",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/digests/summary",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/digests/summary",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/digests/summary",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/digests/summary",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/digests/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/digests/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/digests/{p}/history",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/digests/{p}/history",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/digests/{p}/history",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/digests/{p}/history",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/digests/{p}/send",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/digests/{p}/send",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/digests/{p}/send",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/digests/{p}/send",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/groups",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/groups",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/groups",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/groups/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/groups/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/groups/{p}/broadcast",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/groups/{p}/broadcast",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/groups/{p}/broadcast",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/groups/{p}/broadcast",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/groups/{p}/members",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/groups/{p}/members",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/groups/{p}/members",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/groups/{p}/members/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/groups/{p}/members/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/groups/{p}/members/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/groups/{p}/topics",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/groups/{p}/topics",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/groups/{p}/topics",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/groups/{p}/topics",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/my-scheduled",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/my-scheduled",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/my-scheduled",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/my-scheduled",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/my-topics",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/my-topics",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/my-topics",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/my-topics",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/provider-types",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/provider-types",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/provider-types",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/provider-types",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/providers",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/providers",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/providers",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/providers/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/providers/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/providers/{p}/test",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/providers/{p}/test",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/providers/{p}/test",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/providers/{p}/test",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/scheduled",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/scheduled",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/scheduled",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/scheduled/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/scheduled/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/scheduled/{p}/cancel",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/scheduled/{p}/cancel",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/scheduled/{p}/cancel",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/scheduled/{p}/cancel",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/scheduled/{p}/send",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/scheduled/{p}/send",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/scheduled/{p}/send",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/scheduled/{p}/send",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/topics",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/topics",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/topics",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/topics/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/topics/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/topics/{p}/subscribe",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/topics/{p}/subscribe",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/topics/{p}/subscribe",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/webhooks",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/webhooks",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/webhooks",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/webhooks/events/{p}/deliveries",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/webhooks/events/{p}/deliveries",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/webhooks/events/{p}/deliveries",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/webhooks/events/{p}/deliveries",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/webhooks/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/webhooks/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/webhooks/{p}/disable",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/webhooks/{p}/disable",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/webhooks/{p}/disable",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/webhooks/{p}/disable",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/webhooks/{p}/enable",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/webhooks/{p}/enable",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/webhooks/{p}/enable",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/webhooks/{p}/enable",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/webhooks/{p}/events",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/webhooks/{p}/events",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/webhooks/{p}/events",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/webhooks/{p}/events",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/webhooks/{p}/rotate-secret",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/webhooks/{p}/rotate-secret",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/webhooks/{p}/rotate-secret",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/webhooks/{p}/rotate-secret",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/webhooks/{p}/test",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/webhooks/{p}/test",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notification/webhooks/{p}/test",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/webhooks/{p}/test",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notifications/bulk-progress/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notifications/bulk-progress/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notifications/bulk-progress/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notifications/bulk-progress/{p}",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notifications/health/detailed",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notifications/health/detailed",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notifications/health/detailed",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notifications/health/detailed",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notify/broadcast-with-template",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notify/broadcast-with-template",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/notify/broadcast-with-template",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notify/broadcast-with-template",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/push-config/channels",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/push-config/channels",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/push-config/channels",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/push-config/channels",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/push-config/channels",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/push-config/channels/{p}/disable",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/push-config/channels/{p}/disable",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/push-config/channels/{p}/disable",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/push-config/channels/{p}/disable",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/push-config/channels/{p}/enable",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/push-config/channels/{p}/enable",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/push-config/channels/{p}/enable",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/push-config/channels/{p}/enable",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/push-config/preferences",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/push-config/preferences",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/push-config/preferences",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/push-config/quiet-hours",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/communication/notification/push-config/quiet-hours",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/push-config/quiet-hours",
+        "class": "stub-compat",
+        "reason": "501 占位路由（B9 收口 comm_stub 后改为 ApiResponse::not_implemented），前端历史接口兜底，功能未开放，不进对外契约"
       }
     ]
   }

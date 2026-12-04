@@ -23,6 +23,7 @@
 | B6 财务法人维度 | 凭证写入必填/校验 `company_id`，ledger 从凭证继承 | 12-04 | **已完成 12-05**（新增 `ensure_tenant_company` 校验归属+停用；`CreateVoucherRequest.company_id` 可选、缺省沿用单主体推断；模板冲销/重生成继承原凭证法人；payment 显式 `None`） |
 | B8 质量闭环落表 | 质量工单/工单轨迹/数据域/RACI 责任矩阵从内存改库 | 12-05 | **已完成 12-05**（迁移 `20261205000000` 四表 + RLS；9 个工单 handler 走状态机落库并写轨迹；数据域 CRUD、责任矩阵 UPSERT、`loop-stats` 全部查库；内存 `QualityLoopStore` 已删除） |
 | B7 质量修复落表 | 7 个 repair 工作流 handler 从 `OnceLock` 改 `erp.repair_workflows` / `repair_steps` | 12-04 | **已完成 12-05**（迁移 `20261204340000` 已应用 dev 库并登记 manifest/checksums；execute/单步执行保持 501 但如实落 `failed`+原因；`loop-stats` 自动修复计数改查库） |
+| B9 comm_stub 收口 | 123 条通知/IM 桩端点：能挂真实实现的一律挂上，其余按子域 501 | 12-05 | **已完成 12-05**（32 条 `/notification/*` 改挂真实 handler——真实实现一直在，只是挂在无前缀路径；`/im/health` 改真实标识；90 条按 8 个子域改 501 + 中文阻塞点（60 路径 × 5 方法 = 300 路由）；登记表 35 handler/36 处（降级 16）；前端不再收到 200 空数据。连带修 `tools/route-graph` 两处解析缺陷——见下"工具缺陷"条） |
 
 ### 已拍板（2026-12-04，代为决断）
 

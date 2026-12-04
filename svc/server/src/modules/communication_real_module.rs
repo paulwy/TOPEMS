@@ -12,16 +12,16 @@
 //! - mail         → `/api/communication/mail`
 //!
 //! 因此本模块在 `/api/communication` 下按客户端拆分为三个嵌套子路由，内部路径直接对齐
-//! 前端相对路径。crate 已实现的 handler 直接挂载；crate 暂未实现的子域（providers /
-//! deliveries / digests / scheduled / groups / topics / preferences / subscriptions /
-//! webhooks / push-config 等）使用轻量兜底 `comm_stub` 返回 200 空数据，避免前端契约
-//! 裸 404（待上游支持后替换为真实 handler）。
+//! 前端相对路径。crate 已实现的 handler 直接挂载；crate 暂未实现的子域（digests / groups /
+//! topics / providers / scheduled / webhooks / 模板扩展 / push-config 渠道偏好 / IM 通讯录等）
+//! 按子域分组返回 **501 + 中文阻塞点**（`ApiResponse` 的 `not_implemented` 构造器），并在
+//! `docs/api/501-decisions.json` 登记。不再用 200 空数据掩盖未实现（见 B9 收口）。
 
 #![cfg(feature = "module-communication")]
 
 use crate::module::{Module, ModuleContext, ModuleGroup, ModuleHealth};
-use axum::routing::{delete, get, post, put};
-use axum::{Json, Router};
+use axum::routing::{any, delete, get, post, put};
+use axum::Router;
 use topems_communication::{im, im_location, mail, notification, web_push};
 use topems_shared_auth::middleware::require_permission;
 use topems_shared_bootstrap::{bootstrap_service_shared, ServiceConfig};
@@ -39,167 +39,160 @@ where
     )))
 }
 
-/// 轻量兜底：crate 尚未实现的通信子域端点（待上游支持）。
-/// 返回 200 + 空数据，避免前端契约裸 404；非业务实现。
-async fn comm_stub() -> impl axum::response::IntoResponse {
-    // 200 + 空数据用于避免前端裸 404，但必须让调用方/巡检能识别"契约未实现"，
-    // 否则页面只表现为"没数据"，问题会被长期掩盖。X-Stub 头 + stubbed 字段双标记。
-    (
-        [(
-            axum::http::header::HeaderName::from_static("x-stub"),
-            axum::http::HeaderValue::from_static("true"),
-        )],
-        Json(serde_json::json!({
-            "success": true,
-            "stubbed": true,
-            "message": "communication endpoint pending upstream support",
-            "data": null
-        })),
+/// 未实现子域的 501 处理器（按子域分组，便于定位阻塞点）
+///
+/// 历史实现用一个 `comm_stub` 对所有未实现端点返回 `200 + data:null + stubbed:true`，
+/// 前端只表现为"没有数据"，缺陷被长期掩盖。现改为按子域分组的 501：
+/// 响应体 `code=501` + 中文阻塞点，并在 `docs/api/501-decisions.json` 登记（decision=降级）。
+///
+/// 注意：原先列表里 32 条 `/notification/*` 路径并非"未实现"——真实 handler 一直存在，
+/// 只是挂在无前缀路径（如 `/deliveries`），而前端调用的是带前缀路径
+/// （`/api/communication/notification/notification/deliveries`）。这批已改为直接挂真实 handler。
+
+/// 通知模板扩展能力（变量/版本/克隆/测试/启停）未实现
+async fn pending_notif_templates() -> topems_shared_core::response::ApiResponse<()> {
+    topems_shared_core::response::ApiResponse::not_implemented(
+        "通知模板扩展能力（变量/版本/克隆/测试/启停）未实现：模板 CRUD 与渲染已可用，变量视图需模板变量抽取器、版本链需模板版本表。",
     )
 }
 
-// ===== 通知子域兜底路径（crate 暂未实现，禁止裸 404） =====
-const NOTIF_STUB_GET: &[&str] = &[
+/// 通知摘要（Digests）未实现
+async fn pending_notif_digests() -> topems_shared_core::response::ApiResponse<()> {
+    topems_shared_core::response::ApiResponse::not_implemented(
+        "通知摘要（Digests）未实现：需 digest 聚合表与定时生成/发送任务，当前没有对应持久化。",
+    )
+}
+
+/// 通知分组与主题订阅未实现
+async fn pending_notif_groups_topics() -> topems_shared_core::response::ApiResponse<()> {
+    topems_shared_core::response::ApiResponse::not_implemented(
+        "通知分组与主题订阅未实现：需 group/topic 成员表与投递路由，现无持久化。",
+    )
+}
+
+/// 通知 provider 与定时发送未实现
+async fn pending_notif_providers_scheduled() -> topems_shared_core::response::ApiResponse<()> {
+    topems_shared_core::response::ApiResponse::not_implemented(
+        "通知 provider 与定时发送未实现：需 SMTP/Webhook/IM provider 适配器与 scheduler 表，现只有渠道(channel)配置可用。",
+    )
+}
+
+/// 通知 Webhook 未实现
+async fn pending_notif_webhooks() -> topems_shared_core::response::ApiResponse<()> {
+    topems_shared_core::response::ApiResponse::not_implemented(
+        "通知 Webhook 未实现：需签名、事件投递与重试表，现无对应持久化。",
+    )
+}
+
+/// 通知杂项端点未实现（批量进度、健康详情、按模板群发、push-config 渠道/偏好）
+async fn pending_notif_misc() -> topems_shared_core::response::ApiResponse<()> {
+    topems_shared_core::response::ApiResponse::not_implemented(
+        "通知杂项端点未实现（批量进度、健康详情、按模板群发、push-config 渠道/偏好）：需对应持久化或上游支持。",
+    )
+}
+
+/// IM 通讯录（联系人/分组/文件上传）未实现
+async fn pending_im_contacts() -> topems_shared_core::response::ApiResponse<()> {
+    topems_shared_core::response::ApiResponse::not_implemented(
+        "IM 通讯录（联系人/分组/文件上传）未实现：crate 侧 handler 亦为 501，待连通 HRM 通讯录服务。",
+    )
+}
+
+/// IM 房间扩展动作未实现（成员移除、取消免打扰、取消置顶）
+async fn pending_im_room_actions() -> topems_shared_core::response::ApiResponse<()> {
+    topems_shared_core::response::ApiResponse::not_implemented(
+        "IM 房间扩展动作未实现（成员移除、取消免打扰、取消置顶）：现有 mute/pin handler 只支持设置，取消语义待补。",
+    )
+}
+
+const NOTIF_TEMPLATE_PENDING: &[&str] = &[
+    "/notification-templates/{id}/clone",
+    "/notification-templates/{id}/status",
+    "/notification-templates/{id}/test",
     "/notification-templates/{id}/variables",
     "/notification-templates/{id}/versions",
-    "/notification/deliveries",
-    "/notification/deliveries/batch/{id}",
-    "/notification/deliveries/by-channel/{id}",
-    "/notification/deliveries/by-user/{id}",
-    "/notification/deliveries/failed",
-    "/notification/deliveries/stats",
-    "/notification/deliveries/{id}",
+];
+
+const NOTIF_DIGEST_PENDING: &[&str] = &[
     "/notification/digests",
     "/notification/digests/summary",
     "/notification/digests/{id}",
     "/notification/digests/{id}/history",
-    "/notification/event-types",
+    "/notification/digests/{id}/send",
+];
+
+const NOTIF_GROUP_TOPIC_PENDING: &[&str] = &[
     "/notification/groups",
     "/notification/groups/{id}",
+    "/notification/groups/{id}/broadcast",
     "/notification/groups/{id}/members",
+    "/notification/groups/{id}/members/{sub}",
     "/notification/groups/{id}/topics",
-    "/notification/my-scheduled",
-    "/notification/my-subscriptions",
     "/notification/my-topics",
-    "/notification/preferences",
-    "/notification/preferences/categories",
-    "/notification/preferences/defaults",
-    "/notification/preferences/quiet-hours",
+    "/notification/topics",
+    "/notification/topics/{id}",
+    "/notification/topics/{id}/subscribe",
+];
+
+const NOTIF_PROVIDER_SCHED_PENDING: &[&str] = &[
+    "/notification/my-scheduled",
     "/notification/provider-types",
     "/notification/providers",
     "/notification/providers/{id}",
+    "/notification/providers/{id}/test",
     "/notification/scheduled",
     "/notification/scheduled/{id}",
-    "/notification/subscriptions",
-    "/notification/subscriptions/{id}",
-    "/notification/topics",
-    "/notification/topics/{id}",
+    "/notification/scheduled/{id}/cancel",
+    "/notification/scheduled/{id}/send",
+];
+
+const NOTIF_WEBHOOK_PENDING: &[&str] = &[
     "/notification/webhooks",
     "/notification/webhooks/events/{id}/deliveries",
     "/notification/webhooks/{id}",
-    "/notification/webhooks/{id}/events",
-    "/notifications/bulk-progress/{id}",
-    "/notifications/health/detailed",
-    "/push-config/channels",
-    "/push-config/preferences",
-];
-const NOTIF_STUB_POST: &[&str] = &[
-    "/notification-templates/{id}/clone",
-    "/notification-templates/{id}/test",
-    "/notification/batch-subscribe",
-    "/notification/deliveries/retry-all",
-    "/notification/deliveries/{id}/retry",
-    "/notification/digests",
-    "/notification/digests/{id}/send",
-    "/notification/groups",
-    "/notification/groups/{id}/broadcast",
-    "/notification/groups/{id}/members",
-    "/notification/preferences/global-mute",
-    "/notification/preferences/reset",
-    "/notification/providers",
-    "/notification/providers/{id}/test",
-    "/notification/scheduled",
-    "/notification/scheduled/{id}/cancel",
-    "/notification/scheduled/{id}/send",
-    "/notification/subscriptions",
-    "/notification/subscriptions/{id}/pause",
-    "/notification/subscriptions/{id}/resume",
-    "/notification/topics",
-    "/notification/topics/{id}/subscribe",
-    "/notification/webhooks",
     "/notification/webhooks/{id}/disable",
     "/notification/webhooks/{id}/enable",
+    "/notification/webhooks/{id}/events",
     "/notification/webhooks/{id}/rotate-secret",
     "/notification/webhooks/{id}/test",
+];
+
+const NOTIF_MISC_PENDING: &[&str] = &[
+    "/notifications/bulk-progress/{id}",
+    "/notifications/health/detailed",
     "/notify/broadcast-with-template",
     "/push-config/channels",
-];
-const NOTIF_STUB_PUT: &[&str] = &[
-    "/notification-templates/{id}/status",
-    "/notification/digests/{id}",
-    "/notification/groups/{id}",
-    "/notification/groups/{id}/members/{sub}",
-    "/notification/preferences",
-    "/notification/preferences/categories/{id}",
-    "/notification/preferences/quiet-hours",
-    "/notification/providers/{id}",
-    "/notification/scheduled/{id}",
-    "/notification/subscriptions/{id}",
-    "/notification/topics/{id}",
-    "/notification/webhooks/{id}",
-    "/push-config",
-    "/push-config/channels/{id}",
     "/push-config/channels/{id}/disable",
     "/push-config/channels/{id}/enable",
     "/push-config/preferences",
     "/push-config/quiet-hours",
 ];
-const NOTIF_STUB_DELETE: &[&str] = &[
-    "/notification/batch-unsubscribe",
-    "/notification/deliveries/{id}",
-    "/notification/digests/{id}",
-    "/notification/groups/{id}",
-    "/notification/groups/{id}/members/{sub}",
-    "/notification/preferences/global-mute",
-    "/notification/providers/{id}",
-    "/notification/scheduled/{id}",
-    "/notification/subscriptions/event",
-    "/notification/subscriptions/{id}",
-    "/notification/topics/{id}",
-    "/notification/topics/{id}/subscribe",
-    "/notification/webhooks/{id}",
-    "/push-config/channels/{id}",
-    "/push-config/quiet-hours",
-];
 
-// ===== IM 子域兜底路径 =====
-const IM_STUB_GET: &[&str] = &["/contact-groups/{id}", "/health"];
-const IM_STUB_POST: &[&str] = &[
+const IM_CONTACT_PENDING: &[&str] = &[
     "/contact-groups/{id}",
-    "/contact-groups/{id}/{sub}/members",
-    "/contacts/{id}",
-    "/files/upload",
-    "/notifications",
-];
-const IM_STUB_PUT: &[&str] = &[
     "/contact-groups/{id}/{sub}",
+    "/contact-groups/{id}/{sub}/members",
+    "/contact-groups/{id}/{sub}/members/{extra}",
+    "/contacts/{id}/{sub}",
     "/contacts/{id}/{sub}/accept",
     "/contacts/{id}/{sub}/reject",
+    "/files/upload",
     "/messages/{id}/read",
+    "/notifications",
     "/notifications/{id}/read",
     "/notifications/{id}/read-all",
+];
+
+const IM_ROOM_ACTION_PENDING: &[&str] = &[
+    "/rooms/{id}/members/{sub}",
     "/rooms/{id}/unmute",
     "/rooms/{id}/unpin",
 ];
-const IM_STUB_DELETE: &[&str] = &[
-    "/contact-groups/{id}/{sub}",
-    "/contact-groups/{id}/{sub}/members/{extra}",
-    "/contacts/{id}/{sub}",
-    "/rooms/{id}/members/{sub}",
-];
 
-// ===== 邮件子域兜底路径 =====
-const MAIL_STUB_GET: &[&str] = &[];
+/// IM 子域健康（此前是 200 空数据桩；这里返回真实服务标识，不做数据伪造）
+async fn im_health() -> axum::Json<serde_json::Value> {
+    axum::Json(serde_json::json!({ "status": "ok", "service": "communication-im" }))
+}
 
 /// 真实 Communication 模块：持有完整业务路由
 pub struct CommunicationRealModule {
@@ -484,7 +477,11 @@ impl CommunicationRealModule {
                     admin_only(get(notification::get_channel_metrics)),
                 );
             // --- Web Push 真实链路（B416）：配置 / 订阅 / 真投递 ---
-            r = r.route("/push-config", get(web_push::get_push_config));
+            // PUT /push-config 未实现 → 与真实 GET 同路径，逐方法补 501（不能用 any()）
+            r = r.route(
+                "/push-config",
+                get(web_push::get_push_config).put(pending_notif_misc),
+            );
             r = r.route(
                 "/push-config/subscriptions",
                 get(web_push::list_push_subscriptions).post(web_push::subscribe_push),
@@ -496,19 +493,165 @@ impl CommunicationRealModule {
             r = r.route("/push-config/test", post(web_push::test_push));
             // push-config 渠道详情 GET：此前只挂了 PUT/DELETE 桩，GET 缺路由
             // （线上 OPTIONS Allow 只有 delete/put）。真 handler 在 communication crate。
-            r = r.route("/push-config/channels/{id}", get(notification::get_channel));
-            for p in NOTIF_STUB_GET {
-                r = r.route(p, get(comm_stub));
+            // 渠道的 PUT / DELETE 仍未实现 → 与真实 GET 同路径，逐方法补 501。
+            r = r.route(
+                "/push-config/channels/{id}",
+                get(notification::get_channel)
+                    .put(pending_notif_misc)
+                    .delete(pending_notif_misc),
+            );
+            // 前端调用的是带 /notification 前缀的路径，真实 handler 此前只挂无前缀路径 →
+            // 页面拿到 200 空数据。这里把真实 handler 同步挂到前端实际调用的路径上。
+            r = r.route(
+                "/notification/deliveries",
+                get(notification::list_deliveries),
+            );
+            r = r.route(
+                "/notification/deliveries/batch/{batchId}",
+                get(notification::list_batch_deliveries),
+            );
+            r = r.route(
+                "/notification/deliveries/by-channel/{channel}",
+                get(notification::list_channel_deliveries),
+            );
+            r = r.route(
+                "/notification/deliveries/by-user/{userId}",
+                admin_only(get(notification::list_user_deliveries)),
+            );
+            r = r.route(
+                "/notification/deliveries/failed",
+                get(notification::list_failed_deliveries),
+            );
+            r = r.route(
+                "/notification/deliveries/stats",
+                get(notification::delivery_stats),
+            );
+            r = r.route(
+                "/notification/deliveries/{id}",
+                get(notification::get_delivery),
+            );
+            r = r.route(
+                "/notification/event-types",
+                get(notification::list_event_types),
+            );
+            r = r.route(
+                "/notification/my-subscriptions",
+                get(notification::my_subscriptions),
+            );
+            r = r.route(
+                "/notification/preferences",
+                get(notification::get_preferences),
+            );
+            r = r.route(
+                "/notification/preferences/categories",
+                get(notification::get_category_preferences),
+            );
+            r = r.route(
+                "/notification/preferences/defaults",
+                get(notification::get_default_preferences),
+            );
+            r = r.route(
+                "/notification/preferences/quiet-hours",
+                get(notification::get_quiet_hours),
+            );
+            r = r.route(
+                "/notification/subscriptions",
+                get(notification::list_subscriptions),
+            );
+            r = r.route(
+                "/notification/subscriptions/{id}",
+                get(notification::get_subscription),
+            );
+            r = r.route(
+                "/notification/batch-subscribe",
+                post(notification::batch_subscribe),
+            );
+            r = r.route(
+                "/notification/deliveries/retry-all",
+                post(notification::retry_all_failed),
+            );
+            r = r.route(
+                "/notification/deliveries/{id}/retry",
+                post(notification::retry_delivery),
+            );
+            r = r.route(
+                "/notification/preferences/global-mute",
+                post(notification::set_global_mute),
+            );
+            r = r.route(
+                "/notification/preferences/reset",
+                post(notification::reset_preferences),
+            );
+            r = r.route(
+                "/notification/subscriptions",
+                post(notification::create_subscription),
+            );
+            r = r.route(
+                "/notification/subscriptions/{id}/pause",
+                post(notification::pause_subscription),
+            );
+            r = r.route(
+                "/notification/subscriptions/{id}/resume",
+                post(notification::resume_subscription),
+            );
+            r = r.route(
+                "/notification/preferences",
+                put(notification::update_preferences),
+            );
+            r = r.route(
+                "/notification/preferences/categories/{category}",
+                put(notification::update_category_preference),
+            );
+            r = r.route(
+                "/notification/preferences/quiet-hours",
+                put(notification::update_quiet_hours),
+            );
+            r = r.route(
+                "/notification/subscriptions/{id}",
+                put(notification::update_subscription),
+            );
+            r = r.route(
+                "/notification/batch-unsubscribe",
+                delete(notification::batch_unsubscribe),
+            );
+            r = r.route(
+                "/notification/deliveries/{id}",
+                delete(notification::delete_delivery),
+            );
+            r = r.route(
+                "/notification/preferences/global-mute",
+                delete(notification::cancel_global_mute),
+            );
+            r = r.route(
+                "/notification/subscriptions/event",
+                delete(notification::unsubscribe_event),
+            );
+            r = r.route(
+                "/notification/subscriptions/{id}",
+                delete(notification::delete_subscription),
+            );
+
+            // 未实现子域 → 501（按子域分组，消息里写清阻塞点）
+            for p in NOTIF_TEMPLATE_PENDING {
+                r = r.route(p, any(pending_notif_templates));
             }
-            for p in NOTIF_STUB_POST {
-                r = r.route(p, post(comm_stub));
+            for p in NOTIF_DIGEST_PENDING {
+                r = r.route(p, any(pending_notif_digests));
             }
-            for p in NOTIF_STUB_PUT {
-                r = r.route(p, put(comm_stub));
+            for p in NOTIF_GROUP_TOPIC_PENDING {
+                r = r.route(p, any(pending_notif_groups_topics));
             }
-            for p in NOTIF_STUB_DELETE {
-                r = r.route(p, delete(comm_stub));
+            for p in NOTIF_PROVIDER_SCHED_PENDING {
+                r = r.route(p, any(pending_notif_providers_scheduled));
             }
+            for p in NOTIF_WEBHOOK_PENDING {
+                r = r.route(p, any(pending_notif_webhooks));
+            }
+            for p in NOTIF_MISC_PENDING {
+                r = r.route(p, any(pending_notif_misc));
+            }
+            // 个别路径已有真实方法（如 GET /push-config、GET /push-config/channels/{id}），
+            // 对应 method 已在上面第六步逐方法补 501。
             r.with_state(db.clone())
         };
 
@@ -536,7 +679,7 @@ impl CommunicationRealModule {
                 .route("/messages/{id}", delete(im::delete_message))
                 .route("/contacts", get(im::list_contacts))
                 .route("/contacts", post(im::add_contact))
-                .route("/contacts/{id}", get(im::get_contact))
+                .route("/contacts/{id}", get(im::get_contact).post(pending_im_contacts))
                 .route("/contact-groups", get(im::list_contact_groups))
                 .route("/online-status/{id}", get(im::get_online_status))
                 .route("/notifications/{id}", get(im::list_im_notifications))
@@ -551,24 +694,22 @@ impl CommunicationRealModule {
                     post(im_location::send_location_message),
                 )
                 .route("/pois/search", post(im_location::unified_search_pois));
-            for p in IM_STUB_GET {
-                r = r.route(p, get(comm_stub));
+            // 健康：真实返回服务标识
+            r = r.route("/health", get(im_health));
+            // 未实现子域 → 501（IM 通讯录待连通 HRM；房间取消类动作待补语义）
+            for p in IM_CONTACT_PENDING {
+                r = r.route(p, any(pending_im_contacts));
             }
-            for p in IM_STUB_POST {
-                r = r.route(p, post(comm_stub));
-            }
-            for p in IM_STUB_PUT {
-                r = r.route(p, put(comm_stub));
-            }
-            for p in IM_STUB_DELETE {
-                r = r.route(p, delete(comm_stub));
+            // POST /contacts/{id} 与真实 GET 同路径，已在上面同一 MethodRouter 上逐方法补齐。
+            for p in IM_ROOM_ACTION_PENDING {
+                r = r.route(p, any(pending_im_room_actions));
             }
             r.with_state(db.clone())
         };
 
         // ===== 邮件子路由（前端 base /api/communication/mail） =====
         let mail_router = {
-            let mut r = Router::new()
+            let r = Router::new()
                 .route("/health", get(mail::mail_health))
                 .route("/emails", get(mail::list_emails).post(mail::send_email))
                 // 前端 api/mail 调 DELETE /emails/{id} 与 POST /emails/resend，
@@ -580,9 +721,6 @@ impl CommunicationRealModule {
                 .route("/emails/resend", post(mail::resend_emails))
                 .route("/emails/{id}/read", post(mail::mark_as_read))
                 .route("/emails/stats", get(mail::get_stats));
-            for p in MAIL_STUB_GET {
-                r = r.route(p, get(comm_stub));
-            }
             r.with_state(db.clone())
         };
 

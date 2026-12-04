@@ -630,17 +630,22 @@ fn parse_block_full(
                     merge_chain(&mut acc, c);
                     last_is_tail = true;
                 } else if let Expr::Assign(a) = e {
-                    // r = r.route(...)：把右侧累加进左侧变量
+                    // `r = r.route(..)`：右侧链里已经包含 receiver 的整条链，所以是**替换**
+                    // 语义而不是合并。历史实现写成 "existing.clone() + merge(rhs)"，等于把
+                    // 旧链算两遍，每加一条 route 链长度就翻倍 → 几十条 route 就是 2^n，
+                    // 本仓库 server 侧路由组装正踩到这个坑（pre-commit 的 route-graph 会
+                    // 涨到几十 GB 内存并卡死）。这里按 AST 语义直接覆盖。
                     if let Some(name) = assign_target(&a.left) {
                         let rhs = parse_expr(&a.right, &env);
-                        if let Some(existing) = env.get_mut(&name) {
-                            let mut merged = existing.clone();
-                            merge_chain(&mut merged, rhs);
-                            *existing = merged;
+                        let old_len = env.get(&name).map(|c| c.routes.len()).unwrap_or(0);
+                        // rhs = 左值原有链（前缀）+ 本次新增的 route，只把新增部分计入
+                        // 本 block 的累积链，避免同一条链被重复累计（旧实现是整条复制）。
+                        if rhs.routes.len() > old_len {
+                            let mut delta = Chain::default();
+                            delta.routes.extend(rhs.routes[old_len..].iter().cloned());
+                            merge_chain(&mut acc, delta);
                         }
-                        // 同时把 rhs 的 routes 计入本 block（幂等，去重在后）
-                        let again = parse_expr(&a.right, &env);
-                        merge_chain(&mut acc, again);
+                        env.insert(name, rhs);
                     }
                 } else {
                     let c = parse_expr(e, &env);

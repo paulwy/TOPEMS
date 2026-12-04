@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04",
+  "generated_at": "2026-12-05",
   "source": "svc/**/*.rs ApiResponse::not_implemented",
   "summary": {
     "降级": 8,
@@ -267,6 +267,94 @@
       "count": 1,
       "decision": "保持",
       "reason": "外部能耗数据源未接入，保留 501 并提示，不伪造实时能耗"
+    },
+    {
+      "key": "svc/server/src/modules/communication_real_module.rs#pending_notif_templates",
+      "handler": "pending_notif_templates",
+      "file": "svc/server/src/modules/communication_real_module.rs",
+      "messages": [
+        "通知模板扩展能力（变量/版本/克隆/测试/启停）未实现"
+      ],
+      "count": 1,
+      "decision": "降级",
+      "reason": "模板 CRUD/渲染已真实可用；变量视图需模板变量抽取器、版本链需版本表，落到下一批"
+    },
+    {
+      "key": "svc/server/src/modules/communication_real_module.rs#pending_notif_digests",
+      "handler": "pending_notif_digests",
+      "file": "svc/server/src/modules/communication_real_module.rs",
+      "messages": [
+        "通知摘要 Digests 未实现"
+      ],
+      "count": 1,
+      "decision": "降级",
+      "reason": "无 digest 聚合表与定时任务；前端摘要页在本轮降级为“功能未开放”"
+    },
+    {
+      "key": "svc/server/src/modules/communication_real_module.rs#pending_notif_groups_topics",
+      "handler": "pending_notif_groups_topics",
+      "file": "svc/server/src/modules/communication_real_module.rs",
+      "messages": [
+        "通知分组/主题订阅未实现"
+      ],
+      "count": 1,
+      "decision": "降级",
+      "reason": "无 group/topic 成员表与投递路由；分组群发、主题订阅相关入口隐藏"
+    },
+    {
+      "key": "svc/server/src/modules/communication_real_module.rs#pending_notif_providers_scheduled",
+      "handler": "pending_notif_providers_scheduled",
+      "file": "svc/server/src/modules/communication_real_module.rs",
+      "messages": [
+        "通知 provider 与定时发送未实现"
+      ],
+      "count": 1,
+      "decision": "降级",
+      "reason": "渠道(channel)配置已可用；provider 适配器与 scheduler 表未建"
+    },
+    {
+      "key": "svc/server/src/modules/communication_real_module.rs#pending_notif_webhooks",
+      "handler": "pending_notif_webhooks",
+      "file": "svc/server/src/modules/communication_real_module.rs",
+      "messages": [
+        "通知 Webhook 未实现"
+      ],
+      "count": 1,
+      "decision": "降级",
+      "reason": "无签名/投递/重试表；webhook 管理入口隐藏"
+    },
+    {
+      "key": "svc/server/src/modules/communication_real_module.rs#pending_notif_misc",
+      "handler": "pending_notif_misc",
+      "file": "svc/server/src/modules/communication_real_module.rs",
+      "messages": [
+        "通知杂项端点未实现（批量进度/健康详情/按模板群发/push-config 渠道偏好）"
+      ],
+      "count": 1,
+      "decision": "降级",
+      "reason": "需对应持久化或上游支持；push-config 已支持配置与订阅真投递"
+    },
+    {
+      "key": "svc/server/src/modules/communication_real_module.rs#pending_im_contacts",
+      "handler": "pending_im_contacts",
+      "file": "svc/server/src/modules/communication_real_module.rs",
+      "messages": [
+        "IM 通讯录（联系人/分组/文件上传）未实现"
+      ],
+      "count": 1,
+      "decision": "降级",
+      "reason": "crate 侧 handler 亦为 501，待连通 HRM 通讯录服务"
+    },
+    {
+      "key": "svc/server/src/modules/communication_real_module.rs#pending_im_room_actions",
+      "handler": "pending_im_room_actions",
+      "file": "svc/server/src/modules/communication_real_module.rs",
+      "messages": [
+        "IM 房间扩展动作未实现（成员移除/取消免打扰/取消置顶）"
+      ],
+      "count": 1,
+      "decision": "降级",
+      "reason": "现有 mute/pin 只支持设置，取消语义待补"
     }
   ],
   "note": "2026-12-04 导出契约落地后重算：合并报表导出、BI 报表中心导出已改为真实 CSV 流（移出登记）；finance 单报表导出保留 501 仅覆盖无数据源的报表类型。"
