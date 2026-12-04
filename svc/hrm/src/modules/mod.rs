@@ -44,6 +44,7 @@ pub mod social_insurance_calc;
 pub mod training;
 pub mod training_attendance_status;
 
+pub mod scopes;
 pub mod training_completion_status;
 pub mod training_plan_status;
 

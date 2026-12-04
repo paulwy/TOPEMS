@@ -11,7 +11,7 @@ use std::time::Duration;
 use utoipa::OpenApi;
 
 use modules::ApiState;
-use topems_shared_auth::middleware::{require_module_access, require_module_write};
+use topems_shared_auth::middleware::{require_module_access, require_scope_write};
 use topems_shared_bootstrap::{
     bootstrap_service_with_search_path, build_application, create_health_state,
     create_standard_health_routes, run, ServiceConfig,
@@ -102,7 +102,10 @@ async fn main() -> Result<()> {
         ))
         // 模块门只负责「能进 hrm + 读」（hrm: 前缀任一码）；写仍要求 hrm:admin，
         // 保持改前「无 hrm:admin 不能写」的实际效果，避免 hrm:read 角色提权。
-        .layer(axum::middleware::from_fn(require_module_write("hrm")))
+        .layer(axum::middleware::from_fn(require_scope_write(
+            "hrm",
+            modules::scopes::WRITE_SCOPES,
+        )))
         .layer(axum::middleware::from_fn(require_module_access("hrm")))
         .with_state(api_state);
 

@@ -31,7 +31,7 @@
 | 6 | erp | topems-erp | 8010 | 132 |
 | 7 | finance | topems-finance | 8011 | 102 |
 | 8 | gis | topems-gis | 8071 | 33 |
-| 9 | hrm | topems-hrm | 8020 | 53 |
+| 9 | hrm | topems-hrm | 8020 | 54 |
 | 10 | integration | topems-integration | 8072 | 39 |
 | 11 | lims | topems-lims | 8051 | 37 |
 | 12 | master-data | topems-master-data | 8090 | 33 |
