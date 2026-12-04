@@ -178859,6 +178859,323 @@
           }
         }
       }
+    },
+    "/api/finance/refunds": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "list_refunds_handler",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "每页条数",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "退款状态 pending/approved/refunded/rejected",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source_type",
+            "in": "query",
+            "description": "来源类型 prepayment/receivable/collection",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "description": "客户 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "create_refund_handler",
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "500": {
+            "description": "服务内部错误"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "404": {
+            "description": "资源不存在"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:create"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds/{refund_id}": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "get_refund_handler",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "description": "退款单 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "500": {
+            "description": "服务内部错误"
+          },
+          "404": {
+            "description": "资源不存在"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds/{refund_id}/approve": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "approve_refund_handler",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "description": "退款单 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "500": {
+            "description": "服务内部错误"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "404": {
+            "description": "资源不存在"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds/{refund_id}/reject": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "reject_refund_handler",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "description": "退款单 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "500": {
+            "description": "服务内部错误"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "404": {
+            "description": "资源不存在"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds/{refund_id}/execute": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "execute_refund_handler",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "description": "退款单 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "500": {
+            "description": "服务内部错误"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "404": {
+            "description": "资源不存在"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds/{refund_id}/cancel": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "cancel_refund_handler",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "description": "退款单 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "500": {
+            "description": "服务内部错误"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "404": {
+            "description": "资源不存在"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
     }
   },
   "components": {
