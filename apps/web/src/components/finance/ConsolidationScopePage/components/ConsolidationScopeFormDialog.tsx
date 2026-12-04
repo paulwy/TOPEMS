@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
 import {
   Dialog,
   DialogTitle,
@@ -14,6 +15,7 @@ import {
   Typography,
 } from '@mui/material';
 import type { ScopeFormData, CompanyFormData } from '../hooks/useConsolidationScope';
+import { companyApi } from '@/api/hrm';
 
 // Scope form dialog
 interface ScopeFormDialogProps {
@@ -159,6 +161,13 @@ export function AddCompanyDialog({
   onClose,
 }: AddCompanyDialogProps) {
   const { t } = useTranslation();
+  const { data: companiesRes, isLoading: companiesLoading } = useQuery({
+    queryKey: ['hrm', 'companies', 'options'],
+    queryFn: () => companyApi.list({ page: 1, pageSize: 200 } as never),
+    enabled: open,
+    staleTime: 5 * 60 * 1000,
+  });
+  const companies = companiesRes?.data?.items ?? [];
 
   return (
     <Dialog
@@ -176,23 +185,29 @@ export function AddCompanyDialog({
               value={formData.company_id}
               label={t('finance.consolidation_scope_page.select_company')}
               onChange={(e) => onFormDataChange({ ...formData, company_id: e.target.value })}
+              disabled={companiesLoading}
             >
               <MenuItem value=''>
                 {t('finance.consolidation_scope_page.please_select_company')}
               </MenuItem>
-              <MenuItem value='company-1'>
-                {t('finance.consolidation_scope_page.mock_group_parent')}
-              </MenuItem>
-              <MenuItem value='company-2'>
-                {t('finance.consolidation_scope_page.mock_subsidiary_a')}
-              </MenuItem>
-              <MenuItem value='company-3'>
-                {t('finance.consolidation_scope_page.mock_subsidiary_b')}
-              </MenuItem>
-              <MenuItem value='company-4'>
-                {t('finance.consolidation_scope_page.mock_joint_c')}
-              </MenuItem>
+              {companies.map((company) => (
+                <MenuItem
+                  key={company.id}
+                  value={company.id}
+                >
+                  {company.name}
+                </MenuItem>
+              ))}
             </Select>
+            {!companiesLoading && companies.length === 0 && (
+              <Typography
+                variant='caption'
+                color='text.secondary'
+                sx={{ mt: 0.5 }}
+              >
+                {t('finance.consolidation_scope_page.no_companies')}
+              </Typography>
+            )}
           </FormControl>
           <FormControl fullWidth>
             <InputLabel>{t('finance.consolidation_scope_page.type')}</InputLabel>

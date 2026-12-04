@@ -135,7 +135,7 @@ pub async fn followup_board(
     let raws = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT id, contract_no, title, supplier_name, remarks,
+        SELECT id, contract_no, title, supplier_name, COALESCE(remarks, '') AS remarks,
                to_char(expiry_date, 'YYYY-MM-DD') AS expiry_date,
                (expiry_date - CURRENT_DATE)::int AS days_to_expiry,
                COALESCE(total_amount, 0)::float8 AS total_amount

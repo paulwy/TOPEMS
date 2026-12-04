@@ -449,5 +449,7 @@
   "notification.web_push.test_ok": "Test notification delivered; check your system notifications",
   "notification.web_push.test_none": "No subscription yet; enable browser notifications first",
   "notification.web_push.test_fail": "Failed to send the test notification",
-  "notification.web_push.devices": "Subscribed devices"
+  "notification.web_push.devices": "Subscribed devices",
+  "notification.notification_settings_page.save_failed": "Save failed",
+  "notification.notification_settings_page.save_failed_desc": "Notification preferences could not be saved. Please retry."
 }

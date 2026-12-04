@@ -873,7 +873,10 @@
       "notification-list_desc": "Messages",
       "notification-archive_desc": "Archive",
       "notification-center_desc": "Center",
-      "notification-statistics_desc": "Statistics"
+      "notification-statistics_desc": "Statistics",
+      "notification-templates_desc": "Templates",
+      "notification-settings": "Settings",
+      "notification-settings_desc": "Notification settings"
     }
   },
   "oa": {

@@ -31,6 +31,9 @@ on:
   schedule:
     # Nightly 02:00 UTC (10:00 Asia/Shanghai) — 在 E2E (03:00) 之前跑完
     - cron: '0 2 * * *'
+    # 月初额度窗口：账号未缴费时 GitHub 托管 runner 只在月初可用（2026-12-04 确认），
+    # 每月 1 日 01:00 UTC 跑一次全量，作为当月唯一的 CI 基线。
+    - cron: '0 1 1 * *'
   workflow_dispatch:
     inputs:
       skip_rust:

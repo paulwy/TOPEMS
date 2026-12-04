@@ -1200,5 +1200,9 @@
   "ai.ai_prompt_library_page.columns.created_by": "Created By",
   "ai.dashboard.stat.messages": "Messages",
   "ai.dashboard.stat.active_users": "Active users",
-  "ai.dashboard.trend.empty": "No daily series yet"
+  "ai.dashboard.trend.empty": "No daily series yet",
+  "ai.model_settings.list.empty": "No models returned by the backend yet. Connect a model provider in AI service settings first.",
+  "ai.model_settings.api.not_available": "The backend does not expose an API key management endpoint yet. Configure keys via deployment environment variables.",
+  "ai.model_settings.message.save_failed_title": "Save failed",
+  "ai.model_settings.message.save_failed_body": "Model configuration could not be saved. Please try again."
 }

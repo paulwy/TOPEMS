@@ -431,5 +431,7 @@
   "notification.web_push.test_ok": "测试通知已投递，请查看系统通知",
   "notification.web_push.test_none": "还没有可用的订阅，请先开启浏览器通知",
   "notification.web_push.test_fail": "测试通知发送失败",
-  "notification.web_push.devices": "已订阅设备"
+  "notification.web_push.devices": "已订阅设备",
+  "notification.notification_settings_page.save_failed": "保存失败",
+  "notification.notification_settings_page.save_failed_desc": "通知偏好未能保存，请稍后重试"
 }

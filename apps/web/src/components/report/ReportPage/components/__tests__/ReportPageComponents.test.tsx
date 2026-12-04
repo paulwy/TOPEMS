@@ -450,7 +450,7 @@ describe('Template form dialog', () => {
         open
         selectedTemplate={null}
         templateFormData={templateFormData}
-        mockReportTypes={reportTypes}
+        reportTypes={reportTypes}
         onClose={onClose}
         onFormDataChange={onFormDataChange}
         onSubmit={onSubmit}
@@ -496,7 +496,7 @@ describe('Template form dialog', () => {
         open
         selectedTemplate={template}
         templateFormData={templateFormData}
-        mockReportTypes={reportTypes}
+        reportTypes={reportTypes}
         onClose={vi.fn()}
         onFormDataChange={vi.fn()}
         onSubmit={vi.fn()}

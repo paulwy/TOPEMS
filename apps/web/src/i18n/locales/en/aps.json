@@ -316,5 +316,6 @@
   "aps.aps_dashboard_page.status_released": "Released",
   "aps.aps_dashboard_page.status_completed": "Completed",
   "aps.aps_dashboard_page.k29": "Plan status",
-  "aps.aps_dashboard_page.k30": "Schedule status"
+  "aps.aps_dashboard_page.k30": "Schedule status",
+  "aps.plan_comparison_detail_page.actual_not_connected": "Actual execution data is not connected yet (no comparison API). Only planned targets are shown."
 }

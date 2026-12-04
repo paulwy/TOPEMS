@@ -1,4 +1,4 @@
-import { Box, Typography, Chip, Stack, useTheme } from '@mui/material';
+import { Alert, Box, Typography, Chip, Stack, useTheme } from '@mui/material';
 import React, { useState, useMemo, useCallback } from 'react';
 import { BookOpen, FolderOpen, FileText } from 'lucide-react';
 
@@ -66,116 +66,9 @@ const CATEGORIES: KnowledgeCategory[] = [
   },
 ];
 
-const MOCK_DOCS: KnowledgeDoc[] = [
-  {
-    id: '1',
-    title: i18n.t('pages.knowledge_base_page.k10'),
-    author: i18n.t('pages.knowledge_base_page.k11'),
-    updatedAt: '2024-12-15',
-    views: 1256,
-    status: 'published',
-    categoryId: 'product-manual',
-  },
-  {
-    id: '2',
-    title: i18n.t('pages.knowledge_base_page.k12'),
-    author: i18n.t('pages.knowledge_base_page.k13'),
-    updatedAt: '2024-12-14',
-    views: 892,
-    status: 'published',
-    categoryId: 'product-manual',
-  },
-  {
-    id: '3',
-    title: i18n.t('pages.knowledge_base_page.k14'),
-    author: i18n.t('pages.knowledge_base_page.k15'),
-    updatedAt: '2024-12-13',
-    views: 678,
-    status: 'published',
-    categoryId: 'tech-doc',
-  },
-  {
-    id: '4',
-    title: i18n.t('pages.knowledge_base_page.apiv20_0'),
-    author: i18n.t('pages.knowledge_base_page.k16'),
-    updatedAt: '2024-12-12',
-    views: 1534,
-    status: 'published',
-    categoryId: 'tech-doc',
-  },
-  {
-    id: '5',
-    title: i18n.t('pages.knowledge_base_page.k17'),
-    author: i18n.t('pages.knowledge_base_page.k18'),
-    updatedAt: '2024-12-11',
-    views: 456,
-    status: 'published',
-    categoryId: 'training',
-  },
-  {
-    id: '6',
-    title: i18n.t('pages.knowledge_base_page.k19'),
-    author: i18n.t('pages.knowledge_base_page.k20'),
-    updatedAt: '2024-12-10',
-    views: 2034,
-    status: 'published',
-    categoryId: 'rules',
-  },
-  {
-    id: '7',
-    title: i18n.t('pages.knowledge_base_page.k21'),
-    author: i18n.t('pages.knowledge_base_page.k22'),
-    updatedAt: '2024-12-09',
-    views: 1876,
-    status: 'published',
-    categoryId: 'rules',
-  },
-  {
-    id: '8',
-    title: i18n.t('pages.knowledge_base_page.faq_23'),
-    author: i18n.t('pages.knowledge_base_page.k24'),
-    updatedAt: '2024-12-08',
-    views: 3421,
-    status: 'published',
-    categoryId: 'faq',
-  },
-  {
-    id: '9',
-    title: i18n.t('pages.knowledge_base_page.k25'),
-    author: i18n.t('pages.knowledge_base_page.k26'),
-    updatedAt: '2024-12-07',
-    views: 567,
-    status: 'draft',
-    categoryId: 'product-manual',
-  },
-  {
-    id: '10',
-    title: i18n.t('pages.knowledge_base_page.k27'),
-    author: i18n.t('pages.knowledge_base_page.k28'),
-    updatedAt: '2024-12-06',
-    views: 345,
-    status: 'archived',
-    categoryId: 'tech-doc',
-  },
-  {
-    id: '11',
-    title: i18n.t('pages.knowledge_base_page.k29'),
-    author: i18n.t('pages.knowledge_base_page.k30'),
-    updatedAt: '2024-12-05',
-    views: 234,
-    status: 'published',
-    categoryId: 'training',
-  },
-  {
-    id: '12',
-    title: i18n.t('pages.knowledge_base_page.k31'),
-    author: i18n.t('pages.knowledge_base_page.k32'),
-    updatedAt: '2024-12-04',
-    views: 2156,
-    status: 'published',
-    categoryId: 'faq',
-  },
-];
+// 知识库后端接口尚未提供（doc 服务只有协作/版本/工作区），
+// 这里不再放演示文档，避免把假数据当真实知识库。
+const KNOWLEDGE_DOCS: KnowledgeDoc[] = [];
 
 const DocumentKnowledgeBasePage: React.FC = () => {
   const theme = useTheme();
@@ -187,7 +80,7 @@ const DocumentKnowledgeBasePage: React.FC = () => {
 
   const treeData = useMemo((): TreeNode[] => {
     return CATEGORIES.map((category) => {
-      const categoryDocs = MOCK_DOCS.filter((d) => d.categoryId === category.id);
+      const categoryDocs = KNOWLEDGE_DOCS.filter((d) => d.categoryId === category.id);
       return {
         id: category.id,
         name: category.name,
@@ -244,7 +137,7 @@ const DocumentKnowledgeBasePage: React.FC = () => {
     const search = searchQuery.toLowerCase();
     return treeData
       .map((node) => {
-        const categoryDocs = MOCK_DOCS.filter(
+        const categoryDocs = KNOWLEDGE_DOCS.filter(
           (d) => d.categoryId === node.id && d.title.toLowerCase().includes(search)
         );
         if (node.name.toLowerCase().includes(search) || categoryDocs.length > 0) {
@@ -281,7 +174,7 @@ const DocumentKnowledgeBasePage: React.FC = () => {
 
   const categoryDocs = useMemo(() => {
     if (!selectedCategory) return [];
-    return MOCK_DOCS.filter((d) => d.categoryId === selectedCategory.id);
+    return KNOWLEDGE_DOCS.filter((d) => d.categoryId === selectedCategory.id);
   }, [selectedCategory]);
 
   const mockDocAdapter: CrudApiAdapter = useMemo(
@@ -407,6 +300,12 @@ const DocumentKnowledgeBasePage: React.FC = () => {
             </Stack>
           </Box>
 
+          <Alert
+            severity='info'
+            sx={{ mb: 2 }}
+          >
+            {i18n.t('pages.knowledge_base_page.backend_not_connected')}
+          </Alert>
           <CrudPage
             schema={documentSchema}
             apiAdapter={mockDocAdapter}
@@ -441,8 +340,8 @@ const DocumentKnowledgeBasePage: React.FC = () => {
         onRefresh={() => {
           addNotification({
             title: i18n.t('pages.knowledge_base_page.k39'),
-            message: i18n.t('pages.knowledge_base_page.k40'),
-            type: 'success',
+            message: i18n.t('pages.knowledge_base_page.backend_not_connected'),
+            type: 'info',
           });
         }}
         showRefresh={true}

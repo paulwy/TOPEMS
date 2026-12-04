@@ -873,7 +873,10 @@
       "notification-list_desc": "消息列表",
       "notification-archive_desc": "消息归档",
       "notification-center_desc": "消息中心",
-      "notification-statistics_desc": "消息统计"
+      "notification-statistics_desc": "消息统计",
+      "notification-templates_desc": "消息模板",
+      "notification-settings": "消息设置",
+      "notification-settings_desc": "消息设置"
     }
   },
   "oa": {

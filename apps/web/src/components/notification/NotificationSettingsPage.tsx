@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Settings, Bell, MessageSquare, Zap, Bookmark } from 'lucide-react';
 import { useNotificationStore } from '@/store';
@@ -8,18 +8,12 @@ import {
   type SettingValueType,
 } from '@/components/templates';
 import i18n from '@/i18n';
-import { notificationApi } from '@/api/notification';
+import { preferenceApi, type DeliveryChannel } from '@/api/notification/preference';
 
 export const NotificationSettingsPage: React.FC = () => {
-  const {} = useQuery({
-    queryKey: ['notification', 'settings'],
-    queryFn: async () => {
-      try {
-        return await notificationApi.listChannels();
-      } catch {
-        return {};
-      }
-    },
+  const { data: preferencesRes } = useQuery({
+    queryKey: ['notification', 'preferences'],
+    queryFn: () => preferenceApi.getMyPreferences(),
   });
   const addNotification = useNotificationStore((state) => state.addNotification);
   const [generalSettings, setGeneralSettings] = useState({
@@ -36,10 +30,6 @@ export const NotificationSettingsPage: React.FC = () => {
     emailEnabled: true,
     smsEnabled: false,
     pushEnabled: true,
-    wechatEnabled: false,
-    emailAddress: 'user@example.com',
-    smsPhone: '138****8888',
-    wechatCorpId: '',
   });
   const [messageSettings, setMessageSettings] = useState({
     enableCategory: true,
@@ -72,6 +62,26 @@ export const NotificationSettingsPage: React.FC = () => {
     webhookUrl: '',
     webhookSecret: '',
   });
+  useEffect(() => {
+    const pref = preferencesRes?.data;
+    if (!pref) return;
+    setChannelSettings((prev) => ({
+      ...prev,
+      inAppEnabled: pref.default_channels.includes('in_app'),
+      emailEnabled: pref.default_channels.includes('email'),
+      smsEnabled: pref.default_channels.includes('sms'),
+      pushEnabled: pref.default_channels.includes('push'),
+    }));
+    if (pref.quiet_hours) {
+      setGeneralSettings((prev) => ({
+        ...prev,
+        doNotDisturbEnabled: pref.quiet_hours.enabled,
+        doNotDisturbStart: (pref.quiet_hours.start_time || prev.doNotDisturbStart).slice(0, 5),
+        doNotDisturbEnd: (pref.quiet_hours.end_time || prev.doNotDisturbEnd).slice(0, 5),
+      }));
+    }
+  }, [preferencesRes]);
+
   const handleSave = useCallback(
     async (data: Record<string, SettingValueType>) => {
       Object.keys(data).forEach((key) => {
@@ -107,13 +117,52 @@ export const NotificationSettingsPage: React.FC = () => {
           }));
         }
       });
-      addNotification({
-        title: i18n.t('notification.notification_settings_page.k0'),
-        message: i18n.t('notification.notification_settings_page.k1'),
-        type: 'success',
-      });
+      const pick = <T,>(key: string, fallback: T): T => (data[key] as T | undefined) ?? fallback;
+      const nextChannel = {
+        inAppEnabled: pick('channel_inAppEnabled', channelSettings.inAppEnabled),
+        emailEnabled: pick('channel_emailEnabled', channelSettings.emailEnabled),
+        smsEnabled: pick('channel_smsEnabled', channelSettings.smsEnabled),
+        pushEnabled: pick('channel_pushEnabled', channelSettings.pushEnabled),
+      };
+      const nextGeneral = {
+        doNotDisturbEnabled: pick(
+          'general_doNotDisturbEnabled',
+          generalSettings.doNotDisturbEnabled
+        ),
+        doNotDisturbStart: pick('general_doNotDisturbStart', generalSettings.doNotDisturbStart),
+        doNotDisturbEnd: pick('general_doNotDisturbEnd', generalSettings.doNotDisturbEnd),
+      };
+
+      const channels: DeliveryChannel[] = [];
+      if (nextChannel.inAppEnabled) channels.push('in_app');
+      if (nextChannel.emailEnabled) channels.push('email');
+      if (nextChannel.smsEnabled) channels.push('sms');
+      if (nextChannel.pushEnabled) channels.push('push');
+
+      try {
+        await preferenceApi.updateMyPreferences({
+          default_channels: channels,
+          quiet_hours: {
+            enabled: nextGeneral.doNotDisturbEnabled,
+            start_time: nextGeneral.doNotDisturbStart,
+            end_time: nextGeneral.doNotDisturbEnd,
+            days_of_week: [1, 2, 3, 4, 5, 6, 7],
+          },
+        });
+        addNotification({
+          title: i18n.t('notification.notification_settings_page.k0'),
+          message: i18n.t('notification.notification_settings_page.k1'),
+          type: 'success',
+        });
+      } catch {
+        addNotification({
+          title: i18n.t('notification.notification_settings_page.save_failed'),
+          message: i18n.t('notification.notification_settings_page.save_failed_desc'),
+          type: 'error',
+        });
+      }
     },
-    [addNotification]
+    [addNotification, channelSettings, generalSettings]
   );
   const tabs: SettingTab[] = useMemo(
     () => [
@@ -231,16 +280,6 @@ export const NotificationSettingsPage: React.FC = () => {
                 defaultValue: true,
               },
               {
-                id: 'channel_emailAddress',
-                label: i18n.t('notification.notification_settings_page.k28'),
-                description: i18n.t('notification.notification_settings_page.k29'),
-                type: 'text',
-                value: channelSettings.emailAddress,
-                defaultValue: 'user@example.com',
-                disabled: !channelSettings.emailEnabled,
-                placeholder: i18n.t('notification.notification_settings_page.k30'),
-              },
-              {
                 id: 'channel_smsEnabled',
                 label: i18n.t('notification.notification_settings_page.k31'),
                 description: i18n.t('notification.notification_settings_page.k32'),
@@ -249,40 +288,12 @@ export const NotificationSettingsPage: React.FC = () => {
                 defaultValue: false,
               },
               {
-                id: 'channel_smsPhone',
-                label: i18n.t('notification.notification_settings_page.k33'),
-                description: i18n.t('notification.notification_settings_page.k34'),
-                type: 'text',
-                value: channelSettings.smsPhone,
-                defaultValue: '138****8888',
-                disabled: !channelSettings.smsEnabled,
-                placeholder: i18n.t('notification.notification_settings_page.k35'),
-              },
-              {
                 id: 'channel_pushEnabled',
                 label: i18n.t('notification.notification_settings_page.k36'),
                 description: i18n.t('notification.notification_settings_page.app_37'),
                 type: 'switch',
                 value: channelSettings.pushEnabled,
                 defaultValue: true,
-              },
-              {
-                id: 'channel_wechatEnabled',
-                label: i18n.t('notification.notification_settings_page.k38'),
-                description: i18n.t('notification.notification_settings_page.k39'),
-                type: 'switch',
-                value: channelSettings.wechatEnabled,
-                defaultValue: false,
-              },
-              {
-                id: 'channel_wechatCorpId',
-                label: i18n.t('notification.notification_settings_page.corpid_40'),
-                description: i18n.t('notification.notification_settings_page.corpid_41'),
-                type: 'text',
-                value: channelSettings.wechatCorpId,
-                defaultValue: '',
-                disabled: !channelSettings.wechatEnabled,
-                placeholder: i18n.t('notification.notification_settings_page.corpid_42'),
               },
             ],
           },

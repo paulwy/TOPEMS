@@ -1,0 +1,549 @@
+模块,路由路径,路由编码,标题键,权限,组件
+admin,/admin/dashboard,admin-dashboard,admin.nav.admin-dashboard,['admin:dashboard:read'],@/components/admin/DashboardPage
+admin,/admin/tenant,admin-tenant,admin.nav.admin-tenant,"['admin:tenant:read', 'admin:dashboard:read']",@/components/admin/TenantManagementPage
+admin,/admin/tenant-detail,admin-tenant-detail,admin.nav.admin-tenant-detail,"['admin:tenant:read', 'admin:dashboard:read']",@/components/admin/TenantDetailPage
+admin,/admin/tenant-settings,admin-tenant-settings,admin.nav.admin-tenant-settings,['admin:tenant:write'],@/components/admin/TenantSettingsPage
+admin,/admin/tenant-billing,admin-tenant-billing,admin.nav.admin-tenant-billing,"['admin:tenant:read', 'admin:dashboard:read']",@/components/admin/TenantBillingPage
+admin,/admin/account,admin-account,admin.nav.admin-account,"['admin:account:read', 'admin:dashboard:read']",@/components/admin/AccountManagementPage
+admin,/admin/bank-account,admin-bank-account,admin.nav.admin-bank-account,"['admin:bank:read', 'admin:dashboard:read']",@/components/admin/BankAccountManagementPage
+admin,/admin/dictionary,admin-dictionary,admin.nav.admin-dictionary,"['admin:dictionary:read', 'admin:dashboard:read']",@/components/admin/DictionaryManagementPage
+admin,/admin/system,admin-system,admin.nav.admin-system,"['admin:system:read', 'admin:dashboard:read']",@/components/admin/SystemManagementPage
+admin,/admin/system-settings,admin-system-settings,admin.nav.admin-system-settings,['admin:system:write'],@/components/admin/SystemSettingsPage
+admin,/admin/plugin,admin-plugin,admin.nav.admin-plugin,"[
+      'admin:plugin:read',
+      'admin:dashboard:read',
+      'admin:iam:dashboard:approve',
+    ]",@/components/admin/PluginManagementPage
+admin,/admin/database,admin-database,admin.nav.admin-database,"['admin:database:read', 'admin:dashboard:read']",@/components/admin/DatabaseStructurePage
+admin,/admin/migration,admin-migration,admin.nav.admin-migration,"['admin:migration:read', 'admin:dashboard:read']",@/components/admin/MigrationAdminPage
+admin,/admin/config-debug,admin-config-debug,admin.nav.admin-config-debug,"['admin:debug:read', 'admin:dashboard:read']",@/components/admin/ConfigDebugPage
+admin,/admin/audit-log,admin-audit-log,admin.nav.admin-audit-log,"['admin:audit:read', 'admin:dashboard:read', 'admin:iam:delete']",@/components/admin/AuditLogPage
+admin,/admin/rate-limit,admin-rate-limit,admin.nav.admin-rate-limit,['admin:system:write'],@/components/admin/RateLimitConfigPage
+admin,/admin/feature-flag,admin-feature-flag,admin.nav.admin-feature-flag,"['system:read', 'admin:dashboard:read']",@/components/system/FeatureFlagPage
+admin,/admin/menu,admin-menu,admin.nav.admin-menu,"['system:read', 'admin:dashboard:read']",@/components/system/MenuManagementPage
+admin,/admin/monitor,admin-monitor,admin.nav.admin-monitor,"['admin:monitor:read', 'admin:dashboard:read']",@/components/admin/MonitorPage
+admin,/admin/performance,admin-performance,admin.nav.admin-performance,"['admin:monitor:read', 'admin:dashboard:read']",@/components/admin/PerformanceMonitorPage
+admin,/admin/permission-audit,admin-permission-audit,admin.nav.admin-permission-audit,"['admin:audit:read', 'admin:dashboard:read']",@/components/admin/PermissionAuditPage
+admin,/admin/monitoring-alert,admin-monitoring-alert,admin.nav.admin-monitoring-alert,"['admin:monitor:read', 'admin:dashboard:read']",@/components/admin/MonitoringAlertPage
+ai,/ai/dashboard,ai-dashboard,ai.nav.ai-dashboard,['ai:dashboard:read'],@/components/ai/AiDashboardPage
+ai,/ai/chat,ai-chat,ai.nav.ai-chat,"['ai:chat:read', 'ai:dashboard:read']",@/components/ai/AiChatPage
+ai,/ai/code,ai-code,ai.nav.ai-code,"['ai:code:read', 'ai:dashboard:read']",@/components/ai/AiCodeAssistantPage
+ai,/ai/document,ai-document,ai.nav.ai-document,"['ai:document:read', 'ai:dashboard:read']",@/components/ai/AiDocumentAnalysisPage
+ai,/ai/knowledge,ai-knowledge,ai.nav.ai-knowledge,"['ai:knowledge:read', 'ai:dashboard:read']",@/components/ai/AiKnowledgeBasePage
+ai,/ai/prompts,ai-prompts,ai.nav.ai-prompts,"['ai:prompt:read', 'ai:dashboard:read']",@/components/ai/AiPromptLibraryPage
+ai,/ai/settings,ai-settings,ai.nav.ai-settings,['ai:dashboard:admin'],@/components/ai/AiModelSettingsPage
+ai,/ai/assistant,ai-assistant,ai.nav.ai-assistant,['ai:dashboard:read'],@/components/ai/AiAssistantPage
+ai,/ai/dify-chat,ai-dify-chat,ai.nav.ai-dify-chat,"['ai:chat:read', 'ai:dashboard:read']",@/components/ai/DifyChatPage
+ai,/ai/businessCopilot,ai-businessCopilot,ai.nav.ai-businessCopilot,['ai:dashboard:read'],@/components/ai/BusinessCopilotPage
+ai,/ai/governanceDashboard,ai-governanceDashboard,ai.nav.ai-governanceDashboard,"['ai:dashboard:read', 'ai:governance:read']",@/components/ai/GovernanceDashboardPage
+ai,/ai/dsh-knowledge,ai-dsh-knowledge,ai.nav.ai-dshKnowledge,['ai:knowledge:read'],@/components/ai/DshKnowledgePage
+ai,/ai/dsh-rag,ai-dsh-rag,ai.nav.ai-dshRag,['ai:knowledge:read'],@/components/ai/DshRagPage
+aps,/aps/dashboard,aps-dashboard,aps.nav.aps-dashboard,['aps:dashboard:read'],@/components/aps/ApsDashboardPage
+aps,/aps/production-plans,aps-production-plans,aps.nav.aps-production-plans,['aps:production_plan:read'],@/components/aps/ProductionPlanPage
+aps,/aps/schedules,aps-schedules,aps.nav.aps-schedules,['aps:schedule:read'],@/components/aps/ScheduleManagementPage
+aps,/aps/capacities,aps-capacities,aps.nav.aps-capacities,['aps:capacity:read'],@/components/aps/CapacityManagementPage
+aps,/aps/material-plans,aps-material-plans,aps.nav.aps-material-plans,['aps:material_plan:read'],@/components/aps/MaterialPlanPage
+aps,/aps/forecasts,aps-forecasts,aps.nav.aps-forecasts,['aps:forecast:read'],@/components/aps/ForecastManagementPage
+aps,/aps/production-plans/:id,aps-production-plan-detail,aps.nav.aps-production-plan-detail,['aps:production_plan:read'],@/components/aps/ProductionPlanDetailPage
+aps,/aps/schedules/:id,aps-schedule-detail,aps.nav.aps-schedule-detail,['aps:schedule:read'],@/components/aps/ScheduleDetailPage
+aps,/aps/capacities/:id,aps-capacity-detail,aps.nav.aps-capacity-detail,['aps:capacity:read'],@/components/aps/CapacityDetailPage
+aps,/aps/material-plans/:id,aps-material-plan-detail,aps.nav.aps-material-plan-detail,['aps:material_plan:read'],@/components/aps/MaterialPlanDetailPage
+aps,/aps/forecasts/:id,aps-forecast-detail,aps.nav.aps-forecast-detail,['aps:forecast:read'],@/components/aps/ForecastDetailPage
+aps,/aps/plan-comparison/:id,aps-plan-comparison,aps.nav.aps-plan-comparison,['aps:production_plan:read'],@/components/aps/PlanComparisonDetailPage
+aps,/aps/analytics/plan-adherence,aps-analytics-plan-adherence,aps.nav.aps-analytics-plan-adherence,['aps:dashboard:read'],@/components/aps/analytics/PlanAdherencePage
+aps,/aps/analytics/schedule-gantt,aps-analytics-schedule-gantt,aps.nav.aps-analytics-schedule-gantt,['aps:schedule:read'],@/components/aps/analytics/ScheduleGanttPage
+aps,/aps/analytics/capacity-utilization,aps-analytics-capacity-utilization,aps.nav.aps-analytics-capacity-utilization,['aps:capacity:read'],@/components/aps/analytics/CapacityUtilizationPage
+aps,/aps/analytics/material-shortage,aps-analytics-material-shortage,aps.nav.aps-analytics-material-shortage,['aps:material_plan:read'],@/components/aps/analytics/MaterialShortagePage
+aps,/aps/analytics/forecast-accuracy,aps-analytics-forecast-accuracy,aps.nav.aps-analytics-forecast-accuracy,['aps:forecast:read'],@/components/aps/analytics/ForecastAccuracyPage
+aps,/aps/analytics/oee-dashboard,aps-analytics-oee-dashboard,aps.nav.aps-analytics-oee-dashboard,['aps:dashboard:read'],@/components/aps/analytics/OeeDashboardPage
+asset,/asset/dashboard,asset-dashboard,asset.nav.asset-dashboard,['asset:dashboard:read'],@/components/asset/DashboardPage
+asset,/asset/list,asset-list,asset.nav.asset-list,['asset:list:read'],@/components/asset/AssetListPage
+asset,/asset/categories,asset-categories,asset.nav.asset-categories,['asset:category:read'],@/components/asset/CategoryManagementPage
+asset,/asset/depreciation,asset-depreciation,asset.nav.asset-depreciation,['asset:depreciation:read'],@/components/asset/DepreciationPage
+asset,/asset/transfers,asset-transfers,asset.nav.asset-transfers,['asset:transfer:read'],@/components/asset/TransferPage
+automation,/automation/dashboard,automation-dashboard,automation.nav.automation-dashboard,['automation:dashboard:read'],@/components/automation/AutomationDashboardPage
+automation,/automation/rules,automation-rules,automation.nav.automation-rules,['automation:rule:read'],@/components/automation/AutomationRulesPage
+automation,/automation/runs,automation-runs,automation.nav.automation-runs,['automation:run:read'],@/components/automation/AutomationRunsPage
+automation,/automation/designer,automation-designer,automation.nav.automation-designer,['automation:rule:write'],@/components/automation/AutomationDesignerPage
+automation,/automation/variables,automation-variables,automation.nav.automation-variables,['automation:variable:read'],@/components/automation/AutomationVariablesPage
+bi,/bi/dashboard,bi-dashboard,bi.nav.bi-dashboard,['bi:dashboard:read'],@/components/bi/BIDashboardPage
+bi,/bi/analytics,bi-analytics,bi.nav.bi-analytics,"['bi:analytics:read', 'bi:dashboard:read']",@/components/bi/BIAnalyticsPage
+bi,/bi/comparison,bi-comparison,bi.nav.bi-comparison,"['bi:comparison:read', 'bi:dashboard:read']",@/components/bi/BIComparisonPage
+bi,/bi/data-source,bi-data-source,bi.nav.bi-data-source,"['bi:data_source:read', 'bi:dashboard:read']",@/components/bi/BIDataSourcePage
+bi,/bi/dataset,bi-dataset,bi.nav.bi-dataset,"['bi:dataset:read', 'bi:dashboard:read']",@/components/bi/DatasetPage
+bi,/bi/report,bi-report,bi.nav.bi-report,"['bi:report:read', 'bi:dashboard:read']",@/components/bi/BIReportPage
+bi,/bi/visualization,bi-visualization,bi.nav.bi-visualization,"['bi:visualization:read', 'bi:dashboard:read']",@/components/bi/BIVisualizationPage
+bi,/bi/report-builder,bi-report-builder,bi.nav.bi-report-builder,['bi:report:write'],@/components/bi/ReportBuilderPage
+bi,/bi/permission,bi-permission,bi.nav.bi-permission,['bi:dashboard:admin'],@/components/bi/BiPermissionPage
+bi,/bi/index,bi-index,bi.nav.bi-index,"['bi:index:read', 'bi:dashboard:read']",@/components/bi/BiIndexPage
+bi,/bi/module-detail,bi-module-detail,bi.nav.bi-module-detail,['bi:dashboard:read'],@/components/bi/BIModuleDetailPage
+bi,/bi/data-analysis,bi-data-analysis,bi.nav.bi-data-analysis,"['bi:analytics:read', 'bi:dashboard:read']",@/components/bi/DataAnalysisPage
+bi,/bi/gis,bi-gis,bi.nav.bi-gis,"['bi:gis:read', 'bi:dashboard:read']",@/components/bi/GisPage
+crm,/crm/dashboard,crm-dashboard,crm.nav.crm-dashboard,['crm:dashboard:read'],@/components/crm/CrmDashboardPage
+crm,/crm/customers,crm-customers,crm.nav.crm-customers,"['crm:customer:read', 'crm:dashboard:read']",@/components/crm/CrmCustomerRedesignPage
+crm,/crm/customers/create,crm-customer-create,crm.nav.crm-customer-create,['crm:customer:create'],@/components/crm/CustomerCreatePage
+crm,/crm/customers/:id,crm-customer-detail,crm.nav.crm-customer-detail,"['crm:customer:read', 'crm:dashboard:read']",@/components/crm/CustomerDetailPage
+crm,/crm/customers/:id/edit,crm-customer-edit,crm.nav.crm-customer-edit,"['crm:customer:update', 'crm:dashboard:update']",@/components/crm/CustomerEditPage
+crm,/crm/contacts,crm-contacts,crm.nav.crm-contacts,"['crm:contact:read', 'crm:dashboard:read']",@/components/crm/ContactManagementPage
+crm,/crm/contacts/:id,crm-contact-detail,crm.nav.crm-contact-detail,"['crm:contact:read', 'crm:dashboard:read']",@/components/crm/ContactDetailPage
+crm,/crm/opportunities,crm-opportunities,crm.nav.crm-opportunities,"['crm:opportunity:read', 'crm:dashboard:read']",@/components/crm/CrmOpportunityRedesignPage
+crm,/crm/opportunities/:id,crm-opportunity-detail,crm.nav.crm-opportunity-detail,"['crm:opportunity:read', 'crm:dashboard:read']",@/components/crm/OpportunityDetailPage
+crm,/crm/interactions,crm-interactions,crm.nav.crm-interactions,"['crm:interaction:read', 'crm:dashboard:read']",@/components/crm/InteractionManagementPage
+crm,/crm/billing,crm-billing,crm.nav.crm-billing,"['crm:billing:read', 'crm:dashboard:read']",@/components/crm/CRMBillingPage
+crm,/crm/sales-funnel,crm-sales-funnel,crm.nav.crm-sales-funnel,"['crm:sales_funnel:read', 'crm:dashboard:read']",@/components/crm/CRMSalesFunnelPage
+crm,/crm/customer-scoring,crm-customer-scoring,crm.nav.crm-customer-scoring,"['crm:customer_scoring:read', 'crm:dashboard:read']",@/components/crm/CRMCustomerScoringPage
+crm,/crm/sales-forecast,crm-sales-forecast,crm.nav.crm-sales-forecast,"['crm:sales_forecast:read', 'crm:dashboard:read']",@/components/crm/CRMSalesForecastPage
+crm,/crm/customer-segmentation,crm-customer-segmentation,crm.nav.crm-customer-segmentation,"['crm:customer_segmentation:read', 'crm:dashboard:read']",@/components/crm/CRMCustomerSegmentationPage
+crm,/crm/rfm,crm-rfm,crm.nav.crm-rfm,"['crm:rfm:read', 'crm:dashboard:read']",@/components/crm/CrmRfmPage
+crm,/crm/forecast-algorithm,crm-forecast-algorithm,crm.nav.crm-forecast-algorithm,"['crm:forecast:read', 'crm:dashboard:read']",@/components/crm/CrmForecastAlgorithmPage
+crm,/crm/recommendation,crm-recommendation,crm.nav.crm-recommendation,"['crm:recommendation:read', 'crm:dashboard:read']",@/components/crm/CRMRecommendationPage
+crm,/crm/returns,crm-returns,crm.nav.crm-returns,"['crm:return:read', 'crm:dashboard:read']",@/components/crm/ReturnListPage
+crm,/crm/returns/:id,crm-return-detail,crm.nav.crm-return-detail,"['crm:return:read', 'crm:dashboard:read']",@/components/crm/ReturnDetailPage
+crm,/crm/tags,crm-tags,crm.nav.crm-tags,['crm:customer:read'],@/components/crm/TagPage
+crm,/crm/contracts,crm-contracts,crm.nav.crm-contracts,['crm:contract:read'],@/components/crm/CrmContractRedesignPage
+doc,/doc/dashboard,doc-dashboard,doc.nav.doc-dashboard,['doc:dashboard:read'],@/components/doc/DashboardPage
+doc,/doc/list,doc-list,doc.nav.doc-list,['doc:dashboard:read'],@/components/doc/DocumentListPage
+doc,/doc/documents,doc-documents,doc.nav.doc-documents,"['doc:document:read', 'doc:dashboard:read']",@/components/doc/DocumentsPage
+doc,/doc/document-center,doc-document-center,doc.nav.doc-document-center,"['doc:center:read', 'doc:dashboard:read']",@/components/doc/DocumentCenterPage
+doc,/doc/knowledge-base,doc-knowledge-base,doc.nav.doc-knowledge-base,['doc:dashboard:read'],@/components/doc/KnowledgeBasePage
+doc,/doc/documents/:id,doc-file-detail,doc.nav.doc-file-detail,"['doc:document:read', 'doc:dashboard:read']",@/components/doc/FileDetailPage
+ehs,/ehs/check,ehs-check,ehs.nav.ehs-check,"['ehs:check:read', 'ehs:dashboard:read']",@/components/ehs/EhsCheckPage
+ehs,/ehs/hazard,ehs-hazard,ehs.nav.ehs-hazard,"['ehs:hazard:read', 'ehs:dashboard:read']",@/components/ehs/EhsHazardPage
+ehs,/ehs/hazard-detail,ehs-hazard-detail,ehs.nav.ehs-hazard-detail,"['ehs:hazard:read', 'ehs:dashboard:read']",@/components/ehs/EhsHazardDetailPage
+ehs,/ehs/accident,ehs-accident,ehs.nav.ehs-accident,"['ehs:accident:read', 'ehs:dashboard:read']",@/components/ehs/EhsAccidentPage
+ehs,/ehs/plan,ehs-plan,ehs.nav.ehs-plan,"['ehs:plan:read', 'ehs:dashboard:read']",@/components/ehs/EhsPlanPage
+ehs,/ehs/compliance,ehs-compliance,ehs.nav.ehs-compliance,"['ehs:compliance:read', 'ehs:dashboard:read']",@/components/ehs/CompliancePage
+ehs,/ehs/environment,ehs-environment,ehs.nav.ehs-environment,"['ehs:environment:read', 'ehs:dashboard:read']",@/components/ehs/EnvironmentPage
+ehs,/ehs/training,ehs-training,ehs.nav.ehs-training,"['ehs:training:read', 'ehs:dashboard:read']",@/components/ehs/TrainingPage
+ehs,/ehs/occupational-disease,ehs-occupational-disease,ehs.nav.ehs-occupational-disease,"['ehs:occupational_disease:read', 'ehs:dashboard:read']",@/components/ehs/EhsOccupationalDiseasePage
+ehs,/ehs/health-management,ehs-health-management,ehs.nav.ehs-health-management,"['ehs:health:read', 'ehs:dashboard:read']",@/components/ehs/HealthManagementPage
+ehs,/ehs/hazardous-material,ehs-hazardous-material,ehs.nav.ehs-hazardous-material,"['ehs:hazardous_material:read', 'ehs:dashboard:read']",@/components/ehs/EhsHazardousMaterialPage
+ehs,/ehs/dict,ehs-dict,ehs.dict_page.k0,['ehs:dashboard:read'],@/components/ehs/EhsDictPage
+ehs,/ehs/emergency,ehs-emergency,ehs.nav.ehs-emergency,"['ehs:emergency:read', 'ehs:dashboard:read']",@/components/ehs/EmergencyPage
+ehs,/ehs/drill,ehs-drill,ehs.nav.ehs-drill,"['ehs:drill:read', 'ehs:dashboard:read']",@/components/ehs/EhsDrillPage
+ehs,/ehs/incident-report,ehs-incident-report,ehs.nav.ehs-incident-report,"['ehs:incident:read', 'ehs:dashboard:read']",@/components/ehs/EhsIncidentReportPage
+ehs,/ehs/dashboard,ehs-dashboard,ehs.nav.ehs-dashboard,['ehs:dashboard:read'],@/components/ehs/EhsDashboardPage
+erp,/erp/dashboard,erp-dashboard,erp.nav.erp-dashboard,['erp:dashboard:read'],@/components/erp/DashboardPage
+erp,/erp/voucher-management,erp-general-ledger,erp.nav.erp-general-ledger,['finance:voucher:read'],@/components/finance/FinanceVoucherPage
+erp,/erp/customer-management,erp-customer-management,erp.nav.erp-customer-management,"['erp:customer:read', 'erp:dashboard:read']",@/components/erp/CustomerManagementPage
+erp,/erp/supplier-management,erp-supplier-management,erp.nav.erp-supplier-management,"['erp:supplier:read', 'erp:dashboard:read']",@/components/erp/SupplierManagementPage
+erp,/erp/inventory-management,erp-inventory-management,erp.nav.erp-inventory-management,"['erp:inventory:read', 'erp:dashboard:read']",@/components/erp/InventoryManagementPage
+erp,/erp/material-management,erp-material-management,erp.nav.erp-material-management,"['erp:material:read', 'erp:dashboard:read']",@/components/erp/MaterialManagementPage
+erp,/erp/purchase-order,erp-purchase-order,erp.nav.erp-purchase-order,"['erp:purchase_order:read', 'erp:dashboard:read']",@/components/erp/PurchaseOrderPage
+erp,/erp/financial-report,erp-financial-statements,erp.nav.erp-financial-statements,"['erp:financial_statement:read', 'erp:dashboard:read']",@/components/erp/FinancialReportPage
+erp,/erp/dict-management,erp-dictionaries,erp.nav.erp-dictionaries,"['erp:dictionary:read', 'erp:dashboard:read']",@/components/erp/DictManagementPage
+erp,/erp/database-management,erp-database-management,erp.nav.erp-database-management,"['erp:database:read', 'erp:dashboard:read']",@/components/erp/DatabaseManagementPage
+erp,/erp/audit-log,erp-audit-log,erp.nav.erp-audit-log,"['erp:audit:read', 'erp:dashboard:read']",@/components/erp/AuditLogPage
+erp,/erp/office-supplies,erp-office-supplies,erp.nav.erp-office-supplies,"['erp:office_supply:read', 'erp:dashboard:read']",@/components/erp/OfficeSuppliesPage
+erp,/erp/vehicle-management,erp-vehicle-management,erp.nav.erp-vehicle-management,"['erp:vehicle:read', 'erp:dashboard:read']",@/components/erp/VehiclePage
+erp,/erp/receivable-payable,erp-receivable-payable,erp.nav.erp-receivable-payable,"['erp:receivable_payable:read', 'erp:dashboard:read']",@/components/erp/ReceivablePayablePage
+erp,/erp/asset-management,erp-asset-management,erp.nav.erp-asset-management,"['erp:asset:read', 'erp:dashboard:read']",@/components/erp/AssetManagementPage
+erp,/erp/budget-management,erp-budget-management,erp.nav.erp-budget-management,"['erp:budget:read', 'erp:dashboard:read']",@/components/erp/BudgetManagementPage
+erp,/erp/bank-account,erp-bank-account,erp.nav.erp-bank-account,"['erp:bank_account:read', 'erp:dashboard:read']",@/components/erp/BankAccountPage
+erp,/erp/accounting-management,erp-accounting-management,erp.nav.erp-accounting-management,"['erp:accounting_subject:read', 'erp:dashboard:read']",@/components/erp/AccountingManagementPage
+erp,/erp/meeting-room,erp-meeting-room,erp.nav.erp-meeting-room,"['erp:meeting_room:read', 'erp:dashboard:read']",@/components/erp/MeetingRoomPage
+erp,/erp/announcement,erp-announcement,erp.nav.erp-announcement,"['erp:announcement:read', 'erp:dashboard:read']",@/components/erp/AnnouncementPage
+erp,/erp/vehicle-request,erp-vehicle-request,erp.nav.erp-vehicle-request,"['erp:vehicle_request:read', 'erp:dashboard:read']",@/components/erp/VehicleRequestPage
+erp,/erp/financial-analysis,erp-financial-analysis,erp.nav.erp-financial-analysis,"['erp:financial_analysis:read', 'erp:dashboard:read']",@/components/erp/FinancialAnalysisPage
+erp,/erp/sales-orders,erp-sales-orders,erp.nav.erp-sales-orders,['erp:sales:read'],@/components/erp/ErpSalesOrderRedesignPage
+erp,/erp/inventory,erp-inventory,erp.nav.erp-inventory,['erp:inventory:read'],@/components/erp/ErpInventoryRedesignPage
+finance,/finance/dashboard,finance-dashboard,finance.nav.finance-dashboard,['finance:dashboard:read'],@/components/finance/FinanceDashboardPage
+finance,/finance/ledger,finance-ledger,finance.nav.finance-ledger,"['finance:ledger:read', 'finance:dashboard:read']",@/components/finance/FinanceLedgerPage
+finance,/finance/accounts,finance-accounts,finance.nav.finance-ledger,"['finance:ledger:read', 'finance:dashboard:read']",@/components/finance/FinanceLedgerPage
+finance,/finance/vouchers,finance-vouchers,finance.nav.finance-vouchers,"['finance:voucher:read', 'finance:dashboard:read']",@/components/finance/FinanceVoucherPage
+finance,/finance/vouchers/create,finance-voucher-create,finance.nav.finance-voucher-create,['finance:voucher:create'],@/components/finance/VoucherCreatePage
+finance,/finance/vouchers/:id,finance-voucher-detail,finance.nav.finance-voucher-detail,"['finance:voucher:read', 'finance:dashboard:read']",@/components/finance/VoucherDetailPage
+finance,/finance/receivable-payable,finance-receivable-payable,finance.nav.finance-receivable-payable,"['finance:receivable_payable:read', 'finance:dashboard:read']",@/components/finance/FinanceReceivablePayablePage
+finance,/finance/receipts,finance-receipts,finance.nav.finance-receipts,"['finance:receipt:read', 'finance:dashboard:read']",@/components/finance/FinanceReceiptPage
+finance,/finance/payments,finance-payments,finance.nav.finance-payments,"['finance:payment:read', 'finance:dashboard:read']",@/components/finance/FinancePaymentPage
+finance,/finance/approval-config,finance-approval-config,finance.nav.finance-approval-config,['finance:dashboard:admin'],@/components/finance/FinanceApprovalConfigPage
+finance,/finance/invoices,finance-invoices,finance.nav.finance-invoices,"['finance:invoice:read', 'finance:dashboard:read']",@/components/finance/FinanceInvoicePage
+finance,/finance/tax,finance-tax,finance.nav.finance-tax,"['finance:tax:read', 'finance:dashboard:read']",@/components/finance/FinanceTaxPage
+finance,/finance/currency,finance-currency,finance.nav.finance-currency,"['finance:currency:read', 'finance:dashboard:read']",@/components/finance/FinanceCurrencyPage
+finance,/finance/period,finance-period,finance.nav.finance-period,"['finance:period:read', 'finance:dashboard:read']",@/components/finance/FinancePeriodPage
+finance,/finance/expense,finance-expense,finance.nav.finance-expense,"['finance:expense:read', 'finance:dashboard:read']",@/components/finance/FinanceExpensePage
+finance,/finance/expense-approval,finance-expense-approval,finance.nav.finance-expense-approval,"[
+        'finance:expense_approval:read',
+        'finance:dashboard:read',
+        'finance:settlement:approve',
+      ]",@/components/finance/FinanceExpenseApprovalPage
+finance,/finance/cost,finance-cost,finance.nav.finance-cost,"['finance:cost:read', 'finance:dashboard:read']",@/components/finance/FinanceCostPage
+finance,/finance/assets,finance-assets,finance.nav.finance-assets,"['finance:asset:read', 'finance:dashboard:read']",@/components/finance/FinanceAssetPage
+finance,/finance/budget,finance-budget,finance.nav.finance-budget,"['finance:budget:read', 'finance:dashboard:read']",@/components/finance/BudgetManagementPage
+finance,/finance/budget-detail,finance-budget-detail,finance.nav.finance-budget-detail,"['finance:budget:read', 'finance:dashboard:read']",@/components/finance/FinanceBudgetDetailPage
+finance,/finance/opening-balance,finance-opening-balance,finance.nav.finance-opening-balance,"['finance:opening_balance:read', 'finance:dashboard:read']",@/components/finance/OpeningBalancePage
+finance,/finance/consolidation,finance-consolidation,finance.nav.finance-consolidation,"['finance:consolidation:read', 'finance:dashboard:read']",@/components/finance/ConsolidationScopePage
+finance,/finance/consolidation-reports,finance-consolidation-reports,finance.nav.finance-consolidation-reports,"['finance:consolidation:read', 'finance:dashboard:read']",@/components/finance/ConsolidationReportsPage
+finance,/finance/reports,finance-reports,finance.nav.finance-reports,"['finance:report:read', 'finance:dashboard:read']",@/components/finance/FinanceReportsPage
+finance,/finance/account-balance,finance-account-balance-report,finance.nav.finance-account-balance-report,"['finance:report:read', 'finance:dashboard:read']",@/components/finance/statutory/AccountBalanceReportPage
+finance,/finance/balance-sheet,finance-balance-sheet-report,finance.nav.finance-balance-sheet-report,"['finance:report:read', 'finance:dashboard:read']",@/components/finance/statutory/BalanceSheetReportPage
+finance,/finance/income-statement,finance-income-statement-report,finance.nav.finance-income-statement-report,"['finance:report:read', 'finance:dashboard:read']",@/components/finance/statutory/IncomeStatementReportPage
+gis,/gis/dashboard,gis-dashboard,gis.nav.gis-dashboard,['gis:dashboard:read'],@/components/gis/DashboardPage
+gis,/gis/map,gis-map,gis.nav.gis-map,"['gis:map:read', 'gis:dashboard:read']",@/components/gis/index
+gis,/gis/tracking,gis-tracking,gis.nav.gis-tracking,"['gis:tracking:read', 'gis:dashboard:read']",@/components/gis/GisTrackingPage
+gis,/gis/fence,gis-fence,gis.nav.gis-fence,"['gis:fence:read', 'gis:dashboard:read']",@/components/gis/GisFencePage
+gis,/gis/devices,gis-devices,gis.nav.gis-devices,['gis:dashboard:read'],@/components/gis/DevicePage
+hrm,/hrm/setup,hrm-setup,hrm.nav.hrm-setup,[],@/components/hrm/setup/HrmSetupWizardPage
+hrm,/hrm/dashboard,hrm-dashboard,hrm.nav.hrm-dashboard,['hrm:dashboard:read'],@/components/hrm/DashboardPage
+hrm,/hrm/employees,hrm-employees,hrm.nav.hrm-employees,['hrm:employee:read'],@/components/hrm/HrmEmployeeRedesignPage
+hrm,/hrm/employees/create,hrm-employee-create,hrm.nav.hrm-employee-create,['hrm:employee:create'],@/components/hrm/HrmEmployeeCreatePage
+hrm,/hrm/employees/:id,hrm-employee-detail,hrm.nav.hrm-employee-detail,['hrm:employee:read'],@/components/hrm/HrmEmployeeDetailPage
+hrm,/hrm/employees/:id/edit,hrm-employee-edit,hrm.nav.hrm-employee-edit,['hrm:employee:update'],@/components/hrm/HrmEmployeeEditPage
+hrm,/hrm/departments,hrm-departments,hrm.nav.hrm-departments,['hrm:department:read'],@/components/hrm/HrmDepartmentPage
+hrm,/hrm/organization,hrm-organization,hrm.nav.hrm-organization,['hrm:organization:read'],@/components/hrm/HrmOrganizationPage
+hrm,/hrm/positions,hrm-positions,hrm.nav.hrm-positions,['hrm:position:read'],@/components/hrm/HrmPositionPage
+hrm,/hrm/contracts,hrm-contracts,hrm.nav.hrm-contracts,['hrm:contract:read'],@/components/hrm/HrmContractPage
+hrm,/hrm/contracts/:id,hrm-contract-detail,hrm.nav.hrm-contract-detail,['hrm:contract:read'],@/components/hrm/HrmContractDetailPage
+hrm,/hrm/company,hrm-company,hrm.nav.hrm-company,['hrm:company:read'],@/components/hrm/HrmCompanyPage
+hrm,/hrm/attendance,hrm-attendance,hrm.nav.hrm-attendance,['hrm:attendance:read'],@/components/hrm/HrmAttendanceRedesignPage
+hrm,/hrm/leave,hrm-leave,hrm.nav.hrm-leave,['hrm:leave:read'],@/components/hrm/HrmLeavePage
+hrm,/hrm/payroll,hrm-payroll,hrm.nav.hrm-payroll,['hrm:payroll:read'],@/components/hrm/HrmPayrollPage
+hrm,/hrm/salary-adjustment,hrm-salary-adjustment,hrm.nav.hrm-salary-adjustment,['hrm:salary_adjustment:read'],@/components/hrm/HrmSalaryAdjustmentPage
+hrm,/hrm/recruitment,hrm-recruitment,hrm.nav.hrm-recruitment,['hrm:recruitment:read'],@/components/hrm/HrmRecruitmentPage
+hrm,/hrm/training,hrm-training,hrm.nav.hrm-training,['hrm:training:read'],@/components/hrm/HrmTrainingPage
+hrm,/hrm/performance,hrm-performance,hrm.nav.hrm-performance,['hrm:performance:read'],@/components/hrm/HrmPerformanceRedesignPage
+hrm,/hrm/reports,hrm-reports,hrm.nav.hrm-reports,['hrm:report:read'],@/components/hrm/HrmReportsPage
+hrm,/hrm/overview,hrm-overview,hrm.nav.hrm-overview,['hrm:overview:read'],@/components/hrm/HrmOverviewPage
+hrm,/hrm/setting/attendance-rule,hrm-attendance-rule,hrm.nav.hrm-attendance-rule,['hrm:attendance_rule:read'],@/components/hrm/setting/AttendanceRulePage
+hrm,/hrm/setting/payroll-template,hrm-payroll-template,hrm.nav.hrm-payroll-template,['hrm:payroll_template:read'],@/components/hrm/setting/PayrollTemplatePage
+hrm,/hrm/setting/recruitment-flow,hrm-recruitment-flow,hrm.nav.hrm-recruitment-flow,['hrm:recruitment_flow:read'],@/components/hrm/setting/RecruitmentFlowPage
+hrm,/hrm/setting/training-plan,hrm-training-plan,hrm.nav.hrm-training-plan,['hrm:training_plan:read'],@/components/hrm/setting/TrainingPlanPage
+iam,/iam/dashboard,iam-dashboard,iam.nav.iam-dashboard,['iam:dashboard:read'],@/components/iam/DashboardPage
+iam,/iam/user,iam-user,iam.nav.iam-user,"['iam:user:read', 'iam:dashboard:read']",@/components/iam/UserManagementPage
+iam,/iam/role,iam-role,iam.nav.iam-role,"['iam:role:read', 'iam:dashboard:read']",@/components/iam/RoleManagementPage
+iam,/iam/permission,iam-permission,iam.nav.iam-permission,"['iam:permission:read', 'iam:dashboard:read']",@/components/iam/PermissionManagementPage
+iam,/iam/resource-acl,iam-resource-acl,iam.nav.iam-resource-acl,['iam:resource_acl:read'],@/components/iam/ResourceAclPage
+iam,/iam/company-structure,iam-company-structure,iam.nav.iam-company-structure,"['iam:structure:read', 'iam:dashboard:read']",@/components/iam/CompanyStructurePage
+im,/im/dashboard,im-dashboard,im.nav.im-dashboard,['im:dashboard:read'],@/components/im/DashboardPage
+im,/im/chat,im-chat,im.nav.im-chat,['im:read'],@/components/im/ChatPage
+im,/im/mail,im-mail,im.nav.im-mail,"['im:mail:read', 'im:mail:read']",@/components/im/MailPage
+integration,/integration/dashboard,integration-dashboard,integration.nav.integration-dashboard,['integration:dashboard:read'],@/components/integration/IntegrationDashboardPage
+integration,/integration/connections,integration-connections,integration.nav.integration-connections,"['integration:connection:read', 'integration:dashboard:read']",@/components/integration/IntegrationConnectionsPage
+integration,/integration/mappings,integration-mappings,integration.nav.integration-mappings,"['integration:mapping:read', 'integration:dashboard:read']",@/components/integration/IntegrationMappingsPage
+integration,/integration/events,integration-events,integration.nav.integration-events,"['integration:event:read', 'integration:dashboard:read']",@/components/integration/IntegrationEventsPage
+integration,/integration/erp-overview,integration-erp,integration.nav.integration-erp,"['integration:erp:read', 'integration:dashboard:read']",@/components/integration/IntegrationErpOverviewPage
+integration,/integration/lims-qms,integration-lims-qms,integration.nav.integration-lims-qms,"['integration:lims:read', 'integration:dashboard:read']",@/components/integration/IntegrationLimsQmsPage
+integration,/integration/mes-erp,integration-mes-erp,integration.nav.integration-mes-erp,"['integration:mes:read', 'integration:dashboard:read']",@/components/integration/IntegrationMesErpPage
+integration,/integration/wms-scm,integration-wms-scm,integration.nav.integration-wms-scm,"['integration:wms:read', 'integration:dashboard:read']",@/components/integration/IntegrationWmsScmPage
+integration,/integration/settings,integration-settings,integration.nav.integration-settings,['integration:dashboard:admin'],@/components/integration/IntegrationSettingsPage
+lims,/lims/analytes,lims-analytes,lims.nav.lims-analytes,"['lims:test-method:read', 'lims:dashboard:read']",@/components/lims/AnalytePage
+lims,/lims/sample,lims-sample,lims.nav.lims-sample,"['lims:sample:read', 'lims:dashboard:read']",@/components/lims/LimsSamplePage
+lims,/lims/sample-detail,lims-sample-detail,lims.nav.lims-sample-detail,"['lims:sample:read', 'lims:dashboard:read']",@/components/lims/LimsSampleDetailPage
+lims,/lims/sample-receive,lims-sample-receive,lims.nav.lims-sample-receive,['lims:sample:write'],@/components/lims/SampleReceivePage
+lims,/lims/task,lims-task,lims.nav.lims-task,"['lims:task:read', 'lims:dashboard:read']",@/components/lims/LimsTaskPage
+lims,/lims/task-detail,lims-task-detail,lims.nav.lims-task-detail,"['lims:task:read', 'lims:dashboard:read']",@/components/lims/LimsTaskDetailPage
+lims,/lims/inspection-task,lims-inspection-task,lims.nav.lims-inspection-task,"['lims:task:read', 'lims:dashboard:read']",@/components/lims/InspectionTaskPage
+lims,/lims/process,lims-process,lims.nav.lims-process,"['lims:process:read', 'lims:dashboard:read']",@/components/lims/LimsProcessPage
+lims,/lims/instrument,lims-instrument,lims.nav.lims-instrument,"['lims:instrument:read', 'lims:dashboard:read']",@/components/lims/LimsInstrumentPage
+lims,/lims/instrument-detail,lims-instrument-detail,lims.nav.lims-instrument-detail,"['lims:instrument:read', 'lims:dashboard:read']",@/components/lims/LimsInstrumentDetailPage
+lims,/lims/instrument-data,lims-instrument-data,lims.nav.lims-instrument-data,"['lims:instrument:read', 'lims:dashboard:read']",@/components/lims/LimsInstrumentDataPage
+lims,/lims/instrument-maintenance,lims-instrument-maintenance,lims.nav.lims-instrument-maintenance,['lims:instrument:write'],@/components/lims/LimsInstrumentMaintenancePage
+lims,/lims/reagent,lims-reagent,lims.nav.lims-reagent,"['lims:reagent:read', 'lims:dashboard:read']",@/components/lims/ReagentPage
+lims,/lims/test-method,lims-test-method,lims.nav.lims-test-method,"['lims:test_method:read', 'lims:dashboard:read']",@/components/lims/LimsTestMethodPage
+lims,/lims/barcode,lims-barcode,lims.nav.lims-barcode,"['lims:barcode:read', 'lims:dashboard:read']",@/components/lims/BarcodePage
+lims,/lims/uncertainty,lims-uncertainty,lims.nav.lims-uncertainty,"['lims:uncertainty:read', 'lims:dashboard:read']",@/components/lims/LimsUncertaintyPage
+lims,/lims/inspection-result,lims-inspection-result,lims.nav.lims-inspection-result,"['lims:result:read', 'lims:dashboard:read']",@/components/lims/InspectionResultPage
+lims,/lims/proficiency-testing,lims-proficiency-testing,lims.nav.lims-proficiency-testing,"['lims:proficiency:read', 'lims:dashboard:read']",@/components/lims/LimsProficiencyTestingPage
+lims,/lims/dashboard,lims-dashboard,lims.nav.lims-dashboard,['lims:dashboard:read'],@/components/lims/LimsDashboardPage
+lims,/lims/method-categories,lims-method-categories,lims.nav.lims-method-categories,['lims:test-method:read'],@/components/lims/MethodCategoryPage
+master,/master/data-asset-catalog,master-data-asset-catalog,master.dataAssetCatalog,['master-data:data-asset:read'],@/components/master/DataAssetCatalogPage
+master,/master/schema-registry,master-data-schema-registry,master.schemaRegistry,['master-data:schema:read'],@/components/master/SchemaRegistryPage
+master,/master/lineage-analytics,master-data-lineage-analytics,master.lineageAnalytics,['master-data:lineage:read'],@/components/master/LineageAnalyticsPage
+master,/master/ai-governance,master-data-ai-governance,master.aiGovernance,['master-data:ai_governance:read'],@/components/master/AiGovernancePage
+master,/master/commercial,master-data-commercial,master.commercial.title,['master-data:commercial:read'],@/components/master/CommercialConsolePage
+master,/master/public-master-data,master-data-public,master.publicMasterData,['master-data:data-asset:read'],@/components/master/PublicMasterDataPage
+master,/master/versioning,master-data-versioning,master.versioning.title,['master-data:versioning:read'],@/components/master/MasterVersioningPage
+master,/master/governance,master-data-governance,master.governance.title,['master-data:governance:read'],@/components/master/MasterGovernancePage
+master,/master/quality,master-data-quality,master.quality.title,['master-data:quality:read'],@/components/master/MasterQualityPage
+master,/master/closed-loop,master-data-closed-loop,master.closedLoop.title,['system:read'],@/components/master/MdmClosedLoopPage
+master,/master/knowledge-graph,master-data-knowledge-graph,master.knowledgeGraph.title,['master-data:knowledge:read'],@/components/master/MasterKnowledgeGraphPage
+master,/master/semantic-search,master-data-semantic-search,master.semanticSearch.title,['master-data:semantic:read'],@/components/master/MasterSemanticSearchPage
+master,/master/disaster-recovery,master-data-disaster-recovery,master.disasterRecovery.title,['master-data:disaster:read'],@/components/master/MasterDisasterRecoveryPage
+mes,/mes/dashboard,mes-dashboard,mes.nav.mes-dashboard,['mes:dashboard:read'],@/components/mes/ProductionDashboardPage
+mes,/mes/production-orders,mes-production-orders,mes.nav.mes-production-orders,['mes:production_order:read'],@/components/mes/ProductionOrderManagementPage
+mes,/mes/production-orders/:id,mes-production-order-detail,mes.nav.mes-production-order-detail,['mes:production_order:read'],@/components/mes/ProductionOrderDetailPage
+mes,/mes/equipment,mes-equipment,mes.nav.mes-equipment,['mes:equipment:read'],@/components/mes/EquipmentManagementPage
+mes,/mes/equipment/:id,mes-equipment-detail,mes.nav.mes-equipment-detail,['mes:equipment:read'],@/components/mes/EquipmentDetailPage
+mes,/mes/workstations,mes-work-stations,mes.nav.mes-work-stations,['mes:work_station:read'],@/components/mes/WorkStationPage
+mes,/mes/teams,mes-teams,mes.nav.mes-teams,['mes:team:read'],@/components/mes/TeamManagementPage
+mes,/mes/material-requirement,mes-material-requirement,mes.nav.mes-material-requirement,['mes:material:read'],@/components/mes/MaterialRequirementPage
+mes,/mes/process-routes,mes-process-routes,mes.nav.mes-process-routes,['mes:process_route:read'],@/components/mes/ProcessRoutePage
+mes,/mes/process-flow,mes-process-flow,mes.nav.mes-process-flow,['mes:process_flow:read'],@/components/mes/ProcessFlowPage
+mes,/mes/production-process,mes-production-process,mes.nav.mes-production-process,['mes:production_process:read'],@/components/mes/ProductionProcessPage
+mes,/mes/production-schedule,mes-production-schedule,mes.nav.mes-production-schedule,['mes:production_schedule:read'],@/components/mes/ProductionSchedulePage
+mes,/mes/wip,mes-wip,mes.nav.mes-wip,['mes:wip:read'],@/components/mes/WIPPage
+mes,/mes/quality-inspection,mes-quality-inspection,mes.nav.mes-quality-inspection,['mes:quality:read'],@/components/mes/QualityInspectionPage
+mes,/mes/traceability,mes-traceability,mes.nav.mes-traceability,['mes:traceability:read'],@/components/mes/QualityTraceabilityPage
+mes,/mes/production-kanban,mes-production-kanban,mes.nav.mes-production-kanban,['mes:kanban:read'],@/components/mes/ProductionKanbanPage
+mes,/mes/production-record,mes-production-record,mes.nav.mes-production-record,['mes:production_record:read'],@/components/mes/ProductionRecordPage
+mes,/mes/work-report,mes-work-report,mes.nav.mes-work-report,['mes:work_report:read'],@/components/mes/WorkReportPage
+mes,/mes/equipment-oee,mes-equipment-oee,mes.nav.mes-equipment-oee,['mes:oee:read'],@/components/mes/EquipmentOEEPage
+mes,/mes/material-bom,mes-material-bom,mes.nav.mes-material-bom,['mes:material:read'],@/components/mes/MaterialBOMPage
+mes,/mes/material-issue,mes-material-issue,mes.nav.mes-material-issue,['mes:material:update'],@/components/mes/MaterialIssuePage
+mes,/mes/material-return,mes-material-return,mes.nav.mes-material-return,['mes:material:update'],@/components/mes/MaterialReturnPage
+mes,/mes/production-dashboard,mes-production-dashboard,mes.nav.mes-production-dashboard,['mes:production_dashboard:read'],@/components/mes/ProductionDashboardPage
+mes,/mes/aps-scheduling,mes-aps-scheduling,mes.nav.mes-aps-scheduling,['mes:production_schedule:read'],@/components/mes/ApsSchedulingPage
+mes,/mes/production-cost,mes-production-cost,mes.nav.mes-production-cost,['mes:production_cost:read'],@/components/mes/ProductionCostPage
+mes,/mes/energy-management,mes-energy-management,mes.nav.mes-energy-management,['mes:energy_management:read'],@/components/mes/EnergyManagementPage
+mes,/mes/anomaly-detection,mes-anomaly-detection,mes.nav.mes-anomaly-detection,['mes:anomaly_detection:read'],@/components/mes/AnomalyDetectionPage
+mes,/mes/work-order,mes-work-order,mes.nav.mes-work-order,['mes:work_order:read'],@/components/mes/MesWorkOrderPage
+mes,/mes/quality,mes-quality,mes.nav.mes-quality,['mes:quality:read'],@/components/mes/MesQualityPage
+mes,/mes/analytics/oee,mes-analytics-oee,mes.nav.mes-analytics-oee,['mes:analytics:read'],@/components/mes/analytics/MesOeeDashboardPage
+mes,/mes/analytics/delivery,mes-analytics-delivery,mes.nav.mes-analytics-delivery,['mes:analytics:read'],@/components/mes/analytics/MesDeliveryAnalyticsPage
+mes,/mes/analytics/quality-pareto,mes-analytics-quality-pareto,mes.nav.mes-analytics-quality-pareto,['mes:analytics:read'],@/components/mes/analytics/MesQualityParetoPage
+mes,/mes/analytics/mtbf,mes-analytics-mtbf,mes.nav.mes-analytics-mtbf,['mes:analytics:read'],@/components/mes/analytics/MesEquipmentMtbfPage
+mes,/mes/analytics/energy,mes-analytics-energy,mes.nav.mes-analytics-energy,['mes:analytics:read'],@/components/mes/analytics/MesEnergyCostPage
+mes,/mes/analytics/capacity,mes-analytics-capacity,mes.nav.mes-analytics-capacity,['mes:analytics:read'],@/components/mes/analytics/MesCapacityUtilizationPage
+mes,/mes/setting/quality-template,mes-quality-template,mes.nav.mes-quality-template,['mes:quality_template:read'],@/components/mes/setting/QualityTemplatePage
+mes,/mes/setting/bom-version-policy,mes-bom-version-policy,mes.nav.mes-bom-version-policy,['mes:bom_version_policy:read'],@/components/mes/setting/BomVersionPolicyPage
+mes,/mes/setting/aps-config,mes-aps-config,mes.nav.mes-aps-config,['mes:aps_config:read'],@/components/mes/setting/ApsConfigPage
+mes,/mes/setting/equipment-threshold,mes-equipment-threshold,mes.nav.mes-equipment-threshold,['mes:equipment_threshold:read'],@/components/mes/setting/EquipmentThresholdPage
+mes,/mes/master-data,mes-master-data,mes.nav.mes-master-data,['mes:workshop:read'],@/components/mes/MesMasterDataPage
+mes,/mes/capacity,mes-capacity,mes.nav.mes-capacity,['mes:workshop:read'],@/components/mes/CapacityPage
+mobile,/mobile/home,mobile-home,mobile.nav.mobile-home,['mobile:home:read'],@/components/mobile/MobileHomePage
+mobile,/mobile/workbench,mobile-workbench,mobile.nav.mobile-workbench,['mobile:home:read'],@/components/mobile/MobileWorkbenchPage
+mobile,/mobile/attendance,mobile-attendance,mobile.nav.mobile-attendance,"['mobile:attendance:read', 'mobile:home:read']",@/components/mobile/MobileAttendancePage
+mobile,/mobile/tasks,mobile-tasks,mobile.nav.mobile-tasks,"['mobile:task:read', 'mobile:home:read']",@/components/mobile/MobileTaskListPage
+mobile,/mobile/approvals,mobile-approvals,mobile.nav.mobile-approvals,"['mobile:approval:read', 'mobile:home:read']",@/components/mobile/MobileApprovalPage
+mobile,/mobile/inventory,mobile-inventory,mobile.nav.mobile-inventory,"['mobile:inventory:read', 'mobile:home:read']",@/components/mobile/MobileInventoryPage
+mobile,/mobile/quality,mobile-quality,mobile.nav.mobile-quality,"['mobile:quality:read', 'mobile:home:read']",@/components/mobile/MobileQualityPage
+mobile,/mobile/production,mobile-production,mobile.nav.mobile-production,"['mobile:production:read', 'mobile:home:read']",@/components/mobile/MobileProductionPage
+mobile,/mobile/scan,mobile-scan,mobile.nav.mobile-scan,"['mobile:scan:read', 'mobile:home:read']",@/components/mobile/MobileScanPage
+mobile,/mobile/scan-page,mobile-scan-page,mobile.nav.mobile-scan,"['mobile:scan:read', 'mobile:home:read']",@/components/mobile/MobileScanPage
+mobile,/mobile/notifications,mobile-notifications,mobile.nav.mobile-notifications,"['mobile:notification:read', 'mobile:home:read']",@/components/mobile/MobileNotificationPage
+mobile,/mobile/profile,mobile-profile,mobile.nav.mobile-profile,['mobile:home:read'],@/components/mobile/MobileProfilePage
+mobile,/mobile/settings,mobile-settings,mobile.nav.mobile-settings,['mobile:home:admin'],@/components/mobile/MobileSettingsPage
+mobile,/mobile/settings-app,mobile-settings-app,mobile.nav.mobile-settings,['mobile:home:admin'],@/components/mobile/MobileSettingsPage
+monitor,/monitor/dashboard,monitor-dashboard,monitor.nav.monitor-dashboard,['monitor:dashboard:read'],@/components/monitor/MonitorDashboardPage
+monitor,/monitor/alerts,monitor-alerts,monitor.nav.monitor-alerts,"['monitor:alert:read', 'monitor:dashboard:read']",@/components/monitor/MonitorAlertsPage
+monitor,/monitor/alerts/history,monitor-alert-history,monitor.nav.monitor-alert-history,"['monitor:alert:read', 'monitor:dashboard:read']",@/components/monitor/MonitorAlertHistoryPage
+monitor,/monitor/rules,monitor-rules,monitor.nav.monitor-rules,"['monitor:rule:read', 'monitor:dashboard:read']",@/components/monitor/MonitorAlertRulesPage
+monitor,/monitor/thresholds,monitor-thresholds,monitor.nav.monitor-thresholds,['monitor:threshold:read'],@/components/monitor/MonitorThresholdsPage
+monitor,/monitor/metrics,monitor-metrics,monitor.nav.monitor-metrics,"['monitor:metric:read', 'monitor:dashboard:read']",@/components/monitor/MonitorMetricsPage
+monitor,/monitor/logs,monitor-logs,monitor.nav.monitor-logs,"['monitor:log:read', 'monitor:dashboard:read']",@/components/monitor/MonitorLogsPage
+monitor,/monitor/settings,monitor-settings,monitor.nav.monitor-settings,['monitor:dashboard:admin'],@/components/monitor/MonitorSettingsPage
+notification,/notification/dashboard,notification-dashboard,notification.nav.notification-dashboard,['notification:dashboard:read'],@/components/notification/NotificationDashboardPage
+notification,/notification/list,notification-list,notification.nav.notification-list,['notification:dashboard:read'],@/components/notification/NotificationListPage
+notification,/notification/archive,notification-archive,notification.nav.notification-archive,['notification:dashboard:read'],@/components/notification/NotificationArchivePage
+notification,/notification/templates,notification-templates,notification.nav.notification-templates,['notification:dashboard:read'],@/components/notification/NotificationTemplatesPage
+notification,/notification/settings,notification-settings,notification.nav.notification-settings,['notification:dashboard:read'],@/components/notification/NotificationSettingsPage
+notification,/notification/:id,notification-detail,notification.nav.notification-detail,['notification:dashboard:read'],@/components/notification/NotificationDetailPage
+notification,/notification/center,notification-center,notification.nav.notification-center,['notification:dashboard:read'],@/components/notification/NotificationCenter
+notification,/notification/statistics,notification-statistics,notification.nav.notification-statistics,['notification:dashboard:read'],@/components/notification/NotificationStatsPage
+oa,/oa/dashboard,oa-dashboard,oa.nav.oa-dashboard,['oa:dashboard:read'],@/components/oa/DashboardPage
+oa,/oa/documents,oa-documents,oa.nav.oa-documents,['oa:document:read'],@/components/oa/DocumentManagementPage
+oa,/oa/announcements,oa-announcements,oa.nav.oa-announcements,['oa:announcement:read'],@/components/oa/AnnouncementPage
+oa,/oa/meetings,oa-meetings,oa.nav.oa-meetings,['oa:meeting:read'],@/components/oa/MeetingManagementPage
+oa,/oa/vehicles,oa-vehicles,oa.nav.oa-vehicles,['oa:vehicle:read'],@/components/oa/VehicleManagementPage
+pdm,/pdm/product,pdm-product,pdm.nav.pdm-product,['pdm:product:read'],@/components/pdm/ProductPage
+pdm,/pdm/material,pdm-material,pdm.nav.pdm-material,['pdm:material:read'],@/components/pdm/MaterialPage
+pdm,/pdm/bom,pdm-bom,pdm.nav.pdm-bom,['pdm:bom:read'],@/components/pdm/BomPage
+pdm,/pdm/pdm-bom,pdm-pdm-bom,pdm.nav.pdm-pdm-bom,['pdm:bom:read'],@/components/pdm/PdmBomPage
+pdm,/pdm/document,pdm-document,pdm.nav.pdm-document,['pdm:document:read'],@/components/pdm/DocumentPage
+pdm,/pdm/version,pdm-version,pdm.nav.pdm-version,['pdm:version:read'],@/components/pdm/PdmVersionPage
+pdm,/pdm/change,pdm-change,pdm.nav.pdm-change,['pdm:change:read'],@/components/pdm/ChangePage
+pdm,/pdm/project,pdm-project,pdm.nav.pdm-project,['pdm:project:read'],@/components/pdm/PdmProjectPage
+pdm,/pdm/product-config,pdm-product-config,pdm.nav.pdm-product-config,['pdm:product:read'],@/components/pdm/PdmProductConfigPage
+pdm,/pdm/formula,pdm-formula,pdm.nav.pdm-formula,['pdm:formula:read'],@/components/pdm/PdmFormulaPage
+pdm,/pdm/process,pdm-process,pdm.nav.pdm-process,['pdm:process:read'],@/components/pdm/PdmProcessPage
+pdm,/pdm/batch,pdm-batch,pdm.nav.pdm-batch,['pdm:batch:read'],@/components/pdm/PdmBatchPage
+pdm,/pdm/step,pdm-step,pdm.nav.pdm-step,['pdm:step:read'],@/components/pdm/PdmStepPage
+pdm,/pdm/stats,pdm-stats,pdm.nav.pdm-stats,['pdm:stats:read'],@/components/pdm/PdmStatsPage
+pdm,/pdm/dashboard,pdm-dashboard,pdm.nav.pdm-dashboard,['pdm:dashboard:read'],@/components/pdm/PdmDashboardPage
+pdm,/pdm/product-category,pdm-product-category,pdm.nav.pdm-product-category,['pdm:product_category:read'],@/components/pdm/PdmProductCategoryPage
+pdm,/pdm/setting/bom-template,pdm-bom-template,pdm.nav.pdm-bom-template,['pdm:bom_template:read'],@/components/pdm/setting/BomTemplatePage
+pdm,/pdm/setting/category-rule,pdm-category-rule,pdm.nav.pdm-category-rule,['pdm:category_rule:read'],@/components/pdm/setting/CategoryRulePage
+pdm,/pdm/setting/doc-approval-flow,pdm-doc-approval-flow,pdm.nav.pdm-doc-approval-flow,['pdm:doc_approval_flow:read'],@/components/pdm/setting/DocApprovalFlowPage
+pdm,/pdm/setting/change-template,pdm-change-template,pdm.nav.pdm-change-template,['pdm:change_template:read'],@/components/pdm/setting/ChangeTemplatePage
+pdm,/pdm/drawing,pdm-drawing,pdm.drawing.title,['pdm:drawing:read'],@/components/pdm/PdmDrawingPage
+plugin,/plugin/dashboard,plugin-registry-dashboard,plugin.nav.plugin-dashboard,['plugin-registry:dashboard:read'],@/components/plugin/DashboardPage
+plugin,/plugin/marketplace,plugin-registry-marketplace,plugin.nav.plugin-marketplace,[],@/components/plugin/PluginMarketplacePage
+plugin,/plugin/upload,plugin-registry-upload,plugin.nav.plugin-upload,['admin:plugin:write'],@/components/plugin/PluginUploadPage
+plugin,/plugin/:id,plugin-registry-detail,plugin.nav.plugin-detail,[],@/components/plugin/PluginDetailPage
+pm,/pm/dashboard,pm-dashboard,pm.nav.pm-dashboard,['pm:dashboard:read'],@/components/pm/DashboardPage
+pm,/pm/projects,pm-projects,pm.nav.pm-projects,"['pm:project:read', 'pm:dashboard:read']",@/components/pm/PmProjectListPage
+pm,/pm/projects/create,pm-project-create,pm.nav.pm-project-create,['pm:project:create'],@/components/pm/PmProjectCreatePage
+pm,/pm/projects/:id,pm-project-detail,pm.nav.pm-project-detail,"['pm:project:read', 'pm:dashboard:read']",@/components/pm/PmProjectDetailPage
+pm,/pm/projects/:id/edit,pm-project-edit,pm.nav.pm-project-detail,"['pm:project:read', 'pm:project:create']",@/components/pm/PmProjectEditPage
+pm,/pm/contracts,pm-contracts,pm.nav.pm-contracts,"['pm:contract:read', 'pm:dashboard:read']",@/components/pm/PmContractListPage
+pm,/pm/contracts/create,pm-contract-create,pm.nav.pm-contract-create,['pm:contract:create'],@/components/pm/PmContractCreatePage
+pm,/pm/contracts/:id,pm-contract-detail,pm.nav.pm-contract-detail,"['pm:contract:read', 'pm:dashboard:read']",@/components/pm/PmContractDetailPage
+pm,/pm/resources,pm-resources,pm.nav.pm-resources,"['pm:resource:read', 'pm:dashboard:read']",@/components/pm/PmResourcePage
+pm,/pm/templates,pm-templates,pm.nav.pm-templates,"['pm:template:read', 'pm:dashboard:read']",@/components/pm/PmTemplatePage
+pm,/pm/reports,pm-reports,pm.nav.pm-reports,"['pm:report:read', 'pm:dashboard:read']",@/components/pm/PmReportPage
+pm,/pm/task-kanban,pm-task-kanban,pm.nav.pm-task-kanban,"['pm:task:read', 'pm:dashboard:read']",@/components/pm/ProjectTaskKanbanPage
+pm,/pm/project-wizard,pm-project-wizard,pm.nav.pm-project-wizard,['pm:project:create'],@/components/pm/ProjectCreateWizardPage
+pm,/pm/timeline,pm-timeline,pm.nav.pm-timeline,['pm:dashboard:read'],@/components/pm/ProjectTimelinePage
+pm,/pm/project-list,pm-project-list,pm.nav.pm-project-list,"['pm:project:read', 'pm:dashboard:read']",@/components/pm/ProjectMasterDetailPage
+pm,/pm/project-type-config,pm-project-type-config,pm.project_type_config.title,['pm:read'],@/components/pm/PmProjectTypeConfigPage
+qms,/qms/inspection-standard,qms-inspection-standard,qms.nav.qms-inspection-standard,['qms:standard:read'],@/components/qms/InspectionStandardPage
+qms,/qms/dashboard,qms-dashboard,qms.nav.qms-dashboard,['qms:dashboard:read'],@/components/qms/QmsDashboardPage
+qms,/qms/inspection,qms-inspection,qms.nav.qms-inspection,"['qms:inspection:read', 'qms:dashboard:read']",@/components/qms/QmsInspectionRedesignPage
+qms,/qms/quality-control,qms-quality-control,qms.nav.qms-quality-control,"['qms:quality_control:read', 'qms:dashboard:read']",@/components/qms/QmsQualityControlPage
+qms,/qms/nonconformance,qms-nonconformance,qms.nav.qms-nonconformance,"['qms:nonconformance:read', 'qms:dashboard:read']",@/components/qms/QmsNonconformanceRedesignPage
+qms,/qms/corrective-actions,qms-corrective-actions,qms.nav.qms-corrective-actions,"['qms:action:read', 'qms:dashboard:read']",@/components/qms/QmsCorrectiveActionPage
+qms,/qms/audit-management,qms-audit-management,qms.nav.qms-audit-management,"['qms:audit:read', 'qms:dashboard:read']",@/components/qms/QmsAuditManagementPage
+qms,/qms/eight-d,qms-eight-d,qms.nav.qms-eight-d,['qms:read'],@/components/qms/QmsEightDRedesignPage
+qms,/qms/audit,qms-audit,qms.nav.qms-audit,['qms:audit:read'],@/components/qms/QmsAuditRedesignPage
+qms,/qms/standards,qms-standards,qms.nav.qms-standards,"['qms:standard:read', 'qms:dashboard:read']",@/components/qms/QmsStandardListPage
+qms,/qms/standards/:id,qms-standard-detail,qms.nav.qms-standard-detail,"['qms:standard:read', 'qms:dashboard:read']",@/components/qms/QmsStandardDetailPage
+qms,/qms/apqp,qms-apqp,qms.nav.qms-apqp,"['qms:apqp:read', 'qms:dashboard:read']",@/components/qms/QmsApqpPage
+qms,/qms/fmea,qms-fmea,qms.nav.qms-fmea,"['qms:fmea:read', 'qms:dashboard:read']",@/components/qms/QmsFmeaPage
+qms,/qms/spc,qms-spc,qms.nav.qms-spc,"['qms:spc:read', 'qms:dashboard:read']",@/components/qms/QmsSpcPage
+qms,/qms/eightd,qms-eightd,qms.nav.qms-eightd,"['qms:eightd:read', 'qms:dashboard:read']",@/components/qms/QmsEightDPage
+qms,/qms/quality-cost,qms-quality-cost,qms.nav.qms-quality-cost,"['qms:quality_cost:read', 'qms:dashboard:read']",@/components/qms/QmsQualityCostPage
+qms,/qms/analytics/quality-trend,qms-quality-trend,qms.nav.qms-quality-trend,"['qms:analytics:read', 'qms:dashboard:read']",@/components/qms/analytics/QmsQualityTrendPage
+qms,/qms/analytics/defect-pareto,qms-defect-pareto,qms.nav.qms-defect-pareto,"['qms:analytics:read', 'qms:dashboard:read']",@/components/qms/analytics/QmsDefectParetoPage
+qms,/qms/analytics/cost-analysis,qms-cost-analysis,qms.nav.qms-cost-analysis,"['qms:analytics:read', 'qms:dashboard:read']",@/components/qms/analytics/QmsCostAnalysisPage
+qms,/qms/analytics/spc-control-chart,qms-spc-control-chart,qms.nav.qms-spc-control-chart,"['qms:analytics:read', 'qms:dashboard:read']",@/components/qms/analytics/QmsSpcControlChartPage
+qms,/qms/analytics/fmea-risk-matrix,qms-fmea-risk-matrix,qms.nav.qms-fmea-risk-matrix,"['qms:analytics:read', 'qms:dashboard:read']",@/components/qms/analytics/QmsFmeaRiskMatrixPage
+qms,/qms/analytics/audit-compliance,qms-audit-compliance,qms.nav.qms-audit-compliance,"['qms:analytics:read', 'qms:dashboard:read']",@/components/qms/analytics/QmsAuditCompliancePage
+qms,/qms/inspection/:id,qms-inspection-detail,qms.nav.qms-inspection-detail,"['qms:inspection:read', 'qms:dashboard:read']",@/components/qms/QmsInspectionDetailPage
+qms,/qms/issues/:id,qms-issue-detail,qms.nav.qms-issue-detail,"['qms:nonconformance:read', 'qms:dashboard:read']",@/components/qms/QmsIssueDetailPage
+qms,/qms/audit-management/:id,qms-audit-plan-detail,qms.nav.qms-audit-plan-detail,"['qms:audit:read', 'qms:dashboard:read']",@/components/qms/QmsAuditPlanDetailPage
+qms,/qms/eightd/:id,qms-eightd-detail,shared.config.8d_7,"['qms:eightd:read', 'qms:dashboard:read']",@/components/qms/QmsEightDDetailPage
+qms,/qms/apqp/:id,qms-apqp-detail,shared.config.apqp_8,"['qms:apqp:read', 'qms:dashboard:read']",@/components/qms/QmsApqpProjectDetailPage
+qms,/qms/fmea/:id,qms-fmea-detail,shared.config.fmea_9,"['qms:fmea:read', 'qms:dashboard:read']",@/components/qms/QmsFmeaDetailPage
+rd,/rd/dashboard,rd-dashboard,rd.nav.rd-dashboard,"['rd:dashboard:read', 'rd:dashboard:read']",@/components/rd/DashboardPage
+rd,/rd/overview,rd-overview,rd.nav.rd-overview,"['rd:overview:read', 'rd:dashboard:read']",@/components/rd/RsOverviewPage
+rd,/rd/project,rd-project,rd.nav.rd-project,"['rd:project:read', 'rd:dashboard:read']",@/components/rd/RsProjectListPage
+rd,/rd/project/create,rd-project-create,rd.nav.rd-project-create,['rd:project:write'],@/components/rd/RsProjectCreatePage
+rd,/rd/project/:id,rd-project-detail,rd.nav.rd-project-detail,"['rd:project:read', 'rd:dashboard:read']",@/components/rd/RsProjectDetailPage
+rd,/rd/experiment,rd-experiment,rd.nav.rd-experiment,"['rd:experiment:read', 'rd:dashboard:read']",@/components/rd/RsExperimentListPage
+rd,/rd/experiment/create,rd-experiment-create,rd.nav.rd-experiment-create,['rd:experiment:write'],@/components/rd/RsExperimentCreatePage
+rd,/rd/experiment/:id,rd-experiment-detail,rd.nav.rd-experiment-detail,"['rd:experiment:read', 'rd:dashboard:read']",@/components/rd/RsExperimentDetailPage
+rd,/rd/formula,rd-formula,rd.nav.rd-formula,"['rd:formula:read', 'rd:dashboard:read']",@/components/rd/RsFormulaListPage
+rd,/rd/formula/create,rd-formula-create,rd.nav.rd-formula-create,['rd:formula:write'],@/components/rd/RsFormulaCreatePage
+rd,/rd/formula/:id,rd-formula-detail,rd.nav.rd-formula-detail,"['rd:formula:read', 'rd:dashboard:read']",@/components/rd/RsFormulaDetailPage
+rd,/rd/material,rd-material,rd.nav.rd-material,"['rd:material:read', 'rd:dashboard:read']",@/components/rd/RsMaterialListPage
+rd,/rd/code,rd-code,rd.nav.rd-code,"['rd:code:read', 'rd:dashboard:read']",@/components/rd/RsCodePage
+rd,/rd/build,rd-build,rd.nav.rd-build,"['rd:build:read', 'rd:dashboard:read']",@/components/rd/RsBuildPage
+rd,/rd/test,rd-test,rd.nav.rd-test,"['rd:test:read', 'rd:dashboard:read']",@/components/rd/RsTestPage
+rd,/rd/bug,rd-bug,rd.nav.rd-bug,"['rd:bug:read', 'rd:dashboard:read']",@/components/rd/RsBugPage
+rd,/rd/review,rd-review,rd.nav.rd-review,"['rd:review:read', 'rd:dashboard:read']",@/components/rd/RsReviewPage
+rd,/rd/deploy,rd-deploy,rd.nav.rd-deploy,"['rd:deploy:read', 'rd:dashboard:read']",@/components/rd/RsDeployPage
+rd,/rd/release,rd-release,rd.nav.rd-release,"['rd:release:read', 'rd:dashboard:read']",@/components/rd/RsReleasePage
+rd,/rd/milestone,rd-milestone,rd.nav.rd-milestone,"['rd:milestone:read', 'rd:dashboard:read']",@/components/rd/RsMilestonePage
+rd,/rd/doc,rd-doc,rd.nav.rd-doc,"['rd:doc:read', 'rd:dashboard:read']",@/components/rd/RsDocPage
+rd,/rd/report,rd-report,rd.nav.rd-report,"['rd:report:read', 'rd:dashboard:read']",@/components/rd/RsReportPage
+rd,/rd/settings,rd-settings,rd.nav.rd-settings,"['rd:settings:read', 'rd:dashboard:read']",@/components/rd/RsSettingsPage
+report,/report/dashboard,report-dashboard,report.nav.report-dashboard,['report:dashboard:read'],@/components/report/ReportPage
+report,/report/list,report-list,report.nav.report-list,['report:dashboard:read'],@/components/report/ReportListPage
+report,/report/viewer,report-viewer,report.nav.report-viewer,['report:dashboard:read'],@/components/report/ReportViewer
+report,/report/design,report-design,report.nav.report-design,['report:design:write'],@/components/report/ReportDesignPage
+report,/report/builder,report-builder,report.nav.report-builder,['report:builder:write'],@/components/report/ReportBuilderPage
+report,/report/schedule,report-schedule,report.nav.report-schedule,"['report:schedule:read', 'report:dashboard:read']",@/components/report/ReportSchedulePage
+report,/report/subscription,report-subscription,report.nav.report-subscription,"['report:subscription:read', 'report:dashboard:read']",@/components/report/ReportSubscriptionPage
+report,/report/template,report-template,report.nav.report-template,"['report:template:read', 'report:dashboard:read']",@/components/report/TemplateManagementPage
+report,/report/report,report-report,report.nav.report-report,['report:dashboard:read'],
+scm,/scm/dashboard,scm-dashboard,scm.nav.scm-dashboard,['scm:dashboard:read'],@/components/scm/DashboardPage
+scm,/scm/purchase-anomalies,scm-purchase-anomalies,scm.nav.scm-purchase-anomalies,['scm:purchase_order:read'],@/components/scm/ScmPurchaseAnomaliesPage
+scm,/scm/purchase-orders,scm-purchase-orders,scm.nav.scm-purchase-orders,['scm:purchase_order:read'],@/components/scm/ScmPurchaseOrderPage
+scm,/scm/purchase-requisition,scm-purchase-requisition,scm.nav.scm-purchase-requisition,['scm:purchase_requisition:read'],@/components/scm/PurchaseRequisitionPage
+scm,/scm/purchase-inquiry,scm-purchase-inquiry,scm.nav.scm-purchase-inquiry,['scm:purchase_order:read'],@/components/scm/ScmPurchaseInquiryPage
+scm,/scm/supplier-quote,scm-supplier-quote,scm.nav.scm-supplier-quote,['scm:price_comparison:read'],@/components/scm/ScmSupplierQuotePage
+scm,/scm/purchase-items,scm-purchase-items,scm.nav.scm-purchase-items,['scm:purchase_item:read'],@/components/scm/ScmPurchaseItemPage
+scm,/scm/suppliers,scm-suppliers,scm.nav.scm-suppliers,['scm:supplier:read'],@/components/scm/ScmSupplierPage
+scm,/scm/supplier-products,scm-supplier-products,scm.nav.scm-supplier-products,['scm:supplier:read'],@/components/scm/ScmSupplierProductPage
+scm,/scm/supplier-admission,scm-supplier-admission,scm.nav.scm-supplier-admission,['scm:supplier_admission:read'],@/components/scm/SupplierAdmissionPage
+scm,/scm/supplier-evaluation,scm-supplier-evaluation,scm.nav.scm-supplier-evaluation,['scm:supplier_evaluation:read'],@/components/scm/ScmEvaluationPage
+scm,/scm/delivery-appointment,scm-delivery-appointment,scm.nav.scm-delivery-appointment,['scm:delivery_appointment:read'],@/components/scm/ScmDeliveryAppointmentPage
+scm,/scm/mrp-plan,scm-mrp-plan,scm.nav.scm-mrp-plan,['scm:mrp_plan:read'],@/components/scm/MrpPlanPage
+scm,/scm/mrp-suggestion,scm-mrp-suggestion,scm.nav.scm-mrp-suggestion,['scm:mrp_suggestion:read'],@/components/scm/MrpSuggestionPage
+scm,/scm/overview,scm-overview,scm.nav.scm-overview,['scm:overview:read'],@/components/scm/ScmOverviewPage
+scm,/scm/inventory-turnover,scm-inventory-turnover,scm.nav.scm-inventory-turnover,['scm:inventory_turnover:read'],@/components/scm/ScmInventoryTurnoverPage
+scm,/scm/inventory-ledger,scm-inventory-ledger,scm.nav.scm-inventory-ledger,['scm:purchase_order:read'],@/components/scm/ScmInventoryLedgerPage
+scm,/scm/price-comparison,scm-price-comparison,scm.nav.scm-price-comparison,['scm:price_comparison:read'],@/components/scm/ScmPriceComparisonPage
+scm,/scm/purchase-contract,scm-purchase-contract,scm.nav.scm-purchase-contract,['scm:contract:read'],@/components/scm/ScmPurchaseContractPage
+scm,/scm/incoming-notices,scm-incoming-notices,scm.nav.scm-incoming-notices,['scm:purchase_order:read'],@/components/scm/ScmIncomingNoticePage
+scm,/scm/incoming-inspections,scm-incoming-inspections,scm.nav.scm-incoming-inspections,['scm:purchase_order:read'],@/components/scm/ScmIncomingInspectionPage
+scm,/scm/incoming-returns,scm-incoming-returns,scm.nav.scm-incoming-returns,['scm:purchase_order:read'],@/components/scm/ScmIncomingReturnPage
+scm,/scm/quality-loss,scm-quality-loss,scm.nav.scm-quality-loss,['scm:purchase_order:read'],@/components/scm/ScmQualityLossPage
+scm,/scm/supplier-quality-alerts,scm-supplier-quality-alerts,scm.nav.scm-supplier-quality-alerts,['scm:purchase_order:read'],@/components/scm/ScmSupplierQualityAlertPage
+scm,/scm/setting/sourcing-strategy,scm-sourcing-strategy,scm.nav.scm-sourcing-strategy,['scm:sourcing_strategy:read'],@/components/scm/setting/SourcingStrategyPage
+scm,/scm/setting/quota-template,scm-quota-template,scm.nav.scm-quota-template,['scm:quota_template:read'],@/components/scm/setting/QuotaTemplatePage
+scm,/scm/setting/purchase-threshold,scm-purchase-threshold,scm.nav.scm-purchase-threshold,['scm:purchase_threshold:read'],@/components/scm/setting/PurchaseThresholdPage
+scm,/scm/setting/supplier-tier,scm-supplier-tier,scm.nav.scm-supplier-tier,['scm:supplier_tier:read'],@/components/scm/setting/SupplierTierPage
+srm,/srm/dashboard,srm-dashboard,srm.nav.srm-dashboard,['srm:dashboard:read'],@/components/srm/SrmDashboardPage
+srm,/srm/supplier,srm-supplier,srm.nav.srm-supplier,"['srm:supplier:read', 'srm:dashboard:read']",@/components/srm/SrmSupplierPage
+srm,/srm/supplier/:id,srm-supplier-detail,srm.nav.srm-supplier-detail,"['srm:supplier:read', 'srm:dashboard:read']",@/components/srm/SrmSupplierDetailPage
+srm,/srm/category,srm-category,srm.nav.srm-category,"['srm:category:read', 'srm:dashboard:read']",@/components/srm/SrmCategoryPage
+srm,/srm/product,srm-product,srm.nav.srm-product,"['srm:product:read', 'srm:dashboard:read']",@/components/srm/SrmSupplierProductPage
+srm,/srm/contract,srm-contract,srm.nav.srm-contract,"['srm:contract:read', 'srm:dashboard:read']",@/components/srm/SrmContractPage
+srm,/srm/contract/:id,srm-contract-detail,srm.nav.srm-contract-detail,"['srm:contract:read', 'srm:dashboard:read']",@/components/srm/SrmContractDetailPage
+srm,/srm/order,srm-order,srm.nav.srm-order,"['srm:order:read', 'srm:dashboard:read']",@/components/srm/SrmOrderPage
+srm,/srm/evaluation,srm-evaluation,srm.nav.srm-evaluation,"['srm:evaluation:read', 'srm:dashboard:read']",@/components/srm/SrmEvaluationPage
+srm,/srm/performance,srm-performance,srm.nav.srm-performance,"['srm:performance:read', 'srm:dashboard:read']",@/components/srm/SrmPerformancePage
+srm,/srm/scoring-dimension,srm-scoring-dimension,srm.nav.srm-scoring-dimension,"['srm:evaluation:read', 'srm:dashboard:read']",@/components/srm/SrmScoringDimensionPage
+srm,/srm/inquiry,srm-inquiry,srm.nav.srm-inquiry,"['srm:inquiry:read', 'srm:dashboard:read']",@/components/srm/InquiryQuotationPage
+srm,/srm/bidding,srm-bidding,srm.nav.srm-bidding,"['srm:bidding:read', 'srm:dashboard:read']",@/components/srm/BiddingPage
+srm,/srm/finance,srm-finance,srm.nav.srm-finance,"['srm:finance:read', 'srm:dashboard:read']",@/components/srm/SrmFinancePage
+srm,/srm/portal,srm-portal,srm.nav.srm-portal,"['srm:portal:read', 'srm:dashboard:read']",@/components/srm/SupplierPortalPage
+srm,/srm/quotation,srm-quotation,srm.nav.srm-quotation,"['srm:quotation:read', 'srm:dashboard:read']",@/components/srm/SrmQuotationPage
+ticket,/ticket/dashboard,ticket-dashboard,ticket.nav.ticket-dashboard,['ticket:dashboard:read'],@/components/ticket/DashboardPage
+ticket,/ticket/center,ticket-center,ticket.nav.ticket-center,['ticket:dashboard:read'],@/components/ticket/TicketCenterPage
+tms,/tms/dashboard,tms-dashboard,tms.nav.tms-dashboard,['tms:dashboard:read'],@/components/tms/TmsDashboardPage
+tms,/tms/vehicles,tms-vehicles,tms.nav.tms-vehicles,['tms:vehicle:read'],@/components/tms/VehicleManagementPage
+tms,/tms/drivers,tms-drivers,tms.nav.tms-drivers,['tms:driver:read'],@/components/tms/DriverManagementPage
+tms,/tms/carriers,tms-carriers,tms.nav.tms-carriers,['tms:carrier:read'],@/components/tms/CarrierManagementPage
+tms,/tms/routes,tms-routes,tms.nav.tms-routes,['tms:route:read'],@/components/tms/RouteManagementPage
+tms,/tms/shipments,tms-shipments,tms.nav.tms-shipments,['tms:shipment:read'],@/components/tms/ShipmentManagementPage
+tms,/tms/analytics/shipment-trend,tms-shipment-trend,tms.nav.tms-shipment-trend,"['tms:analytics:read', 'tms:dashboard:read']",@/components/tms/analytics/ShipmentTrendPage
+tms,/tms/analytics/vehicle-utilization,tms-vehicle-utilization,tms.nav.tms-vehicle-utilization,"['tms:analytics:read', 'tms:dashboard:read']",@/components/tms/analytics/VehicleUtilizationPage
+tms,/tms/analytics/driver-performance,tms-driver-performance,tms.nav.tms-driver-performance,"['tms:analytics:read', 'tms:dashboard:read']",@/components/tms/analytics/DriverPerformancePage
+tms,/tms/analytics/carrier-performance,tms-carrier-performance,tms.nav.tms-carrier-performance,"['tms:analytics:read', 'tms:dashboard:read']",@/components/tms/analytics/CarrierPerformancePage
+tms,/tms/analytics/route-efficiency,tms-route-efficiency,tms.nav.tms-route-efficiency,"['tms:analytics:read', 'tms:dashboard:read']",@/components/tms/analytics/RouteEfficiencyPage
+tms,/tms/analytics/freight-cost,tms-freight-cost,tms.nav.tms-freight-cost,"['tms:analytics:read', 'tms:dashboard:read']",@/components/tms/analytics/FreightCostPage
+tms,/tms/shipments/:id,tms-shipment-detail,tms.nav.tms-shipment-detail,"['tms:shipment:read', 'tms:dashboard:read']",@/components/tms/ShipmentDetailPage
+tms,/tms/vehicles/:id,tms-vehicle-detail,tms.nav.tms-vehicle-detail,"['tms:vehicle:read', 'tms:dashboard:read']",@/components/tms/VehicleDetailPage
+tms,/tms/drivers/:id,tms-driver-detail,tms.nav.tms-driver-detail,"['tms:driver:read', 'tms:dashboard:read']",@/components/tms/DriverDetailPage
+tms,/tms/carriers/:id,tms-carrier-detail,tms.nav.tms-carrier-detail,"['tms:carrier:read', 'tms:dashboard:read']",@/components/tms/CarrierDetailPage
+tms,/tms/routes/:id,tms-route-detail,tms.nav.tms-route-detail,"['tms:route:read', 'tms:dashboard:read']",@/components/tms/RouteDetailPage
+tms,/tms/transport-plans/:id,tms-transport-plan-detail,tms.nav.tms-transport-plan-detail,"['tms:shipment:read', 'tms:dashboard:read']",@/components/tms/TransportPlanDetailPage
+wms,/wms/dashboard,wms-dashboard,wms.nav.wms-dashboard,['wms:dashboard:read'],@/components/wms/DashboardPage
+wms,/wms/warehouse-management,wms-warehouses,wms.nav.wms-warehouses,['wms:warehouse:read'],@/components/wms/WarehouseManagementPage
+wms,/wms/location-management,wms-locations,wms.nav.wms-locations,['wms:location:read'],@/components/wms/LocationPage
+wms,/wms/batch-management,wms-batches,wms.nav.wms-batches,['wms:batch:read'],@/components/wms/BatchManagementPage
+wms,/wms/serial-number,wms-serial-number,wms.nav.wms-serial-number,['wms:serial_number:read'],@/components/wms/SerialNumberPage
+wms,/wms/inbound,wms-inbound,wms.nav.wms-dashboard,['wms:inbound:read'],@/components/wms/InboundPage
+wms,/wms/inbound-order,wms-inbound-order,wms.nav.wms-inbound-order,['wms:inbound:read'],@/components/wms/InboundOrderPage
+wms,/wms/outbound,wms-outbound,wms.nav.wms-dashboard,['wms:outbound:read'],@/components/wms/OutboundPage
+wms,/wms/outbound-order,wms-outbound-order,wms.nav.wms-outbound-order,['wms:outbound:read'],@/components/wms/OutboundOrderPage
+wms,/wms/transfer,wms-transfer,wms.nav.wms-transfer,['wms:transfer:read'],@/components/wms/TransferPage
+wms,/wms/stock-take,wms-inventory-check,wms.nav.wms-inventory-check,['wms:inventory_check:read'],@/components/wms/StockTakePage
+wms,/wms/replenishment,wms-replenishment,wms.nav.wms-replenishment,['wms:replenishment:read'],@/components/wms/ReplenishmentPage
+wms,/wms/inventory,wms-items,wms.nav.wms-dashboard,['wms:inventory:read'],@/components/wms/InventoryPage
+wms,/wms/inventory-report,wms-inventory-report,wms.nav.wms-inventory-report,['wms:report:read'],@/components/wms/InventoryReportPage
+wms,/wms/supplier-management,wms-supplier-management,wms.nav.wms-dashboard,['wms:supplier:read'],@/components/wms/SupplierManagementPage
+wms,/wms/supplier-detail/:id,wms-supplier-detail,wms.nav.wms-dashboard,['wms:supplier:read'],@/components/wms/SupplierDetailPage
+wms,/wms/area,wms-area,wms.nav.wms-area,['wms:area:read'],@/components/wms/WmsAreaPage
+wms,/wms/setting/location-rule,wms-location-rule,wms.nav.wms-location-rule,['wms:location_rule:read'],@/components/wms/setting/LocationRulePage
+wms,/wms/setting/fifo-policy,wms-fifo-policy,wms.nav.wms-fifo-policy,['wms:fifo_policy:read'],@/components/wms/setting/FifoPolicyPage
+wms,/wms/setting/inventory-cycle,wms-inventory-cycle,wms.nav.wms-inventory-cycle,['wms:inventory_cycle:read'],@/components/wms/setting/InventoryCyclePage
+wms,/wms/setting/inventory-threshold,wms-inventory-threshold,wms.nav.wms-inventory-threshold,['wms:inventory_threshold:read'],@/components/wms/setting/InventoryThresholdPage
+wms,/wms/analytics/inventory-turnover,wms-analytics-turnover,wms.nav.wms-analytics-turnover,['wms:turnover:read'],@/components/wms/analytics/WmsInventoryTurnoverPage
+wms,/wms/analytics/age-pareto,wms-analytics-pareto,wms.nav.wms-analytics-pareto,['wms:pareto:read'],@/components/wms/analytics/WmsAgeParetoPage
+wms,/wms/analytics/flow-trend,wms-analytics-flow,wms.nav.wms-analytics-flow,['wms:flow:read'],@/components/wms/analytics/WmsFlowTrendPage
+wms,/wms/analytics/abc-analysis,wms-analytics-abc,wms.nav.wms-analytics-abc,['wms:abc:read'],@/components/wms/analytics/WmsAbcAnalysisPage
+wms,/wms/analytics/location-utilization,wms-analytics-locutil,wms.nav.wms-analytics-locutil,['wms:locutil:read'],@/components/wms/analytics/WmsLocationUtilizationPage
+wms,/wms/analytics/order-fulfillment,wms-analytics-fulfillment,wms.nav.wms-analytics-fulfillment,['wms:fulfillment:read'],@/components/wms/analytics/WmsOrderFulfillmentPage
+wms,/wms/stocktake,wms-stocktake,wms.nav.wms-stocktake,['wms:stocktake:read'],@/components/wms/WmsStocktakePage
+wms,/wms/inbound-orders/:id,wms-inbound-detail,wms.nav.wms-dashboard,['wms:inbound:read'],@/components/wms/WmsInboundDetailPage
+wms,/wms/outbound-orders/:id,wms-outbound-detail,wms.nav.wms-dashboard,['wms:outbound:read'],@/components/wms/WmsOutboundDetailPage
+wms,/wms/stock-takes/:id,wms-stocktake-detail,wms.nav.wms-dashboard,['wms:stocktake:read'],@/components/wms/WmsStockTakeDetailPage
+wms,/wms/transfer-orders/:id,wms-transfer-detail,wms.nav.wms-transfer-detail,['wms:transfer:read'],@/components/wms/WmsTransferDetailPage
+wms,/wms/wave-picks/:id,wms-wavepick-detail,wms.nav.wms-wavepick-detail,['wms:wavepick:read'],@/components/wms/WmsWavePickDetailPage
+wms,/wms/inventory-movements/:id,wms-movement-detail,wms.nav.wms-movement-detail,['wms:movement:read'],@/components/wms/WmsInventoryMovementDetailPage
+workflow,/workflow/dashboard,workflow-dashboard,workflow.nav.workflow-dashboard,['workflow:dashboard:read'],@/components/workflow/WorkflowDashboardPage
+workflow,/workflow/definitions,workflow-definitions,workflow.nav.workflow-definitions,"['workflow:definition:read', 'workflow:dashboard:read']",@/components/workflow/WorkflowDefinitionsPage
+workflow,/workflow/designer,workflow-designer,workflow.nav.workflow-designer,['workflow:definition:write'],@/components/workflow/WorkflowDesignerPage
+workflow,/workflow/version-history/:id?,workflow-version-history,workflow.nav.workflow-version-history,"['workflow:definition:read', 'workflow:dashboard:read']",@/components/workflow/WorkflowVersionHistoryPage
+workflow,/workflow/instances,workflow-instances,workflow.nav.workflow-instances,"['workflow:instance:read', 'workflow:dashboard:read']",@/components/workflow/WorkflowInstancesPage
+workflow,/workflow/instances/:id,workflow-instance-detail,workflow.nav.workflow-instance-detail,"['workflow:instance:read', 'workflow:dashboard:read']",@/components/workflow/WorkflowInstanceDetailPage
+workflow,/workflow/approvals,workflow-approvals,workflow.nav.workflow-approvals,"['workflow:approval:read', 'workflow:dashboard:read']",@/components/workflow/WorkflowApprovalsPage
+workflow,/workflow/approvals/:id,workflow-approval-detail,workflow.nav.workflow-approval-detail,"['workflow:approval:read', 'workflow:dashboard:read']",@/components/workflow/WorkflowApprovalDetailPage
+workflow,/workflow/notification-center,workflow-notification-center,workflow.nav.workflow-notification-center,"['workflow:notification:read', 'workflow:dashboard:read']",@/components/workflow/WorkflowNotificationCenterPage
+workflow,/workflow/monitor,workflow-monitor,workflow.nav.workflow-monitor,"['workflow:monitor:read', 'workflow:dashboard:read']",@/components/workflow/WorkflowMonitorPage
+workflow,/workflow/statistics,workflow-statistics,workflow.nav.workflow-statistics,"['workflow:statistics:read', 'workflow:dashboard:read']",@/components/workflow/WorkflowStatisticsPage
+workflow,/workflow/templates,workflow-templates,workflow.nav.workflow-templates,"['workflow:template:read', 'workflow:dashboard:read']",@/components/workflow/WorkflowTemplatePage
+workflow,/workflow/settings,workflow-settings,workflow.nav.workflow-settings,['workflow:dashboard:admin'],@/components/workflow/WorkflowSettingsPage

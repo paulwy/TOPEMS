@@ -1,5 +1,5 @@
 {
-  "note": "main 上已文档化但线上实测 404 的幻影路径。删除前必须用带 token 的 curl 复测，写清实测证据。 | 2026-12-02: 批量补 271 条（portal 退役 267 / plugins 4），全部 OPTIONS 实测 404；internal 2 条保留（设计如此，nginx 404）。 | 2026-12-02: 补 2 条 erp consolidation 字面量路径（被 {reportId} 吞并，非真实端点）。 | 2026-12-02: 补 5 条 erp master-data-refs 坏路径（handler 名当 path），已改名为真实路由。 2026-12-04: 补 1 条 erp master-data-refs 别名（handler 注解写成旧路径，线上 GET 404；同 handler 真实路径 /api/erp/master-data/matching/duplicates 200 已文档化）。 2026-12-04: 补 1 条 doc checkout（源码注解存在但未完成部署，按 docs/api/spec-undelivered.json 从 spec 剔除；线上 POST 415 / DELETE 404）。",
+  "note": "main 上已文档化但线上实测 404 的幻影路径。删除前必须用带 token 的 curl 复测，写清实测证据。 | 2026-12-02: 批量补 271 条（portal 退役 267 / plugins 4），全部 OPTIONS 实测 404；internal 2 条保留（设计如此，nginx 404）。 | 2026-12-02: 补 2 条 erp consolidation 字面量路径（被 {reportId} 吞并，非真实端点）。 | 2026-12-02: 补 5 条 erp master-data-refs 坏路径（handler 名当 path），已改名为真实路由。 2026-12-04: 补 1 条 erp master-data-refs 别名（handler 注解写成旧路径，线上 GET 404；同 handler 真实路径 /api/erp/master-data/matching/duplicates 200 已文档化）。 2026-12-04: 补 1 条 doc checkout（源码注解存在但未完成部署，按 docs/api/spec-undelivered.json 从 spec 剔除；线上 POST 415 / DELETE 404）。 | 2026-12-04: 补 2 条 scm {p} 占位符路径（main 手塞，同上批 031da1b46 手法），已由真实注解 /{id}/withdraw、/{id}/renew-early 取代，{p} 形态不存在。 | 2026-12-04: 补 1 条 finance /ar/collections 幻影（base spec 有、源码无该路由，AR 域一律直挂 /api/finance 下）。",
   "allow": [
     {
       "path": "/api/communication/notification/channels",
@@ -1342,6 +1342,18 @@
     {
       "path": "/api/core/doc/documents/{document_id}/checkout",
       "reason": "源码已有 #[utoipa::path] 注解（svc/unified-core/src/modules/doc/handlers.rs），但生产尚未部署该端点；已登记 docs/api/spec-undelivered.json，由 openapi-gen 按清单从 spec 剔除，部署完成后删清单条目即可回归"
+    },
+    {
+      "path": "/api/scm/purchase-requisitions/{p}/withdraw",
+      "reason": "main 上 spec 被手塞的 {p} 占位符（参数名写成 p），源码注解实为 /api/scm/purchase-requisitions/{id}/withdraw，本轮按真实注解重生成后由 {id} 取代；/{p} 形态线上不存在"
+    },
+    {
+      "path": "/api/scm/purchase-contracts/{p}/renew-early",
+      "reason": "main 上 spec 被手塞的 {p} 占位符（参数名写成 p），源码注解实为 /api/scm/purchase-contracts/{id}/renew-early，本轮按真实注解重生成后由 {id} 取代；/{p} 形态线上不存在"
+    },
+    {
+      "path": "/api/finance/ar/collections",
+      "reason": "幻影：base spec 里的 /api/finance/ar/collections 在源码无对应 .route()；ar_ap_read_routes 直挂 /api/finance，真实路径是 /api/finance/collections（list_collections_handler 注解为 /collections）。前端无任何引用"
     }
   ]
 }

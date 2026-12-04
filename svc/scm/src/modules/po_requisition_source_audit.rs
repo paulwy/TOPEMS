@@ -117,7 +117,7 @@ pub struct SourceAudit {
     ),
     tag = "SCM/purchase-orders"
 )]
-async fn audit(
+pub async fn audit(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

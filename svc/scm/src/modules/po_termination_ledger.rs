@@ -122,7 +122,7 @@ pub async fn termination_ledger(
         "scm",
         r#"
         SELECT o.id, o.po_no, COALESCE(o.total_amount, 0)::float8 AS total_amount,
-               o.closed_reason, o.closed_at,
+               COALESCE(o.closed_reason, '') AS closed_reason, o.closed_at,
                to_char(o.closed_at, 'YYYY-MM-DD HH24:MI') AS closed_at_text,
                (o.closed_at::date - o.created_at::date)::int AS open_days,
                COALESCE(sup.name, c.supplier_name) AS supplier_name,

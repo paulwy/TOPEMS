@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import styles from './AiModelSettingsPage.module.css';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -11,10 +11,10 @@ import {
   Avatar,
   Divider,
   Chip,
-  IconButton,
   Switch,
   Slider,
   TextField,
+  Alert,
   List,
   ListItem,
   ListItemIcon,
@@ -70,124 +70,6 @@ interface AIModel {
   is_default: boolean;
 }
 
-const mockModels: AIModel[] = [
-  {
-    id: 'gpt-4',
-    name: 'GPT-4',
-    provider: 'OpenAI',
-    type: 'chat',
-    description: i18n.t('ai.ai_model_settings_page.k0'),
-    status: 'active',
-    max_tokens: 8192,
-    capabilities: [
-      i18n.t('ai.ai_model_settings_page.k4'),
-      i18n.t('ai.ai_model_settings_page.k3'),
-      i18n.t('ai.ai_model_settings_page.k2'),
-      i18n.t('ai.ai_model_settings_page.k1'),
-    ],
-    pricing: { input_per_1k: 0.03, output_per_1k: 0.06 },
-    is_default: true,
-  },
-  {
-    id: 'gpt-3.5-turbo',
-    name: 'GPT-3.5 Turbo',
-    provider: 'OpenAI',
-    type: 'chat',
-    description: i18n.t('ai.ai_model_settings_page.k5'),
-    status: 'active',
-    max_tokens: 16384,
-    capabilities: [
-      i18n.t('ai.ai_model_settings_page.k8'),
-      i18n.t('ai.ai_model_settings_page.k7'),
-      i18n.t('ai.ai_model_settings_page.k6'),
-    ],
-    pricing: { input_per_1k: 0.0015, output_per_1k: 0.002 },
-    is_default: false,
-  },
-  {
-    id: 'claude-3-opus',
-    name: 'Claude 3 Opus',
-    provider: 'Anthropic',
-    type: 'chat',
-    description: i18n.t('pages.ai_model_settings_page.k0'),
-    status: 'active',
-    max_tokens: 200000,
-    capabilities: [
-      i18n.t('ai.ai_model_settings_page.k12'),
-      i18n.t('ai.ai_model_settings_page.k11'),
-      i18n.t('ai.ai_model_settings_page.k10'),
-      i18n.t('ai.ai_model_settings_page.k9'),
-    ],
-    pricing: { input_per_1k: 0.015, output_per_1k: 0.075 },
-    is_default: false,
-  },
-  {
-    id: 'ernie-4.0',
-    name: i18n.t('pages.ai_model_settings_page.40_1'),
-    provider: i18n.t('ai.ai_model_settings_page.k13'),
-    type: 'chat',
-    description: i18n.t('ai.ai_model_settings_page.k14'),
-    status: 'active',
-    max_tokens: 8192,
-    capabilities: [
-      i18n.t('ai.ai_model_settings_page.k17'),
-      i18n.t('ai.ai_model_settings_page.k16'),
-      i18n.t('ai.ai_model_settings_page.k15'),
-    ],
-    pricing: { input_per_1k: 0.008, output_per_1k: 0.008 },
-    is_default: false,
-  },
-  {
-    id: 'qwen-max',
-    name: i18n.t('ai.ai_model_settings_page.max_18'),
-    provider: i18n.t('ai.ai_model_settings_page.k19'),
-    type: 'chat',
-    description: i18n.t('ai.ai_model_settings_page.k20'),
-    status: 'active',
-    max_tokens: 32768,
-    capabilities: [
-      i18n.t('ai.ai_model_settings_page.k23'),
-      i18n.t('ai.ai_model_settings_page.k22'),
-      i18n.t('ai.ai_model_settings_page.k21'),
-    ],
-    pricing: { input_per_1k: 0.004, output_per_1k: 0.008 },
-    is_default: false,
-  },
-  {
-    id: 'text-embedding-3-large',
-    name: 'Text Embedding 3 Large',
-    provider: 'OpenAI',
-    type: 'embedding',
-    description: i18n.t('ai.ai_model_settings_page.k24'),
-    status: 'active',
-    max_tokens: 8192,
-    capabilities: [
-      i18n.t('ai.ai_model_settings_page.k26'),
-      i18n.t('ai.ai_model_settings_page.k25'),
-    ],
-    pricing: { input_per_1k: 0.00013, output_per_1k: 0 },
-    is_default: false,
-  },
-];
-
-const usageData = [
-  { date: '06-15', tokens: 45000, cost: 2.5, requests: 320 },
-  { date: '06-16', tokens: 58000, cost: 3.2, requests: 410 },
-  { date: '06-17', tokens: 52000, cost: 2.9, requests: 380 },
-  { date: '06-18', tokens: 67000, cost: 3.8, requests: 450 },
-  { date: '06-19', tokens: 72000, cost: 4.1, requests: 520 },
-  { date: '06-20', tokens: 61000, cost: 3.5, requests: 430 },
-  { date: '06-21', tokens: 80000, cost: 4.6, requests: 580 },
-];
-
-const modelUsageData = [
-  { name: 'GPT-4', value: 35 },
-  { name: 'GPT-3.5', value: 40 },
-  { name: 'Claude', value: 15 },
-  { name: i18n.t('ai.ai_model_settings_page.k27'), value: 6 },
-  { name: i18n.t('ai.ai_model_settings_page.k28'), value: 4 },
-];
-
 const getStatusConfig = (status: AIModel['status']) => {
   const configs = {
     active: {
@@ -211,41 +93,122 @@ const getStatusConfig = (status: AIModel['status']) => {
 
 export const AiModelSettingsPage: React.FC = () => {
   const theme = useTheme();
-  const {} = useQuery({
-    queryKey: ['ai', 'modelSettings'],
-    queryFn: async () => {
-      try {
-        return await aiApi.listModels();
-      } catch {
-        return {};
-      }
-    },
+  const { data: modelsRes, isLoading: modelsLoading } = useQuery({
+    queryKey: ['ai', 'models'],
+    queryFn: () => aiApi.listModels(),
+    staleTime: 5 * 60 * 1000,
   });
+  const models: AIModel[] = useMemo(
+    () =>
+      (modelsRes?.data ?? []).map((m) => ({
+        id: m.id,
+        name: m.name,
+        provider: m.provider,
+        type: m.type,
+        description: m.description ?? '',
+        status: m.status,
+        max_tokens: m.max_tokens ?? 0,
+        capabilities: m.capabilities ?? [],
+        pricing: {
+          input_per_1k: m.pricing?.input_per_1k ?? 0,
+          output_per_1k: m.pricing?.output_per_1k ?? 0,
+        },
+        is_default: false,
+      })),
+    [modelsRes]
+  );
   const addNotification = useNotificationStore((state) => state.addNotification);
   const { t } = useTranslation();
-  const [selectedModel, setSelectedModel] = useState<AIModel>(mockModels[0]);
+  const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
+  const selectedModel = useMemo(
+    () => models.find((m) => m.id === selectedModelId) ?? models[0],
+    [models, selectedModelId]
+  );
+  useEffect(() => {
+    if (!models.length) return;
+    setSelectedModelId((prev) =>
+      prev && models.some((m) => m.id === prev) ? prev : (models[0]?.id ?? null)
+    );
+  }, [models]);
+  const { data: modelConfigRes } = useQuery({
+    queryKey: ['ai', 'modelConfig', selectedModel?.id],
+    queryFn: () => aiApi.getModelConfig(selectedModel!.id),
+    enabled: !!selectedModel?.id,
+  });
+  useEffect(() => {
+    const c = modelConfigRes?.data;
+    if (!c) return;
+    setTemperature(c.temperature);
+    setMaxTokens(c.max_tokens);
+    setTopP(c.top_p);
+    if (c.system_prompt) setSystemPrompt(c.system_prompt);
+  }, [modelConfigRes]);
+  const { data: usageRes } = useQuery({
+    queryKey: ['ai', 'usage'],
+    queryFn: () => aiApi.getUsageStats({ group_by: 'day' }),
+    staleTime: 5 * 60 * 1000,
+  });
   const [temperature, setTemperature] = useState(0.7);
   const [maxTokens, setMaxTokens] = useState(2048);
   const [topP, setTopP] = useState(1);
   const [systemPrompt, setSystemPrompt] = useState(t('ai.ai_model_settings_page.k29'));
   const [saving, setSaving] = useState(false);
 
-  const handleSaveConfig = () => {
+  const handleSaveConfig = async () => {
+    if (!selectedModel) return;
     setSaving(true);
-    setTimeout(() => {
-      setSaving(false);
+    try {
+      await aiApi.updateModelConfig(selectedModel.id, {
+        temperature,
+        max_tokens: maxTokens,
+        top_p: topP,
+        system_prompt: systemPrompt,
+      });
       addNotification({
         title: t('ai.model_settings.message.save_success_title'),
         message: t('ai.model_settings.message.save_success_body'),
         type: 'success',
       });
-    }, 1000);
+    } catch {
+      addNotification({
+        title: t('ai.model_settings.message.save_failed_title'),
+        message: t('ai.model_settings.message.save_failed_body'),
+        type: 'error',
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
+  const usageData = useMemo(() => {
+    const map = new Map<string, { date: string; tokens: number; cost: number; requests: number }>();
+    for (const b of usageRes?.data?.breakdown ?? []) {
+      const row = map.get(b.date) ?? { date: b.date, tokens: 0, cost: 0, requests: 0 };
+      row.tokens += b.tokens;
+      row.cost += b.cost;
+      row.requests += b.requests;
+      map.set(b.date, row);
+    }
+    return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
+  }, [usageRes]);
+
+  const modelUsageData = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const b of usageRes?.data?.breakdown ?? []) {
+      map.set(b.model_id, (map.get(b.model_id) ?? 0) + b.tokens);
+    }
+    const total = [...map.values()].reduce((a, b) => a + b, 0);
+    if (!total) return [];
+    return [...map.entries()].map(([id, tokens]) => ({
+      name: models.find((m) => m.id === id)?.name ?? id,
+      value: Math.round((tokens / total) * 100),
+    }));
+  }, [usageRes, models]);
+
   const totalUsage = {
-    tokens: usageData.reduce((sum, d) => sum + d.tokens, 0),
-    cost: usageData.reduce((sum, d) => sum + d.cost, 0),
-    requests: usageData.reduce((sum, d) => sum + d.requests, 0),
+    tokens: usageRes?.data?.total_tokens ?? 0,
+    cost: usageRes?.data?.total_cost ?? 0,
+    requests: usageRes?.data?.total_requests ?? 0,
   };
 
   const tabs: SettingTab[] = [
@@ -259,11 +222,21 @@ export const AiModelSettingsPage: React.FC = () => {
           title: t('ai.model_settings.tab.models'),
           content: (
             <Box>
+              {!modelsLoading && models.length === 0 ? (
+                <Alert
+                  severity='info'
+                  sx={{ mb: 2 }}
+                >
+                  {t('ai.model_settings.list.empty', {
+                    defaultValue: '后端尚未返回可用模型，请先在 AI 服务配置中接入模型供应商。',
+                  })}
+                </Alert>
+              ) : null}
               <Grid
                 container
                 spacing={2}
               >
-                {mockModels.map((model) => (
+                {models.map((model) => (
                   <Grid
                     item
                     xs={12}
@@ -275,14 +248,14 @@ export const AiModelSettingsPage: React.FC = () => {
                       variant='outlined'
                       sx={{
                         borderRadius: 3,
-                        borderColor: selectedModel.id === model.id ? 'primary.main' : 'divider',
+                        borderColor: selectedModel?.id === model.id ? 'primary.main' : 'divider',
                         cursor: 'pointer',
                         transition: 'all 0.2s',
                         '&:hover': {
                           boxShadow: 2,
                         },
                       }}
-                      onClick={() => setSelectedModel(model)}
+                      onClick={() => setSelectedModelId(model.id)}
                     >
                       <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
                         <Box
@@ -433,7 +406,7 @@ export const AiModelSettingsPage: React.FC = () => {
                     sx={{ fontWeight: 600, mb: 2 }}
                   >
                     {t('ai.model_settings.label.current_model')}
-                    {selectedModel.name}
+                    {selectedModel?.name ?? '-'}
                   </Typography>
                   <Divider sx={{ mb: 3 }} />
 
@@ -490,7 +463,7 @@ export const AiModelSettingsPage: React.FC = () => {
                       onChange={(_, v) => setMaxTokens(v as number)}
                       step={128}
                       min={256}
-                      max={selectedModel.max_tokens}
+                      max={selectedModel?.max_tokens ?? 4096}
                       valueLabelDisplay='auto'
                     />
                     <Typography
@@ -865,6 +838,7 @@ export const AiModelSettingsPage: React.FC = () => {
                     variant='contained'
                     startIcon={<Edit3 size={16} />}
                     size='small'
+                    disabled
                   >
                     {t('ai.model_settings.api.add_key')}
                   </Button>
@@ -887,81 +861,19 @@ export const AiModelSettingsPage: React.FC = () => {
                     </TableHead>
                     <TableBody>
                       <TableRow>
-                        <TableCell sx={{ fontWeight: 500 }}>
-                          {t('ai.model_settings.api.key_production')}
-                        </TableCell>
-                        <TableCell>
-                          <code>sk-****************************</code>
-                        </TableCell>
-                        <TableCell>OpenAI</TableCell>
-                        <TableCell>
-                          <Chip
-                            label={t('ai.model_settings.api.status_enabled')}
-                            size='small'
-                            color='success'
-                            sx={{ height: 22 }}
-                          />
-                        </TableCell>
-                        <TableCell>2024-01-15</TableCell>
-                        <TableCell align='right'>
-                          <IconButton
-                            size='small'
-                            aria-label={t('ai.model_settings.api.action.edit')}
+                        <TableCell
+                          colSpan={6}
+                          sx={{ py: 4, textAlign: 'center' }}
+                        >
+                          <Typography
+                            variant='body2'
+                            color='text.secondary'
                           >
-                            <Edit3 size={16} />
-                          </IconButton>
-                        </TableCell>
-                      </TableRow>
-                      <TableRow>
-                        <TableCell sx={{ fontWeight: 500 }}>
-                          {t('ai.model_settings.api.key_backup')}
-                        </TableCell>
-                        <TableCell>
-                          <code>sk-****************************</code>
-                        </TableCell>
-                        <TableCell>OpenAI</TableCell>
-                        <TableCell>
-                          <Chip
-                            label={t('ai.model_settings.api.status_enabled')}
-                            size='small'
-                            color='success'
-                            sx={{ height: 22 }}
-                          />
-                        </TableCell>
-                        <TableCell>2024-03-20</TableCell>
-                        <TableCell align='right'>
-                          <IconButton
-                            size='small'
-                            aria-label={t('ai.model_settings.api.action.edit')}
-                          >
-                            <Edit3 size={16} />
-                          </IconButton>
-                        </TableCell>
-                      </TableRow>
-                      <TableRow>
-                        <TableCell sx={{ fontWeight: 500 }}>
-                          {t('ai.model_settings.api.key_ernie')}
-                        </TableCell>
-                        <TableCell>
-                          <code>xx-****************************</code>
-                        </TableCell>
-                        <TableCell>{t('ai.model_settings.provider.baidu')}</TableCell>
-                        <TableCell>
-                          <Chip
-                            label={t('ai.model_settings.api.status_enabled')}
-                            size='small'
-                            color='success'
-                            sx={{ height: 22 }}
-                          />
-                        </TableCell>
-                        <TableCell>2024-02-10</TableCell>
-                        <TableCell align='right'>
-                          <IconButton
-                            size='small'
-                            aria-label={t('ai.model_settings.api.action.edit')}
-                          >
-                            <Edit3 size={16} />
-                          </IconButton>
+                            {t('ai.model_settings.api.not_available', {
+                              defaultValue:
+                                '后端尚未提供 API 密钥管理接口，密钥请在部署环境变量中配置。',
+                            })}
+                          </Typography>
                         </TableCell>
                       </TableRow>
                     </TableBody>

@@ -26,7 +26,7 @@ interface TemplateFormDialogProps {
   open: boolean;
   selectedTemplate: ReportTemplate | null;
   templateFormData: CreateTemplateRequest;
-  mockReportTypes: ReportTypeInfo[];
+  reportTypes: ReportTypeInfo[];
   onClose: () => void;
   onFormDataChange: (data: CreateTemplateRequest) => void;
   onSubmit: () => void;
@@ -36,7 +36,7 @@ const TemplateFormDialog: React.FC<TemplateFormDialogProps> = ({
   open,
   selectedTemplate,
   templateFormData,
-  mockReportTypes,
+  reportTypes,
   onClose,
   onFormDataChange,
   onSubmit,
@@ -87,7 +87,7 @@ const TemplateFormDialog: React.FC<TemplateFormDialogProps> = ({
                 }
                 fullWidth
               >
-                {mockReportTypes.map((type) => (
+                {reportTypes.map((type) => (
                   <MenuItem
                     key={type.type}
                     value={type.type}

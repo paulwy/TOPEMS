@@ -9,6 +9,19 @@
 两份待办源必然漂移，历史上 944 行就是这么长出来的。
 
 
+## 2026-12-04 审计整改批次
+
+详细方案：[`docs/audit/2026-12/整改实施方案-2026-12-04.md`](docs/audit/2026-12/整改实施方案-2026-12-04.md)；审计依据：[`TOPEMS全面评估与审计-2026-12-04.md`](docs/audit/2026-12/TOPEMS全面评估与审计-2026-12-04.md)。本处只放批次索引，不重复条目。
+
+| 批次 | 内容 | 工期 | 状态 |
+|---|---|---|---|
+| B1 止血 | 通知设置死链 + 保存落库、ERP 假备份清除、页面清单重生成、缺失迁移登记、菜单-路由门禁 | D0 | **已完成 12-04**（死链 0；清单 540；迁移缺失 9 条已登记） |
+| B2 假数据清零 | 财务合并公司下拉、APS 对比实际值、AI 模型、报表类型、DOC 知识库 | D1–D2 | 进行中（财务公司下拉已接 HRM /companies；剩 4 页） |
+| B3 数据一致性 | 菜单 `parent_id` 落地、status CHECK 试点、跨 schema 主数据权威表清单 | D3–D4 | 待开始 |
+| B4 功能收口 | 46 处 501 逐条决策、portal 入口、ticket/im 最小闭环 | D4–D5 | 待开始 |
+
+需拍板、不排代码：身份域归属（iam vs public）、主数据唯一写入口、EHS/财务外部数据源。
+
 > **2026-12-01**：B392「SCM 权限契约三张皮收口」已合入 main——51 细码入字典（迁移 `20261202000072`（原 070 与主线退货结算、供应商 MDM 撞号后两次顺延）排在账本 anchor 之后才真正生效）+ 运行时 `check_scm_code` 与 utoipa 声明同码 + 8 条棘轮（`cargo test -p topems-scm --lib` 796 通过）+ `permissions.ts` 1243 码 + 门禁真绿。遗留 B393（legacy 兜底断链，已闭环见下条）/ B394（scm 裸事务 418 收敛）/ B415（24 条板式路由缺 spec 声明）见遗留清单 §8.75。
 
 > **2026-12-02**：B393「SCM 模块级兜底断链」**已合入 main（`b80523143a`）**——`check_scm_code(claims, code)` 去掉 `legacy` 分支（只剩超管 / `scm:admin` / 该码本身三条），356 处调用点去第三参（103 个模块文件），13 个粗码端点改细码（`scm:supplier-delivery:read`、`scm:inbound-receipt:read|write`、`scm:purchase-contract:read|write`、`scm:purchase-order:read|approve`、`scm:supplier:read`，均复用已入典码），补 7 处折行漏网的模块级 `check_permission`；迁移 `20261202001000`（原 000900 与主线 status_check 撞号后顺延两次）把隐式兜底固化成显式授予（smoke 实测 +55 条、scm 域授予 298→353；开发库 `topems` 补授 88 条并补登账本）；棘轮 9 条并修掉「只匹配单行」的盲区；`cargo test -p topems-scm --lib` 810 通过、clippy 0 告警、fmt/manifest/迁移状态门禁全绿、drill anchor PASS（369s）。遗留 B394（scm 裸事务 418 收敛）/ B415（24 条板式路由缺 spec 声明）见遗留清单 §8.75。

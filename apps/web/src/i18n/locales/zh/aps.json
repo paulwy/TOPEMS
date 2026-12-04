@@ -274,5 +274,6 @@
   "aps.aps_dashboard_page.status_released": "已下达",
   "aps.aps_dashboard_page.status_completed": "已完成",
   "aps.aps_dashboard_page.k29": "计划状态分布",
-  "aps.aps_dashboard_page.k30": "排程状态分布"
+  "aps.aps_dashboard_page.k30": "排程状态分布",
+  "aps.plan_comparison_detail_page.actual_not_connected": "实际执行数据尚未接入（后端无对比接口），当前仅展示计划目标。"
 }

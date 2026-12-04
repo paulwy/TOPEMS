@@ -145,7 +145,7 @@ pub struct CompletenessAudit {
     ),
     tag = "SCM/purchase-contracts"
 )]
-async fn audit(
+pub async fn audit(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -172,7 +172,7 @@ async fn audit(
                COALESCE(title, '') AS title,
                supplier_name,
                status,
-               COALESCE(total_amount, 0)::float8 AS total_amount,
+               COALESCE(scm.purchase_contracts.total_amount, 0)::float8 AS total_amount,
                effective_date::text AS effective_date,
                expiry_date::text AS expiry_date,
                (supplier_id IS NULL OR supplier_id = '') AS no_supplier,

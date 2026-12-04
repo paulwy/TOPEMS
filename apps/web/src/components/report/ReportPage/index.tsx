@@ -145,7 +145,9 @@ const ReportPage: React.FC = () => {
     outputformat: 'pdf',
   });
 
-  const mockReportTypes: ReportTypeInfo[] = [
+  // 报表类型目录：后端暂未提供 report-types 接口，这里是静态能力清单（非演示数据），
+  // 接入接口后替换为服务端返回。
+  const supportedReportTypes: ReportTypeInfo[] = [
     { type: 'rs_project_progress', name: i18n.t('pages.index.k0'), module: 'RS' },
     { type: 'rs_experiment_record', name: i18n.t('pages.index.k1'), module: 'RS' },
     { type: 'lims_inspection_stats', name: i18n.t('pages.index.k2'), module: 'LIMS' },
@@ -192,7 +194,7 @@ const ReportPage: React.FC = () => {
   // 避免 filter / 列表渲染读 r.config.title 时 TypeError（2026-11-27 /report/report 错误边界）
   const reports = useMemo(() => normalizeReportRows(reportsQuery.data), [reportsQuery.data]);
   const templates = templatesQuery.data ?? [];
-  const reportTypes = mockReportTypes;
+  const reportTypes = supportedReportTypes;
   const loading = reportsQuery.isLoading || templatesQuery.isLoading;
 
   useEffect(() => {
@@ -567,7 +569,7 @@ const ReportPage: React.FC = () => {
               open={showCreateTemplateModal || showEditTemplateModal}
               selectedTemplate={selectedTemplate}
               templateFormData={templateFormData}
-              mockReportTypes={mockReportTypes}
+              reportTypes={supportedReportTypes}
               onClose={handleTemplateFormClose}
               onFormDataChange={setTemplateFormData}
               onSubmit={handleTemplateFormSubmit}

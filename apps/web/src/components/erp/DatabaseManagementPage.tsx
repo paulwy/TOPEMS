@@ -53,7 +53,6 @@ import {
   DialogActions,
   Tabs,
   Tab,
-  LinearProgress,
 } from '@mui/material';
 
 export interface BackupRecord {
@@ -69,59 +68,6 @@ export interface BackupRecord {
 
 type TableInfoRow = TableInfo & { id: string };
 
-const mockBackups: BackupRecord[] = [
-  {
-    id: '1',
-    backup_name: 'backup_full_20240615_0200',
-    backup_type: 'full',
-    filesize: '156.8 MB',
-    status: 'success',
-    created_at: '2024-06-15 02:00:00',
-    created_by: 'system',
-    remark: i18n.t('pages.database_management_page.k0'),
-  },
-  {
-    id: '2',
-    backup_name: 'backup_incr_20240614_2000',
-    backup_type: 'incremental',
-    filesize: '12.4 MB',
-    status: 'success',
-    created_at: '2024-06-14 20:00:00',
-    created_by: 'system',
-    remark: i18n.t('pages.database_management_page.k1'),
-  },
-  {
-    id: '3',
-    backup_name: 'backup_incr_20240613_2000',
-    backup_type: 'incremental',
-    filesize: '8.7 MB',
-    status: 'success',
-    created_at: '2024-06-13 20:00:00',
-    created_by: 'system',
-    remark: i18n.t('pages.database_management_page.k2'),
-  },
-  {
-    id: '4',
-    backup_name: 'backup_full_20240601_0200',
-    backup_type: 'full',
-    filesize: '142.3 MB',
-    status: 'success',
-    created_at: '2024-06-01 02:00:00',
-    created_by: 'system',
-    remark: i18n.t('pages.database_management_page.k3'),
-  },
-  {
-    id: '5',
-    backup_name: 'backup_manual_20240520',
-    backup_type: 'full',
-    filesize: '128.5 MB',
-    status: 'failed',
-    created_at: '2024-05-20 14:30:00',
-    created_by: i18n.t('pages.database_management_page.k4'),
-    remark: i18n.t('pages.database_management_page.k5'),
-  },
-];
-
 const DatabaseManagementPage: React.FC = () => {
   const navigate = useNavigate();
   const addNotification = useNotificationStore((state) => state.addNotification);
@@ -129,7 +75,7 @@ const DatabaseManagementPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState('tables');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const [backups, setBackups] = useState<BackupRecord[]>(mockBackups);
+  const [backups] = useState<BackupRecord[]>([]);
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -139,8 +85,6 @@ const DatabaseManagementPage: React.FC = () => {
 
   const [showBackupModal, setShowBackupModal] = useState(false);
   const [showRestoreModal, setShowRestoreModal] = useState(false);
-  const [backingUp, setBackingUp] = useState(false);
-  const [backupProgress, setBackupProgress] = useState(0);
 
   const [deleteBackupDialogOpen, setDeleteBackupDialogOpen] = useState(false);
   const [deletingBackupId, setDeletingBackupId] = useState<string | null>(null);
@@ -227,40 +171,21 @@ const DatabaseManagementPage: React.FC = () => {
     setShowStructureModal(true);
   }, []);
 
+  const notifyBackupUnavailable = useCallback(() => {
+    addNotification({
+      title: i18n.t('pages.database_management_page.backup_unavailable_title'),
+      message: i18n.t('pages.database_management_page.backup_unavailable'),
+      type: 'warning',
+    });
+  }, [addNotification]);
+
   const handleBackup = useCallback(() => {
-    setShowBackupModal(true);
-  }, []);
+    notifyBackupUnavailable();
+  }, [notifyBackupUnavailable]);
 
   const startBackup = async () => {
-    setBackingUp(true);
-    setBackupProgress(0);
     setShowBackupModal(false);
-
-    for (let i = 0; i <= 100; i += 10) {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      setBackupProgress(i);
-    }
-
-    setBackingUp(false);
-    setBackupProgress(0);
-
-    const newBackup: BackupRecord = {
-      id: Date.now().toString(),
-      backup_name: `backup_manual_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
-      backup_type: 'full',
-      filesize: '',
-      status: 'success',
-      created_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
-      created_by: i18n.t('pages.database_management_page.k10'),
-      remark: i18n.t('pages.database_management_page.k11'),
-    };
-    setBackups((prev) => [newBackup, ...prev]);
-
-    addNotification({
-      title: i18n.t('pages.database_management_page.k12'),
-      message: i18n.t('pages.database_management_page.k13'),
-      type: 'success',
-    });
+    notifyBackupUnavailable();
   };
 
   const handleRestore = useCallback((backupId: string) => {
@@ -270,12 +195,8 @@ const DatabaseManagementPage: React.FC = () => {
 
   const confirmRestore = async () => {
     setShowRestoreModal(false);
-    addNotification({
-      title: i18n.t('pages.database_management_page.k14'),
-      message: i18n.t('pages.database_management_page.k15'),
-      type: 'info',
-    });
     setRestoreBackupId(null);
+    notifyBackupUnavailable();
   };
 
   const handleDeleteBackup = useCallback((id: string) => {
@@ -285,23 +206,9 @@ const DatabaseManagementPage: React.FC = () => {
 
   const confirmDeleteBackup = async () => {
     if (!deletingBackupId) return;
-    try {
-      setBackups((prev) => prev.filter((b) => b.id !== deletingBackupId));
-      addNotification({
-        title: i18n.t('pages.database_management_page.k16'),
-        message: i18n.t('pages.database_management_page.k17'),
-        type: 'success',
-      });
-    } catch (_err: unknown) {
-      addNotification({
-        title: i18n.t('pages.database_management_page.k19'),
-        message: i18n.t('pages.database_management_page.k18'),
-        type: 'error',
-      });
-    } finally {
-      setDeleteBackupDialogOpen(false);
-      setDeletingBackupId(null);
-    }
+    notifyBackupUnavailable();
+    setDeleteBackupDialogOpen(false);
+    setDeletingBackupId(null);
   };
 
   const getBackupStatusBadge = useCallback((status: string) => {
@@ -641,24 +548,6 @@ const DatabaseManagementPage: React.FC = () => {
 
   return (
     <>
-      {backingUp && (
-        <Alert
-          severity='info'
-          sx={{ mb: 2 }}
-        >
-          <Box sx={{ width: '100%' }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-              <Typography variant='body2'>{i18n.t('pages.database_management_page.k2')}</Typography>
-              <Typography variant='body2'>{backupProgress}%</Typography>
-            </Box>
-            <LinearProgress
-              variant='determinate'
-              value={backupProgress}
-            />
-          </Box>
-        </Alert>
-      )}
-
       {activeTab === 'tables' && (
         <ListPageTemplate<TableInfoRow>
           title={i18n.t('pages.database_management_page.k23')}

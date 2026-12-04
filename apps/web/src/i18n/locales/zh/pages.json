@@ -4117,5 +4117,8 @@
       "k0": "Strategy",
       "k2": "Strategy"
     }
-  }
+  },
+  "pages.database_management_page.backup_unavailable_title": "备份能力未开通",
+  "pages.database_management_page.backup_unavailable": "后端尚未提供数据库备份/恢复接口，本页不再展示模拟备份记录。",
+  "pages.knowledge_base_page.backend_not_connected": "知识库后端接口尚未接入，当前仅展示分类结构，不展示任何示例文档。"
 }

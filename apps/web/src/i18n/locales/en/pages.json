@@ -4733,5 +4733,8 @@
   "pages.qms_eight_d_page.step_failed": "{{step}} submission failed: {{message}}",
   "pages.qms_eight_d_page.d8_close_failed": "D8 close failed: {{message}}",
   "pages.fifo_policy_page.k0": "Outbound batch sequence",
-  "pages.fifo_policy_page.k2": "Outbound batch sequence"
+  "pages.fifo_policy_page.k2": "Outbound batch sequence",
+  "pages.database_management_page.backup_unavailable_title": "Backup not available",
+  "pages.database_management_page.backup_unavailable": "The backend does not expose backup/restore APIs yet; simulated records were removed.",
+  "pages.knowledge_base_page.backend_not_connected": "The knowledge-base API is not connected yet. Only category structure is shown; no demo documents."
 }

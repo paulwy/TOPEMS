@@ -190,7 +190,7 @@ pub struct CoverageBoard {
     ),
     tag = "SCM/purchase-contracts"
 )]
-async fn coverage_board(
+pub async fn coverage_board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

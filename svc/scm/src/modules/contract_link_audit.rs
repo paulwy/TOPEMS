@@ -122,7 +122,7 @@ pub struct LinkAudit {
     ),
     tag = "SCM/purchase-orders"
 )]
-async fn contract_link_audit(
+pub async fn contract_link_audit(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

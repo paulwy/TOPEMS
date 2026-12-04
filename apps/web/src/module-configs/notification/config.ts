@@ -140,6 +140,31 @@ const notificationTemplatesRoute: RouteConfigV2 = {
   action: 'read',
 };
 
+/**
+ * 通知设置页（2026-12-04 补路由）。
+ *
+ * DB 菜单 notification-settings 一直存在，但路由未注册，点击落 NotFoundPage。
+ * 页面已存在且接 preferenceApi（GET/PUT /notification/preferences），
+ * 静态路径需排在 `/notification/:id` 之前。
+ */
+const notificationSettingsRoute: RouteConfigV2 = {
+  path: NOTIFICATION_PATHS.settings,
+  element: lazyWithRetry(
+    () => import('@/components/notification/NotificationSettingsPage'),
+    'NotificationSettingsPage'
+  ),
+  module: 'notification',
+  code: 'notification-settings',
+  get title() {
+    return i18n.t('notification.nav.notification-settings');
+  },
+  titleKey: 'notification.nav.notification-settings',
+  template: 'settings',
+  group: 'setting',
+  requiredPermissions: ['notification:dashboard:read'],
+  action: 'read',
+};
+
 const notificationCenterRoute: RouteConfigV2<NotificationCenterPageProps> = {
   path: NOTIFICATION_PATHS.center,
   element: lazyWithRetry(
@@ -205,6 +230,7 @@ export const notificationModuleConfig: RouteModuleConfig = {
     notificationArchiveRoute,
     // 静态段先于 /notification/:id，避免 "templates" 被当作通知 id
     notificationTemplatesRoute,
+    notificationSettingsRoute,
     notificationDetailRoute,
     notificationCenterRoute,
     notificationStatsRoute,
@@ -306,6 +332,38 @@ export const notificationNavConfig: ModuleNavConfig = {
       showInSidebar: false,
       get description() {
         return i18n.t('notification.nav.notification-statistics_desc');
+      },
+    },
+    {
+      code: 'notification-templates',
+      get label() {
+        return i18n.t('notification.nav.notification-templates');
+      },
+      labelKey: 'notification.nav.notification-templates',
+      icon: 'FileText',
+      path: NOTIFICATION_PATHS.templates,
+      permission: 'notification:dashboard:read',
+      order: 2,
+      group: 'setting',
+      showInSidebar: false,
+      get description() {
+        return i18n.t('notification.nav.notification-templates_desc');
+      },
+    },
+    {
+      code: 'notification-settings',
+      get label() {
+        return i18n.t('notification.nav.notification-settings');
+      },
+      labelKey: 'notification.nav.notification-settings',
+      icon: 'Settings',
+      path: NOTIFICATION_PATHS.settings,
+      permission: 'notification:dashboard:read',
+      order: 4,
+      group: 'setting',
+      showInTabs: true,
+      get description() {
+        return i18n.t('notification.nav.notification-settings_desc');
       },
     },
   ],
