@@ -1259,8 +1259,8 @@ pending_forward_patches:
     note: "2026-12-03 B-3 P1：服务层核销同事务回写应收 received_amount/进度态；待认领由 receivable_id IS NULL 派生，不扩收款状态枚举；paid→written_off 闭环动作列 P2/P3。2026-12-04 上产：UPDATE 预演 0 行，账本 max 升至 20261203171000"
   - version: "20261204200000"
     file: "database/migrations/20261204200000_finance_b1_allocation_prepayment.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    status: applied
+    ledger_evidence: "2026-12-04 15:0x 生产 topems_prod 经 apply-forward（--prod，逐版本推进，--only 本窗口 7 条）应用成功；应用后账本 1034 行 / max 20261204200000 / failed 0；票据 B1-M3（--allow-destructive=20261204200000），第 139 行 UPDATE 预演 0 行（上限 1000000）；表 finance.erp_collection_allocations / finance.erp_customer_prepayments 已建、RLS+GRANT 就位"
     effect: "B1 第一批 schema 基础：新建收款-应收核销明细表 erp_collection_allocations（collection_id/receivable_id FK ON DELETE SET NULL、amount>0、按收款/应收双索引、RLS）；新建客户预收台账 erp_customer_prepayments（amount/balance、status open/settled、source_collection_id 溯源收款、按客户/状态双索引、RLS、balance 0..=amount）；收款表增 applied_amount 已核销累计（NOT NULL DEFAULT 0）与 remaining_amount 派生剩余，补 applied 0..=amount 范围 CHECK；收款状态枚举扩中间态 partial；历史 written_off 行兜底 applied=amount、remaining=0"
     destructive_scan: "含 1 条 UPDATE 兜底（status=written_off 行 applied=COALESCE(amount,0)、remaining=0；不回写应收、不造明细）；其余为 CREATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / ADD CONSTRAINT NOT VALID→VALIDATE / ADD FK / RLS ENABLE+FORCE+policy+GRANT，无业务 DELETE/TRUNCATE/DROP TABLE；回滚另存 database/rollback/20261204200000_finance_b1_allocation_prepayment.rollback.sql"
     note: "2026-12-04 B1-M 第一批：只落业务台账层，不接 2203 过账/凭证生成/退款单据（另档）；一对多分次分摊、重复分摊判重、预收结算与服务层/路由/前端列 B1-S/R/T/A 批次；partial 展示键文案实施批次对齐前端状态字典"
@@ -4224,43 +4224,43 @@ backfilled_legacy_versions:
     note: "regen-assets 自动补登 2026-12-04；effect/destructive_scan 已人工补齐"
   - version: "20261204170000"
     file: "database/migrations/20261204170000_wms_scope_write_permissions.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    status: applied
+    ledger_evidence: "2026-12-04 15:0x 生产 topems_prod 经 apply-forward（--prod，逐版本推进，--only 本窗口 7 条）应用成功；应用后账本 1034 行 / max 20261204200000 / failed 0"
     effect: "补 wms 子域码 16 条（alert/discrepancy/picking/slotting/sync 读写 + inventory_cycle/inventory_threshold/wavepick 写 + labor/settings/audit 读），授 wms_manager/tenant_admin/admin；wms 此前无写门，本次为纯收紧"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
     note: "regen-assets 自动补登 2026-12-04；effect/destructive_scan 已人工补齐"
   - version: "20261204180000"
     file: "database/migrations/20261204180000_pm_scope_write_permissions.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    status: applied
+    ledger_evidence: "2026-12-04 15:0x 生产 topems_prod 经 apply-forward（--prod，逐版本推进，--only 本窗口 7 条）应用成功；应用后账本 1034 行 / max 20261204200000 / failed 0"
     effect: "补 pm 子域写码 43 条（task/report/template 由 read 补 c·u·d；acceptance/budget/risk/settlement/expense/benefit/member/phase/quality/defect/document/folder/notification/service_integration 从零建），授 pm_manager/tenant_admin/admin；配合 pm 子域写门切换（原写门只认 pm:admin/pm:write/pm:delete 伞码）"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
     note: "regen-assets 补登 + effect/destructive_scan 人工补齐 2026-12-04"
   - version: "20261204181000"
     file: "database/migrations/20261204181000_pm_scope_read_permissions.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    status: applied
+    ledger_evidence: "2026-12-04 15:0x 生产 topems_prod 经 apply-forward（--prod，逐版本推进，--only 本窗口 7 条）应用成功；应用后账本 1034 行 / max 20261204200000 / failed 0"
     effect: "补 pm 子域读码 14 条（acceptance/benefit/budget/defect/document/expense/folder/member/notification/phase/quality/risk/service_integration/settlement 的 :read），授 pm_manager/tenant_admin/admin；满足 resource-read-gaps 的「声明 resource 必须有 read」"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
     note: "regen-assets 补登 + effect/destructive_scan 人工补齐 2026-12-04"
   - version: "20261204190000"
     file: "database/migrations/20261204190000_tms_scope_write_permissions.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    status: applied
+    ledger_evidence: "2026-12-04 15:0x 生产 topems_prod 经 apply-forward（--prod，逐版本推进，--only 本窗口 7 条）应用成功；应用后账本 1034 行 / max 20261204200000 / failed 0"
     effect: "补 tms 子域写码 7 条（shipment c·u·d；assignment / freight 各 read + write），授 tms_manager/tenant_admin/admin；配合 tms 子域写门切换（原写门只认 tms:admin）"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
     note: "regen-assets 补登 + effect/destructive_scan 人工补齐 2026-12-04"
   - version: "20261204191000"
     file: "database/migrations/20261204191000_pdm_scope_write_permissions.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    status: applied
+    ledger_evidence: "2026-12-04 15:0x 生产 topems_prod 经 apply-forward（--prod，逐版本推进，--only 本窗口 7 条）应用成功；应用后账本 1034 行 / max 20261204200000 / failed 0"
     effect: "补 pdm 子域写码 17 条（configuration c·r·u·d、drawing c·u·d、import read/write、settings read/update、workflow c·r·u·d、workflow_instance read/create），授 pdm_manager/tenant_admin/admin；配合 pdm 子域写门切换（原写门只认 pdm:admin）"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
     note: "regen-assets 补登 + effect/destructive_scan 人工补齐 2026-12-04"
   - version: "20261204192000"
     file: "database/migrations/20261204192000_rd_scope_write_permissions.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    status: applied
+    ledger_evidence: "2026-12-04 15:0x 生产 topems_prod 经 apply-forward（--prod，逐版本推进，--only 本窗口 7 条）应用成功；应用后账本 1034 行 / max 20261204200000 / failed 0"
     effect: "补 rd 子域写码 23 条（ai read/write、audit read、change c·r·u·d、member c·r·u·d、patent c·r·u·d、phase c·r·u·d、research_cost c·r·u·d），授 rd_manager/tenant_admin/admin；配合 rd 子域写门切换（原写门只认 rd:admin）"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
     note: "regen-assets 补登 + effect/destructive_scan 人工补齐 2026-12-04"
