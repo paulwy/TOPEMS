@@ -22,6 +22,13 @@
 | `seed_demo_finance_sales_data.sql` | 演示：3 客户 / 3 销售订单 / 3 销售发票 / 3 应收 / 3 应付（财务销售闭环） | 业务码 + `tenant_id` | ❌ 有守卫 | ✅ |
 | `seed_demo_asset_budget_data.sql` | 演示：1 公司 / 3 车辆 / 3 银行账户 / 3 年度预算（资产/资金/预算域） | 业务码 + `tenant_id` | ❌ 有守卫 | ✅ |
 | `seed_demo_expense_admin_data.sql` | 演示：3 费用 / 3 审批 / 3 公告 / 3 会议室 / 2 预约 / 3 用品 / 2 用车（费用 + 行政域） | 业务码 + `tenant_id`（用品按 name） | ❌ 有守卫 | ✅ |
+| `seed_demo_users_data.sql` | 演示：3 个演示用户（张伟/李娜/王强，固定 UUID，统一密码 `Demo@2026`） | `iam.users.username` | ❌ 有守卫 | ✅ |
+| `seed_demo_user_assignment_data.sql` | 演示：演示用户默认租户归属（`core_tenant_users`） | `(tenant_id, user_id)` | ❌ 有守卫 | ✅ |
+| `seed_demo_collab_data.sql` | 演示：3 条 OA 公文 + 3 条 OA 会议 | `(tenant_id, title)` | ❌ 有守卫 | ✅ |
+| `seed_demo_doc_library_data.sql` | 演示：5 个文档目录 + 8 篇知识文档 | 目录 `(tenant_id, name, parent_id)` / 文档 `(tenant_id, title)` | ❌ 有守卫 | ✅ |
+| `seed_demo_notification_data.sql` | 演示：协同通知（按演示用户分发） | `(user_id, title)` | ❌ 有守卫 | ✅ |
+| `seed_demo_im_data.sql` | 演示：IM 项目群 + 成员 + 消息 | 群 `(tenant_id, name)` / 成员 `(room_id, user_id)` / 消息 `(room_id, sender_id, content)` | ❌ 有守卫 | ✅ |
+| `seed_demo_workflow_data.sql` | 演示：流程定义 / 版本 / 实例 / 审批任务 | 定义 `(tenant_id, name)` / 版本 `(workflow_id, version)` / 实例 `(tenant_id, title)` / 任务 `(instance_id, node_id, assignee_id)` | ❌ 有守卫 | ✅ |
 
 三个 `seed_demo_*` 文件在库名含 `prod` / `production` 时直接 `RAISE EXCEPTION`，
 避免“演示数据进生产”。
@@ -51,6 +58,19 @@ psql -v ON_ERROR_STOP=1 -d topems_dev \
   -f database/seeds/seed_demo_finance_sales_data.sql \
   -f database/seeds/seed_demo_asset_budget_data.sql \
   -f database/seeds/seed_demo_expense_admin_data.sql
+```
+
+协同办公域（依赖：先落演示用户基线，再落归属/通知/IM/流程；公文/会议/文档库不依赖用户）：
+
+```bash
+psql -v ON_ERROR_STOP=1 -d topems_dev \
+  -f database/seeds/seed_demo_users_data.sql \
+  -f database/seeds/seed_demo_user_assignment_data.sql \
+  -f database/seeds/seed_demo_notification_data.sql \
+  -f database/seeds/seed_demo_im_data.sql \
+  -f database/seeds/seed_demo_workflow_data.sql \
+  -f database/seeds/seed_demo_collab_data.sql \
+  -f database/seeds/seed_demo_doc_library_data.sql
 ```
 
 ## 3. 前置条件

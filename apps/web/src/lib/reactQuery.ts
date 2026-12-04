@@ -119,7 +119,9 @@ const mutationCache = new MutationCache({
 });
 
 const defaultQueryOptions: DefaultOptions['queries'] = {
-  retry: 2,
+  // 失败默认只重试 1 次，避免后端未就绪/挂件页重复加载形成失败风暴；
+  // 个别需要更多重试的查询可在 useQuery 内单独覆写 retry。
+  retry: 1,
   retryDelay: (attemptIndex) => Math.min(1000 * Math.pow(2, attemptIndex), 10000),
   staleTime: 5 * 60 * 1000,
   gcTime: 10 * 60 * 1000,
