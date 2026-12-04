@@ -434,6 +434,56 @@ impl TopemsError {
         Self::Internal(format!("{}: {}", context, error))
     }
 
+    /// 写库（INSERT/UPDATE/DELETE）错误的通用分类：把 PG 约束/外键/非空/校验类违规
+    /// 收敛为可读的 4xx；其余数据库错误（连接池、网络、语法等）回退为 [`Self::Internal`]（500）。
+    ///
+    /// 安全约定：面向客户端的 4xx 文案为通用描述，**不回显**约束名、表名、列名或 SQL 片段；
+    /// 原始错误细节只进入 `Internal` 变体的 Display 与服务端日志。
+    ///
+    /// `context` 为业务上下文（如「合同创建失败」），仅用于 Internal 分支的日志诊断。
+    pub fn from_db_write(context: &str, error: &sqlx::Error) -> Self {
+        let classified = error.as_database_error().and_then(|db| {
+            Self::pg_violation(
+                db.code().as_deref().map(|c| c.as_ref()),
+                db.is_unique_violation(),
+                db.is_foreign_key_violation(),
+                db.is_check_violation(),
+            )
+        });
+        match classified {
+            Some(err) => err,
+            None => Self::Internal(format!("{}: {}", context, error)),
+        }
+    }
+
+    /// 按 SQLSTATE 与 sqlx 违规谓词把 PG 约束违规映射为对应业务错误；非约束类返回 `None`。
+    fn pg_violation(
+        code: Option<&str>,
+        unique: bool,
+        fk: bool,
+        check: bool,
+    ) -> Option<TopemsError> {
+        let err = match code {
+            // 23505 唯一/主键冲突
+            Some("23505") => Self::ResourceAlreadyExists("记录已存在，请勿重复提交".to_string()),
+            // 23503 外键引用不存在
+            Some("23503") => Self::ValidationFailed("关联的记录不存在或已被删除".to_string()),
+            // 23502 必填列缺失
+            Some("23502") => Self::ValidationFailed("必填信息不完整，请检查后重试".to_string()),
+            // 23514 CHECK 约束不满足
+            Some("23514") => Self::ValidationFailed("提交数据不符合校验规则".to_string()),
+            _ if unique => Self::ResourceAlreadyExists("记录已存在，请勿重复提交".to_string()),
+            _ if fk => Self::ValidationFailed("关联的记录不存在或已被删除".to_string()),
+            _ if check => Self::ValidationFailed("提交数据不符合校验规则".to_string()),
+            // 其他 23xxx 完整性约束违规
+            Some(c) if c.starts_with("23") => {
+                Self::ValidationFailed("提交数据不满足数据约束".to_string())
+            }
+            _ => return None,
+        };
+        Some(err)
+    }
+
     /// 错误分类：`(HTTP 状态码, 面向客户端的消息, 机器可读错误码)`
     ///
     /// **单一映射源**：`IntoResponse`、`ApiResponse::from`、错误日志均复用本方法，
@@ -1452,5 +1502,65 @@ mod tests {
 
         assert!(handler_ok().is_ok());
         assert!(handler_err().is_err());
+    }
+
+    // ===== from_db_write：PG 约束违规分类（C 项健壮性增强）=====
+
+    #[test]
+    fn pg_violation_unique_maps_to_409_resource_exists() {
+        let e = TopemsError::pg_violation(Some("23505"), false, false, false).unwrap();
+        assert!(matches!(e, TopemsError::ResourceAlreadyExists(_)));
+        let (status, _, code) = e.classify();
+        assert_eq!(status, axum::http::StatusCode::CONFLICT);
+        assert_eq!(code.as_deref(), Some("RESOURCE_ALREADY_EXISTS"));
+    }
+
+    #[test]
+    fn pg_violation_fk_maps_to_400_validation() {
+        let e = TopemsError::pg_violation(Some("23503"), false, false, false).unwrap();
+        assert!(matches!(e, TopemsError::ValidationFailed(_)));
+        assert_eq!(e.classify().0, axum::http::StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn pg_violation_not_null_maps_to_400_with_required_message() {
+        let e = TopemsError::pg_violation(Some("23502"), false, false, false).unwrap();
+        assert!(matches!(e, TopemsError::ValidationFailed(_)));
+        assert!(e.to_string().contains("必填信息不完整"));
+        assert_eq!(e.classify().0, axum::http::StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn pg_violation_check_maps_to_400_validation() {
+        let e = TopemsError::pg_violation(Some("23514"), false, false, false).unwrap();
+        assert!(matches!(e, TopemsError::ValidationFailed(_)));
+        assert_eq!(e.classify().0, axum::http::StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn pg_violation_non_constraint_code_returns_none() {
+        // 42601 语法错误不属于约束违规，应回退 Internal 500，不被误判为 4xx
+        assert!(TopemsError::pg_violation(Some("42601"), false, false, false).is_none());
+    }
+
+    #[test]
+    fn pg_violation_predicates_fallback_when_code_absent() {
+        let unique = TopemsError::pg_violation(None, true, false, false).unwrap();
+        assert!(matches!(unique, TopemsError::ResourceAlreadyExists(_)));
+        let fk = TopemsError::pg_violation(None, false, true, false).unwrap();
+        assert!(matches!(fk, TopemsError::ValidationFailed(_)));
+        let check = TopemsError::pg_violation(None, false, false, true).unwrap();
+        assert!(matches!(check, TopemsError::ValidationFailed(_)));
+    }
+
+    #[test]
+    fn from_db_write_non_db_error_falls_back_to_internal_500() {
+        let sqlx_err = sqlx::Error::PoolTimedOut;
+        let e = TopemsError::from_db_write("合同创建失败", &sqlx_err);
+        assert!(matches!(e, TopemsError::Internal(_)));
+        assert_eq!(
+            e.classify().0,
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR
+        );
     }
 }

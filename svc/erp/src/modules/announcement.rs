@@ -167,7 +167,7 @@ pub async fn create_announcement(
     let result = sqlx::query_as::<_, Announcement>(
         only_own_schema_query!("erp", r#"
         INSERT INTO erp.announcements (id, title, content, author, priority, expire_at, status, created_at, updated_at, tenant_id, title_en, content_en)
-        VALUES ($1, $2, $3, $4, $5, $6, $12, $7, $8, $9, $10, $11)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
         RETURNING id,
                   CASE WHEN $13 = 'en' THEN COALESCE(title_en, title) ELSE title END AS title,
                   CASE WHEN $13 = 'en' THEN COALESCE(content_en, content) ELSE content END AS content,
@@ -198,7 +198,7 @@ pub async fn create_announcement(
         Err(e) => {
             tracing::error!("创建公告失败: {}", e);
             (
-                ApiResponse::from(TopemsError::Internal("公告创建失败".to_string())),
+                ApiResponse::from(TopemsError::from_db_write("公告创建失败", &e)),
                 "error".to_string(),
                 Some(e.to_string()),
             )
