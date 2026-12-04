@@ -2126,7 +2126,7 @@
   "finance.refund.k38": "Refund rejected",
   "finance.refund.k39": "Refund executed",
   "finance.refund.k40": "Refund cancelled",
-  "finance.refund.k41": "Action failed",
+  "finance.refund.k41": "Operation failed",
   "finance.refund.k42": "View",
   "finance.refund.k43": "No available prepayment balance",
   "finance.finance_refund_page.k0": "Refunds",

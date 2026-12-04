@@ -135,7 +135,7 @@ impl Bucket {
         if self.close_days_n == 0 {
             None
         } else {
-            Some((self.close_days_sum / self.close_days_n as f64 * 10.0).round() / 10.0)
+            Some((self.close_days_sum / ratio_i64(self.close_days_n) * 10.0).round() / 10.0)
         }
     }
 }

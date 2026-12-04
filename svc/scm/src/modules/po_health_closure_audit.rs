@@ -31,6 +31,7 @@ use uuid::Uuid;
 
 use super::po_health_check::{collect, flag_label};
 use super::ApiState;
+use crate::shared::cast::count_i64;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub fn create_routes() -> Router<ApiState> {
@@ -280,7 +281,7 @@ pub async fn board(
         rank(a).cmp(&rank(b)).then(b.risk_score.cmp(&a.risk_score))
     });
 
-    let total = rows.len() as i64;
+    let total = count_i64(rows.len());
     let hint =
         format!("{total} 张已闭环：复核通过 {pass}、疑似未整改 {suspect}、命中项变化 {changed}");
 
@@ -717,7 +718,7 @@ pub async fn batches(
         });
     }
 
-    let total = out.len() as i64;
+    let total = count_i64(out.len());
     let hint = format!(
         "{} 批（复核 {audited} 张：通过 {pass}、疑似未整改 {suspect}、命中项变化 {changed}）{}",
         total,
