@@ -47,6 +47,9 @@ export type {
   PrepaymentStatus,
   CreatePrepaymentPayload,
   ApplyPrepaymentPayload,
+  PrepaymentReconcileResult,
+  PrepaymentReconcileStatus,
+  PrepaymentReconcileCustomer,
 } from './prepayment';
 export { refundApi } from './refund';
 export type {

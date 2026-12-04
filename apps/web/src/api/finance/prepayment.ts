@@ -63,6 +63,42 @@ export interface ApplyPrepaymentResult {
   message?: string;
 }
 
+/** F-L2 对账差异标记：matched 一致 / draft_unposted 草稿未过账 / legacy_gap 历史存量或缺凭证 */
+export type PrepaymentReconcileStatus = 'matched' | 'draft_unposted' | 'legacy_gap';
+
+/** F-L2 对账客户维度下钻明细 */
+export interface PrepaymentReconcileCustomer {
+  customer_id?: string | null;
+  customer_name?: string | null;
+  currency?: string | null;
+  principal: number;
+  balance: number;
+  count: number;
+}
+
+/** F-L2 预收 ↔ 2203 预收账款只读对账结果（只核对不过账） */
+export interface PrepaymentReconcileResult {
+  account_code: string;
+  account_name: string;
+  ledger: {
+    open_principal: number;
+    open_balance: number;
+    open_count: number;
+  };
+  voucher: {
+    posted_credit_balance: number;
+    draft_in_transit_net: number;
+    reference_credit_balance: number;
+  };
+  diff: {
+    balance_diff: number;
+    principal_diff: number;
+    status: PrepaymentReconcileStatus;
+    source: string;
+  };
+  customers: PrepaymentReconcileCustomer[];
+}
+
 export const prepaymentApi = {
   list: (params?: PrepaymentQueryParams): Promise<ApiResponse<PaginatedResult<Prepayment>>> => {
     return apiClient.finance.get('/prepayments', { params });
@@ -81,5 +117,9 @@ export const prepaymentApi = {
     data: ApplyPrepaymentPayload
   ): Promise<ApiResponse<ApplyPrepaymentResult>> => {
     return apiClient.finance.post(`/prepayments/${id}/apply`, data);
+  },
+
+  reconcile: (): Promise<ApiResponse<PrepaymentReconcileResult>> => {
+    return apiClient.finance.get('/prepayments/reconciliation');
   },
 };

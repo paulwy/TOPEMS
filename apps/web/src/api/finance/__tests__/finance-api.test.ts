@@ -717,4 +717,12 @@ describe('Finance Module API Tests', () => {
       });
     });
   });
+
+  describe('prepaymentApi', () => {
+    it('reconcile should call GET /prepayments/reconciliation', async () => {
+      const { prepaymentApi } = await import('../prepayment');
+      await prepaymentApi.reconcile();
+      expect(mockInstance.get).toHaveBeenCalledWith('/prepayments/reconciliation');
+    });
+  });
 });
