@@ -3794,24 +3794,6 @@
     },
     {
       "schema": "finance",
-      "table": "erp_prepayment_applications",
-      "rls_enabled": true,
-      "force_rls": true,
-      "policies": [
-        {
-          "name": "rls_tenant_isolation",
-          "cmd": "ALL",
-          "permissive": true,
-          "roles": [
-            "public"
-          ],
-          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
-          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
-        }
-      ]
-    },
-    {
-      "schema": "finance",
       "table": "erp_payables",
       "rls_enabled": true,
       "force_rls": true,
@@ -3831,6 +3813,24 @@
     {
       "schema": "finance",
       "table": "erp_payment_records",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "erp_prepayment_applications",
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
@@ -14543,6 +14543,24 @@
     {
       "schema": "scm",
       "table": "po_change_logs",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "po_health_actions",
       "rls_enabled": true,
       "force_rls": true,
       "policies": [

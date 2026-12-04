@@ -13,7 +13,7 @@
 | 后端服务（`svc/`） | 29 |
 | 前端业务模块（`module-configs/`） | 35 |
 | 前端路由 / 导航项 | 1072 / 463 |
-| 数据库迁移 active / drills / retired | 1043 / 23 / 18 |
+| 数据库迁移 active / drills / retired | 1045 / 23 / 18 |
 | 后端 Rust 源文件 | 1748 |
 | docs Markdown / 一级目录 | 1276 / 24 |
 
@@ -53,7 +53,7 @@
 | 28 | unified-core | topems-unified-core | 8000 | 160 |
 | 29 | wms | topems-wms | 8041 | 81 |
 
-**Totals**: 29 services · 1043 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1748 Rust source files
+**Totals**: 29 services · 1045 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1748 Rust source files
 
 ---
 
