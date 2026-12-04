@@ -104,7 +104,7 @@ pub async fn ensure_contract_orderable(
     let row = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT c.contract_no, c.supplier_id, c.status,
+        SELECT c.contract_no, c.supplier_id::text AS supplier_id, c.status,
                (c.expiry_date - CURRENT_DATE)::int AS days_left,
                COALESCE(c.total_amount, 0)::float8 AS total_amount,
                COALESCE((

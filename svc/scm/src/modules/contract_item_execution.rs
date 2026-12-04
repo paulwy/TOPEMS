@@ -227,7 +227,7 @@ pub async fn board(
     let order_rows = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT o.contract_id::text AS contract_id,
+        SELECT COALESCE(o.contract_id::text, '') AS contract_id,
                o.po_no,
                COALESCE(oi.item_name, '') AS item_name,
                COALESCE(oi.quantity, 0)::float8 AS qty,

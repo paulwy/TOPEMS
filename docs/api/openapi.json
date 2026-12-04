@@ -55560,46 +55560,6 @@
         ]
       }
     },
-    "/api/finance/ar/collections": {
-      "get": {
-        "tags": [
-          "Auto-Backfill"
-        ],
-        "operationId": "list_collections_handler",
-        "responses": {
-          "200": {
-            "description": "get /api/finance/collections"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "Auto-Backfill"
-        ],
-        "operationId": "create_collection_handler",
-        "responses": {
-          "200": {
-            "description": "post /api/finance/collections"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
     "/api/finance/audit-v52/alerts": {
       "get": {
         "tags": [
@@ -177597,254 +177557,6 @@
         ]
       }
     },
-    "/api/subscriptions/{id}/cancel": {
-      "post": {
-        "tags": [
-          "communication"
-        ],
-        "summary": "文档用：POST /api/subscriptions/{id}/cancel",
-        "operationId": "_doc_subscriptions_id_cancel_post",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "订阅 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "取消订阅"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/canary/config": {
-      "get": {
-        "tags": [
-          "server"
-        ],
-        "operationId": "_doc_canary_config",
-        "responses": {
-          "200": {
-            "description": "微前端灰度配置（当前返回空数组，前端期望裸数组）"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/dashboard/account/{code}": {
-      "get": {
-        "tags": [
-          "dashboard"
-        ],
-        "operationId": "_doc_dashboard_account_balance",
-        "parameters": [
-          {
-            "name": "code",
-            "in": "path",
-            "description": "科目编码",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "指定科目余额（进程内调用）"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/dashboard/financial-summary": {
-      "get": {
-        "tags": [
-          "dashboard"
-        ],
-        "operationId": "_doc_dashboard_financial_summary",
-        "responses": {
-          "200": {
-            "description": "总资产看板（进程内调用 finance AccountBalanceProvider）"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/dashboard/info": {
-      "get": {
-        "tags": [
-          "dashboard"
-        ],
-        "operationId": "_doc_dashboard_info",
-        "responses": {
-          "200": {
-            "description": "进程内调用链路说明"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/info": {
-      "get": {
-        "tags": [
-          "server"
-        ],
-        "operationId": "_doc_bf_api_info_get",
-        "responses": {
-          "200": {
-            "description": "服务名与版本信息"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/search/": {
-      "get": {
-        "tags": [
-          "search"
-        ],
-        "summary": "文档用：GET /api/search/（与 /api/search 同一 handler 的尾斜杠别名）",
-        "operationId": "_doc_search_trailing_slash_get",
-        "responses": {
-          "200": {
-            "description": "全局检索（尾斜杠别名）"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/server/modules": {
-      "get": {
-        "tags": [
-          "server"
-        ],
-        "operationId": "_doc_server_modules",
-        "responses": {
-          "200": {
-            "description": "已注册模块清单与健康状态"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/server/ready": {
-      "get": {
-        "tags": [
-          "server"
-        ],
-        "operationId": "_doc_bf_api_server_ready_get",
-        "responses": {
-          "200": {
-            "description": "就绪探针（依赖连通的模块清单）"
-          },
-          "503": {
-            "description": "依赖未就绪"
-          }
-        }
-      }
-    },
-    "/api/subscriptions": {
-      "post": {
-        "tags": [
-          "communication"
-        ],
-        "operationId": "_doc_communication_subscriptions_create",
-        "responses": {
-          "200": {
-            "description": "创建订阅"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/subscriptions/current": {
-      "get": {
-        "tags": [
-          "communication"
-        ],
-        "summary": "文档用：GET /api/subscriptions/current",
-        "operationId": "_doc_subscriptions_current_get",
-        "responses": {
-          "200": {
-            "description": "当前订阅与生效 tier（过期自动降级 free）"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/scm/purchase-requisitions/{p}/withdraw": {
-      "post": {
-        "tags": [
-          "SCM/purchase-requisition"
-        ],
-        "operationId": "withdraw_requisition",
-        "parameters": [
-          {
-            "name": "p",
-            "in": "path",
-            "description": "p",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "scm:purchase-requisition:write"
-            ]
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {}
-            }
-          }
-        },
-        "description": "撤回采购申请（rework 重提后撤回）"
-      }
-    },
     "/api/scm/purchase-requisitions/resubmit-approval-board": {
       "get": {
         "tags": [
@@ -177914,46 +177626,6 @@
           }
         ],
         "summary": "renewal-followup-board"
-      }
-    },
-    "/api/scm/purchase-contracts/{p}/renew-early": {
-      "post": {
-        "tags": [
-          "SCM/purchase-contract"
-        ],
-        "operationId": "renew_early",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "scm:purchase-contract:write"
-            ]
-          }
-        ],
-        "summary": "提前续签"
       }
     },
     "/api/scm/purchase-contracts/orderability-board": {
@@ -178064,39 +177736,45 @@
     "/api/scm/purchase-orders/contract-link-audit": {
       "get": {
         "tags": [
-          "scm",
-          "SCM/purchase-orders"
+          "SCM/purchase-contract"
         ],
-        "operationId": "scm_purchase_orders_contract_link_audit",
+        "operationId": "contract_link_audit",
+        "responses": {
+          "200": {
+            "description": "get_contract OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:read"
+            ]
+          }
+        ],
+        "summary": "contract_link_audit"
+      }
+    },
+    "/api/scm/purchase-contracts/item-execution": {
+      "get": {
+        "tags": [
+          "SCM/purchase-contracts"
+        ],
+        "operationId": "board",
         "parameters": [
           {
-            "name": "issue",
+            "name": "unfinished",
             "in": "query",
-            "description": "问题类型过滤",
             "required": false,
             "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "days",
-            "in": "query",
-            "description": "最近多少天，默认 180",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
+              "type": "boolean",
+              "nullable": true
+            },
+            "description": "只看未完成明细"
           }
         ],
         "responses": {
           "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
+            "description": "OK"
           },
           "500": {
             "description": "Internal server error"
@@ -178105,10 +177783,11 @@
         "security": [
           {
             "BearerAuth": [
-              "scm:purchase:read"
+              "scm:purchase-contract:read"
             ]
           }
-        ]
+        ],
+        "summary": "board"
       }
     },
     "/api/finance/collections/{collection_id}/allocate": {
@@ -178385,10 +178064,200 @@
         ]
       }
     },
+    "/api/scm/purchase-contracts/{id}/renew-early": {
+      "post": {
+        "tags": [
+          "SCM/purchase-contracts"
+        ],
+        "operationId": "renew_early",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "采购合同 id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-contract:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/contract-price-check": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "board",
+        "parameters": [
+          {
+            "name": "over",
+            "in": "query",
+            "description": "只看高于合同价的明细",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      }
+    },
+    "/api/scm/purchase-orders/health-check": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "board",
+        "parameters": [
+          {
+            "name": "risk",
+            "in": "query",
+            "description": "只看有风险的订单",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      }
+    },
+    "/api/scm/purchase-orders/material-price-spread": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "board",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "description": "回看天数，默认 365",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      }
+    },
+    "/api/scm/purchase-requisitions/{id}/withdraw": {
+      "post": {
+        "tags": [
+          "SCM/purchase-requisition"
+        ],
+        "operationId": "withdraw_requisition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-requisition:write"
+            ]
+          }
+        ]
+      }
+    },
     "/api/scm/purchase-contracts/completeness-audit": {
       "get": {
         "tags": [
-          "scm",
           "SCM/purchase-contracts"
         ],
         "operationId": "scm_purchase_contracts_completeness_audit",
@@ -178425,10 +178294,36 @@
         ]
       }
     },
+    "/api/scm/purchase-orders/contract-price-fix": {
+      "post": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_purchase_orders_contract_price_fix",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "按合同价回填结果（dryRun 时仅试算）"
+          },
+          "400": {
+            "description": "入参不合法"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
     "/api/scm/purchase-orders/requisition-source-audit": {
       "get": {
         "tags": [
-          "scm",
           "SCM/purchase-orders"
         ],
         "operationId": "scm_purchase_orders_requisition_source_audit",
@@ -178475,27 +178370,41 @@
         ]
       }
     },
-    "/api/scm/purchase-contracts/item-execution": {
+    "/api/scm/supplier-contracts/coverage-board": {
       "get": {
         "tags": [
           "SCM/purchase-contracts"
         ],
-        "operationId": "board",
+        "operationId": "coverage_board",
         "parameters": [
           {
-            "name": "unfinished",
+            "name": "days",
             "in": "query",
+            "description": "最近多少天订单，默认 365",
             "required": false,
             "schema": {
-              "type": "boolean",
-              "nullable": true
-            },
-            "description": "只看未完成明细"
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "risk",
+            "in": "query",
+            "description": "只看有风险的供应商",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
           },
           "500": {
             "description": "Internal server error"
@@ -178507,138 +178416,203 @@
               "scm:purchase-contract:read"
             ]
           }
-        ],
-        "summary": "board"
-      }
-    },
-    "/api/scm/purchase-orders/contract-price-check": {
-      "get": {
-        "tags": [
-          "scm",
-          "SCM/purchase-orders"
-        ],
-        "operationId": "scm_purchase_orders_contract_price_check",
-        "parameters": [
-          {
-            "name": "over",
-            "in": "query",
-            "description": "只看高于合同价的明细",
-            "required": false,
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "scm:purchase:read"
-            ]
-          }
         ]
       }
     },
-    "/api/scm/purchase-orders/health-check": {
-      "get": {
-        "tags": [
-          "scm",
-          "SCM/purchase-orders"
-        ],
-        "operationId": "scm_purchase_orders_health_check",
-        "parameters": [
-          {
-            "name": "risk",
-            "in": "query",
-            "description": "只看有风险的订单",
-            "required": false,
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        }
-      }
-    },
-    "/api/scm/purchase-orders/material-price-spread": {
-      "get": {
-        "tags": [
-          "scm",
-          "SCM/purchase-orders"
-        ],
-        "operationId": "scm_purchase_orders_material_price_spread",
-        "parameters": [
-          {
-            "name": "days",
-            "in": "query",
-            "description": "回看天数，默认 365",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        }
-      }
-    },
-    "/api/scm/purchase-orders/contract-price-fix": {
+    "/api/subscriptions/{id}/cancel": {
       "post": {
         "tags": [
-          "scm",
-          "SCM/purchase-orders"
+          "communication"
         ],
-        "operationId": "scm_purchase_orders_contract_price_fix",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {}
+        "summary": "文档用：POST /api/subscriptions/{id}/cancel",
+        "operationId": "_doc_subscriptions_id_cancel_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "订阅 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
             }
-          },
-          "required": true
-        },
+          }
+        ],
         "responses": {
           "200": {
-            "description": "按合同价回填结果（dryRun 时仅试算）"
+            "description": "取消订阅"
           },
-          "400": {
-            "description": "入参不合法"
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/canary/config": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "operationId": "_doc_canary_config",
+        "responses": {
+          "200": {
+            "description": "微前端灰度配置（当前返回空数组，前端期望裸数组）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/dashboard/account/{code}": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "operationId": "_doc_dashboard_account_balance",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "description": "科目编码",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "指定科目余额（进程内调用）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/dashboard/financial-summary": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "operationId": "_doc_dashboard_financial_summary",
+        "responses": {
+          "200": {
+            "description": "总资产看板（进程内调用 finance AccountBalanceProvider）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/dashboard/info": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "operationId": "_doc_dashboard_info",
+        "responses": {
+          "200": {
+            "description": "进程内调用链路说明"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/info": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "operationId": "_doc_bf_api_info_get",
+        "responses": {
+          "200": {
+            "description": "服务名与版本信息"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/search/": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "summary": "文档用：GET /api/search/（与 /api/search 同一 handler 的尾斜杠别名）",
+        "operationId": "_doc_search_trailing_slash_get",
+        "responses": {
+          "200": {
+            "description": "全局检索（尾斜杠别名）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/server/modules": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "operationId": "_doc_server_modules",
+        "responses": {
+          "200": {
+            "description": "已注册模块清单与健康状态"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/server/ready": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "operationId": "_doc_bf_api_server_ready_get",
+        "responses": {
+          "200": {
+            "description": "就绪探针（依赖连通的模块清单）"
+          },
+          "503": {
+            "description": "依赖未就绪"
+          }
+        }
+      }
+    },
+    "/api/subscriptions": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "_doc_communication_subscriptions_create",
+        "responses": {
+          "200": {
+            "description": "创建订阅"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/subscriptions/current": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "文档用：GET /api/subscriptions/current",
+        "operationId": "_doc_subscriptions_current_get",
+        "responses": {
+          "200": {
+            "description": "当前订阅与生效 tier（过期自动降级 free）"
           },
           "500": {
             "description": "服务内部错误"
