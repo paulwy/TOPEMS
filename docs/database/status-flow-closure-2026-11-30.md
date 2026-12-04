@@ -3,8 +3,8 @@
 对 `status-flow-design` 里有值集的 12 列，扫一遍该服务内所有 `列 = '字面量'`（上下文须提到表名），检查是否全部落在迁移边值集内。生产代码与 `tests/` 分开算——测试里的字面量只是用例数据，不能当值域证据。
 
 - 闭合 **5 列**：生产代码里出现的每个值都在集合里，且值集不是纯测试来的，可当闸门用
-- 枚举兜底 **1 列**：流转边只有测试值，但列上有同义 PG enum，值域由类型定
-- 值集只来自测试 **2 列**：集合本身不可信，先别签
+- 枚举兜底 **0 列**：流转边只有测试值，但列上有同义 PG enum，值域由类型定
+- 值集只来自测试 **3 列**：集合本身不可信，先别签
 - 生产泄漏 **0 列**：生产代码在用集合外的值，签下去就是拒绝合法写入
 - 读值越界 **1 列**：只有 `WHERE 列 = 'x'` 读到集合外的值，说明写集推得比真实值域窄，同样不能当闸门
 - 有参数化写入口 **3 列**：值在运行期才定（`SET col = $1`），闭合证不了
@@ -20,20 +20,13 @@
 | `lims.qa_lims_pt_plans.status` | `evaluated`, `planning`, `sample_received`, `testing` | `lims` | — |
 | `lims.qa_lims_rfid_tags.status` | `assigned`, `unused` | `lims` | — |
 
-## 枚举兜底（值域由 PG enum 定，不靠流转边）
-
-这几列的流转边全抽自 `tests/`，单看流转边不可信；但列上有同义的 PG enum 类型，写入端还做过 `::<enum>::text` 转换 —— 值域在库里有定义，比任何静态扫描权威。
-
-| 列 | 枚举类型 | 值集 |
-| --- | --- | --- |
-| `bi.reports.status` | `report_status` | `draft`, `published`, `archived`, `pending`, `scheduled`, `cancelled` |
-
 ## 值集只来自测试（不可信）
 
 流转边全部抽自 `tests/`，说明这几个值只是用例里写过的，不代表生产口径。这里没有「泄漏」可言——集合本身就没依据。
 
 | 列 | 测试里抽到的值集 | 依据服务 | 生产代码里实际出现的值 |
 | --- | --- | --- | --- |
+| `bi.reports.status` | `draft`, `published` | `analytics` | — |
 | `mes.equipment_inspection_records.overall_status` | `abnormal`, `normal` | `mes` | — |
 | `mes.quality_records.quality_status` | `fail`, `pass` | `mes` | — |
 

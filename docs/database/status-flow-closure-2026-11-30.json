@@ -46,31 +46,17 @@
    "table": "reports",
    "column": "status",
    "allowed": [
-    "archived",
-    "cancelled",
     "draft",
-    "pending",
-    "published",
-    "scheduled"
+    "published"
    ],
-   "enum": {
-    "type": "report_status",
-    "values": [
-     "draft",
-     "published",
-     "archived",
-     "pending",
-     "scheduled",
-     "cancelled"
-    ]
-   },
+   "enum": null,
    "test_only": true,
    "owner": "analytics",
    "prod_leak": [],
    "test_leak": [],
    "indirect": [],
    "reads": [],
-   "closed": true
+   "closed": false
   },
   {
    "key": "communication.core_notification_deliveries.status",
@@ -255,6 +241,6 @@
    "closed": false
   }
  ],
- "closed": 6,
- "leak": 6
+ "closed": 5,
+ "leak": 7
 }

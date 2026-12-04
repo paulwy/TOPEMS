@@ -40,11 +40,18 @@ on:
         type: boolean
 
 # Cancel superseded runs on the same ref to save CI minutes.
+#
+# main 与 tag 例外：不取消。原因（2026-12-04）：两台机器高频向 main 推送，
+# 取消策略下每轮刚起就被下一轮掐断，`gh run list` 长期全是 cancelled/pending，
+# main 上永远没有「最近一次跑完」的结果，红灯无从发现。
+# 现在 main push 与 v* tag 的并发组不取消：同组内的下一次 push 会排队等待，
+# 当前这轮一定跑完（GitHub 对同组只保留一个 pending，中间提交仍可能被丢弃，
+# 但 HEAD 必然获得一次完整结果）；PR 与 develop 仍保持取消以省资源。
 concurrency:
-  # push 与手动 dispatch 分组隔离：push 仍以最新提交为准互相取消，
+  # push 与手动 dispatch 分组隔离：push 仍以最新提交为准排队，
   # 但人工触发的全量验证不会被后续 push 取消，保证有一次可跑完的完整结果。
   group: ci-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
 env:
   CARGO_TERM_COLOR: always
