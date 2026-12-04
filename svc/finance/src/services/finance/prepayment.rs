@@ -342,6 +342,21 @@ impl FinanceService {
             TopemsError::ValidationFailed("预收台账状态已变化，请刷新后重试".to_string())
         })?;
 
+        // F-P2 同事务写预收→应收冲抵明细行，逐笔追溯预收冲抵来源（不替代收款分摊明细表）
+        sqlx::query(only_own_schema_query!(
+            "finance",
+            "INSERT INTO finance.erp_prepayment_applications
+                (tenant_id, prepayment_id, receivable_id, amount, currency)
+             VALUES ($1, $2, $3, $4, $5)"
+        ))
+        .bind(tenant_id)
+        .bind(id)
+        .bind(receivable_id)
+        .bind(amount)
+        .bind(prep_currency)
+        .execute(&mut scope)
+        .await?;
+
         scope.commit().await?;
 
         let updated_id: Uuid = sqlx::Row::get(&updated, "id");
@@ -416,6 +431,18 @@ mod b1_prepayment_db_tests {
                 balance NUMERIC NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'open',
                 source_collection_id UUID, remark TEXT,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )"#,
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS finance.erp_prepayment_applications (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id UUID,
+                prepayment_id UUID, receivable_id UUID,
+                amount NUMERIC NOT NULL, currency TEXT,
+                applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )"#,
         )
         .execute(pool)
@@ -562,6 +589,29 @@ mod b1_prepayment_db_tests {
                 .apply_prepayment(tenant, pid, r2, Decimal::new(20, 0), &mut txn)
                 .await
                 .expect("结清冲抵应成功");
+            // F-P2 明细追溯：成功 3 笔（r1 30 + r1 50 + r2 20），被拒的超额笔不写明细
+            let app_count = {
+                let mut scope = svc.db.scope_with(&mut txn).await.unwrap();
+                sqlx::query_scalar::<_, i64>(
+                    "SELECT COUNT(*) FROM finance.erp_prepayment_applications WHERE tenant_id = $1",
+                )
+                .bind(tenant)
+                .fetch_one(&mut scope)
+                .await
+                .expect("明细计数查询")
+            };
+            let app_sum = {
+                let mut scope = svc.db.scope_with(&mut txn).await.unwrap();
+                sqlx::query_scalar::<_, Decimal>(
+                    "SELECT COALESCE(SUM(amount), 0) FROM finance.erp_prepayment_applications WHERE tenant_id = $1",
+                )
+                .bind(tenant)
+                .fetch_one(&mut scope)
+                .await
+                .expect("明细汇总查询")
+            };
+            assert_eq!(app_count, 3, "冲抵明细应为 3 笔");
+            assert_eq!(app_sum, Decimal::new(100, 0), "明细汇总应等于成功冲抵合计 100");
             txn.rollback().await.unwrap();
             (out1, out2, over_err, out3)
         })
