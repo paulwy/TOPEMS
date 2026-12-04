@@ -4208,3 +4208,10 @@ backfilled_legacy_versions:
     effect: "补 scm 子域写码 11 条（inquiry/incoming_return/return_followup/supplier_quality_alert 的 read+create/delete + quota_template/sourcing_strategy 的 write），授 scm_manager/tenant_admin/admin/superadmin；scm 此前无写门，本次为纯收紧"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
     note: "regen-assets 自动补登 2026-12-04；effect/destructive_scan 已人工补齐"
+  - version: "20261204160000"
+    file: "database/migrations/20261204160000_srm_scope_write_permissions.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    effect: "补 srm:sync 的 read/write 两码（/sync 5 处 POST 无码可判），授 srm_manager/tenant_admin/admin；配合 srm 子域写门"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 INSERT core_permissions 与 core_role_permissions，均带 NOT EXISTS 幂等守卫"
+    note: "regen-assets 自动补登 2026-12-04；effect/destructive_scan 已人工补齐"

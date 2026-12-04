@@ -11,7 +11,7 @@ use std::time::Duration;
 use utoipa::OpenApi;
 
 use prometheus::{default_registry, Gauge};
-use topems_shared_auth::middleware::{require_module_access, require_module_write};
+use topems_shared_auth::middleware::{require_module_access, require_scope_write};
 use topems_shared_bootstrap::{
     bootstrap_service_with_search_path, build_application, create_health_state,
     create_standard_health_routes, run, ServiceConfig,
@@ -214,9 +214,12 @@ async fn main() -> Result<(), TopemsError> {
             ctx.db.clone(),
             topems_shared_auth::tenant_middleware(),
         ))
-        // 模块门只负责「能进 srm + 读」；写仍要求 srm:admin（避免 srm:read 提权）。
-        // 供应商自助门户 portal_routes 不在本门内（其 handler 内部做细粒度校验）。
-        .layer(axum::middleware::from_fn(require_module_write("srm")))
+        // 子域写门（B2-1b）：管理侧写端点按资源域判码；供应商自助门户
+        // portal_routes 不在本门内（其 handler 内部按 supplier_id 做细粒度校验）。
+        .layer(axum::middleware::from_fn(require_scope_write(
+            "srm",
+            modules::scopes::WRITE_SCOPES,
+        )))
         .layer(axum::middleware::from_fn(require_module_access("srm")));
 
     // 供应商自助门户路由：从全量 srm:admin 粗粒度伞码放开。

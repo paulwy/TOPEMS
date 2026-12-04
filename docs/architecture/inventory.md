@@ -47,7 +47,7 @@
 | 22 | scm | topems-scm | 8040 | 154 |
 | 23 | search | topems-search | 8082 | 9 |
 | 24 | server | topems-server | 8099（services.yaml） | 40 |
-| 25 | srm | topems-srm | 8042 | 47 |
+| 25 | srm | topems-srm | 8042 | 48 |
 | 26 | ticket | topems-ticket | 8086 | 9 |
 | 27 | tms | topems-tms | 8073 | 20 |
 | 28 | unified-core | topems-unified-core | 8000 | 159 |

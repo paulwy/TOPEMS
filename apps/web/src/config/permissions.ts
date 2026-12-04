@@ -2050,6 +2050,8 @@ export const CORE_PERMISSION_CODES: string[] = [
   'srm:supplier_product:delete',
   'srm:supplier_product:read',
   'srm:supplier_product:update',
+  'srm:sync:read',
+  'srm:sync:write',
   'srm:write',
   'subscription:admin',
   'subscription:read',
