@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 部署副本：/Users/xingzhai/bin/b3-archive-watch.sh（两处内容须一致：本文件仅比部署副本多下面两行头注）
+# 部署副本：/Users/xingzhai/bin/b3-archive-watch.sh（两处内容须一致：本文件仅比部署副本多本行与上一行头注）
 # b3-archive-watch.sh —— B3 分支归档守望（幂等，可重复跑）
 # 退出码：0=已完成或已无需处理；3=工作区仍脏（静默）；2=快照 tag 缺失（报警，绝不删）；4=执行失败
 set -uo pipefail
@@ -30,6 +30,10 @@ git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null || { echo "ALERT tag-
 
 # 2) 取远端最新，供同内容校验与 ff 对齐
 git fetch origin main -q 2>/dev/null || { echo "FAIL fetch"; exit 4; }
+
+# 2b) 分支独有提交闸门：仍在 main 上找不到等价 patch 时拒绝删除（防丢新功能）
+UNIQ=$(git cherry origin/main "refs/heads/$BRANCH" 2>/dev/null | grep -c "^+" || true)
+if [ "${UNIQ:-0}" -gt 0 ]; then echo "ALERT branch-unique-commits n=$UNIQ 未落 main，拒绝删除"; exit 2; fi
 
 # 3) 脏判据：排除运行态产物，以及"与 origin/main 逐字节相同的未跟踪副本"
 RMLIST=()
