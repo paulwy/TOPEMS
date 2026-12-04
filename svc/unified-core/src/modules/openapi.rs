@@ -519,8 +519,6 @@ pub struct Permission {
         crate::modules::doc::handlers::create_document,
         crate::modules::doc::handlers::update_document,
         crate::modules::doc::handlers::delete_document,
-        crate::modules::doc::handlers::checkout_document,
-        crate::modules::doc::handlers::release_checkout,
         crate::modules::doc::handlers::list_templates,
         crate::modules::doc::handlers::list_template_categories,
         crate::modules::doc::handlers::create_template,
