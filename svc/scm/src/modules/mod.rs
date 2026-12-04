@@ -144,6 +144,7 @@ pub mod supplier_quality_alert;
 pub mod supplier_quota;
 pub mod supplier_quote_status;
 pub mod supplier_readiness;
+pub mod supplier_risk_profile;
 pub mod supplier_status;
 pub mod supplier_workspace;
 pub mod supply_chain_dashboard;
@@ -281,6 +282,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(draft_submit::create_routes())
         .merge(supplier_contract_coverage::create_routes())
         .merge(supplier_master_gap::create_routes())
+        .merge(supplier_risk_profile::create_routes())
         .merge(supplier_consistency::create_routes())
         .merge(mrp_suggestion_order::create_routes())
         .merge(supplier_profile::create_routes())
