@@ -178488,207 +178488,6 @@
         ]
       }
     },
-    "/api/subscriptions/{id}/cancel": {
-      "post": {
-        "tags": [
-          "communication"
-        ],
-        "summary": "文档用：POST /api/subscriptions/{id}/cancel",
-        "operationId": "_doc_subscriptions_id_cancel_post",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "订阅 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "取消订阅"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/canary/config": {
-      "get": {
-        "tags": [
-          "server"
-        ],
-        "operationId": "_doc_canary_config",
-        "responses": {
-          "200": {
-            "description": "微前端灰度配置（当前返回空数组，前端期望裸数组）"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/dashboard/account/{code}": {
-      "get": {
-        "tags": [
-          "dashboard"
-        ],
-        "operationId": "_doc_dashboard_account_balance",
-        "parameters": [
-          {
-            "name": "code",
-            "in": "path",
-            "description": "科目编码",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "指定科目余额（进程内调用）"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/dashboard/financial-summary": {
-      "get": {
-        "tags": [
-          "dashboard"
-        ],
-        "operationId": "_doc_dashboard_financial_summary",
-        "responses": {
-          "200": {
-            "description": "总资产看板（进程内调用 finance AccountBalanceProvider）"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/dashboard/info": {
-      "get": {
-        "tags": [
-          "dashboard"
-        ],
-        "operationId": "_doc_dashboard_info",
-        "responses": {
-          "200": {
-            "description": "进程内调用链路说明"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/info": {
-      "get": {
-        "tags": [
-          "server"
-        ],
-        "operationId": "_doc_bf_api_info_get",
-        "responses": {
-          "200": {
-            "description": "服务名与版本信息"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/search/": {
-      "get": {
-        "tags": [
-          "search"
-        ],
-        "summary": "文档用：GET /api/search/（与 /api/search 同一 handler 的尾斜杠别名）",
-        "operationId": "_doc_search_trailing_slash_get",
-        "responses": {
-          "200": {
-            "description": "全局检索（尾斜杠别名）"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/server/modules": {
-      "get": {
-        "tags": [
-          "server"
-        ],
-        "operationId": "_doc_server_modules",
-        "responses": {
-          "200": {
-            "description": "已注册模块清单与健康状态"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/server/ready": {
-      "get": {
-        "tags": [
-          "server"
-        ],
-        "operationId": "_doc_bf_api_server_ready_get",
-        "responses": {
-          "200": {
-            "description": "就绪探针（依赖连通的模块清单）"
-          },
-          "503": {
-            "description": "依赖未就绪"
-          }
-        }
-      }
-    },
-    "/api/subscriptions": {
-      "post": {
-        "tags": [
-          "communication"
-        ],
-        "operationId": "_doc_communication_subscriptions_create",
-        "responses": {
-          "200": {
-            "description": "创建订阅"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/subscriptions/current": {
-      "get": {
-        "tags": [
-          "communication"
-        ],
-        "summary": "文档用：GET /api/subscriptions/current",
-        "operationId": "_doc_subscriptions_current_get",
-        "responses": {
-          "200": {
-            "description": "当前订阅与生效 tier（过期自动降级 free）"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
     "/api/scm/purchase-orders/health-check/export": {
       "get": {
         "tags": [
@@ -178884,395 +178683,6 @@
             "description": "Internal server error"
           }
         }
-      }
-    },
-    "/api/finance/collections/{collection_id}/confirm": {
-      "post": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "confirm_collection_handler",
-        "parameters": [
-          {
-            "name": "collection_id",
-            "in": "path",
-            "description": "收款记录 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "400": {
-            "description": "请求参数错误"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "404": {
-            "description": "资源不存在"
-          },
-          "409": {
-            "description": "状态冲突 / 重复确认"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:update"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/finance/collections/export": {
-      "get": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "export_collections_handler",
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:read"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/finance/refunds": {
-      "get": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "list_refunds_handler",
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "description": "页码",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "page_size",
-            "in": "query",
-            "description": "每页条数",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "description": "退款状态 pending/approved/refunded/rejected",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "source_type",
-            "in": "query",
-            "description": "来源类型 prepayment/receivable/collection",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "customer_id",
-            "in": "query",
-            "description": "客户 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:read"
-            ]
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "create_refund_handler",
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "500": {
-            "description": "服务内部错误"
-          },
-          "400": {
-            "description": "请求参数错误"
-          },
-          "404": {
-            "description": "资源不存在"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:create"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/finance/refunds/{refund_id}": {
-      "get": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "get_refund_handler",
-        "parameters": [
-          {
-            "name": "refund_id",
-            "in": "path",
-            "description": "退款单 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "500": {
-            "description": "服务内部错误"
-          },
-          "404": {
-            "description": "资源不存在"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:read"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/finance/refunds/{refund_id}/approve": {
-      "post": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "approve_refund_handler",
-        "parameters": [
-          {
-            "name": "refund_id",
-            "in": "path",
-            "description": "退款单 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "500": {
-            "description": "服务内部错误"
-          },
-          "400": {
-            "description": "请求参数错误"
-          },
-          "404": {
-            "description": "资源不存在"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:update"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/finance/refunds/{refund_id}/reject": {
-      "post": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "reject_refund_handler",
-        "parameters": [
-          {
-            "name": "refund_id",
-            "in": "path",
-            "description": "退款单 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "500": {
-            "description": "服务内部错误"
-          },
-          "400": {
-            "description": "请求参数错误"
-          },
-          "404": {
-            "description": "资源不存在"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:update"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/finance/refunds/{refund_id}/execute": {
-      "post": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "execute_refund_handler",
-        "parameters": [
-          {
-            "name": "refund_id",
-            "in": "path",
-            "description": "退款单 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "500": {
-            "description": "服务内部错误"
-          },
-          "400": {
-            "description": "请求参数错误"
-          },
-          "404": {
-            "description": "资源不存在"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:update"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/finance/refunds/{refund_id}/cancel": {
-      "post": {
-        "tags": [
-          "Finance"
-        ],
-        "operationId": "cancel_refund_handler",
-        "parameters": [
-          {
-            "name": "refund_id",
-            "in": "path",
-            "description": "退款单 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "401": {
-            "description": "未授权"
-          },
-          "500": {
-            "description": "服务内部错误"
-          },
-          "400": {
-            "description": "请求参数错误"
-          },
-          "404": {
-            "description": "资源不存在"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "finance:receivable:update"
-            ]
-          }
-        ]
       }
     },
     "/api/scm/purchase-orders/health-actions/reminders": {
@@ -179560,6 +178970,717 @@
           },
           "500": {
             "description": "Internal server error"
+          }
+        }
+      }
+    },
+    "/api/scm/purchase-orders/health-actions/escalation-notices": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "summary": "台账列表：左联一次拿到汇总，避免前端再算一遍口径。",
+        "operationId": "scm_purchase_orders_health_actions_escalation_notices_list",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "summary": "批量发起升级：按单号列表写记录，重复的跳过。",
+        "operationId": "scm_purchase_orders_health_actions_escalation_notices_raise",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/health-actions/escalation-notices/export": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "summary": "CSV 导出：带 BOM，中文文件名，Excel 直接打开不乱码。",
+        "operationId": "scm_purchase_orders_health_actions_escalation_notices_export",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/health-actions/escalation-notices/{id}/ack": {
+      "post": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "summary": "主管确认：只改状态与确认信息，原档位快照不动。",
+        "operationId": "scm_purchase_orders_health_actions_escalation_notices_ack",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/collections/export": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "export_collections_handler",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/collections/{collection_id}/confirm": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "confirm_collection_handler",
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "description": "收款记录 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "409": {
+            "description": "状态冲突 / 重复确认"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "list_refunds_handler",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "每页条数",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "退款状态 pending/approved/refunded/rejected",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source_type",
+            "in": "query",
+            "description": "来源类型 prepayment/receivable/collection",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "description": "客户 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "create_refund_handler",
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:create"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds/{refund_id}": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "get_refund_handler",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "description": "退款单 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds/{refund_id}/approve": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "approve_refund_handler",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "description": "退款单 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds/{refund_id}/cancel": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "cancel_refund_handler",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "description": "退款单 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds/{refund_id}/execute": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "execute_refund_handler",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "description": "退款单 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/refunds/{refund_id}/reject": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "reject_refund_handler",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "description": "退款单 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/subscriptions/{id}/cancel": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "文档用：POST /api/subscriptions/{id}/cancel",
+        "operationId": "_doc_subscriptions_id_cancel_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "订阅 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "取消订阅"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/canary/config": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "operationId": "_doc_canary_config",
+        "responses": {
+          "200": {
+            "description": "微前端灰度配置（当前返回空数组，前端期望裸数组）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/dashboard/account/{code}": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "operationId": "_doc_dashboard_account_balance",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "description": "科目编码",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "指定科目余额（进程内调用）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/dashboard/financial-summary": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "operationId": "_doc_dashboard_financial_summary",
+        "responses": {
+          "200": {
+            "description": "总资产看板（进程内调用 finance AccountBalanceProvider）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/dashboard/info": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "operationId": "_doc_dashboard_info",
+        "responses": {
+          "200": {
+            "description": "进程内调用链路说明"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/info": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "operationId": "_doc_bf_api_info_get",
+        "responses": {
+          "200": {
+            "description": "服务名与版本信息"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/search/": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "summary": "文档用：GET /api/search/（与 /api/search 同一 handler 的尾斜杠别名）",
+        "operationId": "_doc_search_trailing_slash_get",
+        "responses": {
+          "200": {
+            "description": "全局检索（尾斜杠别名）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/server/modules": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "operationId": "_doc_server_modules",
+        "responses": {
+          "200": {
+            "description": "已注册模块清单与健康状态"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/server/ready": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "operationId": "_doc_bf_api_server_ready_get",
+        "responses": {
+          "200": {
+            "description": "就绪探针（依赖连通的模块清单）"
+          },
+          "503": {
+            "description": "依赖未就绪"
+          }
+        }
+      }
+    },
+    "/api/subscriptions": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "_doc_communication_subscriptions_create",
+        "responses": {
+          "200": {
+            "description": "创建订阅"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/subscriptions/current": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "文档用：GET /api/subscriptions/current",
+        "operationId": "_doc_subscriptions_current_get",
+        "responses": {
+          "200": {
+            "description": "当前订阅与生效 tier（过期自动降级 free）"
+          },
+          "500": {
+            "description": "服务内部错误"
           }
         }
       }
