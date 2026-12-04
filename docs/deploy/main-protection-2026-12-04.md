@@ -30,6 +30,11 @@ GitHub 侧校验 `codeowners/errors` 返回空数组，无写法错误；`topmap
 3. 复审人来自 CODEOWNERS：改动 `svc/finance`、`svc/erp`、`database` 需 `paulwy` 或 `topmap163` 任一；改 `scripts/release`、`scripts/ops`、`.github` 需 `paulwy`。
 4. 分支删除 / rebase 到 main 的旧做法对 main 不再可行，替代方案是短分支 + PR。
 
+## 决策记录（12-04 晚）
+1. 曾按"全仓一律 PR"的强口径移除 `bypass_actors`，实测 admin 直推被 `GH013：Changes must be made through a pull request` 拦下，规则对所有人同等生效（已验证，非推测）。
+2. 随后确认保留 `paulwy` 的 `bypass_mode=always` 作为紧急通道：日常一律走 PR，只有 admin 在对方离线且必须立刻落 main 时才直推。`current_user_can_bypass=always`。
+3. 现状：`topmap163`、`hbtykj` 直推 main 一律被拒；`paulwy` 可直推。强推（`non_fast_forward`）与删 main 对所有人（含 admin）仍被禁止。
+
 ## 验证
 ```
 gh api repos/paulwy/TOPEMS/rulesets --jq '.[] | "\(.id) \(.name) \(.enforcement)"'
