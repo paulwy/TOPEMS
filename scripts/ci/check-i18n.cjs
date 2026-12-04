@@ -74,8 +74,10 @@ function parseArgs(argv) {
   const nsIdx = args.indexOf('--ns');
   const TARGET_NS = nsIdx !== -1 && args[nsIdx + 1] ? args[nsIdx + 1] : null;
   const updateBaseline = args.includes('--update-baseline');
+  const fixMode = args.includes('--fix');
   return {
     updateBaseline,
+    fixMode,
     mode,
     dryRun,
     failFast,
@@ -411,15 +413,98 @@ function collectLogicalLeaves(obj, prefix = '', out = new Map()) {
 function detectLogicalPathConflicts(ns, obj) {
   const map = collectLogicalLeaves(obj);
   const divergent = [];
+  const redundant = [];
   let surplus = 0;
   for (const [p, vals] of map) {
     if (vals.length < 2) continue;
     surplus += vals.length - 1;
     if (new Set(vals).size > 1) {
       divergent.push({ ns, key: p, values: vals.slice(0, 3).map((v) => v.slice(0, 80)) });
+    } else {
+      redundant.push({ ns, key: p, copies: vals.length });
     }
   }
-  return { divergent, surplus };
+  return { divergent, surplus, redundant };
+}
+
+// ── --fix：删除「同值冗余」的嵌套副本，保留顶层扁平键 ─────────────────────
+// 背景：en/finance.json 的 finance.receipt.k13 这类键曾同时以「顶层扁平键」
+// 与「嵌套对象叶子」两种形态存在。i18next 默认 keySeparator='.'，两者解析到
+// 同一个 key，属纯粹的重复维护面；任何一方后续被单边修改都会变成值冲突。
+// 约定：扁平键为唯一权威（zh 侧本来就是纯扁平），fix 只删嵌套侧副本。
+function detectIndent(text) {
+  const m = /\n(\s+)"/.exec(text);
+  return m ? m[1] : '  ';
+}
+
+function collectLeavesWithRef(obj) {
+  const holders = new Map();
+  const walk = (node, prefix) => {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return;
+    for (const [k, v] of Object.entries(node)) {
+      const p = prefix ? `${prefix}.${k}` : k;
+      if (v && typeof v === 'object' && !Array.isArray(v)) walk(v, p);
+      else if (!Array.isArray(v)) {
+        if (!holders.has(p)) holders.set(p, []);
+        holders.get(p).push({ parent: node, key: k });
+      }
+    }
+  };
+  walk(obj, '');
+  return holders;
+}
+
+function dropDuplicateLeaves(obj) {
+  const holders = collectLeavesWithRef(obj);
+  let removed = 0;
+  const removedKeys = [];
+  for (const [p, list] of holders) {
+    if (list.length < 2) continue;
+    const flat = list.find((h) => h.parent === obj && String(h.key).includes('.'));
+    const keep = flat || list[0];
+    for (const h of list) {
+      if (h === keep) continue;
+      delete h.parent[h.key];
+      removed++;
+      removedKeys.push(p);
+    }
+  }
+  return { removed, removedKeys };
+}
+
+function fixI18nDuplicates() {
+  const targets = [];
+  for (const dir of [EN_DIR, ZH_DIR]) {
+    if (!fs.existsSync(dir)) continue;
+    for (const f of fs.readdirSync(dir)) {
+      if (f.endsWith('.json')) targets.push(path.join(dir, f));
+    }
+  }
+  let totalRemoved = 0;
+  for (const file of targets) {
+    let text;
+    let obj;
+    try {
+      text = fs.readFileSync(file, 'utf8');
+      obj = JSON.parse(text);
+    } catch {
+      continue;
+    }
+    const holders = collectLeavesWithRef(obj);
+    if (![...holders.values()].some((v) => v.length > 1)) continue;
+    const { removed, removedKeys } = dropDuplicateLeaves(obj);
+    if (removed === 0) continue;
+    const indent = detectIndent(text);
+    fs.writeFileSync(file, JSON.stringify(obj, null, indent) + '\n', 'utf8');
+    totalRemoved += removed;
+    const uniq = [...new Set(removedKeys)];
+    console.log(
+      `  🛠  --fix 清理 ${path.relative(PROJECT_ROOT, file)}：删除 ${removed} 条同值冗余（${uniq
+        .slice(0, 6)
+        .join('、')}${uniq.length > 6 ? ' …' : ''}）`
+    );
+  }
+  if (totalRemoved === 0) console.log('  🛠  --fix：无同值冗余可清理');
 }
 
 function loadStructureBaseline() {
@@ -554,7 +639,7 @@ function runQualityCheck(opts) {
     mixed_structure: { total: 0, by_ns: {}, issues: [] },
     structure: {
       divergent: { total: 0, by_ns: {}, samples: [] },
-      duplicates: { total: 0, by_ns: {}, baseline_total: null, exceeded: [] },
+      duplicates: { total: 0, by_ns: {}, baseline_total: null, exceeded: [], samples: [] },
       baselinePath: STRUCT_BASELINE_PATH,
     },
     placeholders: { total: 0, by_ns: {}, samples: [] },
@@ -653,11 +738,15 @@ function runQualityCheck(opts) {
         summary.mixed_structure.issues.push(...nsMixed.slice(0, 5));
       }
       for (const loc of ['en', 'zh']) {
-        const { divergent, surplus } = detectLogicalPathConflicts(ns, loc === 'en' ? enObj : zhObj);
+        const { divergent, surplus, redundant } = detectLogicalPathConflicts(ns, loc === 'en' ? enObj : zhObj);
         const st = summary.structure;
         if (surplus > 0) {
           st.duplicates.total += surplus;
           st.duplicates.by_ns[`${loc}/${ns}`] = surplus;
+          for (const r of redundant) {
+            if (st.duplicates.samples.length >= 10) break;
+            st.duplicates.samples.push({ locale: loc, ns, key: r.key, copies: r.copies });
+          }
         }
         for (const d of divergent) {
           st.divergent.total++;
@@ -924,6 +1013,14 @@ function printQualityHuman(q) {
     for (const x of s.structure.duplicates.exceeded.slice(0, 10)) {
       console.log(`     · ${x.key.padEnd(26)} 当前 ${x.current} > 允许 ${x.allowed}`);
     }
+    const dupSamples = (s.structure.duplicates && s.structure.duplicates.samples) || [];
+    if (dupSamples.length > 0) {
+      console.log('     冗余键（同逻辑路径多份副本，值相同）:');
+      for (const d of dupSamples) {
+        console.log(`       - ${d.locale}/${d.ns}: ${d.key} ×${d.copies}`);
+      }
+      console.log('     修法: node scripts/ci/check-i18n.cjs --mode=quality --fix  （保留扁平键，删嵌套副本）');
+    }
   }
   console.log('');
   console.log(`⑤ 占位符语法: ${s.placeholders.total} 处非法`);
@@ -1122,6 +1219,7 @@ function renderReport(opts, hardcodeResult, qualityResult) {
 
 function main() {
   const opts = parseArgs(process.argv);
+  if (opts.fixMode) fixI18nDuplicates();
   let hardcodeResult = null;
   let qualityResult = null;
   if (opts.mode !== 'quality') {

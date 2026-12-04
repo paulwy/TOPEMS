@@ -63,13 +63,17 @@ pre-commit:
         pnpm --filter topems-portal typecheck
 
     # [Gate C] i18n quality (fake-en + mixed-structure)
+    # 2026-12-04: 加 --fix + stage_fixed——同值冗余（扁平键 + 嵌套副本）先自动清理
+    # （只删嵌套侧、保留扁平键，zh 侧本就是纯扁平），清理后再严格校验；
+    # 这样「不知道规则的人」正常提交也会被自动纠正，而不是留红到 main。
     i18n-quality:
       tags: frontend i18n
+      stage_fixed: true
       run: |
         STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^apps/web/.*\.(ts|tsx|js|jsx|cjs|mjs|json)$' || true)
         [ -z "$STAGED" ] && exit 0
         if [ -f "scripts/ci/check-i18n.cjs" ]; then
-          node scripts/ci/check-i18n.cjs --mode=quality --strict
+          node scripts/ci/check-i18n.cjs --mode=quality --strict --fix
         fi
 
     # [Gate D] Glossary TopN consistency

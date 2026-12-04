@@ -17,10 +17,10 @@
     "src/i18n/**/*"
   ],
   "scripts": {
-    "dev": "vite",
-    "build": "node --stack-size=8192 --max-old-space-size=8192 ./node_modules/typescript/lib/tsc.js && vite build",
-    "build:dev": "node --stack-size=8192 --max-old-space-size=8192 ./node_modules/typescript/lib/tsc.js && vite build --mode development",
-    "build:nolint": "node --stack-size=8192 --max-old-space-size=8192 ./node_modules/typescript/lib/tsc.js && vite build",
+    "dev": "npm run check:i18n --silent && vite",
+    "build": "npm run check:i18n --silent && node --stack-size=8192 --max-old-space-size=8192 ./node_modules/typescript/lib/tsc.js && vite build",
+    "build:dev": "npm run check:i18n --silent && node --stack-size=8192 --max-old-space-size=8192 ./node_modules/typescript/lib/tsc.js && vite build --mode development",
+    "build:nolint": "npm run check:i18n --silent && node --stack-size=8192 --max-old-space-size=8192 ./node_modules/typescript/lib/tsc.js && vite build",
     "typecheck": "node --stack-size=8192 --max-old-space-size=8192 ./node_modules/typescript/lib/tsc.js --noEmit",
     "i18n:nav": "node scripts/build-nav-labels.mjs",
     "i18n:nav:check": "node scripts/build-nav-labels.mjs --check",
@@ -70,7 +70,8 @@
     "verify:frontend": "node scripts/verify-frontend.mjs",
     "verify:frontend:full": "node scripts/verify-frontend.mjs --full",
     "check:silent-empty": "node scripts/check-silent-empty.mjs --all --max 220",
-    "check:items-field": "node scripts/check-items-field.mjs"
+    "check:items-field": "node scripts/check-items-field.mjs",
+    "check:i18n": "node ../../scripts/ci/check-i18n.cjs --mode=quality --strict"
   },
   "dependencies": {
     "@amap/amap-jsapi-loader": "^1.0.1",
