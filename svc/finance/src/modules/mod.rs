@@ -4878,6 +4878,15 @@ pub struct PrepaymentQueryParams {
     pub customer_id: Option<String>,
 }
 
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+pub struct RefundQueryParams {
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+    pub status: Option<String>,
+    pub source_type: Option<String>,
+    pub customer_id: Option<String>,
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = [])),
@@ -5652,6 +5661,328 @@ pub async fn apply_prepayment_handler(
             Err(e) => crate::shared::err_resp(e),
         },
         _ => ApiResponse::bad_request("无效的ID格式"),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:receivable:read"])),
+    path = "/refunds",
+    params(
+        ("page" = i64, Query, description = "页码"),
+        ("page_size" = i64, Query, description = "每页条数"),
+        ("status" = String, Query, description = "退款状态 pending/approved/refunded/rejected"),
+        ("source_type" = String, Query, description = "来源类型 prepayment/receivable/collection"),
+        ("customer_id" = String, Query, description = "客户 ID"),
+    ),
+    responses(
+        (status = 200, description = "成功"),
+        (status = 401, description = "未授权"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "Finance",
+    operation_id = "list_refunds_handler",
+)]
+pub async fn list_refunds_handler(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<RefundQueryParams>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return crate::shared::err_resp(TopemsError::DatabaseTransaction(
+            "请求事务缺失".to_string(),
+        ));
+    };
+
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+    let page = params.page.unwrap_or(1);
+    let page_size = params.page_size.unwrap_or(20);
+    let customer_id = params
+        .customer_id
+        .as_deref()
+        .and_then(|s| Uuid::parse_str(s).ok());
+    match service
+        .list_refunds(
+            tenant_id,
+            page,
+            page_size,
+            params.status,
+            params.source_type,
+            customer_id,
+            txn,
+        )
+        .await
+    {
+        Ok(data) => ApiResponse::success(data, "查询成功"),
+        Err(e) => crate::shared::err_resp(e),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:receivable:read"])),
+    path = "/refunds/{refund_id}",
+    params(("refund_id" = String, Path, description = "退款单 ID")),
+    responses(
+        (status = 200, description = "成功"),
+        (status = 401, description = "未授权"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "Finance",
+    operation_id = "get_refund_handler",
+)]
+pub async fn get_refund_handler(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(refund_id): Path<Uuid>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return crate::shared::err_resp(TopemsError::DatabaseTransaction(
+            "请求事务缺失".to_string(),
+        ));
+    };
+
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+
+    match service.get_refund(tenant_id, refund_id, txn).await {
+        Ok(data) => ApiResponse::success(data, "查询成功"),
+        Err(e) => crate::shared::err_resp(e),
+    }
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:receivable:create"])),
+    path = "/refunds",
+    responses(
+        (status = 200, description = "成功"),
+        (status = 400, description = "请求参数错误"),
+        (status = 401, description = "未授权"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "Finance",
+    operation_id = "create_refund_handler",
+)]
+pub async fn create_refund_handler(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(req): Json<serde_json::Value>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return crate::shared::err_resp(TopemsError::DatabaseTransaction(
+            "请求事务缺失".to_string(),
+        ));
+    };
+
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+    let applicant_id = claims.user_id().ok();
+
+    match service
+        .create_refund(tenant_id, req, applicant_id, txn)
+        .await
+    {
+        Ok(data) => ApiResponse::success(data, "退款申请已提交"),
+        Err(e) => crate::shared::err_resp(e),
+    }
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:receivable:update"])),
+    path = "/refunds/{refund_id}/approve",
+    params(("refund_id" = String, Path, description = "退款单 ID")),
+    responses(
+        (status = 200, description = "成功"),
+        (status = 400, description = "请求参数错误"),
+        (status = 401, description = "未授权"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "Finance",
+    operation_id = "approve_refund_handler",
+)]
+pub async fn approve_refund_handler(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(refund_id): Path<Uuid>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return crate::shared::err_resp(TopemsError::DatabaseTransaction(
+            "请求事务缺失".to_string(),
+        ));
+    };
+
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+    let approver_id = claims.user_id().ok();
+
+    match service
+        .approve_refund(tenant_id, refund_id, approver_id, txn)
+        .await
+    {
+        Ok(data) => ApiResponse::success(data, "审批通过"),
+        Err(e) => crate::shared::err_resp(e),
+    }
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:receivable:update"])),
+    path = "/refunds/{refund_id}/reject",
+    params(("refund_id" = String, Path, description = "退款单 ID")),
+    responses(
+        (status = 200, description = "成功"),
+        (status = 400, description = "请求参数错误"),
+        (status = 401, description = "未授权"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "Finance",
+    operation_id = "reject_refund_handler",
+)]
+pub async fn reject_refund_handler(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(refund_id): Path<Uuid>,
+    Json(req): Json<serde_json::Value>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return crate::shared::err_resp(TopemsError::DatabaseTransaction(
+            "请求事务缺失".to_string(),
+        ));
+    };
+
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+    let approver_id = claims.user_id().ok();
+    let reason = req
+        .get("reason")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+
+    match service
+        .reject_refund(tenant_id, refund_id, approver_id, reason, txn)
+        .await
+    {
+        Ok(data) => ApiResponse::success(data, "已驳回"),
+        Err(e) => crate::shared::err_resp(e),
+    }
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:receivable:update"])),
+    path = "/refunds/{refund_id}/execute",
+    params(("refund_id" = String, Path, description = "退款单 ID")),
+    responses(
+        (status = 200, description = "成功"),
+        (status = 400, description = "请求参数错误"),
+        (status = 401, description = "未授权"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "Finance",
+    operation_id = "execute_refund_handler",
+)]
+pub async fn execute_refund_handler(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(refund_id): Path<Uuid>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return crate::shared::err_resp(TopemsError::DatabaseTransaction(
+            "请求事务缺失".to_string(),
+        ));
+    };
+
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+
+    match service.execute_refund(tenant_id, refund_id, txn).await {
+        Ok(data) => ApiResponse::success(data, "退款执行完成"),
+        Err(e) => crate::shared::err_resp(e),
+    }
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:receivable:update"])),
+    path = "/refunds/{refund_id}/cancel",
+    params(("refund_id" = String, Path, description = "退款单 ID")),
+    responses(
+        (status = 200, description = "成功"),
+        (status = 400, description = "请求参数错误"),
+        (status = 401, description = "未授权"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "Finance",
+    operation_id = "cancel_refund_handler",
+)]
+pub async fn cancel_refund_handler(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(refund_id): Path<Uuid>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return crate::shared::err_resp(TopemsError::DatabaseTransaction(
+            "请求事务缺失".to_string(),
+        ));
+    };
+
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+
+    match service.cancel_refund(tenant_id, refund_id, txn).await {
+        Ok(data) => ApiResponse::success(data, "已撤回"),
+        Err(e) => crate::shared::err_resp(e),
     }
 }
 
@@ -10589,6 +10920,11 @@ pub fn create_routes() -> Router<AppState> {
             "/prepayments/{prepayment_id}",
             axum::routing::get(get_prepayment_handler),
         )
+        .route("/refunds", axum::routing::get(list_refunds_handler))
+        .route(
+            "/refunds/{refund_id}",
+            axum::routing::get(get_refund_handler),
+        )
         .route("/ar/aging", axum::routing::get(get_ar_aging))
         .route("/ap/aging", axum::routing::get(get_ap_aging))
         .route(
@@ -10621,6 +10957,7 @@ pub fn create_routes() -> Router<AppState> {
             "/prepayments",
             axum::routing::post(create_prepayment_handler),
         )
+        .route("/refunds", axum::routing::post(create_refund_handler))
         .route(
             "/receivables/batch",
             axum::routing::post(batch_create_receivables_handler),
@@ -10674,6 +11011,22 @@ pub fn create_routes() -> Router<AppState> {
         .route(
             "/prepayments/{prepayment_id}/apply",
             axum::routing::post(apply_prepayment_handler),
+        )
+        .route(
+            "/refunds/{refund_id}/approve",
+            axum::routing::post(approve_refund_handler),
+        )
+        .route(
+            "/refunds/{refund_id}/reject",
+            axum::routing::post(reject_refund_handler),
+        )
+        .route(
+            "/refunds/{refund_id}/execute",
+            axum::routing::post(execute_refund_handler),
+        )
+        .route(
+            "/refunds/{refund_id}/cancel",
+            axum::routing::post(cancel_refund_handler),
         )
         .layer(axum::middleware::from_fn(require_permission(
             "finance:receivable:update",
