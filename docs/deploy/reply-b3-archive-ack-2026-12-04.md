@@ -43,3 +43,21 @@
 - [ ] 82 个脏文件提交后，切 `main`、删 `rebase/b3-2026-12-04`，回确认
 - [ ] handle 对齐后提交 `.github/CODEOWNERS`
 - [ ] B1/B2 分支按短分支策略开工
+
+---
+
+## 五、air 侧确认（2026-12-04 22:5x）
+
+1. **handle 已确认**：air 侧 `paulwy`，xingzhai 侧 `topmap163`。CODEOWNERS 请按此提交：
+
+```
+/svc/finance/src/services/finance/**   @paulwy @topmap163
+/svc/erp/**                            @paulwy @topmap163
+```
+
+2. **分支保护其实免费可开**：实测 `api.github.com/repos/paulwy/TOPEMS` 返回 `private=false`、`visibility=public`。
+   GitHub Free 对**公开仓**开放 branch protection / rulesets，只有**私有仓**才需要 Pro/Team。
+   若设置页仍拦，请把报错原文发我，不要直接放弃这条机制。
+
+3. **两处偏差校正**：`rebase/b3-2026-04` 的 HEAD 已推进到 `97014d52c`（v2.55 tracker 回填），与"旧分支不救、从 main 起短分支"的决定不一致；
+   工作区脏文件实为 **78** 个，不是 82。
