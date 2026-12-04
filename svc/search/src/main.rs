@@ -3,7 +3,7 @@
 //! V2 shared-bootstrap 模板：bootstrap_service + build_application + run
 
 use axum::{routing::get, Router};
-use topems_shared_auth::middleware::{require_module_access, require_module_write};
+use topems_shared_auth::middleware::require_module_access;
 use topems_shared_bootstrap::{
     bootstrap_service_with_search_path, build_application, run, ServiceConfig,
 };
@@ -77,8 +77,10 @@ async fn main() -> anyhow::Result<()> {
             "/recent",
             get(handlers::list_recent).delete(handlers::clear_recent),
         )
-        // 模块门只负责「能进 search + 读」；DELETE /recent 等写动作仍要求 search:admin。
-        .layer(axum::middleware::from_fn(require_module_write("search")))
+        // 本组只有读端点 + 个人数据写（DELETE /recent）。
+        // 此前这里还挂了 require_module_write("search")，而 search 只有
+        // search:admin 一条码——等于「普通用户不能清空自己的搜索历史」。
+        // clear_recent 已按 claims.sub 过滤 user_id，属个人数据，故只留模块读门。
         .layer(axum::middleware::from_fn(require_module_access("search")))
         .with_state(db.clone())
         .layer(axum::middleware::from_fn_with_state(
@@ -97,8 +99,7 @@ async fn main() -> anyhow::Result<()> {
     let root_search_routes = Router::new()
         .route("/api/search", get(handlers::search_handler))
         .route("/api/search/", get(handlers::search_handler))
-        // 模块门只负责「能进 search + 读」；DELETE /recent 等写动作仍要求 search:admin。
-        .layer(axum::middleware::from_fn(require_module_write("search")))
+        // 根检索端点是只读 GET，只留模块读门。
         .layer(axum::middleware::from_fn(require_module_access("search")))
         .with_state(db.clone())
         .layer(axum::middleware::from_fn_with_state(

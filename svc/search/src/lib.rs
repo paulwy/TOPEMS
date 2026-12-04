@@ -32,6 +32,7 @@
 //! let _handler = search_handler;
 //! ```
 
+pub mod gate_ratchet;
 pub mod handlers;
 pub mod models;
 pub mod openapi;
