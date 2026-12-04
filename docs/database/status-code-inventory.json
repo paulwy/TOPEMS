@@ -2,14 +2,14 @@
   "inventory_version": 1,
   "source": "Rust pub enum *Status* + apps/web STATUS_COLOR_MAP; coverage vs status-check-catalog",
   "stats": {
-    "db_check_constraints": 35,
+    "db_check_constraints": 163,
     "db_enum_types": 5,
-    "db_check_values": 54,
-    "rust_enums": 324,
-    "rust_enum_values": 241,
-    "rust_values_not_in_db_check": 192,
-    "frontend_status_keys": 251,
-    "frontend_keys_not_in_db_check": 202,
+    "db_check_values": 116,
+    "rust_enums": 304,
+    "rust_enum_values": 238,
+    "rust_values_not_in_db_check": 149,
+    "frontend_status_keys": 256,
+    "frontend_keys_not_in_db_check": 163,
     "rust_values_not_in_palette": 0
   },
   "enums": [
@@ -1755,11 +1755,13 @@
       "name": "CollectionStatus",
       "values": [
         "Confirmed",
+        "Partial",
         "Pending",
         "WrittenOff"
       ],
       "normalized": [
         "confirmed",
+        "partial",
         "pending",
         "written_off"
       ]
@@ -2975,11 +2977,13 @@
       "values": [
         "Failed",
         "Passed",
+        "Unknown",
         "Warning"
       ],
       "normalized": [
         "failed",
         "passed",
+        "unknown",
         "warning"
       ]
     },
@@ -3837,178 +3841,6 @@
     },
     {
       "module": "portal",
-      "file": "svc/portal/src/modules/ai_ops.rs",
-      "name": "HealingStatus",
-      "values": [
-        "Completed",
-        "Executing",
-        "Failed",
-        "Pending"
-      ],
-      "normalized": [
-        "completed",
-        "executing",
-        "failed",
-        "pending"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/ai_ops.rs",
-      "name": "RecoveryStatus",
-      "values": [
-        "Cancelled",
-        "Completed",
-        "Failed",
-        "InProgress",
-        "Pending"
-      ],
-      "normalized": [
-        "cancelled",
-        "completed",
-        "failed",
-        "in_progress",
-        "pending"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/deep_federation.rs",
-      "name": "AuthStatus",
-      "values": [
-        "Active",
-        "Expired",
-        "Invalid",
-        "Revoked"
-      ],
-      "normalized": [
-        "active",
-        "expired",
-        "invalid",
-        "revoked"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/deep_federation.rs",
-      "name": "CheckStatus",
-      "values": [
-        "Failed",
-        "Passed",
-        "Warning"
-      ],
-      "normalized": [
-        "failed",
-        "passed",
-        "warning"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/deep_federation.rs",
-      "name": "QueryStatus",
-      "values": [
-        "Cancelled",
-        "Completed",
-        "Failed",
-        "Pending",
-        "Running"
-      ],
-      "normalized": [
-        "cancelled",
-        "completed",
-        "failed",
-        "pending",
-        "running"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/deep_federation.rs",
-      "name": "SubQueryStatus",
-      "values": [
-        "Completed",
-        "Failed",
-        "Pending",
-        "Running"
-      ],
-      "normalized": [
-        "completed",
-        "failed",
-        "pending",
-        "running"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/deployment_manager.rs",
-      "name": "DeploymentStatus",
-      "values": [
-        "Completed",
-        "Deploying",
-        "Failed",
-        "Pending",
-        "RollingBack"
-      ],
-      "normalized": [
-        "completed",
-        "deploying",
-        "failed",
-        "pending",
-        "rolling_back"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/deployment_manager.rs",
-      "name": "RollbackActionStatus",
-      "values": [
-        "Completed",
-        "Executing",
-        "Failed",
-        "Pending"
-      ],
-      "normalized": [
-        "completed",
-        "executing",
-        "failed",
-        "pending"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/deployment_manager.rs",
-      "name": "StepStatus",
-      "values": [
-        "Completed",
-        "Failed",
-        "Pending",
-        "Running"
-      ],
-      "normalized": [
-        "completed",
-        "failed",
-        "pending",
-        "running"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/gateway_monitoring.rs",
-      "name": "HealthStatus",
-      "values": [
-        "Degraded",
-        "Healthy",
-        "Unhealthy"
-      ],
-      "normalized": [
-        "degraded",
-        "healthy",
-        "unhealthy"
-      ]
-    },
-    {
-      "module": "portal",
       "file": "svc/portal/src/modules/graphql_edge_v2.rs",
       "name": "DeploymentStatusGql",
       "values": [
@@ -4127,131 +3959,6 @@
     },
     {
       "module": "portal",
-      "file": "svc/portal/src/modules/intelligent_gateway.rs",
-      "name": "ConflictStatus",
-      "values": [
-        "Escalated",
-        "Pending",
-        "Rejected",
-        "Resolved"
-      ],
-      "normalized": [
-        "escalated",
-        "pending",
-        "rejected",
-        "resolved"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/intelligent_gateway.rs",
-      "name": "StitchStatus",
-      "values": [
-        "Completed",
-        "Discovering",
-        "Executing",
-        "Failed",
-        "Pending",
-        "Planning",
-        "RolledBack",
-        "Validating"
-      ],
-      "normalized": [
-        "completed",
-        "discovering",
-        "executing",
-        "failed",
-        "pending",
-        "planning",
-        "rolled_back",
-        "validating"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/orchestration.rs",
-      "name": "HealthStatus",
-      "values": [
-        "Degraded",
-        "Healthy",
-        "Unhealthy",
-        "Unknown"
-      ],
-      "normalized": [
-        "degraded",
-        "healthy",
-        "unhealthy",
-        "unknown"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/orchestration.rs",
-      "name": "PlanStatus",
-      "values": [
-        "Cancelled",
-        "Completed",
-        "Failed",
-        "Pending",
-        "Running"
-      ],
-      "normalized": [
-        "cancelled",
-        "completed",
-        "failed",
-        "pending",
-        "running"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/orchestration.rs",
-      "name": "StepStatus",
-      "values": [
-        "Completed",
-        "Failed",
-        "Pending",
-        "Running"
-      ],
-      "normalized": [
-        "completed",
-        "failed",
-        "pending",
-        "running"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/persisted_query.rs",
-      "name": "QueryStatus",
-      "values": [
-        "Active",
-        "Archived",
-        "Deprecated"
-      ],
-      "normalized": [
-        "active",
-        "archived",
-        "deprecated"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/persisted_query.rs",
-      "name": "SyncStatus",
-      "values": [
-        "Failed",
-        "Pending",
-        "Synced"
-      ],
-      "normalized": [
-        "failed",
-        "pending",
-        "synced"
-      ]
-    },
-    {
-      "module": "portal",
       "file": "svc/portal/src/modules/query_governance.rs",
       "name": "ApprovalStatus",
       "values": [
@@ -4290,40 +3997,6 @@
     },
     {
       "module": "portal",
-      "file": "svc/portal/src/modules/realtime_processing.rs",
-      "name": "ReplayStatus",
-      "values": [
-        "Completed",
-        "Failed",
-        "InProgress",
-        "Pending"
-      ],
-      "normalized": [
-        "completed",
-        "failed",
-        "in_progress",
-        "pending"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/realtime_processing.rs",
-      "name": "SubscriptionStatus",
-      "values": [
-        "Active",
-        "Expired",
-        "Failed",
-        "Paused"
-      ],
-      "normalized": [
-        "active",
-        "expired",
-        "failed",
-        "paused"
-      ]
-    },
-    {
-      "module": "portal",
       "file": "svc/portal/src/modules/schema_versioning/types.rs",
       "name": "VersionStatus",
       "values": [
@@ -4337,59 +4010,6 @@
         "deprecated",
         "sunset",
         "unsupported"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/streaming_processing.rs",
-      "name": "StreamStatus",
-      "values": [
-        "Active",
-        "Completed",
-        "Failed",
-        "Paused"
-      ],
-      "normalized": [
-        "active",
-        "completed",
-        "failed",
-        "paused"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/version_control.rs",
-      "name": "APIVersionStatus",
-      "values": [
-        "Active",
-        "Deprecated",
-        "Preview",
-        "Sunset"
-      ],
-      "normalized": [
-        "active",
-        "deprecated",
-        "preview",
-        "sunset"
-      ]
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/version_control.rs",
-      "name": "CanaryStatus",
-      "values": [
-        "Completed",
-        "Draft",
-        "Paused",
-        "RolledBack",
-        "Running"
-      ],
-      "normalized": [
-        "completed",
-        "draft",
-        "paused",
-        "rolled_back",
-        "running"
       ]
     },
     {
@@ -4691,6 +4311,23 @@
     },
     {
       "module": "scm",
+      "file": "svc/scm/src/modules/contract_item_execution.rs",
+      "name": "ExecStatus",
+      "values": [
+        "Done",
+        "NotStarted",
+        "Over",
+        "Partial"
+      ],
+      "normalized": [
+        "done",
+        "not_started",
+        "over",
+        "partial"
+      ]
+    },
+    {
+      "module": "scm",
       "file": "svc/scm/src/modules/delivery_appointment_status.rs",
       "name": "DeliveryAppointmentStatus",
       "values": [
@@ -4770,6 +4407,25 @@
         "draft",
         "pending",
         "rejected"
+      ]
+    },
+    {
+      "module": "scm",
+      "file": "svc/scm/src/modules/po_contract_price.rs",
+      "name": "PriceStatus",
+      "values": [
+        "High",
+        "NoReference",
+        "Ok",
+        "Over",
+        "Under"
+      ],
+      "normalized": [
+        "high",
+        "no_reference",
+        "ok",
+        "over",
+        "under"
       ]
     },
     {
@@ -5786,6 +5442,7 @@
       "generating",
       "good",
       "healthy",
+      "high",
       "hired",
       "identified",
       "idle",
@@ -5826,6 +5483,7 @@
       "needs_repair",
       "neutral",
       "new",
+      "no_reference",
       "non_compliant",
       "none",
       "normal",
@@ -5836,6 +5494,7 @@
       "occupied",
       "offered",
       "offline",
+      "ok",
       "ongoing",
       "online",
       "open",
@@ -5843,6 +5502,7 @@
       "other",
       "out_of_stock",
       "out_stock",
+      "over",
       "overdue",
       "packing",
       "paid",
@@ -5935,6 +5595,7 @@
       "transferred",
       "trial",
       "unavailable",
+      "under",
       "under_assessment",
       "under_review",
       "unhealthy",
@@ -5966,19 +5627,14 @@
       "applied",
       "arrived",
       "assessed",
-      "assigned",
-      "attended",
-      "available",
       "blocked",
       "breaching",
-      "calculated",
       "canary",
       "canceled",
       "claimed",
       "compensated",
       "compensating",
       "compliant",
-      "concession_received",
       "conflict",
       "consumed",
       "controlled",
@@ -5989,35 +5645,27 @@
       "degraded",
       "delayed",
       "delegated",
-      "deleted",
       "delivered",
-      "deployed",
-      "deploying",
       "deprecated",
       "discontinued",
-      "discovering",
       "discrepancy",
       "disposed",
-      "done",
       "downloaded",
       "downloading",
       "early_leave",
       "empty",
-      "escalated",
-      "evaluated",
       "executed",
       "executing",
       "fail",
       "false_positive",
       "fault",
       "filled",
-      "full",
       "generated",
       "generating",
       "good",
       "healthy",
+      "high",
       "hired",
-      "identified",
       "idle",
       "ignored",
       "impact_assessed",
@@ -6026,67 +5674,51 @@
       "in_stock",
       "in_transit",
       "in_use",
-      "initiated",
-      "inspecting",
       "installed",
       "installing",
       "insufficient_data",
       "interviewing",
-      "invalid",
       "investigating",
-      "invited",
       "invoiced",
       "lagging",
       "late",
       "linked",
-      "locked",
       "lost",
-      "low_stock",
       "manager_reviewed",
       "max_retries_exceeded",
-      "mitigated",
-      "needs_repair",
       "neutral",
       "new",
+      "no_reference",
       "non_compliant",
       "none",
-      "normal",
       "not_applicable",
       "not_started",
       "obsolete",
       "occupied",
       "offered",
       "offline",
+      "ok",
       "online",
       "opened",
       "other",
       "out_of_stock",
       "out_stock",
+      "over",
       "packing",
-      "partial",
       "partially_compliant",
       "partially_failed",
       "partially_settled",
       "pass",
-      "passed",
-      "paused",
-      "pending_approval",
       "pending_audit",
       "pending_verification",
       "picked",
       "picking",
-      "planning",
-      "preview",
       "processed",
       "proposed",
-      "qualified",
-      "ready",
       "received",
       "recognized",
       "rectifying",
-      "registered",
       "reimbursed",
-      "released",
       "reported",
       "requisitioned",
       "reserved",
@@ -6097,19 +5729,12 @@
       "returned",
       "review",
       "reviewing",
-      "revoked",
-      "rework",
       "reworking",
       "rollback",
-      "rolling_back",
       "satisfied",
-      "scheduled",
-      "scrapped",
       "screening",
       "self_reviewed",
       "sending",
-      "sent",
-      "settled",
       "shipped",
       "shipping",
       "short_picked",
@@ -6128,28 +5753,21 @@
       "synced",
       "syncing",
       "tested",
-      "testing",
       "timeout",
       "todo",
-      "transferred",
-      "trial",
       "unavailable",
+      "under",
       "under_assessment",
-      "under_review",
       "unhealthy",
-      "unqualified",
       "unsettled",
       "unsupported",
       "valid",
       "validated",
-      "validating",
-      "verified",
       "verifying",
       "waiting",
       "warning",
       "withdrawn",
-      "won",
-      "written_off"
+      "won"
     ],
     "frontend_keys": [
       "abnormal",
@@ -6160,19 +5778,14 @@
       "applied",
       "arrived",
       "assessed",
-      "assigned",
-      "attended",
-      "available",
       "blocked",
       "breaching",
-      "calculated",
       "canary",
       "canceled",
       "claimed",
       "compensated",
       "compensating",
       "compliant",
-      "concession_received",
       "conflict",
       "consumed",
       "controlled",
@@ -6183,39 +5796,32 @@
       "degraded",
       "delayed",
       "delegated",
-      "deleted",
       "delivered",
-      "deployed",
       "deploying",
       "deprecated",
-      "disabled",
       "discontinued",
       "discovering",
       "discrepancy",
       "dismissed",
       "disposed",
-      "done",
       "downloaded",
       "downloading",
       "early_leave",
       "empty",
       "enabled",
       "escalated",
-      "evaluated",
       "executed",
       "executing",
       "fail",
-      "failure",
       "false_positive",
       "fault",
       "filled",
-      "full",
       "generated",
       "generating",
       "good",
       "healthy",
+      "high",
       "hired",
-      "identified",
       "idle",
       "ignored",
       "impact_assessed",
@@ -6226,8 +5832,6 @@
       "in_transit",
       "in_use",
       "info",
-      "initiated",
-      "inspecting",
       "installed",
       "installing",
       "insufficient_data",
@@ -6235,61 +5839,49 @@
       "interviewing",
       "invalid",
       "investigating",
-      "invited",
       "invoiced",
       "lagging",
       "late",
       "linked",
-      "locked",
       "lost",
-      "low_stock",
       "manager_reviewed",
       "max_retries_exceeded",
-      "mitigated",
-      "needs_repair",
       "neutral",
       "new",
+      "no_reference",
       "non_compliant",
       "none",
-      "normal",
       "not_applicable",
       "not_started",
       "obsolete",
       "occupied",
       "offered",
       "offline",
+      "ok",
       "online",
       "opened",
       "other",
       "out_of_stock",
       "out_stock",
+      "over",
       "packing",
-      "partial",
       "partially_compliant",
       "partially_failed",
       "partially_settled",
       "pass",
-      "passed",
-      "paused",
-      "pending_approval",
       "pending_audit",
       "pending_verification",
       "picked",
       "picking",
-      "planning",
       "preview",
       "processed",
       "progressing",
       "proposed",
-      "qualified",
-      "ready",
       "received",
       "receiving",
       "recognized",
       "rectifying",
-      "registered",
       "reimbursed",
-      "released",
       "reported",
       "requisitioned",
       "reserved",
@@ -6300,19 +5892,13 @@
       "returned",
       "review",
       "reviewing",
-      "revoked",
-      "rework",
       "reworking",
       "rollback",
       "rolling_back",
       "satisfied",
-      "scheduled",
-      "scrapped",
       "screening",
       "self_reviewed",
       "sending",
-      "sent",
-      "settled",
       "shipped",
       "shipping",
       "short_picked",
@@ -6331,29 +5917,22 @@
       "synced",
       "syncing",
       "tested",
-      "testing",
       "timeout",
       "todo",
-      "transferred",
-      "trial",
       "unavailable",
+      "under",
       "under_assessment",
-      "under_review",
       "unhealthy",
-      "unpaid",
-      "unqualified",
       "unsettled",
       "unsupported",
       "valid",
       "validated",
       "validating",
-      "verified",
       "verifying",
       "waiting",
       "warning",
       "withdrawn",
-      "won",
-      "written_off"
+      "won"
     ]
   },
   "not_in_palette": {

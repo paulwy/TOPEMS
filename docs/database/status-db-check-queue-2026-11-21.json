@@ -3,73 +3,27 @@
   "source": "docs/database/status-code-inventory.json + finance-status-check-candidates-2026-11-21.sql + status-db-check-mappings.json(db_constraint)",
   "note": "bucket 为启发式归因，落 CHECK 前仍需逐列确认表列与业务语义；分桶统计按枚举计，值存在跨枚举复用。db_covered 表示台账已核验该枚举至少一个持久化列有 CONVALIDATED 约束（不是缺口）；real_gap 才是待办",
   "stats": {
-    "uncovered_enums": 189,
-    "uncovered_values": 192,
+    "uncovered_enums": 124,
+    "uncovered_values": 149,
     "finance_candidate_constraints": 25,
-    "resolved_enums": 181,
-    "db_covered_enums": 118,
-    "real_gap_enums": 1,
-    "internal_state_enums": 149,
-    "persisted_unmapped_enums": 22,
-    "finance_candidate_ready_enums": 39,
-    "internal_state_values": 162,
-    "persisted_unmapped_values": 15,
-    "finance_candidate_ready_values": 15
+    "resolved_enums": 117,
+    "db_covered_enums": 73,
+    "real_gap_enums": 3,
+    "internal_state_enums": 102,
+    "persisted_unmapped_enums": 18,
+    "finance_candidate_ready_enums": 9,
+    "internal_state_values": 124,
+    "persisted_unmapped_values": 18,
+    "finance_candidate_ready_values": 7
   },
   "rows": [
-    {
-      "module": "lib/shared-auth",
-      "file": "lib/shared-auth/src/tenant.rs",
-      "enum": "TenantStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "deleted",
-          "trial"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "lib/shared-auth/src/tenant.rs",
-        "enum": "TenantStatus",
-        "table": "public.core_tenants",
-        "column": "status",
-        "candidate": "docs/database/tenant-status-check-candidates-2026-11-21.sql",
-        "db_constraint": "core_tenants_status_check",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "core_tenants_status_check"
-      ]
-    },
-    {
-      "module": "lib/shared-auth",
-      "file": "lib/shared-auth/src/tenant.rs",
-      "enum": "UserStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "invited"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "lib/shared-auth/src/tenant.rs",
-        "enum": "UserStatus",
-        "persisted": false,
-        "reason": "无 DB 写入方；public.core_users.status 存在枚举外的 inactive（本地 1 行），接线前需先对齐；core_users 已标废弃"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
     {
       "module": "lib/shared-auth",
       "file": "lib/shared-auth/src/tier.rs",
       "enum": "SubscriptionStatus",
       "values_by_bucket": {
         "internal_state": [
-          "canceled",
-          "trial"
+          "canceled"
         ]
       },
       "candidate_targets": [],
@@ -315,7 +269,6 @@
       "enum": "TaskStatus",
       "values_by_bucket": {
         "internal_state": [
-          "assigned",
           "timeout"
         ]
       },
@@ -414,65 +367,12 @@
       ]
     },
     {
-      "module": "ai",
-      "file": "svc/ai/src/modules/ai_knowledge/document_status.rs",
-      "enum": "KnowledgeDocumentStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "ready"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/ai/src/modules/ai_knowledge/document_status.rs",
-        "enum": "KnowledgeDocumentStatus",
-        "table": "core.knowledge_documents",
-        "column": "status",
-        "candidate": "docs/database/ai-knowledge-document-status-candidates-2026-11-21.sql",
-        "db_constraint": "knowledge_documents_status_check",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "knowledge_documents_status_check"
-      ]
-    },
-    {
-      "module": "analytics",
-      "file": "svc/analytics/src/modules/report/schedule.rs",
-      "enum": "ScheduleStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "paused"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v60_schedule_tasks.v60_schedule_tasks_status_check"
-      ],
-      "resolved": {
-        "file": "svc/analytics/src/modules/report/schedule.rs",
-        "enum": "ScheduleStatus",
-        "table": "analytics.report_schedules",
-        "column": "status",
-        "note": "2026-11-24 复核：约束 ck_report_schedules_status_standard 字面值集与枚举逐值一致，已 VALIDATE",
-        "db_constraint": "ck_report_schedules_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_report_schedules_status_standard"
-      ]
-    },
-    {
       "module": "communication",
       "file": "svc/communication/src/mail.rs",
       "enum": "EmailQueueStatus",
       "values_by_bucket": {
         "internal_state": [
-          "sending",
-          "sent"
+          "sending"
         ]
       },
       "candidate_targets": [],
@@ -558,56 +458,6 @@
       "db_covered": true,
       "db_constraints": [
         "ck_customer_orders_status_standard"
-      ]
-    },
-    {
-      "module": "crm",
-      "file": "svc/crm/src/modules/interaction_status.rs",
-      "enum": "InteractionStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "scheduled"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/crm/src/modules/interaction_status.rs",
-        "enum": "InteractionStatus",
-        "table": "crm.interactions",
-        "column": "status",
-        "candidate": "docs/database/crm-interaction-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_interactions_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_interactions_status_standard"
-      ]
-    },
-    {
-      "module": "crm",
-      "file": "svc/crm/src/modules/master_data_ref_status.rs",
-      "enum": "MasterDataRefStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "deleted"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/crm/src/modules/master_data_ref_status.rs",
-        "enum": "MasterDataRefStatus",
-        "table": "crm.crm_master_data_refs",
-        "column": "status",
-        "candidate": "docs/database/crm-master-data-ref-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_crm_master_data_refs_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_crm_master_data_refs_status_standard"
       ]
     },
     {
@@ -716,21 +566,13 @@
       "file": "svc/ehs/src/modules/hazard_status.rs",
       "enum": "HazardStatus",
       "values_by_bucket": {
-        "persisted_unmapped": [
-          "pending_approval"
-        ],
         "internal_state": [
           "pending_verification",
           "rectifying",
           "reported"
-        ],
-        "finance_candidate_ready": [
-          "verified"
         ]
       },
-      "candidate_targets": [
-        "finance.finance_v55_invoices.v55_invoices_status_check"
-      ],
+      "candidate_targets": [],
       "resolved": {
         "file": "svc/ehs/src/modules/hazard_status.rs",
         "enum": "HazardStatus",
@@ -773,40 +615,12 @@
     },
     {
       "module": "ehs",
-      "file": "svc/ehs/src/modules/incident_action_status.rs",
-      "enum": "IncidentActionStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "verified"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v55_invoices.v55_invoices_status_check"
-      ],
-      "resolved": {
-        "file": "svc/ehs/src/modules/incident_action_status.rs",
-        "enum": "IncidentActionStatus",
-        "table": "ehs.qa_ehs_incident_actions",
-        "column": "status",
-        "candidate": "docs/database/ehs-legacy-status-check-standardize-2026-11-22.sql",
-        "db_constraint": "ck_qa_ehs_incident_actions_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_qa_ehs_incident_actions_status_standard"
-      ]
-    },
-    {
-      "module": "ehs",
       "file": "svc/ehs/src/modules/risk_status.rs",
       "enum": "RiskStatus",
       "values_by_bucket": {
         "internal_state": [
           "assessed",
-          "controlled",
-          "identified"
+          "controlled"
         ]
       },
       "candidate_targets": [],
@@ -830,21 +644,13 @@
       "file": "svc/ehs/src/modules/safety_hazard_status.rs",
       "enum": "SafetyHazardStatus",
       "values_by_bucket": {
-        "persisted_unmapped": [
-          "pending_approval"
-        ],
         "internal_state": [
           "pending_verification",
           "rectifying",
           "reported"
-        ],
-        "finance_candidate_ready": [
-          "verified"
         ]
       },
-      "candidate_targets": [
-        "finance.finance_v55_invoices.v55_invoices_status_check"
-      ],
+      "candidate_targets": [],
       "resolved": {
         "file": "svc/ehs/src/modules/safety_hazard_status.rs",
         "enum": "SafetyHazardStatus",
@@ -866,7 +672,6 @@
       "enum": "TrainingCertificateStatus",
       "values_by_bucket": {
         "internal_state": [
-          "revoked",
           "valid"
         ]
       },
@@ -887,40 +692,13 @@
       ]
     },
     {
-      "module": "ehs",
-      "file": "svc/ehs/src/modules/training_status.rs",
-      "enum": "TrainingSessionStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "scheduled"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/ehs/src/modules/training_status.rs",
-        "enum": "TrainingSessionStatus",
-        "table": "ehs.qa_ehs_trainings",
-        "column": "status",
-        "candidate": "docs/database/ehs-training-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_qa_ehs_trainings_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_qa_ehs_trainings_status_standard"
-      ]
-    },
-    {
       "module": "erp",
       "file": "svc/erp/src/modules/content_status.rs",
       "enum": "AssetStatus",
       "values_by_bucket": {
         "internal_state": [
           "in_stock",
-          "in_use",
-          "scrapped",
-          "transferred"
+          "in_use"
         ]
       },
       "candidate_targets": [],
@@ -946,7 +724,6 @@
       "values_by_bucket": {
         "internal_state": [
           "danger",
-          "normal",
           "warning"
         ]
       },
@@ -1025,30 +802,6 @@
     },
     {
       "module": "erp",
-      "file": "svc/erp/src/modules/master_data_quality_loop.rs",
-      "enum": "QualityTicketStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "assigned"
-        ],
-        "finance_candidate_ready": [
-          "verified"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v55_invoices.v55_invoices_status_check"
-      ],
-      "resolved": {
-        "file": "svc/erp/src/modules/master_data_quality_loop.rs",
-        "enum": "QualityTicketStatus",
-        "persisted": false,
-        "reason": "内存质量工单 FSM，模块零 SQL；工单经 mdm_collections JSONB 快照，无独立 status 列"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "erp",
       "file": "svc/erp/src/modules/master_data_report_automation.rs",
       "enum": "ReportStatus",
       "values_by_bucket": {
@@ -1097,8 +850,10 @@
       "file": "svc/erp/src/modules/mdm_v49_types.rs",
       "enum": "RetirementStatus",
       "values_by_bucket": {
+        "persisted_unmapped": [
+          "executing"
+        ],
         "internal_state": [
-          "executing",
           "impact_assessed",
           "stakeholder_notified"
         ]
@@ -1120,7 +875,6 @@
       "values_by_bucket": {
         "internal_state": [
           "blocked",
-          "done",
           "in_review",
           "todo"
         ]
@@ -1141,7 +895,6 @@
       "enum": "MeetingRoomStatus",
       "values_by_bucket": {
         "internal_state": [
-          "available",
           "occupied",
           "unavailable"
         ]
@@ -1170,7 +923,6 @@
         "internal_state": [
           "discontinued",
           "in_stock",
-          "low_stock",
           "out_of_stock"
         ]
       },
@@ -1214,19 +966,6 @@
     },
     {
       "module": "erp",
-      "file": "svc/erp/src/modules/production_order_status.rs",
-      "enum": "ProductionOrderStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "released"
-        ]
-      },
-      "candidate_targets": [],
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "erp",
       "file": "svc/erp/src/modules/sales_order_status.rs",
       "enum": "SalesOrderStatus",
       "values_by_bucket": {
@@ -1256,7 +995,6 @@
       "enum": "VehicleStatus",
       "values_by_bucket": {
         "internal_state": [
-          "available",
           "in_use",
           "unavailable"
         ]
@@ -1325,16 +1063,10 @@
       "values_by_bucket": {
         "internal_state": [
           "partially_settled",
-          "settled",
           "unsettled"
-        ],
-        "finance_candidate_ready": [
-          "written_off"
         ]
       },
-      "candidate_targets": [
-        "finance.erp_collection_records.erp_collection_records_status_check"
-      ],
+      "candidate_targets": [],
       "resolved": {
         "file": "svc/finance/src/domain/value_objects.rs",
         "enum": "SettlementStatus",
@@ -1350,8 +1082,7 @@
       "enum": "InvoiceStatus",
       "values_by_bucket": {
         "finance_candidate_ready": [
-          "recognized",
-          "verified"
+          "recognized"
         ]
       },
       "candidate_targets": [
@@ -1399,33 +1130,6 @@
     },
     {
       "module": "finance",
-      "file": "svc/finance/src/modules/collection_status.rs",
-      "enum": "CollectionStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "written_off"
-        ]
-      },
-      "candidate_targets": [
-        "finance.erp_collection_records.erp_collection_records_status_check"
-      ],
-      "resolved": {
-        "file": "svc/finance/src/modules/collection_status.rs",
-        "enum": "CollectionStatus",
-        "table": "finance.erp_collection_records",
-        "column": "status",
-        "candidate": "docs/database/finance-collection-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_erp_collection_records_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_erp_collection_records_status_standard"
-      ]
-    },
-    {
-      "module": "finance",
       "file": "svc/finance/src/modules/decision_v60.rs",
       "enum": "AlertStatus",
       "values_by_bucket": {
@@ -1436,60 +1140,6 @@
       "candidate_targets": [],
       "db_covered": false,
       "db_constraints": []
-    },
-    {
-      "module": "finance",
-      "file": "svc/finance/src/modules/decision_v60.rs",
-      "enum": "DecisionStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "evaluated"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v60_decision_scenarios.v60_decision_scenarios_status_check"
-      ],
-      "resolved": {
-        "file": "svc/finance/src/modules/decision_v60.rs",
-        "enum": "DecisionStatus",
-        "table": "finance.finance_v60_decision_scenarios",
-        "column": "status",
-        "candidate": "docs/database/finance-v60-tax-v57-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_finance_v60_decision_scenarios_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_finance_v60_decision_scenarios_status_standard"
-      ]
-    },
-    {
-      "module": "finance",
-      "file": "svc/finance/src/modules/decision_v60.rs",
-      "enum": "ScheduleTaskStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "paused"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v60_schedule_tasks.v60_schedule_tasks_status_check"
-      ],
-      "resolved": {
-        "file": "svc/finance/src/modules/decision_v60.rs",
-        "enum": "ScheduleTaskStatus",
-        "table": "finance.finance_v60_schedule_tasks",
-        "column": "status",
-        "candidate": "docs/database/finance-v60-tax-v57-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_finance_v60_schedule_tasks_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_finance_v60_schedule_tasks_status_standard"
-      ]
     },
     {
       "module": "finance",
@@ -1516,35 +1166,6 @@
       "db_covered": true,
       "db_constraints": [
         "ck_expense_approvals_status_standard"
-      ]
-    },
-    {
-      "module": "finance",
-      "file": "svc/finance/src/modules/financial_report_status.rs",
-      "enum": "FinancialReportStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "locked"
-        ]
-      },
-      "candidate_targets": [
-        "finance.financial_reports.financial_reports_status_check",
-        "finance.financial_reports.financial_reports_approval_status_check"
-      ],
-      "resolved": {
-        "file": "svc/finance/src/modules/financial_report_status.rs",
-        "enum": "FinancialReportStatus",
-        "table": "finance.financial_reports",
-        "column": "status",
-        "candidate": "docs/database/finance-v55-reports-status-check-candidates-2026-11-22.sql",
-        "note": "2026-11-24 B255 合并：approval_status 列已删除，报表态只由 status 承载；原 approval_status 映射行随列删除",
-        "db_constraint": "ck_financial_reports_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_financial_reports_status_standard"
       ]
     },
     {
@@ -1632,8 +1253,7 @@
       "enum": "InvoiceStatus",
       "values_by_bucket": {
         "finance_candidate_ready": [
-          "recognized",
-          "verified"
+          "recognized"
         ]
       },
       "candidate_targets": [
@@ -1660,8 +1280,7 @@
       "enum": "MatchStatus",
       "values_by_bucket": {
         "finance_candidate_ready": [
-          "discrepancy",
-          "partial"
+          "discrepancy"
         ]
       },
       "candidate_targets": [
@@ -1685,39 +1304,11 @@
     {
       "module": "finance",
       "file": "svc/finance/src/modules/tax_v56.rs",
-      "enum": "TaxFormStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "calculated"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v56_tax_forms.v56_tax_forms_status_check"
-      ],
-      "resolved": {
-        "file": "svc/finance/src/modules/tax_v56.rs",
-        "enum": "TaxFormStatus",
-        "table": "finance.finance_v56_tax_forms",
-        "column": "status",
-        "candidate": "docs/database/finance-v60-tax-v57-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_finance_v56_tax_forms_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_finance_v56_tax_forms_status_standard"
-      ]
-    },
-    {
-      "module": "finance",
-      "file": "svc/finance/src/modules/tax_v56.rs",
       "enum": "TaxPlanStatus",
       "values_by_bucket": {
         "finance_candidate_ready": [
           "executed",
-          "proposed",
-          "under_review"
+          "proposed"
         ]
       },
       "candidate_targets": [
@@ -1745,8 +1336,7 @@
       "values_by_bucket": {
         "internal_state": [
           "early_leave",
-          "late",
-          "normal"
+          "late"
         ]
       },
       "candidate_targets": [],
@@ -1779,21 +1369,6 @@
       "db_constraints": [
         "ck_hrm_contract_renewals_status_standard"
       ]
-    },
-    {
-      "module": "hrm",
-      "file": "svc/hrm/src/modules/payroll_status.rs",
-      "enum": "PayrollRunStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "calculated"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v56_tax_forms.v56_tax_forms_status_check"
-      ],
-      "db_covered": false,
-      "db_constraints": []
     },
     {
       "module": "hrm",
@@ -1830,19 +1405,6 @@
     {
       "module": "hrm",
       "file": "svc/hrm/src/modules/recruitment_status.rs",
-      "enum": "InterviewStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "scheduled"
-        ]
-      },
-      "candidate_targets": [],
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "hrm",
-      "file": "svc/hrm/src/modules/recruitment_status.rs",
       "enum": "JobOpeningStatus",
       "values_by_bucket": {
         "internal_state": [
@@ -1852,32 +1414,6 @@
       "candidate_targets": [],
       "db_covered": false,
       "db_constraints": []
-    },
-    {
-      "module": "hrm",
-      "file": "svc/hrm/src/modules/training_attendance_status.rs",
-      "enum": "TrainingAttendanceStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "attended",
-          "registered"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/hrm/src/modules/training_attendance_status.rs",
-        "enum": "TrainingAttendanceStatus",
-        "table": "hrm.training_records",
-        "column": "attendance_status",
-        "candidate": "docs/database/hrm-training-record-attendance-status-check-candidates-2026-11-23.sql",
-        "db_constraint": "ck_training_records_attendance_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_training_records_attendance_status_standard"
-      ]
     },
     {
       "module": "integration",
@@ -1956,12 +1492,8 @@
         "internal_state": [
           "disposed",
           "received",
-          "registered",
           "retrieved",
           "stored"
-        ],
-        "persisted_unmapped": [
-          "testing"
         ]
       },
       "candidate_targets": [],
@@ -2058,34 +1590,9 @@
     {
       "module": "master-data",
       "file": "svc/master-data/src/modules/disaster_v56.rs",
-      "enum": "FailoverStatus",
-      "values_by_bucket": {
-        "persisted_unmapped": [
-          "initiated"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/master-data/src/modules/disaster_v56.rs",
-        "enum": "FailoverStatus",
-        "table": "master_data.mdm_failover_records",
-        "column": "status",
-        "candidate": "docs/database/master-data-status-check-candidates-2026-11-21.sql",
-        "db_constraint": "mdm_failover_records_status_check",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "mdm_failover_records_status_check"
-      ]
-    },
-    {
-      "module": "master-data",
-      "file": "svc/master-data/src/modules/disaster_v56.rs",
       "enum": "RecoveryPlanStatus",
       "values_by_bucket": {
-        "internal_state": [
+        "persisted_unmapped": [
           "executing"
         ]
       },
@@ -2142,14 +1649,9 @@
         "persisted_unmapped": [
           "lagging",
           "stopped"
-        ],
-        "finance_candidate_ready": [
-          "paused"
         ]
       },
-      "candidate_targets": [
-        "finance.finance_v60_schedule_tasks.v60_schedule_tasks_status_check"
-      ],
+      "candidate_targets": [],
       "resolved": {
         "file": "svc/master-data/src/modules/disaster_v56.rs",
         "enum": "ReplicationStatus",
@@ -2194,33 +1696,6 @@
     {
       "module": "master-data",
       "file": "svc/master-data/src/modules/governance_v58.rs",
-      "enum": "WorkflowStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "paused"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v60_schedule_tasks.v60_schedule_tasks_status_check"
-      ],
-      "resolved": {
-        "file": "svc/master-data/src/modules/governance_v58.rs",
-        "enum": "WorkflowStatus",
-        "table": "master_data.mdm_workflows",
-        "column": "status",
-        "candidate": "docs/database/master-data-status-check-candidates-2026-11-21.sql",
-        "db_constraint": "mdm_workflows_status_check",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "mdm_workflows_status_check"
-      ]
-    },
-    {
-      "module": "master-data",
-      "file": "svc/master-data/src/modules/governance_v58.rs",
       "enum": "WorkflowStepStatus",
       "values_by_bucket": {
         "internal_state": [
@@ -2246,14 +1721,9 @@
       "values_by_bucket": {
         "persisted_unmapped": [
           "applied"
-        ],
-        "finance_candidate_ready": [
-          "verified"
         ]
       },
-      "candidate_targets": [
-        "finance.finance_v55_invoices.v55_invoices_status_check"
-      ],
+      "candidate_targets": [],
       "resolved": {
         "file": "svc/master-data/src/modules/quality_v51.rs",
         "enum": "FixStatus",
@@ -2275,7 +1745,6 @@
       "enum": "QualityStatus",
       "values_by_bucket": {
         "internal_state": [
-          "passed",
           "warning"
         ]
       },
@@ -2301,7 +1770,6 @@
       "enum": "ConstraintStatus",
       "values_by_bucket": {
         "internal_state": [
-          "passed",
           "warning"
         ]
       },
@@ -2322,9 +1790,7 @@
       "values_by_bucket": {
         "internal_state": [
           "allocated",
-          "available",
-          "consumed",
-          "released"
+          "consumed"
         ]
       },
       "candidate_targets": [],
@@ -2352,14 +1818,9 @@
           "adopted",
           "superseded",
           "validated"
-        ],
-        "finance_candidate_ready": [
-          "calculated"
         ]
       },
-      "candidate_targets": [
-        "finance.finance_v56_tax_forms.v56_tax_forms_status_check"
-      ],
+      "candidate_targets": [],
       "resolved": {
         "file": "svc/mes/src/modules/demand_forecast_status.rs",
         "enum": "DemandForecastStatus",
@@ -2381,8 +1842,7 @@
       "enum": "EquipmentInspectionOverallStatus",
       "values_by_bucket": {
         "internal_state": [
-          "abnormal",
-          "normal"
+          "abnormal"
         ]
       },
       "candidate_targets": [],
@@ -2403,37 +1863,11 @@
     },
     {
       "module": "mes",
-      "file": "svc/mes/src/modules/equipment_inspection_record_status.rs",
-      "enum": "EquipmentInspectionRecordStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "needs_repair"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/mes/src/modules/equipment_inspection_record_status.rs",
-        "enum": "EquipmentInspectionRecordStatus",
-        "table": "mes.equipment_inspection_records",
-        "column": "status",
-        "candidate": "docs/database/equipment-inspection-record-status-check-candidates-2026-11-23.sql",
-        "db_constraint": "ck_mes_equipment_inspection_records_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_mes_equipment_inspection_records_status_standard"
-      ]
-    },
-    {
-      "module": "mes",
       "file": "svc/mes/src/modules/equipment_inspection_status.rs",
       "enum": "EquipmentInspectionStatus",
       "values_by_bucket": {
         "internal_state": [
-          "abnormal",
-          "normal"
+          "abnormal"
         ]
       },
       "candidate_targets": [],
@@ -2459,8 +1893,7 @@
       "values_by_bucket": {
         "internal_state": [
           "fault",
-          "idle",
-          "scrapped"
+          "idle"
         ]
       },
       "candidate_targets": [],
@@ -2559,141 +1992,6 @@
     },
     {
       "module": "mes",
-      "file": "svc/mes/src/modules/material_requirement_status.rs",
-      "enum": "MaterialRequirementStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "released"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/mes/src/modules/material_requirement_status.rs",
-        "enum": "MaterialRequirementStatus",
-        "table": "mes.material_requirements",
-        "column": "status",
-        "candidate": "docs/database/material-requirement-status-check-candidates-2026-11-23.sql",
-        "db_constraint": "ck_mes_material_requirements_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_mes_material_requirements_status_standard"
-      ]
-    },
-    {
-      "module": "mes",
-      "file": "svc/mes/src/modules/production_order_status.rs",
-      "enum": "ProductionOrderStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "paused"
-        ],
-        "internal_state": [
-          "released"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v60_schedule_tasks.v60_schedule_tasks_status_check"
-      ],
-      "resolved": {
-        "file": "svc/mes/src/modules/production_order_status.rs",
-        "enum": "ProductionOrderStatus",
-        "table": "mes.production_orders",
-        "column": "status",
-        "candidate": "docs/database/mes-production-order-status-check-candidates-2026-11-21.sql",
-        "db_constraint": "production_orders_status_check",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "production_orders_status_check"
-      ]
-    },
-    {
-      "module": "mes",
-      "file": "svc/mes/src/modules/production_plan_status.rs",
-      "enum": "ProductionPlanStatus",
-      "values_by_bucket": {
-        "persisted_unmapped": [
-          "pending_approval"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/mes/src/modules/production_plan_status.rs",
-        "enum": "ProductionPlanStatus",
-        "table": "mes.production_plans",
-        "column": "status",
-        "candidate": "docs/database/mes-aps-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_production_plans_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_production_plans_status_standard"
-      ]
-    },
-    {
-      "module": "mes",
-      "file": "svc/mes/src/modules/production_schedule_status.rs",
-      "enum": "ProductionScheduleStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "released",
-          "scheduled"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/mes/src/modules/production_schedule_status.rs",
-        "enum": "ProductionScheduleStatus",
-        "table": "mes.production_schedules",
-        "column": "status",
-        "candidate": "docs/database/mes-production-schedule-status-check-candidates-2026-11-21.sql",
-        "db_constraint": "production_schedules_status_check",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "production_schedules_status_check"
-      ]
-    },
-    {
-      "module": "mes",
-      "file": "svc/mes/src/modules/quality_management/inspection_status.rs",
-      "enum": "InspectionStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "concession_received",
-          "inspecting",
-          "passed",
-          "rework",
-          "scrapped"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/mes/src/modules/quality_management/inspection_status.rs",
-        "enum": "InspectionStatus",
-        "table": "mes.quality_inspections",
-        "column": "status",
-        "candidate": "docs/database/mes-inspection-status-check-candidates-2026-11-23.sql",
-        "db_constraint": "ck_mes_quality_inspections_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_mes_quality_inspections_status_standard"
-      ]
-    },
-    {
-      "module": "mes",
       "file": "svc/mes/src/modules/quality_management/patrol_item_status.rs",
       "enum": "QualityPatrolItemStatus",
       "values_by_bucket": {
@@ -2720,83 +2018,6 @@
     },
     {
       "module": "mes",
-      "file": "svc/mes/src/modules/quality_traceability_status.rs",
-      "enum": "QualityRecordStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "qualified"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/mes/src/modules/quality_traceability_status.rs",
-        "enum": "QualityRecordStatus",
-        "table": "mes.quality_records",
-        "column": "quality_status",
-        "candidate": "docs/database/quality-record-status-check-candidates-2026-11-23.sql",
-        "db_constraint": "ck_mes_quality_records_quality_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_mes_quality_records_quality_status_standard"
-      ]
-    },
-    {
-      "module": "mes",
-      "file": "svc/mes/src/modules/wip_status.rs",
-      "enum": "WipStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "transferred"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/mes/src/modules/wip_status.rs",
-        "enum": "WipStatus",
-        "table": "mes.wips",
-        "column": "status",
-        "candidate": "docs/database/wip-status-check-candidates-2026-11-23.sql",
-        "db_constraint": "ck_mes_wips_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_mes_wips_status_standard"
-      ]
-    },
-    {
-      "module": "mes",
-      "file": "svc/mes/src/modules/work_order_status.rs",
-      "enum": "WorkOrderStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "paused"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v60_schedule_tasks.v60_schedule_tasks_status_check"
-      ],
-      "resolved": {
-        "file": "svc/mes/src/modules/work_order_status.rs",
-        "enum": "WorkOrderStatus",
-        "table": "mes.work_orders",
-        "column": "status",
-        "candidate": "docs/database/mes-work-order-status-check-candidates-2026-11-21.sql",
-        "db_constraint": "work_orders_status_check",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "work_orders_status_check"
-      ]
-    },
-    {
-      "module": "mes",
       "file": "svc/mes/src/modules/work_report_status.rs",
       "enum": "WorkReportStatus",
       "values_by_bucket": {
@@ -2818,57 +2039,6 @@
       "db_covered": true,
       "db_constraints": [
         "ck_mes_work_reports_status_standard"
-      ]
-    },
-    {
-      "module": "mes",
-      "file": "svc/mes/src/modules/work_station_status.rs",
-      "enum": "WorkStationStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "available"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/mes/src/modules/work_station_status.rs",
-        "enum": "WorkStationStatus",
-        "table": "mes.work_stations",
-        "column": "status",
-        "candidate": "docs/database/mes-work-station-status-check-candidates-2026-11-21.sql",
-        "db_constraint": "work_stations_status_check",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "work_stations_status_check"
-      ]
-    },
-    {
-      "module": "mobile",
-      "file": "svc/mobile/src/modules/push_status.rs",
-      "enum": "PushNotificationStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "sent"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/mobile/src/modules/push_status.rs",
-        "enum": "PushNotificationStatus",
-        "table": "mobile.mobile_push_notifications",
-        "column": "status",
-        "candidate": "docs/database/login-push-status-check-candidates-2026-11-23.sql",
-        "db_constraint": "ck_mobile_push_notifications_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_push_notifications_status_standard",
-        "ck_mobile_push_notifications_status_standard"
       ]
     },
     {
@@ -2900,25 +2070,6 @@
     {
       "module": "plugin-registry",
       "file": "svc/plugin-registry/src/modules/plugin/models.rs",
-      "enum": "UpgradeQueueStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "scheduled"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/plugin-registry/src/modules/plugin/models.rs",
-        "enum": "UpgradeQueueStatus",
-        "persisted": false,
-        "reason": "插件升级队列内存态，无对应状态列"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "plugin-registry",
-      "file": "svc/plugin-registry/src/modules/plugin/models.rs",
       "enum": "UpgradeStatus",
       "values_by_bucket": {
         "internal_state": [
@@ -2939,61 +2090,6 @@
       },
       "db_covered": false,
       "db_constraints": []
-    },
-    {
-      "module": "pm",
-      "file": "svc/pm/src/models/project.rs",
-      "enum": "ProjectStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "paused"
-        ],
-        "persisted_unmapped": [
-          "pending_approval"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v60_schedule_tasks.v60_schedule_tasks_status_check"
-      ],
-      "resolved": {
-        "file": "svc/pm/src/models/project.rs",
-        "enum": "ProjectStatus",
-        "table": "pm.projects",
-        "column": "status",
-        "candidate": "docs/database/rd-pm-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_projects_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_projects_status_standard"
-      ]
-    },
-    {
-      "module": "pm",
-      "file": "svc/pm/src/modules/acceptance_record_status.rs",
-      "enum": "AcceptanceRecordStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "passed"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/pm/src/modules/acceptance_record_status.rs",
-        "enum": "AcceptanceRecordStatus",
-        "table": "pm.acceptance_records",
-        "column": "status",
-        "candidate": "docs/database/pm-acceptance-record-status-check-candidates-2026-11-23.sql",
-        "db_constraint": "ck_acceptance_records_result_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_acceptance_records_result_status_standard"
-      ]
     },
     {
       "module": "pm",
@@ -3026,7 +2122,6 @@
       "enum": "ProjectResourceStatus",
       "values_by_bucket": {
         "internal_state": [
-          "available",
           "in_use",
           "retired"
         ]
@@ -3049,38 +2144,11 @@
     },
     {
       "module": "pm",
-      "file": "svc/pm/src/modules/project_risk_status.rs",
-      "enum": "ProjectRiskStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "identified",
-          "mitigated"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/pm/src/modules/project_risk_status.rs",
-        "enum": "ProjectRiskStatus",
-        "table": "pm.project_risks",
-        "column": "status",
-        "candidate": "database/migrations/20261124235500_pm_project_risk_status_standard.sql",
-        "db_constraint": "ck_project_risks_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated, NOT NULL, default identified)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_project_risks_status_standard"
-      ]
-    },
-    {
-      "module": "pm",
       "file": "svc/pm/src/modules/task_status.rs",
       "enum": "TaskStatus",
       "values_by_bucket": {
         "internal_state": [
           "blocked",
-          "done",
           "review",
           "todo"
         ]
@@ -3118,125 +2186,6 @@
         "enum": "HealthStatus",
         "persisted": false,
         "reason": "Portal 健康探针内存态"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/ai_ops.rs",
-      "enum": "HealingStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "executing"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/portal/src/modules/ai_ops.rs",
-        "enum": "HealingStatus",
-        "persisted": false,
-        "reason": "进程内状态（HashMap/Mutex），无持久化；portal 同名 DB 表在本地无代码读写（schema-only）"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/deep_federation.rs",
-      "enum": "AuthStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "invalid",
-          "revoked"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/portal/src/modules/deep_federation.rs",
-        "enum": "AuthStatus",
-        "persisted": false,
-        "reason": "进程内状态（HashMap/Mutex），无持久化；portal 同名 DB 表在本地无代码读写（schema-only）"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/deep_federation.rs",
-      "enum": "CheckStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "passed",
-          "warning"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/portal/src/modules/deep_federation.rs",
-        "enum": "CheckStatus",
-        "persisted": false,
-        "reason": "进程内状态（HashMap/Mutex），无持久化；portal 同名 DB 表在本地无代码读写（schema-only）"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/deployment_manager.rs",
-      "enum": "DeploymentStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "deploying",
-          "rolling_back"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/portal/src/modules/deployment_manager.rs",
-        "enum": "DeploymentStatus",
-        "persisted": false,
-        "reason": "进程内状态（HashMap/Mutex），无持久化；portal 同名 DB 表在本地无代码读写（schema-only）"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/deployment_manager.rs",
-      "enum": "RollbackActionStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "executing"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/portal/src/modules/deployment_manager.rs",
-        "enum": "RollbackActionStatus",
-        "persisted": false,
-        "reason": "进程内状态（HashMap/Mutex），无持久化；portal 同名 DB 表在本地无代码读写（schema-only）"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/gateway_monitoring.rs",
-      "enum": "HealthStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "degraded",
-          "healthy",
-          "unhealthy"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/portal/src/modules/gateway_monitoring.rs",
-        "enum": "HealthStatus",
-        "persisted": false,
-        "reason": "网关监控内存态"
       },
       "db_covered": false,
       "db_constraints": []
@@ -3327,14 +2276,9 @@
       "values_by_bucket": {
         "internal_state": [
           "new"
-        ],
-        "finance_candidate_ready": [
-          "under_review"
         ]
       },
-      "candidate_targets": [
-        "finance.finance_v56_tax_plans.v56_tax_plans_status_check"
-      ],
+      "candidate_targets": [],
       "resolved": {
         "file": "svc/portal/src/modules/graphql_security.rs",
         "enum": "DiscoveryStatus",
@@ -3367,106 +2311,6 @@
     },
     {
       "module": "portal",
-      "file": "svc/portal/src/modules/intelligent_gateway.rs",
-      "enum": "ConflictStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "escalated"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/portal/src/modules/intelligent_gateway.rs",
-        "enum": "ConflictStatus",
-        "persisted": false,
-        "reason": "进程内状态（HashMap/Mutex），无持久化；portal 同名 DB 表在本地无代码读写（schema-only）"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/intelligent_gateway.rs",
-      "enum": "StitchStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "discovering",
-          "executing",
-          "planning",
-          "validating"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/portal/src/modules/intelligent_gateway.rs",
-        "enum": "StitchStatus",
-        "persisted": false,
-        "reason": "进程内状态（HashMap/Mutex），无持久化；portal 同名 DB 表在本地无代码读写（schema-only）"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/orchestration.rs",
-      "enum": "HealthStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "degraded",
-          "healthy",
-          "unhealthy"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/portal/src/modules/orchestration.rs",
-        "enum": "HealthStatus",
-        "persisted": false,
-        "reason": "编排健康状态内存态"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/persisted_query.rs",
-      "enum": "QueryStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "deprecated"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/portal/src/modules/persisted_query.rs",
-        "enum": "QueryStatus",
-        "persisted": false,
-        "reason": "进程内状态（HashMap/Mutex），无持久化；portal 同名 DB 表在本地无代码读写（schema-only）"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/persisted_query.rs",
-      "enum": "SyncStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "synced"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/portal/src/modules/persisted_query.rs",
-        "enum": "SyncStatus",
-        "persisted": false,
-        "reason": "进程内状态（HashMap/Mutex），无持久化；portal 同名 DB 表在本地无代码读写（schema-only）"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "portal",
       "file": "svc/portal/src/modules/query_governance.rs",
       "enum": "QueryStatus",
       "values_by_bucket": {
@@ -3478,27 +2322,6 @@
       "resolved": {
         "file": "svc/portal/src/modules/query_governance.rs",
         "enum": "QueryStatus",
-        "persisted": false,
-        "reason": "进程内状态（HashMap/Mutex），无持久化；portal 同名 DB 表在本地无代码读写（schema-only）"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/realtime_processing.rs",
-      "enum": "SubscriptionStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "paused"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v60_schedule_tasks.v60_schedule_tasks_status_check"
-      ],
-      "resolved": {
-        "file": "svc/portal/src/modules/realtime_processing.rs",
-        "enum": "SubscriptionStatus",
         "persisted": false,
         "reason": "进程内状态（HashMap/Mutex），无持久化；portal 同名 DB 表在本地无代码读写（schema-only）"
       },
@@ -3527,121 +2350,6 @@
       "db_constraints": []
     },
     {
-      "module": "portal",
-      "file": "svc/portal/src/modules/streaming_processing.rs",
-      "enum": "StreamStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "paused"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v60_schedule_tasks.v60_schedule_tasks_status_check"
-      ],
-      "resolved": {
-        "file": "svc/portal/src/modules/streaming_processing.rs",
-        "enum": "StreamStatus",
-        "persisted": false,
-        "reason": "进程内状态（HashMap/Mutex），无持久化；portal 同名 DB 表在本地无代码读写（schema-only）"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/version_control.rs",
-      "enum": "APIVersionStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "deprecated",
-          "preview",
-          "sunset"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/portal/src/modules/version_control.rs",
-        "enum": "APIVersionStatus",
-        "persisted": false,
-        "reason": "API 版本投影"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "portal",
-      "file": "svc/portal/src/modules/version_control.rs",
-      "enum": "CanaryStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "paused"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v60_schedule_tasks.v60_schedule_tasks_status_check"
-      ],
-      "resolved": {
-        "file": "svc/portal/src/modules/version_control.rs",
-        "enum": "CanaryStatus",
-        "persisted": false,
-        "reason": "进程内状态（HashMap/Mutex），无持久化；portal 同名 DB 表在本地无代码读写（schema-only）"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "qms",
-      "file": "svc/qms/src/modules/audit_finding_status.rs",
-      "enum": "QmsAuditFindingStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "verified"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v55_invoices.v55_invoices_status_check"
-      ],
-      "resolved": {
-        "file": "svc/qms/src/modules/audit_finding_status.rs",
-        "enum": "QmsAuditFindingStatus",
-        "table": "qms.qa_audit_findings",
-        "column": "status",
-        "candidate": "docs/database/qms-audit-finding-status-check-candidates-2026-11-23.sql",
-        "db_constraint": "ck_qa_audit_findings_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_qa_audit_findings_status_standard"
-      ]
-    },
-    {
-      "module": "qms",
-      "file": "svc/qms/src/modules/audit_plan_status.rs",
-      "enum": "AuditPlanStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "scheduled"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/qms/src/modules/audit_plan_status.rs",
-        "enum": "AuditPlanStatus",
-        "table": "qms.qa_audit_plans",
-        "column": "status",
-        "candidate": "docs/database/qms-audit-plan-status-check-candidates-2026-11-23.sql",
-        "db_constraint": "ck_qa_audit_plans_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_qa_audit_plans_status_standard"
-      ]
-    },
-    {
       "module": "qms",
       "file": "svc/qms/src/modules/qms_status.rs",
       "enum": "QmsInspectionStatus",
@@ -3665,58 +2373,6 @@
       "db_constraints": [
         "ck_qa_quality_inspections_status_standard",
         "ck_quality_inspections_status_standard"
-      ]
-    },
-    {
-      "module": "rd",
-      "file": "svc/rd/src/models/experiment.rs",
-      "enum": "ExperimentStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "paused"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v60_schedule_tasks.v60_schedule_tasks_status_check"
-      ],
-      "resolved": {
-        "file": "svc/rd/src/models/experiment.rs",
-        "enum": "ExperimentStatus",
-        "table": "rs.experiments",
-        "column": "status",
-        "candidate": "database/migrations/20261124193000_rd_experiment_status_standard.sql",
-        "db_constraint": "ck_experiments_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_experiments_status_standard"
-      ]
-    },
-    {
-      "module": "rd",
-      "file": "svc/rd/src/models/formula.rs",
-      "enum": "FormulaStatus",
-      "values_by_bucket": {
-        "persisted_unmapped": [
-          "testing"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/rd/src/models/formula.rs",
-        "enum": "FormulaStatus",
-        "table": "rs.formulas",
-        "column": "status",
-        "candidate": "database/migrations/20261124170000_rd_formula_status_standard.sql",
-        "db_constraint": "ck_formulas_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_formulas_status_standard"
       ]
     },
     {
@@ -3772,61 +2428,18 @@
       ]
     },
     {
-      "module": "rd",
-      "file": "svc/rd/src/models/project.rs",
-      "enum": "ProjectStatus",
+      "module": "scm",
+      "file": "svc/scm/src/modules/contract_item_execution.rs",
+      "enum": "ExecStatus",
       "values_by_bucket": {
-        "finance_candidate_ready": [
-          "paused"
-        ],
         "persisted_unmapped": [
-          "pending_approval"
+          "not_started",
+          "over"
         ]
       },
-      "candidate_targets": [
-        "finance.finance_v60_schedule_tasks.v60_schedule_tasks_status_check"
-      ],
-      "resolved": {
-        "file": "svc/rd/src/models/project.rs",
-        "enum": "ProjectStatus",
-        "table": "rs.projects",
-        "column": "status",
-        "candidate": "docs/database/rd-pm-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_rs_projects_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_rs_projects_status_standard"
-      ]
-    },
-    {
-      "module": "rd",
-      "file": "svc/rd/src/modules/change_management.rs",
-      "enum": "ChangeRequestStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "under_review"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v56_tax_plans.v56_tax_plans_status_check"
-      ],
-      "resolved": {
-        "file": "svc/rd/src/modules/change_management.rs",
-        "enum": "ChangeRequestStatus",
-        "table": "rs.change_requests",
-        "column": "status",
-        "candidate": "database/migrations/20261124180000_rd_change_request_status_standard.sql",
-        "db_constraint": "ck_change_requests_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_change_requests_status_standard"
-      ]
+      "candidate_targets": [],
+      "db_covered": false,
+      "db_constraints": []
     },
     {
       "module": "scm",
@@ -3851,31 +2464,6 @@
       "db_covered": true,
       "db_constraints": [
         "ck_scm_supplier_delivery_appointments_status_standard"
-      ]
-    },
-    {
-      "module": "scm",
-      "file": "svc/scm/src/modules/incoming_inspection_status.rs",
-      "enum": "IncomingInspectionStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "passed"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/scm/src/modules/incoming_inspection_status.rs",
-        "enum": "IncomingInspectionStatus",
-        "table": "scm.incoming_inspections",
-        "column": "status",
-        "candidate": "docs/database/incoming-inspection-status-check-candidates-2026-11-23.sql",
-        "db_constraint": "ck_scm_incoming_inspections_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_scm_incoming_inspections_status_standard"
       ]
     },
     {
@@ -3905,28 +2493,20 @@
     },
     {
       "module": "scm",
-      "file": "svc/scm/src/modules/master_data_ref_status.rs",
-      "enum": "MasterDataRefStatus",
+      "file": "svc/scm/src/modules/po_contract_price.rs",
+      "enum": "PriceStatus",
       "values_by_bucket": {
-        "internal_state": [
-          "deleted"
+        "persisted_unmapped": [
+          "high",
+          "no_reference",
+          "ok",
+          "over",
+          "under"
         ]
       },
       "candidate_targets": [],
-      "resolved": {
-        "file": "svc/scm/src/modules/master_data_ref_status.rs",
-        "enum": "MasterDataRefStatus",
-        "table": "scm.scm_master_data_refs",
-        "column": "status",
-        "candidate": "docs/database/scm-master-data-ref-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_scm_master_data_refs_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_scm_master_data_refs_status_standard"
-      ]
+      "db_covered": false,
+      "db_constraints": []
     },
     {
       "module": "scm",
@@ -3984,16 +2564,11 @@
       "file": "svc/srm/src/modules/bidding_status.rs",
       "enum": "BiddingStatus",
       "values_by_bucket": {
-        "finance_candidate_ready": [
-          "evaluated"
-        ],
         "internal_state": [
           "opened"
         ]
       },
-      "candidate_targets": [
-        "finance.finance_v60_decision_scenarios.v60_decision_scenarios_status_check"
-      ],
+      "candidate_targets": [],
       "resolved": {
         "file": "svc/srm/src/modules/bidding_status.rs",
         "enum": "BiddingStatus",
@@ -4007,31 +2582,6 @@
       "db_covered": true,
       "db_constraints": [
         "biddings_status_check"
-      ]
-    },
-    {
-      "module": "srm",
-      "file": "svc/srm/src/modules/supplier_record_status.rs",
-      "enum": "SupplierRecordStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "deleted"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/srm/src/modules/supplier_record_status.rs",
-        "enum": "SupplierRecordStatus",
-        "table": "srm.suppliers",
-        "column": "status",
-        "candidate": "docs/database/srm-supplier-status-check-candidates-2026-11-21.sql",
-        "db_constraint": "ck_suppliers_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_suppliers_status_standard"
       ]
     },
     {
@@ -4082,31 +2632,6 @@
     },
     {
       "module": "unified-core",
-      "file": "svc/unified-core/src/modules/flow/workflow_status.rs",
-      "enum": "WorkflowStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "deployed"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/unified-core/src/modules/flow/workflow_status.rs",
-        "enum": "WorkflowStatus",
-        "table": "public.core_workflows",
-        "column": "status",
-        "candidate": "database/migrations/20261125001000_core_workflow_status_standard.sql",
-        "db_constraint": "ck_core_workflows_status_standard",
-        "db_verified_at": "2026-11-25",
-        "db_verified_via": "local pg_constraint (convalidated, NOT NULL, default draft)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_core_workflows_status_standard"
-      ]
-    },
-    {
-      "module": "unified-core",
       "file": "svc/unified-core/src/modules/flow/workflow_task_status.rs",
       "enum": "WorkflowTaskStatus",
       "values_by_bucket": {
@@ -4133,25 +2658,6 @@
     },
     {
       "module": "unified-core",
-      "file": "svc/unified-core/src/modules/subscription/mod.rs",
-      "enum": "SubscriptionStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "trial"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/unified-core/src/modules/subscription/mod.rs",
-        "enum": "SubscriptionStatus",
-        "persisted": false,
-        "reason": "纯内存订阅状态计算，无 SQL；与 shared-auth 同值集但 Canceled/Cancelled 拼写与 serde 输出不同，收敛需 API 契约决策"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "unified-core",
       "file": "svc/unified-core/src/shared/util.rs",
       "enum": "HealthStatus",
       "values_by_bucket": {
@@ -4174,40 +2680,12 @@
     {
       "module": "wms",
       "file": "svc/wms/src/modules/batch_status.rs",
-      "enum": "BatchQualityStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "inspecting",
-          "qualified",
-          "unqualified"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/wms/src/modules/batch_status.rs",
-        "enum": "BatchQualityStatus",
-        "table": "wms.batches",
-        "column": "quality_status",
-        "candidate": "docs/database/wms-batch-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_batches_quality_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_batches_quality_status_standard"
-      ]
-    },
-    {
-      "module": "wms",
-      "file": "svc/wms/src/modules/batch_status.rs",
       "enum": "BatchStatus",
       "values_by_bucket": {
         "internal_state": [
           "in_stock",
           "out_stock",
-          "reserved",
-          "scrapped"
+          "reserved"
         ]
       },
       "candidate_targets": [],
@@ -4224,31 +2702,6 @@
       "db_covered": true,
       "db_constraints": [
         "ck_batches_status_standard"
-      ]
-    },
-    {
-      "module": "wms",
-      "file": "svc/wms/src/modules/inbound_item_quality_status.rs",
-      "enum": "InboundItemQualityStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "qualified"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/wms/src/modules/inbound_item_quality_status.rs",
-        "enum": "InboundItemQualityStatus",
-        "table": "wms.inbound_order_items",
-        "column": "quality_status",
-        "candidate": "docs/database/wms-inbound-item-quality-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_inbound_order_items_quality_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_inbound_order_items_quality_status_standard"
       ]
     },
     {
@@ -4275,63 +2728,6 @@
       "db_covered": true,
       "db_constraints": [
         "ck_inbound_orders_status_standard"
-      ]
-    },
-    {
-      "module": "wms",
-      "file": "svc/wms/src/modules/inventory_quality_status.rs",
-      "enum": "InventoryQualityStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "qualified",
-          "unqualified"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/wms/src/modules/inventory_quality_status.rs",
-        "enum": "InventoryQualityStatus",
-        "table": "wms.inventory",
-        "column": "quality_status",
-        "candidate": "docs/database/wms-inventory-quality-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_inventory_quality_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_inventory_quality_status_standard"
-      ]
-    },
-    {
-      "module": "wms",
-      "file": "svc/wms/src/modules/location_status.rs",
-      "enum": "LocationStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "available",
-          "full"
-        ],
-        "finance_candidate_ready": [
-          "partial"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v55_reconciliation_results.v55_recon_results_match_status_check"
-      ],
-      "resolved": {
-        "file": "svc/wms/src/modules/location_status.rs",
-        "enum": "LocationStatus",
-        "table": "wms.locations",
-        "column": "status",
-        "candidate": "docs/database/wms-location-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_wms_locations_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_wms_locations_status_standard"
       ]
     },
     {
@@ -4365,40 +2761,12 @@
     {
       "module": "wms",
       "file": "svc/wms/src/modules/serial_number_status.rs",
-      "enum": "SerialNumberQualityStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "inspecting",
-          "qualified",
-          "unqualified"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/wms/src/modules/serial_number_status.rs",
-        "enum": "SerialNumberQualityStatus",
-        "table": "wms.serial_numbers",
-        "column": "quality_status",
-        "candidate": "docs/database/wms-serial-number-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_serial_numbers_quality_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_serial_numbers_quality_status_standard"
-      ]
-    },
-    {
-      "module": "wms",
-      "file": "svc/wms/src/modules/serial_number_status.rs",
       "enum": "SerialNumberStatus",
       "values_by_bucket": {
         "internal_state": [
           "in_stock",
           "out_stock",
-          "reserved",
-          "scrapped"
+          "reserved"
         ]
       },
       "candidate_targets": [],
@@ -4444,45 +2812,14 @@
     },
     {
       "module": "wms",
-      "file": "svc/wms/src/modules/stock_take_item_quality_status.rs",
-      "enum": "StockTakeItemQualityStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "qualified",
-          "unqualified"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/wms/src/modules/stock_take_item_quality_status.rs",
-        "enum": "StockTakeItemQualityStatus",
-        "table": "wms.stock_take_items",
-        "column": "quality_status",
-        "candidate": "docs/database/wms-stock-take-item-quality-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_stock_take_items_quality_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_stock_take_items_quality_status_standard"
-      ]
-    },
-    {
-      "module": "wms",
       "file": "svc/wms/src/modules/transfer_status.rs",
       "enum": "TransferItemStatus",
       "values_by_bucket": {
-        "finance_candidate_ready": [
-          "partial"
-        ],
         "internal_state": [
           "shipped"
         ]
       },
-      "candidate_targets": [
-        "finance.finance_v55_reconciliation_results.v55_recon_results_match_status_check"
-      ],
+      "candidate_targets": [],
       "resolved": {
         "file": "svc/wms/src/modules/transfer_status.rs",
         "enum": "TransferItemStatus",
@@ -4556,7 +2893,6 @@
       "enum": "WavePickStatus",
       "values_by_bucket": {
         "internal_state": [
-          "assigned",
           "created",
           "picking"
         ]

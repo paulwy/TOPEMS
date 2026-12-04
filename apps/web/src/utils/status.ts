@@ -270,6 +270,11 @@ export const STATUS_COLOR_MAP: Record<string, StatusColor> = {
   sending: 'info',
   sent: 'success',
   max_retries_exceeded: 'error',
+  ok: 'success',
+  high: 'warning',
+  over: 'error',
+  under: 'warning',
+  no_reference: 'default',
 };
 
 const LIMS_STATUS_COLOR_MAP: Record<string, StatusColor> = {

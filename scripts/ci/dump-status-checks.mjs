@@ -67,10 +67,13 @@ function parseArgs(argv) {
 }
 
 function psql(url, sql) {
+  // 全库 CHECK 扫描在 1000+ 迁移的 dev 库上会超过 30s（本机实测 ~40-70s）；
+  // 原 30s 硬上限会把「库大」误报成 psql ETIMEDOUT。改为可配、默认 240s。
+  const timeoutMs = Number(process.env.STATUS_CATALOG_TIMEOUT_MS || 240000);
   return execFileSync("psql", [url, "-v", "ON_ERROR_STOP=1", "-Atc", sql], {
     encoding: "utf8",
-    timeout: 30000,
-    maxBuffer: 64 * 1024 * 1024,
+    timeout: timeoutMs,
+    maxBuffer: 96 * 1024 * 1024,
   }).trim();
 }
 
