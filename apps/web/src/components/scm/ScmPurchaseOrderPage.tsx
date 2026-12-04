@@ -52,6 +52,7 @@ import PoChangeLedgerDialog from '@/components/scm/PoChangeLedgerDialog';
 import PoTerminationLedgerDialog from '@/components/scm/PoTerminationLedgerDialog';
 import ContractLinkAuditDialog from '@/components/scm/ContractLinkAuditDialog';
 import SupplierCoverageDialog from '@/components/scm/SupplierCoverageDialog';
+import RequisitionSourceDialog from '@/components/scm/RequisitionSourceDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
 import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
 import type { IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
@@ -193,6 +194,7 @@ export default function ScmPurchaseOrderPage() {
   // T158：合同挂接体检（未挂/挂错供应商/挂到失效合同）
   const [linkAuditOpen, setLinkAuditOpen] = useState(false);
   const [supplierCoverageOpen, setSupplierCoverageOpen] = useState(false);
+  const [sourceOpen, setSourceOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // T144：从「采购异常总览」跳进来时带 ?check=，落地直接打开对应体检面板
@@ -467,6 +469,15 @@ export default function ScmPurchaseOrderPage() {
               >
                 {i18n.t('scm.supplier_coverage.k26')}
               </Button>
+              <Button
+                size='small'
+                variant='outlined'
+                color='info'
+                startIcon={<ClipboardCheck size={16} />}
+                onClick={() => setSourceOpen(true)}
+              >
+                {i18n.t('scm.requisition_source.k22')}
+              </Button>
             </Stack>
           </>
         }
@@ -545,6 +556,8 @@ export default function ScmPurchaseOrderPage() {
         open={supplierCoverageOpen}
         onClose={() => setSupplierCoverageOpen(false)}
       />
+
+      <RequisitionSourceDialog open={sourceOpen} onClose={() => setSourceOpen(false)} />
 
       <PurchaseOrderChangeDialog
         open={Boolean(changeTarget)}
