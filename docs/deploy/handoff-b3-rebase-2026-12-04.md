@@ -52,6 +52,14 @@ git cherry -v origin/main origin/feat/b3-ar-collection-writeback | grep -c '^+'
 
 ---
 
+### 执行记录（2026-12-04 22:1x 已完成）
+
+- tag `archive/b3-writeback-2026-12-04` → `fa6b9afba`，已推远端（本地 tag 保留）。
+- 远端分支 `feat/b3-ar-collection-writeback` 已删除；本地同名分支已删除（`was c4527363b`）。
+- 本地 `backup/*` 17 个已删，只留 `backup/b3-before-rebase`（当前占用 worktree，作为对方 rebase 的安全网）。
+- `rebase/b3-2026-12-04` 是对方当前检出分支（工作区有 56 个他人在改的文件），未动；待其自行收尾后删除。
+- 归档后备份复核：`restic-backup.sh` → `OK snapshot=04d64911（双仓）`；`health-gate` → `WARN 磁盘可用 22G（<30G 预警，不阻断）`。
+
 ## 3. main 侧需要守住的能力（已确认都在）
 
 - `batch_write_off` 批量核销
