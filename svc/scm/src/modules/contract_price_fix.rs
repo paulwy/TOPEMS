@@ -74,6 +74,7 @@ struct Candidate {
 #[utoipa::path(
     post,
     path = "/purchase-orders/contract-price-fix",
+    operation_id = "scm_purchase_orders_contract_price_fix",
     request_body = serde_json::Value,
     responses(
         (status = 200, description = "按合同价回填结果（dryRun 时仅试算）"),
@@ -82,7 +83,7 @@ struct Candidate {
     ),
     tag = "SCM/purchase-orders"
 )]
-async fn fix(
+pub async fn fix(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

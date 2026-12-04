@@ -164,7 +164,18 @@ function loadAggregatedPaths() {
 }
 
 function main() {
-  if (!fs.existsSync(aggregatedPath)) {
+  // 2026-12-04：产物自 2026-11-19 起移出仓库（95446dba8），仓库内仅留空骨架（paths={}）。
+  // 骨架存在不等于产物可用，否则 --allow-missing 会被绕过、本地每次提交都误报棘轮突破。
+  let artifactUsable = fs.existsSync(aggregatedPath);
+  if (artifactUsable) {
+    try {
+      const probe = JSON.parse(fs.readFileSync(aggregatedPath, 'utf8'));
+      artifactUsable = Object.keys(probe.paths || {}).length > 0;
+    } catch {
+      artifactUsable = false;
+    }
+  }
+  if (!artifactUsable) {
     const rel = aggregatedPath.startsWith(REPO_ROOT)
       ? path.relative(REPO_ROOT, aggregatedPath)
       : aggregatedPath;
@@ -179,7 +190,7 @@ function main() {
     ].join('\n');
     if (allowMissing) {
       console.log(
-        `[SKIP] 聚合产物不存在（自 2026-11-19 起不再入库），跳过棘轮：${rel}\n` +
+        `[SKIP] 聚合产物不存在或为空骨架（自 2026-11-19 起不再入库），跳过棘轮：${rel}\n` +
           '       需要时用 --aggregated-path <file> 指定产物；获取方式见 docs/quality/openapi-aggregated-artifact-policy-2026-11-19.md'
       );
       return 0;

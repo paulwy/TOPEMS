@@ -175,7 +175,9 @@ struct ContractRef {
 
 #[utoipa::path(
     get,
+    security(("BearerAuth" = ["scm:purchase:read"])),
     path = "/purchase-orders/contract-price-check",
+    operation_id = "scm_purchase_orders_contract_price_check",
     params(("over" = Option<bool>, Query, description = "只看高于合同价的明细")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -183,7 +185,7 @@ struct ContractRef {
     ),
     tag = "SCM/purchase-orders"
 )]
-async fn board(
+pub async fn board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

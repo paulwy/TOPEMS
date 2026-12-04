@@ -192,7 +192,6 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::contract_item_execution::board,
         crate::modules::po_change_ledger::change_ledger,
         crate::modules::po_termination_ledger::termination_ledger,
-        crate::modules::contract_link_audit::contract_link_audit,
         crate::modules::supplier_admission::list_admissions,
         crate::modules::supplier_admission::get_admission,
         crate::modules::supplier_admission::submit_admission,
@@ -483,6 +482,13 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::openapi::_doc_api_scm_suppliers_id_unfreeze_post,
         crate::modules::openapi::_doc_api_scm_suppliers_id_unfreeze_check_get,
         crate::modules::openapi::_doc_api_scm_suppliers_id_workspace_get,
+        crate::modules::contract_completeness::audit,
+        crate::modules::contract_link_audit::contract_link_audit,
+        crate::modules::po_requisition_source_audit::audit,
+        crate::modules::po_contract_price::board,
+        crate::modules::po_health_check::board,
+        crate::modules::material_price_spread::board,
+        crate::modules::contract_price_fix::fix,
 ),
     components(
         schemas(

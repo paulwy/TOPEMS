@@ -136,6 +136,7 @@ pub struct CompletenessAudit {
     get,
     security(("BearerAuth" = ["scm:purchase-contract:read"])),
     path = "/purchase-contracts/completeness-audit",
+    operation_id = "scm_purchase_contracts_completeness_audit",
     params(
         ("item" = Option<String>, Query, description = "只看某个缺失项：supplier/payment/delivery/file/signer")
     ),
@@ -145,7 +146,7 @@ pub struct CompletenessAudit {
     ),
     tag = "SCM/purchase-contracts"
 )]
-async fn audit(
+pub async fn audit(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

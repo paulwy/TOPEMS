@@ -112,6 +112,7 @@ pub struct LinkAudit {
     get,
     security(("BearerAuth" = ["scm:purchase:read"])),
     path = "/purchase-orders/contract-link-audit",
+    operation_id = "scm_purchase_orders_contract_link_audit",
     params(
         ("issue" = Option<String>, Query, description = "问题类型过滤"),
         ("days" = Option<i64>, Query, description = "最近多少天，默认 180")

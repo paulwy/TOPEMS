@@ -107,6 +107,7 @@ pub struct SourceAudit {
     get,
     security(("BearerAuth" = ["scm:purchase_order:read"])),
     path = "/purchase-orders/requisition-source-audit",
+    operation_id = "scm_purchase_orders_requisition_source_audit",
     params(
         ("days" = Option<i64>, Query, description = "最近多少天订单，默认 180"),
         ("severe" = Option<bool>, Query, description = "只看无请购且无合同")
@@ -117,7 +118,7 @@ pub struct SourceAudit {
     ),
     tag = "SCM/purchase-orders"
 )]
-async fn audit(
+pub async fn audit(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

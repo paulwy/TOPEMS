@@ -178064,22 +178064,415 @@
     "/api/scm/purchase-orders/contract-link-audit": {
       "get": {
         "tags": [
-          "SCM/purchase-contract"
+          "scm",
+          "SCM/purchase-orders"
         ],
-        "operationId": "contract_link_audit",
+        "operationId": "scm_purchase_orders_contract_link_audit",
+        "parameters": [
+          {
+            "name": "issue",
+            "in": "query",
+            "description": "问题类型过滤",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "description": "最近多少天，默认 180",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "get_contract OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
           }
         },
         "security": [
           {
             "BearerAuth": [
-              "scm:read"
+              "scm:purchase:read"
             ]
           }
+        ]
+      }
+    },
+    "/api/finance/collections/{collection_id}/allocate": {
+      "post": {
+        "tags": [
+          "Finance"
         ],
-        "summary": "contract_link_audit"
+        "operationId": "allocate_collection_handler",
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "description": "收款记录 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/collections/{collection_id}/attach": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "attach_collection_handler",
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "description": "收款记录 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/collections/{collection_id}/detach": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "detach_collection_handler",
+        "parameters": [
+          {
+            "name": "collection_id",
+            "in": "path",
+            "description": "收款记录 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/prepayments": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "list_prepayments_handler",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "每页条数",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "预收状态 open/settled",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "description": "客户 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "create_prepayment_handler",
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "201": {
+            "description": "创建成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:create"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/finance/prepayments/{prepayment_id}/apply": {
+      "post": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "apply_prepayment_handler",
+        "parameters": [
+          {
+            "name": "prepayment_id",
+            "in": "path",
+            "description": "预收台账 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数错误"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "404": {
+            "description": "资源不存在"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:update"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-contracts/completeness-audit": {
+      "get": {
+        "tags": [
+          "scm",
+          "SCM/purchase-contracts"
+        ],
+        "operationId": "scm_purchase_contracts_completeness_audit",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "query",
+            "description": "只看某个缺失项：supplier/payment/delivery/file/signer",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-contract:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/requisition-source-audit": {
+      "get": {
+        "tags": [
+          "scm",
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_purchase_orders_requisition_source_audit",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "description": "最近多少天订单，默认 180",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "severe",
+            "in": "query",
+            "description": "只看无请购且无合同",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase_order:read"
+            ]
+          }
+        ]
       }
     },
     "/api/scm/purchase-contracts/item-execution": {
@@ -178116,6 +178509,141 @@
           }
         ],
         "summary": "board"
+      }
+    },
+    "/api/scm/purchase-orders/contract-price-check": {
+      "get": {
+        "tags": [
+          "scm",
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_purchase_orders_contract_price_check",
+        "parameters": [
+          {
+            "name": "over",
+            "in": "query",
+            "description": "只看高于合同价的明细",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/health-check": {
+      "get": {
+        "tags": [
+          "scm",
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_purchase_orders_health_check",
+        "parameters": [
+          {
+            "name": "risk",
+            "in": "query",
+            "description": "只看有风险的订单",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      }
+    },
+    "/api/scm/purchase-orders/material-price-spread": {
+      "get": {
+        "tags": [
+          "scm",
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_purchase_orders_material_price_spread",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "description": "回看天数，默认 365",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      }
+    },
+    "/api/scm/purchase-orders/contract-price-fix": {
+      "post": {
+        "tags": [
+          "scm",
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_purchase_orders_contract_price_fix",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "按合同价回填结果（dryRun 时仅试算）"
+          },
+          "400": {
+            "description": "入参不合法"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
       }
     }
   },

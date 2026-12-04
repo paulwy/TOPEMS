@@ -136,6 +136,7 @@ pub struct HealthBoard {
 #[utoipa::path(
     get,
     path = "/purchase-orders/health-check",
+    operation_id = "scm_purchase_orders_health_check",
     params(("risk" = Option<bool>, Query, description = "只看有风险的订单")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -143,7 +144,7 @@ pub struct HealthBoard {
     ),
     tag = "SCM/purchase-orders"
 )]
-async fn board(
+pub async fn board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

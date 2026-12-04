@@ -1,5 +1,5 @@
 {
-  "note": "utoipa 注解 path 与真实挂载路由不一致、且属在办债务而非笔误的显式登记。门禁 scripts/ci/check-route-annotation-paths.py 只放行这里登记的条目；每条必须写清 reason 与处置去向，禁止长期空转。 | 2026-12-04: 原 12 条已全部清零——portal schema_versioning 9 条的真实对外面是 GraphQL（init_schema_versioning + graphql_mutation_admin），REST handlers 从无 create_routes、全仓无引用，属未交付的 REST 层；erp 3 条（fetch_entries_by_type / log_audit_event / check_database）是内部助手与历史残留，均非 HTTP 端点。已删除这 12 条 #[utoipa::path] 注解并从 spec 收回路径，模块代码与 GraphQL 表面保留。如后续要真的上线 portal REST 版 schema-versioning，须先补 create_routes + 权限码 + 集成测，再补注解。",
+  "note": "utoipa 注解 path 与真实挂载路由不一致、且属在办债务而非笔误的显式登记。门禁 scripts/ci/check-route-annotation-paths.py 只放行这里登记的条目；每条必须写清 reason 与处置去向，禁止长期空转。 | 2026-12-04: 原 12 条已全部清零——portal schema_versioning 9 条的真实对外面是 GraphQL（init_schema_versioning + graphql_mutation_admin），REST handlers 从无 create_routes、全仓无引用，属未交付的 REST 层；erp 3 条（fetch_entries_by_type / log_audit_event / check_database）是内部助手与历史残留，均非 HTTP 端点。已删除这 12 条 #[utoipa::path] 注解并从 spec 收回路径，模块代码与 GraphQL 表面保留。如后续要真的上线 portal REST 版 schema-versioning，须先补 create_routes + 权限码 + 集成测，再补注解。 | 2026-12-04: 31b2f8632 上 7 条漂移已随注解修正消失，条目清空（不再空转）。",
   "updated_at": "2026-12-04",
   "count": 0,
   "entries": []

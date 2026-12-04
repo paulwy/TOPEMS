@@ -168,6 +168,7 @@ pub struct ItemExecutionBoard {
     get,
     security(("BearerAuth" = ["scm:purchase-contract:read"])),
     path = "/purchase-contracts/item-execution",
+    operation_id = "scm_purchase_contracts_item_execution",
     params(
         ("unfinished" = Option<bool>, Query, description = "只看未完成明细")
     ),

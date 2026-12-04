@@ -129,6 +129,7 @@ struct Deal {
 #[utoipa::path(
     get,
     path = "/purchase-orders/material-price-spread",
+    operation_id = "scm_purchase_orders_material_price_spread",
     params(("days" = Option<i32>, Query, description = "回看天数，默认 365")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -136,7 +137,7 @@ struct Deal {
     ),
     tag = "SCM/purchase-orders"
 )]
-async fn board(
+pub async fn board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
