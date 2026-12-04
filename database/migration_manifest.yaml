@@ -4358,17 +4358,15 @@ backfilled_legacy_versions:
   - version: "20261204320000"
     file: "database/migrations/20261204320000_gis_scope_write_permissions.sql"
     status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
-    effect: "待人工补写：说明本迁移建/改了什么"
-    destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
-    note: "regen-assets 自动补登 2026-12-04；effect/destructive_scan 需人工补齐后再 apply-forward"
+    ledger_evidence: "dev 库已按 psql 直跑；账本无 success 行（version > 锚点 20261203171000）"
+    effect: "给 public.core_permissions 补 gis 子域码 19 条（8 条新域 write + 11 条 read 补齐），覆盖 map/dashboard/analysis/layer/geometry/poi/route/geocode/indoor/device/export 等前缀。授 gis_manager/tenant_admin/admin。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；INSERT ... SELECT 带 NOT EXISTS 幂等守卫"
   - version: "20261204330000"
     file: "database/migrations/20261204330000_ai_qa_history_user_scope.sql"
     status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
-    effect: "待人工补写：说明本迁移建/改了什么"
-    destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
-    note: "regen-assets 自动补登 2026-12-04；effect/destructive_scan 需人工补齐后再 apply-forward"
+    ledger_evidence: "dev 库已按 psql 直跑；账本无 success 行（version > 锚点 20261203171000）"
+    effect: "ai.qa_history 补 user_id 列（可空，历史行按 ai.usage_logs.qa_id→user_id 回填），建 (tenant_id,user_id,created_at DESC) 部分索引；读取侧全部改成 AND tenant_id AND user_id。无新增权限码。"
+    destructive_scan: "含一条 UPDATE 回填 user_id（仅填空值）；无 DELETE/TRUNCATE/DROP TABLE；ADD COLUMN IF NOT EXISTS 与 CREATE INDEX IF NOT EXISTS 幂等"
   - version: "20261204340000"
     file: "database/migrations/20261204340000_scm_po_health_actions.sql"
     status: to_apply
@@ -4379,7 +4377,13 @@ backfilled_legacy_versions:
   - version: "20261204350000"
     file: "database/migrations/20261204350000_unified_core_business_tools_permissions.sql"
     status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
-    effect: "待人工补写：说明本迁移建/改了什么"
-    destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
-    note: "regen-assets 自动补登 2026-12-04；effect/destructive_scan 需人工补齐后再 apply-forward"
+    ledger_evidence: "dev 库已按 psql 直跑（带 app.rls_system 上下文）；账本无 success 行（version > 锚点 20261203171000）"
+    effect: "给 public.core_permissions 补 unified-core 业务面 5 组 10 条三段码：system:automation / system:rate-limit / system:permission / system:audit-log / system:business-tool 各 read+write。除按角色名授 system_manager/tenant_admin/admin 外，另做「等能力补授」：持 system:write 的角色补 5 条写码、持 system:read 的补 5 条读码，避免切门后既有使用者 403。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；四条 INSERT ... SELECT 均带 NOT EXISTS 幂等守卫；授权段前显式 set_config('app.rls_system','on')"
+
+  - version: "20261204360000"
+    file: "database/migrations/20261204360000_b2_1b_role_grant_backfill.sql"
+    status: to_apply
+    ledger_evidence: "dev 库已按 psql 直跑；账本无 success 行（version > 锚点 20261203171000）"
+    effect: "把 B2-1b 各批迁移里已声明的 54 组 (码集 → 角色集) 授权配对原样重放，并在语句前显式 set_config('app.rls_system','on')。根因：core_roles/core_role_permissions 均为 FORCE RLS，此前迁移在 topems_owner 下 SELECT 读到 0 行、INSERT 0 条，几十批授权全部空转。实测回填后 admin 1245→1376、tenant_admin 1155→1286、pm_manager 17→74，admin/tenant_admin/super_admin 均持全部 10 条新 system:* 码。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；54 条 INSERT ... SELECT 均带 NOT EXISTS(role_id, permission_id) 幂等守卫"

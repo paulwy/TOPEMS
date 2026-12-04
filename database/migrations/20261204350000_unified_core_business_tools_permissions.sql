@@ -41,7 +41,13 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM public.core_permissions p WHERE p.code = v.code);
 
 -- 授权：系统管理员与租户管理员；业务工具执行另授 system_manager（若存在该角色）。
--- core_roles 为空时该语句自然空转，不报错。
+--
+-- 必须显式打开 RLS 系统通道：core_roles / core_role_permissions 均为 FORCE RLS，
+-- 在非 BYPASSRLS 账号（topems_owner）下不设 app.rls_system 时 SELECT 读到 0 行，
+-- 整个 INSERT ... SELECT 会静默空转（这正是此前各批授权"码建了但没人有"的根因）。
+SELECT set_config('app.rls_system', 'on', true);
+SELECT set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', true);
+
 INSERT INTO public.core_role_permissions (role_id, permission_id, created_at)
 SELECT r.id, p.id, now()
 FROM public.core_roles r
@@ -56,4 +62,59 @@ WHERE r.name IN ('system_manager', 'tenant_admin', 'admin')
   AND NOT EXISTS (
       SELECT 1 FROM public.core_role_permissions x
        WHERE x.role_id = r.id AND x.permission_id = p.id
+  );
+
+-- ── 等能力补授（防上线 403）────────────────────────────────────────────────
+--
+-- 这批端点在切门前**只要求登录**，现实中的可写人群 = 全部登录用户。
+-- 切门后按「管理级代理基线」补授，保证既有使用者零 403：
+--   · 持 `system:write` 的角色 → 补授 5 条 write 码（原本被授了系统写能力，
+--     是这批端点的实际操作者：改自动化、改限流、跑业务工具、管权限点、清归档）
+--   · 持 `system:read` 的角色 → 补授 5 条 read 码（原本就能看这些看板/日志）
+--   · 持 `system:admin` 的角色无需补授：`Claims::satisfied_by` 的 `<域>:admin`
+--     伞码已覆盖 `system:*` 全部细码
+--
+-- 该补授严格小于切门前的权限面（切门前人人可写），因此不是扩权，
+-- 只是把「原本能用的人」原样保留。没有任何角色被新码放行到此前不可达的端点。
+--
+-- 幂等：NOT EXISTS(role_id, permission_id)。在 core_roles 为空时自然空转。
+
+INSERT INTO public.core_role_permissions (role_id, permission_id, created_at)
+SELECT r.id, p.id, now()
+FROM public.core_roles r
+JOIN public.core_permissions p ON p.code IN (
+    'system:automation:write', 'system:rate-limit:write', 'system:permission:write',
+    'system:audit-log:write', 'system:business-tool:write'
+)
+WHERE r.deleted_at IS NULL
+  AND EXISTS (
+      SELECT 1
+        FROM public.core_role_permissions x
+        JOIN public.core_permissions xp ON xp.id = x.permission_id
+       WHERE x.role_id = r.id
+         AND xp.code IN ('system:write', 'system:admin')
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM public.core_role_permissions y
+       WHERE y.role_id = r.id AND y.permission_id = p.id
+  );
+
+INSERT INTO public.core_role_permissions (role_id, permission_id, created_at)
+SELECT r.id, p.id, now()
+FROM public.core_roles r
+JOIN public.core_permissions p ON p.code IN (
+    'system:automation:read', 'system:rate-limit:read', 'system:permission:read',
+    'system:audit-log:read', 'system:business-tool:read'
+)
+WHERE r.deleted_at IS NULL
+  AND EXISTS (
+      SELECT 1
+        FROM public.core_role_permissions x
+        JOIN public.core_permissions xp ON xp.id = x.permission_id
+       WHERE x.role_id = r.id
+         AND xp.code IN ('system:read', 'system:write', 'system:admin')
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM public.core_role_permissions y
+       WHERE y.role_id = r.id AND y.permission_id = p.id
   );

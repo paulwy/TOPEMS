@@ -1584,3 +1584,14 @@ pre-push:
       tags: ci gates
       glob: 'svc/**/{main.rs,mod.rs,routes.rs},scripts/ci/check-reused-route-prefix.py'
       run: python3 scripts/ci/check-reused-route-prefix.py
+
+    # [Gate RLS-GRANT] 角色授权迁移必须显式打开 RLS 系统通道。
+    # 2026-12-04 查实：core_roles/core_role_permissions 均 FORCE RLS，迁移里
+    # `INSERT ... SELECT FROM core_roles` 在 topems_owner 下读到 0 行、静默 INSERT 0 条，
+    # 几十批「授 manager/tenant_admin/admin」全部空转（admin 1245 条码却 0 条
+    # system:automation/*）。历史文件由 20261204360000 回填并登记白名单，新增必须带上下文。
+    rls-grant-context:
+      tags: permission database
+      glob: '{database/migrations/**,scripts/ci/check-rls-grant-context.cjs,scripts/ci/rls-grant-legacy-allowlist.json}'
+      run: node scripts/ci/check-rls-grant-context.cjs
+
