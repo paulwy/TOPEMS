@@ -154,6 +154,10 @@ pub enum EventType {
     FinancePaymentMade,
     FinanceReceiptReceived,
     FinanceBudgetCreated,
+    // F-L1 预收链路凭证联动事件（决策 9.6）：预收落账 / 预收冲抵应收；
+    // 收款核销沿用既有 PaymentReceived（借 1002 / 贷 1122），不另增核销事件避免双算。
+    FinancePrepaymentReceived,
+    FinancePrepaymentApplied,
 
     // GIS Events
     GisDataImported,
@@ -836,6 +840,35 @@ pub struct PaymentMadePayload {
     pub amount: Decimal,
     pub payment_method: Option<String>,
     pub paid_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub tenant_id: Option<Uuid>,
+}
+
+// --- F-L1 预收链路凭证联动事件（决策 9.6） ---
+
+/// 预收落账事件：客户预付到账，凭证 借 1002 银行存款 / 贷 2203 预收账款（贷行 aux customer）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FinancePrepaymentReceivedPayload {
+    pub prepayment_id: Uuid,
+    pub customer_id: Option<Uuid>,
+    pub customer_name: Option<String>,
+    pub amount: Decimal,
+    pub currency: Option<String>,
+    pub received_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub tenant_id: Option<Uuid>,
+}
+
+/// 预收冲抵应收事件：预收负债转销应收，凭证 借 2203 预收账款 / 贷 1122 应收账款（两行 aux customer）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FinancePrepaymentAppliedPayload {
+    pub prepayment_id: Uuid,
+    pub receivable_id: Uuid,
+    pub customer_id: Option<Uuid>,
+    pub customer_name: Option<String>,
+    pub amount: Decimal,
+    pub currency: Option<String>,
+    pub applied_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub tenant_id: Option<Uuid>,
 }
