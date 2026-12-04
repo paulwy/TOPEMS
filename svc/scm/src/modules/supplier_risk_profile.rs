@@ -149,10 +149,10 @@ pub(crate) async fn board(
                COALESCE(NULLIF(o.supplier_id::text, ''), '') AS supplier_id,
                s.name AS supplier_name,
                COALESCE(o.total_amount, 0)::float8 AS total_amount,
-               o.contract_id::text AS contract_id,
+               COALESCE(o.contract_id::text, '') AS contract_id,
                c.status AS contract_status,
                (c.expiry_date IS NOT NULL AND c.expiry_date < CURRENT_DATE) AS contract_expired,
-               o.requisition_id::text AS requisition_id
+               COALESCE(o.requisition_id::text, '') AS requisition_id
         FROM scm.purchase_orders o
         LEFT JOIN scm.suppliers s ON s.id = o.supplier_id AND s.deleted_at IS NULL
         LEFT JOIN scm.purchase_contracts c ON c.id = o.contract_id AND c.deleted_at IS NULL
@@ -170,7 +170,7 @@ pub(crate) async fn board(
         r#"
         SELECT COALESCE(NULLIF(supplier_id, ''), '') AS supplier_id,
                COUNT(*) AS cnt,
-               COALESCE(SUM(total_amount), 0)::float8 AS amount
+               COALESCE(SUM(COALESCE(total_amount, 0)), 0)::float8 AS amount
         FROM scm.purchase_contracts
         WHERE tenant_id = $1::uuid AND deleted_at IS NULL
           AND status IN ('approved', 'active')
@@ -286,7 +286,9 @@ pub(crate) async fn board(
             sid
         };
         let cnt: i64 = r.try_get("cnt").unwrap_or(0);
-        let amount: f64 = r.try_get("amount").unwrap_or(0.0);
+        // total_amount 可空，SUM 结果为 NULL 时按 0 计；显式 Option 解码，避免 NULL 直接 500
+        let amount_opt: Option<f64> = r.try_get("amount").ok();
+        let amount = amount_opt.unwrap_or(0.0);
         contract_stat.insert(key, (cnt, amount));
     }
 
