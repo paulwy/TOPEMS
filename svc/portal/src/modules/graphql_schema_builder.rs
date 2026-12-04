@@ -88,5 +88,7 @@ pub fn build_schema(state: AppState) -> PortalSchema {
                 ),
             ),
         )
+        // B2-1b：Mutation 根统一授权（个人待办三条放行，其余要求 portal:admin）
+        .extension(crate::graphql_authz::MutationAdminGuard::new())
         .finish()
 }

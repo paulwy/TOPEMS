@@ -338,6 +338,9 @@ pub async fn build_router(
                   axum::Extension(txn_arc): axum::Extension<
                 topems_shared_auth::middleware::tenant::RlsTxnCell,
             >,
+                  caller_claims: Option<
+                axum::Extension<topems_shared_auth::Claims>,
+            >,
                   req: async_graphql_axum::GraphQLRequest| {
                 let schema = schema.clone();
                 async move {
@@ -454,6 +457,13 @@ pub async fn build_router(
                                 .into_response();
                         }
                     }
+
+                    // B2-1b：把调用者身份注入 GraphQL 上下文，供 MutationAdminGuard 判定；
+                    // 缺失时不注入，mutation 侧一律拒绝（fail-closed），Query 行为不变。
+                    let inner = match caller_claims {
+                        Some(axum::Extension(claims)) => inner.data(claims),
+                        None => inner,
+                    };
 
                     // M-1: 请求事务注入 GraphQL 上下文（解析器与 DataLoader 复用同一事务）
                     let inner = inner.data(txn_arc.clone()).data(
@@ -767,8 +777,14 @@ pub async fn build_router(
             topems_shared_auth::tenant_middleware(),
         )),
     )
-    // V39.0 Track E: 查询白名单管理端点
-    // GET /api/portal/graphql/whitelist — 返回白名单状态和前 10 个哈希
+    ;
+
+    // ===== B2-1b：GraphQL 安全 / 运维面从 app 主链摘出 =====
+    // 白名单、黑名单、字段权限、掩码规则、字段/数据变更审计、查询治理扫描与安全配置
+    // 此前直接挂在 app 主链上，只有最外层 auth_middleware 兜底 —— 任意已登录用户
+    // 就能改安全开关、拉黑 IP、给自己放行查询哈希。现与 admin_ops_routes 同栈挂
+    // require_permission("portal:admin")（下方 merge 后统一套三层，URL 零变更）。
+    let graphql_ops_routes = Router::new()
     .route(
         "/api/portal/graphql/whitelist",
         get(|| async move {
@@ -1409,7 +1425,7 @@ pub async fn build_router(
             };
             let config = update_security_config(new_config);
             axum::Json(serde_json::json!({ "success": true, "config": config }))
-        }),
+        })
     );
 
     // ===== batch40 路由分类修正：运维/管理面整组收编为 admin_ops_routes。
@@ -1512,6 +1528,11 @@ pub async fn build_router(
         // --- 网关部署 ---
         // --- 配置管理 ---
         // --- 回滚策略 ---
+        ;
+
+        // B2-1b：GraphQL 安全/运维面并入同一栈，一起套 portal:admin → tenant → auth。
+        let admin_ops_routes = admin_ops_routes.merge(graphql_ops_routes);
+        let admin_ops_routes = admin_ops_routes
         // 与上方 admin_routes 完全同栈：require_permission(portal:admin) → tenant → auth
         // 租户上下文由 tenant_middleware + Db::scope 提供（不重复挂 shared-db rls_middleware）
         .layer(axum::middleware::from_fn(require_permission(

@@ -6148,6 +6148,7 @@ dependencies = [
  "anyhow",
  "async-graphql",
  "async-graphql-axum",
+ "async-trait",
  "axum",
  "axum-prometheus",
  "chrono",

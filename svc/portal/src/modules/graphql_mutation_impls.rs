@@ -72,13 +72,27 @@ use crate::modules::settings::*;
 use crate::modules::todos::*;
 use crate::modules::user::*;
 
+
+/// 个人面 mutation 的调用者身份（B2-1b）。
+///
+/// 个人待办只能落在本人名下：`claims.sub` 是唯一来源，客户端传的 `user_id` 一律忽略
+/// （它此前允许任意用户替别人建待办、或建到 "system" 名下）。
+fn actor_id(ctx: &Context<'_>) -> async_graphql::Result<String> {
+    let claims = ctx
+        .data_opt::<topems_shared_auth::Claims>()
+        .ok_or_else(|| async_graphql::Error::new("未认证：个人待办变更需要登录身份"))?;
+    Ok(claims.sub.clone())
+}
+
 pub async fn impl_create_todo(
     ctx: &Context<'_>,
     title: String,
-    user_id: Option<String>,
+    // B2-1b：客户端传入的 user_id 刻意不用（个人待办只落本人名下），
+    // 用下划线前缀显形「刻意忽略」，GraphQL 侧参数名仍由 schema 壳声明为 userId。
+    _user_id: Option<String>,
 ) -> async_graphql::Result<UnifiedTodoGql> {
     let state = ctx.data::<AppState>()?;
-    let uid = user_id.unwrap_or_else(|| "system".to_string());
+    let uid = actor_id(ctx)?;
 
     let txn_arc = ctx.data::<RlsTxnCell>()?;
     let mut guard = txn_arc.lock().await;
@@ -153,12 +167,15 @@ pub async fn impl_complete_todo(ctx: &Context<'_>, id: String) -> async_graphql:
         .scope_with(txn)
         .await
         .map_err(|e| async_graphql::Error::new(format!("更新待办失败: {}", e)))?;
+    // B2-1b：只能完成本人的待办（此前只按 id + 租户，同租户成员可完成别人的待办）。
+    let actor = actor_id(ctx)?;
     let result = sqlx::query(
         r#"UPDATE portal.portal_todos
            SET completed = TRUE, completed_at = NOW(), updated_at = NOW()
-           WHERE id = $1 AND deleted_at IS NULL"#,
+           WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL"#,
     )
     .bind(uuid)
+    .bind(&actor)
     .execute(&mut scope)
     .await
     .map_err(|e| async_graphql::Error::new(format!("更新待办失败: {}", e)))?;
@@ -187,12 +204,15 @@ pub async fn impl_delete_todo(ctx: &Context<'_>, id: String) -> async_graphql::R
         .scope_with(txn)
         .await
         .map_err(|e| async_graphql::Error::new(format!("删除待办失败: {}", e)))?;
+    // B2-1b：只能删除本人的待办。
+    let actor = actor_id(ctx)?;
     let result = sqlx::query(
         r#"UPDATE portal.portal_todos
            SET deleted_at = NOW(), updated_at = NOW()
-           WHERE id = $1 AND deleted_at IS NULL"#,
+           WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL"#,
     )
     .bind(uuid)
+    .bind(&actor)
     .execute(&mut scope)
     .await
     .map_err(|e| async_graphql::Error::new(format!("删除待办失败: {}", e)))?;

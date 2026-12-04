@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T10:38:26.593Z",
+  "generated_at": "2026-12-04T11:15:43.397Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -9339,7 +9339,7 @@
           "covered": false,
           "samples": [
             "svc/portal/src/modules/graphql_dataloader.rs:126",
-            "svc/portal/src/modules/graphql_mutation_impls.rs:134",
+            "svc/portal/src/modules/graphql_mutation_impls.rs:148",
             "svc/portal/src/modules/graphql_query_impls.rs:125"
           ]
         },

@@ -41,7 +41,7 @@
 | 16 | pdm | topems-pdm | 8031 | 31 |
 | 17 | plugin-registry | topems-plugin-registry | 8096 | 19 |
 | 18 | pm | topems-pm | 8023 | 70 |
-| 19 | portal | topems-portal | 8063 | 68 |
+| 19 | portal | topems-portal | 8063 | 70 |
 | 20 | qms | topems-qms | 8050 | 46 |
 | 21 | rd | topems-rd | 8053 | 46 |
 | 22 | scm | topems-scm | 8040 | 172 |
@@ -53,7 +53,7 @@
 | 28 | unified-core | topems-unified-core | 8000 | 159 |
 | 29 | wms | topems-wms | 8041 | 81 |
 
-**Totals**: 29 services · 1038 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1742 Rust source files
+**Totals**: 29 services · 1038 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1744 Rust source files
 
 ---
 
