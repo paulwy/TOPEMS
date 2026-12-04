@@ -973,9 +973,7 @@
       "k77": "Status",
       "k78": "Add Payable",
       "k79": "Edit Payable",
-      "k80": "Payable Details",
-      "k91": "Enabled",
-      "k92": "Disabled"
+      "k80": "Payable Details"
     },
     "tax": {
       "k37": "All Statuses",
