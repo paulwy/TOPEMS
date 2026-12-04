@@ -199,6 +199,8 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::po_contract_price::board,
         crate::modules::po_health_check::board,
         crate::modules::po_health_check::export,
+        crate::modules::po_health_actions::board,
+        crate::modules::po_health_actions::save,
         crate::modules::material_price_spread::board,
         crate::modules::material_price_trend::board,
         crate::modules::supplier_risk_profile::board,

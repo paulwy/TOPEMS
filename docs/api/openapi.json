@@ -178748,6 +178748,74 @@
           }
         }
       }
+    },
+    "/api/scm/purchase-orders/health-actions": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "board",
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "unfinished",
+            "in": "query",
+            "description": "只看未闭环",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "save",
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "参数不合法"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      }
     }
   },
   "components": {
