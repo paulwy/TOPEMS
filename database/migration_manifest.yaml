@@ -4285,3 +4285,10 @@ backfilled_legacy_versions:
     effect: "新增 18 条 lims 子域权限码（analyte 4 / instrument_data 4 / record 3 / report 3 / data_sync 3 / audit 1），并授予 lims_manager、tenant_admin、admin；纯 INSERT，NOT EXISTS 幂等"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 INSERT 到 core_permissions 与 core_role_permissions"
     note: "B2-1b 第十一批：lims 从模块级写门切到子域写门，补齐 5 个无码域（analytes/instrument-data/records/reports/sync）与 audit 只读码"
+  - version: "20261204240000"
+    file: "database/migrations/20261204240000_ehs_scope_write_permissions.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    effect: "新增 4 条 ehs:data_sync:{read,create,update,delete} 权限码并授予 ehs_manager、tenant_admin、admin；纯 INSERT，NOT EXISTS 幂等"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 INSERT 到 core_permissions 与 core_role_permissions"
+    note: "B2-1b 第十二批：ehs 从模块级写门切到子域写门，仅补对账同步域；/dicts 复用 ehs:admin、/occupational-health 复用 ehs:health"

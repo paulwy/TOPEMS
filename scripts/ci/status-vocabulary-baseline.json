@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T07:46:32.636Z",
+  "generated_at": "2026-12-04T08:04:43.261Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -3302,8 +3302,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "scm": {
-      "value_count": 22,
-      "occurrences": 103,
+      "value_count": 23,
+      "occurrences": 104,
       "values": [
         {
           "value": "pending",
@@ -3401,8 +3401,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:285",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:297",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:308"
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:301",
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:312"
           ]
         },
         {
@@ -3452,6 +3452,14 @@
             "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:410",
             "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:423",
             "svc/scm/src/event_handlers/mod.rs:921"
+          ]
+        },
+        {
+          "value": "ok",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/ContractPriceCheckDialog.tsx:303"
           ]
         },
         {
@@ -3523,7 +3531,7 @@
           ]
         }
       ],
-      "uncovered_count": 6,
+      "uncovered_count": 7,
       "note": ""
     },
     "shared": {
@@ -9944,8 +9952,8 @@
       "note": ""
     },
     "scm": {
-      "value_count": 43,
-      "occurrences": 424,
+      "value_count": 44,
+      "occurrences": 425,
       "values": [
         {
           "value": "pending",
@@ -10103,8 +10111,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:285",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:297",
-            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:308"
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:301",
+            "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:312"
           ]
         },
         {
@@ -10302,6 +10310,14 @@
           ]
         },
         {
+          "value": "high",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "svc/scm/src/modules/po_contract_price.rs:66"
+          ]
+        },
+        {
           "value": "reviewing",
           "count": 1,
           "covered": true,
@@ -10350,7 +10366,7 @@
           ]
         }
       ],
-      "uncovered_count": 13,
+      "uncovered_count": 14,
       "note": ""
     },
     "server": {
@@ -11406,9 +11422,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 28,
-    "frontend_values": 500,
-    "backend_values": 680,
-    "uncovered_values": 562,
+    "frontend_values": 501,
+    "backend_values": 681,
+    "uncovered_values": 564,
     "db_constrained_columns": 476
   }
 }
