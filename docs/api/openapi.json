@@ -178859,6 +178859,132 @@
           }
         }
       }
+    },
+    "/api/scm/purchase-orders/health-actions/reminders": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "board",
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "description": "临期窗口（天），默认 3",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "register",
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "400": {
+            "description": "参数不合法"
+          }
+        }
+      }
+    },
+    "/api/scm/purchase-orders/health-actions/closure-audit": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "board",
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "run",
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "400": {
+            "description": "参数不合法"
+          }
+        }
+      }
     }
   },
   "components": {
