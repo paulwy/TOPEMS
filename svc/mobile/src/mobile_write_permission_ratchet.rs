@@ -190,3 +190,82 @@ fn migration_seeds_split_codes() {
         "迁移不得自带显式事务块"
     );
 }
+
+// ---- 7. 读面口径：读域细码是保留位，不是安全边界（B2-1b 第二十七批）----
+/// 读面靠模块门（持有任意 `mobile:` 前缀码即可），所以这些读域码目前**零运行时校验**：
+/// 配了 `mobile:quality:read` 也能看考勤。收紧会把移动端首屏拆成 N 个 403，
+/// 属模型变更而非漏洞修复；这里只钉住「不新增第二套读门」，避免有人以为它们生效。
+/// 另：`mobile:delete` / `mobile:notification:*` / `mobile:home:admin` 同样不在写门映射里，
+/// 写面统一落 `mobile:write`（B391 口径）。
+#[test]
+fn read_side_stays_module_level_only() {
+    let codes = topems_shared_auth::permission::required_mobile_write_code("/api/mobile/quality/inspections");
+    assert_eq!(
+        codes,
+        topems_shared_auth::permission::MOBILE_WRITE_BUSINESS,
+        "质检写入应落 mobile:write"
+    );
+    // 读域细码不得出现在写门映射里
+    for dead in [
+        "mobile:quality:read",
+        "mobile:attendance:read",
+        "mobile:inventory:read",
+        "mobile:production:read",
+        "mobile:task:read",
+        "mobile:scan:read",
+        "mobile:home:read",
+        "mobile:settings:read",
+        "mobile:delete",
+        "mobile:notification:create",
+    ] {
+        assert!(
+            !MOBILE_PERMISSION.contains(&format!("return \"{dead}\"")),
+            "读域/废弃码 {dead} 不应成为写门映射的返回值"
+        );
+    }
+}
+
+/// GET/HEAD/OPTIONS 在两侧都必须短路：一侧漏了，读接口就会被要求写码。
+#[test]
+fn both_write_gates_short_circuit_read_methods() {
+    for (name, src) in [
+        ("svc/mobile/src/main.rs", MOBILE_MAIN),
+        (
+            "svc/server/src/modules/mobile_real_module.rs",
+            BFF_MOBILE_MODULE,
+        ),
+    ] {
+        assert!(
+            src.contains("Method::GET | Method::HEAD | Method::OPTIONS"),
+            "{name} 的写门没有短路读方法"
+        );
+        assert!(
+            src.contains("mobile_write_denial"),
+            "{name} 没有用共享映射 mobile_write_denial"
+        );
+    }
+}
+
+/// 写门只允许产出这四个码（B391 的三档 + 业务兜底）。
+#[test]
+fn write_gate_only_emits_four_codes() {
+    use topems_shared_auth::permission::{
+        required_mobile_write_code, MOBILE_WRITE_APPROVAL, MOBILE_WRITE_BUSINESS,
+        MOBILE_WRITE_DEVICE, MOBILE_WRITE_SETTINGS,
+    };
+    let allowed = [
+        MOBILE_WRITE_APPROVAL,
+        MOBILE_WRITE_DEVICE,
+        MOBILE_WRITE_SETTINGS,
+        MOBILE_WRITE_BUSINESS,
+    ];
+    for p in [
+        "/api/mobile/approvals/1/approve",
+        "/api/mobile/devices/9",
+        "/api/mobile/user/settings",
+        "/api/mobile/tasks/3",
+        "/api/mobile/whatever/new",
+    ] {
+        assert!(allowed.contains(&required_mobile_write_code(p)), "{p}");
+    }
+}

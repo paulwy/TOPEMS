@@ -43,6 +43,10 @@ set -a
 # shellcheck disable=SC1091
 . "$ROOT/.env"
 set +a
+# shared-auth 对内置默认 secret 是硬 panic（任何环境），而本机 .env 不带 JWT_SECRET。
+# 隔离栈显式给一套**非默认**的测试值：既有真值就用真值，没有就落这里，不碰生产配置。
+export JWT_SECRET="${JWT_SECRET:-topems-mobile-smoke-jwt-secret-0123456789abcdef}"
+export JWT_REFRESH_SECRET="${JWT_REFRESH_SECRET:-topems-mobile-smoke-refresh-secret-0123456789abcdef}"
 export DATABASE_URL="$DB_URL" MIGRATE_URL="$DB_URL"
 export REDIS_URL="redis://127.0.0.1:$REDIS_PORT"
 export MOBILE_PORT="$PORT" CORE_URL="http://127.0.0.1:18099"
