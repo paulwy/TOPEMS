@@ -10,7 +10,7 @@
 --     receivable_id FK→erp_receivables(id)，均 ON DELETE SET NULL；amount > 0；
 --     按预收聚合冲抵、按应收追溯来源预收；RLS 与既有财务表同套。
 --
--- 回滚：database/rollback/20261204220000_finance_prepayment_applications.rollback.sql
+-- 回滚：database/rollback/20261204390000_finance_prepayment_applications.rollback.sql
 
 CREATE TABLE IF NOT EXISTS finance.erp_prepayment_applications (
     id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),

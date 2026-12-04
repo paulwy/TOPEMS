@@ -1,4 +1,4 @@
--- 回滚：撤销 F-P2 预收冲抵明细表 erp_prepayment_applications（20261204220000）
+-- 回滚：撤销 F-P2 预收冲抵明细表 erp_prepayment_applications（20261204390000）
 -- （只回滚表 / 约束 / 索引 / 策略；已冲抵明细与预收余额属业务数据，不还原）
 
 DO $$

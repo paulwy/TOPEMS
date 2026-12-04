@@ -4285,6 +4285,20 @@ backfilled_legacy_versions:
     effect: "新增 18 条 lims 子域权限码（analyte 4 / instrument_data 4 / record 3 / report 3 / data_sync 3 / audit 1），并授予 lims_manager、tenant_admin、admin；纯 INSERT，NOT EXISTS 幂等"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 INSERT 到 core_permissions 与 core_role_permissions"
     note: "B2-1b 第十一批：lims 从模块级写门切到子域写门，补齐 5 个无码域（analytes/instrument-data/records/reports/sync）与 audit 只读码"
+  - version: "20261204380000"
+    file: "database/migrations/20261204380000_menu_seed_finance_prepayment.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    effect: "补种「预收台账」菜单入口（code finance-prepayments，path /finance/prepayments，group finance_business，权限 finance:receivable:read），消除 scripts/audit_menu_consistency.py 报出的 orphan_FE；INSERT ... ON CONFLICT (tenant_id, code) DO UPDATE 幂等"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅单条 INSERT core_menus 带 ON CONFLICT 幂等守卫"
+    note: "2026-12-04 B1-F3b 前端配套补丁：与 20261204390000 同窗口 apply"
+  - version: "20261204390000"
+    file: "database/migrations/20261204390000_finance_prepayment_applications.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261203171000）"
+    effect: "新建预收↔应收冲抵明细表 erp_prepayment_applications（prepayment_id FK→erp_customer_prepayments、receivable_id FK→erp_receivables，均 ON DELETE SET NULL；amount>0；按预收/应收双索引；RLS ENABLE+FORCE+rls_tenant_isolation+GRANT topems_app）；服务层 apply_prepayment 同事务写明细行逐笔追溯预收冲抵来源，不替代收款分摊明细表 erp_collection_allocations"
+    destructive_scan: "无业务 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / ADD CONSTRAINT NOT VALID→VALIDATE / ADD FK / RLS ENABLE+FORCE+policy+GRANT；回滚另存 database/rollback/20261204390000_finance_prepayment_applications.rollback.sql"
+    note: "2026-12-04 F-P2（方案稿 §五·补四 P 组）：只落冲抵追溯明细，不接 2203 过账/凭证/退款；详情追溯列前端展示归 F-U3"
   - version: "20261204240000"
     file: "database/migrations/20261204240000_ehs_scope_write_permissions.sql"
     status: to_apply
