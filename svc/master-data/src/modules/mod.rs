@@ -29,6 +29,7 @@ pub mod dict;
 // P2-11: 公共主数据域（物料目录 / UOM / 样品）
 pub mod master_data;
 // 供应商权威主数据（master_data.mdm_suppliers，scm/srm 汇入去重后的权威表，本批起完整 CRUD）
+pub mod scopes;
 pub mod searchable_projection;
 pub mod supplier_master;
 // 供应商双向同步管道 —— mdm → scm/srm 下游写（后台异步，失败落死信）

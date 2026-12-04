@@ -4320,3 +4320,10 @@ backfilled_legacy_versions:
     effect: "给 public.core_permissions 补 finance 子域写码 21 条：counterparty/approval/decision 各 r/c/u/d；report、compliance 各 c/u/d；event/treasury/reconciliation 各 write。授 finance_manager/tenant_admin/admin。B2-1b finance 子域写门配套。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；两条 INSERT ... SELECT，均带 NOT EXISTS 幂等守卫"
     note: "B2-1b 第十六批；finance protected_routes 此前无模块级写门，本批新增 require_scope_write(finance, scopes::WRITE_SCOPES)"
+  - version: "20261204290000"
+    file: "database/migrations/20261204290000_master_data_scope_write_permissions.sql"
+    status: applied
+    ledger_evidence: "dev 库 _sqlx_migrations 有 success 行（Applied 20261204290000）"
+    effect: "给 public.core_permissions 补 master-data 子域写码 13 条：quality/lineage/knowledge/versioning/commercial/disaster/semantic/governance/ai_governance/schema/data-asset 各 :write；新建 master_data 域 read+write。授 master_data_manager/tenant_admin/admin。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；两条 INSERT ... SELECT，均带 NOT EXISTS 幂等守卫"
+    note: "B2-1b 第十七批；切 require_module_write(master-data) → require_scope_write(master-data, scopes::WRITE_SCOPES)"

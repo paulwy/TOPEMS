@@ -4,7 +4,7 @@ use std::sync::Arc;
 use axum::{extract::State, routing::get, Router};
 use utoipa::OpenApi;
 
-use topems_shared_auth::middleware::{require_module_access, require_module_write};
+use topems_shared_auth::middleware::{require_module_access, require_scope_write};
 use topems_shared_bootstrap::{
     bootstrap_service_with_search_path, build_application, prometheus_metrics_handler, run,
     ServiceConfig,
@@ -62,8 +62,9 @@ async fn main() -> anyhow::Result<()> {
     let protected_routes = Router::new()
         .merge(modules::create_routes())
         .route("/health/detailed", get(detailed_health))
-        .layer(axum::middleware::from_fn(require_module_write(
+        .layer(axum::middleware::from_fn(require_scope_write(
             "master-data",
+            modules::scopes::WRITE_SCOPES,
         )))
         .layer(axum::middleware::from_fn(require_module_access(
             "master-data",
