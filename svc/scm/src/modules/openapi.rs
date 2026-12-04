@@ -495,6 +495,9 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::openapi::_doc_api_scm_suppliers_id_unfreeze_post,
         crate::modules::openapi::_doc_api_scm_suppliers_id_unfreeze_check_get,
         crate::modules::openapi::_doc_api_scm_suppliers_id_workspace_get,
+        crate::modules::contract_completeness::audit,
+        crate::modules::contract_link_audit::contract_link_audit,
+        crate::modules::po_requisition_source_audit::audit,
 ),
     components(
         schemas(
