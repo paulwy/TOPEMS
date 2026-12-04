@@ -9,6 +9,7 @@ import {
   TextField,
   Button,
   Paper,
+  Skeleton,
   useTheme,
 } from '@mui/material';
 import {
@@ -402,7 +403,7 @@ const TicketCenterPage: React.FC = () => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
-  const { data: statsData } = useQuery({
+  const { data: statsData, isPending: statsPending } = useQuery({
     queryKey: QUERY_KEYS.AD_HOC.TICKET_STATS_BASE,
     queryFn: async () => {
       try {
@@ -499,9 +500,17 @@ const TicketCenterPage: React.FC = () => {
                 </Typography>
                 <Typography
                   variant='h6'
-                  sx={{ fontWeight: 700 }}
+                  sx={{ fontWeight: 700, minHeight: 28 }}
                 >
-                  {card.value}
+                  {statsPending ? (
+                    <Skeleton
+                      variant='text'
+                      width={36}
+                      sx={{ mx: 0 }}
+                    />
+                  ) : (
+                    card.value
+                  )}
                 </Typography>
               </Box>
             </Box>
@@ -509,7 +518,7 @@ const TicketCenterPage: React.FC = () => {
         ))}
       </Box>
     );
-  }, [statsData, t]);
+  }, [statsData, statsPending, t]);
 
   const customRowActions: RowAction[] = useMemo(
     () => [
