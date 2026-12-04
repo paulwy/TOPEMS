@@ -158,6 +158,17 @@ pub struct AckResult {
 }
 
 /// 台账列表：左联一次拿到汇总，避免前端再算一遍口径。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/health-actions/escalation-notices",
+    operation_id = "scm_purchase_orders_health_actions_escalation_notices_list",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
 pub async fn list(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -324,6 +335,17 @@ pub async fn list(
 }
 
 /// 批量发起升级：按单号列表写记录，重复的跳过。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/health-actions/escalation-notices",
+    operation_id = "scm_purchase_orders_health_actions_escalation_notices_raise",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
 pub async fn raise(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -507,6 +529,17 @@ pub async fn raise(
 }
 
 /// 主管确认：只改状态与确认信息，原档位快照不动。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/health-actions/escalation-notices/{id}/ack",
+    operation_id = "scm_purchase_orders_health_actions_escalation_notices_ack",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
 pub async fn ack(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -581,6 +614,17 @@ pub async fn ack(
 }
 
 /// CSV 导出：带 BOM，中文文件名，Excel 直接打开不乱码。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/health-actions/escalation-notices/export",
+    operation_id = "scm_purchase_orders_health_actions_escalation_notices_export",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
 pub async fn export(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
