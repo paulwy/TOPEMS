@@ -129,6 +129,19 @@ export const receivablePayableApi = {
     return apiClient.finance.post(`/collections/${collection_id}/detach`);
   },
 
+  // B1 一对多分摊：把收款的一部分核销到指定应收，写分摊明细并累计收款/应收；
+  // 同一收款可分次挂不同应收，剩余逐笔递减；同一收款对同一应收重复分摊后端判重拒绝
+  allocateCollection: (payload: {
+    collection_id: string;
+    receivable_id: string;
+    amount: number | string;
+  }): Promise<ApiResponse<CollectionRecord>> => {
+    return apiClient.finance.post(`/collections/${payload.collection_id}/allocate`, {
+      receivable_id: payload.receivable_id,
+      amount: payload.amount,
+    });
+  },
+
   // 应收闭环：paid → written_off 显式核销闭环（无 body）
   settleReceivable: (id: string): Promise<ApiResponse<Receivable>> => {
     return apiClient.finance.post(`/receivables/${id}/settle`);

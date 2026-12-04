@@ -69,6 +69,16 @@ interface FinanceReceiptPageProps {
   filters?: Record<string, unknown>;
 }
 
+/** FinancePrepaymentPage 路由 Props · 模板=list */
+interface FinancePrepaymentPageProps {
+  /** 分页页码，默认 1 */
+  page?: number;
+  /** 分页大小，默认 20 */
+  pageSize?: number;
+  /** 列表筛选条件键值对 */
+  filters?: Record<string, unknown>;
+}
+
 /** FinancePaymentPage 路由 Props · 模板=list */
 interface FinancePaymentPageProps {
   /** 分页页码，默认 1 */
@@ -356,6 +366,22 @@ export const financeModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2<FinanceReceiptPageProps>,
     {
+      path: FINANCE_PATHS.prepayments,
+      element: lazyWithRetry(
+        () => import('@/components/finance/FinancePrepaymentPage'),
+        'FinancePrepaymentPage'
+      ),
+      module: 'finance',
+      code: 'finance-prepayments',
+      get title() {
+        return i18n.t('finance.nav.finance-prepayments');
+      },
+      titleKey: 'finance.nav.finance-prepayments',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:receivable:read', 'finance:dashboard:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<FinancePrepaymentPageProps>,
       path: FINANCE_PATHS.bankAccounts,
       element: lazyWithRetry(
         () => import('@/components/finance/BankAccountManagementPage'),
@@ -812,6 +838,18 @@ export const financeNavConfig: ModuleNavConfig = {
       },
     },
     {
+      code: 'finance-prepayments',
+      get label() {
+        return i18n.t('finance.nav.finance-prepayments');
+      },
+      labelKey: 'finance.nav.finance-prepayments',
+      icon: 'AccountBalanceWallet',
+      path: FINANCE_PATHS.prepayments,
+      permission: 'finance:receivable:read',
+      order: 5,
+      group: 'business',
+      get description() {
+        return i18n.t('finance.nav.finance-prepayments_desc');
       code: 'admin-bank-account',
       get label() {
         return i18n.t('admin.nav.admin-bank-account');

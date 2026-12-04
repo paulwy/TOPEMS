@@ -78,6 +78,8 @@ export default function FinanceReceiptPage() {
   const addNotification = useNotificationStore((state) => state.addNotification);
 
   const [writeOffTarget, setWriteOffTarget] = useState<Record<string, unknown> | null>(null);
+  // B1 分摊：'writeoff' 单笔核销/认领核销；'allocate' 一对多分次分摊到指定应收
+  const [actionMode, setActionMode] = useState<'writeoff' | 'allocate'>('writeoff');
   const [selectedReceivableId, setSelectedReceivableId] = useState('');
   const [amountInput, setAmountInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -113,6 +115,7 @@ export default function FinanceReceiptPage() {
   }, [allOpenReceivables, targetCid, targetName, targetHasCustomerBasis]);
 
   // 收款核销 / 认领核销：pending / confirmed 可操作；已挂接走核销，待认领（unmatched）走认领挂接
+  // B1 分摊：pending / confirmed 且仍有剩余可分摊金额的收款，可分次摊到不同应收
   const writeOffActions: RowAction[] = useMemo(
     () => [
       {
@@ -121,7 +124,7 @@ export default function FinanceReceiptPage() {
         color: 'warning',
         show: (row) =>
           !!row.receivable_id && (row.status === 'pending' || row.status === 'confirmed'),
-        onClick: (row) => openWriteOff(row),
+        onClick: (row) => openDialog(row, 'writeoff'),
       },
       {
         key: 'claim-receivable',
@@ -129,21 +132,35 @@ export default function FinanceReceiptPage() {
         color: 'info',
         show: (row) =>
           !row.receivable_id && (row.status === 'pending' || row.status === 'confirmed'),
-        onClick: (row) => openWriteOff(row),
+        onClick: (row) => openDialog(row, 'writeoff'),
+      },
+      {
+        key: 'allocate-collection',
+        label: i18n.t('finance.receipt.k64'),
+        color: 'secondary',
+        show: (row) => row.status === 'pending' || row.status === 'confirmed',
+        onClick: (row) => openDialog(row, 'allocate'),
       },
     ],
 
     []
   );
 
-  const openWriteOff = (row: Record<string, unknown>) => {
+  const openDialog = (row: Record<string, unknown>, mode: 'writeoff' | 'allocate') => {
     setWriteOffTarget(row);
+    setActionMode(mode);
     setSelectedReceivableId(row.receivable_id ? String(row.receivable_id) : '');
-    setAmountInput(row.amount != null ? String(row.amount) : '');
+    // 分摊默认填剩余可分摊额；核销默认填收款总额
+    const fallbackAmount =
+      mode === 'allocate'
+        ? Number(row.remaining_amount ?? Number(row.amount ?? 0) - Number(row.applied_amount ?? 0))
+        : row.amount;
+    setAmountInput(fallbackAmount != null ? String(fallbackAmount) : '');
   };
 
   const closeDialog = () => {
     setWriteOffTarget(null);
+    setActionMode('writeoff');
     setSelectedReceivableId('');
     setAmountInput('');
     setSubmitting(false);
@@ -151,7 +168,15 @@ export default function FinanceReceiptPage() {
 
   // ---- 派生与前端预校验（超余额 / 币种 / 并发仍由后端兜底）----
   const isClaim = !!writeOffTarget && !writeOffTarget.receivable_id;
+  // 分摊模式必须显式选应收；认领核销（未挂接）也需选应收；已挂接核销沿用既有应收
+  const needReceivable = actionMode === 'allocate' || isClaim;
   const collectionAmount = Number(writeOffTarget?.amount ?? 0);
+  const appliedAmount = Number(writeOffTarget?.applied_amount ?? 0);
+  const remainingAmount = Number(
+    writeOffTarget?.remaining_amount ?? collectionAmount - appliedAmount
+  );
+  // 核销上限 = 收款总额；分摊上限 = 收款剩余可分摊额
+  const upperLimit = actionMode === 'allocate' ? remainingAmount : collectionAmount;
   const selectedReceivable = allOpenReceivables.find((r) => r.id === selectedReceivableId);
   const receivableBalance = selectedReceivable
     ? Number(
@@ -162,15 +187,18 @@ export default function FinanceReceiptPage() {
   const enteredAmount = Number(amountInput);
 
   const currencyMismatch =
-    isClaim &&
+    needReceivable &&
     selectedReceivable != null &&
     normalizeCurrency(selectedReceivable.currency) !== normalizeCurrency(writeOffTarget?.currency);
 
   const validationError = (() => {
-    if (isClaim && !selectedReceivableId) return i18n.t('finance.receipt.k57');
+    if (needReceivable && !selectedReceivableId) return i18n.t('finance.receipt.k57');
     if (!amountInput || Number.isNaN(enteredAmount) || enteredAmount <= 0)
       return i18n.t('finance.receipt.k61');
-    if (enteredAmount > collectionAmount) return i18n.t('finance.receipt.k58');
+    if (enteredAmount > upperLimit)
+      return actionMode === 'allocate'
+        ? i18n.t('finance.receipt.k67')
+        : i18n.t('finance.receipt.k58');
     if (receivableBalance != null && enteredAmount > receivableBalance)
       return i18n.t('finance.receipt.k59');
     if (currencyMismatch) return i18n.t('finance.receipt.k60');
@@ -188,20 +216,25 @@ export default function FinanceReceiptPage() {
   const confirmWriteOff = async () => {
     if (!writeOffTarget || !canSubmit) return;
     const receivableId = selectedReceivableId || String(writeOffTarget.receivable_id);
+    const successKey =
+      actionMode === 'allocate' ? 'finance.receipt.k68' : 'finance.receipt.k52';
     setSubmitting(true);
     try {
+      const payload = {
+        collection_id: String(writeOffTarget.id),
+        receivable_id: receivableId,
+        amount: enteredAmount,
+      };
       const res: ApiResponse<CollectionRecord> =
-        await financeApi.receivablePayable.writeOffCollection({
-          collection_id: String(writeOffTarget.id),
-          receivable_id: receivableId,
-          amount: enteredAmount,
-        });
+        actionMode === 'allocate'
+          ? await financeApi.receivablePayable.allocateCollection(payload)
+          : await financeApi.receivablePayable.writeOffCollection(payload);
       if (!res.success) {
-        throw new Error(res.message || i18n.t('finance.receipt.k52'));
+        throw new Error(res.message || i18n.t(successKey));
       }
       addNotification({
         title: i18n.t('common.success'),
-        message: i18n.t('finance.receipt.k52'),
+        message: i18n.t(successKey),
         type: 'success',
       });
       queryClient.invalidateQueries({
@@ -218,7 +251,7 @@ export default function FinanceReceiptPage() {
     } catch (err) {
       addNotification({
         title: i18n.t('common.error'),
-        message: err instanceof Error ? err.message : i18n.t('finance.receipt.k52'),
+        message: err instanceof Error ? err.message : i18n.t(successKey),
         type: 'error',
       });
       setSubmitting(false);
@@ -239,12 +272,22 @@ export default function FinanceReceiptPage() {
 
       <FormDialog
         open={!!writeOffTarget}
-        title={isClaim ? i18n.t('finance.receipt.k53') : i18n.t('finance.receipt.k50')}
+        title={
+          actionMode === 'allocate'
+            ? i18n.t('finance.receipt.k65')
+            : isClaim
+              ? i18n.t('finance.receipt.k53')
+              : i18n.t('finance.receipt.k50')
+        }
         onClose={closeDialog}
         onSubmit={confirmWriteOff}
         loading={submitting}
         disableSubmit={!canSubmit}
-        confirmText={i18n.t('finance.receipt.k50')}
+        confirmText={
+          actionMode === 'allocate'
+            ? i18n.t('finance.receipt.k65')
+            : i18n.t('finance.receipt.k50')
+        }
       >
         <Stack
           spacing={2}
@@ -260,22 +303,24 @@ export default function FinanceReceiptPage() {
             })}
           </Typography>
 
-          {isClaim && (
+          {needReceivable && (
             <FormSelect
               name='claim-receivable'
               label={i18n.t('finance.receipt.k54')}
               options={receivableSelectOptions}
               value={selectedReceivableId}
               onChange={(value) => setSelectedReceivableId(String(value ?? ''))}
-              error={isClaim && !selectedReceivableId ? i18n.t('finance.receipt.k57') : undefined}
+              error={
+                needReceivable && !selectedReceivableId ? i18n.t('finance.receipt.k57') : undefined
+              }
               required
             />
           )}
 
-          {isClaim && !targetHasCustomerBasis && (
+          {needReceivable && !targetHasCustomerBasis && (
             <FormHelperText>{i18n.t('finance.receipt.k63')}</FormHelperText>
           )}
-          {isClaim && targetHasCustomerBasis && openReceivables.length === 0 && (
+          {needReceivable && targetHasCustomerBasis && openReceivables.length === 0 && (
             <FormHelperText error>{i18n.t('finance.receipt.k62')}</FormHelperText>
           )}
 
@@ -292,16 +337,22 @@ export default function FinanceReceiptPage() {
           )}
 
           <TextField
-            label={i18n.t('finance.receipt.k55')}
+            label={
+              actionMode === 'allocate'
+                ? i18n.t('finance.receipt.k66')
+                : i18n.t('finance.receipt.k55')
+            }
             type='number'
             fullWidth
             value={amountInput}
             onChange={(e) => setAmountInput(e.target.value)}
             slotProps={{ htmlInput: { min: 0, step: '0.01' } }}
             helperText={
-              receivableBalance != null
-                ? `${i18n.t('finance.receipt.k56')}: ${formatMoney(receivableBalance)}`
-                : undefined
+              actionMode === 'allocate'
+                ? `${i18n.t('finance.receipt.k69')}: ${formatMoney(remainingAmount)}`
+                : receivableBalance != null
+                  ? `${i18n.t('finance.receipt.k56')}: ${formatMoney(receivableBalance)}`
+                  : undefined
             }
           />
 

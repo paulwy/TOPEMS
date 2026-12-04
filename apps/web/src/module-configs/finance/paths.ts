@@ -8,6 +8,7 @@ export const FINANCE_PATHS = {
   receivablePayable: '/finance/receivable-payable',
   bankAccounts: '/finance/bank-accounts',
   receipts: '/finance/receipts',
+  prepayments: '/finance/prepayments',
   payments: '/finance/payments',
   approvalConfig: '/finance/approval-config',
   invoices: '/finance/invoices',

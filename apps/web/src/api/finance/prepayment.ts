@@ -1,0 +1,67 @@
+import { apiClient } from '../client';
+import type { ApiResponse, PaginatedResult } from '../../types/finance';
+
+/** B1-S3 预收台账状态：open 有余额可继续冲抵 / settled 余额为 0 已结清 */
+export type PrepaymentStatus = 'open' | 'settled';
+
+/** 客户预收台账项（对齐后端 GET /prepayments 列表出参） */
+export interface Prepayment {
+  id: string;
+  customer_id?: string | null;
+  customer_name?: string | null;
+  currency?: string | null;
+  amount: number;
+  balance: number;
+  status: PrepaymentStatus;
+  source_collection_id?: string | null;
+  remark?: string | null;
+  created_at?: string | null;
+}
+
+/** 显式登记预收入参（POST /prepayments）；amount 必须大于 0，currency 缺省后端按 CNY */
+export interface CreatePrepaymentPayload {
+  customer_id?: string;
+  customer_name: string;
+  currency?: string;
+  amount: number | string;
+  remark?: string;
+}
+
+/** 预收冲抵应收入参（POST /prepayments/{id}/apply） */
+export interface ApplyPrepaymentPayload {
+  receivable_id: string;
+  amount: number | string;
+}
+
+export interface PrepaymentQueryParams {
+  page?: number;
+  page_size?: number;
+  status?: PrepaymentStatus;
+  customer_id?: string;
+}
+
+/** 预收冲抵响应：回写预收余额/状态 + 累计后的应收快照 */
+export interface ApplyPrepaymentResult {
+  prepayment_id: string;
+  balance: number;
+  status: PrepaymentStatus;
+  receivable?: unknown;
+  message?: string;
+}
+
+export const prepaymentApi = {
+  list: (params?: PrepaymentQueryParams): Promise<ApiResponse<PaginatedResult<Prepayment>>> => {
+    return apiClient.finance.get('/prepayments', { params });
+  },
+
+  create: (data: CreatePrepaymentPayload): Promise<ApiResponse<Prepayment>> => {
+    return apiClient.finance.post('/prepayments', data);
+  },
+
+  apply: (
+    id: string,
+    data: ApplyPrepaymentPayload
+  ): Promise<ApiResponse<ApplyPrepaymentResult>> => {
+    return apiClient.finance.post(`/prepayments/${id}/apply`, data);
+  },
+};

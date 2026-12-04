@@ -20,6 +20,7 @@ import { taxApi } from './tax';
 import { currencyApi } from './currency';
 import { openingBalanceApi } from './openingBalance';
 import { bankAccountApi } from './bankAccount';
+import { prepaymentApi } from './prepayment';
 
 export { accountApi } from './account';
 // 客户财务（原 api/crmFinance，2026-11-30 并入；实际打 finance 服务）
@@ -39,6 +40,13 @@ export { accountingSubjectApi } from './accountingSubject';
 export { openingBalanceApi } from './openingBalance';
 export { bankAccountApi } from './bankAccount';
 export type { OpeningBalance } from './openingBalance';
+export { prepaymentApi } from './prepayment';
+export type {
+  Prepayment,
+  PrepaymentStatus,
+  CreatePrepaymentPayload,
+  ApplyPrepaymentPayload,
+} from './prepayment';
 export { currencyApi } from './currency';
 export { auxAccountApi } from './auxAccount';
 
@@ -95,6 +103,7 @@ export const financeApi = {
   tax: taxApi,
   currency: currencyApi,
   openingBalance: openingBalanceApi,
+  prepayment: prepaymentApi,
 
   async getDashboard(): Promise<ApiResponse<FinanceDashboardStats>> {
     return apiClient.finance.get<FinanceDashboardStats>('/dashboard');
