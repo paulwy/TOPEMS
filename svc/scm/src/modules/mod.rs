@@ -71,6 +71,7 @@ pub mod order_fulfillment;
 pub mod po_change_ledger;
 pub mod po_inbound;
 pub mod po_price_board;
+pub mod po_termination_ledger;
 pub mod price_anomaly;
 pub mod price_comparison;
 pub mod purchase_anomaly_board;
@@ -214,6 +215,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(receipt_board::create_routes())
         .merge(po_change_ledger::create_routes())
         .merge(po_price_board::create_routes())
+        .merge(po_termination_ledger::create_routes())
         .merge(purchase_anomaly_board::create_routes())
         .merge(stock_reconcile::create_routes())
         .merge(inquiry_funnel::create_routes())

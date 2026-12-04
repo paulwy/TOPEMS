@@ -48,6 +48,7 @@ import ReceiptBoardDialog from '@/components/scm/ReceiptBoardDialog';
 import PoPriceBoardDialog from '@/components/scm/PoPriceBoardDialog';
 import ChangeQuotaBoardDialog from '@/components/scm/ChangeQuotaBoardDialog';
 import PoChangeLedgerDialog from '@/components/scm/PoChangeLedgerDialog';
+import PoTerminationLedgerDialog from '@/components/scm/PoTerminationLedgerDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
 import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
 import type { IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
@@ -184,6 +185,8 @@ export default function ScmPurchaseOrderPage() {
   const [changeQuotaOpen, setChangeQuotaOpen] = useState(false);
   // T156：改单留痕的查询台账（加价/减价/交期调整/原因）
   const [changeLedgerOpen, setChangeLedgerOpen] = useState(false);
+  // T157：终止剩余台账（谁家、什么原因、关掉多少金额）
+  const [terminationLedgerOpen, setTerminationLedgerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // T144：从「采购异常总览」跳进来时带 ?check=，落地直接打开对应体检面板
@@ -432,6 +435,15 @@ export default function ScmPurchaseOrderPage() {
               >
                 {i18n.t('scm.change_ledger.k22')}
               </Button>
+              <Button
+                size='small'
+                variant='outlined'
+                color='error'
+                startIcon={<Ban size={16} />}
+                onClick={() => setTerminationLedgerOpen(true)}
+              >
+                {i18n.t('scm.termination_ledger.k23')}
+              </Button>
             </Stack>
           </>
         }
@@ -494,6 +506,11 @@ export default function ScmPurchaseOrderPage() {
       <PoChangeLedgerDialog
         open={changeLedgerOpen}
         onClose={() => setChangeLedgerOpen(false)}
+      />
+
+      <PoTerminationLedgerDialog
+        open={terminationLedgerOpen}
+        onClose={() => setTerminationLedgerOpen(false)}
       />
 
       <PurchaseOrderChangeDialog
