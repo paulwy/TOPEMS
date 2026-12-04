@@ -195,8 +195,7 @@ impl FinanceService {
                 let aid: Uuid = sqlx::Row::get(ar, "id");
                 let receivable_id: Option<Uuid> =
                     sqlx::Row::try_get(ar, "receivable_id").ok().flatten();
-                let amount: Decimal =
-                    sqlx::Row::try_get(ar, "amount").unwrap_or(Decimal::ZERO);
+                let amount: Decimal = sqlx::Row::try_get(ar, "amount").unwrap_or(Decimal::ZERO);
                 let currency: Option<String> = sqlx::Row::try_get(ar, "currency").ok();
                 let applied_at: Option<chrono::DateTime<chrono::Utc>> =
                     sqlx::Row::try_get(ar, "applied_at").ok();
@@ -450,6 +449,7 @@ mod b1_prepayment_db_tests {
     topems_test_support::sqlx_dsn_guard!();
 
     async fn ensure_b1_tables(pool: &sqlx::PgPool) {
+        let _fixture_guard = topems_test_support::fixture_lock().lock().await;
         sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
             .execute(pool)
             .await

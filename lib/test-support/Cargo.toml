@@ -10,5 +10,8 @@ description = "测试期 DSN 安全守卫：#[sqlx::test] 只允许使用 TEST_D
 name = "topems_test_support"
 path = "src/lib.rs"
 
+[dependencies]
+tokio.workspace = true
+
 [lints.rust]
 unknown_lints = "allow"

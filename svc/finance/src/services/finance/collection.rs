@@ -1238,6 +1238,7 @@ mod b3_collection_tests {
     topems_test_support::sqlx_dsn_guard!();
 
     async fn ensure_tables(pool: &sqlx::PgPool) {
+        let _fixture_guard = topems_test_support::fixture_lock().lock().await;
         sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
             .execute(pool)
             .await
@@ -1605,6 +1606,7 @@ mod b1_allocation_db_tests {
     topems_test_support::sqlx_dsn_guard!();
 
     async fn ensure_b1_tables(pool: &sqlx::PgPool) {
+        let _fixture_guard = topems_test_support::fixture_lock().lock().await;
         sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
             .execute(pool)
             .await

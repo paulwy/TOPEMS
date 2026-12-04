@@ -13,12 +13,27 @@
 //! 用法：在包含 `#[sqlx::test]` 的测试文件模块级调用一次
 //! `topems_test_support::sqlx_dsn_guard!();`。
 
-use std::sync::Once;
+use std::sync::{Once, OnceLock};
+
+use tokio::sync::Mutex;
 
 const ENV_KEY: &str = "TEST_DATABASE_URL";
 const SOURCE: &str = "进程环境变量 TEST_DATABASE_URL";
 
 static INIT: Once = Once::new();
+
+/// 夹具建表串行锁。
+///
+/// 多套 DB 测试夹具在同一测试二进制内并行冷启动时，并发 `CREATE TABLE IF NOT EXISTS`
+/// 会争抢系统目录索引，撞 `pg_type_typname_nsp_index` 23505（v2.41 观察项）。
+/// 各 `ensure_*_tables` 在建表段前取此锁串行执行；表已存在后 `IF NOT EXISTS`
+/// 走只读路径，不抢系统目录。
+static FIXTURE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+
+/// 返回进程级夹具建表锁，供测试夹具 `let _guard = fixture_lock().lock().await;` 使用。
+pub fn fixture_lock() -> &'static Mutex<()> {
+    FIXTURE_LOCK.get_or_init(|| Mutex::new(()))
+}
 
 /// 解析后的测试 DSN 关键字段。
 #[derive(Debug, Clone)]

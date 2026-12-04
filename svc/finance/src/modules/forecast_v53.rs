@@ -1995,6 +1995,7 @@ mod tests {
 
     /// predict 依赖的三张表（列类型对齐生产实际形状：entity_id 为 text、amount 为 numeric）。
     async fn setup_finance_tables(pool: &sqlx::PgPool) {
+        let _fixture_guard = topems_test_support::fixture_lock().lock().await;
         sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
             .execute(pool)
             .await
