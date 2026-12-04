@@ -401,6 +401,8 @@ ops/*.json
 ops/*.log
 ops/*.err
 ops/*.out
+ops/*.root
+ops/*.state
 ops/logs/
 
 # relocate-docs 的移动留痕（生成物，门禁已改模式扫描，不依赖它）
