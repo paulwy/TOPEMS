@@ -4,7 +4,7 @@
 -- 用法：psql -v ON_ERROR_STOP=1 -d <测试库/生产库只读连接> -f scripts/ops/b1-allocation-reconcile-check-2026-12-04.sql
 --       （纯只读 SELECT，不修改数据 / 策略；before / after 各跑一次，读数入提交信息）
 --
--- 涉及表 / 列（迁移 20261204000010_finance_b1_allocation_prepayment.sql）：
+-- 涉及表 / 列（迁移 20261204190000_finance_b1_allocation_prepayment.sql）：
 --   收款   finance.erp_collection_records(amount, applied_amount, remaining_amount, status, deleted_at)
 --   应收   finance.erp_receivables(amount, received_amount, settlement_status, deleted_at)
 --   明细   finance.erp_collection_allocations(collection_id, receivable_id, amount, currency, settled_at)

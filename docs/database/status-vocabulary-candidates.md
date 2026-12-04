@@ -9,8 +9,8 @@
 ## 汇总
 
 - 前端：41 个域、500 个不同值
-- 后端：28 个服务、675 个不同值
-- 代码用到但库内无任何约束覆盖的值：558 个（前端+后端合计）
+- 后端：28 个服务、677 个不同值
+- 代码用到但库内无任何约束覆盖的值：559 个（前端+后端合计）
 
 ## 前端词表
 
@@ -236,7 +236,7 @@ pending(9)、completed(7)、confirmed(5)、received(5)、shipped(4)、cancelled(
 | crm | 29 | 109 | 4 |
 | ehs | 33 | 82 | 4 |
 | erp | 62 | 239 | 26 |
-| finance | 47 | 230 | 4 |
+| finance | 49 | 233 | 5 |
 | gis | 7 | 17 | 5 |
 | hrm | 30 | 130 | 5 |
 | integration | 12 | 76 | 2 |
@@ -287,7 +287,7 @@ active(49)、pending(26)、draft(13)、approved(11)、inactive(8)、confirmed(7)
 
 ### finance
 
-draft(22)、approved(22)、pending(21)、active(15)、**unpaid**(14)、rejected(10)、completed(9)、cancelled(9)、submitted(8)、matched(8)、diff(8)、posted(7)、**x**(6)、open(5)、inactive(5)、confirmed(4)、written_off(4)、unmatched(4)、resolved(3)、archived(3)、paid(3)、locked(3)、linked(3)、closed(3)、**sent**(2)、**success**(2)、processing(2)、acknowledged(2)、disputed(2)、issued(2)、verified(2)、recognized(2)、failed(1)、frozen(1)、exhausted(1)、reimbursed(1)、suppressed(1)、running(1)、suspended(1)、error(1)、in_progress(1)、overdue(1)、manual(1)、accepted(1)、calculated(1)、rolled_back(1)、closing(1)
+draft(22)、approved(22)、pending(21)、active(15)、**unpaid**(14)、rejected(10)、completed(9)、cancelled(9)、submitted(8)、matched(8)、diff(8)、posted(7)、**x**(6)、open(5)、inactive(5)、written_off(5)、confirmed(4)、unmatched(4)、resolved(3)、archived(3)、paid(3)、locked(3)、linked(3)、closed(3)、**sent**(2)、**success**(2)、processing(2)、acknowledged(2)、disputed(2)、issued(2)、verified(2)、recognized(2)、failed(1)、frozen(1)、exhausted(1)、partial(1)、reimbursed(1)、suppressed(1)、running(1)、suspended(1)、error(1)、in_progress(1)、overdue(1)、manual(1)、accepted(1)、calculated(1)、**settled**(1)、rolled_back(1)、closing(1)
 
 ### gis
 

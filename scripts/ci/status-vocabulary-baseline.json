@@ -1305,8 +1305,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/ConsolidationReportsPage.tsx:683",
-            "apps/web/src/components/finance/FinanceReceiptPage.tsx:87",
-            "apps/web/src/components/finance/FinanceReceiptPage.tsx:95"
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:123",
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:131"
           ]
         },
         {
@@ -1372,9 +1372,9 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "apps/web/src/components/finance/FinanceReceiptPage.tsx:87",
-            "apps/web/src/components/finance/FinanceReceiptPage.tsx:95",
-            "svc/finance/src/modules/collection_status.rs:35"
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:123",
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:131",
+            "svc/finance/src/modules/collection_status.rs:42"
           ]
         },
         {
@@ -1465,7 +1465,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/finance/FinanceReceiptPage.tsx:74",
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:103",
             "svc/finance/src/modules/mod.rs:199",
             "svc/finance/src/services/finance/aging.rs:76"
           ]
@@ -1475,7 +1475,8 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/finance/FinanceReceiptPage.tsx:74"
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:103",
+            "svc/finance/src/modules/collection_status.rs:43"
           ]
         },
         {
@@ -6467,8 +6468,8 @@
       "note": ""
     },
     "finance": {
-      "value_count": 47,
-      "occurrences": 230,
+      "value_count": 49,
+      "occurrences": 233,
       "values": [
         {
           "value": "draft",
@@ -6496,8 +6497,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/ConsolidationReportsPage.tsx:683",
-            "apps/web/src/components/finance/FinanceReceiptPage.tsx:87",
-            "apps/web/src/components/finance/FinanceReceiptPage.tsx:95"
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:123",
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:131"
           ]
         },
         {
@@ -6515,7 +6516,7 @@
           "count": 14,
           "covered": false,
           "samples": [
-            "apps/web/src/components/finance/FinanceReceiptPage.tsx:74",
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:103",
             "svc/finance/src/modules/mod.rs:199",
             "svc/finance/src/services/finance/aging.rs:76"
           ]
@@ -6621,23 +6622,23 @@
           ]
         },
         {
+          "value": "written_off",
+          "count": 5,
+          "covered": true,
+          "samples": [
+            "svc/finance/src/modules/collection_status.rs:44",
+            "svc/finance/src/services/finance/collection.rs:663",
+            "svc/finance/src/services/finance/collection.rs:1131"
+          ]
+        },
+        {
           "value": "confirmed",
           "count": 4,
           "covered": true,
           "samples": [
-            "apps/web/src/components/finance/FinanceReceiptPage.tsx:87",
-            "apps/web/src/components/finance/FinanceReceiptPage.tsx:95",
-            "svc/finance/src/modules/collection_status.rs:35"
-          ]
-        },
-        {
-          "value": "written_off",
-          "count": 4,
-          "covered": true,
-          "samples": [
-            "svc/finance/src/modules/collection_status.rs:36",
-            "svc/finance/src/services/finance/collection.rs:573",
-            "svc/finance/src/services/finance/payment_record.rs:28"
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:123",
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:131",
+            "svc/finance/src/modules/collection_status.rs:42"
           ]
         },
         {
@@ -6807,6 +6808,15 @@
           ]
         },
         {
+          "value": "partial",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/finance/FinanceReceiptPage.tsx:103",
+            "svc/finance/src/modules/collection_status.rs:43"
+          ]
+        },
+        {
           "value": "reimbursed",
           "count": 1,
           "covered": true,
@@ -6889,6 +6899,14 @@
           ]
         },
         {
+          "value": "settled",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "svc/finance/src/services/finance/prepayment.rs:18"
+          ]
+        },
+        {
           "value": "rolled_back",
           "count": 1,
           "covered": true,
@@ -6906,7 +6924,7 @@
           ]
         }
       ],
-      "uncovered_count": 4,
+      "uncovered_count": 5,
       "note": ""
     },
     "gis": {
@@ -11365,8 +11383,8 @@
     "frontend_domains": 41,
     "backend_services": 28,
     "frontend_values": 500,
-    "backend_values": 675,
-    "uncovered_values": 558,
+    "backend_values": 677,
+    "uncovered_values": 559,
     "db_constrained_columns": 476
   }
 }
