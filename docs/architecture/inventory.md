@@ -15,7 +15,7 @@
 | 前端路由 / 导航项 | 1070 / 462 |
 | 数据库迁移 active / drills / retired | 1039 / 23 / 18 |
 | 后端 Rust 源文件 | 1747 |
-| docs Markdown / 一级目录 | 1265 / 24 |
+| docs Markdown / 一级目录 | 1267 / 24 |
 
 ---
 
