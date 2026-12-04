@@ -25,7 +25,8 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { CheckCircle2, Clock, RefreshCw, Wrench } from 'lucide-react';
+import { CheckCircle2, Clock, RefreshCw, Users, Wrench } from 'lucide-react';
+import PoHealthOwnerClosureDialog from './PoHealthOwnerClosureDialog';
 import { poHealthActionApi } from '@/api/scm/poHealthAction';
 import type { ActionBoard, ActionRow, ActionStatus } from '@/api/scm/poHealthAction';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -61,6 +62,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
   const [loading, setLoading] = useState(false);
   const [unfinishedOnly, setUnfinishedOnly] = useState(true);
   const [target, setTarget] = useState<ActionRow | null>(null);
+  const [ownerOpen, setOwnerOpen] = useState(false);
   const [form, setForm] = useState<{ status: ActionStatus; ownerName: string; dueDate: string; note: string }>({
     status: 'notified',
     ownerName: '',
@@ -407,9 +409,18 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
           >
             {t('scm.po_health_action.k25')}
           </Typography>
+          <Button
+            size='small'
+            startIcon={<Users size={14} />}
+            onClick={() => setOwnerOpen(true)}
+          >
+            {t('scm.po_health_owner.k0')}
+          </Button>
           <Button onClick={onClose}>{t('scm.po_health_action.k26')}</Button>
         </DialogActions>
       </Dialog>
+
+      <PoHealthOwnerClosureDialog open={ownerOpen} onClose={() => setOwnerOpen(false)} />
 
       <Dialog
         open={Boolean(target)}
