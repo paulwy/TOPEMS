@@ -9,6 +9,7 @@ import {
   List,
   RotateCcw,
   Send,
+  ShieldCheck,
   XCircle,
 } from 'lucide-react';
 import {
@@ -35,6 +36,7 @@ import PurchaseContractItemsDialog from '@/components/scm/PurchaseContractItemsD
 import ContractExecutionDialog from '@/components/scm/ContractExecutionDialog';
 import ContractRenewalDialog from '@/components/scm/ContractRenewalDialog';
 import ContractRenewalFollowupDialog from '@/components/scm/ContractRenewalFollowupDialog';
+import ContractOrderabilityDialog from '@/components/scm/ContractOrderabilityDialog';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -149,13 +151,16 @@ export default function ScmPurchaseContractPage() {
   const [renewalOpen, setRenewalOpen] = useState(false);
   // T152：续签退回草稿后没人重新提审 —— 单独队列 + 一键提审
   const [followupOpen, setFollowupOpen] = useState(false);
+  // T153：下单前的合同额度体检 —— 过期/超额度会被后端拦，先在这里看
+  const [orderabilityOpen, setOrderabilityOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
     const check = searchParams.get('check');
-    if (check !== 'renewal' && check !== 'renewal-followup') return;
+    if (check !== 'renewal' && check !== 'renewal-followup' && check !== 'orderability') return;
     if (check === 'renewal') setRenewalOpen(true);
-    else setFollowupOpen(true);
+    else if (check === 'renewal-followup') setFollowupOpen(true);
+    else setOrderabilityOpen(true);
     const next = new URLSearchParams(searchParams);
     next.delete('check');
     setSearchParams(next, { replace: true });
@@ -346,6 +351,15 @@ export default function ScmPurchaseContractPage() {
               >
                 {i18n.t('scm.contract_renewal_followup.k29')}
               </Button>
+              <Button
+                size='small'
+                variant='outlined'
+                color='success'
+                startIcon={<ShieldCheck size={16} />}
+                onClick={() => setOrderabilityOpen(true)}
+              >
+                {i18n.t('scm.contract_orderability.k24')}
+              </Button>
             </Box>
           </>
         }
@@ -376,6 +390,11 @@ export default function ScmPurchaseContractPage() {
         open={followupOpen}
         onClose={() => setFollowupOpen(false)}
         onChanged={() => void queryClient.invalidateQueries()}
+      />
+
+      <ContractOrderabilityDialog
+        open={orderabilityOpen}
+        onClose={() => setOrderabilityOpen(false)}
       />
 
       <ContractExecutionDialog

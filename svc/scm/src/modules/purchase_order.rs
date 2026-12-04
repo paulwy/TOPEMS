@@ -5,6 +5,7 @@ use axum::{
     Json, Router,
 };
 use chrono::Utc;
+use rust_decimal::prelude::ToPrimitive;
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, PgConnection};
 use std::collections::HashMap;
@@ -299,30 +300,6 @@ pub async fn list_orders(
 /// T50：订单挂合同前的存在性校验。
 ///
 /// 只认同租户、未软删的合同；返回合同编号便于审计与直接回显，
-/// 避免前端传了一个已删合同 id 仍然建单成功。
-async fn ensure_contract_available(
-    txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    tenant: Uuid,
-    contract_id: Uuid,
-) -> Result<(String, Option<String>), TopemsError> {
-    let result = sqlx::query_as::<_, (String, Option<String>)>(only_own_schema_query!(
-        "scm",
-        "SELECT contract_no, supplier_id FROM scm.purchase_contracts \
-         WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
-    ))
-    .bind(contract_id)
-    .bind(tenant)
-    .fetch_optional(&mut **txn)
-    .await;
-
-    match result {
-        Ok(Some(row)) => Ok(row),
-        Ok(None) => Err(TopemsError::ValidationFailed(
-            "关联的采购合同不存在或已删除".to_string(),
-        )),
-        Err(e) => Err(TopemsError::internal("校验采购合同失败", e)),
-    }
-}
 
 #[utoipa::path(
     post,
@@ -455,7 +432,17 @@ pub async fn create_order(
     }
 
     if let Some(contract_id) = req.contract_id {
-        match ensure_contract_available(&mut *txn, tenant_bind, contract_id).await {
+        // T153：合同必须生效中、未过期且本单金额不超剩余额度
+        let order_amount = req.total_amount.and_then(|v| v.to_f64()).unwrap_or(0.0);
+        match super::contract_orderability::ensure_contract_orderable(
+            &mut *txn,
+            tenant_bind,
+            contract_id,
+            order_amount,
+            None,
+        )
+        .await
+        {
             Ok((_, contract_supplier)) => {
                 if let Some(cs) = contract_supplier.filter(|v| !v.trim().is_empty()) {
                     if cs.trim() != supplier_id.to_string() {
@@ -1374,7 +1361,17 @@ pub async fn update_order(
     let now = Utc::now();
 
     if let Some(contract_id) = req.contract_id {
-        match ensure_contract_available(&mut *txn, tenant_bind, contract_id).await {
+        // T153：改挂合同时同样要过状态 / 到期 / 额度三道闸，且不把本单自身算进已用额度
+        let order_amount = total_amount.and_then(|v| v.to_f64()).unwrap_or(0.0);
+        match super::contract_orderability::ensure_contract_orderable(
+            &mut *txn,
+            tenant_bind,
+            contract_id,
+            order_amount,
+            Some(id),
+        )
+        .await
+        {
             Ok((_, contract_supplier)) => {
                 let effective_supplier = req.supplier_id.or(existing.supplier_id);
                 if let (Some(cs), Some(sid)) = (
