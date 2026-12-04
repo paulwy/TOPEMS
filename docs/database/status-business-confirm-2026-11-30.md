@@ -6,19 +6,19 @@
 
 已经从这份单子里剔掉 1 列——它们被判定为死列（零非空值、代码零写、前端无字段），问「允许哪些值」没有意义，先决定「删不删」：
 
-　　`plugin_finance.accounting_subjects.status`
+　　`lims.samples.status`
 
 确认方式：每行打勾，需要填值集的写出全部允许值。填完把这份文档交回，对应列就能生成 `NOT VALID` 约束候选。
 
 ---
 
-## 实验室 LIMS（1 列）
+## 财务插件（1 列）
 
-### 1. 样品 · 状态
+### 1. 会计科目 · 状态
 
-- 数据位置：`lims.samples.status`
-- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。
-- 相关页面：`apps/web/src/components/lims/LimsSampleDetailPage.tsx`（该列目前未在页面渲染）
+- 数据位置：`plugin_finance.accounting_subjects.status`
+- 谁在写：svc/finance/src/modules/accounting_subjects.rs:424 `update_accounting_subject`
+- 相关页面：`apps/web/src/schemas/finance/accountingSubject.ts`（该列目前未在页面渲染）
 
 这个状态要不要在界面上展示给用户？
 答：□ 要展示 → 允许的全部状态 = ____________________
