@@ -98,11 +98,7 @@ fn rw_gate_codes_share_domain() {
                 None => break,
             };
             let block = &rest[..close];
-            let codes: Vec<&str> = block
-                .split('"')
-                .skip(1)
-                .step_by(2)
-                .collect();
+            let codes: Vec<&str> = block.split('"').skip(1).step_by(2).collect();
             assert!(
                 codes.len() >= 2,
                 "{name}: require_permission_rw 必须显式传 read/write 两条码"
@@ -111,7 +107,10 @@ fn rw_gate_codes_share_domain() {
             let write = codes[1];
             let (rdom, ract) = read.rsplit_once(':').unwrap_or(("", ""));
             let (wdom, wact) = write.rsplit_once(':').unwrap_or(("", ""));
-            assert_eq!(rdom, wdom, "{name}: read/write 码必须同域（{read} vs {write}）");
+            assert_eq!(
+                rdom, wdom,
+                "{name}: read/write 码必须同域（{read} vs {write}）"
+            );
             assert_eq!(ract, "read", "{name}: 第一条必须是 read 码，实际 {read}");
             assert_eq!(wact, "write", "{name}: 第二条必须是 write 码，实际 {write}");
             pairs += 1;
@@ -174,7 +173,8 @@ fn migration_declares_all_new_codes() {
         );
     }
     assert!(
-        MIGRATION.contains("NOT EXISTS (SELECT 1 FROM public.core_permissions p WHERE p.code = v.code)"),
+        MIGRATION
+            .contains("NOT EXISTS (SELECT 1 FROM public.core_permissions p WHERE p.code = v.code)"),
         "建码必须幂等"
     );
 }

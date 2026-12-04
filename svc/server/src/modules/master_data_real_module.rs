@@ -12,7 +12,9 @@ use axum::Router;
 use std::sync::Arc;
 use topems_master_data::modules;
 use topems_master_data::shared::AppState;
-use topems_shared_auth::middleware::{require_module_access, require_module_write, require_scope_write};
+use topems_shared_auth::middleware::{
+    require_module_access, require_module_write, require_scope_write,
+};
 use topems_shared_bootstrap::{bootstrap_service_with_search_path, ServiceConfig};
 use topems_shared_core::error::Result;
 use topems_shared_event::event::EventPublisher;

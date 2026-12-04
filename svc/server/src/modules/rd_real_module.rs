@@ -11,7 +11,9 @@ use crate::module::{Module, ModuleContext, ModuleGroup, ModuleHealth};
 use axum::Router;
 use std::sync::Arc;
 use topems_rd::modules::{create_routes, ApiState};
-use topems_shared_auth::middleware::{require_module_access, require_module_write, require_permission, require_scope_write};
+use topems_shared_auth::middleware::{
+    require_module_access, require_module_write, require_permission, require_scope_write,
+};
 use topems_shared_bootstrap::{bootstrap_service_with_search_path, ServiceConfig};
 use topems_shared_core::error::{Result, TopemsError};
 use topems_shared_event::event::EventPublisher;

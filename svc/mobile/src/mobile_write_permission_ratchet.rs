@@ -199,7 +199,9 @@ fn migration_seeds_split_codes() {
 /// 写面统一落 `mobile:write`（B391 口径）。
 #[test]
 fn read_side_stays_module_level_only() {
-    let codes = topems_shared_auth::permission::required_mobile_write_code("/api/mobile/quality/inspections");
+    let codes = topems_shared_auth::permission::required_mobile_write_code(
+        "/api/mobile/quality/inspections",
+    );
     assert_eq!(
         codes,
         topems_shared_auth::permission::MOBILE_WRITE_BUSINESS,

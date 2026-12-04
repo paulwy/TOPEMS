@@ -15,7 +15,9 @@ use axum::Router;
 use std::sync::Arc;
 use std::time::Duration;
 use topems_hrm::modules::{hrm_plugin, ApiState};
-use topems_shared_auth::middleware::{require_module_access, require_module_write, require_scope_write};
+use topems_shared_auth::middleware::{
+    require_module_access, require_module_write, require_scope_write,
+};
 use topems_shared_auth::security::init_encryption_from_env;
 use topems_shared_bootstrap::{bootstrap_service_with_search_path, ServiceConfig};
 use topems_shared_core::config::CacheConfig;
