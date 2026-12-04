@@ -33,3 +33,9 @@
 ## 四、说明
 
 `bypass_mode=always` 只属 `paulwy`，我方不依赖该通道，也不做任何 main 强推或分支删除。
+
+## 附录 A：`rebase/b3-2026-12-04` 删除确认（待补）
+
+- 删除条件：主工作树 `dirty=0` 且已切到 `main`
+- 现状（2026-12-04 23:45 复核）：`dirty=83`，HEAD `97014d52c`，条件**未满足**（并行会话仍在改 hrm/web/seeds/ops）
+- 删除后在此处补一行：`<时间> 已删除 rebase/b3-2026-12-04（HEAD <sha>），本地快照 tag archive/b3-rebase-snapshot-2026-12-04 保留`
