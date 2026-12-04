@@ -584,8 +584,9 @@ pub async fn delete_prompt_template(
 
 /// POST /prompts/templates/{id}/favorite
 #[utoipa::path(
+    // 需要登录（路由组 auth 层保证），但不需要任何权限码：本人数据
+    security(("BearerAuth" = [])),
     post,
-    security(("BearerAuth" = ["ai:write"])),
     path = "/prompts/templates/{id}/favorite",
     params(
         ("id" = String, Path, description = "id")
@@ -736,8 +737,9 @@ pub async fn get_prompt_categories(
 
 /// POST /prompts/templates/{id}/use — 模板渲染（变量替换），usage_count+1
 #[utoipa::path(
+    // 需要登录（路由组 auth 层保证），但不需要任何权限码：本人数据
+    security(("BearerAuth" = [])),
     post,
-    security(("BearerAuth" = ["ai:write"])),
     path = "/prompts/templates/{id}/use",
     params(
         ("id" = String, Path, description = "id")

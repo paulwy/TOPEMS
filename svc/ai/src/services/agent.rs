@@ -229,7 +229,7 @@ impl AgentService {
 
         let response = self
             .qa_service
-            .ask(&prompt, None, 5, Uuid::nil(), None, txn_arc)
+            .ask(&prompt, None, 5, Uuid::nil(), Uuid::nil(), None, txn_arc)
             .await
             .map(|r| r.0)?;
 
@@ -349,7 +349,7 @@ impl AgentService {
 
         let result = self
             .qa_service
-            .ask(question, None, 5, Uuid::nil(), None, txn_arc)
+            .ask(question, None, 5, Uuid::nil(), Uuid::nil(), None, txn_arc)
             .await;
 
         match result {
@@ -729,7 +729,7 @@ impl AgentService {
         );
 
         self.qa_service
-            .ask(&prompt, None, 5, Uuid::nil(), None, txn_arc)
+            .ask(&prompt, None, 5, Uuid::nil(), Uuid::nil(), None, txn_arc)
             .await
             .map(|r| r.0)
     }
@@ -1206,7 +1206,7 @@ impl WorkflowOrchestrator {
             // Direct QA without tool
             self.agent_service
                 .qa_service
-                .ask(&prompt, None, 5, Uuid::nil(), None, txn_arc)
+                .ask(&prompt, None, 5, Uuid::nil(), Uuid::nil(), None, txn_arc)
                 .await
                 .map_err(|e| TopemsError::BusinessLogic(e.to_string()))
                 .map(|r| r.0)

@@ -197,6 +197,7 @@ impl QAService {
         context: Option<&str>,
         _top_k: usize,
         tenant_id: Uuid,
+        user_id: Uuid,
         user_name: Option<&str>,
         txn_arc: &RlsTxnCell,
     ) -> Result<(String, Vec<SearchResult>, Uuid, f64), TopemsError> {
@@ -230,6 +231,7 @@ impl QAService {
                 context.map(|c| serde_json::json!({ "context": c })),
                 None,
                 tenant_id,
+                user_id,
                 txn_arc,
             )
             .await?;
@@ -237,6 +239,7 @@ impl QAService {
         let _ = self
             .save_usage_log(
                 qa_id,
+                user_id,
                 user_name,
                 tenant_id,
                 "success",
@@ -257,6 +260,7 @@ impl QAService {
         document_ids: &[Uuid],
         context_chunks: &[SearchResult],
         tenant_id: Uuid,
+        user_id: Uuid,
         user_name: Option<&str>,
         txn_arc: &RlsTxnCell,
     ) -> Result<(String, Vec<SearchResult>, Uuid, f64), TopemsError> {
@@ -297,6 +301,7 @@ impl QAService {
                 Some(serde_json::json!({ "document_ids": document_ids })),
                 Some(context_chunks),
                 tenant_id,
+                user_id,
                 txn_arc,
             )
             .await?;
@@ -304,6 +309,7 @@ impl QAService {
         let _ = self
             .save_usage_log(
                 qa_id,
+                user_id,
                 user_name,
                 tenant_id,
                 "success",
@@ -321,9 +327,10 @@ impl QAService {
         &self,
         limit: usize,
         tenant_id: Uuid,
+        user_id: Uuid,
         txn_arc: &RlsTxnCell,
     ) -> Result<Vec<QAHistory>, TopemsError> {
-        self.get_qa_history_paged(0, limit, tenant_id, txn_arc)
+        self.get_qa_history_paged(0, limit, tenant_id, user_id, txn_arc)
             .await
     }
 
@@ -333,7 +340,8 @@ impl QAService {
         &self,
         offset: usize,
         limit: usize,
-        _tenant_id: Uuid,
+        tenant_id: Uuid,
+        user_id: Uuid,
         txn_arc: &RlsTxnCell,
     ) -> Result<Vec<QAHistory>, TopemsError> {
         let mut guard = txn_arc.lock().await;
@@ -352,7 +360,7 @@ impl QAService {
             r#"
             SELECT id, tenant_id, question, answer, context, sources, feedback, rating, created_at
             FROM ai.qa_history
-            WHERE deleted_at IS NULL
+            WHERE deleted_at IS NULL AND tenant_id = $3 AND user_id = $4
             ORDER BY created_at DESC
             OFFSET $1 LIMIT $2
             "#,
@@ -360,6 +368,8 @@ impl QAService {
         ))
         .bind(offset as i64)
         .bind(limit as i64)
+        .bind(tenant_id)
+        .bind(user_id)
         .fetch_all(&mut scope)
         .await
         .map_err(|e| TopemsError::DatabaseQuery(format!("查询问答历史失败: {}", e)))?;
@@ -393,7 +403,8 @@ impl QAService {
     /// 获取问答历史总数
     pub async fn get_qa_history_count(
         &self,
-        _tenant_id: Uuid,
+        tenant_id: Uuid,
+        user_id: Uuid,
         txn_arc: &RlsTxnCell,
     ) -> Result<i64, TopemsError> {
         let mut guard = txn_arc.lock().await;
@@ -410,10 +421,13 @@ impl QAService {
         let count: i64 = sqlx::query_scalar(only_own_schema_query!(
             "ai",
             r#"
-            SELECT COUNT(*) FROM ai.qa_history WHERE deleted_at IS NULL
+            SELECT COUNT(*) FROM ai.qa_history
+            WHERE deleted_at IS NULL AND tenant_id = $1 AND user_id = $2
             "#,
             "plugin_ai"
         ))
+        .bind(tenant_id)
+        .bind(user_id)
         .fetch_one(&mut scope)
         .await
         .map_err(|e| TopemsError::DatabaseQuery(format!("查询问答历史总数失败: {}", e)))?;
@@ -432,7 +446,8 @@ impl QAService {
         query: &str,
         offset: usize,
         limit: usize,
-        _tenant_id: Uuid,
+        tenant_id: Uuid,
+        user_id: Uuid,
         txn_arc: &RlsTxnCell,
     ) -> Result<Vec<QAHistory>, TopemsError> {
         let mut guard = txn_arc.lock().await;
@@ -452,6 +467,7 @@ impl QAService {
             SELECT id, tenant_id, question, answer, context, sources, feedback, rating, created_at
             FROM ai.qa_history
             WHERE deleted_at IS NULL
+              AND tenant_id = $4 AND user_id = $5
               AND (question ILIKE $1 OR answer ILIKE $1)
             ORDER BY created_at DESC
             OFFSET $2 LIMIT $3
@@ -461,6 +477,8 @@ impl QAService {
         .bind(format!("%{}%", query))
         .bind(offset as i64)
         .bind(limit as i64)
+        .bind(tenant_id)
+        .bind(user_id)
         .fetch_all(&mut scope)
         .await
         .map_err(|e| TopemsError::DatabaseQuery(format!("搜索问答历史失败: {}", e)))?;
@@ -495,7 +513,8 @@ impl QAService {
     pub async fn search_qa_history_count(
         &self,
         query: &str,
-        _tenant_id: Uuid,
+        tenant_id: Uuid,
+        user_id: Uuid,
         txn_arc: &RlsTxnCell,
     ) -> Result<i64, TopemsError> {
         let mut guard = txn_arc.lock().await;
@@ -512,13 +531,16 @@ impl QAService {
         let count: i64 = sqlx::query_scalar(only_own_schema_query!(
             "ai",
             r#"
-            SELECT COUNT(*) FROM ai.qa_history 
+            SELECT COUNT(*) FROM ai.qa_history
             WHERE deleted_at IS NULL
+              AND tenant_id = $2 AND user_id = $3
               AND (question ILIKE $1 OR answer ILIKE $1)
             "#,
             "plugin_ai"
         ))
         .bind(format!("%{}%", query))
+        .bind(tenant_id)
+        .bind(user_id)
         .fetch_one(&mut scope)
         .await
         .map_err(|e| TopemsError::DatabaseQuery(format!("搜索问答历史总数失败: {}", e)))?;
@@ -535,6 +557,7 @@ impl QAService {
         &self,
         qa_id: Uuid,
         tenant_id: Uuid,
+        user_id: Uuid,
         txn_arc: &RlsTxnCell,
     ) -> Result<bool, TopemsError> {
         let mut guard = txn_arc.lock().await;
@@ -553,12 +576,13 @@ impl QAService {
             r#"
             UPDATE ai.qa_history
             SET deleted_at = CURRENT_TIMESTAMP
-            WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2
+            WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2 AND user_id = $3
             "#,
             "plugin_ai"
         ))
         .bind(qa_id)
         .bind(tenant_id)
+        .bind(user_id)
         .execute(&mut scope)
         .await
         .map_err(|e| TopemsError::DatabaseQuery(format!("删除问答历史失败: {}", e)))?;
@@ -576,6 +600,7 @@ impl QAService {
         &self,
         qa_ids: &[Uuid],
         tenant_id: Uuid,
+        user_id: Uuid,
         txn_arc: &RlsTxnCell,
     ) -> Result<i64, TopemsError> {
         let mut guard = txn_arc.lock().await;
@@ -594,12 +619,13 @@ impl QAService {
             r#"
             UPDATE ai.qa_history
             SET deleted_at = CURRENT_TIMESTAMP
-            WHERE id = ANY($1) AND deleted_at IS NULL AND tenant_id = $2
+            WHERE id = ANY($1) AND deleted_at IS NULL AND tenant_id = $2 AND user_id = $3
             "#,
             "plugin_ai"
         ))
         .bind(qa_ids)
         .bind(tenant_id)
+        .bind(user_id)
         .execute(&mut scope)
         .await
         .map_err(|e| TopemsError::DatabaseQuery(format!("批量删除问答历史失败: {}", e)))?;
@@ -618,6 +644,7 @@ impl QAService {
         feedback: &str,
         rating: Option<i32>,
         tenant_id: Uuid,
+        user_id: Uuid,
         txn_arc: &RlsTxnCell,
     ) -> Result<(), TopemsError> {
         let mut guard = txn_arc.lock().await;
@@ -636,7 +663,7 @@ impl QAService {
             r#"
             UPDATE ai.qa_history
             SET feedback = $1, rating = $2
-            WHERE id = $3 AND tenant_id = $4
+            WHERE id = $3 AND tenant_id = $4 AND user_id = $5
             "#,
             "plugin_ai"
         ))
@@ -644,6 +671,7 @@ impl QAService {
         .bind(rating)
         .bind(qa_id)
         .bind(tenant_id)
+        .bind(user_id)
         .execute(&mut scope)
         .await
         .map_err(|e| TopemsError::DatabaseQuery(format!("更新反馈失败: {}", e)))?;
@@ -677,6 +705,7 @@ impl QAService {
     async fn save_usage_log(
         &self,
         qa_id: Uuid,
+        user_id: Uuid,
         user_name: Option<&str>,
         tenant_id: Uuid,
         status: &str,
@@ -708,13 +737,14 @@ impl QAService {
         sqlx::query(only_own_schema_query!(
             "ai",
             r#"
-            INSERT INTO ai.usage_logs (tenant_id, qa_id, user_name, status, duration_ms, tokens_in, tokens_out)
-            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            INSERT INTO ai.usage_logs (tenant_id, qa_id, user_id, user_name, status, duration_ms, tokens_in, tokens_out)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
             "#,
             "plugin_ai"
         ))
         .bind(tenant_id)
         .bind(qa_id)
+        .bind(user_id)
         .bind(user_name)
         .bind(status)
         .bind(duration_ms)
@@ -955,6 +985,7 @@ impl QAService {
         history: &[(String, String)],
         context_chunks: &[SearchResult],
         tenant_id: Uuid,
+        user_id: Uuid,
         txn_arc: &RlsTxnCell,
     ) -> Result<(String, Vec<SearchResult>, Uuid, f64), TopemsError> {
         // 构建对话历史
@@ -1014,6 +1045,7 @@ impl QAService {
                 })),
                 Some(context_chunks),
                 tenant_id,
+                user_id,
                 txn_arc,
             )
             .await?;
@@ -1029,6 +1061,7 @@ impl QAService {
         context: Option<serde_json::Value>,
         sources: Option<&[SearchResult]>,
         tenant_id: Uuid,
+        user_id: Uuid,
         txn_arc: &RlsTxnCell,
     ) -> Result<Uuid, TopemsError> {
         let mut guard = txn_arc.lock().await;
@@ -1051,13 +1084,14 @@ impl QAService {
         let id: Uuid = sqlx::query_scalar(only_own_schema_query!(
             "ai",
             r#"
-            INSERT INTO ai.qa_history (tenant_id, question, answer, context, sources)
-            VALUES ($1, $2, $3, $4, $5)
+            INSERT INTO ai.qa_history (tenant_id, user_id, question, answer, context, sources)
+            VALUES ($1, $2, $3, $4, $5, $6)
             RETURNING id
             "#,
             "plugin_ai"
         ))
         .bind(tenant_id)
+        .bind(user_id)
         .bind(question)
         .bind(answer)
         .bind(context)

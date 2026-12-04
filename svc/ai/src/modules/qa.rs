@@ -11,6 +11,14 @@ use uuid::Uuid;
 use crate::modules::models::*;
 use crate::shared::AppState;
 use topems_shared_auth::get_tenant_id_from_claims;
+
+/// 取当前身份的真实用户 ID（`claims.sub`）。
+///
+/// 问答历史/反馈属个人数据，必须按用户隔离，不能只靠租户。`sub` 非 UUID 形态时
+/// 退化为 nil，用户看不到也删不掉任何行——宁可不可见，不可越权可见。
+fn actor_id_of(claims: &Claims) -> Uuid {
+    claims.sub.parse::<Uuid>().unwrap_or_default()
+}
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -379,6 +387,7 @@ pub async fn ask(
             context.as_deref(),
             top_k,
             tenant_id,
+            actor_id_of(&claims),
             user_id,
             &txn_arc,
         )
@@ -490,6 +499,7 @@ pub async fn ask_with_context(
             &req.document_ids,
             &context_chunks,
             tenant_id,
+            actor_id_of(&claims),
             user_id,
             &txn_arc,
         )
@@ -638,6 +648,7 @@ pub async fn ask_conversation(
             &history,
             &context_chunks,
             tenant_id,
+            actor_id_of(&claims),
             &txn_arc,
         )
         .await
@@ -686,7 +697,8 @@ pub async fn classify(
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 /// GET /api/qa/history - 获取问答历史（支持分页和搜索）
 #[utoipa::path(
-    security(("BearerAuth" = ["ai:read"])),
+    // 需要登录（路由组 auth 层保证），但不需要任何权限码：本人数据
+    security(("BearerAuth" = [])),
     get,
     path = "/api/ai/qa/history",
     tag = "Filled",
@@ -699,6 +711,7 @@ pub async fn history(
     Extension(claims): Extension<Claims>,
 ) -> Json<ApiResponse<QAHistoryResponse>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    let actor_id = actor_id_of(&claims);
     let page = params.page.unwrap_or(1);
     let page_size = params.page_size.unwrap_or(20);
     let offset = (page - 1) * page_size;
@@ -706,12 +719,12 @@ pub async fn history(
     let (history, total) = if let Some(query) = params.query.as_deref() {
         match state
             .qa_service
-            .search_qa_history(query, offset, page_size, tenant_id, &txn_arc)
+            .search_qa_history(query, offset, page_size, tenant_id, actor_id, &txn_arc)
             .await
         {
             Ok(history) => match state
                 .qa_service
-                .search_qa_history_count(query, tenant_id, &txn_arc)
+                .search_qa_history_count(query, tenant_id, actor_id, &txn_arc)
                 .await
             {
                 Ok(total) => (history, total as i32),
@@ -730,12 +743,12 @@ pub async fn history(
     } else {
         match state
             .qa_service
-            .get_qa_history_paged(offset, page_size, tenant_id, &txn_arc)
+            .get_qa_history_paged(offset, page_size, tenant_id, actor_id, &txn_arc)
             .await
         {
             Ok(history) => match state
                 .qa_service
-                .get_qa_history_count(tenant_id, &txn_arc)
+                .get_qa_history_count(tenant_id, actor_id, &txn_arc)
                 .await
             {
                 Ok(total) => (history, total as i32),
@@ -761,8 +774,9 @@ pub async fn history(
 
 /// DELETE /api/qa/history/{id} - 删除单条问答历史
 #[utoipa::path(
+    // 需要登录（路由组 auth 层保证），但不需要任何权限码：本人数据
+    security(("BearerAuth" = [])),
     delete,
-    security(("BearerAuth" = ["ai:write"])),
     path = "/qa/history/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -780,9 +794,10 @@ pub async fn delete_history(
     Extension(claims): Extension<Claims>,
 ) -> Json<ApiResponse<String>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    let actor_id = actor_id_of(&claims);
     match state
         .qa_service
-        .delete_qa_history(id, tenant_id, &txn_arc)
+        .delete_qa_history(id, tenant_id, actor_id, &txn_arc)
         .await
     {
         Ok(true) => Json(ApiResponse::success("删除成功".to_string(), "Success")),
@@ -796,8 +811,9 @@ pub async fn delete_history(
 
 /// POST /api/qa/history/batch-delete - 批量删除问答历史
 #[utoipa::path(
+    // 需要登录（路由组 auth 层保证），但不需要任何权限码：本人数据
+    security(("BearerAuth" = [])),
     post,
-    security(("BearerAuth" = ["ai:write"])),
     path = "/qa/history/batch-delete",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -813,9 +829,10 @@ pub async fn batch_delete_history(
     Json(req): Json<BatchDeleteRequest>,
 ) -> Json<ApiResponse<BatchDeleteResponse>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    let actor_id = actor_id_of(&claims);
     match state
         .qa_service
-        .batch_delete_qa_history(&req.ids, tenant_id, &txn_arc)
+        .batch_delete_qa_history(&req.ids, tenant_id, actor_id, &txn_arc)
         .await
     {
         Ok(count) => Json(ApiResponse::success(
@@ -833,7 +850,8 @@ pub async fn batch_delete_history(
 
 /// POST /api/qa/feedback - 提交答案反馈
 #[utoipa::path(
-    security(("BearerAuth" = ["ai:write"])),
+    // 需要登录（路由组 auth 层保证），但不需要任何权限码：本人数据
+    security(("BearerAuth" = [])),
     post,
     path = "/api/ai/qa/feedback",
     tag = "Filled",
@@ -846,9 +864,10 @@ pub async fn feedback(
     Json(req): Json<FeedbackRequest>,
 ) -> Json<ApiResponse<FeedbackResponse>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    let actor_id = actor_id_of(&claims);
     match state
         .qa_service
-        .submit_feedback(req.qa_id, &req.feedback, req.rating, tenant_id, &txn_arc)
+        .submit_feedback(req.qa_id, &req.feedback, req.rating, tenant_id, actor_id, &txn_arc)
         .await
     {
         Ok(_) => Json(ApiResponse::success(

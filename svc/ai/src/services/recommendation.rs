@@ -199,7 +199,7 @@ impl RecommendationService {
 
         let response = self
             .qa_service
-            .ask(&prompt, None, 5, tenant_id, None, txn_arc)
+            .ask(&prompt, None, 5, tenant_id, Uuid::nil(), None, txn_arc)
             .await
             .map(|r| r.0)?;
         let cleaned: String = response
@@ -266,7 +266,7 @@ impl RecommendationService {
 
         let response = self
             .qa_service
-            .ask(&prompt, None, 5, tenant_id, None, txn_arc)
+            .ask(&prompt, None, 5, tenant_id, Uuid::nil(), None, txn_arc)
             .await
             .map(|r| r.0)?;
         let cleaned: String = response
@@ -359,7 +359,7 @@ impl RecommendationService {
 
         let response = self
             .qa_service
-            .ask(&prompt, None, 5, Uuid::nil(), None, txn_arc)
+            .ask(&prompt, None, 5, Uuid::nil(), Uuid::nil(), None, txn_arc)
             .await
             .map(|r| r.0)?;
         let cleaned: String = response
@@ -813,7 +813,7 @@ impl RecommendationService {
 
         let response = self
             .qa_service
-            .ask(&prompt, None, 3, Uuid::nil(), None, txn_arc)
+            .ask(&prompt, None, 3, Uuid::nil(), Uuid::nil(), None, txn_arc)
             .await
             .map(|r| r.0)?;
         let cleaned: String = response
