@@ -885,4 +885,156 @@ mod b1_prepayment_db_tests {
             out["message"]
         );
     }
+
+    /// C1：预收余额并发冲抵竞态压测。
+    ///
+    /// 多事务并发竞争同一预收 / 应收：FOR UPDATE 行锁串行化，叠加
+    /// `balance = 快照` / 应收 `received_amount` 快照条件兜底。断言终态不变量——
+    /// 无超收、无双算、无负余额、无状态错乱；超额或快照冲突的事务必须失败回滚。
+    #[tokio::test]
+    async fn concurrent_apply_no_overdraw_no_double_count() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_b1_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let pid = Uuid::new_v4();
+        let rid = Uuid::new_v4();
+        let customer = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_prepayment(
+            &db,
+            tenant,
+            pid,
+            Some(customer),
+            "并发客户",
+            Decimal::new(100, 0),
+            "CNY",
+            Decimal::new(100, 0),
+            "open",
+        )
+        .await;
+        seed_receivable(
+            &db,
+            tenant,
+            rid,
+            Some(customer),
+            "并发客户",
+            Decimal::new(100, 0),
+            "CNY",
+        )
+        .await;
+
+        // 5 并发各冲抵 30（合计 150 > 预收/应收 100）；超额与快照冲突事务必须失败回滚。
+        const N: usize = 5;
+        let amount = Decimal::new(30, 0);
+        let mut handles = Vec::with_capacity(N);
+        for _ in 0..N {
+            let svc = test_service(db.clone());
+            let p = pool.clone();
+            handles.push(tokio::spawn(async move {
+                let ctx = RlsRequestTenant {
+                    tenant,
+                    system: false,
+                };
+                scope_request_tenant(ctx, async {
+                    let mut txn = p.begin().await.map_err(|e| e.to_string())?;
+                    match svc
+                        .apply_prepayment(tenant, pid, rid, amount, &mut txn)
+                        .await
+                    {
+                        // scope_with 为借用事务，其 commit 是空操作；外层事务由调用方提交。
+                        Ok(v) => {
+                            txn.commit().await.map_err(|e| e.to_string())?;
+                            Ok(v)
+                        }
+                        Err(e) => {
+                            let _ = txn.rollback().await;
+                            Err(e.to_string())
+                        }
+                    }
+                })
+                .await
+            }));
+        }
+
+        let mut success = 0_usize;
+        let mut failures = 0_usize;
+        for handle in handles {
+            match handle.await.expect("并发任务不得 panic") {
+                Ok(_) => success += 1,
+                Err(_) => failures += 1,
+            }
+        }
+        assert_eq!(success + failures, N, "5 个任务都应收尾");
+        assert!(failures > 0, "超额竞争下应至少有一笔被拒绝回滚");
+
+        // 终态不变量（系统通道只读核查）
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        let (balance, status): (Decimal, String) = sqlx::query_as(
+            "SELECT balance, status FROM finance.erp_customer_prepayments WHERE tenant_id = $1 AND id = $2",
+        )
+        .bind(tenant)
+        .bind(pid)
+        .fetch_one(&mut sys)
+        .await
+        .expect("预收终态查询");
+        let received: Decimal = sqlx::query_scalar(
+            "SELECT COALESCE(received_amount, 0) FROM finance.erp_receivables WHERE tenant_id = $1 AND id = $2",
+        )
+        .bind(tenant)
+        .bind(rid)
+        .fetch_one(&mut sys)
+        .await
+        .expect("应收终态查询");
+        let applied_sum: Decimal = sqlx::query_scalar(
+            "SELECT COALESCE(SUM(amount), 0) FROM finance.erp_prepayment_applications WHERE tenant_id = $1 AND prepayment_id = $2",
+        )
+        .bind(tenant)
+        .bind(pid)
+        .fetch_one(&mut sys)
+        .await
+        .expect("冲抵明细汇总");
+        sys.rollback().await.expect("系统查询回滚");
+
+        let principal = Decimal::new(100, 0);
+        assert!(balance >= Decimal::ZERO, "预收余额不得为负: {balance}");
+        assert!(
+            received >= Decimal::ZERO && received <= principal,
+            "应收累计不得超收: {received}"
+        );
+        assert_eq!(
+            applied_sum,
+            principal - balance,
+            "明细汇总必须等于已冲抵额（无双算）"
+        );
+        assert_eq!(received, applied_sum, "应收累计必须与冲抵明细一致");
+        if balance == Decimal::ZERO {
+            assert_eq!(status, "settled", "余额结清应置 settled");
+        } else {
+            assert_eq!(status, "open", "余额未清仍为 open");
+        }
+
+        // 清理本租户并发测试数据
+        let mut cleanup = db.scope_system().await.expect("清理作用域开启");
+        sqlx::query("DELETE FROM finance.erp_prepayment_applications WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut cleanup)
+            .await
+            .expect("清理冲抵明细");
+        sqlx::query("DELETE FROM finance.erp_customer_prepayments WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut cleanup)
+            .await
+            .expect("清理预收");
+        sqlx::query("DELETE FROM finance.erp_receivables WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut cleanup)
+            .await
+            .expect("清理应收");
+        cleanup.commit().await.expect("清理提交");
+    }
 }
