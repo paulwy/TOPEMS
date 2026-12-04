@@ -62,7 +62,7 @@
 | 1 | `wms.outbound_order_items.packing_status` | `completed`, `in_progress`, `pending` | 其他 | `同主体词的表 outbound_orders 已确认词表（来源 evidence）` | ✅ 20261202000019 |
 | 2 | `wms.outbound_order_items.picking_status` | `completed`, `in_progress`, `pending` | 其他 | `同主体词的表 outbound_orders 已确认词表（来源 evidence）` | ✅ 20261202000019 |
 | 3 | `bi.analytics_comparison_analyses.status` | `completed`, `draft`, `failed`, `running` | 写读闭合 | `status-flow-closure（生产写读闭合，analytics）` | ✅ 20261202000018 |
-| 4 | `bi.reports.status` | `archived`, `cancelled`, `draft`, `pending`, `published`, `scheduled` | 写读闭合 | `status-flow-closure（生产写读闭合，analytics）` | ✅ 20261202000020 |
+| 4 | `bi.reports.status` | `archived`, `draft`, `published` | 写读闭合 | `status-flow-closure（生产写读闭合，analytics）` | ✅ 20261202000020 |
 | 5 | `communication.core_notification_deliveries.status` | `failed`, `pending` | 写读闭合 | `status-flow-closure（生产写读闭合，communication）` | ✅ 20261202000018 |
 | 6 | `communication.core_notification_subscriptions.status` | `active`, `paused` | 写读闭合 | `status-flow-closure（生产写读闭合，communication）` | ✅ 20261202000018 |
 | 7 | `lims.qa_lims_pt_plans.status` | `evaluated`, `planning`, `sample_received`, `testing` | 写读闭合 | `status-flow-closure（生产写读闭合，lims）` | ✅ 20261202000018 |
