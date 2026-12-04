@@ -8,6 +8,7 @@ import {
   Send,
   ShoppingCart,
   ShieldAlert,
+  ThumbsUp,
   XCircle,
 } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
@@ -24,6 +25,7 @@ import RequisitionIntegrityDialog from '@/components/scm/RequisitionIntegrityDia
 import RequisitionLandingDialog from '@/components/scm/RequisitionLandingDialog';
 import RequisitionRecoveryDialog from '@/components/scm/RequisitionRecoveryDialog';
 import RequisitionReworkDialog from '@/components/scm/RequisitionReworkDialog';
+import RequisitionResubmitApprovalDialog from '@/components/scm/RequisitionResubmitApprovalDialog';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -54,13 +56,22 @@ export default function PurchaseRequisitionPage() {
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   // T148：退回后的返工队列 —— 补没补、有没有重提
   const [reworkOpen, setReworkOpen] = useState(false);
+  // T149：返工重提后的审批队列 —— 重提了却和普通待审混在一起，等着没人管
+  const [resubmitOpen, setResubmitOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
     const check = searchParams.get('check');
-    if (check !== 'landing' && check !== 'recovery' && check !== 'rework') return;
+    if (
+      check !== 'landing' &&
+      check !== 'recovery' &&
+      check !== 'rework' &&
+      check !== 'resubmit'
+    )
+      return;
     if (check === 'recovery') setRecoveryOpen(true);
     else if (check === 'rework') setReworkOpen(true);
+    else if (check === 'resubmit') setResubmitOpen(true);
     else setLandingOpen(true);
     const next = new URLSearchParams(searchParams);
     next.delete('check');
@@ -206,6 +217,15 @@ export default function PurchaseRequisitionPage() {
             <Button
               size='small'
               variant='outlined'
+              color='success'
+              startIcon={<ThumbsUp size={16} />}
+              onClick={() => setResubmitOpen(true)}
+            >
+              {i18n.t('scm.requisition_resubmit_approval.k0')}
+            </Button>
+            <Button
+              size='small'
+              variant='outlined'
               startIcon={<ShieldAlert size={16} />}
               onClick={() => setIntegrityOpen(true)}
             >
@@ -225,6 +245,14 @@ export default function PurchaseRequisitionPage() {
         totalAmount={convertTarget?.total_amount ?? null}
         onClose={() => setConvertTarget(null)}
         onConverted={() => {
+          void queryClient.invalidateQueries();
+        }}
+      />
+
+      <RequisitionResubmitApprovalDialog
+        open={resubmitOpen}
+        onClose={() => setResubmitOpen(false)}
+        onChanged={() => {
           void queryClient.invalidateQueries();
         }}
       />

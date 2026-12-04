@@ -538,7 +538,7 @@ mod tests {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/mrp-suggestions",
+    path = "/mrp-suggestions",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -548,7 +548,7 @@ fn _doc_api_scm_mrp_suggestions_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/mrp-suggestions/{id}",
+    path = "/mrp-suggestions/{id}",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -558,7 +558,7 @@ fn _doc_api_scm_mrp_suggestions_id_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/return-followups/closure-overview",
+    path = "/return-followups/closure-overview",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -568,7 +568,7 @@ fn _doc_api_scm_return_followups_closure_overview_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/blacklist-board",
+    path = "/suppliers/blacklist-board",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -578,7 +578,7 @@ fn _doc_api_scm_suppliers_blacklist_board_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/block-events",
+    path = "/suppliers/block-events",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -588,7 +588,7 @@ fn _doc_api_scm_suppliers_block_events_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/cert-escalations",
+    path = "/suppliers/cert-escalations",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -598,7 +598,7 @@ fn _doc_api_scm_suppliers_cert_escalations_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/certificate-board",
+    path = "/suppliers/certificate-board",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -608,7 +608,7 @@ fn _doc_api_scm_suppliers_certificate_board_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/certificate-requests",
+    path = "/suppliers/certificate-requests",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -618,7 +618,7 @@ fn _doc_api_scm_suppliers_certificate_requests_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/profile-360",
+    path = "/suppliers/{id}/profile-360",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -628,7 +628,7 @@ fn _doc_api_scm_suppliers_id_profile_360_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/freeze-dispositions/{id}/resolve",
+    path = "/freeze-dispositions/{id}/resolve",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -638,7 +638,7 @@ fn _doc_api_scm_freeze_dispositions_id_resolve_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/incoming-returns/settlement-board",
+    path = "/incoming-returns/settlement-board",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -648,7 +648,7 @@ fn _doc_api_scm_incoming_returns_settlement_board_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/incoming-returns/{id}/settle",
+    path = "/incoming-returns/{id}/settle",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -658,7 +658,7 @@ fn _doc_api_scm_incoming_returns_id_settle_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/mrp-suggestions/order-board",
+    path = "/mrp-suggestions/order-board",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -668,7 +668,7 @@ fn _doc_api_scm_mrp_suggestions_order_board_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/mrp-suggestions/to-orders",
+    path = "/mrp-suggestions/to-orders",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -678,7 +678,7 @@ fn _doc_api_scm_mrp_suggestions_to_orders_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/price-anomalies",
+    path = "/price-anomalies",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -688,7 +688,7 @@ fn _doc_api_scm_price_anomalies_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/price-anomalies/tasks",
+    path = "/price-anomalies/tasks",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -698,7 +698,7 @@ fn _doc_api_scm_price_anomalies_tasks_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/price-anomalies/tasks",
+    path = "/price-anomalies/tasks",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -708,7 +708,7 @@ fn _doc_api_scm_price_anomalies_tasks_post() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/price-anomalies/tasks/{id}/resolve",
+    path = "/price-anomalies/tasks/{id}/resolve",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -718,7 +718,7 @@ fn _doc_api_scm_price_anomalies_tasks_id_resolve_post() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/price-anomalies/tasks/{id}/waive",
+    path = "/price-anomalies/tasks/{id}/waive",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -728,7 +728,7 @@ fn _doc_api_scm_price_anomalies_tasks_id_waive_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-items/catalog",
+    path = "/purchase-items/catalog",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -738,7 +738,7 @@ fn _doc_api_scm_purchase_items_catalog_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-items/catalog/{code}/suppliers",
+    path = "/purchase-items/catalog/{code}/suppliers",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -748,7 +748,7 @@ fn _doc_api_scm_purchase_items_catalog_code_suppliers_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-items/quick-order",
+    path = "/purchase-items/quick-order",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -758,7 +758,7 @@ fn _doc_api_scm_purchase_items_quick_order_post() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-orders/attach-contract",
+    path = "/purchase-orders/attach-contract",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -768,7 +768,7 @@ fn _doc_api_scm_purchase_orders_attach_contract_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-orders/contract-coverage",
+    path = "/purchase-orders/contract-coverage",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -778,7 +778,7 @@ fn _doc_api_scm_purchase_orders_contract_coverage_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-orders/delay-watch",
+    path = "/purchase-orders/delay-watch",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -788,7 +788,7 @@ fn _doc_api_scm_purchase_orders_delay_watch_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-orders/draft-readiness",
+    path = "/purchase-orders/draft-readiness",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -798,7 +798,7 @@ fn _doc_api_scm_purchase_orders_draft_readiness_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-orders/submit-batch",
+    path = "/purchase-orders/submit-batch",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -808,7 +808,7 @@ fn _doc_api_scm_purchase_orders_submit_batch_post() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-orders/{id}/add-line",
+    path = "/purchase-orders/{id}/add-line",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -818,7 +818,7 @@ fn _doc_api_scm_purchase_orders_id_add_line_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-orders/{id}/delay/followups",
+    path = "/purchase-orders/{id}/delay/followups",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -828,7 +828,7 @@ fn _doc_api_scm_purchase_orders_id_delay_followups_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-orders/{id}/delay/promise",
+    path = "/purchase-orders/{id}/delay/promise",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -838,7 +838,7 @@ fn _doc_api_scm_purchase_orders_id_delay_promise_post() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-orders/{id}/delay/urge",
+    path = "/purchase-orders/{id}/delay/urge",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -848,7 +848,7 @@ fn _doc_api_scm_purchase_orders_id_delay_urge_post() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-orders/{id}/extend-expected",
+    path = "/purchase-orders/{id}/extend-expected",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -858,7 +858,7 @@ fn _doc_api_scm_purchase_orders_id_extend_expected_post() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-orders/{id}/fix-draft",
+    path = "/purchase-orders/{id}/fix-draft",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -868,7 +868,7 @@ fn _doc_api_scm_purchase_orders_id_fix_draft_post() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-orders/{id}/submit",
+    path = "/purchase-orders/{id}/submit",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -878,7 +878,7 @@ fn _doc_api_scm_purchase_orders_id_submit_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-orders/{id}/supplier-options",
+    path = "/purchase-orders/{id}/supplier-options",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -888,7 +888,7 @@ fn _doc_api_scm_purchase_orders_id_supplier_options_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/purchase-orders/{id}/swap-supplier",
+    path = "/purchase-orders/{id}/swap-supplier",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -898,7 +898,7 @@ fn _doc_api_scm_purchase_orders_id_swap_supplier_post() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/certificate-requests/{id}/close",
+    path = "/suppliers/certificate-requests/{id}/close",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -908,7 +908,7 @@ fn _doc_api_scm_suppliers_certificate_requests_id_close_post() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/certificate-requests/{id}/escalate",
+    path = "/suppliers/certificate-requests/{id}/escalate",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -918,7 +918,7 @@ fn _doc_api_scm_suppliers_certificate_requests_id_escalate_post() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/certificate-requests/{id}/remind",
+    path = "/suppliers/certificate-requests/{id}/remind",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -928,7 +928,7 @@ fn _doc_api_scm_suppliers_certificate_requests_id_remind_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/consistency",
+    path = "/suppliers/consistency",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -938,7 +938,7 @@ fn _doc_api_scm_suppliers_consistency_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/delivery-performance",
+    path = "/suppliers/delivery-performance",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -948,7 +948,7 @@ fn _doc_api_scm_suppliers_delivery_performance_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/delivery-performance/writeback-batch",
+    path = "/suppliers/delivery-performance/writeback-batch",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -958,7 +958,7 @@ fn _doc_api_scm_suppliers_delivery_performance_writeback_batch_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/freeze-board",
+    path = "/suppliers/freeze-board",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -968,7 +968,7 @@ fn _doc_api_scm_suppliers_freeze_board_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/freeze-cost",
+    path = "/suppliers/freeze-cost",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -978,7 +978,7 @@ fn _doc_api_scm_suppliers_freeze_cost_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/mdm-gap",
+    path = "/suppliers/mdm-gap",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -988,7 +988,7 @@ fn _doc_api_scm_suppliers_mdm_gap_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/mdm-push-batch",
+    path = "/suppliers/mdm-push-batch",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -998,7 +998,7 @@ fn _doc_api_scm_suppliers_mdm_push_batch_post() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/mdm-status-align-batch",
+    path = "/suppliers/mdm-status-align-batch",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1008,7 +1008,7 @@ fn _doc_api_scm_suppliers_mdm_status_align_batch_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/mdm-status-drift",
+    path = "/suppliers/mdm-status-drift",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1018,7 +1018,7 @@ fn _doc_api_scm_suppliers_mdm_status_drift_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/readiness-board",
+    path = "/suppliers/readiness-board",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1028,7 +1028,7 @@ fn _doc_api_scm_suppliers_readiness_board_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{idOrNo}/align-mdm-status",
+    path = "/suppliers/{idOrNo}/align-mdm-status",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1038,7 +1038,7 @@ fn _doc_api_scm_suppliers_id_or_no_align_mdm_status_post() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{idOrNo}/push-to-mdm",
+    path = "/suppliers/{idOrNo}/push-to-mdm",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1048,7 +1048,7 @@ fn _doc_api_scm_suppliers_id_or_no_push_to_mdm_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{idOrNo}/readiness",
+    path = "/suppliers/{idOrNo}/readiness",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1058,7 +1058,7 @@ fn _doc_api_scm_suppliers_id_or_no_readiness_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/blacklist",
+    path = "/suppliers/{id}/blacklist",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1068,7 +1068,7 @@ fn _doc_api_scm_suppliers_id_blacklist_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/blacklist-precheck",
+    path = "/suppliers/{id}/blacklist-precheck",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1078,7 +1078,7 @@ fn _doc_api_scm_suppliers_id_blacklist_precheck_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/blacklist/{record_id}/release",
+    path = "/suppliers/{id}/blacklist/{record_id}/release",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1088,7 +1088,7 @@ fn _doc_api_scm_suppliers_id_blacklist_record_id_release_post() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/certificate-requests",
+    path = "/suppliers/{id}/certificate-requests",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1098,7 +1098,7 @@ fn _doc_api_scm_suppliers_id_certificate_requests_post() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/delivery-performance/writeback",
+    path = "/suppliers/{id}/delivery-performance/writeback",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1108,7 +1108,7 @@ fn _doc_api_scm_suppliers_id_delivery_performance_writeback_post() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/exit",
+    path = "/suppliers/{id}/exit",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1118,7 +1118,7 @@ fn _doc_api_scm_suppliers_id_exit_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/exit-review",
+    path = "/suppliers/{id}/exit-review",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1128,7 +1128,7 @@ fn _doc_api_scm_suppliers_id_exit_review_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/freeze",
+    path = "/suppliers/{id}/freeze",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1138,7 +1138,7 @@ fn _doc_api_scm_suppliers_id_freeze_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/freeze-dispositions",
+    path = "/suppliers/{id}/freeze-dispositions",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1148,7 +1148,7 @@ fn _doc_api_scm_suppliers_id_freeze_dispositions_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/freeze-dispositions/plan",
+    path = "/suppliers/{id}/freeze-dispositions/plan",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1158,7 +1158,7 @@ fn _doc_api_scm_suppliers_id_freeze_dispositions_plan_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/freeze-history",
+    path = "/suppliers/{id}/freeze-history",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1168,7 +1168,7 @@ fn _doc_api_scm_suppliers_id_freeze_history_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/freeze-review",
+    path = "/suppliers/{id}/freeze-review",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1178,7 +1178,7 @@ fn _doc_api_scm_suppliers_id_freeze_review_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/freeze-review/conclude",
+    path = "/suppliers/{id}/freeze-review/conclude",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1188,7 +1188,7 @@ fn _doc_api_scm_suppliers_id_freeze_review_conclude_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/material-seed",
+    path = "/suppliers/{id}/material-seed",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1198,7 +1198,7 @@ fn _doc_api_scm_suppliers_id_material_seed_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/material-seed",
+    path = "/suppliers/{id}/material-seed",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1208,7 +1208,7 @@ fn _doc_api_scm_suppliers_id_material_seed_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/switch-candidates",
+    path = "/suppliers/{id}/switch-candidates",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1218,7 +1218,7 @@ fn _doc_api_scm_suppliers_id_switch_candidates_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/switch-candidates/{target}/shortlist",
+    path = "/suppliers/{id}/switch-candidates/{target}/shortlist",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1228,7 +1228,7 @@ fn _doc_api_scm_suppliers_id_switch_candidates_target_shortlist_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/switch-check/{target}",
+    path = "/suppliers/{id}/switch-check/{target}",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1238,7 +1238,7 @@ fn _doc_api_scm_suppliers_id_switch_check_target_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/switch-executions",
+    path = "/suppliers/{id}/switch-executions",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1248,7 +1248,7 @@ fn _doc_api_scm_suppliers_id_switch_executions_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/switch-executions",
+    path = "/suppliers/{id}/switch-executions",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1258,7 +1258,7 @@ fn _doc_api_scm_suppliers_id_switch_executions_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/switch-plan/{target}",
+    path = "/suppliers/{id}/switch-plan/{target}",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1268,7 +1268,7 @@ fn _doc_api_scm_suppliers_id_switch_plan_target_get() {}
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/unfreeze",
+    path = "/suppliers/{id}/unfreeze",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1278,7 +1278,7 @@ fn _doc_api_scm_suppliers_id_unfreeze_post() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/unfreeze-check",
+    path = "/suppliers/{id}/unfreeze-check",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
@@ -1288,7 +1288,7 @@ fn _doc_api_scm_suppliers_id_unfreeze_check_get() {}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/suppliers/{id}/workspace",
+    path = "/suppliers/{id}/workspace",
     tag = "scm",
     responses((status = 200, description = "OK"))
 )]
