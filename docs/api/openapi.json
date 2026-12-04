@@ -178039,6 +178039,27 @@
         ],
         "summary": "change_ledger"
       }
+    },
+    "/api/scm/purchase-orders/termination-ledger": {
+      "get": {
+        "tags": [
+          "SCM/purchase-contract"
+        ],
+        "operationId": "termination_ledger",
+        "responses": {
+          "200": {
+            "description": "get_contract OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:read"
+            ]
+          }
+        ],
+        "summary": "termination_ledger"
+      }
     }
   },
   "components": {

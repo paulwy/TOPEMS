@@ -95,7 +95,7 @@ pub struct TerminationLedger {
     ),
     tag = "SCM/purchase-orders"
 )]
-async fn termination_ledger(
+pub async fn termination_ledger(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
