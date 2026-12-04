@@ -21,7 +21,8 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { RefreshCw, ShieldCheck } from 'lucide-react';
+import { History, RefreshCw, ShieldCheck } from 'lucide-react';
+import PoHealthClosureBatchDialog from './PoHealthClosureBatchDialog';
 import { poHealthClosureAuditApi } from '@/api/scm/poHealthClosureAudit';
 import type { AuditBoard, AuditRow, AuditVerdict } from '@/api/scm/poHealthClosureAudit';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -57,6 +58,7 @@ export default function PoHealthClosureAuditDialog({
   const [loading, setLoading] = useState(false);
   const [running, setRunning] = useState(false);
   const [lastHint, setLastHint] = useState('');
+  const [batchOpen, setBatchOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -381,6 +383,13 @@ export default function PoHealthClosureAuditDialog({
         >
           {t('scm.po_health_audit.k22')}
         </Typography>
+        <Button
+          size='small'
+          startIcon={<History size={14} />}
+          onClick={() => setBatchOpen(true)}
+        >
+          {t('scm.po_health_audit.k26')}
+        </Button>
         <Button onClick={onClose}>{t('scm.po_health_audit.k23')}</Button>
         <Button
           variant='contained'
@@ -392,6 +401,7 @@ export default function PoHealthClosureAuditDialog({
           {t('scm.po_health_audit.k24', { count: rows.length })}
         </Button>
       </DialogActions>
+      <PoHealthClosureBatchDialog open={batchOpen} onClose={() => setBatchOpen(false)} />
     </Dialog>
   );
 }

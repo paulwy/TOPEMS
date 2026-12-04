@@ -4278,5 +4278,22 @@
   "scm.po_health_audit.k22": "Audit re-runs the current health check: orders still carrying the same findings are marked 'Not fixed' and pushed back to Pending; every audit is recorded",
   "scm.po_health_audit.k23": "Close",
   "scm.po_health_audit.k24": "Audit {{count}} orders",
-  "scm.po_health_audit.k25": "Closure audit"
+  "scm.po_health_audit.k25": "Closure audit",
+  "scm.po_health_audit.k26": "Audit batch history",
+  "scm.po_health_audit.k27": "PO or batch no.",
+  "scm.po_health_audit.k29": "All",
+  "scm.po_health_audit.k30": "Search",
+  "scm.po_health_audit.k31": "Export CSV",
+  "scm.po_health_audit.k32": "Batches",
+  "scm.po_health_audit.k33": "POs audited",
+  "scm.po_health_audit.k34": "Operator",
+  "scm.po_health_audit.k35": "Audited at",
+  "scm.po_health_audit.k36": "POs",
+  "scm.po_health_audit.k37": "No audit batches yet",
+  "scm.po_health_audit.k38": "Failed to load audit batches: {{message}}",
+  "scm.po_health_audit.k39": "Failed to export audit batches: {{message}}",
+  "scm.po_health_audit.k40": "Downloading...",
+  "scm.po_health_audit.k41": "Batch no.",
+  "scm.po_health_audit.k42": "Every audit run is recorded and can be exported as CSV for meeting records",
+  "scm.po_health_audit.k43": "{{count}} POs"
 }
