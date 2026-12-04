@@ -1,6 +1,15 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatNumber } from '@/utils/format';
-import { Ban, BarChart3, CheckCircle2, List, RotateCcw, Send, XCircle } from 'lucide-react';
+import {
+  Ban,
+  BarChart3,
+  CalendarCheck,
+  CheckCircle2,
+  List,
+  RotateCcw,
+  Send,
+  XCircle,
+} from 'lucide-react';
 import {
   Alert,
   Box,
@@ -23,11 +32,13 @@ import { scmApi } from '@/api/scm';
 import type { PurchaseContract, ExecutionSummary } from '@/api/scm';
 import PurchaseContractItemsDialog from '@/components/scm/PurchaseContractItemsDialog';
 import ContractExecutionDialog from '@/components/scm/ContractExecutionDialog';
+import ContractRenewalDialog from '@/components/scm/ContractRenewalDialog';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNotificationStore } from '@/store/notificationStore';
 import i18n from '@/i18n';
+import { useSearchParams } from 'react-router-dom';
 
 const apiAdapter = createCrudPageAdapter(scmApi.purchaseContracts);
 
@@ -132,6 +143,17 @@ export default function ScmPurchaseContractPage() {
   const [itemsTarget, setItemsTarget] = useState<PurchaseContract | null>(null);
   const [executionTarget, setExecutionTarget] = useState<PurchaseContract | null>(null);
   const [dialog, setDialog] = useState<WorkflowDialogState | null>(null);
+  // T151：合同快到期却只能等它过期后才续签 —— 集中看板 + 提前发起续签
+  const [renewalOpen, setRenewalOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  useEffect(() => {
+    if (searchParams.get('check') !== 'renewal') return;
+    setRenewalOpen(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete('check');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
   const [reason, setReason] = useState('');
   const [renewExpiry, setRenewExpiry] = useState('');
   const [busy, setBusy] = useState(false);
@@ -297,7 +319,21 @@ export default function ScmPurchaseContractPage() {
         schema={purchaseContractWizardSchema as EntitySchema & SchemaExtensions}
         apiAdapter={apiAdapter}
         customRowActions={customRowActions}
-        headerContent={<StatsCards />}
+        headerContent={
+          <>
+            <StatsCards />
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mb: 1 }}>
+              <Button
+                size='small'
+                variant='outlined'
+                startIcon={<CalendarCheck size={16} />}
+                onClick={() => setRenewalOpen(true)}
+              >
+                {i18n.t('scm.contract_renewal.k33')}
+              </Button>
+            </Box>
+          </>
+        }
         rowActionGuard={rowActionGuard}
         breadcrumbs={[
           { label: t('scm.scm_purchase_contract_page.k1') },
@@ -313,6 +349,12 @@ export default function ScmPurchaseContractPage() {
         open={Boolean(itemsTarget)}
         contract={itemsTarget}
         onClose={() => setItemsTarget(null)}
+      />
+
+      <ContractRenewalDialog
+        open={renewalOpen}
+        onClose={() => setRenewalOpen(false)}
+        onChanged={() => void queryClient.invalidateQueries()}
       />
 
       <ContractExecutionDialog

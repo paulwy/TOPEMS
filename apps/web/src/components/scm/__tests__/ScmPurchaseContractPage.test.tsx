@@ -65,6 +65,9 @@ vi.mock('@/i18n', () => ({ default: { t: (key: string) => key } }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
+vi.mock('react-router-dom', () => ({
+  useSearchParams: () => [new URLSearchParams(), vi.fn()],
+}));
 
 describe('ScmPurchaseContractPage', () => {
   it('渲染 CrudPage 并传入正确的 schema', () => {
