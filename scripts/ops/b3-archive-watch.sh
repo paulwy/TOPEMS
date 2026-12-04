@@ -31,9 +31,26 @@ git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null || { echo "ALERT tag-
 # 2) 取远端最新，供同内容校验与 ff 对齐
 git fetch origin main -q 2>/dev/null || { echo "FAIL fetch"; exit 4; }
 
-# 2b) 分支独有提交闸门：仍在 main 上找不到等价 patch 时拒绝删除（防丢新功能）
-UNIQ=$(git cherry origin/main "refs/heads/$BRANCH" 2>/dev/null | grep -c "^+" || true)
-if [ "${UNIQ:-0}" -gt 0 ]; then echo "ALERT branch-unique-commits n=$UNIQ 未落 main，拒绝删除"; exit 2; fi
+# 2b) 分支独有提交闸门：不在"已等价存量清单"里的 patch 一律拒绝删除（防丢新功能）
+#     git cherry 按 patch-id 判等，rebase 重排后功能等价的提交永远对不上，计数不可能归零；
+#     故以 main 上的 scripts/ops/b3-unique-allowlist.txt 显式放行（该清单只能随 PR 合入）。
+ALLOW_SRC="scripts/ops/b3-unique-allowlist.txt"
+ALLOW_SHA=$(git show "origin/main:$ALLOW_SRC" 2>/dev/null | grep -oE '^[0-9a-f]{40}' || true)
+UNIQ_LIST=$(git cherry origin/main "refs/heads/$BRANCH" 2>/dev/null | awk '$1=="+"{print $2}')
+UNIQ=$(printf '%s\n' "$UNIQ_LIST" | grep -c . || true)
+ALLOWED=0; REMAIN=0
+for s in $UNIQ_LIST; do
+  case " $(printf '%s' "$ALLOW_SHA" | tr '\n' ' ') " in
+    *" $s "*) ALLOWED=$((ALLOWED + 1)) ;;
+    *) REMAIN=$((REMAIN + 1)) ;;
+  esac
+done
+if [ "$REMAIN" -gt 0 ]; then
+  echo "ALERT branch-unique-commits n=$REMAIN allowlisted=$ALLOWED/$UNIQ 未落 main，拒绝删除"
+  git cherry -v origin/main "refs/heads/$BRANCH" 2>/dev/null | awk '$1=="+"' | head -10
+  exit 2
+fi
+echo "INFO unique-commits all-allowlisted n=$ALLOWED"
 
 # 3) 脏判据：排除运行态产物，以及"与 origin/main 逐字节相同的未跟踪副本"
 RMLIST=()

@@ -1,0 +1,23 @@
+# B3 分支独有 patch 的"已等价"存量清单（守望闸门 2b 读取本文件）
+#
+# 用途：git cherry 以 patch-id 判等，rebase 重排后功能等价的提交 patch-id 永远对不上，
+#       独有计数不可能归零。本清单显式登记"功能已在 main 存在"的提交 sha，守望只对
+#       不在清单内的 patch 报 ALERT。
+#
+# 纪律：本文件只能随 PR 合入（受 CODEOWNERS 复审）。每条须附判定依据，依据取自
+#       docs/deploy/b3-unique-commits-triage-2026-12-05.md 的对应行。
+#       待合并的 PR（#15 F-R2/F-L1、#17 F-U2）对应的 4 条 sha 在该 PR 合并后再追加，
+#       合并前不得提前放行 —— 提前放行等于允许守望删掉尚未落 main 的功能。
+#
+# 格式：<40 位 sha>  <判定>  <依据>
+
+1771fe18e72826d1142536cfb35fffab40319035  等价  openapi 重生成：分支与 main 的 operationId 差集仅 7 条 refund（属 PR #15）
+b4fa569eee90eeffd36ba797981dd7cf25cf52fb  等价  漂移清零：8 文件 7 个与 main 逐字节相同，allowlist/聚合脚本已在 main
+5c0c99d62d04fd00aba23850e562008366709fae  等价  B1 前端收口：main 已有 prepayment.ts / FinancePrepaymentPage.tsx；菜单迁移换号后逐字节相同
+67a6dae42b68d374568fb5e9ff0d6647a095e57f  等价  F-P1 单查端点：main 的 mod.rs / openapi.rs / prepayment.rs 均已有 get_prepayment
+104b92bbafed51fdbe5213f451ccfec1566edca9  等价  F-P2 冲抵明细表：main 为 20261204390000_finance_prepayment_applications.sql，DDL 仅回滚文件名一行不同
+151869619768ca564f1181977188f342f2c0562c  等价  复核改判文档：两文件 main 均存且为更新版
+83862f0a586b6c3fd2fad172cb1fa99394560628  等价  回函更新文档：main 存且为更新版
+d7eff7312cf8aa8566fcecaaa405e3964373dd6f  等价  21:10 复核追加：main 存且为更新版
+9cd7c5d124d632599790156a5bc93b55434e3c0e  等价  tracker v2.54：文档，PR #15 带 v2.56 已覆盖
+97014d52c10cde0e15ebe42ea69c1de69afb4b6a  等价  tracker v2.55：同上
