@@ -1764,3 +1764,366 @@ mod p2a_e2e_tests {
         }
     }
 }
+
+/// F-L1 预收事件联动草稿凭证 DB 集成用例（决策 9.2）：
+/// 落账借 1002 / 贷 2203（贷行 aux customer）；冲抵借 2203 / 贷 1122（两行 aux customer）；
+/// 草稿状态、借贷严格平衡；同 source 重放幂等不双算；缺 tenant 拒绝；缺科目 fail-closed 不落半张。
+///
+/// 运行：TEST_DATABASE_URL=<drill> cargo test -p topems-finance --lib prepayment_voucher_db_tests -- --test-threads=1
+#[cfg(test)]
+mod prepayment_voucher_db_tests {
+    use super::*;
+    use topems_shared_db::scope::Db;
+
+    topems_test_support::sqlx_dsn_guard!();
+
+    async fn connect_pool() -> sqlx::PgPool {
+        let url = std::env::var("TEST_DATABASE_URL").expect(
+            "[test-dsn] 未设置 TEST_DATABASE_URL：测试库 DSN 必须显式提供，禁止回退 DATABASE_URL",
+        );
+        sqlx::PgPool::connect(&url).await.expect("测试库连接")
+    }
+
+    fn make_db(pool: &sqlx::PgPool) -> Db {
+        Db::new(pool.clone(), "finance, public, shared")
+    }
+
+    /// 系统通道播种：测试租户 + 唯一公司主体 + 默认科目（bootstrap 含 1002 / 1122 / 2203）。
+    async fn seed_tenant_with_accounts(db: &Db) -> uuid::Uuid {
+        let tenant = uuid::Uuid::new_v4();
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query("INSERT INTO public.core_tenants (id, name, code) VALUES ($1, $2, $3)")
+            .bind(tenant)
+            .bind("F-L1 Voucher E2E")
+            .bind(format!("fl1-{}", &tenant.to_string()[..8]))
+            .execute(&mut sys)
+            .await
+            .expect("创建测试租户失败");
+        sqlx::query(
+            "INSERT INTO hrm.companies (tenant_id, name, code, status) VALUES ($1, 'F-L1 测试公司', 'DEFAULT', 'active')",
+        )
+        .bind(tenant)
+        .execute(&mut sys)
+        .await
+        .expect("创建测试公司失败");
+        sqlx::query("SELECT finance.bootstrap_defaults($1)")
+            .bind(tenant)
+            .execute(&mut sys)
+            .await
+            .expect("播种默认科目失败");
+        sys.commit().await.expect("种子提交");
+        tenant
+    }
+
+    async fn cleanup_tenant(db: &Db, tid: uuid::Uuid) {
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query("DELETE FROM finance.core_finance_voucher_lines WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理凭证明细");
+        sqlx::query("DELETE FROM finance.core_finance_vouchers WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理凭证头");
+        sqlx::query("DELETE FROM finance.core_finance_accounts WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理科目");
+        sqlx::query("DELETE FROM finance.core_finance_periods WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理会计期间");
+        sqlx::query("DELETE FROM hrm.companies WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理公司主体");
+        sqlx::query("DELETE FROM core_tenant_users WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理租户用户");
+        sqlx::query("DELETE FROM public.core_tenants WHERE id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理租户");
+        sys.commit().await.expect("清理提交");
+    }
+
+    async fn voucher_head(
+        db: &Db,
+        tenant: uuid::Uuid,
+        module: &str,
+        sid: uuid::Uuid,
+    ) -> Option<(uuid::Uuid, Decimal, Decimal, String)> {
+        let mut scope = db.scope_for_tenant(tenant).await.expect("租户作用域开启");
+        let row = sqlx::query_as(
+            "SELECT id, total_debit, total_credit, status::text FROM finance.core_finance_vouchers
+             WHERE tenant_id = $1 AND source_module = $2 AND source_id = $3",
+        )
+        .bind(tenant)
+        .bind(module)
+        .bind(sid.to_string())
+        .fetch_optional(&mut scope)
+        .await
+        .expect("凭证查询");
+        scope.rollback().await.expect("回滚");
+        row
+    }
+
+    async fn voucher_lines(
+        db: &Db,
+        tenant: uuid::Uuid,
+        vid: uuid::Uuid,
+    ) -> Vec<(String, Decimal, Decimal, Option<String>, Option<uuid::Uuid>)> {
+        let mut scope = db.scope_for_tenant(tenant).await.expect("租户作用域开启");
+        let rows = sqlx::query_as(
+            "SELECT account_code, debit, credit, aux_type, aux_id FROM finance.core_finance_voucher_lines
+             WHERE voucher_id = $1 ORDER BY line_no",
+        )
+        .bind(vid)
+        .fetch_all(&mut scope)
+        .await
+        .expect("分录查询");
+        scope.rollback().await.expect("回滚");
+        rows
+    }
+
+    async fn voucher_count(db: &Db, tenant: uuid::Uuid, module: &str, sid: uuid::Uuid) -> i64 {
+        let mut scope = db.scope_for_tenant(tenant).await.expect("租户作用域开启");
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE tenant_id = $1 AND source_module = $2 AND source_id = $3",
+        )
+        .bind(tenant)
+        .bind(module)
+        .bind(sid.to_string())
+        .fetch_one(&mut scope)
+        .await
+        .expect("凭证计数");
+        scope.rollback().await.expect("回滚");
+        count
+    }
+
+    #[tokio::test]
+    async fn received_voucher_is_balanced_draft_and_idempotent() {
+        let pool = connect_pool().await;
+        let db = make_db(&pool);
+        let tenant = seed_tenant_with_accounts(&db).await;
+        let pid = uuid::Uuid::new_v4();
+        let customer = uuid::Uuid::new_v4();
+        let handlers = FinanceEventHandlers {
+            db: db.clone(),
+            event_publisher: None,
+        };
+
+        let event = Event::new(
+            EventType::FinancePrepaymentReceived,
+            "test",
+            serde_json::json!({
+                "prepayment_id": pid,
+                "customer_id": customer,
+                "customer_name": "测试客户",
+                "amount": 100,
+                "currency": "CNY",
+                "tenant_id": tenant,
+            }),
+        );
+
+        handlers
+            .handle_prepayment_received(event.clone())
+            .await
+            .expect("落账凭证生成失败");
+
+        let voucher = voucher_head(&db, tenant, "prepayment_received", pid)
+            .await
+            .expect("未找到落账凭证");
+        assert_eq!(voucher.3, "draft", "自动凭证应为草稿态");
+        assert_eq!(voucher.1, Decimal::new(100, 0), "借方合计");
+        assert_eq!(voucher.1, voucher.2, "借贷必须严格平衡");
+
+        let lines = voucher_lines(&db, tenant, voucher.0).await;
+        assert_eq!(lines.len(), 2, "落账凭证应两行分录");
+        assert_eq!(lines[0].0, "1002");
+        assert_eq!(lines[0].1, Decimal::new(100, 0), "借 1002 银行存款");
+        assert_eq!(lines[0].2, Decimal::ZERO);
+        assert_eq!(lines[1].0, "2203");
+        assert_eq!(lines[1].1, Decimal::ZERO);
+        assert_eq!(lines[1].2, Decimal::new(100, 0), "贷 2203 预收账款");
+        assert_eq!(
+            lines[1].3.as_deref(),
+            Some("customer"),
+            "贷行挂客户辅助核算"
+        );
+        assert_eq!(lines[1].4, Some(customer), "辅助核算客户 id");
+
+        // 重放同一事件：命中幂等键，不重复生成凭证、不新增分录
+        handlers
+            .handle_prepayment_received(event)
+            .await
+            .expect("重放事件不应失败");
+        assert_eq!(
+            voucher_count(&db, tenant, "prepayment_received", pid).await,
+            1,
+            "重放不得重复生成凭证"
+        );
+        let replayed_lines = voucher_lines(&db, tenant, voucher.0).await;
+        assert_eq!(replayed_lines.len(), 2, "重放不得重复写入分录");
+
+        cleanup_tenant(&db, tenant).await;
+    }
+
+    #[tokio::test]
+    async fn applied_voucher_is_balanced_with_customer_aux() {
+        let pool = connect_pool().await;
+        let db = make_db(&pool);
+        let tenant = seed_tenant_with_accounts(&db).await;
+        let pid = uuid::Uuid::new_v4();
+        let rid = uuid::Uuid::new_v4();
+        let customer = uuid::Uuid::new_v4();
+        let handlers = FinanceEventHandlers {
+            db: db.clone(),
+            event_publisher: None,
+        };
+
+        let event = Event::new(
+            EventType::FinancePrepaymentApplied,
+            "test",
+            serde_json::json!({
+                "prepayment_id": pid,
+                "receivable_id": rid,
+                "customer_id": customer,
+                "customer_name": "测试客户",
+                "amount": 100,
+                "currency": "CNY",
+                "tenant_id": tenant,
+            }),
+        );
+
+        handlers
+            .handle_prepayment_applied(event)
+            .await
+            .expect("冲抵凭证生成失败");
+
+        let voucher = voucher_head(&db, tenant, "prepayment_applied", pid)
+            .await
+            .expect("未找到冲抵凭证");
+        assert_eq!(voucher.1, voucher.2, "冲抵凭证借贷必须平衡");
+        assert_eq!(voucher.1, Decimal::new(100, 0));
+
+        let lines = voucher_lines(&db, tenant, voucher.0).await;
+        assert_eq!(lines.len(), 2, "冲抵凭证应两行分录");
+        assert_eq!(lines[0].0, "2203");
+        assert_eq!(lines[0].1, Decimal::new(100, 0), "借 2203 预收账款");
+        assert_eq!(lines[0].4, Some(customer), "借行挂客户辅助核算");
+        assert_eq!(lines[1].0, "1122");
+        assert_eq!(lines[1].2, Decimal::new(100, 0), "贷 1122 应收账款");
+        assert_eq!(lines[1].4, Some(customer), "贷行挂客户辅助核算");
+
+        cleanup_tenant(&db, tenant).await;
+    }
+
+    #[tokio::test]
+    async fn missing_tenant_rejected_without_voucher() {
+        let pool = connect_pool().await;
+        let db = make_db(&pool);
+        let tenant = seed_tenant_with_accounts(&db).await;
+        let pid = uuid::Uuid::new_v4();
+        let handlers = FinanceEventHandlers {
+            db: db.clone(),
+            event_publisher: None,
+        };
+
+        let event = Event::new(
+            EventType::FinancePrepaymentReceived,
+            "test",
+            serde_json::json!({
+                "prepayment_id": pid,
+                "customer_id": uuid::Uuid::new_v4(),
+                "customer_name": "缺租户客户",
+                "amount": 100,
+                "currency": "CNY",
+            }),
+        );
+
+        let err = handlers
+            .handle_prepayment_received(event)
+            .await
+            .expect_err("缺少 tenant_id 必须拒绝写入");
+        assert!(
+            err.to_string().contains("tenant_id"),
+            "错误应指出缺少租户: {err}"
+        );
+        assert_eq!(
+            voucher_count(&db, tenant, "prepayment_received", pid).await,
+            0,
+            "缺租户不得落凭证"
+        );
+
+        cleanup_tenant(&db, tenant).await;
+    }
+
+    #[tokio::test]
+    async fn missing_account_fail_closed_without_half_voucher() {
+        let pool = connect_pool().await;
+        let db = make_db(&pool);
+        // 裸租户：有唯一公司主体，但不播种任何科目，失败点必须是「缺科目」而非「无公司」
+        let tenant = uuid::Uuid::new_v4();
+        {
+            let mut sys = db.scope_system().await.expect("系统作用域开启");
+            sqlx::query("INSERT INTO public.core_tenants (id, name, code) VALUES ($1, $2, $3)")
+                .bind(tenant)
+                .bind("F-L1 Bare Tenant")
+                .bind(format!("fl1-bare-{}", &tenant.to_string()[..8]))
+                .execute(&mut sys)
+                .await
+                .expect("创建裸租户失败");
+            sqlx::query(
+                "INSERT INTO hrm.companies (tenant_id, name, code, status) VALUES ($1, 'F-L1 Bare 公司', 'DEFAULT', 'active')",
+            )
+            .bind(tenant)
+            .execute(&mut sys)
+            .await
+            .expect("创建裸公司失败");
+            sys.commit().await.expect("裸租户种子提交");
+        }
+
+        let handlers = FinanceEventHandlers {
+            db: db.clone(),
+            event_publisher: None,
+        };
+        let pid = uuid::Uuid::new_v4();
+        let event = Event::new(
+            EventType::FinancePrepaymentReceived,
+            "test",
+            serde_json::json!({
+                "prepayment_id": pid,
+                "customer_id": uuid::Uuid::new_v4(),
+                "customer_name": "裸租户客户",
+                "amount": 100,
+                "currency": "CNY",
+                "tenant_id": tenant,
+            }),
+        );
+
+        let err = handlers
+            .handle_prepayment_received(event)
+            .await
+            .expect_err("缺科目必须 fail-closed");
+        assert!(
+            err.to_string().contains("缺少会计科目"),
+            "错误应明确指出缺科目: {err}"
+        );
+        assert_eq!(
+            voucher_count(&db, tenant, "prepayment_received", pid).await,
+            0,
+            "失败时不得落半张凭证"
+        );
+
+        cleanup_tenant(&db, tenant).await;
+    }
+}
