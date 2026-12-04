@@ -47,3 +47,6 @@ gh api repos/paulwy/TOPEMS/codeowners/errors
 2. 触发表述：工作区按"排除运行态产物与同内容 docs 副本"口径判为 clean 后，守望会切 main、`fetch` 后 `--ff-only` 对齐、验快照 tag 仍在、再删分支；tag `archive/b3-rebase-snapshot-2026-12-04`=`9cd7c5d12` 永久保留，任何情况下不删 tag。
 3. 两处留痕（正文 `docs/deploy/reply-main-protect-ack-2026-12-04.md` 附录 A 与家目录 `~/NOTICE-MAIN-PROTECT-2026-12-04.md`）由守望统一追加，xingzhai 侧无需再手写；如已手写，守望会按去重键跳过，不会重复。
 4. 因此本轮**不需要再回一条确认**；守望完成后会由 air 侧推一条结论（已删 / tag 保留 / 两处一致 / main 对齐 sha）。
+5. 唯一调度源：air 侧定时任务「B3 归档守望」（设备 air 的 MacBook Air，cron `17 * * * *`，首次 2026-12-05 00:17），第一步即 `ssh -o BatchMode=yes topems-prod '~/bin/b3-archive-watch.sh'`，脚本在 mini 上执行；xingzhai 本机同款任务已于 12-04 23:5x 停用（enable=false，保留为 air 长期离线时的一键恢复位，不删）。
+6. 双源兜底：若两边同时开，`~/bin/b3-archive-watch.sh` 的 `mkdir` 锁（`$HOME/.locks/b3-archive-watch.lock.d`，180 分钟陈旧回收）会让后到实例输出 `SKIP lock-busy` 并退出 3，不重复删分支、不重复写留痕。
+7. dirty 口径固定为"原始计数扣除 2 个 `ops/tc-mount.root|state` 运行态产物与 2 份与 `origin/main` 逐字节相同的 docs 副本"；12-04 23:5x 实测 `DIRTY n=80`（原始 84）。
