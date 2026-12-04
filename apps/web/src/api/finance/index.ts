@@ -46,6 +46,9 @@ export type {
   PrepaymentStatus,
   CreatePrepaymentPayload,
   ApplyPrepaymentPayload,
+  PrepaymentReconcileResult,
+  PrepaymentReconcileStatus,
+  PrepaymentReconcileCustomer,
 } from './prepayment';
 export { currencyApi } from './currency';
 export { auxAccountApi } from './auxAccount';

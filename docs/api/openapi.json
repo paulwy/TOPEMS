@@ -178136,6 +178136,32 @@
         ]
       }
     },
+    "/api/finance/prepayments/reconciliation": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "reconcile_prepayments_handler",
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "401": {
+            "description": "未授权"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "finance:receivable:read"
+            ]
+          }
+        ]
+      }
+    },
     "/api/finance/prepayments/{prepayment_id}/apply": {
       "post": {
         "tags": [
