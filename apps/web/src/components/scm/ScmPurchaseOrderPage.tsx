@@ -28,6 +28,7 @@ import {
   ShieldCheck,
   HeartPulse,
   TrendingUp,
+  Wrench,
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
@@ -57,6 +58,7 @@ import SupplierCoverageDialog from '@/components/scm/SupplierCoverageDialog';
 import ContractPriceCheckDialog from '@/components/scm/ContractPriceCheckDialog';
 import MaterialPriceSpreadDialog from '@/components/scm/MaterialPriceSpreadDialog';
 import MaterialPriceTrendDialog from '@/components/scm/MaterialPriceTrendDialog';
+import PoHealthActionDialog from '@/components/scm/PoHealthActionDialog';
 import PoHealthCheckDialog from '@/components/scm/PoHealthCheckDialog';
 import RequisitionSourceDialog from '@/components/scm/RequisitionSourceDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
@@ -203,6 +205,7 @@ export default function ScmPurchaseOrderPage() {
   const [contractPriceOpen, setContractPriceOpen] = useState(false);
   const [materialSpreadOpen, setMaterialSpreadOpen] = useState(false);
   const [priceTrendOpen, setPriceTrendOpen] = useState(false);
+  const [healthActionOpen, setHealthActionOpen] = useState(false);
   const [healthCheckOpen, setHealthCheckOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -449,6 +452,14 @@ export default function ScmPurchaseOrderPage() {
               <Button
                 size='small'
                 variant='outlined'
+                startIcon={<Wrench size={16} />}
+                onClick={() => setHealthActionOpen(true)}
+              >
+                {i18n.t('scm.po_health_action.k37')}
+              </Button>
+              <Button
+                size='small'
+                variant='outlined'
                 onClick={() => setBatchOpen(true)}
               >
                 {i18n.t('scm.allocation_batch.k0')}
@@ -614,6 +625,11 @@ export default function ScmPurchaseOrderPage() {
       <MaterialPriceTrendDialog
         open={priceTrendOpen}
         onClose={() => setPriceTrendOpen(false)}
+      />
+
+      <PoHealthActionDialog
+        open={healthActionOpen}
+        onClose={() => setHealthActionOpen(false)}
       />
 
       <PoHealthCheckDialog

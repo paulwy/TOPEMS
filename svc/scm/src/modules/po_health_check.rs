@@ -329,7 +329,7 @@ fn csv_failure(msg: &str) -> Response {
 }
 
 /// 只读聚合，JSON 看板与 CSV 导出共用，保证两边口径一致。
-async fn collect(
+pub(crate) async fn collect(
     txn: &mut PgConnection,
     tenant: Uuid,
     risk_only: bool,
