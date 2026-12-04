@@ -820,7 +820,7 @@ pub async fn all_tools_health(State(state): State<AppState>) -> Json<serde_json:
 // ===== Route Registration =====
 
 /// Create business tools routes.
-pub fn business_tools_routes() -> Router<AppState> {
+pub fn business_tools_routes(state: &AppState) -> Router<AppState> {
     Router::new()
         .route("/business-tools", axum::routing::get(list_tools))
         .route(
@@ -836,22 +836,32 @@ pub fn business_tools_routes() -> Router<AppState> {
             "/business-tools/{tool}/health",
             axum::routing::get(tool_health),
         )
+        // B2-1b：工具列表/执行此前只需登录。工具能跨服务执行真实业务写操作，
+        // 故挂 system:business-tool 读写门；子组（permissions/audit）各自带门，
+        // layer 只作用于上面的 5 条主路由，不叠加到 merge 进来的子组。
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            crate::middleware::permission::require_permission_rw(
+                "system:business-tool:read",
+                "system:business-tool:write",
+            ),
+        ))
         // V452: Permission management routes
-        .merge(permission_api::permission_routes())
+        .merge(permission_api::permission_routes(state))
         // V462: Permission batch operation routes
-        .merge(permission_batch_api::permission_batch_routes())
+        .merge(permission_batch_api::permission_batch_routes(state))
         // V463: Permission export/import routes
-        .merge(permission_export_import_api::permission_export_import_routes())
+        .merge(permission_export_import_api::permission_export_import_routes(state))
         // V454: Audit log routes
-        .merge(audit_api::audit_log_routes())
+        .merge(audit_api::audit_log_routes(state))
         // V461: Audit log export routes
-        .merge(audit_export_api::audit_export_routes())
+        .merge(audit_export_api::audit_export_routes(state))
         // V465: Audit log retention policy routes
-        .merge(audit_retention_api::audit_retention_routes())
+        .merge(audit_retention_api::audit_retention_routes(state))
         // V468: Audit log archive routes
-        .merge(audit_archive_api::audit_archive_routes())
+        .merge(audit_archive_api::audit_archive_routes(state))
         // V471: Audit log archive restore routes
-        .merge(audit_restore_api::audit_restore_routes())
+        .merge(audit_restore_api::audit_restore_routes(state))
 }
 
 // ===== Helper Extensions for BusinessRequest =====

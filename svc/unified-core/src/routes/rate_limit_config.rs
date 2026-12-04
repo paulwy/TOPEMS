@@ -26,6 +26,14 @@ pub fn rate_limit_config_routes(state: &AppState) -> Router<AppState> {
             "/rate-limit/config/anti-replay",
             put(update_anti_replay_config),
         )
+        // B2-1b：改限流/非重放配置此前只需登录。按方法分流。
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            crate::middleware::permission::require_permission_rw(
+                "system:rate-limit:read",
+                "system:rate-limit:write",
+            ),
+        ))
         .with_state(state.clone())
 }
 

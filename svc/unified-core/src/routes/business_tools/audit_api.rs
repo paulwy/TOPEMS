@@ -78,7 +78,7 @@ pub async fn count_audit_logs(
 // ===== Route Registration =====
 
 /// Create audit log routes.
-pub fn audit_log_routes() -> Router<AppState> {
+pub fn audit_log_routes(state: &AppState) -> Router<AppState> {
     Router::new()
         .route(
             "/business-tools/permissions/audit-logs",
@@ -92,6 +92,15 @@ pub fn audit_log_routes() -> Router<AppState> {
             "/business-tools/permissions/audit-logs/{id}",
             axum::routing::get(get_audit_log),
         )
+
+        // B2-1b：此前只被外层 auth_middleware 保护（任何登录用户可读写）。
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            crate::middleware::permission::require_permission_rw(
+                "system:audit-log:read",
+                "system:audit-log:write",
+            ),
+        ))
 }
 
 #[cfg(test)]

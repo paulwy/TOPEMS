@@ -709,7 +709,7 @@ pub async fn bulk_delete_permissions(
 // ===== Route Registration =====
 
 /// Create permission management routes.
-pub fn permission_routes() -> Router<AppState> {
+pub fn permission_routes(state: &AppState) -> Router<AppState> {
     Router::new()
         .route(
             "/business-tools/permissions",
@@ -743,6 +743,15 @@ pub fn permission_routes() -> Router<AppState> {
                 .put(bulk_update_permissions)
                 .delete(bulk_delete_permissions),
         )
+
+        // B2-1b：此前只被外层 auth_middleware 保护（任何登录用户可读写）。
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            crate::middleware::permission::require_permission_rw(
+                "system:permission:read",
+                "system:permission:write",
+            ),
+        ))
 }
 
 #[cfg(test)]

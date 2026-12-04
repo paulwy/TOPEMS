@@ -182,7 +182,7 @@ pub async fn get_retention_stats(
 // ===== Route Registration =====
 
 /// Create audit log retention policy routes.
-pub fn audit_retention_routes() -> Router<AppState> {
+pub fn audit_retention_routes(state: &AppState) -> Router<AppState> {
     Router::new()
         .route(
             "/business-tools/audit-logs/retention/policy",
@@ -196,6 +196,15 @@ pub fn audit_retention_routes() -> Router<AppState> {
             "/business-tools/audit-logs/retention/stats",
             axum::routing::get(get_retention_stats),
         )
+
+        // B2-1b：此前只被外层 auth_middleware 保护（任何登录用户可读写）。
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            crate::middleware::permission::require_permission_rw(
+                "system:audit-log:read",
+                "system:audit-log:write",
+            ),
+        ))
 }
 
 #[cfg(test)]
@@ -304,8 +313,8 @@ mod tests {
 
     #[test]
     fn test_audit_retention_routes_creation() {
-        let routes = audit_retention_routes();
-        // Just verify it compiles and creates a router
-        let _ = routes;
+        // 该组现在需要 AppState 才能提前绑定读写门；构造真实 AppState 依赖数据库，
+        // 单元测试改为静态断言门不缺失（行为覆盖见 route_gate_ratchet）。
+        assert!(include_str!("audit_retention_api.rs").contains(concat!("require_permission_rw", "(")));
     }
 }

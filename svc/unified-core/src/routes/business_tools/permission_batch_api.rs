@@ -294,13 +294,22 @@ pub async fn batch_delete_permissions(
 // ===== Route Registration =====
 
 /// Create permission batch operation routes.
-pub fn permission_batch_routes() -> Router<AppState> {
+pub fn permission_batch_routes(state: &AppState) -> Router<AppState> {
     Router::new().route(
         "/business-tools/permissions/batch",
         axum::routing::post(batch_create_permissions)
             .put(batch_update_permissions)
             .delete(batch_delete_permissions),
     )
+
+        // B2-1b：此前只被外层 auth_middleware 保护（任何登录用户可读写）。
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            crate::middleware::permission::require_permission_rw(
+                "system:permission:read",
+                "system:permission:write",
+            ),
+        ))
 }
 
 #[cfg(test)]

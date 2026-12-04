@@ -8,7 +8,7 @@ use axum::Router;
 
 use crate::AppState;
 
-pub fn automation_routes(_state: &AppState) -> Router<AppState> {
+pub fn automation_routes(state: &AppState) -> Router<AppState> {
     Router::new()
         // Dashboard
         .route(
@@ -158,4 +158,13 @@ pub fn automation_routes(_state: &AppState) -> Router<AppState> {
             "/automation/variables/{key}/reveal",
             get(crate::modules::automation::reveal_variable),
         )
+        // B2-1b：此前只被外层 auth_middleware 保护，任何登录用户都能改规则、
+        // 触发运行、读取变量明文（reveal）。按方法分流：读走 read，写/触发走 write。
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            crate::middleware::permission::require_permission_rw(
+                "system:automation:read",
+                "system:automation:write",
+            ),
+        ))
 }

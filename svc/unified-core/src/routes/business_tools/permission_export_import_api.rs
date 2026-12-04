@@ -555,7 +555,7 @@ fn map_store_error(err: PermissionStoreError) -> (StatusCode, Json<ErrorResponse
 // ===== Route Registration =====
 
 /// Create permission export/import routes.
-pub fn permission_export_import_routes() -> Router<AppState> {
+pub fn permission_export_import_routes(state: &AppState) -> Router<AppState> {
     Router::new()
         .route(
             "/business-tools/permissions/export",
@@ -565,6 +565,15 @@ pub fn permission_export_import_routes() -> Router<AppState> {
             "/business-tools/permissions/import",
             axum::routing::post(import_permissions),
         )
+
+        // B2-1b：此前只被外层 auth_middleware 保护（任何登录用户可读写）。
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            crate::middleware::permission::require_permission_rw(
+                "system:permission:read",
+                "system:permission:write",
+            ),
+        ))
 }
 
 #[cfg(test)]

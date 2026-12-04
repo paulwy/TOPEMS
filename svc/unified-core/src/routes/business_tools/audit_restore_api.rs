@@ -172,7 +172,7 @@ fn is_valid_date_format(date: &str) -> bool {
 // ===== Route Registration =====
 
 /// Create audit log archive restore routes.
-pub fn audit_restore_routes() -> Router<AppState> {
+pub fn audit_restore_routes(state: &AppState) -> Router<AppState> {
     Router::new()
         .route(
             "/business-tools/audit-logs/archives/restorable",
@@ -182,6 +182,15 @@ pub fn audit_restore_routes() -> Router<AppState> {
             "/business-tools/audit-logs/archives/restore",
             axum::routing::post(restore_archives),
         )
+
+        // B2-1b：此前只被外层 auth_middleware 保护（任何登录用户可读写）。
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            crate::middleware::permission::require_permission_rw(
+                "system:audit-log:read",
+                "system:audit-log:write",
+            ),
+        ))
 }
 
 #[cfg(test)]
@@ -285,8 +294,9 @@ mod tests {
 
     #[test]
     fn test_audit_restore_routes_creation() {
-        let routes = audit_restore_routes();
-        let _ = routes;
+        // 该组现在需要 AppState 才能提前绑定读写门；构造真实 AppState 依赖数据库，
+        // 单元测试改为静态断言门不缺失（行为覆盖见 route_gate_ratchet）。
+        assert!(include_str!("audit_restore_api.rs").contains(concat!("require_permission_rw", "(")));
     }
 
     #[test]

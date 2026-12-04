@@ -241,7 +241,7 @@ pub fn create_routes(
         .merge(modules::audit::create_routes(state.clone()))
         // [2026-10-24] V436 Business Tools 端点（/business-tools + permissions/audit 写路由）：
         // 由 public_routes（无 auth）迁入 auth 层保护集；嵌入模式随之挂载（此前整体丢弃）。
-        .merge(business_tools::business_tools_routes())
+        .merge(business_tools::business_tools_routes(state))
         // 请求事务复用（M-1）：auth_middleware 在外层注入 Claims 与租户 task-local，
         // 本层在内侧开启请求事务并注入 RlsTxnCell，handler 用 scope_with 复用。
         .layer(axum::middleware::from_fn_with_state(

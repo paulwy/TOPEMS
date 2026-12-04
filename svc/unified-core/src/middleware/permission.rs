@@ -99,6 +99,83 @@ pub fn require_permission(
     }
 }
 
+/// 按 HTTP 方法分流的读写门：GET/HEAD/OPTIONS 只要求 `read_code`，
+/// 其余方法要求 `write_code`。
+///
+/// 用途：给「同一组里既有读又有写」的路由组挂一层门，而不必像 system.rs
+/// 那样把路由逐条拆成两个 Router。两个码都是精确码，凭 `<域>:admin` 伞码
+/// 或 superuser 仍可通过（由 `Claims::has_permission` 统一处理）。
+pub fn require_permission_rw(
+    read_code: &'static str,
+    write_code: &'static str,
+) -> impl Fn(
+    State<AppState>,
+    Request<Body>,
+    Next,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Response> + Send>>
+       + Clone
+       + Send
+       + Sync {
+    move |State(_state): State<AppState>, req: Request<Body>, next: Next| {
+        Box::pin(async move {
+            let code = if matches!(
+                req.method(),
+                &axum::http::Method::GET
+                    | &axum::http::Method::HEAD
+                    | &axum::http::Method::OPTIONS
+            ) {
+                read_code
+            } else {
+                write_code
+            };
+            gate(claims_or_err(&req), code, next, req).await
+        })
+    }
+}
+
+/// 统一的拒绝/放行实现，避免 require_permission / require_permission_rw 两处
+/// 复制同一段 401/403 响应。
+async fn gate(
+    claims: Result<Claims, Response>,
+    code: &'static str,
+    next: Next,
+    req: Request<Body>,
+) -> Response {
+    match claims {
+        Ok(claims) => {
+            if !has_permission(&claims, code) {
+                tracing::warn!(
+                    "Permission denied: user={}, permission={}",
+                    claims.username,
+                    code
+                );
+                return (
+                    StatusCode::FORBIDDEN,
+                    [(header::CONTENT_TYPE, "application/json")],
+                    format!(
+                        r#"{{"success":false,"message":"权限不足：需要 {} 权限","code":403}}"#,
+                        code
+                    ),
+                )
+                    .into_response();
+            }
+            next.run(req).await
+        }
+        Err(resp) => resp,
+    }
+}
+
+fn claims_or_err(req: &Request<Body>) -> Result<Claims, Response> {
+    extract_claims(req).ok_or_else(|| {
+        (
+            StatusCode::UNAUTHORIZED,
+            [(header::CONTENT_TYPE, "application/json")],
+            r#"{"success":false,"message":"未授权：缺少认证信息","code":401}"#,
+        )
+            .into_response()
+    })
+}
+
 /// 创建角色验证中间件的工厂函数
 pub fn require_role(
     role: &'static str,

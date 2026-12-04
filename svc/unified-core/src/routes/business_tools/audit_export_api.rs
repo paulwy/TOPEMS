@@ -343,11 +343,20 @@ pub async fn export_audit_logs(
 // ===== Route Registration =====
 
 /// Create audit log export routes.
-pub fn audit_export_routes() -> Router<AppState> {
+pub fn audit_export_routes(state: &AppState) -> Router<AppState> {
     Router::new().route(
         "/business-tools/permissions/audit-logs/export",
         axum::routing::get(export_audit_logs),
     )
+
+        // B2-1b：此前只被外层 auth_middleware 保护（任何登录用户可读写）。
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            crate::middleware::permission::require_permission_rw(
+                "system:audit-log:read",
+                "system:audit-log:write",
+            ),
+        ))
 }
 
 #[cfg(test)]
