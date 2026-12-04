@@ -30,6 +30,60 @@ _topems_swagger_ui_sha256() {
     fi
 }
 
+# 把绝对路径转成 utoipa-swagger-ui 能接受的 file:// URL。
+# 背景：utoipa-swagger-ui 10 的 build.rs（第 187 行）用 url::Url::to_file_path()
+# 解析本地包，Windows 上该 API 只认 file:///C:/... （带盘符）形式；
+# MSYS2/MinGW 直接把 /c/tywork/... 拼成 file:///c/tywork/... 会让 to_file_path()
+# 返回 Err，被 unwrap 打成 panic，表现为「failed to run custom build command」。
+_topems_swagger_ui_urlencode_path() {
+    local s="$1" out="" c hex i n
+    local LC_ALL=C
+    n=${#s}
+    for ((i = 0; i < n; i++)); do
+        c="${s:i:1}"
+        case "$c" in
+            [A-Za-z0-9._~:/-]) out="$out$c" ;;
+            *)
+                printf -v hex '%%%02X' "'$c"
+                out="$out$hex"
+                ;;
+        esac
+    done
+    printf '%s\n' "$out"
+}
+
+_topems_swagger_ui_file_url() {
+    local path="$1" win_path
+    case "$(uname -s 2>/dev/null)" in
+        MINGW* | MSYS* | CYGWIN*)
+            if command -v cygpath >/dev/null 2>&1; then
+                win_path="$(cygpath -w "$path")"
+            else
+                win_path="$path"
+            fi
+            win_path="${win_path//\\//}"
+            case "$win_path" in
+                [A-Za-z]:*)
+                    printf 'file:///%s\n' "$(_topems_swagger_ui_urlencode_path "$win_path")"
+                    ;;
+                //*)
+                    # UNC 路径（\\server\share）：托底拼成 file://server/share，
+                    # 避免沿用 file:/// 前缀后变成 file:////server/... 这种非法形态。
+                    printf 'file://%s\n' "$(_topems_swagger_ui_urlencode_path "${win_path#//}")"
+                    ;;
+                *)
+                    # 拿不到盘符（例如 cygpath 缺失）：退回旧行为，宁可报原来的错，
+                    # 也不拼出 file:////... 这类必然非法的 URL。
+                    printf 'file://%s\n' "$path"
+                    ;;
+            esac
+            ;;
+        *)
+            printf 'file://%s\n' "$path"
+            ;;
+    esac
+}
+
 topems_swagger_ui_repo_root() {
     local here
     here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -75,9 +129,9 @@ EOF
                 else
                     echo "[swagger-ui] 警告：无 shasum/sha256sum，跳过完整性校验: $candidate" >&2
                 fi
-                SWAGGER_UI_DOWNLOAD_URL="file://$candidate"
+                SWAGGER_UI_DOWNLOAD_URL="$(_topems_swagger_ui_file_url "$candidate")"
                 export SWAGGER_UI_DOWNLOAD_URL
-                echo "[swagger-ui] 使用本地离线包: $candidate" >&2
+                echo "[swagger-ui] 使用本地离线包: $candidate (URL: $SWAGGER_UI_DOWNLOAD_URL)" >&2
                 return 0
             fi
         done
@@ -94,6 +148,7 @@ EOF
     1. 从仓库恢复已入库的包：git checkout -- vendor/swagger-ui-v5.32.6.zip
     2. 设置 TOPEMS_SWAGGER_UI_ARCHIVE=/绝对路径/swagger-ui-v5.32.6.zip
     3. 或直接设置 SWAGGER_UI_DOWNLOAD_URL=file:///绝对路径/swagger-ui-v5.32.6.zip
+       （Windows/MSYS2 下必须是 file:///C:/... 带盘符形式，file:///c/... 会被 utoipa 判为非法）
 EOF
         return 1
     fi
