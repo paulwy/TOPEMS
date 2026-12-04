@@ -6,11 +6,12 @@ use topems_shared_core::error::TopemsError;
 use topems_shared_db::scope::Db;
 use topems_shared_event::event::{
     EmployeeOnboardedPayload, Event, EventPublisher, EventResult, EventSubscriber, EventType,
-    HrmPayrollPostedPayload, PaymentMadePayload, PaymentReceivedPayload, PmProjectCompletedPayload,
-    PmProjectSettledPayload, PurchaseOrderApprovedPayload, PurchaseOrderCreatedPayload,
-    ReconciliationApprovedPayload, ReconciliationCreatedPayload, ReconciliationUpdatedPayload,
-    ReturnCompletedPayload, SalesOrderApprovedPayload, SalesOrderCreatedPayload,
-    SettlementApprovedPayload, SettlementCreatedPayload, SettlementRejectedPayload,
+    FinancePrepaymentAppliedPayload, FinancePrepaymentReceivedPayload, HrmPayrollPostedPayload,
+    PaymentMadePayload, PaymentReceivedPayload, PmProjectCompletedPayload, PmProjectSettledPayload,
+    PurchaseOrderApprovedPayload, PurchaseOrderCreatedPayload, ReconciliationApprovedPayload,
+    ReconciliationCreatedPayload, ReconciliationUpdatedPayload, ReturnCompletedPayload,
+    SalesOrderApprovedPayload, SalesOrderCreatedPayload, SettlementApprovedPayload,
+    SettlementCreatedPayload, SettlementRejectedPayload,
 };
 
 use crate::services::finance::company::resolve_tenant_company;
@@ -112,6 +113,8 @@ impl FinanceEventHandlers {
         let h15 = self.clone();
         let h16 = self.clone();
         let h17 = self.clone();
+        let h18 = self.clone();
+        let h19 = self.clone();
 
         Ok(subscriber
             .subscribe_handler(vec![EventType::SalesOrderCreated], move |event| {
@@ -181,6 +184,14 @@ impl FinanceEventHandlers {
             .subscribe_handler(vec![EventType::HrmPayrollPosted], move |event| {
                 let h = h17.clone();
                 Box::pin(async move { h.handle_hrm_payroll_posted(event).await })
+            })
+            .subscribe_handler(vec![EventType::FinancePrepaymentReceived], move |event| {
+                let h = h18.clone();
+                Box::pin(async move { h.handle_prepayment_received(event).await })
+            })
+            .subscribe_handler(vec![EventType::FinancePrepaymentApplied], move |event| {
+                let h = h19.clone();
+                Box::pin(async move { h.handle_prepayment_applied(event).await })
             }))
     }
 
@@ -616,6 +627,134 @@ impl FinanceEventHandlers {
             }
             Err(e) => {
                 tracing::error!("[finance] 收款凭证生成失败: {}", e);
+                return Err(e);
+            }
+        }
+
+        Ok(())
+    }
+
+    /// F-L1 预收落账事件（决策 9.2）：借 1002 银行存款 / 贷 2203 预收账款，贷行 aux customer。
+    async fn handle_prepayment_received(&self, event: Event) -> HandlerResult {
+        tracing::info!(
+            "[finance] 预收落账事件 - event_type={:?}, trace_id={:?}",
+            event.event_type,
+            event.trace_id
+        );
+
+        let payload: FinancePrepaymentReceivedPayload = event.parse_payload().map_err(|e| {
+            TopemsError::ValidationFailed(format!("解析预收落账事件 payload 失败: {}", e))
+        })?;
+
+        let amount = payload.amount;
+        if amount <= Decimal::ZERO {
+            tracing::warn!("[finance] 预收金额为 0，跳过凭证生成");
+            return Ok(());
+        }
+
+        let description = format!("预收 {} - 金额: {}", payload.prepayment_id, amount);
+
+        match self
+            .create_auto_voucher(
+                "receipt",
+                &description,
+                "prepayment_received",
+                payload.prepayment_id,
+                None,
+                Self::require_tenant(payload.tenant_id)?,
+                vec![
+                    AutoVoucherLine::debit(
+                        "1002",
+                        amount,
+                        format!("预收{}存入银行", payload.prepayment_id),
+                    ),
+                    AutoVoucherLine::credit(
+                        "2203",
+                        amount,
+                        format!(
+                            "客户{}预收账款",
+                            payload.customer_name.clone().unwrap_or_default()
+                        ),
+                    )
+                    .with_aux("customer", payload.customer_id),
+                ],
+            )
+            .await
+        {
+            Ok(Some(voucher_id)) => {
+                tracing::info!("[finance] 预收落账凭证生成成功: voucher_id={}", voucher_id);
+            }
+            Ok(None) => {
+                tracing::info!(
+                    "[finance] 预收落账凭证已存在（幂等跳过）, prepayment_id={}",
+                    payload.prepayment_id
+                );
+            }
+            Err(e) => {
+                tracing::error!("[finance] 预收落账凭证生成失败: {}", e);
+                return Err(e);
+            }
+        }
+
+        Ok(())
+    }
+
+    /// F-L1 预收冲抵应收事件（决策 9.2）：借 2203 预收账款 / 贷 1122 应收账款，两行 aux customer。
+    async fn handle_prepayment_applied(&self, event: Event) -> HandlerResult {
+        tracing::info!(
+            "[finance] 预收冲抵事件 - event_type={:?}, trace_id={:?}",
+            event.event_type,
+            event.trace_id
+        );
+
+        let payload: FinancePrepaymentAppliedPayload = event.parse_payload().map_err(|e| {
+            TopemsError::ValidationFailed(format!("解析预收冲抵事件 payload 失败: {}", e))
+        })?;
+
+        let amount = payload.amount;
+        if amount <= Decimal::ZERO {
+            tracing::warn!("[finance] 冲抵金额为 0，跳过凭证生成");
+            return Ok(());
+        }
+
+        let description = format!("预收冲抵应收 {} - 金额: {}", payload.receivable_id, amount);
+
+        match self
+            .create_auto_voucher(
+                "general",
+                &description,
+                "prepayment_applied",
+                payload.prepayment_id,
+                None,
+                Self::require_tenant(payload.tenant_id)?,
+                vec![
+                    AutoVoucherLine::debit(
+                        "2203",
+                        amount,
+                        format!("预收{}冲抵预收账款", payload.prepayment_id),
+                    )
+                    .with_aux("customer", payload.customer_id),
+                    AutoVoucherLine::credit(
+                        "1122",
+                        amount,
+                        format!("转销应收{}", payload.receivable_id),
+                    )
+                    .with_aux("customer", payload.customer_id),
+                ],
+            )
+            .await
+        {
+            Ok(Some(voucher_id)) => {
+                tracing::info!("[finance] 预收冲抵凭证生成成功: voucher_id={}", voucher_id);
+            }
+            Ok(None) => {
+                tracing::info!(
+                    "[finance] 预收冲抵凭证已存在（幂等跳过）, prepayment_id={}",
+                    payload.prepayment_id
+                );
+            }
+            Err(e) => {
+                tracing::error!("[finance] 预收冲抵凭证生成失败: {}", e);
                 return Err(e);
             }
         }

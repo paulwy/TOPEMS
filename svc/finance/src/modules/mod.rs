@@ -67,7 +67,8 @@ use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::locale::Locale;
 use topems_shared_event::event::{
-    commit_retry, EventType, PaymentMadePayload, PaymentReceivedPayload,
+    commit_retry, EventType, FinancePrepaymentAppliedPayload, FinancePrepaymentReceivedPayload,
+    PaymentMadePayload, PaymentReceivedPayload,
 };
 
 /// 期间解析：兼容 `YYYYMM` 与旧格式 `YYYY-MM`
@@ -5422,7 +5423,62 @@ pub async fn create_prepayment_handler(
     };
 
     match service.create_prepayment(tenant_id, req, txn).await {
-        Ok(data) => ApiResponse::success(data, "预收登记成功"),
+        Ok(data) => {
+            // F-L1：预收落账成功 → 发布 FinancePrepaymentReceived 事件，异步生成 借1002/贷2203 草稿凭证。
+            // 台账事务已 commit，此处仅发布；失败入重试队列，不回滚台账业务。
+            if let Some(ref publisher) = state.event_publisher {
+                let publisher = publisher.clone();
+                let prepayment_id = data
+                    .get("id")
+                    .and_then(|v| v.as_str())
+                    .and_then(|v| uuid::Uuid::parse_str(v).ok())
+                    .unwrap_or_else(uuid::Uuid::new_v4);
+                let customer_id = data
+                    .get("customer_id")
+                    .and_then(|v| v.as_str())
+                    .and_then(|v| uuid::Uuid::parse_str(v).ok());
+                let customer_name = data
+                    .get("customer_name")
+                    .and_then(|v| v.as_str())
+                    .map(String::from);
+                let amount = data
+                    .get("amount")
+                    .and_then(|v| {
+                        v.as_str()
+                            .map(String::from)
+                            .or_else(|| v.as_number().map(|n| n.to_string()))
+                    })
+                    .and_then(|st| std::str::FromStr::from_str(&st).ok())
+                    .unwrap_or(Decimal::ZERO);
+                tokio::spawn(async move {
+                    let payload = FinancePrepaymentReceivedPayload {
+                        prepayment_id,
+                        customer_id,
+                        customer_name,
+                        amount,
+                        currency: None,
+                        received_at: Some(Utc::now()),
+                        tenant_id: Some(tenant_id),
+                    };
+                    if let Err(e) = publisher
+                        .publish_event(EventType::FinancePrepaymentReceived, payload.clone())
+                        .await
+                    {
+                        tracing::warn!(
+                            "[finance] FinancePrepaymentReceived 事件发布失败: {}，入重试队列",
+                            e
+                        );
+                        commit_retry::push_retry_typed(
+                            "finance",
+                            EventType::FinancePrepaymentReceived,
+                            &payload,
+                        )
+                        .await;
+                    }
+                });
+            }
+            ApiResponse::success(data, "预收登记成功")
+        }
         Err(e) => crate::shared::err_resp(e),
     }
 }
@@ -5571,13 +5627,54 @@ pub async fn apply_prepayment_handler(
         .unwrap_or(Decimal::ZERO);
 
     match Uuid::parse_str(receivable_id_str) {
-        Ok(rid) => match service
-            .apply_prepayment(tenant_id, prepayment_id, rid, amount, txn)
-            .await
-        {
-            Ok(data) => ApiResponse::success(data, "冲抵成功"),
-            Err(e) => crate::shared::err_resp(e),
-        },
+        Ok(rid) => {
+            match service
+                .apply_prepayment(tenant_id, prepayment_id, rid, amount, txn)
+                .await
+            {
+                Ok(data) => {
+                    // F-L1：预收冲抵成功 → 发布 FinancePrepaymentApplied 事件，异步生成 借2203/贷1122 草稿凭证。
+                    if let Some(ref publisher) = state.event_publisher {
+                        let publisher = publisher.clone();
+                        let receivable_node = data.get("receivable");
+                        let customer_id = receivable_node
+                            .and_then(|v| v.get("customer_id"))
+                            .and_then(|v| v.as_str())
+                            .and_then(|v| uuid::Uuid::parse_str(v).ok());
+                        let customer_name = receivable_node
+                            .and_then(|v| v.get("customer_name"))
+                            .and_then(|v| v.as_str())
+                            .map(String::from);
+                        tokio::spawn(async move {
+                            let payload = FinancePrepaymentAppliedPayload {
+                                prepayment_id,
+                                receivable_id: rid,
+                                customer_id,
+                                customer_name,
+                                amount,
+                                currency: None,
+                                applied_at: Some(Utc::now()),
+                                tenant_id: Some(tenant_id),
+                            };
+                            if let Err(e) = publisher
+                                .publish_event(EventType::FinancePrepaymentApplied, payload.clone())
+                                .await
+                            {
+                                tracing::warn!("[finance] FinancePrepaymentApplied 事件发布失败: {}，入重试队列", e);
+                                commit_retry::push_retry_typed(
+                                    "finance",
+                                    EventType::FinancePrepaymentApplied,
+                                    &payload,
+                                )
+                                .await;
+                            }
+                        });
+                    }
+                    ApiResponse::success(data, "冲抵成功")
+                }
+                Err(e) => crate::shared::err_resp(e),
+            }
+        }
         _ => ApiResponse::bad_request("无效的ID格式"),
     }
 }
