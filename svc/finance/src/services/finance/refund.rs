@@ -585,22 +585,23 @@ impl FinanceService {
             }
             STATUS_APPROVED => {
                 // 审批通过但未退款：撤回回退 pending，清审批人与审批时点
-                let updated = sqlx::query(only_own_schema_query!(
+                let affected = sqlx::query(only_own_schema_query!(
                     "finance",
                     "UPDATE finance.erp_refund_records
                      SET status = 'pending', approver_id = NULL, approved_at = NULL,
                          updated_at = NOW()
-                     WHERE tenant_id = $1 AND id = $2 AND status = 'approved'
-                     RETURNING id"
+                     WHERE tenant_id = $1 AND id = $2 AND status = 'approved'"
                 ))
                 .bind(tenant_id)
                 .bind(refund_id)
-                .fetch_optional(&mut scope)
+                .execute(&mut scope)
                 .await?
-                .ok_or_else(|| {
-                    TopemsError::ValidationFailed("退款单状态已变化，请刷新后重试".to_string())
-                })?;
-                let _ = updated;
+                .rows_affected();
+                if affected == 0 {
+                    return Err(TopemsError::ValidationFailed(
+                        "退款单状态已变化，请刷新后重试".to_string(),
+                    ));
+                }
             }
             other => {
                 return Err(TopemsError::ValidationFailed(format!(
@@ -617,5 +618,534 @@ impl FinanceService {
             "status": "cancelled",
             "message": "退款申请已撤回"
         }))
+    }
+}
+
+#[cfg(test)]
+mod refund_db_tests {
+    use super::*;
+    use topems_shared_auth::middleware::tenant::{scope_request_tenant, RlsRequestTenant};
+    use topems_shared_db::scope::Db;
+    use topems_shared_service_client::service_client::{TypedServiceClient, WorkflowApi};
+
+    topems_test_support::sqlx_dsn_guard!();
+
+    async fn ensure_refund_tables(pool: &sqlx::PgPool) {
+        let _fixture_guard = topems_test_support::fixture_lock().lock().await;
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS finance.erp_customer_prepayments (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id UUID, customer_id UUID,
+                customer_name TEXT, currency TEXT, amount NUMERIC NOT NULL DEFAULT 0,
+                balance NUMERIC NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'open',
+                source_collection_id UUID, remark TEXT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )"#,
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS finance.erp_refund_records (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id UUID, refund_no TEXT,
+                source_type TEXT NOT NULL, source_id UUID NOT NULL, customer_id UUID, customer_name TEXT,
+                currency TEXT, amount NUMERIC NOT NULL, reason TEXT, status TEXT NOT NULL DEFAULT 'pending',
+                reject_reason TEXT, applicant_id UUID, approver_id UUID,
+                approved_at TIMESTAMPTZ, refunded_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )"#,
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    fn test_service(db: Db) -> FinanceService {
+        let client = TypedServiceClient::new(WorkflowApi, "http://localhost:0")
+            .expect("空壳 workflow 客户端");
+        FinanceService::new(db, client)
+    }
+
+    async fn seed_prepayment(
+        db: &Db,
+        tenant: Uuid,
+        pid: Uuid,
+        customer_id: Option<Uuid>,
+        customer_name: &str,
+        amount: Decimal,
+        currency: &str,
+        balance: Decimal,
+        status: &str,
+    ) {
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query(
+            r#"INSERT INTO finance.erp_customer_prepayments
+               (id, tenant_id, customer_id, customer_name, currency, amount, balance, status)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8)"#,
+        )
+        .bind(pid)
+        .bind(tenant)
+        .bind(customer_id)
+        .bind(customer_name)
+        .bind(currency)
+        .bind(amount)
+        .bind(balance)
+        .bind(status)
+        .execute(&mut sys)
+        .await
+        .expect("测试预收插入");
+        sys.commit().await.expect("测试预收提交");
+    }
+
+    async fn prep_balance_status(
+        svc: &FinanceService,
+        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+        tenant: Uuid,
+        pid: Uuid,
+    ) -> (Decimal, String) {
+        let mut scope = svc.db.scope_with(txn).await.expect("作用域开启");
+        let row = sqlx::query(
+            "SELECT balance, status FROM finance.erp_customer_prepayments WHERE tenant_id = $1 AND id = $2",
+        )
+        .bind(tenant)
+        .bind(pid)
+        .fetch_optional(&mut scope)
+        .await
+        .expect("预收查询")
+        .expect("预收行存在");
+        (
+            sqlx::Row::get(&row, "balance"),
+            sqlx::Row::get(&row, "status"),
+        )
+    }
+
+    async fn refund_status(
+        svc: &FinanceService,
+        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+        tenant: Uuid,
+        rid: Uuid,
+    ) -> (String, Option<Uuid>, Option<chrono::DateTime<chrono::Utc>>) {
+        let mut scope = svc.db.scope_with(txn).await.expect("作用域开启");
+        let row = sqlx::query(
+            "SELECT status, approver_id, approved_at FROM finance.erp_refund_records WHERE tenant_id = $1 AND id = $2",
+        )
+        .bind(tenant)
+        .bind(rid)
+        .fetch_optional(&mut scope)
+        .await
+        .expect("退款单查询")
+        .expect("退款单行存在");
+        (
+            sqlx::Row::get(&row, "status"),
+            sqlx::Row::try_get(&row, "approver_id").ok().flatten(),
+            sqlx::Row::try_get(&row, "approved_at").ok().flatten(),
+        )
+    }
+
+    /// R-T1：open 预收、余额内、同币种申请成功；申请阶段不扣预收余额，落 pending。
+    #[tokio::test]
+    async fn create_keeps_prepayment_balance() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_refund_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let pid = Uuid::new_v4();
+        let customer = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_prepayment(
+            &db,
+            tenant,
+            pid,
+            Some(customer),
+            "测试客户",
+            Decimal::new(100, 0),
+            "CNY",
+            Decimal::new(100, 0),
+            "open",
+        )
+        .await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .create_refund(
+                    tenant,
+                    json!({"source_type": "prepayment", "source_id": pid.to_string(), "amount": 30, "currency": "CNY", "reason": "测试退款"}),
+                    Some(customer),
+                    &mut txn,
+                )
+                .await
+                .expect("余额内同币种申请应成功");
+            let (balance, status) = prep_balance_status(&svc, &mut txn, tenant, pid).await;
+            txn.rollback().await.unwrap();
+            (out, balance, status)
+        })
+        .await;
+
+        assert_eq!(out.0["status"].as_str().unwrap(), "pending");
+        assert_eq!(out.0["amount"].as_str().unwrap(), "30");
+        assert!(out.0["message"].as_str().unwrap().contains("待审批"));
+        assert_eq!(out.1, Decimal::new(100, 0), "申请阶段不得扣减预收余额");
+        assert_eq!(out.2, "open");
+    }
+
+    /// R-T2：超额退款拒绝，预收余额不变，不写退款单。
+    #[tokio::test]
+    async fn create_over_balance_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_refund_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let pid = Uuid::new_v4();
+        let customer = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_prepayment(
+            &db,
+            tenant,
+            pid,
+            Some(customer),
+            "测试客户",
+            Decimal::new(100, 0),
+            "CNY",
+            Decimal::new(100, 0),
+            "open",
+        )
+        .await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let (err, balance, refund_count) = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let err = svc
+                .create_refund(
+                    tenant,
+                    json!({"source_type": "prepayment", "source_id": pid.to_string(), "amount": 120, "currency": "CNY"}),
+                    Some(customer),
+                    &mut txn,
+                )
+                .await
+                .expect_err("超额必须被拒绝");
+            let balance = prep_balance_status(&svc, &mut txn, tenant, pid).await.0;
+            let mut scope = svc.db.scope_with(&mut txn).await.unwrap();
+            let refund_count: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM finance.erp_refund_records WHERE tenant_id = $1",
+            )
+            .bind(tenant)
+            .fetch_one(&mut scope)
+            .await
+            .unwrap();
+            drop(scope);
+            txn.rollback().await.unwrap();
+            (err, balance, refund_count)
+        })
+        .await;
+
+        assert!(
+            err.to_string().contains("超出预收余额"),
+            "错误应指明超额：{}",
+            err
+        );
+        assert_eq!(balance, Decimal::new(100, 0), "被拒后余额不得变动");
+        assert_eq!(refund_count, 0, "被拒不得落退款单");
+    }
+
+    /// R-T3：跨币种退款拒绝。
+    #[tokio::test]
+    async fn create_cross_currency_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_refund_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let pid = Uuid::new_v4();
+        let customer = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_prepayment(
+            &db,
+            tenant,
+            pid,
+            Some(customer),
+            "测试客户",
+            Decimal::new(100, 0),
+            "CNY",
+            Decimal::new(100, 0),
+            "open",
+        )
+        .await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let err = svc
+                .create_refund(
+                    tenant,
+                    json!({"source_type": "prepayment", "source_id": pid.to_string(), "amount": 30, "currency": "USD"}),
+                    Some(customer),
+                    &mut txn,
+                )
+                .await
+                .expect_err("跨币种必须被拒绝");
+            txn.rollback().await.unwrap();
+            err
+        })
+        .await;
+
+        assert!(
+            err.to_string().contains("跨币种"),
+            "错误应指明跨币种：{}",
+            err
+        );
+    }
+
+    /// R-T4：审批通过 → 执行退款，同事务扣预收余额；余额 0 置 settled，退款单 refunded。
+    #[tokio::test]
+    async fn approve_execute_deducts_balance_to_settled() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_refund_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let pid = Uuid::new_v4();
+        let customer = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_prepayment(
+            &db,
+            tenant,
+            pid,
+            Some(customer),
+            "测试客户",
+            Decimal::new(100, 0),
+            "CNY",
+            Decimal::new(100, 0),
+            "open",
+        )
+        .await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let (approve_out, execute_out, prep, refund) = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let created = svc
+                .create_refund(
+                    tenant,
+                    json!({"source_type": "prepayment", "source_id": pid.to_string(), "amount": 100, "currency": "CNY"}),
+                    Some(customer),
+                    &mut txn,
+                )
+                .await
+                .expect("申请成功");
+            let rid = Uuid::parse_str(created["id"].as_str().unwrap()).unwrap();
+            let approve_out = svc
+                .approve_refund(tenant, rid, Some(customer), &mut txn)
+                .await
+                .expect("审批通过应成功");
+            let execute_out = svc
+                .execute_refund(tenant, rid, &mut txn)
+                .await
+                .expect("执行退款应成功");
+            let prep = prep_balance_status(&svc, &mut txn, tenant, pid).await;
+            let refund = refund_status(&svc, &mut txn, tenant, rid).await;
+            txn.rollback().await.unwrap();
+            (approve_out, execute_out, prep, refund)
+        })
+        .await;
+
+        assert_eq!(approve_out["status"].as_str().unwrap(), "approved");
+        assert_eq!(execute_out["status"].as_str().unwrap(), "refunded");
+        assert_eq!(execute_out["prepayment_balance"].as_str().unwrap(), "0");
+        assert_eq!(prep.0, Decimal::ZERO, "执行后预收余额扣至 0");
+        assert_eq!(prep.1, "settled", "余额 0 置 settled");
+        assert_eq!(refund.0, "refunded");
+    }
+
+    /// R-T5：驳回为终态，审批 / 执行 / 撤回均锁定拒绝。
+    #[tokio::test]
+    async fn reject_is_terminal_and_locks_actions() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_refund_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let pid = Uuid::new_v4();
+        let customer = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_prepayment(
+            &db,
+            tenant,
+            pid,
+            Some(customer),
+            "测试客户",
+            Decimal::new(100, 0),
+            "CNY",
+            Decimal::new(100, 0),
+            "open",
+        )
+        .await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let (reject_out, approve_err, execute_err, cancel_err) = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let created = svc
+                .create_refund(
+                    tenant,
+                    json!({"source_type": "prepayment", "source_id": pid.to_string(), "amount": 30, "currency": "CNY"}),
+                    Some(customer),
+                    &mut txn,
+                )
+                .await
+                .expect("申请成功");
+            let rid = Uuid::parse_str(created["id"].as_str().unwrap()).unwrap();
+            let reject_out = svc
+                .reject_refund(tenant, rid, Some(customer), Some("信息不全".to_string()), &mut txn)
+                .await
+                .expect("驳回应成功");
+            let approve_err = svc
+                .approve_refund(tenant, rid, Some(customer), &mut txn)
+                .await
+                .expect_err("终态不可再审批");
+            let execute_err = svc
+                .execute_refund(tenant, rid, &mut txn)
+                .await
+                .expect_err("终态不可执行");
+            let cancel_err = svc
+                .cancel_refund(tenant, rid, &mut txn)
+                .await
+                .expect_err("终态不可撤回");
+            txn.rollback().await.unwrap();
+            (reject_out, approve_err, execute_err, cancel_err)
+        })
+        .await;
+
+        assert_eq!(reject_out["status"].as_str().unwrap(), "rejected");
+        assert!(approve_err.to_string().contains("不可审批"));
+        assert!(execute_err.to_string().contains("不可执行退款"));
+        assert!(cancel_err.to_string().contains("不可撤回"));
+    }
+
+    /// R-T6：pending 撤回软删作废；approved 撤回回退 pending 并清审批人 / 时点。
+    #[tokio::test]
+    async fn cancel_pending_soft_delete_and_approved_rollback() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_refund_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let pid = Uuid::new_v4();
+        let customer = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_prepayment(
+            &db,
+            tenant,
+            pid,
+            Some(customer),
+            "测试客户",
+            Decimal::new(100, 0),
+            "CNY",
+            Decimal::new(100, 0),
+            "open",
+        )
+        .await;
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let (pending_cancel, approved_cancel) = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+
+            // pending 单：撤回软删
+            let c1 = svc
+                .create_refund(
+                    tenant,
+                    json!({"source_type": "prepayment", "source_id": pid.to_string(), "amount": 20, "currency": "CNY"}),
+                    Some(customer),
+                    &mut txn,
+                )
+                .await
+                .expect("申请 1 成功");
+            let r1 = Uuid::parse_str(c1["id"].as_str().unwrap()).unwrap();
+            let pending_cancel = svc.cancel_refund(tenant, r1, &mut txn).await.expect("pending 撤回应成功");
+            let mut scope = svc.db.scope_with(&mut txn).await.unwrap();
+            let deleted: Option<chrono::DateTime<chrono::Utc>> =
+                sqlx::query_scalar(
+                    "SELECT deleted_at FROM finance.erp_refund_records WHERE tenant_id = $1 AND id = $2",
+                )
+                .bind(tenant)
+                .bind(r1)
+                .fetch_one(&mut scope)
+                .await
+                .unwrap();
+            drop(scope);
+
+            // approved 单：撤回回退 pending，清审批人 / 时点
+            let c2 = svc
+                .create_refund(
+                    tenant,
+                    json!({"source_type": "prepayment", "source_id": pid.to_string(), "amount": 30, "currency": "CNY"}),
+                    Some(customer),
+                    &mut txn,
+                )
+                .await
+                .expect("申请 2 成功");
+            let r2 = Uuid::parse_str(c2["id"].as_str().unwrap()).unwrap();
+            svc.approve_refund(tenant, r2, Some(customer), &mut txn)
+                .await
+                .expect("审批通过");
+            let approved_cancel = svc.cancel_refund(tenant, r2, &mut txn).await.expect("approved 撤回应成功");
+            let rollback = refund_status(&svc, &mut txn, tenant, r2).await;
+
+            txn.rollback().await.unwrap();
+            (pending_cancel, (approved_cancel, rollback, deleted))
+        })
+        .await;
+
+        assert_eq!(pending_cancel["status"].as_str().unwrap(), "cancelled");
+        assert!(approved_cancel.2.is_some(), "pending 撤回应置 deleted_at");
+        assert_eq!(approved_cancel.1 .0, "pending", "approved 撤回回退 pending");
+        assert!(approved_cancel.1 .1.is_none(), "回退后清审批人");
+        assert!(approved_cancel.1 .2.is_none(), "回退后清审批时点");
     }
 }
