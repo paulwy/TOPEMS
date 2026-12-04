@@ -117,7 +117,9 @@ WHERE code = 'erp-financial-statements'
 -- destructive-owner: xingzhai
 -- destructive-ticket: B2-3-FINANCE-MENU-20261204
 -- destructive-expires: 2027-06-01
--- destructive-max-rows: 5
+-- destructive-max-rows: 10
+-- destructive-rows-at-review: 7
+-- destructive-review-note: 2026-12-05 prod 实测 7 行（admin 3 / erp_manager 3 / tenant_admin 1），原 5 行为评审期按「1 码 ≈ 1 角色」的偏低估算；WHERE 由三条错位码精确圈定，上界 = 持码角色数 × 3，已逐行核对均为退休码授权
 -- destructive-backup: 窗口前 pg_dump -t public.core_role_permissions；授权可按 ROLLBACK 段重新补授
 DELETE FROM public.core_role_permissions
 WHERE permission_id IN (
