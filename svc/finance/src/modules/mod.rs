@@ -4869,6 +4869,14 @@ pub struct CollectionQueryParams {
     pub customer_id: Option<String>,
 }
 
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+pub struct PrepaymentQueryParams {
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+    pub status: Option<String>,
+    pub customer_id: Option<String>,
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = [])),
@@ -5304,6 +5312,222 @@ pub async fn detach_collection_handler(
     {
         Ok(data) => ApiResponse::success(data, "解绑成功"),
         Err(e) => crate::shared::err_resp(e),
+    }
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:receivable:update"])),
+    path = "/collections/{collection_id}/allocate",
+    params(("collection_id" = String, Path, description = "收款记录 ID")),
+    responses(
+        (status = 200, description = "成功"),
+        (status = 400, description = "请求参数错误"),
+        (status = 401, description = "未授权"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "Finance",
+    operation_id = "allocate_collection_handler",
+)]
+pub async fn allocate_collection_handler(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(collection_id): Path<Uuid>,
+    Json(req): Json<serde_json::Value>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return crate::shared::err_resp(TopemsError::DatabaseTransaction(
+            "请求事务缺失".to_string(),
+        ));
+    };
+
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+    let receivable_id_str = req
+        .get("receivable_id")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let amount = req
+        .get("amount")
+        .and_then(|v| {
+            v.as_str()
+                .map(String::from)
+                .or_else(|| v.as_number().map(|n| n.to_string()))
+        })
+        .and_then(|st| std::str::FromStr::from_str(&st).ok())
+        .unwrap_or(Decimal::ZERO);
+
+    match Uuid::parse_str(receivable_id_str) {
+        Ok(rid) => match service
+            .allocate_collection(tenant_id, collection_id, rid, amount, txn)
+            .await
+        {
+            Ok(data) => ApiResponse::success(data, "分摊成功"),
+            Err(e) => crate::shared::err_resp(e),
+        },
+        _ => ApiResponse::bad_request("无效的ID格式"),
+    }
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:receivable:create"])),
+    path = "/prepayments",
+    responses(
+        (status = 200, description = "成功"),
+        (status = 201, description = "创建成功"),
+        (status = 400, description = "请求参数错误"),
+        (status = 401, description = "未授权"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "Finance",
+    operation_id = "create_prepayment_handler",
+)]
+pub async fn create_prepayment_handler(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(req): Json<serde_json::Value>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return crate::shared::err_resp(TopemsError::DatabaseTransaction(
+            "请求事务缺失".to_string(),
+        ));
+    };
+
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+
+    match service.create_prepayment(tenant_id, req, txn).await {
+        Ok(data) => ApiResponse::success(data, "预收登记成功"),
+        Err(e) => crate::shared::err_resp(e),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:receivable:read"])),
+    path = "/prepayments",
+    params(
+        ("page" = i64, Query, description = "页码"),
+        ("page_size" = i64, Query, description = "每页条数"),
+        ("status" = String, Query, description = "预收状态 open/settled"),
+        ("customer_id" = String, Query, description = "客户 ID"),
+    ),
+    responses(
+        (status = 200, description = "成功"),
+        (status = 400, description = "请求参数错误"),
+        (status = 401, description = "未授权"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "Finance",
+    operation_id = "list_prepayments_handler",
+)]
+pub async fn list_prepayments_handler(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<PrepaymentQueryParams>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return crate::shared::err_resp(TopemsError::DatabaseTransaction(
+            "请求事务缺失".to_string(),
+        ));
+    };
+
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+    let page = params.page.unwrap_or(1);
+    let page_size = params.page_size.unwrap_or(20);
+    let customer_id = params
+        .customer_id
+        .as_deref()
+        .and_then(|s| Uuid::parse_str(s).ok());
+    match service
+        .list_prepayments(tenant_id, page, page_size, params.status, customer_id, txn)
+        .await
+    {
+        Ok(data) => ApiResponse::success(data, "查询成功"),
+        Err(e) => crate::shared::err_resp(e),
+    }
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:receivable:update"])),
+    path = "/prepayments/{prepayment_id}/apply",
+    params(("prepayment_id" = String, Path, description = "预收台账 ID")),
+    responses(
+        (status = 200, description = "成功"),
+        (status = 400, description = "请求参数错误"),
+        (status = 401, description = "未授权"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "Finance",
+    operation_id = "apply_prepayment_handler",
+)]
+pub async fn apply_prepayment_handler(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(prepayment_id): Path<Uuid>,
+    Json(req): Json<serde_json::Value>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return crate::shared::err_resp(TopemsError::DatabaseTransaction(
+            "请求事务缺失".to_string(),
+        ));
+    };
+
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+    let receivable_id_str = req
+        .get("receivable_id")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let amount = req
+        .get("amount")
+        .and_then(|v| {
+            v.as_str()
+                .map(String::from)
+                .or_else(|| v.as_number().map(|n| n.to_string()))
+        })
+        .and_then(|st| std::str::FromStr::from_str(&st).ok())
+        .unwrap_or(Decimal::ZERO);
+
+    match Uuid::parse_str(receivable_id_str) {
+        Ok(rid) => match service
+            .apply_prepayment(tenant_id, prepayment_id, rid, amount, txn)
+            .await
+        {
+            Ok(data) => ApiResponse::success(data, "冲抵成功"),
+            Err(e) => crate::shared::err_resp(e),
+        },
+        _ => ApiResponse::bad_request("无效的ID格式"),
     }
 }
 
@@ -10232,6 +10456,7 @@ pub fn create_routes() -> Router<AppState> {
             "/collections/{collection_id}",
             axum::routing::get(get_collection_handler),
         )
+        .route("/prepayments", axum::routing::get(list_prepayments_handler))
         .route("/ar/aging", axum::routing::get(get_ar_aging))
         .route("/ap/aging", axum::routing::get(get_ap_aging))
         .route(
@@ -10259,6 +10484,10 @@ pub fn create_routes() -> Router<AppState> {
         .route(
             "/collections",
             axum::routing::post(create_collection_handler),
+        )
+        .route(
+            "/prepayments",
+            axum::routing::post(create_prepayment_handler),
         )
         .route(
             "/receivables/batch",
@@ -10295,12 +10524,20 @@ pub fn create_routes() -> Router<AppState> {
             axum::routing::post(detach_collection_handler),
         )
         .route(
+            "/collections/{collection_id}/allocate",
+            axum::routing::post(allocate_collection_handler),
+        )
+        .route(
             "/collections/batch-write-off",
             axum::routing::post(batch_write_off_collections_handler),
         )
         .route(
             "/receivables/{id}/settle",
             axum::routing::post(settle_receivable_handler),
+        )
+        .route(
+            "/prepayments/{prepayment_id}/apply",
+            axum::routing::post(apply_prepayment_handler),
         )
         .layer(axum::middleware::from_fn(require_permission(
             "finance:receivable:update",

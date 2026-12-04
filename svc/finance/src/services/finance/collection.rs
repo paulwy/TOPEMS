@@ -42,7 +42,7 @@ impl FinanceService {
         let offset = (page - 1) * page_size;
 
         let mut sql =
-            "SELECT id, tenant_id, collection_no, customer_id, customer_name, invoice_no, amount, currency, collected_amount, payment_method, COALESCE(status, 'pending') AS status, collection_date, reference_no, remark, receivable_id, created_by, created_at, updated_at FROM finance.erp_collection_records WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)"
+            "SELECT id, tenant_id, collection_no, customer_id, customer_name, invoice_no, amount, currency, collected_amount, payment_method, COALESCE(status, 'pending') AS status, collection_date, reference_no, remark, receivable_id, COALESCE(applied_amount, 0) AS applied_amount, remaining_amount, created_by, created_at, updated_at FROM finance.erp_collection_records WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)"
                 .to_string();
         let mut count_sql =
             "SELECT COUNT(*) FROM finance.erp_collection_records WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)".to_string();
@@ -123,6 +123,14 @@ impl FinanceService {
                     sqlx::Row::try_get(row, "updated_at").ok();
                 let receivable_id: Option<Uuid> =
                     sqlx::Row::try_get(row, "receivable_id").ok().flatten();
+                let applied_amount: Decimal =
+                    sqlx::Row::try_get(row, "applied_amount").unwrap_or(Decimal::ZERO);
+                let remaining_amount: Option<Decimal> =
+                    sqlx::Row::try_get(row, "remaining_amount").ok();
+                // 历史行 remaining 留空时，由服务层按 amount − applied 派生并钳制非负
+                let remaining_amount = remaining_amount
+                    .or_else(|| amount.map(|a| a - applied_amount))
+                    .map(|r| r.max(Decimal::ZERO));
                 let unmatched = receivable_id.is_none() && status.as_deref() != Some("written_off");
                 json!({
                     "id": id.to_string(),
@@ -133,6 +141,8 @@ impl FinanceService {
                     "amount": amount,
                     "currency": currency,
                     "collected_amount": collected_amount,
+                    "applied_amount": applied_amount,
+                    "remaining_amount": remaining_amount,
                     "payment_method": payment_method,
                     "collection_date": collection_date.map(|d| d.to_string()),
                     "reference_no": reference_no,
@@ -163,7 +173,7 @@ impl FinanceService {
         let tenant_id = super::require_tenant(tenant_id)?;
         let mut scope = self.read_scope(txn).await?;
         let row =
-            sqlx::query(only_own_schema_query!("finance", "SELECT id, tenant_id, collection_no, customer_id, customer_name, invoice_no, amount, currency, collected_amount, payment_method, COALESCE(status, 'pending') AS status, collection_date, reference_no, remark, receivable_id, created_by, created_at, updated_at FROM finance.erp_collection_records WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND id = $2"))
+            sqlx::query(only_own_schema_query!("finance", "SELECT id, tenant_id, collection_no, customer_id, customer_name, invoice_no, amount, currency, collected_amount, payment_method, COALESCE(status, 'pending') AS status, collection_date, reference_no, remark, receivable_id, COALESCE(applied_amount, 0) AS applied_amount, remaining_amount, created_by, created_at, updated_at FROM finance.erp_collection_records WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND id = $2"))
                 .bind(tenant_id)
                 .bind(collection_id)
                 .fetch_optional(&mut scope)
@@ -190,7 +200,44 @@ impl FinanceService {
         let updated_at: Option<chrono::DateTime<chrono::Utc>> =
             sqlx::Row::try_get(&row, "updated_at").ok();
         let receivable_id: Option<Uuid> = sqlx::Row::try_get(&row, "receivable_id").ok().flatten();
+        let applied_amount: Decimal =
+            sqlx::Row::try_get(&row, "applied_amount").unwrap_or(Decimal::ZERO);
+        let remaining_amount: Option<Decimal> = sqlx::Row::try_get(&row, "remaining_amount").ok();
+        let remaining_amount = remaining_amount
+            .or_else(|| amount.map(|a| a - applied_amount))
+            .map(|r| r.max(Decimal::ZERO));
         let unmatched = receivable_id.is_none() && status.as_deref() != Some("written_off");
+
+        // 分摊明细：一对多逐笔载体（B1-S1），详情回传供前端追溯
+        let allocations_rows = sqlx::query(only_own_schema_query!(
+            "finance",
+            "SELECT receivable_id, amount, currency, settled_at
+             FROM finance.erp_collection_allocations
+             WHERE tenant_id = $1 AND collection_id = $2
+             ORDER BY settled_at ASC"
+        ))
+        .bind(tenant_id)
+        .bind(collection_id)
+        .fetch_all(&mut scope)
+        .await?;
+        let allocations: Vec<Value> = allocations_rows
+            .iter()
+            .map(|row| {
+                let alloc_receivable_id: Option<Uuid> =
+                    sqlx::Row::try_get(row, "receivable_id").ok().flatten();
+                let alloc_amount: Decimal =
+                    sqlx::Row::try_get(row, "amount").unwrap_or(Decimal::ZERO);
+                let alloc_currency: Option<String> = sqlx::Row::try_get(row, "currency").ok();
+                let settled_at: Option<chrono::DateTime<chrono::Utc>> =
+                    sqlx::Row::try_get(row, "settled_at").ok();
+                json!({
+                    "receivable_id": alloc_receivable_id.map(|v| v.to_string()),
+                    "amount": alloc_amount,
+                    "currency": alloc_currency,
+                    "settled_at": settled_at.map(|d| d.to_rfc3339()),
+                })
+            })
+            .collect();
 
         Ok(json!({
             "id": id.to_string(),
@@ -201,11 +248,14 @@ impl FinanceService {
             "amount": amount,
             "currency": currency,
             "collected_amount": collected_amount,
+            "applied_amount": applied_amount,
+            "remaining_amount": remaining_amount,
             "payment_method": payment_method,
             "collection_date": collection_date.map(|d| d.to_string()),
             "reference_no": reference_no,
             "remark": remark,
             "receivable_id": receivable_id.map(|v| v.to_string()),
+            "allocations": allocations,
             "unmatched": unmatched,
             "status": status,
             "created_at": created_at.map(|d| d.to_rfc3339()),
