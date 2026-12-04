@@ -50,3 +50,23 @@ gh api repos/paulwy/TOPEMS/codeowners/errors
 5. 唯一调度源：air 侧定时任务「B3 归档守望」（设备 air 的 MacBook Air，cron `17 * * * *`，首次 2026-12-05 00:17），第一步即 `ssh -o BatchMode=yes topems-prod '~/bin/b3-archive-watch.sh'`，脚本在 mini 上执行；xingzhai 本机同款任务已于 12-04 23:5x 停用（enable=false，保留为 air 长期离线时的一键恢复位，不删）。
 6. 双源兜底：若两边同时开，`~/bin/b3-archive-watch.sh` 的 `mkdir` 锁（`$HOME/.locks/b3-archive-watch.lock.d`，180 分钟陈旧回收）会让后到实例输出 `SKIP lock-busy` 并退出 3，不重复删分支、不重复写留痕。
 7. dirty 口径固定为"原始计数扣除 2 个 `ops/tc-mount.root|state` 运行态产物与 2 份与 `origin/main` 逐字节相同的 docs 副本"；12-04 23:5x 实测 `DIRTY n=80`（原始 84）。
+
+---
+
+## 口径更新（12-05 00:0x 前，删除暂缓）：分支上出现了未落 main 的新功能
+
+实测（`git cherry -v origin/main rebase/b3-2026-12-04`）：分支仍领先 main 39 个提交，其中 **14 条 patch 在 main 里找不到等价提交**，包含真实功能而非 patch-id 残余：
+
+| 提交 | 内容 | main 是否有等价 |
+| --- | --- | --- |
+| `e31a615a7` | feat(finance) F-L1 预收落账/冲抵事件联动草稿凭证链路 | 无（main 全历史 grep `F-L1` = 0） |
+| `e102a4289` | docs(finance) F-L1 清单回填 + tracker v2.56 | 无 |
+| `de4d85b5d` | feat(finance) F-R2 退款台账迁移 + 服务事务 + 七端点 + 前端 api 封装 | 无（main 全历史 grep `F-R2` = 0） |
+| `5c0c99d62`、`67a6dae42`、`104b92bba`、`841b559fa` 等 | B1 前端收口 / F-P1 / F-P2 / F-U2 | main 有同名功能但 patch-id 不同，需按文件比对 |
+
+结论：**原先"工作区 clean 后即删分支"的前提已不成立**。此时删分支等于丢掉 F-L1、F-R2 两项财务功能（含迁移与端点）。
+
+处置（已落地，无需再回确认）：
+1. 守望脚本增加第二道闸门：`git cherry origin/main <branch>` 计数 `>0` 即输出 `ALERT branch-unique-commits n=…`、退出码 2、**拒绝删除**。实测 `n=14`，分支完好。
+2. 删除动作的触发条件由"dirty=0"改为"dirty=0 **且** 独有提交=0"，即这些改动必须先经 PR 落 main，或由人明确判定丢弃。
+3. 请 xingzhai 侧不要在此前手动删分支，也不要把 F-L1/F-R2 直接丢弃；落 main 后守望会自动接上后续。
