@@ -868,6 +868,14 @@ pre-push:
       tags: frontend design-tokens
       run: node scripts/check-token-layers.mjs --gate
 
+    # [Gate C-all] i18n 质量全量兜底（与 pre-commit 的暂存路径检查互补）
+    # 背景：en/finance.json 的「扁平键 + 嵌套键」同值冗余被 3 次回滚式提交反复引入
+    # （181a691f0d / 83d553f8c2 / c8cf6f9e49），每次都过得了 pre-commit（--no-verify 或未触发）
+    # 却在 main 上留红。这里不依赖暂存路径清单，push 前无条件全量复核，几秒内失败。
+    i18n-quality-all:
+      tags: frontend i18n
+      run: node scripts/ci/check-i18n.cjs --mode=quality --strict
+
     # [Gate MN-DB] 菜单前端 ↔ 运行时 public.core_menus 真值校验（A 方案：DB 单一权威）
     # 只在能连库时生效：无 DSN（本机 / 无库 CI）时 SKIP + WARN，不阻断团队流；
     # 有 DSN 但运行时缺失 / 旧租户回潮 / 组悬空 / 全局重复 → 阻断 push（说明迁移未 apply 或补种漏项）。

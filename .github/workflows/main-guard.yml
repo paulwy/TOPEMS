@@ -1,0 +1,97 @@
+name: Main Guard
+
+# ────────────────────────────────────────────────────────────────────────────
+# 目的：push 到 main 后 CI 红灯不再「静默沉底」，自动开一条 Issue。
+#
+# 背景（2026-12-04）：i18n 结构门禁的「同值冗余」被三次回滚式提交重新引入
+# （181a691f0d / 83d553f8c2 / c8cf6f9e49），每次都因为「--no-verify + 直推 main」
+# 绕过本地钩子，而 CI 虽然红了却没人看见。本 workflow 只做可见性：不阻断 push，
+# 但让每一次 main 红灯都留下一条可追溯的 Issue。
+#
+# 触发：CI 在 main 上完成且 conclusion=failure
+# 去重：同一 commit 只开一条（标题 = sha 前缀）
+# 权限：仅本 workflow 开放 issues: write + actions: read
+# ────────────────────────────────────────────────────────────────────────────
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  open-issue:
+    name: Open issue when main is red
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      actions: read
+    steps:
+      - name: Create failure issue (dedup by commit)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const sha = run.head_sha || '';
+            const sha8 = sha.slice(0, 8);
+            const title = `[CI main 红灯] ${sha8} 门禁未通过`;
+
+            const { data: open } = await github.rest.issues.listForRepo({
+              owner, repo, state: 'open', per_page: 100,
+            });
+            if (open.some((i) => i.title === title)) {
+              console.log(`Issue already open for ${sha8}, skip.`);
+              return;
+            }
+
+            let failedJobs = [];
+            try {
+              const { data } = await github.rest.actions.listJobsForWorkflowRun({
+                owner, repo, run_id: run.id, per_page: 100,
+              });
+              failedJobs = data.jobs
+                .filter((j) => j.conclusion === 'failure')
+                .map((j) => j.name);
+            } catch (e) {
+              console.log(`listJobsForWorkflowRun failed: ${e.message}`);
+            }
+
+            const subject = run.head_commit && run.head_commit.message
+              ? run.head_commit.message.split('\n')[0]
+              : '(未取到提交标题)';
+
+            const body = [
+              '## main 门禁红灯',
+              '',
+              `**提交：** \`${sha.slice(0, 12)}\` — ${subject}`,
+              `**Run：** ${run.html_url}`,
+              '',
+              '**失败 job：**',
+              ...(failedJobs.length
+                ? failedJobs.map((n) => `- \`${n}\``)
+                : ['- （job 列表获取失败，请看 Run 页）']),
+              '',
+              '**本地复现：**',
+              '```bash',
+              'bash scripts/dev/run-local-gates.sh --fast',
+              '```',
+              '',
+              '**常见的「钩子被绕过」类回归：**',
+              '- i18n 同值冗余（en 侧扁平键 + 嵌套键双份）：`node scripts/ci/check-i18n.cjs --mode=quality --strict`',
+              '- 可空列 × 非 Option：`node scripts/ci/check-nullable-mapping.mjs --gate`',
+              '',
+              '> 本 Issue 由 Main Guard 自动创建（push 到 main 且 CI 失败时触发），修复后请关闭。',
+            ].join('\n');
+
+            const { data: issue } = await github.rest.issues.create({
+              owner, repo, title, body,
+            });
+            console.log(`Created issue #${issue.number} for ${sha8}`);
