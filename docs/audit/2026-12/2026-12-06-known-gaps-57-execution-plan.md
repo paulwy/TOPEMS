@@ -147,3 +147,16 @@ communication 22 条全部转设计豁免，`route-graph-known-gaps.json` 57→3
 **读数**：live 5977 路由（剔除 61 条非契约面，root-ws 10）；missing **192 = 假缺口 2 + 设计豁免命中 190 + 待办 0**（豁免清单全量 232 条，含历史存量 42 条已被 AST 规则或 spec 覆盖、不再命中）；extra 0；coverage / floor / superset / inventory / docs-index / api-contract 全 PASS。
 
 **57 条执行清单完成度**：57 → 2（96.5%），剩余两条为 doc checkout POST/DELETE，等迁移 `20261203170000` 上生产后由 `spec-undelivered.json` 移出自动回归，不需要再改代码。
+
+## 收尾：baseline 豁免清单归一化（2026-12-06）
+
+`docs/api/openapi-baseline-gaps.json` 的 `design_exemptions` 从 232 条收敛到 **190 条**，与实测命中数完全一致（清单 = 现状，不留只增不减的历史存量）。
+
+**判据**：按 `method + normalizePath(path)`（`{param}` 折叠为 `{p}`、`/api/core/flow|iam/` 折叠）比对 `/tmp/live-vfinal.csv` 与 `openapi.json` 的 missing 集合，只保留仍命中的条目。
+
+**删掉的 42 条冗余（三类）**：
+1. 已被 AST 规则接管：`/{ws}/*` 9 条（root-ws）、`*/metrics`/`*/api-docs`/`/api/health` 18 条（root-system）、`/api/core/ai-form/*` 8 条（cross-crate-prefix）；
+2. 已进 spec 的业务端点：`/api/bi/health`、`/api/ehs/health`、`/api/master-data/health`、`/api/ticket/health`、`/api/gis/health/detailed`、`/api/portal/health`；
+3. `missed_by_ast` 已归零后不再有对应缺口的重复登记。
+
+**读数不变**：missing 192 = 假缺口 2 + 设计豁免 190 + 待办 0；extra 0；PASS。
