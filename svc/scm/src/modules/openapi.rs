@@ -243,6 +243,8 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::po_health_receipt_escalation::list,
         crate::modules::po_health_receipt_escalation::run,
         crate::modules::po_health_receipt_escalation::ack,
+        crate::modules::po_health_receipt_escalation::remind,
+        crate::modules::po_health_receipt_escalation::lead_escalate,
         crate::modules::po_health_followup::list,
         crate::modules::po_health_followup::create,
         crate::modules::po_health_followup::done,

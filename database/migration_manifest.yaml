@@ -4526,6 +4526,13 @@ backfilled_legacy_versions:
     effect: "新建 scm.po_health_supplier_receipts 供应商协同回执台账（po_no/supplier/channel/request_title/sent_*/status/responded_*）+ 单号与状态索引；GRANT topems_app；ENABLE/FORCE RLS 并建租户策略。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/建索引/GRANT/建策略；CREATE ... IF NOT EXISTS 幂等。"
     note: "T198 配套；响应率与首次响应时长由应用层按 sent_at/responded_at 计算。"
+  - version: "20261205060000"
+    file: "database/migrations/20261205060000_scm_po_health_receipt_escalation_nudges.sql"
+    status: to_apply
+    ledger_evidence: "未应用；账本无 success 行（T202 带入；prod 水位 20261204460000）"
+    effect: "scm.po_health_receipt_escalations 增列 remind_count/last_reminded_at/escalated_to_lead/lead_at（T202 再催与超时再升级留痕）。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ALTER TABLE ADD COLUMN IF NOT EXISTS 与 COMMENT，幂等。"
+    note: "T202 配套；升级满 48 小时未确认时上报采购负责人，再催次数与上报时间供界面展示。"
   - version: "20261205050000"
     file: "database/migrations/20261205050000_scm_po_health_receipt_escalations.sql"
     status: to_apply

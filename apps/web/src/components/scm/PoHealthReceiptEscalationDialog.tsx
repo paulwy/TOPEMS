@@ -14,7 +14,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { Megaphone, RefreshCw } from 'lucide-react';
+import { Bell, Megaphone, RefreshCw, Users } from 'lucide-react';
 import { poHealthReceiptEscalationApi } from '@/api/scm/poHealthReceiptEscalation';
 import type {
   ReceiptEscalationBoard,
@@ -88,6 +88,45 @@ export default function PoHealthReceiptEscalationDialog({
     }
   };
 
+  const handleRemind = async (row: ReceiptEscalationRow) => {
+    try {
+      const res = await poHealthReceiptEscalationApi.remind(row.id);
+      setData(res.data);
+      addNotification({
+        type: 'success',
+        message: res.message || t('scm.po_health_receipt_escalation.k23'),
+      });
+    } catch (e) {
+      addNotification({
+        type: 'error',
+        message: t('scm.po_health_receipt_escalation.k16', {
+          message: e instanceof Error ? e.message : String(e),
+        }),
+      });
+    }
+  };
+
+  const handleLeadEscalate = async () => {
+    setRunning(true);
+    try {
+      const res = await poHealthReceiptEscalationApi.leadEscalate();
+      setData(res.data);
+      addNotification({
+        type: 'success',
+        message: res.message || t('scm.po_health_receipt_escalation.k24'),
+      });
+    } catch (e) {
+      addNotification({
+        type: 'error',
+        message: t('scm.po_health_receipt_escalation.k16', {
+          message: e instanceof Error ? e.message : String(e),
+        }),
+      });
+    } finally {
+      setRunning(false);
+    }
+  };
+
   const handleAck = async (row: ReceiptEscalationRow) => {
     try {
       const res = await poHealthReceiptEscalationApi.ack(row.id);
@@ -126,12 +165,20 @@ export default function PoHealthReceiptEscalationDialog({
           <Stack spacing={2}>
             <Alert severity={sevColor(data.severity)}>{data.hint}</Alert>
 
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 1.5 }}>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                gap: 1.5,
+              }}
+            >
               {[
                 { label: t('scm.po_health_receipt_escalation.k3'), value: data.pendingCount },
                 { label: t('scm.po_health_receipt_escalation.k4'), value: data.overdueCount },
                 { label: t('scm.po_health_receipt_escalation.k5'), value: data.escalatedCount },
                 { label: t('scm.po_health_receipt_escalation.k6'), value: data.pendingAck, alarm: true },
+                { label: t('scm.po_health_receipt_escalation.k25'), value: data.pendingLead, alarm: true },
+                { label: t('scm.po_health_receipt_escalation.k26'), value: data.leadEscalated },
               ].map((c) => (
                 <Paper key={c.label} variant='outlined' sx={{ p: 1.5 }}>
                   <Typography variant='caption' color='text.secondary'>
@@ -215,11 +262,35 @@ export default function PoHealthReceiptEscalationDialog({
                           color={r.status === 'acked' ? 'success' : 'warning'}
                           label={r.statusLabel}
                         />
+                        {r.remindCount > 0 && (
+                          <Chip
+                            size='small'
+                            variant='outlined'
+                            label={t('scm.po_health_receipt_escalation.k27', { n: r.remindCount })}
+                          />
+                        )}
+                        {r.escalatedToLead && (
+                          <Chip
+                            size='small'
+                            color='error'
+                            variant='outlined'
+                            label={t('scm.po_health_receipt_escalation.k28', { at: r.leadAt ?? '-' })}
+                          />
+                        )}
                         <Box sx={{ flex: 1 }} />
                         {r.status === 'sent' ? (
-                          <Button size='small' onClick={() => void handleAck(r)}>
-                            {t('scm.po_health_receipt_escalation.k17')}
-                          </Button>
+                          <>
+                            <Button
+                              size='small'
+                              startIcon={<Bell size={14} />}
+                              onClick={() => void handleRemind(r)}
+                            >
+                              {t('scm.po_health_receipt_escalation.k29')}
+                            </Button>
+                            <Button size='small' onClick={() => void handleAck(r)}>
+                              {t('scm.po_health_receipt_escalation.k17')}
+                            </Button>
+                          </>
                         ) : (
                           <Typography variant='caption' color='text.secondary'>
                             {t('scm.po_health_receipt_escalation.k18', {
@@ -250,6 +321,14 @@ export default function PoHealthReceiptEscalationDialog({
         <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
           {t('scm.po_health_receipt_escalation.k1', { date: data?.asOf ?? '' })}
         </Typography>
+        <Button
+          size='small'
+          startIcon={<Users size={15} />}
+          onClick={() => void handleLeadEscalate()}
+          disabled={!data || data.pendingLead === 0 || running}
+        >
+          {t('scm.po_health_receipt_escalation.k30', { n: data?.pendingLead ?? 0 })}
+        </Button>
         <Button
           size='small'
           startIcon={<Megaphone size={15} />}
