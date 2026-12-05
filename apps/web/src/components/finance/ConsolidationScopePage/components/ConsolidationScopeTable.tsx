@@ -145,7 +145,7 @@ export function ConsolidationCompanyTable({
       cell: ({ row }) => (
         <span className={css.il5}>
           ¥
-          {row.original.minority_interest.toLocaleString('zh-CN', {
+          {(Number(row.original.minority_interest) || 0).toLocaleString('zh-CN', {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
           })}

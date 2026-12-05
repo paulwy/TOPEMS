@@ -620,3 +620,134 @@ mod tests {
         roundtrip(&minimal);
     }
 }
+
+#[cfg(test)]
+mod b3_voucher_template_db_tests {
+    use super::*;
+    use topems_shared_auth::middleware::tenant::{scope_request_tenant, RlsRequestTenant};
+    use topems_shared_db::scope::Db;
+    use topems_shared_service_client::service_client::{TypedServiceClient, WorkflowApi};
+    use uuid::Uuid;
+
+    topems_test_support::sqlx_dsn_guard!();
+
+    async fn ensure_tables(pool: &sqlx::PgPool) {
+        let _fixture_guard = topems_test_support::fixture_lock().lock().await;
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    fn test_service(db: Db) -> FinanceService {
+        let client = TypedServiceClient::new(WorkflowApi, "http://localhost:0")
+            .expect("空壳 workflow 客户端");
+        FinanceService::new(db, client)
+    }
+
+    async fn cleanup_templates(db: &Db, tenant: Uuid) {
+        let mut sys = db.scope_system().await.expect("清理作用域开启");
+        sqlx::query("DELETE FROM finance.finance_voucher_template_lines WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut sys)
+            .await
+            .expect("清理模板分录");
+        sqlx::query("DELETE FROM finance.finance_voucher_templates WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut sys)
+            .await
+            .expect("清理模板");
+        sys.commit().await.expect("清理提交");
+    }
+
+    fn line_req(code: &str, direction: &str, sort: i32) -> CreateVoucherTemplateLineRequest {
+        CreateVoucherTemplateLineRequest {
+            description: Some(format!("分录 {}", code)),
+            account_code: code.to_string(),
+            direction: direction.to_string(),
+            amount_formula: None,
+            sort_order: Some(sort),
+        }
+    }
+
+    /// 新建模板连同两行分录落库，response 回带分录与类型/状态。
+    #[tokio::test]
+    async fn create_template_with_lines_persists() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+        let actor = Uuid::new_v4().to_string();
+
+        let req = CreateVoucherTemplateRequest {
+            name: "收款模板".to_string(),
+            description: Some("通用收款".to_string()),
+            voucher_type: "receipt".to_string(),
+            default_debit_account: Some("1002".to_string()),
+            default_credit_account: Some("6001".to_string()),
+            lines: vec![line_req("1002", "debit", 1), line_req("6001", "credit", 2)],
+        };
+
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .create_voucher_template(tenant, req, &actor, &mut txn)
+                .await
+                .expect("建模板应成功");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(out.name, "收款模板");
+        assert_eq!(out.voucher_type, "receipt");
+        assert_eq!(out.status, "active");
+        assert_eq!(out.default_debit_account.as_deref(), Some("1002"));
+        assert_eq!(out.lines.len(), 2);
+        let codes: Vec<&str> = out.lines.iter().map(|l| l.account_code.as_str()).collect();
+        assert_eq!(codes, vec!["1002", "6001"]);
+        cleanup_templates(&db, tenant).await;
+    }
+
+    /// 删除不存在模板返回 NotFound（fetch_optional 空结果不触发行解码）。
+    #[tokio::test]
+    async fn delete_nonexistent_template_rejected_not_found() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let r = svc
+                .delete_voucher_template(tenant, Uuid::new_v4(), &mut txn)
+                .await;
+            txn.rollback().await.unwrap();
+            r
+        })
+        .await;
+
+        assert!(err.is_err(), "不存在模板应返回 NotFound");
+        cleanup_templates(&db, tenant).await;
+    }
+}

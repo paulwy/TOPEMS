@@ -291,7 +291,9 @@ const VoucherFormModal: React.FC<VoucherFormModalProps> = ({
                 {t('finance.finance_voucher_page_components_voucher_detail_modal.e9')}
               </Typography>
               <Typography sx={{ fontWeight: 'bold', color: 'error.main' }}>
-                {formatCurrency(newVoucher.items.reduce((sum, item) => sum + item.debit_amount, 0))}
+                {formatCurrency(
+                  newVoucher.items.reduce((sum, item) => sum + (Number(item.debit_amount) || 0), 0)
+                )}
               </Typography>
             </Box>
             <Box sx={{ textAlign: 'right' }}>
@@ -303,7 +305,7 @@ const VoucherFormModal: React.FC<VoucherFormModalProps> = ({
               </Typography>
               <Typography sx={{ fontWeight: 'bold', color: 'success.700' }}>
                 {formatCurrency(
-                  newVoucher.items.reduce((sum, item) => sum + item.credit_amount, 0)
+                  newVoucher.items.reduce((sum, item) => sum + (Number(item.credit_amount) || 0), 0)
                 )}
               </Typography>
             </Box>

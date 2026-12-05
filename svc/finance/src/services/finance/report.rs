@@ -930,3 +930,209 @@ impl FinanceService {
         })
     }
 }
+
+#[cfg(test)]
+mod b3_report_db_tests {
+    use super::*;
+    use rust_decimal::Decimal;
+    use topems_shared_auth::middleware::tenant::{scope_request_tenant, RlsRequestTenant};
+    use topems_shared_db::scope::Db;
+    use topems_shared_service_client::service_client::{TypedServiceClient, WorkflowApi};
+    use uuid::Uuid;
+
+    topems_test_support::sqlx_dsn_guard!();
+
+    async fn ensure_tables(pool: &sqlx::PgPool) {
+        let _fixture_guard = topems_test_support::fixture_lock().lock().await;
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    fn test_service(db: Db) -> FinanceService {
+        let client = TypedServiceClient::new(WorkflowApi, "http://localhost:0")
+            .expect("空壳 workflow 客户端");
+        FinanceService::new(db, client)
+    }
+
+    /// 总账空库：查询 SQL 在 drill 库 schema 上可执行，返回空分录集合。
+    #[tokio::test]
+    async fn get_ledger_empty_returns_empty() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let params = LedgerQueryParams {
+            account_id: None,
+            account_code: None,
+            start_date: None,
+            end_date: None,
+            period: None,
+        };
+        let entries = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .get_ledger(tenant, params, &mut txn)
+                .await
+                .expect("总账查询应成功");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert!(entries.is_empty());
+    }
+
+    /// 试算平衡表空库：科目表无种子科目，返回空余额行。
+    #[tokio::test]
+    async fn get_trial_balance_empty_returns_empty() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let rows = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .get_trial_balance(tenant, "202611", &mut txn)
+                .await
+                .expect("试算平衡查询应成功");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert!(rows.is_empty());
+    }
+
+    /// 资产负债表空库：资产/负债/权益三类均空，三侧合计 0。
+    #[tokio::test]
+    async fn get_balance_sheet_empty_totals_zero() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let sheet = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .get_balance_sheet(tenant, "202611", &mut txn)
+                .await
+                .expect("资产负债表查询应成功");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert!(sheet.assets.is_empty());
+        assert!(sheet.liabilities.is_empty());
+        assert!(sheet.equity.is_empty());
+        assert_eq!(sheet.total_assets, Decimal::ZERO);
+        assert_eq!(sheet.total_liabilities, Decimal::ZERO);
+        assert_eq!(sheet.total_equity, Decimal::ZERO);
+    }
+
+    /// 利润表空库：收入/费用均空，收入合计、费用合计、净利润 0。
+    #[tokio::test]
+    async fn get_income_statement_empty_net_zero() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let income = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .get_income_statement(tenant, "202611", &mut txn)
+                .await
+                .expect("利润表查询应成功");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert!(income.revenues.is_empty());
+        assert!(income.expenses.is_empty());
+        assert_eq!(income.total_revenue, Decimal::ZERO);
+        assert_eq!(income.total_expense, Decimal::ZERO);
+        assert_eq!(income.net_income, Decimal::ZERO);
+    }
+
+    /// 现金流量表空库：货币资金科目无种子，流入/流出/净变动/期末余额 0。
+    #[tokio::test]
+    async fn get_cash_flow_empty_totals_zero() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let cash = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .get_cash_flow_statement(tenant, "202611", &mut txn)
+                .await
+                .expect("现金流量表查询应成功");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert!(cash.items.is_empty());
+        assert_eq!(cash.total_inflow, Decimal::ZERO);
+        assert_eq!(cash.total_outflow, Decimal::ZERO);
+        assert_eq!(cash.net_change, Decimal::ZERO);
+        assert_eq!(cash.closing_balance, Decimal::ZERO);
+    }
+}

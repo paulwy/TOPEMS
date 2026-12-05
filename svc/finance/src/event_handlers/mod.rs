@@ -6,8 +6,9 @@ use topems_shared_core::error::TopemsError;
 use topems_shared_db::scope::Db;
 use topems_shared_event::event::{
     EmployeeOnboardedPayload, Event, EventPublisher, EventResult, EventSubscriber, EventType,
-    FinancePrepaymentAppliedPayload, FinancePrepaymentReceivedPayload, HrmPayrollPostedPayload,
-    PaymentMadePayload, PaymentReceivedPayload, PmProjectCompletedPayload, PmProjectSettledPayload,
+    FinancePrepaymentAppliedPayload, FinancePrepaymentReceivedPayload,
+    FinancePrepaymentRefundedPayload, HrmPayrollPostedPayload, PaymentMadePayload,
+    PaymentReceivedPayload, PmProjectCompletedPayload, PmProjectSettledPayload,
     PurchaseOrderApprovedPayload, PurchaseOrderCreatedPayload, ReconciliationApprovedPayload,
     ReconciliationCreatedPayload, ReconciliationUpdatedPayload, ReturnCompletedPayload,
     SalesOrderApprovedPayload, SalesOrderCreatedPayload, SettlementApprovedPayload,
@@ -115,6 +116,7 @@ impl FinanceEventHandlers {
         let h17 = self.clone();
         let h18 = self.clone();
         let h19 = self.clone();
+        let h20 = self.clone();
 
         Ok(subscriber
             .subscribe_handler(vec![EventType::SalesOrderCreated], move |event| {
@@ -192,6 +194,10 @@ impl FinanceEventHandlers {
             .subscribe_handler(vec![EventType::FinancePrepaymentApplied], move |event| {
                 let h = h19.clone();
                 Box::pin(async move { h.handle_prepayment_applied(event).await })
+            })
+            .subscribe_handler(vec![EventType::FinancePrepaymentRefunded], move |event| {
+                let h = h20.clone();
+                Box::pin(async move { h.handle_prepayment_refunded(event).await })
             }))
     }
 
@@ -755,6 +761,72 @@ impl FinanceEventHandlers {
             }
             Err(e) => {
                 tracing::error!("[finance] 预收冲抵凭证生成失败: {}", e);
+                return Err(e);
+            }
+        }
+
+        Ok(())
+    }
+
+    /// F-R 预收退现事件（决策 10.3）：借 2203 预收账款 / 贷 1002 银行存款，两行 aux customer。
+    async fn handle_prepayment_refunded(&self, event: Event) -> HandlerResult {
+        tracing::info!(
+            "[finance] 预收退现事件 - event_type={:?}, trace_id={:?}",
+            event.event_type,
+            event.trace_id
+        );
+
+        let payload: FinancePrepaymentRefundedPayload = event.parse_payload().map_err(|e| {
+            TopemsError::ValidationFailed(format!("解析预收退现事件 payload 失败: {}", e))
+        })?;
+
+        let amount = payload.amount;
+        if amount <= Decimal::ZERO {
+            tracing::warn!("[finance] 退款金额为 0，跳过凭证生成");
+            return Ok(());
+        }
+
+        let description = format!("预收退现 {} - 金额: {}", payload.refund_id, amount);
+
+        match self
+            .create_auto_voucher(
+                "general",
+                &description,
+                "prepayment_refunded",
+                payload.refund_id,
+                None,
+                Self::require_tenant(payload.tenant_id)?,
+                vec![
+                    AutoVoucherLine::debit(
+                        "2203",
+                        amount,
+                        format!("预收{}退现冲减预收账款", payload.prepayment_id),
+                    )
+                    .with_aux("customer", payload.customer_id),
+                    AutoVoucherLine::credit(
+                        "1002",
+                        amount,
+                        format!(
+                            "客户{}退款转出银行存款",
+                            payload.customer_name.clone().unwrap_or_default()
+                        ),
+                    )
+                    .with_aux("customer", payload.customer_id),
+                ],
+            )
+            .await
+        {
+            Ok(Some(voucher_id)) => {
+                tracing::info!("[finance] 预收退现凭证生成成功: voucher_id={}", voucher_id);
+            }
+            Ok(None) => {
+                tracing::info!(
+                    "[finance] 预收退现凭证已存在（幂等跳过）, refund_id={}",
+                    payload.refund_id
+                );
+            }
+            Err(e) => {
+                tracing::error!("[finance] 预收退现凭证生成失败: {}", e);
                 return Err(e);
             }
         }
@@ -2120,6 +2192,177 @@ mod prepayment_voucher_db_tests {
         );
         assert_eq!(
             voucher_count(&db, tenant, "prepayment_received", pid).await,
+            0,
+            "失败时不得落半张凭证"
+        );
+
+        cleanup_tenant(&db, tenant).await;
+    }
+
+    /// F-R：预收退现事件生成 借 2203 / 贷 1002 草稿凭证，借贷平衡、两行 aux customer，重放幂等。
+    #[tokio::test]
+    async fn refunded_voucher_is_balanced_draft_and_idempotent() {
+        let pool = connect_pool().await;
+        let db = make_db(&pool);
+        let tenant = seed_tenant_with_accounts(&db).await;
+        let refund_id = uuid::Uuid::new_v4();
+        let prepayment_id = uuid::Uuid::new_v4();
+        let customer = uuid::Uuid::new_v4();
+        let handlers = FinanceEventHandlers {
+            db: db.clone(),
+            event_publisher: None,
+        };
+
+        let event = Event::new(
+            EventType::FinancePrepaymentRefunded,
+            "test",
+            serde_json::json!({
+                "refund_id": refund_id,
+                "prepayment_id": prepayment_id,
+                "customer_id": customer,
+                "customer_name": "退款客户",
+                "amount": 100,
+                "currency": "CNY",
+                "tenant_id": tenant,
+            }),
+        );
+
+        handlers
+            .handle_prepayment_refunded(event.clone())
+            .await
+            .expect("退现凭证生成失败");
+
+        let voucher = voucher_head(&db, tenant, "prepayment_refunded", refund_id)
+            .await
+            .expect("未找到退现凭证");
+        assert_eq!(voucher.3, "draft", "自动凭证应为草稿态");
+        assert_eq!(voucher.1, Decimal::new(100, 0), "借方合计");
+        assert_eq!(voucher.1, voucher.2, "退现凭证借贷必须严格平衡");
+
+        let lines = voucher_lines(&db, tenant, voucher.0).await;
+        assert_eq!(lines.len(), 2, "退现凭证应两行分录");
+        assert_eq!(lines[0].0, "2203");
+        assert_eq!(lines[0].1, Decimal::new(100, 0), "借 2203 预收账款");
+        assert_eq!(lines[0].2, Decimal::ZERO);
+        assert_eq!(lines[0].4, Some(customer), "借行挂客户辅助核算");
+        assert_eq!(lines[1].0, "1002");
+        assert_eq!(lines[1].1, Decimal::ZERO);
+        assert_eq!(lines[1].2, Decimal::new(100, 0), "贷 1002 银行存款");
+        assert_eq!(lines[1].4, Some(customer), "贷行挂客户辅助核算");
+
+        // 重放同一事件：命中幂等键，不重复生成凭证、不新增分录
+        handlers
+            .handle_prepayment_refunded(event)
+            .await
+            .expect("重放事件不应失败");
+        assert_eq!(
+            voucher_count(&db, tenant, "prepayment_refunded", refund_id).await,
+            1,
+            "重放不得重复生成凭证"
+        );
+        let replayed_lines = voucher_lines(&db, tenant, voucher.0).await;
+        assert_eq!(replayed_lines.len(), 2, "重放不得重复写入分录");
+
+        cleanup_tenant(&db, tenant).await;
+    }
+
+    /// F-R：退款事件 payload 缺 tenant_id → `require_tenant` 拒绝，不落凭证。
+    #[tokio::test]
+    async fn refunded_missing_tenant_rejected_without_voucher() {
+        let pool = connect_pool().await;
+        let db = make_db(&pool);
+        let tenant = seed_tenant_with_accounts(&db).await;
+        let refund_id = uuid::Uuid::new_v4();
+        let handlers = FinanceEventHandlers {
+            db: db.clone(),
+            event_publisher: None,
+        };
+
+        let event = Event::new(
+            EventType::FinancePrepaymentRefunded,
+            "test",
+            serde_json::json!({
+                "refund_id": refund_id,
+                "prepayment_id": uuid::Uuid::new_v4(),
+                "customer_id": uuid::Uuid::new_v4(),
+                "customer_name": "缺租户客户",
+                "amount": 100,
+                "currency": "CNY",
+            }),
+        );
+
+        let err = handlers
+            .handle_prepayment_refunded(event)
+            .await
+            .expect_err("缺少 tenant_id 必须拒绝写入");
+        assert!(
+            err.to_string().contains("tenant_id"),
+            "错误应指出缺少租户: {err}"
+        );
+        assert_eq!(
+            voucher_count(&db, tenant, "prepayment_refunded", refund_id).await,
+            0,
+            "缺租户不得落凭证"
+        );
+
+        cleanup_tenant(&db, tenant).await;
+    }
+
+    /// F-R：裸租户缺科目 → fail-closed 不落半张退现凭证。
+    #[tokio::test]
+    async fn refunded_missing_account_fail_closed_without_half_voucher() {
+        let pool = connect_pool().await;
+        let db = make_db(&pool);
+        // 裸租户：有唯一公司主体，但不播种任何科目
+        let tenant = uuid::Uuid::new_v4();
+        {
+            let mut sys = db.scope_system().await.expect("系统作用域开启");
+            sqlx::query("INSERT INTO public.core_tenants (id, name, code) VALUES ($1, $2, $3)")
+                .bind(tenant)
+                .bind("F-R Bare Tenant")
+                .bind(format!("fr-bare-{}", &tenant.to_string()[..8]))
+                .execute(&mut sys)
+                .await
+                .expect("创建裸租户失败");
+            sqlx::query(
+                "INSERT INTO hrm.companies (tenant_id, name, code, status) VALUES ($1, 'F-R Bare 公司', 'DEFAULT', 'active')",
+            )
+            .bind(tenant)
+            .execute(&mut sys)
+            .await
+            .expect("创建裸公司失败");
+            sys.commit().await.expect("裸租户种子提交");
+        }
+
+        let handlers = FinanceEventHandlers {
+            db: db.clone(),
+            event_publisher: None,
+        };
+        let refund_id = uuid::Uuid::new_v4();
+        let event = Event::new(
+            EventType::FinancePrepaymentRefunded,
+            "test",
+            serde_json::json!({
+                "refund_id": refund_id,
+                "prepayment_id": uuid::Uuid::new_v4(),
+                "customer_id": uuid::Uuid::new_v4(),
+                "customer_name": "裸租户客户",
+                "amount": 100,
+                "currency": "CNY",
+                "tenant_id": tenant,
+            }),
+        );
+
+        let err = handlers
+            .handle_prepayment_refunded(event)
+            .await
+            .expect_err("缺科目必须 fail-closed");
+        assert!(
+            err.to_string().contains("缺少会计科目"),
+            "错误应明确指出缺科目: {err}"
+        );
+        assert_eq!(
+            voucher_count(&db, tenant, "prepayment_refunded", refund_id).await,
             0,
             "失败时不得落半张凭证"
         );

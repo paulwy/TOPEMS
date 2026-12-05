@@ -663,3 +663,78 @@ mod tests {
         roundtrip(&minimal);
     }
 }
+
+#[cfg(test)]
+mod b3_generation_rule_db_tests {
+    use super::*;
+    use topems_shared_auth::middleware::tenant::{scope_request_tenant, RlsRequestTenant};
+    use topems_shared_db::scope::Db;
+    use topems_shared_service_client::service_client::{TypedServiceClient, WorkflowApi};
+    use uuid::Uuid;
+
+    topems_test_support::sqlx_dsn_guard!();
+
+    fn test_service(db: Db) -> FinanceService {
+        let client = TypedServiceClient::new(WorkflowApi, "http://localhost:0")
+            .expect("空壳 workflow 客户端");
+        FinanceService::new(db, client)
+    }
+
+    async fn ensure_tables(pool: &sqlx::PgPool) {
+        let _fixture_guard = topems_test_support::fixture_lock().lock().await;
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    async fn cleanup_rules(db: &Db, tenant: Uuid) {
+        let mut sys = db.scope_system().await.expect("清理作用域开启");
+        sqlx::query("DELETE FROM finance.finance_voucher_generation_rules WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut sys)
+            .await
+            .expect("清理生成规则");
+        sys.commit().await.expect("清理提交");
+    }
+
+    /// 删除不存在规则返回 NotFound（空结果 `fetch_optional`，不触发行解码）。
+    ///
+    /// 注：规则 create/list/get/update/soft-delete 写读路径当前阻塞于既有解码漂移——
+    /// `mapping_config` 列为 TEXT，模型 `mapping_config: serde_json::Value`（JSONB），
+    /// SELECT/RETURNING 未像 `source_filter` 那样加 `::jsonb` cast，连库实测解码报
+    /// `mismatched types; Rust type Value (as JSONB) is not compatible with SQL type TEXT`；
+    /// INSERT 绑定 Value 到 text 列亦未先序列化。修复方向：列改 jsonb，或查询加
+    /// `mapping_config::jsonb` cast 且绑定前 `to_string`，待源码批次对齐，本批仅落
+    /// NotFound 拒绝例，CRUD 连库例待解码对齐后补。
+    #[tokio::test]
+    async fn delete_nonexistent_rejected_not_found() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let r = svc
+                .delete_generation_rule(tenant, Uuid::new_v4(), &mut txn)
+                .await;
+            txn.rollback().await.unwrap();
+            r
+        })
+        .await;
+
+        assert!(err.is_err(), "不存在规则应返回 NotFound");
+        cleanup_rules(&db, tenant).await;
+    }
+}

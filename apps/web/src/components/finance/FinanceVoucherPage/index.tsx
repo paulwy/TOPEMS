@@ -188,8 +188,14 @@ const FinanceVoucherPage: React.FC = () => {
       return;
     }
 
-    const totalDebit = newVoucher.items.reduce((sum, item) => sum + item.debit_amount, 0);
-    const totalCredit = newVoucher.items.reduce((sum, item) => sum + item.credit_amount, 0);
+    const totalDebit = newVoucher.items.reduce(
+      (sum, item) => sum + (Number(item.debit_amount) || 0),
+      0
+    );
+    const totalCredit = newVoucher.items.reduce(
+      (sum, item) => sum + (Number(item.credit_amount) || 0),
+      0
+    );
 
     if (totalDebit !== totalCredit) {
       addNotification({
@@ -520,7 +526,7 @@ const FinanceVoucherPage: React.FC = () => {
       },
       {
         title: i18n.t('finance.finance_voucher_page_index.amount'),
-        value: formatMoney(allVouchers.reduce((sum, v) => sum + v.total_debit, 0)),
+        value: formatMoney(allVouchers.reduce((sum, v) => sum + (Number(v.total_debit) || 0), 0)),
         icon: <DollarSign size={24} />,
         color: 'secondary' as const,
       },

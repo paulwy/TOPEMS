@@ -69,7 +69,8 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::locale::Locale;
 use topems_shared_event::event::{
     commit_retry, EventType, FinancePrepaymentAppliedPayload, FinancePrepaymentReceivedPayload,
-    MasterDataAction, MasterDataDomain, PaymentMadePayload, PaymentReceivedPayload,
+    FinancePrepaymentRefundedPayload, MasterDataAction, MasterDataDomain, PaymentMadePayload,
+    PaymentReceivedPayload,
 };
 
 /// 期间解析：兼容 `YYYYMM` 与旧格式 `YYYY-MM`
@@ -6098,7 +6099,72 @@ pub async fn execute_refund_handler(
     };
 
     match service.execute_refund(tenant_id, refund_id, txn).await {
-        Ok(data) => ApiResponse::success(data, "退款执行完成"),
+        Ok(data) => {
+            // F-R：退款执行成功 → 发布 FinancePrepaymentRefunded 事件，异步生成 借2203/贷1002 草稿凭证。
+            // 台账事务已 commit，此处仅发布；失败入重试队列，不回滚台账业务。
+            if let Some(ref publisher) = state.event_publisher {
+                let publisher = publisher.clone();
+                let refund_id = data
+                    .get("id")
+                    .and_then(|v| v.as_str())
+                    .and_then(|v| uuid::Uuid::parse_str(v).ok())
+                    .unwrap_or(refund_id);
+                let prepayment_id = data
+                    .get("source_id")
+                    .and_then(|v| v.as_str())
+                    .and_then(|v| uuid::Uuid::parse_str(v).ok())
+                    .unwrap_or_else(uuid::Uuid::new_v4);
+                let customer_id = data
+                    .get("customer_id")
+                    .and_then(|v| v.as_str())
+                    .and_then(|v| uuid::Uuid::parse_str(v).ok());
+                let customer_name = data
+                    .get("customer_name")
+                    .and_then(|v| v.as_str())
+                    .map(String::from);
+                let currency = data
+                    .get("currency")
+                    .and_then(|v| v.as_str())
+                    .map(String::from);
+                let amount = data
+                    .get("amount")
+                    .and_then(|v| {
+                        v.as_str()
+                            .map(String::from)
+                            .or_else(|| v.as_number().map(|n| n.to_string()))
+                    })
+                    .and_then(|st| std::str::FromStr::from_str(&st).ok())
+                    .unwrap_or(Decimal::ZERO);
+                tokio::spawn(async move {
+                    let payload = FinancePrepaymentRefundedPayload {
+                        refund_id,
+                        prepayment_id,
+                        customer_id,
+                        customer_name,
+                        amount,
+                        currency,
+                        refunded_at: Some(Utc::now()),
+                        tenant_id: Some(tenant_id),
+                    };
+                    if let Err(e) = publisher
+                        .publish_event(EventType::FinancePrepaymentRefunded, payload.clone())
+                        .await
+                    {
+                        tracing::warn!(
+                            "[finance] FinancePrepaymentRefunded 事件发布失败: {}，入重试队列",
+                            e
+                        );
+                        commit_retry::push_retry_typed(
+                            "finance",
+                            EventType::FinancePrepaymentRefunded,
+                            &payload,
+                        )
+                        .await;
+                    }
+                });
+            }
+            ApiResponse::success(data, "退款执行完成")
+        }
         Err(e) => crate::shared::err_resp(e),
     }
 }

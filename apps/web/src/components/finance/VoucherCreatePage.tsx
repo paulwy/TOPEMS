@@ -208,8 +208,14 @@ const VoucherCreatePage: React.FC = () => {
       return false;
     }
 
-    const totalDebit = voucherItems.reduce((sum, item) => sum + (item.debit_amount || 0), 0);
-    const totalCredit = voucherItems.reduce((sum, item) => sum + (item.credit_amount || 0), 0);
+    const totalDebit = voucherItems.reduce(
+      (sum, item) => sum + (Number(item.debit_amount) || 0),
+      0
+    );
+    const totalCredit = voucherItems.reduce(
+      (sum, item) => sum + (Number(item.credit_amount) || 0),
+      0
+    );
 
     if (totalDebit !== totalCredit || totalDebit === 0) {
       addNotification({
@@ -262,12 +268,16 @@ const VoucherCreatePage: React.FC = () => {
         voucher_type: 'general',
         description: formData.summary,
         lines: voucherItems
-          .filter((item) => item.subject_code && (item.debit_amount > 0 || item.credit_amount > 0))
+          .filter(
+            (item) =>
+              item.subject_code &&
+              ((Number(item.debit_amount) || 0) > 0 || (Number(item.credit_amount) || 0) > 0)
+          )
           .map((item) => ({
             account_code: item.subject_code,
             description: item.summary,
-            debit: item.debit_amount,
-            credit: item.credit_amount,
+            debit: Number(item.debit_amount) || 0,
+            credit: Number(item.credit_amount) || 0,
             ...(item.aux_type ? { aux_type: item.aux_type } : {}),
             ...(item.aux_id ? { aux_id: item.aux_id } : {}),
           })),
@@ -282,8 +292,11 @@ const VoucherCreatePage: React.FC = () => {
     navigate(FINANCE_PATHS.vouchers);
   };
 
-  const totalDebit = voucherItems.reduce((sum, item) => sum + (item.debit_amount || 0), 0);
-  const totalCredit = voucherItems.reduce((sum, item) => sum + (item.credit_amount || 0), 0);
+  const totalDebit = voucherItems.reduce((sum, item) => sum + (Number(item.debit_amount) || 0), 0);
+  const totalCredit = voucherItems.reduce(
+    (sum, item) => sum + (Number(item.credit_amount) || 0),
+    0
+  );
   const isBalanced = totalDebit === totalCredit && totalDebit > 0;
 
   const basicInfoSection = (

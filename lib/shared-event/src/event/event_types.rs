@@ -158,6 +158,8 @@ pub enum EventType {
     // 收款核销沿用既有 PaymentReceived（借 1002 / 贷 1122），不另增核销事件避免双算。
     FinancePrepaymentReceived,
     FinancePrepaymentApplied,
+    // F-R 退款执行事件（决策 10.3）：预收退现，凭证 借 2203 / 贷 1002（aux customer）。
+    FinancePrepaymentRefunded,
 
     // GIS Events
     GisDataImported,
@@ -869,6 +871,20 @@ pub struct FinancePrepaymentAppliedPayload {
     pub amount: Decimal,
     pub currency: Option<String>,
     pub applied_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub tenant_id: Option<Uuid>,
+}
+
+/// 预收退现事件：退款执行成功，凭证 借 2203 预收账款 / 贷 1002 银行存款（两行 aux customer）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FinancePrepaymentRefundedPayload {
+    pub refund_id: Uuid,
+    pub prepayment_id: Uuid,
+    pub customer_id: Option<Uuid>,
+    pub customer_name: Option<String>,
+    pub amount: Decimal,
+    pub currency: Option<String>,
+    pub refunded_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub tenant_id: Option<Uuid>,
 }

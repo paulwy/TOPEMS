@@ -228,11 +228,11 @@ const BudgetManagementPage: React.FC = () => {
   const headerContent = useCallback(
     (rows: Record<string, unknown>[]) => {
       const budgets = rows as unknown as Budget[];
-      const totalBudget = budgets.reduce((sum, b) => sum + (b.total_budget || 0), 0);
-      const totalUsed = budgets.reduce((sum, b) => sum + (b.used_amount ?? 0), 0);
+      const totalBudget = budgets.reduce((sum, b) => sum + (Number(b.total_budget) || 0), 0);
+      const totalUsed = budgets.reduce((sum, b) => sum + (Number(b.used_amount) || 0), 0);
       const avgUsageRate =
         budgets.length > 0
-          ? budgets.reduce((sum, b) => sum + (b.usage_rate ?? 0), 0) / budgets.length
+          ? budgets.reduce((sum, b) => sum + (Number(b.usage_rate) || 0), 0) / budgets.length
           : 0;
 
       const statCards = [

@@ -1037,4 +1037,453 @@ mod b1_prepayment_db_tests {
             .expect("清理应收");
         cleanup.commit().await.expect("清理提交");
     }
+
+    fn dec(v: &Value) -> Decimal {
+        v.as_str()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(Decimal::ZERO)
+    }
+
+    /// 种子测试租户 + 唯一公司主体（凭证表 tenant_id 有 FK 指向 core_tenants）。
+    async fn seed_tenant_row(db: &Db, tenant: Uuid) {
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query("INSERT INTO public.core_tenants (id, name, code) VALUES ($1, $2, $3)")
+            .bind(tenant)
+            .bind("L2 Reconcile E2E")
+            .bind(format!("l2-{}", &tenant.to_string()[..8]))
+            .execute(&mut sys)
+            .await
+            .expect("创建测试租户失败");
+        sqlx::query(
+            "INSERT INTO hrm.companies (tenant_id, name, code, status) VALUES ($1, 'L2 测试公司', 'DEFAULT', 'active')",
+        )
+        .bind(tenant)
+        .execute(&mut sys)
+        .await
+        .expect("创建测试公司失败");
+        sys.commit().await.expect("租户种子提交");
+    }
+
+    /// 种子一条 2203 已过账台账行（ledger，credit−debit 为负债方向贷方余额）。
+    async fn seed_ledger_posting(
+        db: &Db,
+        tenant: Uuid,
+        company: Uuid,
+        debit: Decimal,
+        credit: Decimal,
+    ) {
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query(
+            r#"INSERT INTO finance.core_finance_ledger
+               (tenant_id, company_id, account_id, account_code, account_name, voucher_id,
+                voucher_no, voucher_date, period, debit, credit, balance)
+               VALUES ($1,$2,gen_random_uuid(),'2203','预收账款',gen_random_uuid(),'REC-FIX',
+                       NOW(),'202612',COALESCE($3,0),COALESCE($4,0),COALESCE($4,0)-COALESCE($3,0))"#,
+        )
+        .bind(tenant)
+        .bind(company)
+        .bind(debit)
+        .bind(credit)
+        .execute(&mut sys)
+        .await
+        .expect("种子 2203 已过账台账行");
+        sys.commit().await.expect("台账种子提交");
+    }
+
+    /// 种子一张 draft 草稿凭证 + 一行 2203 分录（贷 − 借为草稿在途净额）。
+    async fn seed_draft_voucher(
+        db: &Db,
+        tenant: Uuid,
+        company: Uuid,
+        debit: Decimal,
+        credit: Decimal,
+    ) -> Uuid {
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        let vid = Uuid::new_v4();
+        sqlx::query(
+            r#"INSERT INTO finance.core_finance_vouchers
+               (id, tenant_id, company_id, voucher_no, voucher_date, period, voucher_type,
+                total_debit, total_credit, status, created_by, source_module, source_id)
+               VALUES ($1,$2,$3,'DRAFT-FIX',NOW(),'202612','general',$4,$5,'draft',$3,'reconcile_fixture',$1)"#,
+        )
+        .bind(vid)
+        .bind(tenant)
+        .bind(company)
+        .bind(debit)
+        .bind(credit)
+        .execute(&mut sys)
+        .await
+        .expect("种子草稿凭证头");
+        sqlx::query(
+            r#"INSERT INTO finance.core_finance_voucher_lines
+               (voucher_id, tenant_id, company_id, line_no, account_id, account_code,
+                account_name, debit, credit)
+               VALUES ($1,$2,$3,1,gen_random_uuid(),'2203','预收账款',$4,$5)"#,
+        )
+        .bind(vid)
+        .bind(tenant)
+        .bind(company)
+        .bind(debit)
+        .bind(credit)
+        .execute(&mut sys)
+        .await
+        .expect("种子草稿凭证分录");
+        sys.commit().await.expect("草稿种子提交");
+        vid
+    }
+
+    async fn cleanup_reconcile(db: &Db, tenant: Uuid) {
+        let mut cleanup = db.scope_system().await.expect("清理作用域开启");
+        sqlx::query("DELETE FROM finance.core_finance_voucher_lines WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut cleanup)
+            .await
+            .expect("清理凭证分录");
+        sqlx::query("DELETE FROM finance.core_finance_vouchers WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut cleanup)
+            .await
+            .expect("清理凭证头");
+        sqlx::query("DELETE FROM finance.core_finance_ledger WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut cleanup)
+            .await
+            .expect("清理台账过账行");
+        sqlx::query("DELETE FROM finance.erp_prepayment_applications WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut cleanup)
+            .await
+            .expect("清理冲抵明细");
+        sqlx::query("DELETE FROM finance.erp_customer_prepayments WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut cleanup)
+            .await
+            .expect("清理预收");
+        sqlx::query("DELETE FROM finance.erp_receivables WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut cleanup)
+            .await
+            .expect("清理应收");
+        sqlx::query("DELETE FROM hrm.companies WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut cleanup)
+            .await
+            .expect("清理公司主体");
+        sqlx::query("DELETE FROM public.core_tenants WHERE id = $1")
+            .bind(tenant)
+            .execute(&mut cleanup)
+            .await
+            .expect("清理租户");
+        cleanup.commit().await.expect("清理提交");
+    }
+
+    /// L2 对账：台账余额 = 2203 已过账贷方余额（无草稿），判 matched；客户下钻两行。
+    #[tokio::test]
+    async fn reconcile_matched_open_balance_equals_posted() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_b1_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let company = Uuid::new_v4();
+        let ca = Uuid::new_v4();
+        let cb = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_tenant_row(&db, tenant).await;
+        seed_prepayment(
+            &db,
+            tenant,
+            Uuid::new_v4(),
+            Some(ca),
+            "客户甲",
+            Decimal::new(100, 0),
+            "CNY",
+            Decimal::new(60, 0),
+            "open",
+        )
+        .await;
+        seed_prepayment(
+            &db,
+            tenant,
+            Uuid::new_v4(),
+            Some(cb),
+            "客户乙",
+            Decimal::new(100, 0),
+            "CNY",
+            Decimal::new(40, 0),
+            "open",
+        )
+        .await;
+        seed_ledger_posting(&db, tenant, company, Decimal::ZERO, Decimal::new(100, 0)).await;
+
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let v = svc
+                .reconcile_prepayments(tenant, &mut txn)
+                .await
+                .expect("对账查询");
+            txn.rollback().await.unwrap();
+            v
+        })
+        .await;
+
+        assert_eq!(dec(&out["ledger"]["open_principal"]), Decimal::new(200, 0));
+        assert_eq!(dec(&out["ledger"]["open_balance"]), Decimal::new(100, 0));
+        assert_eq!(out["ledger"]["open_count"].as_i64().unwrap(), 2);
+        assert_eq!(
+            dec(&out["voucher"]["posted_credit_balance"]),
+            Decimal::new(100, 0)
+        );
+        assert_eq!(dec(&out["voucher"]["draft_in_transit_net"]), Decimal::ZERO);
+        assert_eq!(
+            dec(&out["voucher"]["reference_credit_balance"]),
+            Decimal::new(100, 0)
+        );
+        assert_eq!(dec(&out["diff"]["balance_diff"]), Decimal::ZERO);
+        assert_eq!(out["diff"]["status"].as_str().unwrap(), "matched");
+
+        let customers = out["customers"].as_array().expect("客户下钻数组");
+        assert_eq!(customers.len(), 2, "两个客户应各出一行下钻");
+        assert_eq!(
+            dec(&customers[0]["balance"]),
+            Decimal::new(60, 0),
+            "按余额降序首行为客户甲"
+        );
+
+        cleanup_reconcile(&db, tenant).await;
+    }
+
+    /// L2 对账：存在草稿未过账导致差异，判 draft_unposted（参考合计 = 已过账 + 草稿在途）。
+    #[tokio::test]
+    async fn reconcile_draft_unposted_gap_flagged() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_b1_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let company = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_tenant_row(&db, tenant).await;
+        seed_prepayment(
+            &db,
+            tenant,
+            Uuid::new_v4(),
+            Some(Uuid::new_v4()),
+            "草稿客户",
+            Decimal::new(100, 0),
+            "CNY",
+            Decimal::new(100, 0),
+            "open",
+        )
+        .await;
+        // 已过账 0；草稿凭证 2203 贷方 40（在途）
+        seed_draft_voucher(&db, tenant, company, Decimal::ZERO, Decimal::new(40, 0)).await;
+
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let v = svc
+                .reconcile_prepayments(tenant, &mut txn)
+                .await
+                .expect("对账查询");
+            txn.rollback().await.unwrap();
+            v
+        })
+        .await;
+
+        assert_eq!(dec(&out["ledger"]["open_balance"]), Decimal::new(100, 0));
+        assert_eq!(dec(&out["voucher"]["posted_credit_balance"]), Decimal::ZERO);
+        assert_eq!(
+            dec(&out["voucher"]["draft_in_transit_net"]),
+            Decimal::new(40, 0)
+        );
+        assert_eq!(
+            dec(&out["voucher"]["reference_credit_balance"]),
+            Decimal::new(40, 0)
+        );
+        // 参考合计 40 − 台账余额 100 = −60，草稿在途非 0 → draft_unposted
+        assert_eq!(dec(&out["diff"]["balance_diff"]), Decimal::new(-60, 0));
+        assert_eq!(out["diff"]["status"].as_str().unwrap(), "draft_unposted");
+
+        cleanup_reconcile(&db, tenant).await;
+    }
+
+    /// L2 对账：剔除草稿在途后台账与科目仍差，且无草稿，判 legacy_gap。
+    #[tokio::test]
+    async fn reconcile_legacy_gap_flagged_without_draft() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_b1_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let company = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_tenant_row(&db, tenant).await;
+        seed_prepayment(
+            &db,
+            tenant,
+            Uuid::new_v4(),
+            Some(Uuid::new_v4()),
+            "历史客户",
+            Decimal::new(100, 0),
+            "CNY",
+            Decimal::new(100, 0),
+            "open",
+        )
+        .await;
+        seed_ledger_posting(&db, tenant, company, Decimal::ZERO, Decimal::new(20, 0)).await;
+
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let v = svc
+                .reconcile_prepayments(tenant, &mut txn)
+                .await
+                .expect("对账查询");
+            txn.rollback().await.unwrap();
+            v
+        })
+        .await;
+
+        assert_eq!(dec(&out["ledger"]["open_balance"]), Decimal::new(100, 0));
+        assert_eq!(
+            dec(&out["voucher"]["posted_credit_balance"]),
+            Decimal::new(20, 0)
+        );
+        assert_eq!(dec(&out["voucher"]["draft_in_transit_net"]), Decimal::ZERO);
+        assert_eq!(
+            dec(&out["voucher"]["reference_credit_balance"]),
+            Decimal::new(20, 0)
+        );
+        // 参考合计 20 − 台账余额 100 = −80，无草稿 → legacy_gap
+        assert_eq!(dec(&out["diff"]["balance_diff"]), Decimal::new(-80, 0));
+        assert_eq!(out["diff"]["status"].as_str().unwrap(), "legacy_gap");
+
+        cleanup_reconcile(&db, tenant).await;
+    }
+
+    /// create：预收登记落库 open，本金=余额=录入金额，客户名/币种回写。
+    #[tokio::test]
+    async fn create_prepayment_persists_open_with_balance() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_b1_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let customer = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .create_prepayment(
+                    tenant,
+                    json!({"customer_name": "预收客户", "customer_id": customer.to_string(), "currency": "CNY", "amount": 80}),
+                    &mut txn,
+                )
+                .await
+                .expect("预收登记应成功");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+
+        let new_id = Uuid::parse_str(out["id"].as_str().unwrap()).expect("预收 id 解析");
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let (name, amount, balance, status): (String, Decimal, Decimal, String) = sqlx::query_as(
+            "SELECT customer_name, amount, balance, COALESCE(status,'open')
+             FROM finance.erp_customer_prepayments WHERE id = $1",
+        )
+        .bind(new_id)
+        .fetch_one(&mut sys)
+        .await
+        .expect("预收落库核查");
+        sys.rollback().await.expect("查询回滚");
+
+        assert_eq!(name, "预收客户");
+        assert_eq!(amount, Decimal::new(80, 0));
+        assert_eq!(balance, Decimal::new(80, 0), "新建预收余额应=本金 80");
+        assert_eq!(status, "open", "新建预收应为 open");
+        cleanup_reconcile(&db, tenant).await;
+    }
+
+    /// create：预收金额 ≤ 0 拒绝，不落预收台账。
+    #[tokio::test]
+    async fn create_prepayment_nonpositive_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_b1_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let err = svc
+                .create_prepayment(
+                    tenant,
+                    json!({"customer_name": "零额客户", "amount": 0}),
+                    &mut txn,
+                )
+                .await
+                .expect_err("零额预收必须拒绝");
+            txn.rollback().await.unwrap();
+            err
+        })
+        .await;
+
+        assert!(
+            err.to_string().contains("大于 0"),
+            "错误应指明金额必须大于 0: {err}"
+        );
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM finance.erp_customer_prepayments WHERE tenant_id = $1",
+        )
+        .bind(tenant)
+        .fetch_one(&mut sys)
+        .await
+        .expect("预收计数");
+        sys.rollback().await.expect("查询回滚");
+        assert_eq!(count, 0, "拒绝后不得落预收台账");
+        cleanup_reconcile(&db, tenant).await;
+    }
 }
