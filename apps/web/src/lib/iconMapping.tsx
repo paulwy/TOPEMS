@@ -221,6 +221,7 @@ export const lucideIcons: Record<
   FileSearch,
   Menu,
   AccountTree: Network,
+  AccountBalanceWallet: Wallet,
   AutoAwesome: Sparkles,
   Storefront: Store,
   BookOpen,
