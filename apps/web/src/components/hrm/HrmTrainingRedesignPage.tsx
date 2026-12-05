@@ -488,7 +488,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
         align: 'right',
         writeOnly: true,
         render: (row) => (
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
             <Button
               variant='ghost'
               size='sm'
@@ -593,7 +593,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
         align: 'right',
         writeOnly: true,
         render: (row) => (
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end' }}>
             {row.completion_status === 'in_progress' && (
               <Button
                 variant='ghost'
@@ -664,11 +664,11 @@ const HrmTrainingRedesignPage: React.FC = () => {
           <h2 style={{ margin: 0, fontSize: 'var(--text-xl)', fontWeight: 600 }}>
             <GraduationCap
               size={20}
-              style={{ verticalAlign: '-3px', marginRight: 8 }}
+              style={{ verticalAlign: '-3px', marginRight: 'var(--space-2)' }}
             />
             {t('hrm.training_redesign_page.title', '培训管理')}
           </h2>
-          <p style={{ margin: '4px 0 0', color: 'var(--text-secondary)', fontSize: 13 }}>
+          <p style={{ margin: 'var(--space-1) 0 0', color: 'var(--text-secondary)', fontSize: 13 }}>
             {t('hrm.training_redesign_page.subtitle', '维护培训课程与学员报名记录')}
           </p>
         </div>
@@ -884,7 +884,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
             <div>
-              <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+              <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
                 {t('hrm.training_redesign_page.field_name', '课程名称')} *
               </label>
               <Input
@@ -894,7 +894,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
               />
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+              <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
                 {t('hrm.training_redesign_page.field_plan', '所属计划')}
               </label>
               <Select
@@ -904,7 +904,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
               />
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+              <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
                 {t('hrm.training_redesign_page.col_category', '类别')}
               </label>
               <Select
@@ -914,7 +914,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
               />
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+              <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
                 {t('hrm.training_redesign_page.col_level', '级别')}
               </label>
               <Select
@@ -924,7 +924,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
               />
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+              <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
                 {t('hrm.training_redesign_page.col_hours', '时长(h)')}
               </label>
               <Input
@@ -935,7 +935,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
               />
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+              <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
                 {t('hrm.training_redesign_page.col_instructor', '讲师')}
               </label>
               <Input
@@ -944,7 +944,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
               />
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+              <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
                 {t('hrm.training_redesign_page.col_location', '地点')}
               </label>
               <Input
@@ -953,7 +953,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
               />
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+              <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
                 {t('hrm.training_redesign_page.col_capacity', '人数上限')}
               </label>
               <Input
@@ -965,7 +965,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
             </div>
           </div>
           <div>
-            <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+            <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
               {t('hrm.training_redesign_page.description', '描述')}
             </label>
             <Input
@@ -1003,7 +1003,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
           <div>
-            <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+            <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
               {t('hrm.training_redesign_page.col_course', '课程')} *
             </label>
             <Select
@@ -1016,7 +1016,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
             />
           </div>
           <div>
-            <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+            <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
               {t('hrm.training_redesign_page.col_employee', '员工')} *
             </label>
             <Select
@@ -1058,7 +1058,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
             <div>
-              <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+              <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
                 {t('hrm.training_redesign_page.col_attendance', '出勤')}
               </label>
               <Select
@@ -1073,7 +1073,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
               />
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+              <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
                 {t('hrm.training_redesign_page.col_completion', '完成状态')}
               </label>
               <Select
@@ -1089,7 +1089,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
               />
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+              <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
                 {t('hrm.training_redesign_page.col_score', '分数')}
               </label>
               <Input
@@ -1102,7 +1102,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
               />
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+              <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
                 {t('hrm.training_redesign_page.col_certificate', '证书编号')}
               </label>
               <Input
@@ -1111,7 +1111,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
               />
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+              <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
                 {t('hrm.training_redesign_page.col_completed_at', '完成日期')}
               </label>
               <Input
@@ -1122,7 +1122,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
             </div>
           </div>
           <div>
-            <label style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>
+            <label style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13 }}>
               {t('hrm.training_redesign_page.col_feedback', '培训反馈')}
             </label>
             <Input
