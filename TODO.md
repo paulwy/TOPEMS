@@ -41,7 +41,11 @@
 
 ### 本地测试环境读数（2026-12-05，重要）
 
-`docs/audit` 批次验收发现：`set -a && source .env` 后 `TEST_DATABASE_URL` 指向 `.../postgres`，`topems_test_runner` 无该库权限；改指 `topems_test` 后仍有 18 条 DB 测试失败（根因是 `finance.erp_receivables` 被多个 test 模块用**互相冲突的 DDL** `CREATE TABLE IF NOT EXISTS`，先建者决定列集，`currency` 列缺失即 `42703`）。属**测试基建预存缺陷**，与本批 B6/B7 无关（失败集中在 receivable/collection/prepayment，本批改动不触及）。后续单独建卡：统一测试 DDL 到迁移或每 test binary 独立库。
+**已修（2026-12-05）**：`docs/audit` 批次验收发现的 18 条 DB 测试失败收口。两层根因——① `.env` 的 `TEST_DATABASE_URL` 指向 `.../postgres`（且 `topems_test_runner` 库根本不存在）；② `finance.erp_receivables` 被 4 个 test 模块各写一份**互相冲突的 DDL**，`CREATE TABLE IF NOT EXISTS` 先建者定列集，后跑的一查 `currency`/`description` 就 `42703`，并发建 schema 还会撞 `23505 pg_namespace_nspname_index`。
+
+处置：`CREATE DATABASE topems_test_runner OWNER topems_test_runner` + `.env` 改指该库（本地配置，不入库）；在 `lib/test-support` 新增唯一建表入口 `ensure_schema` / `ensure_finance_tables`（`pg_advisory_lock(hashtext('topems_test_schema'))` 串行化建 schema，表结构取所有测试模块的**超集**并对已存在的窄表逐列 `ADD COLUMN IF NOT EXISTS`，`id` 补 `DEFAULT gen_random_uuid()`）；prepayment / collection（2 处）/ receivable 的私有 DDL 全部改调该入口，`erp_collection_records` 也补到超集列。
+
+读数：`cargo test -p topems-finance --lib` **1243 passed / 0 failed / 1 ignored**（此前 11 failed）。
 
 本批实测：`cargo clippy -p topems-erp -p topems-finance --lib` 0 告警；`cargo test -p topems-finance --lib report_export` 4/4、`fake_data_ratchet` 6/6、`cargo test -p topems-erp --lib master_data_quality` 44/44 通过；`check:stubs` 27 handler/28 处一致；迁移账本 1050 / 磁盘 1026（已应用无文件 24，其中 2 条为外部批次 20261204350000/360000 无文件）。
 

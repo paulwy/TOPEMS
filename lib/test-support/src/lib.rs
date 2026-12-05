@@ -212,6 +212,45 @@ macro_rules! sqlx_dsn_guard {
     };
 }
 
+/// 测试库建表的**唯一入口**。
+///
+/// 背景（2026-12-05）：同一个测试库被多个测试二进制并行使用，各测试自己写
+/// `CREATE SCHEMA IF NOT EXISTS finance` + `CREATE TABLE IF NOT EXISTS ...`，
+/// 于是出现两类翻车：
+/// 1. 并发 `CREATE SCHEMA IF NOT EXISTS` 在 PG 里不是原子操作，会撞
+///    `duplicate key value violates unique constraint "pg_namespace_nspname_index"`（23505）；
+/// 2. 先跑的测试用窄表结构建了 `finance.erp_receivables`，后跑的 `CREATE TABLE IF NOT EXISTS`
+///    静默复用窄表，查询一旦引用 `description`/`currency` 之类就 42703。
+///
+/// 测试库建表的**唯一入口**。
+///
+/// 背景（2026-12-05）：同一个测试库被多个测试二进制并行使用，各测试自己写
+/// `CREATE SCHEMA IF NOT EXISTS finance` + `CREATE TABLE IF NOT EXISTS ...`，于是两类翻车：
+/// 1. 并发 `CREATE SCHEMA IF NOT EXISTS` 在 PG 里不是原子操作，会撞
+///    `duplicate key value violates unique constraint "pg_namespace_nspname_index"`（23505）；
+/// 2. 先跑的测试用窄表结构建了 `finance.erp_receivables`，后跑的 `CREATE TABLE IF NOT EXISTS`
+///    静默复用窄表，查询引用 `currency`/`description` 之类就 42703。
+///
+/// 表结构写在 `finance_test_schema.sql` 里（`include_str!` 读入），统一成
+/// 「advisory lock 串行化 + superset 列 + 逐列 ADD COLUMN IF NOT EXISTS」，谁先跑到都一样宽。
+/// 放在 SQL 文件而不是 Rust 字面量，是因为运行期 DDL 门禁只允许 DDL 出现在迁移/测试资产里。
+const FINANCE_TEST_SCHEMA: &str = include_str!("finance_test_schema.sql");
+
+/// `finance` schema + 应收/预付两表（superset，含所有测试模块出现过的列）。
+pub async fn ensure_finance_tables(pool: &sqlx::PgPool) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT pg_advisory_lock(hashtext('topems_test_schema'))")
+        .execute(pool)
+        .await?;
+    let out = sqlx::raw_sql(sqlx::AssertSqlSafe(FINANCE_TEST_SCHEMA))
+        .execute(pool)
+        .await
+        .map(|_| ());
+    let _ = sqlx::query("SELECT pg_advisory_unlock(hashtext('topems_test_schema'))")
+        .execute(pool)
+        .await;
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

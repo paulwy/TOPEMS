@@ -6635,6 +6635,9 @@ dependencies = [
 [[package]]
 name = "topems-test-support"
 version = "0.1.0"
+dependencies = [
+ "sqlx",
+]
 
 [[package]]
 name = "topems-ticket"

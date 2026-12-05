@@ -340,34 +340,11 @@ mod b1_prepayment_db_tests {
     topems_test_support::sqlx_dsn_guard!();
 
     async fn ensure_b1_tables(pool: &sqlx::PgPool) {
-        sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
-            .execute(pool)
+        // 建表统一走 test-support（advisory lock 串行化 + superset 列），
+        // 否则并行测试会用窄表结构先占位，后跑的用例查不到列
+        topems_test_support::ensure_finance_tables(pool)
             .await
             .unwrap();
-        sqlx::query(
-            r#"CREATE TABLE IF NOT EXISTS finance.erp_receivables (
-                id UUID PRIMARY KEY, tenant_id UUID, customer_id UUID, customer_name TEXT,
-                invoice_no TEXT, currency TEXT, amount NUMERIC, received_amount NUMERIC DEFAULT 0,
-                status TEXT DEFAULT 'active', settlement_status TEXT NOT NULL DEFAULT 'unpaid',
-                deleted_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT NOW(),
-                updated_at TIMESTAMPTZ DEFAULT NOW()
-            )"#,
-        )
-        .execute(pool)
-        .await
-        .unwrap();
-        sqlx::query(
-            r#"CREATE TABLE IF NOT EXISTS finance.erp_customer_prepayments (
-                id UUID PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id UUID, customer_id UUID,
-                customer_name TEXT, currency TEXT, amount NUMERIC NOT NULL DEFAULT 0,
-                balance NUMERIC NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'open',
-                source_collection_id UUID, remark TEXT,
-                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-            )"#,
-        )
-        .execute(pool)
-        .await
-        .unwrap();
     }
 
     fn test_service(db: Db) -> FinanceService {

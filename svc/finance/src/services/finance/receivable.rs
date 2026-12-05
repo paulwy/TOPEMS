@@ -844,76 +844,9 @@ mod b3_db_tests {
     topems_test_support::sqlx_dsn_guard!();
 
     async fn ensure_receivable_table(pool: &sqlx::PgPool) {
-        sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
-            .execute(pool)
-            .await
-            .unwrap();
-        sqlx::query(
-            r#"CREATE TABLE IF NOT EXISTS finance.erp_receivables (
-                id UUID PRIMARY KEY,
-                tenant_id UUID,
-                amount NUMERIC,
-                currency TEXT,
-                received_amount NUMERIC DEFAULT 0,
-                status TEXT DEFAULT 'active',
-                settlement_status TEXT NOT NULL DEFAULT 'unpaid',
-                due_date TIMESTAMPTZ,
-                deleted_at TIMESTAMPTZ,
-                created_at TIMESTAMPTZ DEFAULT NOW(),
-                updated_at TIMESTAMPTZ DEFAULT NOW()
-            )"#,
-        )
-        .execute(pool)
-        .await
-        .unwrap();
-        sqlx::query(
-            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS received_amount NUMERIC DEFAULT 0",
-        )
-        .execute(pool)
-        .await
-        .unwrap();
-        sqlx::query(
-            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS settlement_status TEXT NOT NULL DEFAULT 'unpaid'",
-        )
-        .execute(pool)
-        .await
-        .unwrap();
-        sqlx::query(
-            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS due_date TIMESTAMPTZ",
-        )
-        .execute(pool)
-        .await
-        .unwrap();
-        sqlx::query(
-            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS receivable_no TEXT",
-        )
-        .execute(pool)
-        .await
-        .unwrap();
-        sqlx::query(
-            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS customer_id UUID",
-        )
-        .execute(pool)
-        .await
-        .unwrap();
-        sqlx::query(
-            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS customer_name TEXT",
-        )
-        .execute(pool)
-        .await
-        .unwrap();
-        sqlx::query("ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS invoice_no TEXT")
-            .execute(pool)
-            .await
-            .unwrap();
-        sqlx::query(
-            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS invoice_date TIMESTAMPTZ",
-        )
-        .execute(pool)
-        .await
-        .unwrap();
-        sqlx::query("ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS created_by UUID")
-            .execute(pool)
+        // 应收表走 test-support 共享入口（串行化建 schema + superset 列：
+        // customer_id / invoice_no / description / created_by 等在所有测试模块里对齐）
+        topems_test_support::ensure_finance_tables(pool)
             .await
             .unwrap();
     }

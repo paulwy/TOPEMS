@@ -679,7 +679,10 @@ impl CommunicationRealModule {
                 .route("/messages/{id}", delete(im::delete_message))
                 .route("/contacts", get(im::list_contacts))
                 .route("/contacts", post(im::add_contact))
-                .route("/contacts/{id}", get(im::get_contact).post(pending_im_contacts))
+                .route(
+                    "/contacts/{id}",
+                    get(im::get_contact).post(pending_im_contacts),
+                )
                 .route("/contact-groups", get(im::list_contact_groups))
                 .route("/online-status/{id}", get(im::get_online_status))
                 .route("/notifications/{id}", get(im::list_im_notifications))
