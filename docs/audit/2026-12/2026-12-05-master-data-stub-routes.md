@@ -200,3 +200,5 @@
 2. main spec 里 scm `health-supplier-receipts/escalations`、`…/escalations/run`、`…/escalations/ack` 三条：源码无实现（#93 只落收发表、#95 只落周报口径），属手工基线残留；prune 重生成按实剔除，三条登记剪枝豁免。这三条正是方法论③「改已有条目须同步手改 json」的反向案例——手工加进去、没有注解托底，下一次重生成必被 prune。
 
 **读数**：known-gaps 71→57（`--prune-known-gaps` 收紧 14 条）；coverage missing 242→223（假缺口 57 + 设计豁免 166 + 待办 0）、extra 0；spec 4258→4257 paths / 5778→5777 ops；floor 同步；剪枝豁免 395→399。
+
+**更正（同日合并 #100 T200）**：#100「供应商回执超时升级」落地了 `svc/scm/src/modules/po_health_receipt_escalation.rs` 并补齐注解与注册，`health-supplier-receipts/escalations`、`…/escalations/run`、`…/escalations/ack` 三条由「手工基线残留」转为真实端点。合并后 spec 4260 paths / 5780 ops，已撤回上一版登记的三条剪枝豁免（399→396）；known-gaps 仍 57、`missed_by_ast` 归零（`/api/core/doc/templates/categories/{id}` 随注解删除自然消失）。教训照旧：手工往 spec 加条目而不补注解，下一次 prune 必被删；T200 补齐注解后才稳定。

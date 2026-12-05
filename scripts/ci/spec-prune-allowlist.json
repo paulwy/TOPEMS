@@ -1598,18 +1598,6 @@
     {
       "path": "/api/portal/health",
       "reason": "影子注解 `_doc_portal_health_get`：源码无 `/api/portal/health` 路由（health 挂进程根），AST 实测亦无"
-    },
-    {
-      "path": "/api/scm/purchase-orders/health-supplier-receipts/escalations",
-      "reason": "源码无实现（#93 收发表 / #95 周报口径未落 escalations），main spec 中的条目为手工基线残留，prune 重生成后按实剔除"
-    },
-    {
-      "path": "/api/scm/purchase-orders/health-supplier-receipts/escalations/run",
-      "reason": "源码无实现（#93 收发表 / #95 周报口径未落 escalations），main spec 中的条目为手工基线残留，prune 重生成后按实剔除"
-    },
-    {
-      "path": "/api/scm/purchase-orders/health-supplier-receipts/escalations/ack",
-      "reason": "源码无实现（#93 收发表 / #95 周报口径未落 escalations），main spec 中的条目为手工基线残留，prune 重生成后按实剔除"
     }
   ]
 }

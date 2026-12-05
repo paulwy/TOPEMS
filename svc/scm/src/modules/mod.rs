@@ -92,6 +92,7 @@ pub mod po_health_owner_closure;
 pub mod po_health_owner_ledger;
 pub mod po_health_owner_ping;
 pub mod po_health_playbook;
+pub mod po_health_receipt_escalation;
 pub mod po_health_recurrence;
 pub mod po_health_reminder_receipt;
 pub mod po_health_reminders;
@@ -262,6 +263,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(po_health_recurrence::create_routes())
         .merge(po_health_playbook::create_routes())
         .merge(po_health_supplier_receipt::create_routes())
+        .merge(po_health_receipt_escalation::create_routes())
         .merge(po_health_followup_escalation::create_routes())
         .merge(po_health_followup::create_routes())
         .merge(po_health_reminders::create_routes())

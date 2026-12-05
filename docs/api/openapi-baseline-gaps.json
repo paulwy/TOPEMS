@@ -1049,6 +1049,78 @@
         "path": "/api/ticket",
         "class": "framework-info",
         "reason": "框架级服务信息端点（shared-core create_api_info_router 注册 /api 与 /api/info，nest 到 /api/<svc>），无参数无业务语义，不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core/ai-form/forms",
+        "class": "service-surface",
+        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core/ai-form/forms/{p}",
+        "class": "service-surface",
+        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
+      },
+      {
+        "method": "POST",
+        "path": "/api/core/ai-form/assist",
+        "class": "service-surface",
+        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
+      },
+      {
+        "method": "POST",
+        "path": "/api/core/ai-form/enhance",
+        "class": "service-surface",
+        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
+      },
+      {
+        "method": "POST",
+        "path": "/api/core/ai-form/forms/{p}/enhance",
+        "class": "service-surface",
+        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
+      },
+      {
+        "method": "POST",
+        "path": "/api/core/ai-form/forms/{p}/suggest",
+        "class": "service-surface",
+        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
+      },
+      {
+        "method": "POST",
+        "path": "/api/core/ai-form/suggest",
+        "class": "service-surface",
+        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
+      },
+      {
+        "method": "POST",
+        "path": "/api/core/ai-form/translate",
+        "class": "service-surface",
+        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
+      },
+      {
+        "method": "POST",
+        "path": "/api/core/ai-form/validate",
+        "class": "service-surface",
+        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
+      },
+      {
+        "method": "GET",
+        "path": "/api/gis/api-docs/openapi.json",
+        "class": "service-surface",
+        "reason": "GIS 服务运维面（api-docs/health/metrics），该服务自带独立 spec，不并入统一注解集"
+      },
+      {
+        "method": "GET",
+        "path": "/api/gis/health/detailed",
+        "class": "service-surface",
+        "reason": "GIS 服务运维面（api-docs/health/metrics），该服务自带独立 spec，不并入统一注解集"
+      },
+      {
+        "method": "GET",
+        "path": "/api/gis/metrics",
+        "class": "service-surface",
+        "reason": "GIS 服务运维面（api-docs/health/metrics），该服务自带独立 spec，不并入统一注解集"
       }
     ]
   },

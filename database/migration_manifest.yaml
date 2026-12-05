@@ -4526,3 +4526,10 @@ backfilled_legacy_versions:
     effect: "新建 scm.po_health_supplier_receipts 供应商协同回执台账（po_no/supplier/channel/request_title/sent_*/status/responded_*）+ 单号与状态索引；GRANT topems_app；ENABLE/FORCE RLS 并建租户策略。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/建索引/GRANT/建策略；CREATE ... IF NOT EXISTS 幂等。"
     note: "T198 配套；响应率与首次响应时长由应用层按 sent_at/responded_at 计算。"
+  - version: "20261205050000"
+    file: "database/migrations/20261205050000_scm_po_health_receipt_escalations.sql"
+    status: to_apply
+    ledger_evidence: "未应用；账本无 success 行（T200 带入，原号 20261204560000；2026-12-05 迁号至 20261205050000 以消解账本水位插队；prod 水位 20261204460000）"
+    effect: "新建 scm.po_health_receipt_escalations 回执超时升级台账（receipt_id/po_no/supplier/request_title/sent_day/days_past/tier/escalate_to/status/acked_*）+ 回执与状态索引；GRANT topems_app；ENABLE/FORCE RLS 并建租户策略。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/建索引/GRANT/建策略；CREATE ... IF NOT EXISTS 幂等。"
+    note: "T200 配套；超时 ≥3 天的 pending 回执才升级，确认只回写 acked_*。"
