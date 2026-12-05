@@ -26,8 +26,9 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { AlertTriangle, CheckCircle2, Clock, History, RefreshCw, Users, Wrench } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, History, RefreshCw, Timer, Users, Wrench } from 'lucide-react';
 import PoHealthEscalationDialog from './PoHealthEscalationDialog';
+import PoHealthSlaDialog from './PoHealthSlaDialog';
 import PoHealthTimelineDialog from './PoHealthTimelineDialog';
 import PoHealthOwnerClosureDialog from './PoHealthOwnerClosureDialog';
 import { poHealthActionApi } from '@/api/scm/poHealthAction';
@@ -67,6 +68,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
   const [target, setTarget] = useState<ActionRow | null>(null);
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [escalationOpen, setEscalationOpen] = useState(false);
+  const [slaOpen, setSlaOpen] = useState(false);
   const [timelinePo, setTimelinePo] = useState<string | null>(null);
   const [form, setForm] = useState<{ status: ActionStatus; ownerName: string; dueDate: string; note: string }>({
     status: 'notified',
@@ -427,6 +429,13 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
           </Typography>
           <Button
             size='small'
+            startIcon={<Timer size={14} />}
+            onClick={() => setSlaOpen(true)}
+          >
+            {t('scm.po_health_sla.k0')}
+          </Button>
+          <Button
+            size='small'
             startIcon={<AlertTriangle size={14} />}
             onClick={() => setEscalationOpen(true)}
           >
@@ -445,6 +454,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
 
       <PoHealthTimelineDialog poNo={timelinePo} onClose={() => setTimelinePo(null)} />
       <PoHealthEscalationDialog open={escalationOpen} onClose={() => setEscalationOpen(false)} />
+      <PoHealthSlaDialog open={slaOpen} onClose={() => setSlaOpen(false)} />
       <PoHealthOwnerClosureDialog open={ownerOpen} onClose={() => setOwnerOpen(false)} />
 
       <Dialog
