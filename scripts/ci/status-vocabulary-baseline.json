@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-05T01:48:47.799Z",
+  "generated_at": "2026-12-05T04:03:20.921Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -784,37 +784,19 @@
       "note": "该 schema 无任何 status 约束"
     },
     "doc": {
-      "value_count": 3,
-      "occurrences": 14,
+      "value_count": 1,
+      "occurrences": 1,
       "values": [
         {
           "value": "published",
-          "count": 12,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/doc/KnowledgeBasePage.tsx:399",
-            "apps/web/src/components/doc/KnowledgeBasePage.tsx:19",
-            "apps/web/src/components/doc/KnowledgeBasePage.tsx:76"
-          ]
-        },
-        {
-          "value": "draft",
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/doc/KnowledgeBasePage.tsx:148"
-          ]
-        },
-        {
-          "value": "archived",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/doc/KnowledgeBasePage.tsx:157"
+            "apps/web/src/components/doc/KnowledgeBasePage.tsx:265"
           ]
         }
       ],
-      "uncovered_count": 3,
+      "uncovered_count": 1,
       "note": "该 schema 无任何 status 约束"
     },
     "ehs": {
@@ -1531,12 +1513,12 @@
       "note": ""
     },
     "hrm": {
-      "value_count": 17,
-      "occurrences": 45,
+      "value_count": 19,
+      "occurrences": 52,
       "values": [
         {
           "value": "active",
-          "count": 11,
+          "count": 15,
           "covered": true,
           "samples": [
             "apps/web/src/components/hrm/HrmCompanyPage.tsx:121",
@@ -1595,12 +1577,12 @@
           ]
         },
         {
-          "value": "leave",
+          "value": "resigned",
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/hrm/HrmAttendanceRedesignPage.tsx:299",
-            "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx:338"
+            "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx:324",
+            "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx:337"
           ]
         },
         {
@@ -1624,6 +1606,24 @@
           ]
         },
         {
+          "value": "in_progress",
+          "count": 2,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:597",
+            "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:137",
+            "svc/hrm/src/modules/performance.rs:1184"
+          ]
+        },
+        {
+          "value": "leave",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/hrm/HrmAttendanceRedesignPage.tsx:299"
+          ]
+        },
+        {
           "value": "archived",
           "count": 1,
           "covered": true,
@@ -1637,15 +1637,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx:323"
-          ]
-        },
-        {
-          "value": "resigned",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx:325"
+            "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx:322"
           ]
         },
         {
@@ -1682,6 +1674,15 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:321"
+          ]
+        },
+        {
+          "value": "registered",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:136",
+            "svc/hrm/src/modules/training_attendance_status.rs:34"
           ]
         },
         {
@@ -3314,7 +3315,7 @@
     },
     "scm": {
       "value_count": 27,
-      "occurrences": 111,
+      "occurrences": 115,
       "values": [
         {
           "value": "pending",
@@ -3368,12 +3369,12 @@
         },
         {
           "value": "open",
-          "count": 5,
+          "count": 6,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:346",
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:221",
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:574"
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:364",
+            "apps/web/src/components/scm/PoHealthTimelineDialog.tsx:119",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:221"
           ]
         },
         {
@@ -3403,7 +3404,7 @@
           "samples": [
             "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:254",
             "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:423",
-            "apps/web/src/components/scm/ScmOverviewPage.tsx:284"
+            "apps/web/src/components/scm/ScmOverviewPage.tsx:316"
           ]
         },
         {
@@ -3417,6 +3418,26 @@
           ]
         },
         {
+          "value": "closed",
+          "count": 3,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:46",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:406",
+            "apps/web/src/components/scm/PoHealthTimelineDialog.tsx:119"
+          ]
+        },
+        {
+          "value": "acked",
+          "count": 3,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:41",
+            "apps/web/src/components/scm/PoHealthReminderReceiptDialog.tsx:219",
+            "apps/web/src/components/scm/PoHealthReminderReceiptDialog.tsx:230"
+          ]
+        },
+        {
           "value": "cancelled",
           "count": 2,
           "covered": true,
@@ -3427,22 +3448,12 @@
           ]
         },
         {
-          "value": "closed",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:42",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:388",
-            "svc/scm/src/modules/order_fulfillment.rs:446"
-          ]
-        },
-        {
           "value": "notified",
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:43",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:69",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:47",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:76",
             "svc/scm/src/modules/po_health_actions.rs:58"
           ]
         },
@@ -3502,23 +3513,13 @@
           ]
         },
         {
-          "value": "acked",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:40",
-            "svc/scm/src/modules/po_health_escalation_notice.rs:248",
-            "svc/scm/src/modules/po_health_escalation_notice.rs:577"
-          ]
-        },
-        {
           "value": "sent",
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:355",
-            "svc/scm/src/modules/po_health_escalation_notice.rs:247",
-            "svc/scm/src/modules/po_health_escalation_notice.rs:581"
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:405",
+            "svc/scm/src/modules/po_health_escalation_notice.rs:274",
+            "svc/scm/src/modules/po_health_escalation_notice.rs:752"
           ]
         },
         {
@@ -3546,7 +3547,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/ScmOverviewPage.tsx:288",
+            "apps/web/src/components/scm/ScmOverviewPage.tsx:320",
             "svc/scm/src/models/supplier_admission.rs:225",
             "svc/scm/src/models/supplier_delivery_appointment.rs:226"
           ]
@@ -6970,7 +6971,7 @@
         {
           "value": "refunded",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/finance/src/services/finance/refund.rs:524"
           ]
@@ -6993,7 +6994,7 @@
           ]
         }
       ],
-      "uncovered_count": 19,
+      "uncovered_count": 18,
       "note": ""
     },
     "gis": {
@@ -7163,7 +7164,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/attendance.rs:1075",
+            "svc/hrm/src/modules/attendance.rs:1084",
             "svc/hrm/src/modules/attendance_status.rs:52",
             "svc/hrm/src/modules/reports.rs:577"
           ]
@@ -7173,7 +7174,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/performance.rs:1158",
+            "svc/hrm/src/modules/performance.rs:1163",
             "svc/hrm/src/modules/performance_status.rs:5",
             "svc/hrm/src/modules/performance_status.rs:6"
           ]
@@ -7183,9 +7184,9 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "svc/hrm/src/modules/performance.rs:1179",
-            "svc/hrm/src/modules/training.rs:1545",
-            "svc/hrm/src/modules/training_completion_status.rs:38"
+            "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:597",
+            "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:137",
+            "svc/hrm/src/modules/performance.rs:1184"
           ]
         },
         {
@@ -7193,7 +7194,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/attendance.rs:1076",
+            "svc/hrm/src/modules/attendance.rs:1085",
             "svc/hrm/src/modules/attendance_status.rs:53"
           ]
         },
@@ -7302,6 +7303,7 @@
           "count": 1,
           "covered": true,
           "samples": [
+            "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:136",
             "svc/hrm/src/modules/training_attendance_status.rs:34"
           ]
         },
@@ -10013,8 +10015,8 @@
       "note": ""
     },
     "scm": {
-      "value_count": 47,
-      "occurrences": 445,
+      "value_count": 48,
+      "occurrences": 459,
       "values": [
         {
           "value": "pending",
@@ -10063,7 +10065,17 @@
           "samples": [
             "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:254",
             "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:423",
-            "apps/web/src/components/scm/ScmOverviewPage.tsx:284"
+            "apps/web/src/components/scm/ScmOverviewPage.tsx:316"
+          ]
+        },
+        {
+          "value": "closed",
+          "count": 20,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:46",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:406",
+            "apps/web/src/components/scm/PoHealthTimelineDialog.tsx:119"
           ]
         },
         {
@@ -10071,9 +10083,9 @@
           "count": 19,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:346",
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:221",
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:574"
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:364",
+            "apps/web/src/components/scm/PoHealthTimelineDialog.tsx:119",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:221"
           ]
         },
         {
@@ -10081,7 +10093,7 @@
           "count": 16,
           "covered": true,
           "samples": [
-            "apps/web/src/components/scm/ScmOverviewPage.tsx:288",
+            "apps/web/src/components/scm/ScmOverviewPage.tsx:320",
             "svc/scm/src/models/supplier_admission.rs:225",
             "svc/scm/src/models/supplier_delivery_appointment.rs:226"
           ]
@@ -10124,16 +10136,6 @@
             "apps/web/src/components/scm/ContractItemExecutionDialog.tsx:270",
             "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:55",
             "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:153"
-          ]
-        },
-        {
-          "value": "closed",
-          "count": 13,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:42",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:388",
-            "svc/scm/src/modules/order_fulfillment.rs:446"
           ]
         },
         {
@@ -10187,6 +10189,16 @@
           ]
         },
         {
+          "value": "acked",
+          "count": 7,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:41",
+            "apps/web/src/components/scm/PoHealthReminderReceiptDialog.tsx:219",
+            "apps/web/src/components/scm/PoHealthReminderReceiptDialog.tsx:230"
+          ]
+        },
+        {
           "value": "passed",
           "count": 6,
           "covered": false,
@@ -10198,22 +10210,22 @@
         },
         {
           "value": "notified",
-          "count": 5,
+          "count": 6,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:43",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:69",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:47",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:76",
             "svc/scm/src/modules/po_health_actions.rs:58"
           ]
         },
         {
-          "value": "acked",
+          "value": "sent",
           "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:40",
-            "svc/scm/src/modules/po_health_escalation_notice.rs:248",
-            "svc/scm/src/modules/po_health_escalation_notice.rs:577"
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:405",
+            "svc/scm/src/modules/po_health_escalation_notice.rs:274",
+            "svc/scm/src/modules/po_health_escalation_notice.rs:752"
           ]
         },
         {
@@ -10341,16 +10353,6 @@
           ]
         },
         {
-          "value": "sent",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:355",
-            "svc/scm/src/modules/po_health_escalation_notice.rs:247",
-            "svc/scm/src/modules/po_health_escalation_notice.rs:581"
-          ]
-        },
-        {
           "value": "resolved",
           "count": 2,
           "covered": false,
@@ -10409,6 +10411,14 @@
           ]
         },
         {
+          "value": "overdue",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "svc/scm/src/modules/po_health_reminder_receipt.rs:87"
+          ]
+        },
+        {
           "value": "reviewing",
           "count": 1,
           "covered": false,
@@ -10457,7 +10467,7 @@
           ]
         }
       ],
-      "uncovered_count": 32,
+      "uncovered_count": 33,
       "note": ""
     },
     "server": {
@@ -11514,8 +11524,8 @@
     "frontend_domains": 41,
     "backend_services": 28,
     "frontend_values": 506,
-    "backend_values": 685,
-    "uncovered_values": 850,
-    "db_constrained_columns": 163
+    "backend_values": 686,
+    "uncovered_values": 848,
+    "db_constrained_columns": 164
   }
 }
