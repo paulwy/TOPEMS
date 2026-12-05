@@ -81,6 +81,113 @@ pub fn grade_label(grade: &str) -> &'static str {
     }
 }
 
+/// 三条链路的原始计数，供健康度与趋势快照共用。
+#[derive(Debug, Clone, Default)]
+pub struct HealthCounts {
+    pub actions_total: i64,
+    pub actions_open: i64,
+    pub actions_overdue: i64,
+    pub behind_owners: i64,
+    pub notices_total: i64,
+    pub notices_pending: i64,
+    pub notices_auto: i64,
+    pub receipt_batches: i64,
+    pub receipts_pending: i64,
+    pub receipts_overdue: i64,
+}
+
+impl HealthCounts {
+    #[must_use]
+    pub fn score(&self) -> i32 {
+        score_of(
+            self.actions_overdue,
+            self.notices_pending,
+            self.notices_auto,
+            self.receipts_overdue,
+            self.receipts_pending,
+            self.behind_owners,
+        )
+    }
+}
+
+/// 在已有 RLS 事务里汇总处置/升级/催办三张表。
+pub async fn counts_of(
+    conn: &mut sqlx::PgConnection,
+    tenant: uuid::Uuid,
+) -> Result<HealthCounts, sqlx::Error> {
+    let actions = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT COUNT(*)::bigint AS total,
+               COUNT(*) FILTER (WHERE status <> 'closed')::bigint AS open,
+               COUNT(*) FILTER (
+                   WHERE status <> 'closed'
+                     AND due_date IS NOT NULL
+                     AND due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
+               )::bigint AS overdue,
+               COUNT(DISTINCT owner_name) FILTER (
+                   WHERE status <> 'closed'
+                     AND due_date IS NOT NULL
+                     AND due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
+               )::bigint AS behind_owners
+        FROM scm.po_health_actions
+        "#
+    ))
+    .bind(tenant)
+    .fetch_one(&mut *conn)
+    .await?;
+
+    let notices = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT COUNT(*)::bigint AS total,
+               COUNT(*) FILTER (WHERE status = 'sent')::bigint AS pending,
+               COUNT(*) FILTER (WHERE auto)::bigint AS auto
+        FROM scm.po_health_escalation_notices
+        "#
+    ))
+    .bind(tenant)
+    .fetch_one(&mut *conn)
+    .await?;
+
+    let receipts = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        WITH batches AS (
+            SELECT batch_no, MIN(created_at) AS sent_at
+            FROM scm.po_health_reminders
+            WHERE tenant_id = $1::uuid
+            GROUP BY batch_no
+        )
+        SELECT COUNT(*)::bigint AS total,
+               COUNT(*) FILTER (WHERE r.acked_at IS NULL)::bigint AS pending,
+               COUNT(*) FILTER (
+                   WHERE r.acked_at IS NULL
+                     AND b.sent_at < CURRENT_TIMESTAMP - INTERVAL '24 hours'
+               )::bigint AS overdue
+        FROM batches b
+        LEFT JOIN scm.po_health_reminder_receipts r
+               ON r.tenant_id = $1::uuid AND r.batch_no = b.batch_no
+        "#
+    ))
+    .bind(tenant)
+    .fetch_one(&mut *conn)
+    .await?;
+
+    Ok(HealthCounts {
+        actions_total: actions.try_get("total").unwrap_or(0),
+        actions_open: actions.try_get("open").unwrap_or(0),
+        actions_overdue: actions.try_get("overdue").unwrap_or(0),
+        behind_owners: actions.try_get("behind_owners").unwrap_or(0),
+        notices_total: notices.try_get("total").unwrap_or(0),
+        notices_pending: notices.try_get("pending").unwrap_or(0),
+        notices_auto: notices.try_get("auto").unwrap_or(0),
+        receipt_batches: receipts.try_get("total").unwrap_or(0),
+        receipts_pending: receipts.try_get("pending").unwrap_or(0),
+        receipts_overdue: receipts.try_get("overdue").unwrap_or(0),
+    })
+}
+
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct OverviewItem {
@@ -130,86 +237,14 @@ async fn overview(
         return ApiResponse::server_error("rls transaction unavailable");
     };
 
-    let actions_sql = sqlx::query(only_own_schema_query!(
-        "scm",
-        r#"
-        SELECT COUNT(*)::bigint AS total,
-               COUNT(*) FILTER (WHERE status <> 'closed')::bigint AS open,
-               COUNT(*) FILTER (
-                   WHERE status <> 'closed'
-                     AND due_date IS NOT NULL
-                     AND due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
-               )::bigint AS overdue,
-               COUNT(DISTINCT owner_name) FILTER (
-                   WHERE status <> 'closed'
-                     AND due_date IS NOT NULL
-                     AND due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
-               )::bigint AS behind_owners
-        FROM scm.po_health_actions
-        "#
-    ))
-    .bind(tenant);
-    let actions = match actions_sql.fetch_one(&mut **txn).await {
+    let counts = match counts_of(&mut **txn, tenant).await {
         Ok(v) => v,
         Err(e) => {
             if let Some(t) = guard.take() {
                 let _ = t.rollback().await;
             }
-            tracing::error!("整改健康度-处置汇总失败: {}", e);
-            return ApiResponse::from(TopemsError::internal("整改健康度-处置汇总失败", e));
-        }
-    };
-
-    let notices_sql = sqlx::query(only_own_schema_query!(
-        "scm",
-        r#"
-        SELECT COUNT(*)::bigint AS total,
-               COUNT(*) FILTER (WHERE status = 'sent')::bigint AS pending,
-               COUNT(*) FILTER (WHERE auto)::bigint AS auto
-        FROM scm.po_health_escalation_notices
-        "#
-    ))
-    .bind(tenant);
-    let notices = match notices_sql.fetch_one(&mut **txn).await {
-        Ok(v) => v,
-        Err(e) => {
-            if let Some(t) = guard.take() {
-                let _ = t.rollback().await;
-            }
-            tracing::error!("整改健康度-升级汇总失败: {}", e);
-            return ApiResponse::from(TopemsError::internal("整改健康度-升级汇总失败", e));
-        }
-    };
-
-    let receipts_sql = sqlx::query(only_own_schema_query!(
-        "scm",
-        r#"
-        WITH batches AS (
-            SELECT batch_no, MIN(created_at) AS sent_at
-            FROM scm.po_health_reminders
-            WHERE tenant_id = $1::uuid
-            GROUP BY batch_no
-        )
-        SELECT COUNT(*)::bigint AS total,
-               COUNT(*) FILTER (WHERE r.acked_at IS NULL)::bigint AS pending,
-               COUNT(*) FILTER (
-                   WHERE r.acked_at IS NULL
-                     AND b.sent_at < CURRENT_TIMESTAMP - INTERVAL '24 hours'
-               )::bigint AS overdue
-        FROM batches b
-        LEFT JOIN scm.po_health_reminder_receipts r
-               ON r.tenant_id = $1::uuid AND r.batch_no = b.batch_no
-        "#
-    ))
-    .bind(tenant);
-    let receipts = match receipts_sql.fetch_one(&mut **txn).await {
-        Ok(v) => v,
-        Err(e) => {
-            if let Some(t) = guard.take() {
-                let _ = t.rollback().await;
-            }
-            tracing::error!("整改健康度-催办回执汇总失败: {}", e);
-            return ApiResponse::from(TopemsError::internal("整改健康度-催办回执汇总失败", e));
+            tracing::error!("整改健康度汇总失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("整改健康度汇总失败", e));
         }
     };
 
@@ -217,16 +252,18 @@ async fn overview(
         let _ = t.commit().await;
     }
 
-    let actions_total: i64 = actions.try_get("total").unwrap_or(0);
-    let actions_open: i64 = actions.try_get("open").unwrap_or(0);
-    let actions_overdue: i64 = actions.try_get("overdue").unwrap_or(0);
-    let behind_owners: i64 = actions.try_get("behind_owners").unwrap_or(0);
-    let notices_total: i64 = notices.try_get("total").unwrap_or(0);
-    let notices_pending: i64 = notices.try_get("pending").unwrap_or(0);
-    let notices_auto: i64 = notices.try_get("auto").unwrap_or(0);
-    let receipt_batches: i64 = receipts.try_get("total").unwrap_or(0);
-    let receipts_pending: i64 = receipts.try_get("pending").unwrap_or(0);
-    let receipts_overdue: i64 = receipts.try_get("overdue").unwrap_or(0);
+    let HealthCounts {
+        actions_total,
+        actions_open,
+        actions_overdue,
+        behind_owners,
+        notices_total,
+        notices_pending,
+        notices_auto,
+        receipt_batches,
+        receipts_pending,
+        receipts_overdue,
+    } = counts;
 
     let score = score_of(
         actions_overdue,
