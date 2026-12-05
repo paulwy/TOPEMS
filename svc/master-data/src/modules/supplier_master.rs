@@ -41,6 +41,7 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_auth::middleware::BindTenantScope;
 use topems_shared_core::response::{api_success, ApiResponse};
 use topems_shared_core::TopemsError;
+use topems_shared_event::event::MasterDataAction;
 use uuid::Uuid;
 
 use crate::modules::supplier_status::SupplierStatus;
@@ -595,10 +596,20 @@ pub async fn create_supplier(
             };
             let mut payload = payload;
             payload.tenant_id = tenant_id;
+            let event_tenant = payload.tenant_id;
             spawn_mdm_to_downstream(db, payload, SyncOp::Create);
             if let Ok(uid) = Uuid::parse_str(&s.id) {
                 defer_searchable_emit(&state, uid);
             }
+            crate::modules::mdm_event_publish::defer_supplier_event(
+                MasterDataAction::Created,
+                &s.id,
+                &s.supplier_no,
+                &s.name,
+                &s.status,
+                event_tenant,
+                vec!["supplier_no".to_string(), "name".to_string()],
+            );
             api_success(s)
         }
         Ok(None) => ApiResponse::from(TopemsError::Internal("创建供应商失败".to_string())),
@@ -779,10 +790,20 @@ pub async fn update_supplier(
                 lead_time_days: s.lead_time_days,
                 tenant_id,
             };
+            let event_tenant = payload.tenant_id;
             spawn_mdm_to_downstream(db, payload, SyncOp::Update);
             if let Ok(uid) = Uuid::parse_str(&s.id) {
                 defer_searchable_emit(&state, uid);
             }
+            crate::modules::mdm_event_publish::defer_supplier_event(
+                MasterDataAction::Updated,
+                &s.id,
+                &s.supplier_no,
+                &s.name,
+                &s.status,
+                event_tenant,
+                Vec::new(),
+            );
             api_success(s)
         }
         Ok(None) => ApiResponse::from(TopemsError::NotFound("供应商不存在".to_string())),
@@ -860,6 +881,15 @@ pub async fn delete_supplier(
         Ok(Some((supplier_no, tenant_id))) => {
             // 主写入已提交，后台同步软删 scm/srm
             let db = state.db.clone();
+            crate::modules::mdm_event_publish::defer_supplier_event(
+                MasterDataAction::Deleted,
+                &id.to_string(),
+                &supplier_no,
+                "",
+                "deleted",
+                tenant_id,
+                Vec::new(),
+            );
             let payload = SupplierSyncPayload {
                 supplier_no,
                 name: String::new(),

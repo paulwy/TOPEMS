@@ -28,6 +28,8 @@ pub mod versioning_v54;
 pub mod dict;
 // P2-11: 公共主数据域（物料目录 / UOM / 样品）
 pub mod master_data;
+// 主数据变更事件发布（写成功提交后广播 MasterDataEvent，供 ERP/CRM/MES 收敛引用）
+pub mod mdm_event_publish;
 // 供应商权威主数据（master_data.mdm_suppliers，scm/srm 汇入去重后的权威表，本批起完整 CRUD）
 pub mod searchable_projection;
 pub mod supplier_master;
