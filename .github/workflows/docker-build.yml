@@ -1,11 +1,21 @@
 name: Docker Build
 
+# ────────────────────────────────────────────────────────────────────────────
+# 触发分层（2026-12-05 CI 拥堵治理 · 方向 A）
+#
+# 镜像构建是主干 / 发布产物，不在 PR 上跑：
+#   - PR 阶段由 CI（类型 / lint / 单测）、Secret Scan、E2E 把关；
+#   - 22 个服务矩阵 + 前端镜像此前在每个 PR push 上全量 buildx 构建（push=false
+#     不推 GHCR），单任务时长久、挤占 hosted runner 槽位，是 Actions 排队积压
+#     的主要来源之一。
+#   - 现仅在 push main/develop、v* 标签与手动 dispatch 时全量出镜像。
+# 说明：required status checks 未启用，Docker Build 非合并必填，移除 PR 触发
+#       不影响分支保护门禁。
+# ────────────────────────────────────────────────────────────────────────────
 on:
   push:
     branches: [main, develop]
     tags: ['v*']
-  pull_request:
-    branches: [main]
   workflow_dispatch:
     inputs:
       services:
