@@ -132,7 +132,9 @@ async fn process_session_request(
     security(()),
     responses(
         (status = 200, description = "text/event-stream 长连接；首帧为 endpoint 事件（session_id + 后续 POST 地址 + 有效期 1800s），超过并发上限时首帧为 error 事件")
-    )
+    ),
+    // 公共路由：连接可在认证前建立，security(()) 显式标注公开、不挂 Bearer 权限。
+    security(())
 )]
 pub async fn sse_connect_handler(
     State(state): State<AppState>,
@@ -206,7 +208,9 @@ pub async fn sse_connect_handler(
     params(("session_id" = String, Path, description = "SSE 会话 ID，取自 connect 首帧 endpoint 事件")),
     responses(
         (status = 200, description = "事件已入队：{\"success\":true,...}；会话不存在/客户端已断开时 success=false")
-    )
+    ),
+    // 公共路由：凭 connect 首帧下发的 session_id 投递，security(()) 显式标注公开、不挂 Bearer 权限。
+    security(())
 )]
 pub async fn sse_session_handler(
     State(state): State<AppState>,
