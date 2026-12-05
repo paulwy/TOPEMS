@@ -171,4 +171,6 @@ bash scripts/ci/refresh-route-graph-baseline.sh --csv /tmp/x.csv   # 复用已�
 bash scripts/ci/refresh-route-graph-baseline.sh --prune       # 顺带收紧已不再复现的假缺口
 ```
 
+**规则单测**：`tools/route-graph/src/main.rs` 末尾 `non_contract_tests` 覆盖 5 类判据（root-ws 只认四个 crate、root-system 不误伤业务 health/audit、root-artifact 只认白名单、system-root 仅装配层 main.rs），`cargo test --manifest-path tools/route-graph/Cargo.toml` 4/4 通过。
+
 建议节奏：发版前跑一次全量；日常改路由后用 `--csv` 复用当天 CSV 快速判定。当前基线健康值：missing 192 = 假缺口 2 + 豁免 190 + 待办 0，extra 0；非契约面 77 条 = system-root 30 + root-system 23 + root-ws 10 + root-artifact 5 + cross-crate-prefix 9。
