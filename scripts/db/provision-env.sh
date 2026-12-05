@@ -1051,8 +1051,8 @@ provision_admin() {
   info "创建初始管理员..."
   admin_prepare_material
   NEW_ID="$("${TARGET_PSQL[@]}" -X -q -v ON_ERROR_STOP=1 -tA <<SQL
-INSERT INTO iam.users (username, email, password_hash, full_name, full_name_en, status, is_superuser, is_active, roles)
-VALUES ('${ADMIN_USERNAME}', '${ADMIN_EMAIL}', '${ADMIN_HASH}', 'System Administrator', 'System Administrator', 'active', true, true, ARRAY['admin'])
+INSERT INTO iam.users (username, email, password_hash, full_name, full_name_en, status, is_superuser, is_active)
+VALUES ('${ADMIN_USERNAME}', '${ADMIN_EMAIL}', '${ADMIN_HASH}', 'System Administrator', 'System Administrator', 'active', true, true)
 RETURNING id;
 SQL
 )" || die "创建管理员用户失败"
