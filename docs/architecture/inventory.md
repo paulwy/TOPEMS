@@ -1,6 +1,6 @@
 # TOPEMS Module Inventory
 
-> **Auto-generated**: 2026-12-04（勿手改，重跑 `node scripts/generate-inventory.mjs`）
+> **Auto-generated**: 2026-12-05（勿手改，重跑 `node scripts/generate-inventory.mjs`）
 > **Generator**: `scripts/generate-inventory.mjs`
 > **Backend services**: 29 | **Frontend modules**: 35
 
@@ -15,7 +15,7 @@
 | 前端路由 / 导航项 | 1075 / 465 |
 | 数据库迁移 active / drills / retired | 1027 / 23 / 18 |
 | 后端 Rust 源文件 | 1722 |
-| docs Markdown / 一级目录 | 1268 / 25 |
+| docs Markdown / 一级目录 | 1269 / 25 |
 
 ---
 

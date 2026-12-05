@@ -35,7 +35,15 @@
 
 理由（一句话）：导出是只读一次性产物，落存储只增加生命周期与清理成本；法人维度必须落在分录层，才能让合并报表按法人切分余额，授权表解决不了「这笔账属于谁的」；修复流程是有状态的业务对象，内存存储在多实例/重启后丢状态且无法审计。
 
-仍待拍板：身份域归属（iam vs public）、主数据唯一写入口（见 `docs/data/主数据与菜单层级治理结论-2026-12-04.md`）、EHS/财务外部数据源。
+三项已拍板（2026-12-05，代为决断，详见 `docs/data/三议题拍板-2026-12-05.md`）：
+
+| 议题 | 决定 | 执行口径 |
+|---|---|---|
+| 身份域归属 | **用户/岗位/租户插件属 `iam`，RBAC 属 `public`**，不做翻库迁移 | `iam.users`（212 处引用）为身份权威；`public.core_roles`/`core_permissions`（73 处引用、3+10 行种子）为权限权威；`iam` schema 里 7 张同名 RBAC 表（`core_roles`/`core_permissions`/`core_role_permissions`/`roles`/`resource_permissions`/`tool_permissions`/`tenant_permissions`）0 引用 0 行，冻结为 deprecated，禁止新增引用；空壳表 DROP 单独建卡 |
+| 主数据唯一写入口 | 按域定权威表，非权威侧只读，**禁止双写** | 采纳 `docs/data/主数据与菜单层级治理结论-2026-12-04.md` §3 清单（公司 hrm / 员工 hrm / 客户 crm / 供应商 master-data / 物料 master-data / 仓库 wms / 科目币种期间 finance）；顺序约束：**先跑通物料+供应商同步（`erp_master_data_refs` 出真实行），再停非权威侧写接口**，未跑通前不许关 ERP/MES/SCM 写口 |
+| EHS/财务外部数据源 | EHS 只经 `integration`，财务只经 `u8_import` | EHS 外部事件唯一入口 `POST /api/internal/ehs/hazards/integration`（`svc/integration/src/qms_lims_ehs.rs`），EHS 内 `event_handlers` 直写开关保持关闭、不直连外部库不轮询；财务外部数据只经 `u8_import`（`source_system` 默认 U8，落 `finance.finance_u8_import_records`），不直连 U8 库、不开第二条导入链路 |
+
+理由（一句话）：所有搬表式统一（public RBAC → iam、副本表转正）收益只是 schema 整齐，代价是权限面与交易链路静默失效，因此一律「冻结旧壳 + 单写入口 + 先跑同步再停双写」，不做翻库大迁移；外部数据源统一收在既有编排/导入通道，避免第二套采集逻辑。
 
 遗留门禁：`status-catalog` **全量已对齐**（2026-12-05）。基线库 `topems_status_baseline_verify` 原停在 `20261202000070`（964 条），已用 `ALLOW_ANCHOR_REWIND=1 PROD_CHANGE_TICKET=CHG-LOCAL-BASELINE-REPLAY bash scripts/migration/apply-forward.sh --dsn postgres:///topems_status_baseline_verify --anchor 20261003000000 --only <57 条> --drill-gate-guc-auto` 前向回放至主干 tip：应用 57 条（33 条历史未登记 + 41 条待补，含 `20261204340000`/`20261205000000`），账本 1038 条 / max `20261205000000`。随后 `node scripts/ci/dump-status-checks.mjs` 重生成目录：**476 → 163 条状态 CHECK**（减少的 313 条是 dev 库遗留 `ck_*_standard` 旧约束与 archive/deprecated 表，干净重建库里不存在），158 个约束名中 156 条可在 `database/migrations` 溯源，2 条（`ai_models_status_check`、`sales_invoices_status_check`）来自 prod 基线快照。`status-set-classification` 随之新增 33 条（primitive=null 待判读）、清理 146 条失效；`status-registry.generated.ts` 已重生成；`--check` 全量 PASS。
 
