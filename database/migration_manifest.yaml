@@ -4442,3 +4442,10 @@ backfilled_legacy_versions:
     effect: "为 scm.po_health_closure_audits 增 batch_no（CA-YYYYMMDD-HHMM）与 operator_name 两列，把每次复核变成可翻查批次；历史行按 created_at 分钟回填 batch_no（含 16 位旧格式重算）；新增 (tenant_id,batch_no,created_at DESC) 索引。"
     destructive_scan: "含 2 条 UPDATE（仅回填 batch_no，WHERE batch_no IS NULL 或旧格式 16 位，不改其他列）；无 DELETE/TRUNCATE/DROP；ADD COLUMN IF NOT EXISTS + CREATE INDEX IF NOT EXISTS 幂等"
     note: "T174 配套（复核批次历史 + CSV 导出）。原号 20261204370000 早于建表 20261204440000，按版本序会先于建表执行而失败，故迁让；账本无该号记录，迁让零风险。该表 FORCE RLS，迁移内以 set_config('app.rls_system','on',false) 走系统通道回填。"
+  - version: "20261204460000"
+    file: "database/migrations/20261204460000_scm_po_health_escalation_notices.sql"
+    status: to_apply
+    ledger_evidence: "未应用；账本无 success 行（T177 带入；prod/本机副本水位 20261204410000，dev 同水位）"
+    effect: "新建 scm.po_health_escalation_notices 整改升级台账：按 tenant_id+po_no 记当时档位（red/yellow/blue）、逾期天数 days_past、责任人、升级接收人 escalate_to、渠道、备注、状态（sent/acked）与主管确认 acked_at/acked_by/acked_note、操作人；建 (tenant_id,po_no,created_at DESC) 与 (tenant_id,status,created_at DESC) 两个索引；授权 topems_app；启用 fail-closed RLS 租户隔离策略。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 DROP POLICY IF EXISTS 后重建同名 RLS 策略；CREATE TABLE/INDEX/COMMENT 均 IF NOT EXISTS 幂等。"
+    note: "T177 配套；24 小时内同一单已有未确认升级记录时不重复发起的约束在应用层实现，不在本表。"

@@ -332,6 +332,17 @@
       ],
       "evidence": "ssh xingzhai-mini psql topems_prod：select version from public._sqlx_migrations where version='20261204290000' → 0 行（生产未应用）；本机 dev topems 已应用并已 UPDATE 13 行 resource 为 master-data:<域>；core_permissions 同域 read 行（20261102000001_sync_frontend_permission_codes_batch4.sql）resource='master-data:quality' 为既有口径。",
       "approved": true
+    },
+    {
+      "id": "B20261204450000-destructive-markers",
+      "date": "2026-12-05",
+      "committer": "paulwy",
+      "reason": "20261204450000 为当日 T174 新增、尚未在任何库应用（prod 账本 max=20261204410000、dev/本机副本同水位，无 success 行、无 checksum 锁定），属『未应用迁移』例外窗口。该迁移有两条 UPDATE 回填 scm.po_health_closure_audits.batch_no，但未带破坏性标记，apply-forward 的 prod 迁移线会直接拒绝（缺 destructive-max-rows），等于这条新迁移无法进生产。修改仅追加 destructive-* 注释块（gate/kind/reason/owner/ticket/expires/max-rows/rows-at-review/backup），SQL 语句、WHERE 条件、回填口径与幂等性一字未改。",
+      "files": [
+        "20261204450000_scm_po_health_closure_batch_meta.sql"
+      ],
+      "evidence": "prod: select count(*),max(version) from public._sqlx_migrations where success -> 1055 / 20261204410000（该版本不存在）；dev topems 与本机 topems_prod 同为 1055 / 20261204410000。target 表由同窗口 20261204440000 新建，回填命中 0 行，故 rows-at-review=0、max-rows=200 留余量。",
+      "approved": true
     }
   ]
 }

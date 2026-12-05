@@ -27,6 +27,16 @@ COMMENT ON COLUMN scm.po_health_closure_audits.operator_name IS '复核执行人
 SELECT set_config('app.rls_system', 'on', false);
 
 -- 历史记录（T173 期间写入的）按写入时间回填，同一分钟视作同一批。
+-- destructive-gate: allow
+-- destructive-kind: UPDATE
+-- destructive-reason: T174 新增 batch_no 后，把 T173 期间写入、批次号为 NULL 的历史复核记录按写入时间回填（只补空值，不动其他列）
+-- destructive-owner: xingzhai
+-- destructive-ticket: T174-CLOSURE-BATCH-META-20261205
+-- destructive-expires: 2027-06-01
+-- destructive-max-rows: 200
+-- destructive-rows-at-review: 0
+-- destructive-review-note: prod 侧该表由同窗口 20261204440000 才创建，回填目标为 0 行；上限按 dev 已有复核记录量级留余量
+-- destructive-backup: 仅改 batch_no（原值为 NULL），回滚可置回 NULL
 UPDATE scm.po_health_closure_audits
    SET batch_no = 'CA-'
        || to_char(created_at AT TIME ZONE 'Asia/Shanghai', 'YYYYMMDD')
@@ -36,6 +46,16 @@ UPDATE scm.po_health_closure_audits
 
 -- 早期版本把 'MM' 当成分钟（Postgres 里 MM 是月份，分钟是 MI），已回填成 CA-YYYYMMDD-HHMM 的
 -- 16 位旧格式按正确口径重算一次，避免同一天出现两种批次号长度。
+-- destructive-gate: allow
+-- destructive-kind: UPDATE
+-- destructive-reason: 早期把 HH24MI 误写成 HH24MM 产生的 16 位旧批次号，按正确口径重算为 CA-YYYYMMDD-HH24MI（同一行只改 batch_no）
+-- destructive-owner: xingzhai
+-- destructive-ticket: T174-CLOSURE-BATCH-META-20261205
+-- destructive-expires: 2027-06-01
+-- destructive-max-rows: 200
+-- destructive-rows-at-review: 0
+-- destructive-review-note: 同上，prod 表新建，命中 0 行
+-- destructive-backup: 原 batch_no 值保留在 ROLLBACK 段注释里，可按写入时间重新推导
 UPDATE scm.po_health_closure_audits
    SET batch_no = 'CA-'
        || to_char(created_at AT TIME ZONE 'Asia/Shanghai', 'YYYYMMDD')
