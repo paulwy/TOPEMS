@@ -179484,6 +179484,140 @@
         ]
       }
     },
+    "/api/scm/suppliers/master-data-gaps": {
+      "get": {
+        "tags": [
+          "SCM/suppliers"
+        ],
+        "operationId": "board",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "unregistered / deleted",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:supplier:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/integration/external-erp/connections/{id}": {
+      "get": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：GET /api/integration/external-erp/connections/{id}",
+        "operationId": "_doc_integration_external_erp_connections_id_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ERP 连接 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "get /api/integration/external-erp/connections/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：PUT /api/integration/external-erp/connections/{id}",
+        "operationId": "_doc_integration_external_erp_connections_id_put",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ERP 连接 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "put /api/integration/external-erp/connections/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "integration"
+        ],
+        "summary": "文档用：DELETE /api/integration/external-erp/connections/{id}",
+        "operationId": "_doc_integration_external_erp_connections_id_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ERP 连接 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "delete /api/integration/external-erp/connections/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/subscriptions/{id}/cancel": {
       "post": {
         "tags": [

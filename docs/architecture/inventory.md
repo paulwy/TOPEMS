@@ -1,6 +1,6 @@
 # TOPEMS Module Inventory
 
-> **Auto-generated**: 2026-12-04（勿手改，重跑 `node scripts/generate-inventory.mjs`）
+> **Auto-generated**: 2026-12-05（勿手改，重跑 `node scripts/generate-inventory.mjs`）
 > **Generator**: `scripts/generate-inventory.mjs`
 > **Backend services**: 29 | **Frontend modules**: 35
 

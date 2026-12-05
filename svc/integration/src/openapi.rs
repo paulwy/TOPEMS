@@ -65,6 +65,9 @@ use utoipa::OpenApi;
         crate::external_erp::create_connection,
         crate::external_erp::update_connection,
         crate::external_erp::delete_connection,
+        _doc_integration_external_erp_connections_id_get,
+        _doc_integration_external_erp_connections_id_put,
+        _doc_integration_external_erp_connections_id_delete,
         crate::handlers::erp_mappings::list_mappings,
         crate::handlers::erp_mappings::get_mapping,
         crate::handlers::erp_mappings::create_mapping,
@@ -158,6 +161,39 @@ fn _doc_integration_external_erp_connections_id_mappings_entity_mapping_id_delet
     responses((status = 200, description = "get /api/integration/external-erp/connections"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_integration_external_erp_connections_get() {}
+
+/// 文档用：GET /api/integration/external-erp/connections/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/integration/external-erp/connections/{id}",
+    params(("id" = String, Path, description = "ERP 连接 ID")),
+    tag = "integration",
+    responses((status = 200, description = "get /api/integration/external-erp/connections/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_integration_external_erp_connections_id_get() {}
+
+/// 文档用：PUT /api/integration/external-erp/connections/{id}
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/integration/external-erp/connections/{id}",
+    params(("id" = String, Path, description = "ERP 连接 ID")),
+    tag = "integration",
+    responses((status = 200, description = "put /api/integration/external-erp/connections/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_integration_external_erp_connections_id_put() {}
+
+/// 文档用：DELETE /api/integration/external-erp/connections/{id}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/integration/external-erp/connections/{id}",
+    params(("id" = String, Path, description = "ERP 连接 ID")),
+    tag = "integration",
+    responses((status = 200, description = "delete /api/integration/external-erp/connections/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_integration_external_erp_connections_id_delete() {}
 
 /// 文档用：GET /api/integration/external-erp/connections/{id}/preview/{entity}
 #[utoipa::path(

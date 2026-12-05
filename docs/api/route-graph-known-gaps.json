@@ -3,7 +3,7 @@
   "source": "docs/api/route-graph-known-gaps.md",
   "verified_at": "2026-12-04",
   "verified_against": "topems-server 0bab1310d / bin 74d2b37d（127.0.0.1:8099 实测）",
-  "count": 116,
+  "count": 117,
   "gaps": [
     {
       "method": "GET",
@@ -586,6 +586,11 @@
       "method": "GET",
       "path": "/api/scm/supplier-contracts/coverage-board",
       "reason": "ast-false-positive: 该模块 create_routes 未挂载到 scm 主 router，注解未进 OpenApi；0bab1310d / bin 74d2b37d，2026-12-04 15:2x 实测 404"
+    },
+    {
+      "method": "GET",
+      "path": "/api/integration/external-erp",
+      "reason": "ast-false-positive: svc/integration/src/external_erp.rs::create_routes 无顶层 \"/\" 路由（仅 /connections、/sync、/sync-logs、/export 等），AST 由 .nest(\"/external-erp\", ...) 前缀误推"
     }
   ],
   "missed_by_ast_note": "已归零（2026-12-04）：① erp 别名改为真实路径 /erp/master-data/matching/duplicates 并删除重复影子函数；② AST 修正 nest(prefix)+route(\"/\") 的尾斜杠拼接，POST /api/subscriptions 正确抽取。",

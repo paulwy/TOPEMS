@@ -5,20 +5,7 @@
   "openapi_paths_count": 5758,
   "gaps": {
     "missing_in_openapi": [
-      "GET /api/finance/prepayments",
-      "GET /api/scm/purchase-contracts/completeness-audit",
-      "GET /api/scm/purchase-orders/requisition-source-audit",
-      "GET /api/scm/supplier-contracts/coverage-board",
-      "GET /api/scm/suppliers/master-data-gaps",
-      "POST /api/finance/collections/{p}/allocate",
-      "POST /api/finance/collections/{p}/attach",
-      "POST /api/finance/collections/{p}/detach",
-      "POST /api/finance/prepayments",
-      "POST /api/finance/prepayments/{p}/apply",
-      "GET /api/integration/external-erp",
-      "GET /api/integration/external-erp/connections/{p}",
-      "DELETE /api/integration/external-erp/connections/{p}",
-      "PUT /api/integration/external-erp/connections/{p}"
+      "GET /api/integration/external-erp"
     ],
     "extra_in_openapi": [
       "GET /api/finance/ar/collections",
