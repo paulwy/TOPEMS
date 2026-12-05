@@ -139,6 +139,28 @@ export default function PoHealthWeeklyReportDialog({
                   label={t('scm.po_health_weekly.k18', { n: data.receiptStale })}
                 />
               )}
+              {(data?.receiptEscalated ?? 0) > 0 && (
+                <Chip
+                  size='small'
+                  variant='outlined'
+                  label={t('scm.po_health_weekly.k19', {
+                    n: data?.receiptEscalated ?? 0,
+                    pending: data?.receiptEscalationPending ?? 0,
+                  })}
+                  color={
+                    (data?.receiptEscalationPending ?? 0) > 0 ? 'warning' : 'default'
+                  }
+                />
+              )}
+              {data?.receiptEscalationRate != null && (
+                <Chip
+                  size='small'
+                  variant='outlined'
+                  label={t('scm.po_health_weekly.k20', {
+                    rate: `${data.receiptEscalationRate}%`,
+                  })}
+                />
+              )}
             </Box>
 
             <Paper variant='outlined'>

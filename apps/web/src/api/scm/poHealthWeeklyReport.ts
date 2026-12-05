@@ -43,6 +43,9 @@ export interface WeeklyReport {
   receiptStale: number;
   receiptRate: number;
   receiptAvgHours: number | null;
+  receiptEscalated: number;
+  receiptEscalationPending: number;
+  receiptEscalationRate: number | null;
 }
 
 export const poHealthWeeklyReportApi = {

@@ -4698,5 +4698,7 @@
   "scm.po_health_receipt_escalation.k19": "升级给 {{to}} · {{at}}",
   "scm.po_health_receipt_escalation.k20": "超时 {{n}} 天",
   "scm.po_health_receipt_escalation.k21": "升级 {{n}} 条",
-  "scm.po_health_receipt_escalation.k22": "关闭"
+  "scm.po_health_receipt_escalation.k22": "关闭",
+  "scm.po_health_weekly.k19": "回执升级 {{n}} 条（待确认 {{pending}}）",
+  "scm.po_health_weekly.k20": "超时回执升级覆盖率 {{rate}}"
 }
