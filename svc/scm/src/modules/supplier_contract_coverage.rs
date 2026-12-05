@@ -191,7 +191,14 @@ pub struct CoverageBoard {
     ),
     tag = "SCM/purchase-contracts"
 )]
-async fn coverage_board(
+#[allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
+pub async fn coverage_board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

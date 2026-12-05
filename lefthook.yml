@@ -33,6 +33,13 @@ pre-commit:
     bare-user-table:
       tags: database
       run: python3 scripts/ci/check-bare-user-table.py --changed-only
+    # [Gate IR] iam 遗留 RBAC 空壳表引用防线（2026-12-05 拍板）：
+    # 用户/岗位属 iam.users，角色权限属 public.core_roles/core_permissions/core_role_permissions。
+    # iam.core_roles / iam.core_permissions / iam.core_role_permissions 三张表 0 引用 0 行，已冻结；
+    # Rust 代码再引用 = 鉴权读空表（静默放行或全员拒绝）。
+    iam-legacy-rbac:
+      tags: database
+      run: python3 scripts/ci/check-iam-legacy-rbac.py --changed-only
 
     # [Gate DB] 迁移/回滚/发布脚本禁止静默删除（2026-11-29 事故）：
     # e87b7bbc9 批量回退时删掉了并行分支的 wave6/5900 迁移与生产投放脚本，

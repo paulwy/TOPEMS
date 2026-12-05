@@ -14,8 +14,8 @@
 | 前端业务模块（`module-configs/`） | 35 |
 | 前端路由 / 导航项 | 1074 / 464 |
 | 数据库迁移 active / drills / retired | 1062 / 23 / 18 |
-| 后端 Rust 源文件 | 1774 |
-| docs Markdown / 一级目录 | 1283 / 24 |
+| 后端 Rust 源文件 | 1775 |
+| docs Markdown / 一级目录 | 1285 / 25 |
 
 ---
 
@@ -34,7 +34,7 @@
 | 9 | hrm | topems-hrm | 8020 | 57 |
 | 10 | integration | topems-integration | 8072 | 40 |
 | 11 | lims | topems-lims | 8051 | 38 |
-| 12 | master-data | topems-master-data | 8090 | 34 |
+| 12 | master-data | topems-master-data | 8090 | 35 |
 | 13 | mes | topems-mes | 8030 | 95 |
 | 14 | mobile | topems-mobile | 8070 | 50 |
 | 15 | monitor | topems-monitor | 8095 | 17 |
@@ -53,7 +53,7 @@
 | 28 | unified-core | topems-unified-core | 8000 | 160 |
 | 29 | wms | topems-wms | 8041 | 81 |
 
-**Totals**: 29 services · 1062 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1774 Rust source files
+**Totals**: 29 services · 1062 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1775 Rust source files
 
 ---
 

@@ -29,6 +29,7 @@
 | `seed_demo_notification_data.sql` | 演示：协同通知（按演示用户分发） | `(user_id, title)` | ❌ 有守卫 | ✅ |
 | `seed_demo_im_data.sql` | 演示：IM 项目群 + 成员 + 消息 | 群 `(tenant_id, name)` / 成员 `(room_id, user_id)` / 消息 `(room_id, sender_id, content)` | ❌ 有守卫 | ✅ |
 | `seed_demo_workflow_data.sql` | 演示：流程定义 / 版本 / 实例 / 审批任务 | 定义 `(tenant_id, name)` / 版本 `(workflow_id, version)` / 实例 `(tenant_id, title)` / 任务 `(instance_id, node_id, assignee_id)` | ❌ 有守卫 | ✅ |
+| `seed_demo_master_data.sql` | 演示主数据**权威侧**：8 供应商分类 / 5 公司 / 20 员工 / 20 客户 / 20 供应商 / 30 物料 / 8 仓库 / 21 科目 | 确定性 UUID（uuid5 由业务码派生） | ❌ 有守卫 | ✅ |
 
 三个 `seed_demo_*` 文件在库名含 `prod` / `production` 时直接 `RAISE EXCEPTION`，
 避免“演示数据进生产”。

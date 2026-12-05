@@ -50,7 +50,8 @@
     "drill:zero": "bash scripts/dev/run-migration-drill.sh zero",
     "verify:rust-full": "bash scripts/ci/verify-rust-full.sh",
     "verify:web-full": "bash scripts/ci/verify-web-full.sh",
-    "verify:full": "bash scripts/ci/verify-full.sh"
+    "verify:full": "bash scripts/ci/verify-full.sh",
+    "check:iam-legacy-rbac": "python3 scripts/ci/check-iam-legacy-rbac.py"
   },
   "keywords": [
     "enterprise",
@@ -108,7 +109,6 @@
       "semver@7": "7.8.5",
       "uuid": "11.1.1",
       "image-size": "2.0.3",
-
       "axios": "1.20.0",
       "follow-redirects": "1.16.2",
       "handlebars": "4.7.10",

@@ -14,7 +14,7 @@ TOPEMS（Total Operations & Production Enterprise Management System）是面向�
 | 前端业务模块（`module-configs/`） | **35** |
 | 前端路由 / 导航项 | **1074** / **464** |
 | 数据库迁移 active / drills / retired | **1062** / **23** / **18** |
-| docs Markdown / 一级目录 | **1283** / **24** |
+| docs Markdown / 一级目录 | **1285** / **25** |
 <!-- END:repo-stats -->
 
 > 数字由 `node scripts/generate-inventory.mjs` 生成，pre-commit 校验（`--check`）；请勿手写。

@@ -1028,36 +1028,3 @@ mod tests {
     responses((status = 200, description = "OK"))
 )]
 fn _doc_api_master_data_mdm_v59_governance_entity_entity_type_entity_id_get() {}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

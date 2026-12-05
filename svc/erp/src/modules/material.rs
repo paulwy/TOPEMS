@@ -66,6 +66,17 @@ impl MaterialListParams {
     }
 }
 
+/// 停双写（2026-12-05 拍板）：物料主数据的**唯一写入口**是 master-data。
+///
+/// `erp.materials` 已定位为只读投影：由 `topems:stream:master_data:mat` 上的物料事件
+/// 同步下来（mdm `mdm_event_publish` → ERP `handle_master_data_material_changed`）。
+/// ERP 侧若再保留创建/修改/删除/批量导入，就会出现「同一物料两套真相」，
+/// 因此这里直接 409，把调用方引到权威入口。
+const MATERIAL_READONLY_MSG: &str =
+    "物料主数据唯一写入口是 master-data（POST/PUT /api/master-data/master-data/materials）。\
+erp.materials 为 mdm 物料事件的只读投影，ERP 侧新增/修改/删除/导入已停用。\
+见 docs/data/三议题拍板-2026-12-05.md §2";
+
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route("/materials", get(list_materials).post(create_material))
@@ -230,16 +241,20 @@ pub async fn get_material(
     request_body = CreateMaterialRequest,
     responses(
         (status = 200, description = "物料创建成功", body = ApiResponse<Material>),
+        (status = 409, description = "物料写入口已停双写，需走主数据权威入口", body = ApiResponse<Material>),
         (status = 400, description = "请求参数错误"),
         (status = 500, description = "服务器内部错误"),
     ),
 )]
+#[allow(unused_variables, unreachable_code)]
 pub async fn create_material(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(body): Json<CreateMaterialRequest>,
 ) -> ApiResponse<Material> {
+    // 停双写：非权威侧写入口一律拒绝
+    return ApiResponse::error(409, MATERIAL_READONLY_MSG);
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -309,8 +324,12 @@ pub async fn create_material(
     tag = "ERP",
     params(("id" = Uuid, Path, description = "物料ID")),
     request_body = UpdateMaterialRequest,
-    responses((status = 200, description = "更新物料成功", body = ApiResponse<Material>))
+    responses(
+        (status = 200, description = "更新物料成功", body = ApiResponse<Material>),
+        (status = 409, description = "物料写入口已停双写，需走主数据权威入口", body = ApiResponse<Material>),
+    )
 )]
+#[allow(unused_variables, unreachable_code)]
 pub async fn update_material(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -318,6 +337,8 @@ pub async fn update_material(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(body): Json<UpdateMaterialRequest>,
 ) -> ApiResponse<Material> {
+    // 停双写：非权威侧写入口一律拒绝
+    return ApiResponse::error(409, MATERIAL_READONLY_MSG);
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -379,14 +400,20 @@ pub async fn update_material(
     path = "/erp/materials/{id}",
     tag = "ERP",
     params(("id" = Uuid, Path, description = "物料ID")),
-    responses((status = 200, description = "删除物料成功", body = ApiResponse<String>))
+    responses(
+        (status = 200, description = "删除物料成功", body = ApiResponse<String>),
+        (status = 409, description = "物料写入口已停双写，需走主数据权威入口", body = ApiResponse<String>),
+    )
 )]
+#[allow(unused_variables, unreachable_code)]
 pub async fn delete_material(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<String> {
+    // 停双写：非权威侧写入口一律拒绝
+    return ApiResponse::error(409, MATERIAL_READONLY_MSG);
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -444,15 +471,19 @@ pub struct MaterialImportResult {
     tag = "ERP",
     responses(
         (status = 200, description = "导入完成", body = ApiResponse<MaterialImportResult>),
+        (status = 409, description = "物料写入口已停双写，需走主数据权威入口", body = ApiResponse<MaterialImportResult>),
         (status = 500, description = "导入失败"),
     ),
 )]
+#[allow(unused_variables, unreachable_code)]
 pub async fn import_materials(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(body): Json<Vec<CreateMaterialRequest>>,
 ) -> ApiResponse<MaterialImportResult> {
+    // 停双写：非权威侧写入口一律拒绝
+    return ApiResponse::error(409, MATERIAL_READONLY_MSG);
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
