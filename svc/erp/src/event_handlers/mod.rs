@@ -77,6 +77,7 @@ impl ErpEventHandlers {
         let h19 = self.clone();
         let h20 = self.clone();
         let h22 = self.clone();
+        let h23 = self.clone();
 
         Ok(subscriber
             .subscribe_handler(vec![EventType::SalesOrderApproved], move |event| {
@@ -276,6 +277,21 @@ impl ErpEventHandlers {
                         Err(e) => {
                             tracing::error!(
                                 "[erp] handle_master_data_material_changed 失败: {}",
+                                e
+                            );
+                            Err(e)
+                        }
+                    }
+                })
+            })
+            .subscribe_master_data_handler(vec![MasterDataDomain::Supplier], move |event| {
+                let h = h23.clone();
+                Box::pin(async move {
+                    match h.handle_master_data_supplier_changed(event).await {
+                        Ok(()) => Ok(()),
+                        Err(e) => {
+                            tracing::error!(
+                                "[erp] handle_master_data_supplier_changed 失败: {}",
                                 e
                             );
                             Err(e)
@@ -1434,6 +1450,38 @@ impl ErpEventHandlers {
         };
 
         self.upsert_local_master_data_ref(&event, "material", material_name, status)
+            .await?;
+
+        Ok(())
+    }
+
+    /// 供应商主数据变更 → 本地 ref 收敛。
+    ///
+    /// 与物料同构：`name` 取 payload，`Deleted/Deactivated` 落到软删/停用语义。
+    /// 此前 ERP 只订阅 Customer / Material，供应商事件落进 Stream 却无人消费，
+    /// `erp_master_data_refs` 因此永远缺 supplier 域。
+    async fn handle_master_data_supplier_changed(&self, event: MasterDataEvent) -> HandlerResult {
+        tracing::info!(
+            "[erp-mdm] 供应商主数据变更事件 - domain={:?}, action={:?}, master_data_id={}, tenant_id={}",
+            event.domain,
+            event.action,
+            event.master_data_id,
+            event.tenant_id
+        );
+
+        let supplier_name = event
+            .payload
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+
+        let status = match event.action {
+            MasterDataAction::Deleted => "deleted",
+            MasterDataAction::Deactivated => "inactive",
+            _ => "active",
+        };
+
+        self.upsert_local_master_data_ref(&event, "supplier", supplier_name, status)
             .await?;
 
         Ok(())

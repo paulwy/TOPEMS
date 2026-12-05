@@ -15,6 +15,7 @@ use topems_shared_auth::middleware::BindTenantScope;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::{api_success, ApiResponse};
 use topems_shared_core::TopemsError;
+use topems_shared_event::event::MasterDataAction;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -339,7 +340,22 @@ pub async fn create_material(
     };
 
     match row {
-        Some(m) => api_success(m),
+        Some(m) => {
+            let tenant = claims
+                .tenant_id
+                .as_deref()
+                .and_then(|v| Uuid::parse_str(v).ok());
+            crate::modules::mdm_event_publish::defer_material_event(
+                MasterDataAction::Created,
+                &m.id,
+                &m.material_code,
+                &m.material_name,
+                m.status.as_deref().unwrap_or("active"),
+                tenant,
+                vec!["material_code".to_string(), "material_name".to_string()],
+            );
+            api_success(m)
+        }
         None => ApiResponse::from(TopemsError::Internal("创建物料失败".to_string())),
     }
 }
@@ -419,7 +435,22 @@ pub async fn update_material(
     };
 
     match row {
-        Some(m) => api_success(m),
+        Some(m) => {
+            let tenant = claims
+                .tenant_id
+                .as_deref()
+                .and_then(|v| Uuid::parse_str(v).ok());
+            crate::modules::mdm_event_publish::defer_material_event(
+                MasterDataAction::Updated,
+                &m.id,
+                &m.material_code,
+                &m.material_name,
+                m.status.as_deref().unwrap_or("active"),
+                tenant,
+                Vec::new(),
+            );
+            api_success(m)
+        }
         None => ApiResponse::from(TopemsError::NotFound("物料不存在".to_string())),
     }
 }
@@ -460,28 +491,38 @@ pub async fn delete_material(
         }
     };
 
-    match sqlx::query(
-        "UPDATE master_data.materials SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid",
+    // RETURNING 拿到 code/name：删除后仍要发一条 Deleted 事件，下游据此把本地引用置 deleted
+    match sqlx::query_as::<_, (String, String)>(
+        r#"UPDATE master_data.materials
+           SET deleted_at = NOW(), updated_at = NOW()
+           WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid
+           RETURNING material_code, material_name"#,
     )
     .bind(id)
     .bind_tenant_scope(&scope)
-    .execute(&mut db_scope)
+    .fetch_optional(&mut db_scope)
     .await
     {
-        Ok(r) => {
-            if r.rows_affected() == 0 {
-                ApiResponse::from(TopemsError::NotFound(
-                    "物料不存在".to_string(),
-                ))
-            } else {
-                api_success("删除成功".to_string())
-            }
+        Ok(Some((code, name))) => {
+            let tenant = claims
+                .tenant_id
+                .as_deref()
+                .and_then(|v| Uuid::parse_str(v).ok());
+            crate::modules::mdm_event_publish::defer_material_event(
+                MasterDataAction::Deleted,
+                &id.to_string(),
+                &code,
+                &name,
+                "deleted",
+                tenant,
+                Vec::new(),
+            );
+            api_success("删除成功".to_string())
         }
+        Ok(None) => ApiResponse::from(TopemsError::NotFound("物料不存在".to_string())),
         Err(e) => {
             tracing::error!("删除物料失败: {}", e);
-            ApiResponse::from(TopemsError::Internal(
-                "删除物料失败".to_string(),
-            ))
+            ApiResponse::from(TopemsError::Internal("删除物料失败".to_string()))
         }
     }
 }
