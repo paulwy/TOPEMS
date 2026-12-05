@@ -319,11 +319,7 @@ pub async fn create_leave(
             tracing::error!("创建请假申请失败: {}", e);
             let err = classify_write_violation(&e)
                 .unwrap_or_else(|| TopemsError::Internal("创建请假申请失败".to_string()));
-            (
-                ApiResponse::from(err),
-                "error",
-                Some(e.to_string()),
-            )
+            (ApiResponse::from(err), "error", Some(e.to_string()))
         }
     };
 

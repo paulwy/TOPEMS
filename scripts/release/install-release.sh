@@ -76,7 +76,7 @@ chmod +x "$BIN"
 # launchd 认。替换后强制重签一次 adhoc 并复核，失败即走同一回滚路径。
 if ! codesign --force --sign - "$BIN" >/dev/null 2>&1 \
    || ! codesign --verify --strict "$BIN" >/dev/null 2>&1; then
-  fail "重签失败：codesign adhoc 未通过（$BIN）"
+  fail "重签失败：codesign adhoc 未通过（${BIN}）"
 fi
 log "      codesign adhoc 重签并校验通过"
 restart
@@ -99,7 +99,7 @@ while [ "$n" -lt 15 ]; do
   n=$((n+1)); sleep 2
 done
 case "$dsn" in
-  *"/topems_prod"*|*"/topems_prod?"*) ;;
+  *"/topems_prod"*) ;;
   *) fail "进程 DATABASE_URL 不是 topems_prod（当前: ${dsn:-<未取到>}）；plist 是否被改成别的库？" ;;
 esac
 expected_dsn="$(grep -A1 '<key>DATABASE_URL</key>' "$HOME/Library/LaunchAgents/$LABEL.plist" 2>/dev/null \

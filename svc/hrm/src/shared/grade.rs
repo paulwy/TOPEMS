@@ -82,9 +82,7 @@ pub fn is_valid_grade(grade: &str) -> bool {
 /// 校验工号是否符合规范格式 `EMPdddd`。
 pub fn is_valid_employee_number(s: &str) -> bool {
     let s = s.trim();
-    s.len() == 7
-        && s.starts_with("EMP")
-        && s[3..].chars().all(|c| c.is_ascii_digit())
+    s.len() == 7 && s.starts_with("EMP") && s[3..].chars().all(|c| c.is_ascii_digit())
 }
 
 /// 绩效评级字母 → 标准分映射（单一映射源）。
@@ -99,13 +97,8 @@ pub fn is_valid_employee_number(s: &str) -> bool {
 /// | B    | 合格   | 75     | 75–84    |
 /// | C    | 待改进 | 60     | 60–74    |
 /// | D    | 不合格 | 50     | <60      |
-pub const PERFORMANCE_RATING_SCORES: [(&str, u32); 5] = [
-    ("S", 95),
-    ("A", 85),
-    ("B", 75),
-    ("C", 60),
-    ("D", 50),
-];
+pub const PERFORMANCE_RATING_SCORES: [(&str, u32); 5] =
+    [("S", 95), ("A", 85), ("B", 75), ("C", 60), ("D", 50)];
 
 /// 全部合法绩效评级字母（规范大写）。
 pub const PERFORMANCE_RATING_LETTERS: [&str; 5] = ["S", "A", "B", "C", "D"];

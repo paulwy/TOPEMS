@@ -4,11 +4,11 @@
 
 /// 标准合同类型（kebab-case）。
 pub const CONTRACT_TYPES: [&str; 5] = [
-    "labor",       // 劳动合同
-    "probation",   // 试用期合同
-    "part-time",   // 非全日制协议
-    "project",     // 项目合同
-    "consulting",  // 顾问 / 劳务合同
+    "labor",      // 劳动合同
+    "probation",  // 试用期合同
+    "part-time",  // 非全日制协议
+    "project",    // 项目合同
+    "consulting", // 顾问 / 劳务合同
 ];
 
 /// 标准用工类型（kebab-case）。
