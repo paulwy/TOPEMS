@@ -225,6 +225,70 @@ def offline_evidence(path, blob):
     return "无痕"
 
 
+HANDLER_FILE_CACHE = {}
+MOUNTED_CACHE = {}
+
+
+def _svc_src_dir(svc):
+    for c in (f"svc/{svc}", f"crates/{svc}", f"svc/{svc}-service"):
+        if os.path.isdir(os.path.join(ROOT, c)):
+            return os.path.join(ROOT, c)
+    return None
+RE_IDENT = re.compile(r"\b[a-zA-Z_][a-zA-Z0-9_]{3,}\b")
+RE_ROUTING_CALL = re.compile(r"routing::(?:get|post|put|patch|delete|head|options|any)\s*\(\s*(?:[\w:]+::)?(\w+)\s*\)")
+
+
+def mounted_handlers(svc):
+    """svc 源码里所有出现在 .route(...) 注册段内的标识符。
+    不用 path 字符串比对（前缀由 merge/nest 拼接会大面积误判），也不用 routing::x(handler)
+    单形态（`use axum::routing::post` 后的裸 `post(h)`、跨行注册都会漏）。
+    做法：按 `.route(` 切段取后 400 字符，收集标识符——偏宽松，宁可判「已挂载」不漏杀。"""
+    if svc in MOUNTED_CACHE:
+        return MOUNTED_CACHE[svc]
+    files = _svc_files(svc)
+    names = set()
+    for t in files.values():
+        for ch in t.split(".route(")[1:]:
+            names |= set(RE_IDENT.findall(ch[:400]))
+    names |= set(RE_ROUTING_CALL.findall("\n".join(files.values())))
+    MOUNTED_CACHE[svc] = names
+    return names
+
+
+def _svc_files(svc):
+    if svc in HANDLER_FILE_CACHE:
+        return HANDLER_FILE_CACHE[svc]
+    d = _svc_src_dir(svc)
+    files = {}
+    if d:
+        for dp, _, fn in os.walk(d):
+            for f in fn:
+                if f.endswith(".rs"):
+                    p = os.path.join(dp, f)
+                    try:
+                        files[p] = open(p, encoding="utf-8", errors="replace").read()
+                    except Exception:
+                        pass
+    HANDLER_FILE_CACHE[svc] = files
+    return files
+
+
+def handler_internal_ref(svc, handler):
+    """下线候选再核一层：handler 除 spec 注册外还有没有内部引用。
+    - doc-only：svc 源码里只出现 1 次（spec 占位端点，不该删，应在「假缺口」维度处理）；
+    - spec-only：出现位置只有「定义处 + openapi 注册文件」→ 真正的死路由候选；
+    - referenced：至少一处非 openapi 文件的内部引用（可能有活消费者，需人工确认）。
+    """
+    files = _svc_files(svc)
+    pat = re.compile(r"\b" + re.escape(handler) + r"\b")
+    hits = [p for p, t in files.items() if pat.search(t)]
+    if len(hits) <= 1:
+        return "doc-only"
+    if len([p for p in hits if "openapi" not in os.path.basename(p).lower()]) <= 1:
+        return "spec-only"
+    return "referenced"
+
+
 def extract_frontend_refs():
     """扫描前端提取 api 调用路径。返回 {norm_path: [(verb, raw, file)]}"""
     refs = defaultdict(list)
@@ -341,8 +405,11 @@ def main():
         tag = sys.argv[sys.argv.index("--tag") + 1]
 
     routes = extract_backend_routes()
+    router_routes = extract_router_routes()
+    # path 级挂载集合：只要该 norm_path 在 Router::route 注册过，请求就不会 404
+    router_paths = {(r[0], normalize(r[2])) for r in router_routes}
     utoipa_paths = {(r[0], normalize(r[2])) for r in routes}
-    for rr in extract_router_routes():
+    for rr in router_routes:
         if (rr[0], normalize(rr[2])) not in utoipa_paths:
             routes.append(rr)
     refs = extract_frontend_refs()
@@ -410,8 +477,10 @@ def main():
             tend = "保留" if pri != "下线候选" else "待定"
 
         ev = offline_evidence(raw, front_blob) if pri == "下线候选" else "-"
+        iref = handler_internal_ref(svc, fn) if pri == "下线候选" else "-"
+        mounted = "yes" if fn in mounted_handlers(svc) else "no"
         out.append([svc, pri, method, raw, opid, fn, "write" if is_write else "read",
-                    "weak" if is_weak else "none", tend, ev])
+                    "weak" if is_weak else "none", tend, ev, iref, mounted])
 
     out.sort(key=lambda r: (r[0], r[1]))
     csv_path = os.path.join(ROOT, f"artifacts/audit/orphan-review/{tag}-rebuild-master.csv")
@@ -419,7 +488,7 @@ def main():
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["svc", "priority", "method", "path", "operation_id", "handler", "write",
-                    "frontend", f"{tag}_tend", "offline_evidence"])
+                    "frontend", f"{tag}_tend", "offline_evidence", "internal_ref", "handler_mounted"])
         w.writerows(out)
 
     # 摘要
@@ -447,11 +516,25 @@ def main():
     lines += ["", "## 按服务分布（前 15，仅计可执行候选）", "| 服务 | 候选 | 豁免 |", "|---|---|---|"]
     for k, v in sorted(stats.items(), key=lambda x: -x[1])[:15]:
         lines.append(f"| {k} | {v} | {stats_ex.get(k, 0)} |")
-    ev = {k: sum(1 for r in out if r[-1] == k) for k in ("无痕", "疑似差异")}
+    ev = {k: sum(1 for r in out if r[-2] == k) for k in ("无痕", "疑似差异")}
+    iref = {k: sum(1 for r in out if r[-2] == k) for k in ("doc-only", "spec-only", "referenced")}
     lines += ["", "## 下线候选分层（offline_evidence）", "| 分层 | 数量 |", "|---|---|"]
     for k, n in ev.items():
         lines.append(f"| {k} | {n} |")
     lines.append("无痕 = 前端源码查不到该 path 尾段痕迹，可分批下线；疑似差异 = 前端有相近片段，需人工确认是否已迁移。")
+    lines += ["", "## 下线候选内部引用（internal_ref）", "| 分层 | 数量 |", "|---|---|"]
+    for k, n in iref.items():
+        lines.append(f"| {k} | {n} |")
+    lines.append("spec-only = 除定义与 openapi 注册外无任何引用（死路由候选）；doc-only = 仅出现 1 次（spec 占位端点，不该删）。")
+    mounted_off = [r for r in out if r[1] == "下线候选" and r[-1] == "no"]
+    lines += ["", "## 下线候选挂载状态", "| handler_mounted | 数量 |", "|---|---|",
+              f"| no（未挂载，请求 404） | {len(mounted_off)} |",
+              f"| yes（已挂载，需按消费者判断） | {sum(1 for r in out if r[1] == '下线候选') - len(mounted_off)} |"]
+    alias_n = sum(1 for r in mounted_off if r[5].startswith(("_alias_", "_doc_")) or r[5] == "ok")
+    lines.append(
+        f"未挂载 {len(mounted_off)} 条里 {alias_n} 条是 `_doc_*` / `_alias_*` 占位或别名 handler（后端语义由别的 handler 提供，或尚未实现），"
+        "属「假缺口 / 别名治理」，**不是可删路由**；已挂载的才是活路由，删它等于删线上能力，只能按业务决定是否下线或补前端。"
+    )
     lines += ["", "## 豁免命中", "| 前缀 | 命中 |", "|---|---|"]
     for _pfx, n in sorted(exempt_hits.items(), key=lambda x: -x[1]):
         lines.append(f"| `{_pfx}` | {n} |")
