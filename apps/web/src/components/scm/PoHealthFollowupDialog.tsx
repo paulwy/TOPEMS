@@ -15,8 +15,9 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { CalendarCheck, RefreshCw } from 'lucide-react';
+import { CalendarCheck, RefreshCw, ShieldAlert } from 'lucide-react';
 import { poHealthFollowupApi } from '@/api/scm/poHealthFollowup';
+import PoHealthFollowupEscalationDialog from '@/components/scm/PoHealthFollowupEscalationDialog';
 import type { FollowupBoard, FollowupRow } from '@/api/scm/poHealthFollowup';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
@@ -37,6 +38,7 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
   const [data, setData] = useState<FollowupBoard | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [escOpen, setEscOpen] = useState(false);
   const [form, setForm] = useState({
     title: '',
     ownerName: '',
@@ -296,8 +298,16 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
         <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
           {t('scm.po_health_followup.k23')}
         </Typography>
+        <Button
+          size='small'
+          startIcon={<ShieldAlert size={15} />}
+          onClick={() => setEscOpen(true)}
+        >
+          {t('scm.po_health_followup_escalation.k0')}
+        </Button>
         <Button onClick={onClose}>{t('scm.po_health_followup.k24')}</Button>
       </DialogActions>
+      <PoHealthFollowupEscalationDialog open={escOpen} onClose={() => setEscOpen(false)} />
     </Dialog>
   );
 }

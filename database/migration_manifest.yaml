@@ -4512,3 +4512,10 @@ backfilled_legacy_versions:
     effect: "新建 scm.po_health_followups 整改会议待办表（title/owner_name/po_no/due_date/note/status=open/done_at/by/name/note）+ 状态索引与责任人索引；GRANT 给 topems_app；ENABLE/FORCE RLS 并建租户隔离策略。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/建索引/GRANT/建策略；CREATE ... IF NOT EXISTS 幂等。"
     note: "T190 配套；逾期由应用层按 due_date 判定，完成只改 status 与 done_*。"
+  - version: "20261204540000"
+    file: "database/migrations/20261204540000_scm_po_health_followup_escalations.sql"
+    status: to_apply
+    ledger_evidence: "未应用；账本无 success 行（T196 带入；prod 水位 20261204460000）"
+    effect: "新建 scm.po_health_followup_escalations 会议待办逾期升级台账（title/owner/due/days_past/tier/escalate_to/status/acked_*）+ 待办与状态索引；GRANT topems_app；ENABLE/FORCE RLS 并建租户策略。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/建索引/GRANT/建策略；CREATE ... IF NOT EXISTS 幂等。"
+    note: "T196 配套；升级对象暂固定采购主管，确认只回写 acked_*，不改待办状态。"
