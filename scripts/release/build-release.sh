@@ -7,7 +7,7 @@
 #   A2 构建树 HEAD 必须等于待发布 sha，且工作树干净
 #   A3 该 sha 必须在 origin/main 上
 #   A4 与开发树共用 CARGO_TARGET_DIR，不新建第二份 target
-#   A5 磁盘水位门禁（< 20G 拒绝）
+#   A5 磁盘水位门禁（< 40G 拒绝）
 #   A6 只保留最近 2 个包
 #   A7 VERSION 写 toolchain / profile
 # 用法：
@@ -22,7 +22,7 @@ WORKTREE="/Users/xingzhai/topems-build"
 CARGO="/Users/xingzhai/.cargo/bin/cargo"
 CARGO_TARGET_DIR_SHARED="$DEV_REPO/target"
 OUT="$DEV_REPO/releases"
-MIN_FREE_GB=20
+MIN_FREE_GB=40
 JOBS=6
 KEEP_PKGS=2
 
