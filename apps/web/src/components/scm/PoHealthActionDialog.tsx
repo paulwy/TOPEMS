@@ -26,8 +26,9 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { AlertTriangle, CheckCircle2, Clock, HeartPulse, History, RefreshCw, Timer, Users, Wrench } from 'lucide-react';
+import { AlertTriangle, CalendarCheck, CheckCircle2, Clock, HeartPulse, History, RefreshCw, Timer, Users, Wrench } from 'lucide-react';
 import PoHealthEscalationDialog from './PoHealthEscalationDialog';
+import PoHealthDueRequestDialog from './PoHealthDueRequestDialog';
 import PoHealthSlaDialog from './PoHealthSlaDialog';
 import PoHealthOverviewDialog from './PoHealthOverviewDialog';
 import PoHealthTimelineDialog from './PoHealthTimelineDialog';
@@ -71,6 +72,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
   const [escalationOpen, setEscalationOpen] = useState(false);
   const [slaOpen, setSlaOpen] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(false);
+  const [dueOpen, setDueOpen] = useState(false);
   const [timelinePo, setTimelinePo] = useState<string | null>(null);
   const [form, setForm] = useState<{ status: ActionStatus; ownerName: string; dueDate: string; note: string }>({
     status: 'notified',
@@ -457,6 +459,13 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
           >
             {t('scm.po_health_owner.k0')}
           </Button>
+          <Button
+            size='small'
+            startIcon={<CalendarCheck size={14} />}
+            onClick={() => setDueOpen(true)}
+          >
+            {t('scm.po_health_due.k0')}
+          </Button>
           <Button onClick={onClose}>{t('scm.po_health_action.k26')}</Button>
         </DialogActions>
       </Dialog>
@@ -465,6 +474,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
       <PoHealthEscalationDialog open={escalationOpen} onClose={() => setEscalationOpen(false)} />
       <PoHealthSlaDialog open={slaOpen} onClose={() => setSlaOpen(false)} />
       <PoHealthOverviewDialog open={overviewOpen} onClose={() => setOverviewOpen(false)} />
+      <PoHealthDueRequestDialog open={dueOpen} onClose={() => setDueOpen(false)} />
       <PoHealthOwnerClosureDialog open={ownerOpen} onClose={() => setOwnerOpen(false)} />
 
       <Dialog
