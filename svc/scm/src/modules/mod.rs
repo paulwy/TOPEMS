@@ -77,6 +77,7 @@ pub mod order_fulfillment;
 pub mod po_change_ledger;
 pub mod po_contract_price;
 pub mod po_health_actions;
+pub mod po_health_alerts;
 pub mod po_health_check;
 pub mod po_health_closure_audit;
 pub mod po_health_due_request;
@@ -248,6 +249,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(po_contract_price::create_routes())
         .merge(po_health_check::create_routes())
         .merge(po_health_actions::create_routes())
+        .merge(po_health_alerts::create_routes())
         .merge(po_health_reminders::create_routes())
         .merge(po_health_closure_audit::create_routes())
         .merge(po_health_owner_closure::create_routes())
