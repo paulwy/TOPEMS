@@ -219,13 +219,29 @@ def service_schema_refs(service_dir, known_schemas):
     return refs
 
 
+def cte_names(sql):
+    """提取 SQL 中 WITH 子句定义的 CTE 派生表名（含 RECURSIVE 与逗号分隔的后续 CTE）。
+
+    CTE 名只在本语句内可见，FROM/JOIN 后引用的是派生结果而非物理表，
+    不能按裸物理表名做 schema 归属判定，需从裸表引用集中排除。
+    """
+    names = set()
+    for m in re.finditer(
+            r'\bwith\s+(?:recursive\s+)?([a-z_][a-z0-9_]*)\s+as\s*\(', sql, re.IGNORECASE):
+        names.add(m.group(1).lower())
+    for m in re.finditer(r',\s*([a-z_][a-z0-9_]*)\s+as\s*\(', sql, re.IGNORECASE):
+        names.add(m.group(1).lower())
+    return names
+
+
 def extract_bare_table_refs(sql):
     """提取无前缀表名引用（FROM/JOIN/INTO/UPDATE/TABLE/REFERENCES 后的裸表名）。"""
     sql = strip_sql_line_comments(sql)
+    ctes = cte_names(sql)
     refs = set()
     for m in re.finditer(r'\b(?:from|join|into|update|table|references)\s+([a-z_][a-z0-9_]*)', sql, re.IGNORECASE):
         n = m.group(1).lower()
-        if n not in SQL_PREFIX_NON_SCHEMA:
+        if n not in SQL_PREFIX_NON_SCHEMA and n not in ctes:
             refs.add(n)
     return refs
 
