@@ -4540,3 +4540,10 @@ backfilled_legacy_versions:
     effect: "新建 scm.po_health_receipt_escalations 回执超时升级台账（receipt_id/po_no/supplier/request_title/sent_day/days_past/tier/escalate_to/status/acked_*）+ 回执与状态索引；GRANT topems_app；ENABLE/FORCE RLS 并建租户策略。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/建索引/GRANT/建策略；CREATE ... IF NOT EXISTS 幂等。"
     note: "T200 配套；超时 ≥3 天的 pending 回执才升级，确认只回写 acked_*。"
+  - version: "20261205100000"
+    file: "database/migrations/20261205100000_finance_refund_scope_permissions.sql"
+    status: to_apply
+    ledger_evidence: "未应用；账本无 success 行（e602ab267 #96 带入，提交时漏登 manifest，2026-12-06 由插队巡检补登；本机 topems_prod 水位 20261205050000）"
+    effect: "给 public.core_permissions 补 finance:refund 读/建/改/删 4 码，并授权 finance_manager / tenant_admin / admin；对齐 /refunds 路由的 every_route_maps_to_a_scope 写门映射。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；两条 INSERT ... SELECT 均带 NOT EXISTS 幂等守卫。"
+    note: "上游 #96 收口原路退款写门；本机库尚未应用，需在下个窗口用 apply-forward --only 20261205100000 应用后核 finance:refund 四码与角色绑定。"
