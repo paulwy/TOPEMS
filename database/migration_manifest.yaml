@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 1020
+    ledger_rows: 1074
     ledger_rows_14digit: 1003
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261203171000"
+    anchor: "20261205100000"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -4514,29 +4514,36 @@ backfilled_legacy_versions:
     note: "T190 配套；逾期由应用层按 due_date 判定，完成只改 status 与 done_*。"
   - version: "20261205030000"
     file: "database/migrations/20261205030000_scm_po_health_followup_escalations.sql"
-    status: to_apply
-    ledger_evidence: "未应用；账本无 success 行（T196 带入，原号 20261204540000；2026-12-05 迁号至 20261205030000 以消解账本水位插队；prod 水位 20261204460000）"
+    status: applied
+    ledger_evidence: "topems_prod 有 success 行（2026-12-06 05:31 apply-forward --only 应用；原号 20261204540000 已于 2026-12-05 17:01 应用、账本保留原行，文件 100% rename 内容未变，本号重放幂等；2026-12-05 迁号至 20261205030000 以消解账本水位插队，8e9faa3a8）"
     effect: "新建 scm.po_health_followup_escalations 会议待办逾期升级台账（title/owner/due/days_past/tier/escalate_to/status/acked_*）+ 待办与状态索引；GRANT topems_app；ENABLE/FORCE RLS 并建租户策略。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/建索引/GRANT/建策略；CREATE ... IF NOT EXISTS 幂等。"
     note: "T196 配套；升级对象暂固定采购主管，确认只回写 acked_*，不改待办状态。"
   - version: "20261205040000"
     file: "database/migrations/20261205040000_scm_po_health_supplier_receipts.sql"
-    status: to_apply
-    ledger_evidence: "未应用；账本无 success 行（T198 带入，原号 20261204550000；2026-12-05 迁号至 20261205040000 以消解账本水位插队；prod 水位 20261204460000）"
+    status: applied
+    ledger_evidence: "topems_prod 有 success 行（2026-12-06 05:31 apply-forward --only 应用；新建 scm.po_health_supplier_receipts，ENABLE/FORCE RLS + topems_app 四授权已核；原号 20261204550000 未应用即迁号，8e9faa3a8）"
     effect: "新建 scm.po_health_supplier_receipts 供应商协同回执台账（po_no/supplier/channel/request_title/sent_*/status/responded_*）+ 单号与状态索引；GRANT topems_app；ENABLE/FORCE RLS 并建租户策略。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/建索引/GRANT/建策略；CREATE ... IF NOT EXISTS 幂等。"
     note: "T198 配套；响应率与首次响应时长由应用层按 sent_at/responded_at 计算。"
   - version: "20261205060000"
     file: "database/migrations/20261205060000_scm_po_health_receipt_escalation_nudges.sql"
-    status: to_apply
-    ledger_evidence: "未应用；账本无 success 行（T202 带入；prod 水位 20261204460000）"
+    status: applied
+    ledger_evidence: "topems_prod 有 success 行（2026-12-06 06:45 apply-forward --apply-deferred 20261205060000 --ticket TOPEMS-T202-20261206 补投成功，1 条无失败；该版本随 fb0299e5f #116 进 origin 时账本水位已被 20261205100000 越过，故走 DEFER 补投入口。复核 scm.po_health_receipt_escalations 已增列 remind_count/last_reminded_at/escalated_to_lead/lead_at）"
     effect: "scm.po_health_receipt_escalations 增列 remind_count/last_reminded_at/escalated_to_lead/lead_at（T202 再催与超时再升级留痕）。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ALTER TABLE ADD COLUMN IF NOT EXISTS 与 COMMENT，幂等。"
     note: "T202 配套；升级满 48 小时未确认时上报采购负责人，再催次数与上报时间供界面展示。"
   - version: "20261205050000"
     file: "database/migrations/20261205050000_scm_po_health_receipt_escalations.sql"
-    status: to_apply
-    ledger_evidence: "未应用；账本无 success 行（T200 带入，原号 20261204560000；2026-12-05 迁号至 20261205050000 以消解账本水位插队；prod 水位 20261204460000）"
+    status: applied
+    ledger_evidence: "topems_prod 有 success 行（2026-12-06 05:31 apply-forward --only 应用；新建 scm.po_health_receipt_escalations，ENABLE/FORCE RLS + topems_app 四授权已核；原号 20261204560000，8e9faa3a8 迁号）"
     effect: "新建 scm.po_health_receipt_escalations 回执超时升级台账（receipt_id/po_no/supplier/request_title/sent_day/days_past/tier/escalate_to/status/acked_*）+ 回执与状态索引；GRANT topems_app；ENABLE/FORCE RLS 并建租户策略。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/建索引/GRANT/建策略；CREATE ... IF NOT EXISTS 幂等。"
     note: "T200 配套；超时 ≥3 天的 pending 回执才升级，确认只回写 acked_*。"
+  - version: "20261205100000"
+    file: "database/migrations/20261205100000_finance_refund_scope_permissions.sql"
+    status: applied
+    ledger_evidence: "topems_prod 有 success 行（2026-12-06 06:26 apply-forward --dsn dbname=topems_prod --prod --only 应用成功，1 条无失败；账本 1074 行 / max 20261205100000 / failed 0。复核：public.core_permissions 已入库 finance:refund:read/create/update/delete 四码，admin / finance_manager / tenant_admin 三角色均绑定四码。本条由插队巡检登记，e602ab267 #96 带入时漏登）"
+    effect: "给 public.core_permissions 补 finance:refund 读/建/改/删 4 码，并授权 finance_manager / tenant_admin / admin；对齐 /refunds 路由的 every_route_maps_to_a_scope 写门映射。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；两条 INSERT ... SELECT 均带 NOT EXISTS 幂等守卫。"
+    note: "上游 #96 收口原路退款写门；本机 2026-12-06 已应用并核验四码与角色绑定，账本水位随本版本前移。"
