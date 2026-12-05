@@ -18,6 +18,19 @@ pkg="${1:-}"
 [ -n "$pkg" ] || { echo "用法: $0 <pkg.tar.gz>" >&2; exit 2; }
 [ -f "$pkg" ] || { echo "包不存在: $pkg" >&2; exit 2; }
 
+# 发布互斥：同一个 launchd 单元与同一个 bin/topems-server 会被多个入口写
+# （本脚本、switch-db-env.sh、并行 agent 会话）。拿不到锁就放弃，不排队。
+LOCK="$REPO/scripts/release/release-lock.sh"
+if [ -x "$LOCK" ]; then
+  bash "$LOCK" acquire "install-release $(basename "$pkg")" --pid $$ || {
+    echo "ERROR: 另一个发布/切库正在进行（见 $HOME/.topems-release.lock/owner），放弃本次安装" >&2
+    exit 3
+  }
+  trap 'bash "$LOCK" release --pid '$$' >/dev/null 2>&1 || true' EXIT
+else
+  echo "警告：缺 $LOCK，跳过发布互斥（并发安装有互相覆盖风险）" >&2
+fi
+
 log() { printf '%s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 2; }
 
@@ -85,11 +98,14 @@ restart
 # `kickstart -k` 只重启进程、不重读 plist，新进程静默继承 dev 库；全站登录报
 # "user not found"，而 `/` 与 `/health` 仍 200，外部完全看不出症状（影响 55 分钟）。
 # 故重启后立刻从进程 env 取 DATABASE_URL，库名必须以 _prod 结尾，否则按 fail 回滚。
+# 取「launchd 交给该 job 的环境」而不是 ps 的进程 environ：macOS 上 `ps eww`/`-E`
+# 读不到其它进程的 environ（同一用户也不行，实测只回显命令、无 env 块），
+# `ps -eww` 又会忽略 -p 列出全系统。launchctl print 的环境块即 bootstrap 时的 plist 快照，
+# 「plist 改了但没 bootstrap」在这里表现为旧值，正好是我们要抓的漂移。
 proc_dsn() {
-  local pid
-  pid="$(pgrep -f "$BIN" | head -1 || true)"
-  [ -n "$pid" ] || return 1
-  ps eww "$pid" 2>/dev/null | tr ' ' '\n' | sed -n 's#^DATABASE_URL=##p' | head -1
+  launchctl print "gui/$(id -u)/$LABEL" 2>/dev/null \
+    | sed -n '/^[[:space:]]*environment = {/,/^[[:space:]]*}/p' \
+    | sed -n 's#^[[:space:]]*DATABASE_URL => ##p' | head -1
 }
 dsn=""
 n=0
@@ -102,8 +118,8 @@ case "$dsn" in
   *"/topems_prod"*|*"/topems_prod?"*) ;;
   *) fail "进程 DATABASE_URL 不是 topems_prod（当前: ${dsn:-<未取到>}）；plist 是否被改成别的库？" ;;
 esac
-expected_dsn="$(grep -A1 '<key>DATABASE_URL</key>' "$HOME/Library/LaunchAgents/$LABEL.plist" 2>/dev/null \
-  | sed -n 's#.*<string>(postgres[^<]*)</string>.*#\1#p' | head -1)"
+expected_dsn="$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:DATABASE_URL' \
+  "$HOME/Library/LaunchAgents/$LABEL.plist" 2>/dev/null | sed -n '/^postgres/p' | head -1)"
 if [ -n "$expected_dsn" ] && [ "$dsn" != "$expected_dsn" ]; then
   fail "进程 DSN 与 plist 不一致（进程: ${dsn} / plist: ${expected_dsn}）；plist 未重载？"
 fi
