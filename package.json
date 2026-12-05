@@ -30,6 +30,10 @@
     "topems": "./scripts/topems.sh",
     "install:all": "./scripts/dev/install-deps.sh",
     "generate:tokens": "tsx scripts/generate-tokens.ts",
+    "gen:frontend-routes": "node scripts/generate-frontend-routes.mjs",
+    "gen:page-inventory": "node scripts/generate-page-inventory.mjs",
+    "check:menu-route": "node scripts/ci/check-menu-route-parity.mjs",
+    "check:migrations": "node scripts/ci/check-migration-files.mjs",
     "check:error-handling": "node scripts/ci/check-error-handling.cjs",
     "check:error-handling:changed": "node scripts/ci/check-error-handling.cjs --changed-only",
     "check:design-tokens": "node scripts/check-design-tokens.mjs",
@@ -50,7 +54,9 @@
     "drill:zero": "bash scripts/dev/run-migration-drill.sh zero",
     "verify:rust-full": "bash scripts/ci/verify-rust-full.sh",
     "verify:web-full": "bash scripts/ci/verify-web-full.sh",
-    "verify:full": "bash scripts/ci/verify-full.sh"
+    "verify:full": "bash scripts/ci/verify-full.sh",
+    "check:stubs": "node scripts/ci/check-501-registry.mjs",
+    "check:iam-legacy-rbac": "python3 scripts/ci/check-iam-legacy-rbac.py"
   },
   "keywords": [
     "enterprise",
@@ -108,7 +114,6 @@
       "semver@7": "7.8.5",
       "uuid": "11.1.1",
       "image-size": "2.0.3",
-
       "axios": "1.20.0",
       "follow-redirects": "1.16.2",
       "handlebars": "4.7.10",
