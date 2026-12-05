@@ -40,6 +40,8 @@ pub const PENALTY_AUTO_NOTICE: i32 = 2;
 pub const PENALTY_OVERDUE_RECEIPT: i32 = 8;
 pub const PENALTY_PENDING_RECEIPT: i32 = 2;
 pub const PENALTY_BEHIND_OWNER: i32 = 5;
+/// T203：升级已发出但仍无人确认（链路停在主管那一层）。
+pub const PENALTY_PENDING_LEAD: i32 = 5;
 
 /// 健康分：扣分项都是「待处理」，处理完自然回血，不做滚动历史。
 #[must_use]
@@ -50,13 +52,15 @@ pub fn score_of(
     overdue_receipts: i64,
     pending_receipts: i64,
     behind_owners: i64,
+    pending_escalations: i64,
 ) -> i32 {
     let deduct = overdue_actions * i64::from(PENALTY_OVERDUE_ACTION)
         + pending_notices * i64::from(PENALTY_PENDING_NOTICE)
         + auto_notices * i64::from(PENALTY_AUTO_NOTICE)
         + overdue_receipts * i64::from(PENALTY_OVERDUE_RECEIPT)
         + pending_receipts * i64::from(PENALTY_PENDING_RECEIPT)
-        + behind_owners * i64::from(PENALTY_BEHIND_OWNER);
+        + behind_owners * i64::from(PENALTY_BEHIND_OWNER)
+        + pending_escalations * i64::from(PENALTY_PENDING_LEAD);
     let raw = 100_i64 - deduct;
     i32::try_from(raw.clamp(0, 100)).unwrap_or(0)
 }
@@ -109,6 +113,7 @@ impl HealthCounts {
             self.receipts_overdue,
             self.receipts_pending,
             self.behind_owners,
+            self.receipt_escalations_pending,
         )
     }
 }
@@ -305,6 +310,7 @@ pub(crate) async fn overview(
         receipts_overdue,
         receipts_pending,
         behind_owners,
+        receipt_escalations_pending,
     );
     let grade = grade_of(score);
 
@@ -398,9 +404,10 @@ mod tests {
 
     #[test]
     fn score_and_grade_boundaries() {
-        assert_eq!(score_of(0, 0, 0, 0, 0, 0), 100);
-        assert_eq!(score_of(1, 0, 0, 0, 0, 0), 94);
-        assert_eq!(score_of(20, 0, 0, 0, 0, 0), 0);
+        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 0), 100);
+        assert_eq!(score_of(1, 0, 0, 0, 0, 0, 0), 94);
+        assert_eq!(score_of(20, 0, 0, 0, 0, 0, 0), 0);
+        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 2), 90);
         assert_eq!(grade_of(100), "healthy");
         assert_eq!(grade_of(85), "healthy");
         assert_eq!(grade_of(84), "watch");
