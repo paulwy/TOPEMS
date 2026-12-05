@@ -3,7 +3,7 @@
   "source": "docs/api/route-graph-known-gaps.md",
   "verified_at": "2026-12-05",
   "verified_against": "topems-server 0bab1310d / bin 74d2b37d（127.0.0.1:8099 实测）",
-  "count": 71,
+  "count": 57,
   "gaps": [
     {
       "method": "GET",
@@ -184,16 +184,6 @@
     },
     {
       "method": "GET",
-      "path": "/api/ehs/metrics",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/health",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
       "path": "/api/health/detailed",
       "reason": "ast-false-positive: 线上 404"
     },
@@ -205,11 +195,6 @@
     {
       "method": "GET",
       "path": "/api/integration/external-erp/health",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/integration/metrics",
       "reason": "ast-false-positive: 线上 404"
     },
     {
@@ -234,37 +219,12 @@
     },
     {
       "method": "GET",
-      "path": "/api/lims/metrics",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/master-data/health/detailed",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/master-data/metrics",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
       "path": "/api/mes/ws/mes/dashboard",
       "reason": "ast-false-positive: 线上 404"
     },
     {
       "method": "GET",
       "path": "/api/metrics",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/monitor/health/detailed",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/pdm/metrics",
       "reason": "ast-false-positive: 线上 404"
     },
     {
@@ -283,31 +243,6 @@
       "reason": "ast-false-positive: 线上 404"
     },
     {
-      "method": "GET",
-      "path": "/api/portal/metrics",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/qms/metrics",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/rd/health/detailed",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/rd/metrics",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/rd/metrics/json",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
       "method": "POST",
       "path": "/api/search/mcp",
       "reason": "ast-false-positive: 线上 404"
@@ -320,11 +255,6 @@
     {
       "method": "POST",
       "path": "/api/sse/session/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/ticket/api-docs/openapi.json",
       "reason": "ast-false-positive: 线上 404"
     },
     {

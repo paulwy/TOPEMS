@@ -1235,21 +1235,8 @@ fn main() {
     rows.sort_by(|a, b| (&a.full_path, &a.verb).cmp(&(&b.full_path, &b.verb)));
 
     // 剔除不在 API 契约面的路由（判据见 non_contract_reason），明细落旁文件供台账溯源
-    let mut legacy_alias_files: HashSet<String> = HashSet::new();
-    for f in &files {
-        let rel = f
-            .strip_prefix(&repo)
-            .unwrap_or(f)
-            .to_string_lossy()
-            .to_string();
-        if let Ok(src) = fs::read_to_string(f) {
-            if src.contains("register_routes_with_legacy_alias(") {
-                legacy_alias_files.insert(rel);
-            }
-        }
-    }
     let mut dropped: Vec<(&'static str, &OutRoute)> = Vec::new();
-    rows.retain(|r| match non_contract_reason(r, &legacy_alias_files) {
+    rows.retain(|r| match non_contract_reason(r) {
         Some(reason) => {
             dropped.push((reason, *r));
             false
@@ -1358,22 +1345,16 @@ const SYSTEM_ROOT_TAILS: &[&str] = &[
 ///    `/api/{svc}` 暴露，写进契约只会制造永远对不上的缺口。
 /// 2. `cross-crate-prefix`：本 crate 的路由路径以**另一个服务**的 crate 前缀开头（典型是历史迁移
 ///    残留，如 ai crate 里写死 `/api/core/ai-form/*`），该前缀在本服务上并不存在。
-fn non_contract_reason(
-    r: &OutRoute,
-    legacy_alias_files: &HashSet<String>,
-) -> Option<&'static str> {
+fn non_contract_reason(r: &OutRoute) -> Option<&'static str> {
     let prefix = crate_prefix(&r.crate_name);
     let stem = Path::new(&r.file)
         .file_stem()
         .map(|s| s.to_string_lossy().to_string())
         .unwrap_or_default();
-    // 只在「装配入口 main.rs 且用了 register_routes_with_legacy_alias」时成立：
-    // 该函数的第一个参数 router 原样挂载（根级），其余才 nest 到 api_prefix。
-    if stem == "main"
-        && legacy_alias_files.contains(&r.file)
-        && !prefix.is_empty()
-        && r.full_path.starts_with(prefix)
-    {
+    // 装配入口 main.rs 里的 metrics/health/healthz/api-docs 一律挂进程根：
+    // 这类端点由网关与监控直连 `http://svc:port/metrics`，不经 `nest(api_prefix, ..)`，
+    // 业务 router 自身的同名路由（modules/mod.rs 等）不受影响。
+    if stem == "main" && !prefix.is_empty() && r.full_path.starts_with(prefix) {
         let tail = &r.full_path[prefix.len()..];
         if SYSTEM_ROOT_TAILS.contains(&tail) {
             return Some("system-root");

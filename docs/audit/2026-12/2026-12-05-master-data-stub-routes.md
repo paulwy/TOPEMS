@@ -187,3 +187,16 @@
 **第一版规则的回退记录**（值得留存）：最初「任何路径以 `/api/<服务段>` 开头即判跨服务前缀」误杀 265 条——`svc/server/src/modules/*_real_module.rs` 的聚合面路由本来就带各服务前缀（`/api/communication/im/contacts` 等）。修正为「跳过 crate=server 与 prefix=/api 的装载 crate」，并给 unified-core 的 `/api/monitor/health`（core 提供的 monitor 健康聚合，spec 有）加例外，剔除量从 313 收敛到 13。
 
 **剩余 71 条归因**：① 独立部署专属路由（聚合面 `module-*` feature 关闭时不存在，如 communication 的 `notify/*`、`notification/channels`）；② WebSocket 双前缀（`/api/core/ws/core/notifications`、`/api/ws/healthz`）；③ 未用 `register_routes_with_legacy_alias` 的服务（lims/rd/qms 等的 `metrics`、`health/detailed`）。要进一步收紧必须逐服务起进程实测，属独立工程。
+
+## 十、route-graph 第二轮收紧（2026-12-06 已落地，假缺口 71→57）
+
+**做法**：把第九节的 `system-root` 判据从「必须用 `register_routes_with_legacy_alias`」放宽到「`main.rs` 顶层注册的 `metrics|metrics/json|health|health/detailed|healthz|api-docs/openapi.json` 一律挂进程根」。理由：各服务 `main.rs` 里的 system_routes 无论是否走该装配函数，都是被网关/监控直连 `http://svc:port/*`，从不按 `/api/{svc}` 暴露；而业务 router 自身的同名路由（`modules/mod.rs` 里的 `/health`，如 `rd` 的 `/api/rd/health`）不受影响，仍保留。
+
+受益剔除 34 条：analytics(`/api/bi/*`)、communication、ehs、gis、integration、lims、master-data、monitor、pdm、portal、qms、rd（含 `/metrics/json`）、search、ticket、plugin-registry（`/api/health`、`/api/metrics`）。连同 cross-crate 9 条，本轮共剔 43 条。
+
+**同时清掉两条幽灵条目**：
+
+1. `svc/portal/src/openapi.rs` 的 `_doc_portal_health_get`（`path = "/api/portal/health"`）：源码只有 `main.rs` 的根级 `/health`，删注解块与注册行。
+2. main spec 里 scm `health-supplier-receipts/escalations`、`…/escalations/run`、`…/escalations/ack` 三条：源码无实现（#93 只落收发表、#95 只落周报口径），属手工基线残留；prune 重生成按实剔除，三条登记剪枝豁免。这三条正是方法论③「改已有条目须同步手改 json」的反向案例——手工加进去、没有注解托底，下一次重生成必被 prune。
+
+**读数**：known-gaps 71→57（`--prune-known-gaps` 收紧 14 条）；coverage missing 242→223（假缺口 57 + 设计豁免 166 + 待办 0）、extra 0；spec 4258→4257 paths / 5778→5777 ops；floor 同步；剪枝豁免 395→399。

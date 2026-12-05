@@ -81,7 +81,6 @@ use utoipa::OpenApi;
         _doc_portal_graphql_security_stats_get,
         _doc_portal_graphql_subscription_stats_get,
         _doc_portal_graphql_whitelist_get,
-        _doc_portal_health_get,
         _doc_portal_graphql_ops_auto_approval_scan_post,
         _doc_portal_graphql_ops_discovered_queries_hash_approve_post,
         _doc_portal_graphql_ops_discovered_queries_hash_reject_post,
@@ -364,15 +363,6 @@ fn _doc_portal_graphql_subscription_stats_get() {}
 )]
 fn _doc_portal_graphql_whitelist_get() {}
 
-/// 文档用：GET /api/portal/health
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/portal/health",
-    tag = "Portal",
-    responses((status = 200, description = "get /api/portal/health"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_portal_health_get() {}
 
 /// 文档用：POST /api/portal/graphql/ops/auto-approval/scan
 #[utoipa::path(
