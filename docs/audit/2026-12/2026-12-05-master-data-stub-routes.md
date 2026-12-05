@@ -85,7 +85,7 @@
 
 ## 四、处置口径
 
-- **不删**：删了前端直接 404，比空数据更糟；
+- **一般不删**：删了前端直接 404，比空数据更糟；唯一例外是页面零调用的 v66 预埋组（见第五、六节，已整组删除）；
 - **不计入下线候选**：池已单列 `契约兜底桩`（`tend=待实现`）；
 - **先修抽取器、再补实现**：15 条折叠兜底属于 `tools/route-graph` 解析缺陷，拿业务实现去填是错配；
 - 复现：`awk -F, '$2=="契约兜底桩"' artifacts/audit/orphan-review/v75-rebuild-master.csv`。
@@ -103,3 +103,21 @@
 **门禁**：改完重跑 `check-openapi-coverage`、`spec-floor-check --update`、`spec-superset-check`、`check-rls-policy-snapshot`，四项必须全绿。
 
 反过来若决定保留，则按 assets 4 / lineage 4 / dashboard 3 补实现，一个 domain 一个 PR。
+
+## 六、v66 执行结果（2026-12-05 已落地）
+
+按「删」执行，一次到位，实际读数比清单估算的大（清单按路由项计数，落到 spec 是按 path 计数）：
+
+| 面 | 改动 | 读数 |
+| --- | --- | --- |
+| 前端 | `apps/web/src/api/master-data/dataAssetCatalogV66.ts` 删 28 个只打 `/mdm-v66/` 的方法（含 `importAssets` 的兜底删除），文件头改为下架说明 | 966 → 778 行；`tsc --noEmit -p apps/web/tsconfig.json` 通过 |
+| 后端 | `svc/master-data/src/modules/mod.rs` 删整个 `/mdm-v66` nest 与未用的 `patch` 导入；`openapi.rs` 删 33 个注解块 + 33 行 `paths()` 注册 | `cargo check/test -p topems-master-data` 通过；`mdm-v66` 源码残留 0 |
+| spec | 重跑 `openapi-gen` 并 pretty | paths **4312 → 4290**，operations **5842 → 5809**（-22 path / -33 op），v66 残留 0；相对 base 新增 0 条 |
+| 地板线 | `scripts/ci/spec-floor.json` 手改并写理由 | **4310/5840 → 4290/5809** |
+| 超集 | `scripts/ci/spec-prune-allowlist.json` 登记 22 条整组下架 | superset 输出 22 条 WAIVED，判定无未解释丢失 |
+
+门禁状态：`check-openapi-coverage` PASS（missing 254 = 假缺口 83 + 设计豁免 171 + 待办 0，extra 0）、`spec-floor-check` OK、`spec-superset-check` OK、`api-contract` 未登记缺口 0、`inventory --check` PASS（29 服务 / 1074 路由 / 1060+23+18 迁移）、`docs-index --check` PASS（audit 605）。
+
+`check-rls-policy-snapshot` 仍报 6 项「表快照无此表 / 实测多出」，全部是本机 dev 库比主仓多出的迁移表（`erp.data_domains`、`erp.quality_ownership_matrices`、`erp.quality_ticket_history`、`erp.quality_tickets`、`erp.repair_steps`、`erp.repair_workflows`），与本次删除无因果关系；干净检出 + drill 快照入口才能消除，主仓合入迁移后自动消化。
+
+遗留的两条「口径待落地」（`/governance/entity/{a}/{b}`、`/lifecycle/policies/{id}`）与 15 条「抽取折叠」不在本次删除范围：前者等需求口径，后者正解是修 `tools/route-graph`，均按原计划另批处理。
