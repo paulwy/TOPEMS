@@ -133,7 +133,7 @@ communication 22 条全部转设计豁免，`route-graph-known-gaps.json` 57→3
 
 **A. 补 spec（3 条，lint 层补齐）**：lims 仪器校准三条路由早已挂载（`svc/lims/src/main.rs:347-357`），handler 缺 utoipa 注解。
 - `svc/lims/src/modules/instrument.rs` 给 `create_calibration_record` / `get_calibration_schedule` / `get_overdue_calibrations` 补 `#[utoipa::path]`；`svc/lims/src/openapi.rs` 的 `paths()` 登记三条。
-- spec 4262/5782 → **4265/5785**，floor 抬线并留 note。
+- spec 4262/5782 → 4265/5785，合入 main 最新（T202 回执催办 +2）后 → **4267/5787**，floor 抬线并留 note。
 
 **B. AST 规则根治（7 条）**：
 - `root-artifact`（5 条）：`/api/ai/mcp`、`/api/ai/mcp/sse`（`ai/src/routes.rs:1069` merge 到 `build_application()` 返回的根 router，`ai/src/modules/openapi.rs:11-13` 注释亦明写「挂载在进程根，不在 /api/ai」）；`/api/search/mcp`（`search/src/main.rs:120` merge 根 router，启动日志写明 `mcp: /mcp`）；`/api/integration/external-erp`、`/api/integration/external-erp/health`（`external_erp::create_routes()` 只有 `/connections`、`/sync` 等子路由，无 `/` 与 `/health`，AST 把 `public_routes` 的 `/`、`/health` 误拼到 `.nest("/external-erp", ..)` 段）。
@@ -144,6 +144,6 @@ communication 22 条全部转设计豁免，`route-graph-known-gaps.json` 57→3
 - `GET /api/internal/im/rooms/{id}/access` → `internal-only`：服务间内部调用（`communication/src/main.rs:355`），X-Internal-Token 校验，不经网关。
 - `/api/plugin-health/{code}/api/plugins/{info,health}` → `stub-compat`（2 条）：聚合面通用兜底桩（`server/src/registry.rs:208-235`），源码注释明写「通用兜底，待上游支持按 code 反代」，按 §36 兜底桩判例（同 2026-12-03 erp smoke stubs）不进 spec；真实插件探活走各 `*real_module` 的 `/plugins/*`。
 
-**读数**：live 5966 路由（剔除 61 条非契约面，root-ws 10）；missing **192 = 假缺口 2 + 设计豁免 190 + 待办 0**；extra 0；coverage / floor / superset / inventory / docs-index / api-contract 全 PASS。
+**读数**：live 5977 路由（剔除 61 条非契约面，root-ws 10）；missing **192 = 假缺口 2 + 设计豁免命中 190 + 待办 0**（豁免清单全量 232 条，含历史存量 42 条已被 AST 规则或 spec 覆盖、不再命中）；extra 0；coverage / floor / superset / inventory / docs-index / api-contract 全 PASS。
 
 **57 条执行清单完成度**：57 → 2（96.5%），剩余两条为 doc checkout POST/DELETE，等迁移 `20261203170000` 上生产后由 `spec-undelivered.json` 移出自动回归，不需要再改代码。
