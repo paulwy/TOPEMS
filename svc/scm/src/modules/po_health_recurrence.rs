@@ -123,6 +123,7 @@ fn today_cst() -> NaiveDate {
     ),
     tag = "SCM/purchase-orders"
 )]
+// 理由（clippy::cast_*，2026-12-05）：本函数只把计数器/金额转 f64 算比率与百分比，值域远小于 2^53，精度损失与符号翻转不可能发生；crate 级 deny 下按「函数级 allow + 理由」口径放行。
 #[allow(
     clippy::as_conversions,
     clippy::cast_precision_loss,

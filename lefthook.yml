@@ -1228,7 +1228,9 @@ pre-push:
     migration-drill-anchor:
       tags: database migrations
       glob: '{database/migrations/**,database/baseline/**,database/rls_policy_expected.json,scripts/ci/check-rls-policy-snapshot.mjs,scripts/ci/check-menu-permission-codes.mjs,scripts/ci/gen-rls-policy-snapshot.mjs,scripts/ci/lib/rls-policy-snapshot.mjs,scripts/ci/lib/db-target.mjs,scripts/dev/run-migration-drill.sh,scripts/migration/apply-forward.sh}'
-      run: bash scripts/dev/run-migration-drill.sh anchor
+      # [2026-12-05] 先过 stale-base 再演练：drill 约 370-530s，落后 base 时
+      #   必然在「账本/磁盘」口径假失败，白烧数分钟且报错指向迁移。
+      run: bash scripts/ci/check-stale-base.sh && bash scripts/dev/run-migration-drill.sh anchor
 
     # [Gate B12/U9.5] 配置三方一致性（秒级）：services.yaml ↔ ports.env ↔ nginx map
     # 单一信源原则（V66.2）：任何服务/端口/路由变更导致漂移，push 直接阻断。
