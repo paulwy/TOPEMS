@@ -113,6 +113,13 @@ pub fn followup_hint(wait_days: i64, days_to_expiry: i64) -> String {
     ),
     tag = "SCM/purchase-contracts"
 )]
+#[allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 pub async fn followup_board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

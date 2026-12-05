@@ -178,6 +178,13 @@ pub struct DeviationBoard {
     ),
     tag = "SCM/purchase-contracts"
 )]
+#[allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 pub async fn execution_deviation_board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

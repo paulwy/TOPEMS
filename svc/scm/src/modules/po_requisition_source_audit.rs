@@ -117,6 +117,13 @@ pub struct SourceAudit {
     ),
     tag = "SCM/purchase-orders"
 )]
+#[allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 pub async fn audit(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

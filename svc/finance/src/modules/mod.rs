@@ -64,9 +64,9 @@ use topems_shared_core::{response::ApiResponse, TopemsError};
 
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
+use topems_shared_auth::mdm_publish::defer_master_data_event;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::locale::Locale;
-use topems_shared_auth::mdm_publish::defer_master_data_event;
 use topems_shared_event::event::{
     commit_retry, EventType, MasterDataAction, MasterDataDomain, PaymentMadePayload,
     PaymentReceivedPayload,
@@ -250,7 +250,11 @@ pub async fn create_account(
                 &account.id.to_string(),
                 &account.code,
                 &account.name,
-                if account.is_enabled.unwrap_or(true) { "active" } else { "inactive" },
+                if account.is_enabled.unwrap_or(true) {
+                    "active"
+                } else {
+                    "inactive"
+                },
                 Some(account.tenant_id),
                 vec![
                     "code".to_string(),
@@ -7504,7 +7508,11 @@ pub async fn update_account(
                 &account.id.to_string(),
                 &account.code,
                 &account.name,
-                if account.is_enabled.unwrap_or(true) { "active" } else { "inactive" },
+                if account.is_enabled.unwrap_or(true) {
+                    "active"
+                } else {
+                    "inactive"
+                },
                 Some(account.tenant_id),
                 vec![
                     "code".to_string(),

@@ -322,13 +322,13 @@ fn spawn_scm_supplier_delete_to_mdm(db: PgPool, supplier_no: String, tenant_id: 
     });
 }
 
-
 /// 停双写（2026-12-05 拍板）：供应商主数据**唯一写入口**是 master-data。
 ///
 /// `scm.suppliers` 是 mdm 供应商事件/后台同步的只读副本（`supplier_sync.rs` 从
 /// master_data 写下来）。SCM 侧再保留 CRUD 会造成同一供应商两套真相，
 /// 因此 create/update/delete 一律 409，把调用方引到权威入口。
-const SUPPLIER_READONLY_MSG: &str = "供应商主数据唯一写入口是 master-data（POST/PUT/PATCH /api/master-data/suppliers）。\
+const SUPPLIER_READONLY_MSG: &str =
+    "供应商主数据唯一写入口是 master-data（POST/PUT/PATCH /api/master-data/suppliers）。\
 scm.suppliers 为 mdm 同步的只读副本，SCM 侧新增/修改/删除已停用。\
 见 docs/data/三议题拍板-2026-12-05.md §2";
 

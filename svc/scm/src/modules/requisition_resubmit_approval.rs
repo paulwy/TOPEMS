@@ -92,6 +92,13 @@ struct RawRow {
 }
 
 /// 备注里「重新提交审批」出现过几次，即返工重提轮次。
+#[allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 #[must_use]
 pub fn resubmit_round(remarks: Option<&str>) -> i64 {
     remarks
