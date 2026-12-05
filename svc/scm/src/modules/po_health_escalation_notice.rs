@@ -641,6 +641,17 @@ pub async fn sweep(txn: &mut PgConnection, tenant: Uuid) -> Result<i64, sqlx::Er
 }
 
 /// 手动触发一次兜底扫描：给前端「立即跑一遍」用，也让联调不必等 48 小时。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/health-actions/escalation-notices/sweep",
+    operation_id = "scm_po_health_escalation_notices_sweep",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
 pub async fn sweep_now(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
