@@ -236,6 +236,7 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::po_health_owner_ping::ack,
         crate::modules::po_health_commitment::board,
         crate::modules::po_health_recurrence::board,
+        crate::modules::po_health_playbook::board,
         crate::modules::po_health_followup::list,
         crate::modules::po_health_followup::create,
         crate::modules::po_health_followup::done,

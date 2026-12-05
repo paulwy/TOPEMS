@@ -4627,5 +4627,19 @@
   "scm.po_health_followup_escalation.k16": "升级给 {{to}} · {{at}}",
   "scm.po_health_followup_escalation.k17": "确认收到",
   "scm.po_health_followup_escalation.k18": "{{name}} 于 {{at}} 确认",
-  "scm.po_health_followup_escalation.k19": "关闭"
+  "scm.po_health_followup_escalation.k19": "关闭",
+  "scm.po_health_playbook.k0": "复盘知识库",
+  "scm.po_health_playbook.k1": "截至 {{date}}",
+  "scm.po_health_playbook.k2": "读取复盘素材失败：{{message}}",
+  "scm.po_health_playbook.k3": "问题类别",
+  "scm.po_health_playbook.k4": "复发类别",
+  "scm.po_health_playbook.k5": "已闭环",
+  "scm.po_health_playbook.k6": "已留复盘",
+  "scm.po_health_playbook.k7": "闭环复盘率",
+  "scm.po_health_playbook.k8": "还没有命中项快照，登记整改后这里会自动沉淀复盘卡。",
+  "scm.po_health_playbook.k9": "复发中",
+  "scm.po_health_playbook.k10": "闭环 {{closed}} · 在办 {{open}}",
+  "scm.po_health_playbook.k11": " · 均 {{n}} 天",
+  "scm.po_health_playbook.k12": "暂无处置备注，建议闭环时补一句。",
+  "scm.po_health_playbook.k13": "关闭"
 }
