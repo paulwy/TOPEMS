@@ -41,7 +41,7 @@ zh_term,standard_en,category,notes,allowed_aliases
 负责人,Owner,BUSINESS,Owner 简洁通用；Responsible Person 冗长不保留,
 删除成功,Deleted successfully,ACTION_RESULT,句式: Adj + successfully；驼峰/全大写/Deletion 形式不保留,
 加载失败,Load failed,ACTION_RESULT,Create/Delete/Update/Load 统一 failed 句式,
-正常,Normal,UI_COMMON,状态值；Online/Healthy 特殊语境保留,""
+正常,Normal,UI_COMMON,状态值；Online/Healthy 及健康看板 On track 特殊语境保留,"On track"
 操作成功,Operation succeeded,ACTION_RESULT,所有成功提示统一：名词 + succeeded（动词过去式）,
 加载中...,Loading...,UI_COMMON,统一三点,
 已停用,Deactivated,UI_COMMON,账户/用户状态专用；Disabled 用于功能开关；Inactive 保留为 HRM 员工状态,"Inactive, Disabled"
