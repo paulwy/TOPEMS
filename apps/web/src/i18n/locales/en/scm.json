@@ -4509,6 +4509,22 @@
   "scm.po_health_weekly.k12": "Top closers: {{owners}}",
   "scm.po_health_weekly.k13": "Paste-ready text for the weekly meeting",
   "scm.po_health_weekly.k14": "Deleted remediation rows excluded",
+  "scm.po_health_owner.k0": "By owner",
+  "scm.po_health_owner.k1": "Remediation by owner",
+  "scm.po_health_owner.k2": "Loading",
+  "scm.po_health_owner.k3": "Failed to load owner ledger: {{message}}",
+  "scm.po_health_owner.k4": "Refresh",
+  "scm.po_health_owner.k5": "Close",
+  "scm.po_health_owner.k6": "Overdue only",
+  "scm.po_health_owner.k7": "open {{open}} · overdue {{overdue}}",
+  "scm.po_health_owner.k8": "closed {{closed}}, avg {{days}}",
+  "scm.po_health_owner.k9": "no sample",
+  "scm.po_health_owner.k10": "{{days}} d",
+  "scm.po_health_owner.k11": "{{reminded}} reminder batches",
+  "scm.po_health_owner.k12": "next due {{date}}",
+  "scm.po_health_owner.k13": "no open due date",
+  "scm.po_health_owner.k14": "Deleted remediation rows excluded",
+
 
 
   "scm.po_health_timeline.k4": "Remediation timeline of {{poNo}}",

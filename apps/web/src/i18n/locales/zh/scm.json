@@ -4423,6 +4423,22 @@
   "scm.po_health_weekly.k12": "收尾主力：{{owners}}",
   "scm.po_health_weekly.k13": "可直接粘贴的周会纪要",
   "scm.po_health_weekly.k14": "不含已删除整改单",
+  "scm.po_health_owner.k0": "责任人对账",
+  "scm.po_health_owner.k1": "整改责任人对账",
+  "scm.po_health_owner.k2": "加载中",
+  "scm.po_health_owner.k3": "加载责任人对账失败：{{message}}",
+  "scm.po_health_owner.k4": "刷新",
+  "scm.po_health_owner.k5": "关闭",
+  "scm.po_health_owner.k6": "只看有超期",
+  "scm.po_health_owner.k7": "未闭环 {{open}} · 超期 {{overdue}}",
+  "scm.po_health_owner.k8": "已闭环 {{closed}} 张，平均 {{days}}",
+  "scm.po_health_owner.k9": "暂无样本",
+  "scm.po_health_owner.k10": "{{days}} 天",
+  "scm.po_health_owner.k11": "被催 {{reminded}} 批",
+  "scm.po_health_owner.k12": "最近承诺日 {{date}}",
+  "scm.po_health_owner.k13": "无在办承诺日",
+  "scm.po_health_owner.k14": "已删除整改单不计入",
+
 
 
   "scm.po_health_timeline.k4": "{{poNo}} 整改时间线",
