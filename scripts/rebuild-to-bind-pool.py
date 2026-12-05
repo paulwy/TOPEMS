@@ -227,6 +227,31 @@ def offline_evidence(path, blob):
 
 HANDLER_FILE_CACHE = {}
 MOUNTED_CACHE = {}
+STUB_CACHE = {}
+RE_STUB_ROUTE = re.compile(r'\.route\(\s*"([^"]+)"\s*,\s*[a-z_]+\s*\(\s*(?:[\w:]+::)?(ok|list|array)\s*\)\s*\)')
+
+
+def stub_route_paths(svc):
+    """契约兜底桩路径：`.route("/x", get(contract_fallbacks::ok))` 这类注册。
+    契约已定、实现未做，返回空 Value / [] / 空分页——线上 200 但没真实数据，属待实现，
+    不能当成死路由删（删了前端直接 404）。"""
+    if svc in STUB_CACHE:
+        return STUB_CACHE[svc]
+    paths = set()
+    for t in _svc_files(svc).values():
+        for _p, _k in RE_STUB_ROUTE.findall(t):
+            paths.add(normalize(_p))
+    STUB_CACHE[svc] = paths
+    return paths
+
+
+def stub_match(svc, path):
+    segs = normalize(path).split("/")
+    for sp in stub_route_paths(svc):
+        ss = sp.split("/")
+        if len(segs) >= len(ss) and segs[-len(ss):] == ss:
+            return True
+    return False
 
 
 def _svc_src_dir(svc):
@@ -433,6 +458,8 @@ def main():
     out = []
     stats = defaultdict(int)
     stats_ex = defaultdict(int)
+    stats_ph = defaultdict(int)
+    stats_stub = defaultdict(int)
     exempt_hits = defaultdict(int)
     for svc, method, raw, opid, fn, is_write, _ in routes:
         norm = normalize(raw)
@@ -464,6 +491,16 @@ def main():
             tend = "豁免"
             stats_ex[svc] += 1
             exempt_hits[exempt_prefix] += 1
+        elif stub_match(svc, raw):
+            pri = "契约兜底桩"
+            tend = "待实现"
+            stats_stub[svc] += 1
+        elif fn.startswith(("_doc_", "_alias_")):
+            # spec 占位 / 文档别名：后端未挂载，用途是给前端联调提供契约或保留历史路径文档。
+            # 删了会让 spec 掉条目、coverage 假缺口变多，所以不进优先级也不进下线候选。
+            pri = "占位/别名"
+            tend = "不可下线"
+            stats_ph[svc] += 1
         else:
             if is_write and is_weak:
                 pri = "P0"
@@ -492,7 +529,7 @@ def main():
         w.writerows(out)
 
     # 摘要
-    actionable = [r for r in out if r[1] != "非前端绑定"]
+    actionable = [r for r in out if r[1] not in ("非前端绑定", "占位/别名", "契约兜底桩")]
     prev = load_prev(tag)
     cur_keys = {(r[2], r[3]) for r in out}
     added = sorted(cur_keys - prev) if prev else []
@@ -503,15 +540,17 @@ def main():
         "",
         f"> 脚本：`scripts/rebuild-to-bind-pool.py --tag {tag}`；后端路由 {len(routes)}（utoipa + Router::route）× 前端 api 调用 {len(refs)}。",
         "> 口径：后端有文档端点 + 前端无 api 调用 → 候选；P0=写+弱引用 / P1=写+无引用 / P2=读+弱引用 / 下线候选=读+无引用。",
+        "> 「契约兜底桩」= `.route(..., get(contract_fallbacks::ok/list/array))`：契约已定、实现未做，线上返回空数据，属待实现。",
+        "> 「占位/别名」= handler 为 `_doc_*`（spec 占位，后端未实现）或 `_alias_*`（历史路径文档别名），未挂载；删了会让 spec 掉条目、假缺口变多，故不进优先级也不进下线候选。",
         "> 「非前端绑定」= 命中 `docs/design/fe-bind-pool-non-frontend-exempt.json`，管理端/运维/WS 等有意不绑前端，不计入优先级。",
         "",
-        f"**候选总数：{len(actionable)}**（另有非前端绑定豁免 {len(out) - len(actionable)} 条）",
+        f"**候选总数：{len(actionable)}**（另列占位/别名 {sum(1 for r in out if r[1] == "占位/别名")} 条、契约兜底桩 {sum(1 for r in out if r[1] == "契约兜底桩")} 条、非前端绑定豁免 {sum(1 for r in out if r[1] == "非前端绑定")} 条）",
         "",
         "## 优先级分布",
         "| 优先级 | 数量 |",
         "|---|---|",
     ]
-    for pri in ("P0", "P1", "P2", "下线候选", "非前端绑定"):
+    for pri in ("P0", "P1", "P2", "下线候选", "占位/别名", "契约兜底桩", "非前端绑定"):
         lines.append(f"| {pri} | {sum(1 for r in out if r[1] == pri)} |")
     lines += ["", "## 按服务分布（前 15，仅计可执行候选）", "| 服务 | 候选 | 豁免 |", "|---|---|---|"]
     for k, v in sorted(stats.items(), key=lambda x: -x[1])[:15]:
@@ -549,8 +588,11 @@ def main():
     with open(sum_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
 
-    print(f"to_bind 候选: {len(actionable)}（已绑定移出；非前端绑定豁免 {len(out) - len(actionable)}）")
-    for pri in ("P0", "P1", "P2", "下线候选", "非前端绑定"):
+    ph_n = sum(1 for r in out if r[1] == "占位/别名")
+    ex_n = sum(1 for r in out if r[1] == "非前端绑定")
+    st_n = sum(1 for r in out if r[1] == "契约兜底桩")
+    print(f"to_bind 候选: {len(actionable)}（另列：占位/别名 {ph_n}、契约兜底桩 {st_n}、非前端绑定豁免 {ex_n}）")
+    for pri in ("P0", "P1", "P2", "下线候选", "占位/别名", "契约兜底桩", "非前端绑定"):
         print(f"  {pri}: {sum(1 for r in out if r[1] == pri)}")
     print(f"\nCSV: {os.path.relpath(csv_path, ROOT)}\nSUM: {os.path.relpath(sum_path, ROOT)}")
 

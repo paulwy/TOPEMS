@@ -1,12 +1,12 @@
 # 前端绑定池：to_bind 332 条可执行清单（v73 重建基线）
 
-> ✅ **当前基线 = v75 重建池（2026-12-05）**：候选 **1284**（P0 5 / P1 161 / P2 56 / 下线候选 1062 / 非前端绑定豁免 26），后端路由 6402（utoipa + Router::route，按 svc+method+path 去重后 6351）× 前端 api 调用 3702。
+> ✅ **当前基线 = v75 重建池（2026-12-05）**：候选 **1030**（P0 5 / P1 160 / P2 49 / 下线候选 816），另列占位/别名 221、契约兜底桩 33、非前端绑定豁免 26，后端路由 6402（utoipa + Router::route，按 svc+method+path 去重后 6351）× 前端 api 调用 3702。
 > - CSV：`artifacts/audit/orphan-review/v75-rebuild-master.csv`
 > - 摘要：`artifacts/audit/orphan-review/v75-rebuild-summary.md`
 > - 命令：`python3 scripts/rebuild-to-bind-pool.py --tag v75`（7 秒，纯静态扫描，不连库）
 > - 豁免清单：`docs/design/fe-bind-pool-non-frontend-exempt.json`（管理端 / 运维探针 / WebSocket / SSE / MCP，有意不绑前端，单列不进优先级）
 >
-> v75 相对 v74 的三处口径修正：① 方法解析支持 `security(...), post,` 这种裸关键字夹在参数后的写法——此前写端点被误判成 GET，导致 P0/P1 失真；② 同一端点按 svc+method+path 去重，移除 1376 条重复行（utoipa 与 Router::route 双抽）；③ 新增「非前端绑定」豁免，避免运维/管理端端点长期堆在「下线候选」里干扰人工判断。
+> v75 相对 v74 的口径修正：① 方法解析支持 `security(...), post,` 这种裸关键字夹在参数后的写法——此前写端点被误判成 GET，导致 P0/P1 失真；② 同一端点按 svc+method+path 去重，移除 1376 条重复行（utoipa 与 Router::route 双抽）；③ 新增「非前端绑定」豁免，避免运维/管理端端点长期堆在「下线候选」里干扰人工判断；④ `_doc_*` / `_alias_*` 单列「占位/别名」——它们是 spec 占位与历史路径别名，删了会让 spec 掉条目、假缺口变多；⑤ master-data 的 `contract_fallbacks::ok/list/array` 单列「契约兜底桩」（线上 200 返回空数据，属实现未做）。
 
 > ⚠️ **v73 已作废（2026-10-29）**：抽验 10 条确认口径过时（19 天前端大量补绑 + 路径失实）。v74 重建池（当时记录 1091–1649 候选，两处口径不一）已被 v75 取代：
 > - CSV：`artifacts/audit/orphan-review/v74-rebuild-master.csv`
@@ -22,32 +22,46 @@
 > - **管理端绑定池**：reason 明确建议进入管理端（ai 平台端点，保留绑定给管理端）
 > - **下线候选**：读端点 + 无引用（无绑定价值，人工确认后可删路由）
 
-## v75 下线候选分层（2026-12-05）
+## v75 分类与分层（2026-12-05）
 
-1062 条「下线候选」做了三维交叉：前端源码留痕、handler 内部引用、axum 挂载。**结论先写在前面：没有可以自动批量删除的路由。** 只按「前端无引用」删会砍到活端点——finance 的 `finance-v53…v60` 系列看着像垃圾路径，实际是版本化对外契约，全部在 Router 里挂着。
+v75 池先按「这端点是什么」分类，再对可执行候选分层。**结论：没有可以自动批量删除的路由。**
+
+| 分类 | 数量 | 说明 |
+|---|---|---|
+| P0 / P1 / P2 | 5 / 160 / 49 | 写+弱引用 / 写无引用 / 读+弱引用，需补前端绑定 |
+| 下线候选 | 816 | 读+无引用，即下面三维交叉的对象 |
+| 占位/别名 | 221 | `_doc_` 210（spec 占位，后端未实现，给前端联调提供契约）/ `_alias_` 11（mobile 历史路径别名） |
+| 契约兜底桩 | 33 | master-data `contract_fallbacks::ok/list/array`，线上 200 返回空数据，属实现未做。台账：`docs/audit/2026-12/2026-12-05-master-data-stub-routes.md` |
+| 非前端绑定 | 26 | 运维 / WS / SSE / MCP，有意不绑 |
+
+816 条下线候选的三维交叉：
 
 | 维度 | 分层 | 数量 |
 |---|---|---|
-| 前端留痕 `offline_evidence` | 无痕 / 疑似差异 | 872 / 190 |
-| handler 内部引用 `internal_ref` | doc-only / spec-only / referenced | 260 / 251 / 551 |
-| axum 挂载 `handler_mounted` | 未挂载 / 已挂载 | 243 / 819 |
+| 前端留痕 `offline_evidence` | 无痕 / 疑似差异 | 711 / 105 |
+| handler 内部引用 `internal_ref` | doc-only / spec-only / referenced | 30 / 251 / 535 |
+| axum 挂载 `handler_mounted` | 未挂载 / 已挂载 | 4 / 812 |
 
 关键交叉：
 
 | 组合 | 数量 | 含义 |
 |---|---|---|
-| 无痕 + 已挂载 + referenced | 469 | 活路由，前端确实没人调；删等于删线上能力，只能按业务定去留 |
-| 无痕 + 已挂载 + spec-only | 216 | 同上；含 finance 版本化契约，勿删 |
-| 未挂载 + doc-only | 231 | `_doc_*` / `_alias_*` 占位与别名 handler，属「假缺口 / 别名治理」，不是可删路由 |
-| 未挂载 + referenced | 11 | 需逐条看 |
-| 无痕 + 未挂载 + spec-only | 1 | `GET /api/core/doc/workspaces`（`list_workspaces_stub`），唯一可确认的 stub 条目 |
+| 无痕 + 已挂载 + referenced | 462 | 活路由，前端确实没人调；去留按业务定 |
+| 无痕 + 已挂载 + spec-only | 216 | 同上；含 finance `v53–v60` 版本化契约，勿删 |
+| 疑似差异 + 已挂载（referenced / spec-only） | 71 / 34 | 前端有相近路径，先查是否已迁移 |
+| 未挂载 | 4 | 判据边界，逐条人工确认 |
 
-据此修正 v75 的用途认知：这个池回答的是「哪些端点前端没绑、要不要补前端」，不是「哪些路由可以删」。真正要单独治理的是 230 条 `_doc_*` / `_alias_*` 占位与别名条目（归入假缺口与别名台账），不能和 1062 条混在一起一刀切。
+全池唯一确认可删的 1 条：`unified-core GET /api/core/doc/workspaces`（`list_workspaces_stub`，未挂载、前端无留痕、除注册外无引用）。
+
+未挂载残余 4 条（判据边界，需人看）：`ai GET /api/ai/vectors/{id}`（handler 抽成 `get`，需核实注册形态）、`master-data GET /lineage/{id}/downstream/{tail}`（桩尾段未匹配，实际仍应归兜底桩）、`plugin-registry GET /api/plugins/my`（handler `_plugins_my_get` 未按 `_doc_`/`_alias_` 前缀命名）、`unified-core` 上述 stub。
+
+用途定位：这个池回答「哪些端点前端没绑、要不要补前端」，不回答「哪些路由能删」。
 
 复现与取用：
 
-- `awk -F, '$2=="下线候选" && $10=="无痕" && $11!="doc-only" && $12=="yes"'` → 前端无引用但仍是活路由的清单（业务决定去留）；
-- `awk -F, '$2=="下线候选" && $12=="no"'` → 未挂载条目，再按 handler 前缀区分占位（`_doc_` / `_alias_`）与其它。
+- `awk -F, '$2=="下线候选" && $10=="无痕" && $12=="yes"'` → 前端无引用但仍是活路由（业务决定去留）；
+- `awk -F, '$2=="契约兜底桩"'` → master-data 待实现清单；
+- `awk -F, '$2=="占位/别名"'` → spec 占位与别名。
 
 ## ⚠️ 抽验 10 条结论（2026-10-29，全量立项前必读）
 
