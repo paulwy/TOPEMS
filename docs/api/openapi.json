@@ -180411,6 +180411,93 @@
         ]
       }
     },
+    "/api/scm/purchase-orders/health-followups/escalations": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_po_health_followup_escalations_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "summary": "一键升级：把够格且没升级过的待办全部升级。",
+        "operationId": "scm_po_health_followup_escalations_run",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/health-followups/escalations/ack": {
+      "post": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "summary": "主管确认收到。",
+        "operationId": "scm_po_health_followup_escalations_ack",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "参数不合法"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ]
+      }
+    },
     "/api/subscriptions/{id}/cancel": {
       "post": {
         "tags": [
