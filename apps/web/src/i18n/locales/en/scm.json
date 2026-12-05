@@ -4474,7 +4474,7 @@
   "scm.po_health_overview.k4": "Score",
   "scm.po_health_overview.k5": "Action",
   "scm.po_health_overview.k6": "Watch",
-  "scm.po_health_overview.k7": "OK",
+  "scm.po_health_overview.k7": "Normal",
   "scm.po_health_overview.k8": "Remediation Health Overview",
   "scm.po_health_overview.k9": "Starts at 100, recovers as items are resolved",
   "scm.po_health_overview.k10": "Alert: overdue open items or long-unacknowledged reminders",
