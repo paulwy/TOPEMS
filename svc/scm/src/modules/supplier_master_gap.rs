@@ -107,7 +107,7 @@ pub struct GapBoard {
     ),
     tag = "SCM/suppliers"
 )]
-async fn board(
+pub(crate) async fn board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
