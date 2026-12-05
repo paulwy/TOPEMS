@@ -74,3 +74,17 @@ node scripts/ci/check-openapi-coverage.cjs --live-csv /tmp/live-next.csv --prune
 ## 每批收口标准
 
 `spec-floor-check` OK、`spec-superset-check` 丢失 0（新增删除项须登记 `spec-prune-allowlist.json`）、`inventory --check` / `docs-index --check` PASS、coverage 待办 0、known-gaps 只降不升、台账留痕（判据命令 + 读数 before/after）。
+
+## 批次 1 执行结果（2026-12-06 已落地）
+
+communication 22 条全部转设计豁免，`route-graph-known-gaps.json` 57→35。
+
+**判据（可复现）**：
+- 前端零消费：`grep -rn "/notify/\|/locations/geofences\|notify/read-all\|pois/search" apps/web/src` 无命中；`NotificationDashboardPage.tsx` 注释中的是 `/notification/notification/channels`（双前缀），与本批 7 条单前缀 `notification/channels*` 不同。
+- 聚合面不复用 create_routes：`svc/server/src/modules/communication_real_module.rs` 按 `/notification`、`/im`、`/mail` 三子客户端手写路由；`svc/communication/src/main.rs:337-363` 的 `notification_read` / `im_routes` 只存在于独立部署。
+
+**处置**：20 条 `standalone-legacy`（`notify/*` 5、`locations/*` 7、`notification/channels*` 7、`pois/search` 1）+ 2 条 `standalone-only`（`im/locations/*`），登记 `docs/api/openapi-baseline-gaps.json` 的 `classification.design_exemptions`（183→205），每条附 reason。
+
+**读数**：missing 223 = 假缺口 35 + 设计豁免 188 + 待办 0；extra 0；`check-openapi-coverage --live-csv` PASS。
+
+**遗留技术债（P3，不阻塞）**：独立部署的 `notify/*`、`locations/*` 既然前端零消费，可随下一次 svc/communication 清理一起删（需同步删 handler 与单测），删完这 20 条豁免即可退出 baseline。

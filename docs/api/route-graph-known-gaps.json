@@ -3,7 +3,7 @@
   "source": "docs/api/route-graph-known-gaps.md",
   "verified_at": "2026-12-05",
   "verified_against": "topems-server 0bab1310d / bin 74d2b37d（127.0.0.1:8099 实测）",
-  "count": 57,
+  "count": 35,
   "gaps": [
     {
       "method": "GET",
@@ -28,116 +28,6 @@
     {
       "method": "GET",
       "path": "/api/bi/ws/bi/dashboard/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/communication/im/locations/geofences/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/communication/im/locations/rooms/{p}/messages",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/communication/locations/geofences",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/locations/geofences",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "DELETE",
-      "path": "/api/communication/locations/geofences/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/communication/locations/geofences/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "PUT",
-      "path": "/api/communication/locations/geofences/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/locations/message",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/communication/locations/rooms/{p}/messages",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/communication/notification/channels",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/notification/channels",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "DELETE",
-      "path": "/api/communication/notification/channels/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/communication/notification/channels/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "PUT",
-      "path": "/api/communication/notification/channels/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/communication/notification/channels/{p}/metrics",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/notification/channels/{p}/test",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/notify/broadcast",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/communication/notify/list",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/notify/read-all",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/notify/send",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/notify/{p}/read",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/pois/search",
       "reason": "ast-false-positive: 线上 404"
     },
     {
