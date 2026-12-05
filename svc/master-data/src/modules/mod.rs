@@ -4,7 +4,7 @@ use crate::shared::AppState;
 use axum::{
     http::Method,
     middleware::Next,
-    routing::{delete, get, patch, post, put},
+    routing::{delete, get, post, put},
     Router,
 };
 
@@ -656,72 +656,6 @@ pub fn create_routes() -> Router<AppState> {
                 .route("/dict-items/{id}", put(dict::update_dict_item))
                 .route("/dict-items/{id}", delete(dict::delete_dict_item))
                 .route("/dict-items/batch", post(dict::batch_create_dict_items)),
-        )
-        // mdm-v66 数据资产目录：前端 dataAssetCatalogV66.ts 的预埋零消费端点
-        // （bulk/import/export/maps/categories/columns/tags 等，页面零消费，待 V66 后端落地）。
-        // 挂轻量空数据兜底，绝不裸 404；待上游支持后替换为真实 handler。
-        .nest(
-            "/mdm-v66",
-            Router::new()
-                // --- 资产列 ---
-                .route(
-                    "/assets/{id}/columns",
-                    get(contract_fallbacks::array).put(contract_fallbacks::ok),
-                )
-                // --- 资产批量/导入导出 ---
-                .route("/assets/bulk", patch(contract_fallbacks::ok))
-                .route("/assets/bulk-delete", post(contract_fallbacks::ok))
-                .route("/assets/import", post(contract_fallbacks::ok))
-                .route("/assets/export", get(contract_fallbacks::ok))
-                // --- 血缘（预埋）---
-                .route("/lineage", get(contract_fallbacks::ok))
-                .route("/lineage/column", get(contract_fallbacks::ok))
-                .route("/lineage/refresh", post(contract_fallbacks::ok))
-                .route("/lineage/refresh/{id}", post(contract_fallbacks::ok))
-                // --- 资产标签 ---
-                .route(
-                    "/tags",
-                    post(contract_fallbacks::ok).get(contract_fallbacks::list),
-                )
-                .route(
-                    "/tags/{id}",
-                    get(contract_fallbacks::ok)
-                        .put(contract_fallbacks::ok)
-                        .delete(contract_fallbacks::ok),
-                )
-                .route(
-                    "/assets/{id}/tags",
-                    post(contract_fallbacks::ok).delete(contract_fallbacks::ok),
-                )
-                // --- 资产分类 ---
-                .route(
-                    "/categories",
-                    post(contract_fallbacks::ok).get(contract_fallbacks::list),
-                )
-                .route("/categories/tree", get(contract_fallbacks::array))
-                .route(
-                    "/categories/{id}",
-                    get(contract_fallbacks::ok)
-                        .put(contract_fallbacks::ok)
-                        .delete(contract_fallbacks::ok),
-                )
-                // --- 数据地图 ---
-                .route(
-                    "/maps",
-                    post(contract_fallbacks::ok).get(contract_fallbacks::list),
-                )
-                .route(
-                    "/maps/{id}",
-                    get(contract_fallbacks::ok)
-                        .put(contract_fallbacks::ok)
-                        .delete(contract_fallbacks::ok),
-                )
-                .route("/maps/{id}/export", get(contract_fallbacks::ok))
-                // --- 搜索建议 / 仪表盘 ---
-                .route("/search/suggestions", get(contract_fallbacks::array))
-                .route("/dashboard/recent", get(contract_fallbacks::array))
-                .route("/dashboard/recent/{id}", get(contract_fallbacks::array))
-                .route("/dashboard/orphans", get(contract_fallbacks::array)),
         )
         .nest(
             "/master-data",

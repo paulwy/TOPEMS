@@ -3,7 +3,7 @@
  *
  * 【2026-09-10 卡2试点对齐】原设计后端 /mdm-v66/* 未实现，
  * 实际复用已在役的 master-data V60 metadata 模块（/mdm-v60/metadata + /mdm-v60/lineage + /mdm-v60/lifecycle）。
- * 核心方法已改指 V60 路由；高级方法（bulk/import/export/maps/categories/columns）保留预埋，待 V66 后端实现后切换。
+ * 核心方法已改指 V60 路由；高级方法曾以预埋形式保留，2026-12-05 已随后端空桩一并下架。
  *
  * 已改指路由（V60 metadata_v60.rs）:
  *   GET    /mdm-v60/metadata                (原 /mdm-v66/assets)
@@ -16,21 +16,11 @@
  *   GET    /mdm-v60/lineage/{id}/upstream   (原 /mdm-v66/lineage/upstream)
  *   GET    /mdm-v60/lineage/{id}/downstream (原 /mdm-v66/lineage/downstream)
  *
- * 预埋路由（V66 后端未实现，页面零消费）:
- *   POST   /mdm-v66/assets/bulk
- *   POST   /mdm-v66/assets/bulk-delete
- *   POST   /mdm-v66/assets/import
- *   GET    /mdm-v66/assets/export
- *   GET    /mdm-v66/assets/{id}/columns
- *   PUT    /mdm-v66/assets/{id}/columns
- *   POST   /mdm-v66/assets/{id}/tags
- *   DELETE /mdm-v66/assets/{id}/tags
- *   GET    /mdm-v66/lineage (graph/column/refresh)
- *   GET    /mdm-v66/tags/*
- *   GET    /mdm-v66/categories/*
- *   GET    /mdm-v66/maps/*
- *   GET    /mdm-v66/dashboard/recent
- *   GET    /mdm-v66/dashboard/orphans
+ * 【2026-12-05 整组下架】此前预埋的 /mdm-v66/* 高级方法（bulk / bulk-delete / import / export /
+ * columns / tags / lineage / categories / maps / dashboard 等 22 条路径）因页面零消费、后端仅有
+ * contract_fallbacks 空数据桩，已前后端与 spec 一并删除，地板线同步下调为 4290/5809。
+ * 证据与清单见 docs/audit/2026-12/2026-12-05-master-data-stub-routes.md。
+ * 本文件剩余方法全部直连 /mdm-v60。
  */
 
 import apiClient from '../client';
@@ -70,18 +60,6 @@ export interface DataAsset {
   updated_at: string;
 }
 
-interface AssetColumn {
-  name: string;
-  type: string;
-  description?: string;
-  is_primary_key?: boolean;
-  is_nullable?: boolean;
-  sensitivity?: AssetSensitivity;
-  pii_type?: string[];
-  foreign_key?: string[];
-  sample_values?: unknown[];
-}
-
 interface AssetLineageNode {
   id: string;
   asset_id?: string;
@@ -114,16 +92,6 @@ interface AssetLineageGraph {
   direction: LineageDirection;
 }
 
-interface AssetTag {
-  id: string;
-  name: string;
-  color?: string;
-  category?: string;
-  description?: string;
-  asset_count?: number;
-  created_at: string;
-}
-
 export interface AssetCategory {
   id: string;
   name: string;
@@ -134,21 +102,6 @@ export interface AssetCategory {
   color?: string;
   asset_count?: number;
   children?: AssetCategory[];
-}
-
-interface DataMap {
-  id: string;
-  name: string;
-  description?: string;
-  scope?: 'global' | 'domain' | 'team';
-  domain?: string;
-  status: 'active' | 'draft' | 'archived';
-  layout?: 'hierarchical' | 'network' | 'grid';
-  nodes: AssetLineageNode[];
-  edges: AssetLineageEdge[];
-  created_by: string;
-  created_at: string;
-  updated_at: string;
 }
 
 interface AssetSearchResult {
@@ -245,24 +198,6 @@ interface SearchAssetsRequest {
   pageSize?: number;
 }
 
-interface GetLineageRequest {
-  asset_id: string;
-  direction?: LineageDirection;
-  depth?: LineageDepth;
-  include_columns?: boolean;
-  filters?: {
-    types?: AssetType[];
-    min_confidence?: number;
-  };
-}
-
-interface CreateAssetTagRequest {
-  name: string;
-  color?: string;
-  category?: string;
-  description?: string;
-}
-
 export interface CreateAssetCategoryRequest {
   name: string;
   code?: string;
@@ -270,17 +205,6 @@ export interface CreateAssetCategoryRequest {
   description?: string;
   icon?: string;
   color?: string;
-}
-
-interface CreateDataMapRequest {
-  name: string;
-  description?: string;
-  scope?: 'global' | 'domain' | 'team';
-  domain?: string;
-  layout?: 'hierarchical' | 'network' | 'grid';
-  node_ids?: string[];
-  include_lineage?: boolean;
-  depth?: LineageDepth;
 }
 
 // ============ V60 → DataAsset response adapter ============
@@ -555,76 +479,7 @@ export const dataAssetCatalogApiV66 = {
     return apiClient.masterData.delete<{ deleted: boolean }>(`/mdm-v60/metadata/${id}`);
   },
 
-  async getAssetColumns(id: string): Promise<ApiResponse<AssetColumn[]>> {
-    return apiClient.masterData.get<AssetColumn[]>(`/mdm-v66/assets/${id}/columns`);
-  },
-
-  async updateAssetColumns(id: string, columns: AssetColumn[]): Promise<ApiResponse<DataAsset>> {
-    return apiClient.masterData.put<DataAsset>(`/mdm-v66/assets/${id}/columns`, { columns });
-  },
-
-  async bulkUpdateAssets(data: {
-    asset_ids: string[];
-    status?: AssetStatus;
-    sensitivity?: AssetSensitivity;
-    tags?: string[];
-    owner?: string;
-    owner_team?: string;
-  }): Promise<ApiResponse<{ updated: number }>> {
-    return apiClient.masterData.patch<{ updated: number }>('/mdm-v66/assets/bulk', data);
-  },
-
-  async batchDeleteAssets(assetIds: string[]): Promise<ApiResponse<{ deleted: number }>> {
-    return apiClient.masterData.post<{ deleted: number }>('/mdm-v66/assets/bulk-delete', {
-      asset_ids: assetIds,
-    });
-  },
-
-  async importAssets(data: {
-    file_url: string;
-    format?: 'csv' | 'json' | 'yaml';
-    on_duplicate?: 'skip' | 'update' | 'error';
-  }): Promise<
-    ApiResponse<{ imported: number; updated: number; failed: number; errors?: string[] }>
-  > {
-    return apiClient.masterData.post<{
-      imported: number;
-      updated: number;
-      failed: number;
-      errors?: string[];
-    }>('/mdm-v66/assets/import', data);
-  },
-
-  async exportAssets(params?: {
-    type?: AssetType;
-    status?: AssetStatus;
-    format?: 'csv' | 'json' | 'yaml';
-    include_lineage?: boolean;
-  }): Promise<ApiResponse<{ download_url: string; count: number }>> {
-    const qs = new URLSearchParams();
-    if (params?.type) qs.set('type', params.type);
-    if (params?.status) qs.set('status', params.status);
-    if (params?.format) qs.set('format', params.format);
-    if (params?.include_lineage !== undefined)
-      qs.set('include_lineage', String(params.include_lineage));
-    return apiClient.masterData.get<{ download_url: string; count: number }>(
-      `/mdm-v66/assets/export?${qs.toString()}`
-    );
-  },
-
   // ===== 数据血缘 =====
-  async getLineage(params: GetLineageRequest): Promise<ApiResponse<AssetLineageGraph>> {
-    const qs = new URLSearchParams();
-    qs.set('asset_id', params.asset_id);
-    if (params.direction) qs.set('direction', params.direction);
-    if (params.depth) qs.set('depth', String(params.depth));
-    if (params.include_columns !== undefined)
-      qs.set('include_columns', String(params.include_columns));
-    if (params.filters?.types) qs.set('types', params.filters.types.join(','));
-    if (params.filters?.min_confidence !== undefined)
-      qs.set('min_confidence', String(params.filters.min_confidence));
-    return apiClient.masterData.get<AssetLineageGraph>(`/mdm-v66/lineage?${qs.toString()}`);
-  },
 
   async getLineageUpstream(
     assetId: string,
@@ -650,168 +505,31 @@ export const dataAssetCatalogApiV66 = {
     );
   },
 
-  async getLineageByColumn(
-    assetId: string,
-    columnName: string
-  ): Promise<ApiResponse<AssetLineageGraph>> {
-    const qs = new URLSearchParams();
-    qs.set('asset_id', assetId);
-    qs.set('column', columnName);
-    return apiClient.masterData.get<AssetLineageGraph>(`/mdm-v66/lineage/column?${qs.toString()}`);
-  },
-
   /**
    * @deprecated V66 预埋（P1 契约偏差：后端 /lineage/refresh 缺 {id} 路径参数，待 V66 落地）
    * 现役 V60 血缘刷新请使用 buildLineageGraph + getLineageGraph。
    */
-  async refreshLineage(assetId?: string): Promise<ApiResponse<{ refreshed: number }>> {
-    const qs = new URLSearchParams();
-    if (assetId) qs.set('asset_id', assetId);
-    return apiClient.masterData.post<{ refreshed: number }>(
-      `/mdm-v66/lineage/refresh${qs.toString() ? `?${qs.toString()}` : ''}`,
-      {}
-    );
-  },
 
   // ===== 资产标签 =====
-  async createTag(data: CreateAssetTagRequest): Promise<ApiResponse<AssetTag>> {
-    return apiClient.masterData.post<AssetTag>('/mdm-v66/tags', data);
-  },
 
   /**
    * @deprecated V66 预埋（P1 契约偏差：后端无 GET /tags 方法缺口，待 V66 落地）。
    * 现役 V60 打标请使用 addMetadataTag；资产列表标签随 listAssets 返回。
    */
-  async listTags(params?: {
-    category?: string;
-    search?: string;
-    page?: number;
-    pageSize?: number;
-  }): Promise<ApiResponse<{ items: AssetTag[]; total: number }>> {
-    const qs = new URLSearchParams();
-    if (params?.category) qs.set('category', params.category);
-    if (params?.search) qs.set('q', params.search);
-    if (params?.page !== undefined) qs.set('page', String(params.page));
-    if (params?.pageSize !== undefined) qs.set('page_size', String(params.pageSize));
-    const s = qs.toString();
-    return apiClient.masterData.get<{ items: AssetTag[]; total: number }>(
-      `/mdm-v66/tags${s ? `?${s}` : ''}`
-    );
-  },
-
-  async updateTag(
-    id: string,
-    data: Partial<CreateAssetTagRequest>
-  ): Promise<ApiResponse<AssetTag>> {
-    return apiClient.masterData.put<AssetTag>(`/mdm-v66/tags/${id}`, data);
-  },
-
-  async deleteTag(id: string): Promise<ApiResponse<{ deleted: boolean }>> {
-    return apiClient.masterData.delete<{ deleted: boolean }>(`/mdm-v66/tags/${id}`);
-  },
-
-  async addTagsToAsset(assetId: string, tagIds: string[]): Promise<ApiResponse<DataAsset>> {
-    return apiClient.masterData.post<DataAsset>(`/mdm-v66/assets/${assetId}/tags`, {
-      tag_ids: tagIds,
-    });
-  },
-
-  async removeTagsFromAsset(assetId: string, tagIds: string[]): Promise<ApiResponse<DataAsset>> {
-    return apiClient.masterData.delete<DataAsset>(`/mdm-v66/assets/${assetId}/tags`, {
-      data: { tag_ids: tagIds },
-    });
-  },
 
   // ===== 资产分类 =====
-  async createCategory(data: CreateAssetCategoryRequest): Promise<ApiResponse<AssetCategory>> {
-    return apiClient.masterData.post<AssetCategory>('/mdm-v66/categories', data);
-  },
-
-  async getCategoryTree(): Promise<ApiResponse<AssetCategory[]>> {
-    return apiClient.masterData.get<AssetCategory[]>('/mdm-v66/categories/tree');
-  },
 
   /**
    * @deprecated V66 预埋（P1 契约偏差：后端无 GET /categories 方法缺口，待 V66 落地）。
    * 现役 V60 资产分类随 listAssets 的 category 维度返回，无独立分类目录端点。
    */
-  async listCategories(params?: {
-    parent_id?: string;
-    search?: string;
-  }): Promise<ApiResponse<{ items: AssetCategory[]; total: number }>> {
-    const qs = new URLSearchParams();
-    if (params?.parent_id) qs.set('parent_id', params.parent_id);
-    if (params?.search) qs.set('q', params.search);
-    const s = qs.toString();
-    return apiClient.masterData.get<{ items: AssetCategory[]; total: number }>(
-      `/mdm-v66/categories${s ? `?${s}` : ''}`
-    );
-  },
-
-  async updateCategory(
-    id: string,
-    data: Partial<CreateAssetCategoryRequest>
-  ): Promise<ApiResponse<AssetCategory>> {
-    return apiClient.masterData.put<AssetCategory>(`/mdm-v66/categories/${id}`, data);
-  },
-
-  async deleteCategory(id: string): Promise<ApiResponse<{ deleted: boolean }>> {
-    return apiClient.masterData.delete<{ deleted: boolean }>(`/mdm-v66/categories/${id}`);
-  },
 
   // ===== 数据地图 =====
-  async createDataMap(data: CreateDataMapRequest): Promise<ApiResponse<DataMap>> {
-    return apiClient.masterData.post<DataMap>('/mdm-v66/maps', data);
-  },
-
-  async getDataMap(id: string): Promise<ApiResponse<DataMap>> {
-    return apiClient.masterData.get<DataMap>(`/mdm-v66/maps/${id}`);
-  },
 
   /**
    * @deprecated V66 预埋（P1 契约偏差：后端无 GET /maps 方法缺口，待 V66 落地）。
    * 现役 V60 无数据地图端点；如需血缘图请使用 buildLineageGraph/getLineageGraph。
    */
-  async listDataMaps(params?: {
-    scope?: string;
-    domain?: string;
-    status?: string;
-    page?: number;
-    pageSize?: number;
-  }): Promise<ApiResponse<{ items: DataMap[]; total: number }>> {
-    const qs = new URLSearchParams();
-    if (params?.scope) qs.set('scope', params.scope);
-    if (params?.domain) qs.set('domain', params.domain);
-    if (params?.status) qs.set('status', params.status);
-    if (params?.page !== undefined) qs.set('page', String(params.page));
-    if (params?.pageSize !== undefined) qs.set('page_size', String(params.pageSize));
-    const s = qs.toString();
-    return apiClient.masterData.get<{ items: DataMap[]; total: number }>(
-      `/mdm-v66/maps${s ? `?${s}` : ''}`
-    );
-  },
-
-  async updateDataMap(
-    id: string,
-    data: Partial<CreateDataMapRequest>
-  ): Promise<ApiResponse<DataMap>> {
-    return apiClient.masterData.put<DataMap>(`/mdm-v66/maps/${id}`, data);
-  },
-
-  async deleteDataMap(id: string): Promise<ApiResponse<{ deleted: boolean }>> {
-    return apiClient.masterData.delete<{ deleted: boolean }>(`/mdm-v66/maps/${id}`);
-  },
-
-  async exportDataMap(
-    id: string,
-    format?: 'svg' | 'json' | 'png'
-  ): Promise<ApiResponse<{ download_url: string; size_kb: number }>> {
-    const qs = new URLSearchParams();
-    if (format) qs.set('format', format);
-    return apiClient.masterData.get<{ download_url: string; size_kb: number }>(
-      `/mdm-v66/maps/${id}/export?${qs.toString()}`
-    );
-  },
 
   // ===== 资产搜索 =====
   async searchAssets(data: SearchAssetsRequest): Promise<ApiResponse<AssetSearchResult>> {
@@ -832,12 +550,6 @@ export const dataAssetCatalogApiV66 = {
     return apiClient.masterData.get<AssetSearchResult>(`/mdm-v60/metadata/search?${qs.toString()}`);
   },
 
-  async getSearchSuggestions(prefix: string): Promise<ApiResponse<string[]>> {
-    const qs = new URLSearchParams();
-    qs.set('prefix', prefix);
-    return apiClient.masterData.get<string[]>(`/mdm-v66/search/suggestions?${qs.toString()}`);
-  },
-
   // ===== 仪表盘 =====
   async getDashboard(): Promise<ApiResponse<AssetCatalogDashboard>> {
     const res = await apiClient.masterData.get<V60MetadataStats>('/mdm-v60/metadata/stats');
@@ -848,17 +560,6 @@ export const dataAssetCatalogApiV66 = {
    * @deprecated V66 预埋（P1 契约偏差：后端缺 /dashboard/recent 路径，待 V66 落地）。
    * 现役 V60 最近资产可经 listAssets（按 updated_at 排序）或 getDashboard().recent_updated 获取。
    */
-  async getRecentAssets(limit?: number): Promise<ApiResponse<DataAsset[]>> {
-    const qs = new URLSearchParams();
-    if (limit !== undefined) qs.set('limit', String(limit));
-    return apiClient.masterData.get<DataAsset[]>(
-      `/mdm-v66/dashboard/recent${qs.toString() ? `?${qs.toString()}` : ''}`
-    );
-  },
-
-  async getOrphanAssets(): Promise<ApiResponse<DataAsset[]>> {
-    return apiClient.masterData.get<DataAsset[]>('/mdm-v66/dashboard/orphans');
-  },
 
   // ===== V60 血缘增强（B5 接线，metadata_v60.rs 契约） =====
 
