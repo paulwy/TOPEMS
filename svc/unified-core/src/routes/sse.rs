@@ -129,6 +129,7 @@ async fn process_session_request(
     get,
     path = "/api/sse/connect",
     tag = "realtime",
+    security(()),
     responses(
         (status = 200, description = "text/event-stream 长连接；首帧为 endpoint 事件（session_id + 后续 POST 地址 + 有效期 1800s），超过并发上限时首帧为 error 事件")
     )
@@ -201,6 +202,7 @@ pub async fn sse_connect_handler(
     post,
     path = "/api/sse/session/{session_id}",
     tag = "realtime",
+    security(()),
     params(("session_id" = String, Path, description = "SSE 会话 ID，取自 connect 首帧 endpoint 事件")),
     responses(
         (status = 200, description = "事件已入队：{\"success\":true,...}；会话不存在/客户端已断开时 success=false")
