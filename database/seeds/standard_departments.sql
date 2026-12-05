@@ -16,7 +16,7 @@
 --   重复执行不报错、不产生重复部门；不会覆盖用户已改的名称/层级。
 -- RLS：hrm.departments 已 FORCE RLS，种子显式开系统通道，不依赖执行账号特权。
 --
--- 已知口径（待产品决策）：organization_id 固定为默认租户（兼容历史模型），
+-- 已知口径（待产品决策）：org_id 固定为默认租户（兼容历史模型），
 --   company_id 留空——多公司租户下标准部门不自动归属某一家公司，
 --   避免“把 23 个部门全挂到第一家子公司”的错误归属。
 -- ============================================================================
@@ -27,7 +27,7 @@ SELECT set_config('app.rls_system', 'on', true);
 SELECT set_config('app.tenant_id', '00000000-0000-0000-0000-000000000001', true);
 
 -- ── 顶级部门（12 个）──
-INSERT INTO hrm.departments (id, name, code, description, status, tenant_id, name_en, organization_id) VALUES
+INSERT INTO hrm.departments (id, name, code, description, status, tenant_id, name_en, org_id) VALUES
 ('11111111-1111-1111-1111-111111111001', '总裁办公室', 'DEPT-EXEC-001', '公司高层管理团队', 'active', '00000000-0000-0000-0000-000000000001', 'Executive Office', '00000000-0000-0000-0000-000000000001'),
 ('11111111-1111-1111-1111-111111111002', '人力资源部', 'DEPT-HR-001', '人力资源与员工运营', 'active', '00000000-0000-0000-0000-000000000001', 'Human Resources', '00000000-0000-0000-0000-000000000001'),
 ('11111111-1111-1111-1111-111111111003', '财务部', 'DEPT-FIN-001', '财务与会计核算', 'active', '00000000-0000-0000-0000-000000000001', 'Finance', '00000000-0000-0000-0000-000000000001'),
@@ -43,7 +43,7 @@ INSERT INTO hrm.departments (id, name, code, description, status, tenant_id, nam
 ON CONFLICT (id) DO NOTHING;
 
 -- ── 二级子部门（11 个）──
-INSERT INTO hrm.departments (id, name, code, parent_id, description, status, tenant_id, name_en, organization_id) VALUES
+INSERT INTO hrm.departments (id, name, code, parent_id, description, status, tenant_id, name_en, org_id) VALUES
 ('11111111-1111-1111-1111-111111111101', '软件工程组', 'DEPT-RD-SW-001', '11111111-1111-1111-1111-111111111011', '软件开发团队', 'active', '00000000-0000-0000-0000-000000000001', 'Software Engineering', '00000000-0000-0000-0000-000000000001'),
 ('11111111-1111-1111-1111-111111111102', '硬件工程组', 'DEPT-RD-HW-001', '11111111-1111-1111-1111-111111111011', '硬件设计与工程', 'active', '00000000-0000-0000-0000-000000000001', 'Hardware Engineering', '00000000-0000-0000-0000-000000000001'),
 ('11111111-1111-1111-1111-111111111103', '产品设计组', 'DEPT-RD-PD-001', '11111111-1111-1111-1111-111111111011', '产品设计与用户体验', 'active', '00000000-0000-0000-0000-000000000001', 'Product Design', '00000000-0000-0000-0000-000000000001'),
