@@ -6,8 +6,8 @@ import i18n from '@/i18n';
 
 const getStatusOptions = () => [
   { value: 'active', label: i18n.t('hrm.employee.k0') },
-  { value: 'inactive', label: i18n.t('hrm.employee.k1') },
-  { value: 'leave', label: i18n.t('hrm.employee.k2') },
+  { value: 'probation', label: i18n.t('hrm.hrm_employee_detail_page.probation_period') },
+  { value: 'resigned', label: i18n.t('hrm.employee.k1') },
 ];
 
 const STATUS_COLOR_MAP: Record<
@@ -15,14 +15,14 @@ const STATUS_COLOR_MAP: Record<
   'default' | 'primary' | 'success' | 'warning' | 'error' | 'info'
 > = {
   active: 'success',
-  inactive: 'default',
-  leave: 'warning',
+  probation: 'warning',
+  resigned: 'error',
 };
 
 const getStatusLabelMap = (): Record<string, string> => ({
-  active: i18n.t('hrm.employee.k3'),
-  inactive: i18n.t('hrm.employee.k4'),
-  leave: i18n.t('hrm.employee.k5'),
+  active: i18n.t('hrm.employee.k0'),
+  probation: i18n.t('hrm.hrm_employee_detail_page.probation_period'),
+  resigned: i18n.t('hrm.employee.k1'),
 });
 
 const getGenderOptions = () => [
@@ -31,16 +31,16 @@ const getGenderOptions = () => [
 ];
 
 const getEducationOptions = () => [
-  { value: 'high_school', label: i18n.t('hrm.employee.k8') },
-  { value: 'college', label: i18n.t('hrm.employee.k9') },
-  { value: 'bachelor', label: i18n.t('hrm.employee.k10') },
-  { value: 'master', label: i18n.t('hrm.employee.k11') },
-  { value: 'doctor', label: i18n.t('hrm.employee.k12') },
+  { value: '中专', label: i18n.t('hrm.employee.k8') },
+  { value: '大专', label: i18n.t('hrm.employee.k9') },
+  { value: '本科', label: i18n.t('hrm.employee.k10') },
+  { value: '硕士', label: i18n.t('hrm.employee.k11') },
+  { value: '博士', label: i18n.t('hrm.employee.k12') },
 ];
 
 const getEmployeeTypeOptions = () => [
-  { value: 'full_time', label: i18n.t('hrm.employee.k13') },
-  { value: 'part_time', label: i18n.t('hrm.employee.k14') },
+  { value: 'full-time', label: i18n.t('hrm.employee.k13') },
+  { value: 'part-time', label: i18n.t('hrm.employee.k14') },
   { value: 'contractor', label: i18n.t('hrm.employee.k15') },
   { value: 'intern', label: i18n.t('hrm.employee.k16') },
 ];
@@ -146,7 +146,7 @@ export const getEmployeeSchema = (): EntitySchema => {
         name: 'employee_type',
         label: i18n.t('hrm.employee.k28'),
         type: 'select',
-        defaultValue: 'full_time',
+        defaultValue: 'full-time',
         listWidth: 100,
         options: {
           type: 'static',

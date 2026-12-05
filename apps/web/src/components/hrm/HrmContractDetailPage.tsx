@@ -127,9 +127,12 @@ const HrmContractDetailPage: React.FC = () => {
         labor: t('hrm.hrm_contract_detail_page.labor_contract'),
         probation: t('hrm.hrm_contract_detail_page.probation_contract'),
         project: t('hrm.hrm_contract_detail_page.project_contract'),
+        'part-time': t('hrm.hrm_contract_detail_page.parttime_agreement'),
+        consulting: t('hrm.hrm_contract_detail_page.consulting_contract'),
+        // 历史存量兜底：旧值/别名保留映射，避免脏数据裸显原值
+        part_time: t('hrm.hrm_contract_detail_page.parttime_agreement'),
         outsourcing: t('hrm.hrm_contract_detail_page.outsourcing_contract'),
         internship: t('hrm.hrm_contract_detail_page.internship_agreement'),
-        part_time: t('hrm.hrm_contract_detail_page.parttime_agreement'),
         other: t('hrm.hrm_contract_detail_page.other'),
       };
       return labels[type] || type;

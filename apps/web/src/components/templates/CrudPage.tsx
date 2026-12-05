@@ -60,7 +60,7 @@ import type {
 } from '@/schema-dsl/schemaExtensions';
 import { getColumns, getFormFields, getFilterParams } from '@/schema-dsl';
 import { useDynamicOptions, mergeDynamicOptions } from '@/hooks/useDynamicOptions';
-import { toApiPayload } from '@/utils/apiPayload';
+import { toApiPayload, coerceNumberFields } from '@/utils/apiPayload';
 import { SubTableBuilder } from './SubTableBuilder';
 import { WizardBuilder } from './WizardBuilder';
 import { TreeBuilder, type TreeNode } from './TreeBuilder';
@@ -1221,10 +1221,12 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                         wizardDefaults[name] = f.defaultValue;
                       }
                     }
+                    const wizardCoerced = coerceNumberFields(
+                      { ...wizardDefaults, ...wizardValues },
+                      createFields
+                    );
                     const created = await createMutation.mutateAsync(
-                      collectNestedPayload(
-                        toApiPayload({ ...wizardDefaults, ...wizardValues })
-                      ) as Partial<T>
+                      collectNestedPayload(toApiPayload(wizardCoerced)) as Partial<T>
                     );
                     // 向导里的子表（FMEA 失效模式等）不在主表请求里，
                     // 主表拿到 id 后由各子表自己的 submit 钩子逐表落库。
@@ -1272,9 +1274,12 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                   }}
                   onSubmit={async (values) => {
                     // camelCase 表单键 → snake_case 请求键（Rust DTO 只认 snake_case）
-                    const combinedValues = collectNestedPayload(
-                      toApiPayload({ ...values, ...wizardValues })
+                    // number 字段先收敛为数值、清空值跳过，避免 Option<i32> 收到空串/字符串数字 422
+                    const coerced = coerceNumberFields(
+                      { ...values, ...wizardValues },
+                      createFields
                     );
+                    const combinedValues = collectNestedPayload(toApiPayload(coerced));
                     // A-08/A-09：必须 await —— 失败时异常回抛给 FormBuilder，
                     // 弹窗保持打开、已填内容不丢；同时在请求期间禁用提交按钮。
                     await createMutation.mutateAsync(combinedValues as Partial<T>);
@@ -1325,12 +1330,14 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                   // A-09：与新建一致，按真实结果决定是否关闭
                   // T24 修复：wizardValues 只含"用户交互过的字段"，直接提交会把
                   // 未触碰的已有内容写成空（编辑一次就丢数据）。必须与初始回填值合并。
-                  const mergedValues = collectNestedPayload(
-                    toApiPayload({
+                  const mergedCoerced = coerceNumberFields(
+                    {
                       ...(editTarget as unknown as Record<string, unknown>),
                       ...wizardValues,
-                    })
+                    },
+                    editFields
                   );
+                  const mergedValues = collectNestedPayload(toApiPayload(mergedCoerced));
                   void updateMutation
                     .mutateAsync({ id, data: mergedValues as Partial<T> })
                     .then(() => {
@@ -1367,9 +1374,8 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                   }}
                   onSubmit={async (values) => {
                     const id = String(editTarget[idField]);
-                    const combinedValues = collectNestedPayload(
-                      toApiPayload({ ...values, ...wizardValues })
-                    );
+                    const coerced = coerceNumberFields({ ...values, ...wizardValues }, editFields);
+                    const combinedValues = collectNestedPayload(toApiPayload(coerced));
                     await updateMutation.mutateAsync({ id, data: combinedValues as Partial<T> });
                   }}
                 />

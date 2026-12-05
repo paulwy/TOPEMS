@@ -800,7 +800,7 @@ describe('HRM contractApi', () => {
       employee_id: 'EMP001',
       start_date: '2024-01-01',
       end_date: '2027-01-01',
-      contract_type: 'full-time',
+      contract_type: 'labor',
     };
     mockApiClient.post.mockResolvedValue({ success: true, data });
     await contractApi.create(data);
@@ -1042,7 +1042,6 @@ describe('HRM trainingRecordApi', () => {
     mockApiClient.post.mockResolvedValue({ success: true, data: {} });
     await trainingRecordApi.enroll('COURSE001', 'EMP001');
     expect(mockApiClient.post).toHaveBeenCalledWith('/training-courses/COURSE001/enroll', {
-      course_id: 'COURSE001',
       employee_id: 'EMP001',
     });
   });

@@ -39,3 +39,37 @@ export function toApiPayload<T = unknown>(value: T): T {
   }
   return out as unknown as T;
 }
+
+/**
+ * 按表单字段元数据，把 `type: 'number'` 字段的值收敛为数值类型。
+ *
+ * 背景：后端 `Option<i32>` / `Option<BigDecimal>` 等严格反序列化不接受 JSON 字符串
+ * 数字（`"2"` → 422）；number 输入框在清空时会回传空串 `''`，`Option<T>` 收到空串
+ * 同样反序列化失败。本函数：
+ * - 空串 / null / undefined：跳过该键（让后端 Option 落 None，不写空串）；
+ * - 可解析的字符串数字：转 `Number`；
+ * - 已是数值或不可解析：原样保留，交由后端校验兜底。
+ *
+ * 入参键名与表单值一致（camelCase），须在 `toApiPayload` 转 snake_case 之前调用。
+ */
+export function coerceNumberFields(
+  values: Record<string, unknown>,
+  fields: Array<{ name: string; type: string }>
+): Record<string, unknown> {
+  const numberFields = new Set(fields.filter((f) => f.type === 'number').map((f) => f.name));
+  const out: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(values)) {
+    if (!numberFields.has(key)) {
+      out[key] = val;
+      continue;
+    }
+    if (val === '' || val === null || val === undefined) continue;
+    if (typeof val === 'string') {
+      const n = Number(val);
+      out[key] = Number.isNaN(n) ? val : n;
+    } else {
+      out[key] = val;
+    }
+  }
+  return out;
+}

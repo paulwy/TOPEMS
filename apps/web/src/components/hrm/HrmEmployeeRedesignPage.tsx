@@ -70,7 +70,7 @@ interface Employee {
   department: string;
   position: string;
   level: 'P5' | 'P6' | 'P7' | 'P8' | 'M1' | 'M2';
-  status: 'active' | 'probation' | 'leave' | 'resigned';
+  status: 'active' | 'probation' | 'resigned';
   phone: string;
   email: string;
   join_date: string;
@@ -144,7 +144,6 @@ const statusConfig: Record<
 > = {
   active: { label: i18n.t('hrm.employee_redesign_page.k15'), variant: 'success' },
   probation: { label: i18n.t('hrm.employee_redesign_page.k16'), variant: 'warning' },
-  leave: { label: i18n.t('hrm.employee_redesign_page.k17'), variant: 'info' },
   resigned: { label: i18n.t('hrm.employee_redesign_page.k18'), variant: 'default' },
 };
 
@@ -161,7 +160,7 @@ const HrmEmployeeRedesignPage: React.FC = () => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState<'all' | 'active' | 'probation' | 'leave'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'active' | 'probation' | 'resigned'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [deptFilter, setDeptFilter] = useState<string>('all');
@@ -333,9 +332,9 @@ const HrmEmployeeRedesignPage: React.FC = () => {
       { id: 'active', label: t('hrm.employee_redesign_page.k15'), badge: stats.active },
       { id: 'probation', label: t('hrm.employee_redesign_page.k16'), badge: stats.probation },
       {
-        id: 'leave',
-        label: t('hrm.employee_redesign_page.k17'),
-        badge: employees.filter((e) => e.status === 'leave').length,
+        id: 'resigned',
+        label: t('hrm.employee_redesign_page.k18'),
+        badge: employees.filter((e) => e.status === 'resigned').length,
       },
     ],
     [stats, employees, t]
@@ -555,7 +554,7 @@ const HrmEmployeeRedesignPage: React.FC = () => {
         <Tabs
           tabs={tabsConfig}
           activeTab={activeTab}
-          onChange={(id) => setActiveTab(id as 'all' | 'active' | 'probation' | 'leave')}
+          onChange={(id) => setActiveTab(id as 'all' | 'active' | 'probation' | 'resigned')}
         />
       </ListPageTemplate>
 

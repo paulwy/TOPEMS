@@ -5,6 +5,8 @@ use uuid::Uuid;
 use crate::models::{CreateEmployeeRequest, Employee, UpdateEmployeeRequest};
 use topems_shared_auth::security::encryption::FieldEncryptionService;
 use topems_shared_core::response::{ApiResponse, ListResponse};
+use crate::shared::enums::{is_valid_employee_status, is_valid_employment_type};
+use crate::shared::grade::{is_valid_employee_number, is_valid_grade};
 
 pub struct EmployeeService {
     encryption: FieldEncryptionService,
@@ -167,6 +169,28 @@ impl EmployeeService {
             return ApiResponse::from(TopemsError::ValidationFailed(
                 "员工编号不能为空".to_string(),
             ));
+        }
+
+        if !is_valid_employee_number(&req.employee_number) {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "员工编号格式不合法，须为 EMP 加 4 位数字（如 EMP1001）".to_string(),
+            ));
+        }
+
+        if let Some(grade) = req.joblevel.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            if !is_valid_grade(grade) {
+                return ApiResponse::from(TopemsError::ValidationFailed(
+                    "职级档位不合法，须为 P5 / P6 / P7 / P8 / M1 / M2".to_string(),
+                ));
+            }
+        }
+
+        if let Some(et) = req.employee_type.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            if !is_valid_employment_type(et) {
+                return ApiResponse::from(TopemsError::ValidationFailed(
+                    "用工类型不合法，须为 full-time / part-time / contractor / intern".to_string(),
+                ));
+            }
         }
 
         let exists = sqlx::query_scalar::<_, bool>(
@@ -359,7 +383,7 @@ impl EmployeeService {
         let name = req.name.unwrap_or(existing.name);
         let gender = req.gender.or(existing.gender);
         let hire_date = req.hire_date.or(existing.hire_date);
-        let status = req.status.unwrap_or(existing.status);
+        let status = req.status.clone().unwrap_or(existing.status.clone());
         let now = Utc::now();
 
         let new_email = req.email.or(existing.email.clone());
@@ -371,7 +395,7 @@ impl EmployeeService {
         let regular_date = req.regular_date.or(existing.regular_date);
         let probation_period = req.probation_period.or(existing.probation_period);
         let position_title = req.position.or(existing.position);
-        let joblevel = req.joblevel.or(existing.joblevel);
+        let joblevel = req.joblevel.clone().or(existing.joblevel);
         let work_location = req.work_location.or(existing.work_location);
         let report_to_name = req.report_to_name.or(existing.report_to_name);
         let education = req.education.or(existing.education);
@@ -380,8 +404,32 @@ impl EmployeeService {
         let emergency_relation = req.emergency_relation.or(existing.emergency_relation);
         let hukou_location = req.hukou_location.or(existing.hukou_location);
         let remark = req.remark.or(existing.remark);
-        let employee_type = req.employee_type.or(existing.employee_type);
+        let employee_type = req.employee_type.clone().or(existing.employee_type);
         let user_id = req.user_id.or(existing.user_id);
+
+        if let Some(grade) = req.joblevel.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            if !is_valid_grade(grade) {
+                return ApiResponse::from(TopemsError::ValidationFailed(
+                    "职级档位不合法，须为 P5 / P6 / P7 / P8 / M1 / M2".to_string(),
+                ));
+            }
+        }
+
+        if let Some(et) = req.employee_type.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            if !is_valid_employment_type(et) {
+                return ApiResponse::from(TopemsError::ValidationFailed(
+                    "用工类型不合法，须为 full-time / part-time / contractor / intern".to_string(),
+                ));
+            }
+        }
+
+        if let Some(st) = req.status.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            if !is_valid_employee_status(st) {
+                return ApiResponse::from(TopemsError::ValidationFailed(
+                    "员工状态不合法，须为 active / probation / resigned".to_string(),
+                ));
+            }
+        }
 
         let encrypted_email = match &new_email {
             Some(e) if !e.is_empty() => {

@@ -850,7 +850,10 @@ export const hrmModuleConfig: RouteModuleConfig = {
     } as RouteConfigV2<HrmRecruitmentPageProps>,
     {
       path: HRM_PATHS.training,
-      element: lazyWithRetry(() => import('@/components/hrm/HrmTrainingPage'), 'HrmTrainingPage'),
+      element: lazyWithRetry(
+        () => import('@/components/hrm/HrmTrainingRedesignPage'),
+        'HrmTrainingRedesignPage'
+      ),
       module: 'hrm',
       code: 'hrm-training',
       get title() {

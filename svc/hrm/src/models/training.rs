@@ -65,7 +65,7 @@ pub struct TrainingCourse {
 
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct CreateTrainingCourseRequest {
-    pub plan_id: Uuid,
+    pub plan_id: Option<Uuid>,
     pub name: String,
     pub code: Option<String>,
     pub category: String,

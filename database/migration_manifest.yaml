@@ -4449,3 +4449,17 @@ backfilled_legacy_versions:
     effect: "新建 scm.po_health_escalation_notices 整改升级台账：按 tenant_id+po_no 记当时档位（red/yellow/blue）、逾期天数 days_past、责任人、升级接收人 escalate_to、渠道、备注、状态（sent/acked）与主管确认 acked_at/acked_by/acked_note、操作人；建 (tenant_id,po_no,created_at DESC) 与 (tenant_id,status,created_at DESC) 两个索引；授权 topems_app；启用 fail-closed RLS 租户隔离策略。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 DROP POLICY IF EXISTS 后重建同名 RLS 策略；CREATE TABLE/INDEX/COMMENT 均 IF NOT EXISTS 幂等。"
     note: "T177 配套；24 小时内同一单已有未确认升级记录时不重复发起的约束在应用层实现，不在本表。"
+  - version: "20261205010000"
+    file: "database/migrations/20261205010000_hrm_contracts_type_standard.sql"
+    status: to_apply
+    ledger_evidence: "演练镜像 topems_prod 已 apply-forward 验证 ADD+VALIDATE 通过；生产账本待部署后补登"
+    effect: "hrm.contracts.contract_type 补 CHECK ck_hrm_contracts_type_standard，标准集 labor/probation/part-time/project/consulting，与 shared/enums.rs CONTRACT_TYPES 对齐；NOT VALID→VALIDATE"
+    destructive_scan: "无业务 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ADD CONSTRAINT NOT VALID→VALIDATE；回滚另存 database/rollback/20261205010000_hrm_contracts_type_standard.rollback.sql"
+    note: "应用层 create/update 已接 is_valid_contract_type 400 兜底；演练镜像整表 0 行，VALIDATE 必过"
+  - version: "20261205020000"
+    file: "database/migrations/20261205020000_hrm_documents_employee_fk.sql"
+    status: to_apply
+    ledger_evidence: "演练镜像 topems_prod 已 apply 验证：7 条 employee_id FK 就位，二次执行幂等跳过；孤儿 employee_id 反证探针被 fk_contracts_employee 拦下（事务回滚未写库）；生产账本待部署后补登"
+    effect: "attendance_records/contracts/leave_records/payroll_items/performance_goals/performance_reviews/salary_adjustments 七表补 employee_id → hrm.employees(id) 外键（ON DELETE NO ACTION）；training_records 既有 FK 不动。存量七表孤儿引用核对为 0"
+    destructive_scan: "无业务 DELETE/UPDATE/TRUNCATE/DROP TABLE/COLUMN；仅 ALTER TABLE ADD CONSTRAINT FK；回滚另存 database/rollback/20261205020000_hrm_documents_employee_fk.rollback.sql"
+    note: "员工走软删（deleted_at）无物理删除路径，NO ACTION 不误伤历史单据；FK 违例 23503 的应用层 4xx 可读映射留待错误分类补丁收口"

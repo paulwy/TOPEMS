@@ -222,6 +222,11 @@ pub async fn create_position(
             "岗位名称不能为空".to_string(),
         ));
     }
+    if !crate::shared::grade::is_valid_position_level(req.level) {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "岗位级别须为 1-5".to_string(),
+        ));
+    }
 
     let id = Uuid::new_v4();
     let now = Utc::now();
@@ -391,6 +396,11 @@ pub async fn update_position(
     match check_permission(&state.db, &claims, &ModulePermission::PositionWrite).await {
         Ok(_) => {}
         Err(e) => return e,
+    }
+    if !crate::shared::grade::is_valid_position_level(req.level) {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "岗位级别须为 1-5".to_string(),
+        ));
     }
     let now = Utc::now();
 
@@ -571,7 +581,7 @@ mod tests {
             department_id: Some(Uuid::new_v4()),
             name: "Senior Engineer".to_string(),
             code: Some("SE-001".to_string()),
-            level: Some(6),
+            level: Some(2),
             min_salary: Some(dec(15000)),
             max_salary: Some(dec(30000)),
             description: Some("Senior engineering role".to_string()),
@@ -631,7 +641,7 @@ mod tests {
             name: "Tech Lead".to_string(),
             name_en: None,
             code: Some("TL-001".to_string()),
-            level: Some(7),
+            level: Some(3),
             min_salary: Some(dec(25000)),
             max_salary: Some(dec(50000)),
             description: Some("Technical leader".to_string()),
@@ -681,7 +691,7 @@ mod tests {
             name: Some("Updated Name".to_string()),
             name_en: None,
             code: Some("UPD-001".to_string()),
-            level: Some(8),
+            level: Some(4),
             min_salary: Some(dec(30000)),
             max_salary: Some(dec(60000)),
             description: Some("Updated desc".to_string()),
