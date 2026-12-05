@@ -13,7 +13,7 @@ TOPEMS（Total Operations & Production Enterprise Management System）是面向�
 | 后端服务（`svc/`） | **29** |
 | 前端业务模块（`module-configs/`） | **35** |
 | 前端路由 / 导航项 | **1074** / **464** |
-| 数据库迁移 active / drills / retired | **1056** / **23** / **18** |
+| 数据库迁移 active / drills / retired | **1057** / **23** / **18** |
 | docs Markdown / 一级目录 | **1281** / **24** |
 <!-- END:repo-stats -->
 

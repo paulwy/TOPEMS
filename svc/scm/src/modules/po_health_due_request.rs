@@ -98,7 +98,19 @@ fn fmt_date(v: NaiveDate) -> String {
     v.format("%Y-%m-%d").to_string()
 }
 
-async fn list(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/health-due-requests",
+    operation_id = "scm_po_health_due_requests_list",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "参数不合法"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub(crate) async fn list(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -198,7 +210,19 @@ async fn list(
     )
 }
 
-async fn create(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/health-due-requests",
+    operation_id = "scm_po_health_due_requests_create",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "参数不合法"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub(crate) async fn create(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -354,7 +378,19 @@ async fn create(
     )
 }
 
-async fn decide(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:approve"])),
+    path = "/purchase-orders/health-due-requests/decide",
+    operation_id = "scm_po_health_due_requests_decide",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "参数不合法"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub(crate) async fn decide(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
