@@ -4491,3 +4491,10 @@ backfilled_legacy_versions:
     effect: "新建 scm.po_health_due_requests 整改承诺日改期申请表（po_no/owner_name/old_due/new_due/days_pushed/reason/status='pending'/decided_by 等）+ 租户索引；ENABLE/FORCE RLS 并建租户隔离策略（USING 与 WITH CHECK 均为 app.tenant_id 比对）。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/建索引/建策略；CREATE ... IF NOT EXISTS 幂等。"
     note: "T187 配套；把直接改 due_date 收敛为可审申请，审批动作在应用层。"
+  - version: "20261204510000"
+    file: "database/migrations/20261204510000_scm_po_health_alert_prefs.sql"
+    status: to_apply
+    ledger_evidence: "未应用；账本无 success 行（T188 带入；prod 水位 20261204460000）"
+    effect: "新建 scm.po_health_alert_prefs 整改通知订阅表（tenant_id+user_id 主键、kinds text[] 订阅的事件类型、last_ack_at 上次已读时间、created_at/updated_at）+ 主键索引；GRANT 给 topems_app；ENABLE/FORCE RLS 并建租户隔离策略。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/GRANT/建策略；CREATE TABLE/INDEX IF NOT EXISTS 幂等。"
+    note: "T188 配套；未读判定在应用层用事件时间与 last_ack_at 比较，不在表里存逐条已读。"
