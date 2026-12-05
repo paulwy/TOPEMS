@@ -1590,6 +1590,10 @@
     {
       "path": "/api/core/iam/users/{user_id}/login-history/{tail}",
       "reason": "`{tail}` 折叠兜底死代码（2026-12-05 横向清理）：smoke collapse_exprs 已修、前端零 tail 调用，路由+handler+影子注解同批删除"
+    },
+    {
+      "path": "/api/core/doc/templates/categories/{id}",
+      "reason": "遗留影子注解（与 #91 同形 `_doc_bf_*`）：源码无 `/templates/categories/{id}` 实现，AST 实测亦无；真实端点 `/api/core/doc/templates/categories` 保留"
     }
   ]
 }

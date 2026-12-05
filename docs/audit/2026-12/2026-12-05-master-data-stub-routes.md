@@ -168,3 +168,22 @@
 **读数**：spec 4275→4256 paths / 5795→5776 ops（-19/-19）；floor 4275/5795→4256/5776（手工下调并留痕）；剪枝豁免 +19 条；live 侧旧 CSV 中的 20 条 tail 路由随源码删除一并消失。
 
 **复验**：`cargo check` 通过（crm / hrm / ai / unified-core / server 五个 crate，无告警）；`spec-floor-check` OK；`spec-superset-check` 丢失 0；`inventory --check` PASS（1074 路由）；`docs-index --check` PASS；全仓 `grep {tail}` 仅剩 scm 两处普通 `format!` 占位，无路由残留。前端 `tsc --noEmit` 因全量耗时超窗未跑，改动仅为删除一个零引用方法，由 PR CI 兜底。
+
+## 九、route-graph 契约面收紧（2026-12-05 已落地，假缺口 83→71）
+
+**问题**：`docs/api/route-graph-known-gaps.json` 累计 83 条「AST 抽到、线上 404」的假缺口，长期无法靠探测收紧——本机只起 8000/8040/8096，`/api/ai`、`/api/ticket`、`/api/rd` 等服务进程都没跑，探测证据不完整。
+
+**做法**：把「是否属于 API 契约面」下沉成 AST 侧可判定的规则（`tools/route-graph` 新增 `non_contract_reason()`），两条判据都能从源码结构确定，不依赖线上：
+
+1. `system-root`：`{crate_prefix}/metrics|metrics/json|health|health/detailed|healthz|api-docs/openapi.json`，且来源文件是装配入口 `main.rs` 且该文件用了 `register_routes_with_legacy_alias(router, prefix, legacy, inner)`——该函数第一个参数 router 原样挂载（进程根），其余才 nest 到 api_prefix。这类端点由网关/监控直连进程根，不按 `/api/{svc}` 暴露。
+2. `cross-crate-prefix`：本 crate 的路由路径以**另一个服务**的 crate 前缀开头（如 `svc/ai/src/modules/ai_form/service.rs` 写死 `/api/core/ai-form/*`，该模块在 ai crate 内零引用）。合并入口 `server` 与根装载 crate（`plugin-registry`，prefix=`/api`）天然承载各服务前缀，不参与该判定。
+
+剔除明细落 `{out}.non-contract.txt`（reason / method / path / file:line），供台账与清单溯源；本次剔除 13 条（cross-crate 9 + system-root 4）。
+
+**同时修掉一条漏网的第七节形态**：`svc/unified-core/src/modules/openapi.rs` 残留 `_doc_bf_api_core_doc_templates_categories_id_get` 影子注解（`/api/core/doc/templates/categories/{id}`），源码无实现，删除注解块与注册行；真实端点 `/api/core/doc/templates/categories` 保留。
+
+**读数**：known-gaps 83→71（`--prune-known-gaps` 收紧 12 条）；coverage missing 273→242（假缺口 71 + 设计豁免 171 + 待办 0）；extra 3→0；spec 4259→4258 paths / 5779→5778 ops；floor 同步下调；剪枝豁免 394→395。
+
+**第一版规则的回退记录**（值得留存）：最初「任何路径以 `/api/<服务段>` 开头即判跨服务前缀」误杀 265 条——`svc/server/src/modules/*_real_module.rs` 的聚合面路由本来就带各服务前缀（`/api/communication/im/contacts` 等）。修正为「跳过 crate=server 与 prefix=/api 的装载 crate」，并给 unified-core 的 `/api/monitor/health`（core 提供的 monitor 健康聚合，spec 有）加例外，剔除量从 313 收敛到 13。
+
+**剩余 71 条归因**：① 独立部署专属路由（聚合面 `module-*` feature 关闭时不存在，如 communication 的 `notify/*`、`notification/channels`）；② WebSocket 双前缀（`/api/core/ws/core/notifications`、`/api/ws/healthz`）；③ 未用 `register_routes_with_legacy_alias` 的服务（lims/rd/qms 等的 `metrics`、`health/detailed`）。要进一步收紧必须逐服务起进程实测，属独立工程。

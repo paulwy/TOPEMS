@@ -745,7 +745,6 @@ pub struct Permission {
         crate::modules::openapi::_doc_core_file_attachments_id_get,
         crate::modules::openapi::_doc_core_file_attachments_id_delete,
         crate::modules::openapi::_doc_core_file_attachments_id_download_get,
-        crate::modules::openapi::_doc_bf_api_core_doc_templates_categories_id_get,
         _doc_core_iam_auth_verify_delete,
         _doc_core_flow_form_definitions_id_delete,
         _doc_core_flow_form_instances_id_delete,
@@ -890,15 +889,6 @@ pub struct Permission {
 )]
 pub struct IamApiDoc;
 
-/// 文档用：GET /api/core/doc/templates/categories/{id}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/core/doc/templates/categories/{id}",
-    tag = "Core-Doc",
-    responses((status = 200, description = "get /api/core/doc/templates/categories/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_bf_api_core_doc_templates_categories_id_get() {}
 
 /// 文档用：POST /api/core/file/images/thumbnail
 #[utoipa::path(
