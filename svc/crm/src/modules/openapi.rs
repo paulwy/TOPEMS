@@ -161,4 +161,3 @@ fn _doc_bf_api_crm_plugins_info_get() {}
     responses((status = 200, description = "get /api/crm/plugins/health"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_crm_plugins_health_get() {}
-
