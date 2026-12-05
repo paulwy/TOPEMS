@@ -637,7 +637,10 @@ impl EscalationSummary {
         if receipt.stale == 0 {
             return None;
         }
-        let r = self.covered as f64 / receipt.stale as f64 * 100.0;
+        // 计数为回执条数，量级远小于 u32::MAX；显式转换避免 as 强转（crate 级 deny）。
+        let covered = f64::from(u32::try_from(self.covered).unwrap_or(0));
+        let stale = f64::from(u32::try_from(receipt.stale).unwrap_or(1));
+        let r = covered / stale * 100.0;
         Some((r * 10.0).round() / 10.0)
     }
 
