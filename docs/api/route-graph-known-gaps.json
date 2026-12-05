@@ -3,7 +3,7 @@
   "source": "docs/api/route-graph-known-gaps.md",
   "verified_at": "2026-12-05",
   "verified_against": "topems-server 0bab1310d / bin 74d2b37d（127.0.0.1:8099 实测）",
-  "count": 35,
+  "count": 25,
   "gaps": [
     {
       "method": "GET",
@@ -45,26 +45,6 @@
     {
       "method": "GET",
       "path": "/api/core/metrics",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/core/ws/core/im",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/core/ws/core/notifications",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/core/ws/healthz",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/core/ws/{p}/{p}",
       "reason": "ast-false-positive: 线上 404"
     },
     {
@@ -135,36 +115,6 @@
     {
       "method": "POST",
       "path": "/api/search/mcp",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/sse/connect",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/sse/session/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/ws/core/notifications",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/ws/healthz",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/ws/mes/dashboard",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/ws/{p}/{p}",
       "reason": "ast-false-positive: 线上 404"
     },
     {
