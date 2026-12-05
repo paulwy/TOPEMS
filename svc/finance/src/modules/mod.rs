@@ -71,7 +71,6 @@ use topems_shared_event::event::{
     commit_retry, EventType, FinancePrepaymentAppliedPayload, FinancePrepaymentReceivedPayload,
     MasterDataAction, MasterDataDomain, PaymentMadePayload, PaymentReceivedPayload,
 };
-};
 
 /// 期间解析：兼容 `YYYYMM` 与旧格式 `YYYY-MM`
 fn parse_period_ym(period: &str) -> Option<(i32, i32)> {
