@@ -10,6 +10,12 @@
 本脚本按 openapi-gen 同一套规范化规则算出「注解声称的对外路径」，再与
 route-graph 抽出的真实挂载路径（含 nest 前缀）逐条比对：
   - 一致 → 通过
+  - 与 route-graph 的「非契约面」清单里 `system-root` / `root-system` 条目一致 → 通过。
+    这两类是装配层挂在**进程根**的系统端点（`/health`、`/metrics/json`、
+    `/health/detailed` 等，网关/监控直连 `http://svc:port/...`，不在 `/api/{svc}`
+    契约面），route-graph 会把它们从主 CSV 里剔除、写进 `<out>.non-contract.txt`。
+    它们仍是**真实挂载**，所以注解写成这条路不算幻影契约；只是不参与 live vs spec 覆盖。
+    其余剔除理由（`cross-crate-prefix` / `root-ws`）是误拼信号，**不**作为通过依据。
   - 不一致且 handler 已挂载在唯一其它路径 → `--fix` 可机械修正
   - 不一致且 handler 未挂载 → 必须是 `_doc_*` 占位（登记于 doc-placeholders.json）
     或在 allowlist 里显式登记理由，否则 FAIL
@@ -182,7 +188,29 @@ def load_live(csv_path: str | None, strict: bool):
                     "handler": r["handler"],
                 }
             )
-    return rows
+    return rows, load_system_mounts(csv_path)
+
+
+# route-graph 从主 CSV 里剔除非契约面路由时写下的旁文件（`<out>.non-contract.txt`），
+# 每行：`reason<TAB>METHOD<TAB>full_path<TAB>file:line`。
+# 只有这两类是「真实挂载但不在 /api/{svc} 契约面」的进程根系统端点，可作为注解证据。
+SYSTEM_MOUNT_REASONS = {"system-root", "root-system"}
+
+
+def load_system_mounts(csv_path: str) -> set[tuple[str, str]]:
+    """读剔除非契约面清单，返回 (METHOD, full_path) 集合（仅系统根端点）。"""
+    side = f"{csv_path}.non-contract.txt"
+    if not os.path.exists(side):
+        return set()
+    out: set[tuple[str, str]] = set()
+    with open(side, encoding="utf-8") as f:
+        for line in f:
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) < 3 or parts[0] not in SYSTEM_MOUNT_REASONS:
+                continue
+            method, path = parts[1].upper(), parts[2]
+            out.add((method, re.sub(r":([A-Za-z0-9_]+)", r"{\1}", path)))
+    return out
 
 
 def main() -> int:
@@ -194,7 +222,7 @@ def main() -> int:
     ap.add_argument("--strict", action="store_true")
     args = ap.parse_args()
 
-    rows = load_live(args.live_csv, args.strict)
+    rows, system_mounts = load_live(args.live_csv, args.strict)
     if rows is None:
         return 1 if args.strict else 0
 
@@ -216,9 +244,14 @@ def main() -> int:
 
     ann = parse_annotations()
     fixable, allowlisted, placeholder_skipped, unregistered = [], [], 0, []
+    system_ok = 0
     for a in ann:
         a["norm"] = normalize(a["path"], a["domain"])
         if a["norm"] in live_paths:
+            continue
+        if (a["method"], a["norm"]) in system_mounts:
+            # 真实挂在进程根的系统端点（system-root / root-system），不是幻影契约
+            system_ok += 1
             continue
         key = f"{a['method']} {a['norm']}"
         if a["handler"] in placeholders:
@@ -233,8 +266,9 @@ def main() -> int:
         else:
             unregistered.append((a, cands))
 
-    print(f"注解 {len(ann)} 条；live 路径 {len(live_paths)} 条")
-    print(f"  一致            {len(ann) - len(fixable) - len(allowlisted) - len(unregistered) - placeholder_skipped}")
+    print(f"注解 {len(ann)} 条；live 路径 {len(live_paths)} 条；系统根挂载 {len(system_mounts)} 条")
+    print(f"  一致            {len(ann) - len(fixable) - len(allowlisted) - len(unregistered) - placeholder_skipped - system_ok}")
+    print(f"  系统根挂载      {system_ok}")
     print(f"  可机械修正      {len(fixable)}")
     print(f"  占位豁免(_doc)  {placeholder_skipped}")
     print(f"  allowlist 登记  {len(allowlisted)}")
