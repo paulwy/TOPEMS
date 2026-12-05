@@ -31,7 +31,7 @@ v75 池先按「这端点是什么」分类，再对可执行候选分层。**�
 | P0 / P1 / P2 | 5 / 160 / 49 | 写+弱引用 / 写无引用 / 读+弱引用，需补前端绑定 |
 | 下线候选 | 816 | 读+无引用，即下面三维交叉的对象 |
 | 占位/别名 | 221 | `_doc_` 210（spec 占位，后端未实现，给前端联调提供契约）/ `_alias_` 11（mobile 历史路径别名） |
-| 契约兜底桩 | 33 | master-data `contract_fallbacks::ok/list/array`。拆开是 15 条 route-graph 折叠假尾段兜底（真实端点已实现，修抽取器后删）、14 条真待实现、2 条口径待落地。台账：`docs/audit/2026-12/2026-12-05-master-data-stub-routes.md` |
+| 契约兜底桩 | 33 | master-data `contract_fallbacks::ok/list/array`。拆开是 15 条 route-graph 折叠假尾段兜底（真实端点已实现，修抽取器后删）、14 条 v66 预埋零消费（页面要不要需产品确认）、2 条口径待落地。台账：`docs/audit/2026-12/2026-12-05-master-data-stub-routes.md` |
 | 非前端绑定 | 26 | 运维 / WS / SSE / MCP，有意不绑 |
 
 816 条下线候选的三维交叉：
