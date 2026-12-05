@@ -89,6 +89,7 @@ pub mod po_health_reminders;
 pub mod po_health_sla;
 pub mod po_health_timeline;
 pub mod po_health_trend;
+pub mod po_health_weekly_report;
 pub mod po_inbound;
 pub mod po_price_board;
 pub mod po_requisition_source_audit;
@@ -255,6 +256,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(po_health_reminder_receipt::create_routes())
         .merge(po_health_overview::create_routes())
         .merge(po_health_trend::create_routes())
+        .merge(po_health_weekly_report::create_routes())
         .merge(po_health_timeline::create_routes())
         .merge(po_price_board::create_routes())
         .merge(po_requisition_source_audit::create_routes())

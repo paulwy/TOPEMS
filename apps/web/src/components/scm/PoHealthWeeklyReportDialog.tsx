@@ -1,0 +1,179 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  Paper,
+  Stack,
+  Typography,
+} from '@mui/material';
+import { Copy, FileText, RefreshCw } from 'lucide-react';
+import { poHealthWeeklyReportApi } from '@/api/scm/poHealthWeeklyReport';
+import type { WeekRow, WeeklyReport } from '@/api/scm/poHealthWeeklyReport';
+import { useNotificationStore } from '@/store/notificationStore';
+import { useTranslation } from 'react-i18next';
+
+interface PoHealthWeeklyReportDialogProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+const netColor = (net: number): 'error' | 'success' | 'default' =>
+  net > 0 ? 'error' : net < 0 ? 'success' : 'default';
+
+/**
+ * 整改周报（T185）
+ *
+ * 趋势看方向、总览看现状；周会要的是能直接念的一段话。
+ * 这里按自然周列出进出账，并给一份可复制的纯文本。
+ */
+export default function PoHealthWeeklyReportDialog({
+  open,
+  onClose,
+}: PoHealthWeeklyReportDialogProps) {
+  const { t } = useTranslation('scm');
+  const { addNotification } = useNotificationStore();
+  const [data, setData] = useState<WeeklyReport | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await poHealthWeeklyReportApi.get(4);
+      setData(res.data);
+    } catch (e) {
+      addNotification({
+        type: 'error',
+        message: t('scm.po_health_weekly.k3', {
+          message: e instanceof Error ? e.message : String(e),
+        }),
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [addNotification, t]);
+
+  useEffect(() => {
+    if (open) void fetchData();
+  }, [open, fetchData]);
+
+  const handleCopy = async () => {
+    if (!data) return;
+    try {
+      await navigator.clipboard.writeText(data.digest);
+      addNotification({ type: 'success', message: t('scm.po_health_weekly.k7') });
+    } catch {
+      addNotification({ type: 'error', message: t('scm.po_health_weekly.k8') });
+    }
+  };
+
+  const rows = data?.rows ?? [];
+
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <FileText size={20} />
+        {t('scm.po_health_weekly.k1')}
+        <Box sx={{ flex: 1 }} />
+        <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
+          <RefreshCw size={16} />
+        </IconButton>
+      </DialogTitle>
+      <DialogContent dividers>
+        {loading && !data ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+            <CircularProgress size={28} />
+          </Box>
+        ) : (
+          <Stack spacing={2}>
+            <Typography variant='caption' color='text.secondary'>
+              {t('scm.po_health_weekly.k9')}
+            </Typography>
+
+            <Paper variant='outlined'>
+              {rows.map((r: WeekRow, idx: number) => (
+                <Box
+                  key={`${r.start}-${r.end}`}
+                  sx={{
+                    px: 2,
+                    py: 1.5,
+                    borderTop: idx === 0 ? 'none' : '1px solid',
+                    borderColor: 'divider',
+                  }}
+                >
+                  <Stack
+                    direction='row'
+                    spacing={1.5}
+                    sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+                  >
+                    <Typography variant='body2' sx={{ minWidth: 96 }}>
+                      {r.start} ~ {r.end}
+                    </Typography>
+                    <Typography variant='caption' color='text.secondary'>
+                      {t('scm.po_health_weekly.k10', {
+                        newCount: r.newActions,
+                        closedCount: r.closedActions,
+                      })}
+                    </Typography>
+                    <Chip
+                      size='small'
+                      color={netColor(r.net)}
+                      variant='outlined'
+                      label={`${r.net > 0 ? '+' : ''}${r.net} · ${r.note}`}
+                    />
+                    <Typography variant='caption' color='text.secondary'>
+                      {t('scm.po_health_weekly.k11', {
+                        escalated: r.escalated,
+                        reminded: r.remindedBatches,
+                      })}
+                    </Typography>
+                    <Box sx={{ flex: 1 }} />
+                    {r.score !== null && (
+                      <Chip size='small' variant='outlined' label={`${r.score} 分`} />
+                    )}
+                  </Stack>
+                  {r.topOwners && (
+                    <Typography variant='caption' color='text.secondary' sx={{ pl: 12 }}>
+                      {t('scm.po_health_weekly.k12', { owners: r.topOwners })}
+                    </Typography>
+                  )}
+                </Box>
+              ))}
+            </Paper>
+
+            {data && (
+              <Box>
+                <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 0.5 }}>
+                  {t('scm.po_health_weekly.k13')}
+                </Typography>
+                <Paper
+                  variant='outlined'
+                  sx={{ p: 1.5, bgcolor: 'action.hover', whiteSpace: 'pre-wrap' }}
+                >
+                  <Typography variant='caption' component='pre' sx={{ m: 0, fontFamily: 'inherit' }}>
+                    {data.digest}
+                  </Typography>
+                </Paper>
+              </Box>
+            )}
+          </Stack>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+          {t('scm.po_health_weekly.k14')}
+        </Typography>
+        <Button size='small' startIcon={<Copy size={15} />} onClick={() => void handleCopy()}>
+          {t('scm.po_health_weekly.k2')}
+        </Button>
+        <Button onClick={onClose}>{t('scm.po_health_weekly.k6')}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}

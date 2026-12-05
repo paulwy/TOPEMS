@@ -15,9 +15,10 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { HeartPulse, RefreshCw, TrendingUp } from 'lucide-react';
+import { FileText, HeartPulse, RefreshCw, TrendingUp } from 'lucide-react';
 import { poHealthOverviewApi } from '@/api/scm/poHealthOverview';
 import PoHealthTrendDialog from '@/components/scm/PoHealthTrendDialog';
+import PoHealthWeeklyReportDialog from '@/components/scm/PoHealthWeeklyReportDialog';
 import type { HealthOverview, OverviewItem } from '@/api/scm/poHealthOverview';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -40,6 +41,7 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
   const [data, setData] = useState<HealthOverview | null>(null);
   const [loading, setLoading] = useState(false);
   const [trendOpen, setTrendOpen] = useState(false);
+  const [weeklyOpen, setWeeklyOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -190,9 +192,17 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
         >
           {t('scm.po_health_trend.k0')}
         </Button>
+        <Button
+          size='small'
+          startIcon={<FileText size={15} />}
+          onClick={() => setWeeklyOpen(true)}
+        >
+          {t('scm.po_health_weekly.k0')}
+        </Button>
         <Button onClick={onClose}>{t('scm.po_health_overview.k13')}</Button>
       </DialogActions>
       <PoHealthTrendDialog open={trendOpen} onClose={() => setTrendOpen(false)} />
+      <PoHealthWeeklyReportDialog open={weeklyOpen} onClose={() => setWeeklyOpen(false)} />
     </Dialog>
   );
 }
