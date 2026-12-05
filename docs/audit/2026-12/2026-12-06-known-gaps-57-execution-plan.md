@@ -108,3 +108,21 @@ communication 22 条全部转设计豁免，`route-graph-known-gaps.json` 57→3
 **读数**：live 6268 路由（剔除 51 条非契约面，其中 root-ws 8）；missing 213 = 假缺口 25 + 设计豁免 188 + 待办 0；extra 0；coverage PASS。
 
 **剩余 25 条分组**：core 3（doc checkout 2 + core/metrics 1）、ai 4（metrics、health/detailed、mcp、mcp/sse）、integration 3、lims 3（calibration）、plugin-health 2、bi/dev/health/internal/metrics/portal/search/root/{p} 各 1。
+
+## 批次 3a 执行结果（2026-12-06 已落地）：root-system 规则收紧
+
+`non_contract_reason()` 新增第四类 `root-system`，按白名单剔除装配层挂在进程根的系统端点，known-gaps 25→16。
+
+**判据**：
+- `shared-bootstrap::create_health_router` 直接注册 `/api/health/detailed` 与 `/api/metrics`（`lib/shared-bootstrap/src/lib.rs:544-553`），挂根；
+- 各服务 `main.rs` / `routes.rs` / `embedded.rs` 的 `public_routes` 只写 `/health/detailed`、`/metrics`，`{prefix}/health/detailed`、`{prefix}/metrics` 是 AST 前缀拼接产物；
+- `shared-bootstrap::audit::create_routes` 注册根级 `/audit-logs`、`/audit-logs/{id}`（`lib/shared-bootstrap/src/audit.rs:126-132`）；
+- `{svc}/api-docs/openapi.json` 是文档入口（portal 注释明写「与 /api/openapi.json 同源」）。
+
+**白名单**：`ROOT_SYSTEM_FULL = [/api/health/detailed, /api/metrics, /api/ai/health/detailed, /api/ai/metrics, /api/core/metrics]` + `*.ends_with("/api-docs/openapi.json")` + `full_path ∈ {/audit-logs, /audit-logs/*}`。
+
+**刻意排除（防空杀）**：`/api/{svc}/health`（各服务业务健康检查，spec 已收录）、`/api/bi/health/detailed`（analytics 真实端点，spec 已收录）、`/api/integration/health`（spec 已收录）、`/api/{svc}/audit-logs`（crm/erp/hrm/lims/mes/rd/scm/wms 审计查询，均在 spec）。
+
+**读数**：剔除 23 条（含 3 条原本在豁免清单里的重复项不再命中）；live 5982 路由；missing 202 = 假缺口 **16** + 设计豁免 186 + 待办 0；extra 0；`check-openapi-coverage` PASS。
+
+**剩余 16 条**（全部为真实端点或缺实现，需补 utoipa 注解或产品定义）：ai mcp 2、lims calibration 3、integration external-erp 2、plugin-health 代理 2、doc checkout 2（undelivered）、bi ws 1、mes ws 1、dev runtime 1、internal im 1、search mcp 1。
