@@ -1,20 +1,19 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
-  "updated_at": "2026-12-04",
-  "count": 651,
+  "updated_at": "2026-12-05",
+  "count": 584,
   "by_crate": {
-    "ai": 6,
     "analytics": 13,
     "communication": 12,
-    "crm": 7,
+    "crm": 2,
     "ehs": 26,
     "erp": 23,
     "finance": 22,
     "gis": 29,
-    "hrm": 11,
-    "integration": 29,
+    "hrm": 5,
+    "integration": 32,
     "lims": 6,
-    "master-data": 85,
+    "master-data": 34,
     "mes": 19,
     "mobile": 7,
     "portal": 36,
@@ -22,52 +21,10 @@
     "scm": 78,
     "search": 1,
     "server": 11,
-    "unified-core": 225,
+    "unified-core": 223,
     "wms": 4
   },
   "placeholders": [
-    {
-      "symbol": "_doc_ai_dify_conversations_conversation_id_tail_delete",
-      "method": "DELETE",
-      "path": "/api/ai/dify/conversations/{conversation_id}/{tail}",
-      "domain": "ai",
-      "file": "svc/ai/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_ai_conversations_id_messages_tail_get",
-      "method": "GET",
-      "path": "/api/ai/conversations/{id}/messages/{tail}",
-      "domain": "ai",
-      "file": "svc/ai/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_ai_dashboard_activity_trend_tail_get",
-      "method": "GET",
-      "path": "/api/ai/dashboard/activity-trend/{tail}",
-      "domain": "ai",
-      "file": "svc/ai/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_ai_dify_messages_tail_get",
-      "method": "GET",
-      "path": "/api/ai/dify/messages/{tail}",
-      "domain": "ai",
-      "file": "svc/ai/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_ai_dify_parameters_tail_get",
-      "method": "GET",
-      "path": "/api/ai/dify/parameters/{tail}",
-      "domain": "ai",
-      "file": "svc/ai/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_ai_models_usage_tail_get",
-      "method": "GET",
-      "path": "/api/ai/models/usage/{tail}",
-      "domain": "ai",
-      "file": "svc/ai/src/modules/openapi.rs"
-    },
     {
       "symbol": "_doc_api_bi_analytics_development_get",
       "method": "GET",
@@ -254,41 +211,6 @@
       "symbol": "_doc_crm_plugins_health_get",
       "method": "GET",
       "path": "/api/crm/plugins/health",
-      "domain": "crm",
-      "file": "svc/crm/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_crm_sales_funnel_conversion_tail_get",
-      "method": "GET",
-      "path": "/api/crm/sales-funnel/conversion/{tail}",
-      "domain": "crm",
-      "file": "svc/crm/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_crm_sales_funnel_metrics_tail_get",
-      "method": "GET",
-      "path": "/api/crm/sales-funnel/metrics/{tail}",
-      "domain": "crm",
-      "file": "svc/crm/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_crm_sales_funnel_stage_stage_tail_get",
-      "method": "GET",
-      "path": "/api/crm/sales-funnel/stage/{stage}/{tail}",
-      "domain": "crm",
-      "file": "svc/crm/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_crm_sales_funnel_trend_tail_get",
-      "method": "GET",
-      "path": "/api/crm/sales-funnel/trend/{tail}",
-      "domain": "crm",
-      "file": "svc/crm/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_crm_sales_funnel_tail_get",
-      "method": "GET",
-      "path": "/api/crm/sales-funnel/{tail}",
       "domain": "crm",
       "file": "svc/crm/src/modules/openapi.rs"
     },
@@ -1028,48 +950,6 @@
       "file": "svc/hrm/src/modules/openapi.rs"
     },
     {
-      "symbol": "_doc_hrm_reports_attendance_summary_tail_get",
-      "method": "GET",
-      "path": "/api/hrm/reports/attendance-summary/{tail}",
-      "domain": "hrm",
-      "file": "svc/hrm/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_hrm_reports_contract_summary_tail_get",
-      "method": "GET",
-      "path": "/api/hrm/reports/contract-summary/{tail}",
-      "domain": "hrm",
-      "file": "svc/hrm/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_hrm_reports_department_summary_tail_get",
-      "method": "GET",
-      "path": "/api/hrm/reports/department-summary/{tail}",
-      "domain": "hrm",
-      "file": "svc/hrm/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_hrm_reports_employee_summary_tail_get",
-      "method": "GET",
-      "path": "/api/hrm/reports/employee-summary/{tail}",
-      "domain": "hrm",
-      "file": "svc/hrm/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_hrm_reports_payroll_summary_tail_get",
-      "method": "GET",
-      "path": "/api/hrm/reports/payroll-summary/{tail}",
-      "domain": "hrm",
-      "file": "svc/hrm/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_hrm_reports_training_summary_tail_get",
-      "method": "GET",
-      "path": "/api/hrm/reports/training-summary/{tail}",
-      "domain": "hrm",
-      "file": "svc/hrm/src/modules/openapi.rs"
-    },
-    {
       "symbol": "_doc_integration_external_erp_connections_id_company_mappings_mapping_id_delete",
       "method": "DELETE",
       "path": "/api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}",
@@ -1087,6 +967,27 @@
       "symbol": "_doc_integration_external_erp_connections_get",
       "method": "GET",
       "path": "/api/integration/external-erp/connections",
+      "domain": "integration",
+      "file": "svc/integration/src/openapi.rs"
+    },
+    {
+      "symbol": "_doc_integration_external_erp_connections_id_get",
+      "method": "GET",
+      "path": "/api/integration/external-erp/connections/{id}",
+      "domain": "integration",
+      "file": "svc/integration/src/openapi.rs"
+    },
+    {
+      "symbol": "_doc_integration_external_erp_connections_id_put",
+      "method": "PUT",
+      "path": "/api/integration/external-erp/connections/{id}",
+      "domain": "integration",
+      "file": "svc/integration/src/openapi.rs"
+    },
+    {
+      "symbol": "_doc_integration_external_erp_connections_id_delete",
+      "method": "DELETE",
+      "path": "/api/integration/external-erp/connections/{id}",
       "domain": "integration",
       "file": "svc/integration/src/openapi.rs"
     },
@@ -1315,135 +1216,9 @@
       "file": "svc/lims/src/openapi.rs"
     },
     {
-      "symbol": "_doc_bf_api_master_data_kg_v53_export_id_get",
-      "method": "GET",
-      "path": "/api/master-data/kg-v53/export/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_kg_v53_similar_id_id2_get",
-      "method": "GET",
-      "path": "/api/master-data/kg-v53/similar/{id}/{id2}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_kg_v53_subgraph_id_id2_get",
-      "method": "GET",
-      "path": "/api/master-data/kg-v53/subgraph/{id}/{id2}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_mdm_v54_audit_log_id_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v54/audit/log/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_mdm_v54_audit_user_id_id2_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v54/audit/user/{id}/{id2}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_mdm_v54_permissions_resource_id_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v54/permissions/resource/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_mdm_v54_version_history_id_id2_id3_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v54/version/history/{id}/{id2}/{id3}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_mdm_v54_version_id_id2_id3_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v54/version/{id}/{id2}/{id3}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_mdm_v56_continuity_plans_id_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v56/continuity/plans/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_mdm_v56_dr_failover_history_id_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v56/dr/failover/history/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_mdm_v56_recovery_points_id_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v56/recovery/points/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_mdm_v57_graph_neighbors_id_id2_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v57/graph/neighbors/{id}/{id2}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_mdm_v57_graph_subgraph_id_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v57/graph/subgraph/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_mdm_v57_tags_id_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v57/tags/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
       "symbol": "_doc_bf_api_master_data_mdm_v60_lifecycle_policies_id_get",
       "method": "GET",
       "path": "/api/master-data/mdm-v60/lifecycle/policies/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_mdm_v60_lineage_export_id_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v60/lineage/export/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_mdm_v60_lineage_id_downstream_id2_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v60/lineage/{id}/downstream/{id2}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_mdm_v60_lineage_id_upstream_id2_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v60/lineage/{id}/upstream/{id2}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_master_data_mdm_v60_metadata_search_id_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v60/metadata/search/{id}",
       "domain": "master-data",
       "file": "svc/master-data/src/openapi.rs"
     },
@@ -1675,237 +1450,6 @@
       "symbol": "_doc_api_master_data_mdm_v59_governance_entity_entity_type_entity_id_get",
       "method": "GET",
       "path": "/api/master-data/mdm-v59/governance/entity/{entity_type}/{entity_id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_assets_bulk_patch",
-      "method": "PATCH",
-      "path": "/api/master-data/mdm-v66/assets/bulk",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_assets_bulk_delete_post",
-      "method": "POST",
-      "path": "/api/master-data/mdm-v66/assets/bulk-delete",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_assets_export_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v66/assets/export",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_assets_import_post",
-      "method": "POST",
-      "path": "/api/master-data/mdm-v66/assets/import",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_assets_id_columns_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v66/assets/{id}/columns",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_assets_id_columns_put",
-      "method": "PUT",
-      "path": "/api/master-data/mdm-v66/assets/{id}/columns",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_assets_id_tags_delete",
-      "method": "DELETE",
-      "path": "/api/master-data/mdm-v66/assets/{id}/tags",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_assets_id_tags_post",
-      "method": "POST",
-      "path": "/api/master-data/mdm-v66/assets/{id}/tags",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_categories_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v66/categories",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_categories_post",
-      "method": "POST",
-      "path": "/api/master-data/mdm-v66/categories",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_categories_tree_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v66/categories/tree",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_categories_id_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v66/categories/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_categories_id_delete",
-      "method": "DELETE",
-      "path": "/api/master-data/mdm-v66/categories/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_categories_id_put",
-      "method": "PUT",
-      "path": "/api/master-data/mdm-v66/categories/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_dashboard_orphans_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v66/dashboard/orphans",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_dashboard_recent_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v66/dashboard/recent",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_dashboard_recent_id_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v66/dashboard/recent/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_lineage_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v66/lineage",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_lineage_column_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v66/lineage/column",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_lineage_refresh_post",
-      "method": "POST",
-      "path": "/api/master-data/mdm-v66/lineage/refresh",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_lineage_refresh_id_post",
-      "method": "POST",
-      "path": "/api/master-data/mdm-v66/lineage/refresh/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_maps_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v66/maps",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_maps_post",
-      "method": "POST",
-      "path": "/api/master-data/mdm-v66/maps",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_maps_id_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v66/maps/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_maps_id_delete",
-      "method": "DELETE",
-      "path": "/api/master-data/mdm-v66/maps/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_maps_id_put",
-      "method": "PUT",
-      "path": "/api/master-data/mdm-v66/maps/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_maps_id_export_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v66/maps/{id}/export",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_search_suggestions_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v66/search/suggestions",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_tags_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v66/tags",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_tags_post",
-      "method": "POST",
-      "path": "/api/master-data/mdm-v66/tags",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_tags_id_get",
-      "method": "GET",
-      "path": "/api/master-data/mdm-v66/tags/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_tags_id_delete",
-      "method": "DELETE",
-      "path": "/api/master-data/mdm-v66/tags/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_master_data_mdm_v66_tags_id_put",
-      "method": "PUT",
-      "path": "/api/master-data/mdm-v66/tags/{id}",
       "domain": "master-data",
       "file": "svc/master-data/src/openapi.rs"
     },
@@ -2981,13 +2525,6 @@
       "file": "svc/server/src/bin/openapi_gen.rs"
     },
     {
-      "symbol": "_doc_bf_api_core_doc_templates_categories_id_get",
-      "method": "GET",
-      "path": "/api/core/doc/templates/categories/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
       "symbol": "_doc_core_file_images_thumbnail_post",
       "method": "POST",
       "path": "/api/core/file/images/thumbnail",
@@ -4027,13 +3564,6 @@
       "symbol": "_doc_core_flow_tasks_id_variables_get",
       "method": "GET",
       "path": "/api/core/flow/tasks/{id}/variables",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_iam_users_user_id_login_history_tail_get",
-      "method": "GET",
-      "path": "/api/core/iam/users/{user_id}/login-history/{tail}",
       "domain": "core",
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
