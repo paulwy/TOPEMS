@@ -61,7 +61,18 @@ pub fn severity_of(overdue: i64, open: i64) -> &'static str {
     }
 }
 
-async fn ledger(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/health-owner-ledger",
+    operation_id = "scm_po_health_owner_ledger",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub(crate) async fn ledger(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

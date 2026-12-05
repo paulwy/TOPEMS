@@ -222,6 +222,8 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::po_health_trend::trend,
         crate::modules::po_health_trend::take_snapshot,
         crate::modules::po_health_escalation_notice::sweep_now,
+        crate::modules::po_health_owner_ledger::ledger,
+        crate::modules::po_health_weekly_report::report,
         crate::modules::po_health_escalation::escalation,
         crate::modules::material_price_spread::board,
         crate::modules::material_price_trend::board,
