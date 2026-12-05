@@ -8,7 +8,7 @@ set -u
 
 HOST="192.168.110.200"
 USER_NAME="xingzhai"
-SHARES="TC ACASIS"
+SHARES="TC"   # ACASIS 由 com.topems.backup-acasis(系统域) 自建会话，避免会话冲突
 BASE="${TOPEMS_BASE:-/Users/xingzhai/TOPEMS}"
 LOG="$BASE/ops/tc-mount.log"
 STATE="$BASE/ops/tc-mount.state"

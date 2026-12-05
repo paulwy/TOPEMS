@@ -22,8 +22,8 @@ export PATH="/opt/homebrew/opt/postgresql@18/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 BASE="${TOPEMS_BASE:-/Users/xingzhai/TOPEMS}"
 SRC_DIR="$BASE/backups"
-MOUNT_DIR="$(head -1 "${TOPEMS_BASE:-/Users/xingzhai/TOPEMS}/ops/acasis.mount" 2>/dev/null)"
-MOUNT_DIR="${MOUNT_DIR:-/Users/xingzhai/mnt/ACASIS}"
+# ACASIS 由本任务自建 SMB 会话（同一共享全机只允许一个会话，用户会话的挂载对其他进程不可访问）
+MOUNT_DIR="${ACASIS_MOUNT:-/Users/xingzhai/mnt/acasis-root}"
 DEST_DIR="$MOUNT_DIR/topems-archive"
 MOUNT_SCRIPT="$BASE/scripts/ops/tc-mount.sh"
 LOG="$BASE/ops/backup-acasis.log"
@@ -63,11 +63,25 @@ volume_ok() {
   return 0
 }
 
-# 只探测不自愈：SMB 挂起状态下 umount/mount 会在内核态卡死，必须人工重启 TC
+# 自建 SMB 会话：先清掉用户会话残留挂载（同共享只允许一个会话），再以本进程身份挂载
 ensure_mount() {
   volume_ok && return 0
   smb_port_open || return 2
-  log "卷无响应：跳过自愈重挂（挂起态下 umount/mount 会再次卡死），需重启 TC 电源"
+  for m in /Users/xingzhai/mnt/ACASIS /Users/xingzhai/mnt/ACASIS.fallback "$MOUNT_DIR"; do
+    if mount | grep -q " on $m "; then
+      log "清理残留挂载 ${m}"
+      with_timeout 15 /sbin/umount -f "$m" >/dev/null 2>&1
+    fi
+  done
+  with_timeout 10 /bin/mkdir -p "$MOUNT_DIR" || return 1
+  if [ -f "$BASE/.secrets/tc.env" ]; then
+    # shellcheck disable=SC1091
+    . "$BASE/.secrets/tc.env"
+    out=$(with_timeout 30 mount_smbfs "//${TC_USER:-xingzhai}:${TC_PASS}@${SMB_HOST}/ACASIS" "$MOUNT_DIR" 2>&1)
+    printf '%s\n' "$out" | sed -E 's#//[^@]*@#//***@#g' >>"$LOG"
+    [ -n "$(mount | grep " on $MOUNT_DIR ")" ] && log "已自建 SMB 会话 ${MOUNT_DIR}"
+  fi
+  volume_ok && return 0
   return 1
 }
 
@@ -158,5 +172,6 @@ echo "OK archives=$COUNT size=$SIZE"
 # root 运行时把产物交还用户，避免后续用户态运行无写权限
 if [ "$(id -u)" = "0" ]; then
   /usr/sbin/chown -R xingzhai:staff "$LOG" 2>/dev/null || true
-  /usr/sbin/chown xingzhai:staff "$DEST_DIR"/*.dump "$DEST_DIR"/*.sha256 2>/dev/null || true
+  /usr/sbin/chown -R xingzhai:staff "$DEST_DIR" 2>/dev/null || true
+  /usr/sbin/chown xingzhai:staff "$MOUNT_DIR" 2>/dev/null || true
 fi
