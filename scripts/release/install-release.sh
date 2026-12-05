@@ -102,6 +102,9 @@ restart
 # 读不到其它进程的 environ（同一用户也不行，实测只回显命令、无 env 块），
 # `ps -eww` 又会忽略 -p 列出全系统。launchctl print 的环境块即 bootstrap 时的 plist 快照，
 # 「plist 改了但没 bootstrap」在这里表现为旧值，正好是我们要抓的漂移。
+# 日志脱敏：postgres://user:pass@host/db → postgres://***:***@host/db
+mask_dsn() { printf '%s' "$1" | sed -E 's#://[^@/]*@#://***:***@#'; }
+
 proc_dsn() {
   launchctl print "gui/$(id -u)/$LABEL" 2>/dev/null \
     | sed -n '/^[[:space:]]*environment = {/,/^[[:space:]]*}/p' \
@@ -116,14 +119,14 @@ while [ "$n" -lt 15 ]; do
 done
 case "$dsn" in
   *"/topems_prod"*|*"/topems_prod?"*) ;;
-  *) fail "进程 DATABASE_URL 不是 topems_prod（当前: ${dsn:-<未取到>}）；plist 是否被改成别的库？" ;;
+  *) fail "进程 DATABASE_URL 不是 topems_prod（当前: $(mask_dsn "${dsn:-<未取到>}")）；plist 是否被改成别的库？" ;;
 esac
 expected_dsn="$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:DATABASE_URL' \
   "$HOME/Library/LaunchAgents/$LABEL.plist" 2>/dev/null | sed -n '/^postgres/p' | head -1)"
 if [ -n "$expected_dsn" ] && [ "$dsn" != "$expected_dsn" ]; then
-  fail "进程 DSN 与 plist 不一致（进程: ${dsn} / plist: ${expected_dsn}）；plist 未重载？"
+  fail "进程 DSN 与 plist 不一致（进程: $(mask_dsn "$dsn") / plist: $(mask_dsn "$expected_dsn")）；plist 未重载？"
 fi
-log "      DSN 断言通过：${dsn%%\?*}"
+log "      DSN 断言通过：$(mask_dsn "${dsn%%\?*}")"
 
 log "[4/6] 已替换并重启 $LABEL"
 
