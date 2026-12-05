@@ -89,3 +89,17 @@
 - **不计入下线候选**：池已单列 `契约兜底桩`（`tend=待实现`）；
 - **先修抽取器、再补实现**：15 条折叠兜底属于 `tools/route-graph` 解析缺陷，拿业务实现去填是错配；
 - 复现：`awk -F, '$2=="契约兜底桩"' artifacts/audit/orphan-review/v75-rebuild-master.csv`。
+
+## 五、v66 预埋组收敛执行清单（待拍板后一次执行）
+
+页面零调用已经核实，剩下是决策：这 14 条端点和前端预埋方法一起删，还是保留待实现。若走删，改动面精确如下，一次做完避免半删状态。
+
+**前端**（`apps/web/src/api/master-data/dataAssetCatalogV66.ts`）：删 8 个只打 `/mdm-v66/` 的方法——`getAssetColumns`、`updateAssetColumns`、`bulkUpdateAssets`、`importAssets`、`exportAssets`、`refreshLineage`、`getRecentAssets`、`getOrphanAssets`。页面其余调用全在 `/mdm-v60/*`，不受影响。
+
+**后端**（`svc/master-data/src/modules/mod.rs` 的 `/mdm-v66` nest）：删 14 条 `contract_fallbacks::` 路由（assets/bulk、bulk-delete、import、export、lineage、lineage/column、lineage/refresh、lineage/refresh/{id}、categories/tree、maps/{id}/export、search/suggestions、dashboard/recent、dashboard/recent/{id}、dashboard/orphans）。
+
+**spec**：重跑 `openapi-gen` 后这 14 条 `/api/master-data/mdm-v66/*` 会随 `paths()` 缺失被 prune 掉；同时 `scripts/ci/spec-floor.json` 需下调 14 条并写明理由（这是唯一允许的主动回退，理由是这些路径从未实现、前端零调用）。
+
+**门禁**：改完重跑 `check-openapi-coverage`、`spec-floor-check --update`、`spec-superset-check`、`check-rls-policy-snapshot`，四项必须全绿。
+
+反过来若决定保留，则按 assets 4 / lineage 4 / dashboard 3 补实现，一个 domain 一个 PR。
