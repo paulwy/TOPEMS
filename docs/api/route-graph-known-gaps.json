@@ -3,7 +3,7 @@
   "source": "docs/api/route-graph-known-gaps.md",
   "verified_at": "2026-12-05",
   "verified_against": "topems-server 0bab1310d / bin 74d2b37d（127.0.0.1:8099 实测）",
-  "count": 83,
+  "count": 71,
   "gaps": [
     {
       "method": "GET",
@@ -141,51 +141,6 @@
       "reason": "ast-false-positive: 线上 404"
     },
     {
-      "method": "POST",
-      "path": "/api/core/ai-form/assist",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/ai-form/enhance",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/core/ai-form/forms",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/core/ai-form/forms/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/ai-form/forms/{p}/enhance",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/ai-form/forms/{p}/suggest",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/ai-form/suggest",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/ai-form/translate",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/ai-form/validate",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
       "method": "DELETE",
       "path": "/api/core/doc/documents/{p}/checkout",
       "class": "not-deployed",
@@ -230,21 +185,6 @@
     {
       "method": "GET",
       "path": "/api/ehs/metrics",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/gis/api-docs/openapi.json",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/gis/health/detailed",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/gis/metrics",
       "reason": "ast-false-positive: 线上 404"
     },
     {

@@ -1234,6 +1234,43 @@ fn main() {
     }
     rows.sort_by(|a, b| (&a.full_path, &a.verb).cmp(&(&b.full_path, &b.verb)));
 
+    // 剔除不在 API 契约面的路由（判据见 non_contract_reason），明细落旁文件供台账溯源
+    let mut legacy_alias_files: HashSet<String> = HashSet::new();
+    for f in &files {
+        let rel = f
+            .strip_prefix(&repo)
+            .unwrap_or(f)
+            .to_string_lossy()
+            .to_string();
+        if let Ok(src) = fs::read_to_string(f) {
+            if src.contains("register_routes_with_legacy_alias(") {
+                legacy_alias_files.insert(rel);
+            }
+        }
+    }
+    let mut dropped: Vec<(&'static str, &OutRoute)> = Vec::new();
+    rows.retain(|r| match non_contract_reason(r, &legacy_alias_files) {
+        Some(reason) => {
+            dropped.push((reason, *r));
+            false
+        }
+        None => true,
+    });
+    let mut dropped_txt = String::new();
+    for (reason, r) in &dropped {
+        dropped_txt.push_str(&format!(
+            "{}\t{}\t{}\t{}:{}\n",
+            reason, r.verb, r.full_path, r.file, r.line
+        ));
+    }
+    let dropped_path = PathBuf::from(format!("{}.non-contract.txt", out.display()));
+    fs::write(&dropped_path, &dropped_txt).expect("write non-contract list");
+    eprintln!(
+        "非契约面剔除：{} 条 → {}",
+        dropped.len(),
+        dropped_path.display()
+    );
+
     let mut csv = String::from("method,full_path,path,handler,crate,file,line\n");
     for r in &rows {
         csv.push_str(&format!(
@@ -1299,6 +1336,106 @@ fn main() {
     if walker.warn.len() > 40 {
         eprintln!("... 另有 {} 条告警", walker.warn.len() - 40);
     }
+}
+
+/// 进程根的系统端点：挂在 app 根部（不经 `nest(api_prefix, ..)`），不属于 `/api/{svc}` 契约面。
+/// 多见于各服务 `main.rs` / `routes/mod.rs` 的 `system_routes`，由
+/// `register_routes_with_legacy_alias(router, prefix, legacy, inner)` 的第一个参数原样挂载。
+const SYSTEM_ROOT_TAILS: &[&str] = &[
+    "/metrics",
+    "/metrics/json",
+    "/health",
+    "/health/detailed",
+    "/healthz",
+    "/api-docs/openapi.json",
+];
+
+/// AST 认为存在、但实际不在 API 契约面的路由，返回剔除理由。
+///
+/// 两类判据都可从源码结构确定，不依赖线上探测：
+/// 1. `system-root`：`{crate_prefix}/metrics|health|health/detailed|healthz|api-docs/openapi.json`，
+///    且来源文件是装配层（main/mod/routes/embedded/lib）——这些端点挂在进程根，nginx 与网关都不按
+///    `/api/{svc}` 暴露，写进契约只会制造永远对不上的缺口。
+/// 2. `cross-crate-prefix`：本 crate 的路由路径以**另一个服务**的 crate 前缀开头（典型是历史迁移
+///    残留，如 ai crate 里写死 `/api/core/ai-form/*`），该前缀在本服务上并不存在。
+fn non_contract_reason(
+    r: &OutRoute,
+    legacy_alias_files: &HashSet<String>,
+) -> Option<&'static str> {
+    let prefix = crate_prefix(&r.crate_name);
+    let stem = Path::new(&r.file)
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default();
+    // 只在「装配入口 main.rs 且用了 register_routes_with_legacy_alias」时成立：
+    // 该函数的第一个参数 router 原样挂载（根级），其余才 nest 到 api_prefix。
+    if stem == "main"
+        && legacy_alias_files.contains(&r.file)
+        && !prefix.is_empty()
+        && r.full_path.starts_with(prefix)
+    {
+        let tail = &r.full_path[prefix.len()..];
+        if SYSTEM_ROOT_TAILS.contains(&tail) {
+            return Some("system-root");
+        }
+    }
+    // 聚合入口（server）与根装载 crate（plugin-registry，prefix=/api）天然承载各服务前缀，跳过。
+    if r.crate_name == "server" || prefix == "/api" {
+        return None;
+    }
+    if let Some(seg) = r.full_path.strip_prefix("/api/").and_then(|s| {
+        let head = s.split('/').next().unwrap_or("");
+        if head.is_empty() {
+            None
+        } else {
+            Some(head)
+        }
+    }) {
+        let own = prefix.strip_prefix("/api/");
+        // unified-core 的 `/api/monitor/health` 是 core 提供的 monitor 健康聚合（已在 spec），
+        // 属设计如此，不是跨服务前缀误拼。
+        if r.crate_name == "unified-core" && seg == "monitor" {
+            return None;
+        }
+        if own != Some(seg) && foreign_crate_seg(seg) {
+            return Some("cross-crate-prefix");
+        }
+    }
+    None
+}
+
+/// `/api/<seg>` 的 `<seg>` 是否是某个**服务 crate** 的前缀段（用于识别跨服务前缀误拼）。
+/// 只认有独立 svc 的段，`ws` / `sse` / `migrations` / `plugins` 等共享段不算。
+fn foreign_crate_seg(seg: &str) -> bool {
+    matches!(
+        seg,
+        "ai" | "bi"
+            | "communication"
+            | "crm"
+            | "ehs"
+            | "erp"
+            | "finance"
+            | "gis"
+            | "hrm"
+            | "integration"
+            | "lims"
+            | "master-data"
+            | "mes"
+            | "mobile"
+            | "monitor"
+            | "pdm"
+            | "pm"
+            | "portal"
+            | "qms"
+            | "rd"
+            | "scm"
+            | "search"
+            | "srm"
+            | "ticket"
+            | "tms"
+            | "core"
+            | "wms"
+    )
 }
 
 /// 统计 `name::` 这种限定引用的出现次数，用于判定模块是否真的被别处调用。
