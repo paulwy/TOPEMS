@@ -6,7 +6,8 @@ name: Web E2E (apps/web UI suite)
 #   apps/web/e2e/ui/**（83 spec：518 路由全量冒烟 + 核心模块业务 spec）。
 # 环境 = topems-server 模块化单体(:8099) + 前端 vite(:3000) + PG + Redis。
 # 触发：
-#   - push/PR  → 核心 7 模块冒烟子集（~177 路由）+ tms-shipment 流程型业务
+#   - push main/develop → 核心 7 模块冒烟子集（~177 路由）+ tms-shipment 流程型业务
+#   - PR → 默认不运行；携带 `ci/e2e` label 才跑核心子集（按需，腾出 hosted runner 槽位）
 #   - nightly  → 全量 518 路由冒烟（5 批）+ tms-shipment
 #   - workflow_dispatch → 同 nightly（全量）
 #
@@ -21,6 +22,8 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+    # `labeled` 让添加 `ci/e2e` 按需触发；`synchronize` 在已有 label 时随新提交重跑。
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
       scope:
@@ -57,6 +60,8 @@ env:
 jobs:
   web-e2e:
     name: Web UI E2E (${{ github.event_name == 'push' || github.event_name == 'pull_request' && 'core' || 'full' }})
+    # PR 仅在携带 `ci/e2e` label 时运行；其余事件（push/nightly/dispatch）照常。
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci/e2e')
     runs-on: ubuntu-latest
     timeout-minutes: 150
 
