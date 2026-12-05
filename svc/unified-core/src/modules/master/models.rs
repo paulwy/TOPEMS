@@ -1,6 +1,6 @@
 //! MDM 主数据模型
 //!
-//! 5 大主数据域的统一数据模型。
+//! 主数据域的统一数据模型。
 //! 实际数据存储在各业务服务中（CRM/SRM/ERP/HRM/Finance），
 //! unified-core 仅维护主数据引用（master_data_refs）用于跨服务查询和事件路由。
 
@@ -231,6 +231,7 @@ impl MasterDataRef {
             MasterDataDomain::Organization => ("hrm", "org"),
             MasterDataDomain::Employee => ("hrm", "emp"),
             MasterDataDomain::AccountSubject => ("finance", "acct"),
+            MasterDataDomain::Warehouse => ("wms", "wh"),
         };
         Self {
             master_data_id: format!("{}-{}", prefix, Uuid::new_v4()),
