@@ -1598,6 +1598,14 @@
     {
       "path": "/api/portal/health",
       "reason": "影子注解 `_doc_portal_health_get`：源码无 `/api/portal/health` 路由（health 挂进程根），AST 实测亦无"
+    },
+    {
+      "path": "/api/scm/purchase-orders/health-supplier-receipts/escalations/lead-escalate",
+      "reason": "openapi.json 里残留的幽灵路径：全仓无对应 handler / 路由注册（grep lead-escalate 在 svc 与 docs/api 的源码侧均无命中，T201 #104 只改周报与健康度口径）。2026-12-06 重生成 spec 时被 prune 删除，此处登记 superset 豁免，避免「丢失已文档化接口」误判。"
+    },
+    {
+      "path": "/api/scm/purchase-orders/health-supplier-receipts/escalations/remind",
+      "reason": "同上：openapi.json 残留幽灵路径，无实现，已随 2026-12-06 重生成 prune 删除。"
     }
   ]
 }

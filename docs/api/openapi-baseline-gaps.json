@@ -1253,6 +1253,30 @@
         "path": "/api/communication/pois/search",
         "class": "standalone-legacy",
         "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "POST",
+        "path": "/api/dev/runtime/{code}/register",
+        "class": "dev-only",
+        "reason": "插件开发期自注册端点（svc/plugin-registry/src/main.rs:114，api_prefix=/api）。仅 dev/自建插件启动时调用，生产插件走 plugin.yaml 静态注册；前端零调用（grep apps/web/src 无 /dev/runtime），不属对外契约面。AST 里 {p} 即真实 {code}。"
+      },
+      {
+        "method": "GET",
+        "path": "/api/internal/im/rooms/{id}/access",
+        "class": "internal-only",
+        "reason": "服务间内部调用面（svc/communication/src/main.rs:355 全路径注册）。鉴权走 X-Internal-Token 共享密钥（auth_middleware 顶部校验，未配置即 fail-closed），不经网关对外暴露；前端零调用。AST 里 {p} 即真实 {id}。"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugin-health/{code}/api/plugins/health",
+        "class": "stub-compat",
+        "reason": "聚合面通用兜底桩（svc/server/src/registry.rs:228），源码注释明写「通用兜底，保证未注册/探测 code 不再落到 BFF catch-all 裸 404，待上游支持按 code 反代到具体服务」，返回 {module,status:running} 固定 JSON。按 §36 兜底桩判例（同 2026-12-03 erp smoke_false_positive_stub_routes 处置）不进 spec；真实插件健康探活走各 *real_module 的 /plugins/health。AST 里 {p} 即真实 {code}。"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugin-health/{code}/api/plugins/info",
+        "class": "stub-compat",
+        "reason": "同上，聚合面兜底桩（svc/server/src/registry.rs:208），返回固定 plugin info JSON，非真实插件元数据；按 §36 兜底桩判例不进 spec。AST 里 {p} 即真实 {code}。"
       }
     ]
   },

@@ -743,6 +743,21 @@ pub async fn get_calibration_history(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["lims:instrument:write"])),
+    path = "/lims/calibration-records",
+    tag = "instrument",
+    request_body(
+        description = "校准记录：instrument_id / calibrated_at / result / certificate_no / operator / remark（字段见 CreateCalibrationRecordRequest）",
+        content_type = "application/json"
+    ),
+    responses(
+        (status = 200, description = "校准记录已创建（返回 CalibrationRecord）"),
+        (status = 400, description = "参数校验失败（仪器 ID 非法等）"),
+        (status = 500, description = "Internal server error")
+    )
+)]
 pub async fn create_calibration_record(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -862,6 +877,16 @@ pub async fn create_calibration_record(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["lims:instrument:read"])),
+    path = "/lims/calibration-schedules",
+    tag = "instrument",
+    responses(
+        (status = 200, description = "全部仪器的校准计划（含下次校准日期与逾期标记）"),
+        (status = 500, description = "Internal server error")
+    )
+)]
 pub async fn get_calibration_schedule(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -947,6 +972,16 @@ pub async fn get_calibration_schedule(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["lims:instrument:read"])),
+    path = "/lims/calibrations/overdue",
+    tag = "instrument",
+    responses(
+        (status = 200, description = "已逾期的校准计划列表"),
+        (status = 500, description = "Internal server error")
+    )
+)]
 pub async fn get_overdue_calibrations(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

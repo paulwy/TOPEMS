@@ -1349,6 +1349,22 @@ const ROOT_SYSTEM_FULL: &[&str] = &[
     "/api/core/metrics",
 ];
 
+/// AST 在「根级装配 router 与 nest 段」之间误拼出来的路径白名单（源码里不存在对应端点）。
+/// - ai 的 MCP：`routes.rs:1069` 把 `create_mcp_routes()` `.merge()` 到 `build_application()`
+///   返回的根 router（`ai/src/modules/openapi.rs:11-13` 注释亦写明「/mcp、/mcp/sse 挂载在进程根，
+///   不在 /api/ai 下」），真实是 `/mcp`、`/mcp/sse`；
+/// - search 的 MCP：`main.rs:120` 同样 merge 到根 router，启动日志写明 `mcp: /mcp`；
+/// - integration 的 `/external-erp`：`external_erp::create_routes()`（`external_erp.rs:2258-2310`）
+///   只有 `/connections`、`/sync` 等子路由，没有 `/` 与 `/health`；AST 把 `public_routes` 的
+///   `/`、`/health`（`routes.rs:29-30`）误拼到 `.nest("/external-erp", ..)` 段上。
+const ROOT_ARTIFACT_FULL: &[&str] = &[
+    "/api/ai/mcp",
+    "/api/ai/mcp/sse",
+    "/api/search/mcp",
+    "/api/integration/external-erp",
+    "/api/integration/external-erp/health",
+];
+
 /// AST 认为存在、但实际不在 API 契约面的路由，返回剔除理由。
 ///
 /// 两类判据都可从源码结构确定，不依赖线上探测：
@@ -1370,12 +1386,19 @@ fn non_contract_reason(r: &OutRoute) -> Option<&'static str> {
     {
         return Some("root-system");
     }
+    // 5. root-artifact：根级 merge 与 nest 段之间误拼（MCP 挂根、integration `/external-erp` 无根路由）
+    if ROOT_ARTIFACT_FULL.contains(&r.full_path.as_str()) {
+        return Some("root-artifact");
+    }
     // 3. root-ws：unified-core 的 public_routes 与 server 聚合面的 `/ws/*` 直接挂进程根
     //    （`auth_middleware` 亦按 `/ws/` 前缀豁免鉴权），AST 拼出的 `{prefix}/ws/*` 是假阳性。
     //    2026-12-06 实测 :8000（topems-unified-core）：`/ws/healthz` → 200、`/ws/core/notifications` → 400
     //    （需 upgrade）、`/api/core/ws/*` 与 `/api/ws/*` → 404。业务服务自己的 ws（gis/mes/bi）
     //    写在各自 `/api/{svc}` 前缀下，不受影响。
-    if (r.crate_name == "unified-core" || r.crate_name == "server")
+    if matches!(
+        r.crate_name.as_str(),
+        "unified-core" | "server" | "mes" | "analytics"
+    )
         && r.path.starts_with("/ws/")
         && r.full_path != r.path
     {
