@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 1020
+    ledger_rows: 1074
     ledger_rows_14digit: 1003
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261205050000"
+    anchor: "20261205100000"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -4542,8 +4542,8 @@ backfilled_legacy_versions:
     note: "T200 配套；超时 ≥3 天的 pending 回执才升级，确认只回写 acked_*。"
   - version: "20261205100000"
     file: "database/migrations/20261205100000_finance_refund_scope_permissions.sql"
-    status: to_apply
-    ledger_evidence: "未应用；账本无 success 行（e602ab267 #96 带入，提交时漏登 manifest，2026-12-06 由插队巡检补登；本机 topems_prod 水位 20261205050000）"
+    status: applied
+    ledger_evidence: "topems_prod 有 success 行（2026-12-06 06:26 apply-forward --dsn dbname=topems_prod --prod --only 应用成功，1 条无失败；账本 1074 行 / max 20261205100000 / failed 0。复核：public.core_permissions 已入库 finance:refund:read/create/update/delete 四码，admin / finance_manager / tenant_admin 三角色均绑定四码。本条由插队巡检登记，e602ab267 #96 带入时漏登）"
     effect: "给 public.core_permissions 补 finance:refund 读/建/改/删 4 码，并授权 finance_manager / tenant_admin / admin；对齐 /refunds 路由的 every_route_maps_to_a_scope 写门映射。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；两条 INSERT ... SELECT 均带 NOT EXISTS 幂等守卫。"
-    note: "上游 #96 收口原路退款写门；本机库尚未应用，需在下个窗口用 apply-forward --only 20261205100000 应用后核 finance:refund 四码与角色绑定。"
+    note: "上游 #96 收口原路退款写门；本机 2026-12-06 已应用并核验四码与角色绑定，账本水位随本版本前移。"
