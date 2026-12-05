@@ -16,8 +16,9 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { FileCheck, RefreshCw, Send } from 'lucide-react';
+import { FileCheck, Megaphone, RefreshCw, Send } from 'lucide-react';
 import { poHealthSupplierReceiptApi } from '@/api/scm/poHealthSupplierReceipt';
+import PoHealthReceiptEscalationDialog from '@/components/scm/PoHealthReceiptEscalationDialog';
 import type { ReceiptBoard, ReceiptRow } from '@/api/scm/poHealthSupplierReceipt';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -50,6 +51,7 @@ export default function PoHealthSupplierReceiptDialog({
   const [title, setTitle] = useState('');
   const [channel, setChannel] = useState('followup');
   const [sending, setSending] = useState(false);
+  const [escOpen, setEscOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -278,8 +280,16 @@ export default function PoHealthSupplierReceiptDialog({
         <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
           {t('scm.po_health_supplier_receipt.k1', { date: data?.asOf ?? '' })}
         </Typography>
+        <Button
+          size='small'
+          startIcon={<Megaphone size={15} />}
+          onClick={() => setEscOpen(true)}
+        >
+          {t('scm.po_health_receipt_escalation.k0')}
+        </Button>
         <Button onClick={onClose}>{t('scm.po_health_supplier_receipt.k31')}</Button>
       </DialogActions>
+      <PoHealthReceiptEscalationDialog open={escOpen} onClose={() => setEscOpen(false)} />
     </Dialog>
   );
 }
