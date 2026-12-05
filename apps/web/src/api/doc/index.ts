@@ -72,6 +72,49 @@ interface FileListResponse {
   page_size: number;
 }
 
+/**
+ * 正文文档：字段对齐 unified-core `Document`（public.core_doc_documents）。
+ * 与 {@link FileMetadata}（文件元数据/上传场景）区分，供知识库正文文档读写使用。
+ */
+export interface CoreDocDocument {
+  id: string;
+  title: string;
+  folder_id: string | null;
+  template_id: string | null;
+  content: string | null;
+  content_type: string | null;
+  status: string | null;
+  version: number | null;
+  tags: string[] | null;
+  description: string | null;
+  file_name: string | null;
+  file_size: number | null;
+  created_by: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+/** 对齐后端 CreateDocumentRequest（title 必填）。 */
+export interface CreateCoreDocRequest {
+  title: string;
+  folder_id?: string | null;
+  template_id?: string | null;
+  content?: string | null;
+  content_type?: string | null;
+  status?: string | null;
+  tags?: string[];
+  description?: string | null;
+}
+
+/** 对齐后端 UpdateDocumentRequest（全部可选，仅提交需变更字段）。 */
+export interface UpdateCoreDocRequest {
+  title?: string;
+  folder_id?: string | null;
+  content?: string | null;
+  tags?: string[];
+  description?: string | null;
+}
+
 export interface Folder {
   id: string;
   name: string;
@@ -133,6 +176,17 @@ export const docApi = {
 
   delete: async (id: string): Promise<ApiResponse<void>> => {
     return apiClient.doc.delete<void>(`/documents/${id}`);
+  },
+
+  createDocument: async (request: CreateCoreDocRequest): Promise<ApiResponse<CoreDocDocument>> => {
+    return apiClient.doc.post<CoreDocDocument>('/documents', request);
+  },
+
+  updateDocument: async (
+    id: string,
+    request: UpdateCoreDocRequest
+  ): Promise<ApiResponse<CoreDocDocument | null>> => {
+    return apiClient.doc.put<CoreDocDocument | null>(`/documents/${id}`, request);
   },
 
   // ==================== 文件夹 ====================
