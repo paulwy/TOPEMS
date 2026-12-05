@@ -63,8 +63,8 @@ on:
           - webkit
           - all
   schedule:
-    # Nightly 02:00 UTC (10:00 Asia/Shanghai)
-    - cron: '0 2 * * *'
+    # Nightly 02:30 UTC (10:30 Asia/Shanghai)，与 02:00 CI 门禁错峰，避免整点叠加抢槽
+    - cron: '30 2 * * *'
 
 # Cancel superseded runs to save CI minutes (but never cancel nightly).
 concurrency:
