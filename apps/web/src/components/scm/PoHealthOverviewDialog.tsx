@@ -15,12 +15,13 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { Bell, FileText, HeartPulse, RefreshCw, TrendingUp, Users } from 'lucide-react';
+import { Bell, FileText, Gauge, HeartPulse, RefreshCw, TrendingUp, Users } from 'lucide-react';
 import { poHealthOverviewApi } from '@/api/scm/poHealthOverview';
 import PoHealthTrendDialog from '@/components/scm/PoHealthTrendDialog';
 import PoHealthWeeklyReportDialog from '@/components/scm/PoHealthWeeklyReportDialog';
 import PoHealthOwnerLedgerDialog from '@/components/scm/PoHealthOwnerLedgerDialog';
 import PoHealthAlertDialog from '@/components/scm/PoHealthAlertDialog';
+import PoHealthCommitmentDialog from '@/components/scm/PoHealthCommitmentDialog';
 import type { HealthOverview, OverviewItem } from '@/api/scm/poHealthOverview';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -46,6 +47,7 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
   const [weeklyOpen, setWeeklyOpen] = useState(false);
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [alertOpen, setAlertOpen] = useState(false);
+  const [commitOpen, setCommitOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -198,6 +200,13 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
         </Button>
         <Button
           size='small'
+          startIcon={<Gauge size={15} />}
+          onClick={() => setCommitOpen(true)}
+        >
+          {t('scm.po_health_commit.k0')}
+        </Button>
+        <Button
+          size='small'
           startIcon={<FileText size={15} />}
           onClick={() => setWeeklyOpen(true)}
         >
@@ -223,6 +232,7 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
       <PoHealthWeeklyReportDialog open={weeklyOpen} onClose={() => setWeeklyOpen(false)} />
       <PoHealthOwnerLedgerDialog open={ownerOpen} onClose={() => setOwnerOpen(false)} />
       <PoHealthAlertDialog open={alertOpen} onClose={() => setAlertOpen(false)} />
+      <PoHealthCommitmentDialog open={commitOpen} onClose={() => setCommitOpen(false)} />
     </Dialog>
   );
 }
