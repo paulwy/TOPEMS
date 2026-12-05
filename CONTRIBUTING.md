@@ -704,6 +704,27 @@ Closes #123
 - 使用 OpenAPI/Swagger 规范
 - 保持文档与代码同步更新
 
+#### OpenAPI 契约自检（改了路由或注解必做）
+
+新增或修改端点时，三件套缺一不可，否则 live 有、`docs/api/openapi.json` 无：
+
+1. handler 必须是 `pub(crate) async fn`——utoipa 只收集对文档可见的函数，私有函数上的注解会被静默丢弃；
+2. 带 `#[utoipa::path(...)]`，`security` 写真实权限码（读 `read` / 写 `write` / 审批 `approve`），`operation_id` 全局唯一；
+3. 在该服务的 `src/modules/openapi.rs` 的 `paths(...)` 里注册（`crate::modules::<模块>::<函数>,`）。
+
+提交前跑：
+
+```bash
+cargo test -p <crate> --test openapi_route_parity   # 有棘轮的 crate（scm 已接入），10 秒不连库
+cargo run -q -p topems-server --bin openapi-gen     # 仅改了注解时才需要
+node scripts/ci/check-openapi-coverage.cjs          # 基线模式，待办必须为 0
+node scripts/ci/spec-floor-check.mjs                # 低于地板线即视为被覆盖回退
+```
+
+三个坑：`openapi-gen` 是 **prune 模式**（注解/注册缺失不会报错，而是把 spec 里对应条目直接删掉，重生成后务必比对 before/after 的 `paths`，`removed` 必须为空）；spec 是 **base 优先的手工基线**（改已有条目的 `security`/描述不会自动覆盖，要同步手改 json）；尾斜杠或嵌套 `nest` 场景要补 doc 别名，并在 `openapi.rs` 用**裸名**注册（加 `crate::openapi::` 前缀会编译失败）。
+
+新增端点规范的服务级示例见 [`svc/scm/README.md`](./svc/scm/README.md)。
+
 ### 用户文档
 
 - 提供用户操作手册
