@@ -80,6 +80,35 @@ if ! codesign --force --sign - "$BIN" >/dev/null 2>&1 \
 fi
 log "      codesign adhoc 重签并校验通过"
 restart
+
+# DSN 断言：2026-12-05 事故 —— plist 的 EnvironmentVariables 被改成 topems_dev 后，
+# `kickstart -k` 只重启进程、不重读 plist，新进程静默继承 dev 库；全站登录报
+# "user not found"，而 `/` 与 `/health` 仍 200，外部完全看不出症状（影响 55 分钟）。
+# 故重启后立刻从进程 env 取 DATABASE_URL，库名必须以 _prod 结尾，否则按 fail 回滚。
+proc_dsn() {
+  local pid
+  pid="$(pgrep -f "$BIN" | head -1 || true)"
+  [ -n "$pid" ] || return 1
+  ps eww "$pid" 2>/dev/null | tr ' ' '\n' | sed -n 's#^DATABASE_URL=##p' | head -1
+}
+dsn=""
+n=0
+while [ "$n" -lt 15 ]; do
+  dsn="$(proc_dsn || true)"
+  [ -n "$dsn" ] && break
+  n=$((n+1)); sleep 2
+done
+case "$dsn" in
+  *"/topems_prod"*|*"/topems_prod?"*) ;;
+  *) fail "进程 DATABASE_URL 不是 topems_prod（当前: ${dsn:-<未取到>}）；plist 是否被改成别的库？" ;;
+esac
+expected_dsn="$(grep -A1 '<key>DATABASE_URL</key>' "$HOME/Library/LaunchAgents/$LABEL.plist" 2>/dev/null \
+  | sed -n 's#.*<string>(postgres[^<]*)</string>.*#\1#p' | head -1)"
+if [ -n "$expected_dsn" ] && [ "$dsn" != "$expected_dsn" ]; then
+  fail "进程 DSN 与 plist 不一致（进程: ${dsn} / plist: ${expected_dsn}）；plist 未重载？"
+fi
+log "      DSN 断言通过：${dsn%%\?*}"
+
 log "[4/6] 已替换并重启 $LABEL"
 
 # ---------- 5 探针 ----------
