@@ -625,6 +625,14 @@ struct EscalationSummary {
 
 impl EscalationSummary {
     /// 升级覆盖率 = 已升级条数 / 超时未回条数；没有超时回执时为 None。
+    // 理由（clippy::cast_*，2026-12-06）：本函数只把计数器转 f64 算覆盖率，值域远小于 2^53，精度损失不可能发生；crate 级 deny 下按「函数级 allow + 理由」口径放行。
+    #[allow(
+        clippy::as_conversions,
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
+        clippy::cast_sign_loss
+    )]
     fn rate(&self, receipt: &ReceiptSummary) -> Option<f64> {
         if receipt.stale == 0 {
             return None;
@@ -772,9 +780,8 @@ fn build_digest(
         lines.push_str("回执升级：暂无超时未回的回执。\n");
     } else {
         let mut line = e.note();
-        match e.rate(r) {
-            Some(rate) => line.push_str(&format!("，超时回执升级覆盖率 {rate:.1}%")),
-            None => {}
+        if let Some(rate) = e.rate(r) {
+            line.push_str(&format!("，超时回执升级覆盖率 {rate:.1}%"));
         }
         if e.pending > 0 {
             line.push_str("；待主管确认");

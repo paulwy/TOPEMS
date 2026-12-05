@@ -363,7 +363,6 @@ fn _doc_portal_graphql_subscription_stats_get() {}
 )]
 fn _doc_portal_graphql_whitelist_get() {}
 
-
 /// 文档用：POST /api/portal/graphql/ops/auto-approval/scan
 #[utoipa::path(
     post,

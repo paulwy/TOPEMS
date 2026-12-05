@@ -312,16 +312,10 @@ pub(crate) async fn list(
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct RunPayload {
     pub note: Option<String>,
-}
-
-impl Default for RunPayload {
-    fn default() -> Self {
-        Self { note: None }
-    }
 }
 
 #[utoipa::path(
