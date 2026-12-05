@@ -39,7 +39,7 @@
 
 | 议题 | 决定 | 执行口径 |
 |---|---|---|
-| 身份域归属 | **用户/岗位/租户插件属 `iam`，RBAC 属 `public`**，不做翻库迁移 | `iam.users`（212 处引用）为身份权威；`public.core_roles`/`core_permissions`（73 处引用、3+10 行种子）为权限权威；`iam` schema 里 7 张同名 RBAC 表（`core_roles`/`core_permissions`/`core_role_permissions`/`roles`/`resource_permissions`/`tool_permissions`/`tenant_permissions`）0 引用 0 行，冻结为 deprecated，禁止新增引用；空壳表 DROP 单独建卡 |
+| 身份域归属 | **用户/岗位/租户插件属 `iam`，RBAC 属 `public`**，不做翻库迁移 | `iam.users`（212 处引用）为身份权威；`public.core_roles`/`core_permissions`（73 处引用、3+10 行种子）为权限权威；`iam` schema 里 `core_roles`/`core_permissions`/`core_role_permissions` 三张同名表 0 引用 0 行，冻结为 deprecated，禁止新增引用（新增 `check-iam-legacy-rbac` 门禁，基线 0；`iam.resource_permissions`/`tenant_permissions`/`tool_permissions` 是在用的业务工具权限存储，不在此列）；空壳表 DROP 单独建卡 |
 | 主数据唯一写入口 | 按域定权威表，非权威侧只读，**禁止双写** | 采纳 `docs/data/主数据与菜单层级治理结论-2026-12-04.md` §3 清单（公司 hrm / 员工 hrm / 客户 crm / 供应商 master-data / 物料 master-data / 仓库 wms / 科目币种期间 finance）；顺序约束：**先跑通物料+供应商同步（`erp_master_data_refs` 出真实行），再停非权威侧写接口**，未跑通前不许关 ERP/MES/SCM 写口 |
 | EHS/财务外部数据源 | EHS 只经 `integration`，财务只经 `u8_import` | EHS 外部事件唯一入口 `POST /api/internal/ehs/hazards/integration`（`svc/integration/src/qms_lims_ehs.rs`），EHS 内 `event_handlers` 直写开关保持关闭、不直连外部库不轮询；财务外部数据只经 `u8_import`（`source_system` 默认 U8，落 `finance.finance_u8_import_records`），不直连 U8 库、不开第二条导入链路 |
 

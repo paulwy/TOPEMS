@@ -55,7 +55,8 @@
     "verify:rust-full": "bash scripts/ci/verify-rust-full.sh",
     "verify:web-full": "bash scripts/ci/verify-web-full.sh",
     "verify:full": "bash scripts/ci/verify-full.sh",
-    "check:stubs": "node scripts/ci/check-501-registry.mjs"
+    "check:stubs": "node scripts/ci/check-501-registry.mjs",
+    "check:iam-legacy-rbac": "python3 scripts/ci/check-iam-legacy-rbac.py"
   },
   "keywords": [
     "enterprise",
