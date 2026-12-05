@@ -15,8 +15,10 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { AlertTriangle, CheckCircle2, Gauge, RefreshCw, Timer, Users } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ClipboardCheck, Gauge, RefreshCw, Timer, Users } from 'lucide-react';
 import { poHealthCommitmentApi } from '@/api/scm/poHealthCommitment';
+import { poHealthFollowupApi } from '@/api/scm/poHealthFollowup';
+import PoHealthFollowupDialog from '@/components/scm/PoHealthFollowupDialog';
 import type { CommitLateRow, CommitOverdueRow, CommitmentBoard } from '@/api/scm/poHealthCommitment';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -41,6 +43,7 @@ export default function PoHealthCommitmentDialog({ open, onClose }: PoHealthComm
   const { addNotification } = useNotificationStore();
   const [data, setData] = useState<CommitmentBoard | null>(null);
   const [loading, setLoading] = useState(false);
+  const [todoOpen, setTodoOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -62,6 +65,22 @@ export default function PoHealthCommitmentDialog({ open, onClose }: PoHealthComm
   useEffect(() => {
     if (open) void fetchData();
   }, [open, fetchData]);
+
+  const handleGenerate = async () => {
+    try {
+      const res = await poHealthFollowupApi.generate('commitment');
+      addNotification({ type: 'success', message: res.message || t('scm.po_health_commit.k29') });
+      setTodoOpen(true);
+      void fetchData();
+    } catch (e) {
+      addNotification({
+        type: 'error',
+        message: t('scm.po_health_commit.k30', {
+          message: e instanceof Error ? e.message : String(e),
+        }),
+      });
+    }
+  };
 
   const rate = data?.onTimeRate;
   const avgLate = data?.avgLateDays;
@@ -285,8 +304,17 @@ export default function PoHealthCommitmentDialog({ open, onClose }: PoHealthComm
         <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
           {t('scm.po_health_commit.k2', { date: data?.asOf ?? '' })}
         </Typography>
+        <Button
+          size='small'
+          startIcon={<ClipboardCheck size={15} />}
+          onClick={() => void handleGenerate()}
+          disabled={!data || data.openOverdue === 0}
+        >
+          {t('scm.po_health_commit.k28')}
+        </Button>
         <Button onClick={onClose}>{t('scm.po_health_commit.k1')}</Button>
       </DialogActions>
+      <PoHealthFollowupDialog open={todoOpen} onClose={() => setTodoOpen(false)} />
     </Dialog>
   );
 }

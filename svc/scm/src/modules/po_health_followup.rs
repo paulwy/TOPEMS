@@ -10,6 +10,7 @@
 //! - po_no 可空：部门级/流程级动作也允许；
 //! - 逾期判定 `is_overdue` 是纯函数，列表与统计共用一套规则；
 //! - 完成后不再计入逾期，避免历史失真。
+//! - T194 起支持从「承诺兑现」「复发雷达」两个看板一键生成待办，省掉手抄。
 
 use axum::{
     extract::{Extension, Json, State},
@@ -36,6 +37,7 @@ pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route("/purchase-orders/health-followups", get(list).post(create))
         .route("/purchase-orders/health-followups/done", post(done))
+        .route("/purchase-orders/health-followups/generate", post(generate))
 }
 
 /// 状态中文标签。
@@ -419,6 +421,273 @@ pub(crate) async fn done(
         let _ = t.commit().await;
     }
     ApiResponse::success(board, "已标记完成")
+}
+
+/// 一键生成的来源。
+#[derive(Debug, serde::Deserialize)]
+pub struct GeneratePayload {
+    /// commitment = 按责任人清过承诺日的单；recurrence = 按复发命中项复盘。
+    pub source: String,
+}
+
+/// 从看板结论生成待办（T194）。
+///
+/// 承诺兑现/复发雷达只能看，周会后没人跟还是空的。这里把结论直接折成待办：
+/// - commitment：每个有在办逾期的责任人一条，3 天内清账；
+/// - recurrence：每个复发命中项一条，7 天内复盘。
+/// 已存在同名未完成待办则跳过，重复点不会灌一堆。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/health-followups/generate",
+    operation_id = "scm_po_health_followups_generate",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "参数不合法"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub(crate) async fn generate(
+    State(_state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(payload): Json<GeneratePayload>,
+) -> ApiResponse<FollowupBoard> {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
+        return e.0;
+    }
+    let tenant = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    let actor = match Uuid::parse_str(claims.sub.trim()) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("登录用户不合法"),
+    };
+    let today = today_cst();
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+
+    // (标题, 责任人, 承诺日, 备注)
+    let mut drafts: Vec<(String, String, NaiveDate, String)> = Vec::new();
+
+    match payload.source.as_str() {
+        "commitment" => {
+            let rows = sqlx::query(only_own_schema_query!(
+                "scm",
+                r#"
+                SELECT COALESCE(owner_name, '') AS owner_name, po_no, due_date
+                FROM scm.po_health_actions
+                WHERE tenant_id = $1::uuid
+                  AND deleted_at IS NULL
+                  AND status <> 'closed'
+                  AND due_date IS NOT NULL
+                  AND due_date < $2::date
+                ORDER BY due_date ASC
+                "#
+            ))
+            .bind(tenant)
+            .bind(today)
+            .fetch_all(&mut **txn)
+            .await;
+            let rows = match rows {
+                Ok(v) => v,
+                Err(e) => {
+                    if let Some(t) = guard.take() {
+                        let _ = t.rollback().await;
+                    }
+                    return ApiResponse::from(TopemsError::internal("读取过承诺日的单失败", e));
+                }
+            };
+            let mut by_owner: std::collections::BTreeMap<String, Vec<(String, NaiveDate)>> =
+                std::collections::BTreeMap::new();
+            for r in &rows {
+                let raw: String = r.try_get("owner_name").unwrap_or_default();
+                let owner = if raw.trim().is_empty() {
+                    "未指派".to_string()
+                } else {
+                    raw.trim().to_string()
+                };
+                let po_no: String = r.try_get("po_no").unwrap_or_default();
+                let due: Option<NaiveDate> = r.try_get("due_date").ok().flatten();
+                if let Some(d) = due {
+                    by_owner.entry(owner).or_default().push((po_no, d));
+                }
+            }
+            for (owner, list) in by_owner {
+                let n = list.len();
+                let worst = list
+                    .iter()
+                    .map(|(_, d)| (today - *d).num_days())
+                    .max()
+                    .unwrap_or(0);
+                let pos = list
+                    .iter()
+                    .map(|(p, _)| p.as_str())
+                    .collect::<Vec<_>>()
+                    .join("、");
+                let title = format!("清理 {n} 张过承诺日的单");
+                let note = format!("最近逾期 {worst} 天：{pos}（由承诺兑现看板生成）");
+                drafts.push((title, owner, today + chrono::Duration::days(3), note));
+            }
+        }
+        "recurrence" => {
+            let rows = sqlx::query(only_own_schema_query!(
+                "scm",
+                r#"
+                SELECT po_no,
+                       COALESCE(owner_name, '') AS owner_name,
+                       status,
+                       COALESCE(flags, '') AS flags
+                FROM scm.po_health_actions
+                WHERE tenant_id = $1::uuid AND deleted_at IS NULL
+                ORDER BY po_no
+                "#
+            ))
+            .bind(tenant)
+            .fetch_all(&mut **txn)
+            .await;
+            let rows = match rows {
+                Ok(v) => v,
+                Err(e) => {
+                    if let Some(t) = guard.take() {
+                        let _ = t.rollback().await;
+                    }
+                    return ApiResponse::from(TopemsError::internal("读取复发命中项失败", e));
+                }
+            };
+            let mut closed: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+            // 命中项 -> (责任人 -> 在办单数, 在办单号样本)
+            let mut open_detail: std::collections::BTreeMap<
+                String,
+                (std::collections::BTreeMap<String, u32>, Vec<String>),
+            > = std::collections::BTreeMap::new();
+            for r in &rows {
+                let status: String = r.try_get("status").unwrap_or_default();
+                let raw: String = r.try_get("owner_name").unwrap_or_default();
+                let owner = if raw.trim().is_empty() {
+                    "未指派".to_string()
+                } else {
+                    raw.trim().to_string()
+                };
+                let po_no: String = r.try_get("po_no").unwrap_or_default();
+                let flags: String = r.try_get("flags").unwrap_or_default();
+                for f in super::po_health_recurrence::normalize_flags(&flags) {
+                    if status == "closed" {
+                        closed.insert(f);
+                    } else {
+                        let e = open_detail.entry(f).or_default();
+                        *e.0.entry(owner.clone()).or_insert(0) += 1;
+                        if e.1.len() < 5 {
+                            e.1.push(po_no.clone());
+                        }
+                    }
+                }
+            }
+            for (flag, (owner_counts, pos)) in open_detail {
+                if !closed.contains(&flag) {
+                    continue;
+                }
+                let owner = owner_counts
+                    .iter()
+                    .max_by_key(|(_, c)| *c)
+                    .map(|(o, _)| o.clone())
+                    .unwrap_or_else(|| "未指派".to_string());
+                let label = super::po_health_recurrence::flag_label(&flag);
+                let title = format!(
+                    "复盘「{label}」复发（在办 {} 张、已销号过）",
+                    owner_counts.values().sum::<u32>()
+                );
+                let note = format!("在办样本：{}（由复发雷达生成）", pos.join("、"));
+                drafts.push((title, owner, today + chrono::Duration::days(7), note));
+            }
+        }
+        other => {
+            if let Some(t) = guard.take() {
+                let _ = t.commit().await;
+            }
+            return ApiResponse::bad_request(&format!("不支持的来源：{other}"));
+        }
+    }
+
+    // 同名未完成待办不重复生成。
+    let existing = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT title FROM scm.po_health_followups
+        WHERE tenant_id = $1::uuid AND status = 'open'
+        "#
+    ))
+    .bind(tenant)
+    .fetch_all(&mut **txn)
+    .await;
+    let existing_titles: std::collections::BTreeSet<String> = match existing {
+        Ok(rows) => rows
+            .iter()
+            .filter_map(|r| r.try_get::<String, _>("title").ok())
+            .collect(),
+        Err(e) => {
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            return ApiResponse::from(TopemsError::internal("读取现有待办失败", e));
+        }
+    };
+
+    let mut created = 0u32;
+    for (title, owner, due, note) in drafts {
+        if existing_titles.contains(&title) {
+            continue;
+        }
+        if title.chars().count() > 200 {
+            continue;
+        }
+        let res = sqlx::query(only_own_schema_query!(
+            "scm",
+            r#"
+            INSERT INTO scm.po_health_followups
+                (tenant_id, title, owner_name, po_no, due_date, note, status, created_by)
+            VALUES ($1::uuid, $2, $3, NULL, $4::date, $5, 'open', $6::uuid)
+            ON CONFLICT DO NOTHING
+            "#
+        ))
+        .bind(tenant)
+        .bind(&title)
+        .bind(&owner)
+        .bind(due)
+        .bind(&note)
+        .bind(actor)
+        .execute(&mut **txn)
+        .await;
+        match res {
+            Ok(r) if r.rows_affected() > 0 => created += 1,
+            Ok(_) => {}
+            Err(e) => {
+                if let Some(t) = guard.take() {
+                    let _ = t.rollback().await;
+                }
+                return ApiResponse::from(TopemsError::internal("生成待办失败", e));
+            }
+        }
+    }
+
+    let board = match load_board(&mut **txn, tenant, today).await {
+        Ok(v) => v,
+        Err(e) => {
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            return ApiResponse::from(TopemsError::internal("读取会议待办失败", e));
+        }
+    };
+    if let Some(t) = guard.take() {
+        let _ = t.commit().await;
+    }
+    ApiResponse::success(board, &format!("已生成 {created} 条待办"))
 }
 
 /// 业务日按东八区算，避免容器 UTC 下把临界日判错。

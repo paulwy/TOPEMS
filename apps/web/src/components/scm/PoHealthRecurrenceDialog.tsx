@@ -16,8 +16,10 @@ import {
   Switch,
   Typography,
 } from '@mui/material';
-import { RefreshCw, RotateCcw } from 'lucide-react';
+import { ClipboardCheck, RefreshCw, RotateCcw } from 'lucide-react';
 import { poHealthRecurrenceApi } from '@/api/scm/poHealthRecurrence';
+import { poHealthFollowupApi } from '@/api/scm/poHealthFollowup';
+import PoHealthFollowupDialog from '@/components/scm/PoHealthFollowupDialog';
 import type { RecurrenceBoard, RecurrenceToken } from '@/api/scm/poHealthRecurrence';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -43,6 +45,7 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
   const [data, setData] = useState<RecurrenceBoard | null>(null);
   const [loading, setLoading] = useState(false);
   const [onlyRecurring, setOnlyRecurring] = useState(false);
+  const [todoOpen, setTodoOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -64,6 +67,22 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
   useEffect(() => {
     if (open) void fetchData();
   }, [open, fetchData]);
+
+  const handleGenerate = async () => {
+    try {
+      const res = await poHealthFollowupApi.generate('recurrence');
+      addNotification({ type: 'success', message: res.message || t('scm.po_health_recurrence.k17') });
+      setTodoOpen(true);
+      void fetchData();
+    } catch (e) {
+      addNotification({
+        type: 'error',
+        message: t('scm.po_health_recurrence.k18', {
+          message: e instanceof Error ? e.message : String(e),
+        }),
+      });
+    }
+  };
 
   const tokens = (data?.tokens ?? []).filter((x) => !onlyRecurring || x.recurring);
 
@@ -205,8 +224,17 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
         <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
           {t('scm.po_health_recurrence.k2', { date: data?.asOf ?? '' })}
         </Typography>
+        <Button
+          size='small'
+          startIcon={<ClipboardCheck size={15} />}
+          onClick={() => void handleGenerate()}
+          disabled={!data || data.recurringCount === 0}
+        >
+          {t('scm.po_health_recurrence.k16')}
+        </Button>
         <Button onClick={onClose}>{t('scm.po_health_recurrence.k1')}</Button>
       </DialogActions>
+      <PoHealthFollowupDialog open={todoOpen} onClose={() => setTodoOpen(false)} />
     </Dialog>
   );
 }

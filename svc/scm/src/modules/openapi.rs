@@ -239,6 +239,7 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::po_health_followup::list,
         crate::modules::po_health_followup::create,
         crate::modules::po_health_followup::done,
+        crate::modules::po_health_followup::generate,
         crate::modules::po_health_escalation::escalation,
         crate::modules::material_price_spread::board,
         crate::modules::material_price_trend::board,

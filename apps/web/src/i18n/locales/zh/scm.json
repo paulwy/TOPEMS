@@ -4579,5 +4579,11 @@
     }
   },
   "scm.po_health_weekly.k15": "按期率 {{rate}} · 超期 {{late}}",
-  "scm.po_health_weekly.k16": "复发 {{n}} 类：{{labels}}"
+  "scm.po_health_weekly.k16": "复发 {{n}} 类：{{labels}}",
+  "scm.po_health_commit.k28": "转成待办",
+  "scm.po_health_commit.k29": "已生成待办",
+  "scm.po_health_commit.k30": "生成待办失败：{{message}}",
+  "scm.po_health_recurrence.k16": "生成复盘待办",
+  "scm.po_health_recurrence.k17": "已生成待办",
+  "scm.po_health_recurrence.k18": "生成复盘待办失败：{{message}}"
 }

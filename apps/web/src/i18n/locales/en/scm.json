@@ -4663,5 +4663,11 @@
   "scm.po_health_timeline.k19": "Failed to load timeline: {{message}}",
   "scm.po_health_action.k39": "View remediation timeline",
   "scm.po_health_weekly.k15": "On-time {{rate}} · late {{late}}",
-  "scm.po_health_weekly.k16": "Recurring {{n}}: {{labels}}"
+  "scm.po_health_weekly.k16": "Recurring {{n}}: {{labels}}",
+  "scm.po_health_commit.k28": "Create to-dos",
+  "scm.po_health_commit.k29": "To-dos created",
+  "scm.po_health_commit.k30": "Failed to create to-dos: {{message}}",
+  "scm.po_health_recurrence.k16": "Create review to-dos",
+  "scm.po_health_recurrence.k17": "To-dos created",
+  "scm.po_health_recurrence.k18": "Failed to create review to-dos: {{message}}"
 }

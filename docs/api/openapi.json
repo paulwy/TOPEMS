@@ -180378,6 +180378,39 @@
         ]
       }
     },
+    "/api/scm/purchase-orders/health-followups/generate": {
+      "post": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "summary": "从看板结论生成待办（T194）。",
+        "description": "承诺兑现/复发雷达只能看，周会后没人跟还是空的。这里把结论直接折成待办：\n- commitment：每个有在办逾期的责任人一条，3 天内清账；\n- recurrence：每个复发命中项一条，7 天内复盘。\n已存在同名未完成待办则跳过，重复点不会灌一堆。",
+        "operationId": "scm_po_health_followups_generate",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "参数不合法"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ]
+      }
+    },
     "/api/subscriptions/{id}/cancel": {
       "post": {
         "tags": [

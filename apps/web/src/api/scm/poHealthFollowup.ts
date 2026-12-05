@@ -48,4 +48,8 @@ export const poHealthFollowupApi = {
   done: async (id: string): Promise<ApiResponse<FollowupBoard>> => {
     return apiClient.scm.post('/purchase-orders/health-followups/done', { id });
   },
+  /** 从承诺兑现/复发雷达一键生成待办（T194）。 */
+  generate: async (source: 'commitment' | 'recurrence'): Promise<ApiResponse<FollowupBoard>> => {
+    return apiClient.scm.post('/purchase-orders/health-followups/generate', { source });
+  },
 };
