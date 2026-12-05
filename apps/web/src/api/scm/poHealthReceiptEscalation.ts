@@ -31,6 +31,10 @@ export interface ReceiptEscalationRow {
   ackedName: string | null;
   ackedAt: string | null;
   createdAt: string;
+  remindCount: number;
+  lastRemindedAt: string | null;
+  escalatedToLead: boolean;
+  leadAt: string | null;
 }
 
 export interface ReceiptEscalationBoard {
@@ -39,6 +43,8 @@ export interface ReceiptEscalationBoard {
   overdueCount: number;
   escalatedCount: number;
   pendingAck: number;
+  pendingLead: number;
+  leadEscalated: number;
   severity: string;
   hint: string;
   candidates: ReceiptEscalationCandidate[];
@@ -57,5 +63,16 @@ export const poHealthReceiptEscalationApi = {
       id,
       note,
     });
+  },
+  remind: async (id: string): Promise<ApiResponse<ReceiptEscalationBoard>> => {
+    return apiClient.scm.post('/purchase-orders/health-supplier-receipts/escalations/remind', {
+      id,
+    });
+  },
+  leadEscalate: async (): Promise<ApiResponse<ReceiptEscalationBoard>> => {
+    return apiClient.scm.post(
+      '/purchase-orders/health-supplier-receipts/escalations/lead-escalate',
+      {},
+    );
   },
 };

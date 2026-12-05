@@ -4700,5 +4700,13 @@
   "scm.po_health_receipt_escalation.k21": "升级 {{n}} 条",
   "scm.po_health_receipt_escalation.k22": "关闭",
   "scm.po_health_weekly.k19": "回执升级 {{n}} 条（待确认 {{pending}}）",
-  "scm.po_health_weekly.k20": "超时回执升级覆盖率 {{rate}}"
+  "scm.po_health_weekly.k20": "超时回执升级覆盖率 {{rate}}",
+  "scm.po_health_receipt_escalation.k23": "已再次提醒主管",
+  "scm.po_health_receipt_escalation.k24": "已上报采购负责人",
+  "scm.po_health_receipt_escalation.k25": "待上报负责人",
+  "scm.po_health_receipt_escalation.k26": "已上报负责人",
+  "scm.po_health_receipt_escalation.k27": "已再催 {{n}} 次",
+  "scm.po_health_receipt_escalation.k28": "已上报 {{at}}",
+  "scm.po_health_receipt_escalation.k29": "再次提醒",
+  "scm.po_health_receipt_escalation.k30": "上报负责人（{{n}}）"
 }

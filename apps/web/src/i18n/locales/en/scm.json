@@ -4784,5 +4784,13 @@
   "scm.po_health_receipt_escalation.k21": "Escalate {{n}}",
   "scm.po_health_receipt_escalation.k22": "Close",
   "scm.po_health_weekly.k19": "Receipt escalations {{n}} (pending ack {{pending}})",
-  "scm.po_health_weekly.k20": "Stale-receipt escalation coverage {{rate}}"
+  "scm.po_health_weekly.k20": "Stale-receipt escalation coverage {{rate}}",
+  "scm.po_health_receipt_escalation.k23": "Reminded the owner again",
+  "scm.po_health_receipt_escalation.k24": "Escalated to purchasing lead",
+  "scm.po_health_receipt_escalation.k25": "Pending lead escalation",
+  "scm.po_health_receipt_escalation.k26": "Escalated to lead",
+  "scm.po_health_receipt_escalation.k27": "Reminded {{n}} time(s)",
+  "scm.po_health_receipt_escalation.k28": "To lead at {{at}}",
+  "scm.po_health_receipt_escalation.k29": "Remind again",
+  "scm.po_health_receipt_escalation.k30": "Escalate to lead ({{n}})"
 }
