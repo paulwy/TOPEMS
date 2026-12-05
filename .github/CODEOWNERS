@@ -1,21 +1,24 @@
 # 代码所有权（配合 main 分支保护：PR + 1 复审 + CODEOWNERS 复审）
 # 规则：最后匹配的模式优先；下面按"全局兜底 -> 重点模块"顺序书写。
+# 2026-12-05：财务链路由双 owner 改为单 owner，避免双机并行两份实现。
 
-# 全局兜底：未被下列模块规则覆盖的改动
-*  @paulwy @topmap163
+# 全局兜底：任何改动至少由 paulwy 复审
+*  @paulwy
 
-# 财务模块（原 feat/b3-ar-collection-writeback 写作链路的归属地）
-/svc/finance/  @paulwy @topmap163
+# 财务核心链路（收款/应收/预收/核销写回）：单一 owner
+/svc/finance/src/services/finance/  @paulwy
 
-# ERP 主模块
+# ERP 主模块：paulwy 主审，topmap163 可共同维护
 /svc/erp/  @paulwy @topmap163
 
-# 线上发布链路与门禁脚本
+# 数据库迁移与清单：只允许本机（生产机）生成
+/database/  @paulwy
+
+# 发布、部署与门禁脚本：只有生产机可改
 /scripts/release/  @paulwy
 /scripts/ops/  @paulwy
-
-# 数据库迁移与清单
-/database/  @paulwy @topmap163
+/scripts/deploy/  @paulwy
+/docs/deploy/  @paulwy
 
 # CI 门禁
 /.github/  @paulwy
