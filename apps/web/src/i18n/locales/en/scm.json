@@ -1004,7 +1004,7 @@
       "k27": "{{n}} days late",
       "sev_alert": "At risk",
       "sev_watch": "Watch",
-      "sev_ok": "On track"
+      "sev_ok": "Normal"
     },
     "po_health_recurrence": {
       "k0": "Recurrence Radar",
@@ -4361,7 +4361,7 @@
   "scm.po_health_owner.k14": "Deleted remediation rows excluded",
   "scm.po_health_due.k0": "Date change",
   "scm.po_health_due.k1": "Due-date change requests",
-  "scm.po_health_due.k2": "pending",
+  "scm.po_health_due.k2": "Pending Approval",
   "scm.po_health_due.k3": "Failed to load date-change requests: {{message}}",
   "scm.po_health_due.k4": "Failed to submit: {{message}}",
   "scm.po_health_due.k5": "Failed to decide: {{message}}",
@@ -4670,7 +4670,7 @@
   "scm.po_health_recurrence.k16": "Create review to-dos",
   "scm.po_health_recurrence.k17": "To-dos created",
   "scm.po_health_recurrence.k18": "Failed to create review to-dos: {{message}}",
-  "scm.po_health_followup.k25": "Completion {{rate}}",
+  "scm.po_health_followup.k25": "Completion {{rate}} ({{done}} done / {{open}} open)",
   "scm.po_health_followup.k26": "On time {{onTime}} / late {{late}} ({{rate}})",
   "scm.po_health_followup.k27": "Avg days to finish {{days}}",
   "scm.po_health_followup_escalation.k0": "Overdue escalation",

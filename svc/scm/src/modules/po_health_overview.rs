@@ -153,7 +153,7 @@ pub async fn counts_of(
     let receipts = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        WITH batches AS (
+        WITH reminder_batches AS (
             SELECT batch_no, MIN(created_at) AS sent_at
             FROM scm.po_health_reminders
             WHERE tenant_id = $1::uuid
@@ -165,7 +165,7 @@ pub async fn counts_of(
                    WHERE r.acked_at IS NULL
                      AND b.sent_at < CURRENT_TIMESTAMP - INTERVAL '24 hours'
                )::bigint AS overdue
-        FROM batches b
+        FROM reminder_batches b
         LEFT JOIN scm.po_health_reminder_receipts r
                ON r.tenant_id = $1::uuid AND r.batch_no = b.batch_no
         "#

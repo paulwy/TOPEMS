@@ -157,7 +157,7 @@ pub(crate) async fn receipts(
     let rows_sql = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        WITH batches AS (
+        WITH reminder_batches AS (
             SELECT batch_no,
                    CASE
                        WHEN bool_or(level = 'overdue') THEN 'overdue'
@@ -181,7 +181,7 @@ pub(crate) async fn receipts(
                to_char(r.acked_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') AS acked_at,
                r.acked_name,
                r.note
-        FROM batches b
+        FROM reminder_batches b
         LEFT JOIN scm.po_health_reminder_receipts r
                ON r.tenant_id = $1::uuid AND r.batch_no = b.batch_no
         ORDER BY acked ASC, hours DESC, b.sent_at
