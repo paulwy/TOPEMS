@@ -60,24 +60,49 @@ fi
 
 PW_ENC=$(python3 -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=''))" "$PW")
 
+# 挂载点可用性探测（限时，防 SMB 内核态挂起）
+probe_usable() { perl -e 'alarm 6; exec @ARGV' /bin/ls -1 "$1" >/dev/null 2>&1; }
+# 限时强制卸载；返回 0 表示已卸掉
+try_umount() {
+  ( /sbin/umount -f "$1" >/dev/null 2>&1 & )
+  sleep 6
+  ! mount | grep -q " on $1 "
+}
+
 mounted=0
+ACASIS_MP=""
 for S in $SHARES; do
   MP="$ROOT/$S"
   if mount | grep -q " on $MP "; then
-    mounted=$((mounted+1))
-    continue
+    if probe_usable "$MP"; then
+      log "已挂载可用 $S -> $MP"
+      [ "$S" = ACASIS ] && ACASIS_MP="$MP"
+      mounted=$((mounted+1))
+      continue
+    fi
+    log "已挂载但不可用（死挂载）${MP}，尝试卸载"
+    if try_umount "$MP"; then
+      log "已卸载死挂载 $MP"
+    else
+      MP="$MP.fallback"
+      log "死挂载无法卸载，改用备用挂载点 ${MP}（旧点重启后自动消失）"
+    fi
   fi
   if ! mkdir -p "$MP" 2>/dev/null; then
     log "WARN 建挂载点失败 $MP"
     continue
   fi
-  if mount_smbfs "//${PW_USER}:${PW_ENC}@${HOST}/${S}" "$MP" 2>>"$LOG"; then
+  if mount_smbfs "//${PW_USER}:${PW_ENC}@${HOST}/${S}" "$MP" 2>>"$LOG" && probe_usable "$MP"; then
     log "已挂载 $S -> $MP"
+    [ "$S" = ACASIS ] && ACASIS_MP="$MP"
     mounted=$((mounted+1))
   else
-    log "WARN 挂载 $S 失败 -> $MP"
+    log "WARN 挂载 $S 失败或不可用 -> $MP"
   fi
 done
+
+# 供 backup-to-acasis.sh 读取实际 ACASIS 挂载路径
+[ -n "${ACASIS_MP:-}" ] && printf "%s\n" "$ACASIS_MP" > "$BASE/ops/acasis.mount"
 
 if mount | grep -q " on $ROOT/TC "; then
   state "mounted $ROOT/TC"
