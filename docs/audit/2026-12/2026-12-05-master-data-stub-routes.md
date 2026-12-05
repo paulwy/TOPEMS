@@ -63,7 +63,9 @@
 
 这 14 条全部在 `/mdm-v66` nest 内，`mod.rs:665` 的原注释写明了来由：**「前端 `dataAssetCatalogV66.ts` 的预埋零消费端点，页面零消费，待 V66 后端落地」**。后端挂空数据就是为了不裸 404。
 
-所以处置不是简单「补实现」——先要产品确认页面到底要不要这些功能：
+证据：`DataAssetCatalogPage.tsx` 里实际调用的只有 v60 真实端点——`listAssets`/`getDashboard` 打 `/mdm-v60/metadata`(+`/stats`)、`getAsset`/`deleteAsset` 打 `/mdm-v60/metadata/{id}`、详情页走 `/mdm-v60/lineage/{id}/impact` 与 lifecycle；v66 的 export/import/bulk/columns/recent/orphans/refresh 全部只在 `dataAssetCatalogV66.ts` 里定义，页面组件零调用。所以「预埋零消费」成立。
+
+处置不是简单「补实现」——先要产品确认这些按钮到底要不要：
 
 - **页面不要**：前端删 `dataAssetCatalogV66.ts` 里的预埋 api、后端删桩路由、spec 剔条目，三方同步一次清干净；
 - **页面要**：按 assets 4 / lineage 4 / dashboard 3 分批补真实查询（表已就绪：`master_data.mdm_assets`、`mdm_lineage_*`），一批一个 PR。
