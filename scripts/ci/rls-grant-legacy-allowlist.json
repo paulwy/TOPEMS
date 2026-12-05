@@ -67,6 +67,7 @@
     "20261204290000_master_data_scope_write_permissions.sql",
     "20261204300000_integration_scope_write_permissions.sql",
     "20261204310000_monitor_scope_write_permissions.sql",
-    "20261204320000_gis_scope_write_permissions.sql"
+    "20261204320000_gis_scope_write_permissions.sql",
+    "20261205100000_finance_refund_scope_permissions.sql"
   ]
 }
