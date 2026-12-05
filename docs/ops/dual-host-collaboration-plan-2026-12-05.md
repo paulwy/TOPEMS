@@ -71,11 +71,15 @@
 - TC 的 SMB 会话会内核态挂起：`ls/shasum/df/cp` 无限阻塞、`kill -9` 无效、`ping` 却正常、`diskutil unmount force` 亦卡死。归档脚本改为三层探测（445 端口 → 挂载条目 → 限时列举）+ 全部卷操作限时 + 超时后不 `wait`，挂死卷上 1s 内 `exit 3` 快速失败，本地 dump 保留。
 - TC 重启后旧挂载点会变成"僵尸挂载"（`ls` 报 `Permission denied`，`umount -f` 无法清除，仅重启 mac 可清）。`tc-mount.sh` 检测到"已挂载但不可用"时自动改挂 `<share>.fallback`，并把实际路径写入 `ops/acasis.mount`；归档脚本读该文件定位。实测 fallback 上 `--check` 通过（164 GB 可用），归档 SKIP（与既有副本 sha256 一致，数据完好）。
 
-**TCC 限制与正确解法（已实测，勿走弯路）**：
-- launchd 上下文访问网络卷：`stat` 单文件可用，但**读文件内容、写文件、列目录全部 `Operation not permitted`**。
-- 用 `ssh localhost` 通道**无效**：TCC 归属是 sshd，给 `/usr/bin/ssh`（客户端）授权不解决。
-- 正确做法：`com.topems.backup-acasis` 的 ProgramArguments 直接执行 `/bin/bash <脚本>`（已改，旧 ssh 版备份为 `.plist.bak-20261205`），并在“系统设置 → 隐私与安全性 → 完全磁盘访问权限”中**添加 `/bin/bash`**；随后 `launchctl kickstart -k gui/$(id -u)/com.topems.backup-acasis` 验证。
-- 未授权前：本地 dump 正常（每日 03:00），只是异地缺当日增量，不影响数据安全。
+**最终方案：系统域 LaunchDaemon + 任务自建 SMB 会话**（2026-12-05 实测定型）：
+- 根因：macOS 的 smbfs 挂载**只对建立该会话的进程域可见**。用户域 launchd 进程访问报 `Operation not permitted`/`Permission denied`；给 `/bin/bash` 加完全磁盘访问后仅 `stat` 可用，读内容/写/列目录仍 `EACCES`；**root 访问同一挂载点同样 `Permission denied`**；且同一共享全机只允许一个 SMB 会话，`mount_smbfs` 重复挂载返回 `File exists`。
+- 结论：复用挂载点这条路不成立，必须由执行进程**自己建立会话**，而这需要系统域（root daemon）。
+- 落地方案：
+  1. `/Library/LaunchDaemons/com.topems.backup-acasis.plist`（模板 `scripts/ops/com.topems.backup-acasis.daemon.plist`，权限必须 644 root:wheel，否则 bootstrap 报 `5: Input/output error`）每日 03:10 以 root 执行归档脚本。
+  2. 脚本先 `umount -f` 清理用户会话残留挂载（`~/mnt/ACASIS`、`~/.fallback`），再以 `.secrets/tc.env` 凭证 `mount_smbfs` 到 `~/mnt/acasis-root` 自建会话，归档后 `chown` 回 `xingzhai`。
+  3. 用户域 `com.topems.backup-acasis` 的 LaunchAgent 已删除；`tc-mount.sh` 的 `SHARES` 改为仅 `TC`，不再抢 ACASIS 会话。
+- 实测结果（13:17）：`清理残留挂载` → `已自建 SMB 会话 ~/mnt/acasis-root` → `已存在且校验一致，跳过 topems_prod-20261205-030004.dump` → `完成 archives=1 size=108M`，exit 0。
+- 已知副作用：`~/mnt/acasis-root` 属 root 会话，普通用户 `ls` 报 `Permission denied`（不影响备份，检查时用 `sudo ls`）。
 
 ---
 
