@@ -14596,6 +14596,24 @@
     },
     {
       "schema": "scm",
+      "table": "po_health_alert_prefs",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "p_scm_po_health_alert_prefs_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)",
+          "with_check": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
       "table": "po_health_closure_audits",
       "rls_enabled": true,
       "force_rls": true,
@@ -14609,6 +14627,24 @@
           ],
           "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
           "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "po_health_due_requests",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "p_scm_po_health_due_requests_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)",
+          "with_check": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)"
         }
       ]
     },
@@ -14632,6 +14668,60 @@
     },
     {
       "schema": "scm",
+      "table": "po_health_followups",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "po_health_owner_pings",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "po_health_reminder_receipts",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "p_scm_po_health_reminder_receipts_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)",
+          "with_check": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
       "table": "po_health_reminders",
       "rls_enabled": true,
       "force_rls": true,
@@ -14645,6 +14735,24 @@
           ],
           "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
           "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "po_health_snapshots",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "p_scm_po_health_snapshots_tenant",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)",
+          "with_check": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)"
         }
       ]
     },
