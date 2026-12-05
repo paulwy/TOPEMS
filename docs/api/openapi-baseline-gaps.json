@@ -1253,6 +1253,144 @@
         "path": "/api/communication/pois/search",
         "class": "standalone-legacy",
         "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core/ws/core/im",
+        "class": "ws-root",
+        "reason": "WS 根路由与健康检查（ws/{p}/{p} 为动态段兜底），由 WS 网关自描述，不并入统一 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core/ws/core/notifications",
+        "class": "ws-root",
+        "reason": "WS 根路由与健康检查（ws/{p}/{p} 为动态段兜底），由 WS 网关自描述，不并入统一 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core/ws/healthz",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core/ws/{p}/{p}",
+        "class": "ws-root",
+        "reason": "WS 根路由与健康检查（ws/{p}/{p} 为动态段兜底），由 WS 网关自描述，不并入统一 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/ehs/metrics",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/health",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/integration/metrics",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/lims/metrics",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/health/detailed",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/metrics",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/monitor/health/detailed",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/pdm/metrics",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/portal/health",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/portal/metrics",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/qms/metrics",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/rd/health/detailed",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/rd/metrics",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/rd/metrics/json",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/ticket/api-docs/openapi.json",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/ws/core/notifications",
+        "class": "ws-root",
+        "reason": "WS 根路由与健康检查（ws/{p}/{p} 为动态段兜底），由 WS 网关自描述，不并入统一 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/ws/healthz",
+        "class": "ops-surface",
+        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/ws/mes/dashboard",
+        "class": "ws-root",
+        "reason": "WS 根路由与健康检查（ws/{p}/{p} 为动态段兜底），由 WS 网关自描述，不并入统一 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/ws/{p}/{p}",
+        "class": "ws-root",
+        "reason": "WS 根路由与健康检查（ws/{p}/{p} 为动态段兜底），由 WS 网关自描述，不并入统一 spec"
       }
     ]
   },
