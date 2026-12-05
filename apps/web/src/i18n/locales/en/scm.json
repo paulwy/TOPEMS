@@ -4310,7 +4310,7 @@
   "scm.po_health_owner.k14": "Notified",
   "scm.po_health_due.k0": "Date change",
   "scm.po_health_due.k1": "Due-date change requests",
-  "scm.po_health_due.k2": "pending",
+  "scm.po_health_due.k2": "Pending Approval",
   "scm.po_health_due.k3": "Failed to load date-change requests: {{message}}",
   "scm.po_health_due.k4": "Failed to submit: {{message}}",
   "scm.po_health_due.k5": "Failed to decide: {{message}}",
