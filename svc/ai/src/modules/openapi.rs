@@ -206,73 +206,8 @@ use utoipa::OpenApi;
         crate::handlers::smart_forms_handlers::list_templates,
         crate::handlers::smart_forms_handlers::get_template,
         crate::handlers::smart_forms_handlers::validate,
-        _doc_ai_dify_conversations_conversation_id_tail_delete,
-        _doc_ai_conversations_id_messages_tail_get,
-        _doc_ai_dashboard_activity_trend_tail_get,
-        _doc_ai_dify_messages_tail_get,
-        _doc_ai_dify_parameters_tail_get,
-        _doc_ai_models_usage_tail_get,
     ),
     tags()
 )]
 pub struct ApiDoc;
 
-/// 文档用：DELETE /api/ai/dify/conversations/{conversation_id}/{tail}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = [])),
-    path = "/api/ai/dify/conversations/{conversation_id}/{tail}",
-    tag = "AI",
-    responses((status = 200, description = "delete /api/ai/dify/conversations/{conversation_id}/{tail}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_ai_dify_conversations_conversation_id_tail_delete() {}
-
-/// 文档用：GET /api/ai/conversations/{id}/messages/{tail}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/ai/conversations/{id}/messages/{tail}",
-    tag = "AI",
-    responses((status = 200, description = "get /api/ai/conversations/{id}/messages/{tail}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_ai_conversations_id_messages_tail_get() {}
-
-/// 文档用：GET /api/ai/dashboard/activity-trend/{tail}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/ai/dashboard/activity-trend/{tail}",
-    tag = "AI",
-    responses((status = 200, description = "get /api/ai/dashboard/activity-trend/{tail}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_ai_dashboard_activity_trend_tail_get() {}
-
-/// 文档用：GET /api/ai/dify/messages/{tail}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/ai/dify/messages/{tail}",
-    tag = "AI",
-    responses((status = 200, description = "get /api/ai/dify/messages/{tail}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_ai_dify_messages_tail_get() {}
-
-/// 文档用：GET /api/ai/dify/parameters/{tail}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/ai/dify/parameters/{tail}",
-    tag = "AI",
-    responses((status = 200, description = "get /api/ai/dify/parameters/{tail}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_ai_dify_parameters_tail_get() {}
-
-/// 文档用：GET /api/ai/models/usage/{tail}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/ai/models/usage/{tail}",
-    tag = "AI",
-    responses((status = 200, description = "get /api/ai/models/usage/{tail}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_ai_models_usage_tail_get() {}

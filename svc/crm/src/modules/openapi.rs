@@ -137,11 +137,6 @@ use utoipa::OpenApi;
         crate::modules::sales_forecast::delete_sales_forecast,
         crate::modules::openapi::_doc_bf_api_crm_plugins_info_get,
         _doc_crm_plugins_health_get,
-        _doc_crm_sales_funnel_conversion_tail_get,
-        _doc_crm_sales_funnel_metrics_tail_get,
-        _doc_crm_sales_funnel_stage_stage_tail_get,
-        _doc_crm_sales_funnel_trend_tail_get,
-        _doc_crm_sales_funnel_tail_get,
     ),
     tags()
 )]
@@ -167,52 +162,3 @@ fn _doc_bf_api_crm_plugins_info_get() {}
 )]
 fn _doc_crm_plugins_health_get() {}
 
-/// 文档用：GET /api/crm/sales-funnel/conversion/{tail}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/crm/sales-funnel/conversion/{tail}",
-    tag = "CRM",
-    responses((status = 200, description = "get /api/crm/sales-funnel/conversion/{tail}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_crm_sales_funnel_conversion_tail_get() {}
-
-/// 文档用：GET /api/crm/sales-funnel/metrics/{tail}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/crm/sales-funnel/metrics/{tail}",
-    tag = "CRM",
-    responses((status = 200, description = "get /api/crm/sales-funnel/metrics/{tail}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_crm_sales_funnel_metrics_tail_get() {}
-
-/// 文档用：GET /api/crm/sales-funnel/stage/{stage}/{tail}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/crm/sales-funnel/stage/{stage}/{tail}",
-    tag = "CRM",
-    responses((status = 200, description = "get /api/crm/sales-funnel/stage/{stage}/{tail}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_crm_sales_funnel_stage_stage_tail_get() {}
-
-/// 文档用：GET /api/crm/sales-funnel/trend/{tail}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/crm/sales-funnel/trend/{tail}",
-    tag = "CRM",
-    responses((status = 200, description = "get /api/crm/sales-funnel/trend/{tail}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_crm_sales_funnel_trend_tail_get() {}
-
-/// 文档用：GET /api/crm/sales-funnel/{tail}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/crm/sales-funnel/{tail}",
-    tag = "CRM",
-    responses((status = 200, description = "get /api/crm/sales-funnel/{tail}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_crm_sales_funnel_tail_get() {}

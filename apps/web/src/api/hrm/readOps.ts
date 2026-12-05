@@ -11,6 +11,4 @@ export const hrmReadApi = {
     apiClient.hrm.get('/employees/{id}/details'),
   listExpiringContracts: async (): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.hrm.get('/contracts/expiring'),
-  listExpiringTail: async (): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.hrm.get('/contracts/expiring/{tail}'),
 };

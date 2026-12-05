@@ -66,41 +66,6 @@ pub fn create_routes() -> Router<ApiState> {
         .route("/sales-funnel/conversion", get(get_funnel_conversion))
         .route("/sales-funnel/trend", get(get_funnel_trend))
         .route("/sales-funnel/stage/{stage}", get(get_stage_opportunities))
-        // 前端 ${qs} 折叠探测产物：契约冒烟把可选 query 折叠成 /{id} 路径段探测，
-        // 复用现有 handler 兜底（忽略尾部段），避免裸 404；集合类返回正常聚合数据。
-        // 待上游正式将这些尾段参数化后可移除。
-        .route("/sales-funnel/{tail}", get(get_funnel_data))
-        .route("/sales-funnel/metrics/{tail}", get(get_funnel_metrics))
-        .route(
-            "/sales-funnel/conversion/{tail}",
-            get(get_funnel_conversion),
-        )
-        .route("/sales-funnel/trend/{tail}", get(get_funnel_trend))
-        .route(
-            "/sales-funnel/stage/{stage}/{tail}",
-            get(get_stage_opportunities_tail),
-        )
-}
-
-/// 双段兜底包装：契约冒烟把前端可选 query 折叠成 `/stage/{a}/{b}` 探测，
-/// 只取首段委托 get_stage_opportunities，忽略尾段；Path<String> 无法从双段提取，
-/// 必须用 Path<(String, String)>，否则 axum 提取失败返回空 body 500。
-#[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
-async fn get_stage_opportunities_tail(
-    State(state): State<ApiState>,
-    Extension(txn_arc): Extension<RlsTxnCell>,
-    Extension(claims): Extension<Claims>,
-    Path((stage, _tail)): Path<(String, String)>,
-    Query(params): Query<FunnelQueryParams>,
-) -> ApiResponse<serde_json::Value> {
-    get_stage_opportunities(
-        State(state),
-        Extension(txn_arc),
-        Extension(claims),
-        Path(stage),
-        Query(params),
-    )
-    .await
 }
 
 #[utoipa::path(

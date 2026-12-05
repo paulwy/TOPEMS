@@ -143,3 +143,28 @@
 
 保留未动：`/governance/entity/{a}/{b}`、`/lifecycle/policies/{id}` 两条口径待落地（桩 + `_doc_*` 影子都还在）。
 
+
+## 八、`{tail}` 折叠兜底横向清理（2026-12-05 已落地，共 20 条）
+
+**成因与第七节同源**：coverage/冒烟脚本早年把前端「集合端点 + `?query`」的调用折叠成多余尾段（`/contracts/expiring?limit=…` → `/contracts/expiring:x`），为免 BFF catch-all 裸 404，各服务注册了容忍尾段的路由 + 专用 handler，并在 spec 里留影子注解。第七节处理的是 master-data 的 `contract_fallbacks` 形态；本节处理其余 4 个服务里的同类形态。
+
+**判断依据（为何可删）**：
+
+1. `scripts/web_contract_smoke.py` 的 `collapse_exprs()` 已修：`${...}` 仅在紧跟 `/` 时视为路径参数，其余归零，历史误折叠不再产生。
+2. 前端零 tail 调用：全量核对了 hrm/crm/ai/core 的前端调用形态，全部是「集合 + `?query`」或「单段参数」，无一处落入尾段路由。
+3. 尾段 handler 均为「忽略尾段返回空集合/空结构」的占位，无真实业务；删除不影响任何在线行为。
+
+**清单（spec 有 19 条 + 仅 live 1 条）**：
+
+| 服务 | 条数 | 路径 |
+|---|---|---|
+| hrm | 7 | `/api/hrm/contracts/expiring/{tail}`、`/reports/{attendance,contract,department,employee,payroll,trainings}-summary/{tail}` |
+| crm | 5 | `/api/crm/sales-funnel/{tail}`、`/metrics/{tail}`、`/conversion/{tail}`、`/trend/{tail}`、`/stage/{stage}/{tail}` |
+| ai | 6 | `/api/ai/conversations/{id}/messages/{tail}`、`/dashboard/activity-trend/{tail}`、`/models/usage/{tail}`、`/dify/conversations/{conversation_id}/{tail}`、`/dify/messages/{tail}`、`/dify/parameters/{tail}` |
+| unified-core | 2 | `/api/core/iam/users/{user_id}/login-history/{tail}`（spec 有）、`/api/core/doc/templates/categories/{tail}`（仅 live） |
+
+**删除物**：路由注册（含说明注释）、专用 handler（`list_expiring_tail` / `summary_tail` / `get_stage_opportunities_tail` / `list_messages_with_tail` / `delete_conversation_with_tail` / `get_login_history_with_tail`）、4 个 `openapi.rs` 的 18 个 `_doc_*_tail_*` 影子函数与 `paths()` 注册行（含 hrm `crate::modules::contract::list_expiring_tail`）、前端 `apps/web/src/api/hrm/readOps.ts` 的 `listExpiringTail` 预埋方法（零消费）。真实路由/主端点全部保留。
+
+**读数**：spec 4275→4256 paths / 5795→5776 ops（-19/-19）；floor 4275/5795→4256/5776（手工下调并留痕）；剪枝豁免 +19 条；live 侧旧 CSV 中的 20 条 tail 路由随源码删除一并消失。
+
+**复验**：`cargo check` 通过（crm / hrm / ai / unified-core / server 五个 crate，无告警）；`spec-floor-check` OK；`spec-superset-check` 丢失 0；`inventory --check` PASS（1074 路由）；`docs-index --check` PASS；全仓 `grep {tail}` 仅剩 scm 两处普通 `format!` 占位，无路由残留。前端 `tsc --noEmit` 因全量耗时超窗未跑，改动仅为删除一个零引用方法，由 PR CI 兜底。

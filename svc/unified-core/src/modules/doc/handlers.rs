@@ -863,10 +863,6 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
             axum::routing::get(list_template_categories),
         )
         .route(
-            "/templates/categories/{tail}",
-            axum::routing::get(list_template_categories),
-        )
-        .route(
             "/documents/{document_id}/versions",
             axum::routing::get(list_document_versions),
         )
