@@ -1594,6 +1594,10 @@
     {
       "path": "/api/core/doc/templates/categories/{id}",
       "reason": "遗留影子注解（与 #91 同形 `_doc_bf_*`）：源码无 `/templates/categories/{id}` 实现，AST 实测亦无；真实端点 `/api/core/doc/templates/categories` 保留"
+    },
+    {
+      "path": "/api/portal/health",
+      "reason": "影子注解 `_doc_portal_health_get`：源码无 `/api/portal/health` 路由（health 挂进程根），AST 实测亦无"
     }
   ]
 }
