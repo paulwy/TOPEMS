@@ -66,14 +66,14 @@ impl MaterialListParams {
     }
 }
 
-
 /// 停双写（2026-12-05 拍板）：物料主数据的**唯一写入口**是 master-data。
 ///
 /// `erp.materials` 已定位为只读投影：由 `topems:stream:master_data:mat` 上的物料事件
 /// 同步下来（mdm `mdm_event_publish` → ERP `handle_master_data_material_changed`）。
 /// ERP 侧若再保留创建/修改/删除/批量导入，就会出现「同一物料两套真相」，
 /// 因此这里直接 409，把调用方引到权威入口。
-const MATERIAL_READONLY_MSG: &str = "物料主数据唯一写入口是 master-data（POST/PUT /api/master-data/master-data/materials）。\
+const MATERIAL_READONLY_MSG: &str =
+    "物料主数据唯一写入口是 master-data（POST/PUT /api/master-data/master-data/materials）。\
 erp.materials 为 mdm 物料事件的只读投影，ERP 侧新增/修改/删除/导入已停用。\
 见 docs/data/三议题拍板-2026-12-05.md §2";
 

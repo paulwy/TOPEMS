@@ -5,8 +5,8 @@ use axum::{
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_auth::mdm_publish::defer_master_data_event;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_event::event::{MasterDataAction, MasterDataDomain};
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
@@ -398,9 +398,15 @@ pub async fn create_customer(
             });
             // 主数据事件：CRM 是客户的权威侧，创建后向 mdm 流广播，
             // 供 ERP / unified-core 等订阅方收敛引用（提交后 best-effort 发布）。
-            let event_code = customer.code.clone().unwrap_or_else(|| customer.id.to_string());
+            let event_code = customer
+                .code
+                .clone()
+                .unwrap_or_else(|| customer.id.to_string());
             let event_name = customer.name.clone();
-            let event_status = customer.status.clone().unwrap_or_else(|| "active".to_string());
+            let event_status = customer
+                .status
+                .clone()
+                .unwrap_or_else(|| "active".to_string());
             let event_tenant = Some(customer.tenant_id);
             defer_master_data_event(
                 MasterDataDomain::Customer,

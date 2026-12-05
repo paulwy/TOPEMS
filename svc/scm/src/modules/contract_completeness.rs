@@ -71,6 +71,13 @@ pub struct CompletenessVerdict {
 }
 
 /// 按缺失要件判风险：缺供应商或 ≥3 项缺失为高危，1–2 项为需关注。
+#[allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 #[must_use]
 pub fn assess(missing: &[MissingItem]) -> CompletenessVerdict {
     let total = 5.0_f64;
@@ -146,6 +153,13 @@ pub struct CompletenessAudit {
         (status = 500, description = "Internal server error")
     ),
     tag = "SCM/purchase-contracts"
+)]
+#[allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
 )]
 pub async fn audit(
     State(_state): State<ApiState>,
