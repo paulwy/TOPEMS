@@ -241,6 +241,7 @@ pub async fn get_material(
     request_body = CreateMaterialRequest,
     responses(
         (status = 200, description = "物料创建成功", body = ApiResponse<Material>),
+        (status = 409, description = "物料写入口已停双写，需走主数据权威入口", body = ApiResponse<Material>),
         (status = 400, description = "请求参数错误"),
         (status = 500, description = "服务器内部错误"),
     ),
@@ -323,7 +324,10 @@ pub async fn create_material(
     tag = "ERP",
     params(("id" = Uuid, Path, description = "物料ID")),
     request_body = UpdateMaterialRequest,
-    responses((status = 200, description = "更新物料成功", body = ApiResponse<Material>))
+    responses(
+        (status = 200, description = "更新物料成功", body = ApiResponse<Material>),
+        (status = 409, description = "物料写入口已停双写，需走主数据权威入口", body = ApiResponse<Material>),
+    )
 )]
 #[allow(unused_variables, unreachable_code)]
 pub async fn update_material(
@@ -396,7 +400,10 @@ pub async fn update_material(
     path = "/erp/materials/{id}",
     tag = "ERP",
     params(("id" = Uuid, Path, description = "物料ID")),
-    responses((status = 200, description = "删除物料成功", body = ApiResponse<String>))
+    responses(
+        (status = 200, description = "删除物料成功", body = ApiResponse<String>),
+        (status = 409, description = "物料写入口已停双写，需走主数据权威入口", body = ApiResponse<String>),
+    )
 )]
 #[allow(unused_variables, unreachable_code)]
 pub async fn delete_material(
@@ -464,6 +471,7 @@ pub struct MaterialImportResult {
     tag = "ERP",
     responses(
         (status = 200, description = "导入完成", body = ApiResponse<MaterialImportResult>),
+        (status = 409, description = "物料写入口已停双写，需走主数据权威入口", body = ApiResponse<MaterialImportResult>),
         (status = 500, description = "导入失败"),
     ),
 )]
