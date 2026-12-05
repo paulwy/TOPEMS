@@ -35,8 +35,8 @@ on:
           - core
           - full
   schedule:
-    # Nightly 03:00 UTC（11:00 Asia/Shanghai），全量巡检
-    - cron: '0 3 * * *'
+    # Nightly 03:45 UTC（11:45 Asia/Shanghai），全量巡检；与 03:00 后端 E2E 错峰
+    - cron: '45 3 * * *'
 
 concurrency:
   group: e2e-web-${{ github.event_name }}-${{ github.ref }}
