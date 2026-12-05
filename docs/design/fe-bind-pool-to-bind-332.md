@@ -1,6 +1,6 @@
 # 前端绑定池：to_bind 332 条可执行清单（v73 重建基线）
 
-> ✅ **当前基线 = v75 重建池（2026-12-05）**：候选 **1284**（P0 5 / P1 161 / P2 56 / 下线候选 1062 / 非前端绑定豁免 26），后端路由 5077（已按 svc+method+path 去重）× 前端 api 调用 3702。
+> ✅ **当前基线 = v75 重建池（2026-12-05）**：候选 **1284**（P0 5 / P1 161 / P2 56 / 下线候选 1062 / 非前端绑定豁免 26），后端路由 6402（utoipa + Router::route，按 svc+method+path 去重后 6351）× 前端 api 调用 3702。
 > - CSV：`artifacts/audit/orphan-review/v75-rebuild-master.csv`
 > - 摘要：`artifacts/audit/orphan-review/v75-rebuild-summary.md`
 > - 命令：`python3 scripts/rebuild-to-bind-pool.py --tag v75`（7 秒，纯静态扫描，不连库）
@@ -21,6 +21,21 @@
 > - **P2**：读端点 + 前端弱引用（读绑定，列表/详情接线）
 > - **管理端绑定池**：reason 明确建议进入管理端（ai 平台端点，保留绑定给管理端）
 > - **下线候选**：读端点 + 无引用（无绑定价值，人工确认后可删路由）
+
+## v75 下线候选分层（2026-12-05）
+
+1062 条「下线候选」按前端源码留痕再分一层，避免一次性拍「全删」或「全留」：
+
+| 分层 | 数量 | 判据 | 建议动作 |
+|---|---|---|---|
+| 无痕 | 872 | 前端源码里找不到该 path 尾段（2–3 段）任何片段 | 按服务分批下线，一批一个 PR，先删路由再删 handler |
+| 疑似差异 | 190 | 前端存在相近路径片段 | 逐条人工确认是否已迁移到别路径，确认后再删 |
+
+集中在少数服务：无痕大头是 finance 176 / unified-core 163 / erp 92 / master-data 85 / portal 58 / ai 43 / integration 33 / analytics 33 / plugin-registry 28 / scm 26；疑似差异集中在 mobile 34 / finance 27 / unified-core 25 / master-data 20 / erp 19 / analytics 16 / mes 15。
+
+**这是启发式分层，不是删除许可**：`无痕` 只说明前端没有出现该路径片段，仍需确认没有第三方消费者（外部集成、插件、脚本）。`疑似差异` 尤其要防「前端换了路径但语义同一资源」——历史抽验里 `/api/bi/analysis` 实为 `/api/bi/report` 即此类。
+
+CSV 新增 `offline_evidence` 列，可 `awk -F, '$2=="下线候选" && $10=="无痕"'` 直接取出待下线清单。
 
 ## ⚠️ 抽验 10 条结论（2026-10-29，全量立项前必读）
 

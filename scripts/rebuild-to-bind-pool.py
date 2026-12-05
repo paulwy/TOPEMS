@@ -194,6 +194,37 @@ def extract_backend_routes():
     return routes
 
 
+def build_front_blob():
+    """前端全部源码拼成一段文本，用于「下线候选是否在前端源码留痕」的启发式分层。"""
+    chunks = []
+    for app in APPS:
+        base = os.path.join(ROOT, app)
+        if not os.path.isdir(base):
+            continue
+        for root, _, files in os.walk(base):
+            for f in files:
+                if f.endswith(".ts") or f.endswith(".tsx"):
+                    try:
+                        chunks.append(open(os.path.join(root, f), encoding="utf-8", errors="replace").read())
+                    except Exception:
+                        pass
+    return "\n".join(chunks)
+
+
+def offline_evidence(path, blob):
+    """下线候选分层（启发式，非证明）：
+    - 无痕：前端源码里找不到该 path 尾段（2–3 段）任何痕迹 → 可优先按批下线；
+    - 疑似差异：找到相近片段 → 可能前端已用别的路径调同一资源（历史抽验有过 /api/bi/analysis
+      实为 /api/bi/report 这类），必须人工确认后才能删。
+    """
+    segs = [x for x in path.strip("/").split("/") if x and not x.startswith("{") and not x.startswith(":")]
+    tail = segs[2:] if len(segs) > 2 else segs[1:]
+    for n in (3, 2):
+        if len(tail) >= n and ("/" + "/".join(tail[:n])) in blob:
+            return "疑似差异"
+    return "无痕"
+
+
 def extract_frontend_refs():
     """扫描前端提取 api 调用路径。返回 {norm_path: [(verb, raw, file)]}"""
     refs = defaultdict(list)
@@ -315,6 +346,7 @@ def main():
         if (rr[0], normalize(rr[2])) not in utoipa_paths:
             routes.append(rr)
     refs = extract_frontend_refs()
+    front_blob = build_front_blob()
     weak = extract_weak_refs()
     prefixes, suffixes, contains, extras = load_exemptions()
 
@@ -377,15 +409,17 @@ def main():
             stats[svc] += 1
             tend = "保留" if pri != "下线候选" else "待定"
 
+        ev = offline_evidence(raw, front_blob) if pri == "下线候选" else "-"
         out.append([svc, pri, method, raw, opid, fn, "write" if is_write else "read",
-                    "weak" if is_weak else "none", tend])
+                    "weak" if is_weak else "none", tend, ev])
 
     out.sort(key=lambda r: (r[0], r[1]))
     csv_path = os.path.join(ROOT, f"artifacts/audit/orphan-review/{tag}-rebuild-master.csv")
     os.makedirs(os.path.dirname(csv_path), exist_ok=True)
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["svc", "priority", "method", "path", "operation_id", "handler", "write", "frontend", f"{tag}_tend"])
+        w.writerow(["svc", "priority", "method", "path", "operation_id", "handler", "write",
+                    "frontend", f"{tag}_tend", "offline_evidence"])
         w.writerows(out)
 
     # 摘要
@@ -413,6 +447,11 @@ def main():
     lines += ["", "## 按服务分布（前 15，仅计可执行候选）", "| 服务 | 候选 | 豁免 |", "|---|---|---|"]
     for k, v in sorted(stats.items(), key=lambda x: -x[1])[:15]:
         lines.append(f"| {k} | {v} | {stats_ex.get(k, 0)} |")
+    ev = {k: sum(1 for r in out if r[-1] == k) for k in ("无痕", "疑似差异")}
+    lines += ["", "## 下线候选分层（offline_evidence）", "| 分层 | 数量 |", "|---|---|"]
+    for k, n in ev.items():
+        lines.append(f"| {k} | {n} |")
+    lines.append("无痕 = 前端源码查不到该 path 尾段痕迹，可分批下线；疑似差异 = 前端有相近片段，需人工确认是否已迁移。")
     lines += ["", "## 豁免命中", "| 前缀 | 命中 |", "|---|---|"]
     for _pfx, n in sorted(exempt_hits.items(), key=lambda x: -x[1]):
         lines.append(f"| `{_pfx}` | {n} |")
