@@ -288,11 +288,7 @@ pub async fn create_review(
             tracing::error!("创建绩效评核失败: {}", e);
             let err = classify_write_violation(&e)
                 .unwrap_or_else(|| TopemsError::Internal("创建绩效评核失败".to_string()));
-            (
-                ApiResponse::from(err),
-                "error",
-                Some(e.to_string()),
-            )
+            (ApiResponse::from(err), "error", Some(e.to_string()))
         }
     };
 
@@ -784,11 +780,7 @@ pub async fn create_goal(
             tracing::error!("创建绩效目标失败: {}", e);
             let err = classify_write_violation(&e)
                 .unwrap_or_else(|| TopemsError::Internal("创建绩效目标失败".to_string()));
-            (
-                ApiResponse::from(err),
-                "error",
-                Some(e.to_string()),
-            )
+            (ApiResponse::from(err), "error", Some(e.to_string()))
         }
     };
 

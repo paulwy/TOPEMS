@@ -350,11 +350,7 @@ pub async fn create_attendance(
             tracing::error!("创建考勤记录失败: {}", e);
             let err = classify_write_violation(&e)
                 .unwrap_or_else(|| TopemsError::Internal("考勤记录创建失败".to_string()));
-            (
-                ApiResponse::from(err),
-                "error",
-                Some(e.to_string()),
-            )
+            (ApiResponse::from(err), "error", Some(e.to_string()))
         }
     };
 

@@ -3,10 +3,10 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use crate::models::{CreateEmployeeRequest, Employee, UpdateEmployeeRequest};
-use topems_shared_auth::security::encryption::FieldEncryptionService;
-use topems_shared_core::response::{ApiResponse, ListResponse};
 use crate::shared::enums::{is_valid_employee_status, is_valid_employment_type};
 use crate::shared::grade::{is_valid_employee_number, is_valid_grade};
+use topems_shared_auth::security::encryption::FieldEncryptionService;
+use topems_shared_core::response::{ApiResponse, ListResponse};
 
 pub struct EmployeeService {
     encryption: FieldEncryptionService,
@@ -177,7 +177,12 @@ impl EmployeeService {
             ));
         }
 
-        if let Some(grade) = req.joblevel.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(grade) = req
+            .joblevel
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             if !is_valid_grade(grade) {
                 return ApiResponse::from(TopemsError::ValidationFailed(
                     "职级档位不合法，须为 P5 / P6 / P7 / P8 / M1 / M2".to_string(),
@@ -185,7 +190,12 @@ impl EmployeeService {
             }
         }
 
-        if let Some(et) = req.employee_type.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(et) = req
+            .employee_type
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             if !is_valid_employment_type(et) {
                 return ApiResponse::from(TopemsError::ValidationFailed(
                     "用工类型不合法，须为 full-time / part-time / contractor / intern".to_string(),
@@ -407,7 +417,12 @@ impl EmployeeService {
         let employee_type = req.employee_type.clone().or(existing.employee_type);
         let user_id = req.user_id.or(existing.user_id);
 
-        if let Some(grade) = req.joblevel.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(grade) = req
+            .joblevel
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             if !is_valid_grade(grade) {
                 return ApiResponse::from(TopemsError::ValidationFailed(
                     "职级档位不合法，须为 P5 / P6 / P7 / P8 / M1 / M2".to_string(),
@@ -415,7 +430,12 @@ impl EmployeeService {
             }
         }
 
-        if let Some(et) = req.employee_type.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(et) = req
+            .employee_type
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             if !is_valid_employment_type(et) {
                 return ApiResponse::from(TopemsError::ValidationFailed(
                     "用工类型不合法，须为 full-time / part-time / contractor / intern".to_string(),
@@ -423,7 +443,12 @@ impl EmployeeService {
             }
         }
 
-        if let Some(st) = req.status.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if let Some(st) = req
+            .status
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             if !is_valid_employee_status(st) {
                 return ApiResponse::from(TopemsError::ValidationFailed(
                     "员工状态不合法，须为 active / probation / resigned".to_string(),
