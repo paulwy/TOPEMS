@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T18:20:23.598Z",
+  "generated_at": "2026-12-05T01:48:47.799Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -3313,8 +3313,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "scm": {
-      "value_count": 25,
-      "occurrences": 109,
+      "value_count": 27,
+      "occurrences": 111,
       "values": [
         {
           "value": "pending",
@@ -3371,7 +3371,7 @@
           "count": 5,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:342",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:346",
             "apps/web/src/components/scm/PriceAnomalyDialog.tsx:221",
             "apps/web/src/components/scm/PriceAnomalyDialog.tsx:574"
           ]
@@ -3431,8 +3431,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:40",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:384",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:42",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:388",
             "svc/scm/src/modules/order_fulfillment.rs:446"
           ]
         },
@@ -3441,8 +3441,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:41",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:65",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:43",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:69",
             "svc/scm/src/modules/po_health_actions.rs:58"
           ]
         },
@@ -3499,6 +3499,26 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/scm/MaterialSupplierDialog.tsx:39"
+          ]
+        },
+        {
+          "value": "acked",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:40",
+            "svc/scm/src/modules/po_health_escalation_notice.rs:248",
+            "svc/scm/src/modules/po_health_escalation_notice.rs:577"
+          ]
+        },
+        {
+          "value": "sent",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:355",
+            "svc/scm/src/modules/po_health_escalation_notice.rs:247",
+            "svc/scm/src/modules/po_health_escalation_notice.rs:581"
           ]
         },
         {
@@ -3562,7 +3582,7 @@
           ]
         }
       ],
-      "uncovered_count": 14,
+      "uncovered_count": 16,
       "note": ""
     },
     "shared": {
@@ -3959,8 +3979,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "apps/web/src/components/ticket/TicketCenterPage.tsx:529",
-            "apps/web/src/components/ticket/TicketCenterPage.tsx:522",
+            "apps/web/src/components/ticket/TicketCenterPage.tsx:538",
+            "apps/web/src/components/ticket/TicketCenterPage.tsx:531",
             "svc/ticket/src/handlers.rs:609"
           ]
         },
@@ -3969,7 +3989,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/ticket/TicketCenterPage.tsx:520",
+            "apps/web/src/components/ticket/TicketCenterPage.tsx:529",
             "svc/ticket/src/handlers.rs:602",
             "svc/ticket/src/handlers.rs:2601"
           ]
@@ -3979,7 +3999,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/ticket/TicketCenterPage.tsx:531",
+            "apps/web/src/components/ticket/TicketCenterPage.tsx:540",
             "svc/ticket/src/feedback_compat.rs:419",
             "svc/ticket/src/handlers.rs:623"
           ]
@@ -9993,8 +10013,8 @@
       "note": ""
     },
     "scm": {
-      "value_count": 45,
-      "occurrences": 435,
+      "value_count": 47,
+      "occurrences": 445,
       "values": [
         {
           "value": "pending",
@@ -10051,7 +10071,7 @@
           "count": 19,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:342",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:346",
             "apps/web/src/components/scm/PriceAnomalyDialog.tsx:221",
             "apps/web/src/components/scm/PriceAnomalyDialog.tsx:574"
           ]
@@ -10107,6 +10127,16 @@
           ]
         },
         {
+          "value": "closed",
+          "count": 13,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:42",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:388",
+            "svc/scm/src/modules/order_fulfillment.rs:446"
+          ]
+        },
+        {
           "value": "submitted",
           "count": 12,
           "covered": false,
@@ -10137,16 +10167,6 @@
           ]
         },
         {
-          "value": "closed",
-          "count": 11,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:40",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:384",
-            "svc/scm/src/modules/order_fulfillment.rs:446"
-          ]
-        },
-        {
           "value": "inactive",
           "count": 10,
           "covered": true,
@@ -10174,6 +10194,26 @@
             "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:206",
             "svc/scm/src/modules/dashboard_kpi.rs:207",
             "svc/scm/src/modules/incoming_inspection_status.rs:22"
+          ]
+        },
+        {
+          "value": "notified",
+          "count": 5,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:43",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:69",
+            "svc/scm/src/modules/po_health_actions.rs:58"
+          ]
+        },
+        {
+          "value": "acked",
+          "count": 4,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:40",
+            "svc/scm/src/modules/po_health_escalation_notice.rs:248",
+            "svc/scm/src/modules/po_health_escalation_notice.rs:577"
           ]
         },
         {
@@ -10214,16 +10254,6 @@
             "apps/web/src/components/scm/PriceAnomalyDialog.tsx:225",
             "apps/web/src/components/scm/PriceAnomalyDialog.tsx:674",
             "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:46"
-          ]
-        },
-        {
-          "value": "notified",
-          "count": 3,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:41",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:65",
-            "svc/scm/src/modules/po_health_actions.rs:58"
           ]
         },
         {
@@ -10308,6 +10338,16 @@
           "samples": [
             "svc/scm/src/modules/data_sync.rs:1797",
             "svc/scm/src/modules/sync_log_status.rs:23"
+          ]
+        },
+        {
+          "value": "sent",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:355",
+            "svc/scm/src/modules/po_health_escalation_notice.rs:247",
+            "svc/scm/src/modules/po_health_escalation_notice.rs:581"
           ]
         },
         {
@@ -10417,7 +10457,7 @@
           ]
         }
       ],
-      "uncovered_count": 30,
+      "uncovered_count": 32,
       "note": ""
     },
     "server": {
@@ -10665,7 +10705,7 @@
           "count": 4,
           "covered": true,
           "samples": [
-            "apps/web/src/components/ticket/TicketCenterPage.tsx:531",
+            "apps/web/src/components/ticket/TicketCenterPage.tsx:540",
             "svc/ticket/src/feedback_compat.rs:419",
             "svc/ticket/src/handlers.rs:623"
           ]
@@ -10675,7 +10715,7 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/ticket/TicketCenterPage.tsx:520",
+            "apps/web/src/components/ticket/TicketCenterPage.tsx:529",
             "svc/ticket/src/handlers.rs:602",
             "svc/ticket/src/handlers.rs:2601"
           ]
@@ -10685,8 +10725,8 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/ticket/TicketCenterPage.tsx:529",
-            "apps/web/src/components/ticket/TicketCenterPage.tsx:522",
+            "apps/web/src/components/ticket/TicketCenterPage.tsx:538",
+            "apps/web/src/components/ticket/TicketCenterPage.tsx:531",
             "svc/ticket/src/handlers.rs:609"
           ]
         },
@@ -11473,9 +11513,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 28,
-    "frontend_values": 504,
-    "backend_values": 683,
-    "uncovered_values": 846,
+    "frontend_values": 506,
+    "backend_values": 685,
+    "uncovered_values": 850,
     "db_constrained_columns": 163
   }
 }

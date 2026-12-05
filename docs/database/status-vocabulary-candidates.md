@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-04T18:20:23.598Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-05T01:48:47.799Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,9 +8,9 @@
 
 ## 汇总
 
-- 前端：41 个域、504 个不同值
-- 后端：28 个服务、683 个不同值
-- 代码用到但库内无任何约束覆盖的值：846 个（前端+后端合计）
+- 前端：41 个域、506 个不同值
+- 后端：28 个服务、685 个不同值
+- 代码用到但库内无任何约束覆盖的值：850 个（前端+后端合计）
 
 ## 前端词表
 
@@ -46,7 +46,7 @@
 | qms | 28 | 110 | 13 |
 | rd | 9 | 14 | 5 |
 | report | 1 | 1 | 1（该 schema 无任何 status 约束） |
-| scm | 25 | 109 | 14 |
+| scm | 27 | 111 | 16 |
 | shared | 5 | 12 | 5（该 schema 无任何 status 约束） |
 | srm | 21 | 66 | 11 |
 | system | 6 | 9 | 6（该 schema 无任何 status 约束） |
@@ -182,7 +182,7 @@ in_progress(16)、cancelled(16)、completed(15)、closed(13)、open(7)、verifie
 
 ### scm
 
-pending(24)、draft(13)、approved(12)、active(11)、done(6)、**open**(5)、waived(5)、verified(4)、**completed**(4)、**confirmed**(3)、cancelled(2)、**closed**(2)、**notified**(2)、**negotiating**(2)、**resolved**(2)、**arrived**(2)、**shipped**(2)、**ok**(1)、**caution**(1)、**passed**(1)、**failed**(1)、rejected(1)、released(1)、expired(1)、**shortlisted**(1)
+pending(24)、draft(13)、approved(12)、active(11)、done(6)、**open**(5)、waived(5)、verified(4)、**completed**(4)、**confirmed**(3)、cancelled(2)、**closed**(2)、**notified**(2)、**negotiating**(2)、**resolved**(2)、**arrived**(2)、**shipped**(2)、**ok**(1)、**caution**(1)、**acked**(1)、**sent**(1)、**passed**(1)、**failed**(1)、rejected(1)、released(1)、expired(1)、**shortlisted**(1)
 
 ### shared
 
@@ -251,7 +251,7 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 | portal | 20 | 46 | 20（该 schema 无任何 status 约束） |
 | qms | 21 | 79 | 7 |
 | rd | 26 | 90 | 18 |
-| scm | 45 | 435 | 30 |
+| scm | 47 | 445 | 32 |
 | server | 3 | 3 | 3（该 schema 无任何 status 约束） |
 | srm | 21 | 91 | 7 |
 | ticket | 6 | 17 | 0 |
@@ -347,7 +347,7 @@ completed(17)、in_progress(16)、pending(9)、rejected(4)、open(4)、**resolve
 
 ### scm
 
-pending(80)、approved(44)、draft(42)、active(35)、**completed**(22)、**open**(19)、rejected(16)、**frozen**(16)、**failed**(15)、**received**(13)、done(13)、**submitted**(12)、**arrived**(12)、cancelled(11)、**closed**(11)、inactive(10)、**confirmed**(8)、**passed**(6)、released(4)、declined(3)、expired(3)、waived(3)、**notified**(3)、**converted**(3)、**shortlisted**(3)、**receiving**(2)、**shipped**(2)、quoted(2)、invited(2)、**terminated**(2)、**success**(2)、**in_progress**(2)、**resolved**(2)、**not_started**(1)、**partial**(1)、**over**(1)、**deleted**(1)、calculated(1)、**high**(1)、**reviewing**(1)、**signed**(1)、**renewed**(1)、**running**(1)、**healthy**(1)、**degraded**(1)
+pending(80)、approved(44)、draft(42)、active(35)、**completed**(22)、**open**(19)、rejected(16)、**frozen**(16)、**failed**(15)、**received**(13)、done(13)、**closed**(13)、**submitted**(12)、**arrived**(12)、cancelled(11)、inactive(10)、**confirmed**(8)、**passed**(6)、**notified**(5)、**acked**(4)、released(4)、declined(3)、expired(3)、waived(3)、**converted**(3)、**shortlisted**(3)、**receiving**(2)、**shipped**(2)、quoted(2)、invited(2)、**terminated**(2)、**success**(2)、**in_progress**(2)、**sent**(2)、**resolved**(2)、**not_started**(1)、**partial**(1)、**over**(1)、**deleted**(1)、calculated(1)、**high**(1)、**reviewing**(1)、**signed**(1)、**renewed**(1)、**running**(1)、**healthy**(1)、**degraded**(1)
 
 ### server
 
