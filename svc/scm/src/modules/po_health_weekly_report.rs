@@ -70,7 +70,18 @@ pub fn net_note(new_actions: i64, closed_actions: i64) -> &'static str {
     }
 }
 
-async fn report(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/health-weekly-report",
+    operation_id = "scm_po_health_weekly_report",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub(crate) async fn report(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
