@@ -1,5 +1,5 @@
 {
-  "note": "main 上已文档化但线上实测 404 的幻影路径。删除前必须用带 token 的 curl 复测，写清实测证据。 | 2026-12-02: 批量补 271 条（portal 退役 267 / plugins 4），全部 OPTIONS 实测 404；internal 2 条保留（设计如此，nginx 404）。 | 2026-12-02: 补 2 条 erp consolidation 字面量路径（被 {reportId} 吞并，非真实端点）。 | 2026-12-02: 补 5 条 erp master-data-refs 坏路径（handler 名当 path），已改名为真实路由。 2026-12-04: 补 1 条 erp master-data-refs 别名（handler 注解写成旧路径，线上 GET 404；同 handler 真实路径 /api/erp/master-data/matching/duplicates 200 已文档化）。 2026-12-04: 补 1 条 doc checkout（源码注解存在但未完成部署，按 docs/api/spec-undelivered.json 从 spec 剔除；线上 POST 415 / DELETE 404）。 | 2026-12-04: 补 3 条（base spec 残留的 {p} 占位符 ×2 + finance /ar/collections 幻影），均已按源码真路径取代或确认无对应 .route()。 | 2026-12-05: 登记 /mdm-v66 22 条整体下架（空桩+前端零调用，非回退）。",
+  "note": "main 上已文档化但线上实测 404 的幻影路径。删除前必须用带 token 的 curl 复测，写清实测证据。 | 2026-12-02: 批量补 271 条（portal 退役 267 / plugins 4），全部 OPTIONS 实测 404；internal 2 条保留（设计如此，nginx 404）。 | 2026-12-02: 补 2 条 erp consolidation 字面量路径（被 {reportId} 吞并，非真实端点）。 | 2026-12-02: 补 5 条 erp master-data-refs 坏路径（handler 名当 path），已改名为真实路由。 2026-12-04: 补 1 条 erp master-data-refs 别名（handler 注解写成旧路径，线上 GET 404；同 handler 真实路径 /api/erp/master-data/matching/duplicates 200 已文档化）。 2026-12-04: 补 1 条 doc checkout（源码注解存在但未完成部署，按 docs/api/spec-undelivered.json 从 spec 剔除；线上 POST 415 / DELETE 404）。 | 2026-12-04: 补 3 条（base spec 残留的 {p} 占位符 ×2 + finance /ar/collections 幻影），均已按源码真路径取代或确认无对应 .route()。 | 2026-12-05: 登记 /mdm-v66 22 条整体下架（空桩+前端零调用，非回退）。 | 2026-12-05: 登记 master-data 18 条折叠假段（_doc_bf_ 影子 + 兜底桩同批下线）。",
   "allow": [
     {
       "path": "/api/communication/notification/channels",
@@ -1442,6 +1442,78 @@
     {
       "path": "/api/master-data/mdm-v66/tags/{id}",
       "reason": "2026-12-05 整体下架：/mdm-v66 全部路由均为 contract_fallbacks 空数据桩，前端 dataAssetCatalogV66.ts 页面零调用（页面数据全走 /mdm-v60），spec 条目与后端 route 一并删除，floor 同步下调"
+    },
+    {
+      "path": "/api/master-data/kg-v53/export/{id}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/kg-v53/similar/{id}/{id2}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/kg-v53/subgraph/{id}/{id2}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/mdm-v54/audit/log/{id}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/mdm-v54/audit/user/{id}/{id2}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/mdm-v54/permissions/resource/{id}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/mdm-v54/version/{id}/{id2}/{id3}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/mdm-v54/version/history/{id}/{id2}/{id3}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/mdm-v56/continuity/plans/{id}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/mdm-v56/dr/failover/history/{id}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/mdm-v56/recovery/points/{id}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/mdm-v57/graph/neighbors/{id}/{id2}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/mdm-v57/graph/subgraph/{id}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/mdm-v57/tags/{id}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/mdm-v60/lineage/{id}/downstream/{id2}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/mdm-v60/lineage/{id}/upstream/{id2}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/mdm-v60/lineage/export/{id}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
+    },
+    {
+      "path": "/api/master-data/mdm-v60/metadata/search/{id}",
+      "reason": "2026-12-05 折叠假段清理：该路径是 AST/注解把 query 参数折叠出的假尾段，真实挂载只有无参/单参版本（前端零调用），后端 contract_fallbacks 桩与 _doc_bf_* 注解影子函数已一并删除"
     }
   ]
 }

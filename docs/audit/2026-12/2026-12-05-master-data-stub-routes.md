@@ -121,3 +121,25 @@
 `check-rls-policy-snapshot` 仍报 6 项「表快照无此表 / 实测多出」，全部是本机 dev 库比主仓多出的迁移表（`erp.data_domains`、`erp.quality_ownership_matrices`、`erp.quality_ticket_history`、`erp.quality_tickets`、`erp.repair_steps`、`erp.repair_workflows`），与本次删除无因果关系；干净检出 + drill 快照入口才能消除，主仓合入迁移后自动消化。
 
 遗留的两条「口径待落地」（`/governance/entity/{a}/{b}`、`/lifecycle/policies/{id}`）与 15 条「抽取折叠」不在本次删除范围：前者等需求口径，后者正解是修 `tools/route-graph`，均按原计划另批处理。
+
+## 七、折叠假段清理（2026-12-05 已落地，共 18 条）
+
+第二节按台账记 15 条，实测 18 条（多行写法 `.route(\n "path",\n get(..)\n )` 在早期 grep 里漏计，另含 `/version/history/{a}/{b}/{c}`、`/permissions/resource/{tail}`、`/lineage/{id}/downstream/{tail}`）。
+
+**成因链**：coverage 的前端路径抽取把带 query 的调用折叠成额外尾段 → 为让 spec 有条目，`openapi.rs` 里写了一批 `_doc_bf_api_master_data_*` 影子函数（`fn xxx() {}`，只挂 `#[utoipa::path]`、无实现）→ spec 出现 18 条带参假路径 → AST 抽不到 → extra 漂移 → mod.rs 又补 18 条 `contract_fallbacks` 桩让 live 对得上。整条链是「用桩去填工具的假阳性」，不是真实契约。
+
+**前端证据**（全部集合或单参，无一落进假段的形态）：
+
+- `/mdm-v54/audit/log${?s}`、`/mdm-v54/permissions/resource${?s}`、`/mdm-v54/version/history/${t}/${id}${?s}`
+- `/mdm-v56/recovery/points${?s}`、`/mdm-v56/continuity/plans${?s}`、`/mdm-v56/dr/failover/history${?s}`
+- `/mdm-v57/graph/neighbors/${id}${?s}`、`/mdm-v57/graph/subgraph${?s}`
+- `/mdm-v60/metadata/search${?s}`、`/mdm-v60/lineage/${id}/upstream${?s}`
+
+**处置**：删 mod.rs 18 条 `contract_fallbacks` 桩、删 `openapi.rs` 18 个 `_doc_bf_*` 影子函数及注册行。真实端点（`/tags`、`/audit/log`、`/graph/subgraph`、`/lineage/export`、`/version/{t}/{id}`、`/audit/user/{id}`、`/recovery/points` 等）全部保留不动。
+
+**读数**：spec 4293→4275 paths / 5813→5795 ops（-18/-18，相对当时 main）；live 6350→6332 路由；floor 4292/5812→4275/5795；superset 18 条 WAIVED 登记。
+
+**复验**：coverage PASS（missing 254 不变、extra 0、待办 0）、floor OK、superset OK、`cargo check -p topems-master-data` 通过。
+
+保留未动：`/governance/entity/{a}/{b}`、`/lifecycle/policies/{id}` 两条口径待落地（桩 + `_doc_*` 影子都还在）。
+
