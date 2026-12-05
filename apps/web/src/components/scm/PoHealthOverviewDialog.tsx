@@ -193,8 +193,12 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
           </>
         )}
       </DialogContent>
-      <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+      <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1, minWidth: 200 }}
+        >
           {t('scm.po_health_overview.k12')}
         </Typography>
         <Button

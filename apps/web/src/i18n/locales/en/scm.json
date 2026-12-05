@@ -4782,5 +4782,7 @@
   "scm.po_health_receipt_escalation.k19": "To {{to}} · {{at}}",
   "scm.po_health_receipt_escalation.k20": "{{n}} days overdue",
   "scm.po_health_receipt_escalation.k21": "Escalate {{n}}",
-  "scm.po_health_receipt_escalation.k22": "Close"
+  "scm.po_health_receipt_escalation.k22": "Close",
+  "scm.po_health_weekly.k19": "Receipt escalations {{n}} (pending ack {{pending}})",
+  "scm.po_health_weekly.k20": "Stale-receipt escalation coverage {{rate}}"
 }

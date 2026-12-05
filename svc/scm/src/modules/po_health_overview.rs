@@ -94,6 +94,9 @@ pub struct HealthCounts {
     pub receipt_batches: i64,
     pub receipts_pending: i64,
     pub receipts_overdue: i64,
+    /// 回执超时升级（T201）：台账总数与待确认数。
+    pub receipt_escalations_total: i64,
+    pub receipt_escalations_pending: i64,
 }
 
 impl HealthCounts {
@@ -174,6 +177,19 @@ pub async fn counts_of(
     .fetch_one(&mut *conn)
     .await?;
 
+    let receipt_escalations = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT COUNT(*)::bigint AS total,
+               COUNT(*) FILTER (WHERE status = 'sent')::bigint AS pending
+        FROM scm.po_health_receipt_escalations
+        WHERE tenant_id = $1::uuid
+        "#
+    ))
+    .bind(tenant)
+    .fetch_one(&mut *conn)
+    .await?;
+
     Ok(HealthCounts {
         actions_total: actions.try_get("total").unwrap_or(0),
         actions_open: actions.try_get("open").unwrap_or(0),
@@ -185,6 +201,8 @@ pub async fn counts_of(
         receipt_batches: receipts.try_get("total").unwrap_or(0),
         receipts_pending: receipts.try_get("pending").unwrap_or(0),
         receipts_overdue: receipts.try_get("overdue").unwrap_or(0),
+        receipt_escalations_total: receipt_escalations.try_get("total").unwrap_or(0),
+        receipt_escalations_pending: receipt_escalations.try_get("pending").unwrap_or(0),
     })
 }
 
@@ -214,6 +232,8 @@ pub struct HealthOverview {
     pub receipt_batches: i64,
     pub receipts_pending: i64,
     pub receipts_overdue: i64,
+    pub receipt_escalations_total: i64,
+    pub receipt_escalations_pending: i64,
     pub behind_owners: i64,
     pub items: Vec<OverviewItem>,
     pub hint: String,
@@ -274,6 +294,8 @@ pub(crate) async fn overview(
         receipt_batches,
         receipts_pending,
         receipts_overdue,
+        receipt_escalations_total,
+        receipt_escalations_pending,
     } = counts;
 
     let score = score_of(
@@ -316,6 +338,13 @@ pub(crate) async fn overview(
             hint: format!("{receipt_batches} 批催办里 {receipts_pending} 批没回执，{receipts_overdue} 批已超 24 小时"),
         },
         OverviewItem {
+            key: "receipt_escalations".to_string(),
+            label: "回执升级待确认".to_string(),
+            count: receipt_escalations_pending,
+            severity: if receipt_escalations_pending > 0 { "alert" } else { "ok" }.to_string(),
+            hint: format!("回执超时升级累计 {receipt_escalations_total} 条，{receipt_escalations_pending} 条等主管确认"),
+        },
+        OverviewItem {
             key: "behind_owners".to_string(),
             label: "掉队责任人".to_string(),
             count: behind_owners,
@@ -324,13 +353,17 @@ pub(crate) async fn overview(
         },
     ];
 
-    let hint = if actions_total == 0 && notices_total == 0 && receipt_batches == 0 {
+    let hint = if actions_total == 0
+        && notices_total == 0
+        && receipt_batches == 0
+        && receipt_escalations_total == 0
+    {
         "整改链路还没有数据，先在体检里登记处置".to_string()
     } else if grade == "healthy" {
         format!("{score} 分：整改链路干净，超期项都已处理")
     } else {
         format!(
-            "{score} 分（{}）：{actions_overdue} 张超期未闭环、{notices_pending} 次升级待确认、{receipts_overdue} 批催办超时未回执",
+            "{score} 分（{}）：{actions_overdue} 张超期未闭环、{notices_pending} 次升级待确认、{receipts_overdue} 批催办超时未回执、{receipt_escalations_pending} 条回执升级待确认",
             grade_label(grade)
         )
     };
@@ -349,6 +382,8 @@ pub(crate) async fn overview(
             receipt_batches,
             receipts_pending,
             receipts_overdue,
+            receipt_escalations_total,
+            receipt_escalations_pending,
             behind_owners,
             items,
             hint,

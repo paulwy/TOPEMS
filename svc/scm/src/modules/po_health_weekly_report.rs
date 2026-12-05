@@ -81,6 +81,10 @@ pub struct WeeklyReport {
     pub receipt_stale: i64,
     pub receipt_rate: f64,
     pub receipt_avg_hours: Option<f64>,
+    /// 回执超时升级（T201）：已升级条数、待确认、升级覆盖率。
+    pub receipt_escalated: i64,
+    pub receipt_escalation_pending: i64,
+    pub receipt_escalation_rate: Option<f64>,
 }
 
 #[must_use]
@@ -252,6 +256,7 @@ pub(crate) async fn report(
     let summary_res = load_commitment_summary(&mut **txn, tenant).await;
     let followup_res = load_followup_summary(&mut **txn, tenant, today_week_end()).await;
     let receipt_res = load_receipt_summary(&mut **txn, tenant, today_week_end()).await;
+    let esc_res = load_escalation_summary(&mut **txn, tenant, today_week_end()).await;
 
     if let Some(t) = guard.take() {
         let _ = t.commit().await;
@@ -269,6 +274,13 @@ pub(crate) async fn report(
         Err(e) => {
             tracing::error!("整改周报兑现汇总失败: {}", e);
             return ApiResponse::from(TopemsError::internal("整改周报兑现汇总失败", e));
+        }
+    };
+    let escalation = match esc_res {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("整改周报回执升级汇总失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("整改周报回执升级汇总失败", e));
         }
     };
     let receipt = match receipt_res {
@@ -332,7 +344,7 @@ pub(crate) async fn report(
         });
     }
 
-    let digest = build_digest(&rows_out, &summary, &followup, &receipt);
+    let digest = build_digest(&rows_out, &summary, &followup, &receipt, &escalation);
     ApiResponse::success(
         WeeklyReport {
             weeks,
@@ -354,6 +366,9 @@ pub(crate) async fn report(
             receipt_stale: receipt.stale,
             receipt_rate: receipt.rate(),
             receipt_avg_hours: receipt.avg_hours(),
+            receipt_escalated: escalation.total,
+            receipt_escalation_pending: escalation.pending,
+            receipt_escalation_rate: escalation.rate(&receipt),
         },
         "ok",
     )
@@ -594,11 +609,78 @@ async fn load_receipt_summary(
     })
 }
 
+/// 回执超时升级（T201）：升级台账与超时回执的覆盖情况。
+#[derive(Debug, Default)]
+struct EscalationSummary {
+    total: i64,
+    pending: i64,
+    acked: i64,
+    /// 当前仍超时未回、且已有升级记录的回执条数（覆盖率的分子）。
+    covered: i64,
+}
+
+impl EscalationSummary {
+    /// 升级覆盖率 = 已升级条数 / 超时未回条数；没有超时回执时为 None。
+    fn rate(&self, receipt: &ReceiptSummary) -> Option<f64> {
+        if receipt.stale == 0 {
+            return None;
+        }
+        let r = self.covered as f64 / receipt.stale as f64 * 100.0;
+        Some((r * 10.0).round() / 10.0)
+    }
+
+    fn note(&self) -> String {
+        let mut line = format!("回执升级：已升级 {} 条", self.total);
+        if self.total > 0 {
+            line.push_str(&format!(
+                "（待确认 {} / 已确认 {}）",
+                self.pending, self.acked
+            ));
+        }
+        line
+    }
+}
+
+async fn load_escalation_summary(
+    txn: &mut sqlx::PgConnection,
+    tenant: uuid::Uuid,
+    today: chrono::NaiveDate,
+) -> Result<EscalationSummary, sqlx::Error> {
+    let row = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT
+            COUNT(*) AS total_n,
+            COUNT(*) FILTER (WHERE e.status = 'sent') AS pending_n,
+            COUNT(*) FILTER (WHERE e.status = 'acked') AS acked_n,
+            COUNT(DISTINCT e.receipt_id) FILTER (
+                WHERE r.status = 'pending' AND r.sent_day <= $2::date - 3
+            ) AS covered_n
+        FROM scm.po_health_receipt_escalations e
+        LEFT JOIN scm.po_health_supplier_receipts r
+               ON r.tenant_id = e.tenant_id AND r.id = e.receipt_id
+        WHERE e.tenant_id = $1::uuid
+        "#
+    ))
+    .bind(tenant)
+    .bind(today)
+    .fetch_one(&mut *txn)
+    .await?;
+
+    Ok(EscalationSummary {
+        total: row.try_get("total_n").unwrap_or(0),
+        pending: row.try_get("pending_n").unwrap_or(0),
+        acked: row.try_get("acked_n").unwrap_or(0),
+        covered: row.try_get("covered_n").unwrap_or(0),
+    })
+}
+
 fn build_digest(
     rows: &[WeekRow],
     s: &CommitSummary,
     f: &FollowupSummary,
     r: &ReceiptSummary,
+    e: &EscalationSummary,
 ) -> String {
     if rows.is_empty() {
         return "本周暂无整改数据".to_string();
@@ -682,6 +764,20 @@ fn build_digest(
         line.push('\n');
         lines.push_str(&line);
     }
+    if r.stale == 0 {
+        lines.push_str("回执升级：暂无超时未回的回执。\n");
+    } else {
+        let mut line = e.note();
+        match e.rate(r) {
+            Some(rate) => line.push_str(&format!("，超时回执升级覆盖率 {rate:.1}%")),
+            None => {}
+        }
+        if e.pending > 0 {
+            line.push_str("；待主管确认");
+        }
+        line.push('\n');
+        lines.push_str(&line);
+    }
     lines
 }
 
@@ -737,6 +833,12 @@ mod tests {
                 hours_sum: 4.5,
                 hours_n: 2,
             },
+            &EscalationSummary {
+                total: 1,
+                pending: 0,
+                acked: 1,
+                covered: 1,
+            },
         );
         assert!(text.contains("11-24~11-30"));
         assert!(text.contains("周末 38 分"));
@@ -747,6 +849,8 @@ mod tests {
         assert!(text.contains("待办：未完成 2 条（逾期 1），累计完成 3 条，按期完成 66.7%"));
         assert!(text
             .contains("回执：发起 3 条，待响应 1（超时 1），响应率 66.7%，平均首次响应 2.3 小时"));
+        assert!(text
+            .contains("回执升级：已升级 1 条（待确认 0 / 已确认 1），超时回执升级覆盖率 100.0%"));
     }
 
     #[test]
@@ -768,10 +872,12 @@ mod tests {
             &CommitSummary::default(),
             &FollowupSummary::default(),
             &ReceiptSummary::default(),
+            &EscalationSummary::default(),
         );
         assert!(text.contains("暂无登记承诺日"));
         assert!(text.contains("未发现同类问题"));
         assert!(text.contains("待办：暂无会议待办"));
         assert!(text.contains("回执：暂无对供应商发起的回执"));
+        assert!(text.contains("回执升级：暂无超时未回的回执"));
     }
 }
