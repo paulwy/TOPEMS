@@ -6,6 +6,8 @@ use axum::{
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use topems_shared_auth::mdm_publish::defer_master_data_event;
+use topems_shared_event::event::{MasterDataAction, MasterDataDomain};
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
@@ -394,6 +396,23 @@ pub async fn create_customer(
                 )
                 .await;
             });
+            // 主数据事件：CRM 是客户的权威侧，创建后向 mdm 流广播，
+            // 供 ERP / unified-core 等订阅方收敛引用（提交后 best-effort 发布）。
+            let event_code = customer.code.clone().unwrap_or_else(|| customer.id.to_string());
+            let event_name = customer.name.clone();
+            let event_status = customer.status.clone().unwrap_or_else(|| "active".to_string());
+            let event_tenant = Some(customer.tenant_id);
+            defer_master_data_event(
+                MasterDataDomain::Customer,
+                MasterDataAction::Created,
+                "crm",
+                &customer.id.to_string(),
+                &event_code,
+                &event_name,
+                &event_status,
+                event_tenant,
+                vec!["name".to_string(), "code".to_string(), "status".to_string()],
+            );
             ApiResponse::success(customer, "客户创建成功")
         }
         Err(e) => {
@@ -658,6 +677,27 @@ pub async fn update_customer(
                 )
                 .await;
             });
+            let event_code = customer.code.clone().unwrap_or_else(|| customer.id.to_string());
+            let event_name = customer.name.clone();
+            let event_status = customer.status.clone().unwrap_or_else(|| "active".to_string());
+            let event_tenant = Some(customer.tenant_id);
+            defer_master_data_event(
+                MasterDataDomain::Customer,
+                MasterDataAction::Updated,
+                "crm",
+                &customer.id.to_string(),
+                &event_code,
+                &event_name,
+                &event_status,
+                event_tenant,
+                vec![
+                    "name".to_string(),
+                    "code".to_string(),
+                    "status".to_string(),
+                    "industry".to_string(),
+                    "rating".to_string(),
+                ],
+            );
             ApiResponse::success(customer, "客户更新成功")
         }
         Err(sqlx::Error::RowNotFound) => {
@@ -704,15 +744,18 @@ pub async fn delete_customer(
         Err(resp) => return resp,
     };
 
-    match sqlx::query_scalar::<_, Uuid>(
-        "UPDATE crm.customers SET deleted_at = NOW() WHERE id = $1 AND tenant_id = $2 RETURNING tenant_id",
+    // 软删时顺手回带 code/name/status：删除事件也要带名字，
+    // 否则下游只能按 master_data_id 认人（ERP ref 的 name 会写成空）。
+    match sqlx::query_as::<_, (Uuid, String, String, String)>(
+        "UPDATE crm.customers SET deleted_at = NOW() WHERE id = $1 AND tenant_id = $2 \
+         RETURNING tenant_id, COALESCE(code, id::text), name, COALESCE(status, '')",
     )
     .bind(id)
     .bind(tenant_id)
     .fetch_optional(&mut **txn)
     .await
     {
-        Ok(Some(entity_tenant)) => {
+        Ok(Some((entity_tenant, entity_code, entity_name, entity_status))) => {
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("提交事务失败: {}", e);
@@ -743,6 +786,17 @@ pub async fn delete_customer(
                 )
                 .await;
             });
+            defer_master_data_event(
+                MasterDataDomain::Customer,
+                MasterDataAction::Deleted,
+                "crm",
+                &id.to_string(),
+                &entity_code,
+                &entity_name,
+                &entity_status,
+                Some(entity_tenant),
+                vec!["deleted_at".to_string()],
+            );
             ApiResponse::success_no_data("客户删除成功")
         }
         Ok(None) => ApiResponse::from(TopemsError::ResourceNotFound("客户不存在".to_string())),
@@ -794,8 +848,9 @@ pub async fn batch_delete_customers(
         Err(resp) => return resp,
     };
 
-    match sqlx::query_scalar::<_, Option<Uuid>>(
-        "UPDATE crm.customers SET deleted_at = NOW() WHERE id = ANY($1) AND tenant_id = $2 RETURNING tenant_id",
+    match sqlx::query_as::<_, (Option<Uuid>, Uuid, String, String, String)>(
+        "UPDATE crm.customers SET deleted_at = NOW() WHERE id = ANY($1) AND tenant_id = $2 \
+         RETURNING tenant_id, id, COALESCE(code, id::text), name, COALESCE(status, '')",
     )
     .bind(&req.ids)
     .bind(tenant_id)
@@ -817,7 +872,7 @@ pub async fn batch_delete_customers(
             // 否则（混合租户 / 全部 nil 系统行）落 nil。
             let mut distinct_tenant: Option<Uuid> = None;
             let mut multi_tenant = false;
-            for t in tenant_rows.iter().flatten() {
+            for t in tenant_rows.iter().filter_map(|row| row.0.as_ref()) {
                 match distinct_tenant {
                     None => distinct_tenant = Some(*t),
                     Some(d) if d != *t => multi_tenant = true,
@@ -847,6 +902,19 @@ pub async fn batch_delete_customers(
                 )
                 .await;
             });
+            for (row_tenant, row_id, row_code, row_name, row_status) in tenant_rows.iter() {
+                defer_master_data_event(
+                    MasterDataDomain::Customer,
+                    MasterDataAction::Deleted,
+                    "crm",
+                    &row_id.to_string(),
+                    row_code,
+                    row_name,
+                    row_status,
+                    *row_tenant,
+                    vec!["deleted_at".to_string()],
+                );
+            }
             ApiResponse::success(format!("成功删除 {} 个客户", rows_affected), "批量删除成功")
         }
         Err(e) => {
