@@ -1,0 +1,43 @@
+import apiClient from '../client';
+import type { ApiResponse } from '../client';
+
+/**
+ * 问题复发雷达（T192）
+ */
+
+export interface RecurrenceToken {
+  flag: string;
+  label: string;
+  closedCount: number;
+  openCount: number;
+  recurring: boolean;
+  openPos: string[];
+  closedPos: string[];
+  lastClosedPo: string | null;
+  lastClosedOn: string | null;
+}
+
+export interface ClosedWithoutNote {
+  poNo: string;
+  ownerName: string;
+  closedOn: string | null;
+}
+
+export interface RecurrenceBoard {
+  asOf: string;
+  actionCount: number;
+  tokenCount: number;
+  recurringCount: number;
+  closedCount: number;
+  closedWithoutNote: number;
+  severity: string;
+  hint: string;
+  tokens: RecurrenceToken[];
+  noNoteList: ClosedWithoutNote[];
+}
+
+export const poHealthRecurrenceApi = {
+  board: async (): Promise<ApiResponse<RecurrenceBoard>> => {
+    return apiClient.scm.get('/purchase-orders/health-recurrence');
+  },
+};

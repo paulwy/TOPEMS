@@ -1005,6 +1005,24 @@
       "sev_alert": "At risk",
       "sev_watch": "Watch",
       "sev_ok": "On track"
+    },
+    "po_health_recurrence": {
+      "k0": "Recurrence Radar",
+      "k1": "Close",
+      "k2": "As of {{date}}",
+      "k3": "Failed to load recurrence data: {{message}}",
+      "k4": "Actions",
+      "k5": "Flag types",
+      "k6": "Recurring",
+      "k7": "Closed w/o note",
+      "k8": "Recurring only",
+      "k9": "No flags yet — snapshots are captured when an action is registered.",
+      "k10": "Closed {{n}}",
+      "k11": "Open {{n}}",
+      "k12": "Recurring",
+      "k13": "Last closed {{po}} ({{date}})",
+      "k14": "Open samples: {{pos}}",
+      "k15": "Closed without a review note ({{n}})"
     }
   },
   "scm.nav.module_name": "SCM",
