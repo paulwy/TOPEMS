@@ -270,7 +270,7 @@ pub async fn get_announcement(
                CASE WHEN $2 = 'en' THEN COALESCE(title_en, title) ELSE title END AS title,
                CASE WHEN $2 = 'en' THEN COALESCE(content_en, content) ELSE content END AS content,
                author, status, priority, publish_at, expire_at, created_at, updated_at
-        FROM erp.announcements WHERE id = $1
+        FROM erp.announcements WHERE deleted_at IS NULL AND id = $1
         "#
     ))
     .bind(id)
