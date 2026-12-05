@@ -180231,6 +180231,97 @@
         ]
       }
     },
+    "/api/scm/purchase-orders/health-followups": {
+      "get": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_po_health_followups_list",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "参数不合法"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_po_health_followups_create",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "参数不合法"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/health-followups/done": {
+      "post": {
+        "tags": [
+          "SCM/purchase-orders"
+        ],
+        "operationId": "scm_po_health_followups_done",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "参数不合法"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ]
+      }
+    },
     "/api/subscriptions/{id}/cancel": {
       "post": {
         "tags": [

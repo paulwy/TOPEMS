@@ -4505,3 +4505,10 @@ backfilled_legacy_versions:
     effect: "新建 scm.po_health_owner_pings 定向提醒表（owner_name/po_count/po_nos 快照/message/status=sent/acked_at、acked_by、acked_name、acked_note）+ 责任人索引与状态索引；GRANT 给 topems_app；ENABLE/FORCE RLS 并建租户隔离策略。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/建索引/GRANT/建策略；CREATE ... IF NOT EXISTS 幂等。"
     note: "T189 配套；提醒按责任人逐条落库，确认动作在应用层回写 acked。"
+  - version: "20261204530000"
+    file: "database/migrations/20261204530000_scm_po_health_followups.sql"
+    status: to_apply
+    ledger_evidence: "未应用；账本无 success 行（T190 带入；prod 水位 20261204460000）"
+    effect: "新建 scm.po_health_followups 整改会议待办表（title/owner_name/po_no/due_date/note/status=open/done_at/by/name/note）+ 状态索引与责任人索引；GRANT 给 topems_app；ENABLE/FORCE RLS 并建租户隔离策略。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/建索引/GRANT/建策略；CREATE ... IF NOT EXISTS 幂等。"
+    note: "T190 配套；逾期由应用层按 due_date 判定，完成只改 status 与 done_*。"

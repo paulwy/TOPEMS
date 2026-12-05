@@ -13,8 +13,9 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { Copy, FileText, RefreshCw } from 'lucide-react';
+import { CalendarCheck, Copy, FileText, RefreshCw } from 'lucide-react';
 import { poHealthWeeklyReportApi } from '@/api/scm/poHealthWeeklyReport';
+import PoHealthFollowupDialog from '@/components/scm/PoHealthFollowupDialog';
 import type { WeekRow, WeeklyReport } from '@/api/scm/poHealthWeeklyReport';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
@@ -41,6 +42,7 @@ export default function PoHealthWeeklyReportDialog({
   const { addNotification } = useNotificationStore();
   const [data, setData] = useState<WeeklyReport | null>(null);
   const [loading, setLoading] = useState(false);
+  const [todoOpen, setTodoOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -172,8 +174,12 @@ export default function PoHealthWeeklyReportDialog({
         <Button size='small' startIcon={<Copy size={15} />} onClick={() => void handleCopy()}>
           {t('scm.po_health_weekly.k2')}
         </Button>
+        <Button size='small' startIcon={<CalendarCheck size={15} />} onClick={() => setTodoOpen(true)}>
+          {t('scm.po_health_followup.k0')}
+        </Button>
         <Button onClick={onClose}>{t('scm.po_health_weekly.k6')}</Button>
       </DialogActions>
+      <PoHealthFollowupDialog open={todoOpen} onClose={() => setTodoOpen(false)} />
     </Dialog>
   );
 }

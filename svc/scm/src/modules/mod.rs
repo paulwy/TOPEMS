@@ -84,6 +84,7 @@ pub mod po_health_due_request;
 pub mod po_health_escalation;
 pub mod po_health_escalation_notice;
 pub mod po_health_escalation_supplier;
+pub mod po_health_followup;
 pub mod po_health_overview;
 pub mod po_health_owner_closure;
 pub mod po_health_owner_ledger;
@@ -252,6 +253,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(po_health_actions::create_routes())
         .merge(po_health_alerts::create_routes())
         .merge(po_health_owner_ping::create_routes())
+        .merge(po_health_followup::create_routes())
         .merge(po_health_reminders::create_routes())
         .merge(po_health_closure_audit::create_routes())
         .merge(po_health_owner_closure::create_routes())
