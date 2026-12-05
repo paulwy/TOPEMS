@@ -7,6 +7,7 @@
 
 pub mod auth;
 pub mod company_context;
+pub mod mdm_publish;
 pub mod middleware;
 pub mod permission;
 pub mod permission_center;
