@@ -1121,6 +1121,138 @@
         "path": "/api/gis/metrics",
         "class": "service-surface",
         "reason": "GIS 服务运维面（api-docs/health/metrics），该服务自带独立 spec，不并入统一注解集"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/locations/geofences/{p}",
+        "class": "standalone-only",
+        "reason": "独立部署 svc/communication 的真实前缀为 /im/locations/*，聚合面不镜像该路径（前端 base 已拆为 /im|/notification|/mail 三子客户端）"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/im/locations/rooms/{p}/messages",
+        "class": "standalone-only",
+        "reason": "独立部署 svc/communication 的真实前缀为 /im/locations/*，聚合面不镜像该路径（前端 base 已拆为 /im|/notification|/mail 三子客户端）"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/locations/geofences",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/locations/geofences",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/locations/geofences/{p}",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/locations/geofences/{p}",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/locations/geofences/{p}",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/locations/message",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/locations/rooms/{p}/messages",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/channels",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/channels",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/channels/{p}",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/channels/{p}",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/channels/{p}",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/channels/{p}/metrics",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/channels/{p}/test",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notify/broadcast",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notify/list",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notify/read-all",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notify/send",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notify/{p}/read",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/pois/search",
+        "class": "standalone-legacy",
+        "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
       }
     ]
   },
