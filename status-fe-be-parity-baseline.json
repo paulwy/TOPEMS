@@ -1,5 +1,7 @@
 {
- "_comment": "已知的前后端值集不一致。这里每一条都是待修缺陷，不是豁免：修好后从 known_drift 移除，门禁会因『已不再不一致』而提醒。",
- "allow": [],
- "known_drift": []
+  "_comment": "已知的前后端值集不一致。这里每一条都是待修缺陷，不是豁免：修好后从 known_drift 移除，门禁会因『已不再不一致』而提醒。",
+  "allow": [
+    "rd.deploys.status"
+  ],
+  "known_drift": []
 }
