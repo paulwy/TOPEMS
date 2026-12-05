@@ -4381,5 +4381,16 @@
   "scm.po_health_escalation_notice.k35": "Ack",
   "scm.po_health_escalation_notice.k36": "No repeat escalation within 24 hours while a record is still pending",
   "scm.po_health_escalation_notice.k37": "Close",
-  "scm.po_health_escalation_notice.k38": "Red alert overdue and unclosed, please arrange a closure plan"
+  "scm.po_health_escalation_notice.k38": "Red alert overdue and unclosed, please arrange a closure plan",
+  "scm.po_health_timeline.k4": "Remediation timeline of {{poNo}}",
+  "scm.po_health_timeline.k5": "Status",
+  "scm.po_health_timeline.k6": "Owner",
+  "scm.po_health_timeline.k7": "Promised",
+  "scm.po_health_timeline.k8": "now",
+  "scm.po_health_timeline.k9": "By",
+  "scm.po_health_timeline.k10": "Events are newest-first; the \"current\" row is the live health check",
+  "scm.po_health_timeline.k11": "Close",
+  "scm.po_health_timeline.k18": "No events",
+  "scm.po_health_timeline.k19": "Failed to load timeline: {{message}}",
+  "scm.po_health_action.k39": "View remediation timeline"
 }

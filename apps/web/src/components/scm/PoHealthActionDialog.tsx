@@ -13,6 +13,7 @@ import {
   MenuItem,
   Paper,
   Stack,
+  IconButton,
   Table,
   TableBody,
   TableCell,
@@ -25,8 +26,9 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { AlertTriangle, CheckCircle2, Clock, RefreshCw, Users, Wrench } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, History, RefreshCw, Users, Wrench } from 'lucide-react';
 import PoHealthEscalationDialog from './PoHealthEscalationDialog';
+import PoHealthTimelineDialog from './PoHealthTimelineDialog';
 import PoHealthOwnerClosureDialog from './PoHealthOwnerClosureDialog';
 import { poHealthActionApi } from '@/api/scm/poHealthAction';
 import type { ActionBoard, ActionRow, ActionStatus } from '@/api/scm/poHealthAction';
@@ -65,6 +67,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
   const [target, setTarget] = useState<ActionRow | null>(null);
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [escalationOpen, setEscalationOpen] = useState(false);
+  const [timelinePo, setTimelinePo] = useState<string | null>(null);
   const [form, setForm] = useState<{ status: ActionStatus; ownerName: string; dueDate: string; note: string }>({
     status: 'notified',
     ownerName: '',
@@ -307,12 +310,23 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
                         sx={r.overdue ? { bgcolor: 'error.lighter' } : undefined}
                       >
                         <TableCell>
-                          <Typography
-                            variant='body2'
-                            sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}
-                          >
-                            {r.poNo}
-                          </Typography>
+                          <Stack direction='row' spacing={0.25} sx={{ alignItems: 'center' }}>
+                            <Typography
+                              variant='body2'
+                              sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}
+                            >
+                              {r.poNo}
+                            </Typography>
+                            <Tooltip title={t('scm.po_health_action.k39')}>
+                              <IconButton
+                                size='small'
+                                onClick={() => setTimelinePo(r.poNo)}
+                                sx={{ p: 0.25 }}
+                              >
+                                <History size={14} />
+                              </IconButton>
+                            </Tooltip>
+                          </Stack>
                         </TableCell>
                         <TableCell>{r.supplierName || '-'}</TableCell>
                         <TableCell align='right'>{formatMoney(r.totalAmount)}</TableCell>
@@ -429,6 +443,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
         </DialogActions>
       </Dialog>
 
+      <PoHealthTimelineDialog poNo={timelinePo} onClose={() => setTimelinePo(null)} />
       <PoHealthEscalationDialog open={escalationOpen} onClose={() => setEscalationOpen(false)} />
       <PoHealthOwnerClosureDialog open={ownerOpen} onClose={() => setOwnerOpen(false)} />
 

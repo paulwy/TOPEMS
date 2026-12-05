@@ -4295,5 +4295,16 @@
   "scm.po_health_escalation_notice.k35": "确认",
   "scm.po_health_escalation_notice.k36": "同一张单 24 小时内已有未确认记录时不再重复升级",
   "scm.po_health_escalation_notice.k37": "关闭",
-  "scm.po_health_escalation_notice.k38": "红色预警逾期未闭环，请安排关闭方案"
+  "scm.po_health_escalation_notice.k38": "红色预警逾期未闭环，请安排关闭方案",
+  "scm.po_health_timeline.k4": "{{poNo}} 整改时间线",
+  "scm.po_health_timeline.k5": "状态",
+  "scm.po_health_timeline.k6": "责任人",
+  "scm.po_health_timeline.k7": "承诺日",
+  "scm.po_health_timeline.k8": "当前",
+  "scm.po_health_timeline.k9": "操作人",
+  "scm.po_health_timeline.k10": "事件按时间倒序；「当前」一行是即时体检结果，用来对齐结尾",
+  "scm.po_health_timeline.k11": "关闭",
+  "scm.po_health_timeline.k18": "暂无事件",
+  "scm.po_health_timeline.k19": "加载时间线失败：{{message}}",
+  "scm.po_health_action.k39": "查看整改时间线"
 }
