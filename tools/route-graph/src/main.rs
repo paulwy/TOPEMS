@@ -1337,6 +1337,18 @@ const SYSTEM_ROOT_TAILS: &[&str] = &[
     "/api-docs/openapi.json",
 ];
 
+/// 装配层挂在进程根的完整路径（AST 已拼上 crate 前缀后仍能确认是系统端点的白名单）。
+/// `shared-bootstrap` 的 `create_health_router` 直接注册 `/api/health/detailed`、`/api/metrics`；
+/// ai / unified-core 的 `public_routes` 只写 `/health/detailed`、`/metrics`，由 `main.rs` 挂根。
+/// 业务健康检查（`/api/{svc}/health`）与 analytics 的 `/api/bi/health/detailed` 不在其中。
+const ROOT_SYSTEM_FULL: &[&str] = &[
+    "/api/health/detailed",
+    "/api/metrics",
+    "/api/ai/health/detailed",
+    "/api/ai/metrics",
+    "/api/core/metrics",
+];
+
 /// AST 认为存在、但实际不在 API 契约面的路由，返回剔除理由。
 ///
 /// 两类判据都可从源码结构确定，不依赖线上探测：
@@ -1346,6 +1358,18 @@ const SYSTEM_ROOT_TAILS: &[&str] = &[
 /// 2. `cross-crate-prefix`：本 crate 的路由路径以**另一个服务**的 crate 前缀开头（典型是历史迁移
 ///    残留，如 ai crate 里写死 `/api/core/ai-form/*`），该前缀在本服务上并不存在。
 fn non_contract_reason(r: &OutRoute) -> Option<&'static str> {
+    // 4. root-system：装配层把健康/指标/文档入口挂进程根，AST 拼出的 `{prefix}/metrics`、
+    //    `{prefix}/api-docs/openapi.json` 与根级 `/audit-logs` 都不是 `{svc}` 契约面。
+    //    白名单式，避免误伤业务端点：`/api/{svc}/health`（各服务业务健康检查，spec 已收录）、
+    //    `/api/bi/health/detailed`（analytics 真实端点，spec 已收录）、`/api/{svc}/audit-logs`
+    //    （crm/erp/hrm/lims/mes/rd/scm/wms 的审计查询，均在 spec）都不命中。
+    if ROOT_SYSTEM_FULL.contains(&r.full_path.as_str())
+        || r.full_path.ends_with("/api-docs/openapi.json")
+        || r.full_path == "/audit-logs"
+        || r.full_path.starts_with("/audit-logs/")
+    {
+        return Some("root-system");
+    }
     // 3. root-ws：unified-core 的 public_routes 与 server 聚合面的 `/ws/*` 直接挂进程根
     //    （`auth_middleware` 亦按 `/ws/` 前缀豁免鉴权），AST 拼出的 `{prefix}/ws/*` 是假阳性。
     //    2026-12-06 实测 :8000（topems-unified-core）：`/ws/healthz` → 200、`/ws/core/notifications` → 400

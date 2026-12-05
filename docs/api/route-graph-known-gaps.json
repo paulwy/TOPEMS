@@ -3,13 +3,8 @@
   "source": "docs/api/route-graph-known-gaps.md",
   "verified_at": "2026-12-05",
   "verified_against": "topems-server 0bab1310d / bin 74d2b37d（127.0.0.1:8099 实测）",
-  "count": 25,
+  "count": 16,
   "gaps": [
-    {
-      "method": "GET",
-      "path": "/api/ai/health/detailed",
-      "reason": "ast-false-positive: 线上 404"
-    },
     {
       "method": "POST",
       "path": "/api/ai/mcp",
@@ -18,11 +13,6 @@
     {
       "method": "GET",
       "path": "/api/ai/mcp/sse",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/ai/metrics",
       "reason": "ast-false-positive: 线上 404"
     },
     {
@@ -43,23 +33,8 @@
       "reason": "undelivered: 线上 POST 返回 415（路由已匹配，content-type 校验失败）、DELETE 404；属另一工作流未完成部署，源码注解保留但 spec 按 docs/api/spec-undelivered.json 剔除"
     },
     {
-      "method": "GET",
-      "path": "/api/core/metrics",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
       "method": "POST",
       "path": "/api/dev/runtime/{p}/register",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/health/detailed",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/integration/api-docs/openapi.json",
       "reason": "ast-false-positive: 线上 404"
     },
     {
@@ -94,11 +69,6 @@
     },
     {
       "method": "GET",
-      "path": "/api/metrics",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
       "path": "/api/plugin-health/{p}/api/plugins/health",
       "reason": "ast-false-positive: 线上 404"
     },
@@ -108,23 +78,8 @@
       "reason": "ast-false-positive: 线上 404"
     },
     {
-      "method": "GET",
-      "path": "/api/portal/api-docs/openapi.json",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
       "method": "POST",
       "path": "/api/search/mcp",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/audit-logs",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/audit-logs/{p}",
       "reason": "ast-false-positive: 线上 404"
     },
     {
