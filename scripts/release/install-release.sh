@@ -118,7 +118,7 @@ while [ "$n" -lt 15 ]; do
   n=$((n+1)); sleep 2
 done
 case "$dsn" in
-  *"/topems_prod"*|*"/topems_prod?"*) ;;
+  *"/topems_prod"*) ;;
   *) fail "进程 DATABASE_URL 不是 topems_prod（当前: $(mask_dsn "${dsn:-<未取到>}")）；plist 是否被改成别的库？" ;;
 esac
 expected_dsn="$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:DATABASE_URL' \

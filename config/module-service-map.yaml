@@ -96,7 +96,7 @@ services:
     service_dir: master-data
     schemas: [master_data, public, scm, srm]
     api_prefixes: [/api/master-data]
-    table_count: 411
+    table_count: 412
   - name: mes
     group: manufacturing
     port: 8030
@@ -166,7 +166,7 @@ services:
     service_dir: scm
     schemas: [scm, public, shared, master_data, wms, erp]
     api_prefixes: [/api/scm]
-    table_count: 477
+    table_count: 478
   - name: search
     group: extension
     port: 8082
