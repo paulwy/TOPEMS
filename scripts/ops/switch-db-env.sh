@@ -91,7 +91,7 @@ echo "plist      : $PL"
 echo "当前 DATABASE_URL 库: $(db_of "$cur_db") → 目标: $(db_of "$new_db")"
 echo "当前 MIGRATE_URL 库 : $(db_of "$cur_mig") → 目标: $(db_of "$new_mig")"
 if [ "$(db_of "$cur_db")" = "$db" ]; then
-  echo "已是 $db，无需切换（仍会重载一次以确保进程 env 一致）"
+  echo "已是 ${db}，无需切换（仍会重载一次以确保进程 env 一致）"
 fi
 
 if [ "$dry_run" -eq 1 ]; then
@@ -158,7 +158,7 @@ printf '%s switch-db-env %s → %s plist=%s proc_db=%s\n' \
 cat <<EOF
 
 RELEASES.md 建议追加（手抄）：
-- $(date '+%Y-%m-%d %H:%M') 数据库环境切换：$(db_of "$cur_db") → $db（switch-db-env.sh，备份 $bak）
+- $(date '+%Y-%m-%d %H:%M') 数据库环境切换：$(db_of "$cur_db") → ${db}（switch-db-env.sh，备份 ${bak}）
 EOF
 
 bash "$LOCK" release --pid $$ >/dev/null 2>&1 || true

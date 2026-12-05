@@ -28,7 +28,7 @@ if [ -x "$LOCK" ]; then
   }
   trap 'bash "$LOCK" release --pid '$$' >/dev/null 2>&1 || true' EXIT
 else
-  echo "警告：缺 $LOCK，跳过发布互斥（并发安装有互相覆盖风险）" >&2
+  echo "警告：缺 ${LOCK}，跳过发布互斥（并发安装有互相覆盖风险）" >&2
 fi
 
 log() { printf '%s\n' "$*"; }
@@ -89,7 +89,7 @@ chmod +x "$BIN"
 # launchd 认。替换后强制重签一次 adhoc 并复核，失败即走同一回滚路径。
 if ! codesign --force --sign - "$BIN" >/dev/null 2>&1 \
    || ! codesign --verify --strict "$BIN" >/dev/null 2>&1; then
-  fail "重签失败：codesign adhoc 未通过（$BIN）"
+  fail "重签失败：codesign adhoc 未通过（${BIN}）"
 fi
 log "      codesign adhoc 重签并校验通过"
 restart
