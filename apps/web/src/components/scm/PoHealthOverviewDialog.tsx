@@ -15,7 +15,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { Bell, FileText, Gauge, HeartPulse, RefreshCw, RotateCcw, TrendingUp, Users } from 'lucide-react';
+import { Bell, FileText, Gauge, HeartPulse, RefreshCw, RotateCcw, TrendingUp, Users, BookOpen } from 'lucide-react';
 import { poHealthOverviewApi } from '@/api/scm/poHealthOverview';
 import PoHealthTrendDialog from '@/components/scm/PoHealthTrendDialog';
 import PoHealthWeeklyReportDialog from '@/components/scm/PoHealthWeeklyReportDialog';
@@ -23,6 +23,7 @@ import PoHealthOwnerLedgerDialog from '@/components/scm/PoHealthOwnerLedgerDialo
 import PoHealthAlertDialog from '@/components/scm/PoHealthAlertDialog';
 import PoHealthCommitmentDialog from '@/components/scm/PoHealthCommitmentDialog';
 import PoHealthRecurrenceDialog from '@/components/scm/PoHealthRecurrenceDialog';
+import PoHealthPlaybookDialog from '@/components/scm/PoHealthPlaybookDialog';
 import type { HealthOverview, OverviewItem } from '@/api/scm/poHealthOverview';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -50,6 +51,7 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
   const [alertOpen, setAlertOpen] = useState(false);
   const [commitOpen, setCommitOpen] = useState(false);
   const [recurrenceOpen, setRecurrenceOpen] = useState(false);
+  const [playbookOpen, setPlaybookOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -216,6 +218,13 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
         </Button>
         <Button
           size='small'
+          startIcon={<BookOpen size={15} />}
+          onClick={() => setPlaybookOpen(true)}
+        >
+          {t('scm.po_health_playbook.k0')}
+        </Button>
+        <Button
+          size='small'
           startIcon={<FileText size={15} />}
           onClick={() => setWeeklyOpen(true)}
         >
@@ -243,6 +252,7 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
       <PoHealthAlertDialog open={alertOpen} onClose={() => setAlertOpen(false)} />
       <PoHealthCommitmentDialog open={commitOpen} onClose={() => setCommitOpen(false)} />
       <PoHealthRecurrenceDialog open={recurrenceOpen} onClose={() => setRecurrenceOpen(false)} />
+      <PoHealthPlaybookDialog open={playbookOpen} onClose={() => setPlaybookOpen(false)} />
     </Dialog>
   );
 }

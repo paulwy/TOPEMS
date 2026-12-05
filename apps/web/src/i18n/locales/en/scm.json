@@ -4711,5 +4711,19 @@
   "scm.po_health_followup_escalation.k16": "To {{to}} · {{at}}",
   "scm.po_health_followup_escalation.k17": "Acknowledge",
   "scm.po_health_followup_escalation.k18": "{{name}} at {{at}}",
-  "scm.po_health_followup_escalation.k19": "Close"
+  "scm.po_health_followup_escalation.k19": "Close",
+  "scm.po_health_playbook.k0": "Playbook",
+  "scm.po_health_playbook.k1": "As of {{date}}",
+  "scm.po_health_playbook.k2": "Failed to load playbooks: {{message}}",
+  "scm.po_health_playbook.k3": "Issue types",
+  "scm.po_health_playbook.k4": "Recurring",
+  "scm.po_health_playbook.k5": "Closed",
+  "scm.po_health_playbook.k6": "With notes",
+  "scm.po_health_playbook.k7": "Review rate",
+  "scm.po_health_playbook.k8": "No snapshots yet; cards grow as actions are logged.",
+  "scm.po_health_playbook.k9": "Recurring",
+  "scm.po_health_playbook.k10": "{{closed}} closed · {{open}} open",
+  "scm.po_health_playbook.k11": " · avg {{n}} d",
+  "scm.po_health_playbook.k12": "No handover note; add one when closing.",
+  "scm.po_health_playbook.k13": "Close"
 }
