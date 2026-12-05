@@ -180,6 +180,7 @@ export { default as Locate } from 'lucide-react/dist/esm/icons/locate.mjs';
 export { default as Lock } from 'lucide-react/dist/esm/icons/lock.mjs';
 export { default as LogOut } from 'lucide-react/dist/esm/icons/log-out.mjs';
 export { default as Mail } from 'lucide-react/dist/esm/icons/mail.mjs';
+export { default as MailCheck } from 'lucide-react/dist/esm/icons/mail-check.mjs';
 export { default as Map } from 'lucide-react/dist/esm/icons/map.mjs';
 export { default as MapPin } from 'lucide-react/dist/esm/icons/map-pin.mjs';
 export { default as Maximize } from 'lucide-react/dist/esm/icons/maximize.mjs';

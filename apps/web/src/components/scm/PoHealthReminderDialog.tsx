@@ -24,7 +24,8 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { Bell, Copy, RefreshCw, Send } from 'lucide-react';
+import { Bell, Copy, MailCheck, RefreshCw, Send } from 'lucide-react';
+import PoHealthReminderReceiptDialog from './PoHealthReminderReceiptDialog';
 import { poHealthReminderApi } from '@/api/scm/poHealthReminder';
 import type { ReminderBoard, ReminderLevel, ReminderRow } from '@/api/scm/poHealthReminder';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -64,6 +65,7 @@ export default function PoHealthReminderDialog({ open, onClose }: PoHealthRemind
   const [selected, setSelected] = useState<string[]>([]);
   const [channel, setChannel] = useState<'inapp' | 'feishu'>('inapp');
   const [sending, setSending] = useState(false);
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const [lastHint, setLastHint] = useState('');
 
   const load = useCallback(
@@ -506,6 +508,13 @@ export default function PoHealthReminderDialog({ open, onClose }: PoHealthRemind
         >
           {t('scm.po_health_reminder.k36')}
         </Button>
+        <Button
+          size='small'
+          startIcon={<MailCheck size={14} />}
+          onClick={() => setReceiptOpen(true)}
+        >
+          {t('scm.po_health_reminder_receipt.k0')}
+        </Button>
         <Button onClick={onClose}>{t('scm.po_health_reminder.k37')}</Button>
         <Button
           variant='contained'
@@ -517,6 +526,7 @@ export default function PoHealthReminderDialog({ open, onClose }: PoHealthRemind
           {t('scm.po_health_reminder.k38', { count: selected.length })}
         </Button>
       </DialogActions>
+      <PoHealthReminderReceiptDialog open={receiptOpen} onClose={() => setReceiptOpen(false)} />
     </Dialog>
   );
 }
