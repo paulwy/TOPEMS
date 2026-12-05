@@ -1,7 +1,7 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-05",
-  "count": 584,
+  "count": 583,
   "by_crate": {
     "analytics": 13,
     "communication": 12,
@@ -16,7 +16,7 @@
     "master-data": 34,
     "mes": 19,
     "mobile": 7,
-    "portal": 36,
+    "portal": 35,
     "qms": 1,
     "scm": 78,
     "search": 1,
@@ -1807,13 +1807,6 @@
       "symbol": "_doc_portal_graphql_whitelist_get",
       "method": "GET",
       "path": "/api/portal/graphql/whitelist",
-      "domain": "portal",
-      "file": "svc/portal/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_portal_health_get",
-      "method": "GET",
-      "path": "/api/portal/health",
       "domain": "portal",
       "file": "svc/portal/src/openapi.rs"
     },
