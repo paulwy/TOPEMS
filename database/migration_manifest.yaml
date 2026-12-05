@@ -4498,3 +4498,10 @@ backfilled_legacy_versions:
     effect: "新建 scm.po_health_alert_prefs 整改通知订阅表（tenant_id+user_id 主键、kinds text[] 订阅的事件类型、last_ack_at 上次已读时间、created_at/updated_at）+ 主键索引；GRANT 给 topems_app；ENABLE/FORCE RLS 并建租户隔离策略。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/GRANT/建策略；CREATE TABLE/INDEX IF NOT EXISTS 幂等。"
     note: "T188 配套；未读判定在应用层用事件时间与 last_ack_at 比较，不在表里存逐条已读。"
+  - version: "20261204520000"
+    file: "database/migrations/20261204520000_scm_po_health_owner_pings.sql"
+    status: to_apply
+    ledger_evidence: "未应用；账本无 success 行（T189 带入；prod 水位 20261204460000）"
+    effect: "新建 scm.po_health_owner_pings 定向提醒表（owner_name/po_count/po_nos 快照/message/status=sent/acked_at、acked_by、acked_name、acked_note）+ 责任人索引与状态索引；GRANT 给 topems_app；ENABLE/FORCE RLS 并建租户隔离策略。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/建索引/GRANT/建策略；CREATE ... IF NOT EXISTS 幂等。"
+    note: "T189 配套；提醒按责任人逐条落库，确认动作在应用层回写 acked。"

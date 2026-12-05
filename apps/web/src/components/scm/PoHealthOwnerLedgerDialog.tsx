@@ -15,8 +15,9 @@ import {
   Switch,
   Typography,
 } from '@mui/material';
-import { RefreshCw, Users } from 'lucide-react';
+import { Megaphone, RefreshCw, Users } from 'lucide-react';
 import { poHealthOwnerLedgerApi } from '@/api/scm/poHealthOwnerLedger';
+import PoHealthOwnerPingDialog from '@/components/scm/PoHealthOwnerPingDialog';
 import type { OwnerLedger, OwnerRow } from '@/api/scm/poHealthOwnerLedger';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -44,6 +45,7 @@ export default function PoHealthOwnerLedgerDialog({
   const [data, setData] = useState<OwnerLedger | null>(null);
   const [loading, setLoading] = useState(false);
   const [onlyOverdue, setOnlyOverdue] = useState(false);
+  const [pingOpen, setPingOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -158,8 +160,12 @@ export default function PoHealthOwnerLedgerDialog({
         <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
           {t('scm.po_health_owner.k14')}
         </Typography>
+        <Button size='small' startIcon={<Megaphone size={15} />} onClick={() => setPingOpen(true)}>
+          {t('scm.po_health_ping.k0')}
+        </Button>
         <Button onClick={onClose}>{t('scm.po_health_owner.k5')}</Button>
       </DialogActions>
+      <PoHealthOwnerPingDialog open={pingOpen} onClose={() => setPingOpen(false)} />
     </Dialog>
   );
 }
