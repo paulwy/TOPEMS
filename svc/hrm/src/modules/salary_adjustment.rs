@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use super::salary_adjustment_status::SalaryAdjustmentStatus;
 use super::ApiState;
+use crate::shared::db_error::classify_write_violation;
 
 /// 响应兜底：未知历史值回落枚举默认态
 fn normalize_sa(mut v: SalaryAdjustment) -> SalaryAdjustment {
@@ -285,7 +286,9 @@ pub async fn create_salary_adjustment(
         }
         Err(e) => {
             tracing::error!("创建薪资调整失败: {}", e);
-            ApiResponse::from(TopemsError::Internal("创建薪资调整失败".to_string()))
+            let err = classify_write_violation(&e)
+                .unwrap_or_else(|| TopemsError::Internal("创建薪资调整失败".to_string()));
+            ApiResponse::from(err)
         }
     }
 }
@@ -410,7 +413,9 @@ pub async fn update_salary_adjustment(
         }
         Err(e) => {
             tracing::error!("更新薪资调整失败: {}", e);
-            ApiResponse::from(TopemsError::Internal("更新薪资调整失败".to_string()))
+            let err = classify_write_violation(&e)
+                .unwrap_or_else(|| TopemsError::Internal("更新薪资调整失败".to_string()));
+            ApiResponse::from(err)
         }
     }
 }

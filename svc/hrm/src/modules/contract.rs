@@ -17,6 +17,7 @@ use crate::models::{
     CreateRenewalRequest, UpdateContractRequest,
 };
 use crate::modules::audit::log_audit_event;
+use crate::shared::db_error::classify_write_violation;
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 
@@ -378,8 +379,10 @@ pub async fn create_contract(
         ),
         Err(e) => {
             tracing::error!("创建合同失败: {}", e);
+            let err = classify_write_violation(&e)
+                .unwrap_or_else(|| TopemsError::Internal("合同创建失败".to_string()));
             (
-                ApiResponse::from(TopemsError::Internal("合同创建失败".to_string())),
+                ApiResponse::from(err),
                 "error",
                 Some(e.to_string()),
             )
@@ -615,8 +618,10 @@ pub async fn update_contract(
         ),
         Err(e) => {
             tracing::error!("更新合同失败: {}", e);
+            let err = classify_write_violation(&e)
+                .unwrap_or_else(|| TopemsError::Internal("合同更新失败".to_string()));
             (
-                ApiResponse::from(TopemsError::Internal("合同更新失败".to_string())),
+                ApiResponse::from(err),
                 "error",
                 Some(e.to_string()),
             )

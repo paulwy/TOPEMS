@@ -14,6 +14,7 @@ use uuid::Uuid;
 
 use super::performance_status::{PerformanceGoalStatus, PerformanceReviewStatus};
 use super::ApiState;
+use crate::shared::db_error::classify_write_violation;
 
 /// 响应兜底：未知历史值回落枚举默认态
 fn normalize_review(mut v: PerformanceReview) -> PerformanceReview {
@@ -285,8 +286,10 @@ pub async fn create_review(
         ),
         Err(e) => {
             tracing::error!("创建绩效评核失败: {}", e);
+            let err = classify_write_violation(&e)
+                .unwrap_or_else(|| TopemsError::Internal("创建绩效评核失败".to_string()));
             (
-                ApiResponse::from(TopemsError::Internal("创建绩效评核失败".to_string())),
+                ApiResponse::from(err),
                 "error",
                 Some(e.to_string()),
             )
@@ -779,8 +782,10 @@ pub async fn create_goal(
         ),
         Err(e) => {
             tracing::error!("创建绩效目标失败: {}", e);
+            let err = classify_write_violation(&e)
+                .unwrap_or_else(|| TopemsError::Internal("创建绩效目标失败".to_string()));
             (
-                ApiResponse::from(TopemsError::Internal("创建绩效目标失败".to_string())),
+                ApiResponse::from(err),
                 "error",
                 Some(e.to_string()),
             )

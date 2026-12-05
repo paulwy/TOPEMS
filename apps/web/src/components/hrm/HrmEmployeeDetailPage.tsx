@@ -80,13 +80,11 @@ const HrmEmployeeDetailPage: React.FC = () => {
   const getEducationLabel = useCallback(
     (education: string) => {
       const labels: Record<string, string> = {
-        primary: t('hrm.hrm_employee_detail_page.primary_school'),
-        junior: t('hrm.hrm_employee_detail_page.middle_school'),
-        senior: t('hrm.hrm_employee_detail_page.high_school_technical'),
-        college: t('hrm.hrm_employee_detail_page.associate_degree'),
-        bachelor: t('hrm.hrm_employee_detail_page.bachelor_degree'),
-        master: t('hrm.hrm_employee_detail_page.masters_degree'),
-        doctor: t('hrm.hrm_employee_detail_page.doctorate'),
+        中专: t('hrm.hrm_employee_detail_page.high_school_technical'),
+        大专: t('hrm.hrm_employee_detail_page.associate_degree'),
+        本科: t('hrm.hrm_employee_detail_page.bachelor_degree'),
+        硕士: t('hrm.hrm_employee_detail_page.masters_degree'),
+        博士: t('hrm.hrm_employee_detail_page.doctorate'),
       };
       return labels[education] || education;
     },
@@ -262,9 +260,14 @@ const HrmEmployeeDetailPage: React.FC = () => {
             {i18n.t('hrm.hrm_employee_detail_page.k14')}
           </InputLabel>
           <Typography sx={{ mt: 0.5 }}>
-            {employee.employee_type === 'full_time'
-              ? i18n.t('hrm.hrm_employee_detail_page.fulltime')
-              : i18n.t('hrm.hrm_employee_detail_page.parttime')}
+            {employee.employee_type
+              ? {
+                  'full-time': i18n.t('hrm.hrm_employee_detail_page.fulltime'),
+                  'part-time': i18n.t('hrm.hrm_employee_detail_page.parttime'),
+                  contractor: i18n.t('hrm.hrm_employee_detail_page.contractor'),
+                  intern: i18n.t('hrm.hrm_employee_detail_page.intern'),
+                }[employee.employee_type] || employee.employee_type
+              : '-'}
           </Typography>
         </Box>
       </Box>

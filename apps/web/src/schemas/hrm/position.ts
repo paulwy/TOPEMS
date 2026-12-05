@@ -57,7 +57,7 @@ export const positionSchema: EntitySchema = {
     {
       name: 'level',
       label: i18n.t('hrm.position.k5'),
-      type: 'text',
+      type: 'number',
       listWidth: 100,
     },
     {

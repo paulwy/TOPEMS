@@ -14,6 +14,7 @@ use uuid::Uuid;
 
 use super::attendance_status::AttendanceStatus;
 use super::ApiState;
+use crate::shared::db_error::classify_write_violation;
 
 use crate::models::{AttendanceRecord, CreateAttendanceRequest, UpdateAttendanceRequest};
 use crate::modules::audit::log_audit_event;
@@ -347,8 +348,10 @@ pub async fn create_attendance(
         ),
         Err(e) => {
             tracing::error!("创建考勤记录失败: {}", e);
+            let err = classify_write_violation(&e)
+                .unwrap_or_else(|| TopemsError::Internal("考勤记录创建失败".to_string()));
             (
-                ApiResponse::from(TopemsError::Internal("考勤记录创建失败".to_string())),
+                ApiResponse::from(err),
                 "error",
                 Some(e.to_string()),
             )
@@ -884,7 +887,9 @@ pub async fn check_in(
                 Ok(rec) => ApiResponse::success(normalize_record(rec), "上班打卡成功"),
                 Err(e) => {
                     tracing::error!("上班打卡更新失败: {}", e);
-                    ApiResponse::from(TopemsError::Internal("上班打卡失败".to_string()))
+                    let err = classify_write_violation(&e)
+                        .unwrap_or_else(|| TopemsError::Internal("上班打卡失败".to_string()));
+                    ApiResponse::from(err)
                 }
             }
         }
@@ -912,7 +917,9 @@ pub async fn check_in(
                 Ok(rec) => ApiResponse::success(normalize_record(rec), "上班打卡成功"),
                 Err(e) => {
                     tracing::error!("上班打卡创建失败: {}", e);
-                    ApiResponse::from(TopemsError::Internal("上班打卡失败".to_string()))
+                    let err = classify_write_violation(&e)
+                        .unwrap_or_else(|| TopemsError::Internal("上班打卡失败".to_string()));
+                    ApiResponse::from(err)
                 }
             }
         }
@@ -1002,7 +1009,9 @@ pub async fn check_out(
         Ok(rec) => ApiResponse::success(normalize_record(rec), "下班打卡成功"),
         Err(e) => {
             tracing::error!("下班打卡更新失败: {}", e);
-            ApiResponse::from(TopemsError::Internal("下班打卡失败".to_string()))
+            let err = classify_write_violation(&e)
+                .unwrap_or_else(|| TopemsError::Internal("下班打卡失败".to_string()));
+            ApiResponse::from(err)
         }
     }
 }

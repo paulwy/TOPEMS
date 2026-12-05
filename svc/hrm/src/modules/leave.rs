@@ -16,6 +16,7 @@ use uuid::Uuid;
 use super::leave_status::{LeaveApprovalStatus, LeaveRecordStatus};
 use super::ApiState;
 use crate::modules::audit::log_audit_event;
+use crate::shared::db_error::classify_write_violation;
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 
@@ -316,8 +317,10 @@ pub async fn create_leave(
         ),
         Err(e) => {
             tracing::error!("创建请假申请失败: {}", e);
+            let err = classify_write_violation(&e)
+                .unwrap_or_else(|| TopemsError::Internal("创建请假申请失败".to_string()));
             (
-                ApiResponse::from(TopemsError::Internal("创建请假申请失败".to_string())),
+                ApiResponse::from(err),
                 "error",
                 Some(e.to_string()),
             )
@@ -461,7 +464,9 @@ pub async fn update_leave(
         Ok(None) => ApiResponse::<LeaveRequest>::not_found("请假申请不存在或已处理"),
         Err(e) => {
             tracing::error!("更新请假申请失败: {}", e);
-            ApiResponse::<LeaveRequest>::server_error("更新请假申请失败")
+            let err = classify_write_violation(&e)
+                .unwrap_or_else(|| TopemsError::Internal("更新请假申请失败".to_string()));
+            ApiResponse::<LeaveRequest>::from(err)
         }
     }
 }

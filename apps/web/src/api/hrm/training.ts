@@ -92,8 +92,8 @@ export const trainingRecordApi = {
   },
 
   enroll: async (course_id: string, employee_id: string): Promise<ApiResponse<TrainingRecord>> => {
+    // 后端 EnrollRequest 仅接收 employee_id；course_id 经 Path 传递，body 不冗余提交
     return apiClient.hrm.post(`/training-courses/${course_id}/enroll`, {
-      course_id,
       employee_id,
     });
   },

@@ -35,9 +35,30 @@ const employeeSchema = z.object({
   hire_date: z.string().optional(),
   status: z.enum(['active', 'probation', 'resigned']).or(z.literal('')).default('active'),
   address: z.string().optional(),
-  emergency_contact_name: z.string().optional(),
-  emergency_contact_phone: z.string().optional(),
+  joblevel: z.string().optional(),
+  employee_type: z.string().optional(),
+  education: z.string().optional(),
+  work_location: z.string().optional(),
+  emergency_contact: z.string().optional(),
+  emergency_phone: z.string().optional(),
+  emergency_relation: z.string().optional(),
 });
+
+// 档位码全集（与后端 shared/grade.rs GRADES 对齐）
+const GRADE_OPTIONS = ['P5', 'P6', 'P7', 'P8', 'M1', 'M2'].map((v) => ({ label: v, value: v }));
+
+// 用工类型标准集（kebab-case，与后端 shared/enums.rs EMPLOYMENT_TYPES 对齐）
+const EMPLOYMENT_TYPE_OPTIONS = [
+  { value: 'full-time', label: i18n.t('hrm.employee.employment_fulltime', '全职') },
+  { value: 'part-time', label: i18n.t('hrm.employee.employment_parttime', '兼职') },
+  { value: 'contractor', label: i18n.t('hrm.employee.employment_contractor', '外包') },
+  { value: 'intern', label: i18n.t('hrm.employee.employment_intern', '实习') },
+];
+
+const EDUCATION_OPTIONS = ['中专', '大专', '本科', '硕士', '博士'].map((v) => ({
+  label: v,
+  value: v,
+}));
 
 type EmployeeFormData = z.infer<typeof employeeSchema>;
 
@@ -101,7 +122,20 @@ const HrmEmployeeEditPage: React.FC = () => {
       if (!args.data.name || !args.data.employee_no) {
         throw new Error(t('hrm.hrm_employee_edit_page.please_fill'));
       }
-      const res = await employeeApi.update(args.id, args.data);
+      const res = await employeeApi.update(args.id, {
+        ...args.data,
+        birth_date: args.data.birth_date || undefined,
+        hire_date: args.data.hire_date || undefined,
+        department_id: args.data.department_id || undefined,
+        position_id: args.data.position_id || undefined,
+        joblevel: args.data.joblevel || undefined,
+        employee_type: args.data.employee_type || undefined,
+        education: args.data.education || undefined,
+        work_location: args.data.work_location || undefined,
+        emergency_contact: args.data.emergency_contact || undefined,
+        emergency_phone: args.data.emergency_phone || undefined,
+        emergency_relation: args.data.emergency_relation || undefined,
+      });
       if (res.code !== 200) {
         throw new Error(res.message || t('hrm.hrm_employee_edit_page.update'));
       }
@@ -158,8 +192,13 @@ const HrmEmployeeEditPage: React.FC = () => {
       hire_date: employee.hire_date || '',
       status: employee.status || 'active',
       address: employee.address || '',
-      emergency_contact_name: employee.emergency_contact || '',
-      emergency_contact_phone: employee.emergency_phone || '',
+      joblevel: employee.joblevel || '',
+      employee_type: employee.employee_type || '',
+      education: employee.education || '',
+      work_location: employee.work_location || '',
+      emergency_contact: employee.emergency_contact || '',
+      emergency_phone: employee.emergency_phone || '',
+      emergency_relation: employee.emergency_relation || '',
     };
   }, [employee]);
 
@@ -281,6 +320,31 @@ const HrmEmployeeEditPage: React.FC = () => {
             { label: t('hrm.hrm_employee_edit_page.resigned'), value: 'resigned' },
           ],
         },
+        {
+          name: 'joblevel',
+          label: t('hrm.employee.k24'),
+          type: 'select',
+          options: [{ label: '-', value: '' }, ...GRADE_OPTIONS],
+          placeholder: t('hrm.hrm_employee_edit_page.please_select_2'),
+        },
+        {
+          name: 'employee_type',
+          label: t('hrm.employee.k28'),
+          type: 'select',
+          options: [{ label: '-', value: '' }, ...EMPLOYMENT_TYPE_OPTIONS],
+        },
+        {
+          name: 'education',
+          label: t('hrm.employee.k29'),
+          type: 'select',
+          options: [{ label: '-', value: '' }, ...EDUCATION_OPTIONS],
+        },
+        {
+          name: 'work_location',
+          label: t('hrm.employee.work_location', '工作地点'),
+          type: 'text',
+          placeholder: t('hrm.hrm_employee_edit_page.please_input_5'),
+        },
       ],
     },
     {
@@ -291,16 +355,22 @@ const HrmEmployeeEditPage: React.FC = () => {
       collapsible: false,
       fields: [
         {
-          name: 'emergency_contact_name',
+          name: 'emergency_contact',
           label: t('hrm.hrm_employee_edit_page.contact'),
           type: 'text',
           placeholder: t('hrm.hrm_employee_edit_page.contact_2'),
         },
         {
-          name: 'emergency_contact_phone',
+          name: 'emergency_phone',
           label: t('hrm.hrm_employee_edit_page.phone'),
           type: 'text',
           placeholder: t('hrm.hrm_employee_edit_page.please_input_6'),
+        },
+        {
+          name: 'emergency_relation',
+          label: t('hrm.hrm_employee_edit_page.relation', '与本人关系'),
+          type: 'text',
+          placeholder: t('hrm.hrm_employee_edit_page.relation_ph', '如：父亲 / 配偶'),
         },
       ],
     },

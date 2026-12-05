@@ -45,8 +45,8 @@ export const recruitmentSchema: EntitySchema = {
       options: {
         type: 'static',
         options: [
-          { value: 'full_time', label: i18n.t('hrm.recruitment.k6') },
-          { value: 'part_time', label: i18n.t('hrm.recruitment.k7') },
+          { value: 'full-time', label: i18n.t('hrm.recruitment.k6') },
+          { value: 'part-time', label: i18n.t('hrm.recruitment.k7') },
           { value: 'contract', label: i18n.t('hrm.recruitment.k8') },
           { value: 'intern', label: i18n.t('hrm.recruitment.k9') },
           { value: 'temporary', label: i18n.t('hrm.recruitment.k10') },
@@ -167,8 +167,8 @@ export const recruitmentSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('hrm.recruitment.k37'), value: 'all' },
-          { label: i18n.t('hrm.recruitment.k38'), value: 'full_time' },
-          { label: i18n.t('hrm.recruitment.k39'), value: 'part_time' },
+          { label: i18n.t('hrm.recruitment.k38'), value: 'full-time' },
+          { label: i18n.t('hrm.recruitment.k39'), value: 'part-time' },
           { label: i18n.t('hrm.recruitment.k40'), value: 'contract' },
           { label: i18n.t('hrm.recruitment.k41'), value: 'intern' },
           { label: i18n.t('hrm.recruitment.k42'), value: 'temporary' },
