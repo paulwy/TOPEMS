@@ -892,7 +892,6 @@ pub struct Permission {
 )]
 pub struct IamApiDoc;
 
-
 /// 文档用：POST /api/core/file/images/thumbnail
 #[utoipa::path(
     post,
