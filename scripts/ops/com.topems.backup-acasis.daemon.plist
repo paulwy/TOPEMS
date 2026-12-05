@@ -20,9 +20,9 @@
 	<false/>
 	<key>ProcessType</key>
 	<string>Background</string>
-	<key>StandardOutPath</string>
+	<key>StandardOutPath</key>
 	<string>/Users/xingzhai/TOPEMS/ops/backup-acasis.out</string>
-	<key>StandardErrorPath</string>
+	<key>StandardErrorPath</key>
 	<string>/Users/xingzhai/TOPEMS/ops/backup-acasis.err</string>
 </dict>
 </plist>
