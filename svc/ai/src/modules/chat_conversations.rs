@@ -287,11 +287,6 @@ pub fn create_routes() -> axum::Router<AppState> {
             "/conversations/{id}/messages",
             axum::routing::get(list_messages),
         )
-        // 前端模板 `${qs}` 折叠产物：smoke 会探测 /conversations/{id}/messages/{tail}
-        .route(
-            "/conversations/{id}/messages/{tail}",
-            axum::routing::get(list_messages_with_tail),
-        )
         .route(
             "/conversations/{id}/messages/{message_id}/regenerate",
             axum::routing::post(regenerate_message),
@@ -361,14 +356,4 @@ pub async fn regenerate_message(
     Json(ApiResponse::<serde_json::Value>::not_found(
         "消息重新生成待上游支持",
     ))
-}
-
-/// GET /api/ai/conversations/{id}/messages/{tail} - 折叠产物兜底（忽略尾部段，逻辑同 list_messages）
-pub async fn list_messages_with_tail(
-    Extension(txn_arc): Extension<RlsTxnCell>,
-    state: State<AppState>,
-    claims: axum::Extension<Claims>,
-    Path((id, _tail)): Path<(uuid::Uuid, String)>,
-) -> Json<ApiResponse<Vec<serde_json::Value>>> {
-    list_messages(Extension(txn_arc), state, claims, Path(id)).await
 }

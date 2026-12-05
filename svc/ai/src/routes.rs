@@ -215,20 +215,12 @@ pub fn create_routes(
             get(model_admin_handlers::get_activity_trend),
         )
         .route(
-            "/dashboard/activity-trend/{tail}",
-            get(model_admin_handlers::get_activity_trend),
-        )
-        .route(
             "/dashboard/feature-usage",
             get(model_admin_handlers::get_feature_usage),
         )
         // 模型管理
         .route("/models", get(model_admin_handlers::list_models))
         .route("/models/usage", get(model_admin_handlers::get_model_usage))
-        .route(
-            "/models/usage/{tail}",
-            get(model_admin_handlers::get_model_usage),
-        )
         .route(
             "/models/{id}/config",
             get(model_admin_handlers::get_model_config)
@@ -934,24 +926,15 @@ pub fn create_routes(
         .route("/dify/chat/stream", post(dify_handlers::chat_stream))
         .route("/dify/info", get(dify_handlers::info))
         .route("/dify/parameters", get(dify_handlers::parameters))
-        // 前端 `${qs}` 折叠产物兜底：smoke 探测 /dify/parameters/{tail}
-        .route("/dify/parameters/{tail}", get(dify_handlers::parameters))
         .route("/dify/meta", get(dify_handlers::meta))
         .route(
             "/dify/conversations",
             get(dify_handlers::list_conversations),
         )
         .route("/dify/messages", get(dify_handlers::list_messages))
-        // 前端 `${qs}` 折叠产物兜底：smoke 探测 /dify/messages/{tail}
-        .route("/dify/messages/{tail}", get(dify_handlers::list_messages))
         .route(
             "/dify/conversations/{conversation_id}",
             delete(dify_handlers::delete_conversation),
-        )
-        // 前端 `${qs}` 折叠产物兜底：smoke 探测 /dify/conversations/{id}/{tail}
-        .route(
-            "/dify/conversations/{conversation_id}/{tail}",
-            delete(dify_handlers::delete_conversation_with_tail),
         )
         .route(
             "/dify/messages/{message_id}/feedbacks",

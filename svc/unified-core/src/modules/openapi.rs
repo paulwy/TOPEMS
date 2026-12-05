@@ -784,7 +784,6 @@ pub struct Permission {
         _doc_core_flow_tasks_id_history_get,
         _doc_core_flow_tasks_id_timeline_get,
         _doc_core_flow_tasks_id_variables_get,
-        _doc_core_iam_users_user_id_login_history_tail_get,
         _doc_core_iam_v1_rate_limit_config_get,
         _doc_core_iam_v1_rate_limit_config_anti_replay_get,
         _doc_core_flow_workflows_id_compare_sub_extra_get,
@@ -2736,16 +2735,6 @@ fn _doc_core_flow_tasks_id_timeline_get() {}
     responses((status = 200, description = "get /api/core/flow/tasks/{id}/variables"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_flow_tasks_id_variables_get() {}
-
-/// 文档用：GET /api/core/iam/users/{user_id}/login-history/{tail}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/core/iam/users/{user_id}/login-history/{tail}",
-    tag = "Core-LoginLog",
-    responses((status = 200, description = "get /api/core/iam/users/{user_id}/login-history/{tail}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_iam_users_user_id_login_history_tail_get() {}
 
 /// 文档用：GET /api/core/iam/v1/rate-limit/config
 #[utoipa::path(

@@ -25,12 +25,6 @@ pub fn iam_routes(state: &AppState) -> Router<AppState> {
             "/users/{user_id}/login-history",
             get(modules::iam::user::get_login_history),
         )
-        .route(
-            // 前端契约兜底：冒烟脚本误折叠 /users/{id}/login-history?limit=... 为
-            // /users/{id}/login-history:{x}，探测多带一段路径；容忍尾段返回空集合。
-            "/users/{user_id}/login-history/{tail}",
-            get(modules::iam::user::get_login_history_with_tail),
-        )
         .route("/access-logs", get(modules::iam::user::list_access_logs))
         .route(
             "/access-logs/user/{user_id}",
