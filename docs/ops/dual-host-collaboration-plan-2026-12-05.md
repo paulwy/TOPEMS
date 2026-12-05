@@ -67,7 +67,15 @@
 - 定时：`com.topems.backup-acasis`，每日 03:10（本地 03:00 dump 之后）。
 - 首次归档已完成：`topems_prod-20261205-030004.dump`（101 MB），sha256 通过。
 
-**已知限制（需一次授权）**：launchd 访问 SMB 网络卷被 TCC 拦截（`Operation not permitted`）；登录会话手动执行正常，localhost SSH 亦受限。解决：系统设置 → 隐私与安全性 → 完全磁盘访问权限 → 添加 `/usr/bin/ssh`（或 `/bin/bash`），之后 `launchctl kickstart -k gui/$(id -u)/com.topems.backup-acasis` 即生效。在此之前本地 dump 仍正常（不丢数据），只是异地副本缺当日增量。
+**卷健康加固（2026-12-05 实测后）**：
+- TC 的 SMB 会话会内核态挂起：`ls/shasum/df/cp` 无限阻塞、`kill -9` 无效、`ping` 却正常、`diskutil unmount force` 亦卡死。归档脚本改为三层探测（445 端口 → 挂载条目 → 限时列举）+ 全部卷操作限时 + 超时后不 `wait`，挂死卷上 1s 内 `exit 3` 快速失败，本地 dump 保留。
+- TC 重启后旧挂载点会变成"僵尸挂载"（`ls` 报 `Permission denied`，`umount -f` 无法清除，仅重启 mac 可清）。`tc-mount.sh` 检测到"已挂载但不可用"时自动改挂 `<share>.fallback`，并把实际路径写入 `ops/acasis.mount`；归档脚本读该文件定位。实测 fallback 上 `--check` 通过（164 GB 可用），归档 SKIP（与既有副本 sha256 一致，数据完好）。
+
+**TCC 限制与正确解法（已实测，勿走弯路）**：
+- launchd 上下文访问网络卷：`stat` 单文件可用，但**读文件内容、写文件、列目录全部 `Operation not permitted`**。
+- 用 `ssh localhost` 通道**无效**：TCC 归属是 sshd，给 `/usr/bin/ssh`（客户端）授权不解决。
+- 正确做法：`com.topems.backup-acasis` 的 ProgramArguments 直接执行 `/bin/bash <脚本>`（已改，旧 ssh 版备份为 `.plist.bak-20261205`），并在“系统设置 → 隐私与安全性 → 完全磁盘访问权限”中**添加 `/bin/bash`**；随后 `launchctl kickstart -k gui/$(id -u)/com.topems.backup-acasis` 验证。
+- 未授权前：本地 dump 正常（每日 03:00），只是异地缺当日增量，不影响数据安全。
 
 ---
 
