@@ -129,6 +129,8 @@ pub fn trim_note(note: &str) -> String {
     ),
     tag = "SCM/purchase-orders"
 )]
+// 理由（clippy::cast_*）：本函数只把统计计数 usize 转 u32 填看板字段，行数受 TOKEN_LIMIT 与查询上限约束，远小于 2^32；按既有「函数级 allow + 理由」口径放行。
+#[allow(clippy::cast_possible_truncation, clippy::as_conversions)]
 pub(crate) async fn board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

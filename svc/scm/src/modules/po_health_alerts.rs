@@ -252,7 +252,7 @@ pub(crate) async fn alerts(
                     .to_string()
             })
             .unwrap_or_default();
-        let is_unread = at.map_or(false, |v| v > last_ack);
+        let is_unread = at.is_some_and(|v| v > last_ack);
         if is_unread {
             unread += 1;
         }

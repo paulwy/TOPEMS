@@ -64,11 +64,12 @@ use topems_shared_core::{response::ApiResponse, TopemsError};
 
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
+use topems_shared_auth::mdm_publish::defer_master_data_event;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::locale::Locale;
 use topems_shared_event::event::{
     commit_retry, EventType, FinancePrepaymentAppliedPayload, FinancePrepaymentReceivedPayload,
-    PaymentMadePayload, PaymentReceivedPayload,
+    MasterDataAction, MasterDataDomain, PaymentMadePayload, PaymentReceivedPayload,
 };
 
 /// 期间解析：兼容 `YYYYMM` 与旧格式 `YYYY-MM`
@@ -239,7 +240,30 @@ pub async fn create_account(
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
     match service.create_account(tenant_id, req, txn).await {
-        Ok(account) => ApiResponse::success(account, "创建成功"),
+        Ok(account) => {
+            // 主数据事件：finance 是会计科目的权威侧，创建/更新后向 mdm 流广播，
+            // pdm 等订阅方凭 AccountSubject 事件收敛科目引用（提交后 best-effort）。
+            defer_master_data_event(
+                MasterDataDomain::AccountSubject,
+                MasterDataAction::Created,
+                "finance",
+                &account.id.to_string(),
+                &account.code,
+                &account.name,
+                if account.is_enabled.unwrap_or(true) {
+                    "active"
+                } else {
+                    "inactive"
+                },
+                Some(account.tenant_id),
+                vec![
+                    "code".to_string(),
+                    "name".to_string(),
+                    "account_type".to_string(),
+                ],
+            );
+            ApiResponse::success(account, "创建成功")
+        }
         Err(e) => crate::shared::err_resp(e),
     }
 }
@@ -8063,7 +8087,29 @@ pub async fn update_account(
     .await;
 
     match result {
-        Ok(Some(account)) => ApiResponse::success(account, "更新成功"),
+        Ok(Some(account)) => {
+            defer_master_data_event(
+                MasterDataDomain::AccountSubject,
+                MasterDataAction::Updated,
+                "finance",
+                &account.id.to_string(),
+                &account.code,
+                &account.name,
+                if account.is_enabled.unwrap_or(true) {
+                    "active"
+                } else {
+                    "inactive"
+                },
+                Some(account.tenant_id),
+                vec![
+                    "code".to_string(),
+                    "name".to_string(),
+                    "account_type".to_string(),
+                    "status".to_string(),
+                ],
+            );
+            ApiResponse::success(account, "更新成功")
+        }
         Ok(None) => ApiResponse::conflict("会计科目状态已变化，请刷新后重试"),
         Err(e) => crate::shared::err_resp(e),
     }

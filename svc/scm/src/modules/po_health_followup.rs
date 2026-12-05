@@ -116,6 +116,7 @@ pub struct DonePayload {
     pub note: Option<String>,
 }
 
+#[allow(clippy::cast_precision_loss, clippy::as_conversions)] // 计数/天数→比率，量级远小于 2^53
 async fn load_board(
     txn: &mut sqlx::PgConnection,
     tenant: Uuid,

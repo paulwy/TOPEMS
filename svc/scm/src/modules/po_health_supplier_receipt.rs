@@ -69,6 +69,8 @@ pub fn response_rate(responded: u32, total: u32) -> f64 {
 }
 
 /// 首次响应小时数，保留 1 位小数，倒挂按 0。
+// 理由（clippy::cast_*）：秒差 i64 转 f64 只为算小时数并保留 1 位小数，量级远小于 2^53。
+#[allow(clippy::cast_precision_loss, clippy::as_conversions)]
 #[must_use]
 pub fn first_response_hours(sent: DateTime<Utc>, responded: DateTime<Utc>) -> f64 {
     let secs = (responded - sent).num_seconds();
@@ -136,6 +138,8 @@ pub struct AckPayload {
     pub responded_by: Option<String>,
 }
 
+// 理由（clippy::cast_*）：请求数 usize 转 u32 填看板计数，行数受查询上限约束，远小于 2^32。
+#[allow(clippy::cast_possible_truncation, clippy::as_conversions)]
 async fn load_board(
     txn: &mut sqlx::PgConnection,
     tenant: Uuid,

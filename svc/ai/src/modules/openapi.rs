@@ -210,4 +210,3 @@ use utoipa::OpenApi;
     tags()
 )]
 pub struct ApiDoc;
-

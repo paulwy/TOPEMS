@@ -322,6 +322,16 @@ fn spawn_scm_supplier_delete_to_mdm(db: PgPool, supplier_no: String, tenant_id: 
     });
 }
 
+/// 停双写（2026-12-05 拍板）：供应商主数据**唯一写入口**是 master-data。
+///
+/// `scm.suppliers` 是 mdm 供应商事件/后台同步的只读副本（`supplier_sync.rs` 从
+/// master_data 写下来）。SCM 侧再保留 CRUD 会造成同一供应商两套真相，
+/// 因此 create/update/delete 一律 409，把调用方引到权威入口。
+const SUPPLIER_READONLY_MSG: &str =
+    "供应商主数据唯一写入口是 master-data（POST/PUT/PATCH /api/master-data/suppliers）。\
+scm.suppliers 为 mdm 同步的只读副本，SCM 侧新增/修改/删除已停用。\
+见 docs/data/三议题拍板-2026-12-05.md §2";
+
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route("/suppliers", get(list_suppliers).post(create_supplier))
@@ -485,10 +495,12 @@ pub async fn list_suppliers(
     path = "/scm/suppliers",
     request_body = CreateSupplierRequest,
     responses(
-        (status = 200, description = "create_supplier OK")
+        (status = 200, description = "create_supplier OK"),
+        (status = 409, description = "供应商写入口已停双写，需走主数据权威入口")
     ),
     tag = "SCM/supplier"
 )]
+#[allow(unused_variables, unreachable_code)]
 pub async fn create_supplier(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -496,6 +508,8 @@ pub async fn create_supplier(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreateSupplierRequest>,
 ) -> ApiResponse<Supplier> {
+    // 停双写：非权威侧写入口一律拒绝
+    return ApiResponse::error(409, SUPPLIER_READONLY_MSG);
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -796,10 +810,12 @@ pub async fn get_supplier(
     ),
 
     responses(
-        (status = 200, description = "update_supplier OK")
+        (status = 200, description = "update_supplier OK"),
+        (status = 409, description = "供应商写入口已停双写，需走主数据权威入口")
     ),
     tag = "SCM/supplier"
 )]
+#[allow(unused_variables, unreachable_code)]
 pub async fn update_supplier(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -808,6 +824,8 @@ pub async fn update_supplier(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<UpdateSupplierRequest>,
 ) -> ApiResponse<Supplier> {
+    // 停双写：非权威侧写入口一律拒绝
+    return ApiResponse::error(409, SUPPLIER_READONLY_MSG);
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -1033,10 +1051,12 @@ pub async fn update_supplier(
     ),
 
     responses(
-        (status = 200, description = "delete_supplier OK")
+        (status = 200, description = "delete_supplier OK"),
+        (status = 409, description = "供应商写入口已停双写，需走主数据权威入口")
     ),
     tag = "SCM/supplier"
 )]
+#[allow(unused_variables, unreachable_code)]
 pub async fn delete_supplier(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -1044,6 +1064,8 @@ pub async fn delete_supplier(
     headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<String> {
+    // 停双写：非权威侧写入口一律拒绝
+    return ApiResponse::error(409, SUPPLIER_READONLY_MSG);
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,

@@ -133,6 +133,13 @@ fn row_to_ping(row: &sqlx::postgres::PgRow) -> PingRow {
     }
 }
 
+#[allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 async fn load_board(txn: &mut sqlx::PgConnection, tenant: Uuid) -> Result<PingBoard, sqlx::Error> {
     let rows = sqlx::query(only_own_schema_query!(
         "scm",
