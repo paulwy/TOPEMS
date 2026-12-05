@@ -134,7 +134,19 @@ async fn load_prefs(
     }
 }
 
-async fn alerts(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/health-alerts",
+    operation_id = "scm_po_health_alerts_list",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "参数不合法"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub(crate) async fn alerts(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -279,7 +291,19 @@ async fn alerts(
     )
 }
 
-async fn get_prefs(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/health-alerts/subscription",
+    operation_id = "scm_po_health_alerts_subscription_get",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "参数不合法"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub(crate) async fn get_prefs(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -323,7 +347,19 @@ async fn get_prefs(
     )
 }
 
-async fn save_prefs(
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/health-alerts/subscription",
+    operation_id = "scm_po_health_alerts_subscription_put",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "参数不合法"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub(crate) async fn save_prefs(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -382,7 +418,19 @@ async fn save_prefs(
     )
 }
 
-async fn ack(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/health-alerts/ack",
+    operation_id = "scm_po_health_alerts_ack",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "参数不合法"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub(crate) async fn ack(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
