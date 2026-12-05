@@ -44,6 +44,7 @@ pub const WRITE_SCOPES: &[(&str, &str)] = &[
     ("/ap", "payment"),
     ("/collections", "receipt"),
     ("/sales-collections", "receipt"),
+    ("/refunds", "refund"),
     ("/receivables", "receivable"),
     ("/ar", "receivable"),
     ("/aging", "receivable"),
@@ -191,6 +192,8 @@ mod tests {
         assert_eq!(pick("/sales-invoices/1/issue"), Some("sales_invoice"));
         assert_eq!(pick("/payments"), Some("payment"));
         assert_eq!(pick("/payment-records/1"), Some("payment"));
+        assert_eq!(pick("/refunds"), Some("refund"));
+        assert_eq!(pick("/refunds/{refund_id}/approve"), Some("refund"));
         assert_eq!(pick("/accountsx"), None);
         assert_eq!(pick("/unknown"), None);
     }
