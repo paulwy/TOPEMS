@@ -22,8 +22,9 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { CheckCircle2, Clock, Download, Megaphone, RefreshCw } from 'lucide-react';
+import { Building2, CheckCircle2, Clock, Download, Megaphone, RefreshCw } from 'lucide-react';
 import { poHealthEscalationNoticeApi } from '@/api/scm/poHealthEscalationNotice';
+import PoHealthEscalationSupplierDialog from './PoHealthEscalationSupplierDialog';
 import type { EscalationNoticeBoard, EscalationNoticeRow } from '@/api/scm/poHealthEscalationNotice';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -59,6 +60,7 @@ export default function PoHealthEscalationNoticeDialog({
   const [raising, setRaising] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [sweeping, setSweeping] = useState(false);
+  const [supplierOpen, setSupplierOpen] = useState(false);
   const [status, setStatus] = useState<'' | 'sent' | 'acked'>('');
   const [keyword, setKeyword] = useState('');
 
@@ -429,7 +431,15 @@ export default function PoHealthEscalationNoticeDialog({
         <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
           {t('scm.po_health_escalation_notice.k36')}
         </Typography>
+        <Button
+          size='small'
+          startIcon={<Building2 size={14} />}
+          onClick={() => setSupplierOpen(true)}
+        >
+          {t('scm.po_health_escalation_notice.k44')}
+        </Button>
         <Button onClick={onClose}>{t('scm.po_health_escalation_notice.k37')}</Button>
+        <PoHealthEscalationSupplierDialog open={supplierOpen} onClose={() => setSupplierOpen(false)} />
       </DialogActions>
     </Dialog>
   );
