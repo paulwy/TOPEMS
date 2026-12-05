@@ -125,9 +125,9 @@ describe('ScmOverviewPage（采购总览）', () => {
     expect(screen.getByTestId('dashboard-template')).toBeTruthy();
   });
 
-  it('渲染 6 张统计卡与 3 张图', () => {
+  it('渲染 7 张统计卡与 3 张图', () => {
     render(<ScmOverviewPage />);
-    expect(screen.getByTestId('stat-count').textContent).toBe('6');
+    expect(screen.getByTestId('stat-count').textContent).toBe('7');
     expect(screen.getByTestId('chart-count').textContent).toBe('3');
   });
 

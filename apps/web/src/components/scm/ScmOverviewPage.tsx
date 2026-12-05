@@ -15,7 +15,7 @@
 import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Users, ShoppingCart, Clock, Calculator, Package, Truck } from 'lucide-react';
+import { Users, ShoppingCart, Clock, Calculator, Package, Truck, HeartPulse } from 'lucide-react';
 import { DashboardTemplate } from '@/components/templates';
 import type { StatCard, ChartCard, QuickAction, RecentItem } from '@/components/templates';
 import { SCM_PATHS } from '@/module-configs/scm/config';
@@ -31,6 +31,7 @@ import {
   supplyChainDashboardApi,
 } from '@/api/scm';
 import type { PurchaseOrder } from '@/api/scm/types';
+import { poHealthOverviewApi } from '@/api/scm/poHealthOverview';
 
 interface ScmOverview {
   period?: { start_date?: string; end_date?: string };
@@ -74,6 +75,15 @@ const ScmOverviewPage: React.FC = () => {
     queryFn: async () => {
       const res = await mrpPlanApi.list({ page: 1, pageSize: 1 });
       return res.success && res.data ? Number(res.data.total ?? 0) : 0;
+    },
+    staleTime: 60 * 1000,
+  });
+
+  const healthQuery = useQuery({
+    queryKey: [...QUERY_KEYS.AD_HOC.SCM_DASHBOARD_BASE, 'po-health-overview'],
+    queryFn: async () => {
+      const res = await poHealthOverviewApi.get();
+      return res.success && res.data ? res.data : null;
     },
     staleTime: 60 * 1000,
   });
@@ -150,6 +160,28 @@ const ScmOverviewPage: React.FC = () => {
         onClick: () => navigate(SCM_PATHS.inventoryTurnover),
       },
       {
+        id: 'po-health',
+        title: i18n.t('scm.po_health_overview.k1'),
+        value: String(healthQuery.data?.score ?? 0),
+        subtitle:
+          healthQuery.data != null
+            ? `${healthQuery.data.gradeLabel} · ${i18n.t('scm.po_health_overview.k14', {
+                n:
+                  (healthQuery.data.actionsOverdue ?? 0) +
+                  (healthQuery.data.noticesPending ?? 0) +
+                  (healthQuery.data.receiptsOverdue ?? 0),
+              })}`
+            : undefined,
+        icon: <HeartPulse size={24} />,
+        color:
+          healthQuery.data?.grade === 'alert'
+            ? 'error'
+            : healthQuery.data?.grade === 'watch'
+              ? 'warning'
+              : 'success',
+        onClick: () => navigate(SCM_PATHS.purchaseOrders),
+      },
+      {
         id: 'delivery-overdue',
         title: i18n.t('scm.scm_overview_page.delivery_overdue'),
         value: String(delivery?.overdue ?? 0),
@@ -162,7 +194,7 @@ const ScmOverviewPage: React.FC = () => {
         onClick: () => navigate(SCM_PATHS.deliveryAppointment),
       },
     ],
-    [summary, overview, purchase, inventory, suppliers, delivery, mrpQuery.data, navigate]
+    [summary, overview, purchase, inventory, suppliers, delivery, mrpQuery.data, healthQuery.data, navigate]
   );
 
   const categoryData = useMemo(

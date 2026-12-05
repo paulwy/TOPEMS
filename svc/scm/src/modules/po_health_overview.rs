@@ -1,0 +1,328 @@
+//! 整改健康度总览（T183）。
+//!
+//! T171–T182 把整改链路拆成了一串功能：登记处置、催办、闭环复核、逾期分级、
+//! 升级、兜底、供应商汇总、SLA、催办回执。每个都能单独打开，但主管想知道
+//! 「现在到底有多糟」时，得一个个点开数——这一步就是把这些数收成一张卡。
+//!
+//! 口径：
+//! - 处置：未闭环张数、其中承诺日已过的张数；
+//! - 升级：总次数、待确认、系统兜底自动升级；
+//! - 催办：批次数、待回执、超 24 小时未回执；
+//! - SLA：有超承诺日未闭环单的责任人数；
+//! - 得分：100 分起扣（超期处置 -6/张、待确认升级 -3/次、自动升级 -2/次、
+//!   超时未回执 -8/批、待回执 -2/批、掉队责任人 -5/人），下限 0；
+//!   分档：≥85 健康、≥60 亚健康、其余预警。
+
+use axum::{
+    extract::{Extension, State},
+    routing::get,
+    Router,
+};
+use serde::Serialize;
+use sqlx::Row;
+use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use topems_shared_boundary::only_own_schema_query;
+use topems_shared_core::response::ApiResponse;
+use topems_shared_core::TopemsError;
+
+use super::ApiState;
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
+
+pub fn create_routes() -> Router<ApiState> {
+    Router::new().route("/purchase-orders/health-overview", get(overview))
+}
+
+/// 各项扣分权重。
+pub const PENALTY_OVERDUE_ACTION: i32 = 6;
+pub const PENALTY_PENDING_NOTICE: i32 = 3;
+pub const PENALTY_AUTO_NOTICE: i32 = 2;
+pub const PENALTY_OVERDUE_RECEIPT: i32 = 8;
+pub const PENALTY_PENDING_RECEIPT: i32 = 2;
+pub const PENALTY_BEHIND_OWNER: i32 = 5;
+
+/// 健康分：扣分项都是「待处理」，处理完自然回血，不做滚动历史。
+#[must_use]
+pub fn score_of(
+    overdue_actions: i64,
+    pending_notices: i64,
+    auto_notices: i64,
+    overdue_receipts: i64,
+    pending_receipts: i64,
+    behind_owners: i64,
+) -> i32 {
+    let deduct = overdue_actions * i64::from(PENALTY_OVERDUE_ACTION)
+        + pending_notices * i64::from(PENALTY_PENDING_NOTICE)
+        + auto_notices * i64::from(PENALTY_AUTO_NOTICE)
+        + overdue_receipts * i64::from(PENALTY_OVERDUE_RECEIPT)
+        + pending_receipts * i64::from(PENALTY_PENDING_RECEIPT)
+        + behind_owners * i64::from(PENALTY_BEHIND_OWNER);
+    let raw = 100_i64 - deduct;
+    i32::try_from(raw.clamp(0, 100)).unwrap_or(0)
+}
+
+#[must_use]
+pub fn grade_of(score: i32) -> &'static str {
+    if score >= 85 {
+        "healthy"
+    } else if score >= 60 {
+        "watch"
+    } else {
+        "alert"
+    }
+}
+
+#[must_use]
+pub fn grade_label(grade: &str) -> &'static str {
+    match grade {
+        "healthy" => "健康",
+        "watch" => "亚健康",
+        _ => "预警",
+    }
+}
+
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OverviewItem {
+    pub key: String,
+    pub label: String,
+    pub count: i64,
+    /// alert / watch / ok
+    pub severity: String,
+    pub hint: String,
+}
+
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct HealthOverview {
+    pub score: i32,
+    pub grade: String,
+    pub grade_label: String,
+    pub actions_total: i64,
+    pub actions_open: i64,
+    pub actions_overdue: i64,
+    pub notices_total: i64,
+    pub notices_pending: i64,
+    pub notices_auto: i64,
+    pub receipt_batches: i64,
+    pub receipts_pending: i64,
+    pub receipts_overdue: i64,
+    pub behind_owners: i64,
+    pub items: Vec<OverviewItem>,
+    pub hint: String,
+}
+
+async fn overview(
+    State(_state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<HealthOverview> {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
+        return e.0;
+    }
+    let tenant = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+
+    let actions_sql = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT COUNT(*)::bigint AS total,
+               COUNT(*) FILTER (WHERE status <> 'closed')::bigint AS open,
+               COUNT(*) FILTER (
+                   WHERE status <> 'closed'
+                     AND due_date IS NOT NULL
+                     AND due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
+               )::bigint AS overdue,
+               COUNT(DISTINCT owner_name) FILTER (
+                   WHERE status <> 'closed'
+                     AND due_date IS NOT NULL
+                     AND due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
+               )::bigint AS behind_owners
+        FROM scm.po_health_actions
+        "#
+    ))
+    .bind(tenant);
+    let actions = match actions_sql.fetch_one(&mut **txn).await {
+        Ok(v) => v,
+        Err(e) => {
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            tracing::error!("整改健康度-处置汇总失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("整改健康度-处置汇总失败", e));
+        }
+    };
+
+    let notices_sql = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT COUNT(*)::bigint AS total,
+               COUNT(*) FILTER (WHERE status = 'sent')::bigint AS pending,
+               COUNT(*) FILTER (WHERE auto)::bigint AS auto
+        FROM scm.po_health_escalation_notices
+        "#
+    ))
+    .bind(tenant);
+    let notices = match notices_sql.fetch_one(&mut **txn).await {
+        Ok(v) => v,
+        Err(e) => {
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            tracing::error!("整改健康度-升级汇总失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("整改健康度-升级汇总失败", e));
+        }
+    };
+
+    let receipts_sql = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        WITH batches AS (
+            SELECT batch_no, MIN(created_at) AS sent_at
+            FROM scm.po_health_reminders
+            WHERE tenant_id = $1::uuid
+            GROUP BY batch_no
+        )
+        SELECT COUNT(*)::bigint AS total,
+               COUNT(*) FILTER (WHERE r.acked_at IS NULL)::bigint AS pending,
+               COUNT(*) FILTER (
+                   WHERE r.acked_at IS NULL
+                     AND b.sent_at < CURRENT_TIMESTAMP - INTERVAL '24 hours'
+               )::bigint AS overdue
+        FROM batches b
+        LEFT JOIN scm.po_health_reminder_receipts r
+               ON r.tenant_id = $1::uuid AND r.batch_no = b.batch_no
+        "#
+    ))
+    .bind(tenant);
+    let receipts = match receipts_sql.fetch_one(&mut **txn).await {
+        Ok(v) => v,
+        Err(e) => {
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            tracing::error!("整改健康度-催办回执汇总失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("整改健康度-催办回执汇总失败", e));
+        }
+    };
+
+    if let Some(t) = guard.take() {
+        let _ = t.commit().await;
+    }
+
+    let actions_total: i64 = actions.try_get("total").unwrap_or(0);
+    let actions_open: i64 = actions.try_get("open").unwrap_or(0);
+    let actions_overdue: i64 = actions.try_get("overdue").unwrap_or(0);
+    let behind_owners: i64 = actions.try_get("behind_owners").unwrap_or(0);
+    let notices_total: i64 = notices.try_get("total").unwrap_or(0);
+    let notices_pending: i64 = notices.try_get("pending").unwrap_or(0);
+    let notices_auto: i64 = notices.try_get("auto").unwrap_or(0);
+    let receipt_batches: i64 = receipts.try_get("total").unwrap_or(0);
+    let receipts_pending: i64 = receipts.try_get("pending").unwrap_or(0);
+    let receipts_overdue: i64 = receipts.try_get("overdue").unwrap_or(0);
+
+    let score = score_of(
+        actions_overdue,
+        notices_pending,
+        notices_auto,
+        receipts_overdue,
+        receipts_pending,
+        behind_owners,
+    );
+    let grade = grade_of(score);
+
+    let items = vec![
+        OverviewItem {
+            key: "actions_overdue".to_string(),
+            label: "超期未闭环".to_string(),
+            count: actions_overdue,
+            severity: if actions_overdue > 0 { "alert" } else { "ok" }.to_string(),
+            hint: format!("{actions_open} 张未闭环里有 {actions_overdue} 张已过承诺日"),
+        },
+        OverviewItem {
+            key: "notices_pending".to_string(),
+            label: "升级待确认".to_string(),
+            count: notices_pending,
+            severity: if notices_pending > 0 { "watch" } else { "ok" }.to_string(),
+            hint: format!("累计 {notices_total} 次升级，还有 {notices_pending} 次没人认"),
+        },
+        OverviewItem {
+            key: "notices_auto".to_string(),
+            label: "系统兜底升级".to_string(),
+            count: notices_auto,
+            severity: if notices_auto > 0 { "watch" } else { "ok" }.to_string(),
+            hint: "升级 48 小时无人确认，已自动上报采购负责人".to_string(),
+        },
+        OverviewItem {
+            key: "receipts_overdue".to_string(),
+            label: "催办超时未回执".to_string(),
+            count: receipts_overdue,
+            severity: if receipts_overdue > 0 { "alert" } else { "ok" }.to_string(),
+            hint: format!("{receipt_batches} 批催办里 {receipts_pending} 批没回执，{receipts_overdue} 批已超 24 小时"),
+        },
+        OverviewItem {
+            key: "behind_owners".to_string(),
+            label: "掉队责任人".to_string(),
+            count: behind_owners,
+            severity: if behind_owners > 0 { "watch" } else { "ok" }.to_string(),
+            hint: "手上有超承诺日未闭环单的责任人".to_string(),
+        },
+    ];
+
+    let hint = if actions_total == 0 && notices_total == 0 && receipt_batches == 0 {
+        "整改链路还没有数据，先在体检里登记处置".to_string()
+    } else if grade == "healthy" {
+        format!("{score} 分：整改链路干净，超期项都已处理")
+    } else {
+        format!(
+            "{score} 分（{}）：{actions_overdue} 张超期未闭环、{notices_pending} 次升级待确认、{receipts_overdue} 批催办超时未回执",
+            grade_label(grade)
+        )
+    };
+
+    ApiResponse::success(
+        HealthOverview {
+            score,
+            grade: grade.to_string(),
+            grade_label: grade_label(grade).to_string(),
+            actions_total,
+            actions_open,
+            actions_overdue,
+            notices_total,
+            notices_pending,
+            notices_auto,
+            receipt_batches,
+            receipts_pending,
+            receipts_overdue,
+            behind_owners,
+            items,
+            hint,
+        },
+        "ok",
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn score_and_grade_boundaries() {
+        assert_eq!(score_of(0, 0, 0, 0, 0, 0), 100);
+        assert_eq!(score_of(1, 0, 0, 0, 0, 0), 94);
+        assert_eq!(score_of(20, 0, 0, 0, 0, 0), 0);
+        assert_eq!(grade_of(100), "healthy");
+        assert_eq!(grade_of(85), "healthy");
+        assert_eq!(grade_of(84), "watch");
+        assert_eq!(grade_of(60), "watch");
+        assert_eq!(grade_of(59), "alert");
+        assert_eq!(grade_label("alert"), "预警");
+    }
+}

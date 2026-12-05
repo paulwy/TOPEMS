@@ -26,9 +26,10 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { AlertTriangle, CheckCircle2, Clock, History, RefreshCw, Timer, Users, Wrench } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, HeartPulse, History, RefreshCw, Timer, Users, Wrench } from 'lucide-react';
 import PoHealthEscalationDialog from './PoHealthEscalationDialog';
 import PoHealthSlaDialog from './PoHealthSlaDialog';
+import PoHealthOverviewDialog from './PoHealthOverviewDialog';
 import PoHealthTimelineDialog from './PoHealthTimelineDialog';
 import PoHealthOwnerClosureDialog from './PoHealthOwnerClosureDialog';
 import { poHealthActionApi } from '@/api/scm/poHealthAction';
@@ -69,6 +70,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [escalationOpen, setEscalationOpen] = useState(false);
   const [slaOpen, setSlaOpen] = useState(false);
+  const [overviewOpen, setOverviewOpen] = useState(false);
   const [timelinePo, setTimelinePo] = useState<string | null>(null);
   const [form, setForm] = useState<{ status: ActionStatus; ownerName: string; dueDate: string; note: string }>({
     status: 'notified',
@@ -429,6 +431,13 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
           </Typography>
           <Button
             size='small'
+            startIcon={<HeartPulse size={14} />}
+            onClick={() => setOverviewOpen(true)}
+          >
+            {t('scm.po_health_overview.k0')}
+          </Button>
+          <Button
+            size='small'
             startIcon={<Timer size={14} />}
             onClick={() => setSlaOpen(true)}
           >
@@ -455,6 +464,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
       <PoHealthTimelineDialog poNo={timelinePo} onClose={() => setTimelinePo(null)} />
       <PoHealthEscalationDialog open={escalationOpen} onClose={() => setEscalationOpen(false)} />
       <PoHealthSlaDialog open={slaOpen} onClose={() => setSlaOpen(false)} />
+      <PoHealthOverviewDialog open={overviewOpen} onClose={() => setOverviewOpen(false)} />
       <PoHealthOwnerClosureDialog open={ownerOpen} onClose={() => setOwnerOpen(false)} />
 
       <Dialog

@@ -1,0 +1,188 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  LinearProgress,
+  Paper,
+  Stack,
+  Typography,
+} from '@mui/material';
+import { HeartPulse, RefreshCw } from 'lucide-react';
+import { poHealthOverviewApi } from '@/api/scm/poHealthOverview';
+import type { HealthOverview, OverviewItem } from '@/api/scm/poHealthOverview';
+import { formatNumber } from '@/utils/format';
+import { useNotificationStore } from '@/store/notificationStore';
+import { useTranslation } from 'react-i18next';
+
+interface PoHealthOverviewDialogProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+/**
+ * 整改健康度总览（T183）
+ *
+ * 前面十几个模块各管一段，主管想知道「现在有多糟」还得一个个点开数。
+ * 这里把待处理项收成一个 0–100 的分数和 5 条明细，一眼看到该先动哪。
+ */
+export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOverviewDialogProps) {
+  const { t } = useTranslation('scm');
+  const { addNotification } = useNotificationStore();
+  const [data, setData] = useState<HealthOverview | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await poHealthOverviewApi.get();
+      setData(res.data);
+    } catch (e) {
+      addNotification({
+        type: 'error',
+        message: t('scm.po_health_overview.k3', {
+          message: e instanceof Error ? e.message : String(e),
+        }),
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [addNotification, t]);
+
+  useEffect(() => {
+    if (open) void fetchData();
+  }, [open, fetchData]);
+
+  const gradeColor = (grade?: string): 'success' | 'warning' | 'error' => {
+    if (grade === 'healthy') return 'success';
+    if (grade === 'watch') return 'warning';
+    return 'error';
+  };
+  const sevColor = (s: string): 'error' | 'warning' | 'success' => {
+    if (s === 'alert') return 'error';
+    if (s === 'watch') return 'warning';
+    return 'success';
+  };
+
+  const items = data?.items ?? [];
+  const scoreColor = gradeColor(data?.grade);
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth={false}
+      fullWidth
+      sx={{ '& .MuiDialog-paper': { width: 'min(900px, 94vw)' } }}
+    >
+      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <HeartPulse size={18} />
+        {t('scm.po_health_overview.k8')}
+        <Box sx={{ flex: 1 }} />
+        <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
+          <RefreshCw size={14} />
+        </IconButton>
+      </DialogTitle>
+      <DialogContent dividers>
+        {loading && !data ? (
+          <Box sx={{ py: 8, textAlign: 'center' }}>
+            <CircularProgress size={28} />
+          </Box>
+        ) : (
+          <>
+            <Stack direction='row' spacing={1.5} sx={{ mb: 2, alignItems: 'center' }}>
+              <Paper variant='outlined' sx={{ px: 3, py: 1.5, minWidth: 130, textAlign: 'center' }}>
+                <Typography variant='caption' color='text.secondary'>
+                  {t('scm.po_health_overview.k4')}
+                </Typography>
+                <Typography variant='h3' sx={{ color: `${scoreColor}.main`, lineHeight: 1.2 }}>
+                  {formatNumber(data?.score ?? 0, 0)}
+                </Typography>
+              </Paper>
+              <Stack sx={{ flex: 1 }} spacing={1}>
+                <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+                  <Chip color={scoreColor} label={data?.gradeLabel ?? '-'} size='small' />
+                  <Typography variant='caption' color='text.secondary'>
+                    {t('scm.po_health_overview.k9')}
+                  </Typography>
+                </Stack>
+                <LinearProgress
+                  variant='determinate'
+                  value={data?.score ?? 0}
+                  color={scoreColor}
+                  sx={{ height: 8, borderRadius: 1 }}
+                />
+                <Typography variant='caption' color='text.secondary'>
+                  {data?.hint ?? ''}
+                </Typography>
+              </Stack>
+            </Stack>
+
+            {data && data.items.some((i) => i.severity !== 'ok') && (
+              <Alert
+                severity={data.grade === 'alert' ? 'error' : 'warning'}
+                sx={{ mb: 2 }}
+              >
+                {data.grade === 'alert'
+                  ? t('scm.po_health_overview.k10')
+                  : t('scm.po_health_overview.k11')}
+              </Alert>
+            )}
+
+            <Paper variant='outlined'>
+              {items.map((it: OverviewItem, idx: number) => (
+                <Box
+                  key={it.key}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1.5,
+                    px: 2,
+                    py: 1.25,
+                    borderTop: idx === 0 ? 'none' : '1px solid',
+                    borderColor: 'divider',
+                  }}
+                >
+                  <Box sx={{ minWidth: 130 }}>
+                    <Typography variant='body2'>{it.label}</Typography>
+                  </Box>
+                  <Typography variant='h6' sx={{ minWidth: 40 }}>
+                    {formatNumber(it.count, 0)}
+                  </Typography>
+                  <Typography variant='caption' color='text.secondary' sx={{ flex: 1 }}>
+                    {it.hint}
+                  </Typography>
+                  <Chip
+                    size='small'
+                    variant='outlined'
+                    color={sevColor(it.severity)}
+                    label={
+                      it.severity === 'alert'
+                        ? t('scm.po_health_overview.k5')
+                        : it.severity === 'watch'
+                          ? t('scm.po_health_overview.k6')
+                          : t('scm.po_health_overview.k7')
+                    }
+                  />
+                </Box>
+              ))}
+            </Paper>
+          </>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+          {t('scm.po_health_overview.k12')}
+        </Typography>
+        <Button onClick={onClose}>{t('scm.po_health_overview.k13')}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
