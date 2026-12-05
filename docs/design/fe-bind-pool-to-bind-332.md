@@ -1,6 +1,14 @@
 # 前端绑定池：to_bind 332 条可执行清单（v73 重建基线）
 
-> ⚠️ **v73 已作废（2026-10-29）**：抽验 10 条确认口径过时（19 天前端大量补绑 + 路径失实）。当前基线 = **v74 重建池**（1649 候选，P0 119/P1 420/P2 202/下线 908）：
+> ✅ **当前基线 = v75 重建池（2026-12-05）**：候选 **1284**（P0 5 / P1 161 / P2 56 / 下线候选 1062 / 非前端绑定豁免 26），后端路由 5077（已按 svc+method+path 去重）× 前端 api 调用 3702。
+> - CSV：`artifacts/audit/orphan-review/v75-rebuild-master.csv`
+> - 摘要：`artifacts/audit/orphan-review/v75-rebuild-summary.md`
+> - 命令：`python3 scripts/rebuild-to-bind-pool.py --tag v75`（7 秒，纯静态扫描，不连库）
+> - 豁免清单：`docs/design/fe-bind-pool-non-frontend-exempt.json`（管理端 / 运维探针 / WebSocket / SSE / MCP，有意不绑前端，单列不进优先级）
+>
+> v75 相对 v74 的三处口径修正：① 方法解析支持 `security(...), post,` 这种裸关键字夹在参数后的写法——此前写端点被误判成 GET，导致 P0/P1 失真；② 同一端点按 svc+method+path 去重，移除 1376 条重复行（utoipa 与 Router::route 双抽）；③ 新增「非前端绑定」豁免，避免运维/管理端端点长期堆在「下线候选」里干扰人工判断。
+
+> ⚠️ **v73 已作废（2026-10-29）**：抽验 10 条确认口径过时（19 天前端大量补绑 + 路径失实）。v74 重建池（当时记录 1091–1649 候选，两处口径不一）已被 v75 取代：
 > - CSV：`artifacts/audit/orphan-review/v74-rebuild-master.csv`
 > - 摘要：`artifacts/audit/orphan-review/v74-rebuild-summary.md`
 > - 脚本：`scripts/rebuild-to-bind-pool.py`（后端 utoipa 路由 × 前端 api 调用差集，可随时重跑刷新）

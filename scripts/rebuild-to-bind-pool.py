@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-v74 to_bind 池重建脚本（2026-10-29）
-=====================================
+to_bind 池重建脚本（2026-10-29 起，v75 增补 --tag / 豁免清单 / 自动摘要）
+====================================================================
 基于当前 origin/main 重新生成前端绑定池（后端 route × 前端 api 引用差集）。
 
 背景：v73 池（2026-10-12）已过时（前端 19 天大量补绑），源 CSV 丢失；本脚本重建。
@@ -12,16 +12,27 @@ v74 to_bind 池重建脚本（2026-10-29）
 - 优先级：写+weak => P0；写+无引用 => P1；读+weak => P2；读+无引用 => 下线候选
 - 前端已有 api 调用 => 已绑定（移出池）
 
-输出：artifacts/audit/orphan-review/v74-rebuild-master.csv
+输出：
+  artifacts/audit/orphan-review/<tag>-rebuild-master.csv
+  artifacts/audit/orphan-review/<tag>-rebuild-summary.md
+
+v75 变更（2026-12-05）：
+- --tag：输出文件名前缀（默认 v75），不覆盖历史基线；
+- 「非前端绑定」豁免清单 docs/design/fe-bind-pool-non-frontend-exempt.json：
+  管理端/运维探针/WebSocket 等有意不绑前端的端点单列，不进 P0/P1/P2/下线候选；
+- 自动生成 summary，并与旧版本 CSV 做新增/消失对比。
 """
+import json
 import os
 import re
 import sys
 import csv
 from collections import defaultdict
+from typing import Optional
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SVC_DIR = os.path.join(ROOT, "svc")
+EXEMPT_FILE = os.path.join(ROOT, "docs/design/fe-bind-pool-non-frontend-exempt.json")
 APPS = ["apps/web/src", "apps/mobile/src", "apps/desktop/src", "packages/api-client/src"]
 
 # ── 后端路由提取（utoipa path 宏）─────────────────────────────
@@ -52,6 +63,28 @@ SVC_NAMES = {
     "monitor", "communication", "notification", "plugin-registry", "plugin",
     "scheduler", "workflow", "auth", "iam", "rbac",
 }
+
+
+WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+METHOD_KW_RE = re.compile(r'(?<![\w"])(get|post|put|delete|patch|head|options)\s*,')
+
+
+def parse_method(body: str) -> Optional[str]:
+    """从 utoipa 宏体解析 HTTP 方法。
+
+    兼容三种写法：method = "GET"、裸关键字在行首（post,）、裸关键字夹在其它参数后
+    （security(...), post, path = ...）——第三种是 2026-12 起补注解时的标准写法，
+    旧逻辑只认行首，会把写端点误判成 GET。
+    """
+    m = METHOD_RE.search(body)
+    if m:
+        return m.group(1).upper()
+    for line in body.splitlines():
+        token = line.strip().rstrip(",").strip().lower()
+        if token in ("get", "post", "put", "delete", "patch", "head", "options"):
+            return token.upper()
+    m2 = METHOD_KW_RE.search(body)
+    return m2.group(1).upper() if m2 else None
 
 
 def normalize(p: str) -> str:
@@ -151,16 +184,11 @@ def extract_backend_routes():
                     if not pm:
                         continue
                     raw = pm.group(1)
-                    # 方法：兼容 method = "GET" 与 utoipa 裸关键词（#[utoipa::path(delete, ...)]）
-                    mm = METHOD_RE.search(body)
-                    if mm:
-                        method = mm.group(1)
-                    else:
-                        mm2 = re.search(r'utoipa::path\(\s*(get|post|put|delete|patch|head|options)\s*[,)]', body)
-                        method = mm2.group(1).upper() if mm2 else "GET"
+                    method = parse_method(body) or "GET"
                     opid = OPID_RE.search(body).group(1) if OPID_RE.search(body) else fn
-                    # 函数体：从 fn 声明后 2000 字符（粗略写库判定）
                     fn_src = text[m.end(): m.end() + 2500]
+                    # 写库判定沿用 v74 口径（函数体启发），method 只用于列展示与去重：
+                    # 若按 method 判写，POST /iam/auth/login 这类「读+副作用」会误进 P0。
                     is_write = write_marker(fn_src)
                     routes.append((svc_dir, method, raw, opid, fn, is_write, fn_src))
     return routes
@@ -236,71 +264,173 @@ def extract_weak_refs():
     return weak
 
 
+def load_exemptions():
+    """读取「非前端绑定」豁免清单，返回 (前缀, 后缀, 包含, 精确路径) 四组匹配规则。"""
+    try:
+        with open(EXEMPT_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return [], [], [], set()
+    prefixes = [x["prefix"] for x in data.get("prefixes", []) if x.get("prefix")]
+    suffixes = [x["suffix"] for x in data.get("suffixes", []) if x.get("suffix")]
+    contains = [x["contains"] for x in data.get("contains", []) if x.get("contains")]
+    extras = set()
+    for block in data.get("extra_paths", []):
+        for path in block.get("paths", []):
+            extras.add(path)
+    return prefixes, suffixes, contains, extras
+
+
+def is_exempt(raw, method, prefixes, suffixes, contains, extras):
+    """判定某端点是否属「非前端绑定」豁免。"""
+    if raw in extras or f"{method} {raw}" in extras:
+        return True
+    if any(raw.startswith(pfx) for pfx in prefixes):
+        return True
+    if any(raw.endswith(sfx) for sfx in suffixes):
+        return True
+    return any(seg in raw for seg in contains)
+
+
+def load_prev(tag):
+    """读上一版 CSV（v74）用于新增/消失对比。"""
+    path = os.path.join(ROOT, "artifacts/audit/orphan-review/v74-rebuild-master.csv")
+    if not os.path.exists(path) or tag == "v74":
+        return set()
+    try:
+        with open(path, encoding="utf-8") as f:
+            return {(r["method"], r["path"]) for r in csv.DictReader(f)}
+    except Exception:
+        return set()
+
+
 def main():
+    tag = "v75"
+    if "--tag" in sys.argv:
+        tag = sys.argv[sys.argv.index("--tag") + 1]
+
     routes = extract_backend_routes()
-    # 补充 Router::route（非 utoipa），按 (svc, path) 去重——utoipa 优先
     utoipa_paths = {(r[0], normalize(r[2])) for r in routes}
     for rr in extract_router_routes():
         if (rr[0], normalize(rr[2])) not in utoipa_paths:
             routes.append(rr)
     refs = extract_frontend_refs()
     weak = extract_weak_refs()
+    prefixes, suffixes, contains, extras = load_exemptions()
 
-    print(f"后端路由（utoipa+Router::route）: {len(routes)} | 前端 api 调用路径: {len(refs)} | 弱引用片段: {len(weak)}")
+    # 去重：(svc, method, 归一化 path)——utoipa 与 Router::route 双抽会产生同端点重复行
+    dedup, seen = [], set()
+    for r in routes:
+        key = (r[0], r[1], normalize(r[2]))
+        if key in seen:
+            continue
+        seen.add(key)
+        dedup.append(r)
+    dup_removed = len(routes) - len(dedup)
+    routes = dedup
+
+    print(f"后端路由（utoipa+Router::route）: {len(routes)}（去重移除 {dup_removed}） | 前端 api 调用路径: {len(refs)} | 弱引用片段: {len(weak)} | 豁免规则: 前缀{len(prefixes)}/后缀{len(suffixes)}/包含{len(contains)}/精确{len(extras)}")
 
     out = []
     stats = defaultdict(int)
+    stats_ex = defaultdict(int)
+    exempt_hits = defaultdict(int)
     for svc, method, raw, opid, fn, is_write, _ in routes:
         norm = normalize(raw)
-        bound = norm in refs or norm in weak and False  # 绑定仅看 api 调用
         is_bound = norm in refs
-        # 尾段匹配（宽松：前端相对路径可能缺服务前缀）
         if not is_bound:
             for rp in refs:
-                rp_segs = tail_segments(rp)
-                b_segs = tail_segments(norm)
-                n = min(len(rp_segs), len(b_segs), 3)
-                if n >= 2 and rp_segs[-n:] == b_segs[-n:]:
+                n = min(len(tail_segments(rp)), len(tail_segments(norm)), 3)
+                if n >= 2 and tail_segments(rp)[-n:] == tail_segments(norm)[-n:]:
                     is_bound = True
                     break
         if is_bound:
             continue  # 已绑定，移出池
-        # 弱引用
+
+        # 非前端绑定豁免：先于优先级判定，但仍记入 CSV 便于审计
+        exempt_prefix = None
+        if is_exempt(raw, method, prefixes, suffixes, contains, extras):
+            exempt_prefix = next((p for p in prefixes if raw.startswith(p)), None) or next(
+                (s for s in suffixes if raw.endswith(s)), None
+            ) or next((c for c in contains if c in raw), "extra")
+
         is_weak = norm in weak
         for w in weak:
-            if not is_weak and tail_segments(w)[-2:] == tail_segments(norm)[-2:] and len(tail_segments(norm)) >= 2:
+            if not is_weak and len(tail_segments(norm)) >= 2 and tail_segments(w)[-2:] == tail_segments(norm)[-2:]:
                 is_weak = True
                 break
-        # 优先级
-        if is_write and is_weak:
-            pri = "P0"
-        elif is_write:
-            pri = "P1"
-        elif is_weak:
-            pri = "P2"
+
+        if exempt_prefix:
+            pri = "非前端绑定"
+            tend = "豁免"
+            stats_ex[svc] += 1
+            exempt_hits[exempt_prefix] += 1
         else:
-            pri = "下线候选"
-        stats[svc] += 1
+            if is_write and is_weak:
+                pri = "P0"
+            elif is_write:
+                pri = "P1"
+            elif is_weak:
+                pri = "P2"
+            else:
+                pri = "下线候选"
+            stats[svc] += 1
+            tend = "保留" if pri != "下线候选" else "待定"
+
         out.append([svc, pri, method, raw, opid, fn, "write" if is_write else "read",
-                    "weak" if is_weak else "none", "保留" if pri != "下线候选" else "待定"])
+                    "weak" if is_weak else "none", tend])
 
     out.sort(key=lambda r: (r[0], r[1]))
-    csv_path = os.path.join(ROOT, "artifacts/audit/orphan-review/v74-rebuild-master.csv")
+    csv_path = os.path.join(ROOT, f"artifacts/audit/orphan-review/{tag}-rebuild-master.csv")
     os.makedirs(os.path.dirname(csv_path), exist_ok=True)
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["svc", "priority", "method", "path", "operation_id", "handler", "write", "frontend", "v74_tend"])
+        w.writerow(["svc", "priority", "method", "path", "operation_id", "handler", "write", "frontend", f"{tag}_tend"])
         w.writerows(out)
 
-    print(f"to_bind 候选: {len(out)}（已绑定自动移出）")
-    print("── 按服务分布 ──")
-    for k, v in sorted(stats.items(), key=lambda x: -x[1]):
-        print(f"  {k}: {v}")
-    print("── 优先级分布 ──")
-    for pri in ("P0", "P1", "P2", "下线候选"):
-        n = sum(1 for r in out if r[1] == pri)
-        print(f"  {pri}: {n}")
-    print(f"\nCSV: {os.path.relpath(csv_path, ROOT)}")
+    # 摘要
+    actionable = [r for r in out if r[1] != "非前端绑定"]
+    prev = load_prev(tag)
+    cur_keys = {(r[2], r[3]) for r in out}
+    added = sorted(cur_keys - prev) if prev else []
+    gone = sorted(prev - cur_keys) if prev else []
+
+    lines = [
+        f"# to_bind {tag} 重建池（{__import__('datetime').date.today().isoformat()}）",
+        "",
+        f"> 脚本：`scripts/rebuild-to-bind-pool.py --tag {tag}`；后端路由 {len(routes)}（utoipa + Router::route）× 前端 api 调用 {len(refs)}。",
+        "> 口径：后端有文档端点 + 前端无 api 调用 → 候选；P0=写+弱引用 / P1=写+无引用 / P2=读+弱引用 / 下线候选=读+无引用。",
+        "> 「非前端绑定」= 命中 `docs/design/fe-bind-pool-non-frontend-exempt.json`，管理端/运维/WS 等有意不绑前端，不计入优先级。",
+        "",
+        f"**候选总数：{len(actionable)}**（另有非前端绑定豁免 {len(out) - len(actionable)} 条）",
+        "",
+        "## 优先级分布",
+        "| 优先级 | 数量 |",
+        "|---|---|",
+    ]
+    for pri in ("P0", "P1", "P2", "下线候选", "非前端绑定"):
+        lines.append(f"| {pri} | {sum(1 for r in out if r[1] == pri)} |")
+    lines += ["", "## 按服务分布（前 15，仅计可执行候选）", "| 服务 | 候选 | 豁免 |", "|---|---|---|"]
+    for k, v in sorted(stats.items(), key=lambda x: -x[1])[:15]:
+        lines.append(f"| {k} | {v} | {stats_ex.get(k, 0)} |")
+    lines += ["", "## 豁免命中", "| 前缀 | 命中 |", "|---|---|"]
+    for _pfx, n in sorted(exempt_hits.items(), key=lambda x: -x[1]):
+        lines.append(f"| `{_pfx}` | {n} |")
+    if prev:
+        lines += ["", "## 与 v74 对比", f"- 新增候选：{len(added)}", f"- 移出候选（已绑定或路由变化）：{len(gone)}"]
+        for label, items in (("新增（前 20）", added), ("移出（前 20）", gone)):
+            lines += ["", f"### {label}", "| method | path |", "|---|---|"]
+            for m, p in items[:20]:
+                lines.append(f"| {m} | `{p}` |")
+    lines.append("")
+    sum_path = os.path.join(ROOT, f"artifacts/audit/orphan-review/{tag}-rebuild-summary.md")
+    with open(sum_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+
+    print(f"to_bind 候选: {len(actionable)}（已绑定移出；非前端绑定豁免 {len(out) - len(actionable)}）")
+    for pri in ("P0", "P1", "P2", "下线候选", "非前端绑定"):
+        print(f"  {pri}: {sum(1 for r in out if r[1] == pri)}")
+    print(f"\nCSV: {os.path.relpath(csv_path, ROOT)}\nSUM: {os.path.relpath(sum_path, ROOT)}")
 
 
 if __name__ == "__main__":
