@@ -17,6 +17,7 @@
  *   node scripts/ci/check-openapi-coverage.cjs                  # 默认：跑 extractor + 对比
  *   node scripts/ci/check-openapi-coverage.cjs --live-csv X    # 用已有 CSV
  *   node scripts/ci/check-openapi-coverage.cjs --gen-baseline  # 生成基线白名单
+ *   node scripts/ci/check-openapi-coverage.cjs --prune-known-gaps  # 按本次实测收紧假缺口 / AST 漏抽清单
  *   node scripts/ci/check-openapi-coverage.cjs --openapi-path /path/to/openapi.json
  */
 
@@ -67,6 +68,7 @@ let liveCsvPath = null;
 let openapiPath = DEFAULT_OPENAPI;
 let baselinePath = DEFAULT_BASELINE;
 let genBaseline = false;
+let pruneKnownGaps = false;
 
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--live-csv' && args[i + 1]) {
@@ -77,6 +79,8 @@ for (let i = 0; i < args.length; i++) {
     baselinePath = args[++i];
   } else if (args[i] === '--gen-baseline') {
     genBaseline = true;
+  } else if (args[i] === '--prune-known-gaps') {
+    pruneKnownGaps = true;
   } else if (args[i] === '--help') {
     console.log(`
 用法: node check-openapi-coverage.cjs [选项]
@@ -479,6 +483,34 @@ function main() {
     console.log(`  [提示] AST 漏抽清单有 ${staleMissed.length} 条已不再出现，可考虑收紧:`);
     for (const k of staleMissed.slice(0, 10)) console.log(`    ~ ${k}`);
     if (staleMissed.length > 10) console.log(`    ... 还有 ${staleMissed.length - 10} 条`);
+  }
+
+  // --prune-known-gaps：把上面提示的过期条目从清单里删掉并回写。
+  // 只删「本次实测已不再出现」的条目，因此不会改变 missing/extra 的分类结果，
+  // 相当于把人工「确认可收紧」这一步固化成可复现命令。
+  if (pruneKnownGaps) {
+    const raw = JSON.parse(fs.readFileSync(KNOWN_FALSE_GAPS, 'utf-8'));
+    const staleFalseSet = new Set(staleFalse);
+    const staleMissedSet = new Set(staleMissed);
+    const keyOf = (x) => normKey(`${x.method} ${x.path}`);
+    const gaps = raw.gaps || [];
+    const missed = raw.missed_by_ast || [];
+    const keptGaps = gaps.filter((g) => !staleFalseSet.has(keyOf(g)));
+    const keptMissed = missed.filter((g) => !staleMissedSet.has(keyOf(g)));
+    const removedGaps = gaps.length - keptGaps.length;
+    const removedMissed = missed.length - keptMissed.length;
+    if (removedGaps > 0 || removedMissed > 0) {
+      raw.gaps = keptGaps;
+      raw.missed_by_ast = keptMissed;
+      raw.count = keptGaps.length;
+      raw.verified_at = new Date().toISOString().slice(0, 10);
+      fs.writeFileSync(KNOWN_FALSE_GAPS, `${JSON.stringify(raw, null, 2)}\n`);
+      console.log(
+        `\n[收紧] ${path.relative(REPO_ROOT, KNOWN_FALSE_GAPS)}：移除假缺口 ${removedGaps} 条 / AST 漏抽 ${removedMissed} 条，现 count=${raw.count}`
+      );
+    } else {
+      console.log('\n[收紧] 无过期条目，清单未变动。');
+    }
   }
 
   if (newMissing.length > 0 || newExtra.length > 0) {
