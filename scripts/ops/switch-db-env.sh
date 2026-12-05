@@ -63,6 +63,8 @@ esac
 
 [ -f "$PL" ] || { echo "plist 不存在: $PL" >&2; exit 2; }
 
+mask_dsn() { printf '%s' "$1" | sed -E 's#://[^@/]*@#://***:***@#'; }
+
 plist_get() {
   plutil -extract "EnvironmentVariables.$1" raw -o - "$PL" 2>/dev/null \
     || /usr/libexec/PlistBuddy -c "Print :EnvironmentVariables:$1" "$PL" 2>/dev/null
@@ -96,7 +98,7 @@ fi
 
 if [ "$dry_run" -eq 1 ]; then
   echo "[dry-run] 备份将写入: $PL.bak-pre-${target}-$(date +%Y%m%d-%H%M)"
-  echo "[dry-run] DATABASE_URL=$new_db"
+  echo "[dry-run] DATABASE_URL=$(mask_dsn "$new_db")"
   echo "[dry-run] 不做写入、不重载"
   exit 0
 fi
