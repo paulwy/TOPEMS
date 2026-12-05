@@ -708,9 +708,20 @@ pub async fn delete_employee(
         return e;
     }
 
-    let tenant_id = match require_tenant(&claims, &headers) {
-        Ok(tenant) => tenant,
-        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    // 超管登录态通常不带租户（claims.tenant_id 为空，前端可能把 nil 写入 x-tenant-id），
+    // 此时 require_tenant 会直接返回 400“缺少租户上下文”，DELETE 永远执行不到；
+    // 部门删除不解析租户所以正常，表现为“部门能删、员工删不掉”。
+    // 与 get_employee 的 by-id 回退保持一致：超管按目标员工行解析租户，再执行软删。
+    let tenant_id = if claims.is_superuser {
+        match employee_tenant_by_id(txn, &id).await {
+            Ok(tenant) => tenant,
+            Err(e) => return ApiResponse::from(e),
+        }
+    } else {
+        match require_tenant(&claims, &headers) {
+            Ok(tenant) => tenant,
+            Err((code, msg)) => return ApiResponse::error(code, &msg),
+        }
     };
     let service = EmployeeService::new(
         (*state.encryption).clone(),
