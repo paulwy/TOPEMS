@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# [2026-11-05] 增量 rust 门禁：只 check/clippy/test 本次 push 变更的 crate（替代全 workspace）
+# [2026-11-05] 增量 rust 门禁：只 check/clippy/test/fmt 本次 push 变更的 crate（替代全 workspace）
 # 背景：全量 cargo check 被 utoipa-swagger-ui build.rs 网络下载失败（curl HTTP2 framing）
 #       恒阻断 + RUSTFLAGS=-D warnings 使编译缓存失效 → 每次 push 冷编译且必失败，
 #       "卡住/恒红"表象 → 团队长期 --no-verify 绕过门禁。
@@ -7,7 +7,9 @@
 #       门禁恢复可用；RUSTFLAGS=-D warnings 仅作用于变更 crate（存量 warning 不误伤）。
 # 语义（test 模式）：有 .rs 变更 → 变更 crate 的 --lib 单元测试必跑；
 #                   无 .rs 变更 → 才允许 SKIP；不得以“检测不到变更”为由放过 .rs 改动。
-# 用法: run-cargo-changed.sh <check|clippy|test>（由 lefthook pre-push 调用）
+# 用法: run-cargo-changed.sh <check|clippy|test|fmt>（由 lefthook pre-push 调用）
+# fmt 模式：无 .rs 变更跳过；变更 crate 跑 `cargo fmt --check -p <pkg>`；
+#           WORKSPACE 归属全量 `cargo fmt --all --check` 兜底。全仓 fmt 兜底由 CI rust-lint job 承担。
 set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../lib/swagger-ui.sh
@@ -62,13 +64,13 @@ EOS
   chmod +x "$tmp/bin/git" "$tmp/bin/cargo"
 
   run_self() {
-    local diff="$1" cargo_rc="$2"
+    local diff="$1" cargo_rc="$2" mode="${3:-check}"
     log="$tmp/cargo.log"
     : >"$log"
     out="$( cd "$repo_root" && FAKE_DIFF="$diff" FAKE_CARGO_RC="$cargo_rc" FAKE_CARGO_LOG="$log" \
       FAKE_CARGO_OUT="" FAKE_CARGO_RC_LIST="" FAKE_CARGO_COUNT="" \
       SWAGGER_UI_DOWNLOAD_URL="http://selftest.invalid" PATH="$tmp/bin:$PATH" \
-      "${BASH:-bash}" "$self" check 2>&1 )"
+      "${BASH:-bash}" "$self" "$mode" 2>&1 )"
     rc=$?
   }
 
@@ -110,6 +112,22 @@ EOS
   run_self "svc/scm/src/main.rs" 1
   assert_case "cargo 失败 → 门禁拦截" 1 "$rc" ""
 
+  # fmt 增量三态：非 .rs → SKIP；变更 crate → 增量传 -p；fmt 失败 → 拦截。
+  run_self "docs/README.md" 0 fmt
+  assert_case "fmt 非 .rs 变更 → SKIP" 0 "$rc" "SKIP"
+
+  run_self "svc/scm/src/main.rs" 0 fmt
+  assert_case "fmt 变更 crate 增量执行 → 通过" 0 "$rc" ""
+  if grep -q -- "-p topems-scm" "$log"; then
+    printf '  ok   fmt 增量分支把变更 crate 交给 cargo（-p topems-scm）\n'
+  else
+    printf '  FAIL fmt 增量分支未把变更 crate 交给 cargo（实际参数：%s）\n' "$(tr '\n' ' ' <"$log")"
+    fails=$((fails + 1))
+  fi
+
+  run_self "svc/scm/src/main.rs" 1 fmt
+  assert_case "fmt 失败 → 门禁拦截" 1 "$rc" ""
+
   # 陈旧诊断自证：cargo 依据 mtime/fingerprint 判定 crate 无需重编，把上一次的
   # diagnostics 原样重放 → 「报错行号与源码对不上」。脚本应 touch 报错位置后重跑一次：
   #   重跑通过 = 陈旧诊断（放行，rc=0）；重跑仍失败 = 真红（rc=1）。
@@ -129,7 +147,7 @@ EOS
     printf 'SELFTEST FAIL（%s 项）\n' "$fails"
     return 1
   fi
-  printf 'SELFTEST PASS（六态：SKIP / 增量通过 / 增量失败拦截 / 增量把 -p 传给 cargo / 陈旧诊断重跑放行 / 真实告警两次都拦）\n'
+  printf 'SELFTEST PASS（SKIP / 增量通过 / 增量失败拦截 / 增量把 -p 传给 cargo / 陈旧诊断重跑放行 / 真实告警两次都拦；fmt 同口径三态）\n'
   return 0
 }
 
@@ -140,14 +158,17 @@ fi
 
 MODE="${1:-check}"
 case "$MODE" in
-  check|clippy|test) ;;
+  check|clippy|test|fmt) ;;
   *)
-    echo "[cargo-changed] 非法 MODE：'$MODE'（仅支持 check|clippy|test）" >&2
+    echo "[cargo-changed] 非法 MODE：'$MODE'（仅支持 check|clippy|test|fmt）" >&2
     exit 2
     ;;
 esac
-export SQLX_OFFLINE=true
-export RUSTFLAGS="-D warnings"
+# fmt 不参与编译，不需要离线环境与 -D warnings；SQLX/RUSTFLAGS 仅对编译类模式生效。
+if [ "$MODE" != fmt ]; then
+  export SQLX_OFFLINE=true
+  export RUSTFLAGS="-D warnings"
+fi
 
 # 1) 本次 push 变更文件。基线用 merge-base(远端, HEAD)：只算本地新增提交，
 #    不会把远端已并入的历史算进来；origin/main 不可用时依次尝试 @{upstream}、HEAD~1。
@@ -193,10 +214,13 @@ fi
 
 run_full() {
   echo "[cargo-changed] workspace 级变更 → 全量 ${MODE}"
-  topems_ensure_swagger_ui_archive || exit 1
+  if [ "$MODE" != fmt ]; then
+    topems_ensure_swagger_ui_archive || exit 1
+  fi
   case "$MODE" in
     clippy) "${CARGO:-cargo}" clippy --workspace --all-targets -- -D warnings ;;
     test)   "${CARGO:-cargo}" test --workspace --lib ;;
+    fmt)    "${CARGO:-cargo}" fmt --all --check ;;
     *)      "${CARGO:-cargo}" check --workspace ;;
   esac
 }
@@ -289,7 +313,9 @@ for d in $(printf '%s\n' "$CRATE_DIRS" | sort -u); do
 done
 
 echo "[cargo-changed] 增量 ${MODE}: ${PKGS}"
-topems_ensure_swagger_ui_archive || exit 1
+if [ "$MODE" != fmt ]; then
+  topems_ensure_swagger_ui_archive || exit 1
+fi
 if [ "$MODE" = clippy ]; then
   clippy_with_stale_diag_retry
   exit $?
@@ -303,6 +329,8 @@ elif [ "$MODE" = test ]; then
     echo "        需要全量回归时用 LEFTHOOK_RUN_HEAVY=1 bash scripts/ci/run-cargo-changed.sh test。" >&2
     exit "$rc"
   fi
+elif [ "$MODE" = fmt ]; then
+  "${CARGO:-cargo}" fmt --check $PKGS
 else
   "${CARGO:-cargo}" check $PKGS
 fi

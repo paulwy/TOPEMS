@@ -4,7 +4,10 @@ name: E2E
 #
 # Triggered:
 #   - On push to main / develop
-#   - On pull_request targeting main / develop
+#   - On pull_request targeting main / develop, ONLY when the PR carries the
+#     `ci/e2e` label. E2E is long-running and does not run by default on PRs,
+#     so hosted runner slots are freed for CI / Secret Scan; add the label to
+#     opt a PR in.
 #   - Manually via workflow_dispatch (with browser selector)
 #   - Nightly at 03:00 UTC to catch drift in dependent services
 #
@@ -17,6 +20,9 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+    # `labeled` lets adding `ci/e2e` opt the PR in; `synchronize` re-runs on
+    # new pushes when the label is already present.
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
       browser:
@@ -57,6 +63,8 @@ env:
 jobs:
   e2e-smoke:
     name: E2E Smoke (auth + production)
+    # PR 仅在携带 `ci/e2e` label 时运行；其余事件（push/nightly/dispatch）照常。
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci/e2e')
     runs-on: ubuntu-latest
     # 30 分钟不够：基线恢复（1345 表 + 730 账本 + 283 条前向迁移）本身就要 6-10 分钟，
     # 再叠 cargo build 与 playwright deps 安装，实测容易压线。
@@ -248,6 +256,8 @@ jobs:
 
   e2e-business:
     name: E2E Business (purchase + finance)
+    # PR 仅在携带 `ci/e2e` label 时运行；其余事件（push/nightly/dispatch）照常。
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci/e2e')
     runs-on: ubuntu-latest
     # 30 分钟不够：基线恢复（1345 表 + 730 账本 + 283 条前向迁移）本身就要 6-10 分钟，
     # 再叠 cargo build 与 playwright deps 安装，实测容易压线。
@@ -594,7 +604,7 @@ jobs:
     name: E2E Summary
     runs-on: ubuntu-latest
     needs: [e2e-smoke, e2e-business, e2e-cross-browser]
-    if: always()
+    if: always() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci/e2e'))
     steps:
       - name: Build summary
         run: |

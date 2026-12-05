@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # =============================================================================
-# cargo fmt 门禁（全仓）
+# cargo fmt 门禁（全仓，手动复核 / 兜底口径）
+#
+# [2026-12-06] push 链路已改增量：lefthook `cargo-fmt-check` 现调用
+#   run-cargo-changed.sh fmt（无 .rs 变更跳过，变更 crate 增量 -p 检查）。
+#   本脚本保留为全仓 `cargo fmt --all --check` 手动复核与归属上报入口，
+#   全仓兜底由 CI rust-lint job 承担；不再作为 pre-push 拦截链路。
 #
 # 判红口径与 `cargo fmt --all --check` 完全一致：这里不改变任何结论，
 # 只改变「红的时候说什么」。153 处违规时原始输出是几百行 `Diff in <path>:<line>`，
