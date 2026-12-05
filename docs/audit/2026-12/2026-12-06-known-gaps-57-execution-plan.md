@@ -126,3 +126,24 @@ communication 22 条全部转设计豁免，`route-graph-known-gaps.json` 57→3
 **读数**：剔除 23 条（含 3 条原本在豁免清单里的重复项不再命中）；live 5982 路由；missing 202 = 假缺口 **16** + 设计豁免 186 + 待办 0；extra 0；`check-openapi-coverage` PASS。
 
 **剩余 16 条**（全部为真实端点或缺实现，需补 utoipa 注解或产品定义）：ai mcp 2、lims calibration 3、integration external-erp 2、plugin-health 代理 2、doc checkout 2（undelivered）、bi ws 1、mes ws 1、dev runtime 1、internal im 1、search mcp 1。
+
+## 批次 3b 执行结果（2026-12-06 已落地）：剩余 16 条收口到 2 条
+
+批次 3a 剩下的 16 条按三类处置，最终 known-gaps **16→2**，只剩 doc checkout 两条「实现已存在、迁移未部署」的真待办（`spec-undelivered.json` 主动剔除，部署后删条目即自动回归）。
+
+**A. 补 spec（3 条，lint 层补齐）**：lims 仪器校准三条路由早已挂载（`svc/lims/src/main.rs:347-357`），handler 缺 utoipa 注解。
+- `svc/lims/src/modules/instrument.rs` 给 `create_calibration_record` / `get_calibration_schedule` / `get_overdue_calibrations` 补 `#[utoipa::path]`；`svc/lims/src/openapi.rs` 的 `paths()` 登记三条。
+- spec 4262/5782 → 4265/5785，合入 main 最新（T202 回执催办 +2）后 → **4267/5787**，floor 抬线并留 note。
+
+**B. AST 规则根治（7 条）**：
+- `root-artifact`（5 条）：`/api/ai/mcp`、`/api/ai/mcp/sse`（`ai/src/routes.rs:1069` merge 到 `build_application()` 返回的根 router，`ai/src/modules/openapi.rs:11-13` 注释亦明写「挂载在进程根，不在 /api/ai」）；`/api/search/mcp`（`search/src/main.rs:120` merge 根 router，启动日志写明 `mcp: /mcp`）；`/api/integration/external-erp`、`/api/integration/external-erp/health`（`external_erp::create_routes()` 只有 `/connections`、`/sync` 等子路由，无 `/` 与 `/health`，AST 把 `public_routes` 的 `/`、`/health` 误拼到 `.nest("/external-erp", ..)` 段）。
+- `root-ws` 扩围（2 条）：crate 名单加 `mes`、`analytics`——`mes/src/main.rs:254` 的 `/ws/mes/dashboard`、`analytics/src/main.rs:113` 的 `/ws/bi/dashboard` 都在挂根的 public router；前端 `useDashboardWebSocket.ts:19-21` 连的是 `host/ws/mes/dashboard`、`host/ws/bi/dashboard`（不带 `/api/{svc}`）。`root-ws` 累计 10 条。
+
+**C. 设计豁免（4 条，附判据）**：
+- `POST /api/dev/runtime/{code}/register` → `dev-only`：插件开发期自注册（`plugin-registry/src/main.rs:114`，生产走 plugin.yaml 静态注册，前端零调用）。
+- `GET /api/internal/im/rooms/{id}/access` → `internal-only`：服务间内部调用（`communication/src/main.rs:355`），X-Internal-Token 校验，不经网关。
+- `/api/plugin-health/{code}/api/plugins/{info,health}` → `stub-compat`（2 条）：聚合面通用兜底桩（`server/src/registry.rs:208-235`），源码注释明写「通用兜底，待上游支持按 code 反代」，按 §36 兜底桩判例（同 2026-12-03 erp smoke stubs）不进 spec；真实插件探活走各 `*real_module` 的 `/plugins/*`。
+
+**读数**：live 5977 路由（剔除 61 条非契约面，root-ws 10）；missing **192 = 假缺口 2 + 设计豁免命中 190 + 待办 0**（豁免清单全量 232 条，含历史存量 42 条已被 AST 规则或 spec 覆盖、不再命中）；extra 0；coverage / floor / superset / inventory / docs-index / api-contract 全 PASS。
+
+**57 条执行清单完成度**：57 → 2（96.5%），剩余两条为 doc checkout POST/DELETE，等迁移 `20261203170000` 上生产后由 `spec-undelivered.json` 移出自动回归，不需要再改代码。

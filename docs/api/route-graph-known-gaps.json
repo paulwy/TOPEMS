@@ -3,23 +3,8 @@
   "source": "docs/api/route-graph-known-gaps.md",
   "verified_at": "2026-12-05",
   "verified_against": "topems-server 0bab1310d / bin 74d2b37d（127.0.0.1:8099 实测）",
-  "count": 16,
+  "count": 2,
   "gaps": [
-    {
-      "method": "POST",
-      "path": "/api/ai/mcp",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/ai/mcp/sse",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/bi/ws/bi/dashboard/{p}",
-      "reason": "ast-false-positive: 线上 404"
-    },
     {
       "method": "DELETE",
       "path": "/api/core/doc/documents/{p}/checkout",
@@ -31,61 +16,6 @@
       "path": "/api/core/doc/documents/{p}/checkout",
       "class": "not-deployed",
       "reason": "undelivered: 线上 POST 返回 415（路由已匹配，content-type 校验失败）、DELETE 404；属另一工作流未完成部署，源码注解保留但 spec 按 docs/api/spec-undelivered.json 剔除"
-    },
-    {
-      "method": "POST",
-      "path": "/api/dev/runtime/{p}/register",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/integration/external-erp/health",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/internal/im/rooms/{p}/access",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/lims/calibration-records",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/lims/calibration-schedules",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/lims/calibrations/overdue",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/mes/ws/mes/dashboard",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/plugin-health/{p}/api/plugins/health",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/plugin-health/{p}/api/plugins/info",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "POST",
-      "path": "/api/search/mcp",
-      "reason": "ast-false-positive: 线上 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/integration/external-erp",
-      "reason": "ast-false-positive: svc/integration/src/external_erp.rs::create_routes 无顶层 \"/\" 路由（仅 /connections、/sync、/sync-logs、/export 等），AST 由 .nest(\"/external-erp\", ...) 前缀误推"
     }
   ],
   "missed_by_ast_note": "2026-12-05 新增 1 条：GET /api/core/doc/templates/categories/{p}（openapi 有、AST 未抽到、线上实测 200）；其余条目已于 2026-12-04 归零。",
