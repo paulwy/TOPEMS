@@ -155,3 +155,8 @@ COUNT=$(with_timeout 20 /bin/ls "$DEST_DIR"/*.dump 2>/dev/null | wc -l | tr -d '
 SIZE=$(with_timeout 20 du -sh "$DEST_DIR" 2>/dev/null | awk '{print $1}')
 log "完成 archives=$COUNT size=$SIZE"
 echo "OK archives=$COUNT size=$SIZE"
+# root 运行时把产物交还用户，避免后续用户态运行无写权限
+if [ "$(id -u)" = "0" ]; then
+  /usr/sbin/chown -R xingzhai:staff "$LOG" 2>/dev/null || true
+  /usr/sbin/chown xingzhai:staff "$DEST_DIR"/*.dump "$DEST_DIR"/*.sha256 2>/dev/null || true
+fi
