@@ -160,3 +160,15 @@ communication 22 条全部转设计豁免，`route-graph-known-gaps.json` 57→3
 3. `missed_by_ast` 已归零后不再有对应缺口的重复登记。
 
 **读数不变**：missing 192 = 假缺口 2 + 设计豁免 190 + 待办 0；extra 0；PASS。
+
+## 常规巡检（防再次漂移）
+
+新增 `scripts/ci/refresh-route-graph-baseline.sh`，一条命令完成「编译 route-graph → 重跑 AST → OpenAPI 覆盖校验 → 非契约面分类汇总」。
+
+```bash
+bash scripts/ci/refresh-route-graph-baseline.sh              # 全量（约 15-20 分钟）
+bash scripts/ci/refresh-route-graph-baseline.sh --csv /tmp/x.csv   # 复用已有 CSV，秒级
+bash scripts/ci/refresh-route-graph-baseline.sh --prune       # 顺带收紧已不再复现的假缺口
+```
+
+建议节奏：发版前跑一次全量；日常改路由后用 `--csv` 复用当天 CSV 快速判定。当前基线健康值：missing 192 = 假缺口 2 + 豁免 190 + 待办 0，extra 0；非契约面 77 条 = system-root 30 + root-system 23 + root-ws 10 + root-artifact 5 + cross-crate-prefix 9。
