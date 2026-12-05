@@ -86,6 +86,9 @@ pub struct Permission {
         ),
     ),
     paths(
+        // 实时链路（此前路由已挂、spec 未登记）
+        crate::routes::sse::sse_connect_handler,
+        crate::routes::sse::sse_session_handler,
         crate::modules::master::handlers::create_ref_handler,
         crate::modules::master::handlers::update_ref_handler,
         crate::modules::master::handlers::delete_ref_handler,

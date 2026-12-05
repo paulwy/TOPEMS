@@ -125,6 +125,14 @@ async fn process_session_request(
 /// Sends an `endpoint` event containing the session_id and the URL
 /// where the client should POST requests. The connection stays open
 /// and will receive events pushed via `POST /api/sse/session/{session_id}`.
+#[utoipa::path(
+    get,
+    path = "/api/sse/connect",
+    tag = "realtime",
+    responses(
+        (status = 200, description = "text/event-stream 长连接；首帧为 endpoint 事件（session_id + 后续 POST 地址 + 有效期 1800s），超过并发上限时首帧为 error 事件")
+    )
+)]
 pub async fn sse_connect_handler(
     State(state): State<AppState>,
 ) -> Sse<impl Stream<Item = Result<Event, axum::Error>>> {
@@ -189,6 +197,15 @@ pub async fn sse_connect_handler(
 ///
 /// The request body is parsed and pushed as an SSE event to the connected
 /// client. Returns 202 Accepted if the event was successfully queued.
+#[utoipa::path(
+    post,
+    path = "/api/sse/session/{session_id}",
+    tag = "realtime",
+    params(("session_id" = String, Path, description = "SSE 会话 ID，取自 connect 首帧 endpoint 事件")),
+    responses(
+        (status = 200, description = "事件已入队：{\"success\":true,...}；会话不存在/客户端已断开时 success=false")
+    )
+)]
 pub async fn sse_session_handler(
     State(state): State<AppState>,
     Path(session_id): Path<String>,

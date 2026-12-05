@@ -25,7 +25,7 @@ mod settings;
 pub(crate) mod subscription;
 mod system;
 // V430: SSE (Server-Sent Events) 端点 - 公共路由, 支持实时通信
-mod sse;
+pub(crate) mod sse;
 // V436: Business Tools 路由 - 统一业务工具API接口
 pub mod business_tools;
 // V440: OpenAPI 文档路由 - 提供 API 文档 JSON 和交互式查看器

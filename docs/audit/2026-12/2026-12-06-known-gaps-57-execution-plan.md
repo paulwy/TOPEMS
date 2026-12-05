@@ -88,3 +88,23 @@ communication 22 条全部转设计豁免，`route-graph-known-gaps.json` 57→3
 **读数**：missing 223 = 假缺口 35 + 设计豁免 188 + 待办 0；extra 0；`check-openapi-coverage --live-csv` PASS。
 
 **遗留技术债（P3，不阻塞）**：独立部署的 `notify/*`、`locations/*` 既然前端零消费，可随下一次 svc/communication 清理一起删（需同步删 handler 与单测），删完这 20 条豁免即可退出 baseline。
+
+## 批次 2 执行结果（2026-12-06 已落地）
+
+实时链路 10 条全部收口，`route-graph-known-gaps.json` 35→25（AST 侧根治 8 条 + spec 补 2 条），无新增豁免。
+
+**WS 8 条（`root-ws`，AST 侧根治）**：`unified-core` 的 `/api/core/ws/*` 4 条 + 聚合面 `server` 的 `/api/ws/*` 4 条，真实挂载都在**进程根** `/ws/*`。
+
+- 源码依据：`svc/unified-core/src/routes/mod.rs:96-116` 把它们放在 `public_routes`（`create_routes` 后由 `main.rs` 直接挂进程根，不经 `nest(api_prefix,..)`）；`svc/server/src/modules/unified_core_real_module.rs:57-77`、`mes_real_module.rs:105-110` 的 `ws_routes` 也是 `.merge()` 到模块顶层，而模块由 `registry.merge_routes()` 平铺合并（`svc/server/src/registry.rs:174-178`，无 `nest`）。
+- 线上实测（:8000 = `topems-unified-core` release）：`/ws/healthz` → 200、`/ws/core/notifications` / `/ws/core/im` / `/ws/mes/dashboard` → 400（缺 Upgrade 头，handler 存活）、`/api/core/ws/*` 与 `/api/ws/*` → 404、`/api/core/ws/__nope__` → 404（对照组）。
+- 规则改动：`tools/route-graph/src/main.rs` 的 `non_contract_reason()` 新增第三类 `root-ws`（仅限 `crate ∈ {unified-core, server}` 且原始 `path` 以 `/ws/` 开头、`full_path ≠ path`），剔除明细落 `{out}.non-contract.txt`。业务服务自己的 ws（`/api/gis/ws/gis*`、`/api/mes/ws/mes/dashboard`、`/api/bi/ws/bi/dashboard/{id}`）写在各自 `/api/{svc}` 前缀下，不命中规则，仍在契约面。
+- 读新证据：`auth_middleware` 的 `is_websocket_path()` 只认 `/ws/` 前缀（`lib/shared-auth/src/auth.rs:816`），前端 `useWebSocket.ts:84` 连 `host/ws/core/notifications`——两处都证明真实路径是根级 `/ws/*`，`/api/ws/*` 是 AST 前缀拼接假阳性。
+
+**SSE 2 条（补 spec，非豁免）**：`/api/sse/connect`、`/api/sse/session/{session_id}` 路由早就挂着（`public_routes`，`/api` 前缀写死，实测 GET 200 / 对照组 404），只是 handler 没有 `utoipa` 注解。
+
+- 改动：`svc/unified-core/src/routes/sse.rs` 两个 handler 补 `#[utoipa::path]`（GET 200 描述 endpoint 事件与并发上限拒绝；POST 参数 `session_id` + 200 响应语义），`svc/unified-core/src/modules/openapi.rs` 的 `paths()` 登记两条，`routes/mod.rs` 的 `mod sse` 改 `pub(crate)`。
+- spec 重生成：4260/5780 → **4262/5782**，`spec-floor.json` 抬线并在 note 留痕。
+
+**读数**：live 6268 路由（剔除 51 条非契约面，其中 root-ws 8）；missing 213 = 假缺口 25 + 设计豁免 188 + 待办 0；extra 0；coverage PASS。
+
+**剩余 25 条分组**：core 3（doc checkout 2 + core/metrics 1）、ai 4（metrics、health/detailed、mcp、mcp/sse）、integration 3、lims 3（calibration）、plugin-health 2、bi/dev/health/internal/metrics/portal/search/root/{p} 各 1。

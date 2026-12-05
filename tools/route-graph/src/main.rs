@@ -1346,6 +1346,17 @@ const SYSTEM_ROOT_TAILS: &[&str] = &[
 /// 2. `cross-crate-prefix`：本 crate 的路由路径以**另一个服务**的 crate 前缀开头（典型是历史迁移
 ///    残留，如 ai crate 里写死 `/api/core/ai-form/*`），该前缀在本服务上并不存在。
 fn non_contract_reason(r: &OutRoute) -> Option<&'static str> {
+    // 3. root-ws：unified-core 的 public_routes 与 server 聚合面的 `/ws/*` 直接挂进程根
+    //    （`auth_middleware` 亦按 `/ws/` 前缀豁免鉴权），AST 拼出的 `{prefix}/ws/*` 是假阳性。
+    //    2026-12-06 实测 :8000（topems-unified-core）：`/ws/healthz` → 200、`/ws/core/notifications` → 400
+    //    （需 upgrade）、`/api/core/ws/*` 与 `/api/ws/*` → 404。业务服务自己的 ws（gis/mes/bi）
+    //    写在各自 `/api/{svc}` 前缀下，不受影响。
+    if (r.crate_name == "unified-core" || r.crate_name == "server")
+        && r.path.starts_with("/ws/")
+        && r.full_path != r.path
+    {
+        return Some("root-ws");
+    }
     let prefix = crate_prefix(&r.crate_name);
     let stem = Path::new(&r.file)
         .file_stem()
