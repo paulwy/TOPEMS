@@ -98,6 +98,28 @@ export default function PoHealthWeeklyReportDialog({
               {t('scm.po_health_weekly.k9')}
             </Typography>
 
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+              <Chip
+                size='small'
+                variant='outlined'
+                label={t('scm.po_health_weekly.k15', {
+                  rate:
+                    data?.commitmentRate == null ? '—' : `${data.commitmentRate}%`,
+                  late: data?.commitmentLate ?? 0,
+                })}
+                color={data && data.commitmentLate > 0 ? 'warning' : 'default'}
+              />
+              <Chip
+                size='small'
+                variant='outlined'
+                label={t('scm.po_health_weekly.k16', {
+                  n: data?.recurringCount ?? 0,
+                  labels: data?.recurringLabels || '—',
+                })}
+                color={data && data.recurringCount > 0 ? 'error' : 'default'}
+              />
+            </Box>
+
             <Paper variant='outlined'>
               {rows.map((r: WeekRow, idx: number) => (
                 <Box

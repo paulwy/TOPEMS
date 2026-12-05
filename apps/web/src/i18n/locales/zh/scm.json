@@ -4577,5 +4577,7 @@
       "k14": "在办样本：{{pos}}",
       "k15": "闭环但没留复盘（{{n}}）"
     }
-  }
+  },
+  "scm.po_health_weekly.k15": "按期率 {{rate}} · 超期 {{late}}",
+  "scm.po_health_weekly.k16": "复发 {{n}} 类：{{labels}}"
 }

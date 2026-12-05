@@ -3,6 +3,9 @@
 //! 前面几批都在解决「看得见」：总览给分数、趋势给方向。到了周会现场，
 //! 主管要的是能直接念出来的一段话——本周新挂了多少、闭环多少、升级几次、
 //! 催了几批、谁在收尾。这一步把这些按自然周切好。
+//!
+//! T193 起纪要末尾追加「兑现与复发」两行：只有条数的周报说服力不够，
+//! 主管真正要念的是按期率和「哪类问题又犯了」。
 
 use std::collections::HashMap;
 
@@ -20,6 +23,8 @@ use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
 use super::ApiState;
+use crate::modules::po_health_commitment::{late_days, on_time_rate};
+use crate::modules::po_health_recurrence::{flag_label, normalize_flags};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub fn create_routes() -> Router<ApiState> {
@@ -56,6 +61,15 @@ pub struct WeeklyReport {
     pub rows: Vec<WeekRow>,
     /// 可直接粘进周会纪要的纯文本。
     pub digest: String,
+    /// 兑现概况（T193）：按期率只算已闭环且有承诺日的单。
+    pub commitment_rate: Option<f64>,
+    pub commitment_on_time: i64,
+    pub commitment_late: i64,
+    pub commitment_open_overdue: i64,
+    pub avg_late_days: Option<f64>,
+    /// 复发结论（T193）：销号过、现在又在办的命中项。
+    pub recurring_count: i64,
+    pub recurring_labels: String,
 }
 
 #[must_use]
@@ -224,9 +238,19 @@ pub(crate) async fn report(
         }
     };
 
+    let summary_res = load_commitment_summary(&mut **txn, tenant).await;
+
     if let Some(t) = guard.take() {
         let _ = t.commit().await;
     }
+
+    let summary = match summary_res {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("整改周报兑现汇总失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("整改周报兑现汇总失败", e));
+        }
+    };
 
     let mut owner_map: HashMap<String, Vec<String>> = HashMap::new();
     for row in &owners {
@@ -281,18 +305,124 @@ pub(crate) async fn report(
         });
     }
 
-    let digest = build_digest(&rows_out);
+    let digest = build_digest(&rows_out, &summary);
     ApiResponse::success(
         WeeklyReport {
             weeks,
             rows: rows_out,
             digest,
+            commitment_rate: summary.rate(),
+            commitment_on_time: summary.on_time,
+            commitment_late: summary.late,
+            commitment_open_overdue: summary.open_overdue,
+            avg_late_days: summary.avg_late(),
+            recurring_count: summary.recurring_count,
+            recurring_labels: summary.recurring_labels.join("、"),
         },
         "ok",
     )
 }
 
-fn build_digest(rows: &[WeekRow]) -> String {
+/// 周报末尾「兑现与复发」两段的原料。
+#[derive(Debug, Default)]
+struct CommitSummary {
+    promised: i64,
+    on_time: i64,
+    late: i64,
+    open_overdue: i64,
+    late_days_sum: i64,
+    recurring_count: i64,
+    recurring_labels: Vec<String>,
+}
+
+impl CommitSummary {
+    fn rate(&self) -> Option<f64> {
+        on_time_rate(
+            u32::try_from(self.on_time).unwrap_or(0),
+            u32::try_from(self.late).unwrap_or(0),
+        )
+    }
+
+    fn avg_late(&self) -> Option<f64> {
+        if self.late == 0 {
+            return None;
+        }
+        Some((self.late_days_sum as f64 / self.late as f64 * 10.0).round() / 10.0)
+    }
+}
+
+/// 现势兑现与复发：口径与 T191/T192 两个看板一致，避免周报和页面打架。
+async fn load_commitment_summary(
+    txn: &mut sqlx::PgConnection,
+    tenant: uuid::Uuid,
+) -> Result<CommitSummary, sqlx::Error> {
+    let rows = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT status,
+               due_date,
+               CASE WHEN status = 'closed'
+                    THEN (updated_at AT TIME ZONE 'Asia/Shanghai')::date
+               END AS closed_on,
+               COALESCE(flags, '') AS flags
+        FROM scm.po_health_actions
+        WHERE tenant_id = $1::uuid AND deleted_at IS NULL
+        "#
+    ))
+    .bind(tenant)
+    .fetch_all(&mut *txn)
+    .await?;
+
+    let today = (chrono::Utc::now() + chrono::Duration::hours(8)).date_naive();
+    let mut s = CommitSummary::default();
+    let mut closed_tokens: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let mut open_tokens: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+
+    for r in &rows {
+        let status: String = r.try_get("status").unwrap_or_default();
+        let due: Option<chrono::NaiveDate> = r.try_get("due_date").ok().flatten();
+        let closed: Option<chrono::NaiveDate> = r.try_get("closed_on").ok().flatten();
+        let flags: String = r.try_get("flags").unwrap_or_default();
+        let closed_here = status == "closed";
+
+        if due.is_some() {
+            s.promised += 1;
+        }
+        if let Some(d) = due {
+            if closed_here {
+                match closed {
+                    Some(c) if late_days(&d, &c) > 0 => {
+                        s.late += 1;
+                        s.late_days_sum += late_days(&d, &c);
+                    }
+                    _ => s.on_time += 1,
+                }
+            } else if d < today {
+                s.open_overdue += 1;
+            }
+        }
+
+        for f in normalize_flags(&flags) {
+            if closed_here {
+                closed_tokens.insert(f);
+            } else {
+                open_tokens.insert(f);
+            }
+        }
+    }
+
+    for f in &closed_tokens {
+        if open_tokens.contains(f) {
+            s.recurring_count += 1;
+            if s.recurring_labels.len() < 5 {
+                s.recurring_labels.push(flag_label(f).to_string());
+            }
+        }
+    }
+    Ok(s)
+}
+
+fn build_digest(rows: &[WeekRow], s: &CommitSummary) -> String {
     if rows.is_empty() {
         return "本周暂无整改数据".to_string();
     }
@@ -316,6 +446,34 @@ fn build_digest(rows: &[WeekRow]) -> String {
         if !last.top_owners.is_empty() {
             lines.push_str(&format!("本周收尾主力：{}\n", last.top_owners));
         }
+    }
+    if s.promised == 0 {
+        lines.push_str("兑现：暂无登记承诺日的整改动作，先补承诺日期。\n");
+    } else {
+        let mut line = format!(
+            "兑现：承诺 {} 条，按期 {} / 超期 {}",
+            s.promised, s.on_time, s.late
+        );
+        if let Some(r) = s.rate() {
+            line.push_str(&format!("，按期率 {r:.1}%"));
+        }
+        if let Some(d) = s.avg_late() {
+            line.push_str(&format!("，平均延误 {d:.1} 天"));
+        }
+        if s.open_overdue > 0 {
+            line.push_str(&format!("；在办已过承诺日 {} 条", s.open_overdue));
+        }
+        line.push('\n');
+        lines.push_str(&line);
+    }
+    if s.recurring_count > 0 {
+        lines.push_str(&format!(
+            "复发：{} 类问题销号后又在办——{}；退单不是根治。\n",
+            s.recurring_count,
+            s.recurring_labels.join("、")
+        ));
+    } else {
+        lines.push_str("复发：未发现同类问题再次出现。\n");
     }
     lines
 }
@@ -345,9 +503,40 @@ mod tests {
             score: Some(38),
             note: "在收口".into(),
         }];
-        let text = build_digest(&rows);
+        let summary = CommitSummary {
+            promised: 4,
+            on_time: 2,
+            late: 1,
+            open_overdue: 1,
+            late_days_sum: 6,
+            recurring_count: 2,
+            recurring_labels: vec!["无请购".into(), "无合同".into()],
+        };
+        let text = build_digest(&rows, &summary);
         assert!(text.contains("11-24~11-30"));
         assert!(text.contains("周末 38 分"));
         assert!(text.contains("张伟(4)"));
+        assert!(text.contains("按期率 66.7%，平均延误 6.0 天"));
+        assert!(text.contains("在办已过承诺日 1 条"));
+        assert!(text.contains("2 类问题销号后又在办——无请购、无合同"));
+    }
+
+    #[test]
+    fn digest_without_promise_says_so() {
+        let rows = vec![WeekRow {
+            start: "11-24".into(),
+            end: "11-30".into(),
+            new_actions: 0,
+            closed_actions: 0,
+            net: 0,
+            escalated: 0,
+            reminded_batches: 0,
+            top_owners: String::new(),
+            score: None,
+            note: "进出持平".into(),
+        }];
+        let text = build_digest(&rows, &CommitSummary::default());
+        assert!(text.contains("暂无登记承诺日"));
+        assert!(text.contains("未发现同类问题"));
     }
 }

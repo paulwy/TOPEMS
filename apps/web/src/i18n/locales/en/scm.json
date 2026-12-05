@@ -4661,5 +4661,7 @@
   "scm.po_health_timeline.k11": "Close",
   "scm.po_health_timeline.k18": "No events",
   "scm.po_health_timeline.k19": "Failed to load timeline: {{message}}",
-  "scm.po_health_action.k39": "View remediation timeline"
+  "scm.po_health_action.k39": "View remediation timeline",
+  "scm.po_health_weekly.k15": "On-time {{rate}} · late {{late}}",
+  "scm.po_health_weekly.k16": "Recurring {{n}}: {{labels}}"
 }

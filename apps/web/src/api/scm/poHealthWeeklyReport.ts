@@ -24,6 +24,14 @@ export interface WeeklyReport {
   weeks: number;
   rows: WeekRow[];
   digest: string;
+  /** T193：纪要末尾追加的兑现与复发结论。 */
+  commitmentRate: number | null;
+  commitmentOnTime: number;
+  commitmentLate: number;
+  commitmentOpenOverdue: number;
+  avgLateDays: number | null;
+  recurringCount: number;
+  recurringLabels: string;
 }
 
 export const poHealthWeeklyReportApi = {
