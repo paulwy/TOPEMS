@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-05T04:03:20.921Z",
+  "generated_at": "2026-12-05T12:21:20.323Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1377,7 +1377,7 @@
           "samples": [
             "apps/web/src/components/finance/FinancePrepaymentPage.tsx:133",
             "apps/web/src/components/finance/FinanceReceiptPage.tsx:108",
-            "svc/finance/src/modules/mod.rs:201"
+            "svc/finance/src/modules/mod.rs:202"
           ]
         },
         {
@@ -1612,7 +1612,7 @@
           "samples": [
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:597",
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:137",
-            "svc/hrm/src/modules/performance.rs:1184"
+            "svc/hrm/src/modules/performance.rs:1176"
           ]
         },
         {
@@ -3314,12 +3314,12 @@
       "note": "该 schema 无任何 status 约束"
     },
     "scm": {
-      "value_count": 27,
-      "occurrences": 115,
+      "value_count": 28,
+      "occurrences": 129,
       "values": [
         {
           "value": "pending",
-          "count": 24,
+          "count": 25,
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/DeliveryReceiveDialog.tsx:250",
@@ -3359,22 +3359,32 @@
         },
         {
           "value": "done",
-          "count": 6,
+          "count": 10,
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/ContractItemExecutionDialog.tsx:270",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:55",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:153"
+            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:259",
+            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:261"
           ]
         },
         {
           "value": "open",
+          "count": 7,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:366",
+            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:285",
+            "apps/web/src/components/scm/PoHealthTimelineDialog.tsx:119"
+          ]
+        },
+        {
+          "value": "acked",
           "count": 6,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:364",
-            "apps/web/src/components/scm/PoHealthTimelineDialog.tsx:119",
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:221"
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:42",
+            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:206",
+            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:224"
           ]
         },
         {
@@ -3408,6 +3418,16 @@
           ]
         },
         {
+          "value": "closed",
+          "count": 4,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:47",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:408",
+            "apps/web/src/components/scm/PoHealthDueRequestDialog.tsx:58"
+          ]
+        },
+        {
           "value": "confirmed",
           "count": 3,
           "covered": false,
@@ -3418,23 +3438,13 @@
           ]
         },
         {
-          "value": "closed",
+          "value": "sent",
           "count": 3,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:46",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:406",
-            "apps/web/src/components/scm/PoHealthTimelineDialog.tsx:119"
-          ]
-        },
-        {
-          "value": "acked",
-          "count": 3,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:41",
-            "apps/web/src/components/scm/PoHealthReminderReceiptDialog.tsx:219",
-            "apps/web/src/components/scm/PoHealthReminderReceiptDialog.tsx:230"
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:407",
+            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:216",
+            "apps/web/src/components/scm/PoHealthOwnerPingDialog.tsx:232"
           ]
         },
         {
@@ -3452,9 +3462,19 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:47",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:76",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:48",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:78",
             "svc/scm/src/modules/po_health_actions.rs:58"
+          ]
+        },
+        {
+          "value": "responded",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthSupplierReceiptDialog.tsx:242",
+            "apps/web/src/components/scm/PoHealthSupplierReceiptDialog.tsx:250",
+            "svc/scm/src/modules/po_health_supplier_receipt.rs:511"
           ]
         },
         {
@@ -3510,16 +3530,6 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/scm/MaterialSupplierDialog.tsx:39"
-          ]
-        },
-        {
-          "value": "sent",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:405",
-            "svc/scm/src/modules/po_health_escalation_notice.rs:274",
-            "svc/scm/src/modules/po_health_escalation_notice.rs:752"
           ]
         },
         {
@@ -3583,7 +3593,7 @@
           ]
         }
       ],
-      "uncovered_count": 16,
+      "uncovered_count": 17,
       "note": ""
     },
     "shared": {
@@ -4235,7 +4245,7 @@
         },
         {
           "value": "pending",
-          "count": 59,
+          "count": 60,
           "covered": false,
           "samples": [
             "apps/web/src/__tests__/setup-mocks.ts:369",
@@ -4245,7 +4255,7 @@
         },
         {
           "value": "active",
-          "count": 39,
+          "count": 38,
           "covered": false,
           "samples": [
             "apps/web/src/api/ai/index.ts:190",
@@ -6578,7 +6588,7 @@
           "samples": [
             "apps/web/src/components/finance/FinancePrepaymentPage.tsx:133",
             "apps/web/src/components/finance/FinanceReceiptPage.tsx:108",
-            "svc/finance/src/modules/mod.rs:201"
+            "svc/finance/src/modules/mod.rs:202"
           ]
         },
         {
@@ -7164,9 +7174,9 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/attendance.rs:1084",
+            "svc/hrm/src/modules/attendance.rs:1080",
             "svc/hrm/src/modules/attendance_status.rs:52",
-            "svc/hrm/src/modules/reports.rs:577"
+            "svc/hrm/src/modules/reports.rs:553"
           ]
         },
         {
@@ -7174,7 +7184,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/performance.rs:1163",
+            "svc/hrm/src/modules/performance.rs:1155",
             "svc/hrm/src/modules/performance_status.rs:5",
             "svc/hrm/src/modules/performance_status.rs:6"
           ]
@@ -7186,7 +7196,7 @@
           "samples": [
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:597",
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:137",
-            "svc/hrm/src/modules/performance.rs:1184"
+            "svc/hrm/src/modules/performance.rs:1176"
           ]
         },
         {
@@ -7194,7 +7204,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/attendance.rs:1085",
+            "svc/hrm/src/modules/attendance.rs:1081",
             "svc/hrm/src/modules/attendance_status.rs:53"
           ]
         },
@@ -7287,7 +7297,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/reports.rs:569"
+            "svc/hrm/src/modules/reports.rs:545"
           ]
         },
         {
@@ -7295,7 +7305,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/reports.rs:585"
+            "svc/hrm/src/modules/reports.rs:561"
           ]
         },
         {
@@ -10015,12 +10025,12 @@
       "note": ""
     },
     "scm": {
-      "value_count": 48,
-      "occurrences": 459,
+      "value_count": 49,
+      "occurrences": 496,
       "values": [
         {
           "value": "pending",
-          "count": 80,
+          "count": 86,
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/DeliveryReceiveDialog.tsx:250",
@@ -10030,7 +10040,7 @@
         },
         {
           "value": "approved",
-          "count": 44,
+          "count": 46,
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/ContractOrderabilityDialog.tsx:86",
@@ -10059,6 +10069,26 @@
           ]
         },
         {
+          "value": "closed",
+          "count": 25,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:47",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:408",
+            "apps/web/src/components/scm/PoHealthDueRequestDialog.tsx:58"
+          ]
+        },
+        {
+          "value": "open",
+          "count": 25,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:366",
+            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:285",
+            "apps/web/src/components/scm/PoHealthTimelineDialog.tsx:119"
+          ]
+        },
+        {
           "value": "completed",
           "count": 22,
           "covered": false,
@@ -10069,28 +10099,18 @@
           ]
         },
         {
-          "value": "closed",
+          "value": "done",
           "count": 20,
-          "covered": false,
+          "covered": true,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:46",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:406",
-            "apps/web/src/components/scm/PoHealthTimelineDialog.tsx:119"
-          ]
-        },
-        {
-          "value": "open",
-          "count": 19,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:364",
-            "apps/web/src/components/scm/PoHealthTimelineDialog.tsx:119",
-            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:221"
+            "apps/web/src/components/scm/ContractItemExecutionDialog.tsx:270",
+            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:259",
+            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:261"
           ]
         },
         {
           "value": "rejected",
-          "count": 16,
+          "count": 18,
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/ScmOverviewPage.tsx:320",
@@ -10129,16 +10149,6 @@
           ]
         },
         {
-          "value": "done",
-          "count": 13,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/scm/ContractItemExecutionDialog.tsx:270",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:55",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:153"
-          ]
-        },
-        {
           "value": "submitted",
           "count": 12,
           "covered": false,
@@ -10169,6 +10179,16 @@
           ]
         },
         {
+          "value": "acked",
+          "count": 11,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:42",
+            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:206",
+            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:224"
+          ]
+        },
+        {
           "value": "inactive",
           "count": 10,
           "covered": true,
@@ -10189,13 +10209,23 @@
           ]
         },
         {
-          "value": "acked",
+          "value": "notified",
           "count": 7,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:41",
-            "apps/web/src/components/scm/PoHealthReminderReceiptDialog.tsx:219",
-            "apps/web/src/components/scm/PoHealthReminderReceiptDialog.tsx:230"
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:48",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:78",
+            "svc/scm/src/modules/po_health_actions.rs:58"
+          ]
+        },
+        {
+          "value": "sent",
+          "count": 7,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:407",
+            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:216",
+            "apps/web/src/components/scm/PoHealthOwnerPingDialog.tsx:232"
           ]
         },
         {
@@ -10206,26 +10236,6 @@
             "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:206",
             "svc/scm/src/modules/dashboard_kpi.rs:207",
             "svc/scm/src/modules/incoming_inspection_status.rs:22"
-          ]
-        },
-        {
-          "value": "notified",
-          "count": 6,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:47",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:76",
-            "svc/scm/src/modules/po_health_actions.rs:58"
-          ]
-        },
-        {
-          "value": "sent",
-          "count": 4,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:405",
-            "svc/scm/src/modules/po_health_escalation_notice.rs:274",
-            "svc/scm/src/modules/po_health_escalation_notice.rs:752"
           ]
         },
         {
@@ -10419,6 +10429,16 @@
           ]
         },
         {
+          "value": "responded",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthSupplierReceiptDialog.tsx:242",
+            "apps/web/src/components/scm/PoHealthSupplierReceiptDialog.tsx:250",
+            "svc/scm/src/modules/po_health_supplier_receipt.rs:511"
+          ]
+        },
+        {
           "value": "reviewing",
           "count": 1,
           "covered": false,
@@ -10467,7 +10487,7 @@
           ]
         }
       ],
-      "uncovered_count": 33,
+      "uncovered_count": 34,
       "note": ""
     },
     "server": {
@@ -11523,9 +11543,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 28,
-    "frontend_values": 506,
-    "backend_values": 686,
-    "uncovered_values": 848,
+    "frontend_values": 507,
+    "backend_values": 687,
+    "uncovered_values": 850,
     "db_constrained_columns": 164
   }
 }
