@@ -33,10 +33,6 @@
       "reason": "test 基线补齐 20 张反向保留表一次性治理；文件已归档 database/drills/",
       "archived": "drills"
     },
-    "20261202000002": {
-      "reason": "scm_inventory_demo_seed 演示种子（原版本号 20261201020000 撞车后改名）；基线归零时按 demo 数据移除（a13bd7a71）",
-      "archived": "removed"
-    },
     "20261109110100": {
       "reason": "基线归零（a13bd7a71）按计划移除的治理迁移：已应用成功，文件不再入库",
       "archived": "removed"
@@ -132,6 +128,18 @@
     "20261201990000": {
       "reason": "基线归零（a13bd7a71）按计划移除的治理迁移：已应用成功，文件不再入库",
       "archived": "removed"
+    },
+    "20261202000002": {
+      "reason": "scm_inventory_demo_seed 演示种子（原版本号 20261201020000 撞车后改名）；基线归零时按 demo 数据移除（a13bd7a71）",
+      "archived": "removed"
+    },
+    "20261204193000": {
+      "reason": "改号迁移：hrm 写门补码 20261204193000 → 20261204210000（6e91d7358f 消解远端插队，内容未变，账本 checksum 与 20261204210000 完全一致）",
+      "archived": "renamed"
+    },
+    "20261205000000": {
+      "reason": "同号两用后迁号：F-R3 菜单种子 20261205000000_menu_seed_finance_refund 已迁 20261204430000（590956b16e）；ERP B8 质量闭环 20261205000000_erp_quality_loop_tables 属未合并分支 8abc0352ab、未进入 main 链，开发库保留其账本行（checksum 与该分支文件一致）；生产水位 20261204460000 未应用本号",
+      "archived": "renamed"
     }
   }
 }
