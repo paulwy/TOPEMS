@@ -495,8 +495,8 @@ pub async fn list_suppliers(
     path = "/scm/suppliers",
     request_body = CreateSupplierRequest,
     responses(
-        (status = 200, description = "create_supplier OK", body = ApiResponse<Supplier>),
-        (status = 409, description = "供应商写入口已停双写，需走主数据权威入口", body = ApiResponse<Supplier>)
+        (status = 200, description = "create_supplier OK"),
+        (status = 409, description = "供应商写入口已停双写，需走主数据权威入口")
     ),
     tag = "SCM/supplier"
 )]
@@ -810,8 +810,8 @@ pub async fn get_supplier(
     ),
 
     responses(
-        (status = 200, description = "update_supplier OK", body = ApiResponse<Supplier>),
-        (status = 409, description = "供应商写入口已停双写，需走主数据权威入口", body = ApiResponse<Supplier>)
+        (status = 200, description = "update_supplier OK"),
+        (status = 409, description = "供应商写入口已停双写，需走主数据权威入口")
     ),
     tag = "SCM/supplier"
 )]
@@ -1051,8 +1051,8 @@ pub async fn update_supplier(
     ),
 
     responses(
-        (status = 200, description = "delete_supplier OK", body = ApiResponse<String>),
-        (status = 409, description = "供应商写入口已停双写，需走主数据权威入口", body = ApiResponse<String>)
+        (status = 200, description = "delete_supplier OK"),
+        (status = 409, description = "供应商写入口已停双写，需走主数据权威入口")
     ),
     tag = "SCM/supplier"
 )]
