@@ -37,6 +37,12 @@ export interface WeeklyReport {
   followupOverdue: number;
   followupDone: number;
   followupOnTimeRate: number | null;
+  /** T199：供应商回执响应概况。 */
+  receiptTotal: number;
+  receiptPending: number;
+  receiptStale: number;
+  receiptRate: number;
+  receiptAvgHours: number | null;
 }
 
 export const poHealthWeeklyReportApi = {

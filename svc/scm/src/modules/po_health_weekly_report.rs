@@ -75,6 +75,12 @@ pub struct WeeklyReport {
     pub followup_overdue: i64,
     pub followup_done: i64,
     pub followup_on_time_rate: Option<f64>,
+    /// 供应商回执（T199）：响应率与超时未回条数。
+    pub receipt_total: i64,
+    pub receipt_pending: i64,
+    pub receipt_stale: i64,
+    pub receipt_rate: f64,
+    pub receipt_avg_hours: Option<f64>,
 }
 
 #[must_use]
@@ -245,6 +251,7 @@ pub(crate) async fn report(
 
     let summary_res = load_commitment_summary(&mut **txn, tenant).await;
     let followup_res = load_followup_summary(&mut **txn, tenant, today_week_end()).await;
+    let receipt_res = load_receipt_summary(&mut **txn, tenant, today_week_end()).await;
 
     if let Some(t) = guard.take() {
         let _ = t.commit().await;
@@ -262,6 +269,13 @@ pub(crate) async fn report(
         Err(e) => {
             tracing::error!("整改周报兑现汇总失败: {}", e);
             return ApiResponse::from(TopemsError::internal("整改周报兑现汇总失败", e));
+        }
+    };
+    let receipt = match receipt_res {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("整改周报回执汇总失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("整改周报回执汇总失败", e));
         }
     };
 
@@ -318,7 +332,7 @@ pub(crate) async fn report(
         });
     }
 
-    let digest = build_digest(&rows_out, &summary, &followup);
+    let digest = build_digest(&rows_out, &summary, &followup, &receipt);
     ApiResponse::success(
         WeeklyReport {
             weeks,
@@ -335,6 +349,11 @@ pub(crate) async fn report(
             followup_overdue: followup.overdue,
             followup_done: followup.done,
             followup_on_time_rate: followup.on_time_rate(),
+            receipt_total: receipt.total,
+            receipt_pending: receipt.pending,
+            receipt_stale: receipt.stale,
+            receipt_rate: receipt.rate(),
+            receipt_avg_hours: receipt.avg_hours(),
         },
         "ok",
     )
@@ -507,7 +526,80 @@ async fn load_followup_summary(
     })
 }
 
-fn build_digest(rows: &[WeekRow], s: &CommitSummary, f: &FollowupSummary) -> String {
+#[derive(Debug, Default)]
+struct ReceiptSummary {
+    total: i64,
+    pending: i64,
+    responded: i64,
+    stale: i64,
+    hours_sum: f64,
+    hours_n: i64,
+}
+
+impl ReceiptSummary {
+    fn rate(&self) -> f64 {
+        super::po_health_supplier_receipt::response_rate(
+            u32::try_from(self.responded).unwrap_or(0),
+            u32::try_from(self.total).unwrap_or(0),
+        )
+    }
+
+    fn avg_hours(&self) -> Option<f64> {
+        if self.hours_n == 0 {
+            return None;
+        }
+        Some((self.hours_sum / self.hours_n as f64 * 10.0).round() / 10.0)
+    }
+}
+
+async fn load_receipt_summary(
+    txn: &mut sqlx::PgConnection,
+    tenant: uuid::Uuid,
+    today: chrono::NaiveDate,
+) -> Result<ReceiptSummary, sqlx::Error> {
+    let row = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT
+            COUNT(*) AS total_n,
+            COUNT(*) FILTER (WHERE status = 'pending') AS pending_n,
+            COUNT(*) FILTER (WHERE status = 'responded') AS responded_n,
+            COUNT(*) FILTER (
+                WHERE status = 'pending' AND sent_day <= $2::date - 3
+            ) AS stale_n,
+            COALESCE(SUM(
+                CASE WHEN responded_at IS NOT NULL AND sent_at IS NOT NULL
+                     THEN EXTRACT(EPOCH FROM (responded_at - sent_at)) / 3600.0
+                END
+            ), 0)::float8 AS hours_sum,
+            COUNT(*) FILTER (
+                WHERE responded_at IS NOT NULL AND sent_at IS NOT NULL
+            ) AS hours_n
+        FROM scm.po_health_supplier_receipts
+        WHERE tenant_id = $1::uuid
+        "#
+    ))
+    .bind(tenant)
+    .bind(today)
+    .fetch_one(&mut *txn)
+    .await?;
+
+    Ok(ReceiptSummary {
+        total: row.try_get("total_n").unwrap_or(0),
+        pending: row.try_get("pending_n").unwrap_or(0),
+        responded: row.try_get("responded_n").unwrap_or(0),
+        stale: row.try_get("stale_n").unwrap_or(0),
+        hours_sum: row.try_get("hours_sum").unwrap_or(0.0),
+        hours_n: row.try_get("hours_n").unwrap_or(0),
+    })
+}
+
+fn build_digest(
+    rows: &[WeekRow],
+    s: &CommitSummary,
+    f: &FollowupSummary,
+    r: &ReceiptSummary,
+) -> String {
     if rows.is_empty() {
         return "本周暂无整改数据".to_string();
     }
@@ -574,6 +666,22 @@ fn build_digest(rows: &[WeekRow], s: &CommitSummary, f: &FollowupSummary) -> Str
         line.push('\n');
         lines.push_str(&line);
     }
+    if r.total == 0 {
+        lines.push_str("回执：暂无对供应商发起的回执。\n");
+    } else {
+        let mut line = format!(
+            "回执：发起 {} 条，待响应 {}（超时 {}），响应率 {:.1}%",
+            r.total,
+            r.pending,
+            r.stale,
+            r.rate()
+        );
+        if let Some(h) = r.avg_hours() {
+            line.push_str(&format!("，平均首次响应 {h:.1} 小时"));
+        }
+        line.push('\n');
+        lines.push_str(&line);
+    }
     lines
 }
 
@@ -621,6 +729,14 @@ mod tests {
                 done_on_time: 2,
                 done_late: 1,
             },
+            &ReceiptSummary {
+                total: 3,
+                pending: 1,
+                responded: 2,
+                stale: 1,
+                hours_sum: 4.5,
+                hours_n: 2,
+            },
         );
         assert!(text.contains("11-24~11-30"));
         assert!(text.contains("周末 38 分"));
@@ -629,6 +745,8 @@ mod tests {
         assert!(text.contains("在办已过承诺日 1 条"));
         assert!(text.contains("2 类问题销号后又在办——无请购、无合同"));
         assert!(text.contains("待办：未完成 2 条（逾期 1），累计完成 3 条，按期完成 66.7%"));
+        assert!(text
+            .contains("回执：发起 3 条，待响应 1（超时 1），响应率 66.7%，平均首次响应 2.3 小时"));
     }
 
     #[test]
@@ -649,9 +767,11 @@ mod tests {
             &rows,
             &CommitSummary::default(),
             &FollowupSummary::default(),
+            &ReceiptSummary::default(),
         );
         assert!(text.contains("暂无登记承诺日"));
         assert!(text.contains("未发现同类问题"));
         assert!(text.contains("待办：暂无会议待办"));
+        assert!(text.contains("回执：暂无对供应商发起的回执"));
     }
 }
