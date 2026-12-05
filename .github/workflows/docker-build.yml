@@ -23,6 +23,12 @@ on:
         required: false
         default: ''
 
+# 同一 ref 只保留最新一次矩阵构建：旧的 queued/in-progress 构建自动取消，
+# 避免 22 服务矩阵在 main/develop 上反复叠加堆积、长期挤占 hosted runner 槽位。
+concurrency:
+  group: docker-build-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   REGISTRY: ghcr.io
   IMAGE_PREFIX: ${{ github.repository_owner }}/topems
