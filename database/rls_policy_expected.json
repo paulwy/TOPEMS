@@ -14668,6 +14668,24 @@
     },
     {
       "schema": "scm",
+      "table": "po_health_followup_escalations",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "scm_po_health_followup_escalations_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "topems_app"
+          ],
+          "using": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)",
+          "with_check": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
       "table": "po_health_followups",
       "rls_enabled": true,
       "force_rls": true,
@@ -14750,6 +14768,24 @@
           "permissive": true,
           "roles": [
             "public"
+          ],
+          "using": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)",
+          "with_check": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "po_health_supplier_receipts",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "scm_po_health_supplier_receipts_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "topems_app"
           ],
           "using": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)",
           "with_check": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)"
