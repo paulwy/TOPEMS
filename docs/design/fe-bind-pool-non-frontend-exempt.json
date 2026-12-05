@@ -1,0 +1,47 @@
+{
+  "$comment": "to_bind 池的「非前端绑定」豁免清单（v75 起生效，2026-12-05）。口径：这些端点已被前端 api 调用判定为未绑，但它们的消费方是管理端页面、运维探针、WebSocket/SSE 通道或外部系统回调，不属于「前端该绑」的业务缺口，故单列为豁免，不进 P0/P1/P2/下线候选。逐条前三类（前缀/后缀/包含）都必须能说清理由，不允许为了消数字放宽匹配。",
+  "prefixes": [
+    {
+      "prefix": "/purchase-orders/health-",
+      "reason": "scm 采购体检系列（health-overview/alerts/due-requests/trend/weekly-report/owner-ledger/actions/reminders 等）：运维看板与管理端消费，采购员日常页面不绑；前端接入需单独立项"
+    }
+  ],
+  "suffixes": [
+    {
+      "suffix": "/metrics",
+      "reason": "Prometheus/运维指标端点，非业务前端"
+    },
+    {
+      "suffix": "/health",
+      "reason": "服务健康探针（含 master-data/services/{id}/health 这类按对象探测的健康检查）"
+    },
+    {
+      "suffix": "/healthz",
+      "reason": "K8s 存活探针"
+    },
+    {
+      "suffix": "/api-docs",
+      "reason": "服务自描述文档"
+    },
+    {
+      "suffix": "/api-docs/openapi.json",
+      "reason": "OpenAPI 自描述产物"
+    }
+  ],
+  "contains": [
+    {
+      "contains": "/ws/",
+      "reason": "WebSocket 推送通道：前端由 ws 客户端而非 apiClient 建立连接，api 调用扫描天然抓不到"
+    }
+  ],
+  "extra_paths": [
+    {
+      "paths": ["/mcp", "/mcp/sse", "POST /mcp"],
+      "reason": "MCP（Model Context Protocol）端点，给 AI 代理接入，不是业务前端"
+    },
+    {
+      "paths": ["/api/sse/connect", "POST /api/sse/session/{session_id}"],
+      "reason": "SSE 长连接通道，同 WebSocket 处理"
+    }
+  ]
+}

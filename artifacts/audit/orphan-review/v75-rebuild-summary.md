@@ -1,0 +1,99 @@
+# to_bind v75 重建池（2026-12-05）
+
+> 脚本：`scripts/rebuild-to-bind-pool.py --tag v75`；后端路由 6402（utoipa + Router::route）× 前端 api 调用 3702。
+> 口径：后端有文档端点 + 前端无 api 调用 → 候选；P0=写+弱引用 / P1=写+无引用 / P2=读+弱引用 / 下线候选=读+无引用。
+> 「非前端绑定」= 命中 `docs/design/fe-bind-pool-non-frontend-exempt.json`，管理端/运维/WS 等有意不绑前端，不计入优先级。
+
+**候选总数：1284**（另有非前端绑定豁免 26 条）
+
+## 优先级分布
+| 优先级 | 数量 |
+|---|---|
+| P0 | 5 |
+| P1 | 161 |
+| P2 | 56 |
+| 下线候选 | 1062 |
+| 非前端绑定 | 26 |
+
+## 按服务分布（前 15，仅计可执行候选）
+| 服务 | 候选 | 豁免 |
+|---|---|---|
+| unified-core | 224 | 13 |
+| finance | 216 | 0 |
+| erp | 145 | 2 |
+| master-data | 111 | 0 |
+| mobile | 64 | 0 |
+| portal | 60 | 1 |
+| ai | 54 | 2 |
+| analytics | 51 | 0 |
+| plugin-registry | 43 | 0 |
+| pdm | 40 | 1 |
+| integration | 37 | 0 |
+| mes | 37 | 0 |
+| scm | 31 | 2 |
+| lims | 29 | 0 |
+| ehs | 24 | 0 |
+
+## 豁免命中
+| 前缀 | 命中 |
+|---|---|
+| `/health` | 8 |
+| `extra` | 5 |
+| `/metrics` | 4 |
+| `/ws/` | 3 |
+| `/api-docs/openapi.json` | 2 |
+| `/purchase-orders/health-` | 2 |
+| `/api-docs` | 1 |
+| `/healthz` | 1 |
+
+## 与 v74 对比
+- 新增候选：902
+- 移出候选（已绑定或路由变化）：395
+
+### 新增（前 20）
+| method | path |
+|---|---|
+| DELETE | `/api/communication/im/contact-groups/{id}` |
+| DELETE | `/api/core/file/images/{id}/thumbnails/{tid}` |
+| DELETE | `/api/core/file/scan/quarantine/{id}` |
+| DELETE | `/api/core/file/storage/buckets/{id}` |
+| DELETE | `/api/core/file/storage/categories/{id}` |
+| DELETE | `/api/core/flow/categories/{id}` |
+| DELETE | `/api/core/flow/delegates/{id}` |
+| DELETE | `/api/core/flow/form-definitions/{id}` |
+| DELETE | `/api/core/flow/form-instances/{id}` |
+| DELETE | `/api/core/iam/auth/verify` |
+| DELETE | `/api/ehs/emergency-plans/categories/{id}` |
+| DELETE | `/api/ehs/environmental-compliance/monitoring/types/{id}` |
+| DELETE | `/api/ehs/environmental-compliance/regulations/categories/{id}` |
+| DELETE | `/api/ehs/occupational-health/exam-plans/{id}` |
+| DELETE | `/api/ehs/occupational-health/exam-records/{id}` |
+| DELETE | `/api/finance/compliance-v51/control-points/{id}` |
+| DELETE | `/api/finance/finance-v57/report/{id}` |
+| DELETE | `/api/finance/payment-records/{payment_id}` |
+| DELETE | `/api/finance/reports/consolidated/entities/{entity_id}` |
+| DELETE | `/api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}` |
+
+### 移出（前 20）
+| method | path |
+|---|---|
+| DELETE | `/api/portal/adaptive-execution/streams/{id}/unsubscribe` |
+| GET | `/access-logs/user/{user_id}` |
+| GET | `/addressbook/contacts/duplicates` |
+| GET | `/addressbook/contacts/{id}/tags` |
+| GET | `/addressbook/export/tasks` |
+| GET | `/addressbook/groups/tree` |
+| GET | `/addressbook/groups/{id}/contacts` |
+| GET | `/addressbook/import/tasks` |
+| GET | `/addressbook/import/template` |
+| GET | `/addressbook/tags/{id}/contacts` |
+| GET | `/analytes` |
+| GET | `/announcements/pinned` |
+| GET | `/api/ai/connectors/query` |
+| GET | `/api/ai/dify/chat/stream` |
+| GET | `/api/ai/dsh/agent/stream` |
+| GET | `/api/core/flow/instances/{id}/approve` |
+| GET | `/api/core/flow/instances/{id}/reject` |
+| GET | `/api/core/flow/workflows/{id}/publish` |
+| GET | `/api/core/flow/workflows/{id}/unpublish` |
+| GET | `/api/ehs/hazardous-materials/stock-records` |
