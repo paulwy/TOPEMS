@@ -379,6 +379,7 @@ impl CommitSummary {
         )
     }
 
+    // 理由（clippy::cast_*，2026-12-05）：本函数只把计数器/金额转 f64 算比率与百分比，值域远小于 2^53，精度损失与符号翻转不可能发生；crate 级 deny 下按「函数级 allow + 理由」口径放行。
     #[allow(
         clippy::as_conversions,
         clippy::cast_precision_loss,
@@ -548,7 +549,10 @@ impl ReceiptSummary {
         if self.hours_n == 0 {
             return None;
         }
-        Some((self.hours_sum / self.hours_n as f64 * 10.0).round() / 10.0)
+        // 小时数按天计，量级远小于 u32::MAX；显式 u32→f64 转换避免 as 强转
+        // （crate 级 deny clippy::as_conversions），溢出按 0 兜底不影响展示。
+        let n = f64::from(u32::try_from(self.hours_n).unwrap_or(0));
+        Some((self.hours_sum / n * 10.0).round() / 10.0)
     }
 }
 
