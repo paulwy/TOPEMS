@@ -174,3 +174,32 @@ bash scripts/ci/refresh-route-graph-baseline.sh --prune       # 顺带收紧已�
 **规则单测**：`tools/route-graph/src/main.rs` 末尾 `non_contract_tests` 覆盖 5 类判据（root-ws 只认四个 crate、root-system 不误伤业务 health/audit、root-artifact 只认白名单、system-root 仅装配层 main.rs），`cargo test --manifest-path tools/route-graph/Cargo.toml` 4/4 通过。
 
 建议节奏：发版前跑一次全量；日常改路由后用 `--csv` 复用当天 CSV 快速判定。当前基线健康值：missing 192 = 假缺口 2 + 豁免 190 + 待办 0，extra 0；非契约面 77 条 = system-root 30 + root-system 23 + root-ws 10 + root-artifact 5 + cross-crate-prefix 9。
+
+## 生产部署确认与 spec 回归（2026-12-06 已落地）
+
+最后 2 条 `/api/core/doc/documents/{document_id}/checkout`（POST + DELETE）属「源码已注解、生产未部署」类，按 `docs/api/spec-undelivered.json` 从 spec 剔除。本轮在运维侧（xingzhai Mac mini）核验生产库后确认**迁移早已成功应用**，随即完成仓库侧回归。
+
+**生产核验（topems-prod → xingzhai.lan，macOS 27.2.1，PG 18.4 Homebrew / 5432，库 `topems_prod`）**：
+
+| 项 | 结果 |
+| --- | --- |
+| `_sqlx_migrations` 20261203170000 | `doc checkouts relocate collaborator owner`，`success=true`，`installed_on` 2026-12-03 20:55:55 +08 |
+| checksum | `78ad2b87d2c15b7f…b3c11bced`，与本机 `database/migrations/20261203170000_doc_checkouts_relocate_collaborator_owner.sql` 的 SHA-384 **完全一致**（即生产执行的就是当前仓库版本） |
+| 表 | `public.core_doc_document_checkouts` 存在，11 列（id/tenant_id/document_id/checked_out_by/checked_out_at/expires_at/released_at/note/created_at/updated_at/deleted_at） |
+| 索引 | `core_doc_document_checkouts_pkey`、`uq_core_doc_checkouts_active`、`idx_core_doc_checkouts_user`、`idx_core_doc_checkouts_doc` |
+| 迁移台账 | `database/migration_manifest.yaml` 已有 apply-forward 记录：2026-12-03 20:59 `--allow-destructive=20261203170000`（票据 TOPEMS-DOC-B2-2-20261203），破坏性预演两条 DROP TABLE 均 0 行，应用后账本 1019 行 / max 20261203170000 / failed 0 |
+| RLS 复核 | manifest 记载 `relrowsecurity=relforcerowsecurity=true`、策略 `rls_tenant_isolation` 就位、`topems_app` 具备 SELECT/INSERT/UPDATE/DELETE；`doc.document_shares`、`doc.document_checkouts` 均已不存在 |
+| 端点实测 | `:8099`（topems-server）`POST` / `DELETE /api/core/doc/documents/{id}/checkout` 均返回 **401**（认证层拦截，非 404），`/health` 200 → 路由确实在线 |
+
+结论：无需重复执行迁移（重复执行反而会因 `_sqlx_migrations` 已登记而跳过或报冲突），本项属台账未同步，不是部署缺口。
+
+**仓库侧回归（本次落地）**：
+
+1. `docs/api/spec-undelivered.json` 清空 `paths`（note 注明生产部署证据与日期）；
+2. `scripts/ci/spec-prune-allowlist.json` 删除该条剪枝豁免（398→397）；
+3. `cargo run -q -p topems-server --bin openapi-gen`：`+ /api/core/doc/documents/{document_id}/checkout`，spec **4267→4268 paths / 5787→5789 operations**（POST+DELETE 各 1）；
+4. `scripts/ci/spec-floor.json` 抬线至 **4268/5789**；
+5. `docs/api/route-graph-known-gaps.json` `count` 2→**0**、`gaps` 清空，人读版 `route-graph-known-gaps.md` 改为归零版（含各批次收敛表与历史修复追溯）；
+6. 门禁：floor OK、superset OK（新增 path 1 属真实回归）、inventory PASS（29 服务/35 模块/1074 路由）、docs-index PASS（audit 606）、api-contract PASS（未登记缺口 0）。
+
+**最终读数**：known-gaps **0**、design_exemptions 190、spec 4268/5789、missing 192→190（假缺口 0 + 豁免 190 + 待办 0）。
