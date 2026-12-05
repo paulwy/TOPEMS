@@ -1,6 +1,6 @@
 {
   "_comment": "OpenAPI 覆盖漂移基线白名单。missing_in_openapi / extra_in_openapi 只登记「真待办缺口」；AST 抽多的走 gaps[]、AST 抽不到的走 missed_by_ast[]（docs/api/route-graph-known-gaps.json），设计豁免在 classification.design_exemptions。新增漂移若不属任何一类 → CI 失败。",
-  "generated_at": "2026-12-03T22:20:56.683Z",
+  "generated_at": "2026-12-06",
   "live_routes_count": 6015,
   "openapi_paths_count": 5758,
   "gaps": {
@@ -137,24 +137,6 @@
         "path": "/api",
         "class": "root",
         "reason": "根路径/前缀根，无实体 handler"
-      },
-      {
-        "method": "GET",
-        "path": "/api-docs/openapi.json",
-        "class": "docs-endpoint",
-        "reason": "OpenAPI/Swagger/文档入口，spec 自身或静态资源"
-      },
-      {
-        "method": "GET",
-        "path": "/api/bi/health",
-        "class": "health-metrics",
-        "reason": "健康检查与指标，属运维面，不进公开契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/bi/metrics",
-        "class": "health-metrics",
-        "reason": "健康检查与指标，属运维面，不进公开契约"
       },
       {
         "method": "GET",
@@ -428,12 +410,6 @@
       },
       {
         "method": "GET",
-        "path": "/api/core/api-docs/openapi.json",
-        "class": "docs-endpoint",
-        "reason": "OpenAPI/Swagger/文档入口，spec 自身或静态资源"
-      },
-      {
-        "method": "GET",
         "path": "/api/core/docs",
         "class": "docs-endpoint",
         "reason": "OpenAPI/Swagger/文档入口，spec 自身或静态资源"
@@ -461,12 +437,6 @@
         "path": "/api/docs",
         "class": "docs-endpoint",
         "reason": "OpenAPI/Swagger/文档入口，spec 自身或静态资源"
-      },
-      {
-        "method": "GET",
-        "path": "/api/ehs/health",
-        "class": "health-metrics",
-        "reason": "健康检查与指标，属运维面，不进公开契约"
       },
       {
         "method": "GET",
@@ -518,12 +488,6 @@
       },
       {
         "method": "GET",
-        "path": "/api/master-data/health",
-        "class": "health-metrics",
-        "reason": "健康检查与指标，属运维面，不进公开契约"
-      },
-      {
-        "method": "GET",
         "path": "/api/master-data/internal/searchable-snapshot",
         "class": "internal-only",
         "reason": "内部服务间接口（internal 面），不对外发布"
@@ -567,12 +531,6 @@
       {
         "method": "GET",
         "path": "/api/server/health",
-        "class": "health-metrics",
-        "reason": "健康检查与指标，属运维面，不进公开契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/ticket/health",
         "class": "health-metrics",
         "reason": "健康检查与指标，属运维面，不进公开契约"
       },
@@ -1052,78 +1010,6 @@
       },
       {
         "method": "GET",
-        "path": "/api/core/ai-form/forms",
-        "class": "service-surface",
-        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
-      },
-      {
-        "method": "GET",
-        "path": "/api/core/ai-form/forms/{p}",
-        "class": "service-surface",
-        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
-      },
-      {
-        "method": "POST",
-        "path": "/api/core/ai-form/assist",
-        "class": "service-surface",
-        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
-      },
-      {
-        "method": "POST",
-        "path": "/api/core/ai-form/enhance",
-        "class": "service-surface",
-        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
-      },
-      {
-        "method": "POST",
-        "path": "/api/core/ai-form/forms/{p}/enhance",
-        "class": "service-surface",
-        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
-      },
-      {
-        "method": "POST",
-        "path": "/api/core/ai-form/forms/{p}/suggest",
-        "class": "service-surface",
-        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
-      },
-      {
-        "method": "POST",
-        "path": "/api/core/ai-form/suggest",
-        "class": "service-surface",
-        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
-      },
-      {
-        "method": "POST",
-        "path": "/api/core/ai-form/translate",
-        "class": "service-surface",
-        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
-      },
-      {
-        "method": "POST",
-        "path": "/api/core/ai-form/validate",
-        "class": "service-surface",
-        "reason": "AI 表单扩展端点（svc/ai modules/ai_form，挂在 core 前缀下），历史未纳入统一注解集，属独立服务子面"
-      },
-      {
-        "method": "GET",
-        "path": "/api/gis/api-docs/openapi.json",
-        "class": "service-surface",
-        "reason": "GIS 服务运维面（api-docs/health/metrics），该服务自带独立 spec，不并入统一注解集"
-      },
-      {
-        "method": "GET",
-        "path": "/api/gis/health/detailed",
-        "class": "service-surface",
-        "reason": "GIS 服务运维面（api-docs/health/metrics），该服务自带独立 spec，不并入统一注解集"
-      },
-      {
-        "method": "GET",
-        "path": "/api/gis/metrics",
-        "class": "service-surface",
-        "reason": "GIS 服务运维面（api-docs/health/metrics），该服务自带独立 spec，不并入统一注解集"
-      },
-      {
-        "method": "GET",
         "path": "/api/communication/im/locations/geofences/{p}",
         "class": "standalone-only",
         "reason": "独立部署 svc/communication 的真实前缀为 /im/locations/*，聚合面不镜像该路径（前端 base 已拆为 /im|/notification|/mail 三子客户端）"
@@ -1253,144 +1139,6 @@
         "path": "/api/communication/pois/search",
         "class": "standalone-legacy",
         "reason": "独立部署 svc/communication 的旧前缀路径；聚合面 communication_real_module 按三子客户端重写路由，不复用 create_routes；前端零消费（grep /notify/、/locations/geofences、pois/search 无命中）"
-      },
-      {
-        "method": "GET",
-        "path": "/api/core/ws/core/im",
-        "class": "ws-root",
-        "reason": "WS 根路由与健康检查（ws/{p}/{p} 为动态段兜底），由 WS 网关自描述，不并入统一 spec"
-      },
-      {
-        "method": "GET",
-        "path": "/api/core/ws/core/notifications",
-        "class": "ws-root",
-        "reason": "WS 根路由与健康检查（ws/{p}/{p} 为动态段兜底），由 WS 网关自描述，不并入统一 spec"
-      },
-      {
-        "method": "GET",
-        "path": "/api/core/ws/healthz",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/core/ws/{p}/{p}",
-        "class": "ws-root",
-        "reason": "WS 根路由与健康检查（ws/{p}/{p} 为动态段兜底），由 WS 网关自描述，不并入统一 spec"
-      },
-      {
-        "method": "GET",
-        "path": "/api/ehs/metrics",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/health",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/integration/metrics",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/lims/metrics",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/master-data/health/detailed",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/master-data/metrics",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/monitor/health/detailed",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/pdm/metrics",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/portal/health",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/portal/metrics",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/qms/metrics",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/rd/health/detailed",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/rd/metrics",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/rd/metrics/json",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/ticket/api-docs/openapi.json",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/ws/core/notifications",
-        "class": "ws-root",
-        "reason": "WS 根路由与健康检查（ws/{p}/{p} 为动态段兜底），由 WS 网关自描述，不并入统一 spec"
-      },
-      {
-        "method": "GET",
-        "path": "/api/ws/healthz",
-        "class": "ops-surface",
-        "reason": "运维面端点（metrics/health/api-docs），服务自带，不并入统一对外契约"
-      },
-      {
-        "method": "GET",
-        "path": "/api/ws/mes/dashboard",
-        "class": "ws-root",
-        "reason": "WS 根路由与健康检查（ws/{p}/{p} 为动态段兜底），由 WS 网关自描述，不并入统一 spec"
-      },
-      {
-        "method": "GET",
-        "path": "/api/ws/{p}/{p}",
-        "class": "ws-root",
-        "reason": "WS 根路由与健康检查（ws/{p}/{p} 为动态段兜底），由 WS 网关自描述，不并入统一 spec"
       },
       {
         "method": "POST",
