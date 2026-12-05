@@ -70,6 +70,15 @@ log "[3/6] 已备份 → $PREV"
 installed=1
 cp "$stage/topems-server" "$BIN"
 chmod +x "$BIN"
+# 签名：strip 之后的 adhoc 签名在 launchd 下不可靠 —— 2026-12-05 实测装后
+# 502、last exit reason=OS_REASON_CODESIGNING、runs=70 反复被 SIGKILL；
+# `codesign --verify --strict` 仍 exit 0、字节与旧版相同，说明校验通过不等于
+# launchd 认。替换后强制重签一次 adhoc 并复核，失败即走同一回滚路径。
+if ! codesign --force --sign - "$BIN" >/dev/null 2>&1 \
+   || ! codesign --verify --strict "$BIN" >/dev/null 2>&1; then
+  fail "重签失败：codesign adhoc 未通过（$BIN）"
+fi
+log "      codesign adhoc 重签并校验通过"
 restart
 log "[4/6] 已替换并重启 $LABEL"
 
