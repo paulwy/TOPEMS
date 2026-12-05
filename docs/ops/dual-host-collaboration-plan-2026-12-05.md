@@ -41,7 +41,7 @@
 ### 2. 服务与数据库契约
 
 - air 已停止 `topems-unified-core`、`topems-scm`、`topems-pl`（8000/8040/8096 端口释放），删除 `~/topems-t90`（27 GB）。
-- air 迁移守卫：`.git/hooks/pre-commit` 拒绝新增 `database/migrations/*` 与 `migration_manifest.yaml`，实测拦截生效。
+- air 迁移守卫：`.git/hooks/pre-commit` 拒绝新增 `database/migrations/*` 与 `migration_manifest.yaml`，实测拦截生效。**（2026-12-05 18:00 复核：该钩子已被标准 lefthook wrapper 覆盖，守卫不再存在，见 §三.2）**
 - air 库指向：`DATABASE_URL` 均为 `127.0.0.1:5432` 本地库，不连生产；`topems_prod` 仅在本机。
 
 ### 3. 构建门禁
@@ -83,13 +83,16 @@
 
 ---
 
-## 三、剩余待办
+## 三、剩余待办（2026-12-05 18:00 复核）
 
-1. **仓库可见性（按你的要求暂缓）**：`paulwy/TOPEMS` 仍 public；转 private 见 `gh api -X PATCH repos/paulwy/TOPEMS -f private=true`。
-2. **备份定时授权**：唯一的系统级阻塞，见第二节第 5 点。
-3. **巡检修复**：`com.topems.patrol-migration-drift`（119 次运行、上次 exit 1、日志为空）与 `com.topems.health`（上次 exit 1）需修。
-4. **air 剩余工作树**：`~/tp-t149` 有 3 处改动，确认后可删；`~/tp-hook` 保留。
-5. **单点风险**：生产（nginx + cloudflared + 8099 + PG）完整落在 mini。短期 air 冷备，中期可迁云主机。
+已完成、不再列为待办：备份定时授权（系统域 daemon 13:17 实测 `exit 0`，`完成 archives=1 size=108M`）；巡检修复（`com.topems.patrol-migration-drift`、`com.topems.health` 等用户域作业当前全部 `exit=0`）。
+
+1. **停双写合入**：air `ci/green-main-20261203` 已推进到 `e0b871060`（含 `1a32cb89d8` 停双写与 `1557d2f51` 值集登记），均未进 main。本机已对 `1a32cb89d8` 跑过 `cargo check -p topems-erp -p topems-scm -p topems-crm -p topems-finance`：0 error，5m45s；`e0b871060` 另有 17 文件改动，合入前需在同一工作树再验一次，然后走 PR（作者 topmap163、mini 审批）合并。
+2. **air 钩子回归**：air `.git/hooks/pre-commit` 现为 74 行标准 lefthook wrapper（结尾 `call_lefthook run "pre-commit"`），全文已无 `migration` 守卫逻辑，与"守卫 + lefthook 合成版"的约定不符，需在 air 上补回守卫（拒绝新增 `database/migrations/**` 与 `migration_manifest.yaml`），否则 local 层漏拦，只能靠 CI。
+3. **air 剩余工作树**：`~/tp-t149` 现有 6 处未提交改动（改动主体已推 `backup/wip-t149-20261205`），确认后删；`~/tp-hook` 保留。
+4. **生产指纹告警**：`bin/topems-server` 指纹 `c20b9f54…`（12-05 10:41）与 `ops/release-ledger.jsonl` 末条 `74d2b37d…`（12-04 15:00）不符，疑似并行会话直接替换未留痕；需确认来源，再决定补账或追查，未代补。
+5. **仓库可见性（按你的要求暂缓）**：`paulwy/TOPEMS` 仍 public；转 private 见 `gh api -X PATCH repos/paulwy/TOPEMS -f private=true`。
+6. **单点风险**：生产（nginx + cloudflared + 8099 + PG）完整落在 mini。短期 air 冷备，中期可迁云主机。
 
 ---
 
