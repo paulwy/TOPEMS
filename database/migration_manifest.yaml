@@ -4519,3 +4519,10 @@ backfilled_legacy_versions:
     effect: "新建 scm.po_health_followup_escalations 会议待办逾期升级台账（title/owner/due/days_past/tier/escalate_to/status/acked_*）+ 待办与状态索引；GRANT topems_app；ENABLE/FORCE RLS 并建租户策略。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/建索引/GRANT/建策略；CREATE ... IF NOT EXISTS 幂等。"
     note: "T196 配套；升级对象暂固定采购主管，确认只回写 acked_*，不改待办状态。"
+  - version: "20261204550000"
+    file: "database/migrations/20261204550000_scm_po_health_supplier_receipts.sql"
+    status: to_apply
+    ledger_evidence: "未应用；账本无 success 行（T198 带入；prod 水位 20261204460000）"
+    effect: "新建 scm.po_health_supplier_receipts 供应商协同回执台账（po_no/supplier/channel/request_title/sent_*/status/responded_*）+ 单号与状态索引；GRANT topems_app；ENABLE/FORCE RLS 并建租户策略。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅建表/建索引/GRANT/建策略；CREATE ... IF NOT EXISTS 幂等。"
+    note: "T198 配套；响应率与首次响应时长由应用层按 sent_at/responded_at 计算。"

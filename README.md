@@ -45,7 +45,7 @@
 | 后端服务（`svc/`） | **29** |
 | 前端业务模块（`module-configs/`） | **35** |
 | 前端路由 / 导航项 | **1074** / **464** |
-| 数据库迁移 active / drills / retired | **1061** / **23** / **18** |
+| 数据库迁移 active / drills / retired | **1062** / **23** / **18** |
 | docs Markdown / 一级目录 | **1283** / **24** |
 <!-- END:repo-stats -->
 
