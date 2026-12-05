@@ -349,7 +349,7 @@ pub(crate) async fn get_prefs(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/purchase-orders/health-alerts/subscription",
     operation_id = "scm_po_health_alerts_subscription_put",
     responses(
@@ -365,7 +365,7 @@ pub(crate) async fn save_prefs(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(payload): Json<SavePayload>,
 ) -> ApiResponse<Subscription> {
-    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -420,7 +420,7 @@ pub(crate) async fn save_prefs(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/purchase-orders/health-alerts/ack",
     operation_id = "scm_po_health_alerts_ack",
     responses(
@@ -435,7 +435,7 @@ pub(crate) async fn ack(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Subscription> {
-    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

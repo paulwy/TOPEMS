@@ -180074,7 +180074,7 @@
         "security": [
           {
             "BearerAuth": [
-              "scm:purchase-order:read"
+              "scm:purchase-order:write"
             ]
           }
         ]
@@ -180134,7 +180134,7 @@
         "security": [
           {
             "BearerAuth": [
-              "scm:purchase-order:read"
+              "scm:purchase-order:write"
             ]
           }
         ]
