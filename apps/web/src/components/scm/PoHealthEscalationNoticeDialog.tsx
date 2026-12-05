@@ -22,9 +22,10 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { Building2, CheckCircle2, Clock, Download, Megaphone, RefreshCw } from 'lucide-react';
+import { Building2, CheckCircle2, Clock, Download, Megaphone, RefreshCw, FileCheck } from 'lucide-react';
 import { poHealthEscalationNoticeApi } from '@/api/scm/poHealthEscalationNotice';
 import PoHealthEscalationSupplierDialog from './PoHealthEscalationSupplierDialog';
+import PoHealthSupplierReceiptDialog from './PoHealthSupplierReceiptDialog';
 import type { EscalationNoticeBoard, EscalationNoticeRow } from '@/api/scm/poHealthEscalationNotice';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -61,6 +62,7 @@ export default function PoHealthEscalationNoticeDialog({
   const [exporting, setExporting] = useState(false);
   const [sweeping, setSweeping] = useState(false);
   const [supplierOpen, setSupplierOpen] = useState(false);
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const [status, setStatus] = useState<'' | 'sent' | 'acked'>('');
   const [keyword, setKeyword] = useState('');
 
@@ -438,8 +440,16 @@ export default function PoHealthEscalationNoticeDialog({
         >
           {t('scm.po_health_escalation_notice.k44')}
         </Button>
+        <Button
+          size='small'
+          startIcon={<FileCheck size={14} />}
+          onClick={() => setReceiptOpen(true)}
+        >
+          {t('scm.po_health_supplier_receipt.k0')}
+        </Button>
         <Button onClick={onClose}>{t('scm.po_health_escalation_notice.k37')}</Button>
         <PoHealthEscalationSupplierDialog open={supplierOpen} onClose={() => setSupplierOpen(false)} />
+        <PoHealthSupplierReceiptDialog open={receiptOpen} onClose={() => setReceiptOpen(false)} />
       </DialogActions>
     </Dialog>
   );

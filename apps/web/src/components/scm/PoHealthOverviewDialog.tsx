@@ -15,7 +15,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { Bell, FileText, Gauge, HeartPulse, RefreshCw, RotateCcw, TrendingUp, Users, BookOpen } from 'lucide-react';
+import { Bell, FileText, Gauge, HeartPulse, RefreshCw, RotateCcw, TrendingUp, Users, BookOpen, FileCheck } from 'lucide-react';
 import { poHealthOverviewApi } from '@/api/scm/poHealthOverview';
 import PoHealthTrendDialog from '@/components/scm/PoHealthTrendDialog';
 import PoHealthWeeklyReportDialog from '@/components/scm/PoHealthWeeklyReportDialog';
@@ -24,6 +24,7 @@ import PoHealthAlertDialog from '@/components/scm/PoHealthAlertDialog';
 import PoHealthCommitmentDialog from '@/components/scm/PoHealthCommitmentDialog';
 import PoHealthRecurrenceDialog from '@/components/scm/PoHealthRecurrenceDialog';
 import PoHealthPlaybookDialog from '@/components/scm/PoHealthPlaybookDialog';
+import PoHealthSupplierReceiptDialog from '@/components/scm/PoHealthSupplierReceiptDialog';
 import type { HealthOverview, OverviewItem } from '@/api/scm/poHealthOverview';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -52,6 +53,7 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
   const [commitOpen, setCommitOpen] = useState(false);
   const [recurrenceOpen, setRecurrenceOpen] = useState(false);
   const [playbookOpen, setPlaybookOpen] = useState(false);
+  const [receiptOpen, setReceiptOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -225,6 +227,13 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
         </Button>
         <Button
           size='small'
+          startIcon={<FileCheck size={15} />}
+          onClick={() => setReceiptOpen(true)}
+        >
+          {t('scm.po_health_supplier_receipt.k0')}
+        </Button>
+        <Button
+          size='small'
           startIcon={<FileText size={15} />}
           onClick={() => setWeeklyOpen(true)}
         >
@@ -253,6 +262,7 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
       <PoHealthCommitmentDialog open={commitOpen} onClose={() => setCommitOpen(false)} />
       <PoHealthRecurrenceDialog open={recurrenceOpen} onClose={() => setRecurrenceOpen(false)} />
       <PoHealthPlaybookDialog open={playbookOpen} onClose={() => setPlaybookOpen(false)} />
+      <PoHealthSupplierReceiptDialog open={receiptOpen} onClose={() => setReceiptOpen(false)} />
     </Dialog>
   );
 }
