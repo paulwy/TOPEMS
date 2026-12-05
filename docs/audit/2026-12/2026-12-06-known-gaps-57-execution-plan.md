@@ -1,0 +1,76 @@
+# 剩余 57 条假缺口执行清单（2026-12-06）
+
+接 #97 / #102 两轮 route-graph 契约面收紧（83→57）。本清单把剩余 57 条按「可处置方式 + 影响面」分成 4 批，每批一个 PR，全部以 `check-openapi-coverage --live-csv` 待办 0 收口。
+
+## 总览
+
+| 批次 | 类别 | 条数 | 处置 | 是否需要起进程 | 预估 |
+|---|---|---|---|---|---|
+| 1（P0） | communication 旧路径组 | 20 | 转设计豁免（`standalone-legacy`） | 否 | 0.5 天 |
+| 1（P0） | communication `/im/locations/*` | 2 | 转设计豁免（独立部署真路由，前缀本为 `/im/`） | 否 | — |
+| 2（P1） | WebSocket 双前缀 `core/ws` + `ws/*` | 8 | 先核实 mirror 是否注释/未启用，再定「豁免 or 删 mirror 路由」 | 是（8000 / 8040） | 1.5 天 |
+| 2（P1） | SSE `/api/sse/*` | 2 | 核实 `public_routes` 是否进 `base_router` | 是（8040） | 0.5 天 |
+| 2（P1） | lims calibration 3 条 | 3 | 核实独立部署实现，属实则转豁免，否则删 | 是（lims 端口） | 0.5 天 |
+| 2（P1） | doc checkout 2 条 | 2 | 沿用 `spec-undelivered.json`，转豁免 | 否 | 0.2 天 |
+| 3（P2） | ai/search `mcp*` 3 条 | 3 | 扩 `system-root` 规则（`/mcp` 挂进程根） | 否 | 0.5 天 |
+| 3（P2） | `metrics`/`health/detailed`/`api-docs` 漏网 6 条 | 6 | 扩 `system-root` 规则到 `routes.rs`/`mod.rs`/`embedded.rs` | 否 | 0.5 天 |
+| 3（P2） | plugin-health 双 `/api` 拼接 2 条 | 2 | 加「路径含两个 `/api/` 段」误拼规则 | 否 | 0.3 天 |
+| 3（P2） | integration external-erp 3 条 | 3 | 核实 `create_routes` 是否被聚合面复用 | 是（integration 端口） | 0.5 天 |
+| 3（P2） | `/audit-logs` 2 条 | 2 | 查哪些服务挂了 bootstrap audit router | 否 | 0.3 天 |
+| 4（P3） | dev/internal/bi-mes ws 4 条 | 4 | 逐条判定「内部端点 → 豁免」或「死代码 → 删」 | 否 | 0.5 天 |
+
+## 批次 1（P0）：communication 22 条
+
+**现状**：`svc/communication/src/main.rs` 337 行把 `notification_read` / `notification_write` / `im_routes` merge 进主 Router，主 Router nest 到 `/api/communication`。聚合面（server 的 `communication_real_module.rs`）按前端三子客户端 base（`/api/communication/{notification,im,mail}`）手写路由，不复用 `create_routes`，因此独立部署的 `/notify/*`、`/locations/*` 在 8000 上不存在。
+
+**判据**（已核）：前端零消费 —— `apps/web/src` 里没有 `/notify/`、`/locations/geofences`、`pois/search` 的调用；仅 `NotificationDashboardPage.tsx` 注释提到 `/notification/notification/channels`（双前缀，与这 7 条单前缀路径不同）。
+
+**动作**：
+1. `/api/communication/notify/*`（5）、`/locations/*`（7）、`/notification/channels*`（7）、`/pois/search`（1）→ 追加进 `docs/api/openapi-baseline-gaps.json` 的 `classification.design_exemptions`，reason 写 `standalone-legacy: 独立部署 svc/communication 提供，聚合面按客户端子路由重写；前端零消费`。
+2. `/api/communication/im/locations/*`（2）→ 同上，reason `standalone-only: 独立部署前缀即 /im/locations，聚合面不镜像`。
+3. 台账补一节，附前端零消费证据（grep 命令与结果）。
+
+**验收**：known-gaps 22→0，coverage 待办仍 0、设计豁免 166→188。
+
+## 批次 2（P1）：实时链路
+
+**WS 8 条**（`/api/core/ws/core/{im,notifications}`、`/api/core/ws/healthz`、`/api/core/ws/{p}/{p}`、`/api/ws/{core/notifications,healthz,mes/dashboard,{p}/{p}}`）：
+1. 先看 `svc/unified-core/src/routes/mod.rs` 的 `public_routes` 是否被 embed 进 `base_router`（注释里提到「嵌入模式此前因 public_routes 不入 base_router 而整体丢弃」）。
+2. 看 `svc/server/src/modules/unified_core_real_module.rs` / `mes_real_module.rs` 的 `/ws/*` 是否在 `#[cfg(feature)]` 关闭分支里。
+3. 判定：未启用/被注释 → 删该 mirror 路由或转豁免；真启用 → 补进 spec。
+
+**SSE 2 条**（`/api/sse/connect`、`/api/sse/session/{session_id}`）：`routes/mod.rs` 里路径写死 `/api/sse/*`，与 `api_prefix=/api/core` 组合后成为 `/api/core/api/sse/...`？实际 full 是 `/api/sse/*`（说明走了根级），需起 8040 用 `curl -X OPTIONS` 实测。
+
+**lims calibration 3 条**（`/api/lims/calibration-records`、`/calibration-schedules`、`/calibrations/overdue`）：路由在 `svc/lims/src/main.rs:348-356`，确认独立部署是否 nest 到 `/api/lims`；属实则转豁免（聚合面 lims mirror 未复用）。
+
+**doc checkout 2 条**：`spec-undelivered.json` 已登记，转豁免即可（reason `undelivered`）。
+
+## 批次 3（P2）：route-graph 规则扩展（纯代码，不碰服务）
+
+1. `/mcp` 类：`svc/ai/src/dsh/mcp/handler.rs`、`svc/search/src/mcp.rs` 的 `/mcp`、`/mcp/sse` 挂进程根 → 在 `non_contract_reason()` 加 `system-root` 匹配（`{prefix}/mcp`、`{prefix}/mcp/sse`，来源文件 stem 含 `mcp`）。
+2. `metrics`/`health/detailed`/`api-docs` 漏网 6 条（`/api/ai/health/detailed`、`/api/ai/metrics`、`/api/core/metrics`、`/api/metrics`、`/api/health/detailed`、`/api/portal/api-docs/openapi.json`）：把 R1 的 stem 白名单从 `main` 扩到 `main|routes|mod|embedded`，但保留「只在文件顶层 system/public router 中成立」的约束（`routes/mod.rs` 的 `/api/monitor/health` 等已特判，需回归测试防误杀）。
+3. plugin-health 双 `/api` 拼接（`/api/plugin-health/{p}/api/plugins/health|info`）：加规则「full_path 中出现第二个 `/api/` 段且来自 nest 拼接」→ `malformed-join` 剔除。
+4. integration 3 条、`/audit-logs` 2 条：先核实（`create_routes` 是否被 embedded 复用、哪些服务用 bootstrap audit router），再定豁免或补注。
+
+## 批次 4（P3）：内部/调试
+
+`/api/dev/runtime/{p}/register`、`/api/internal/im/rooms/{p}/access`、`/api/bi/ws/bi/dashboard/{p}`、`/api/mes/ws/mes/dashboard` —— 逐条确认是否内部端点（豁免）或死代码（删路由 + 删注解）。
+
+## 通用起进程实测脚本
+
+```bash
+# 单服务实测（以 lims 为例，端口取各服务 Cargo.toml 默认/环境变量）
+cargo run -q -p topems-lims &
+for p in /api/lims/calibration-records /api/lims/calibration-schedules /api/lims/calibrations/overdue; do
+  printf '%s -> ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' -X OPTIONS "http://127.0.0.1:8100$p"
+done
+# OPTIONS 200/405 = 路由存在；404 = 未挂载
+
+# 生成 AST 基线并复跑门禁
+./target/release/route-graph --repo . --out /tmp/live-next.csv
+node scripts/ci/check-openapi-coverage.cjs --live-csv /tmp/live-next.csv --prune-known-gaps
+```
+
+## 每批收口标准
+
+`spec-floor-check` OK、`spec-superset-check` 丢失 0（新增删除项须登记 `spec-prune-allowlist.json`）、`inventory --check` / `docs-index --check` PASS、coverage 待办 0、known-gaps 只降不升、台账留痕（判据命令 + 读数 before/after）。
