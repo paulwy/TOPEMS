@@ -140,6 +140,17 @@ pub struct Timeline {
     pub hint: String,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/health-actions/timeline",
+    operation_id = "scm_po_health_timeline",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
 pub async fn timeline(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
