@@ -42,7 +42,7 @@
 
 这 15 条和 `docs/api/route-graph-known-gaps.json` 里那 83 条 `ast-false-positive` 同源：`tools/route-graph` 静态解析把 query 参数、路径参数折叠成了额外路径段。修解析器之后这些桩可以直接删，覆盖率里的假路径也会一起消失。**先修工具，不要拿补实现去对付解析 bug。**
 
-### 2.2 无注释桩（14 条，真待实现）
+### 2.2 无注释桩（14 条，v66 预埋契约、页面零消费）
 
 | method | path | domain |
 |---|---|---|
@@ -61,7 +61,14 @@
 | GET | `/categories/tree` | categories |
 | GET | `/search/suggestions` | search |
 
-排期建议按 domain 分批，最集中的是 assets 4、lineage 4、dashboard 3。每批一个 PR：把该批 `.route(...)` 从 `contract_fallbacks::` 换成真实 handler，补 SQL 查询与 RLS 过滤，池里自然流转。
+这 14 条全部在 `/mdm-v66` nest 内，`mod.rs:665` 的原注释写明了来由：**「前端 `dataAssetCatalogV66.ts` 的预埋零消费端点，页面零消费，待 V66 后端落地」**。后端挂空数据就是为了不裸 404。
+
+所以处置不是简单「补实现」——先要产品确认页面到底要不要这些功能：
+
+- **页面不要**：前端删 `dataAssetCatalogV66.ts` 里的预埋 api、后端删桩路由、spec 剔条目，三方同步一次清干净；
+- **页面要**：按 assets 4 / lineage 4 / dashboard 3 分批补真实查询（表已就绪：`master_data.mdm_assets`、`mdm_lineage_*`），一批一个 PR。
+
+在确认前，这批端点维持空数据兜底，不动。
 
 ### 2.3 口径待落地（2 条）
 
