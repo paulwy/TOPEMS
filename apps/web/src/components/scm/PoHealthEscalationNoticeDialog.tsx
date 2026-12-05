@@ -22,7 +22,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { CheckCircle2, Download, Megaphone, RefreshCw } from 'lucide-react';
+import { CheckCircle2, Clock, Download, Megaphone, RefreshCw } from 'lucide-react';
 import { poHealthEscalationNoticeApi } from '@/api/scm/poHealthEscalationNotice';
 import type { EscalationNoticeBoard, EscalationNoticeRow } from '@/api/scm/poHealthEscalationNotice';
 import { formatNumber } from '@/utils/format';
@@ -58,6 +58,7 @@ export default function PoHealthEscalationNoticeDialog({
   const [loading, setLoading] = useState(false);
   const [raising, setRaising] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [sweeping, setSweeping] = useState(false);
   const [status, setStatus] = useState<'' | 'sent' | 'acked'>('');
   const [keyword, setKeyword] = useState('');
 
@@ -135,6 +136,27 @@ export default function PoHealthEscalationNoticeDialog({
     }
   };
 
+  const handleSweep = async () => {
+    setSweeping(true);
+    try {
+      const res = await poHealthEscalationNoticeApi.sweep();
+      addNotification({
+        type: res.data.created > 0 ? 'warning' : 'info',
+        message: res.data.hint,
+      });
+      await fetchData({ status, keyword });
+    } catch (e) {
+      addNotification({
+        type: 'error',
+        message: t('scm.po_health_escalation_notice.k25', {
+          message: e instanceof Error ? e.message : String(e),
+        }),
+      });
+    } finally {
+      setSweeping(false);
+    }
+  };
+
   const handleExport = async () => {
     setExporting(true);
     try {
@@ -170,6 +192,11 @@ export default function PoHealthEscalationNoticeDialog({
     { label: t('scm.po_health_escalation_notice.k5'), value: data?.pending ?? 0, color: 'warning.main' },
     { label: t('scm.po_health_escalation_notice.k6'), value: data?.acked ?? 0, color: 'success.main' },
     { label: t('scm.po_health_escalation_notice.k7'), value: data?.today ?? 0, color: 'info.main' },
+    {
+      label: t('scm.po_health_escalation_notice.k42'),
+      value: rows.filter((r) => r.auto).length,
+      color: 'primary.main',
+    },
   ];
 
   return (
@@ -184,6 +211,14 @@ export default function PoHealthEscalationNoticeDialog({
         <Megaphone size={18} />
         {t('scm.po_health_escalation_notice.k8')}
         <Box sx={{ flex: 1 }} />
+        <Button
+          size='small'
+          startIcon={<Clock size={14} />}
+          onClick={() => void handleSweep()}
+          disabled={sweeping || loading}
+        >
+          {t('scm.po_health_escalation_notice.k39')}
+        </Button>
         <Button
           size='small'
           startIcon={<Download size={14} />}
@@ -311,7 +346,20 @@ export default function PoHealthEscalationNoticeDialog({
                   <TableBody>
                     {rows.map((r) => (
                       <TableRow key={r.id} hover>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.poNo}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                          {r.poNo}
+                          {r.auto && (
+                            <Tooltip title={t('scm.po_health_escalation_notice.k41')}>
+                              <Chip
+                                size='small'
+                                variant='outlined'
+                                color='info'
+                                label={t('scm.po_health_escalation_notice.k40')}
+                                sx={{ ml: 0.75, height: 18 }}
+                              />
+                            </Tooltip>
+                          )}
+                        </TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.ownerName ?? '-'}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
                           <Chip

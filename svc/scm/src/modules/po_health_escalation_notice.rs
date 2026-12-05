@@ -21,7 +21,7 @@ use axum::{
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
+use sqlx::{PgConnection, Row};
 use std::collections::HashMap;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
@@ -36,6 +36,10 @@ use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 同一张单在这么多小时内若已有未确认的升级记录，不再重复发起。
 pub const REPEAT_WINDOW_HOURS: i64 = 24;
+/// 升级后这么多小时主管还没确认，就自动再升一级。
+pub const AUTO_AFTER_HOURS: i64 = 48;
+/// 自动升级的接收人：比「供应链主管」高一级。
+pub const AUTO_TARGET: &str = "采购负责人";
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -51,6 +55,10 @@ pub fn create_routes() -> Router<ApiState> {
             "/purchase-orders/health-actions/escalation-notices/{id}/ack",
             post(ack),
         )
+        .route(
+            "/purchase-orders/health-actions/escalation-notices/sweep",
+            post(sweep_now),
+        )
 }
 
 /// 是否还要再发一次：`last_hours` 是同一张单最近一条未确认记录距今的小时数。
@@ -60,6 +68,12 @@ pub fn should_raise(last_hours: Option<i64>) -> bool {
         None => true,
         Some(h) => h >= REPEAT_WINDOW_HOURS,
     }
+}
+
+/// 是否该由系统兜底再升一级：还挂着没确认、已过 48 小时、且不是已经升到负责人。
+#[must_use]
+pub fn needs_auto(status: &str, hours: i64, escalate_to: &str) -> bool {
+    status == "sent" && hours >= AUTO_AFTER_HOURS && escalate_to != AUTO_TARGET
 }
 
 #[must_use]
@@ -111,6 +125,7 @@ pub struct NoticeRow {
     pub acked_note: Option<String>,
     pub operator_name: Option<String>,
     pub created_at: Option<String>,
+    pub auto: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -122,6 +137,7 @@ pub struct NoticeBoard {
     pub acked: i64,
     pub today: i64,
     pub red: i64,
+    pub auto_created: i64,
     pub hint: String,
 }
 
@@ -206,6 +222,16 @@ pub async fn list(
         return ApiResponse::server_error("rls transaction unavailable");
     };
 
+    // 打开台账时顺手做一次兜底扫描：48 小时没人确认的单自动升到采购负责人，
+    // 不需要额外定时任务，也不会在没人看的时候悄悄改数据。
+    let auto_created = match sweep(txn, tenant).await {
+        Ok(n) => n,
+        Err(e) => {
+            tracing::warn!("升级超时兜底扫描失败: {}", e);
+            0
+        }
+    };
+
     let rows_sql = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
@@ -221,6 +247,7 @@ pub async fn list(
                acked_note,
                to_char(acked_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') AS acked_at,
                operator_name,
+               auto,
                to_char(created_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') AS created_at
         FROM scm.po_health_escalation_notices
         WHERE tenant_id = $1::uuid
@@ -307,18 +334,22 @@ pub async fn list(
             acked_note: r.try_get("acked_note").ok(),
             operator_name: r.try_get("operator_name").ok(),
             created_at: r.try_get("created_at").ok(),
+            auto: r.try_get("auto").unwrap_or(false),
         });
     }
 
-    let hint = if pending > 0 {
+    let mut hint = if pending > 0 {
         format!(
-            "累计升级 {total} 次，其中 {pending} 次待主管确认、{acked} 次已确认；今天发起 {today} 次"
+            "累计升级 {total} 次，其中 {pending} 次待确认、{acked} 次已确认；今天发起 {today} 次"
         )
     } else if total > 0 {
         format!("累计升级 {total} 次，全部已确认；今天发起 {today} 次")
     } else {
         "还没有升级记录，红色预警升级后会自动落到这里".to_string()
     };
+    if auto_created > 0 {
+        hint.push_str(&format!("。本次兜底自动升级 {auto_created} 次"));
+    }
 
     ApiResponse::success(
         NoticeBoard {
@@ -328,6 +359,7 @@ pub async fn list(
             acked,
             today,
             red,
+            auto_created,
             hint,
         },
         "ok",
@@ -528,6 +560,134 @@ pub async fn raise(
     )
 }
 
+/// 兜底扫描：每条单只看最新一条升级记录，超过 48 小时仍「待确认」就自动再升一级。
+///
+/// 为什么只看最新一条：如果 48 小时内已经有人手动再升级过，最新记录就是新的，
+/// 不需要系统再插一脚；只看最新也能天然避免同一条记录被反复升级。
+pub async fn sweep(txn: &mut PgConnection, tenant: Uuid) -> Result<i64, sqlx::Error> {
+    let latest = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT DISTINCT ON (po_no)
+               id::text AS id,
+               po_no,
+               tier,
+               days_past::bigint AS days_past,
+               owner_name,
+               escalate_to,
+               status,
+               channel,
+               (EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - created_at) / 3600))::bigint AS hours
+        FROM scm.po_health_escalation_notices
+        WHERE tenant_id = $1::uuid
+        ORDER BY po_no, created_at DESC
+        "#
+    ))
+    .bind(tenant)
+    .fetch_all(&mut *txn)
+    .await?;
+
+    let mut created = 0_i64;
+    for r in &latest {
+        let status: String = r.try_get("status").unwrap_or_else(|_| "sent".to_string());
+        let hours: i64 = r.try_get("hours").unwrap_or(0);
+        let escalate_to: String = r.try_get("escalate_to").unwrap_or_default();
+        if !needs_auto(&status, hours, &escalate_to) {
+            continue;
+        }
+        let po_no: String = r.try_get("po_no").unwrap_or_default();
+        let tier: String = r.try_get("tier").unwrap_or_else(|_| "red".to_string());
+        let days_past: Option<i64> = r.try_get("days_past").ok();
+        let owner_name: Option<String> = r.try_get("owner_name").ok();
+        let channel: String = r
+            .try_get("channel")
+            .unwrap_or_else(|_| "in_app".to_string());
+        let from_id: Option<String> = r.try_get("id").ok();
+
+        let insert = sqlx::query(only_own_schema_query!(
+            "scm",
+            r#"
+            INSERT INTO scm.po_health_escalation_notices
+                (tenant_id, po_no, tier, days_past, owner_name, escalate_to, channel, note,
+                 operator_name, auto, auto_from)
+            VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, true, $10::uuid)
+            "#
+        ))
+        .bind(tenant)
+        .bind(&po_no)
+        .bind(&tier)
+        .bind(days_past.and_then(|v| i32::try_from(v).ok()))
+        .bind(
+            owner_name
+                .as_deref()
+                .map(str::trim)
+                .filter(|v| !v.is_empty()),
+        )
+        .bind(AUTO_TARGET)
+        .bind(&channel)
+        .bind(format!(
+            "升级 {hours} 小时仍未确认，系统自动上报{AUTO_TARGET}"
+        ))
+        .bind("system")
+        .bind(from_id)
+        .execute(&mut *txn)
+        .await;
+        match insert {
+            Ok(_) => created += 1,
+            Err(e) => tracing::warn!("自动升级失败({}): {}", po_no, e),
+        }
+    }
+    Ok(created)
+}
+
+/// 手动触发一次兜底扫描：给前端「立即跑一遍」用，也让联调不必等 48 小时。
+pub async fn sweep_now(
+    State(_state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<RaiseResult> {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
+        return e.0;
+    }
+    let tenant = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+    let result = sweep(txn, tenant).await;
+    let auto_created = match result {
+        Ok(n) => n,
+        Err(e) => {
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            tracing::error!("升级超时兜底扫描失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("升级超时兜底扫描失败", e));
+        }
+    };
+    if let Some(t) = guard.take() {
+        let _ = t.commit().await;
+    }
+
+    ApiResponse::success(
+        RaiseResult {
+            created: auto_created,
+            skipped: 0,
+            skipped_detail: Vec::new(),
+            hint: if auto_created > 0 {
+                format!("自动升级 {auto_created} 张到{AUTO_TARGET}")
+            } else {
+                "没有超时未确认的升级记录".to_string()
+            },
+        },
+        "ok",
+    )
+}
+
 /// 主管确认：只改状态与确认信息，原档位快照不动。
 #[utoipa::path(
     post,
@@ -666,7 +826,7 @@ pub async fn export(
     let rows = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT po_no, tier, days_past::bigint AS days_past, owner_name, escalate_to, channel, note, status,
+        SELECT po_no, tier, days_past::bigint AS days_past, owner_name, escalate_to, channel, note, status, auto,
                acked_note,
                to_char(acked_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') AS acked_at,
                operator_name,
@@ -715,6 +875,7 @@ pub async fn export(
         "备注",
         "确认时间",
         "确认备注",
+        "自动升级",
     ];
     csv.push_str(
         &header
@@ -738,6 +899,7 @@ pub async fn export(
         let operator: Option<String> = r.try_get("operator_name").ok();
         let created_at: Option<String> = r.try_get("created_at").ok();
         let po_no: String = r.try_get("po_no").unwrap_or_default();
+        let auto: bool = r.try_get("auto").unwrap_or(false);
 
         let days = days_past.map(|v| v.to_string()).unwrap_or_default();
         let line = [
@@ -753,6 +915,7 @@ pub async fn export(
             note.as_deref().unwrap_or(""),
             acked_at.as_deref().unwrap_or(""),
             acked_note.as_deref().unwrap_or(""),
+            if auto { "是" } else { "否" },
         ]
         .iter()
         .map(|v| super::po_health_check::csv_field(v))
@@ -785,6 +948,14 @@ mod tests {
         assert!(raisable("blue"));
         assert!(!raisable("none"));
         assert!(!raisable("normal"));
+    }
+
+    #[test]
+    fn auto_only_after_48h_and_not_to_lead() {
+        assert!(!needs_auto("sent", 47, "供应链主管"));
+        assert!(needs_auto("sent", 48, "供应链主管"));
+        assert!(!needs_auto("acked", 72, "供应链主管"));
+        assert!(!needs_auto("sent", 96, AUTO_TARGET));
     }
 
     #[test]

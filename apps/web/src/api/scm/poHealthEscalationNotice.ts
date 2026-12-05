@@ -26,6 +26,8 @@ export interface EscalationNoticeRow {
   ackedNote?: string | null;
   operatorName?: string | null;
   createdAt?: string | null;
+  /** 系统 48 小时未确认自动升级产生的记录 */
+  auto?: boolean;
 }
 
 export interface EscalationNoticeBoard {
@@ -35,6 +37,8 @@ export interface EscalationNoticeBoard {
   acked: number;
   today: number;
   red: number;
+  /** 本次打开台账时兜底扫描自动升级的条数 */
+  autoCreated: number;
   hint: string;
 }
 
@@ -67,6 +71,10 @@ export const poHealthEscalationNoticeApi = {
     payload: RaiseEscalationParams,
   ): Promise<ApiResponse<RaiseEscalationResult>> => {
     return apiClient.scm.post('/purchase-orders/health-actions/escalation-notices', payload);
+  },
+
+  sweep: async (): Promise<ApiResponse<RaiseEscalationResult>> => {
+    return apiClient.scm.post('/purchase-orders/health-actions/escalation-notices/sweep');
   },
 
   ack: async (id: string, note?: string): Promise<ApiResponse<{ hint: string }>> => {
