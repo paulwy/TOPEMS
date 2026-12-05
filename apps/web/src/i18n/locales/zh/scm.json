@@ -4673,5 +4673,7 @@
   "scm.po_health_supplier_receipt.k28": "{{hours}} 小时 · {{by}}",
   "scm.po_health_supplier_receipt.k29": "标记已响应",
   "scm.po_health_supplier_receipt.k30": "发起于 {{at}}",
-  "scm.po_health_supplier_receipt.k31": "关闭"
+  "scm.po_health_supplier_receipt.k31": "关闭",
+  "scm.po_health_weekly.k17": "回执 {{n}} 条 · 响应 {{rate}}% · 首次 {{hours}}",
+  "scm.po_health_weekly.k18": "超时未回 {{n}} 条"
 }

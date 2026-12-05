@@ -4757,5 +4757,7 @@
   "scm.po_health_supplier_receipt.k28": "{{hours}} h · {{by}}",
   "scm.po_health_supplier_receipt.k29": "Mark responded",
   "scm.po_health_supplier_receipt.k30": "Sent at {{at}}",
-  "scm.po_health_supplier_receipt.k31": "Close"
+  "scm.po_health_supplier_receipt.k31": "Close",
+  "scm.po_health_weekly.k17": "Receipts {{n}} · {{rate}}% · first {{hours}}",
+  "scm.po_health_weekly.k18": "{{n}} overdue replies"
 }

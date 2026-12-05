@@ -18,6 +18,7 @@ import { poHealthWeeklyReportApi } from '@/api/scm/poHealthWeeklyReport';
 import PoHealthFollowupDialog from '@/components/scm/PoHealthFollowupDialog';
 import type { WeekRow, WeeklyReport } from '@/api/scm/poHealthWeeklyReport';
 import { useNotificationStore } from '@/store/notificationStore';
+import { formatNumber } from '@/utils/format';
 import { useTranslation } from 'react-i18next';
 
 interface PoHealthWeeklyReportDialogProps {
@@ -118,6 +119,26 @@ export default function PoHealthWeeklyReportDialog({
                 })}
                 color={data && data.recurringCount > 0 ? 'error' : 'default'}
               />
+              <Chip
+                size='small'
+                variant='outlined'
+                label={t('scm.po_health_weekly.k17', {
+                  n: data?.receiptTotal ?? 0,
+                  rate: data?.receiptRate ?? 0,
+                  hours:
+                    data?.receiptAvgHours == null
+                      ? '—'
+                      : `${formatNumber(data.receiptAvgHours, 1)}h`,
+                })}
+                color={data && data.receiptRate < 60 ? 'warning' : 'default'}
+              />
+              {data && data.receiptStale > 0 && (
+                <Chip
+                  size='small'
+                  color='error'
+                  label={t('scm.po_health_weekly.k18', { n: data.receiptStale })}
+                />
+              )}
             </Box>
 
             <Paper variant='outlined'>
