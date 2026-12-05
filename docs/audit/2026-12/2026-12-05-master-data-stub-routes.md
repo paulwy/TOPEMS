@@ -1,53 +1,82 @@
 # master-data 契约兜底桩清单（2026-12-05）
 
-## 背景
+## 一、桩是什么
 
-`svc/master-data/src/modules/contract_fallbacks.rs` 提供三个兜底 handler：`ok`（`{success:true}`）、`list`（`{items:[],total:0}`）、`array`（`[]`）。`modules/mod.rs` 用 `.route("/x", get(contract_fallbacks::ok))` 把一批「契约已定、实现未做」的路径先挂起来——线上 200，但返回空数据。
+`svc/master-data/src/modules/contract_fallbacks.rs` 提供三个兜底 handler：
 
-这批端点有两个误判风险：在 to_bind 池里前端零调用，会被读成「没人用可以删」；对前端而言则是「接口通了但页面永远空白」。两者都不是真相——真相是实现没写。
+- `ok` → `{success:true}`
+- `list` → `{items:[],total:0}`
+- `array` → `[]`
 
-## 清单（33 条，按路径）
+`modules/mod.rs` 用 `.route("/x", get(contract_fallbacks::ok))` 把尚未落实的路径先挂上，保证不裸 404。线上是 200，但返回空数据。
 
-| method | path | 桩类型 |
+这批端点有两个误判风险：在 to_bind 池里前端零调用，容易被读成「没人用可以删」；对前端而言则是「接口通了、页面永远空白」。两者都不是真相。拆开看实际是三类，处置完全不同。
+
+## 二、31 条注册分三类
+
+| 类型 | 数量 | 性质 | 处置 |
+|---|---|---|---|
+| 抽取折叠兜底 | 15 | 真实端点已实现，桩是为了接住 `?query` 被 route-graph 折叠出的假尾段 | 修抽取器后删桩，**不是补实现** |
+| 无注释桩 | 14 | 真未实现，先挂空数据占位 | 按 domain 补实现 |
+| 口径待落地 | 2 | 需求本身没定（实体类型维度、单条策略查询） | 先定需求再实现 |
+
+### 2.1 抽取折叠兜底（15 条）
+
+| path | 真实端点 |
+|---|---|
+| `/subgraph/{a}/{b}` | `/subgraph/{node_id}` |
+| `/similar/{a}/{b}` | `/similar/{node_id}` |
+| `/export/{tail}` | `/export` |
+| `/version/{a}/{b}/{c}` | `/version/...` |
+| `/audit/log/{tail}` | `/audit/log` |
+| `/audit/user/{a}/{b}` | `/audit/user` |
+| `/recovery/points/{id}` | `/recovery/points` |
+| `/continuity/plans/{id}` | `/continuity/plans` |
+| `/dr/failover/history/{id}` | `/dr/failover/history` |
+| `/graph/neighbors/{a}/{b}` | `/graph/neighbors/{id}` |
+| `/graph/subgraph/{tail}` | `/graph/subgraph` |
+| `/tags/{tail}` | `/tags` |
+| `/metadata/search/{tail}` | `/metadata/search` |
+| `/lineage/{id}/upstream/{tail}` | `/lineage/{id}/upstream?depth=` |
+| `/lineage/export/{tail}` | `/lineage/export` |
+
+这 15 条和 `docs/api/route-graph-known-gaps.json` 里那 83 条 `ast-false-positive` 同源：`tools/route-graph` 静态解析把 query 参数、路径参数折叠成了额外路径段。修解析器之后这些桩可以直接删，覆盖率里的假路径也会一起消失。**先修工具，不要拿补实现去对付解析 bug。**
+
+### 2.2 无注释桩（14 条，真待实现）
+
+| method | path | domain |
 |---|---|---|
-| GET | `/ai/suggestions` | `get_suggestions` |
-| GET | `/api/master-data/kg-v53/export/{id}` | `_doc_bf_api_master_data_kg_v53_export_id_get` |
-| GET | `/api/master-data/mdm-v54/audit/log/{id}` | `_doc_bf_api_master_data_mdm_v54_audit_log_id_get` |
-| GET | `/api/master-data/mdm-v56/recovery/points/{id}` | `_doc_bf_api_master_data_mdm_v56_recovery_points_id_get` |
-| GET | `/api/master-data/mdm-v57/graph/subgraph/{id}` | `_doc_bf_api_master_data_mdm_v57_graph_subgraph_id_get` |
-| GET | `/api/master-data/mdm-v60/lifecycle/policies/{id}` | `_doc_bf_api_master_data_mdm_v60_lifecycle_policies_id_get` |
-| GET | `/api/master-data/mdm-v60/lineage/export/{id}` | `_doc_bf_api_master_data_mdm_v60_lineage_export_id_get` |
-| GET | `/api/master-data/mdm-v60/lineage/{id}/upstream/{id2}` | `_doc_bf_api_master_data_mdm_v60_lineage_id_upstream_id2_get` |
-| GET | `/api/master-data/mdm-v60/metadata/search/{id}` | `_doc_bf_api_master_data_mdm_v60_metadata_search_id_get` |
-| GET | `/api/master-data/mdm-v66/assets/export` | `_doc_api_master_data_mdm_v66_assets_export_get` |
-| GET | `/api/master-data/mdm-v66/dashboard/recent` | `_doc_api_master_data_mdm_v66_dashboard_recent_get` |
-| GET | `/api/master-data/mdm-v66/dashboard/recent/{id}` | `_doc_api_master_data_mdm_v66_dashboard_recent_id_get` |
-| GET | `/api/master-data/mdm-v66/lineage` | `_doc_api_master_data_mdm_v66_lineage_get` |
-| GET | `/api/master-data/mdm-v66/lineage/column` | `_doc_api_master_data_mdm_v66_lineage_column_get` |
-| POST | `/api/master-data/mdm-v66/lineage/refresh` | `_doc_api_master_data_mdm_v66_lineage_refresh_post` |
-| POST | `/api/master-data/mdm-v66/lineage/refresh/{id}` | `_doc_api_master_data_mdm_v66_lineage_refresh_id_post` |
-| GET | `/api/master-data/mdm-v66/maps/{id}/export` | `_doc_api_master_data_mdm_v66_maps_id_export_get` |
-| GET | `/api/master-data/mdm-v66/search/suggestions` | `_doc_api_master_data_mdm_v66_search_suggestions_get` |
-| GET | `/assets/export` | `ok` |
-| GET | `/audit/log/{tail}` | `list` |
-| GET | `/dashboard/recent` | `array` |
-| GET | `/dashboard/recent/{id}` | `array` |
-| GET | `/graph/subgraph/{tail}` | `ok` |
-| GET | `/lifecycle/policies/{id}` | `list` |
-| GET | `/lineage` | `ok` |
-| GET | `/lineage/column` | `ok` |
-| GET | `/lineage/export/{tail}` | `ok` |
-| POST | `/lineage/refresh` | `ok` |
-| POST | `/lineage/refresh/{id}` | `ok` |
-| GET | `/lineage/{id}/upstream/{tail}` | `ok` |
-| GET | `/maps/{id}/export` | `ok` |
-| GET | `/metadata/search/{tail}` | `list` |
-| GET | `/recovery/points/{id}` | `list` |
+| GET | `/lineage` | lineage |
+| GET | `/lineage/column` | lineage |
+| POST | `/lineage/refresh` | lineage |
+| POST | `/lineage/refresh/{id}` | lineage |
+| GET | `/assets/export` | assets |
+| POST | `/assets/import` | assets |
+| PATCH | `/assets/bulk` | assets |
+| POST | `/assets/bulk-delete` | assets |
+| GET | `/maps/{id}/export` | maps |
+| GET | `/dashboard/recent` | dashboard |
+| GET | `/dashboard/recent/{id}` | dashboard |
+| GET | `/dashboard/orphans` | dashboard |
+| GET | `/categories/tree` | categories |
+| GET | `/search/suggestions` | search |
 
-## 处置口径
+排期建议按 domain 分批，最集中的是 assets 4、lineage 4、dashboard 3。每批一个 PR：把该批 `.route(...)` 从 `contract_fallbacks::` 换成真实 handler，补 SQL 查询与 RLS 过滤，池里自然流转。
+
+### 2.3 口径待落地（2 条）
+
+- `GET /governance/entity/{a}/{b}`：前端按 `/governance/entity/{entityType}/{entityId}` 两段调用，实体类型维度还没设计，先挂空列表；
+- `GET /lifecycle/policies/{id}`：单条策略查询待落地。
+
+这两条要先定需求口径，不是纯工程问题。
+
+## 三、与 to_bind 池的对应关系
+
+池内 `契约兜底桩` 类别 33 条，比 mod.rs 的 31 条注册多 2 条，差在 spec 侧文档别名（`_doc_bf_*` 前缀，v53–v60 版本路径的文档占位）。核查以本文件 31 条为准。
+
+## 四、处置口径
 
 - **不删**：删了前端直接 404，比空数据更糟；
-- 也不该留在「下线候选」里计数——池已单列 `契约兜底桩` 类别（`tend=待实现`）；
-- 按模块分批补实现：每批一个 domain（lineage / graph / continuity / audit / recovery / tags…），补完把该路径的 `.route(...)` 从 `contract_fallbacks::` 换成真实 handler，池里自然流转。
-
-复现：`awk -F, '$2=="契约兜底桩"' artifacts/audit/orphan-review/v75-rebuild-master.csv`。
+- **不计入下线候选**：池已单列 `契约兜底桩`（`tend=待实现`）；
+- **先修抽取器、再补实现**：15 条折叠兜底属于 `tools/route-graph` 解析缺陷，拿业务实现去填是错配；
+- 复现：`awk -F, '$2=="契约兜底桩"' artifacts/audit/orphan-review/v75-rebuild-master.csv`。
