@@ -1505,3 +1505,102 @@ fn csv_escape(s: &str) -> String {
         s.to_string()
     }
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod non_contract_tests {
+    use super::*;
+
+    fn route(crate_name: &str, path: &str, full_path: &str, file: &str) -> OutRoute {
+        OutRoute {
+            verb: "GET".into(),
+            full_path: full_path.into(),
+            path: path.into(),
+            handler: "h".into(),
+            crate_name: crate_name.into(),
+            file: file.into(),
+            line: 1,
+        }
+    }
+
+    #[test]
+    fn root_ws_only_for_known_mounts() {
+        for c in ["unified-core", "server", "mes", "analytics"] {
+            let r = route(c, "/ws/mes/dashboard", "/api/core/ws/mes/dashboard", "svc/mes/src/main.rs");
+            assert_eq!(non_contract_reason(&r), Some("root-ws"), "crate={c}");
+        }
+        // gis 的 ws 真实挂在 /api/gis 下，不能剔除
+        let gis = route("gis", "/ws/gis", "/api/gis/ws/gis", "svc/gis/src/embedded.rs");
+        assert_eq!(non_contract_reason(&gis), None);
+    }
+
+    #[test]
+    fn root_system_keeps_business_health_and_audit() {
+        let detail = route(
+            "shared-bootstrap",
+            "/api/health/detailed",
+            "/api/health/detailed",
+            "lib/shared-bootstrap/src/lib.rs",
+        );
+        assert_eq!(non_contract_reason(&detail), Some("root-system"));
+        let audit = route(
+            "shared-bootstrap",
+            "/audit-logs",
+            "/audit-logs",
+            "lib/shared-bootstrap/src/audit.rs",
+        );
+        assert_eq!(non_contract_reason(&audit), Some("root-system"));
+        // 业务健康检查 / per-svc audit-logs 已在 spec，不能剔除
+        let svc_health = route("ai", "/health", "/api/ai/health", "svc/ai/src/modules/mod.rs");
+        assert_eq!(non_contract_reason(&svc_health), None);
+        let svc_audit = route(
+            "crm",
+            "/audit-logs",
+            "/api/crm/audit-logs",
+            "svc/crm/src/modules/audit.rs",
+        );
+        assert_eq!(non_contract_reason(&svc_audit), None);
+        let bi_detail = route(
+            "analytics",
+            "/health/detailed",
+            "/api/bi/health/detailed",
+            "svc/analytics/src/routes.rs",
+        );
+        assert_eq!(non_contract_reason(&bi_detail), None);
+    }
+
+    #[test]
+    fn root_artifact_vs_plain_business() {
+        let mcp = route("ai", "/mcp", "/api/ai/mcp", "svc/ai/src/dsh/mcp/handler.rs");
+        assert_eq!(non_contract_reason(&mcp), Some("root-artifact"));
+        let biz = route(
+            "ai",
+            "/agent/run",
+            "/api/ai/agent/run",
+            "svc/ai/src/modules/agent.rs",
+        );
+        assert_eq!(non_contract_reason(&biz), None);
+    }
+
+    #[test]
+    fn system_root_only_from_assembly_main() {
+        // /api/core/metrics 同时在 ROOT_SYSTEM_FULL 白名单里，按判定顺序先命中 root-system；
+        // 这里用未进白名单的 crate 验证 system-root 的装配层判据。
+        let m = route("lims", "/metrics", "/api/lims/metrics", "svc/lims/src/main.rs");
+        assert_eq!(non_contract_reason(&m), Some("system-root"));
+        let core = route(
+            "unified-core",
+            "/metrics",
+            "/api/core/metrics",
+            "svc/unified-core/src/main.rs",
+        );
+        assert_eq!(non_contract_reason(&core), Some("root-system"));
+        let mods = route(
+            "unified-core",
+            "/health",
+            "/api/core/health",
+            "svc/unified-core/src/modules/mod.rs",
+        );
+        assert_eq!(non_contract_reason(&mods), None);
+    }
+}
