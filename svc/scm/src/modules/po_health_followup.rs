@@ -87,6 +87,15 @@ pub struct FollowupBoard {
     pub open_count: i64,
     pub overdue_count: i64,
     pub done_count: i64,
+    /// T195：完成率 = 完成 /（完成 + 未完成），百分比一位小数。
+    pub completion_rate: Option<f64>,
+    /// 按期完成数（完成日不晚于承诺日）。
+    pub done_on_time: i64,
+    pub done_late: i64,
+    /// 按期完成率（只算已完成且有承诺日的样本）。
+    pub done_on_time_rate: Option<f64>,
+    /// 平均完成用时（登记日→完成日，天）。
+    pub avg_done_days: Option<f64>,
     pub hint: String,
 }
 
@@ -119,6 +128,9 @@ async fn load_board(
                due_date::text AS due_date,
                note, status,
                done_name, done_note,
+               CASE WHEN done_at IS NOT NULL
+                    THEN (done_at AT TIME ZONE 'Asia/Shanghai')::date END AS done_day,
+               (created_at AT TIME ZONE 'Asia/Shanghai')::date AS created_day,
                to_char(done_at AT TIME ZONE 'Asia/Shanghai', 'MM-DD HH24:MI') AS done_at,
                to_char(created_at AT TIME ZONE 'Asia/Shanghai', 'MM-DD HH24:MI') AS created_at
         FROM scm.po_health_followups
@@ -134,13 +146,28 @@ async fn load_board(
 
     let mut out = Vec::with_capacity(rows.len());
     let (mut open, mut overdue, mut done) = (0_i64, 0_i64, 0_i64);
+    let (mut done_on_time, mut done_late) = (0_i64, 0_i64);
+    let mut done_days_sum: i64 = 0;
     for r in &rows {
         let status: String = r.try_get("status").unwrap_or_default();
         let due_txt: String = r.try_get("due_date").unwrap_or_default();
         let due = NaiveDate::parse_from_str(&due_txt, "%Y-%m-%d").unwrap_or(today);
         let over = is_overdue(&status, &due, &today);
         match status.as_str() {
-            "done" => done += 1,
+            "done" => {
+                done += 1;
+                let done_day: Option<NaiveDate> = r.try_get("done_day").ok().flatten();
+                if let Some(d) = done_day {
+                    if d <= due {
+                        done_on_time += 1;
+                    } else {
+                        done_late += 1;
+                    }
+                    if let Ok(cd) = r.try_get::<NaiveDate, _>("created_day") {
+                        done_days_sum += (d - cd).num_days().max(0);
+                    }
+                }
+            }
             _ => {
                 open += 1;
                 if over {
@@ -178,11 +205,31 @@ async fn load_board(
         format!("{open} 条待完成，暂无逾期；已完成 {done} 条")
     };
 
+    let completion_rate = if done + open == 0 {
+        None
+    } else {
+        Some((done as f64 * 1000.0 / (done + open) as f64).round() / 10.0)
+    };
+    let done_on_time_rate = crate::modules::po_health_commitment::on_time_rate(
+        u32::try_from(done_on_time).unwrap_or(0),
+        u32::try_from(done_late).unwrap_or(0),
+    );
+    let avg_done_days = if done == 0 {
+        None
+    } else {
+        Some((done_days_sum as f64 / done as f64 * 10.0).round() / 10.0)
+    };
+
     Ok(FollowupBoard {
         rows: out,
         open_count: open,
         overdue_count: overdue,
         done_count: done,
+        completion_rate,
+        done_on_time,
+        done_late,
+        done_on_time_rate,
+        avg_done_days,
         hint,
     })
 }

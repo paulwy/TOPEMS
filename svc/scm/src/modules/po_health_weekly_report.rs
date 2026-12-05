@@ -70,6 +70,11 @@ pub struct WeeklyReport {
     /// 复发结论（T193）：销号过、现在又在办的命中项。
     pub recurring_count: i64,
     pub recurring_labels: String,
+    /// 会议待办执行（T195）：完成率与按期完成率。
+    pub followup_open: i64,
+    pub followup_overdue: i64,
+    pub followup_done: i64,
+    pub followup_on_time_rate: Option<f64>,
 }
 
 #[must_use]
@@ -239,11 +244,19 @@ pub(crate) async fn report(
     };
 
     let summary_res = load_commitment_summary(&mut **txn, tenant).await;
+    let followup_res = load_followup_summary(&mut **txn, tenant, today_week_end()).await;
 
     if let Some(t) = guard.take() {
         let _ = t.commit().await;
     }
 
+    let followup = match followup_res {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("整改周报待办汇总失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("整改周报待办汇总失败", e));
+        }
+    };
     let summary = match summary_res {
         Ok(v) => v,
         Err(e) => {
@@ -305,7 +318,7 @@ pub(crate) async fn report(
         });
     }
 
-    let digest = build_digest(&rows_out, &summary);
+    let digest = build_digest(&rows_out, &summary, &followup);
     ApiResponse::success(
         WeeklyReport {
             weeks,
@@ -318,6 +331,10 @@ pub(crate) async fn report(
             avg_late_days: summary.avg_late(),
             recurring_count: summary.recurring_count,
             recurring_labels: summary.recurring_labels.join("、"),
+            followup_open: followup.open,
+            followup_overdue: followup.overdue,
+            followup_done: followup.done,
+            followup_on_time_rate: followup.on_time_rate(),
         },
         "ok",
     )
@@ -422,7 +439,68 @@ async fn load_commitment_summary(
     Ok(s)
 }
 
-fn build_digest(rows: &[WeekRow], s: &CommitSummary) -> String {
+/// 会议待办执行情况（T195）。
+#[derive(Debug, Default)]
+struct FollowupSummary {
+    open: i64,
+    overdue: i64,
+    done: i64,
+    done_on_time: i64,
+    done_late: i64,
+}
+
+impl FollowupSummary {
+    fn on_time_rate(&self) -> Option<f64> {
+        on_time_rate(
+            u32::try_from(self.done_on_time).unwrap_or(0),
+            u32::try_from(self.done_late).unwrap_or(0),
+        )
+    }
+}
+
+fn today_week_end() -> chrono::NaiveDate {
+    (chrono::Utc::now() + chrono::Duration::hours(8)).date_naive()
+}
+
+async fn load_followup_summary(
+    txn: &mut sqlx::PgConnection,
+    tenant: uuid::Uuid,
+    today: chrono::NaiveDate,
+) -> Result<FollowupSummary, sqlx::Error> {
+    let row = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT
+            COUNT(*) FILTER (WHERE status = 'open') AS open_n,
+            COUNT(*) FILTER (WHERE status = 'open' AND due_date < $2::date) AS overdue_n,
+            COUNT(*) FILTER (WHERE status = 'done') AS done_n,
+            COUNT(*) FILTER (
+                WHERE status = 'done' AND done_at IS NOT NULL AND due_date IS NOT NULL
+                  AND (done_at AT TIME ZONE 'Asia/Shanghai')::date <= due_date
+            ) AS on_time_n,
+            COUNT(*) FILTER (
+                WHERE status = 'done' AND done_at IS NOT NULL AND due_date IS NOT NULL
+                  AND (done_at AT TIME ZONE 'Asia/Shanghai')::date > due_date
+            ) AS late_n
+        FROM scm.po_health_followups
+        WHERE tenant_id = $1::uuid
+        "#
+    ))
+    .bind(tenant)
+    .bind(today)
+    .fetch_one(&mut *txn)
+    .await?;
+
+    Ok(FollowupSummary {
+        open: row.try_get("open_n").unwrap_or(0),
+        overdue: row.try_get("overdue_n").unwrap_or(0),
+        done: row.try_get("done_n").unwrap_or(0),
+        done_on_time: row.try_get("on_time_n").unwrap_or(0),
+        done_late: row.try_get("late_n").unwrap_or(0),
+    })
+}
+
+fn build_digest(rows: &[WeekRow], s: &CommitSummary, f: &FollowupSummary) -> String {
     if rows.is_empty() {
         return "本周暂无整改数据".to_string();
     }
@@ -475,6 +553,20 @@ fn build_digest(rows: &[WeekRow], s: &CommitSummary) -> String {
     } else {
         lines.push_str("复发：未发现同类问题再次出现。\n");
     }
+    if f.open + f.done == 0 {
+        lines.push_str("待办：暂无会议待办。\n");
+    } else {
+        let mut line = format!("待办：未完成 {} 条", f.open);
+        if f.overdue > 0 {
+            line.push_str(&format!("（逾期 {}）", f.overdue));
+        }
+        line.push_str(&format!("，累计完成 {} 条", f.done));
+        if let Some(r) = f.on_time_rate() {
+            line.push_str(&format!("，按期完成 {r:.1}%"));
+        }
+        line.push('\n');
+        lines.push_str(&line);
+    }
     lines
 }
 
@@ -512,13 +604,24 @@ mod tests {
             recurring_count: 2,
             recurring_labels: vec!["无请购".into(), "无合同".into()],
         };
-        let text = build_digest(&rows, &summary);
+        let text = build_digest(
+            &rows,
+            &summary,
+            &FollowupSummary {
+                open: 2,
+                overdue: 1,
+                done: 3,
+                done_on_time: 2,
+                done_late: 1,
+            },
+        );
         assert!(text.contains("11-24~11-30"));
         assert!(text.contains("周末 38 分"));
         assert!(text.contains("张伟(4)"));
         assert!(text.contains("按期率 66.7%，平均延误 6.0 天"));
         assert!(text.contains("在办已过承诺日 1 条"));
         assert!(text.contains("2 类问题销号后又在办——无请购、无合同"));
+        assert!(text.contains("待办：未完成 2 条（逾期 1），累计完成 3 条，按期完成 66.7%"));
     }
 
     #[test]
@@ -535,8 +638,13 @@ mod tests {
             score: None,
             note: "进出持平".into(),
         }];
-        let text = build_digest(&rows, &CommitSummary::default());
+        let text = build_digest(
+            &rows,
+            &CommitSummary::default(),
+            &FollowupSummary::default(),
+        );
         assert!(text.contains("暂无登记承诺日"));
         assert!(text.contains("未发现同类问题"));
+        assert!(text.contains("待办：暂无会议待办"));
     }
 }

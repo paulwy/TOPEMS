@@ -27,6 +27,12 @@ export interface FollowupBoard {
   openCount: number;
   overdueCount: number;
   doneCount: number;
+  /** T195：完成率与按期完成率（百分比一位小数）。 */
+  completionRate: number | null;
+  doneOnTime: number;
+  doneLate: number;
+  doneOnTimeRate: number | null;
+  avgDoneDays: number | null;
   hint: string;
 }
 

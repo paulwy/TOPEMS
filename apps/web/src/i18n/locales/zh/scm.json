@@ -4585,5 +4585,8 @@
   "scm.po_health_commit.k30": "生成待办失败：{{message}}",
   "scm.po_health_recurrence.k16": "生成复盘待办",
   "scm.po_health_recurrence.k17": "已生成待办",
-  "scm.po_health_recurrence.k18": "生成复盘待办失败：{{message}}"
+  "scm.po_health_recurrence.k18": "生成复盘待办失败：{{message}}",
+  "scm.po_health_followup.k25": "完成率 {{rate}}（{{done}} 完成 / {{open}} 在办）",
+  "scm.po_health_followup.k26": "按期完成 {{onTime}} / 超期 {{late}}，按期率 {{rate}}",
+  "scm.po_health_followup.k27": "平均完成用时 {{days}} 天"
 }

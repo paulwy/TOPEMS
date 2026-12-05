@@ -4669,5 +4669,8 @@
   "scm.po_health_commit.k30": "Failed to create to-dos: {{message}}",
   "scm.po_health_recurrence.k16": "Create review to-dos",
   "scm.po_health_recurrence.k17": "To-dos created",
-  "scm.po_health_recurrence.k18": "Failed to create review to-dos: {{message}}"
+  "scm.po_health_recurrence.k18": "Failed to create review to-dos: {{message}}",
+  "scm.po_health_followup.k25": "Completion {{rate}}",
+  "scm.po_health_followup.k26": "On time {{onTime}} / late {{late}} ({{rate}})",
+  "scm.po_health_followup.k27": "Avg days to finish {{days}}"
 }

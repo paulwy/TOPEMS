@@ -32,6 +32,11 @@ export interface WeeklyReport {
   avgLateDays: number | null;
   recurringCount: number;
   recurringLabels: string;
+  /** T195：会议待办执行情况。 */
+  followupOpen: number;
+  followupOverdue: number;
+  followupDone: number;
+  followupOnTimeRate: number | null;
 }
 
 export const poHealthWeeklyReportApi = {

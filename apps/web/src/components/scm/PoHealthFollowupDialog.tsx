@@ -128,6 +128,17 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
         <CalendarCheck size={20} />
         {t('scm.po_health_followup.k1')}
         {data && data.overdueCount > 0 && <Chip size='small' color='error' label={data.overdueCount} />}
+        {data && (
+          <Chip
+            size='small'
+            variant='outlined'
+            label={t('scm.po_health_followup.k25', {
+              rate: data.completionRate == null ? '—' : `${data.completionRate}%`,
+              done: data.doneCount,
+              open: data.openCount,
+            })}
+          />
+        )}
         <Box sx={{ flex: 1 }} />
         <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
           <RefreshCw size={16} />
@@ -140,6 +151,27 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
           </Box>
         ) : (
           <Stack spacing={2}>
+            {data && data.doneCount > 0 && (
+              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                <Chip
+                  size='small'
+                  variant='outlined'
+                  label={t('scm.po_health_followup.k26', {
+                    onTime: data.doneOnTime,
+                    late: data.doneLate,
+                    rate: data.doneOnTimeRate == null ? '—' : `${data.doneOnTimeRate}%`,
+                  })}
+                  color={data.doneLate > 0 ? 'warning' : 'default'}
+                />
+                <Chip
+                  size='small'
+                  variant='outlined'
+                  label={t('scm.po_health_followup.k27', {
+                    days: data.avgDoneDays == null ? '—' : `${data.avgDoneDays}`,
+                  })}
+                />
+              </Box>
+            )}
             <Paper variant='outlined' sx={{ p: 1.5 }}>
               <Typography variant='subtitle2' sx={{ mb: 1 }}>
                 {t('scm.po_health_followup.k6')}
