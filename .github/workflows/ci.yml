@@ -264,6 +264,15 @@ jobs:
             -p topems-unified-core \
             --test smoke
 
+      # scm 的 `.route(...)` 与 `modules/openapi.rs::paths()` 是两处独立维护的清单，
+      # 2026-11~12 期间漏注册复发 9 次，每次都等到 check-openapi-coverage 才暴露。
+      # 该棘轮把差集变成硬断言：扫 src/modules/*.rs 的 .route 路径，要求都在
+      # ScmApiDoc 里，漏一条即红。不依赖 DB，只需 SQLX_OFFLINE 编译。
+      - name: OpenAPI route parity ratchet (scm)
+        env:
+          SQLX_OFFLINE: "true"
+        run: cargo test -p topems-scm --test openapi_route_parity
+
   rust-lint:
     name: Rust Lint
     needs: changes
