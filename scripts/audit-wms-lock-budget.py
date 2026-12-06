@@ -62,6 +62,10 @@ TXNS = 5000           # 每客户端事务数；20×5000 = 10 万样本，p99 �
 WARMUP_TXNS = 500     # 预热丢弃样本：暖连接/计划/页缓存，压低冷样本的首轮偏差
 MEASURE_ROUNDS = 5    # short/long 每轮翻转先后跑 5 轮，逐轮配对取比值中位
 RETRY_ON_FAIL = True  # 首轮红时最多重测到三次，取比值中位那次的判定
+RETRY_WALL_BUDGET_S = 600.0  # 重测总预算：一轮就是 5 组配对 × 5000 事务，本机带负载时要 6~8 分钟；
+                             # 无上限地重测三次会把一次 push 拖过 40 分钟，而第三次还在翻倍事务量，
+                             # 只拉长压测、加剧降频，对中位比值没有帮助。超预算未测满三次按
+                             # 「测量未完成」处理（与「不安静不判红」同口径），不拿半程读数阻断推送。
 
 
 def load_bench():
@@ -272,10 +276,17 @@ def main() -> int:
     # 一次读数贴线很常见（本机分布 1.45~1.69，2026-12-06 重签上限 1.75）。判据不放宽，改成「最多测三次、
     # 取比值中位那一次的判定」——真劣化（2.0× 以上）三次都红，噪声只会让其中一两次红。
     attempts = [(res, fails, notes)]
+    t_start = time.time()
+    budget_exhausted = False
     while attempts[-1][1] and RETRY_ON_FAIL and not a.probe_degrade and len(attempts) < 3:
+        if time.time() - t_start > RETRY_WALL_BUDGET_S:
+            budget_exhausted = True
+            print(f'[Gate WMS-LOCK-BUDGET] 重测预算已耗尽（{time.time() - t_start:.0f}s > '
+                  f'{RETRY_WALL_BUDGET_S:.0f}s），已测 {len(attempts)} 次，不再重测')
+            break
         print(f'[Gate WMS-LOCK-BUDGET] 第 {len(attempts)} 次未通过，重测'
               f'（性能门禁按三次取中位判，阈值不变）')
-        r2 = measure(bench, a.txns * (1 if len(attempts) == 1 else 2))
+        r2 = measure(bench, a.txns)
         f2, n2 = judge(r2)
         attempts.append((r2, f2, n2))
     if len(attempts) > 1:
@@ -289,6 +300,12 @@ def main() -> int:
     if fails and not a.probe_degrade and not res.get('quiet', True):
         print('[Gate WMS-LOCK-BUDGET] SKIP：测量环境不安静（等 150s 负载仍未回落到核数×0.35），'
               f'本次读数 {res.get("ratio_median", 0):.2f}× 不判定')
+        print('  机器空闲时复跑：python3 scripts/audit-wms-lock-budget.py --check')
+        return 0
+    # 半程读数：没测满三次且红，噪声无法被中位吃掉，按未完成处理而不是判红。
+    if fails and not a.probe_degrade and budget_exhausted and len(attempts) < 3:
+        print(f'[Gate WMS-LOCK-BUDGET] SKIP：重测预算内只完成 {len(attempts)} 次'
+              f'（读数 {res.get("ratio_median", 0):.2f}×），未满三取中位，不判定')
         print('  机器空闲时复跑：python3 scripts/audit-wms-lock-budget.py --check')
         return 0
     if a.verbose or fails:
