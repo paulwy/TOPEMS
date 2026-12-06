@@ -15,6 +15,10 @@ export interface SupplierScore {
   escalationRate: number;
   score: number;
   grade: string;
+  /** T206：该供应商落下的整改动作，总数 / 未闭环 / 已闭环 */
+  actionsTotal: number;
+  actionsOpen: number;
+  actionsClosed: number;
 }
 
 export interface SupplierScorecard {

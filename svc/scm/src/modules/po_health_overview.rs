@@ -42,6 +42,9 @@ pub const PENALTY_PENDING_RECEIPT: i32 = 2;
 pub const PENALTY_BEHIND_OWNER: i32 = 5;
 /// T203：升级已发出但仍无人确认（链路停在主管那一层）。
 pub const PENALTY_PENDING_LEAD: i32 = 5;
+/// T206：低分供应商落下的整改仍未闭环（每张扣 4 分，最多计 5 张）。
+pub const PENALTY_SUPPLIER_ACTION: i32 = 4;
+pub const SUPPLIER_ACTION_COUNTED_MAX: i64 = 5;
 
 /// 健康分：扣分项都是「待处理」，处理完自然回血，不做滚动历史。
 #[must_use]
@@ -53,6 +56,7 @@ pub fn score_of(
     pending_receipts: i64,
     behind_owners: i64,
     pending_escalations: i64,
+    open_supplier_actions: i64,
 ) -> i32 {
     let deduct = overdue_actions * i64::from(PENALTY_OVERDUE_ACTION)
         + pending_notices * i64::from(PENALTY_PENDING_NOTICE)
@@ -60,7 +64,9 @@ pub fn score_of(
         + overdue_receipts * i64::from(PENALTY_OVERDUE_RECEIPT)
         + pending_receipts * i64::from(PENALTY_PENDING_RECEIPT)
         + behind_owners * i64::from(PENALTY_BEHIND_OWNER)
-        + pending_escalations * i64::from(PENALTY_PENDING_LEAD);
+        + pending_escalations * i64::from(PENALTY_PENDING_LEAD)
+        + open_supplier_actions.min(SUPPLIER_ACTION_COUNTED_MAX)
+            * i64::from(PENALTY_SUPPLIER_ACTION);
     let raw = 100_i64 - deduct;
     i32::try_from(raw.clamp(0, 100)).unwrap_or(0)
 }
@@ -101,6 +107,9 @@ pub struct HealthCounts {
     /// 回执超时升级（T201）：台账总数与待确认数。
     pub receipt_escalations_total: i64,
     pub receipt_escalations_pending: i64,
+    /// 低分供应商一键落下的整改（T206）：仍未闭环的张数。
+    pub supplier_actions_open: i64,
+    pub supplier_actions_total: i64,
 }
 
 impl HealthCounts {
@@ -114,6 +123,7 @@ impl HealthCounts {
             self.receipts_pending,
             self.behind_owners,
             self.receipt_escalations_pending,
+            self.supplier_actions_open,
         )
     }
 }
@@ -137,7 +147,11 @@ pub async fn counts_of(
                    WHERE status <> 'closed'
                      AND due_date IS NOT NULL
                      AND due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
-               )::bigint AS behind_owners
+               )::bigint AS behind_owners,
+               COUNT(*) FILTER (
+                   WHERE flags = 'supplier_scorecard' AND status <> 'closed'
+               )::bigint AS supplier_open,
+               COUNT(*) FILTER (WHERE flags = 'supplier_scorecard')::bigint AS supplier_total
         FROM scm.po_health_actions
         "#
     ))
@@ -200,6 +214,8 @@ pub async fn counts_of(
         actions_open: actions.try_get("open").unwrap_or(0),
         actions_overdue: actions.try_get("overdue").unwrap_or(0),
         behind_owners: actions.try_get("behind_owners").unwrap_or(0),
+        supplier_actions_open: actions.try_get("supplier_open").unwrap_or(0),
+        supplier_actions_total: actions.try_get("supplier_total").unwrap_or(0),
         notices_total: notices.try_get("total").unwrap_or(0),
         notices_pending: notices.try_get("pending").unwrap_or(0),
         notices_auto: notices.try_get("auto").unwrap_or(0),
@@ -239,6 +255,8 @@ pub struct HealthOverview {
     pub receipts_overdue: i64,
     pub receipt_escalations_total: i64,
     pub receipt_escalations_pending: i64,
+    pub supplier_actions_open: i64,
+    pub supplier_actions_total: i64,
     pub behind_owners: i64,
     pub items: Vec<OverviewItem>,
     pub hint: String,
@@ -301,6 +319,8 @@ pub(crate) async fn overview(
         receipts_overdue,
         receipt_escalations_total,
         receipt_escalations_pending,
+        supplier_actions_open,
+        supplier_actions_total,
     } = counts;
 
     let score = score_of(
@@ -311,6 +331,7 @@ pub(crate) async fn overview(
         receipts_pending,
         behind_owners,
         receipt_escalations_pending,
+        supplier_actions_open,
     );
     let grade = grade_of(score);
 
@@ -351,6 +372,13 @@ pub(crate) async fn overview(
             hint: format!("回执超时升级累计 {receipt_escalations_total} 条，{receipt_escalations_pending} 条等主管确认"),
         },
         OverviewItem {
+            key: "supplier_actions_open".to_string(),
+            label: "低分供应商整改未闭环".to_string(),
+            count: supplier_actions_open,
+            severity: if supplier_actions_open > 0 { "alert" } else { "ok" }.to_string(),
+            hint: format!("低分供应商共落下 {supplier_actions_total} 条整改，{supplier_actions_open} 条还没闭环"),
+        },
+        OverviewItem {
             key: "behind_owners".to_string(),
             label: "掉队责任人".to_string(),
             count: behind_owners,
@@ -363,13 +391,14 @@ pub(crate) async fn overview(
         && notices_total == 0
         && receipt_batches == 0
         && receipt_escalations_total == 0
+        && supplier_actions_total == 0
     {
         "整改链路还没有数据，先在体检里登记处置".to_string()
     } else if grade == "healthy" {
         format!("{score} 分：整改链路干净，超期项都已处理")
     } else {
         format!(
-            "{score} 分（{}）：{actions_overdue} 张超期未闭环、{notices_pending} 次升级待确认、{receipts_overdue} 批催办超时未回执、{receipt_escalations_pending} 条回执升级待确认",
+            "{score} 分（{}）：{actions_overdue} 张超期未闭环、{notices_pending} 次升级待确认、{receipts_overdue} 批催办超时未回执、{receipt_escalations_pending} 条回执升级待确认、{supplier_actions_open} 条供应商整改未闭环",
             grade_label(grade)
         )
     };
@@ -390,6 +419,8 @@ pub(crate) async fn overview(
             receipts_overdue,
             receipt_escalations_total,
             receipt_escalations_pending,
+            supplier_actions_open,
+            supplier_actions_total,
             behind_owners,
             items,
             hint,
@@ -404,10 +435,13 @@ mod tests {
 
     #[test]
     fn score_and_grade_boundaries() {
-        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 0), 100);
-        assert_eq!(score_of(1, 0, 0, 0, 0, 0, 0), 94);
-        assert_eq!(score_of(20, 0, 0, 0, 0, 0, 0), 0);
-        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 2), 90);
+        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 0, 0), 100);
+        assert_eq!(score_of(1, 0, 0, 0, 0, 0, 0, 0), 94);
+        assert_eq!(score_of(20, 0, 0, 0, 0, 0, 0, 0), 0);
+        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 2, 0), 90);
+        // T206：低分供应商整改未闭环，每张扣 4，最多计 5 张（20 分封顶）
+        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 0, 1), 96);
+        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 0, 9), 80);
         assert_eq!(grade_of(100), "healthy");
         assert_eq!(grade_of(85), "healthy");
         assert_eq!(grade_of(84), "watch");

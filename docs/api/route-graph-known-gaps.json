@@ -5,6 +5,6 @@
   "verified_against": "topems-server 0bab1310d / bin 74d2b37d（127.0.0.1:8099 实测）",
   "count": 0,
   "gaps": [],
-  "missed_by_ast_note": "2026-12-05 新增 1 条：GET /api/core/doc/templates/categories/{p}（openapi 有、AST 未抽到、线上实测 200）；其余条目已于 2026-12-04 归零。",
+  "missed_by_ast_note": "2026-12-06：T205 登记的 POST .../supplier-scorecard/to-actions 在 T206 校准 spec（移除误克隆的 GET）后 AST 已能抽出，清单归零。",
   "missed_by_ast": []
 }

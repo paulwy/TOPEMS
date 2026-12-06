@@ -4721,5 +4721,6 @@
   "scm.po_health_supplier_scorecard.k9": "读取供应商考核失败：{{message}}",
   "scm.po_health_supplier_scorecard.k10": "暂无供应商回执数据",
   "scm.po_health_supplier_scorecard.k11": "{{score}} 分",
-  "scm.po_health_supplier_scorecard.k12": "为 {{n}} 家低分供应商生成整改"
+  "scm.po_health_supplier_scorecard.k12": "为 {{n}} 家低分供应商生成整改",
+  "scm.po_health_supplier_scorecard.k13": "整改未闭环 {{open}}/{{total}}"
 }

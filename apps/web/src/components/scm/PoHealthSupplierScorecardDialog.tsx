@@ -128,6 +128,15 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props
                     <Typography variant='caption' color={r.escalationRate > 0 ? 'warning.main' : 'text.secondary'}>
                       {t('scm.po_health_supplier_scorecard.k8', { p: r.escalationRate })}
                     </Typography>
+                    <Typography
+                      variant='caption'
+                      color={r.actionsOpen > 0 ? 'error.main' : r.actionsTotal > 0 ? 'success.main' : 'text.secondary'}
+                    >
+                      {t('scm.po_health_supplier_scorecard.k13', {
+                        open: r.actionsOpen,
+                        total: r.actionsTotal,
+                      })}
+                    </Typography>
                   </Stack>
                 </Paper>
               ))}

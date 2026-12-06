@@ -89,6 +89,10 @@ pub struct SupplierScore {
     pub escalation_rate: f64,
     pub score: i32,
     pub grade: String,
+    /// 该供应商已被落下的整改动作（T206）：总数 / 未闭环 / 已闭环。
+    pub actions_total: i64,
+    pub actions_open: i64,
+    pub actions_closed: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -118,9 +122,21 @@ fn build_hint(totals: i64, below: i64, worst: Option<&SupplierScore>) -> String 
     if let Some(w) = worst {
         if w.score < WATCH_SCORE {
             if w.responded == 0 {
+                if w.actions_open > 0 {
+                    return format!(
+                        "{below}/{totals} 家供应商低于考核线，最差是{}（{} 分，{} 条待回，{} 条整改未闭环）。",
+                        w.supplier_name, w.score, w.pending, w.actions_open
+                    );
+                }
                 return format!(
                     "{below}/{totals} 家供应商低于考核线，最差是{}（{} 分，{} 条待回）。",
                     w.supplier_name, w.score, w.pending
+                );
+            }
+            if w.actions_open > 0 {
+                return format!(
+                    "{below}/{totals} 家供应商低于考核线，最差是{}（{} 分，均 {:.1} 小时，还有 {} 条整改未闭环）。",
+                    w.supplier_name, w.score, w.avg_respond_hours, w.actions_open
                 );
             }
             return format!(
@@ -158,10 +174,24 @@ async fn load_scores(
             FROM scm.po_health_receipt_escalations
             WHERE tenant_id = $1::uuid
             GROUP BY 1
+        ),
+        a AS (
+            SELECT COALESCE(supplier_name, '(未命名供应商)') AS supplier_name,
+                   COUNT(*)::bigint AS total,
+                   COUNT(*) FILTER (WHERE status <> 'closed')::bigint AS open,
+                   COUNT(*) FILTER (WHERE status = 'closed')::bigint AS closed
+            FROM scm.po_health_actions
+            WHERE tenant_id = $1::uuid AND flags = 'supplier_scorecard' AND deleted_at IS NULL
+            GROUP BY 1
         )
         SELECT r.supplier_name, r.requests, r.responded, r.pending, r.overdue,
-               COALESCE(e.escalated, 0)::bigint AS escalated, r.avg_hours
-        FROM r LEFT JOIN e ON e.supplier_name = r.supplier_name
+               COALESCE(e.escalated, 0)::bigint AS escalated, r.avg_hours,
+               COALESCE(a.total, 0)::bigint AS actions_total,
+               COALESCE(a.open, 0)::bigint AS actions_open,
+               COALESCE(a.closed, 0)::bigint AS actions_closed
+        FROM r
+        LEFT JOIN e ON e.supplier_name = r.supplier_name
+        LEFT JOIN a ON a.supplier_name = r.supplier_name
         ORDER BY r.avg_hours DESC, r.requests DESC
         "#,
     )
@@ -177,6 +207,9 @@ async fn load_scores(
         let overdue: i64 = row.get("overdue");
         let escalated: i64 = row.get("escalated");
         let avg_hours: f64 = row.get("avg_hours");
+        let actions_total: i64 = row.get("actions_total");
+        let actions_open: i64 = row.get("actions_open");
+        let actions_closed: i64 = row.get("actions_closed");
         let overdue_rate = if requests > 0 {
             overdue as f64 / requests as f64
         } else {
@@ -200,6 +233,9 @@ async fn load_scores(
             escalation_rate: (escalation_rate * 1000.0).round() / 10.0,
             score,
             grade: grade_of(score).to_string(),
+            actions_total,
+            actions_open,
+            actions_closed,
         });
     }
     Ok(suppliers)
