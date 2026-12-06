@@ -3,9 +3,9 @@ import type { EntitySchema } from '@/schema-dsl';
 import { customerApi } from '@/api/crm';
 import i18n from '@/i18n';
 
-async function loadCustomers(): Promise<{ value: string; label: string }[]> {
+async function loadCustomers(search = ''): Promise<{ value: string; label: string }[]> {
   try {
-    const res = await customerApi.list({ page_size: 100 });
+    const res = await customerApi.list({ page_size: 50, search: search || undefined });
     if (!res.success || !res.data) return [];
     return (res.data.items || []).map((customer) => ({
       value: customer.id,
@@ -39,10 +39,10 @@ export const invoiceSchema: EntitySchema = {
     {
       name: 'customer_id',
       label: i18n.t('finance.invoice.k38'),
-      type: 'select',
+      type: 'autocomplete',
       required: true,
       showInList: false,
-      options: { type: 'api', loader: loadCustomers },
+      optionsAsync: loadCustomers,
     },
     {
       name: 'customer_name',
