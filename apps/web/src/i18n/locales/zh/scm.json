@@ -4744,5 +4744,6 @@
   "scm.po_health_weekly.k24": "本期定级：维持 {{keep}} / 降级 {{down}} / 备选 {{backup}}",
   "scm.switch_supplier.k39": "备选池",
   "scm.po_health_supplier_scorecard.k43": "{{d}} 天后到期",
-  "scm.po_health_supplier_scorecard.k44": "定级已到期、待复评"
+  "scm.po_health_supplier_scorecard.k44": "定级已到期、待复评",
+  "scm.po_health_supplier_scorecard.k45": "即将到期"
 }

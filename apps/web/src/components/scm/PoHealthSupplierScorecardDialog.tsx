@@ -189,6 +189,12 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props
                         }
                       />
                     ) : null}
+                    {r.reviewStatus === 'decided' &&
+                    r.reviewDaysLeft != null &&
+                    r.reviewDaysLeft <= 14 &&
+                    r.reviewDaysLeft >= 0 ? (
+                      <Chip size='small' color='warning' label={t('scm.po_health_supplier_scorecard.k45')} />
+                    ) : null}
                     {r.reviewStatus === 'decided' && r.reviewDaysLeft != null ? (
                       <Typography
                         variant='caption'
