@@ -97,11 +97,16 @@ pub fn order_block_reason(
 /// 上层仍可继续校验订单供应商与合同供应商是否一致。
 pub async fn ensure_contract_orderable(
     txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    db: &topems_shared_db::Db,
     tenant: Uuid,
     contract_id: Uuid,
     order_amount: f64,
     exclude_order_id: Option<Uuid>,
 ) -> Result<(String, Option<String>), TopemsError> {
+    let mut scope = db
+        .scope_with(txn)
+        .await
+        .map_err(|e| TopemsError::internal("建立合同可下单校验作用域失败", e))?;
     let row = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
@@ -122,7 +127,7 @@ pub async fn ensure_contract_orderable(
     .bind(contract_id)
     .bind(tenant)
     .bind(exclude_order_id)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     let row = match row {

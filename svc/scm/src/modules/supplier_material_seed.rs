@@ -124,12 +124,17 @@ pub struct SeedBoard {
 /// 供应商定位：uuid 或 supplier_no 都认。
 async fn resolve_supplier(
     txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    db: &topems_shared_db::Db,
     tenant: Uuid,
     key: &str,
 ) -> Result<Uuid, String> {
     if let Ok(id) = Uuid::parse_str(key) {
         return Ok(id);
     }
+    let mut scope = db
+        .scope_with(txn)
+        .await
+        .map_err(|e| format!("建立供应商解析作用域失败: {e}"))?;
     sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
         "scm",
         r#"
@@ -141,14 +146,14 @@ async fn resolve_supplier(
     ))
     .bind(tenant)
     .bind(key)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await
     .map_err(|e| format!("查供应商失败: {e}"))?
     .ok_or_else(|| format!("找不到供应商 {key}"))
 }
 
 async fn seed_board(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(key): Path<String>,
@@ -166,7 +171,7 @@ async fn seed_board(
         Err(e) => return e.0,
     };
     // 供应商列表页只有 supplier_no，不一定拿得到 uuid：两种都收
-    let id = match resolve_supplier(txn, tenant, &key).await {
+    let id = match resolve_supplier(txn, &state.db, tenant, &key).await {
         Ok(id) => id,
         Err(msg) => return ApiResponse::from(TopemsError::ValidationFailed(msg)),
     };
@@ -307,7 +312,7 @@ pub struct SeedApplyReceipt {
 }
 
 async fn seed_apply(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(key): Path<String>,
@@ -325,7 +330,7 @@ async fn seed_apply(
         Ok(v) => v,
         Err(e) => return e.0,
     };
-    let id = match resolve_supplier(txn, tenant, &key).await {
+    let id = match resolve_supplier(txn, &state.db, tenant, &key).await {
         Ok(id) => id,
         Err(msg) => return ApiResponse::from(TopemsError::ValidationFailed(msg)),
     };

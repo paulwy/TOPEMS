@@ -225,8 +225,13 @@ fn board_hint(
 
 pub(crate) async fn load_rows(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    db: &topems_shared_db::Db,
     tenant: Uuid,
 ) -> Result<Vec<ReceiptRow>, sqlx::Error> {
+    let mut scope = db.scope_with(txn).await.map_err(|e| {
+        tracing::error!("建立待收货查询作用域失败: {}", e);
+        e
+    })?;
     let rows = sqlx::query_as::<_, PendingInbound>(only_own_schema_query!(
         "scm",
         r#"
@@ -261,7 +266,7 @@ pub(crate) async fn load_rows(
         "#
     ))
     .bind(tenant)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await?;
 
     let now = Utc::now();
@@ -337,7 +342,7 @@ pub async fn board(
         Err(e) => return e.0,
     };
 
-    let mut rows = match load_rows(txn, tenant).await {
+    let mut rows = match load_rows(txn, &_state.db, tenant).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("查询待收货入库单失败: {}", e);
@@ -467,7 +472,7 @@ pub async fn receive_batch(
             return ApiResponse::from(TopemsError::internal("开启事务失败", e));
         }
     };
-    let rows = match load_rows(&mut read_txn, tenant).await {
+    let rows = match load_rows(&mut read_txn, &state.db, tenant).await {
         Ok(v) => v,
         Err(e) => {
             let _ = read_txn.rollback().await;

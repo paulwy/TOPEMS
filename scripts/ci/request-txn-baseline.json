@@ -5,7 +5,7 @@
     "crm::bare_txn": 9,
     "erp::bare_txn": 22,
     "hrm::bare_txn": 5,
-    "scm::bare_txn": 20,
+    "scm::bare_txn": 13,
     "wms::bare_txn": 5
   }
 }

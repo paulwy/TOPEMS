@@ -461,14 +461,14 @@ pub async fn overview(
     let days = q.days.unwrap_or(DEFAULT_DAYS).clamp(1, 365);
     let limit = q.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, 20);
 
-    let transfer_rows = match inbound_transfer::load_rows(txn, tenant).await {
+    let transfer_rows = match inbound_transfer::load_rows(txn, &state.db, tenant).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("总览查询转单体检失败: {}", e);
             return ApiResponse::from(TopemsError::internal("查询转单体检失败", e));
         }
     };
-    let receipt_rows = match receipt_board::load_rows(txn, tenant).await {
+    let receipt_rows = match receipt_board::load_rows(txn, &state.db, tenant).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("总览查询收货体检失败: {}", e);
