@@ -78,7 +78,7 @@ pub struct AuditStatsParams {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/system/audit-logs",
     tag = "Core-System",
     params(
@@ -188,7 +188,7 @@ pub async fn list_audit_logs(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/system/audit-logs/{id}",
     tag = "Core-System",
     params(
@@ -237,7 +237,7 @@ pub async fn get_audit_log(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/system/audit-logs/export",
     tag = "Core-System",
     params(
@@ -334,7 +334,7 @@ pub async fn export_audit_logs(
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/system/audit-logs/stats",
     tag = "Core-System",
     params(
