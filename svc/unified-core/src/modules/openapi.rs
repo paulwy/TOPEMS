@@ -669,111 +669,30 @@ pub struct Permission {
         crate::modules::openapi::_doc_versions_version_get,
         crate::modules::openapi::_doc_versions_version_put,
         crate::modules::openapi::_doc_versions_version_delete,
-        crate::modules::openapi::_doc_core_file_images_thumbnail_post,
-        crate::modules::openapi::_doc_core_file_images_id_thumbnails_get,
-        crate::modules::openapi::_doc_core_file_images_id_thumbnails_tid_delete,
-        crate::modules::openapi::_doc_core_file_images_id_convert_post,
-        crate::modules::openapi::_doc_core_file_images_id_compress_post,
-        crate::modules::openapi::_doc_core_file_images_id_crop_post,
-        crate::modules::openapi::_doc_core_file_images_id_resize_post,
-        crate::modules::openapi::_doc_core_file_images_batch_process_post,
-        crate::modules::openapi::_doc_core_file_images_formats_get,
-        crate::modules::openapi::_doc_core_file_images_id_metadata_get,
-        crate::modules::openapi::_doc_core_file_files_id_permissions_revoke_pt_pid_perm_delete,
-        crate::modules::openapi::_doc_core_file_scan_id_post,
-        crate::modules::openapi::_doc_core_file_scan_id_get,
-        crate::modules::openapi::_doc_core_file_scan_id_history_get,
-        crate::modules::openapi::_doc_core_file_scan_batch_post,
-        crate::modules::openapi::_doc_core_file_scan_rules_get,
-        crate::modules::openapi::_doc_core_file_scan_rules_post,
         crate::modules::openapi::_doc_core_file_scan_rules_id_put,
-        crate::modules::openapi::_doc_core_file_scan_rules_id_delete,
-        crate::modules::openapi::_doc_core_file_scan_quarantine_get,
-        crate::modules::openapi::_doc_core_file_scan_quarantine_id_release_post,
-        crate::modules::openapi::_doc_core_file_scan_quarantine_id_delete,
-        crate::modules::openapi::_doc_core_file_scan_stats_get,
-        crate::modules::openapi::_doc_core_file_storage_buckets_get,
-        crate::modules::openapi::_doc_core_file_storage_buckets_post,
-        crate::modules::openapi::_doc_core_file_storage_buckets_id_get,
-        crate::modules::openapi::_doc_core_file_storage_buckets_id_put,
-        crate::modules::openapi::_doc_core_file_storage_buckets_id_delete,
-        crate::modules::openapi::_doc_core_file_storage_buckets_id_files_get,
-        crate::modules::openapi::_doc_core_file_storage_categories_get,
-        crate::modules::openapi::_doc_core_file_storage_categories_post,
         crate::modules::openapi::_doc_core_file_storage_categories_id_put,
-        crate::modules::openapi::_doc_core_file_storage_categories_id_delete,
-        crate::modules::openapi::_doc_core_file_storage_usage_get,
-        crate::modules::openapi::_doc_core_file_storage_cleanup_post,
-        crate::modules::openapi::_doc_core_file_storage_retention_policies_get,
-        crate::modules::openapi::_doc_core_file_storage_retention_policies_post,
-        crate::modules::openapi::_doc_core_file_attachments_id_get,
-        crate::modules::openapi::_doc_core_file_attachments_id_delete,
-        crate::modules::openapi::_doc_core_file_attachments_id_download_get,
-        _doc_core_flow_form_definitions_id_delete,
-        _doc_core_flow_form_instances_id_delete,
         _doc_core_flow_tasks_id_attachments_sub_delete,
-        _doc_core_flow_form_definitions_categories_get,
         _doc_core_flow_form_definitions_workflow_id_get,
-        _doc_core_flow_form_definitions_id_get,
         _doc_core_flow_form_definitions_id_export_get,
-        _doc_core_flow_form_definitions_id_versions_get,
-        _doc_core_flow_form_definitions_id_versions_sub_get,
-        _doc_core_flow_form_instances_form_definition_id_get,
-        _doc_core_flow_form_instances_my_get,
-        _doc_core_flow_form_instances_my_drafts_get,
-        _doc_core_flow_form_instances_workflow_instance_id_get,
-        _doc_core_flow_form_instances_id_get,
-        _doc_core_flow_form_instances_id_data_get,
         _doc_core_flow_form_instances_id_export_get,
-        _doc_core_flow_form_instances_id_history_get,
-        _doc_core_flow_instances_id_diagram_get,
-        _doc_core_flow_instances_id_history_get,
-        _doc_core_flow_instances_id_logs_get,
-        _doc_core_flow_instances_id_tasks_get,
-        _doc_core_flow_instances_id_variables_get,
-        _doc_core_flow_monitor_instances_id_diagram_get,
-        _doc_core_flow_monitor_instances_id_history_get,
-        _doc_core_flow_monitor_instances_id_tasks_get,
-        _doc_core_flow_monitor_instances_id_variables_get,
         _doc_core_flow_tasks_id_attachments_get,
         _doc_core_flow_tasks_id_comments_get,
-        _doc_core_flow_tasks_id_form_get,
         _doc_core_flow_tasks_id_history_get,
         _doc_core_flow_tasks_id_timeline_get,
         _doc_core_flow_tasks_id_variables_get,
-        _doc_core_flow_workflows_id_compare_sub_extra_get,
         _doc_core_flow_workflows_id_export_get,
-        _doc_core_flow_form_definitions_import_post,
         _doc_core_flow_form_definitions_id_activate_post,
         _doc_core_flow_form_definitions_id_copy_post,
         _doc_core_flow_form_definitions_id_deactivate_post,
-        _doc_core_flow_form_definitions_id_preview_post,
         _doc_core_flow_form_definitions_id_publish_post,
-        _doc_core_flow_form_definitions_id_validate_post,
-        _doc_core_flow_form_definitions_id_versions_sub_rollback_post,
-        _doc_core_flow_form_instances_id_draft_post,
-        _doc_core_flow_form_instances_id_submit_post,
         _doc_core_flow_instances_id_activate_post,
         _doc_core_flow_instances_id_terminate_post,
-        _doc_core_flow_instances_id_variables_post,
-        _doc_core_flow_performance_reset_post,
-        _doc_core_flow_rules_id_test_post,
-        _doc_core_flow_tasks_id_add_sign_post,
         _doc_core_flow_tasks_id_attachments_post,
         _doc_core_flow_tasks_id_comments_post,
-        _doc_core_flow_tasks_id_counter_sign_post,
-        _doc_core_flow_tasks_id_form_post,
-        _doc_core_flow_tasks_id_jump_post,
         _doc_core_flow_tasks_id_reassign_post,
-        _doc_core_flow_tasks_id_return_post,
-        _doc_core_flow_tasks_id_transfer_post,
         _doc_core_flow_tasks_id_urge_post,
         _doc_core_flow_tasks_id_variables_post,
-        _doc_core_flow_tasks_id_withdraw_post,
         _doc_core_flow_workflows_id_copy_post,
-        _doc_core_flow_form_definitions_id_put,
-        _doc_core_flow_form_instances_id_put,
-        _doc_core_flow_form_instances_id_data_put,
         crate::modules::migration::handlers::apply_migration,
         crate::modules::migration::handlers::list_services,
         crate::modules::migration::handlers::rollback_migration,
@@ -838,193 +757,6 @@ pub struct Permission {
 )]
 pub struct IamApiDoc;
 
-/// 文档用：POST /api/core/file/images/thumbnail
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/images/thumbnail",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/file/images/thumbnail"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_images_thumbnail_post() {}
-
-/// 文档用：GET /api/core/file/images/{id}/thumbnails
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/images/{id}/thumbnails",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/file/images/{id}/thumbnails"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_images_id_thumbnails_get() {}
-
-/// 文档用：DELETE /api/core/file/images/{id}/thumbnails/{tid}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/images/{id}/thumbnails/{tid}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "delete /api/core/file/images/{id}/thumbnails/{tid}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_images_id_thumbnails_tid_delete() {}
-
-/// 文档用：POST /api/core/file/images/{id}/convert
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/images/{id}/convert",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/file/images/{id}/convert"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_images_id_convert_post() {}
-
-/// 文档用：POST /api/core/file/images/{id}/compress
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/images/{id}/compress",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/file/images/{id}/compress"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_images_id_compress_post() {}
-
-/// 文档用：POST /api/core/file/images/{id}/crop
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/images/{id}/crop",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/file/images/{id}/crop"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_images_id_crop_post() {}
-
-/// 文档用：POST /api/core/file/images/{id}/resize
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/images/{id}/resize",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/file/images/{id}/resize"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_images_id_resize_post() {}
-
-/// 文档用：POST /api/core/file/images/batch-process
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/images/batch-process",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/file/images/batch-process"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_images_batch_process_post() {}
-
-/// 文档用：GET /api/core/file/images/formats
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/images/formats",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/file/images/formats"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_images_formats_get() {}
-
-/// 文档用：GET /api/core/file/images/{id}/metadata
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/images/{id}/metadata",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/file/images/{id}/metadata"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_images_id_metadata_get() {}
-
-/// 文档用：DELETE /api/core/file/files/{id}/permissions/revoke/{pt}/{pid}/{perm}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/files/{id}/permissions/revoke/{pt}/{pid}/{perm}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "delete /api/core/file/files/{id}/permissions/revoke/{pt}/{pid}/{perm}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_files_id_permissions_revoke_pt_pid_perm_delete() {}
-
-/// 文档用：POST /api/core/file/scan/{id}
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/scan/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/file/scan/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_scan_id_post() {}
-
-/// 文档用：GET /api/core/file/scan/{id}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/scan/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/file/scan/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_scan_id_get() {}
-
-/// 文档用：GET /api/core/file/scan/{id}/history
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/scan/{id}/history",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/file/scan/{id}/history"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_scan_id_history_get() {}
-
-/// 文档用：POST /api/core/file/scan/batch
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/scan/batch",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/file/scan/batch"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_scan_batch_post() {}
-
-/// 文档用：GET /api/core/file/scan/rules
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/scan/rules",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/file/scan/rules"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_scan_rules_get() {}
-
-/// 文档用：POST /api/core/file/scan/rules
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/scan/rules",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/file/scan/rules"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_scan_rules_post() {}
-
 /// 文档用：PUT /api/core/file/scan/rules/{id}
 #[utoipa::path(
     put,
@@ -1035,149 +767,6 @@ fn _doc_core_file_scan_rules_post() {}
 )]
 fn _doc_core_file_scan_rules_id_put() {}
 
-/// 文档用：DELETE /api/core/file/scan/rules/{id}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/scan/rules/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "delete /api/core/file/scan/rules/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_scan_rules_id_delete() {}
-
-/// 文档用：GET /api/core/file/scan/quarantine
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/scan/quarantine",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/file/scan/quarantine"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_scan_quarantine_get() {}
-
-/// 文档用：POST /api/core/file/scan/quarantine/{id}/release
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/scan/quarantine/{id}/release",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/file/scan/quarantine/{id}/release"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_scan_quarantine_id_release_post() {}
-
-/// 文档用：DELETE /api/core/file/scan/quarantine/{id}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/scan/quarantine/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "delete /api/core/file/scan/quarantine/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_scan_quarantine_id_delete() {}
-
-/// 文档用：GET /api/core/file/scan/stats
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/scan/stats",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/file/scan/stats"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_scan_stats_get() {}
-
-/// 文档用：GET /api/core/file/storage/buckets
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/storage/buckets",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/file/storage/buckets"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_storage_buckets_get() {}
-
-/// 文档用：POST /api/core/file/storage/buckets
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/storage/buckets",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/file/storage/buckets"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_storage_buckets_post() {}
-
-/// 文档用：GET /api/core/file/storage/buckets/{id}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/storage/buckets/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/file/storage/buckets/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_storage_buckets_id_get() {}
-
-/// 文档用：PUT /api/core/file/storage/buckets/{id}
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/storage/buckets/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "put /api/core/file/storage/buckets/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_storage_buckets_id_put() {}
-
-/// 文档用：DELETE /api/core/file/storage/buckets/{id}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/storage/buckets/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "delete /api/core/file/storage/buckets/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_storage_buckets_id_delete() {}
-
-/// 文档用：GET /api/core/file/storage/buckets/{id}/files
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/storage/buckets/{id}/files",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/file/storage/buckets/{id}/files"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_storage_buckets_id_files_get() {}
-
-/// 文档用：GET /api/core/file/storage/categories
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/storage/categories",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/file/storage/categories"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_storage_categories_get() {}
-
-/// 文档用：POST /api/core/file/storage/categories
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/storage/categories",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/file/storage/categories"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_storage_categories_post() {}
-
 /// 文档用：PUT /api/core/file/storage/categories/{id}
 #[utoipa::path(
     put,
@@ -1187,94 +776,6 @@ fn _doc_core_file_storage_categories_post() {}
     responses((status = 200, description = "put /api/core/file/storage/categories/{id}"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_file_storage_categories_id_put() {}
-
-/// 文档用：DELETE /api/core/file/storage/categories/{id}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/storage/categories/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "delete /api/core/file/storage/categories/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_storage_categories_id_delete() {}
-
-/// 文档用：GET /api/core/file/storage/usage
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/storage/usage",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/file/storage/usage"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_storage_usage_get() {}
-
-/// 文档用：POST /api/core/file/storage/cleanup
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/storage/cleanup",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/file/storage/cleanup"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_storage_cleanup_post() {}
-
-/// 文档用：GET /api/core/file/storage/retention-policies
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/storage/retention-policies",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/file/storage/retention-policies"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_storage_retention_policies_get() {}
-
-/// 文档用：POST /api/core/file/storage/retention-policies
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/storage/retention-policies",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/file/storage/retention-policies"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_storage_retention_policies_post() {}
-
-/// 文档用：GET /api/core/file/attachments/{id}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/attachments/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/file/attachments/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_attachments_id_get() {}
-
-/// 文档用：DELETE /api/core/file/attachments/{id}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/attachments/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "delete /api/core/file/attachments/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_attachments_id_delete() {}
-
-/// 文档用：GET /api/core/file/attachments/{id}/download
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/file/attachments/{id}/download",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/file/attachments/{id}/download"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_file_attachments_id_download_get() {}
 
 /// 文档用：/api/core/business-tools/permissions/audit-logs/export（GET）
 #[utoipa::path(
@@ -1757,49 +1258,15 @@ fn _doc_versions_version_put() {}
 #[allow(dead_code)]
 fn _doc_versions_version_delete() {}
 
-/// 文档用：DELETE /api/core/flow/form-definitions/{id}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-definitions/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "delete /api/core/flow/form-definitions/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_definitions_id_delete() {}
-
-/// 文档用：DELETE /api/core/flow/form-instances/{id}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-instances/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "delete /api/core/flow/form-instances/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_instances_id_delete() {}
-
 /// 文档用：DELETE /api/core/flow/tasks/{id}/attachments/{sub}
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/attachments/{sub}",
-    tag = "Stub-Unimplemented",
+    tag = "Flow-Task",
     responses((status = 200, description = "delete /api/core/flow/tasks/{id}/attachments/{sub}"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_flow_tasks_id_attachments_sub_delete() {}
-
-/// 文档用：GET /api/core/flow/form-definitions/categories
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-definitions/categories",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/form-definitions/categories"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_definitions_categories_get() {}
 
 /// 文档用：GET /api/core/flow/form-definitions/workflow/{id}
 #[utoipa::path(
@@ -1811,17 +1278,6 @@ fn _doc_core_flow_form_definitions_categories_get() {}
 )]
 fn _doc_core_flow_form_definitions_workflow_id_get() {}
 
-/// 文档用：GET /api/core/flow/form-definitions/{id}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-definitions/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/form-definitions/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_definitions_id_get() {}
-
 /// 文档用：GET /api/core/flow/form-definitions/{id}/export
 #[utoipa::path(
     get,
@@ -1831,94 +1287,6 @@ fn _doc_core_flow_form_definitions_id_get() {}
     responses((status = 200, description = "get /api/core/flow/form-definitions/{id}/export"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_flow_form_definitions_id_export_get() {}
-
-/// 文档用：GET /api/core/flow/form-definitions/{id}/versions
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-definitions/{id}/versions",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/form-definitions/{id}/versions"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_definitions_id_versions_get() {}
-
-/// 文档用：GET /api/core/flow/form-definitions/{id}/versions/{sub}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-definitions/{id}/versions/{sub}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/form-definitions/{id}/versions/{sub}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_definitions_id_versions_sub_get() {}
-
-/// 文档用：GET /api/core/flow/form-instances/form-definition/{id}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-instances/form-definition/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/form-instances/form-definition/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_instances_form_definition_id_get() {}
-
-/// 文档用：GET /api/core/flow/form-instances/my
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-instances/my",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/form-instances/my"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_instances_my_get() {}
-
-/// 文档用：GET /api/core/flow/form-instances/my/drafts
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-instances/my/drafts",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/form-instances/my/drafts"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_instances_my_drafts_get() {}
-
-/// 文档用：GET /api/core/flow/form-instances/workflow-instance/{id}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-instances/workflow-instance/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/form-instances/workflow-instance/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_instances_workflow_instance_id_get() {}
-
-/// 文档用：GET /api/core/flow/form-instances/{id}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-instances/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/form-instances/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_instances_id_get() {}
-
-/// 文档用：GET /api/core/flow/form-instances/{id}/data
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-instances/{id}/data",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/form-instances/{id}/data"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_instances_id_data_get() {}
 
 /// 文档用：GET /api/core/flow/form-instances/{id}/export
 #[utoipa::path(
@@ -1930,123 +1298,12 @@ fn _doc_core_flow_form_instances_id_data_get() {}
 )]
 fn _doc_core_flow_form_instances_id_export_get() {}
 
-/// 文档用：GET /api/core/flow/form-instances/{id}/history
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-instances/{id}/history",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/form-instances/{id}/history"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_instances_id_history_get() {}
-
-/// 文档用：GET /api/core/flow/instances/{id}/diagram
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/instances/{id}/diagram",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/instances/{id}/diagram"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_instances_id_diagram_get() {}
-
-/// 文档用：GET /api/core/flow/instances/{id}/history
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/instances/{id}/history",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/instances/{id}/history"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_instances_id_history_get() {}
-
-/// 文档用：GET /api/core/flow/instances/{id}/logs
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/instances/{id}/logs",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/instances/{id}/logs"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_instances_id_logs_get() {}
-
-/// 文档用：GET /api/core/flow/instances/{id}/tasks
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/instances/{id}/tasks",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/instances/{id}/tasks"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_instances_id_tasks_get() {}
-
-/// 文档用：GET /api/core/flow/instances/{id}/variables
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/instances/{id}/variables",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/instances/{id}/variables"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_instances_id_variables_get() {}
-
-/// 文档用：GET /api/core/flow/monitor/instances/{id}/diagram
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/monitor/instances/{id}/diagram",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/monitor/instances/{id}/diagram"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_monitor_instances_id_diagram_get() {}
-
-/// 文档用：GET /api/core/flow/monitor/instances/{id}/history
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/monitor/instances/{id}/history",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/monitor/instances/{id}/history"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_monitor_instances_id_history_get() {}
-
-/// 文档用：GET /api/core/flow/monitor/instances/{id}/tasks
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/monitor/instances/{id}/tasks",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/monitor/instances/{id}/tasks"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_monitor_instances_id_tasks_get() {}
-
-/// 文档用：GET /api/core/flow/monitor/instances/{id}/variables
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/monitor/instances/{id}/variables",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/monitor/instances/{id}/variables"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_monitor_instances_id_variables_get() {}
-
 /// 文档用：GET /api/core/flow/tasks/{id}/attachments
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/{id}/attachments",
-    tag = "Stub-Unimplemented",
+    tag = "Flow-Task",
     responses((status = 200, description = "get /api/core/flow/tasks/{id}/attachments"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_flow_tasks_id_attachments_get() {}
@@ -2054,32 +1311,19 @@ fn _doc_core_flow_tasks_id_attachments_get() {}
 /// 文档用：GET /api/core/flow/tasks/{id}/comments
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/{id}/comments",
-    tag = "Stub-Unimplemented",
+    tag = "Flow-Task",
     responses((status = 200, description = "get /api/core/flow/tasks/{id}/comments"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_flow_tasks_id_comments_get() {}
 
-/// 文档用：GET /api/core/flow/tasks/{id}/form
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/tasks/{id}/form",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/tasks/{id}/form"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_tasks_id_form_get() {}
-
 /// 文档用：GET /api/core/flow/tasks/{id}/history
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/{id}/history",
-    tag = "Stub-Unimplemented",
+    tag = "Flow-Task",
     responses((status = 200, description = "get /api/core/flow/tasks/{id}/history"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_flow_tasks_id_history_get() {}
@@ -2087,10 +1331,9 @@ fn _doc_core_flow_tasks_id_history_get() {}
 /// 文档用：GET /api/core/flow/tasks/{id}/timeline
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/{id}/timeline",
-    tag = "Stub-Unimplemented",
+    tag = "Flow-Task",
     responses((status = 200, description = "get /api/core/flow/tasks/{id}/timeline"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_flow_tasks_id_timeline_get() {}
@@ -2098,24 +1341,12 @@ fn _doc_core_flow_tasks_id_timeline_get() {}
 /// 文档用：GET /api/core/flow/tasks/{id}/variables
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/{id}/variables",
-    tag = "Stub-Unimplemented",
+    tag = "Flow-Task",
     responses((status = 200, description = "get /api/core/flow/tasks/{id}/variables"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_flow_tasks_id_variables_get() {}
-
-/// 文档用：GET /api/core/flow/workflows/{id}/compare/{sub}/{extra}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/workflows/{id}/compare/{sub}/{extra}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "get /api/core/flow/workflows/{id}/compare/{sub}/{extra}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_workflows_id_compare_sub_extra_get() {}
 
 /// 文档用：GET /api/core/flow/workflows/{id}/export
 #[utoipa::path(
@@ -2126,17 +1357,6 @@ fn _doc_core_flow_workflows_id_compare_sub_extra_get() {}
     responses((status = 200, description = "get /api/core/flow/workflows/{id}/export"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_flow_workflows_id_export_get() {}
-
-/// 文档用：POST /api/core/flow/form-definitions/import
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-definitions/import",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/flow/form-definitions/import"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_definitions_import_post() {}
 
 /// 文档用：POST /api/core/flow/form-definitions/{id}/activate
 #[utoipa::path(
@@ -2168,17 +1388,6 @@ fn _doc_core_flow_form_definitions_id_copy_post() {}
 )]
 fn _doc_core_flow_form_definitions_id_deactivate_post() {}
 
-/// 文档用：POST /api/core/flow/form-definitions/{id}/preview
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-definitions/{id}/preview",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/flow/form-definitions/{id}/preview"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_definitions_id_preview_post() {}
-
 /// 文档用：POST /api/core/flow/form-definitions/{id}/publish
 #[utoipa::path(
     post,
@@ -2188,50 +1397,6 @@ fn _doc_core_flow_form_definitions_id_preview_post() {}
     responses((status = 200, description = "post /api/core/flow/form-definitions/{id}/publish"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_flow_form_definitions_id_publish_post() {}
-
-/// 文档用：POST /api/core/flow/form-definitions/{id}/validate
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-definitions/{id}/validate",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/flow/form-definitions/{id}/validate"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_definitions_id_validate_post() {}
-
-/// 文档用：POST /api/core/flow/form-definitions/{id}/versions/{sub}/rollback
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-definitions/{id}/versions/{sub}/rollback",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/flow/form-definitions/{id}/versions/{sub}/rollback"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_definitions_id_versions_sub_rollback_post() {}
-
-/// 文档用：POST /api/core/flow/form-instances/{id}/draft
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-instances/{id}/draft",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/flow/form-instances/{id}/draft"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_instances_id_draft_post() {}
-
-/// 文档用：POST /api/core/flow/form-instances/{id}/submit
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-instances/{id}/submit",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/flow/form-instances/{id}/submit"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_instances_id_submit_post() {}
 
 /// 文档用：POST /api/core/flow/instances/{id}/activate
 #[utoipa::path(
@@ -2253,57 +1418,12 @@ fn _doc_core_flow_instances_id_activate_post() {}
 )]
 fn _doc_core_flow_instances_id_terminate_post() {}
 
-/// 文档用：POST /api/core/flow/instances/{id}/variables
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/instances/{id}/variables",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/flow/instances/{id}/variables"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_instances_id_variables_post() {}
-
-/// 文档用：POST /api/core/flow/performance/reset
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/performance/reset",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/flow/performance/reset"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_performance_reset_post() {}
-
-/// 文档用：POST /api/core/flow/rules/{id}/test
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/rules/{id}/test",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/flow/rules/{id}/test"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_rules_id_test_post() {}
-
-/// 文档用：POST /api/core/flow/tasks/{id}/add-sign
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/tasks/{id}/add-sign",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/flow/tasks/{id}/add-sign"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_tasks_id_add_sign_post() {}
-
 /// 文档用：POST /api/core/flow/tasks/{id}/attachments
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/attachments",
-    tag = "Stub-Unimplemented",
+    tag = "Flow-Task",
     responses((status = 200, description = "post /api/core/flow/tasks/{id}/attachments"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_flow_tasks_id_attachments_post() {}
@@ -2311,47 +1431,12 @@ fn _doc_core_flow_tasks_id_attachments_post() {}
 /// 文档用：POST /api/core/flow/tasks/{id}/comments
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/comments",
-    tag = "Stub-Unimplemented",
+    tag = "Flow-Task",
     responses((status = 200, description = "post /api/core/flow/tasks/{id}/comments"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_flow_tasks_id_comments_post() {}
-
-/// 文档用：POST /api/core/flow/tasks/{id}/counter-sign
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/tasks/{id}/counter-sign",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/flow/tasks/{id}/counter-sign"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_tasks_id_counter_sign_post() {}
-
-/// 文档用：POST /api/core/flow/tasks/{id}/form
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/tasks/{id}/form",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/flow/tasks/{id}/form"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_tasks_id_form_post() {}
-
-/// 文档用：POST /api/core/flow/tasks/{id}/jump
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/tasks/{id}/jump",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/flow/tasks/{id}/jump"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_tasks_id_jump_post() {}
-
 /// 文档用：POST /api/core/flow/tasks/{id}/reassign
 #[utoipa::path(
     post,
@@ -2362,35 +1447,12 @@ fn _doc_core_flow_tasks_id_jump_post() {}
 )]
 fn _doc_core_flow_tasks_id_reassign_post() {}
 
-/// 文档用：POST /api/core/flow/tasks/{id}/return
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/tasks/{id}/return",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/flow/tasks/{id}/return"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_tasks_id_return_post() {}
-
-/// 文档用：POST /api/core/flow/tasks/{id}/transfer
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/tasks/{id}/transfer",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/flow/tasks/{id}/transfer"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_tasks_id_transfer_post() {}
-
 /// 文档用：POST /api/core/flow/tasks/{id}/urge
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/urge",
-    tag = "Stub-Unimplemented",
+    tag = "Flow-Task",
     responses((status = 200, description = "post /api/core/flow/tasks/{id}/urge"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_flow_tasks_id_urge_post() {}
@@ -2398,24 +1460,12 @@ fn _doc_core_flow_tasks_id_urge_post() {}
 /// 文档用：POST /api/core/flow/tasks/{id}/variables
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/variables",
-    tag = "Stub-Unimplemented",
+    tag = "Flow-Task",
     responses((status = 200, description = "post /api/core/flow/tasks/{id}/variables"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_flow_tasks_id_variables_post() {}
-
-/// 文档用：POST /api/core/flow/tasks/{id}/withdraw
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/tasks/{id}/withdraw",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "post /api/core/flow/tasks/{id}/withdraw"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_tasks_id_withdraw_post() {}
 
 /// 文档用：POST /api/core/flow/workflows/{id}/copy
 #[utoipa::path(
@@ -2426,39 +1476,6 @@ fn _doc_core_flow_tasks_id_withdraw_post() {}
     responses((status = 200, description = "post /api/core/flow/workflows/{id}/copy"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_core_flow_workflows_id_copy_post() {}
-
-/// 文档用：PUT /api/core/flow/form-definitions/{id}
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-definitions/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "put /api/core/flow/form-definitions/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_definitions_id_put() {}
-
-/// 文档用：PUT /api/core/flow/form-instances/{id}
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-instances/{id}",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "put /api/core/flow/form-instances/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_instances_id_put() {}
-
-/// 文档用：PUT /api/core/flow/form-instances/{id}/data
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = [])),
-    description = "[未实现] 契约兜底：固定返回空结果/成功回执，不落库、不产生数据。",
-    path = "/api/core/flow/form-instances/{id}/data",
-    tag = "Stub-Unimplemented",
-    responses((status = 200, description = "put /api/core/flow/form-instances/{id}/data"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_form_instances_id_data_put() {}
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]

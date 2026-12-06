@@ -126,7 +126,7 @@ pub struct SetVariablesBatchRequest {
 
 const COLUMNS: &str = "id, scope, instance_id, task_id, workflow_id, var_key, var_value, value_type, created_at, updated_at";
 
-async fn upsert_variable(
+pub(crate) async fn upsert_variable(
     tx: &mut ScopedTxn<'_>,
     scope: &str,
     instance_id: Option<Uuid>,
