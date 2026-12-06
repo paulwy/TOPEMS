@@ -745,18 +745,21 @@ impl<T: Clone + Send + Sync + 'static> CacheInvalidationHandler
                     );
                 }
                 InvalidationLevel::Pattern => {
-                    // 前缀匹配失效
-                    // 注意：AsyncL2Cache 不支持直接的前缀匹配删除，
-                    // 这里采用简化策略：如果事件的 pattern 以本缓存的 key_prefix 开头，
-                    // 则清空 L1 缓存（因为无法精确删除前缀匹配的键）。
-                    // 更精细的实现需要维护键索引。
-                    if event.cache_key_pattern.starts_with(&key_prefix)
-                        || key_prefix.starts_with(&event.cache_key_pattern)
-                        || event.cache_key_pattern == "*"
-                    {
-                        cache.clear_l1();
+                    // 按前缀失效必须同时清 L1 和 L2。
+                    // 只清 L1 会让本实例继续命中 Redis 中的旧值，直到 L2 TTL 结束；
+                    // 这正是“新建客户后列表仍为空”的根因。
+                    let matched = event.cache_key_pattern == "*"
+                        || event.cache_key_pattern.starts_with(&key_prefix)
+                        || key_prefix.starts_with(&event.cache_key_pattern);
+                    if matched {
+                        if event.cache_key_pattern == "*" {
+                            // 避免 delete_pattern("*") 误删同一 Redis 上其它服务的 key
+                            cache.invalidate_pattern(&format!("{}*", key_prefix)).await;
+                        } else {
+                            cache.invalidate_pattern(&event.cache_key_pattern).await;
+                        }
                         tracing::info!(
-                            "AsyncL2Cache L1 已按前缀清空: {} (pattern={})",
+                            "AsyncL2Cache L1+L2 已按前缀清空: {} (pattern={})",
                             name,
                             event.cache_key_pattern
                         );
@@ -845,6 +848,28 @@ mod tests {
         // L1 为空（moka entry_count 是最终一致，用 get 验证）
         assert_eq!(cache.get("a").await, None);
         assert_eq!(cache.get("b").await, None);
+    }
+
+    #[tokio::test]
+    async fn pattern_invalidation_clears_matching_entity_keys() {
+        let cache = Arc::new(AsyncL2Cache::<String>::new_l1_only(L2CacheConfig::default()));
+        cache
+            .set("crm:customer:list:1".to_string(), "customer".to_string())
+            .await;
+
+        let handler =
+            AsyncL2CacheInvalidationHandler::new("crm-customer", cache.clone(), "crm:customer:");
+        handler.handle_invalidation(&CacheInvalidationEvent {
+            source_service: "crm".to_string(),
+            source_instance: "test".to_string(),
+            cache_key_pattern: "crm:customer:*".to_string(),
+            invalidation_level: InvalidationLevel::Pattern,
+            reason: Some("customer_created".to_string()),
+        });
+
+        // handle_invalidation 内部 tokio::spawn，让出一次执行权
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(cache.get("crm:customer:list:1").await, None);
     }
 
     #[tokio::test]
