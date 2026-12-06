@@ -1631,11 +1631,13 @@ pub async fn receive_inbound_order(
         }
     }
 
+    let received_total: f64 = items.iter().map(|i| i.received_quantity).sum();
+
     let status_updated = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
         UPDATE wms.inbound_orders SET
-            status = $4, actual_arrival_date = $1, updated_at = $1
+            status = $4, actual_arrival_date = $1, received_quantity = $6, updated_at = $1
         WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL
           AND status = $5
         "#
@@ -1645,6 +1647,7 @@ pub async fn receive_inbound_order(
     .bind(tenant)
     .bind(InboundStatus::Received.as_db_str())
     .bind(InboundStatus::Confirmed.as_db_str())
+    .bind(received_total)
     .execute(&mut scope)
     .await;
     match status_updated {

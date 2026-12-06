@@ -267,6 +267,30 @@ impl EmployeeService {
             None => None,
         };
 
+        let org_id = match req.org_id {
+            Some(id) => id,
+            None => match sqlx::query_scalar::<_, Uuid>(
+                "SELECT id FROM hrm.companies WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1",
+            )
+            .bind(self.tenant_id)
+            .fetch_optional(&mut *conn)
+            .await
+            {
+                Ok(Some(id)) => id,
+                Ok(None) => {
+                    return ApiResponse::from(TopemsError::ValidationFailed(
+                        "租户未配置公司，无法创建员工".to_string(),
+                    ))
+                }
+                Err(e) => {
+                    tracing::error!("查询租户默认公司失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "查询租户默认公司失败".to_string(),
+                    ));
+                }
+            },
+        };
+
         let result = sqlx::query_as::<_, Employee>(
             r#"
             INSERT INTO hrm.employees (
@@ -295,7 +319,7 @@ impl EmployeeService {
         )
         .bind(id)
         .bind(self.tenant_id)
-        .bind(req.org_id.unwrap_or(self.tenant_id))
+        .bind(org_id)
         .bind(req.department_id)
         .bind(req.position_id)
         .bind(&req.employee_number)
