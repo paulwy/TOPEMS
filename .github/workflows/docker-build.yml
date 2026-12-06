@@ -318,7 +318,9 @@ jobs:
     name: Docker Build Summary
     runs-on: ubuntu-latest
     needs: [build-and-push, build-frontend]
-    if: always()
+    # 主 job 被并发组 cancel-in-progress 取消时，Summary 直接 skipped，避免收尾 job
+    # 残留 queued 等 runner、长期锁住 docker-build 并发组；success/failure/skipped 仍出汇总。
+    if: always() && needs.build-and-push.result != 'cancelled' && needs.build-frontend.result != 'cancelled'
     steps:
       - name: Generate summary
         run: |
