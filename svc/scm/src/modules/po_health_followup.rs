@@ -468,7 +468,7 @@ pub(crate) async fn done(
         return ApiResponse::server_error("rls transaction unavailable");
     };
 
-    let title: Option<String> = sqlx::query(only_own_schema_query!(
+    let title_row = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
         SELECT title FROM scm.po_health_followups
@@ -478,10 +478,15 @@ pub(crate) async fn done(
     .bind(tenant)
     .bind(payload.id)
     .fetch_optional(&mut **txn)
-    .await
-    .ok()
-    .flatten()
-    .map(|r| r.try_get::<String, _>("title").unwrap_or_default());
+    .await;
+
+    let title = match title_row {
+        Ok(row) => row.map(|r| r.try_get::<String, _>("title").unwrap_or_default()),
+        Err(e) => {
+            tracing::warn!(error = %e, "读取 po_health_followups 标题失败，跳过定级到期校验");
+            None
+        }
+    };
 
     if let Some(title) = title.as_deref() {
         if let Some(supplier) = review_supplier_from_title(title) {
@@ -495,7 +500,9 @@ pub(crate) async fn done(
                     );
                 }
                 Ok(false) => {}
-                Err(_) => {}
+                Err(e) => {
+                    tracing::warn!(error = %e, "定级到期校验查询失败，按未到期继续");
+                }
             }
         }
     }
