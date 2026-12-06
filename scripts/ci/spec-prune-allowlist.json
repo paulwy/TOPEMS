@@ -1602,6 +1602,11 @@
     {
       "path": "/api/scm/purchase-orders/health-supplier-receipts/escalations/remind",
       "reason": "同上：openapi.json 残留幽灵路径，无实现，已随 2026-12-06 重生成 prune 删除。"
+    },
+    {
+      "path": "/api/scm/purchase-orders/health-supplier-receipts/supplier-scorecard/to-actions",
+      "method": "GET",
+      "reason": "T205 提交时误从父路径克隆出 GET，线上只挂 POST（实测 GET 405/404）；T206 校准 spec 时移除"
     }
   ]
 }
