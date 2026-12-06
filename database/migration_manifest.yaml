@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 1082
-    ledger_rows_14digit: 1068
+    ledger_rows: 1083
+    ledger_rows_14digit: 1069
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261206092000"
+    anchor: "20261206093000"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -83,6 +83,12 @@ ledger_evidence:
       20261206090000 给 scm.po_health_supplier_reviews 补 warned_at（T212 到期前预警），
       20261206091000 给 public.audit_logs 补 origin VARCHAR(16) + 部分索引（索引与 COMMENT 已核），
       20261206092000 给 erp.announcements 补 category VARCHAR(50) + 索引（公告分类落库）
+      2026-12-06 21:41:43 apply-forward 窗口（--only 20261206093000，anchor=20261206092000）应用后复核：
+      1083 行 / max 20261206093000 / failed 0 / 14 位 1069 / 旧 3 位 14；
+      本窗口新建 flow 任务协作三表 public.core_flow_task_comments / core_flow_task_attachments /
+      core_flow_task_events（均 relrowsecurity+relforcerowsecurity=t、各 1 条 rls_tenant_isolation、
+      任务维度索引齐；topems_app 实际权限三表均 SELECT/INSERT/UPDATE/DELETE，事件流比迁移声明多授 DELETE，
+      由全局授权流程覆盖）
   baseline_snapshot:
     file: "database/baseline/prod_ledger_20261105235700.sql"
     ledger_rows: 576
@@ -4223,6 +4229,13 @@ pending_forward_patches:
     effect: "public.audit_logs 增加 origin VARCHAR(16) 与部分索引；补齐 shared-db create_audit_log 的 `UPDATE ... SET origin` 目标列"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS、COMMENT、CREATE INDEX IF NOT EXISTS；无存量行改写"
     note: "2026-12-06 D2 审计缺陷：审计写入报 column origin does not exist，导致审计丢失；列补上后 UPDATE 正常"
+  - version: "20261206093000"
+    file: "database/migrations/20261206093000_flow_task_contract_tables.sql"
+    status: applied
+    ledger_evidence: "2026-12-06 21:41:43 生产 success（installed_on 21:41:43.634024+08，#211 squash 9b2c23811 带入后按窗口 --only 20261206093000 应用，anchor=20261206092000；账本 1083 行 / max 20261206093000 / failed 0；三表 RLS+FORCE、各 1 条策略、topems_app 授权齐）"
+    effect: "flow 任务协作三表：public.core_flow_task_comments（任务评论）、core_flow_task_attachments（任务附件元数据，字节由文件服务托管）、core_flow_task_events（任务事件流，history/timeline/urge 数据来源）；任务变量复用既有 core_flow_variables 不新建；各建任务维度索引；GRANT topems_app（评论/附件 SELECT/INSERT/UPDATE/DELETE，事件流 SELECT/INSERT）；ENABLE+FORCE RLS 并建 rls_tenant_isolation 策略"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；CREATE TABLE/INDEX IF NOT EXISTS 幂等；DO 块内 DROP POLICY IF EXISTS 后重建策略（可重复执行）；无存量数据改写"
+    note: "2026-12-06 #211 带入漏门禁补登台账；评论/附件/事件流由 routes/flow.rs stub_* 假成功转为可读可写；未提供独立 rollback 脚本，回滚按三表 DROP TABLE IF EXISTS 处理"
 
 
 backfilled_legacy_versions:
