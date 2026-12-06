@@ -133,7 +133,7 @@ pub struct AutoMergeRequest {
     responses((status = 200, description = "OK")),
 )]
 pub async fn detect_conflicts(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<DetectConflictsRequest>,
 ) -> ApiResponse<ConflictDetectionResult> {
@@ -300,6 +300,7 @@ pub async fn detect_conflicts(
             // 应用解决值到本地主数据引用
             let _ = apply_resolved_value(
                 txn,
+                &state.db,
                 &conflict.master_data_id,
                 &conflict.field_name,
                 &conflict.remote_value,
@@ -549,7 +550,7 @@ pub async fn get_conflict(
     responses((status = 200, description = "OK")),
 )]
 pub async fn resolve_conflict(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Path(conflict_id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<ResolveConflictRequest>,
@@ -602,7 +603,14 @@ pub async fn resolve_conflict(
     }
 
     // 3. 应用解决值到本地主数据引用
-    let _ = apply_resolved_value(txn, &master_data_id, &field_name, &req.resolved_value).await;
+    let _ = apply_resolved_value(
+        txn,
+        &state.db,
+        &master_data_id,
+        &field_name,
+        &req.resolved_value,
+    )
+    .await;
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -635,7 +643,7 @@ pub async fn resolve_conflict(
     responses((status = 200, description = "OK")),
 )]
 pub async fn auto_merge_conflict(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Path(conflict_id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<AutoMergeRequest>,
@@ -717,7 +725,14 @@ pub async fn auto_merge_conflict(
     }
 
     // 4. 应用解决值
-    let _ = apply_resolved_value(txn, &master_data_id, &field_name, &resolved_value).await;
+    let _ = apply_resolved_value(
+        txn,
+        &state.db,
+        &master_data_id,
+        &field_name,
+        &resolved_value,
+    )
+    .await;
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -741,10 +756,12 @@ pub async fn auto_merge_conflict(
 /// 将解决值应用到本地主数据引用表
 async fn apply_resolved_value(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    db: &topems_shared_db::Db,
     master_data_id: &str,
     field_name: &str,
     value: &serde_json::Value,
 ) -> Result<(), sqlx::Error> {
+    let mut scope = db.scope_with(txn).await?;
     let now = chrono::Utc::now();
     match field_name {
         "name" => {
@@ -755,7 +772,7 @@ async fn apply_resolved_value(
                 .bind(s)
                 .bind(now)
                 .bind(master_data_id)
-                .execute(&mut **txn)
+                .execute(&mut scope)
                 .await?;
             }
         }
@@ -767,7 +784,7 @@ async fn apply_resolved_value(
                 .bind(s)
                 .bind(now)
                 .bind(master_data_id)
-                .execute(&mut **txn)
+                .execute(&mut scope)
                 .await?;
             }
         }
@@ -779,7 +796,7 @@ async fn apply_resolved_value(
                 .bind(s)
                 .bind(now)
                 .bind(master_data_id)
-                .execute(&mut **txn)
+                .execute(&mut scope)
                 .await?;
             }
         }

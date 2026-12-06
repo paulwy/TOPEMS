@@ -642,6 +642,13 @@ async fn update_sales_order_status(
     error_message: &'static str,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
 ) -> ApiResponse<SalesOrder> {
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立销售订单状态写入作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("建立销售订单写入作用域失败", e));
+        }
+    };
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::FinanceWrite).await {
         return e.0;
     }
@@ -652,7 +659,7 @@ async fn update_sales_order_status(
     .bind(status.as_db_str())
     .bind(id)
     .bind(status.allowed_from())
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     match result {
@@ -1120,12 +1127,17 @@ async fn batch_update_sales_orders(
 }
 
 async fn batch_update_status(
-    _state: &ApiState,
+    state: &ApiState,
     _claims: &Claims,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     ids: &[Uuid],
     status: SalesOrderStatus,
 ) -> Result<Vec<SalesOrder>, TopemsError> {
+    let mut scope = state
+        .db
+        .scope_with(txn)
+        .await
+        .map_err(|e| TopemsError::internal("建立销售订单批量写入作用域失败", e))?;
     if ids.is_empty() {
         return Ok(vec![]);
     }
@@ -1144,7 +1156,7 @@ async fn batch_update_status(
     }
     query = query.bind(status.allowed_from());
     let orders = query
-        .fetch_all(&mut **txn)
+        .fetch_all(&mut scope)
         .await
         .map_err(|e| TopemsError::DatabaseQuery(e.to_string()))?;
     Ok(orders)

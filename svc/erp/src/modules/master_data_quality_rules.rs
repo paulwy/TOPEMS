@@ -650,7 +650,7 @@ pub async fn delete_quality_rule(
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn run_quality_check(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<RunQualityCheckRequest>,
 ) -> ApiResponse<QualityReport> {
@@ -660,13 +660,19 @@ pub async fn run_quality_check(
         None => unreachable!("rls txn missing"),
     };
     // 1. 加载规则
-    let rules = load_quality_rules(txn, req.domain.as_deref(), req.rule_ids.as_deref()).await;
+    let rules = load_quality_rules(
+        txn,
+        &state.db,
+        req.domain.as_deref(),
+        req.rule_ids.as_deref(),
+    )
+    .await;
     if rules.is_empty() {
         return ApiResponse::not_found("未找到匹配的质量规则");
     }
 
     // 2. 加载主数据记录（排除已销毁）
-    let records = load_records_for_quality(txn, req.domain.as_deref()).await;
+    let records = load_records_for_quality(txn, &state.db, req.domain.as_deref()).await;
 
     // 3. 逐条规则执行校验
     let mut all_issues = Vec::new();
@@ -674,7 +680,7 @@ pub async fn run_quality_check(
         if !rule.is_active {
             continue;
         }
-        let issues = execute_rule(txn, rule, &records).await;
+        let issues = execute_rule(txn, &state.db, rule, &records).await;
         all_issues.extend(issues);
     }
 
@@ -817,9 +823,13 @@ pub async fn get_quality_report(
 /// 加载质量规则（按 domain 过滤，或按 rule_ids 指定）
 async fn load_quality_rules(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    db: &topems_shared_db::Db,
     domain: Option<&str>,
     rule_ids: Option<&[uuid::Uuid]>,
 ) -> Vec<QualityRule> {
+    let Ok(mut scope) = db.scope_with(txn).await else {
+        return vec![];
+    };
     let sql_base = format!(
         "SELECT {} FROM erp.erp_master_data_quality_rules WHERE deleted_at IS NULL",
         QUALITY_RULE_COLUMNS
@@ -835,21 +845,21 @@ async fn load_quality_rules(
         for id in ids {
             query = query.bind(id);
         }
-        query.fetch_all(&mut **txn).await
+        query.fetch_all(&mut scope).await
     } else if let Some(d) = domain {
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "{} WHERE is_active = TRUE AND domain = $1",
             sql_base
         )))
         .bind(d)
-        .fetch_all(&mut **txn)
+        .fetch_all(&mut scope)
         .await
     } else {
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "{} WHERE is_active = TRUE",
             sql_base
         )))
-        .fetch_all(&mut **txn)
+        .fetch_all(&mut scope)
         .await
     };
 
@@ -868,22 +878,26 @@ async fn load_quality_rules(
 /// 加载主数据记录用于质量检查（排除已销毁）
 async fn load_records_for_quality(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    db: &topems_shared_db::Db,
     domain: Option<&str>,
 ) -> Vec<MasterDataRef> {
+    let Ok(mut scope) = db.scope_with(txn).await else {
+        return vec![];
+    };
     let rows = if let Some(d) = domain {
         sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
             "erp",
             r#"SELECT * FROM erp.erp_master_data_refs WHERE status != 'destroyed' AND domain = $1"#
         ))
         .bind(d)
-        .fetch_all(&mut **txn)
+        .fetch_all(&mut scope)
         .await
     } else {
         sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
             "erp",
             r#"SELECT * FROM erp.erp_master_data_refs WHERE status != 'destroyed'"#
         ))
-        .fetch_all(&mut **txn)
+        .fetch_all(&mut scope)
         .await
     };
 
@@ -899,6 +913,7 @@ async fn load_records_for_quality(
 /// 根据 rule_type 执行不同校验
 async fn execute_rule(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    db: &topems_shared_db::Db,
     rule: &QualityRule,
     records: &[MasterDataRef],
 ) -> Vec<QualityIssue> {
@@ -907,8 +922,8 @@ async fn execute_rule(
         QualityRuleType::Format => check_format(rule, records),
         QualityRuleType::Range => check_range(rule, records),
         QualityRuleType::Uniqueness => check_uniqueness(txn, rule, records).await,
-        QualityRuleType::Reference => check_reference(txn, rule, records).await,
-        QualityRuleType::Custom => check_custom_sql(txn, rule, records).await,
+        QualityRuleType::Reference => check_reference(txn, db, rule, records).await,
+        QualityRuleType::Custom => check_custom_sql(txn, db, rule, records).await,
     }
 }
 
@@ -1070,9 +1085,13 @@ async fn check_uniqueness(
 /// config 需包含 ref_table 和 ref_column，校验字段值在被引用表中是否存在
 async fn check_reference(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    db: &topems_shared_db::Db,
     rule: &QualityRule,
     records: &[MasterDataRef],
 ) -> Vec<QualityIssue> {
+    let Ok(mut scope) = db.scope_with(txn).await else {
+        return vec![];
+    };
     let ref_table = match rule.config.get("ref_table").and_then(|v| v.as_str()) {
         Some(t) => t,
         None => return vec![],
@@ -1097,7 +1116,7 @@ async fn check_reference(
         };
         let exists: Option<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(&val)
-            .fetch_optional(&mut **txn)
+            .fetch_optional(&mut scope)
             .await
             .unwrap_or_else(|e| {
                 tracing::warn!(error = %e, field = %rule.field_name, value = %val, "校验值存在性查询失败，将按值不存在记为问题");
@@ -1127,9 +1146,13 @@ async fn check_reference(
 /// config 需包含 sql，SQL 应返回 master_data_id 列（违反规则的记录 ID）
 async fn check_custom_sql(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    db: &topems_shared_db::Db,
     rule: &QualityRule,
     records: &[MasterDataRef],
 ) -> Vec<QualityIssue> {
+    let Ok(mut scope) = db.scope_with(txn).await else {
+        return vec![];
+    };
     let sql_text = match rule.config.get("sql").and_then(|v| v.as_str()) {
         Some(s) => s,
         None => return vec![],
@@ -1140,7 +1163,7 @@ async fn check_custom_sql(
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
     let rows = sqlx::query(sqlx::AssertSqlSafe(sql_text))
-        .fetch_all(&mut **txn)
+        .fetch_all(&mut scope)
         .await;
     match rows {
         Ok(rows) => {
