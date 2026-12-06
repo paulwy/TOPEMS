@@ -4740,5 +4740,7 @@
   "scm.po_health_supplier_scorecard.k39": "降级观察",
   "scm.po_health_supplier_scorecard.k40": "引入备选",
   "scm.po_health_supplier_scorecard.k41": "定级说明（可选）",
-  "scm.po_health_supplier_scorecard.k42": "确认定级"
+  "scm.po_health_supplier_scorecard.k42": "确认定级",
+  "scm.po_health_weekly.k24": "本期定级：维持 {{keep}} / 降级 {{down}} / 备选 {{backup}}",
+  "scm.switch_supplier.k39": "备选池"
 }

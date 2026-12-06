@@ -190,6 +190,8 @@ pub struct Candidate {
     pub lead_edge_pct: f64,
     /// T112：候选自己近 30 天被拦几次，扣分用
     pub blocked_last30: i64,
+    /// T210：该候选被复评定级为「引入备选」，进池时加分。
+    pub review_verdict: Option<String>,
     pub score: f64,
     pub shared_codes: Vec<String>,
 }
@@ -274,9 +276,10 @@ pub async fn candidates(
     if let Err(e) = check_scm_code(&claims, "scm:supplier:read") {
         return e.0;
     }
-    if let Err(e) = require_tenant_bind(&claims) {
-        return e.0;
-    }
+    let tenant = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
     let supplier_uuid = match Uuid::parse_str(&id) {
         Ok(v) => v,
         Err(_) => return ApiResponse::from(TopemsError::ValidationFailed("供应商 id 非法".into())),
@@ -391,6 +394,32 @@ pub async fn candidates(
         }
     };
 
+    let verdict_rows = sqlx::query(
+        r#"
+        SELECT DISTINCT ON (supplier_name) supplier_name, verdict
+        FROM scm.po_health_supplier_reviews
+        WHERE tenant_id = $1::uuid
+        ORDER BY supplier_name, created_at DESC
+        "#,
+    )
+    .bind(tenant)
+    .fetch_all(&mut **txn)
+    .await;
+    let verdict_map: HashMap<String, String> = match verdict_rows {
+        Ok(rows) => rows
+            .iter()
+            .filter_map(|r| {
+                let n: String = r.try_get("supplier_name").ok()?;
+                let v: String = r.try_get("verdict").ok()?;
+                Some((n, v))
+            })
+            .collect(),
+        Err(e) => {
+            tracing::error!("读取供应商复评定级失败: {}", e);
+            HashMap::new()
+        }
+    };
+
     let mut covered: HashMap<String, i64> = HashMap::new();
     let mut candidates: Vec<Candidate> = Vec::with_capacity(rows.len());
     for r in &rows {
@@ -406,12 +435,19 @@ pub async fn candidates(
             *covered.entry(c.clone()).or_insert(0) += 1;
         }
         let blocked_last30 = blocked_map.get(&sid).copied().unwrap_or(0);
+        let name: Option<String> = r.try_get("name").ok();
+        let review_verdict = name.as_ref().and_then(|n| verdict_map.get(n).cloned());
+        let backup_bonus = if review_verdict.as_deref() == Some("backup") {
+            8.0
+        } else {
+            0.0
+        };
         let coverage = coverage_ratio(shared, target_total);
         let pe = price_edge_pct(target_price, avg_price.unwrap_or(0.0));
         let le = lead_edge_pct(target_lead, avg_lead.unwrap_or(0.0));
         candidates.push(Candidate {
             supplier_id: sid,
-            supplier_name: r.try_get("name").ok(),
+            supplier_name: name.clone(),
             supplier_no: r.try_get("supplier_no").ok(),
             supplier_status: status.clone(),
             freeze_level: level.clone(),
@@ -424,8 +460,12 @@ pub async fn candidates(
             price_edge_pct: pe,
             lead_edge_pct: le,
             blocked_last30,
+            review_verdict,
             // 自己也刚被拦过的候选，分要往下压，不能只看覆盖和价格
-            score: ((score_of(coverage, pe, le) - block_penalty(blocked_last30)) * 10.0).round()
+            score: ((score_of(coverage, pe, le) - block_penalty(blocked_last30) + backup_bonus)
+                .clamp(0.0, 100.0)
+                * 10.0)
+                .round()
                 / 10.0,
             shared_codes,
         });

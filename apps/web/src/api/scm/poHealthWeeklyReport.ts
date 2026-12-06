@@ -53,6 +53,9 @@ export interface WeeklyReport {
   supplierActionsClosed: number;
   supplierActionsOverdue: number;
   supplierRelapses: number;
+  supplierReviewsKeep: number;
+  supplierReviewsDowngrade: number;
+  supplierReviewsBackup: number;
 }
 
 export const poHealthWeeklyReportApi = {

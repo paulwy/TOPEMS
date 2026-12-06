@@ -172,6 +172,17 @@ export default function PoHealthWeeklyReportDialog({
                   label={t('scm.po_health_weekly.k22', { n: data?.supplierActionsOverdue ?? 0 })}
                 />
               )}
+              {(data?.supplierReviewsKeep ?? 0) + (data?.supplierReviewsDowngrade ?? 0) + (data?.supplierReviewsBackup ?? 0) > 0 && (
+                <Chip
+                  size='small'
+                  variant='outlined'
+                  label={t('scm.po_health_weekly.k24', {
+                    keep: data?.supplierReviewsKeep ?? 0,
+                    down: data?.supplierReviewsDowngrade ?? 0,
+                    backup: data?.supplierReviewsBackup ?? 0,
+                  })}
+                />
+              )}
               {(data?.supplierRelapses ?? 0) > 0 && (
                 <Chip
                   size='small'
