@@ -260,6 +260,42 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
               </Stack>
             )}
 
+            {data.supplierReviewExpired > 0 && (
+              <Box>
+                <Typography
+                  variant='subtitle2'
+                  sx={{ mb: 1 }}
+                >
+                  {t('scm.po_health_recurrence.k23', {
+                    n: data.supplierReviewExpired,
+                    days: data.supplierReviewExpiredMaxDays ?? 0,
+                  })}
+                </Typography>
+                <Paper
+                  variant='outlined'
+                  sx={{ p: 1, borderColor: 'warning.main' }}
+                >
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                    {data.supplierReviewExpiredNames.map((name) => (
+                      <Chip
+                        key={name}
+                        size='small'
+                        color='warning'
+                        variant='outlined'
+                        label={name}
+                      />
+                    ))}
+                  </Box>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
+                    {t('scm.po_health_recurrence.k24')}
+                  </Typography>
+                </Paper>
+              </Box>
+            )}
+
             {data.supplierRelapses.length > 0 && (
               <Box>
                 <Typography

@@ -4760,5 +4760,7 @@
   "scm.po_health_followup.k29": "复评后自动销号",
   "scm.po_health_supplier_scorecard.k56": "按风险分",
   "scm.po_health_supplier_scorecard.k57": "到期最紧急",
-  "scm.po_health_common.refresh": "刷新"
+  "scm.po_health_common.refresh": "刷新",
+  "scm.po_health_recurrence.k23": "{{n}} 家定级已到期未复评（最久已逾期 {{days}} 天）",
+  "scm.po_health_recurrence.k24": "去考核榜复评并重新定级后，这一项会自动消失"
 }

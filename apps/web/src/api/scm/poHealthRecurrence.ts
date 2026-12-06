@@ -44,6 +44,9 @@ export interface RecurrenceBoard {
   noNoteList: ClosedWithoutNote[];
   supplierRelapses: SupplierRelapse[];
   supplierRelapseCount: number;
+  supplierReviewExpired: number;
+  supplierReviewExpiredNames: string[];
+  supplierReviewExpiredMaxDays: number | null;
 }
 
 export const poHealthRecurrenceApi = {
