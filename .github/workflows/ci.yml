@@ -2292,6 +2292,12 @@ jobs:
       - name: Static check — migration archive
         run: node scripts/ci/check-migration-archive.mjs
 
+      # 台账 YAML 语法（2026-12-06）：孤立续行、双引号标量内联未转义引号、并列同名 key
+      # 曾让标准 YAML 解析器失败，而 validate.sh 的自有宽松解析照跑、CI 仍全绿。
+      # 本步用 PyYAML + 同名 key 严格模式解析，并校验台账必备字段与 status 集合。
+      - name: Static check — manifest yaml syntax
+        run: python3 scripts/ci/check-manifest-yaml.py
+
       # prod 误跑防线（2026-11-05）：定向命名禁止新增（既存 19 条白名单）；
       # 破坏性语句仅阻断新增/修改文件（既存 25 文件/651 条记录在 destructive-sql-baseline.json，
       # 仅报告，保证 main 为绿）。
