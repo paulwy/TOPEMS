@@ -311,7 +311,11 @@ pub async fn create_sales_order(
 
     let customer_result = sqlx::query_scalar::<_, String>(only_own_schema_query!(
         "erp",
-        "SELECT name FROM erp.customers WHERE id = $1"
+        "SELECT name FROM erp.customers WHERE id = $1 AND deleted_at IS NULL
+         UNION ALL
+         SELECT name FROM crm.customers WHERE id = $1 AND deleted_at IS NULL
+         LIMIT 1",
+        "crm"
     ))
     .bind(body.customer_id)
     .fetch_optional(&mut **txn)
@@ -960,7 +964,11 @@ async fn batch_create_sales_orders(
     for req in &body.orders {
         let customer_name: String = sqlx::query_scalar(only_own_schema_query!(
             "erp",
-            "SELECT name FROM erp.customers WHERE id = $1"
+            "SELECT name FROM erp.customers WHERE id = $1 AND deleted_at IS NULL
+             UNION ALL
+             SELECT name FROM crm.customers WHERE id = $1 AND deleted_at IS NULL
+             LIMIT 1",
+            "crm"
         ))
         .bind(req.customer_id)
         .fetch_optional(&mut **txn)

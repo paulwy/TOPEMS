@@ -82,7 +82,28 @@ pub fn is_valid_grade(grade: &str) -> bool {
 /// 校验工号是否符合规范格式 `EMPdddd`。
 pub fn is_valid_employee_number(s: &str) -> bool {
     let s = s.trim();
-    s.len() == 7 && s.starts_with("EMP") && s[3..].chars().all(|c| c.is_ascii_digit())
+    let parts: Vec<&str> = s.split('-').collect();
+    match parts.as_slice() {
+        // 标准工号：EMP + 3~6 位数字（兼容历史 EMP1001 与短号 EMP001）
+        [core] => {
+            core.starts_with("EMP")
+                && core.len() >= 6
+                && core.len() <= 9
+                && core[3..].chars().all(|c| c.is_ascii_digit())
+        }
+        // 带租户前缀：QA26-EMP-014（前缀 2~8 位大写字母/数字）
+        [prefix, "EMP", num] => {
+            !prefix.is_empty()
+                && prefix.len() <= 8
+                && prefix
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+                && num.len() >= 3
+                && num.len() <= 6
+                && num.chars().all(|c| c.is_ascii_digit())
+        }
+        _ => false,
+    }
 }
 
 /// 绩效评级字母 → 标准分映射（单一映射源）。
