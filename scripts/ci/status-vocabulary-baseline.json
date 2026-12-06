@@ -3314,7 +3314,7 @@
       "note": "该 schema 无任何 status 约束"
     },
     "scm": {
-      "value_count": 28,
+      "value_count": 30,
       "occurrences": 132,
       "values": [
         {
@@ -3590,6 +3590,23 @@
             "apps/web/src/components/scm/SwitchSupplierDialog.tsx:465",
             "svc/scm/src/modules/supplier_exit.rs:279",
             "svc/scm/src/modules/supplier_profile.rs:703"
+          ]
+        },
+        {
+          "value": "decided",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthSupplierScorecardDialog.tsx:171",
+            "apps/web/src/components/scm/PoHealthSupplierScorecardDialog.tsx:193"
+          ]
+        },
+        {
+          "value": "reviewing",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PoHealthSupplierScorecardDialog.tsx:180"
           ]
         }
       ],
