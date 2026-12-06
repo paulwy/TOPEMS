@@ -2028,7 +2028,7 @@ pub struct ReconRuleQueryParams {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:write"])),
     path = "/api/finance/finance-v55/reconcile/batch",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v55/reconcile/batch"), (status = 500, description = "服务内部错误")),
@@ -2077,7 +2077,7 @@ pub async fn reconcile_batch_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:write"])),
     path = "/api/finance/finance-v55/reconcile/single",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v55/reconcile/single"), (status = 500, description = "服务内部错误")),
@@ -2149,7 +2149,7 @@ pub async fn get_recon_results_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:write"])),
     path = "/api/finance/finance-v55/reconcile/rules",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v55/reconcile/rules"), (status = 500, description = "服务内部错误")),
@@ -2202,7 +2202,7 @@ pub async fn list_recon_rules_handler(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:approve"])),
     path = "/api/finance/finance-v55/reconcile/match/{id}/approve",
     tag = "Auto-Backfill",
     params(
@@ -2230,7 +2230,7 @@ pub async fn approve_match_handler(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:write"])),
     path = "/api/finance/finance-v55/reconcile/match/{id}/dispute",
     tag = "Auto-Backfill",
     params(
@@ -2270,7 +2270,7 @@ pub struct MatchInvoiceRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:write"])),
     path = "/api/finance/finance-v55/invoice/recognize",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v55/invoice/recognize"), (status = 500, description = "服务内部错误")),
@@ -2381,7 +2381,7 @@ pub async fn list_invoices_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:write"])),
     path = "/api/finance/finance-v55/invoice/{id}/validate",
     tag = "Auto-Backfill",
     params(
@@ -2415,7 +2415,7 @@ pub async fn validate_invoice_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:write"])),
     path = "/api/finance/finance-v55/invoice/{id}/post",
     tag = "Auto-Backfill",
     params(
@@ -2446,7 +2446,7 @@ pub async fn post_invoice_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:write"])),
     path = "/api/finance/finance-v55/invoice/match",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v55/invoice/match"), (status = 500, description = "服务内部错误")),
@@ -2506,7 +2506,7 @@ impl SchedulePaymentRequest {
 // gate: admin-only
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:write"])),
     path = "/api/finance/finance-v55/payment/initiate",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v55/payment/initiate"), (status = 500, description = "服务内部错误")),
@@ -2578,7 +2578,7 @@ pub async fn get_payment_status_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:write"])),
     path = "/api/finance/finance-v55/payment/{id}/reverse",
     tag = "Auto-Backfill",
     params(
@@ -2644,7 +2644,7 @@ pub async fn list_payments_handler(
 // gate: admin-only
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:write"])),
     path = "/api/finance/finance-v55/payment/schedule",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v55/payment/schedule"), (status = 500, description = "服务内部错误")),

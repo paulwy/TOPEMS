@@ -856,7 +856,7 @@ fn json_amount_to_decimal(v: &Value) -> Option<rust_decimal::Decimal> {
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:budget:write"])),
     path = "/api/finance/budgets",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/budgets"), (status = 500, description = "服务内部错误")),
@@ -1024,7 +1024,7 @@ pub async fn get_budget(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:budget:write"])),
     path = "/api/finance/budgets/{id}",
     tag = "Auto-Backfill",
     params(

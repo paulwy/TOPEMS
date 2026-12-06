@@ -134,7 +134,7 @@ pub async fn list_handlers() -> ApiResponse<HandlersResponse> {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:event:write"])),
     path = "/api/finance/events/route",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/events/route"), (status = 500, description = "服务内部错误")),
@@ -158,7 +158,7 @@ pub async fn route_event(Json(req): Json<RouteEventRequest>) -> ApiResponse<Rout
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:event:write"])),
     path = "/api/finance/events/process",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/events/process"), (status = 500, description = "服务内部错误")),
@@ -210,7 +210,7 @@ pub async fn get_saga(Path(saga_id): Path<String>) -> ApiResponse<SagaInstance> 
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:event:write"])),
     path = "/api/finance/sagas/start",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/sagas/start"), (status = 500, description = "服务内部错误")),
@@ -239,7 +239,7 @@ pub async fn start_saga(Json(req): Json<StartSagaRequest>) -> ApiResponse<StartS
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:event:write"])),
     path = "/api/finance/sagas/{saga_id}/compensate",
     tag = "Auto-Backfill",
     params(

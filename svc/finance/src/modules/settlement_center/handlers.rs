@@ -188,7 +188,7 @@ pub async fn get_reconciliation(
 /// POST /api/core/settlement-center/reconciliations/{id}/reconcile
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:write"])),
     path = "/api/finance/api/core/settlement-center/reconciliations/{id}/reconcile",
     tag = "Auto-Backfill",
     params(
@@ -553,7 +553,7 @@ pub async fn create_link(
 /// DELETE /api/core/settlement-center/links/{id}
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:write"])),
     path = "/api/finance/api/core/settlement-center/links/{id}",
     tag = "Auto-Backfill",
     params(

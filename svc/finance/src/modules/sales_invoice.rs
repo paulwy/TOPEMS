@@ -513,7 +513,7 @@ fn validate_invoice_type(v: &str) -> bool {
 /// POST /sales-invoices
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:sales_invoice:write"])),
     path = "/api/finance/sales-invoices",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/sales-invoices"), (status = 500, description = "服务内部错误")),
@@ -594,7 +594,7 @@ pub async fn create_sales_invoice(
 /// PUT /sales-invoices/{id}（仅 draft 可编辑）
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:sales_invoice:write"])),
     path = "/api/finance/sales-invoices/{id}",
     tag = "Auto-Backfill",
     params(
@@ -667,7 +667,7 @@ pub async fn update_sales_invoice(
 /// DELETE /sales-invoices/{id}（仅 draft）
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:sales_invoice:write"])),
     path = "/api/finance/sales-invoices/{id}",
     tag = "Auto-Backfill",
     params(
