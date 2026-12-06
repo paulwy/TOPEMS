@@ -113,7 +113,8 @@ if [[ -n "$OUT" ]]; then
   filter_rows < "$tmp" > "$OUT"
   rm -f "$tmp"
   trap - EXIT
-  echo "已写入 ${OUT}（$(($(wc -l < "$OUT") - 1)) 张有数据表）" >&2
+  if [[ "$INCLUDE_EMPTY" == "true" ]]; then label="张表"; else label="张有数据表"; fi
+  echo "已写入 ${OUT}（$(($(wc -l < "$OUT") - 1)) ${label}）" >&2
 else
   run | filter_rows
 fi
