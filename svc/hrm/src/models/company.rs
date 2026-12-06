@@ -25,6 +25,9 @@ pub struct Company {
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct CreateCompanyRequest {
     pub tenant_id: Option<Uuid>,
+    /// 公司编码（表 `code` 列 NOT NULL，无默认值）。旧客户端可不传，由服务端回退生成。
+    #[serde(default)]
+    pub code: Option<String>,
     pub name: String,
     pub short_name: Option<String>,
     pub registration_number: Option<String>,
