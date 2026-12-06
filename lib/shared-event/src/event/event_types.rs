@@ -829,6 +829,9 @@ pub struct PurchaseOrderApprovedPayload {
     pub payable_amount: Option<Decimal>,
     pub approved_by: Option<String>,
     pub approved_at: Option<DateTime<Utc>>,
+    /// 审批请求声明的公司主体；多主体租户据此落 AP 凭证，缺省仍走唯一公司推断。
+    #[serde(default)]
+    pub company_id: Option<Uuid>,
     #[serde(default)]
     pub tenant_id: Option<Uuid>,
 }
@@ -1158,8 +1161,23 @@ pub struct InboundOrderRequestedPayload {
     pub purchase_order_id: Uuid,
     pub purchase_order_number: String,
     pub requested_at: DateTime<Utc>,
+    /// 采购明细快照；WMS 收到事件后落 `wms.inbound_order_items`。
+    /// 事件升级兼容：旧事件缺省为空，只建单头，不阻断消费。
+    #[serde(default)]
+    pub items: Vec<InboundOrderRequestedItem>,
     #[serde(default)]
     pub tenant_id: Option<Uuid>,
+}
+
+/// 入库申请携带的采购明细行（SCM → WMS）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct InboundOrderRequestedItem {
+    pub line_no: i32,
+    pub item_name: String,
+    pub specification: Option<String>,
+    pub unit: Option<String>,
+    pub quantity: Decimal,
+    pub unit_price: Option<Decimal>,
 }
 
 // --- QMS Extended Events ---

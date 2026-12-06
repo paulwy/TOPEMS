@@ -103,7 +103,18 @@ impl WmsRealModule {
             dict_cache,
         };
 
-        // 4. 业务路由（tenant 中间件 + 权限中间件 + tier 治理 + with_state）
+        // 4. 事件订阅：采购单创建/审批与入库申请事件必须被消费，否则
+        //    SCM 转入库只落快照、WMS 入库单永远不生成（BUG-027）。
+        if let Err(e) = topems_wms::event_handlers::start_event_subscribers(
+            ctx.db.clone(),
+            ctx.event_publisher.clone(),
+        )
+        .await
+        {
+            tracing::warn!("⚠️ wms 事件订阅者启动失败（不影响路由）: {}", e);
+        }
+
+        // 5. 业务路由（tenant 中间件 + 权限中间件 + tier 治理 + with_state）
         let tier_gate_config = Arc::new(TierGateConfig::new("wms", PlanTier::Basic));
         let protected_routes = create_routes()
             .layer(axum::middleware::from_fn_with_state(

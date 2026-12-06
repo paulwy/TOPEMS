@@ -8,6 +8,7 @@
 //! P3 事件驱动规范化：补齐 WMS 缺失的出库/入库/调拨/低库存事件，
 //! 让仓储域能够通知 SCM（补货/履约）和 Finance（成本/应付）。
 
+use rust_decimal::Decimal;
 use sqlx::{PgPool, Row};
 use std::sync::Arc;
 use topems_shared_core::error::TopemsError;
@@ -153,11 +154,21 @@ impl WmsEventHandlers {
             .await
             .map_err(|e| TopemsError::DatabaseQuery(format!("开启入库单事务失败: {}", e)))?;
 
+        let total_items = payload.items.len() as i32;
+        let total_quantity: Decimal = payload.items.iter().map(|i| i.quantity).sum();
+        let total_value: Decimal = payload
+            .items
+            .iter()
+            .map(|i| i.quantity * i.unit_price.unwrap_or(Decimal::ZERO))
+            .sum();
+
         sqlx::query(
             r#"INSERT INTO wms.inbound_orders
-                (id, order_number, warehouse_id, supplier_id,
-                 order_type, status, order_date, received_date, created_at, updated_at, tenant_id)
-            VALUES ($1, $2, $3, $4, 'purchase', 'pending', $5, NULL, $5, $5, $6)
+                (id, org_id, organization_id, order_number, warehouse_id, supplier_id,
+                 purchase_order_id, purchase_order_number,
+                 order_type, status, order_date, received_date, total_items, total_quantity, total_value,
+                 created_at, updated_at, tenant_id)
+            VALUES ($1, $7, $7, $2, $3, $4, $8, $9, 'purchase', 'pending', $5, NULL, $10, $11, $12, $5, $5, $6)
             ON CONFLICT (id) DO NOTHING"#,
         )
         .bind(payload.inbound_order_id)
@@ -166,9 +177,46 @@ impl WmsEventHandlers {
         .bind(payload.supplier_id)
         .bind(now)
         .bind(tenant_id)
+        .bind(tenant_id)
+        .bind(payload.purchase_order_id)
+        .bind(&payload.purchase_order_number)
+        .bind(total_items)
+        .bind(total_quantity)
+        .bind(total_value)
         .execute(&mut scope)
         .await
         .map_err(|e| TopemsError::DatabaseQuery(format!("创建入库单失败: {}", e)))?;
+
+        // 单头与明细同一事务：明细写失败整单回滚，避免“有单头无行”无法收货。
+        for item in &payload.items {
+            let item_id = uuid::Uuid::new_v4();
+            let item_total = item.quantity * item.unit_price.unwrap_or(Decimal::ZERO);
+            sqlx::query(
+                r#"INSERT INTO wms.inbound_order_items
+                    (id, organization_id, org_id, order_id, line_number,
+                     material_code, material_name, material_type, specification,
+                     expected_quantity, unit, quality_status, unit_price, total_value,
+                     notes, created_at, updated_at, tenant_id)
+                VALUES ($1, $2, $2, $3, $4, $5, $6, NULL, $7,
+                        $8, $9, 'pending', $10, $11, NULL, $12, $12, $2)
+                ON CONFLICT (id) DO NOTHING"#,
+            )
+            .bind(item_id)
+            .bind(tenant_id)
+            .bind(payload.inbound_order_id)
+            .bind(item.line_no)
+            .bind(format!("PO-{:03}", item.line_no))
+            .bind(&item.item_name)
+            .bind(&item.specification)
+            .bind(item.quantity)
+            .bind(&item.unit)
+            .bind(item.unit_price)
+            .bind(item_total)
+            .bind(now)
+            .execute(&mut scope)
+            .await
+            .map_err(|e| TopemsError::DatabaseQuery(format!("创建入库单明细失败: {}", e)))?;
+        }
         scope
             .commit()
             .await

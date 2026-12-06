@@ -555,6 +555,7 @@ pub async fn approve_purchase_order(
                     ),
                     approved_by: Some(claims.sub.clone()),
                     approved_at: Some(Utc::now()),
+                    company_id: topems_shared_auth::company_context::current_company_id(),
                     tenant_id,
                 };
                 match publisher

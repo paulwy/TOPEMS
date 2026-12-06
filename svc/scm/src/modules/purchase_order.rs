@@ -1717,6 +1717,7 @@ pub async fn approve_order(
                 let approver_name_val = req.approver_name.clone().or(Some(claims.username.clone()));
                 let now_val = Utc::now();
                 let tenant_id = event_tenant_id;
+                let company_id = topems_shared_auth::company_context::current_company_id();
                 tokio::spawn(async move {
                     let payload = PurchaseOrderApprovedPayload {
                         order_id,
@@ -1727,6 +1728,7 @@ pub async fn approve_order(
                         payable_amount: None,
                         approved_by: approver_name_val,
                         approved_at: Some(now_val),
+                        company_id,
                         tenant_id,
                     };
                     let et = EventType::PurchaseOrderApproved;

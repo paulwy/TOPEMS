@@ -12,6 +12,13 @@ pub(crate) async fn resolve_tenant_company<'e, E>(
 where
     E: sqlx::Executor<'e, Database = sqlx::Postgres>,
 {
+    // 请求已声明公司（x-company-id / 默认公司 / 唯一成员推断）时优先采用，
+    // 多主体租户必须按请求公司落账，不能再靠“唯一公司”推断（BUG-026）。
+    // 公司归属已由 company middleware 校验（属于本租户且在用户数据范围内）。
+    if let Some(company_id) = topems_shared_auth::company_context::current_company_id() {
+        return Ok(company_id);
+    }
+
     let ids: Vec<(Uuid,)> = sqlx::query_as(
         "SELECT id FROM hrm.companies WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY created_at ASC, id ASC LIMIT 2",
     )
