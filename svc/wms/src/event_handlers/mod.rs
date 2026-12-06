@@ -154,7 +154,7 @@ impl WmsEventHandlers {
             .await
             .map_err(|e| TopemsError::DatabaseQuery(format!("开启入库单事务失败: {}", e)))?;
 
-        let total_items = payload.items.len() as i32;
+        let total_items = i32::try_from(payload.items.len()).unwrap_or(i32::MAX);
         let total_quantity: Decimal = payload.items.iter().map(|i| i.quantity).sum();
         let total_value: Decimal = payload
             .items
