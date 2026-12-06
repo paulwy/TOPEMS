@@ -405,6 +405,21 @@ jobs:
         run: node scripts/ci/check-config-sources.cjs --check
 
   # ──────────────────────────────────────────────────────────────────────────
+  # [12-06-04] OpenAPI 空 security 占位棘轮
+  # `security(("BearerAuth" = []))` 在 OpenAPI 语义里是「无需认证」，与运行时权限门相反。
+  # 12-06 已回填三批，剩余锁定在 config/openapi-security-ratchet.json 基线：只降不升。
+  # ──────────────────────────────────────────────────────────────────────────
+  openapi-security-ratchet:
+    name: Gate OA · OpenAPI 空 security 占位棘轮
+    if: inputs.skip_rust != true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check empty BearerAuth placeholders (只降不升)
+        run: python3 scripts/ci/check-openapi-security-ratchet.py --check
+
+  # ──────────────────────────────────────────────────────────────────────────
   # [P2-3 NEW Gate] CHANGELOG 发布校验
   # tag 推送时校验 CHANGELOG.md 结构完整 + 草案可生成（scripts/release.sh check），
   # 防止打 tag 时遗漏 CHANGELOG 更新。非 tag 事件跳过（PR 不阻塞）。
