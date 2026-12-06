@@ -20,6 +20,8 @@ export interface FollowupRow {
   doneAt: string | null;
   doneNote: string | null;
   createdAt: string;
+  /** T218：定级类待办反解出的供应商名 */
+  supplierName: string | null;
 }
 
 export interface FollowupBoard {
