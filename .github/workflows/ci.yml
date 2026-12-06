@@ -56,9 +56,11 @@ on:
 #   - schedule 02:00 UTC 夜间全量；
 #   - 手动 workflow_dispatch（skip_rust=false）。
 # push（含 main）与 PR 一律取消旧运行，只保留最新提交。
+# schedule（夜间全量）与 workflow_dispatch（人工全量）永不取消：它们是「每天必有一次
+# 完整结果」的两条唯一路径，一旦被顶掉就彻底失去 main 的完整绿灯信号。
 concurrency:
   group: ci-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
