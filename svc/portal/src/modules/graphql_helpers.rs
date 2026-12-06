@@ -356,6 +356,8 @@ pub fn service_url(service_name: &str) -> String {
         "workflow" => "http://localhost:8000",
         "iam" => "http://localhost:8000",
         "notification" => "http://localhost:8084",
+        // 主数据权威写入口（materials/customers/suppliers 等）；默认端口见 svc/master-data/src/main.rs
+        "master-data" => "http://localhost:8090",
         _ => "http://localhost:8000",
     }
     .to_string()

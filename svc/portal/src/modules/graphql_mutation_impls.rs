@@ -223,33 +223,52 @@ pub async fn impl_delete_todo(ctx: &Context<'_>, id: String) -> async_graphql::R
     Ok(result.rows_affected() > 0)
 }
 
+/// 解析通用变更路由的写入目标，返回 `(服务名, 路径)`。
+///
+/// 例外：`("erp","materials")` 必须改投 master-data —— `erp.materials` 自 2026-12-05 起
+/// 是只读投影（写入口 409 `MATERIAL_READONLY_MSG`），唯一写入口是
+/// `POST/PUT/DELETE /api/master-data/master-data/materials[/{id}]`。
+fn resolve_write_target(
+    service: &str,
+    entity_type: &str,
+    id: Option<&str>,
+) -> Result<(String, String), String> {
+    let (target_service, base_path) = match (service, entity_type) {
+        ("erp", "materials") => ("master-data", "/api/master-data/master-data/materials"),
+        ("erp", "customers") => ("erp", "/api/erp/customers"),
+        ("erp", "suppliers") => ("erp", "/api/erp/suppliers"),
+        ("crm", "contacts") => ("crm", "/api/crm/contacts"),
+        ("crm", "leads") => ("crm", "/api/crm/leads"),
+        ("hrm", "employees") => ("hrm", "/api/hrm/employees"),
+        ("hrm", "departments") => ("hrm", "/api/hrm/departments"),
+        ("finance", "accounts") => ("finance", "/api/finance/accounts"),
+        ("finance", "vouchers") => ("finance", "/api/finance/vouchers"),
+        ("finance", "expenses") => ("finance", "/api/finance/expenses"),
+        ("mes", "work-orders") => ("mes", "/api/mes/work-orders"),
+        _ => {
+            return Err(format!(
+                "不支持的服务或实体类型: {}/{}",
+                service, entity_type
+            ))
+        }
+    };
+    let path = match id {
+        Some(id) => format!("{}/{}", base_path, id),
+        None => base_path.to_string(),
+    };
+    Ok((target_service.to_string(), path))
+}
+
 pub async fn impl_create_entity(
     _ctx: &Context<'_>,
     service: String,
     entity_type: String,
     data: serde_json::Value,
 ) -> async_graphql::Result<serde_json::Value> {
-    let base_url = service_url(&service);
-    let path = match (service.as_str(), entity_type.as_str()) {
-        ("erp", "customers") => "/api/erp/customers",
-        ("erp", "suppliers") => "/api/erp/suppliers",
-        ("erp", "materials") => "/api/erp/materials",
-        ("crm", "contacts") => "/api/crm/contacts",
-        ("crm", "leads") => "/api/crm/leads",
-        ("hrm", "employees") => "/api/hrm/employees",
-        ("hrm", "departments") => "/api/hrm/departments",
-        ("finance", "accounts") => "/api/finance/accounts",
-        ("finance", "vouchers") => "/api/finance/vouchers",
-        ("finance", "expenses") => "/api/finance/expenses",
-        ("mes", "work-orders") => "/api/mes/work-orders",
-        _ => {
-            return Err(async_graphql::Error::new(format!(
-                "不支持的服务或实体类型: {}/{}",
-                service, entity_type
-            )))
-        }
-    };
-
+    // 物料主数据唯一写入口是 master-data；erp.materials 是只读投影，写会 409。
+    let (base_service, path) =
+        resolve_write_target(&service, &entity_type, None).map_err(async_graphql::Error::new)?;
+    let base_url = service_url(&base_service);
     let url = format!("{}{}", base_url, path);
     let client = service_request(reqwest::Method::POST, &url, FEDERATION_WRITE_PERMS);
 
@@ -286,27 +305,10 @@ pub async fn impl_update_entity(
     id: String,
     data: serde_json::Value,
 ) -> async_graphql::Result<serde_json::Value> {
-    let base_url = service_url(&service);
-    let path = match (service.as_str(), entity_type.as_str()) {
-        ("erp", "customers") => format!("/api/erp/customers/{}", id),
-        ("erp", "suppliers") => format!("/api/erp/suppliers/{}", id),
-        ("erp", "materials") => format!("/api/erp/materials/{}", id),
-        ("crm", "contacts") => format!("/api/crm/contacts/{}", id),
-        ("crm", "leads") => format!("/api/crm/leads/{}", id),
-        ("hrm", "employees") => format!("/api/hrm/employees/{}", id),
-        ("hrm", "departments") => format!("/api/hrm/departments/{}", id),
-        ("finance", "accounts") => format!("/api/finance/accounts/{}", id),
-        ("finance", "vouchers") => format!("/api/finance/vouchers/{}", id),
-        ("finance", "expenses") => format!("/api/finance/expenses/{}", id),
-        ("mes", "work-orders") => format!("/api/mes/work-orders/{}", id),
-        _ => {
-            return Err(async_graphql::Error::new(format!(
-                "不支持的服务或实体类型: {}/{}",
-                service, entity_type
-            )))
-        }
-    };
-
+    // 物料写入口重定向到 master-data（erp.materials 只读投影）。
+    let (base_service, path) = resolve_write_target(&service, &entity_type, Some(id.as_str()))
+        .map_err(async_graphql::Error::new)?;
+    let base_url = service_url(&base_service);
     let url = format!("{}{}", base_url, path);
     let client = service_request(reqwest::Method::PUT, &url, FEDERATION_WRITE_PERMS);
 
@@ -342,27 +344,10 @@ pub async fn impl_delete_entity(
     entity_type: String,
     id: String,
 ) -> async_graphql::Result<bool> {
-    let base_url = service_url(&service);
-    let path = match (service.as_str(), entity_type.as_str()) {
-        ("erp", "customers") => format!("/api/erp/customers/{}", id),
-        ("erp", "suppliers") => format!("/api/erp/suppliers/{}", id),
-        ("erp", "materials") => format!("/api/erp/materials/{}", id),
-        ("crm", "contacts") => format!("/api/crm/contacts/{}", id),
-        ("crm", "leads") => format!("/api/crm/leads/{}", id),
-        ("hrm", "employees") => format!("/api/hrm/employees/{}", id),
-        ("hrm", "departments") => format!("/api/hrm/departments/{}", id),
-        ("finance", "accounts") => format!("/api/finance/accounts/{}", id),
-        ("finance", "vouchers") => format!("/api/finance/vouchers/{}", id),
-        ("finance", "expenses") => format!("/api/finance/expenses/{}", id),
-        ("mes", "work-orders") => format!("/api/mes/work-orders/{}", id),
-        _ => {
-            return Err(async_graphql::Error::new(format!(
-                "不支持的服务或实体类型: {}/{}",
-                service, entity_type
-            )))
-        }
-    };
-
+    // 物料写入口重定向到 master-data（erp.materials 只读投影）。
+    let (base_service, path) = resolve_write_target(&service, &entity_type, Some(id.as_str()))
+        .map_err(async_graphql::Error::new)?;
+    let base_url = service_url(&base_service);
     let url = format!("{}{}", base_url, path);
     let client = service_request(reqwest::Method::DELETE, &url, FEDERATION_WRITE_PERMS);
 
@@ -938,4 +923,35 @@ pub async fn impl_promote_schema_version(
         .lock()
         .unwrap_or_else(|e| e.into_inner());
     Ok(manager.promote(&service, &version))
+}
+
+#[cfg(test)]
+mod write_target_tests {
+    use super::resolve_write_target;
+
+    #[test]
+    fn materials_write_goes_to_master_data() {
+        let (svc, path) =
+            resolve_write_target("erp", "materials", None).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(svc, "master-data");
+        assert_eq!(path, "/api/master-data/master-data/materials");
+
+        let (svc, path) =
+            resolve_write_target("erp", "materials", Some("m-1")).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(svc, "master-data");
+        assert_eq!(path, "/api/master-data/master-data/materials/m-1");
+    }
+
+    #[test]
+    fn other_entities_keep_their_own_service() {
+        let (svc, path) =
+            resolve_write_target("erp", "customers", Some("c-1")).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(svc, "erp");
+        assert_eq!(path, "/api/erp/customers/c-1");
+    }
+
+    #[test]
+    fn unknown_entity_is_rejected() {
+        assert!(resolve_write_target("erp", "unknown", None).is_err());
+    }
 }
