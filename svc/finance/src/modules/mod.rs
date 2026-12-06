@@ -1754,27 +1754,13 @@ pub async fn submit_payment_handler(
         Ok(t) => t,
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
-    let _submitted_by = claims.username.clone();
+    let submitted_by = claims.username.clone();
 
-    let payment = match service.get_payment(tenant_id, payment_id, txn).await {
-        Ok(p) => p,
-        Err(e) => return crate::shared::err_resp(e),
-    };
-
-    let voucher_id = match payment.voucher_id {
-        Some(v) => v,
-        None => {
-            return crate::shared::err_resp(TopemsError::ValidationFailed(
-                "付款单未关联凭证".to_string(),
-            ));
-        }
-    };
-
-    match service.submit_voucher(tenant_id, voucher_id, txn).await {
-        Ok(_) => match service.get_payment(tenant_id, payment_id, txn).await {
-            Ok(p) => ApiResponse::success(p, "提交成功"),
-            Err(e) => crate::shared::err_resp(e),
-        },
+    match service
+        .submit_payment(tenant_id, payment_id, &submitted_by, txn)
+        .await
+    {
+        Ok(p) => ApiResponse::success(p, "提交成功"),
         Err(e) => crate::shared::err_resp(e),
     }
 }
@@ -1810,29 +1796,16 @@ pub async fn approve_payment_handler(
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
     let approved_by = claims.username.clone();
-
-    let payment = match service.get_payment(tenant_id, payment_id, txn).await {
-        Ok(p) => p,
-        Err(e) => return crate::shared::err_resp(e),
-    };
-
-    let voucher_id = match payment.voucher_id {
-        Some(v) => v,
-        None => {
-            return crate::shared::err_resp(TopemsError::ValidationFailed(
-                "付款单未关联凭证".to_string(),
-            ));
-        }
+    let approver_id = match claims.user_id() {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::forbidden("无效的用户身份"),
     };
 
     match service
-        .approve_voucher(tenant_id, voucher_id, &approved_by, txn)
+        .approve_payment(tenant_id, payment_id, &approved_by, approver_id, txn)
         .await
     {
-        Ok(_) => match service.get_payment(tenant_id, payment_id, txn).await {
-            Ok(p) => ApiResponse::success(p, "审批通过"),
-            Err(e) => crate::shared::err_resp(e),
-        },
+        Ok(p) => ApiResponse::success(p, "审批通过"),
         Err(e) => crate::shared::err_resp(e),
     }
 }

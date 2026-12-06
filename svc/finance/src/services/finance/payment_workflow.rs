@@ -27,7 +27,7 @@ impl FinanceService {
 
         let payment = sqlx::query_as::<_, Payment>(only_own_schema_query!(
             "finance",
-            "SELECT * FROM finance.core_finance_payments WHERE tenant_id = $1 AND id = $2"
+            "SELECT id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, status, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date::date AS payment_date, actual_payment_date::date AS actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, created_at, updated_at FROM finance.core_finance_payments WHERE tenant_id = $1 AND id = $2"
         ))
         .bind(tenant_id)
         .bind(payment_id)
@@ -240,7 +240,7 @@ impl FinanceService {
 
         let payment = sqlx::query_as::<_, Payment>(only_own_schema_query!(
             "finance",
-            "SELECT * FROM finance.core_finance_payments WHERE tenant_id = $1 AND id = $2"
+            "SELECT id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, status, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date::date AS payment_date, actual_payment_date::date AS actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, created_at, updated_at FROM finance.core_finance_payments WHERE tenant_id = $1 AND id = $2"
         ))
         .bind(tenant_id)
         .bind(payment_id)
@@ -467,7 +467,7 @@ impl FinanceService {
 
         let payment = sqlx::query_as::<_, Payment>(only_own_schema_query!(
             "finance",
-            "SELECT * FROM finance.core_finance_payments WHERE tenant_id = $1 AND id = $2"
+            "SELECT id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, status, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date::date AS payment_date, actual_payment_date::date AS actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, created_at, updated_at FROM finance.core_finance_payments WHERE tenant_id = $1 AND id = $2"
         ))
         .bind(tenant_id)
         .bind(payment_id)
@@ -647,7 +647,7 @@ impl FinanceService {
 
         let payment = sqlx::query_as::<_, Payment>(only_own_schema_query!(
             "finance",
-            "SELECT * FROM finance.core_finance_payments WHERE tenant_id = $1 AND id = $2"
+            "SELECT id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, status, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date::date AS payment_date, actual_payment_date::date AS actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, created_at, updated_at FROM finance.core_finance_payments WHERE tenant_id = $1 AND id = $2"
         ))
         .bind(tenant_id)
         .bind(payment_id)
