@@ -168,7 +168,7 @@ fn _doc_integration_external_erp_connections_id_delete() {}
 /// 文档用：GET /api/integration/external-erp/export/mappings
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:mapping:read"])),
     path = "/api/integration/external-erp/export/mappings",
     tag = "integration",
     responses((status = 200, description = "get /api/integration/external-erp/export/mappings"), (status = 500, description = "服务内部错误")),
@@ -178,7 +178,7 @@ fn _doc_integration_external_erp_export_mappings_get() {}
 /// 文档用：GET /api/integration/external-erp/export/sync-logs
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:sync:read"])),
     path = "/api/integration/external-erp/export/sync-logs",
     tag = "integration",
     responses((status = 200, description = "get /api/integration/external-erp/export/sync-logs"), (status = 500, description = "服务内部错误")),
@@ -188,7 +188,7 @@ fn _doc_integration_external_erp_export_sync_logs_get() {}
 /// 文档用：GET /api/integration/external-erp/sync-logs/{log_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:sync:read"])),
     path = "/api/integration/external-erp/sync-logs/{log_id}",
     tag = "integration",
     responses((status = 200, description = "get /api/integration/external-erp/sync-logs/{log_id}"), (status = 500, description = "服务内部错误")),
@@ -208,7 +208,7 @@ fn _doc_integration_external_erp_connections_test_post() {}
 /// 文档用：POST /api/integration/external-erp/sync/{log_id}/cancel
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:sync:update"])),
     path = "/api/integration/external-erp/sync/{log_id}/cancel",
     tag = "integration",
     responses((status = 200, description = "post /api/integration/external-erp/sync/{log_id}/cancel"), (status = 500, description = "服务内部错误")),
