@@ -4804,5 +4804,6 @@
   "scm.po_health_supplier_scorecard.k8": "Escalated {{p}}%",
   "scm.po_health_supplier_scorecard.k9": "Failed to load scorecard: {{message}}",
   "scm.po_health_supplier_scorecard.k10": "No supplier receipt data yet",
-  "scm.po_health_supplier_scorecard.k11": "{{score}} pts"
+  "scm.po_health_supplier_scorecard.k11": "{{score}} pts",
+  "scm.po_health_supplier_scorecard.k12": "Create actions for {{n}} low scorers"
 }

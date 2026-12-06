@@ -26,6 +26,20 @@ export interface SupplierScorecard {
   basis: string;
 }
 
+export interface ToActionsResult {
+  created: number;
+  skipped: number;
+  suppliers: number;
+  message: string;
+}
+
+export async function createActionsForLowSuppliers(): Promise<ToActionsResult> {
+  const res = await apiClient.scm.post<ApiResponse<ToActionsResult>>(
+    '/purchase-orders/health-supplier-receipts/supplier-scorecard/to-actions',
+  );
+  return (res as unknown as { data: ToActionsResult }).data;
+}
+
 export async function fetchSupplierScorecard(): Promise<SupplierScorecard> {
   const res = await apiClient.scm.get<ApiResponse<SupplierScorecard>>(
     '/purchase-orders/health-supplier-receipts/supplier-scorecard',
