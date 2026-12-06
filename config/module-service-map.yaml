@@ -310,13 +310,13 @@ modules:
     unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, bootstrap, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, erp-plugin, expense-approvals, forecasting, hr, income-statement, kg-v53, ledger, lineage-v52, master-data, master-data-refs, mdm-v49, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, payment-records, payments, payroll-slips, period, periods, prepayments, production-orders, quality-v51, receivables, refunds, sagas, sales-collections, setup, supplier-categories, system, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
   - name: finance
     route_prefix: /finance
-    api_dirs: [erp, finance, hrm]
+    api_dirs: [crm, erp, finance, hrm]
     clients: [crm, erp, finance, hrm]
     api_prefixes: [/api/crm, /api/erp, /api/finance, /api/hrm]
     services: [crm, erp, finance, hrm]
     schemas: [crm, erp, finance, hrm, iam, master_data, mobile, public, shared]
-    primary_tables: [crm.audit_logs, crm.contracts, crm.customers, erp.audit_logs, erp.bank_accounts, erp.customers, erp.vouchers, finance.accounting_subjects, finance.expenses, finance.payables]
-    unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, bootstrap, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, erp-plugin, expense-approvals, forecasting, hr, income-statement, ledger, master-data, master-data-refs, mdm-v49, payment-records, payments, payroll-slips, period, periods, prepayments, production-orders, receivables, refunds, sagas, sales-collections, setup, system, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
+    primary_tables: [crm.audit_logs, crm.contacts, crm.contracts, crm.customers, crm.interactions, crm.opportunities, crm.returns, crm.tags, erp.audit_logs, erp.bank_accounts]
+    unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, bootstrap, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, customer-profiles, customer-scoring, erp-plugin, expense-approvals, forecast, forecasting, hr, income-statement, ledger, master-data, master-data-refs, mdm-v49, payment-records, payments, payroll-slips, period, periods, prepayments, production-orders, receivables, recommendations, refunds, sagas, sales-collections, sales-funnel, segments, setup, system, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
   - name: gis
     route_prefix: /gis
     api_dirs: [gis]
