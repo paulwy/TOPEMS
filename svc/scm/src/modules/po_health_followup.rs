@@ -96,6 +96,36 @@ pub fn review_supplier_from_title(title: &str) -> Option<String> {
     None
 }
 
+/// T219：该供应商最新一条定级是否已到期（用于拦截「不重定级直接勾完成」的假闭环）。
+async fn latest_review_expired(
+    txn: &mut sqlx::PgConnection,
+    tenant: Uuid,
+    supplier: &str,
+) -> Result<bool, sqlx::Error> {
+    let valid_until: Option<NaiveDate> = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT valid_until
+        FROM scm.po_health_supplier_reviews
+        WHERE tenant_id = $1::uuid AND supplier_name = $2
+        ORDER BY created_at DESC
+        LIMIT 1
+        "#
+    ))
+    .bind(tenant)
+    .bind(supplier)
+    .fetch_optional(&mut *txn)
+    .await?
+    .map(|r| {
+        r.try_get::<Option<NaiveDate>, _>("valid_until")
+            .ok()
+            .flatten()
+    })
+    .flatten();
+    let today = (chrono::Utc::now() + chrono::Duration::hours(8)).date_naive();
+    Ok(matches!(valid_until, Some(v) if v < today))
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FollowupBoard {
@@ -437,6 +467,38 @@ pub(crate) async fn done(
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::server_error("rls transaction unavailable");
     };
+
+    let title: Option<String> = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT title FROM scm.po_health_followups
+        WHERE tenant_id = $1::uuid AND id = $2::uuid AND status = 'open'
+        "#
+    ))
+    .bind(tenant)
+    .bind(payload.id)
+    .fetch_optional(&mut **txn)
+    .await
+    .ok()
+    .flatten()
+    .map(|r| r.try_get::<String, _>("title").unwrap_or_default());
+
+    if let Some(title) = title.as_deref() {
+        if let Some(supplier) = review_supplier_from_title(title) {
+            match latest_review_expired(&mut **txn, tenant, &supplier).await {
+                Ok(true) => {
+                    if let Some(t) = guard.take() {
+                        let _ = t.rollback().await;
+                    }
+                    return ApiResponse::bad_request(
+                        "该供应商定级已到期，请先在考核榜重新定级（定级后此待办会自动销号）",
+                    );
+                }
+                Ok(false) => {}
+                Err(_) => {}
+            }
+        }
+    }
 
     let res = sqlx::query(only_own_schema_query!(
         "scm",

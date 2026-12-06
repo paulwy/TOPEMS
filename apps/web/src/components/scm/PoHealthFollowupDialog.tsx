@@ -282,6 +282,7 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
                         {` · ${t('scm.po_health_followup.k20', { date: row.dueDate })}`}
                         {row.status !== 'done' ? ` · ${daysText(row)}` : ''}
                         {row.doneAt ? ` · ${t('scm.po_health_followup.k21', { who: row.doneName ?? '-', at: row.doneAt })}` : ''}
+                        {row.status === 'open' && row.supplierName ? ` · ${t('scm.po_health_followup.k29')}` : ''}
                       </Typography>
                     </Box>
                     {row.status === 'open' && row.supplierName && (
@@ -294,7 +295,7 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
                         {t('scm.po_health_followup.k28')}
                       </Button>
                     )}
-                    {row.status === 'open' && (
+                    {row.status === 'open' && !row.supplierName && (
                       <Button size='small' sx={{ whiteSpace: 'nowrap' }} onClick={() => void handleDone(row)}>
                         {t('scm.po_health_followup.k22')}
                       </Button>

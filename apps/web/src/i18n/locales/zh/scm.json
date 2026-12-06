@@ -4756,5 +4756,6 @@
   "scm.po_health_supplier_scorecard.k53": "定级到期 {{n}}",
   "scm.po_health_supplier_scorecard.k54": "即将到期 {{n}}",
   "scm.po_health_supplier_scorecard.k55": "当前筛选下没有供应商，说明到期风险已清零",
-  "scm.po_health_followup.k28": "去定级"
+  "scm.po_health_followup.k28": "去定级",
+  "scm.po_health_followup.k29": "复评后自动销号"
 }
