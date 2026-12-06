@@ -70,7 +70,7 @@ fn is_allowed_type(t: &str) -> bool {
 /// `GET /system/api-keys`
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/system/api-keys",
     tag = "Core-System",
     params(
@@ -151,7 +151,7 @@ pub async fn list_api_keys(
 /// `POST /system/api-keys`
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:write"])),
     path = "/system/api-keys",
     tag = "Core-System",
     params(
@@ -253,7 +253,7 @@ pub async fn create_api_key(
 /// `DELETE /system/api-keys/{id}`
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:write"])),
     path = "/system/api-keys/{id}",
     tag = "Core-System",
     params(
@@ -316,7 +316,7 @@ pub async fn delete_api_key(
 /// `GET /system/api-keys/{id}`
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/system/api-keys/{id}",
     tag = "Core-System",
     params(
@@ -403,7 +403,7 @@ pub struct UpdateApiKeyRequest {
 /// `PUT /system/api-keys/{id}`
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:write"])),
     path = "/system/api-keys/{id}",
     tag = "Core-System",
     params(

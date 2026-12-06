@@ -46,7 +46,7 @@ const MENU_COLUMNS: &str =
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/menu/groups",
     tag = "Core-Menu",
     params(
@@ -145,7 +145,7 @@ pub async fn list_groups(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/menu/groups/{id}",
     tag = "Core-Menu",
     params(("id" = Uuid, Path, description = "菜单分组 ID")),
@@ -206,7 +206,7 @@ pub async fn get_group(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:write"])),
     path = "/menu/groups",
     tag = "Core-Menu",
     responses((status = 200, description = "Core menu/groups POST"), (status = 500, description = "服务内部错误")),
@@ -278,7 +278,7 @@ pub async fn create_group(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:write"])),
     path = "/menu/groups/{id}",
     tag = "Core-Menu",
     params(
@@ -413,7 +413,7 @@ pub async fn update_group(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:write"])),
     path = "/menu/groups/{id}",
     tag = "Core-Menu",
     params(
@@ -474,7 +474,7 @@ pub async fn delete_group(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/menu/menus",
     tag = "Core-Menu",
     params(
@@ -585,7 +585,7 @@ pub async fn list_menus(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/menu/menus/{id}",
     tag = "Core-Menu",
     params(("id" = Uuid, Path, description = "菜单项 ID")),
@@ -653,7 +653,7 @@ fn menu_code_conflict() -> ApiResponse<Menu> {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:write"])),
     path = "/menu/menus",
     tag = "Core-Menu",
     responses((status = 200, description = "Core menu/menus POST"), (status = 409, description = "菜单 code 全局唯一冲突"), (status = 500, description = "服务内部错误")),
@@ -737,7 +737,7 @@ pub async fn create_menu(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:write"])),
     path = "/menu/menus/{id}",
     tag = "Core-Menu",
     params(
@@ -888,7 +888,7 @@ pub async fn update_menu(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:write"])),
     path = "/menu/menus/{id}",
     tag = "Core-Menu",
     params(

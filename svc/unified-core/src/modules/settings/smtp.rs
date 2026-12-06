@@ -68,7 +68,7 @@ pub struct TestEmailRequest {
 /// `GET /system/settings/smtp`
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/system/settings/smtp",
     tag = "Core-System",
     params(
@@ -147,7 +147,7 @@ pub async fn get_smtp_config(
 /// `PUT /system/settings/smtp`
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:write"])),
     path = "/system/settings/smtp",
     tag = "Core-System",
     params(
@@ -249,7 +249,7 @@ pub async fn update_smtp_config(
 /// `POST /system/settings/smtp/test`
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:write"])),
     path = "/system/settings/smtp/test",
     tag = "Core-System",
     params(
