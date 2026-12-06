@@ -24,6 +24,14 @@ COMMENT ON COLUMN scm.po_health_supplier_reviews.valid_days IS '有效期天数�
 COMMENT ON COLUMN scm.po_health_supplier_reviews.valid_until IS '到期日；到期后回到复评中并生成复评待办';
 COMMENT ON COLUMN scm.po_health_supplier_reviews.expired_at IS '到期处理时间，防止重复生成待办';
 
+-- destructive-gate: allow
+-- destructive-kind: UPDATE
+-- destructive-reason: T211 定级有效期回填，只对 valid_until 为空的存量行按 verdict 推导天数与到期日
+-- destructive-owner: paulwy
+-- destructive-ticket: CHG-2026-1206-T211-VALIDITY
+-- destructive-expires: 2026-12-31
+-- destructive-max-rows: 0
+-- destructive-backup: 新表由同窗口 20261206070000 建立，应用前生产 0 行，无存量数据可备份
 UPDATE scm.po_health_supplier_reviews
 SET valid_days = CASE verdict
         WHEN 'downgrade' THEN 30
