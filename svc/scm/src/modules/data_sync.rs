@@ -429,36 +429,38 @@ pub async fn create_inbound_from_purchase_internal(
         // 行锁释放后读到非 approved：并发请求已被前一个请求回写（confirmed），
         // 或采购单本来就不在可转入库单的状态。
         // 查询失败不能当成"没有关联入库单"：那会把并发已转入库的单再转一次。
-        let existing_inbound_id: Option<Uuid> = match sqlx::query_scalar(only_own_schema_query!(
-            "scm",
-            "SELECT inbound_order_id FROM scm.purchase_orders WHERE id = $1"
-        ))
-        .bind(purchase_order_id)
-        .fetch_optional(&mut **txn)
-        .await
-        {
-            Ok(v) => v,
-            Err(e) => {
-                tracing::error!(error = %e, "查询采购订单已建入库单关联失败");
-                log_sync_failure(
-                    state,
-                    purchase_order_id,
-                    &purchase_order.order_number,
-                    "查询采购订单入库单关联失败",
-                    "failed",
-                    0,
-                    tenant_bind,
-                )
-                .await;
-                return (
-                    ApiResponse::from(TopemsError::Internal(
-                        "查询采购订单入库单关联失败".to_string(),
-                    )),
-                    None,
-                    None,
-                );
-            }
-        };
+        let existing_inbound_id: Option<Uuid> =
+            match sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
+                "scm",
+                "SELECT inbound_order_id::text FROM scm.purchase_orders WHERE id = $1"
+            ))
+            .bind(purchase_order_id)
+            .fetch_optional(&mut **txn)
+            .await
+            {
+                Ok(Some(v)) => v.and_then(|s| Uuid::parse_str(&s).ok()),
+                Ok(None) => None,
+                Err(e) => {
+                    tracing::error!(error = %e, "查询采购订单已建入库单关联失败");
+                    log_sync_failure(
+                        state,
+                        purchase_order_id,
+                        &purchase_order.order_number,
+                        "查询采购订单入库单关联失败",
+                        "failed",
+                        0,
+                        tenant_bind,
+                    )
+                    .await;
+                    return (
+                        ApiResponse::from(TopemsError::Internal(
+                            "查询采购订单入库单关联失败".to_string(),
+                        )),
+                        None,
+                        None,
+                    );
+                }
+            };
 
         let (message, log_status) = if existing_inbound_id.is_some() {
             ("该采购订单已创建入库单".to_string(), "skipped")
