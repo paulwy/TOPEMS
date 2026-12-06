@@ -343,6 +343,17 @@
       ],
       "evidence": "prod: select count(*),max(version) from public._sqlx_migrations where success -> 1055 / 20261204410000（该版本不存在）；dev topems 与本机 topems_prod 同为 1055 / 20261204410000。target 表由同窗口 20261204440000 新建，回填命中 0 行，故 rows-at-review=0、max-rows=200 留余量。",
       "approved": true
+    },
+    {
+      "id": "B20261207060000-destructive-marker",
+      "date": "2026-12-07",
+      "committer": "topmap163",
+      "reason": "20261207060000 由 #296（BUG-033）当日新增、尚未在任何库应用（prod 账本 max=20261206093000，无 success 行、无 checksum 锁定），属『未应用迁移』例外窗口。该迁移用一条 UPDATE 把历史明细 category 的中文枚举归一成英文枚举，但未带破坏性标记，pre-commit 的 migration-prod-guard（node scripts/ci/check-destructive-sql.mjs）直接判为新增阻断、apply-forward 的 prod 线也会因缺 destructive-max-rows 拒绝。修改仅追加 destructive-* 注释块（gate/kind/reason/owner/ticket/expires/max-rows/backup），SQL 语句、CASE 映射、WHERE 中文值条件与幂等性一字未改。",
+      "files": [
+        "20261207060000_finance_expense_items_category_normalize.sql"
+      ],
+      "evidence": "prod topems_prod: _sqlx_migrations max=20261206093000、无该版本 success 行（同 fetch 窗口 read-only 核对）；dev topems 与夹具库 topems_status_baseline_verify 同为 1083 行 / max 20261206093000。target 表 finance.expense_approval_items 由同窗口 20261207050000 新建，尚无任何行，max-rows=100000 仅为上限护栏。",
+      "approved": true
     }
   ]
 }

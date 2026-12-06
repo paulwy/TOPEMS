@@ -3,6 +3,14 @@
 
 ALTER TABLE finance.expense_approval_items NO FORCE ROW LEVEL SECURITY;
 
+-- destructive-gate: allow
+-- destructive-kind: UPDATE
+-- destructive-reason: 历史明细 category 中文枚举归一为英文枚举，条件化命中中文值行，幂等可重跑
+-- destructive-owner: finance
+-- destructive-ticket: BUG-033
+-- destructive-expires: 2027-03-31
+-- destructive-max-rows: 100000
+-- destructive-backup: 迁移前 pg_dump -t finance.expense_approval_items
 UPDATE finance.expense_approval_items
 SET category = CASE category
     WHEN '交通费' THEN 'transport'

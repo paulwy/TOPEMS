@@ -52,8 +52,8 @@
 | communication | extension | 8084 | communication | `/api/communication/im` `/api/communication/mail` `/api/communication/notification` | communication, public, iam | 268 |
 | crm | collaboration | 8029 | crm | `/api/crm` | crm, public, shared | 253 |
 | ehs | quality-rd | 8052 | ehs | `/api/ehs` | public, ehs | 290 |
-| erp | erp | 8010 | erp | `/api/erp` | erp, public, crm, finance, hrm, master_data | 521 |
-| finance | erp | 8011 | finance | `/api/finance` | finance, public, erp, hrm | 404 |
+| erp | erp | 8010 | erp | `/api/erp` | erp, public, crm, finance, hrm, master_data | 523 |
+| finance | erp | 8011 | finance | `/api/finance` | finance, public, erp, hrm | 406 |
 | gis | infrastructure | 8071 | gis | `/api/gis` | gis, public | 250 |
 | hrm | collaboration | 8020 | hrm | `/api/hrm` | hrm, public, shared, mobile, iam | 316 |
 | iam | core | 8000 | unified-core | `/api/core/iam` | public, hrm | 257 |
