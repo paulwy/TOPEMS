@@ -370,6 +370,21 @@ pub async fn create_inbound_from_purchase_internal(
     Option<InboundOrderRequestedPayload>,
     Option<String>,
 ) {
+    // B394：整个内部写入流程跑在租户作用域上，search_path 随作用域落定；
+    // 复用调用方传入的请求事务，不另开连接。
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!(target: "scm_sync", "建立入库单写入作用域失败: {}", e);
+            return (
+                ApiResponse::from(TopemsError::Internal(
+                    "建立入库单写入作用域失败".to_string(),
+                )),
+                None,
+                Some(e.to_string()),
+            );
+        }
+    };
     // B-0 防重：先锁采购单行（FOR UPDATE），让并发请求在这里串行化；
     // 后到的请求在锁释放后必然读到已回写的 status/inbound_order_id，从而走 409。
     let purchase_order = sqlx::query_as::<_, PurchaseOrder>(
@@ -383,7 +398,7 @@ pub async fn create_inbound_from_purchase_internal(
     )
     .bind(purchase_order_id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     let purchase_order = match purchase_order {
@@ -436,7 +451,7 @@ pub async fn create_inbound_from_purchase_internal(
                 "SELECT inbound_order_id::text FROM scm.purchase_orders WHERE id = $1"
             ))
             .bind(purchase_order_id)
-            .fetch_optional(&mut **txn)
+            .fetch_optional(&mut scope)
             .await
             {
                 Ok(Some(v)) => v.and_then(|s| Uuid::parse_str(&s).ok()),
@@ -498,7 +513,7 @@ pub async fn create_inbound_from_purchase_internal(
                   WHERE order_id = $1 AND deleted_at IS NULL)"
     ))
     .bind(purchase_order_id)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     {
         Ok(v) => v,
@@ -548,7 +563,7 @@ pub async fn create_inbound_from_purchase_internal(
     ))
     .bind(purchase_order_id)
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     match existing_inbound {
@@ -610,7 +625,7 @@ pub async fn create_inbound_from_purchase_internal(
     .bind(&purchase_order.order_number)
     .bind(now)
     .bind(tenant_bind)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 
     match result {
@@ -620,7 +635,7 @@ pub async fn create_inbound_from_purchase_internal(
             let tenant_id: Option<Uuid> = sqlx::query_scalar(
                 "SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid",
             )
-            .fetch_optional(&mut **txn)
+            .fetch_optional(&mut scope)
             .await
             .unwrap_or_else(|e| {
         tracing::warn!(error = %e, "读取当前租户失败，事件 payload 不带租户，下游需按事件主键回查");
@@ -631,7 +646,6 @@ pub async fn create_inbound_from_purchase_internal(
             // 走租户作用域而不是裸 `**txn`：与 B394 的 §17.2 口径一致，
             // 查询用的 search_path 随作用域落定，不依赖请求连接的会话态。
             let items_query = async {
-                let mut scope = state.db.scope_with(&mut *txn).await?;
                 sqlx::query(
                     "SELECT line_no, item_name, specification, unit, quantity, unit_price
                      FROM scm.purchase_order_items
@@ -695,7 +709,7 @@ pub async fn create_inbound_from_purchase_internal(
             .bind(&inbound_order_number)
             .bind(now)
             .bind(tenant_bind)
-            .execute(&mut **txn)
+            .execute(&mut scope)
             .await
             {
                 tracing::error!(target: "scm_sync", "回写采购订单同步状态失败: {}", e);
@@ -709,8 +723,10 @@ pub async fn create_inbound_from_purchase_internal(
             }
 
             // 成功日志与主 INSERT 同一事务：写失败即整体回滚，不留"有入库单无日志"的半截数据。
+            drop(scope);
             if let Err(e) = record_sync_log_txn(
                 txn,
+                &state.db,
                 "purchase_to_inbound",
                 "scm",
                 "wms",
@@ -803,6 +819,7 @@ enum SyncAttempt {
 #[allow(clippy::too_many_arguments)]
 async fn record_sync_log_txn(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    db: &topems_shared_db::Db,
     sync_type: &str,
     source_module: &str,
     target_module: &str,
@@ -820,6 +837,7 @@ async fn record_sync_log_txn(
     let status = SyncLogStatus::from_db_str(status)
         .ok_or_else(|| sqlx::Error::Protocol("无效的同步日志状态".to_string()))?;
     let now = Utc::now();
+    let mut scope = db.scope_with(txn).await?;
 
     let next_retry_at = if status == SyncLogStatus::Pending && retry_count < MAX_SYNC_RETRIES {
         Some(now + Duration::seconds((retry_count * 60).into()))
@@ -854,7 +872,7 @@ async fn record_sync_log_txn(
     .bind(if status == SyncLogStatus::Success { Some(now) } else { None })
     .bind(now)
     .bind(tenant_bind)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await?;
 
     Ok(())
@@ -993,6 +1011,7 @@ async fn record_failed_sync_attempt(
 
     record_sync_log_txn(
         &mut txn,
+        &state.db,
         "purchase_to_inbound",
         "scm",
         "wms",
@@ -1896,10 +1915,12 @@ enum PurchaseSyncOutcome {
 /// 因此这里把失败原样上抛，由调用方回滚到保存点后再记账。
 async fn sync_single_purchase_order(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    db: &topems_shared_db::Db,
     po: &PurchaseOrder,
     tenant_bind: Uuid,
     now: chrono::DateTime<chrono::Utc>,
 ) -> Result<PurchaseSyncOutcome, sqlx::Error> {
+    let mut scope = db.scope_with(txn).await?;
     // B-0：判重键与单条链路一致，用 purchase_order_id（写入的是 'INB-'||po_no，
     // 旧实现拿 po_no 比 order_number 永不命中）。
     let existing_inbound = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
@@ -1908,7 +1929,7 @@ async fn sync_single_purchase_order(
     ))
     .bind(po.id)
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await?;
 
     if existing_inbound > 0 {
@@ -1916,7 +1937,7 @@ async fn sync_single_purchase_order(
             .bind(po.id)
             .bind(now)
             .bind(tenant_bind)
-            .execute(&mut **txn)
+            .execute(&mut scope)
             .await?;
         return Ok(PurchaseSyncOutcome::AlreadySynced);
     }
@@ -1942,13 +1963,13 @@ async fn sync_single_purchase_order(
     .bind(&po.order_number)
     .bind(now)
     .bind(tenant_bind)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await?;
 
     let tenant_id: Option<Uuid> = sqlx::query_scalar(
         "SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid",
     )
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await
     .unwrap_or_else(|e| {
         tracing::warn!(error = %e, "读取当前租户失败，事件 payload 不带租户，下游需按事件主键回查");
@@ -1971,7 +1992,7 @@ async fn sync_single_purchase_order(
     .bind(&inbound_order_number)
     .bind(now)
     .bind(tenant_bind)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await?;
 
     Ok(PurchaseSyncOutcome::Created {
@@ -2047,7 +2068,8 @@ pub async fn batch_sync_purchase_to_wms(
                     break;
                 }
 
-                match sync_single_purchase_order(&mut *txn, &po, tenant_bind, now).await {
+                match sync_single_purchase_order(&mut *txn, &state.db, &po, tenant_bind, now).await
+                {
                     Ok(outcome) => {
                         if let Err(e) = sqlx::query("RELEASE SAVEPOINT purchase_sync_item")
                             .execute(&mut **txn)
@@ -2512,6 +2534,7 @@ pub async fn record_sync_log(
     let mut txn = begin_tenant_txn(state, tenant_bind).await?;
     record_sync_log_txn(
         &mut txn,
+        &state.db,
         sync_type,
         source_module,
         target_module,
