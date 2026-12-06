@@ -121,6 +121,29 @@ def sha384(path):
         return hashlib.sha384(f.read()).hexdigest()
 
 
+EXEMPTIONS_FILE = os.path.join(ROOT, 'database', 'migration-exemptions.json')
+
+
+def load_exemptions():
+    """{文件基名: 豁免 id}，只收 approved=true 的受控修改登记。
+
+    口径（对齐 database/migration-exemptions.json 的 policy 文本）：已提交迁移的**受控修改**
+    走登记豁免制，未登记的修改仍是硬错误。本门禁据此只对未登记漂移判红。
+    """
+    out = {}
+    try:
+        with open(EXEMPTIONS_FILE, encoding='utf-8') as f:
+            doc = json.load(f)
+    except Exception:  # noqa: BLE001
+        return out
+    for e in doc.get('exemptions') or []:
+        if not e.get('approved'):
+            continue
+        for name in e.get('files') or []:
+            out[os.path.basename(name)] = e.get('id') or '(未命名豁免)'
+    return out
+
+
 def git_blob_matching(rel_path, db_checksum):
     """在 git 历史里找与库内 checksum 完全一致的版本，返回 commit 短 hash 或 None。"""
     try:
@@ -250,6 +273,7 @@ def audit(dsn=None):
         'dbname': None,
         'dsn_source': None,
         'drift': [],
+        'exempt_drift': [],
         'pending': [],
         'error': None,
     }
@@ -284,6 +308,7 @@ def audit(dsn=None):
         report['error'] = '读目录失败: %s' % cerr
         return report
 
+    exempt = load_exemptions()
     for v in sorted(set(files) & set(applied)):
         p = files[v][0]
         cur = sha384(p)
@@ -291,12 +316,18 @@ def audit(dsn=None):
             continue
         rel = os.path.relpath(p, ROOT)
         hit = git_blob_matching(rel, applied[v]['checksum'])
-        report['drift'].append({
+        item = {
             'version': v,
             'file': os.path.basename(p),
             'git_match': hit,
             'effect': probe(open(p, encoding='utf-8', errors='replace').read(), cat),
-        })
+        }
+        ex = exempt.get(item['file'])
+        if ex:
+            item['exemption'] = ex
+            report['exempt_drift'].append(item)
+        else:
+            report['drift'].append(item)
 
     for v in sorted(set(files) - set(applied)):
         p = files[v][0]
@@ -324,6 +355,7 @@ def fmt_md(r):
     L.append('| 疑似 drill/演练命名（提示，不阻断） | %d |' % len(r['drill_in_migrations']))
     L.append('| 已应用 | %s |' % (r['applied'] if r['applied'] is not None else '—'))
     L.append('| checksum 漂移 | **%d** |' % len(r['drift']))
+    L.append('| 已登记豁免的受控修改（不阻断） | %d |' % len(r['exempt_drift']))
     L.append('| pending | **%d**（drill %d / 业务 %d） |'
              % (len(r['pending']), sum(1 for x in r['pending'] if x['drill']),
                 sum(1 for x in r['pending'] if not x['drill'])))
@@ -343,6 +375,18 @@ def fmt_md(r):
             e = d['effect']
             ratio = '—' if e['ratio'] is None else '%d/%d' % (e['ok'], e['total'])
             L.append('| %s | %s | %s |' % (d['file'], d['git_match'] or '**无匹配**', ratio))
+        L.append('')
+
+    if r['exempt_drift']:
+        L.append('**已登记豁免的受控修改**（`database/migration-exemptions.json` 已批准，不阻断）')
+        L.append('')
+        L.append('| 文件 | 豁免 id | 库内版本可追溯 commit | 现文件效应匹配 |')
+        L.append('|---|---|---|---|')
+        for d in r['exempt_drift']:
+            e = d['effect']
+            ratio = '—' if e['ratio'] is None else '%d/%d' % (e['ok'], e['total'])
+            L.append('| %s | `%s` | %s | %s |'
+                     % (d['file'], d.get('exemption', ''), d['git_match'] or '**无匹配**', ratio))
         L.append('')
 
     if r['pending']:
@@ -400,7 +444,10 @@ def main():
         print('\n[GATE] PASS（离线）: 无重复版本号；checksum 漂移与 pending 未校验（需 --dsn 连库）',
               file=sys.stderr)
     else:
-        print('\n[GATE] PASS: 迁移基线一致（无重复版本、无 checksum 漂移）', file=sys.stderr)
+        tail = ''
+        if r['exempt_drift']:
+            tail = '；另有 %d 条已登记豁免的受控修改（database/migration-exemptions.json）' % len(r['exempt_drift'])
+        print('\n[GATE] PASS: 迁移基线一致（无重复版本、无未登记 checksum 漂移%s）' % tail, file=sys.stderr)
 
 
 if __name__ == '__main__':
