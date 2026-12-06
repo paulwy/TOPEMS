@@ -33,6 +33,8 @@ export interface ReviewResult {
   supplierName: string;
   verdict: string;
   verdictLabel: string;
+  /** T213：本次定级自动销号的复评待办数 */
+  closedFollowups: number;
   message: string;
 }
 
