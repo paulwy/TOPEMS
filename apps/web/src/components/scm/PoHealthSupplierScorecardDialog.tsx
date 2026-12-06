@@ -11,12 +11,16 @@ import {
   IconButton,
   Paper,
   Stack,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
 import { Gauge, RefreshCw } from 'lucide-react';
 import {
   createActionsForLowSuppliers,
   fetchSupplierScorecard,
+  submitSupplierReview,
 } from '@/api/scm/poHealthSupplierScorecard';
 import type { SupplierScorecard } from '@/api/scm/poHealthSupplierScorecard';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -41,6 +45,33 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props
   const [data, setData] = useState<SupplierScorecard | null>(null);
   const [loading, setLoading] = useState(false);
   const [acting, setActing] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewSupplier, setReviewSupplier] = useState('');
+  const [verdict, setVerdict] = useState<'keep' | 'downgrade' | 'backup'>('downgrade');
+  const [reviewNote, setReviewNote] = useState('');
+  const [savingReview, setSavingReview] = useState(false);
+
+  const handleSaveReview = async () => {
+    setSavingReview(true);
+    try {
+      const r = await submitSupplierReview({
+        supplierName: reviewSupplier,
+        verdict,
+        note: reviewNote.trim() || undefined,
+      });
+      addNotification({ type: 'success', message: r.message });
+      setReviewOpen(false);
+      setReviewNote('');
+      await fetchData();
+    } catch (e) {
+      addNotification({
+        type: 'error',
+        message: e instanceof Error ? e.message : String(e),
+      });
+    } finally {
+      setSavingReview(false);
+    }
+  };
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -137,6 +168,32 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props
                         total: r.actionsTotal,
                       })}
                     </Typography>
+                    {r.reviewStatus === 'decided' ? (
+                      <Chip
+                        size='small'
+                        color={r.reviewVerdict === 'keep' ? 'success' : r.reviewVerdict === 'downgrade' ? 'warning' : 'error'}
+                        label={t('scm.po_health_supplier_scorecard.k33', {
+                          v: r.reviewVerdictLabel ?? '',
+                          d: r.reviewedOn ?? '',
+                        })}
+                      />
+                    ) : r.reviewStatus === 'reviewing' ? (
+                      <Chip size='small' color='warning' variant='outlined' label={t('scm.po_health_supplier_scorecard.k34')} />
+                    ) : null}
+                    <Box sx={{ flex: 1 }} />
+                    <Button
+                      size='small'
+                      onClick={() => {
+                        setReviewSupplier(r.supplierName);
+                        setVerdict('downgrade');
+                        setReviewNote('');
+                        setReviewOpen(true);
+                      }}
+                    >
+                      {r.reviewStatus === 'decided'
+                        ? t('scm.po_health_supplier_scorecard.k36')
+                        : t('scm.po_health_supplier_scorecard.k35')}
+                    </Button>
                   </Stack>
                 </Paper>
               ))}
@@ -173,6 +230,39 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props
         </Button>
         <Button onClick={onClose}>{t('scm.po_health_overview.k13')}</Button>
       </DialogActions>
+      <Dialog open={reviewOpen} onClose={() => setReviewOpen(false)} maxWidth='xs' fullWidth>
+        <DialogTitle>
+          {t('scm.po_health_supplier_scorecard.k37', { name: reviewSupplier })}
+        </DialogTitle>
+        <DialogContent dividers>
+          <ToggleButtonGroup
+            exclusive
+            size='small'
+            value={verdict}
+            onChange={(_, v) => v && setVerdict(v)}
+            sx={{ mb: 2 }}
+          >
+            <ToggleButton value='keep'>{t('scm.po_health_supplier_scorecard.k38')}</ToggleButton>
+            <ToggleButton value='downgrade'>{t('scm.po_health_supplier_scorecard.k39')}</ToggleButton>
+            <ToggleButton value='backup'>{t('scm.po_health_supplier_scorecard.k40')}</ToggleButton>
+          </ToggleButtonGroup>
+          <TextField
+            fullWidth
+            size='small'
+            multiline
+            minRows={2}
+            label={t('scm.po_health_supplier_scorecard.k41')}
+            value={reviewNote}
+            onChange={(e) => setReviewNote(e.target.value)}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setReviewOpen(false)}>{t('scm.po_health_overview.k13')}</Button>
+          <Button variant='contained' disabled={savingReview} onClick={() => void handleSaveReview()}>
+            {t('scm.po_health_supplier_scorecard.k42')}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Dialog>
   );
 }

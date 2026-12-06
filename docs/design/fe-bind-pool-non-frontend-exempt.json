@@ -41,7 +41,7 @@
     },
     {
       "paths": ["/api/sse/connect", "POST /api/sse/session/{session_id}"],
-      "reason": "SSE 长连接通道，同 WebSocket 处理"
+      "reason": "unified-core 独立进程内的 SSE 端点（定义在 svc/unified-core/src/routes/mod.rs，未进入 svc/server 的 UnifiedCoreRealModule 镜像路由，生产 404）；前端只有 lib/sseClient.ts 客户端库与其单测、无业务调用。属模块内遗留端点，非前端契约面"
     }
   ]
 }

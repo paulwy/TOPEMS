@@ -827,6 +827,7 @@ pub async fn list_push_subscriptions(
 
 /// `POST /notification/push-config/test`：真投递一条。默认发给自己；
 /// 指定他人 `target_user_id` 需要 `communication:admin`。
+// gate: 含 communication:admin 越权分支（向他人投递）
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["communication:notification:read"])),
