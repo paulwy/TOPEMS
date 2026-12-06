@@ -99,6 +99,8 @@ pub struct WeeklyReport {
     pub supplier_reviews_backup: i64,
     /// T211：已到期未复评的定级数。
     pub supplier_reviews_expired: i64,
+    /// T222：已到期待复评中最久的逾期天数（无则 null）。
+    pub supplier_reviews_expired_max_days: Option<i64>,
 }
 
 #[must_use]
@@ -408,6 +410,7 @@ pub(crate) async fn report(
             supplier_reviews_downgrade: supplier.reviews_downgrade,
             supplier_reviews_backup: supplier.reviews_backup,
             supplier_reviews_expired: supplier.reviews_expired,
+            supplier_reviews_expired_max_days: supplier.reviews_expired_max_days,
         },
         "ok",
     )
@@ -533,6 +536,7 @@ struct SupplierSummary {
     reviews_downgrade: i64,
     reviews_backup: i64,
     reviews_expired: i64,
+    reviews_expired_max_days: Option<i64>,
 }
 
 async fn load_supplier_summary(
@@ -611,6 +615,27 @@ async fn load_supplier_summary(
     s.reviews_downgrade = review_row.try_get("down_n").unwrap_or(0);
     s.reviews_backup = review_row.try_get("backup_n").unwrap_or(0);
     s.reviews_expired = review_row.try_get("expired_n").unwrap_or(0);
+
+    // T222：按供应商只取最新定级，算最久逾期天数，供周报纪要点名排序。
+    let overdue_row = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        WITH latest AS (
+            SELECT DISTINCT ON (supplier_name) valid_until
+            FROM scm.po_health_supplier_reviews
+            WHERE tenant_id = $1::uuid
+            ORDER BY supplier_name, created_at DESC
+        )
+        SELECT MAX((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date - valid_until)::bigint AS max_days
+        FROM latest
+        WHERE valid_until IS NOT NULL
+          AND valid_until < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
+        "#
+    ))
+    .bind(tenant)
+    .fetch_one(&mut *txn)
+    .await?;
+    s.reviews_expired_max_days = overdue_row.try_get("max_days").ok().flatten();
     Ok(s)
 }
 
@@ -948,7 +973,13 @@ fn build_digest(
             sup.reviews_keep, sup.reviews_downgrade, sup.reviews_backup
         );
         if sup.reviews_expired > 0 {
-            line.push_str(&format!("（{} 家已到期待复评）", sup.reviews_expired));
+            match sup.reviews_expired_max_days {
+                Some(d) if d > 0 => line.push_str(&format!(
+                    "（{} 家已到期待复评，最久已逾期 {} 天）",
+                    sup.reviews_expired, d
+                )),
+                _ => line.push_str(&format!("（{} 家已到期待复评）", sup.reviews_expired)),
+            }
         }
         line.push_str("。\n");
         lines.push_str(&line);
@@ -1025,11 +1056,13 @@ mod tests {
                 reviews_downgrade: 1,
                 reviews_backup: 0,
                 reviews_expired: 1,
+                reviews_expired_max_days: Some(3),
             },
         );
         assert!(text.contains("11-24~11-30"));
         assert!(text.contains("周末 38 分"));
         assert!(text.contains("张伟(4)"));
+        assert!(text.contains("（1 家已到期待复评，最久已逾期 3 天）"));
         assert!(text.contains("按期率 66.7%，平均延误 6.0 天"));
         assert!(text.contains("在办已过承诺日 1 条"));
         assert!(text.contains("2 类问题销号后又在办——无请购、无合同"));
