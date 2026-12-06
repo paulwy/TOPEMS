@@ -1,23 +1,10 @@
 {
-  "note": "AST 解析器（route-graph）静态解析与线上实测不一致的「假缺口」清单：AST 抽到了，线上 OPTIONS 返回 404，说明该路由实际未挂载（同一 router 被多处引用 / 子链未挂载 / 绝对前缀误判）。这些条目不属于待补文档，也不算文档漂移，门禁单独统计，不计入白名单。复现来源：docs/api/route-graph-known-gaps.md。若某条已从实测 missing 中消失（AST 修复或路由真的挂了），门禁会提示可收紧。 2026-12-03：/api/core/settlement-center/* 19 条随 finance 前缀修复而失效，已移除；2026-12-04 尾斜杠修正后，26 条带斜杠条目重建为 18 条裸路径条目，4 条 external-erp 子路由实测 200 已补文档；2026-12-04 抽取器跳过 #[cfg(test)] 后，测试夹具 /fail、/ping、/protected、/test 四条失效移除。",
+  "note": "AST 解析器（route-graph）静态解析与线上实测不一致的「假缺口」清单：AST 抽到了，线上 OPTIONS 返回 404，说明该路由实际未挂载（同一 router 被多处引用 / 子链未挂载 / 绝对前缀误判）。这些条目不属于待补文档，也不算文档漂移，门禁单独统计，不计入白名单。复现来源：docs/api/route-graph-known-gaps.md。若某条已从实测 missing 中消失（AST 修复或路由真的挂了），门禁会提示可收紧。 2026-12-03：/api/core/settlement-center/* 19 条随 finance 前缀修复而失效，已移除；2026-12-04 尾斜杠修正后，26 条带斜杠条目重建为 18 条裸路径条目，4 条 external-erp 子路由实测 200 已补文档；2026-12-04 抽取器跳过 #[cfg(test)] 后，测试夹具 /fail、/ping、/protected、/test 四条失效移除。 2026-12-06：生产已确认应用 20261203170000（2026-12-03 20:55 success=true），两条 /api/core/doc/documents/{p}/checkout 随 spec 回归而消除，本清单归零。",
   "source": "docs/api/route-graph-known-gaps.md",
-  "verified_at": "2026-12-05",
+  "verified_at": "2026-12-06",
   "verified_against": "topems-server 0bab1310d / bin 74d2b37d（127.0.0.1:8099 实测）",
-  "count": 2,
-  "gaps": [
-    {
-      "method": "DELETE",
-      "path": "/api/core/doc/documents/{p}/checkout",
-      "class": "not-deployed",
-      "reason": "undelivered: 线上 POST 返回 415（路由已匹配，content-type 校验失败）、DELETE 404；属另一工作流未完成部署，源码注解保留但 spec 按 docs/api/spec-undelivered.json 剔除"
-    },
-    {
-      "method": "POST",
-      "path": "/api/core/doc/documents/{p}/checkout",
-      "class": "not-deployed",
-      "reason": "undelivered: 线上 POST 返回 415（路由已匹配，content-type 校验失败）、DELETE 404；属另一工作流未完成部署，源码注解保留但 spec 按 docs/api/spec-undelivered.json 剔除"
-    }
-  ],
+  "count": 0,
+  "gaps": [],
   "missed_by_ast_note": "2026-12-05 新增 1 条：GET /api/core/doc/templates/categories/{p}（openapi 有、AST 未抽到、线上实测 200）；其余条目已于 2026-12-04 归零。",
   "missed_by_ast": []
 }
