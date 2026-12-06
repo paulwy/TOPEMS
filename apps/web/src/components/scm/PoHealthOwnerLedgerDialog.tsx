@@ -71,7 +71,12 @@ export default function PoHealthOwnerLedgerDialog({
   const rows = (data?.rows ?? []).filter((r) => (onlyOverdue ? r.overdue > 0 : true));
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Users size={20} />
         {t('scm.po_health_owner.k1')}
@@ -86,7 +91,12 @@ export default function PoHealthOwnerLedgerDialog({
           }
           label={<Typography variant='caption'>{t('scm.po_health_owner.k6')}</Typography>}
         />
-        <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData()}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={16} />
         </IconButton>
       </DialogTitle>
@@ -98,7 +108,11 @@ export default function PoHealthOwnerLedgerDialog({
         ) : (
           <>
             {data && (
-              <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 1 }}>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+                sx={{ display: 'block', mb: 1 }}
+              >
                 {data.hint}
               </Typography>
             )}
@@ -113,8 +127,15 @@ export default function PoHealthOwnerLedgerDialog({
                     borderColor: 'divider',
                   }}
                 >
-                  <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                    <Typography variant='body2' sx={{ minWidth: 64 }}>
+                  <Stack
+                    direction='row'
+                    spacing={1.5}
+                    sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+                  >
+                    <Typography
+                      variant='body2'
+                      sx={{ minWidth: 64 }}
+                    >
                       {r.owner}
                     </Typography>
                     <Chip
@@ -126,7 +147,10 @@ export default function PoHealthOwnerLedgerDialog({
                         overdue: r.overdue,
                       })}
                     />
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {t('scm.po_health_owner.k8', {
                         closed: r.closed,
                         days:
@@ -137,17 +161,27 @@ export default function PoHealthOwnerLedgerDialog({
                               }),
                       })}
                     </Typography>
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {t('scm.po_health_owner.k11', { reminded: r.reminded })}
                     </Typography>
                     <Box sx={{ flex: 1 }} />
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {r.nextDue
                         ? t('scm.po_health_owner.k12', { date: r.nextDue })
                         : t('scm.po_health_owner.k13')}
                     </Typography>
                   </Stack>
-                  <Typography variant='caption' color='text.secondary' sx={{ pl: 8 }}>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                    sx={{ pl: 8 }}
+                  >
                     {r.hint}
                   </Typography>
                 </Box>
@@ -157,15 +191,26 @@ export default function PoHealthOwnerLedgerDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_owner.k14')}
         </Typography>
-        <Button size='small' startIcon={<Megaphone size={15} />} onClick={() => setPingOpen(true)}>
+        <Button
+          size='small'
+          startIcon={<Megaphone size={15} />}
+          onClick={() => setPingOpen(true)}
+        >
           {t('scm.po_health_ping.k0')}
         </Button>
         <Button onClick={onClose}>{t('scm.po_health_owner.k5')}</Button>
       </DialogActions>
-      <PoHealthOwnerPingDialog open={pingOpen} onClose={() => setPingOpen(false)} />
+      <PoHealthOwnerPingDialog
+        open={pingOpen}
+        onClose={() => setPingOpen(false)}
+      />
     </Dialog>
   );
 }

@@ -90,7 +90,10 @@ export default function PoHealthSupplierReceiptDialog({
       setData(res.data);
       setPoNo('');
       setTitle('');
-      addNotification({ type: 'success', message: res.message || t('scm.po_health_supplier_receipt.k14') });
+      addNotification({
+        type: 'success',
+        message: res.message || t('scm.po_health_supplier_receipt.k14'),
+      });
     } catch (e) {
       addNotification({
         type: 'error',
@@ -105,9 +108,15 @@ export default function PoHealthSupplierReceiptDialog({
 
   const handleAck = async (row: ReceiptRow) => {
     try {
-      const res = await poHealthSupplierReceiptApi.ack(row.id, t('scm.po_health_supplier_receipt.k16'));
+      const res = await poHealthSupplierReceiptApi.ack(
+        row.id,
+        t('scm.po_health_supplier_receipt.k16')
+      );
       setData(res.data);
-      addNotification({ type: 'success', message: res.message || t('scm.po_health_supplier_receipt.k17') });
+      addNotification({
+        type: 'success',
+        message: res.message || t('scm.po_health_supplier_receipt.k17'),
+      });
     } catch (e) {
       addNotification({
         type: 'error',
@@ -119,7 +128,12 @@ export default function PoHealthSupplierReceiptDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <FileCheck size={18} />
         {t('scm.po_health_supplier_receipt.k0')}
@@ -131,7 +145,12 @@ export default function PoHealthSupplierReceiptDialog({
             color={sevColor(data.severity)}
           />
         )}
-        <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData()}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={16} />
         </IconButton>
       </DialogTitle>
@@ -141,16 +160,28 @@ export default function PoHealthSupplierReceiptDialog({
           <Stack spacing={2}>
             <Alert severity={sevColor(data.severity)}>{data.hint}</Alert>
 
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1.5 }}>
+            <Box
+              sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1.5 }}
+            >
               {[
                 { label: t('scm.po_health_supplier_receipt.k3'), value: data.requestCount },
                 { label: t('scm.po_health_supplier_receipt.k4'), value: data.pendingCount },
-                { label: t('scm.po_health_supplier_receipt.k5'), value: data.staleCount, alarm: true },
+                {
+                  label: t('scm.po_health_supplier_receipt.k5'),
+                  value: data.staleCount,
+                  alarm: true,
+                },
                 { label: t('scm.po_health_supplier_receipt.k6'), value: data.respondedCount },
-                { label: t('scm.po_health_supplier_receipt.k7'), text: `${formatNumber(data.responseRate, 0)}%` },
+                {
+                  label: t('scm.po_health_supplier_receipt.k7'),
+                  text: `${formatNumber(data.responseRate, 0)}%`,
+                },
                 {
                   label: t('scm.po_health_supplier_receipt.k8'),
-                  text: data.avgResponseHours == null ? '—' : `${formatNumber(data.avgResponseHours, 1)}h`,
+                  text:
+                    data.avgResponseHours == null
+                      ? '—'
+                      : `${formatNumber(data.avgResponseHours, 1)}h`,
                 },
               ].map((c) => (
                 <Paper
@@ -158,7 +189,10 @@ export default function PoHealthSupplierReceiptDialog({
                   variant='outlined'
                   sx={{ p: 1.5 }}
                 >
-                  <Typography variant='caption' color='text.secondary'>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {c.label}
                   </Typography>
                   <Typography
@@ -171,8 +205,14 @@ export default function PoHealthSupplierReceiptDialog({
               ))}
             </Box>
 
-            <Paper variant='outlined' sx={{ p: 1.5 }}>
-              <Typography variant='subtitle2' sx={{ mb: 1 }}>
+            <Paper
+              variant='outlined'
+              sx={{ p: 1.5 }}
+            >
+              <Typography
+                variant='subtitle2'
+                sx={{ mb: 1 }}
+              >
                 {t('scm.po_health_supplier_receipt.k9')}
               </Typography>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
@@ -222,7 +262,10 @@ export default function PoHealthSupplierReceiptDialog({
             </Paper>
 
             {data.rows.length === 0 ? (
-              <Typography variant='caption' color='text.secondary'>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {t('scm.po_health_supplier_receipt.k24')}
               </Typography>
             ) : (
@@ -234,11 +277,18 @@ export default function PoHealthSupplierReceiptDialog({
                     sx={{ p: 1.2, borderColor: r.stale ? 'error.main' : undefined }}
                   >
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                      <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontWeight: 600 }}
+                      >
                         {r.poNo}
                       </Typography>
                       {r.supplierName && (
-                        <Chip size='small' variant='outlined' label={r.supplierName} />
+                        <Chip
+                          size='small'
+                          variant='outlined'
+                          label={r.supplierName}
+                        />
                       )}
                       {r.supplierRelapsed && (
                         <Chip
@@ -248,32 +298,60 @@ export default function PoHealthSupplierReceiptDialog({
                           label={t('scm.po_health_supplier_receipt.k32')}
                         />
                       )}
-                      <Chip size='small' variant='outlined' label={r.channelLabel} />
+                      <Chip
+                        size='small'
+                        variant='outlined'
+                        label={r.channelLabel}
+                      />
                       {r.status === 'responded' ? (
-                        <Chip size='small' color='success' label={t('scm.po_health_supplier_receipt.k25')} />
+                        <Chip
+                          size='small'
+                          color='success'
+                          label={t('scm.po_health_supplier_receipt.k25')}
+                        />
                       ) : r.stale ? (
-                        <Chip size='small' color='error' label={t('scm.po_health_supplier_receipt.k26', { n: r.daysWaiting })} />
+                        <Chip
+                          size='small'
+                          color='error'
+                          label={t('scm.po_health_supplier_receipt.k26', { n: r.daysWaiting })}
+                        />
                       ) : (
-                        <Chip size='small' color='warning' label={t('scm.po_health_supplier_receipt.k27', { n: r.daysWaiting })} />
+                        <Chip
+                          size='small'
+                          color='warning'
+                          label={t('scm.po_health_supplier_receipt.k27', { n: r.daysWaiting })}
+                        />
                       )}
                       <Box sx={{ flex: 1 }} />
                       {r.status === 'responded' ? (
-                        <Typography variant='caption' color='text.secondary'>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                        >
                           {t('scm.po_health_supplier_receipt.k28', {
                             hours: r.responseHours == null ? '—' : formatNumber(r.responseHours, 1),
                             by: r.respondedBy ?? '-',
                           })}
                         </Typography>
                       ) : (
-                        <Button size='small' onClick={() => void handleAck(r)}>
+                        <Button
+                          size='small'
+                          onClick={() => void handleAck(r)}
+                        >
                           {t('scm.po_health_supplier_receipt.k29')}
                         </Button>
                       )}
                     </Box>
-                    <Typography variant='body2' color='text.secondary'>
+                    <Typography
+                      variant='body2'
+                      color='text.secondary'
+                    >
                       {r.requestTitle}
                     </Typography>
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {t('scm.po_health_supplier_receipt.k30', { at: r.sentAt })}
                       {r.responseNote ? ` · ${r.responseNote}` : ''}
                     </Typography>
@@ -285,7 +363,11 @@ export default function PoHealthSupplierReceiptDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_supplier_receipt.k1', { date: data?.asOf ?? '' })}
         </Typography>
         <Button
@@ -297,7 +379,10 @@ export default function PoHealthSupplierReceiptDialog({
         </Button>
         <Button onClick={onClose}>{t('scm.po_health_supplier_receipt.k31')}</Button>
       </DialogActions>
-      <PoHealthReceiptEscalationDialog open={escOpen} onClose={() => setEscOpen(false)} />
+      <PoHealthReceiptEscalationDialog
+        open={escOpen}
+        onClose={() => setEscOpen(false)}
+      />
     </Dialog>
   );
 }

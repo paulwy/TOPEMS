@@ -12,8 +12,8 @@ import {
   IconButton,
   Stack,
   Typography,
+  Button,
 } from '@mui/material';
-import { Button } from '@mui/material';
 import { History, RefreshCw } from 'lucide-react';
 import { poHealthTimelineApi } from '@/api/scm/poHealthTimeline';
 import type { PoHealthTimeline, TimelineEvent, TimelineTone } from '@/api/scm/poHealthTimeline';
@@ -68,7 +68,7 @@ export default function PoHealthTimelineDialog({ poNo, onClose }: PoHealthTimeli
         setLoading(false);
       }
     },
-    [addNotification, t],
+    [addNotification, t]
   );
 
   useEffect(() => {
@@ -93,6 +93,7 @@ export default function PoHealthTimelineDialog({ poNo, onClose }: PoHealthTimeli
         {t('scm.po_health_timeline.k4', { poNo: data?.poNo ?? poNo ?? '' })}
         <Box sx={{ flex: 1 }} />
         <IconButton
+          aria-label={t('scm.po_health_common.refresh')}
           size='small'
           disabled={loading || !poNo}
           onClick={() => poNo && void fetchData(poNo)}
@@ -111,18 +112,27 @@ export default function PoHealthTimelineDialog({ poNo, onClose }: PoHealthTimeli
           </Box>
         ) : (
           <>
-            <Stack direction='row' spacing={1} sx={{ mb: 1.5, flexWrap: 'wrap' }} useFlexGap>
+            <Stack
+              direction='row'
+              spacing={1}
+              sx={{ mb: 1.5, flexWrap: 'wrap' }}
+              useFlexGap
+            >
               <Chip
                 size='small'
                 variant='outlined'
                 label={`${t('scm.po_health_timeline.k5')} ${data.statusLabel}`}
-                color={data.status === 'closed' ? 'success' : data.status === 'open' ? 'default' : 'info'}
+                color={
+                  data.status === 'closed' ? 'success' : data.status === 'open' ? 'default' : 'info'
+                }
               />
               <Chip
                 size='small'
                 variant='outlined'
                 label={data.tierLabel}
-                color={data.tier === 'red' ? 'error' : data.tier === 'yellow' ? 'warning' : 'default'}
+                color={
+                  data.tier === 'red' ? 'error' : data.tier === 'yellow' ? 'warning' : 'default'
+                }
               />
               <Chip
                 size='small'
@@ -136,7 +146,10 @@ export default function PoHealthTimelineDialog({ poNo, onClose }: PoHealthTimeli
               />
             </Stack>
             {data.hint && (
-              <Alert severity={data.tier === 'red' ? 'error' : 'info'} sx={{ mb: 2 }}>
+              <Alert
+                severity={data.tier === 'red' ? 'error' : 'info'}
+                sx={{ mb: 2 }}
+              >
                 {data.hint}
               </Alert>
             )}
@@ -171,17 +184,38 @@ export default function PoHealthTimelineDialog({ poNo, onClose }: PoHealthTimeli
                     )}
                   </Box>
                   <Box sx={{ pb: 2, flex: 1, minWidth: 0 }}>
-                    <Stack direction='row' spacing={1} sx={{ alignItems: 'baseline' }}>
-                      <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                    <Stack
+                      direction='row'
+                      spacing={1}
+                      sx={{ alignItems: 'baseline' }}
+                    >
+                      <Typography
+                        variant='body2'
+                        sx={{ fontWeight: 600 }}
+                      >
                         {e.title}
                       </Typography>
                       <Box sx={{ flex: 1 }} />
-                      <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
                         {e.at ?? t('scm.po_health_timeline.k8')}
                       </Typography>
                     </Stack>
-                    <Stack direction='row' spacing={0.5} sx={{ mt: 0.5, flexWrap: 'wrap' }} useFlexGap>
-                      <Chip size='small' variant='outlined' label={e.kindLabel} sx={{ height: 20 }} />
+                    <Stack
+                      direction='row'
+                      spacing={0.5}
+                      sx={{ mt: 0.5, flexWrap: 'wrap' }}
+                      useFlexGap
+                    >
+                      <Chip
+                        size='small'
+                        variant='outlined'
+                        label={e.kindLabel}
+                        sx={{ height: 20 }}
+                      />
                       {e.operator && (
                         <Chip
                           size='small'
@@ -191,11 +225,21 @@ export default function PoHealthTimelineDialog({ poNo, onClose }: PoHealthTimeli
                         />
                       )}
                       {e.flags.map((f) => (
-                        <Chip key={f} size='small' variant='outlined' label={f} sx={{ height: 20 }} />
+                        <Chip
+                          key={f}
+                          size='small'
+                          variant='outlined'
+                          label={f}
+                          sx={{ height: 20 }}
+                        />
                       ))}
                     </Stack>
                     {e.detail && (
-                      <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.5 }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ display: 'block', mt: 0.5 }}
+                      >
                         {e.detail}
                       </Typography>
                     )}
@@ -208,7 +252,11 @@ export default function PoHealthTimelineDialog({ poNo, onClose }: PoHealthTimeli
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_timeline.k10')}
         </Typography>
         <Button onClick={onClose}>{t('scm.po_health_timeline.k11')}</Button>

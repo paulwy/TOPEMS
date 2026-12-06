@@ -631,7 +631,10 @@ export default function ScmPurchaseOrderPage() {
         onClose={() => setSupplierCoverageOpen(false)}
       />
 
-      <RequisitionSourceDialog open={sourceOpen} onClose={() => setSourceOpen(false)} />
+      <RequisitionSourceDialog
+        open={sourceOpen}
+        onClose={() => setSourceOpen(false)}
+      />
 
       <ContractPriceCheckDialog
         open={contractPriceOpen}

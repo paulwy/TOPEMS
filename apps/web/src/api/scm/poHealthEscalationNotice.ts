@@ -67,9 +67,7 @@ export const poHealthEscalationNoticeApi = {
     });
   },
 
-  raise: async (
-    payload: RaiseEscalationParams,
-  ): Promise<ApiResponse<RaiseEscalationResult>> => {
+  raise: async (payload: RaiseEscalationParams): Promise<ApiResponse<RaiseEscalationResult>> => {
     return apiClient.scm.post('/purchase-orders/health-actions/escalation-notices', payload);
   },
 
@@ -78,10 +76,9 @@ export const poHealthEscalationNoticeApi = {
   },
 
   ack: async (id: string, note?: string): Promise<ApiResponse<{ hint: string }>> => {
-    return apiClient.scm.post(
-      `/purchase-orders/health-actions/escalation-notices/${id}/ack`,
-      { note },
-    );
+    return apiClient.scm.post(`/purchase-orders/health-actions/escalation-notices/${id}/ack`, {
+      note,
+    });
   },
 
   exportCsv: async (params?: {
@@ -89,10 +86,13 @@ export const poHealthEscalationNoticeApi = {
     tier?: string;
     keyword?: string;
   }): Promise<Blob> => {
-    const res = await apiClient.scm.get('/purchase-orders/health-actions/escalation-notices/export', {
-      params,
-      responseType: 'blob' as never,
-    });
+    const res = await apiClient.scm.get(
+      '/purchase-orders/health-actions/escalation-notices/export',
+      {
+        params,
+        responseType: 'blob' as never,
+      }
+    );
     return res as unknown as Blob;
   },
 };

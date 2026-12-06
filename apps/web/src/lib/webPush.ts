@@ -13,12 +13,7 @@ import pushConfigApi from '@/api/notification/pushConfig';
 import { logger } from '@/utils/logger';
 
 export type WebPushState =
-  | 'unsupported'
-  | 'denied'
-  | 'default'
-  | 'granted'
-  | 'subscribed'
-  | 'error';
+  'unsupported' | 'denied' | 'default' | 'granted' | 'subscribed' | 'error';
 
 export interface WebPushResult {
   ok: boolean;
@@ -100,7 +95,9 @@ async function reportSubscription(subscription: PushSubscription): Promise<boole
  * 开启浏览器推送：权限 → 订阅 → 上报。
  * 幂等：已有订阅时直接复用并重新上报（endpoint 轮换/清缓存后仍能自愈）。
  */
-export async function enableWebPush(options: { requestPermission?: boolean } = {}): Promise<WebPushResult> {
+export async function enableWebPush(
+  options: { requestPermission?: boolean } = {}
+): Promise<WebPushResult> {
   if (!isWebPushSupported()) {
     return { ok: false, state: 'unsupported', reason: 'browser-unsupported' };
   }

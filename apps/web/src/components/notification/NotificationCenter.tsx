@@ -514,9 +514,7 @@ const NotificationCenter: React.FC = () => {
                 label={t('notification.notification_center.channel_sms')}
                 description={t('notification.notification_center.channel_sms_desc')}
               />
-              <WebPushSettings
-                onNotify={(message, type) => pushToast(type, message)}
-              />
+              <WebPushSettings onNotify={(message, type) => pushToast(type, message)} />
             </div>
           </div>
 

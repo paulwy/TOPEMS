@@ -78,7 +78,6 @@ export default function SupplierCoverageDialog({ open, onClose }: SupplierCovera
     if (!open) return;
     setOnlyRisk(false);
     void load(days, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = data?.rows ?? [];
@@ -107,7 +106,11 @@ export default function SupplierCoverageDialog({ open, onClose }: SupplierCovera
           sx={{ mr: 1 }}
         >
           {WINDOWS.map((d) => (
-            <ToggleButton key={d} value={d} sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              key={d}
+              value={d}
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.supplier_coverage.k20', { days: d })}
             </ToggleButton>
           ))}
@@ -123,55 +126,112 @@ export default function SupplierCoverageDialog({ open, onClose }: SupplierCovera
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_coverage.k3')}
             </Typography>
             <Typography variant='h6'>{data?.total ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_coverage.k4')}
             </Typography>
-            <Typography variant='h6' color={(data?.high ?? 0) > 0 ? 'error.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.high ?? 0) > 0 ? 'error.main' : 'text.primary'}
+            >
               {data?.high ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_coverage.k5')}
             </Typography>
-            <Typography variant='h6' color={(data?.medium ?? 0) > 0 ? 'warning.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.medium ?? 0) > 0 ? 'warning.main' : 'text.primary'}
+            >
               {data?.medium ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_coverage.k6')}
             </Typography>
             <Typography variant='h6'>
               {data?.noContractSuppliers ?? 0} / {formatMoney(data?.noContractAmount ?? 0)}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_coverage.k7')}
             </Typography>
-            <Typography variant='h6' noWrap title={data?.topSupplier ?? ''}>
+            <Typography
+              variant='h6'
+              noWrap
+              title={data?.topSupplier ?? ''}
+            >
               {(data?.topShare ?? 0).toFixed(0)}%
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_coverage.k8')}
             </Typography>
             <Typography variant='h6'>{formatMoney(data?.totalOrderAmount ?? 0)}</Typography>
           </Paper>
         </Stack>
 
-        <Stack direction='row' spacing={1} sx={{ mb: 2, alignItems: 'center' }}>
-          <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 2, alignItems: 'center' }}
+        >
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.supplier_coverage.k9')}
           </Typography>
           <ToggleButtonGroup
@@ -184,10 +244,16 @@ export default function SupplierCoverageDialog({ open, onClose }: SupplierCovera
               void load(days, next);
             }}
           >
-            <ToggleButton value={false} sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              value={false}
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.supplier_coverage.k10')}
             </ToggleButton>
-            <ToggleButton value sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              value
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.supplier_coverage.k11')}
             </ToggleButton>
           </ToggleButtonGroup>
@@ -196,7 +262,9 @@ export default function SupplierCoverageDialog({ open, onClose }: SupplierCovera
         {data ? (
           <Alert
             severity={data.high > 0 ? 'error' : data.medium > 0 ? 'warning' : 'success'}
-            icon={data.high + data.medium > 0 ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />}
+            icon={
+              data.high + data.medium > 0 ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />
+            }
             sx={{ mb: 2 }}
           >
             {data.hint}
@@ -208,7 +276,10 @@ export default function SupplierCoverageDialog({ open, onClose }: SupplierCovera
             <CircularProgress size={24} />
           </Box>
         ) : rows.length === 0 ? (
-          <Alert severity='success' icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle2 size={18} />}
+          >
             {t('scm.supplier_coverage.k16')}
           </Alert>
         ) : (
@@ -222,25 +293,46 @@ export default function SupplierCoverageDialog({ open, onClose }: SupplierCovera
                   <TableCell sx={{ width: 170, whiteSpace: 'nowrap' }}>
                     {t('scm.supplier_coverage.k12')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 80, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 80, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.supplier_coverage.k13')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.supplier_coverage.k17')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 70, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 70, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.supplier_coverage.k18')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 120, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 120, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.supplier_coverage.k19')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 130, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 130, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.supplier_coverage.k21')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 90, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 90, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.supplier_coverage.k22')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 80, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 80, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.supplier_coverage.k23')}
                   </TableCell>
                   <TableCell sx={{ width: 90, whiteSpace: 'nowrap' }}>
@@ -251,12 +343,23 @@ export default function SupplierCoverageDialog({ open, onClose }: SupplierCovera
               </TableHead>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={`${row.supplierId ?? row.supplierName}`} hover>
+                  <TableRow
+                    key={`${row.supplierId ?? row.supplierName}`}
+                    hover
+                  >
                     <TableCell>
-                      <Typography variant='body2' noWrap title={row.supplierName}>
+                      <Typography
+                        variant='body2'
+                        noWrap
+                        title={row.supplierName}
+                      >
                         {row.supplierName}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary' noWrap>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        noWrap
+                      >
                         {row.supplierId ? `…${row.supplierId.slice(-6)}` : '-'}
                       </Typography>
                     </TableCell>
@@ -273,7 +376,13 @@ export default function SupplierCoverageDialog({ open, onClose }: SupplierCovera
                       <Chip
                         size='small'
                         variant='outlined'
-                        color={row.coverageRate >= 90 ? 'success' : row.coverageRate >= 70 ? 'warning' : 'error'}
+                        color={
+                          row.coverageRate >= 90
+                            ? 'success'
+                            : row.coverageRate >= 70
+                              ? 'warning'
+                              : 'error'
+                        }
                         label={`${row.coverageRate.toFixed(0)}%`}
                       />
                     </TableCell>

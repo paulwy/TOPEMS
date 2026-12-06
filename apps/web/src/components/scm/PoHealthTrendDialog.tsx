@@ -90,12 +90,22 @@ export default function PoHealthTrendDialog({ open, onClose }: PoHealthTrendDial
         : t('scm.po_health_trend.k5');
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='sm' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='sm'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <TrendingUp size={20} />
         {t('scm.po_health_trend.k1')}
         <Box sx={{ flex: 1 }} />
-        <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData()}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={16} />
         </IconButton>
       </DialogTitle>
@@ -107,8 +117,15 @@ export default function PoHealthTrendDialog({ open, onClose }: PoHealthTrendDial
         ) : (
           <>
             {data && (
-              <Stack spacing={1} sx={{ mb: 2 }}>
-                <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+              <Stack
+                spacing={1}
+                sx={{ mb: 2 }}
+              >
+                <Stack
+                  direction='row'
+                  spacing={1}
+                  sx={{ alignItems: 'center' }}
+                >
                   <Typography variant='h5'>
                     {latest ? formatNumber(latest.score, 0) : '-'}
                   </Typography>
@@ -124,11 +141,18 @@ export default function PoHealthTrendDialog({ open, onClose }: PoHealthTrendDial
                       latest?.delta ?? 0
                     }`}
                   />
-                  <Typography variant='caption' color='text.secondary' sx={{ flex: 1 }}>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                    sx={{ flex: 1 }}
+                  >
                     {t('scm.po_health_trend.k9', { days: data.days })}
                   </Typography>
                 </Stack>
-                <Typography variant='caption' color='text.secondary'>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {data.hint}
                 </Typography>
               </Stack>
@@ -148,8 +172,15 @@ export default function PoHealthTrendDialog({ open, onClose }: PoHealthTrendDial
                       borderColor: 'divider',
                     }}
                   >
-                    <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
-                      <Typography variant='caption' sx={{ minWidth: 88 }}>
+                    <Stack
+                      direction='row'
+                      spacing={1}
+                      sx={{ alignItems: 'center' }}
+                    >
+                      <Typography
+                        variant='caption'
+                        sx={{ minWidth: 88 }}
+                      >
                         {p.date}
                       </Typography>
                       <Box
@@ -175,7 +206,10 @@ export default function PoHealthTrendDialog({ open, onClose }: PoHealthTrendDial
                           }}
                         />
                       </Box>
-                      <Typography variant='body2' sx={{ minWidth: 28, textAlign: 'right' }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ minWidth: 28, textAlign: 'right' }}
+                      >
                         {formatNumber(p.score, 0)}
                       </Typography>
                       <Chip
@@ -187,7 +221,11 @@ export default function PoHealthTrendDialog({ open, onClose }: PoHealthTrendDial
                       />
                     </Stack>
                     {(p.actionsOverdue > 0 || p.noticesPending > 0 || p.receiptsOverdue > 0) && (
-                      <Typography variant='caption' color='text.secondary' sx={{ pl: 12 }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ pl: 12 }}
+                      >
                         {t('scm.po_health_trend.k11', {
                           actions: p.actionsOverdue,
                           notices: p.noticesPending,
@@ -204,7 +242,11 @@ export default function PoHealthTrendDialog({ open, onClose }: PoHealthTrendDial
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_trend.k12')}
         </Typography>
         <Button

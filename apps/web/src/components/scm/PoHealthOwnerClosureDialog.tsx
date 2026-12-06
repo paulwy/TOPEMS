@@ -107,10 +107,22 @@ export default function PoHealthOwnerClosureDialog({
           </Box>
         ) : (
           <>
-            <Stack direction='row' spacing={1.5} sx={{ mb: 2, flexWrap: 'wrap' }} useFlexGap>
+            <Stack
+              direction='row'
+              spacing={1.5}
+              sx={{ mb: 2, flexWrap: 'wrap' }}
+              useFlexGap
+            >
               {cards.map((c) => (
-                <Paper key={c.label} variant='outlined' sx={{ px: 2, py: 1, minWidth: 110 }}>
-                  <Typography variant='caption' color='text.secondary'>
+                <Paper
+                  key={c.label}
+                  variant='outlined'
+                  sx={{ px: 2, py: 1, minWidth: 110 }}
+                >
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {c.label}
                   </Typography>
                   <Typography variant='h6'>{formatNumber(c.value, 0)}</Typography>
@@ -119,7 +131,10 @@ export default function PoHealthOwnerClosureDialog({
             </Stack>
 
             {data?.hint && (
-              <Alert severity={data.overdue > 0 ? 'warning' : 'success'} sx={{ mb: 2 }}>
+              <Alert
+                severity={data.overdue > 0 ? 'warning' : 'success'}
+                sx={{ mb: 2 }}
+              >
                 {data.hint}
               </Alert>
             )}
@@ -129,7 +144,10 @@ export default function PoHealthOwnerClosureDialog({
                 {t('scm.po_health_owner.k19')}
               </Box>
             ) : (
-              <TableContainer component={Paper} variant='outlined'>
+              <TableContainer
+                component={Paper}
+                variant='outlined'
+              >
                 <Table size='small'>
                   <TableHead>
                     <TableRow>
@@ -167,10 +185,18 @@ export default function PoHealthOwnerClosureDialog({
                     {rows.map((r) => {
                       const unassigned = r.owner === '未指派' || r.owner === 'Unassigned';
                       return (
-                        <TableRow key={r.owner} hover>
+                        <TableRow
+                          key={r.owner}
+                          hover
+                        >
                           <TableCell sx={{ whiteSpace: 'nowrap' }}>
                             {unassigned ? (
-                              <Chip size='small' color='warning' variant='outlined' label={r.owner} />
+                              <Chip
+                                size='small'
+                                color='warning'
+                                variant='outlined'
+                                label={r.owner}
+                              />
                             ) : (
                               r.owner
                             )}
@@ -178,14 +204,21 @@ export default function PoHealthOwnerClosureDialog({
                           <TableCell>{formatNumber(r.total, 0)}</TableCell>
                           <TableCell>{formatNumber(r.closed, 0)}</TableCell>
                           <TableCell>
-                            <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+                            <Stack
+                              direction='row'
+                              spacing={1}
+                              sx={{ alignItems: 'center' }}
+                            >
                               <LinearProgress
                                 variant='determinate'
                                 value={Math.min(100, r.closureRate)}
                                 color={unassigned ? 'warning' : 'primary'}
                                 sx={{ flex: 1, height: 6, borderRadius: 3 }}
                               />
-                              <Typography variant='caption' sx={{ whiteSpace: 'nowrap' }}>
+                              <Typography
+                                variant='caption'
+                                sx={{ whiteSpace: 'nowrap' }}
+                              >
                                 {`${r.closureRate.toFixed(1)}%`}
                               </Typography>
                             </Stack>
@@ -241,7 +274,11 @@ export default function PoHealthOwnerClosureDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_owner.k22')}
         </Typography>
         <Button onClick={onClose}>{t('scm.po_health_owner.k23')}</Button>

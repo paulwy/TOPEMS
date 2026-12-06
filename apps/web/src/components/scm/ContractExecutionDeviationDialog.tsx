@@ -74,19 +74,37 @@ export default function ContractExecutionDeviationDialog({
     if (!open) return;
     setRiskOnly(false);
     void load(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = data?.rows ?? [];
 
   const riskChip = (row: DeviationRow) => {
     if (row.risk === 'high') {
-      return <Chip size='small' color='error' label={t('scm.contract_deviation.k10')} />;
+      return (
+        <Chip
+          size='small'
+          color='error'
+          label={t('scm.contract_deviation.k10')}
+        />
+      );
     }
     if (row.risk === 'medium') {
-      return <Chip size='small' color='warning' label={t('scm.contract_deviation.k11')} />;
+      return (
+        <Chip
+          size='small'
+          color='warning'
+          label={t('scm.contract_deviation.k11')}
+        />
+      );
     }
-    return <Chip size='small' color='success' variant='outlined' label={t('scm.contract_deviation.k12')} />;
+    return (
+      <Chip
+        size='small'
+        color='success'
+        variant='outlined'
+        label={t('scm.contract_deviation.k12')}
+      />
+    );
   };
 
   return (
@@ -126,31 +144,65 @@ export default function ContractExecutionDeviationDialog({
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_deviation.k3')}
             </Typography>
             <Typography variant='h6'>{data?.total ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_deviation.k4')}
             </Typography>
-            <Typography variant='h6' color={(data?.high ?? 0) > 0 ? 'error.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.high ?? 0) > 0 ? 'error.main' : 'text.primary'}
+            >
               {data?.high ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_deviation.k5')}
             </Typography>
-            <Typography variant='h6' color={(data?.medium ?? 0) > 0 ? 'warning.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.medium ?? 0) > 0 ? 'warning.main' : 'text.primary'}
+            >
               {data?.medium ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_deviation.k6')}
             </Typography>
             <Typography variant='h6'>{data?.stalledOrders ?? 0}</Typography>
@@ -160,7 +212,9 @@ export default function ContractExecutionDeviationDialog({
         {data ? (
           <Alert
             severity={data.high > 0 ? 'error' : data.medium > 0 ? 'warning' : 'success'}
-            icon={data.high + data.medium > 0 ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />}
+            icon={
+              data.high + data.medium > 0 ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />
+            }
             sx={{ mb: 2 }}
           >
             {data.hint}
@@ -172,7 +226,10 @@ export default function ContractExecutionDeviationDialog({
             <CircularProgress size={24} />
           </Box>
         ) : rows.length === 0 ? (
-          <Alert severity='success' icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle2 size={18} />}
+          >
             {riskOnly ? t('scm.contract_deviation.k18') : t('scm.contract_deviation.k19')}
           </Alert>
         ) : (
@@ -189,22 +246,37 @@ export default function ContractExecutionDeviationDialog({
                   <TableCell sx={{ width: 90, whiteSpace: 'nowrap' }}>
                     {t('scm.contract_deviation.k13')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_deviation.k20')}
                   </TableCell>
                   <TableCell sx={{ width: 220, whiteSpace: 'nowrap' }}>
                     {t('scm.contract_deviation.k14')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 90, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 90, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_deviation.k21')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 90, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 90, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_deviation.k22')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 80, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 80, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_deviation.k23')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 90, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 90, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_deviation.k24')}
                   </TableCell>
                   <TableCell>{t('scm.contract_deviation.k15')}</TableCell>
@@ -212,7 +284,10 @@ export default function ContractExecutionDeviationDialog({
               </TableHead>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={row.contractId} hover>
+                  <TableRow
+                    key={row.contractId}
+                    hover
+                  >
                     <TableCell>
                       <Typography
                         variant='body2'
@@ -241,25 +316,48 @@ export default function ContractExecutionDeviationDialog({
                       </Typography>
                     </TableCell>
                     <TableCell>{riskChip(row)}</TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.orderedAmount)}
-                      <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ display: 'block' }}
+                      >
                         / {formatMoney(row.totalAmount)}
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+                      <Stack
+                        direction='row'
+                        spacing={1}
+                        sx={{ alignItems: 'center' }}
+                      >
                         <LinearProgress
                           variant='determinate'
                           value={Math.min(100, Math.max(0, row.executionRate))}
-                          color={row.risk === 'high' ? 'error' : row.risk === 'medium' ? 'warning' : 'success'}
+                          color={
+                            row.risk === 'high'
+                              ? 'error'
+                              : row.risk === 'medium'
+                                ? 'warning'
+                                : 'success'
+                          }
                           sx={{ flex: 1, height: 6, borderRadius: 3 }}
                         />
-                        <Typography variant='caption' sx={{ whiteSpace: 'nowrap' }}>
+                        <Typography
+                          variant='caption'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
                           {formatNumber(row.executionRate)}%
                         </Typography>
                       </Stack>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {t('scm.contract_deviation.k16', {
                           time:
                             row.timeProgress === null || row.timeProgress === undefined
@@ -279,25 +377,40 @@ export default function ContractExecutionDeviationDialog({
                         ? '-'
                         : `${formatNumber(row.deviation)}pp`}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {row.orderCount}
                     </TableCell>
                     <TableCell
                       align='right'
-                      sx={{ whiteSpace: 'nowrap', color: row.unreceivedOrders > 0 ? 'warning.main' : 'text.primary' }}
+                      sx={{
+                        whiteSpace: 'nowrap',
+                        color: row.unreceivedOrders > 0 ? 'warning.main' : 'text.primary',
+                      }}
                     >
                       {row.unreceivedOrders}
                     </TableCell>
                     <TableCell
                       align='right'
-                      sx={{ whiteSpace: 'nowrap', color: row.stalledOrders > 0 ? 'error.main' : 'text.primary' }}
+                      sx={{
+                        whiteSpace: 'nowrap',
+                        color: row.stalledOrders > 0 ? 'error.main' : 'text.primary',
+                      }}
                     >
                       {row.stalledOrders}
                     </TableCell>
                     <TableCell>
                       <Typography
                         variant='caption'
-                        color={row.risk === 'high' ? 'error.main' : row.risk === 'medium' ? 'warning.main' : 'text.secondary'}
+                        color={
+                          row.risk === 'high'
+                            ? 'error.main'
+                            : row.risk === 'medium'
+                              ? 'warning.main'
+                              : 'text.secondary'
+                        }
                         title={row.hint}
                         sx={{
                           display: '-webkit-box',

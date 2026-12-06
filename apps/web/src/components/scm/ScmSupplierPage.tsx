@@ -1,6 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Button, Stack } from '@mui/material';
-import { Ban, BarChart3, Database, FileCheck, LogOut, Scale, Shield, ShieldAlert, ShieldCheck } from 'lucide-react';
+import {
+  Ban,
+  BarChart3,
+  Database,
+  FileCheck,
+  LogOut,
+  Scale,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates';
@@ -277,10 +287,16 @@ export default function ScmSupplierPage() {
         />
       ) : null}
       {riskProfileOpen ? (
-        <SupplierRiskProfileDialog open={riskProfileOpen} onClose={() => setRiskProfileOpen(false)} />
+        <SupplierRiskProfileDialog
+          open={riskProfileOpen}
+          onClose={() => setRiskProfileOpen(false)}
+        />
       ) : null}
       {masterGapOpen ? (
-        <SupplierMasterGapDialog open={masterGapOpen} onClose={() => setMasterGapOpen(false)} />
+        <SupplierMasterGapDialog
+          open={masterGapOpen}
+          onClose={() => setMasterGapOpen(false)}
+        />
       ) : null}
       {certOpen ? (
         <SupplierCertificateDialog

@@ -76,7 +76,7 @@ export default function PoHealthEscalationSupplierDialog({
         setLoading(false);
       }
     },
-    [addNotification, t],
+    [addNotification, t]
   );
 
   useEffect(() => {
@@ -88,12 +88,27 @@ export default function PoHealthEscalationSupplierDialog({
 
   const rows = data?.rows ?? [];
   const cards = [
-    { label: t('scm.po_health_escalation_supplier.k4'), value: data?.totalSuppliers ?? 0, color: 'text.primary' },
-    { label: t('scm.po_health_escalation_supplier.k5'), value: data?.totalNotices ?? 0, color: 'primary.main' },
-    { label: t('scm.po_health_escalation_supplier.k6'), value: data?.pending ?? 0, color: 'warning.main' },
+    {
+      label: t('scm.po_health_escalation_supplier.k4'),
+      value: data?.totalSuppliers ?? 0,
+      color: 'text.primary',
+    },
+    {
+      label: t('scm.po_health_escalation_supplier.k5'),
+      value: data?.totalNotices ?? 0,
+      color: 'primary.main',
+    },
+    {
+      label: t('scm.po_health_escalation_supplier.k6'),
+      value: data?.pending ?? 0,
+      color: 'warning.main',
+    },
     {
       label: t('scm.po_health_escalation_supplier.k7'),
-      value: data?.avgAckHours == null ? t('scm.po_health_escalation_supplier.k19') : formatNumber(data.avgAckHours, 1),
+      value:
+        data?.avgAckHours == null
+          ? t('scm.po_health_escalation_supplier.k19')
+          : formatNumber(data.avgAckHours, 1),
       color: 'info.main',
     },
   ];
@@ -113,7 +128,12 @@ export default function PoHealthEscalationSupplierDialog({
         <Building2 size={18} />
         {t('scm.po_health_escalation_supplier.k8')}
         <Box sx={{ flex: 1 }} />
-        <IconButton size='small' onClick={() => void fetchData(onlyRisk)} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData(onlyRisk)}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={14} />
         </IconButton>
       </DialogTitle>
@@ -124,13 +144,28 @@ export default function PoHealthEscalationSupplierDialog({
           </Box>
         ) : (
           <>
-            <Stack direction='row' spacing={1.5} sx={{ mb: 2, flexWrap: 'wrap' }} useFlexGap>
+            <Stack
+              direction='row'
+              spacing={1.5}
+              sx={{ mb: 2, flexWrap: 'wrap' }}
+              useFlexGap
+            >
               {cards.map((c) => (
-                <Paper key={c.label} variant='outlined' sx={{ px: 2, py: 1, minWidth: 120 }}>
-                  <Typography variant='caption' color='text.secondary'>
+                <Paper
+                  key={c.label}
+                  variant='outlined'
+                  sx={{ px: 2, py: 1, minWidth: 120 }}
+                >
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {c.label}
                   </Typography>
-                  <Typography variant='h6' sx={{ color: c.color }}>
+                  <Typography
+                    variant='h6'
+                    sx={{ color: c.color }}
+                  >
                     {typeof c.value === 'number' ? formatNumber(c.value, 0) : c.value}
                   </Typography>
                 </Paper>
@@ -138,12 +173,20 @@ export default function PoHealthEscalationSupplierDialog({
             </Stack>
 
             {data?.hint && (
-              <Alert severity={data.pending > 0 ? 'warning' : 'info'} sx={{ mb: 2 }}>
+              <Alert
+                severity={data.pending > 0 ? 'warning' : 'info'}
+                sx={{ mb: 2 }}
+              >
                 {data.hint}
               </Alert>
             )}
 
-            <Stack direction='row' spacing={1} sx={{ mb: 2, alignItems: 'center' }} useFlexGap>
+            <Stack
+              direction='row'
+              spacing={1}
+              sx={{ mb: 2, alignItems: 'center' }}
+              useFlexGap
+            >
               <Chip
                 size='small'
                 label={t('scm.po_health_escalation_supplier.k9')}
@@ -165,7 +208,10 @@ export default function PoHealthEscalationSupplierDialog({
                 }}
               />
               <Box sx={{ flex: 1 }} />
-              <Typography variant='caption' color='text.secondary'>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {t('scm.po_health_escalation_supplier.k17')}
               </Typography>
             </Stack>
@@ -175,32 +221,61 @@ export default function PoHealthEscalationSupplierDialog({
                 {t('scm.po_health_escalation_supplier.k11')}
               </Box>
             ) : (
-              <TableContainer component={Paper} variant='outlined'>
+              <TableContainer
+                component={Paper}
+                variant='outlined'
+              >
                 <Table size='small'>
                   <TableHead>
                     <TableRow>
                       <TableCell>{t('scm.po_health_escalation_supplier.k12')}</TableCell>
-                      <TableCell align='right'>{t('scm.po_health_escalation_supplier.k5')}</TableCell>
-                      <TableCell align='right'>{t('scm.po_health_escalation_supplier.k13')}</TableCell>
-                      <TableCell align='right'>{t('scm.po_health_escalation_supplier.k14')}</TableCell>
-                      <TableCell align='right'>{t('scm.po_health_escalation_supplier.k6')}</TableCell>
-                      <TableCell align='right'>{t('scm.po_health_escalation_supplier.k15')}</TableCell>
-                      <TableCell align='right'>{t('scm.po_health_escalation_supplier.k16')}</TableCell>
-                      <TableCell align='right'>{t('scm.po_health_escalation_supplier.k7')}</TableCell>
+                      <TableCell align='right'>
+                        {t('scm.po_health_escalation_supplier.k5')}
+                      </TableCell>
+                      <TableCell align='right'>
+                        {t('scm.po_health_escalation_supplier.k13')}
+                      </TableCell>
+                      <TableCell align='right'>
+                        {t('scm.po_health_escalation_supplier.k14')}
+                      </TableCell>
+                      <TableCell align='right'>
+                        {t('scm.po_health_escalation_supplier.k6')}
+                      </TableCell>
+                      <TableCell align='right'>
+                        {t('scm.po_health_escalation_supplier.k15')}
+                      </TableCell>
+                      <TableCell align='right'>
+                        {t('scm.po_health_escalation_supplier.k16')}
+                      </TableCell>
+                      <TableCell align='right'>
+                        {t('scm.po_health_escalation_supplier.k7')}
+                      </TableCell>
                       <TableCell>{t('scm.po_health_escalation_supplier.k20')}</TableCell>
                       <TableCell>{t('scm.po_health_escalation_supplier.k21')}</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {rows.map((r: EscalationSupplierRow) => (
-                      <TableRow key={r.supplierName} hover>
+                      <TableRow
+                        key={r.supplierName}
+                        hover
+                      >
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.supplierName}</TableCell>
                         <TableCell align='right'>{formatNumber(r.notices, 0)}</TableCell>
                         <TableCell align='right'>{formatNumber(r.pos, 0)}</TableCell>
                         <TableCell align='right'>
                           {r.repeatExtra > 0 ? (
-                            <Tooltip title={t('scm.po_health_escalation_supplier.k22', { n: r.repeatExtra })}>
-                              <Chip size='small' color='warning' variant='outlined' label={formatNumber(r.repeatExtra, 0)} />
+                            <Tooltip
+                              title={t('scm.po_health_escalation_supplier.k22', {
+                                n: r.repeatExtra,
+                              })}
+                            >
+                              <Chip
+                                size='small'
+                                color='warning'
+                                variant='outlined'
+                                label={formatNumber(r.repeatExtra, 0)}
+                              />
                             </Tooltip>
                           ) : (
                             formatNumber(0, 0)
@@ -233,7 +308,11 @@ export default function PoHealthEscalationSupplierDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_escalation_supplier.k24')}
         </Typography>
         <Button onClick={onClose}>{t('scm.po_health_escalation_supplier.k25')}</Button>

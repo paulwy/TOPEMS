@@ -85,7 +85,10 @@ export const poHealthClosureAuditApi = {
   board: async (): Promise<ApiResponse<AuditBoard>> => {
     return apiClient.scm.get('/purchase-orders/health-actions/closure-audit');
   },
-  run: async (payload?: { poNos?: string[]; note?: string }): Promise<ApiResponse<AuditRunResult>> => {
+  run: async (payload?: {
+    poNos?: string[];
+    note?: string;
+  }): Promise<ApiResponse<AuditRunResult>> => {
     return apiClient.scm.post('/purchase-orders/health-actions/closure-audit', payload ?? {});
   },
   batches: async (q?: BatchQuery): Promise<ApiResponse<BatchList>> => {
@@ -96,7 +99,7 @@ export const poHealthClosureAuditApi = {
   exportBatches: async (q?: BatchQuery): Promise<Blob> => {
     const blob = await apiClient.scm.get<Blob>(
       '/purchase-orders/health-actions/closure-audit/batches/export',
-      { params: batchParams(q), responseType: 'blob' as never },
+      { params: batchParams(q), responseType: 'blob' as never }
     );
     return blob as unknown as Blob;
   },

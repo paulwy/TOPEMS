@@ -72,7 +72,7 @@ export default function PoHealthClosureBatchDialog({
         setLoading(false);
       }
     },
-    [addNotification, t],
+    [addNotification, t]
   );
 
   // 只在打开时初始化：不能把 keyword/verdict 放进依赖，否则筛选一改就会重跑这里把条件清空。
@@ -98,7 +98,7 @@ export default function PoHealthClosureBatchDialog({
       a.href = url;
       const now = new Date();
       const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(
-        now.getDate(),
+        now.getDate()
       ).padStart(2, '0')}`;
       a.download = `采购订单闭环复核批次_${stamp}.csv`;
       a.click();
@@ -151,10 +151,22 @@ export default function PoHealthClosureBatchDialog({
           </Box>
         ) : (
           <>
-            <Stack direction='row' spacing={1.5} sx={{ mb: 2, flexWrap: 'wrap' }} useFlexGap>
+            <Stack
+              direction='row'
+              spacing={1.5}
+              sx={{ mb: 2, flexWrap: 'wrap' }}
+              useFlexGap
+            >
               {cards.map((c) => (
-                <Paper key={c.label} variant='outlined' sx={{ px: 2, py: 1, minWidth: 96 }}>
-                  <Typography variant='caption' color='text.secondary'>
+                <Paper
+                  key={c.label}
+                  variant='outlined'
+                  sx={{ px: 2, py: 1, minWidth: 96 }}
+                >
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {c.label}
                   </Typography>
                   <Typography variant='h6'>{formatNumber(c.value, 0)}</Typography>
@@ -162,7 +174,12 @@ export default function PoHealthClosureBatchDialog({
               ))}
             </Stack>
 
-            <Stack direction='row' spacing={1.5} sx={{ mb: 2, alignItems: 'center', flexWrap: 'wrap' }} useFlexGap>
+            <Stack
+              direction='row'
+              spacing={1.5}
+              sx={{ mb: 2, alignItems: 'center', flexWrap: 'wrap' }}
+              useFlexGap
+            >
               <TextField
                 size='small'
                 sx={{ width: 240 }}
@@ -173,8 +190,15 @@ export default function PoHealthClosureBatchDialog({
                   if (e.key === 'Enter') void fetchData(keyword, verdict);
                 }}
               />
-              <Stack direction='row' spacing={0.5} sx={{ alignItems: 'center' }}>
-                <Typography variant='caption' color='text.secondary'>
+              <Stack
+                direction='row'
+                spacing={0.5}
+                sx={{ alignItems: 'center' }}
+              >
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {t('scm.po_health_audit.k13')}
                 </Typography>
                 {(
@@ -198,7 +222,11 @@ export default function PoHealthClosureBatchDialog({
                   />
                 ))}
               </Stack>
-              <Button variant='outlined' size='small' onClick={() => void fetchData(keyword, verdict)}>
+              <Button
+                variant='outlined'
+                size='small'
+                onClick={() => void fetchData(keyword, verdict)}
+              >
                 {t('scm.po_health_audit.k30')}
               </Button>
               <Button
@@ -213,7 +241,10 @@ export default function PoHealthClosureBatchDialog({
             </Stack>
 
             {data?.hint && (
-              <Alert severity={data.suspect > 0 ? 'warning' : 'success'} sx={{ mb: 2 }}>
+              <Alert
+                severity={data.suspect > 0 ? 'warning' : 'success'}
+                sx={{ mb: 2 }}
+              >
                 {data.hint}
               </Alert>
             )}
@@ -223,7 +254,10 @@ export default function PoHealthClosureBatchDialog({
                 {t('scm.po_health_audit.k37')}
               </Box>
             ) : (
-              <TableContainer component={Paper} variant='outlined'>
+              <TableContainer
+                component={Paper}
+                variant='outlined'
+              >
                 <Table size='small'>
                   <TableHead>
                     <TableRow>
@@ -250,7 +284,10 @@ export default function PoHealthClosureBatchDialog({
                   </TableHead>
                   <TableBody>
                     {rows.map((r) => (
-                      <TableRow key={r.batchNo} hover>
+                      <TableRow
+                        key={r.batchNo}
+                        hover
+                      >
                         <TableCell sx={{ whiteSpace: 'nowrap', fontFamily: 'monospace' }}>
                           {r.batchNo}
                         </TableCell>
@@ -258,21 +295,36 @@ export default function PoHealthClosureBatchDialog({
                         <TableCell>{r.operator ?? '-'}</TableCell>
                         <TableCell>
                           {r.pass > 0 ? (
-                            <Chip label={formatNumber(r.pass, 0)} size='small' color='success' variant='outlined' />
+                            <Chip
+                              label={formatNumber(r.pass, 0)}
+                              size='small'
+                              color='success'
+                              variant='outlined'
+                            />
                           ) : (
                             formatNumber(r.pass, 0)
                           )}
                         </TableCell>
                         <TableCell>
                           {r.suspect > 0 ? (
-                            <Chip label={formatNumber(r.suspect, 0)} size='small' color='error' variant='outlined' />
+                            <Chip
+                              label={formatNumber(r.suspect, 0)}
+                              size='small'
+                              color='error'
+                              variant='outlined'
+                            />
                           ) : (
                             formatNumber(r.suspect, 0)
                           )}
                         </TableCell>
                         <TableCell>
                           {r.changed > 0 ? (
-                            <Chip label={formatNumber(r.changed, 0)} size='small' color='warning' variant='outlined' />
+                            <Chip
+                              label={formatNumber(r.changed, 0)}
+                              size='small'
+                              color='warning'
+                              variant='outlined'
+                            />
                           ) : (
                             formatNumber(r.changed, 0)
                           )}
@@ -296,7 +348,11 @@ export default function PoHealthClosureBatchDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_audit.k42')}
         </Typography>
         <Button onClick={onClose}>{t('scm.po_health_audit.k23')}</Button>

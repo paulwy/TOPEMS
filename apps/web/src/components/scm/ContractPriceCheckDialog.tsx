@@ -82,7 +82,6 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
     if (!open) return;
     setOverOnly(false);
     void load(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = data?.rows ?? [];
@@ -111,7 +110,10 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
   const applyFix = useCallback(async () => {
     setFixing(true);
     try {
-      const res = await contractPriceFixApi.fix({ dryRun: false, reason: t('scm.contract_price_fix.k11') });
+      const res = await contractPriceFixApi.fix({
+        dryRun: false,
+        reason: t('scm.contract_price_fix.k11'),
+      });
       setFixResult(res.data ?? null);
       await load(overOnly);
     } catch (err) {
@@ -149,53 +151,109 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_price_check.k3')}
             </Typography>
             <Typography variant='h6'>{data?.totalLines ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_price_check.k4')}
             </Typography>
-            <Typography variant='h6' color={(data?.high ?? 0) > 0 ? 'error.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.high ?? 0) > 0 ? 'error.main' : 'text.primary'}
+            >
               {data?.high ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_price_check.k5')}
             </Typography>
-            <Typography variant='h6' color={(data?.over ?? 0) > 0 ? 'warning.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.over ?? 0) > 0 ? 'warning.main' : 'text.primary'}
+            >
               {data?.over ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_price_check.k7')}
             </Typography>
-            <Typography variant='h6' color={(data?.overpaidAmount ?? 0) > 0 ? 'error.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.overpaidAmount ?? 0) > 0 ? 'error.main' : 'text.primary'}
+            >
               {formatMoney(data?.overpaidAmount ?? 0)}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_price_check.k8')}
             </Typography>
             <Typography variant='h6'>{data?.noReference ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_price_check.k6')}
             </Typography>
             <Typography variant='h6'>{(data?.maxDeviationPct ?? 0).toFixed(1)}%</Typography>
           </Paper>
         </Stack>
 
-        <Stack direction='row' spacing={1} sx={{ mb: 2, alignItems: 'center' }}>
-          <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 2, alignItems: 'center' }}
+        >
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.contract_price_check.k9')}
           </Typography>
           <ToggleButtonGroup
@@ -208,10 +266,16 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
               void load(next);
             }}
           >
-            <ToggleButton value={false} sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              value={false}
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.contract_price_check.k10')}
             </ToggleButton>
-            <ToggleButton value sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              value
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.contract_price_check.k11')}
             </ToggleButton>
           </ToggleButtonGroup>
@@ -219,7 +283,13 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
 
         {data ? (
           <Alert
-            severity={data.high > 0 || data.over > 0 ? 'error' : data.noReference > 0 ? 'warning' : 'success'}
+            severity={
+              data.high > 0 || data.over > 0
+                ? 'error'
+                : data.noReference > 0
+                  ? 'warning'
+                  : 'success'
+            }
             icon={
               data.high + data.over + data.noReference > 0 ? (
                 <AlertTriangle size={18} />
@@ -238,7 +308,10 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
             <CircularProgress size={24} />
           </Box>
         ) : rows.length === 0 ? (
-          <Alert severity='success' icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle2 size={18} />}
+          >
             {t('scm.contract_price_check.k16')}
           </Alert>
         ) : (
@@ -255,22 +328,37 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
                   <TableCell sx={{ width: 180, whiteSpace: 'nowrap' }}>
                     {t('scm.contract_price_check.k13')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 80, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 80, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_price_check.k17')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 100, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 100, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_price_check.k18')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 100, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 100, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_price_check.k19')}
                   </TableCell>
                   <TableCell sx={{ width: 150, whiteSpace: 'nowrap' }}>
                     {t('scm.contract_price_check.k20')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 90, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 90, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_price_check.k21')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 120, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 120, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_price_check.k22')}
                   </TableCell>
                   <TableCell sx={{ width: 110, whiteSpace: 'nowrap' }}>
@@ -281,7 +369,10 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
               </TableHead>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={`${row.orderId}-${row.lineNo}`} hover>
+                  <TableRow
+                    key={`${row.orderId}-${row.lineNo}`}
+                    hover
+                  >
                     <TableCell>
                       <Typography
                         variant='body2'
@@ -296,15 +387,26 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
                       >
                         {row.poNo}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         #{row.lineNo} · {row.status}
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant='body2' noWrap title={row.itemName}>
+                      <Typography
+                        variant='body2'
+                        noWrap
+                        title={row.itemName}
+                      >
                         {row.itemName || '-'}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary' noWrap>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        noWrap
+                      >
                         {row.supplierName || '-'}
                       </Typography>
                     </TableCell>
@@ -327,7 +429,11 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
                       >
                         {row.refContractNo ?? '-'}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary' noWrap>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        noWrap
+                      >
                         {row.refContractNo
                           ? row.sameSupplier
                             ? t('scm.contract_price_check.k26')
@@ -338,7 +444,9 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
                     <TableCell align='right'>
                       {row.deviationPct == null ? '-' : `${row.deviationPct.toFixed(1)}%`}
                     </TableCell>
-                    <TableCell align='right'>{row.overpaid > 0 ? formatMoney(row.overpaid) : '-'}</TableCell>
+                    <TableCell align='right'>
+                      {row.overpaid > 0 ? formatMoney(row.overpaid) : '-'}
+                    </TableCell>
                     <TableCell>
                       <Chip
                         size='small'
@@ -383,7 +491,12 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
         <Button onClick={onClose}>{t('scm.contract_price_check.k1')}</Button>
       </DialogActions>
 
-      <Dialog open={fixOpen} onClose={() => setFixOpen(false)} maxWidth='md' fullWidth>
+      <Dialog
+        open={fixOpen}
+        onClose={() => setFixOpen(false)}
+        maxWidth='md'
+        fullWidth
+      >
         <DialogTitle>{t('scm.contract_price_fix.k0')}</DialogTitle>
         <DialogContent dividers>
           {fixing && !preview && !fixResult ? (
@@ -393,22 +506,35 @@ export default function ContractPriceCheckDialog({ open, onClose }: ContractPric
           ) : null}
           {fixResult ? (
             <>
-              <Alert severity={fixResult.fixed > 0 ? 'success' : 'info'} sx={{ mb: 2 }}>
+              <Alert
+                severity={fixResult.fixed > 0 ? 'success' : 'info'}
+                sx={{ mb: 2 }}
+              >
                 {fixResult.hint}
               </Alert>
-              <Stack direction='row' spacing={3} sx={{ mb: 2 }}>
+              <Stack
+                direction='row'
+                spacing={3}
+                sx={{ mb: 2 }}
+              >
                 <Typography variant='body2'>
                   {t('scm.contract_price_fix.k5')}：{formatMoney(fixResult.beforeAmount)} →{' '}
                   {formatMoney(fixResult.afterAmount)}
                 </Typography>
-                <Typography variant='body2' color='success.main'>
+                <Typography
+                  variant='body2'
+                  color='success.main'
+                >
                   {t('scm.contract_price_fix.k6')}：{formatMoney(fixResult.saved)}
                 </Typography>
               </Stack>
             </>
           ) : preview ? (
             <>
-              <Alert severity={preview.requested > 0 ? 'warning' : 'success'} sx={{ mb: 2 }}>
+              <Alert
+                severity={preview.requested > 0 ? 'warning' : 'success'}
+                sx={{ mb: 2 }}
+              >
                 {preview.hint}
               </Alert>
               {preview.results.length > 0 ? (

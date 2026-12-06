@@ -41,7 +41,10 @@ const WINDOWS = [30, 90, 180, 365];
  *
  * 按时间窗列出被终止的订单与原因分布，找出反复终止的供应商和最常见的原因。
  */
-export default function PoTerminationLedgerDialog({ open, onClose }: PoTerminationLedgerDialogProps) {
+export default function PoTerminationLedgerDialog({
+  open,
+  onClose,
+}: PoTerminationLedgerDialogProps) {
   const { t } = useTranslation('scm');
   const { addNotification } = useNotificationStore();
   const [data, setData] = useState<TerminationLedger | null>(null);
@@ -73,7 +76,6 @@ export default function PoTerminationLedgerDialog({ open, onClose }: PoTerminati
     if (!open) return;
     setKeyword('');
     void load(days, '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = data?.rows ?? [];
@@ -102,7 +104,11 @@ export default function PoTerminationLedgerDialog({ open, onClose }: PoTerminati
           sx={{ mr: 1 }}
         >
           {WINDOWS.map((d) => (
-            <ToggleButton key={d} value={d} sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              key={d}
+              value={d}
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.termination_ledger.k20', { days: d })}
             </ToggleButton>
           ))}
@@ -138,35 +144,72 @@ export default function PoTerminationLedgerDialog({ open, onClose }: PoTerminati
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.termination_ledger.k4')}
             </Typography>
             <Typography variant='h6'>{data?.total ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.termination_ledger.k5')}
             </Typography>
             <Typography variant='h6'>{data?.suppliers ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.termination_ledger.k6')}
             </Typography>
             <Typography variant='h6'>{formatMoney(data?.closedAmount ?? 0)}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.termination_ledger.k7')}
             </Typography>
-            <Typography variant='h6' color={(data?.repeatSuppliers ?? 0) > 0 ? 'warning.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.repeatSuppliers ?? 0) > 0 ? 'warning.main' : 'text.primary'}
+            >
               {data?.repeatSuppliers ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.termination_ledger.k8')}
             </Typography>
             <Typography variant='h6'>
@@ -176,13 +219,20 @@ export default function PoTerminationLedgerDialog({ open, onClose }: PoTerminati
         </Stack>
 
         {data ? (
-          <Alert severity={data.total > 0 ? 'warning' : 'success'} sx={{ mb: 2 }}>
+          <Alert
+            severity={data.total > 0 ? 'warning' : 'success'}
+            sx={{ mb: 2 }}
+          >
             {data.hint}
           </Alert>
         ) : null}
 
         {data && data.topReasons.length > 0 ? (
-          <Stack direction='row' spacing={1} sx={{ mb: 2, flexWrap: 'wrap', gap: 1 }}>
+          <Stack
+            direction='row'
+            spacing={1}
+            sx={{ mb: 2, flexWrap: 'wrap', gap: 1 }}
+          >
             {data.topReasons.map((r) => (
               <Chip
                 key={r.reason}
@@ -221,13 +271,22 @@ export default function PoTerminationLedgerDialog({ open, onClose }: PoTerminati
                   <TableCell sx={{ width: 140, whiteSpace: 'nowrap' }}>
                     {t('scm.termination_ledger.k12')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.termination_ledger.k13')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.termination_ledger.k14')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 90, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 90, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.termination_ledger.k15')}
                   </TableCell>
                   <TableCell>{t('scm.termination_ledger.k18')}</TableCell>
@@ -235,7 +294,10 @@ export default function PoTerminationLedgerDialog({ open, onClose }: PoTerminati
               </TableHead>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={row.orderId} hover>
+                  <TableRow
+                    key={row.orderId}
+                    hover
+                  >
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                       <Typography variant='caption'>{row.closedAt || '-'}</Typography>
                     </TableCell>
@@ -252,7 +314,11 @@ export default function PoTerminationLedgerDialog({ open, onClose }: PoTerminati
                       >
                         {row.orderNo}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary' noWrap>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        noWrap
+                      >
                         {row.supplierName || '-'}
                       </Typography>
                     </TableCell>
@@ -271,13 +337,22 @@ export default function PoTerminationLedgerDialog({ open, onClose }: PoTerminati
                         {row.contractNo || '-'}
                       </Typography>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.totalAmount)}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {row.itemCount} / {row.inboundCount}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {row.openDays ?? '-'}
                     </TableCell>
                     <TableCell>

@@ -43,10 +43,7 @@ export const requisitionRecoveryApi = {
     return apiClient.scm.get('/purchase-requisitions/recovery-board');
   },
 
-  reopen: async (
-    id: string,
-    reason: string
-  ): Promise<ApiResponse<RequisitionRecoveryOutcome>> => {
+  reopen: async (id: string, reason: string): Promise<ApiResponse<RequisitionRecoveryOutcome>> => {
     return apiClient.scm.post(`/purchase-requisitions/${id}/reopen`, { reason });
   },
 

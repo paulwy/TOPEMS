@@ -44,10 +44,7 @@ export const requisitionResubmitApprovalApi = {
     return apiClient.scm.get('/purchase-requisitions/resubmit-approval-board');
   },
 
-  withdraw: async (
-    id: string,
-    reason: string
-  ): Promise<ApiResponse<WithdrawOutcome>> => {
+  withdraw: async (id: string, reason: string): Promise<ApiResponse<WithdrawOutcome>> => {
     return apiClient.scm.post(`/purchase-requisitions/${id}/withdraw`, { reason });
   },
 };

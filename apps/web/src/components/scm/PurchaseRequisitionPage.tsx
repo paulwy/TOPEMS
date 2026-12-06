@@ -62,12 +62,7 @@ export default function PurchaseRequisitionPage() {
 
   useEffect(() => {
     const check = searchParams.get('check');
-    if (
-      check !== 'landing' &&
-      check !== 'recovery' &&
-      check !== 'rework' &&
-      check !== 'resubmit'
-    )
+    if (check !== 'landing' && check !== 'recovery' && check !== 'rework' && check !== 'resubmit')
       return;
     if (check === 'recovery') setRecoveryOpen(true);
     else if (check === 'rework') setReworkOpen(true);

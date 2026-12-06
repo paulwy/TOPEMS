@@ -47,7 +47,7 @@ export const poHealthDueRequestApi = {
   decide: async (
     id: string,
     approve: boolean,
-    note?: string,
+    note?: string
   ): Promise<ApiResponse<DueRequestRow>> => {
     return apiClient.scm.post('/purchase-orders/health-due-requests/decide', { id, approve, note });
   },

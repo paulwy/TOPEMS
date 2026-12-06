@@ -189,7 +189,7 @@ export const docVersionApi = {
 
   checkout: async (
     documentId: string,
-    data?: { note?: string; expires_in_days?: number },
+    data?: { note?: string; expires_in_days?: number }
   ): Promise<ApiResponse<CheckoutRecord>> => {
     return apiClient.doc.post(`/documents/${documentId}/checkout`, data || {});
   },

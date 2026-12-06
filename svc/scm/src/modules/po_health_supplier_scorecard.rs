@@ -9,6 +9,7 @@ use axum::{
     routing::{get, post},
     Router,
 };
+use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use topems_shared_auth::auth::Claims;
@@ -134,7 +135,7 @@ pub struct SupplierScore {
     pub review_status: String,
     pub review_verdict: Option<String>,
     pub review_verdict_label: Option<String>,
-    pub reviewed_on: Option<String>,
+    pub reviewed_on: Option<NaiveDate>,
     /// T211：有效期截至与剩余天数（到期后负数为已过期）。
     pub review_valid_until: Option<String>,
     pub review_days_left: Option<i64>,
@@ -449,7 +450,7 @@ pub(crate) async fn load_scores(
                COALESCE(a.open, 0)::bigint AS actions_open,
                COALESCE(a.closed, 0)::bigint AS actions_closed,
                rv.verdict AS review_verdict,
-               rv.reviewed_on::text AS reviewed_on,
+               rv.reviewed_on AS reviewed_on,
                rv.valid_until::text AS review_valid_until,
                rv.days_left::bigint AS review_days_left
         FROM r
@@ -473,7 +474,7 @@ pub(crate) async fn load_scores(
         let avg_hours: f64 = row.get("avg_hours");
         let actions_total: i64 = row.get("actions_total");
         let review_verdict: Option<String> = row.get("review_verdict");
-        let reviewed_on: Option<String> = row.get("reviewed_on");
+        let reviewed_on: Option<NaiveDate> = row.get("reviewed_on");
         let review_valid_until: Option<String> = row.get("review_valid_until");
         let review_days_left: Option<i64> = row.get("review_days_left");
         let actions_open: i64 = row.get("actions_open");

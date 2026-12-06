@@ -21,16 +21,12 @@ const receivableAdapter = createCrudPageAdapter({
     financeApi.receivablePayable.listSalesInvoices(params),
   create: (data: unknown) =>
     financeApi.receivablePayable.createSalesInvoice(
-      data as Parameters<
-        typeof financeApi.receivablePayable.createSalesInvoice
-      >[0]
+      data as Parameters<typeof financeApi.receivablePayable.createSalesInvoice>[0]
     ),
   update: (id: string, data: unknown) =>
     financeApi.receivablePayable.updateSalesInvoice(
       id,
-      data as Parameters<
-        typeof financeApi.receivablePayable.updateSalesInvoice
-      >[1]
+      data as Parameters<typeof financeApi.receivablePayable.updateSalesInvoice>[1]
     ),
   delete: (id: string) => financeApi.receivablePayable.deleteSalesInvoice(id),
 });
@@ -40,16 +36,12 @@ const payableAdapter = createCrudPageAdapter({
     financeApi.receivablePayable.listPurchaseInvoices(params),
   create: (data: unknown) =>
     financeApi.receivablePayable.createPurchaseInvoice(
-      data as Parameters<
-        typeof financeApi.receivablePayable.createPurchaseInvoice
-      >[0]
+      data as Parameters<typeof financeApi.receivablePayable.createPurchaseInvoice>[0]
     ),
   update: (id: string, data: unknown) =>
     financeApi.receivablePayable.updatePurchaseInvoice(
       id,
-      data as Parameters<
-        typeof financeApi.receivablePayable.updatePurchaseInvoice
-      >[1]
+      data as Parameters<typeof financeApi.receivablePayable.updatePurchaseInvoice>[1]
     ),
   delete: (id: string) => financeApi.receivablePayable.deletePurchaseInvoice(id),
 });

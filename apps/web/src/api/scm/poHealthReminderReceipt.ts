@@ -38,7 +38,10 @@ export const poHealthReminderReceiptApi = {
     return apiClient.scm.get('/purchase-orders/health-actions/reminders/receipts', { params });
   },
 
-  ack: async (batchNo: string, note?: string): Promise<ApiResponse<{ ackedAt: string; hint: string }>> => {
+  ack: async (
+    batchNo: string,
+    note?: string
+  ): Promise<ApiResponse<{ ackedAt: string; hint: string }>> => {
     return apiClient.scm.post('/purchase-orders/health-actions/reminders/receipts/ack', {
       batchNo,
       note,

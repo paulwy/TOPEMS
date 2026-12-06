@@ -4759,5 +4759,6 @@
   "scm.po_health_followup.k28": "去定级",
   "scm.po_health_followup.k29": "复评后自动销号",
   "scm.po_health_supplier_scorecard.k56": "按风险分",
-  "scm.po_health_supplier_scorecard.k57": "到期最紧急"
+  "scm.po_health_supplier_scorecard.k57": "到期最紧急",
+  "scm.po_health_common.refresh": "刷新"
 }

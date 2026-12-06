@@ -75,7 +75,10 @@ export default function PoHealthReceiptEscalationDialog({
     try {
       const res = await poHealthReceiptEscalationApi.run();
       setData(res.data);
-      addNotification({ type: 'success', message: res.message || t('scm.po_health_receipt_escalation.k13') });
+      addNotification({
+        type: 'success',
+        message: res.message || t('scm.po_health_receipt_escalation.k13'),
+      });
     } catch (e) {
       addNotification({
         type: 'error',
@@ -131,7 +134,10 @@ export default function PoHealthReceiptEscalationDialog({
     try {
       const res = await poHealthReceiptEscalationApi.ack(row.id);
       setData(res.data);
-      addNotification({ type: 'success', message: res.message || t('scm.po_health_receipt_escalation.k15') });
+      addNotification({
+        type: 'success',
+        message: res.message || t('scm.po_health_receipt_escalation.k15'),
+      });
     } catch (e) {
       addNotification({
         type: 'error',
@@ -143,7 +149,12 @@ export default function PoHealthReceiptEscalationDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Megaphone size={18} />
         {t('scm.po_health_receipt_escalation.k0')}
@@ -155,7 +166,12 @@ export default function PoHealthReceiptEscalationDialog({
             color={sevColor(data.severity)}
           />
         )}
-        <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData()}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={16} />
         </IconButton>
       </DialogTitle>
@@ -176,12 +192,27 @@ export default function PoHealthReceiptEscalationDialog({
                 { label: t('scm.po_health_receipt_escalation.k3'), value: data.pendingCount },
                 { label: t('scm.po_health_receipt_escalation.k4'), value: data.overdueCount },
                 { label: t('scm.po_health_receipt_escalation.k5'), value: data.escalatedCount },
-                { label: t('scm.po_health_receipt_escalation.k6'), value: data.pendingAck, alarm: true },
-                { label: t('scm.po_health_receipt_escalation.k25'), value: data.pendingLead, alarm: true },
+                {
+                  label: t('scm.po_health_receipt_escalation.k6'),
+                  value: data.pendingAck,
+                  alarm: true,
+                },
+                {
+                  label: t('scm.po_health_receipt_escalation.k25'),
+                  value: data.pendingLead,
+                  alarm: true,
+                },
                 { label: t('scm.po_health_receipt_escalation.k26'), value: data.leadEscalated },
               ].map((c) => (
-                <Paper key={c.label} variant='outlined' sx={{ p: 1.5 }}>
-                  <Typography variant='caption' color='text.secondary'>
+                <Paper
+                  key={c.label}
+                  variant='outlined'
+                  sx={{ p: 1.5 }}
+                >
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {c.label}
                   </Typography>
                   <Typography
@@ -195,37 +226,68 @@ export default function PoHealthReceiptEscalationDialog({
             </Box>
 
             <Box>
-              <Typography variant='subtitle2' sx={{ mb: 1 }}>
+              <Typography
+                variant='subtitle2'
+                sx={{ mb: 1 }}
+              >
                 {t('scm.po_health_receipt_escalation.k7')}
               </Typography>
               {data.candidates.length === 0 ? (
-                <Typography variant='caption' color='text.secondary'>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {t('scm.po_health_receipt_escalation.k8')}
                 </Typography>
               ) : (
                 <Stack spacing={1}>
                   {data.candidates.map((c: ReceiptEscalationCandidate) => (
-                    <Paper key={c.receiptId} variant='outlined' sx={{ p: 1.2 }}>
+                    <Paper
+                      key={c.receiptId}
+                      variant='outlined'
+                      sx={{ p: 1.2 }}
+                    >
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                        <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                        <Typography
+                          variant='body2'
+                          sx={{ fontWeight: 600 }}
+                        >
                           {c.poNo}
                         </Typography>
                         {c.supplierName && (
-                          <Chip size='small' variant='outlined' label={c.supplierName} />
+                          <Chip
+                            size='small'
+                            variant='outlined'
+                            label={c.supplierName}
+                          />
                         )}
-                        <Chip size='small' color={c.tier === 'red' ? 'error' : 'warning'} label={c.tierLabel} />
+                        <Chip
+                          size='small'
+                          color={c.tier === 'red' ? 'error' : 'warning'}
+                          label={c.tierLabel}
+                        />
                         {c.alreadyEscalated && (
-                          <Chip size='small' variant='outlined' label={t('scm.po_health_receipt_escalation.k9')} />
+                          <Chip
+                            size='small'
+                            variant='outlined'
+                            label={t('scm.po_health_receipt_escalation.k9')}
+                          />
                         )}
                         <Box sx={{ flex: 1 }} />
-                        <Typography variant='caption' color='text.secondary'>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                        >
                           {t('scm.po_health_receipt_escalation.k10', {
                             date: c.sentDay,
                             n: c.daysPast,
                           })}
                         </Typography>
                       </Box>
-                      <Typography variant='body2' color='text.secondary'>
+                      <Typography
+                        variant='body2'
+                        color='text.secondary'
+                      >
                         {c.requestTitle}
                       </Typography>
                     </Paper>
@@ -235,11 +297,17 @@ export default function PoHealthReceiptEscalationDialog({
             </Box>
 
             <Box>
-              <Typography variant='subtitle2' sx={{ mb: 1 }}>
+              <Typography
+                variant='subtitle2'
+                sx={{ mb: 1 }}
+              >
                 {t('scm.po_health_receipt_escalation.k11')}
               </Typography>
               {data.history.length === 0 ? (
-                <Typography variant='caption' color='text.secondary'>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {t('scm.po_health_receipt_escalation.k12')}
                 </Typography>
               ) : (
@@ -251,11 +319,18 @@ export default function PoHealthReceiptEscalationDialog({
                       sx={{ p: 1.2, borderColor: r.status === 'sent' ? 'warning.main' : undefined }}
                     >
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                        <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                        <Typography
+                          variant='body2'
+                          sx={{ fontWeight: 600 }}
+                        >
                           {r.poNo}
                         </Typography>
                         {r.supplierName && (
-                          <Chip size='small' variant='outlined' label={r.supplierName} />
+                          <Chip
+                            size='small'
+                            variant='outlined'
+                            label={r.supplierName}
+                          />
                         )}
                         <Chip
                           size='small'
@@ -274,7 +349,9 @@ export default function PoHealthReceiptEscalationDialog({
                             size='small'
                             color='error'
                             variant='outlined'
-                            label={t('scm.po_health_receipt_escalation.k28', { at: r.leadAt ?? '-' })}
+                            label={t('scm.po_health_receipt_escalation.k28', {
+                              at: r.leadAt ?? '-',
+                            })}
                           />
                         )}
                         <Box sx={{ flex: 1 }} />
@@ -287,12 +364,18 @@ export default function PoHealthReceiptEscalationDialog({
                             >
                               {t('scm.po_health_receipt_escalation.k29')}
                             </Button>
-                            <Button size='small' onClick={() => void handleAck(r)}>
+                            <Button
+                              size='small'
+                              onClick={() => void handleAck(r)}
+                            >
                               {t('scm.po_health_receipt_escalation.k17')}
                             </Button>
                           </>
                         ) : (
-                          <Typography variant='caption' color='text.secondary'>
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                          >
                             {t('scm.po_health_receipt_escalation.k18', {
                               name: r.ackedName ?? '-',
                               at: r.ackedAt ?? '-',
@@ -300,7 +383,11 @@ export default function PoHealthReceiptEscalationDialog({
                           </Typography>
                         )}
                       </Box>
-                      <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ display: 'block' }}
+                      >
                         {t('scm.po_health_receipt_escalation.k19', {
                           to: r.escalateTo,
                           at: r.createdAt,
@@ -318,7 +405,11 @@ export default function PoHealthReceiptEscalationDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_receipt_escalation.k1', { date: data?.asOf ?? '' })}
         </Typography>
         <Button
