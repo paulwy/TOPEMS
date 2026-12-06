@@ -4210,6 +4210,14 @@ pending_forward_patches:
     effect: "scm.po_health_supplier_reviews 追加 warned_at timestamptz 列（定级到期前 14 天预警处理时间，防重复生成「供应商定级即将到期」待办）；加列 + COMMENT，不改 RLS/权限/存量数据"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/COLUMN；ADD COLUMN IF NOT EXISTS 幂等；无存量数据改写"
     note: "2026-12-06 T212 新增（#193 漏门禁补登台账）；回滚按迁移头部注释 ALTER TABLE scm.po_health_supplier_reviews DROP COLUMN IF EXISTS warned_at；未提供独立 rollback 脚本"
+  - version: "20261206091000"
+    file: "database/migrations/20261206091000_audit_logs_origin.sql"
+    status: to_apply
+    ledger_evidence: "未应用；QA26 BUG-014 修复随分支待 review，生产下个发布窗口 apply-forward；ADD COLUMN/INDEX 均 IF NOT EXISTS，幂等"
+    effect: "public.audit_logs 增加 origin VARCHAR(16) 与部分索引；补齐 shared-db create_audit_log 的 `UPDATE ... SET origin` 目标列"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS、COMMENT、CREATE INDEX IF NOT EXISTS；无存量行改写"
+    note: "2026-12-06 D2 审计缺陷：审计写入报 column origin does not exist，导致审计丢失；列补上后 UPDATE 正常"
+
 
 backfilled_legacy_versions:
   # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
