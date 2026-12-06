@@ -72,6 +72,7 @@ pub fn create_routes() -> Router<ApiState> {
 
 /// 考核分：均响应时长 + 超时率 + 升级命中率三项扣分，扣完不回血。
 #[must_use]
+#[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 pub fn score_of(avg_hours: f64, overdue_rate: f64, escalation_rate: f64) -> i32 {
     let hours_penalty = if avg_hours.is_finite() && avg_hours > f64::from(BASE_RESPOND_HOURS) {
         (((avg_hours - f64::from(BASE_RESPOND_HOURS)) / 6.0) as i32).min(PENALTY_HOURS_CAP)
@@ -205,6 +206,7 @@ fn build_hint(totals: i64, below: i64, worst: Option<&SupplierScore>) -> String 
     format!("{totals} 家供应商响应都在考核线以上，保持当前节奏。")
 }
 
+#[allow(clippy::as_conversions, clippy::cast_precision_loss)]
 pub(crate) async fn load_scores(
     conn: &mut sqlx::PgConnection,
     tenant: Uuid,
@@ -331,6 +333,7 @@ pub(crate) async fn load_scores(
     ),
     tag = "SCM/purchase-orders"
 )]
+#[allow(clippy::as_conversions, clippy::cast_precision_loss)]
 pub(crate) async fn scorecard(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -359,7 +362,8 @@ pub(crate) async fn scorecard(
     };
 
     let total_suppliers = i64::try_from(suppliers.len()).unwrap_or(0);
-    let below_threshold = suppliers.iter().filter(|s| s.score < WATCH_SCORE).count() as i64;
+    let below_threshold =
+        i64::try_from(suppliers.iter().filter(|s| s.score < WATCH_SCORE).count()).unwrap_or(0);
     let avg_respond_hours = if suppliers.is_empty() {
         0.0
     } else {
