@@ -1,6 +1,20 @@
 import React from 'react';
 import type { EntitySchema } from '@/schema-dsl';
+import { customerApi } from '@/api/crm';
 import i18n from '@/i18n';
+
+async function loadCustomers(): Promise<{ value: string; label: string }[]> {
+  try {
+    const res = await customerApi.list({ page_size: 100 });
+    if (!res.success || !res.data) return [];
+    return (res.data.items || []).map((customer) => ({
+      value: customer.id,
+      label: customer.name,
+    }));
+  } catch {
+    return [];
+  }
+}
 
 export const invoiceSchema: EntitySchema = {
   entity: 'financeInvoice',
@@ -8,48 +22,48 @@ export const invoiceSchema: EntitySchema = {
 
   api: {
     module: 'finance',
-    resource: 'invoices',
+    resource: 'sales-invoices',
   },
 
-  // 批 23：写权限资源前缀（DB 实查 create/update/delete 三码齐全）
   permissionResource: 'finance:invoice',
 
   fields: [
     {
-      name: 'invoice_no',
+      name: 'invoice_number',
       label: i18n.t('finance.invoice.k1'),
       type: 'text',
       required: true,
       readonlyOnEdit: true,
-      listWidth: 140,
+      listWidth: 150,
+    },
+    {
+      name: 'customer_id',
+      label: i18n.t('finance.invoice.k38'),
+      type: 'select',
+      required: true,
+      showInList: false,
+      options: { type: 'api', loader: loadCustomers },
+    },
+    {
+      name: 'customer_name',
+      label: i18n.t('finance.invoice.k38'),
+      type: 'text',
+      hideInForm: true,
+      listWidth: 170,
     },
     {
       name: 'invoice_type',
       label: i18n.t('finance.invoice.k2'),
       type: 'select',
-      defaultValue: 'electronic',
+      defaultValue: '普通发票',
       options: {
         type: 'static',
         options: [
-          { value: 'special', label: i18n.t('finance.invoice.k3') },
-          { value: 'normal', label: i18n.t('finance.invoice.k4') },
-          { value: 'electronic', label: i18n.t('finance.invoice.k5') },
+          { value: '专用发票', label: i18n.t('finance.invoice.k3') },
+          { value: '普通发票', label: i18n.t('finance.invoice.k4') },
         ],
       },
-      listWidth: 120,
-    },
-    {
-      name: 'title',
-      label: i18n.t('finance.invoice.k6'),
-      type: 'text',
-      required: true,
-      listWidth: 150,
-    },
-    {
-      name: 'tax_no',
-      label: i18n.t('finance.invoice.k7'),
-      type: 'text',
-      listWidth: 140,
+      listWidth: 130,
     },
     {
       name: 'amount',
@@ -68,25 +82,30 @@ export const invoiceSchema: EntitySchema = {
       },
     },
     {
-      name: 'tax_rate',
-      label: i18n.t('finance.invoice.k9'),
-      type: 'select',
-      defaultValue: '13',
-      options: {
-        type: 'static',
-        options: [
-          { value: '0', label: '0%' },
-          { value: '3', label: '3%' },
-          { value: '6', label: '6%' },
-          { value: '9', label: '9%' },
-          { value: '13', label: '13%' },
-        ],
-      },
-      listWidth: 80,
+      name: 'tax_amount',
+      label: i18n.t('finance.invoice.k39'),
+      type: 'number',
+      defaultValue: 0,
+      listWidth: 110,
+    },
+    {
+      name: 'total_amount',
+      label: i18n.t('finance.invoice.k40'),
+      type: 'number',
+      readonly: true,
+      hideInForm: true,
+      listWidth: 120,
     },
     {
       name: 'invoice_date',
       label: i18n.t('finance.invoice.k10'),
+      type: 'date',
+      required: true,
+      listWidth: 120,
+    },
+    {
+      name: 'due_date',
+      label: i18n.t('finance.invoice.k41'),
       type: 'date',
       listWidth: 120,
     },
@@ -94,44 +113,57 @@ export const invoiceSchema: EntitySchema = {
       name: 'status',
       label: i18n.t('finance.invoice.k11'),
       type: 'select',
-      defaultValue: 'draft',
+      readonly: true,
+      hideInForm: true,
       options: {
         type: 'static',
         options: [
           { value: 'draft', label: i18n.t('finance.invoice.k12') },
           { value: 'issued', label: i18n.t('finance.invoice.k13') },
+          { value: 'paid', label: i18n.t('finance.invoice.k43') },
+          { value: 'overdue', label: i18n.t('finance.invoice.k44') },
           { value: 'cancelled', label: i18n.t('finance.invoice.k14') },
-          { value: 'red', label: i18n.t('finance.invoice.k15') },
         ],
       },
       listWidth: 100,
     },
     {
-      name: 'description',
+      name: 'cancel_reason',
       label: i18n.t('finance.invoice.k16'),
       type: 'textarea',
-      listWidth: 150,
+      readonly: true,
+      hideInForm: true,
       showInList: false,
     },
   ],
 
   list: {
-    columns: ['invoice_no', 'invoice_type', 'title', 'amount', 'invoice_date', 'status'],
-    searchFields: ['invoice_no', 'title'],
+    columns: [
+      'invoice_number',
+      'customer_name',
+      'invoice_type',
+      'amount',
+      'total_amount',
+      'invoice_date',
+      'status',
+    ],
+    searchFields: ['invoice_number', 'customer_name'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
       colorMap: {
         draft: 'default',
         issued: 'primary',
+        paid: 'success',
+        overdue: 'warning',
         cancelled: 'error',
-        red: 'warning',
       },
       labelMap: {
         draft: i18n.t('finance.invoice.k17'),
         issued: i18n.t('finance.invoice.k18'),
+        paid: i18n.t('finance.invoice.k43'),
+        overdue: i18n.t('finance.invoice.k44'),
         cancelled: i18n.t('finance.invoice.k19'),
-        red: i18n.t('finance.invoice.k20'),
       },
     },
     filters: [
@@ -141,9 +173,8 @@ export const invoiceSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('finance.invoice.k22'), value: 'all' },
-          { label: i18n.t('finance.invoice.k23'), value: 'special' },
-          { label: i18n.t('finance.invoice.k24'), value: 'normal' },
-          { label: i18n.t('finance.invoice.k25'), value: 'electronic' },
+          { label: i18n.t('finance.invoice.k23'), value: '专用发票' },
+          { label: i18n.t('finance.invoice.k24'), value: '普通发票' },
         ],
       },
       {
@@ -154,8 +185,9 @@ export const invoiceSchema: EntitySchema = {
           { label: i18n.t('finance.invoice.k27'), value: 'all' },
           { label: i18n.t('finance.invoice.k28'), value: 'draft' },
           { label: i18n.t('finance.invoice.k29'), value: 'issued' },
+          { label: i18n.t('finance.invoice.k43'), value: 'paid' },
+          { label: i18n.t('finance.invoice.k44'), value: 'overdue' },
           { label: i18n.t('finance.invoice.k30'), value: 'cancelled' },
-          { label: i18n.t('finance.invoice.k31'), value: 'red' },
         ],
       },
     ],
@@ -166,15 +198,11 @@ export const invoiceSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('finance.invoice.k32'),
-      fields: ['invoice_no', 'invoice_type', 'title', 'tax_no'],
+      fields: ['invoice_number', 'customer_id', 'invoice_type'],
     },
     {
       title: i18n.t('finance.invoice.k33'),
-      fields: ['amount', 'tax_rate', 'invoice_date'],
-    },
-    {
-      title: i18n.t('finance.invoice.k34'),
-      fields: ['status', 'description'],
+      fields: ['amount', 'tax_amount', 'invoice_date', 'due_date'],
     },
   ],
 

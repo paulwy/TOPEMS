@@ -2140,5 +2140,11 @@
   "finance.finance_refund_page.k0": "Refunds",
   "finance.finance_refund_page.k1": "Finance",
   "finance.nav.finance-refunds": "Refunds",
-  "finance.nav.finance-refunds_desc": "Refund records"
+  "finance.nav.finance-refunds_desc": "Refund records",
+  "finance.invoice.k38": "Customer",
+  "finance.invoice.k39": "Tax Amount",
+  "finance.invoice.k40": "Total Amount",
+  "finance.invoice.k41": "Due Date",
+  "finance.invoice.k43": "Paid",
+  "finance.invoice.k44": "Overdue"
 }
