@@ -19,6 +19,7 @@ import { Bell, FileText, Gauge, HeartPulse, RefreshCw, RotateCcw, TrendingUp, Us
 import { poHealthOverviewApi } from '@/api/scm/poHealthOverview';
 import PoHealthTrendDialog from '@/components/scm/PoHealthTrendDialog';
 import PoHealthWeeklyReportDialog from '@/components/scm/PoHealthWeeklyReportDialog';
+import PoHealthSupplierScorecardDialog from '@/components/scm/PoHealthSupplierScorecardDialog';
 import PoHealthOwnerLedgerDialog from '@/components/scm/PoHealthOwnerLedgerDialog';
 import PoHealthAlertDialog from '@/components/scm/PoHealthAlertDialog';
 import PoHealthCommitmentDialog from '@/components/scm/PoHealthCommitmentDialog';
@@ -48,6 +49,7 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
   const [loading, setLoading] = useState(false);
   const [trendOpen, setTrendOpen] = useState(false);
   const [weeklyOpen, setWeeklyOpen] = useState(false);
+  const [scorecardOpen, setScorecardOpen] = useState(false);
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [alertOpen, setAlertOpen] = useState(false);
   const [commitOpen, setCommitOpen] = useState(false);
@@ -245,6 +247,13 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
         </Button>
         <Button
           size='small'
+          startIcon={<Gauge size={15} />}
+          onClick={() => setScorecardOpen(true)}
+        >
+          {t('scm.po_health_supplier_scorecard.k0')}
+        </Button>
+        <Button
+          size='small'
           startIcon={<Users size={15} />}
           onClick={() => setOwnerOpen(true)}
         >
@@ -261,6 +270,7 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
       </DialogActions>
       <PoHealthTrendDialog open={trendOpen} onClose={() => setTrendOpen(false)} />
       <PoHealthWeeklyReportDialog open={weeklyOpen} onClose={() => setWeeklyOpen(false)} />
+      <PoHealthSupplierScorecardDialog open={scorecardOpen} onClose={() => setScorecardOpen(false)} />
       <PoHealthOwnerLedgerDialog open={ownerOpen} onClose={() => setOwnerOpen(false)} />
       <PoHealthAlertDialog open={alertOpen} onClose={() => setAlertOpen(false)} />
       <PoHealthCommitmentDialog open={commitOpen} onClose={() => setCommitOpen(false)} />
