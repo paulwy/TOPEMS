@@ -32,7 +32,13 @@ import {
 } from '@/components/ui';
 import type { DataTableColumn, Toast } from '@/components/ui';
 import { attendanceApi } from '@/api/hrm/attendance';
-import type { AttendanceRecord as ApiAttendanceRecord } from '@/api/hrm/types';
+import { employeeApi } from '@/api/hrm/employee';
+import { departmentApi } from '@/api/hrm/department';
+import type {
+  AttendanceRecord as ApiAttendanceRecord,
+  Employee,
+  Department,
+} from '@/api/hrm/types';
 
 import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
@@ -67,6 +73,7 @@ const sectionTitle: React.CSSProperties = {
 
 interface AttendanceRecord {
   id: string;
+  employee_id: string;
   emp_no: string;
   employee_name: string;
   department: string;
@@ -82,6 +89,7 @@ interface AttendanceRecord {
 // API 返回行可能带页面兼容字段（employee_name/check_in 等别名），用宽松输入类型承载
 type RawApiAttendance = ApiAttendanceRecord & {
   emp_no?: string;
+  employee_no?: string;
   employee_name?: string;
   employeeName?: string;
   department?: string;
@@ -101,7 +109,8 @@ type RawApiAttendance = ApiAttendanceRecord & {
 const mapApiAttendance = (apiRecords: RawApiAttendance[]): AttendanceRecord[] => {
   return apiRecords.map((r, index) => ({
     id: r.id,
-    emp_no: r.emp_no || `EMP${String(index + 1).padStart(3, '0')}`,
+    employee_id: r.employee_id || '',
+    emp_no: r.emp_no || r.employee_no || `EMP${String(index + 1).padStart(3, '0')}`,
     employee_name: r.employee_name || r.employeeName || '-',
     department: r.department || '-',
     date: r.date || '-',
@@ -112,6 +121,15 @@ const mapApiAttendance = (apiRecords: RawApiAttendance[]): AttendanceRecord[] =>
     overtime_hours: r.overtime_hours || r.overtimeHours || 0,
     remark: r.remark || '',
   }));
+};
+
+/** 兼容裸数组、{ list }、{ items } 三种分页响应。 */
+const extractRows = <T,>(response: unknown): T[] => {
+  const res = response as { data?: { list?: T[]; items?: T[] } | T[] } | T[] | null | undefined;
+  if (Array.isArray(res)) return res;
+  const data = res?.data;
+  if (Array.isArray(data)) return data;
+  return data?.list || data?.items || [];
 };
 
 const statusConfig: Record<
@@ -205,6 +223,30 @@ const HrmAttendanceRedesignPage: React.FC = () => {
 
   const records = data?.records || [];
 
+  const employeesQuery = useQuery<Employee[]>({
+    queryKey: [...QUERY_KEY, 'employees-options'],
+    queryFn: async () => extractRows<Employee>(await employeeApi.list({ page: 1, pageSize: 500 })),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const departmentsQuery = useQuery<Department[]>({
+    queryKey: [...QUERY_KEY, 'departments-options'],
+    queryFn: async () =>
+      extractRows<Department>(await departmentApi.list({ page: 1, pageSize: 500 })),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const employees = employeesQuery.data || [];
+  const departments = departmentsQuery.data || [];
+  const departmentOptions = [
+    { value: 'all', label: t('hrm.attendance_redesign_page.k5') },
+    ...departments.map((d) => ({ value: d.name, label: d.name })),
+  ];
+  const employeeOptions = employees.map((e) => ({
+    value: e.id,
+    label: `${e.name} (${e.department_name || e.employee_no})`,
+  }));
+
   const pushToast = (type: Toast['variant'], message: string) => {
     const id = Date.now().toString();
     setToasts((prev) => [...prev, { id, variant: type, message }]);
@@ -229,7 +271,7 @@ const HrmAttendanceRedesignPage: React.FC = () => {
   const createMutation = useMutation({
     mutationFn: async (data: Partial<AttendanceRecord>) => {
       const payload = {
-        employee_id: data.emp_no,
+        employee_id: data.employee_id,
         employee_name: data.employee_name,
         date: data.date,
         check_in: data.check_in,
@@ -431,13 +473,7 @@ const HrmAttendanceRedesignPage: React.FC = () => {
               <Select
                 value={deptFilter}
                 onChange={(e) => setDeptFilter(e.target.value)}
-                options={[
-                  { value: 'all', label: t('hrm.attendance_redesign_page.k5') },
-                  { value: t('hrm.demo.dept_tech'), label: t('hrm.demo.dept_tech') },
-                  { value: t('hrm.demo.dept_product'), label: t('hrm.demo.dept_product') },
-                  { value: t('hrm.demo.dept_design'), label: t('hrm.demo.dept_design') },
-                  { value: t('hrm.demo.dept_market'), label: t('hrm.demo.dept_market') },
-                ]}
+                options={departmentOptions}
                 className={styles.il10}
               />
             </div>
@@ -632,9 +668,15 @@ const HrmAttendanceRedesignPage: React.FC = () => {
             <Button
               variant='primary'
               onClick={() => {
+                const employeeId =
+                  (document.getElementById('field-1') as HTMLSelectElement)?.value || '';
+                const employee = employees.find((e) => e.id === employeeId);
                 const formData: Partial<AttendanceRecord> = {
-                  employee_name:
-                    (document.getElementById('field-1') as HTMLSelectElement)?.value || '',
+                  employee_id: employeeId,
+                  employee_name: employee?.name || '',
+                  department: employee?.department_name || '',
+                  emp_no: employee?.employee_no || '',
+                  status: selectedRecord?.status || 'normal',
                   date: (document.getElementById('field-2') as HTMLInputElement)?.value || '',
                   check_in: (document.getElementById('field-3') as HTMLInputElement)?.value || '',
                   check_out: (document.getElementById('field-4') as HTMLInputElement)?.value || '',
@@ -664,29 +706,14 @@ const HrmAttendanceRedesignPage: React.FC = () => {
               </label>
               <Select
                 id='field-1'
-                defaultValue={selectedRecord?.emp_no || 'EMP001'}
-                options={[
-                  {
-                    value: 'EMP001',
-                    label: `${t('hrm.demo.person_zhang')} (${t('hrm.demo.dept_tech')})`,
-                  },
-                  {
-                    value: 'EMP002',
-                    label: `${t('hrm.demo.person_li')} (${t('hrm.demo.dept_product')})`,
-                  },
-                  {
-                    value: 'EMP003',
-                    label: `${t('hrm.demo.person_wang')} (${t('hrm.demo.dept_design')})`,
-                  },
-                  {
-                    value: 'EMP004',
-                    label: `${t('hrm.demo.person_zhao')} (${t('hrm.demo.dept_market')})`,
-                  },
-                  {
-                    value: 'EMP005',
-                    label: `${t('hrm.demo.person_qian')} (${t('hrm.demo.dept_tech')})`,
-                  },
-                ]}
+                defaultValue={selectedRecord?.employee_id || employees[0]?.id || ''}
+                options={employeeOptions}
+                disabled={employeesQuery.isLoading}
+                placeholder={
+                  employeesQuery.isLoading
+                    ? t('hrm.attendance_redesign_page.employee_loading')
+                    : t('hrm.attendance_redesign_page.employee_empty')
+                }
               />
             </div>
             <div>
