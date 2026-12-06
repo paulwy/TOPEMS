@@ -47,16 +47,49 @@ START=$(date +%s)
 LOG_OPTS="${GITLEAKS_LOG_OPTS:---remotes}"
 echo "[secret] gitleaks 扫描（CI 口径：fetch-depth: 0 + log-opts=${LOG_OPTS}；baseline 冻结存量，输出已脱敏）"
 
+# baseline 按「内容指纹」比对（RuleID + File + Match），不比 Commit/行号。
+# 原因：主线 rebase/重写历史后同一内容会落到新 SHA、行号也会随上游改动平移，
+# 按原始指纹匹配会让存量命中全部变成"新增"，纯 origin/main 也红（假失败）；
+# 内容指纹不变仍可区分"同一处误捕"与"新引入密钥"，fail-closed 不变。
+REPORT="$(mktemp -t topems-gitleaks.XXXXXX.json)"
+trap 'rm -f "$REPORT"' EXIT
 set +e
 if gitleaks git --help >/dev/null 2>&1; then
-    gitleaks git --redact --no-banner --exit-code 1 --log-opts="$LOG_OPTS" --baseline-path "$BASELINE" .
+    gitleaks git --redact --no-banner --exit-code 0 --log-opts="$LOG_OPTS" --report-format json --report-path "$REPORT" .
     RC=$?
 else
     # 兼容 gitleaks < 8.19（无 git 子命令）
-    gitleaks detect --source . --redact --no-banner --exit-code 1 --log-opts="$LOG_OPTS" --baseline-path "$BASELINE"
+    gitleaks detect --source . --redact --no-banner --exit-code 0 --log-opts="$LOG_OPTS" --report-format json --report-path "$REPORT"
     RC=$?
 fi
 set -e
+if [[ $RC -ne 0 ]]; then
+    echo "[secret] FAIL: gitleaks 执行异常（exit=${RC}）" >&2
+    exit 1
+fi
+
+python3 - "$BASELINE" "$REPORT" <<'PYEOF'
+import json
+import sys
+
+baseline_path, report_path = sys.argv[1], sys.argv[2]
+with open(baseline_path, encoding="utf-8") as f:
+    baseline = json.load(f)
+with open(report_path, encoding="utf-8") as f:
+    report = json.load(f)
+
+def key(item):
+    return (item.get("RuleID"), item.get("File"), item.get("Match"))
+
+known = {key(x) for x in baseline}
+new = [x for x in report if key(x) not in known]
+if new:
+    print(f"[secret] FAIL: 新增命中 {len(new)} 条（baseline 冻结存量 {len(baseline)} 条）", file=sys.stderr)
+    for x in new:
+        print(f"  - {x.get('RuleID')} {x.get('File')}:{x.get('StartLine')}", file=sys.stderr)
+    sys.exit(1)
+print(f"[secret] PASS: 无新增命中（报告 {len(report)} 条全部在 baseline 存量内）")
+PYEOF
 
 ELAPSED=$(( $(date +%s) - START ))
 if [[ $RC -ne 0 ]]; then

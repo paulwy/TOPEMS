@@ -5,7 +5,7 @@
 | 指标 | 数量 |
 | --- | --- |
 | 列 | 56 |
-| 有初始值（INSERT 里写死） | 19 |
+| 有初始值（INSERT 里写死） | 20 |
 | 有迁移边（UPDATE 带前置状态） | 13 |
 | 迁移边总数 | 25 |
 | 含「只读不写」值的列 | 0 |
@@ -87,7 +87,7 @@
 | `rs.project_milestones.acceptance_status` | E2 | — | — | — | — |
 | `unified_core.inter_module_sync.status` | E2 | — | — | — | — |
 | `wms.inbound_order_items.inspection_status` | E2 | — | — | — | — |
-| `wms.inbound_order_items.quality_status` | E2 | — | — | — | — |
+| `wms.inbound_order_items.quality_status` | E2 | `pending` | — | `pending` | — |
 | `wms.inbound_orders.inspection_status` | E1 | — | — | — | — |
 | `wms.outbound_order_items.packing_status` | E2 | — | — | — | — |
 | `wms.outbound_order_items.picking_status` | E2 | — | — | — | — |
@@ -442,6 +442,10 @@
 
 ### `wms.inbound_order_items.quality_status`
 
+值集：`pending`
+
+初始值：
+- `pending` ← `svc/wms/src/event_handlers/mod.rs:195` · `handle_inbound_order_requested()`
 
 被判断过（说明有分支语义）：`qualified`
 

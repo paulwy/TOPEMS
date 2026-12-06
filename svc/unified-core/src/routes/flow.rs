@@ -313,11 +313,26 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
             get(modules::flow::monitor::get_sla_compliance),
         )
         // 任务详情扩展（评论/附件/表单/变量/时间线/历史）
-        .route("/tasks/{id}/comments", get(modules::flow::task_contract::list_task_comments))
-        .route("/tasks/{id}/attachments", get(modules::flow::task_contract::list_task_attachments))
-        .route("/tasks/{id}/variables", get(modules::flow::task_contract::list_task_variables))
-        .route("/tasks/{id}/timeline", get(modules::flow::task_contract::get_task_timeline))
-        .route("/tasks/{id}/history", get(modules::flow::task_contract::get_task_history))
+        .route(
+            "/tasks/{id}/comments",
+            get(modules::flow::task_contract::list_task_comments),
+        )
+        .route(
+            "/tasks/{id}/attachments",
+            get(modules::flow::task_contract::list_task_attachments),
+        )
+        .route(
+            "/tasks/{id}/variables",
+            get(modules::flow::task_contract::list_task_variables),
+        )
+        .route(
+            "/tasks/{id}/timeline",
+            get(modules::flow::task_contract::get_task_timeline),
+        )
+        .route(
+            "/tasks/{id}/history",
+            get(modules::flow::task_contract::get_task_history),
+        )
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             require_permission("workflow:read"),
@@ -580,11 +595,26 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
         )
         // 规则测试
         // 任务动作扩展
-        .route("/tasks/{id}/urge", post(modules::flow::task_contract::urge_task))
-        .route("/tasks/{id}/comments", post(modules::flow::task_contract::create_task_comment))
-        .route("/tasks/{id}/attachments", post(modules::flow::task_contract::create_task_attachment))
-        .route("/tasks/{id}/attachments/{sub}", delete(modules::flow::task_contract::delete_task_attachment))
-        .route("/tasks/{id}/variables", post(modules::flow::task_contract::set_task_variables))
+        .route(
+            "/tasks/{id}/urge",
+            post(modules::flow::task_contract::urge_task),
+        )
+        .route(
+            "/tasks/{id}/comments",
+            post(modules::flow::task_contract::create_task_comment),
+        )
+        .route(
+            "/tasks/{id}/attachments",
+            post(modules::flow::task_contract::create_task_attachment),
+        )
+        .route(
+            "/tasks/{id}/attachments/{sub}",
+            delete(modules::flow::task_contract::delete_task_attachment),
+        )
+        .route(
+            "/tasks/{id}/variables",
+            post(modules::flow::task_contract::set_task_variables),
+        )
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             require_permission("workflow:write"),

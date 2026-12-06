@@ -692,8 +692,12 @@
   {
    "key": "wms.inbound_order_items.quality_status",
    "tier": "E2",
-   "values": [],
-   "insert_values": [],
+   "values": [
+    "pending"
+   ],
+   "insert_values": [
+    "pending"
+   ],
    "edges": [],
    "read_values": [
     "qualified"
@@ -727,7 +731,7 @@
  "stats": {
   "cols": 56,
   "edges": 25,
-  "with_insert": 19,
+  "with_insert": 20,
   "with_edge": 13
  }
 }
