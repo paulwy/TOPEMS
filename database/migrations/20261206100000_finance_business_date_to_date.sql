@@ -7,7 +7,9 @@
 --
 -- 口径：
 --   · 仅当列当前类型为 timestamp with time zone 时转换；已是 date 则跳过（幂等，可重放）。
---   · USING col::date，保留日历日期、丢弃时分秒；7 表 dev 库均 0 行，无存量转换/丢分量负担。
+--   · USING (col AT TIME ZONE 'Asia/Shanghai')::date：按业务时区（CST）取日历日再截断，
+--     结果与数据库 session TimeZone 无关；保留日历日期、丢弃时分秒。
+--     生产实测 7 表共 9 行、非空业务日期 5 个值均为 08:00+08（=UTC 00:00），两种口径截断结果一致。
 --   · 不改列名、不改可空性、不改 RLS/权限；审计时间戳列（created_at/updated_at/executed_at 等）不动。
 --
 -- 纳入（7 表 14 列）：
@@ -84,7 +86,7 @@ BEGIN
 
         IF v_type = 'timestamp with time zone' THEN
             EXECUTE format(
-                'ALTER TABLE finance.%I ALTER COLUMN %I TYPE date USING %I::date',
+                'ALTER TABLE finance.%I ALTER COLUMN %I TYPE date USING (%I AT TIME ZONE ''Asia/Shanghai'')::date',
                 v_rel, v_col, v_col
             );
         ELSIF v_type <> 'date' THEN

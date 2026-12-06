@@ -36,6 +36,23 @@ fn parse_flexible_date(raw: &str) -> Option<chrono::DateTime<Utc>> {
     None
 }
 
+/// 业务“哪一天”日期归一为 `chrono::NaiveDate`：兼容 RFC3339 / `YYYY-MM-DD HH:MM:SS` / `YYYY-MM-DD`。
+/// 类 1 M2 起 invoice_date / due_date 落 `date` 列，历史前端仍可能发 `...T00:00:00Z`，
+/// 这里保留三种口径的兼容解析，避免日期被静默丢弃成 NULL。
+fn parse_business_date(raw: &str) -> Option<chrono::NaiveDate> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(raw) {
+        return Some(dt.date_naive());
+    }
+    if let Ok(naive) = chrono::NaiveDateTime::parse_from_str(raw, "%Y-%m-%d %H:%M:%S") {
+        return Some(naive.date());
+    }
+    chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d").ok()
+}
+
 fn amount_decimal(req: &Value, key: &str) -> Decimal {
     req.get(key)
         .and_then(|v| v.as_str())
@@ -1396,10 +1413,10 @@ pub async fn create_receivable(
     .bind(
         req.get("invoice_date")
             .and_then(|v| v.as_str())
-            .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()),
+            .and_then(parse_business_date),
     )
     .bind(req.get("due_date").and_then(|v| v.as_str()).and_then(|s| {
-        chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()
+        parse_business_date(s)
     }))
     .bind(status.as_str())
     .bind(now)
@@ -1571,10 +1588,10 @@ pub async fn update_receivable(
     .bind(
         req.get("invoice_date")
             .and_then(|v| v.as_str())
-            .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()),
+            .and_then(parse_business_date),
     )
     .bind(req.get("due_date").and_then(|v| v.as_str()).and_then(|s| {
-        chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()
+        parse_business_date(s)
     }))
     .bind(status.map(ReceivablePayableStatus::as_str))
     .bind(amount_decimal(&req, "received_amount"))
@@ -1855,12 +1872,12 @@ pub async fn create_payable(
     .bind(
         req.get("invoice_date")
             .and_then(|v| v.as_str())
-            .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()),
+            .and_then(parse_business_date),
     )
     .bind(
         req.get("due_date")
             .and_then(|v| v.as_str())
-            .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()),
+            .and_then(parse_business_date),
     )
     .bind(status.as_str())
     .bind(now)
@@ -2032,12 +2049,12 @@ pub async fn update_payable(
     .bind(
         req.get("invoice_date")
             .and_then(|v| v.as_str())
-            .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()),
+            .and_then(parse_business_date),
     )
     .bind(
         req.get("due_date")
             .and_then(|v| v.as_str())
-            .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()),
+            .and_then(parse_business_date),
     )
     .bind(status.map(ReceivablePayableStatus::as_str))
     .bind(amount_decimal(&req, "paid_amount"))
@@ -2418,6 +2435,29 @@ mod tests {
             resolve_write_tenant(&claims(true, None)),
             Err((400, "缺少租户ID".to_string()))
         );
+    }
+
+    #[test]
+    fn business_date_accepts_rfc3339_naive_and_date_only() {
+        // 历史前端发 RFC3339（FinanceReceivablePayablePage 曾包 T00:00:00Z），M2 起也接受纯日期
+        assert_eq!(
+            parse_business_date("2026-12-06T00:00:00.000Z"),
+            chrono::NaiveDate::from_ymd_opt(2026, 12, 6)
+        );
+        assert_eq!(
+            parse_business_date("2026-12-06T00:00:00+08:00"),
+            chrono::NaiveDate::from_ymd_opt(2026, 12, 6)
+        );
+        assert_eq!(
+            parse_business_date("2026-12-06 00:00:00"),
+            chrono::NaiveDate::from_ymd_opt(2026, 12, 6)
+        );
+        assert_eq!(
+            parse_business_date("2026-12-06"),
+            chrono::NaiveDate::from_ymd_opt(2026, 12, 6)
+        );
+        assert_eq!(parse_business_date("  "), None);
+        assert_eq!(parse_business_date("not-a-date"), None);
     }
 
     #[test]

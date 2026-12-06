@@ -38,7 +38,7 @@ BEGIN
 
         IF v_type = 'date' THEN
             EXECUTE format(
-                'ALTER TABLE finance.%I ALTER COLUMN %I TYPE timestamp with time zone USING %I::timestamp with time zone',
+                'ALTER TABLE finance.%I ALTER COLUMN %I TYPE timestamp with time zone USING %I::timestamp AT TIME ZONE ''Asia/Shanghai''',
                 v_rel, v_col, v_col
             );
         END IF;
