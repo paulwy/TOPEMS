@@ -1,19 +1,28 @@
 #!/usr/bin/env node
 /**
- * 仓库规模清单生成器 / 门禁（P1-8）
+ * 仓库结构清单生成器 / 门禁（P1-8，2026-12-06 收敛）
  *
- * 单一事实来源：所有文档里的"服务数 / 模块数 / 路由数 / 迁移数 / 文档数"一律由本脚本产出，
- * 文档侧只保留 <!-- BEGIN:repo-stats --> … <!-- END:repo-stats --> 区块，禁止手写数字。
+ * 单一事实来源：服务 / 前端模块的结构清单只从代码目录树派生，文档侧不手写。
+ *
+ * 关键口径（2026-12-06 调整，勿改回）：
+ *   - **仓库文档里不再落盘任何汇总数字**（服务数 / 模块数 / 路由数 / 迁移数 / 文档篇数）。
+ *     原因：汇总数是一个可变量，PR 分支各自校验通过，但合并时 main 又并进别的新迁移/新文档，
+ *     合出来的树与统计区块立刻对不上，本门禁在 main 上反复误报（#157 #173 #178 #179 均此因）。
+ *     数字改为按需计算：`node scripts/generate-inventory.mjs --json`。
+ *   - inventory.md 只保留**逐条明细**（svc 目录 / 前端模块目录），新增条目在各自 PR 里追加，
+ *     合并天然共存、不产生标量冲突；文件头不再写入生成日期，保证产物与时间无关。
+ *   - README.md / docs/README.md 的 repo-stats 区块改为静态指针（指向 inventory.md + --json 用法），
+ *     内容与仓库规模无关，因此永不漂移。
  *
  * 产物：
- *   1. docs/architecture/inventory.md            —— 服务 / 模块逐行清单
- *   2. README.md、docs/README.md 中的 repo-stats 区块 —— 全局统计表
+ *   1. docs/architecture/inventory.md            —— 服务 / 模块逐行清单（无汇总数字）
+ *   2. README.md、docs/README.md 中的 repo-stats 区块 —— 静态指针
  *
  * 用法：
  *   node scripts/generate-inventory.mjs            # 写入（默认）
  *   node scripts/generate-inventory.mjs --write    # 同上，显式
  *   node scripts/generate-inventory.mjs --check    # 只校验，磁盘与产物不一致则 exit 1（门禁用）
- *   node scripts/generate-inventory.mjs --json     # 输出机读统计
+ *   node scripts/generate-inventory.mjs --json     # 输出机读统计（按需取数用）
  *
  * 口径说明（历史踩坑，勿改）：
  *   - 迁移数按 database/migrations/*.sql 全库计数。历史上按 svc/<service>/migrations 计，
@@ -22,6 +31,7 @@
  *     文案用 i18n.t(...)，按「带引号的字面量」计数会恒为 0/1。
  *   - 迁移分三类：active = database/migrations/*.sql，drills = database/drills/*.sql，
  *     retired = database/migrations/retired/*.sql。三类相加才是仓库里的 .sql 总数。
+ *   - 这些计数只服务于 `--json`（按需查询），不再写入任何仓库文档。
  */
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -38,11 +48,15 @@ const DRILL_DIR = join(ROOT, 'database', 'drills');
 const RETIRED_DIR = join(MIG_DIR, 'retired');
 const DOCS_DIR = join(ROOT, 'docs');
 const OUT_FILE = join(DOCS_DIR, 'architecture', 'inventory.md');
-const STATS_TARGETS = [join(ROOT, 'README.md'), join(DOCS_DIR, 'README.md')];
 
 const MARK_BEGIN = '<!-- BEGIN:repo-stats（脚本生成，勿手改：node scripts/generate-inventory.mjs） -->';
 const MARK_END = '<!-- END:repo-stats -->';
 const STATS_RE = /<!-- BEGIN:repo-stats[\s\S]*?<!-- END:repo-stats -->/;
+
+const STATS_TARGETS = [
+  { file: join(ROOT, 'README.md'), label: 'README.md', link: 'docs/architecture/inventory.md' },
+  { file: join(DOCS_DIR, 'README.md'), label: 'docs/README.md', link: 'architecture/inventory.md' },
+];
 
 // ---------- 通用工具 ----------
 const countSql = (dir) => (existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.sql')).length : 0);
@@ -150,7 +164,7 @@ if (existsSync(MODULES_DIR)) {
 }
 frontendModules.sort((a, b) => a.dir.localeCompare(b.dir));
 
-// ---------- 迁移与文档 ----------
+// ---------- 迁移与文档（只供 --json 按需取数） ----------
 const migActive = countSql(MIG_DIR);
 const migDrills = countSql(DRILL_DIR);
 const migRetired = countSql(RETIRED_DIR);
@@ -180,55 +194,39 @@ if (JSON_OUT) {
   process.exit(0);
 }
 
-// ---------- inventory.md ----------
-const today = new Date().toISOString().slice(0, 10);
+// ---------- inventory.md（明细清单，无汇总数字、无生成日期） ----------
 let md = `# TOPEMS Module Inventory
 
-> **Auto-generated**: ${today}（勿手改，重跑 \`node scripts/generate-inventory.mjs\`）
-> **Generator**: \`scripts/generate-inventory.mjs\`
-> **Backend services**: ${stats.services} | **Frontend modules**: ${stats.modules}
-
----
-
-## 仓库规模
-
-| 指标 | 数值 |
-|------|------|
-| 后端服务（\`svc/\`） | ${stats.services} |
-| 前端业务模块（\`module-configs/\`） | ${stats.modules} |
-| 前端路由 / 导航项 | ${stats.routes} / ${stats.navItems} |
-| 数据库迁移 active / drills / retired | ${migActive} / ${migDrills} / ${migRetired} |
-| 后端 Rust 源文件 | ${stats.rustFiles} |
-| docs Markdown / 一级目录 | ${docsMd} / ${docsTopDirs} |
+> **Auto-generated**：由 \`scripts/generate-inventory.mjs\` 从目录树派生，勿手改。
+> 本文件只列**结构明细**，不保存汇总数字（服务数 / 路由数 / 迁移数 / 文档篇数按需取数：
+> \`node scripts/generate-inventory.mjs --json\`）。
 
 ---
 
 ## Backend Services
 
-| # | Directory | Package | Port | Rust Files |
-|---|-----------|---------|------|------------|
+| Directory | Package | Port |
+|-----------|---------|------|
 `;
-services.forEach((s, i) => {
-  md += `| ${i + 1} | ${s.dir} | ${s.pkgName} | ${s.port} | ${s.rustFiles} |\n`;
+
+services.forEach((s) => {
+  md += `| ${s.dir} | ${s.pkgName} | ${s.port} |\n`;
 });
 
 md += `
-**Totals**: ${stats.services} services · ${migActive} active migrations（全库集中，见 \`database/migrations\`；另有 ${migDrills} 个 drill、${migRetired} 个 retired 于独立目录） · ${stats.rustFiles} Rust source files
-
 ---
 
 ## Frontend Modules
 
-| # | Directory | Module Name | Routes (\`path:\`) | NavItems (\`labelKey:\`) | TS/TSX Files |
-|---|-----------|-------------|------------------|------------------------|--------------|
+| Directory | Module Name |
+|-----------|-------------|
 `;
-frontendModules.forEach((m, i) => {
-  md += `| ${i + 1} | ${m.dir} | ${m.name} | ${m.routes} | ${m.navItems} | ${m.files} |\n`;
+
+frontendModules.forEach((m) => {
+  md += `| ${m.dir} | ${m.name} |\n`;
 });
 
 md += `
-**Totals**: ${stats.modules} modules · ${totalRoutes} routes · ${totalNavItems} navItems · ${frontendModules.reduce((s, x) => s + x.files, 0)} TS/TSX files
-
 ---
 
 ## 维护
@@ -236,21 +234,19 @@ md += `
 \`\`\`bash
 node scripts/generate-inventory.mjs          # 重新生成
 node scripts/generate-inventory.mjs --check   # 校验（pre-commit 钩子用，不一致则 exit 1）
+node scripts/generate-inventory.mjs --json    # 按需取汇总数字（不落盘）
 \`\`\`
 
-新增服务（\`svc/\`）、新增模块（\`module-configs/\`）、增删迁移、增删文档后重跑即可。
+新增服务（\`svc/\`）或前端模块（\`module-configs/\`）后重跑本脚本；增删迁移、增删文档**无需**重跑。
 `;
 
-// ---------- README 统计区块 ----------
-const statsBlock = `${MARK_BEGIN}
-| 指标 | 数值 |
-|------|------|
-| 后端服务（\`svc/\`） | **${stats.services}** |
-| 前端业务模块（\`module-configs/\`） | **${stats.modules}** |
-| 前端路由 / 导航项 | **${stats.routes}** / **${stats.navItems}** |
-| 数据库迁移 active / drills / retired | **${migActive}** / **${migDrills}** / **${migRetired}** |
-| docs Markdown / 一级目录 | **${docsMd}** / **${docsTopDirs}** |
+// ---------- README 统计区块（静态指针，与规模无关） ----------
+function statsBlock(link) {
+  return `${MARK_BEGIN}
+仓库结构清单（服务 / 前端模块明细）见 [\`${link}\`](${link})。
+汇总数字按需取数：\`node scripts/generate-inventory.mjs --json\`（不落盘，避免合并期漂移）。
 ${MARK_END}`;
+}
 
 // ---------- 写入 / 校验 ----------
 const problems = [];
@@ -269,25 +265,32 @@ function wholeFile(file, expected, label) {
 }
 
 // 注入式产物（README）：只重写 marker 区块，其余内容原样保留
-function injectBlock(file, label) {
+function injectBlock({ file, label, link }) {
   const old = existsSync(file) ? readFileSync(file, 'utf8') : null;
   if (old === null) {
     problems.push(`${label} 不存在：${file}`);
     return;
   }
   if (!STATS_RE.test(old)) {
-    problems.push(`${label} 缺少 ${MARK_BEGIN} 区块，未注入统计`);
+    problems.push(`${label} 缺少 ${MARK_BEGIN} 区块`);
     return;
   }
-  const next = old.replace(STATS_RE, statsBlock);
+  const next = old.replace(STATS_RE, statsBlock(link));
   if (next === old) return;
   if (CHECK) problems.push(`${label} 统计区块已过期：${file}`);
   else writeFileSync(file, next);
 }
 
 wholeFile(OUT_FILE, md, 'inventory.md');
-injectBlock(STATS_TARGETS[0], 'README.md');
-injectBlock(STATS_TARGETS[1], 'docs/README.md');
+for (const t of STATS_TARGETS) injectBlock(t);
+
+// 结构完整性：每个服务 / 模块都必须在**落盘清单**里有一行（这是本门禁真正的信号：
+// 新增 svc/ 或 module-configs/ 却没重跑生成器 → 报缺条目，而不是只报"已过期"）
+const onDisk = existsSync(OUT_FILE) ? readFileSync(OUT_FILE, 'utf8') : '';
+for (const s of services)
+  if (!onDisk.includes(`| ${s.dir} | ${s.pkgName} |`)) problems.push(`inventory.md 缺服务条目：${s.dir}（新增服务后重跑 node scripts/generate-inventory.mjs）`);
+for (const m of frontendModules)
+  if (!onDisk.includes(`| ${m.dir} | ${m.name} |`)) problems.push(`inventory.md 缺模块条目：${m.dir}（新增前端模块后重跑 node scripts/generate-inventory.mjs）`);
 
 if (CHECK) {
   if (problems.length) {
@@ -297,13 +300,13 @@ if (CHECK) {
     process.exit(1);
   }
   console.log(
-    `[Gate INVENTORY] PASS：${stats.services} 服务 / ${stats.modules} 模块 / ${stats.routes} 路由 / ` +
-      `${migActive}+${migDrills}+${migRetired} 迁移 / docs ${docsMd} 篇`,
+    `[Gate INVENTORY] PASS：结构清单与目录树一致（当前 ${stats.services} 服务 / ${stats.modules} 模块 / ` +
+      `${stats.routes} 路由 / 迁移 ${migActive}+${migDrills}+${migRetired} / docs ${docsMd} 篇；数字仅供参考，不参与比对）`,
   );
 } else {
   for (const p of problems) console.warn(`  ⚠ ${p}`);
   console.log(
-    `   ${stats.services} 服务 / ${stats.modules} 模块 / ${stats.routes} 路由 / ${stats.navItems} 导航项 / ` +
+    `   已写入 ${stats.services} 服务 / ${stats.modules} 模块 / ${stats.routes} 路由 / ${stats.navItems} 导航项 / ` +
       `迁移 ${migActive}+${migDrills}+${migRetired} / docs ${docsMd} 篇（${docsTopDirs} 目录）`,
   );
 }
