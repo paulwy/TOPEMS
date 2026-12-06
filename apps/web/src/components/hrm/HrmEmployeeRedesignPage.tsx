@@ -33,7 +33,8 @@ import {
 } from '@/components/ui';
 import type { DataTableColumn, Toast } from '@/components/ui';
 import { employeeApi } from '@/api/hrm/employee';
-import type { Employee as ApiEmployee } from '@/api/hrm/types';
+import { departmentApi } from '@/api/hrm/department';
+import type { Employee as ApiEmployee, Department } from '@/api/hrm/types';
 
 import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
@@ -68,6 +69,7 @@ interface Employee {
   emp_no: string;
   name: string;
   department: string;
+  department_id?: string;
   position: string;
   level: 'P5' | 'P6' | 'P7' | 'P8' | 'M1' | 'M2';
   status: 'active' | 'probation' | 'resigned';
@@ -88,8 +90,10 @@ type RawApiEmployee = {
   name?: string;
   employee_name?: string;
   department?: string;
+  department_id?: string;
   position?: string;
   level?: string;
+  joblevel?: string;
   status?: string;
   phone?: string;
   mobile?: string;
@@ -111,14 +115,21 @@ const isEncryptedBlob = (v: string | undefined): boolean =>
 const normalizeDepartment = (v: string | undefined): string =>
   !v || /^\d+-$/.test(v.trim()) ? '-' : v.trim();
 
-const mapApiEmployees = (apiEmployees: RawApiEmployee[]): Employee[] => {
+const mapApiEmployees = (
+  apiEmployees: RawApiEmployee[],
+  departments: Department[] = []
+): Employee[] => {
+  const departmentNames = new Map(departments.map((d) => [d.id, d.name]));
   return apiEmployees.map((e, index) => ({
     id: e.id,
     emp_no: e.emp_no || e.employee_no || `EMP${String(index + 1).padStart(3, '0')}`,
     name: e.name || e.employee_name || '-',
-    department: normalizeDepartment(e.department),
+    department: normalizeDepartment(
+      e.department || (e.department_id ? departmentNames.get(e.department_id) : undefined)
+    ),
+    department_id: e.department_id,
     position: e.position || '-',
-    level: (e.level as Employee['level']) || 'P5',
+    level: ((e.joblevel || e.level) as Employee['level']) || 'P5',
     status: (e.status as Employee['status']) || 'active',
     phone: isEncryptedBlob(e.phone) ? '-' : e.phone || e.mobile || '-',
     email: e.email || '-',
@@ -173,13 +184,23 @@ const HrmEmployeeRedesignPage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
+  // 部门选项必须来自当前租户，不能再用演示常量（技术部/产品部/设计部/市场部）
+  const { data: departments = [] } = useQuery<Department[]>({
+    queryKey: ['hrm', 'departments', 'employee-form'],
+    queryFn: async () => {
+      const res = await departmentApi.list({ page_size: 200 });
+      return res.code === 200 && res.data ? res.data.items || [] : [];
+    },
+    staleTime: 60_000,
+  });
+
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 300);
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: [...QUERY_KEY, currentPage, pageSize, debouncedSearch, deptFilter],
+    queryKey: [...QUERY_KEY, currentPage, pageSize, debouncedSearch, deptFilter, departments.length],
     queryFn: async () => {
       try {
         // 尝试调用真实 API（服务端分页）
@@ -214,7 +235,7 @@ const HrmEmployeeRedesignPage: React.FC = () => {
           total = dataObj.total || apiEmployees.length;
         }
         if (Array.isArray(apiEmployees)) {
-          return { employees: mapApiEmployees(apiEmployees), total };
+          return { employees: mapApiEmployees(apiEmployees, departments), total };
         }
         throw new Error(
           t('hrm.employee_redesign_page.list_unexpected_shape', '员工列表返回格式异常')
@@ -256,9 +277,9 @@ const HrmEmployeeRedesignPage: React.FC = () => {
       const payload = {
         name: data.name || '',
         employee_no: data.emp_no,
-        department: data.department,
+        department_id: data.department_id,
         position: data.position,
-        level: data.level,
+        joblevel: data.level,
         status: data.status,
         phone: data.phone,
         email: data.email,
@@ -283,9 +304,9 @@ const HrmEmployeeRedesignPage: React.FC = () => {
     mutationFn: async ({ id, data }: { id: string; data: Partial<Employee> }) => {
       const payload = {
         name: data.name,
-        department: data.department,
+        department_id: data.department_id,
         position: data.position,
-        level: data.level,
+        joblevel: data.level,
         status: data.status,
         phone: data.phone,
         email: data.email,
@@ -671,8 +692,8 @@ const HrmEmployeeRedesignPage: React.FC = () => {
                 const formData: Partial<Employee> = {
                   name: (document.getElementById('field-1') as HTMLInputElement)?.value || '',
                   emp_no: (document.getElementById('field-2') as HTMLInputElement)?.value || '',
-                  department:
-                    (document.getElementById('field-3') as HTMLSelectElement)?.value || '',
+                  department_id:
+                    (document.getElementById('field-3') as HTMLSelectElement)?.value || undefined,
                   position: (document.getElementById('field-4') as HTMLInputElement)?.value || '',
                   level:
                     ((document.getElementById('field-5') as HTMLSelectElement)
@@ -734,13 +755,14 @@ const HrmEmployeeRedesignPage: React.FC = () => {
               </label>
               <Select
                 id='field-3'
-                defaultValue={selectedEmployee?.department || t('hrm.demo.dept_tech')}
-                options={[
-                  { value: t('hrm.demo.dept_tech'), label: t('hrm.demo.dept_tech') },
-                  { value: t('hrm.demo.dept_product'), label: t('hrm.demo.dept_product') },
-                  { value: t('hrm.demo.dept_design'), label: t('hrm.demo.dept_design') },
-                  { value: t('hrm.demo.dept_market'), label: t('hrm.demo.dept_market') },
-                ]}
+                defaultValue={
+                  selectedEmployee?.department_id ||
+                  departments.find((d) => d.name === selectedEmployee?.department)?.id
+                }
+                options={departments.map((dept) => ({
+                  value: dept.id,
+                  label: dept.name,
+                }))}
               />
             </div>
             <div>
