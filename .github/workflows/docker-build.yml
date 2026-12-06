@@ -32,19 +32,19 @@ concurrency:
 env:
   REGISTRY: ghcr.io
   IMAGE_PREFIX: ${{ github.repository_owner }}/topems
-
 jobs:
   changes:
     name: Detect Changed Services
     runs-on: ubuntu-latest
     outputs:
       full: ${{ steps.decide.outputs.full }}
-      services_json: ${{ steps.decide.outputs.services_json }}
       frontend: ${{ steps.decide.outputs.frontend }}
+      has_any: ${{ steps.decide.outputs.has_any }}
+      # 供 build-and-push 的 strategy.matrix.include 直接消费：只列出本次要构建的服务
+      include_json: ${{ steps.decide.outputs.include_json }}
     steps:
       - uses: actions/checkout@v5
 
-      # 仅 push 事件有「变更路径」概念；tag / workflow_dispatch 由 decide 直接兜底。
       - name: Filter changed paths
         id: filter
         if: github.event_name == 'push'
@@ -97,7 +97,6 @@ jobs:
           full="false"; frontend="false"; names=""
 
           if [[ "$event" == "workflow_dispatch" ]]; then
-            # 按逗号/空白切分输入，去空段后重组；空输入 → 全量兜底
             IFS=', ' read -ra _arr <<< "${{ github.event.inputs.services }}"
             _parts=()
             for _s in "${_arr[@]}"; do [[ -n "$_s" ]] && _parts+=("$_s"); done
@@ -116,86 +115,93 @@ jobs:
             else
               [[ "${{ steps.filter.outputs.erp }}" == "true" ]]         && names="$names,erp"
               [[ "${{ steps.filter.outputs.finance }}" == "true" ]]     && names="$names,finance"
-              [[ "${{ steps.filter.outputs.ai }}" == "true" ]]         && names="$names,ai"
+              [[ "${{ steps.filter.outputs.ai }}" == "true" ]]          && names="$names,ai"
               [[ "${{ steps.filter.outputs.hrm }}" == "true" ]]         && names="$names,hrm"
               [[ "${{ steps.filter.outputs.pm }}" == "true" ]]          && names="$names,pm"
               [[ "${{ steps.filter.outputs.crm }}" == "true" ]]         && names="$names,crm"
               [[ "${{ steps.filter.outputs.mes }}" == "true" ]]         && names="$names,mes"
-              [[ "${{ steps.filter.outputs.pdm }}" == "true" ]]          && names="$names,pdm"
-              [[ "${{ steps.filter.outputs.scm }}" == "true" ]]        && names="$names,scm"
+              [[ "${{ steps.filter.outputs.pdm }}" == "true" ]]         && names="$names,pdm"
+              [[ "${{ steps.filter.outputs.scm }}" == "true" ]]         && names="$names,scm"
               [[ "${{ steps.filter.outputs.wms }}" == "true" ]]         && names="$names,wms"
               [[ "${{ steps.filter.outputs.srm }}" == "true" ]]         && names="$names,srm"
-              [[ "${{ steps.filter.outputs.qms }}" == "true" ]]        && names="$names,qms"
+              [[ "${{ steps.filter.outputs.qms }}" == "true" ]]         && names="$names,qms"
               [[ "${{ steps.filter.outputs.lims }}" == "true" ]]        && names="$names,lims"
               [[ "${{ steps.filter.outputs.ehs }}" == "true" ]]         && names="$names,ehs"
               [[ "${{ steps.filter.outputs.rd }}" == "true" ]]          && names="$names,rd"
               [[ "${{ steps.filter.outputs.analytics }}" == "true" ]]   && names="$names,analytics"
-              [[ "${{ steps.filter.outputs.portal }}" == "true" ]]       && names="$names,portal"
-              [[ "${{ steps.filter.outputs.mobile }}" == "true" ]]       && names="$names,mobile"
+              [[ "${{ steps.filter.outputs.portal }}" == "true" ]]      && names="$names,portal"
+              [[ "${{ steps.filter.outputs.mobile }}" == "true" ]]      && names="$names,mobile"
               [[ "${{ steps.filter.outputs.gis }}" == "true" ]]         && names="$names,gis"
               [[ "${{ steps.filter.outputs.integration }}" == "true" ]] && names="$names,integration"
-              # 单体与核心随任一后端服务变更一起重建
               if [[ -n "$names" ]]; then
                 names="$names,monolith,unified-core"
               fi
             fi
           fi
 
-          # 名单转 JSON 数组（空 → []），纯 bash 数组拼接，供下游 fromJSON 精确元素匹配
-          IFS=',' read -ra _arr <<< "$names"
-          _parts=()
-          for _s in "${_arr[@]}"; do [[ -n "$_s" ]] && _parts+=("\"$_s\""); done
-          if [[ ${#_parts[@]} -gt 0 ]]; then
-            services_json="[$(IFS=,; echo "${_parts[*]}")]"
-          else
-            services_json='[]'
-          fi
+          # 服务清单表：service|context|file|binary|dir|port|env_var（特殊服务留空后四列）
+          table=(
+          "unified-core|./|./svc/unified-core/Dockerfile||||"
+          "monolith|./|./deploy/docker/Dockerfile.server||||"
+          "erp|./|deploy/docker/Dockerfile.service|topems-erp|erp|8010|ERP_PORT"
+          "finance|./|deploy/docker/Dockerfile.service|topems-finance|finance|8011|FINANCE_PORT"
+          "ai|./|deploy/docker/Dockerfile.service|topems-ai|ai|8013|AI_PORT"
+          "hrm|./|deploy/docker/Dockerfile.service|topems-hrm|hrm|8020|HRM_PORT"
+          "pm|./|deploy/docker/Dockerfile.service|topems-pm|pm|8023|PM_PORT"
+          "crm|./|deploy/docker/Dockerfile.service|topems-crm|crm|8029|CRM_PORT"
+          "mes|./|deploy/docker/Dockerfile.service|topems-mes|mes|8030|MES_PORT"
+          "pdm|./|deploy/docker/Dockerfile.service|topems-pdm|pdm|8031|PDM_PORT"
+          "scm|./|deploy/docker/Dockerfile.service|topems-scm|scm|8040|SCM_PORT"
+          "wms|./|deploy/docker/Dockerfile.service|topems-wms|wms|8041|WMS_PORT"
+          "srm|./|deploy/docker/Dockerfile.service|topems-srm|srm|8042|SRM_PORT"
+          "qms|./|deploy/docker/Dockerfile.service|topems-qms|qms|8050|QMS_PORT"
+          "lims|./|deploy/docker/Dockerfile.service|topems-lims|lims|8051|LIMS_PORT"
+          "ehs|./|deploy/docker/Dockerfile.service|topems-ehs|ehs|8052|EHS_PORT"
+          "rd|./|deploy/docker/Dockerfile.service|topems-rd|rd|8053|RD_PORT"
+          "analytics|./|deploy/docker/Dockerfile.service|topems-analytics|analytics|8060|BI_PORT"
+          "portal|./|deploy/docker/Dockerfile.service|topems-portal|portal|8063|PORTAL_PORT"
+          "mobile|./|deploy/docker/Dockerfile.service|topems-mobile|mobile|8070|MOBILE_PORT"
+          "gis|./|deploy/docker/Dockerfile.service|topems-gis|gis|8071|GIS_PORT"
+          "integration|./|deploy/docker/Dockerfile.service|topems-integration|integration|8072|INTEGRATION_PORT"
+          )
+
+          include_json='['
+          first=1
+          for row in "${table[@]}"; do
+            IFS='|' read -r svc ctx fil bin dir port ev <<< "$row"
+            sel="false"
+            if [[ "$full" == "true" ]]; then
+              sel="true"
+            else
+              case ",$names," in
+                *",$svc,"*) sel="true" ;;
+              esac
+            fi
+            [[ "$sel" == "true" ]] || continue
+            [[ $first -eq 1 ]] || include_json+=','
+            first=0
+            include_json+="{\"service\":\"$svc\",\"context\":\"$ctx\",\"file\":\"$fil\",\"binary\":\"$bin\",\"dir\":\"$dir\",\"port\":\"$port\",\"env_var\":\"$ev\"}"
+          done
+          include_json+=']'
+
+          if [[ "$include_json" == '[]' ]]; then has_any="false"; else has_any="true"; fi
 
           echo "full=$full" >> "$GITHUB_OUTPUT"
-          echo "services_json=$services_json" >> "$GITHUB_OUTPUT"
           echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+          echo "has_any=$has_any" >> "$GITHUB_OUTPUT"
+          echo "include_json=$include_json" >> "$GITHUB_OUTPUT"
 
   build-and-push:
     name: Build ${{ matrix.service }}
     needs: changes
-    # full=全量兜底；否则仅构建命中名单内的服务。fromJSON 数组精确匹配，避免子串误判（如 ai 命中 analytics）。
-    if: ${{ needs.changes.outputs.full == 'true' || contains(fromJSON(needs.changes.outputs.services_json), matrix.service) }}
+    # 只构建 changes 命中的服务：矩阵由 changes.include_json 计算，空则整作业跳过。
+    # 注意：matrix 上下文在 job 级 if 中不可用，故条件只用 needs 输出。
+    if: needs.changes.outputs.has_any == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # 特殊服务：保留独立 Dockerfile
-          # unified-core 的 Dockerfile 里是仓库根相对 COPY（Cargo.toml/lib/svc/tools/.sqlx/vendor），
-          # context 必须是仓库根，否则第一个 COPY 就找不到路径
-          - service: unified-core
-            context: ./
-            file: ./svc/unified-core/Dockerfile
-          # 模块化单体（P2-1：workspace 根 context + 多阶段 Dockerfile）
-          - service: monolith
-            context: ./
-            file: ./deploy/docker/Dockerfile.server
-          # 标准服务：使用统一模板 deploy/docker/Dockerfile.service
-          - { service: erp,         binary: topems-erp,         dir: erp,         port: "8010", env_var: ERP_PORT }
-          - { service: finance,     binary: topems-finance,     dir: finance,     port: "8011", env_var: FINANCE_PORT }
-          - { service: ai,          binary: topems-ai,           dir: ai,          port: "8013", env_var: AI_PORT }
-          - { service: hrm,         binary: topems-hrm,         dir: hrm,         port: "8020", env_var: HRM_PORT }
-          - { service: pm,          binary: topems-pm,          dir: pm,          port: "8023", env_var: PM_PORT }
-          - { service: crm,         binary: topems-crm,         dir: crm,         port: "8029", env_var: CRM_PORT }
-          - { service: mes,         binary: topems-mes,         dir: mes,         port: "8030", env_var: MES_PORT }
-          - { service: pdm,         binary: topems-pdm,         dir: pdm,         port: "8031", env_var: PDM_PORT }
-          - { service: scm,         binary: topems-scm,         dir: scm,         port: "8040", env_var: SCM_PORT }
-          - { service: wms,         binary: topems-wms,         dir: wms,         port: "8041", env_var: WMS_PORT }
-          - { service: srm,         binary: topems-srm,         dir: srm,         port: "8042", env_var: SRM_PORT }
-          - { service: qms,         binary: topems-qms,         dir: qms,         port: "8050", env_var: QMS_PORT }
-          - { service: lims,        binary: topems-lims,        dir: lims,        port: "8051", env_var: LIMS_PORT }
-          - { service: ehs,         binary: topems-ehs,         dir: ehs,         port: "8052", env_var: EHS_PORT }
-          - { service: rd,          binary: topems-rd,          dir: rd,          port: "8053", env_var: RD_PORT }
-          - { service: analytics,   binary: topems-analytics,   dir: analytics,   port: "8060", env_var: BI_PORT }
-          - { service: portal,      binary: topems-portal,      dir: portal,      port: "8063", env_var: PORTAL_PORT }
-          - { service: mobile,      binary: topems-mobile,      dir: mobile,      port: "8070", env_var: MOBILE_PORT }
-          - { service: gis,         binary: topems-gis,         dir: gis,         port: "8071", env_var: GIS_PORT }
-          - { service: integration, binary: topems-integration, dir: integration, port: "8072", env_var: INTEGRATION_PORT }
+        include: ${{ fromJSON(needs.changes.outputs.include_json) }}
     permissions:
       contents: read
       packages: write
