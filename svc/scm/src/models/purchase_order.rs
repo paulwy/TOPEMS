@@ -39,6 +39,7 @@ pub struct PurchaseOrder {
 
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct CreatePurchaseOrderRequest {
+    #[serde(alias = "order_no")]
     pub order_number: String,
     pub supplier_id: Option<Uuid>,
     pub order_date: DateTime<Utc>,

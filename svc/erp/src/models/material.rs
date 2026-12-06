@@ -262,6 +262,7 @@ pub struct SalesOrderItemInput {
 
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct CreateSalesOrderRequest {
+    #[serde(alias = "order_number")]
     pub order_no: String,
     pub customer_id: Uuid,
     pub order_date: Option<DateTime<Utc>>,
