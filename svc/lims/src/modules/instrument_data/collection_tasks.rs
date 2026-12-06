@@ -399,7 +399,7 @@ pub async fn get_collection_task(
 
     post,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:instrument_data:create"])),
 
     path = "/api/lims/collection-tasks",
 
@@ -516,7 +516,7 @@ pub async fn create_collection_task(
 
     put,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:instrument_data:update"])),
 
     path = "/api/lims/collection-tasks/{id}",
     params(
@@ -631,7 +631,7 @@ pub async fn update_collection_task(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:instrument_data:delete"])),
 
     path = "/api/lims/collection-tasks/{id}",
     params(

@@ -305,7 +305,7 @@ pub async fn list_processes(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:production_process:create"])),
     post,
     path = "/processes",
     tag = "mes",
@@ -504,7 +504,7 @@ pub async fn get_process(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:production_process:update"])),
     put,
     path = "/processes/{id}",
     tag = "mes",
@@ -633,7 +633,7 @@ pub async fn update_process(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:production_process:delete"])),
     delete,
     path = "/processes/{id}",
     tag = "mes",

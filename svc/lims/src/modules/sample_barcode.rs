@@ -279,7 +279,7 @@ pub async fn list_barcodes(
 
     post,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:barcode:create"])),
 
     path = "/api/lims/barcodes/generate",
 
@@ -487,7 +487,7 @@ pub async fn get_barcode(
 
     put,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:barcode:update"])),
 
     path = "/api/lims/barcodes/{id}",
     params(
@@ -666,7 +666,7 @@ pub struct PrintBarcodesBatchRequest {
 
     post,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:barcode:create"])),
 
     path = "/api/lims/barcodes/print",
 
@@ -740,7 +740,7 @@ pub async fn print_barcodes_batch(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:barcode:delete"])),
 
     path = "/api/lims/barcodes/{id}",
     params(
@@ -1125,7 +1125,7 @@ pub async fn list_rfid_tags(
 
     post,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:barcode:create"])),
 
     path = "/api/lims/rfid-tags",
 

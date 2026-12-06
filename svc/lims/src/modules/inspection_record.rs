@@ -133,7 +133,7 @@ pub async fn list_records(
 
     post,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:record:create"])),
 
     path = "/api/lims/records",
 
@@ -230,7 +230,7 @@ pub async fn create_record(
 /// 按检测任务查询检测记录列表
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:record:read"])),
     path = "/api/lims/records/task/{task_id}",
     params(
         ("id" = String, Path, description = "id")
@@ -374,7 +374,7 @@ pub async fn get_record(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:record:delete"])),
 
     path = "/api/lims/records/{id}",
     params(

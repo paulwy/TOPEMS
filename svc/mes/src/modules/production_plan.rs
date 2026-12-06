@@ -266,7 +266,7 @@ pub async fn get_plan(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:production_schedule:create"])),
     post,
     path = "/production-plans",
     tag = "mes",
@@ -332,7 +332,7 @@ pub async fn create_plan(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:production_schedule:update"])),
     put,
     path = "/production-plans/{id}",
     tag = "mes",
@@ -436,7 +436,7 @@ pub async fn update_plan(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:production_schedule:delete"])),
     delete,
     path = "/production-plans/{id}",
     tag = "mes",

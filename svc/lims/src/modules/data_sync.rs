@@ -364,7 +364,7 @@ pub async fn retry_sync(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:data_sync:delete"])),
 
     path = "/api/lims/sync-records/{id}",
     params(

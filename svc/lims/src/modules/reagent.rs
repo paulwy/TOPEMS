@@ -546,7 +546,7 @@ pub async fn get_reagent(
 
     put,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:reagent:update"])),
 
     path = "/api/lims/reagents/{id}",
     params(
@@ -655,7 +655,7 @@ pub async fn update_reagent(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:reagent:delete"])),
 
     path = "/api/lims/reagents/{id}",
     params(

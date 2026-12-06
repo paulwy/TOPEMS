@@ -215,7 +215,7 @@ pub async fn get_instrument_data(
 
     post,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:instrument_data:create"])),
 
     path = "/api/lims/instrument-data",
 
@@ -330,7 +330,7 @@ pub async fn create_instrument_data(
 
     put,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:instrument_data:update"])),
 
     path = "/api/lims/instrument-data/{id}",
     params(
@@ -437,7 +437,7 @@ pub async fn update_instrument_data(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:instrument_data:delete"])),
 
     path = "/api/lims/instrument-data/{id}",
     params(

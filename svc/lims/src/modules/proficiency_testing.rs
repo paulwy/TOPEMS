@@ -450,7 +450,7 @@ pub async fn list_plans(
 
     post,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:proficiency:create"])),
 
     path = "/api/lims/pt-plans",
 
@@ -644,7 +644,7 @@ pub async fn get_plan(
 
     put,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:proficiency:update"])),
 
     path = "/api/lims/pt-plans/{id}",
     params(
@@ -775,7 +775,7 @@ pub async fn update_plan(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:proficiency:delete"])),
 
     path = "/api/lims/pt-plans/{id}",
     params(
@@ -1039,7 +1039,7 @@ pub async fn list_plan_samples(
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:task:create"])),
     path = "/api/lims/pt-results",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

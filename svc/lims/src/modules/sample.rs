@@ -477,7 +477,7 @@ pub async fn get_sample(
 
     put,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:sample:update"])),
 
     path = "/api/lims/samples/{id}",
     params(
@@ -608,7 +608,7 @@ pub async fn update_sample(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:sample:delete"])),
 
     path = "/api/lims/samples/{id}",
     params(

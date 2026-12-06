@@ -206,7 +206,7 @@ pub async fn get_parse_rule(
 
     post,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:instrument_data:create"])),
 
     path = "/api/lims/parse-rules",
 
@@ -305,7 +305,7 @@ pub async fn create_parse_rule(
 
     put,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:instrument_data:update"])),
 
     path = "/api/lims/parse-rules/{id}",
     params(
@@ -412,7 +412,7 @@ pub async fn update_parse_rule(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:instrument_data:delete"])),
 
     path = "/api/lims/parse-rules/{id}",
     params(

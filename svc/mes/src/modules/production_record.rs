@@ -338,7 +338,7 @@ pub async fn list_records(
 
 #[allow(clippy::as_conversions)]
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:production_record:create"])),
     post,
     path = "/records",
     tag = "mes",
@@ -541,7 +541,7 @@ pub async fn get_record(
 
 #[allow(clippy::as_conversions)]
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:production_record:update"])),
     put,
     path = "/records/{id}",
     tag = "mes",
@@ -687,7 +687,7 @@ pub async fn update_record(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:production_record:delete"])),
     delete,
     path = "/records/{id}",
     tag = "mes",

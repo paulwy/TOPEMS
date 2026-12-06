@@ -615,7 +615,7 @@ pub async fn get_task(
 
     put,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:task:update"])),
 
     path = "/api/lims/tasks/{id}",
     params(
@@ -909,7 +909,7 @@ pub async fn submit_result(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:task:delete"])),
 
     path = "/api/lims/tasks/{id}",
     params(

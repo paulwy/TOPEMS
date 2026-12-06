@@ -33,7 +33,7 @@ struct MaterialReturnRow {
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:material_return:create"])),
     post,
     path = "/material-returns",
     tag = "mes",
@@ -465,7 +465,7 @@ pub async fn get_material_return(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:material_return:update"])),
     put,
     path = "/material-returns/{id}",
     tag = "mes",
@@ -569,7 +569,7 @@ pub async fn update_material_return(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:material_return:delete"])),
     delete,
     path = "/material-returns/{id}",
     tag = "mes",

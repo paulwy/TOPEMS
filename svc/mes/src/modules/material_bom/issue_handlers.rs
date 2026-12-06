@@ -34,7 +34,7 @@ struct MaterialIssueRow {
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:material_issue:create"])),
     post,
     path = "/material-issues",
     tag = "mes",
@@ -478,7 +478,7 @@ pub async fn get_material_issue(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:material_issue:update"])),
     put,
     path = "/material-issues/{id}",
     tag = "mes",
@@ -595,7 +595,7 @@ pub async fn update_material_issue(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:material_issue:delete"])),
     delete,
     path = "/material-issues/{id}",
     tag = "mes",

@@ -88,7 +88,7 @@ pub struct InspectionResponse {
 
 #[allow(clippy::as_conversions)]
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:equipment:read"])),
     get,
     path = "/quality/inspections",
     tag = "mes",
@@ -436,7 +436,7 @@ pub async fn get_inspection(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:equipment:create"])),
     post,
     path = "/quality/inspections",
     tag = "mes",
@@ -629,7 +629,7 @@ struct InspectionUpdateRow {
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:quality:update"])),
     put,
     path = "/quality/inspections/{id}",
     tag = "mes",
@@ -778,7 +778,7 @@ pub async fn update_inspection(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:quality:delete"])),
     delete,
     path = "/quality/inspections/{id}",
     tag = "mes",

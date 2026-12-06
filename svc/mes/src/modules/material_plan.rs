@@ -281,7 +281,7 @@ pub async fn get_material_plan(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:material_plan:create"])),
     post,
     path = "/material-plans",
     tag = "mes",
@@ -374,7 +374,7 @@ pub async fn create_material_plan(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:material_plan:update"])),
     put,
     path = "/material-plans/{id}",
     tag = "mes",
@@ -474,7 +474,7 @@ pub async fn update_material_plan(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:material_plan:delete"])),
     delete,
     path = "/material-plans/{id}",
     tag = "mes",

@@ -453,7 +453,7 @@ pub async fn get_team(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:team:create"])),
     post,
     path = "/teams",
     tag = "mes",
@@ -606,7 +606,7 @@ pub async fn create_team(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:team:update"])),
     put,
     path = "/teams/{id}",
     tag = "mes",
@@ -732,7 +732,7 @@ pub async fn update_team(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:team:delete"])),
     delete,
     path = "/teams/{id}",
     tag = "mes",
@@ -892,7 +892,7 @@ pub async fn get_team_members(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:team:create"])),
     post,
     path = "/teams/{id}/members",
     tag = "mes",
