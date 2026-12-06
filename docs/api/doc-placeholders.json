@@ -1,7 +1,7 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-06",
-  "count": 467,
+  "count": 386,
   "by_crate": {
     "analytics": 13,
     "communication": 12,
@@ -21,7 +21,7 @@
     "scm": 78,
     "search": 1,
     "server": 11,
-    "unified-core": 169,
+    "unified-core": 88,
     "wms": 4
   },
   "placeholders": [
@@ -2084,125 +2084,6 @@
       "file": "svc/server/src/bin/openapi_gen.rs"
     },
     {
-      "symbol": "_doc_core_file_images_thumbnail_post",
-      "method": "POST",
-      "path": "/api/core/file/images/thumbnail",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_images_id_thumbnails_get",
-      "method": "GET",
-      "path": "/api/core/file/images/{id}/thumbnails",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_images_id_thumbnails_tid_delete",
-      "method": "DELETE",
-      "path": "/api/core/file/images/{id}/thumbnails/{tid}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_images_id_convert_post",
-      "method": "POST",
-      "path": "/api/core/file/images/{id}/convert",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_images_id_compress_post",
-      "method": "POST",
-      "path": "/api/core/file/images/{id}/compress",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_images_id_crop_post",
-      "method": "POST",
-      "path": "/api/core/file/images/{id}/crop",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_images_id_resize_post",
-      "method": "POST",
-      "path": "/api/core/file/images/{id}/resize",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_images_batch_process_post",
-      "method": "POST",
-      "path": "/api/core/file/images/batch-process",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_images_formats_get",
-      "method": "GET",
-      "path": "/api/core/file/images/formats",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_images_id_metadata_get",
-      "method": "GET",
-      "path": "/api/core/file/images/{id}/metadata",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_files_id_permissions_revoke_pt_pid_perm_delete",
-      "method": "DELETE",
-      "path": "/api/core/file/files/{id}/permissions/revoke/{pt}/{pid}/{perm}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_scan_id_post",
-      "method": "POST",
-      "path": "/api/core/file/scan/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_scan_id_get",
-      "method": "GET",
-      "path": "/api/core/file/scan/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_scan_id_history_get",
-      "method": "GET",
-      "path": "/api/core/file/scan/{id}/history",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_scan_batch_post",
-      "method": "POST",
-      "path": "/api/core/file/scan/batch",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_scan_rules_get",
-      "method": "GET",
-      "path": "/api/core/file/scan/rules",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_scan_rules_post",
-      "method": "POST",
-      "path": "/api/core/file/scan/rules",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
       "symbol": "_doc_core_file_scan_rules_id_put",
       "method": "PUT",
       "path": "/api/core/file/scan/rules/{id}",
@@ -2210,156 +2091,9 @@
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
     {
-      "symbol": "_doc_core_file_scan_rules_id_delete",
-      "method": "DELETE",
-      "path": "/api/core/file/scan/rules/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_scan_quarantine_get",
-      "method": "GET",
-      "path": "/api/core/file/scan/quarantine",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_scan_quarantine_id_release_post",
-      "method": "POST",
-      "path": "/api/core/file/scan/quarantine/{id}/release",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_scan_quarantine_id_delete",
-      "method": "DELETE",
-      "path": "/api/core/file/scan/quarantine/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_scan_stats_get",
-      "method": "GET",
-      "path": "/api/core/file/scan/stats",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_storage_buckets_get",
-      "method": "GET",
-      "path": "/api/core/file/storage/buckets",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_storage_buckets_post",
-      "method": "POST",
-      "path": "/api/core/file/storage/buckets",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_storage_buckets_id_get",
-      "method": "GET",
-      "path": "/api/core/file/storage/buckets/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_storage_buckets_id_put",
-      "method": "PUT",
-      "path": "/api/core/file/storage/buckets/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_storage_buckets_id_delete",
-      "method": "DELETE",
-      "path": "/api/core/file/storage/buckets/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_storage_buckets_id_files_get",
-      "method": "GET",
-      "path": "/api/core/file/storage/buckets/{id}/files",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_storage_categories_get",
-      "method": "GET",
-      "path": "/api/core/file/storage/categories",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_storage_categories_post",
-      "method": "POST",
-      "path": "/api/core/file/storage/categories",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
       "symbol": "_doc_core_file_storage_categories_id_put",
       "method": "PUT",
       "path": "/api/core/file/storage/categories/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_storage_categories_id_delete",
-      "method": "DELETE",
-      "path": "/api/core/file/storage/categories/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_storage_usage_get",
-      "method": "GET",
-      "path": "/api/core/file/storage/usage",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_storage_cleanup_post",
-      "method": "POST",
-      "path": "/api/core/file/storage/cleanup",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_storage_retention_policies_get",
-      "method": "GET",
-      "path": "/api/core/file/storage/retention-policies",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_storage_retention_policies_post",
-      "method": "POST",
-      "path": "/api/core/file/storage/retention-policies",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_attachments_id_get",
-      "method": "GET",
-      "path": "/api/core/file/attachments/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_attachments_id_delete",
-      "method": "DELETE",
-      "path": "/api/core/file/attachments/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_file_attachments_id_download_get",
-      "method": "GET",
-      "path": "/api/core/file/attachments/{id}/download",
       "domain": "core",
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
@@ -2588,30 +2322,9 @@
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
     {
-      "symbol": "_doc_core_flow_form_definitions_id_delete",
-      "method": "DELETE",
-      "path": "/api/core/flow/form-definitions/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_instances_id_delete",
-      "method": "DELETE",
-      "path": "/api/core/flow/form-instances/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
       "symbol": "_doc_core_flow_tasks_id_attachments_sub_delete",
       "method": "DELETE",
       "path": "/api/core/flow/tasks/{id}/attachments/{sub}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_definitions_categories_get",
-      "method": "GET",
-      "path": "/api/core/flow/form-definitions/categories",
       "domain": "core",
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
@@ -2623,13 +2336,6 @@
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
     {
-      "symbol": "_doc_core_flow_form_definitions_id_get",
-      "method": "GET",
-      "path": "/api/core/flow/form-definitions/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
       "symbol": "_doc_core_flow_form_definitions_id_export_get",
       "method": "GET",
       "path": "/api/core/flow/form-definitions/{id}/export",
@@ -2637,135 +2343,9 @@
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
     {
-      "symbol": "_doc_core_flow_form_definitions_id_versions_get",
-      "method": "GET",
-      "path": "/api/core/flow/form-definitions/{id}/versions",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_definitions_id_versions_sub_get",
-      "method": "GET",
-      "path": "/api/core/flow/form-definitions/{id}/versions/{sub}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_instances_form_definition_id_get",
-      "method": "GET",
-      "path": "/api/core/flow/form-instances/form-definition/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_instances_my_get",
-      "method": "GET",
-      "path": "/api/core/flow/form-instances/my",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_instances_my_drafts_get",
-      "method": "GET",
-      "path": "/api/core/flow/form-instances/my/drafts",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_instances_workflow_instance_id_get",
-      "method": "GET",
-      "path": "/api/core/flow/form-instances/workflow-instance/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_instances_id_get",
-      "method": "GET",
-      "path": "/api/core/flow/form-instances/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_instances_id_data_get",
-      "method": "GET",
-      "path": "/api/core/flow/form-instances/{id}/data",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
       "symbol": "_doc_core_flow_form_instances_id_export_get",
       "method": "GET",
       "path": "/api/core/flow/form-instances/{id}/export",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_instances_id_history_get",
-      "method": "GET",
-      "path": "/api/core/flow/form-instances/{id}/history",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_instances_id_diagram_get",
-      "method": "GET",
-      "path": "/api/core/flow/instances/{id}/diagram",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_instances_id_history_get",
-      "method": "GET",
-      "path": "/api/core/flow/instances/{id}/history",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_instances_id_logs_get",
-      "method": "GET",
-      "path": "/api/core/flow/instances/{id}/logs",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_instances_id_tasks_get",
-      "method": "GET",
-      "path": "/api/core/flow/instances/{id}/tasks",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_instances_id_variables_get",
-      "method": "GET",
-      "path": "/api/core/flow/instances/{id}/variables",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_monitor_instances_id_diagram_get",
-      "method": "GET",
-      "path": "/api/core/flow/monitor/instances/{id}/diagram",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_monitor_instances_id_history_get",
-      "method": "GET",
-      "path": "/api/core/flow/monitor/instances/{id}/history",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_monitor_instances_id_tasks_get",
-      "method": "GET",
-      "path": "/api/core/flow/monitor/instances/{id}/tasks",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_monitor_instances_id_variables_get",
-      "method": "GET",
-      "path": "/api/core/flow/monitor/instances/{id}/variables",
       "domain": "core",
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
@@ -2780,13 +2360,6 @@
       "symbol": "_doc_core_flow_tasks_id_comments_get",
       "method": "GET",
       "path": "/api/core/flow/tasks/{id}/comments",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_tasks_id_form_get",
-      "method": "GET",
-      "path": "/api/core/flow/tasks/{id}/form",
       "domain": "core",
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
@@ -2812,23 +2385,9 @@
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
     {
-      "symbol": "_doc_core_flow_workflows_id_compare_sub_extra_get",
-      "method": "GET",
-      "path": "/api/core/flow/workflows/{id}/compare/{sub}/{extra}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
       "symbol": "_doc_core_flow_workflows_id_export_get",
       "method": "GET",
       "path": "/api/core/flow/workflows/{id}/export",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_definitions_import_post",
-      "method": "POST",
-      "path": "/api/core/flow/form-definitions/import",
       "domain": "core",
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
@@ -2854,44 +2413,9 @@
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
     {
-      "symbol": "_doc_core_flow_form_definitions_id_preview_post",
-      "method": "POST",
-      "path": "/api/core/flow/form-definitions/{id}/preview",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
       "symbol": "_doc_core_flow_form_definitions_id_publish_post",
       "method": "POST",
       "path": "/api/core/flow/form-definitions/{id}/publish",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_definitions_id_validate_post",
-      "method": "POST",
-      "path": "/api/core/flow/form-definitions/{id}/validate",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_definitions_id_versions_sub_rollback_post",
-      "method": "POST",
-      "path": "/api/core/flow/form-definitions/{id}/versions/{sub}/rollback",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_instances_id_draft_post",
-      "method": "POST",
-      "path": "/api/core/flow/form-instances/{id}/draft",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_instances_id_submit_post",
-      "method": "POST",
-      "path": "/api/core/flow/form-instances/{id}/submit",
       "domain": "core",
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
@@ -2910,34 +2434,6 @@
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
     {
-      "symbol": "_doc_core_flow_instances_id_variables_post",
-      "method": "POST",
-      "path": "/api/core/flow/instances/{id}/variables",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_performance_reset_post",
-      "method": "POST",
-      "path": "/api/core/flow/performance/reset",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_rules_id_test_post",
-      "method": "POST",
-      "path": "/api/core/flow/rules/{id}/test",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_tasks_id_add_sign_post",
-      "method": "POST",
-      "path": "/api/core/flow/tasks/{id}/add-sign",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
       "symbol": "_doc_core_flow_tasks_id_attachments_post",
       "method": "POST",
       "path": "/api/core/flow/tasks/{id}/attachments",
@@ -2952,44 +2448,9 @@
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
     {
-      "symbol": "_doc_core_flow_tasks_id_counter_sign_post",
-      "method": "POST",
-      "path": "/api/core/flow/tasks/{id}/counter-sign",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_tasks_id_form_post",
-      "method": "POST",
-      "path": "/api/core/flow/tasks/{id}/form",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_tasks_id_jump_post",
-      "method": "POST",
-      "path": "/api/core/flow/tasks/{id}/jump",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
       "symbol": "_doc_core_flow_tasks_id_reassign_post",
       "method": "POST",
       "path": "/api/core/flow/tasks/{id}/reassign",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_tasks_id_return_post",
-      "method": "POST",
-      "path": "/api/core/flow/tasks/{id}/return",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_tasks_id_transfer_post",
-      "method": "POST",
-      "path": "/api/core/flow/tasks/{id}/transfer",
       "domain": "core",
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
@@ -3008,37 +2469,9 @@
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
     {
-      "symbol": "_doc_core_flow_tasks_id_withdraw_post",
-      "method": "POST",
-      "path": "/api/core/flow/tasks/{id}/withdraw",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
       "symbol": "_doc_core_flow_workflows_id_copy_post",
       "method": "POST",
       "path": "/api/core/flow/workflows/{id}/copy",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_definitions_id_put",
-      "method": "PUT",
-      "path": "/api/core/flow/form-definitions/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_instances_id_put",
-      "method": "PUT",
-      "path": "/api/core/flow/form-instances/{id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_core_flow_form_instances_id_data_put",
-      "method": "PUT",
-      "path": "/api/core/flow/form-instances/{id}/data",
       "domain": "core",
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
