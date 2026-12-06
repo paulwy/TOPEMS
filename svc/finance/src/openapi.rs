@@ -728,7 +728,7 @@ pub struct ApiDoc;
 // 用影子函数补别名，不改动原 handler。
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:audit:write"])),
     path = "/api/finance/audit-v52/alerts/{id}/acknowledge",
     tag = "Auto-Backfill",
     params(
@@ -739,7 +739,7 @@ pub struct ApiDoc;
 fn _doc_audit_v52_alert_acknowledge() {}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:read"])),
     path = "/api/finance/finance-v55/payments",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v55/payments"), (status = 500, description = "服务内部错误")),
@@ -747,7 +747,7 @@ fn _doc_audit_v52_alert_acknowledge() {}
 fn _doc_v55_payments() {}
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/anomaly/detect",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/anomaly/detect"), (status = 500, description = "服务内部错误")),
@@ -755,7 +755,7 @@ fn _doc_v55_payments() {}
 fn _doc_v57_anomaly_detect() {}
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:write"])),
     path = "/api/finance/finance-v58/forecast/scenario",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v58/forecast/scenario"), (status = 500, description = "服务内部错误")),
@@ -763,7 +763,7 @@ fn _doc_v57_anomaly_detect() {}
 fn _doc_v58_forecast_scenario() {}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:read"])),
     path = "/api/finance/finance-v58/forecast/scenarios",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v58/forecast/scenarios"), (status = 500, description = "服务内部错误")),
@@ -771,7 +771,7 @@ fn _doc_v58_forecast_scenario() {}
 fn _doc_v58_forecast_scenarios() {}
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:write"])),
     path = "/api/finance/finance-v59/stress/scenario",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v59/stress/scenario"), (status = 500, description = "服务内部错误")),
@@ -779,7 +779,7 @@ fn _doc_v58_forecast_scenarios() {}
 fn _doc_v59_stress_scenario() {}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:read"])),
     path = "/api/finance/finance-v59/stress/scenarios",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v59/stress/scenarios"), (status = 500, description = "服务内部错误")),
@@ -787,7 +787,7 @@ fn _doc_v59_stress_scenario() {}
 fn _doc_v59_stress_scenarios() {}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:read"])),
     path = "/api/finance/finance-v60/alerts/active",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v60/alerts/active"), (status = 500, description = "服务内部错误")),
@@ -795,7 +795,7 @@ fn _doc_v59_stress_scenarios() {}
 fn _doc_v60_alerts_active() {}
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:read"])),
     path = "/api/finance/finance-v60/decision/compare",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v60/decision/compare"), (status = 500, description = "服务内部错误")),
@@ -803,7 +803,7 @@ fn _doc_v60_alerts_active() {}
 fn _doc_v60_decision_compare() {}
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:create"])),
     path = "/api/finance/finance-v60/decision/scenario",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v60/decision/scenario"), (status = 500, description = "服务内部错误")),
@@ -811,7 +811,7 @@ fn _doc_v60_decision_compare() {}
 fn _doc_v60_decision_scenario() {}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:read"])),
     path = "/api/finance/finance-v60/decision/scenarios",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v60/decision/scenarios"), (status = 500, description = "服务内部错误")),
@@ -819,7 +819,7 @@ fn _doc_v60_decision_scenario() {}
 fn _doc_v60_decision_scenarios() {}
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:budget:read"])),
     path = "/api/finance/forecast-v53/budget/anomalies",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/forecast-v53/budget/anomalies"), (status = 500, description = "服务内部错误")),
@@ -827,7 +827,7 @@ fn _doc_v60_decision_scenarios() {}
 fn _doc_v53_budget_anomalies() {}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:budget:read"])),
     path = "/api/finance/forecasting/alerts",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/forecasting/alerts"), (status = 500, description = "服务内部错误")),
@@ -835,7 +835,7 @@ fn _doc_v53_budget_anomalies() {}
 fn _doc_forecasting_alerts() {}
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:budget:read"])),
     path = "/api/finance/forecasting/alerts/{alert_id}/acknowledge",
     tag = "Auto-Backfill",
     params(
@@ -846,7 +846,7 @@ fn _doc_forecasting_alerts() {}
 fn _doc_forecasting_alert_acknowledge() {}
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:budget:read"])),
     path = "/api/finance/forecasting/alerts/{alert_id}/resolve",
     tag = "Auto-Backfill",
     params(

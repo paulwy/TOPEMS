@@ -245,7 +245,7 @@ pub async fn import_items_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:reconciliation:write"])),
     path = "/api/finance/reconciliation/sessions/{session_id}/match",
     tag = "Auto-Backfill",
     params(
@@ -278,7 +278,7 @@ pub async fn auto_match_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:reconciliation:write"])),
     path = "/api/finance/reconciliation/sessions/{session_id}/complete",
     tag = "Auto-Backfill",
     params(

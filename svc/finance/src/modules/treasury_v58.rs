@@ -1249,7 +1249,7 @@ impl LiquidityOptimizer {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:write"])),
     path = "/api/finance/finance-v58/pool",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v58/pool"), (status = 500, description = "服务内部错误")),
@@ -1331,7 +1331,7 @@ pub async fn list_pools_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:write"])),
     path = "/api/finance/finance-v58/pool/allocate",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v58/pool/allocate"), (status = 500, description = "服务内部错误")),
@@ -1355,7 +1355,7 @@ pub async fn allocate_funds_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:write"])),
     path = "/api/finance/finance-v58/pool/transfer",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v58/pool/transfer"), (status = 500, description = "服务内部错误")),
@@ -1441,7 +1441,7 @@ pub async fn get_pool_history_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:write"])),
     path = "/api/finance/finance-v58/pool/consolidate",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v58/pool/consolidate"), (status = 500, description = "服务内部错误")),
@@ -1484,7 +1484,7 @@ async fn create_scenario_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:write"])),
     path = "/api/finance/finance-v58/forecast/run",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v58/forecast/run"), (status = 500, description = "服务内部错误")),
@@ -1618,7 +1618,7 @@ pub async fn get_forecast_summary_handler(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:write"])),
     path = "/api/finance/finance-v58/forecast/{id}/assumptions",
     tag = "Auto-Backfill",
     params(
@@ -1675,7 +1675,7 @@ pub async fn get_liquidity_snapshot_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:write"])),
     path = "/api/finance/finance-v58/liquidity/optimize",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v58/liquidity/optimize"), (status = 500, description = "服务内部错误")),
@@ -1726,7 +1726,7 @@ pub async fn get_recommendations_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:write"])),
     path = "/api/finance/finance-v58/liquidity/action",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v58/liquidity/action"), (status = 500, description = "服务内部错误")),
@@ -1772,7 +1772,7 @@ pub async fn get_targets_handler(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:write"])),
     path = "/api/finance/finance-v58/liquidity/target/{id}",
     tag = "Auto-Backfill",
     params(

@@ -1525,7 +1525,7 @@ pub async fn get_accuracy_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:budget:read"])),
     path = "/api/finance/forecast-v53/budget/analyze",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/forecast-v53/budget/analyze"), (status = 500, description = "服务内部错误")),

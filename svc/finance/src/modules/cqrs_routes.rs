@@ -87,7 +87,7 @@ pub async fn handle_create_voucher(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:update"])),
     path = "/finance/cqrs/commands/post-voucher/{id}",
     tag = "Auto-Backfill",
     params(
@@ -117,7 +117,7 @@ pub async fn handle_post_voucher(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:update"])),
     path = "/finance/cqrs/commands/reverse-voucher/{id}",
     tag = "Auto-Backfill",
     params(
