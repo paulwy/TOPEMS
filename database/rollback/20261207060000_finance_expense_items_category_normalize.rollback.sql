@@ -1,0 +1,23 @@
+-- 回滚：20261207060000_finance_expense_items_category_normalize
+--
+-- 本迁移只做数据归一（把历史中文 expense_type 映射成英文 category），无 schema 变更，因此**没有可撤销的结构操作**。
+-- 映射是有损的（多对一）：
+--   '交通费' / '差旅费'      → transport
+--   '住宿费'                → accommodation
+--   '餐饮费'                → meal
+--   '办公费'                → office
+--   '通讯费'                → communication
+--   '其他' / '招待费' / '娱乐费' → other
+-- 由于 '交通费' 与 '差旅费' 合并为同一值，回滚无法区分原值；强行回退只会得到错值。故回滚为空操作。
+--
+-- 需要事后核对受影响行数（只读）：
+--   SELECT category, COUNT(*) FROM finance.expense_approval_items GROUP BY category ORDER BY category;
+--
+-- 若确实要退回中文口径（例如下游报表仍按中文枚举取值），请用下面的语句整体退回为 '其他' 并人工修正，
+-- 不要指望自动还原原值：
+--   UPDATE finance.expense_approval_items SET category = '其他', updated_at = NOW()
+--   WHERE category IN ('transport','accommodation','meal','office','communication','other');
+-- （该语句未纳入自动回滚，需在回滚窗口内人工执行；且退回后必须同步回退应用侧 category 枚举与限额匹配逻辑。）
+
+-- 回滚空操作
+SELECT 1;
