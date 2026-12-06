@@ -649,7 +649,7 @@ pub async fn profile(
     tag = "SCM/supplier-onboarding"
 )]
 pub async fn materialize(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -977,7 +977,13 @@ pub async fn materialize(
     // 建档即补推 MDM：工作流写路径也必须经主数据唯一写入口，
     // 否则 scm.suppliers 多出一条、mdm_suppliers 永远缺这家（T130 手工补推擦屁股）。
     // 失败只落 sync_error 并告警，不让准入审批因主数据服务抖动而失败。
-    if let Err(e) = super::supplier_mdm_sync::push_in_txn(txn, tenant, supplier_uuid, None).await {
+    let pushed = match state.db.scope_with(txn).await {
+        Ok(mut scope) => {
+            super::supplier_mdm_sync::push_in_txn(&mut scope, tenant, supplier_uuid, None).await
+        }
+        Err(e) => Err(format!("建立 MDM 同步作用域失败: {e}")),
+    };
+    if let Err(e) = pushed {
         tracing::warn!("supplier onboarding push to MDM failed: {}", e);
     }
 

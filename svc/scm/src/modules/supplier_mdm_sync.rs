@@ -26,6 +26,7 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
+use topems_shared_db::ScopedTxn;
 use uuid::Uuid;
 
 use super::ApiState;
@@ -247,7 +248,7 @@ pub struct PushFailure {
 }
 
 async fn push_one(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(key): Path<String>,
@@ -266,12 +267,21 @@ async fn push_one(
         Err(e) => return e.0,
     };
 
-    let id = match resolve_supplier(txn, tenant, &key).await {
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("建立 MDM 同步作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
+    let id = match resolve_supplier(&mut scope, tenant, &key).await {
         Ok(id) => id,
         Err(msg) => return ApiResponse::from(TopemsError::ValidationFailed(msg)),
     };
     let token = auth_header(&headers);
-    let outcome = push_in_txn(txn, tenant, id, token.as_deref()).await;
+    let outcome = push_in_txn(&mut scope, tenant, id, token.as_deref()).await;
+    drop(scope);
     match outcome {
         Ok(receipt) => {
             if let Some(t) = guard.take() {
@@ -287,7 +297,7 @@ async fn push_one(
 }
 
 async fn push_batch(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     headers: HeaderMap,
@@ -305,7 +315,6 @@ async fn push_batch(
         Ok(v) => v,
         Err(e) => return e.0,
     };
-
     let ids: Vec<Uuid> = match req.ids {
         Some(list) if !list.is_empty() => list
             .iter()
@@ -351,15 +360,22 @@ async fn push_batch(
         }
     };
 
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("建立 MDM 同步作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
     let token = auth_header(&headers);
     let mut created: Vec<PushReceipt> = Vec::new();
     let mut reused: Vec<PushReceipt> = Vec::new();
     let mut failed: Vec<PushFailure> = Vec::new();
     for id in ids {
-        let label = supplier_label(txn, tenant, id)
+        let label = supplier_label(&mut scope, tenant, id)
             .await
             .unwrap_or_else(|| ("-".to_string(), "-".to_string()));
-        match push_in_txn(txn, tenant, id, token.as_deref()).await {
+        match push_in_txn(&mut scope, tenant, id, token.as_deref()).await {
             Ok(r) if r.created => created.push(r),
             Ok(r) => reused.push(r),
             Err(msg) => failed.push(PushFailure {
@@ -370,6 +386,7 @@ async fn push_batch(
         }
     }
 
+    drop(scope);
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
             tracing::error!("MDM 批量补推提交失败: {}", e);
@@ -410,7 +427,7 @@ fn auth_header(headers: &HeaderMap) -> Option<String> {
 }
 
 async fn resolve_supplier(
-    txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    txn: &mut ScopedTxn<'_>,
     tenant: Uuid,
     key: &str,
 ) -> Result<Uuid, String> {
@@ -428,14 +445,14 @@ async fn resolve_supplier(
     ))
     .bind(tenant)
     .bind(key)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *txn)
     .await
     .map_err(|e| format!("查供应商失败: {e}"))?
     .ok_or_else(|| format!("找不到供应商 {key}"))
 }
 
 async fn supplier_label(
-    txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    txn: &mut ScopedTxn<'_>,
     tenant: Uuid,
     id: Uuid,
 ) -> Option<(String, String)> {
@@ -448,7 +465,7 @@ async fn supplier_label(
     ))
     .bind(id)
     .bind(tenant)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *txn)
     .await
     {
         // 读失败按「供应商缺失」处理会静默跳过同步，必须留痕
@@ -482,7 +499,7 @@ struct SupplierPayload {
 }
 
 async fn load_payload(
-    txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    txn: &mut ScopedTxn<'_>,
     tenant: Uuid,
     id: Uuid,
 ) -> Result<SupplierPayload, String> {
@@ -498,7 +515,7 @@ async fn load_payload(
     ))
     .bind(id)
     .bind(tenant)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *txn)
     .await
     .map_err(|e| format!("读取供应商失败: {e}"))?
     .ok_or_else(|| "供应商不存在".to_string())?;
@@ -529,7 +546,7 @@ async fn load_payload(
 }
 
 pub(crate) async fn push_in_txn(
-    txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    txn: &mut ScopedTxn<'_>,
     tenant: Uuid,
     id: Uuid,
     token: Option<&str>,
@@ -561,7 +578,7 @@ pub(crate) async fn push_in_txn(
         "master_data"
     ))
     .bind(&p.supplier_no)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *txn)
     .await
     .unwrap_or_else(|e| {
         tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
@@ -599,7 +616,7 @@ pub(crate) async fn push_in_txn(
                     ))
                     .bind(id)
                     .bind(&msg)
-                    .execute(&mut **txn)
+                    .execute(&mut *txn)
                     .await
                     .ok();
                     return Err(msg);
@@ -619,7 +636,7 @@ pub(crate) async fn push_in_txn(
     ))
     .bind(id)
     .bind(mdm_id)
-    .execute(&mut **txn)
+    .execute(&mut *txn)
     .await
     .map_err(|e| format!("回写 MDM 编号失败: {e}"))?;
 

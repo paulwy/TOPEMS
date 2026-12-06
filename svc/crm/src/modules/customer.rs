@@ -320,6 +320,20 @@ pub async fn create_customer(
         None => CustomerStatus::DEFAULT.as_db_str(),
     };
 
+    // 客户编码缺省自动生成，保证列表/单据可引用且非空；显式传入则保持原值。
+    let customer_code = req
+        .code
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| {
+            format!(
+                "CUST-{}",
+                &Uuid::new_v4().simple().to_string()[..8].to_uppercase()
+            )
+        });
+
     let result = sqlx::query_as::<_, Customer>(
 
         only_own_schema_query!("crm", r#"
@@ -345,7 +359,7 @@ pub async fn create_customer(
     // organization_id：CreateCustomerRequest 无该字段，落 NULL（勿误绑 tenant_id）
     .bind(Option::<uuid::Uuid>::None)
     .bind(&req.name_en)
-    .bind(req.code.as_deref())
+    .bind(&customer_code)
     .bind(req.email.as_deref())
     .bind(req.phone.as_deref())
     .bind(req.website.as_deref())

@@ -78,6 +78,22 @@ pub struct FollowupRow {
     pub done_at: Option<String>,
     pub done_note: Option<String>,
     pub created_at: String,
+    /// T218：定级类待办反解出的供应商名，供「去定级」直达考核榜
+    pub supplier_name: Option<String>,
+}
+
+/// T218：从定级类待办标题反解供应商名（T211/T212 生成的两类标题）。
+#[must_use]
+pub fn review_supplier_from_title(title: &str) -> Option<String> {
+    for prefix in ["供应商定级到期复评：", "供应商定级即将到期："] {
+        if let Some(rest) = title.strip_prefix(prefix) {
+            let name = rest.trim();
+            if !name.is_empty() {
+                return Some(name.to_string());
+            }
+        }
+    }
+    None
 }
 
 #[derive(Debug, Serialize)]
@@ -178,6 +194,9 @@ async fn load_board(
         }
         out.push(FollowupRow {
             id: r.try_get("id").unwrap_or_default(),
+            supplier_name: review_supplier_from_title(
+                &r.try_get::<String, _>("title").unwrap_or_default(),
+            ),
             title: r.try_get("title").unwrap_or_default(),
             owner_name: r.try_get("owner_name").unwrap_or_default(),
             po_no: r.try_get("po_no").ok(),
@@ -774,5 +793,19 @@ mod tests {
         assert_eq!(status_label("open"), "待完成");
         assert_eq!(status_label("done"), "已完成");
         assert_eq!(status_label("weird"), "待完成");
+    }
+
+    #[test]
+    fn review_supplier_parsed_from_both_titles() {
+        assert_eq!(
+            review_supplier_from_title("供应商定级到期复评：西门子电机").as_deref(),
+            Some("西门子电机")
+        );
+        assert_eq!(
+            review_supplier_from_title("供应商定级即将到期：博世力士乐").as_deref(),
+            Some("博世力士乐")
+        );
+        assert_eq!(review_supplier_from_title("整改会议：补发对账单"), None);
+        assert_eq!(review_supplier_from_title("供应商定级到期复评：  "), None);
     }
 }

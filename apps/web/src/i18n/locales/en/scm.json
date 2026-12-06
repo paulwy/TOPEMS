@@ -4835,5 +4835,10 @@
   "scm.po_health_supplier_scorecard.k48": "Grade history",
   "scm.po_health_supplier_scorecard.k49": "valid {{days}} days, until {{until}}",
   "scm.po_health_supplier_scorecard.k50": "expired & reclaimed",
-  "scm.po_health_supplier_scorecard.k51": "valid"
+  "scm.po_health_supplier_scorecard.k51": "valid",
+  "scm.po_health_supplier_scorecard.k52": "All {{n}}",
+  "scm.po_health_supplier_scorecard.k53": "Expired {{n}}",
+  "scm.po_health_supplier_scorecard.k54": "Expiring {{n}}",
+  "scm.po_health_supplier_scorecard.k55": "No supplier under this filter",
+  "scm.po_health_followup.k28": "Review now"
 }

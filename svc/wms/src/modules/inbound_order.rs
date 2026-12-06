@@ -172,8 +172,8 @@ pub async fn list_inbound_orders(
                expected_arrival_date, actual_arrival_date, received_date,
                expected_arrival_date AS expected_arrival, expected_arrival_date AS expected_date, actual_arrival_date AS actual_arrival,
                carrier, carrier_code, vehicle_number, driver_name, driver_phone,
-               total_items, total_quantity, received_quantity, rejected_quantity,
-               total_weight, total_volume, total_value, total_value AS total_amount,
+               total_items, total_quantity::float8 AS total_quantity, received_quantity::float8 AS received_quantity, rejected_quantity::float8 AS rejected_quantity,
+               total_weight::float8 AS total_weight, total_volume::float8 AS total_volume, total_value::float8 AS total_value, total_value::float8 AS total_amount,
                priority, status, receiver, receiver_id, receiving_team,
                inspection_required, inspection_status, inspection_result, inspector, inspection_date,
                notes, notes AS remarks, quality_check_notes, receiving_notes, special_instructions,
@@ -295,8 +295,8 @@ pub async fn create_inbound_order(
                   expected_arrival_date, actual_arrival_date, received_date,
                   expected_arrival_date AS expected_arrival, expected_arrival_date AS expected_date, actual_arrival_date AS actual_arrival,
                   carrier, carrier_code, vehicle_number, driver_name, driver_phone,
-                  total_items, total_quantity, received_quantity, rejected_quantity,
-                  total_weight, total_volume, total_value, total_value AS total_amount,
+                  total_items, total_quantity::float8 AS total_quantity, received_quantity::float8 AS received_quantity, rejected_quantity::float8 AS rejected_quantity,
+                  total_weight::float8 AS total_weight, total_volume::float8 AS total_volume, total_value::float8 AS total_value, total_value::float8 AS total_amount,
                   priority, status, receiver, receiver_id, receiving_team,
                   inspection_required, inspection_status, inspection_result, inspector, inspection_date,
                   notes, notes AS remarks, quality_check_notes, receiving_notes, special_instructions,
@@ -450,8 +450,8 @@ pub async fn get_inbound_order(
                expected_arrival_date, actual_arrival_date, received_date,
                expected_arrival_date AS expected_arrival, expected_arrival_date AS expected_date, actual_arrival_date AS actual_arrival,
                carrier, carrier_code, vehicle_number, driver_name, driver_phone,
-               total_items, total_quantity, received_quantity, rejected_quantity,
-               total_weight, total_volume, total_value, total_value AS total_amount,
+               total_items, total_quantity::float8 AS total_quantity, received_quantity::float8 AS received_quantity, rejected_quantity::float8 AS rejected_quantity,
+               total_weight::float8 AS total_weight, total_volume::float8 AS total_volume, total_value::float8 AS total_value, total_value::float8 AS total_amount,
                priority, status, receiver, receiver_id, receiving_team,
                inspection_required, inspection_status, inspection_result, inspector, inspection_date,
                notes, notes AS remarks, quality_check_notes, receiving_notes, special_instructions,
@@ -524,8 +524,8 @@ pub async fn update_inbound_order(
                expected_arrival_date, actual_arrival_date, received_date,
                expected_arrival_date AS expected_arrival, expected_arrival_date AS expected_date, actual_arrival_date AS actual_arrival,
                carrier, carrier_code, vehicle_number, driver_name, driver_phone,
-               total_items, total_quantity, received_quantity, rejected_quantity,
-               total_weight, total_volume, total_value, total_value AS total_amount,
+               total_items, total_quantity::float8 AS total_quantity, received_quantity::float8 AS received_quantity, rejected_quantity::float8 AS rejected_quantity,
+               total_weight::float8 AS total_weight, total_volume::float8 AS total_volume, total_value::float8 AS total_value, total_value::float8 AS total_amount,
                priority, status, receiver, receiver_id, receiving_team,
                inspection_required, inspection_status, inspection_result, inspector, inspection_date,
                notes, notes AS remarks, quality_check_notes, receiving_notes, special_instructions,
@@ -595,8 +595,8 @@ pub async fn update_inbound_order(
                   expected_arrival_date, actual_arrival_date, received_date,
                   expected_arrival_date AS expected_arrival, expected_arrival_date AS expected_date, actual_arrival_date AS actual_arrival,
                   carrier, carrier_code, vehicle_number, driver_name, driver_phone,
-                  total_items, total_quantity, received_quantity, rejected_quantity,
-                  total_weight, total_volume, total_value, total_value AS total_amount,
+                  total_items, total_quantity::float8 AS total_quantity, received_quantity::float8 AS received_quantity, rejected_quantity::float8 AS rejected_quantity,
+                  total_weight::float8 AS total_weight, total_volume::float8 AS total_volume, total_value::float8 AS total_value, total_value::float8 AS total_amount,
                   priority, status, receiver, receiver_id, receiving_team,
                   inspection_required, inspection_status, inspection_result, inspector, inspection_date,
                   notes, notes AS remarks, quality_check_notes, receiving_notes, special_instructions,
@@ -1293,8 +1293,8 @@ pub async fn confirm_inbound_order(
                   expected_arrival_date, actual_arrival_date, received_date,
                   expected_arrival_date AS expected_arrival, expected_arrival_date AS expected_date, actual_arrival_date AS actual_arrival,
                   carrier, carrier_code, vehicle_number, driver_name, driver_phone,
-                  total_items, total_quantity, received_quantity, rejected_quantity,
-                  total_weight, total_volume, total_value, total_value AS total_amount,
+                  total_items, total_quantity::float8 AS total_quantity, received_quantity::float8 AS received_quantity, rejected_quantity::float8 AS rejected_quantity,
+                  total_weight::float8 AS total_weight, total_volume::float8 AS total_volume, total_value::float8 AS total_value, total_value::float8 AS total_amount,
                   priority, status, receiver, receiver_id, receiving_team,
                   inspection_required, inspection_status, inspection_result, inspector, inspection_date,
                   notes, notes AS remarks, quality_check_notes, receiving_notes, special_instructions,
@@ -1631,11 +1631,13 @@ pub async fn receive_inbound_order(
         }
     }
 
+    let received_total: f64 = items.iter().map(|i| i.received_quantity).sum();
+
     let status_updated = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
         UPDATE wms.inbound_orders SET
-            status = $4, actual_arrival_date = $1, updated_at = $1
+            status = $4, actual_arrival_date = $1, received_quantity = $6, updated_at = $1
         WHERE id = $2 AND tenant_id = $3 AND deleted_at IS NULL
           AND status = $5
         "#
@@ -1645,6 +1647,7 @@ pub async fn receive_inbound_order(
     .bind(tenant)
     .bind(InboundStatus::Received.as_db_str())
     .bind(InboundStatus::Confirmed.as_db_str())
+    .bind(received_total)
     .execute(&mut scope)
     .await;
     match status_updated {
@@ -1687,8 +1690,8 @@ pub async fn receive_inbound_order(
                expected_arrival_date, actual_arrival_date, received_date,
                expected_arrival_date AS expected_arrival, expected_arrival_date AS expected_date, actual_arrival_date AS actual_arrival,
                carrier, carrier_code, vehicle_number, driver_name, driver_phone,
-               total_items, total_quantity, received_quantity, rejected_quantity,
-               total_weight, total_volume, total_value, total_value AS total_amount,
+               total_items, total_quantity::float8 AS total_quantity, received_quantity::float8 AS received_quantity, rejected_quantity::float8 AS rejected_quantity,
+               total_weight::float8 AS total_weight, total_volume::float8 AS total_volume, total_value::float8 AS total_value, total_value::float8 AS total_amount,
                priority, status, receiver, receiver_id, receiving_team,
                inspection_required, inspection_status, inspection_result, inspector, inspection_date,
                notes, notes AS remarks, quality_check_notes, receiving_notes, special_instructions,
@@ -1888,8 +1891,8 @@ pub async fn complete_inbound_order(
                   expected_arrival_date, actual_arrival_date, received_date,
                   expected_arrival_date AS expected_arrival, expected_arrival_date AS expected_date, actual_arrival_date AS actual_arrival,
                   carrier, carrier_code, vehicle_number, driver_name, driver_phone,
-                  total_items, total_quantity, received_quantity, rejected_quantity,
-                  total_weight, total_volume, total_value, total_value AS total_amount,
+                  total_items, total_quantity::float8 AS total_quantity, received_quantity::float8 AS received_quantity, rejected_quantity::float8 AS rejected_quantity,
+                  total_weight::float8 AS total_weight, total_volume::float8 AS total_volume, total_value::float8 AS total_value, total_value::float8 AS total_amount,
                   priority, status, receiver, receiver_id, receiving_team,
                   inspection_required, inspection_status, inspection_result, inspector, inspection_date,
                   notes, notes AS remarks, quality_check_notes, receiving_notes, special_instructions,

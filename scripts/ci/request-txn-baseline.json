@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-04",
-  "note": "§17.2 只减不增基线：bare_txn = 裸 &mut **txn 直接查；own_txn = 请求路径自开事务（.scope()/.scope_read()）。--update-baseline 仅允许在计数下降后执行。历史脉络：2026-12-01 B392 系列多次 rebase 反复上调基线至全局 1921（scm 454 一度挂 B394 待收敛）。2026-12-04 存量核销：实测 bare_txn=71（communication 17→0、crm 192→9、erp 350→22、hrm 243→5、rd 162→0、scm 454→30、srm 211→0、wms 292→5），按实测重设并同步核销 B394 挂账；归零服务不再单列 key（缺省按 0 计，新增一处即报上升）。own_txn 仍为 0。",
+  "generated_at": "2026-12-06",
+  "note": "§17.2 只减不增基线：bare_txn = 裸 &mut **txn 直接查；own_txn = 请求路径自开事务（.scope()/.scope_read()）。--update-baseline 仅允许在计数下降后执行。",
   "counts": {
     "crm::bare_txn": 9,
     "erp::bare_txn": 22,
     "hrm::bare_txn": 5,
-    "scm::bare_txn": 30,
+    "scm::bare_txn": 20,
     "wms::bare_txn": 5
   }
 }

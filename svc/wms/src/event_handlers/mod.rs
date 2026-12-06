@@ -18,6 +18,7 @@ use topems_shared_event::event::{
     PurchaseOrderCreatedPayload, WmsInventoryItemReceivedPayload, WmsInventoryItemShippedPayload,
     WmsInventoryLowStockPayload, WmsWarehouseTransferCompletedPayload,
 };
+use uuid::Uuid;
 
 type HandlerResult = std::result::Result<(), TopemsError>;
 
@@ -162,18 +163,49 @@ impl WmsEventHandlers {
             .map(|i| i.quantity * i.unit_price.unwrap_or(Decimal::ZERO))
             .sum();
 
+        // 事件未携带仓库时回落到租户首个可用仓库；无仓库则显式失败，
+        // 避免写入 warehouse_id=NULL 的单头导致收货阶段才 500。
+        let warehouse = match payload.warehouse_id {
+            Some(id) => sqlx::query_as::<_, (Uuid, String)>(
+                "SELECT id, COALESCE(warehouse_name, name) FROM wms.warehouses
+                 WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL",
+            )
+            .bind(tenant_id)
+            .bind(id)
+            .fetch_optional(&mut scope)
+            .await
+            .map_err(|e| TopemsError::DatabaseQuery(format!("查询入库仓库失败: {}", e)))?,
+            None => sqlx::query_as::<_, (Uuid, String)>(
+                "SELECT id, COALESCE(warehouse_name, name) FROM wms.warehouses
+                 WHERE tenant_id = $1 AND deleted_at IS NULL
+                 ORDER BY created_at ASC LIMIT 1",
+            )
+            .bind(tenant_id)
+            .fetch_optional(&mut scope)
+            .await
+            .map_err(|e| TopemsError::DatabaseQuery(format!("查询默认仓库失败: {}", e)))?,
+        }
+        .ok_or_else(|| {
+            TopemsError::ValidationFailed(format!(
+                "租户无可用仓库，无法创建入库单 - inbound_id={}",
+                payload.inbound_order_id
+            ))
+        })?;
+        let warehouse_id = warehouse.0;
+        let warehouse_name = warehouse.1;
+
         sqlx::query(
             r#"INSERT INTO wms.inbound_orders
-                (id, org_id, order_number, warehouse_id, supplier_id,
+                (id, org_id, order_number, warehouse_id, warehouse_name, supplier_id,
                  purchase_order_id, purchase_order_number,
                  order_type, status, order_date, received_date, total_items, total_quantity, total_value,
                  created_at, updated_at, tenant_id)
-            VALUES ($1, $7, $2, $3, $4, $8, $9, 'purchase', 'created', $5, NULL, $10, $11, $12, $5, $5, $6)
+            VALUES ($1, $7, $2, $3, $13, $4, $8, $9, 'purchase', 'created', $5, NULL, $10, $11, $12, $5, $5, $6)
             ON CONFLICT (id) DO NOTHING"#,
         )
         .bind(payload.inbound_order_id)
         .bind(&payload.inbound_order_number)
-        .bind(payload.warehouse_id)
+        .bind(warehouse_id)
         .bind(payload.supplier_id)
         .bind(now)
         .bind(tenant_id)
@@ -183,6 +215,7 @@ impl WmsEventHandlers {
         .bind(total_items)
         .bind(total_quantity)
         .bind(total_value)
+        .bind(&warehouse_name)
         .execute(&mut scope)
         .await
         .map_err(|e| TopemsError::DatabaseQuery(format!("创建入库单失败: {}", e)))?;

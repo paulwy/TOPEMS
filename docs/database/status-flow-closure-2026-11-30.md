@@ -1,8 +1,8 @@
 # 流转边值集闭合性（2026-11-30）
 
-对 `status-flow-design` 里有值集的 12 列，扫一遍该服务内所有 `列 = '字面量'`（上下文须提到表名），检查是否全部落在迁移边值集内。生产代码与 `tests/` 分开算——测试里的字面量只是用例数据，不能当值域证据。
+对 `status-flow-design` 里有值集的 13 列，扫一遍该服务内所有 `列 = '字面量'`（上下文须提到表名），检查是否全部落在迁移边值集内。生产代码与 `tests/` 分开算——测试里的字面量只是用例数据，不能当值域证据。
 
-- 闭合 **5 列**：生产代码里出现的每个值都在集合里，且值集不是纯测试来的，可当闸门用
+- 闭合 **6 列**：生产代码里出现的每个值都在集合里，且值集不是纯测试来的，可当闸门用
 - 枚举兜底 **0 列**：流转边只有测试值，但列上有同义 PG enum，值域由类型定
 - 值集只来自测试 **3 列**：集合本身不可信，先别签
 - 生产泄漏 **0 列**：生产代码在用集合外的值，签下去就是拒绝合法写入
@@ -19,6 +19,7 @@
 | `communication.core_notification_subscriptions.status` | `active`, `paused` | `communication` | — |
 | `lims.qa_lims_pt_plans.status` | `evaluated`, `planning`, `sample_received`, `testing` | `lims` | — |
 | `lims.qa_lims_rfid_tags.status` | `assigned`, `unused` | `lims` | — |
+| `wms.inbound_order_items.quality_status` | `pending`, `qualified` | `wms` | — |
 
 ## 值集只来自测试（不可信）
 

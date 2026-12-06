@@ -26,14 +26,26 @@ import {
   getReviewHistory,
   submitSupplierReview,
 } from '@/api/scm/poHealthSupplierScorecard';
-import type { ReviewHistoryRow, SupplierScorecard } from '@/api/scm/poHealthSupplierScorecard';
+import type { ReviewHistoryRow, SupplierScore, SupplierScorecard } from '@/api/scm/poHealthSupplierScorecard';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+
+export type ReviewFilter = 'all' | 'expired' | 'expiring';
 
 interface Props {
   open: boolean;
   onClose: () => void;
+  /** T217：从健康度到期风险点进来时预置筛选 */
+  initialFilter?: ReviewFilter;
+  /** T218：从定级类整改待办点「去定级」时直接打开该供应商的定级弹窗 */
+  initialSupplier?: string | null;
 }
+
+const isExpired = (r: Pick<SupplierScore, 'reviewVerdict' | 'reviewDaysLeft' | 'reviewStatus'>): boolean =>
+  Boolean(r.reviewVerdict) && (r.reviewStatus === 'reviewing' || (r.reviewDaysLeft ?? 0) < 0);
+
+const isExpiring = (r: Pick<SupplierScore, 'reviewStatus' | 'reviewDaysLeft'>): boolean =>
+  r.reviewStatus === 'decided' && r.reviewDaysLeft != null && r.reviewDaysLeft >= 0 && r.reviewDaysLeft <= 14;
 
 const gradeColor = (grade: string): 'success' | 'warning' | 'error' =>
   grade === 'healthy' ? 'success' : grade === 'watch' ? 'warning' : 'error';
@@ -43,7 +55,7 @@ const gradeColor = (grade: string): 'success' | 'warning' | 'error' =>
  *
  * 回执台账只看单条，考核看的是「这家供应商整体拖不拖」。
  */
-export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props) {
+export default function PoHealthSupplierScorecardDialog({ open, onClose, initialFilter, initialSupplier }: Props) {
   const { t } = useTranslation('scm');
   const { addNotification } = useNotificationStore();
   const [data, setData] = useState<SupplierScorecard | null>(null);
@@ -56,6 +68,7 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props
   const [savingReview, setSavingReview] = useState(false);
   const [validDays, setValidDays] = useState('');
   const [history, setHistory] = useState<ReviewHistoryRow[]>([]);
+  const [filter, setFilter] = useState<ReviewFilter>('all');
 
   const handleSaveReview = async () => {
     setSavingReview(true);
@@ -98,10 +111,28 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props
   }, [addNotification, t]);
 
   useEffect(() => {
-    if (open) void fetchData();
-  }, [open, fetchData]);
+    if (open) {
+      setFilter(initialFilter ?? 'all');
+      void fetchData().then(() => {
+        if (initialSupplier) {
+          setReviewSupplier(initialSupplier);
+          setVerdict('downgrade');
+          setReviewNote('');
+          setValidDays('');
+          void getReviewHistory(initialSupplier)
+            .then(setHistory)
+            .catch(() => setHistory([]));
+          setReviewOpen(true);
+        }
+      });
+    }
+  }, [open, fetchData, initialFilter, initialSupplier]);
 
   const rows = data?.suppliers ?? [];
+  const expiredCount = rows.filter(isExpired).length;
+  const expiringCount = rows.filter(isExpiring).length;
+  const visibleRows =
+    filter === 'expired' ? rows.filter(isExpired) : filter === 'expiring' ? rows.filter(isExpiring) : rows;
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
@@ -137,8 +168,28 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props
                 {t('scm.po_health_supplier_scorecard.k4', { n: data?.belowThreshold ?? 0 })}
               </Typography>
             </Stack>
+            <ToggleButtonGroup
+              exclusive
+              size='small'
+              value={filter}
+              onChange={(_, v: ReviewFilter | null) => v && setFilter(v)}
+              sx={{ mb: 1.5 }}
+            >
+              <ToggleButton value='all'>{t('scm.po_health_supplier_scorecard.k52', { n: rows.length })}</ToggleButton>
+              <ToggleButton value='expired'>
+                {t('scm.po_health_supplier_scorecard.k53', { n: expiredCount })}
+              </ToggleButton>
+              <ToggleButton value='expiring'>
+                {t('scm.po_health_supplier_scorecard.k54', { n: expiringCount })}
+              </ToggleButton>
+            </ToggleButtonGroup>
+            {visibleRows.length === 0 ? (
+              <Typography variant='body2' color='text.secondary' sx={{ py: 3, textAlign: 'center' }}>
+                {t('scm.po_health_supplier_scorecard.k55')}
+              </Typography>
+            ) : null}
             <Stack spacing={1}>
-              {rows.map((r, i) => (
+              {visibleRows.map((r, i) => (
                 <Paper key={`${r.supplierName}-${i}`} variant='outlined' sx={{ p: 1.25 }}>
                   <Stack direction='row' spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
                     <Typography variant='subtitle2'>{r.supplierName}</Typography>

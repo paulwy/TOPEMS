@@ -628,18 +628,23 @@ pub async fn create_inbound_from_purchase_internal(
     });
             // 事件携带采购明细，WMS 才能落 inbound_order_items 并完成收货；
             // 只建单头会让入库单永远停在 pending（BUG-027）。
-            let inbound_items: Vec<InboundOrderRequestedItem> = match sqlx::query(
-                "SELECT line_no, item_name, specification, unit, quantity, unit_price
-                 FROM scm.purchase_order_items
-                 WHERE order_id = $1 AND deleted_at IS NULL
-                   AND ($2::uuid IS NULL OR tenant_id = $2::uuid)
-                 ORDER BY line_no",
-            )
-            .bind(purchase_order_id)
-            .bind(tenant_bind)
-            .fetch_all(&mut **txn)
-            .await
-            {
+            // 走租户作用域而不是裸 `**txn`：与 B394 的 §17.2 口径一致，
+            // 查询用的 search_path 随作用域落定，不依赖请求连接的会话态。
+            let items_query = async {
+                let mut scope = state.db.scope_with(&mut *txn).await?;
+                sqlx::query(
+                    "SELECT line_no, item_name, specification, unit, quantity, unit_price
+                     FROM scm.purchase_order_items
+                     WHERE order_id = $1 AND deleted_at IS NULL
+                       AND ($2::uuid IS NULL OR tenant_id = $2::uuid)
+                     ORDER BY line_no",
+                )
+                .bind(purchase_order_id)
+                .bind(tenant_bind)
+                .fetch_all(&mut scope)
+                .await
+            };
+            let inbound_items: Vec<InboundOrderRequestedItem> = match items_query.await {
                 Ok(rows) => rows
                     .into_iter()
                     .map(|row| InboundOrderRequestedItem {

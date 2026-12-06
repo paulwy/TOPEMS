@@ -45,6 +45,9 @@ pub const PENALTY_PENDING_LEAD: i32 = 5;
 /// T206：低分供应商落下的整改仍未闭环（每张扣 4 分，最多计 5 张）。
 pub const PENALTY_SUPPLIER_ACTION: i32 = 4;
 pub const SUPPLIER_ACTION_COUNTED_MAX: i64 = 5;
+/// T216：供应商定级已到期仍未复评（每张扣 6 分，最多计 3 张）。
+pub const PENALTY_REVIEW_EXPIRED: i32 = 6;
+pub const REVIEW_EXPIRED_COUNTED_MAX: i64 = 3;
 
 /// 健康分：扣分项都是「待处理」，处理完自然回血，不做滚动历史。
 #[must_use]
@@ -57,6 +60,7 @@ pub fn score_of(
     behind_owners: i64,
     pending_escalations: i64,
     open_supplier_actions: i64,
+    expired_supplier_reviews: i64,
 ) -> i32 {
     let deduct = overdue_actions * i64::from(PENALTY_OVERDUE_ACTION)
         + pending_notices * i64::from(PENALTY_PENDING_NOTICE)
@@ -66,7 +70,9 @@ pub fn score_of(
         + behind_owners * i64::from(PENALTY_BEHIND_OWNER)
         + pending_escalations * i64::from(PENALTY_PENDING_LEAD)
         + open_supplier_actions.min(SUPPLIER_ACTION_COUNTED_MAX)
-            * i64::from(PENALTY_SUPPLIER_ACTION);
+            * i64::from(PENALTY_SUPPLIER_ACTION)
+        + expired_supplier_reviews.min(REVIEW_EXPIRED_COUNTED_MAX)
+            * i64::from(PENALTY_REVIEW_EXPIRED);
     let raw = 100_i64 - deduct;
     i32::try_from(raw.clamp(0, 100)).unwrap_or(0)
 }
@@ -110,6 +116,10 @@ pub struct HealthCounts {
     /// 低分供应商一键落下的整改（T206）：仍未闭环的张数。
     pub supplier_actions_open: i64,
     pub supplier_actions_total: i64,
+    /// 供应商定级已到期仍未复评（T216）。
+    pub supplier_reviews_expired: i64,
+    /// 供应商定级 14 天内到期（T216）。
+    pub supplier_reviews_expiring: i64,
 }
 
 impl HealthCounts {
@@ -124,6 +134,7 @@ impl HealthCounts {
             self.behind_owners,
             self.receipt_escalations_pending,
             self.supplier_actions_open,
+            self.supplier_reviews_expired,
         )
     }
 }
@@ -196,6 +207,31 @@ pub async fn counts_of(
     .fetch_one(&mut *conn)
     .await?;
 
+    let reviews = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        WITH latest AS (
+            SELECT DISTINCT ON (supplier_name) valid_until
+            FROM scm.po_health_supplier_reviews
+            WHERE tenant_id = $1::uuid
+            ORDER BY supplier_name, created_at DESC
+        )
+        SELECT COUNT(*) FILTER (
+                   WHERE valid_until IS NOT NULL
+                     AND valid_until < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
+               )::bigint AS expired,
+               COUNT(*) FILTER (
+                   WHERE valid_until IS NOT NULL
+                     AND valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
+                     AND valid_until <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date + 14
+               )::bigint AS expiring
+        FROM latest
+        "#
+    ))
+    .bind(tenant)
+    .fetch_one(&mut *conn)
+    .await?;
+
     let receipt_escalations = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
@@ -216,6 +252,8 @@ pub async fn counts_of(
         behind_owners: actions.try_get("behind_owners").unwrap_or(0),
         supplier_actions_open: actions.try_get("supplier_open").unwrap_or(0),
         supplier_actions_total: actions.try_get("supplier_total").unwrap_or(0),
+        supplier_reviews_expired: reviews.try_get("expired").unwrap_or(0),
+        supplier_reviews_expiring: reviews.try_get("expiring").unwrap_or(0),
         notices_total: notices.try_get("total").unwrap_or(0),
         notices_pending: notices.try_get("pending").unwrap_or(0),
         notices_auto: notices.try_get("auto").unwrap_or(0),
@@ -257,6 +295,8 @@ pub struct HealthOverview {
     pub receipt_escalations_pending: i64,
     pub supplier_actions_open: i64,
     pub supplier_actions_total: i64,
+    pub supplier_reviews_expired: i64,
+    pub supplier_reviews_expiring: i64,
     pub behind_owners: i64,
     pub items: Vec<OverviewItem>,
     pub hint: String,
@@ -321,6 +361,8 @@ pub(crate) async fn overview(
         receipt_escalations_pending,
         supplier_actions_open,
         supplier_actions_total,
+        supplier_reviews_expired,
+        supplier_reviews_expiring,
     } = counts;
 
     let score = score_of(
@@ -332,6 +374,7 @@ pub(crate) async fn overview(
         behind_owners,
         receipt_escalations_pending,
         supplier_actions_open,
+        supplier_reviews_expired,
     );
     let grade = grade_of(score);
 
@@ -379,6 +422,22 @@ pub(crate) async fn overview(
             hint: format!("低分供应商共落下 {supplier_actions_total} 条整改，{supplier_actions_open} 条还没闭环"),
         },
         OverviewItem {
+            key: "supplier_reviews_expired".to_string(),
+            label: "供应商定级已到期待复评".to_string(),
+            count: supplier_reviews_expired,
+            severity: if supplier_reviews_expired > 0 { "alert" } else { "ok" }.to_string(),
+            hint: format!(
+                "{supplier_reviews_expired} 家定级已过有效期，降级/备选结论仍按下单与换供规则生效，请去考核榜复评改定级"
+            ),
+        },
+        OverviewItem {
+            key: "supplier_reviews_expiring".to_string(),
+            label: "供应商定级 14 天内到期".to_string(),
+            count: supplier_reviews_expiring,
+            severity: if supplier_reviews_expiring > 0 { "watch" } else { "ok" }.to_string(),
+            hint: format!("{supplier_reviews_expiring} 家定级 14 天内到期，已生成即将到期待办"),
+        },
+        OverviewItem {
             key: "behind_owners".to_string(),
             label: "掉队责任人".to_string(),
             count: behind_owners,
@@ -392,6 +451,7 @@ pub(crate) async fn overview(
         && receipt_batches == 0
         && receipt_escalations_total == 0
         && supplier_actions_total == 0
+        && supplier_reviews_expired == 0
     {
         "整改链路还没有数据，先在体检里登记处置".to_string()
     } else if grade == "healthy" {
@@ -421,6 +481,8 @@ pub(crate) async fn overview(
             receipt_escalations_pending,
             supplier_actions_open,
             supplier_actions_total,
+            supplier_reviews_expired,
+            supplier_reviews_expiring,
             behind_owners,
             items,
             hint,
@@ -435,13 +497,16 @@ mod tests {
 
     #[test]
     fn score_and_grade_boundaries() {
-        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 0, 0), 100);
-        assert_eq!(score_of(1, 0, 0, 0, 0, 0, 0, 0), 94);
-        assert_eq!(score_of(20, 0, 0, 0, 0, 0, 0, 0), 0);
-        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 2, 0), 90);
+        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 0, 0, 0), 100);
+        assert_eq!(score_of(1, 0, 0, 0, 0, 0, 0, 0, 0), 94);
+        assert_eq!(score_of(20, 0, 0, 0, 0, 0, 0, 0, 0), 0);
+        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 2, 0, 0), 90);
         // T206：低分供应商整改未闭环，每张扣 4，最多计 5 张（20 分封顶）
-        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 0, 1), 96);
-        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 0, 9), 80);
+        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 0, 1, 0), 96);
+        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 0, 9, 0), 80);
+        // T216：定级已到期未复评，每张扣 6，最多计 3 张（18 分封顶）
+        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 0, 0, 1), 94);
+        assert_eq!(score_of(0, 0, 0, 0, 0, 0, 0, 0, 5), 82);
         assert_eq!(grade_of(100), "healthy");
         assert_eq!(grade_of(85), "healthy");
         assert_eq!(grade_of(84), "watch");

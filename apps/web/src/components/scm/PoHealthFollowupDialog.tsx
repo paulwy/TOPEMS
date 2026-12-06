@@ -18,6 +18,7 @@ import {
 import { CalendarCheck, RefreshCw, ShieldAlert } from 'lucide-react';
 import { poHealthFollowupApi } from '@/api/scm/poHealthFollowup';
 import PoHealthFollowupEscalationDialog from '@/components/scm/PoHealthFollowupEscalationDialog';
+import PoHealthSupplierScorecardDialog from '@/components/scm/PoHealthSupplierScorecardDialog';
 import type { FollowupBoard, FollowupRow } from '@/api/scm/poHealthFollowup';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
@@ -39,6 +40,7 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [escOpen, setEscOpen] = useState(false);
+  const [reviewTarget, setReviewTarget] = useState<string | null>(null);
   const [form, setForm] = useState({
     title: '',
     ownerName: '',
@@ -282,6 +284,16 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
                         {row.doneAt ? ` · ${t('scm.po_health_followup.k21', { who: row.doneName ?? '-', at: row.doneAt })}` : ''}
                       </Typography>
                     </Box>
+                    {row.status === 'open' && row.supplierName && (
+                      <Button
+                        size='small'
+                        variant='outlined'
+                        sx={{ whiteSpace: 'nowrap' }}
+                        onClick={() => setReviewTarget(row.supplierName)}
+                      >
+                        {t('scm.po_health_followup.k28')}
+                      </Button>
+                    )}
                     {row.status === 'open' && (
                       <Button size='small' sx={{ whiteSpace: 'nowrap' }} onClick={() => void handleDone(row)}>
                         {t('scm.po_health_followup.k22')}
@@ -308,6 +320,14 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
         <Button onClick={onClose}>{t('scm.po_health_followup.k24')}</Button>
       </DialogActions>
       <PoHealthFollowupEscalationDialog open={escOpen} onClose={() => setEscOpen(false)} />
+      <PoHealthSupplierScorecardDialog
+        open={reviewTarget !== null}
+        onClose={() => {
+          setReviewTarget(null);
+          void fetchData();
+        }}
+        initialSupplier={reviewTarget}
+      />
     </Dialog>
   );
 }
