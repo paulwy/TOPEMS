@@ -124,7 +124,7 @@ pub async fn list_fixed_assets(
         "erp",
         r#"
         SELECT id, asset_code, asset_name, asset_type, asset_category, purchase_date,
-               original_value, accumulated_depreciation, net_value, depreciation_method,
+               original_value, accumulated_depreciation, net_value::float8 AS net_value, depreciation_method,
                useful_life_months, depreciation_period, department_id,
                location, status, created_at, updated_at
         FROM erp.fixed_assets
@@ -242,7 +242,7 @@ pub async fn create_fixed_asset(
                department_id, location, status, created_at, updated_at, tenant_id)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NULLIF(current_setting('app.tenant_id', true), '')::UUID)
         RETURNING id, asset_code, asset_name, asset_type, asset_category, purchase_date, 
-                  original_value, accumulated_depreciation, net_value, depreciation_method, 
+                  original_value, accumulated_depreciation, net_value::float8 AS net_value, depreciation_method, 
                   useful_life_months, depreciation_period, department_id, 
                   location, status, created_at, updated_at
         "#
@@ -346,7 +346,7 @@ pub async fn get_fixed_asset(
         "erp",
         r#"
         SELECT id, asset_code, asset_name, asset_type, asset_category, purchase_date, 
-               original_value, accumulated_depreciation, net_value, depreciation_method, 
+               original_value, accumulated_depreciation, net_value::float8 AS net_value, depreciation_method, 
                useful_life_months, depreciation_period, department_id, 
                location, status, created_at, updated_at
         FROM erp.fixed_assets WHERE id = $1
@@ -394,7 +394,7 @@ pub async fn update_fixed_asset(
     let existing = sqlx::query_as::<_, FixedAsset>(only_own_schema_query!(
         "erp",
         "SELECT id, asset_code, asset_name, asset_type, asset_category, purchase_date, 
-                original_value, accumulated_depreciation, net_value, depreciation_method, 
+                original_value, accumulated_depreciation, net_value::float8 AS net_value, depreciation_method, 
                 useful_life_months, depreciation_period, department_id, 
                 location, status, created_at, updated_at FROM erp.fixed_assets WHERE id = $1"
     ))
@@ -443,7 +443,7 @@ pub async fn update_fixed_asset(
             updated_at = $13
         WHERE id = $1 AND (tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)
         RETURNING id, asset_code, asset_name, asset_type, asset_category, purchase_date, 
-                  original_value, accumulated_depreciation, net_value, depreciation_method, 
+                  original_value, accumulated_depreciation, net_value::float8 AS net_value, depreciation_method, 
                   useful_life_months, depreciation_period, department_id, 
                   location, status, created_at, updated_at
         "#

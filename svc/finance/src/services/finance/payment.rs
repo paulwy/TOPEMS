@@ -90,7 +90,7 @@ impl FinanceService {
         let payment: Payment = sqlx::query_as(
             only_own_schema_query!("finance", "INSERT INTO finance.core_finance_payments (tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, bank_account_id, bank_name, bank_account_no, total_amount, currency, payment_date, remark, created_by, status)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-             RETURNING *"),
+             RETURNING id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date::date AS payment_date, actual_payment_date::date AS actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, status, created_at, updated_at"),
         )
         .bind(tenant_id)
         .bind(voucher.id)
@@ -103,7 +103,7 @@ impl FinanceService {
         .bind(&req.bank_account_no)
         .bind(req.total_amount)
         .bind(&currency)
-        .bind(payment_date)
+        .bind(payment_date.and_time(chrono::NaiveTime::MIN))
         .bind(&req.remark)
         .bind(created_by)
         .bind(crate::modules::ap_payment_status::PaymentStatus::Draft.as_str())
@@ -165,7 +165,7 @@ impl FinanceService {
         let mut scope = self.read_scope(txn).await?;
 
         let payment: Payment =
-            sqlx::query_as(only_own_schema_query!("finance", "SELECT id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date, actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, status, created_at, updated_at FROM finance.core_finance_payments WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND id = $2"))
+            sqlx::query_as(only_own_schema_query!("finance", "SELECT id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date::date AS payment_date, actual_payment_date::date AS actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, status, created_at, updated_at FROM finance.core_finance_payments WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND id = $2"))
                 .bind(tenant_id)
                 .bind(payment_id)
                 .fetch_one(&mut scope)
@@ -271,7 +271,7 @@ impl FinanceService {
         .await?;
 
         let payments: Vec<Payment> = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date, actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, status, created_at, updated_at FROM finance.core_finance_payments WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND ($2::uuid IS NULL OR supplier_id = $2) AND ($3::text IS NULL OR status = $3) AND ($4::date IS NULL OR payment_date >= $4) AND ($5::date IS NULL OR payment_date <= $5) ORDER BY created_at DESC LIMIT $6 OFFSET $7"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date::date AS payment_date, actual_payment_date::date AS actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, status, created_at, updated_at FROM finance.core_finance_payments WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND ($2::uuid IS NULL OR supplier_id = $2) AND ($3::text IS NULL OR status = $3) AND ($4::date IS NULL OR payment_date >= $4) AND ($5::date IS NULL OR payment_date <= $5) ORDER BY created_at DESC LIMIT $6 OFFSET $7"),
         )
         .bind(tenant_id)
         .bind(params.supplier_id)
@@ -321,7 +321,7 @@ impl FinanceService {
         let mut scope = self.read_scope(txn).await?;
 
         let payment: Payment =
-            sqlx::query_as(only_own_schema_query!("finance", "SELECT id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date, actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, status, created_at, updated_at FROM finance.core_finance_payments WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND id = $2"))
+            sqlx::query_as(only_own_schema_query!("finance", "SELECT id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date::date AS payment_date, actual_payment_date::date AS actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, status, created_at, updated_at FROM finance.core_finance_payments WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND id = $2"))
                 .bind(tenant_id)
                 .bind(payment_id)
                 .fetch_one(&mut scope)
@@ -375,7 +375,7 @@ impl FinanceService {
         let mut tx = self.write_scope(txn).await?;
 
         let payment: Payment =
-            sqlx::query_as(only_own_schema_query!("finance", "SELECT id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date, actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, status, created_at, updated_at FROM finance.core_finance_payments WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"))
+            sqlx::query_as(only_own_schema_query!("finance", "SELECT id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date::date AS payment_date, actual_payment_date::date AS actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, status, created_at, updated_at FROM finance.core_finance_payments WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"))
                 .bind(tenant_id)
                 .bind(payment_id)
                 .fetch_one(&mut tx)
@@ -516,7 +516,7 @@ impl FinanceService {
         let mut scope = self.write_scope(txn).await?;
 
         let payment: Payment =
-            sqlx::query_as(only_own_schema_query!("finance", "SELECT id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date, actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, status, created_at, updated_at FROM finance.core_finance_payments WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"))
+            sqlx::query_as(only_own_schema_query!("finance", "SELECT id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date::date AS payment_date, actual_payment_date::date AS actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, status, created_at, updated_at FROM finance.core_finance_payments WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"))
                 .bind(tenant_id)
                 .bind(payment_id)
                 .fetch_one(&mut scope)
@@ -638,7 +638,7 @@ impl FinanceService {
 
         let rows = sqlx::query_as::<_, Payment>(only_own_schema_query!(
             "finance",
-            "SELECT id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date, actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, status, created_at, updated_at FROM finance.core_finance_payments WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND ($2::text IS NULL OR status = $2) AND ($3::date IS NULL OR payment_date >= $3) AND ($4::date IS NULL OR payment_date <= $4) ORDER BY created_at DESC"
+            "SELECT id, tenant_id, voucher_id, payment_no, supplier_id, supplier_name, payment_method, bank_account_id, bank_name, bank_account_no, total_amount, currency, exchange_rate, payment_date::date AS payment_date, actual_payment_date::date AS actual_payment_date, bank_transaction_no, executed_by, executed_at, remark, attachment_url, created_by, approved_by, status, created_at, updated_at FROM finance.core_finance_payments WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND ($2::text IS NULL OR status = $2) AND ($3::date IS NULL OR payment_date >= $3) AND ($4::date IS NULL OR payment_date <= $4) ORDER BY created_at DESC"
         ))
         .bind(tenant_id)
         .bind(status.map(|s| s.as_str()))
