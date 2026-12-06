@@ -343,6 +343,17 @@
       ],
       "evidence": "prod: select count(*),max(version) from public._sqlx_migrations where success -> 1055 / 20261204410000（该版本不存在）；dev topems 与本机 topems_prod 同为 1055 / 20261204410000。target 表由同窗口 20261204440000 新建，回填命中 0 行，故 rows-at-review=0、max-rows=200 留余量。",
       "approved": true
+    },
+    {
+      "id": "B20261207060000-destructive-marker",
+      "date": "2026-12-07",
+      "committer": "paulwy",
+      "reason": "20261207060000 随 #296 合入 main 时未带破坏性标记，而其组成 UPDATE 回填历史中文类别，导致 pre-push 的 check-destructive-sql 把该文件判为新增阻断（文件不在基线且状态 to_apply 禁止进基线），main 自此任何推送都被卡住。该迁移尚未在任何库应用（prod 账本 max=20261205020000、本地 topems 无 success 行、07 段两条均 0 行），属『未应用迁移』例外窗口。修改仅在该 UPDATE 前追加 8 行 destructive-* 注释块（gate/kind/reason/owner/ticket/expires/max-rows/backup），SQL 语句、CASE 映射、WHERE 中文值集合、NO FORCE/FORCE RLS 次序一字未改；checksums.txt 仅更新该文件一行。",
+      "files": [
+        "20261207060000_finance_expense_items_category_normalize.sql"
+      ],
+      "evidence": "prod topems_prod：select version from _sqlx_migrations where version in (20261207050000,20261207060000) → 0 行，max(version)=20261205020000；finance.expense_approvals 全表 0 行（deleted_at is null 分组 expense_type 亦 0 行），故 0705 回填 0 行、0706 归一命中 0 行，destructive-max-rows=0 为 fail-closed 实测口径。本地 topems 同两版本 0 行、finance.expense_approval_items 不存在（to_regclass NULL）。改动字节级核对：git diff --cached 该文件仅 +8 行注释；check-destructive-sql.mjs PASS、gen-manifest.sh --check 无漂移、validate.sh Errors 0。",
+      "approved": true
     }
   ]
 }
