@@ -240,6 +240,14 @@ export default function PoHealthSupplierReceiptDialog({
                       {r.supplierName && (
                         <Chip size='small' variant='outlined' label={r.supplierName} />
                       )}
+                      {r.supplierRelapsed && (
+                        <Chip
+                          size='small'
+                          color='error'
+                          variant='outlined'
+                          label={t('scm.po_health_supplier_receipt.k32')}
+                        />
+                      )}
                       <Chip size='small' variant='outlined' label={r.channelLabel} />
                       {r.status === 'responded' ? (
                         <Chip size='small' color='success' label={t('scm.po_health_supplier_receipt.k25')} />

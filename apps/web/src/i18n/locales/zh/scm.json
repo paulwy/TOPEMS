@@ -4728,5 +4728,7 @@
   "scm.po_health_weekly.k23": "{{n}} 家供应商销号后再次低于考核线",
   "scm.po_health_recurrence.k19": "{{n}} 家供应商整改销号后再次低于考核线",
   "scm.po_health_recurrence.k20": "已闭环 {{closed}} 条 · 未闭环 {{open}} 条",
-  "scm.po_health_recurrence.k21": "上次销号 {{date}}"
+  "scm.po_health_recurrence.k21": "上次销号 {{date}}",
+  "scm.po_health_recurrence.k22": "生成复评待办 {{n}}",
+  "scm.po_health_supplier_receipt.k32": "供应商销号后再次低分"
 }

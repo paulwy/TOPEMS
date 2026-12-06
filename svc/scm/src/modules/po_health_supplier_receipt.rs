@@ -26,6 +26,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
+use crate::modules::po_health_supplier_scorecard::{load_scores, WATCH_SCORE};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const LIST_LIMIT: i64 = 60;
@@ -104,6 +105,8 @@ pub struct ReceiptRow {
     pub response_note: Option<String>,
     pub responded_by: Option<String>,
     pub operator_name: Option<String>,
+    /// T208：该供应商属于「整改销号后再次低于考核线」，回执里标出来。
+    pub supplier_relapsed: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -171,6 +174,13 @@ async fn load_board(
     .fetch_all(&mut *txn)
     .await?;
 
+    let relapsed_names: std::collections::BTreeSet<String> = load_scores(txn, tenant)
+        .await?
+        .into_iter()
+        .filter(|s| s.score < WATCH_SCORE && s.actions_closed > 0)
+        .map(|s| s.supplier_name)
+        .collect();
+
     let mut out: Vec<ReceiptRow> = Vec::with_capacity(rows.len());
     let mut pending = 0u32;
     let mut responded = 0u32;
@@ -204,10 +214,12 @@ async fn load_board(
             hours_n += 1;
         }
         let channel: String = r.try_get("channel").unwrap_or_else(|_| "followup".into());
+        let supplier_name: String = r.try_get("supplier_name").unwrap_or_default();
+        let supplier_relapsed = relapsed_names.contains(&supplier_name);
         out.push(ReceiptRow {
             id: r.try_get("id").unwrap_or_default(),
             po_no: r.try_get("po_no").unwrap_or_default(),
-            supplier_name: r.try_get("supplier_name").unwrap_or_default(),
+            supplier_name,
             channel_label: channel_label(&channel).to_string(),
             channel,
             request_title: r.try_get("request_title").unwrap_or_default(),
@@ -227,6 +239,7 @@ async fn load_board(
             response_note: r.try_get("response_note").ok().flatten(),
             responded_by: r.try_get("responded_by").ok().flatten(),
             operator_name: r.try_get("operator_name").ok().flatten(),
+            supplier_relapsed,
         });
     }
 
