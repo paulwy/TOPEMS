@@ -1577,7 +1577,7 @@ pub async fn delete_ref_handler(
 /// 查询主数据引用（按 ID）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/mdm/refs/{master_data_id}",
     tag = "Core-MDM",
     params(
@@ -1625,7 +1625,7 @@ pub async fn get_ref_handler(
 /// 按业务编码查询
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/mdm/refs/by-code/{domain}/{code}",
     tag = "Core-MDM",
     params(
@@ -1674,7 +1674,7 @@ pub async fn get_ref_by_code_handler(
 /// 列表查询
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/mdm/refs",
     tag = "Core-MDM",
     responses((status = 200, description = "/mdm/refs get"), (status = 500, description = "服务内部错误")),
@@ -1722,7 +1722,7 @@ pub async fn list_refs_handler(
 /// 变更历史
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/mdm/refs/{master_data_id}/changes",
     tag = "Core-MDM",
     params(
@@ -1759,7 +1759,7 @@ pub async fn list_changes_handler(
 /// 整体统计
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/mdm/refs/stats",
     tag = "Core-MDM",
     responses((status = 200, description = "/mdm/refs/stats get"), (status = 500, description = "服务内部错误")),
@@ -1794,7 +1794,7 @@ pub async fn get_overall_stats_handler(
 /// 同步状态
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/mdm/refs/sync-status",
     tag = "Core-MDM",
     responses((status = 200, description = "/mdm/refs/sync-status get"), (status = 500, description = "服务内部错误")),
@@ -1831,7 +1831,7 @@ pub async fn get_sync_status_handler(
 /// 主数据质量报告
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/mdm/quality/report",
     tag = "Core-MDM",
     responses((status = 200, description = "/mdm/quality/report get"), (status = 500, description = "服务内部错误")),
@@ -1871,7 +1871,7 @@ pub async fn get_quality_report_handler(
 /// 重复编码列表
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/mdm/quality/duplicates",
     tag = "Core-MDM",
     responses((status = 200, description = "/mdm/quality/duplicates get"), (status = 500, description = "服务内部错误")),
@@ -1906,7 +1906,7 @@ pub async fn list_duplicates_handler(
 /// 过期数据列表
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/mdm/quality/stale",
     tag = "Core-MDM",
     responses((status = 200, description = "/mdm/quality/stale get"), (status = 500, description = "服务内部错误")),
@@ -1945,7 +1945,7 @@ pub async fn list_stale_handler(
 /// 执行对账
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:write"])),
     path = "/mdm/reconciliation/run",
     tag = "Core-MDM",
     responses((status = 200, description = "/mdm/reconciliation/run post"), (status = 500, description = "服务内部错误")),
@@ -1980,7 +1980,7 @@ pub async fn run_reconciliation_handler(
 /// 对账日志列表
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/mdm/reconciliation/logs",
     tag = "Core-MDM",
     responses((status = 200, description = "/mdm/reconciliation/logs get"), (status = 500, description = "服务内部错误")),
@@ -2021,7 +2021,7 @@ pub async fn list_reconciliation_logs_handler(
 /// 解决对账问题
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:write"])),
     path = "/mdm/reconciliation/logs/{issue_id}/resolve",
     tag = "Core-MDM",
     params(
@@ -2095,7 +2095,7 @@ pub struct ReconciliationLogQuery {
 /// 创建变更审批
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:write"])),
     path = "/mdm/approvals",
     tag = "Core-MDM",
     responses((status = 200, description = "/mdm/approvals post"), (status = 500, description = "服务内部错误")),
@@ -2145,7 +2145,7 @@ pub async fn create_approval_handler(
 /// 审批处理
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:write"])),
     path = "/mdm/approvals/{approval_id}/review",
     tag = "Core-MDM",
     params(
@@ -2208,7 +2208,7 @@ pub async fn review_approval_handler(
 /// 待审批列表
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/mdm/approvals/pending",
     tag = "Core-MDM",
     responses((status = 200, description = "/mdm/approvals/pending get"), (status = 500, description = "服务内部错误")),
@@ -2246,7 +2246,7 @@ pub async fn list_pending_approvals_handler(
 /// 审批历史
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:read"])),
     path = "/mdm/approvals/history/{master_data_id}",
     tag = "Core-MDM",
     params(
