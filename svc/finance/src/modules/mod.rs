@@ -10395,7 +10395,12 @@ fn can_override_expense_limit(claims: &Claims) -> bool {
     claims.roles.iter().any(|role| {
         matches!(
             role.to_ascii_lowercase().as_str(),
-            "admin" | "finance_manager" | "finance_approver" | "approver"
+            "admin"
+                | "tenant_admin"
+                | "finance_admin"
+                | "finance_manager"
+                | "finance_approver"
+                | "approver"
         )
     })
 }
