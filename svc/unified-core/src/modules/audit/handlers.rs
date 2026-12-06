@@ -36,7 +36,7 @@ pub(crate) fn claims_tenant_filter(claims: &Claims) -> Option<Uuid> {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:audit"])),
     path = "/audit/operations",
     tag = "Core-Audit",
     params(
@@ -205,7 +205,7 @@ pub async fn list_operation_logs(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:audit"])),
     path = "/audit/operations/{id}",
     tag = "Core-Audit",
     params(
@@ -279,7 +279,7 @@ pub async fn get_operation_log(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:audit"])),
     path = "/audit/operations/stats",
     tag = "Core-Audit",
     params(
@@ -383,7 +383,7 @@ pub async fn get_operation_log_stats(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:audit"])),
     path = "/audit/permission-changes",
     tag = "Core-Audit",
     params(
@@ -450,7 +450,7 @@ pub async fn list_permission_changes(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:audit"])),
     path = "/audit/permission-changes/{id}",
     tag = "Core-Audit",
     params(
@@ -549,7 +549,7 @@ pub async fn get_permission_change(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:audit"])),
     path = "/audit/permission-changes/stats",
     tag = "Core-Audit",
     params(
@@ -625,7 +625,7 @@ pub async fn get_permission_change_stats(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:audit"])),
     path = "/audit/permission-changes/export",
     tag = "Core-Audit",
     params(
@@ -675,7 +675,7 @@ pub async fn export_permission_changes(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:audit"])),
     path = "/audit/access-logs",
     tag = "Core-Audit",
     params(
@@ -742,7 +742,7 @@ pub async fn list_access_logs(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:audit"])),
     path = "/audit/access-logs/{id}",
     tag = "Core-Audit",
     params(
@@ -821,7 +821,7 @@ pub async fn get_access_log(
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:audit"])),
     path = "/audit/access-logs/stats",
     tag = "Core-Audit",
     params(
@@ -884,7 +884,7 @@ pub async fn get_access_log_stats(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:audit"])),
     path = "/audit/access-logs/export",
     tag = "Core-Audit",
     params(

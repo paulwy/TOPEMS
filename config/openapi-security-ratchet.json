@@ -1,10 +1,10 @@
 {
-  "baseline": 456,
+  "baseline": 445,
   "updated": "2026-12-07",
-  "note": "12-06-04 回填后：1126 - 29 重复空行 - 188 finance - 139 mes/lims/erp = 764。剩余为 _doc_ 文档占位（无真实 handler，unified-core openapi.rs 191、master-data 33、gis 29、integration 27、ehs 10）与无模块码的 portal/communication，需人工定性；只降不升。 | 2026-12-06: T215 补登记后，/api/core/iam/auth/verify（网关 jwt-auth forwardAuth 目标，any 方法 5 条，运行时只校验 JWT、无模块 scope 语义）豁免计入空占位，484→489；其余 104 条新增端点全部补真实权限码。 | 2026-12-07: C 类首批小模块补码 15（hrm role CRUD 5、gis geodata/map read 4、integration mapping/sync 4、qms quality_task write 1、mobile inventory read 1），权限码均对齐种子字典；挂起 5（crm plugin info/health 2 无种子码、gis device report public 双通道 1、mobile schedule events 写 2 无种子写门码）待种子补齐后回填，489→474。 | 2026-12-07: D 类 core/file 域回填 18（file:read 11 / file:write 7 / file:delete 1），474→456。",
+  "note": "12-06-04 回填后：1126 - 29 重复空行 - 188 finance - 139 mes/lims/erp = 764。剩余为 _doc_ 文档占位（无真实 handler，unified-core openapi.rs 191、master-data 33、gis 29、integration 27、ehs 10）与无模块码的 portal/communication，需人工定性；只降不升。 | 2026-12-06: T215 补登记后，/api/core/iam/auth/verify（网关 jwt-auth forwardAuth 目标，any 方法 5 条，运行时只校验 JWT、无模块 scope 语义）豁免计入空占位，484→489；其余 104 条新增端点全部补真实权限码。 | 2026-12-07: C 类首批小模块补码 15（hrm role CRUD 5、gis geodata/map read 4、integration mapping/sync 4、qms quality_task write 1、mobile inventory read 1），权限码均对齐种子字典；挂起 5（crm plugin info/health 2 无种子码、gis device report public 双通道 1、mobile schedule events 写 2 无种子写门码）待种子补齐后回填，489→474。 | 2026-12-07: D 类 core/file 域回填 18（file:read 11 / file:write 7 / file:delete 1），474→456。 | 2026-12-07: Core-Audit 域回填 11（统一 real 中间件 system:audit），456→445。",
   "per_module": {
     "lims": 1,
-    "unified-core": 302,
+    "unified-core": 291,
     "portal": 35,
     "crm": 2,
     "mes": 21,
