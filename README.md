@@ -37,19 +37,12 @@
 - 🏠 **企业门户** - 统一门户入口
 - 🔗 **系统集成** - 系统集成服务
 
-## 📊 仓库规模
+## 📊 仓库结构
 
 <!-- BEGIN:repo-stats（脚本生成，勿手改：node scripts/generate-inventory.mjs） -->
-| 指标 | 数值 |
-|------|------|
-| 后端服务（`svc/`） | **29** |
-| 前端业务模块（`module-configs/`） | **35** |
-| 前端路由 / 导航项 | **1074** / **464** |
-| 数据库迁移 active / drills / retired | **1068** / **23** / **18** |
-| docs Markdown / 一级目录 | **1305** / **25** |
+仓库结构清单（服务 / 前端模块明细）见 [`docs/architecture/inventory.md`](docs/architecture/inventory.md)。
+汇总数字按需取数：`node scripts/generate-inventory.mjs --json`（不落盘，避免合并期漂移）。
 <!-- END:repo-stats -->
-
-> 逐行清单见 [docs/architecture/inventory.md](docs/architecture/inventory.md)，数字由脚本生成，勿手写。
 
 ### 技术亮点
 - ⚡ **高性能** - Rust 后端，极快响应
