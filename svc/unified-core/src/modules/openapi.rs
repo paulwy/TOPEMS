@@ -86,6 +86,18 @@ pub struct Permission {
         ),
     ),
     paths(
+        crate::modules::iam::auth::forgot_password,
+        crate::modules::iam::auth::logout,
+        crate::modules::iam::auth::refresh_token,
+        crate::modules::audit::audit_query::query_audit_logs,
+        crate::modules::audit::audit_query::get_audit_log_stats,
+        crate::modules::audit::audit_query::list_audit_sources,
+        crate::modules::audit::login_log_handlers::list_login_logs,
+        crate::modules::audit::login_log_handlers::record_login,
+        crate::modules::audit::login_log_handlers::batch_delete_login_logs,
+        crate::modules::audit::login_log_handlers::delete_login_log,
+        crate::middleware::versioning::list_versions,
+        crate::middleware::versioning::create_version,
         // 实时链路（此前路由已挂、spec 未登记）
         crate::routes::sse::sse_connect_handler,
         crate::routes::sse::sse_session_handler,
@@ -673,19 +685,12 @@ pub struct Permission {
         crate::modules::migration::handlers::apply_migration,
         crate::modules::migration::handlers::list_services,
         crate::modules::migration::handlers::rollback_migration,
-        crate::modules::openapi::_doc_api_core_iam_auth_forgot_password_post,
-        crate::modules::openapi::_doc_api_core_iam_auth_logout_post,
-        crate::modules::openapi::_doc_api_core_iam_auth_refresh_post,
         crate::modules::openapi::_doc_api_core_iam_auth_reset_password_post,
-        crate::modules::openapi::_doc_api_core_iam_v1_audit_logs_get,
-        crate::modules::openapi::_doc_api_core_iam_v1_audit_logs_stats_get,
-        crate::modules::openapi::_doc_api_core_iam_v1_audit_sources_get,
         _doc_gap_t215_5b288f4dd0,
         _doc_gap_t215_826b9ab68e,
         _doc_gap_t215_0e62fd42a7,
         _doc_gap_t215_80281afa7f,
         _doc_gap_t215_4587448697,
-        _doc_gap_t215_c530a58119,
         _doc_gap_t215_e555c368b0,
         _doc_gap_t215_be055d24b5,
         _doc_gap_t215_55e5a41ec6,
@@ -703,8 +708,6 @@ pub struct Permission {
         _doc_gap_t215_d8d5e1c6f1,
         _doc_gap_t215_7d11cce7cd,
         _doc_gap_t215_da3e6eb4ea,
-        _doc_gap_t215_a4d2251ecf,
-        _doc_gap_t215_2cafb75a06,
         _doc_gap_t215_6dd0adb4f6,
         _doc_gap_t215_8b4ffe8a1b,
         _doc_gap_t215_1afda8a14a,
@@ -715,9 +718,6 @@ pub struct Permission {
         _doc_gap_t215_5069d66fd0,
         _doc_gap_t215_b465bb7b77,
         _doc_gap_t215_9a51b952bb,
-        _doc_gap_t215_43b58a8d70,
-        _doc_gap_t215_02ad1815f2,
-        _doc_gap_t215_765e6dc0bd,
         _doc_gap_t215_531d20ac57,
         _doc_gap_t215_b4e28b5a13,
         _doc_gap_t215_4575f0adba,
@@ -1258,36 +1258,6 @@ mod tests {
     }
 }
 
-/// 文档用：POST /api/core/iam/auth/forgot-password（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/iam/auth/forgot-password",
-    tag = "core",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_iam_auth_forgot_password_post() {}
-
-/// 文档用：POST /api/core/iam/auth/logout（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/iam/auth/logout",
-    tag = "core",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_iam_auth_logout_post() {}
-
-/// 文档用：POST /api/core/iam/auth/refresh（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/iam/auth/refresh",
-    tag = "core",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_iam_auth_refresh_post() {}
-
 /// 文档用：POST /api/core/iam/auth/reset-password（handler 为内联闭包或无注解，占位声明入 spec）
 #[utoipa::path(
     post,
@@ -1297,36 +1267,6 @@ fn _doc_api_core_iam_auth_refresh_post() {}
     responses((status = 200, description = "OK"))
 )]
 fn _doc_api_core_iam_auth_reset_password_post() {}
-
-/// 文档用：GET /api/core/iam/v1/audit/logs（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/iam/v1/audit/logs",
-    tag = "core",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_iam_v1_audit_logs_get() {}
-
-/// 文档用：GET /api/core/iam/v1/audit/logs/stats（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/iam/v1/audit/logs/stats",
-    tag = "core",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_iam_v1_audit_logs_stats_get() {}
-
-/// 文档用：GET /api/core/iam/v1/audit/sources（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/iam/v1/audit/sources",
-    tag = "core",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_iam_v1_audit_sources_get() {}
 
 /// 文档用：DELETE /api/core/iam/auth/verify（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
@@ -1382,17 +1322,6 @@ fn _doc_gap_t215_80281afa7f() {}
     responses((status = 200, description = "OK"))
 )]
 fn _doc_gap_t215_4587448697() {}
-
-/// 文档用：DELETE /api/core/login-log/logs/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["system:audit"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/login-log/logs/{id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_c530a58119() {}
 
 /// 文档用：GET /api/core/iam/auth/verify（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
@@ -1581,28 +1510,6 @@ fn _doc_gap_t215_7d11cce7cd() {}
 )]
 fn _doc_gap_t215_da3e6eb4ea() {}
 
-/// 文档用：GET /api/core/login-log/logs（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:audit"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/login-log/logs",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_a4d2251ecf() {}
-
-/// 文档用：GET /api/core/versions（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/versions",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_2cafb75a06() {}
-
 /// 文档用：PATCH /api/core/iam/auth/verify（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     patch,
@@ -1712,39 +1619,6 @@ fn _doc_gap_t215_b465bb7b77() {}
     responses((status = 200, description = "OK"))
 )]
 fn _doc_gap_t215_9a51b952bb() {}
-
-/// 文档用：POST /api/core/login-log/logs（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["system:audit"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/login-log/logs",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_43b58a8d70() {}
-
-/// 文档用：POST /api/core/login-log/logs/batch-delete（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["system:audit"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/login-log/logs/batch-delete",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_02ad1815f2() {}
-
-/// 文档用：POST /api/core/versions（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["system:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/versions",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_765e6dc0bd() {}
 
 /// 文档用：PUT /api/core/iam/auth/verify（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(

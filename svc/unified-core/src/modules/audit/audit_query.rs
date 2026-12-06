@@ -187,6 +187,13 @@ async fn sp_finish(scope: &mut ScopedTxn<'_>, name: &'static str, ok: bool) {
 }
 
 /// 查询审计日志
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:audit"])),
+    path = "/iam/v1/audit/logs",
+    tag = "Core-Audit",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn query_audit_logs(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
@@ -558,6 +565,13 @@ pub async fn query_audit_logs(
 }
 
 /// 审计日志统计
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:audit"])),
+    path = "/iam/v1/audit/logs/stats",
+    tag = "Core-Audit",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_audit_log_stats(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
@@ -1697,6 +1711,13 @@ fn csv_field(value: &str) -> String {
 }
 
 /// 列出可用的审计日志源
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:audit"])),
+    path = "/iam/v1/audit/sources",
+    tag = "Core-Audit",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_audit_sources() -> ApiResponse<serde_json::Value> {
     api_success(serde_json::json!({
         "sources": ALLOWED_SOURCES,

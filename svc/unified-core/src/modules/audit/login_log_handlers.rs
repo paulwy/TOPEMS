@@ -18,6 +18,13 @@ use super::login_log_models::{
 };
 use super::login_status::LoginStatus;
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["system:audit"])),
+    path = "/login-log/logs",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn record_login(
     State(state): State<AppState>,
     Json(req): Json<RecordLoginRequest>,
@@ -84,6 +91,13 @@ pub async fn record_login(
     api_success(log)
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:audit"])),
+    path = "/login-log/logs",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_login_logs(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
@@ -254,6 +268,16 @@ pub async fn get_login_log(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["system:audit"])),
+    path = "/login-log/logs/{id}",
+    tag = "OpenAPI-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_login_log(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
@@ -287,6 +311,13 @@ pub async fn delete_login_log(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["system:audit"])),
+    path = "/login-log/logs/batch-delete",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn batch_delete_login_logs(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
