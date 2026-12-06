@@ -4824,5 +4824,7 @@
   "scm.po_health_supplier_scorecard.k39": "Downgrade",
   "scm.po_health_supplier_scorecard.k40": "Add backup",
   "scm.po_health_supplier_scorecard.k41": "Note (optional)",
-  "scm.po_health_supplier_scorecard.k42": "Confirm"
+  "scm.po_health_supplier_scorecard.k42": "Confirm",
+  "scm.po_health_weekly.k24": "Grading: keep {{keep}} / downgrade {{down}} / backup {{backup}}",
+  "scm.switch_supplier.k39": "Backup pool"
 }

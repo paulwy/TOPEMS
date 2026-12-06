@@ -421,6 +421,27 @@ pub async fn create_order(
         }
     }
 
+    // T210：复评定级为「降级观察」的供应商，新单不再放过——先复评或改定级
+    if blocked_message.is_none() {
+        match super::po_health_supplier_scorecard::latest_verdict_for_supplier(
+            &mut *txn,
+            tenant_bind,
+            supplier_id,
+        )
+        .await
+        {
+            Ok(Some(v)) if v == "downgrade" => {
+                blocked_message = Some(
+                    "该供应商在复评中被定级为「降级观察」，暂不允许新下单：请先在供应商响应时效考核里复评改定级，或换供".to_string(),
+                );
+            }
+            Ok(_) => {}
+            Err(e) => {
+                tracing::error!("校验供应商复评定级失败: {}", e);
+            }
+        }
+    }
+
     if let Some(message) = blocked_message {
         // 拦截事件要留下来：先提交，再抛错，否则整笔事务回滚把记录也带走了
         if let Some(t) = guard.take() {
