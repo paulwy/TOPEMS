@@ -4,11 +4,12 @@
 > **口径**：文件名带日期的一次性报告（审计/修复/交付/评估），按 `YYYY-MM` 归档，组内按日期倒序。
 > **活文档**在 [../quality/](../quality/) 等主题目录；**明确过期的历史**在 [../archive/](../archive/)。
 
-共 **606** 份，跨 5 个月份分组。
+共 **607** 份，跨 5 个月份分组。
 
-## 2026-12（27）
+## 2026-12（28）
 
 - [2026-12-06-known-gaps-57-execution-plan](<./2026-12/2026-12-06-known-gaps-57-execution-plan.md>)
+- [2026-12-06-prod-mdm-supp-retry-cleanup](<./2026-12/2026-12-06-prod-mdm-supp-retry-cleanup.md>)
 - [2026-12-05-master-data-stub-routes](<./2026-12/2026-12-05-master-data-stub-routes.md>)
 - [2026-12-05-openapi-gate-closure](<./2026-12/2026-12-05-openapi-gate-closure.md>)
 - [2026-12-04-b1-finance-f卡验收清单](<./2026-12/2026-12-04-b1-finance-f卡验收清单.md>)
