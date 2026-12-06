@@ -140,10 +140,7 @@ impl FinanceService {
 
         let mut scope = self.read_scope(txn).await?;
         let rows = query.fetch_all(&mut scope).await?;
-        let total = count_query
-            .fetch_one(&mut scope)
-            .await
-            .unwrap_or_else(|_| 0);
+        let total = count_query.fetch_one(&mut scope).await?;
 
         let items: Vec<Value> = rows.iter().map(refund_row_to_value).collect();
 
