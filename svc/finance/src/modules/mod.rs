@@ -10486,7 +10486,8 @@ async fn validate_expense_submission(
         ExpenseApprovalStatus::Reimbursed.as_str(),
     ]);
 
-    let mut override_note: Option<String> = None;
+    // 一张单子可能多个类别同时超额，逐类记录后合并，避免后者覆盖前者。
+    let mut override_parts: Vec<String> = Vec::new();
     for row in &item_rows {
         let category: String = row
             .try_get("category")
@@ -10546,10 +10547,9 @@ async fn validate_expense_submission(
             let over = used + current - limit;
             match override_reason {
                 Some(reason) if !reason.trim().is_empty() => {
-                    override_note =
-                        Some(format!(
-                        "费用限额覆盖：{} 类别 {}，限额 {}，已用 {}，本单 {}，超出 {}；原因：{}",
-                        expense_date, category, limit, used, current, over, reason.trim()
+                    override_parts.push(format!(
+                        "{} 类别 {}，限额 {}，已用 {}，本单 {}，超出 {}",
+                        expense_date, category, limit, used, current, over
                     ));
                 }
                 _ => {
@@ -10565,6 +10565,15 @@ async fn validate_expense_submission(
         }
     }
 
+    let override_note = if override_parts.is_empty() {
+        None
+    } else {
+        Some(format!(
+            "费用限额覆盖：{}；原因：{}",
+            override_parts.join("；"),
+            override_reason.unwrap_or("").trim()
+        ))
+    };
     Ok(override_note)
 }
 
