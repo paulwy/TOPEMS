@@ -4826,5 +4826,7 @@
   "scm.po_health_supplier_scorecard.k41": "Note (optional)",
   "scm.po_health_supplier_scorecard.k42": "Confirm",
   "scm.po_health_weekly.k24": "Grading: keep {{keep}} / downgrade {{down}} / backup {{backup}}",
-  "scm.switch_supplier.k39": "Backup pool"
+  "scm.switch_supplier.k39": "Backup pool",
+  "scm.po_health_supplier_scorecard.k43": "valid {{d}} more days",
+  "scm.po_health_supplier_scorecard.k44": "grade expired, review due"
 }

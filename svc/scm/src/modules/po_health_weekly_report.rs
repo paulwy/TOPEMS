@@ -97,6 +97,8 @@ pub struct WeeklyReport {
     pub supplier_reviews_keep: i64,
     pub supplier_reviews_downgrade: i64,
     pub supplier_reviews_backup: i64,
+    /// T211：已到期未复评的定级数。
+    pub supplier_reviews_expired: i64,
 }
 
 #[must_use]
@@ -405,6 +407,7 @@ pub(crate) async fn report(
             supplier_reviews_keep: supplier.reviews_keep,
             supplier_reviews_downgrade: supplier.reviews_downgrade,
             supplier_reviews_backup: supplier.reviews_backup,
+            supplier_reviews_expired: supplier.reviews_expired,
         },
         "ok",
     )
@@ -529,6 +532,7 @@ struct SupplierSummary {
     reviews_keep: i64,
     reviews_downgrade: i64,
     reviews_backup: i64,
+    reviews_expired: i64,
 }
 
 async fn load_supplier_summary(
@@ -591,7 +595,8 @@ async fn load_supplier_summary(
         SELECT
             COUNT(*) FILTER (WHERE verdict = 'keep') AS keep_n,
             COUNT(*) FILTER (WHERE verdict = 'downgrade') AS down_n,
-            COUNT(*) FILTER (WHERE verdict = 'backup') AS backup_n
+            COUNT(*) FILTER (WHERE verdict = 'backup') AS backup_n,
+            COUNT(*) FILTER (WHERE expired_at IS NOT NULL) AS expired_n
         FROM scm.po_health_supplier_reviews
         WHERE tenant_id = $1::uuid
           AND created_at >= date_trunc('week', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date)::date
@@ -605,6 +610,7 @@ async fn load_supplier_summary(
     s.reviews_keep = review_row.try_get("keep_n").unwrap_or(0);
     s.reviews_downgrade = review_row.try_get("down_n").unwrap_or(0);
     s.reviews_backup = review_row.try_get("backup_n").unwrap_or(0);
+    s.reviews_expired = review_row.try_get("expired_n").unwrap_or(0);
     Ok(s)
 }
 
@@ -937,10 +943,15 @@ fn build_digest(
         lines.push_str(&line);
     }
     if sup.reviews_keep + sup.reviews_downgrade + sup.reviews_backup > 0 {
-        lines.push_str(&format!(
-            "本期定级：维持 {} / 降级观察 {} / 引入备选 {}。\n",
+        let mut line = format!(
+            "本期定级：维持 {} / 降级观察 {} / 引入备选 {}",
             sup.reviews_keep, sup.reviews_downgrade, sup.reviews_backup
-        ));
+        );
+        if sup.reviews_expired > 0 {
+            line.push_str(&format!("（{} 家已到期待复评）", sup.reviews_expired));
+        }
+        line.push_str("。\n");
+        lines.push_str(&line);
     }
     lines
 }
@@ -1013,6 +1024,7 @@ mod tests {
                 reviews_keep: 0,
                 reviews_downgrade: 1,
                 reviews_backup: 0,
+                reviews_expired: 1,
             },
         );
         assert!(text.contains("11-24~11-30"));

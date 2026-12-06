@@ -24,6 +24,9 @@ export interface SupplierScore {
   reviewVerdict: string | null;
   reviewVerdictLabel: string | null;
   reviewedOn: string | null;
+  /** T211：有效期与剩余天数（负数为已过期） */
+  reviewValidUntil: string | null;
+  reviewDaysLeft: number | null;
 }
 
 export interface ReviewResult {
