@@ -33,7 +33,7 @@ pub const ESCALATE_AFTER_DAYS: i64 = 3;
 /// 升级发出后 48 小时仍无人确认，自动上报采购负责人（T202）。
 pub const LEAD_AFTER_HOURS: i64 = 48;
 /// 超时再升级的对象。
-const LEAD_TARGET: &str = "采购负责人";
+pub const LEAD_TARGET: &str = "采购负责人";
 /// 默认升级对象：没有组织层级信息时先固定到采购主管。
 const DEFAULT_ESCALATE_TO: &str = "采购主管";
 const HISTORY_LIMIT: i64 = 50;
@@ -59,6 +59,10 @@ pub fn create_routes() -> Router<ApiState> {
         .route(
             "/purchase-orders/health-supplier-receipts/escalations/lead-escalate",
             post(lead_escalate),
+        )
+        .route(
+            "/purchase-orders/health-supplier-receipts/escalations/sweep",
+            post(sweep),
         )
 }
 
@@ -346,6 +350,8 @@ pub(crate) async fn list(
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::server_error("rls transaction unavailable");
     };
+    // T203：进看板即巡检一次（满 48 小时未确认自动上报负责人）。
+    let _ = super::po_health_receipt_escalation_sweep::sweep_for_tenant(txn, tenant).await;
     let today = today_cst();
     match load_board(&mut **txn, tenant, today).await {
         Ok(b) => {
@@ -689,6 +695,50 @@ pub(crate) async fn remind(
                 let _ = t.rollback().await;
             }
             ApiResponse::from(TopemsError::internal("读取回执升级台账失败", e))
+        }
+    }
+}
+
+/// 手动触发一次巡检（与每小时后台任务同一逻辑），返回本次上报条数。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/health-supplier-receipts/escalations/sweep",
+    operation_id = "scm_po_health_receipt_escalations_sweep",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub(crate) async fn sweep(
+    State(_state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
+        return e.0;
+    }
+    let tenant = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+    match super::po_health_receipt_escalation_sweep::sweep_for_tenant(txn, tenant).await {
+        Ok(n) => {
+            if let Some(t) = guard.take() {
+                let _ = t.commit().await;
+            }
+            ApiResponse::success(serde_json::json!({ "escalated": n }), "巡检完成")
+        }
+        Err(e) => {
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            ApiResponse::server_error(&format!("sweep failed: {e}"))
         }
     }
 }
