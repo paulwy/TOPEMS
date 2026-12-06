@@ -2088,6 +2088,44 @@ pub async fn batch_sync_purchase_to_wms(
                             tenant_id,
                         } = outcome
                         {
+                            // 批量补投也必须带全量明细：只发单头会让 WMS 建出空入库单，
+                            // 收货时没有 item_id 可绑，单子永远停在 pending。
+                            let batch_items: Vec<InboundOrderRequestedItem> = match sqlx::query(
+                                "SELECT line_no, item_name, specification, unit, quantity, unit_price
+                                 FROM scm.purchase_order_items
+                                 WHERE order_id = $1 AND deleted_at IS NULL
+                                   AND ($2::uuid IS NULL OR tenant_id = $2::uuid)
+                                 ORDER BY line_no",
+                            )
+                            .bind(po.id)
+                            .bind(tenant_bind)
+                            .fetch_all(&mut **txn)
+                            .await
+                            {
+                                Ok(rows) => rows
+                                    .into_iter()
+                                    .map(|row| InboundOrderRequestedItem {
+                                        line_no: sqlx::Row::get(&row, "line_no"),
+                                        item_name: sqlx::Row::get(&row, "item_name"),
+                                        specification: sqlx::Row::try_get(&row, "specification")
+                                            .ok()
+                                            .flatten(),
+                                        unit: sqlx::Row::try_get(&row, "unit").ok().flatten(),
+                                        quantity: sqlx::Row::get(&row, "quantity"),
+                                        unit_price: sqlx::Row::try_get(&row, "unit_price")
+                                            .ok()
+                                            .flatten(),
+                                    })
+                                    .collect(),
+                                Err(e) => {
+                                    fatal_error = Some(format!(
+                                        "读取采购明细失败（采购订单 {}）: {}",
+                                        po.order_number, e
+                                    ));
+                                    break;
+                                }
+                            };
+
                             // D6：收集 payload，事务 commit 成功后统一发布（此处不 emit）。
                             pending_events.push(InboundOrderRequestedPayload {
                                 inbound_order_id: inbound_id,
@@ -2097,8 +2135,7 @@ pub async fn batch_sync_purchase_to_wms(
                                 purchase_order_id: po.id,
                                 purchase_order_number: po.order_number.clone(),
                                 requested_at: now,
-                                // 批量补投路径暂未回读明细，先建单头；单笔转单已带全量明细。
-                                items: Vec::new(),
+                                items: batch_items,
                                 tenant_id,
                             });
 
