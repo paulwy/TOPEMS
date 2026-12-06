@@ -4708,5 +4708,17 @@
   "scm.po_health_receipt_escalation.k27": "已再催 {{n}} 次",
   "scm.po_health_receipt_escalation.k28": "已上报 {{at}}",
   "scm.po_health_receipt_escalation.k29": "再次提醒",
-  "scm.po_health_receipt_escalation.k30": "上报负责人（{{n}}）"
+  "scm.po_health_receipt_escalation.k30": "上报负责人（{{n}}）",
+  "scm.po_health_supplier_scorecard.k0": "供应商响应时效考核",
+  "scm.po_health_supplier_scorecard.k1": "按回执响应数据给供应商打分",
+  "scm.po_health_supplier_scorecard.k2": "共 {{n}} 家供应商",
+  "scm.po_health_supplier_scorecard.k3": "均响应 {{h}} 小时",
+  "scm.po_health_supplier_scorecard.k4": "{{n}} 家低于考核线",
+  "scm.po_health_supplier_scorecard.k5": "请求 {{req}} · 已回 {{done}} · 待回 {{pend}}",
+  "scm.po_health_supplier_scorecard.k6": "均响应 {{h}} 小时",
+  "scm.po_health_supplier_scorecard.k7": "超时率 {{p}}%",
+  "scm.po_health_supplier_scorecard.k8": "升级命中 {{p}}%",
+  "scm.po_health_supplier_scorecard.k9": "读取供应商考核失败：{{message}}",
+  "scm.po_health_supplier_scorecard.k10": "暂无供应商回执数据",
+  "scm.po_health_supplier_scorecard.k11": "{{score}} 分"
 }

@@ -4792,5 +4792,17 @@
   "scm.po_health_receipt_escalation.k27": "Reminded {{n}} time(s)",
   "scm.po_health_receipt_escalation.k28": "To lead at {{at}}",
   "scm.po_health_receipt_escalation.k29": "Remind again",
-  "scm.po_health_receipt_escalation.k30": "Escalate to lead ({{n}})"
+  "scm.po_health_receipt_escalation.k30": "Escalate to lead ({{n}})",
+  "scm.po_health_supplier_scorecard.k0": "Supplier response scorecard",
+  "scm.po_health_supplier_scorecard.k1": "Scores suppliers by receipt response data",
+  "scm.po_health_supplier_scorecard.k2": "{{n}} suppliers",
+  "scm.po_health_supplier_scorecard.k3": "Avg response {{h}} h",
+  "scm.po_health_supplier_scorecard.k4": "{{n}} below the line",
+  "scm.po_health_supplier_scorecard.k5": "Req {{req}} · Replied {{done}} · Open {{pend}}",
+  "scm.po_health_supplier_scorecard.k6": "Avg {{h}} h",
+  "scm.po_health_supplier_scorecard.k7": "Overdue {{p}}%",
+  "scm.po_health_supplier_scorecard.k8": "Escalated {{p}}%",
+  "scm.po_health_supplier_scorecard.k9": "Failed to load scorecard: {{message}}",
+  "scm.po_health_supplier_scorecard.k10": "No supplier receipt data yet",
+  "scm.po_health_supplier_scorecard.k11": "{{score}} pts"
 }

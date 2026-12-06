@@ -1,0 +1,144 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Box,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Button,
+  IconButton,
+  Paper,
+  Stack,
+  Typography,
+} from '@mui/material';
+import { Gauge, RefreshCw } from 'lucide-react';
+import { fetchSupplierScorecard } from '@/api/scm/poHealthSupplierScorecard';
+import type { SupplierScorecard } from '@/api/scm/poHealthSupplierScorecard';
+import { useNotificationStore } from '@/store/notificationStore';
+import { useTranslation } from 'react-i18next';
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+}
+
+const gradeColor = (grade: string): 'success' | 'warning' | 'error' =>
+  grade === 'healthy' ? 'success' : grade === 'watch' ? 'warning' : 'error';
+
+/**
+ * 供应商响应时效考核（T204）
+ *
+ * 回执台账只看单条，考核看的是「这家供应商整体拖不拖」。
+ */
+export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props) {
+  const { t } = useTranslation('scm');
+  const { addNotification } = useNotificationStore();
+  const [data, setData] = useState<SupplierScorecard | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      setData(await fetchSupplierScorecard());
+    } catch (e) {
+      addNotification({
+        type: 'error',
+        message: t('scm.po_health_supplier_scorecard.k9', {
+          message: e instanceof Error ? e.message : String(e),
+        }),
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [addNotification, t]);
+
+  useEffect(() => {
+    if (open) void fetchData();
+  }, [open, fetchData]);
+
+  const rows = data?.suppliers ?? [];
+
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Gauge size={18} />
+        {t('scm.po_health_supplier_scorecard.k0')}
+        <Box sx={{ flex: 1 }} />
+        <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
+          <RefreshCw size={16} />
+        </IconButton>
+      </DialogTitle>
+      <DialogContent dividers>
+        {loading && !data ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+            <CircularProgress size={26} />
+          </Box>
+        ) : (
+          <>
+            <Paper variant='outlined' sx={{ p: 1.5, mb: 2, bgcolor: 'warning.50' }}>
+              <Typography variant='body2'>{data?.hint ?? t('scm.po_health_supplier_scorecard.k1')}</Typography>
+              <Typography variant='caption' color='text.secondary'>
+                {data?.basis}
+              </Typography>
+            </Paper>
+            <Stack direction='row' spacing={2} sx={{ mb: 2, flexWrap: 'wrap', rowGap: 1 }}>
+              <Typography variant='body2'>
+                {t('scm.po_health_supplier_scorecard.k2', { n: data?.totalSuppliers ?? 0 })}
+              </Typography>
+              <Typography variant='body2'>
+                {t('scm.po_health_supplier_scorecard.k3', { h: data?.avgRespondHours ?? 0 })}
+              </Typography>
+              <Typography variant='body2' color={data && data.belowThreshold > 0 ? 'error.main' : 'text.secondary'}>
+                {t('scm.po_health_supplier_scorecard.k4', { n: data?.belowThreshold ?? 0 })}
+              </Typography>
+            </Stack>
+            <Stack spacing={1}>
+              {rows.map((r, i) => (
+                <Paper key={`${r.supplierName}-${i}`} variant='outlined' sx={{ p: 1.25 }}>
+                  <Stack direction='row' spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
+                    <Typography variant='subtitle2'>{r.supplierName}</Typography>
+                    <Chip
+                      size='small'
+                      label={t('scm.po_health_supplier_scorecard.k11', { score: r.score })}
+                      color={gradeColor(r.grade)}
+                      variant='outlined'
+                    />
+                    <Box sx={{ flex: 1 }} />
+                    <Typography variant='caption' color='text.secondary'>
+                      {t('scm.po_health_supplier_scorecard.k5', {
+                        req: r.requests,
+                        done: r.responded,
+                        pend: r.pending,
+                      })}
+                    </Typography>
+                  </Stack>
+                  <Stack direction='row' spacing={1.5} sx={{ mt: 0.5, flexWrap: 'wrap', rowGap: 0.5 }}>
+                    <Typography variant='caption'>
+                      {t('scm.po_health_supplier_scorecard.k6', { h: r.avgRespondHours })}
+                    </Typography>
+                    <Typography variant='caption' color={r.overdueRate > 0 ? 'error.main' : 'text.secondary'}>
+                      {t('scm.po_health_supplier_scorecard.k7', { p: r.overdueRate })}
+                    </Typography>
+                    <Typography variant='caption' color={r.escalationRate > 0 ? 'warning.main' : 'text.secondary'}>
+                      {t('scm.po_health_supplier_scorecard.k8', { p: r.escalationRate })}
+                    </Typography>
+                  </Stack>
+                </Paper>
+              ))}
+              {rows.length === 0 && (
+                <Typography variant='body2' color='text.secondary'>
+                  {t('scm.po_health_supplier_scorecard.k10')}
+                </Typography>
+              )}
+            </Stack>
+          </>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{t('scm.po_health_overview.k13')}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
