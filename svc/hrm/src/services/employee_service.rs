@@ -174,7 +174,7 @@ impl EmployeeService {
 
         if !is_valid_employee_number(&req.employee_number) {
             return ApiResponse::from(TopemsError::ValidationFailed(
-                "员工编号格式不合法，须为 EMP 加 4 位数字（如 EMP1001）".to_string(),
+                "员工编号格式不合法，须为 EMP 加 3~6 位数字，或带租户前缀（如 QA26-EMP-014）".to_string(),
             ));
         }
 
