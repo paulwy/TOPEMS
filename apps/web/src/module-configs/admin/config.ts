@@ -104,10 +104,10 @@ const tenantDetailRoute: RouteConfigV2<TenantDetailPageProps> = {
 
 const accountManagementRoute: RouteConfigV2<AccountManagementPageProps> = {
   path: ADMIN_PATHS.account,
-  element: lazyWithRetry(
-    () => import('@/components/admin/AccountManagementPage'),
-    'AccountManagementPage'
-  ),
+  // BUG-QA26-003：/admin/account 是「账号管理」，原先误挂会计科目页
+  // （components/admin/AccountManagementPage 实际实现为会计科目 CRUD），
+  // 改为 IAM 的用户管理页，与导航名称和 admin:account 权限语义一致。
+  element: lazyWithRetry(() => import('@/components/iam/UserManagementPage'), 'UserManagementPage'),
   module: 'admin',
   get title() {
     return i18n.t('admin.nav.admin-account');
