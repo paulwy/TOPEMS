@@ -39,6 +39,16 @@ pub const REVIEW_STATUS_NONE: &str = "none";
 pub const REVIEW_STATUS_REVIEWING: &str = "reviewing";
 pub const REVIEW_STATUS_DECIDED: &str = "decided";
 
+/// 定级有效期天数（T211）：降级观察最需要定期复核，备选给较长窗口，维持居中。
+#[must_use]
+pub fn review_valid_days(verdict: &str) -> i32 {
+    match verdict {
+        "downgrade" => 30,
+        "backup" => 180,
+        _ => 90,
+    }
+}
+
 #[must_use]
 pub fn verdict_label(verdict: &str) -> String {
     match verdict {
@@ -125,6 +135,9 @@ pub struct SupplierScore {
     pub review_verdict: Option<String>,
     pub review_verdict_label: Option<String>,
     pub reviewed_on: Option<String>,
+    /// T211：有效期截至与剩余天数（到期后负数为已过期）。
+    pub review_valid_until: Option<String>,
+    pub review_days_left: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -167,6 +180,79 @@ pub struct ReviewPayload {
     pub supplier_name: String,
     pub verdict: String,
     pub note: Option<String>,
+    /// T211：可覆盖默认有效期（天）。
+    pub valid_days: Option<i32>,
+}
+
+/// 到期定级巡检（T211）：到期未处理的定级标记 expired_at，并生成复评待办。
+/// 由考核榜读取时懒执行，保证“打开页面就看到该复评的人”。
+pub(crate) async fn expire_reviews(
+    conn: &mut sqlx::PgConnection,
+    tenant: Uuid,
+) -> Result<i64, sqlx::Error> {
+    let rows = sqlx::query(
+        r#"
+        UPDATE scm.po_health_supplier_reviews
+        SET expired_at = now()
+        WHERE tenant_id = $1::uuid
+          AND expired_at IS NULL
+          AND valid_until IS NOT NULL
+          AND valid_until < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
+        RETURNING supplier_name, verdict, score, valid_until::text AS valid_until
+        "#,
+    )
+    .bind(tenant)
+    .fetch_all(&mut *conn)
+    .await?;
+
+    let existing = sqlx::query(
+        r#"
+        SELECT title FROM scm.po_health_followups
+        WHERE tenant_id = $1::uuid AND status = 'open'
+        "#,
+    )
+    .bind(tenant)
+    .fetch_all(&mut *conn)
+    .await?;
+    let titles: std::collections::BTreeSet<String> = existing
+        .iter()
+        .filter_map(|r| r.try_get::<String, _>("title").ok())
+        .collect();
+
+    let mut created = 0_i64;
+    for row in &rows {
+        let name: String = row.try_get("supplier_name").unwrap_or_default();
+        let verdict: String = row.try_get("verdict").unwrap_or_default();
+        let score: i32 = row.try_get("score").unwrap_or(0);
+        let until: Option<String> = row.try_get("valid_until").ok();
+        let title = format!("供应商定级到期复评：{name}");
+        if titles.contains(&title) {
+            continue;
+        }
+        let note = format!(
+            "[定级到期] {name} 的「{}」定级已于 {} 到期（当时 {} 分），请复评并重新定级。",
+            verdict_label(&verdict),
+            until.unwrap_or_default(),
+            score
+        );
+        sqlx::query(
+            r#"
+            INSERT INTO scm.po_health_followups
+                (tenant_id, title, owner_name, po_no, due_date, note, status, created_by)
+            VALUES ($1::uuid, $2, '采购负责人', NULL,
+                    (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date + $3::int,
+                    $4, 'open', NULL)
+            "#,
+        )
+        .bind(tenant)
+        .bind(&title)
+        .bind(RELAPSE_DUE_DAYS)
+        .bind(&note)
+        .execute(&mut *conn)
+        .await?;
+        created += 1;
+    }
+    Ok(created)
 }
 
 #[derive(Debug, Serialize)]
@@ -268,7 +354,10 @@ pub(crate) async fn load_scores(
         ),
         rv AS (
             SELECT DISTINCT ON (supplier_name)
-                   supplier_name, verdict, (created_at AT TIME ZONE 'Asia/Shanghai')::date AS reviewed_on
+                   supplier_name, verdict,
+                   (created_at AT TIME ZONE 'Asia/Shanghai')::date AS reviewed_on,
+                   valid_until,
+                   (valid_until - (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date) AS days_left
             FROM scm.po_health_supplier_reviews
             WHERE tenant_id = $1::uuid
             ORDER BY supplier_name, created_at DESC
@@ -279,7 +368,9 @@ pub(crate) async fn load_scores(
                COALESCE(a.open, 0)::bigint AS actions_open,
                COALESCE(a.closed, 0)::bigint AS actions_closed,
                rv.verdict AS review_verdict,
-               rv.reviewed_on::text AS reviewed_on
+               rv.reviewed_on::text AS reviewed_on,
+               rv.valid_until::text AS review_valid_until,
+               rv.days_left::bigint AS review_days_left
         FROM r
         LEFT JOIN e ON e.supplier_name = r.supplier_name
         LEFT JOIN a ON a.supplier_name = r.supplier_name
@@ -302,6 +393,8 @@ pub(crate) async fn load_scores(
         let actions_total: i64 = row.get("actions_total");
         let review_verdict: Option<String> = row.get("review_verdict");
         let reviewed_on: Option<String> = row.get("reviewed_on");
+        let review_valid_until: Option<String> = row.get("review_valid_until");
+        let review_days_left: Option<i64> = row.get("review_days_left");
         let actions_open: i64 = row.get("actions_open");
         let actions_closed: i64 = row.get("actions_closed");
         let overdue_rate = if requests > 0 {
@@ -330,7 +423,7 @@ pub(crate) async fn load_scores(
             actions_total,
             actions_open,
             actions_closed,
-            review_status: if review_verdict.is_some() {
+            review_status: if review_verdict.is_some() && review_days_left.is_some_and(|d| d >= 0) {
                 REVIEW_STATUS_DECIDED.to_string()
             } else if score < WATCH_SCORE && actions_closed > 0 {
                 REVIEW_STATUS_REVIEWING.to_string()
@@ -340,6 +433,8 @@ pub(crate) async fn load_scores(
             review_verdict_label: review_verdict.as_deref().map(verdict_label),
             review_verdict,
             reviewed_on,
+            review_valid_until,
+            review_days_left,
         });
     }
     Ok(suppliers)
@@ -373,6 +468,10 @@ pub(crate) async fn scorecard(
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::server_error("rls transaction unavailable");
     };
+
+    if let Err(e) = expire_reviews(&mut **txn, tenant).await {
+        tracing::error!("定级到期巡检失败: {}", e);
+    }
 
     let suppliers = match load_scores(&mut **txn, tenant).await {
         Ok(v) => v,
@@ -734,6 +833,10 @@ pub(crate) async fn review(
     if !matches!(payload.verdict.as_str(), "keep" | "downgrade" | "backup") {
         return ApiResponse::bad_request("定级只能是 keep / downgrade / backup");
     }
+    let days = payload
+        .valid_days
+        .filter(|d| (1..=365).contains(d))
+        .unwrap_or_else(|| review_valid_days(&payload.verdict));
     let operator = Uuid::parse_str(&claims.sub).ok();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -760,8 +863,9 @@ pub(crate) async fn review(
     let ins = sqlx::query(
         r#"
         INSERT INTO scm.po_health_supplier_reviews
-            (tenant_id, supplier_name, score, verdict, note, created_by)
-        VALUES ($1::uuid, $2, $3, $4, $5, $6::uuid)
+            (tenant_id, supplier_name, score, verdict, note, created_by, valid_days, valid_until)
+        VALUES ($1::uuid, $2, $3, $4, $5, $6::uuid, $7,
+                (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date + $7::int)
         "#,
     )
     .bind(tenant)
@@ -770,6 +874,7 @@ pub(crate) async fn review(
     .bind(&payload.verdict)
     .bind(&payload.note)
     .bind(operator)
+    .bind(days)
     .execute(&mut **txn)
     .await;
     if let Err(e) = ins {
@@ -788,7 +893,7 @@ pub(crate) async fn review(
             supplier_name: name.to_string(),
             verdict: payload.verdict.clone(),
             verdict_label: label.clone(),
-            message: format!("{name} 已定级为「{label}」（定级分 {score}）。"),
+            message: format!("{name} 已定级为「{label}」（定级分 {score}，有效期 {days} 天）。"),
         },
         "ok",
     )
@@ -812,5 +917,8 @@ mod tests {
         assert_eq!(verdict_label("keep"), "维持合作");
         assert_eq!(verdict_label("downgrade"), "降级观察");
         assert_eq!(verdict_label("backup"), "引入备选");
+        assert_eq!(review_valid_days("downgrade"), 30);
+        assert_eq!(review_valid_days("backup"), 180);
+        assert_eq!(review_valid_days("keep"), 90);
     }
 }

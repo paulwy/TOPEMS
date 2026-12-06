@@ -178,7 +178,24 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props
                         })}
                       />
                     ) : r.reviewStatus === 'reviewing' ? (
-                      <Chip size='small' color='warning' variant='outlined' label={t('scm.po_health_supplier_scorecard.k34')} />
+                      <Chip
+                        size='small'
+                        color='warning'
+                        variant='outlined'
+                        label={
+                          r.reviewVerdict
+                            ? t('scm.po_health_supplier_scorecard.k44')
+                            : t('scm.po_health_supplier_scorecard.k34')
+                        }
+                      />
+                    ) : null}
+                    {r.reviewStatus === 'decided' && r.reviewDaysLeft != null ? (
+                      <Typography
+                        variant='caption'
+                        color={r.reviewDaysLeft <= 7 ? 'warning.main' : 'text.secondary'}
+                      >
+                        {t('scm.po_health_supplier_scorecard.k43', { d: r.reviewDaysLeft })}
+                      </Typography>
                     ) : null}
                     <Box sx={{ flex: 1 }} />
                     <Button
