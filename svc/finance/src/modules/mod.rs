@@ -3829,7 +3829,7 @@ pub struct GenerationRuleQueryParams {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["finance:read"])),
+    security(("BearerAuth" = ["finance:voucher:read"])),
     path = "/voucher-generation-rules",
     tag = "Voucher Generation Rule",
     params(GenerationRuleQueryParams),
@@ -3875,9 +3875,9 @@ pub async fn list_generation_rules_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:read"])),
     path = "/api/finance/voucher-generation-rules/{rule_id}",
-    tag = "Auto-Backfill",
+    tag = "Voucher Generation Rule",
     params(
         ("rule_id" = String, Path, description = "rule_id"),
     ),
@@ -3914,9 +3914,9 @@ pub async fn get_generation_rule_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/voucher-generation-rules",
-    tag = "Auto-Backfill",
+    tag = "Voucher Generation Rule",
     responses((status = 200, description = "post /api/finance/voucher-generation-rules"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn create_generation_rule_handler(
@@ -3961,9 +3961,9 @@ pub async fn create_generation_rule_handler(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:update"])),
     path = "/api/finance/voucher-generation-rules/{rule_id}",
-    tag = "Auto-Backfill",
+    tag = "Voucher Generation Rule",
     params(
         ("rule_id" = String, Path, description = "rule_id"),
     ),
@@ -4011,9 +4011,9 @@ pub async fn update_generation_rule_handler(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:delete"])),
     path = "/api/finance/voucher-generation-rules/{rule_id}",
-    tag = "Auto-Backfill",
+    tag = "Voucher Generation Rule",
     params(
         ("rule_id" = String, Path, description = "rule_id"),
     ),
@@ -4055,9 +4055,9 @@ pub struct ToggleRuleRequest {
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:update"])),
     path = "/api/finance/voucher-generation-rules/{rule_id}/toggle",
-    tag = "Auto-Backfill",
+    tag = "Voucher Generation Rule",
     params(
         ("rule_id" = String, Path, description = "rule_id"),
     ),
@@ -4142,7 +4142,7 @@ pub async fn toggle_generation_rule_handler(
         (status = 404, description = "资源不存在"),
         (status = 500, description = "服务内部错误"),
     ),
-    tag = "Finance",
+    tag = "Voucher Generation Rule",
     operation_id = "test_rule_handler",
 )]
 
@@ -4184,9 +4184,9 @@ pub async fn test_rule_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/voucher-generation-rules/generate",
-    tag = "Auto-Backfill",
+    tag = "Voucher Generation Rule",
     responses((status = 200, description = "post /api/finance/voucher-generation-rules/generate"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn generate_vouchers_handler(
