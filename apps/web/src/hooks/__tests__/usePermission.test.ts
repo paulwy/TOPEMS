@@ -70,6 +70,23 @@ describe('usePermission 权限码兼容层（P3）', () => {
     );
   });
 
+  it('仅有细粒度 OA 权限时可进入 OA 模块（BUG-015）', () => {
+    mockPermissions = ['oa:announcement:read'];
+    const { result } = renderHook(() => usePermission());
+
+    expect(result.current.canAccessModule('oa')).toBe(true);
+    expect(result.current.canAccessModule('crm')).toBe(false);
+    expect(result.current.canAccessModule('oa2')).toBe(false);
+  });
+
+  it('仅有 master-data 细粒度权限时可进入 Master 模块（BUG-011）', () => {
+    mockPermissions = ['master-data:governance:read'];
+    const { result } = renderHook(() => usePermission());
+
+    expect(result.current.canAccessModule('master')).toBe(true);
+    expect(result.current.canAccessModule('oa')).toBe(false);
+  });
+
   it('无任何权限时不放行', () => {
     mockPermissions = [];
     const { result } = renderHook(() => usePermission());
