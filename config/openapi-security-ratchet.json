@@ -1,24 +1,22 @@
 {
-  "baseline": 764,
+  "baseline": 648,
   "updated": "2026-12-06",
   "note": "12-06-04 回填后：1126 - 29 重复空行 - 188 finance - 139 mes/lims/erp = 764。剩余为 _doc_ 文档占位（无真实 handler，unified-core openapi.rs 191、master-data 33、gis 29、integration 27、ehs 10）与无模块码的 portal/communication，需人工定性；只降不升。",
   "per_module": {
-    "unified-core": 505,
-    "finance": 56,
+    "lims": 1,
+    "unified-core": 451,
     "portal": 35,
-    "master-data": 33,
-    "gis": 29,
-    "integration": 27,
+    "integration": 8,
+    "crm": 2,
     "mes": 21,
-    "communication": 20,
-    "ehs": 10,
-    "erp": 9,
-    "ai": 6,
     "hrm": 5,
     "mobile": 3,
-    "crm": 2,
-    "lims": 1,
+    "ai": 6,
     "qms": 1,
-    "scm": 1
+    "finance": 56,
+    "communication": 20,
+    "scm": 1,
+    "erp": 9,
+    "gis": 29
   }
 }
