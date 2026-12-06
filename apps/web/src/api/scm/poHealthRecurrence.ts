@@ -23,6 +23,14 @@ export interface ClosedWithoutNote {
   closedOn: string | null;
 }
 
+export interface SupplierRelapse {
+  supplierName: string;
+  score: number;
+  closedActions: number;
+  openActions: number;
+  lastClosedOn: string | null;
+}
+
 export interface RecurrenceBoard {
   asOf: string;
   actionCount: number;
@@ -34,6 +42,8 @@ export interface RecurrenceBoard {
   hint: string;
   tokens: RecurrenceToken[];
   noNoteList: ClosedWithoutNote[];
+  supplierRelapses: SupplierRelapse[];
+  supplierRelapseCount: number;
 }
 
 export const poHealthRecurrenceApi = {

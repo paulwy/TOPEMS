@@ -25,6 +25,7 @@ use topems_shared_core::TopemsError;
 use super::ApiState;
 use crate::modules::po_health_commitment::{late_days, on_time_rate};
 use crate::modules::po_health_recurrence::{flag_label, normalize_flags};
+use crate::modules::po_health_supplier_scorecard::{load_scores, WATCH_SCORE};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub fn create_routes() -> Router<ApiState> {
@@ -85,6 +86,13 @@ pub struct WeeklyReport {
     pub receipt_escalated: i64,
     pub receipt_escalation_pending: i64,
     pub receipt_escalation_rate: Option<f64>,
+    /// 供应商考核整改（T207）：低分家数、整改总量与本周期进出。
+    pub supplier_low_count: i64,
+    pub supplier_actions_total: i64,
+    pub supplier_actions_new: i64,
+    pub supplier_actions_closed: i64,
+    pub supplier_actions_overdue: i64,
+    pub supplier_relapses: i64,
 }
 
 #[must_use]
@@ -257,6 +265,7 @@ pub(crate) async fn report(
     let followup_res = load_followup_summary(&mut **txn, tenant, today_week_end()).await;
     let receipt_res = load_receipt_summary(&mut **txn, tenant, today_week_end()).await;
     let esc_res = load_escalation_summary(&mut **txn, tenant, today_week_end()).await;
+    let supplier_res = load_supplier_summary(&mut **txn, tenant, weeks).await;
 
     if let Some(t) = guard.take() {
         let _ = t.commit().await;
@@ -281,6 +290,13 @@ pub(crate) async fn report(
         Err(e) => {
             tracing::error!("整改周报回执升级汇总失败: {}", e);
             return ApiResponse::from(TopemsError::internal("整改周报回执升级汇总失败", e));
+        }
+    };
+    let supplier = match supplier_res {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("整改周报供应商考核汇总失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("整改周报供应商考核汇总失败", e));
         }
     };
     let receipt = match receipt_res {
@@ -344,7 +360,14 @@ pub(crate) async fn report(
         });
     }
 
-    let digest = build_digest(&rows_out, &summary, &followup, &receipt, &escalation);
+    let digest = build_digest(
+        &rows_out,
+        &summary,
+        &followup,
+        &receipt,
+        &escalation,
+        &supplier,
+    );
     ApiResponse::success(
         WeeklyReport {
             weeks,
@@ -369,6 +392,12 @@ pub(crate) async fn report(
             receipt_escalated: escalation.total,
             receipt_escalation_pending: escalation.pending,
             receipt_escalation_rate: escalation.rate(&receipt),
+            supplier_low_count: supplier.low_count,
+            supplier_actions_total: supplier.total,
+            supplier_actions_new: supplier.new_in_window,
+            supplier_actions_closed: supplier.closed_in_window,
+            supplier_actions_overdue: supplier.open_overdue,
+            supplier_relapses: supplier.relapses,
         },
         "ok",
     )
@@ -478,6 +507,73 @@ async fn load_commitment_summary(
             }
         }
     }
+    Ok(s)
+}
+
+/// 供应商考核整改（T207）：考核→整改→闭环在周报里的进出一行话。
+#[derive(Debug, Default)]
+struct SupplierSummary {
+    low_count: i64,
+    total: i64,
+    new_in_window: i64,
+    closed_in_window: i64,
+    open_overdue: i64,
+    relapses: i64,
+}
+
+async fn load_supplier_summary(
+    txn: &mut sqlx::PgConnection,
+    tenant: uuid::Uuid,
+    weeks: i64,
+) -> Result<SupplierSummary, sqlx::Error> {
+    let scores = load_scores(txn, tenant).await?;
+    let low = scores.iter().filter(|s| s.score < WATCH_SCORE);
+    let mut s = SupplierSummary {
+        low_count: i64::try_from(low.clone().count()).unwrap_or(0),
+        total: i64::try_from(scores.iter().map(|x| x.actions_total).sum::<i64>()).unwrap_or(0),
+        relapses: i64::try_from(
+            scores
+                .iter()
+                .filter(|x| x.score < WATCH_SCORE && x.actions_closed > 0)
+                .count(),
+        )
+        .unwrap_or(0),
+        ..SupplierSummary::default()
+    };
+
+    let row = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT
+            COUNT(*) FILTER (
+                WHERE created_at >= date_trunc('week', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date)::date
+                                  - (($2::integer - 1) * 7)
+            ) AS new_n,
+            COUNT(*) FILTER (
+                WHERE status = 'closed'
+                  AND updated_at >= date_trunc('week', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date)::date
+                                    - (($2::integer - 1) * 7)
+            ) AS closed_n,
+            COUNT(*) FILTER (
+                WHERE status <> 'closed' AND due_date IS NOT NULL
+                  AND due_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
+            ) AS overdue_n,
+            COUNT(*) AS total_n
+        FROM scm.po_health_actions
+        WHERE tenant_id = $1::uuid
+          AND flags = 'supplier_scorecard'
+          AND deleted_at IS NULL
+        "#
+    ))
+    .bind(tenant)
+    .bind(i32::try_from(weeks).unwrap_or(4))
+    .fetch_one(&mut *txn)
+    .await?;
+
+    s.new_in_window = row.try_get("new_n").unwrap_or(0);
+    s.closed_in_window = row.try_get("closed_n").unwrap_or(0);
+    s.open_overdue = row.try_get("overdue_n").unwrap_or(0);
+    s.total = row.try_get("total_n").unwrap_or(0);
     Ok(s)
 }
 
@@ -696,6 +792,7 @@ fn build_digest(
     f: &FollowupSummary,
     r: &ReceiptSummary,
     e: &EscalationSummary,
+    sup: &SupplierSummary,
 ) -> String {
     if rows.is_empty() {
         return "本周暂无整改数据".to_string();
@@ -792,6 +889,22 @@ fn build_digest(
         line.push('\n');
         lines.push_str(&line);
     }
+    if sup.low_count == 0 && sup.total == 0 {
+        lines.push_str("供应商考核：暂无低分供应商，也没有落过整改。\n");
+    } else {
+        let mut line = format!(
+            "供应商考核：{} 家仍低于考核线，整改累计 {} 条，周期内新落 {} / 闭环 {}",
+            sup.low_count, sup.total, sup.new_in_window, sup.closed_in_window
+        );
+        if sup.open_overdue > 0 {
+            line.push_str(&format!("，超期未闭环 {} 条", sup.open_overdue));
+        }
+        if sup.relapses > 0 {
+            line.push_str(&format!("；{} 家销号后再次低于线", sup.relapses));
+        }
+        line.push('\n');
+        lines.push_str(&line);
+    }
     lines
 }
 
@@ -853,6 +966,14 @@ mod tests {
                 acked: 1,
                 covered: 1,
             },
+            &SupplierSummary {
+                low_count: 1,
+                total: 2,
+                new_in_window: 1,
+                closed_in_window: 1,
+                open_overdue: 0,
+                relapses: 1,
+            },
         );
         assert!(text.contains("11-24~11-30"));
         assert!(text.contains("周末 38 分"));
@@ -865,6 +986,7 @@ mod tests {
             .contains("回执：发起 3 条，待响应 1（超时 1），响应率 66.7%，平均首次响应 2.3 小时"));
         assert!(text
             .contains("回执升级：已升级 1 条（待确认 0 / 已确认 1），超时回执升级覆盖率 100.0%"));
+        assert!(text.contains("供应商考核：1 家仍低于考核线，整改累计 2 条，周期内新落 1 / 闭环 1；1 家销号后再次低于线"));
     }
 
     #[test]
@@ -887,6 +1009,7 @@ mod tests {
             &FollowupSummary::default(),
             &ReceiptSummary::default(),
             &EscalationSummary::default(),
+            &SupplierSummary::default(),
         );
         assert!(text.contains("暂无登记承诺日"));
         assert!(text.contains("未发现同类问题"));

@@ -4722,5 +4722,11 @@
   "scm.po_health_supplier_scorecard.k10": "暂无供应商回执数据",
   "scm.po_health_supplier_scorecard.k11": "{{score}} 分",
   "scm.po_health_supplier_scorecard.k12": "为 {{n}} 家低分供应商生成整改",
-  "scm.po_health_supplier_scorecard.k13": "整改未闭环 {{open}}/{{total}}"
+  "scm.po_health_supplier_scorecard.k13": "整改未闭环 {{open}}/{{total}}",
+  "scm.po_health_weekly.k21": "供应商考核：低分 {{low}} 家 · 整改 {{total}} 条（新落 {{newN}} / 闭环 {{closed}}）",
+  "scm.po_health_weekly.k22": "供应商整改超期未闭环 {{n}} 条",
+  "scm.po_health_weekly.k23": "{{n}} 家供应商销号后再次低于考核线",
+  "scm.po_health_recurrence.k19": "{{n}} 家供应商整改销号后再次低于考核线",
+  "scm.po_health_recurrence.k20": "已闭环 {{closed}} 条 · 未闭环 {{open}} 条",
+  "scm.po_health_recurrence.k21": "上次销号 {{date}}"
 }

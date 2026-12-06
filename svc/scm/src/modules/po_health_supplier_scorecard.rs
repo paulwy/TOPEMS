@@ -10,7 +10,7 @@ use axum::{
     Router,
 };
 use serde::Serialize;
-use sqlx::{Postgres, Row, Transaction};
+use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::ApiResponse;
@@ -148,8 +148,8 @@ fn build_hint(totals: i64, below: i64, worst: Option<&SupplierScore>) -> String 
     format!("{totals} 家供应商响应都在考核线以上，保持当前节奏。")
 }
 
-async fn load_scores(
-    txn: &mut Transaction<'_, Postgres>,
+pub(crate) async fn load_scores(
+    conn: &mut sqlx::PgConnection,
     tenant: Uuid,
 ) -> Result<Vec<SupplierScore>, sqlx::Error> {
     let rows = sqlx::query(
@@ -196,7 +196,7 @@ async fn load_scores(
         "#,
     )
     .bind(tenant)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *conn)
     .await?;
 
     let mut suppliers = Vec::with_capacity(rows.len());
@@ -269,7 +269,7 @@ pub(crate) async fn scorecard(
         return ApiResponse::server_error("rls transaction unavailable");
     };
 
-    let suppliers = match load_scores(txn, tenant).await {
+    let suppliers = match load_scores(&mut **txn, tenant).await {
         Ok(v) => v,
         Err(e) => {
             return ApiResponse::from(topems_shared_core::TopemsError::internal(
@@ -339,7 +339,7 @@ pub(crate) async fn to_actions(
         return ApiResponse::server_error("rls transaction unavailable");
     };
 
-    let scores = match load_scores(txn, tenant).await {
+    let scores = match load_scores(&mut **txn, tenant).await {
         Ok(v) => v,
         Err(e) => {
             return ApiResponse::from(topems_shared_core::TopemsError::internal(

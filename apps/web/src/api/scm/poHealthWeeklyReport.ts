@@ -46,6 +46,13 @@ export interface WeeklyReport {
   receiptEscalated: number;
   receiptEscalationPending: number;
   receiptEscalationRate: number | null;
+  /** T207：供应商考核整改闭环情况。 */
+  supplierLowCount: number;
+  supplierActionsTotal: number;
+  supplierActionsNew: number;
+  supplierActionsClosed: number;
+  supplierActionsOverdue: number;
+  supplierRelapses: number;
 }
 
 export const poHealthWeeklyReportApi = {
