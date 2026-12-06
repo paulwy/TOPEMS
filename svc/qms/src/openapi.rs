@@ -263,7 +263,7 @@ pub struct QmsApiDoc;
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["qms:quality_task:write"])),
     path = "/api/qms/quality-tasks/{id}/status",
     tag = "qms",
     params(("id" = String, Path, description = "质检任务 ID")),

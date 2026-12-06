@@ -571,7 +571,7 @@ pub struct MobileApiDoc;
 /// 文档用：GET /api/mobile/inventory/{id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mobile:inventory:read"])),
     path = "/api/mobile/inventory/{id}",
     tag = "Mobile",
     responses((status = 200, description = "get /api/mobile/inventory/{id}"), (status = 500, description = "服务内部错误")),

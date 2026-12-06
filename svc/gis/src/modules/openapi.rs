@@ -484,7 +484,7 @@ fn _doc_devices_id_tracking_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_geodata_get() {}
@@ -516,7 +516,7 @@ fn _doc_geodata_upload_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_geodata_id_get() {}
@@ -580,7 +580,7 @@ fn _doc_geodata_id_convert_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_geodata_id_features_get() {}
@@ -644,7 +644,7 @@ fn _doc_locations_search_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:map:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_maps_id_layers_get() {}
