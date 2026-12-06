@@ -578,15 +578,19 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
             </FormControl>
           );
         }
-        case 'autocomplete':
+        case 'autocomplete': {
+          const selectedOption = (asyncOptions[field.name] || field.options || []).find(
+            (opt) => opt.value === value
+          );
+          // MUI 9 的 Autocomplete 在 options 后到时不会重算已有 value 的输入框文本；
+          // 编辑态首次回显用一个一次性 key 触发重挂载，后续搜索不再重挂载。
+          const optionKey = `${field.name}-${value && !asyncOptions[field.name] ? 'pending' : 'ready'}`;
           return (
             <Autocomplete
-              key={field.name}
+              key={optionKey}
               options={asyncOptions[field.name] || field.options || []}
               getOptionLabel={(opt) => opt.label}
-              value={(field.options || asyncOptions[field.name] || []).find(
-                (opt) => opt.value === value
-              )}
+              value={selectedOption}
               onChange={(_, newValue) => handleChange(field.name, newValue?.value ?? '')}
               onInputChange={(_, inputValue) => handleAsyncOptionsSearch(field.name, inputValue)}
               disabled={isDisabled}
@@ -603,6 +607,7 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
               )}
             />
           );
+        }
         case 'checkbox':
           return (
             <FormControlLabel
