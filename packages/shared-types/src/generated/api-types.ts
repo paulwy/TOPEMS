@@ -101,9 +101,6 @@ export namespace FinanceTypes {
   export type ReportQueryParams = SafeSchema<'ReportQueryParams'>;
   export type VoucherOperationResult = SafeSchema<'VoucherOperationResult'>;
   export type VoucherOperationFailure = SafeSchema<'VoucherOperationFailure'>;
-  export type InvoiceStatus = SafeSchema<'InvoiceStatus'>;
-  export type SalesInvoice = SafeSchema<'SalesInvoice'>;
-  export type PurchaseInvoice = SafeSchema<'PurchaseInvoice'>;
   export type CollectionRecord = SafeSchema<'CollectionRecord'>;
   export type PaymentRecord = SafeSchema<'PaymentRecord'>;
   export type SettlementStatus = SafeSchema<'SettlementStatus'>;
@@ -119,7 +116,7 @@ export namespace FinanceTypes {
   export type VoucherQueryParams = SafeSchema<'VoucherQueryParams'>;
   export type VoucherTemplateQueryParams = SafeSchema<'VoucherTemplateQueryParams'>;
 
-  // settlement_v55 发票（V286 B轨 补齐，与 models InvoiceStatus 语义解耦）
+  // settlement_v55 发票（V286 B轨 补齐，独立于 finance models 层发票 DTO）
   export type Invoice = SafeSchema<'Invoice'>;
   export type InvoiceItem = SafeSchema<'InvoiceItem'>;
   export type InvoiceWithItems = SafeSchema<'InvoiceWithItems'>;

@@ -58,9 +58,6 @@ use crate::modules::*;
             ReportQueryParams,
             VoucherOperationResult,
             VoucherOperationFailure,
-            SalesInvoice,
-            PurchaseInvoice,
-            InvoiceStatus,
             VoucherQueryParams,
             VoucherTemplateQueryParams,
             // === V286 B轨: 凭证模板系列 schema 补齐 ===

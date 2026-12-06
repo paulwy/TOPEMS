@@ -72829,11 +72829,6 @@ export interface components {
             /** Format: double */
             unit_price: number;
         };
-        /**
-         * @description 发票状态枚举（与 settlement_v55::InvoiceStatus 语义一致，在 models 层提供统一引用）
-         * @enum {string}
-         */
-        InvoiceStatus: "pending" | "recognized" | "verified" | "posted";
         InvoiceWithItems: components["schemas"]["Invoice"] & {
             items: components["schemas"]["InvoiceItem"][];
         };
@@ -73005,27 +73000,6 @@ export interface components {
         };
         /** @enum {string} */
         PeriodStatus: "open" | "closing" | "closed";
-        /** @description 采购发票（与 Invoice 结构对齐，属语义别名型 DTO） */
-        PurchaseInvoice: {
-            approved_by?: string | null;
-            created_at: components["schemas"]["DateTime"];
-            created_by?: string | null;
-            currency: string;
-            due_date?: components["schemas"]["DateTime"] | null;
-            id: components["schemas"]["Uuid"];
-            invoice_date: components["schemas"]["DateTime"];
-            invoice_no: string;
-            paid_amount: components["schemas"]["Decimal"];
-            posted_at?: components["schemas"]["DateTime"] | null;
-            remark?: string | null;
-            status: components["schemas"]["InvoiceStatus"];
-            subtotal: components["schemas"]["Decimal"];
-            supplier_id?: components["schemas"]["Uuid"] | null;
-            supplier_name?: string | null;
-            tax_amount: components["schemas"]["Decimal"];
-            total_amount: components["schemas"]["Decimal"];
-            updated_at: components["schemas"]["DateTime"];
-        };
         ReconcileRequest: {
             record_ids: components["schemas"]["Uuid"][];
             remark?: string | null;
@@ -73085,27 +73059,6 @@ export interface components {
         };
         ReverseVoucherRequest: {
             reason?: string | null;
-        };
-        /** @description 销售发票（与 Invoice 结构对齐，属语义别名型 DTO） */
-        SalesInvoice: {
-            approved_by?: string | null;
-            created_at: components["schemas"]["DateTime"];
-            created_by?: string | null;
-            currency: string;
-            customer_id?: components["schemas"]["Uuid"] | null;
-            customer_name?: string | null;
-            due_date?: components["schemas"]["DateTime"] | null;
-            id: components["schemas"]["Uuid"];
-            invoice_date: components["schemas"]["DateTime"];
-            invoice_no: string;
-            paid_amount: components["schemas"]["Decimal"];
-            posted_at?: components["schemas"]["DateTime"] | null;
-            remark?: string | null;
-            status: components["schemas"]["InvoiceStatus"];
-            subtotal: components["schemas"]["Decimal"];
-            tax_amount: components["schemas"]["Decimal"];
-            total_amount: components["schemas"]["Decimal"];
-            updated_at: components["schemas"]["DateTime"];
         };
         SettlementCenterDashboard: {
             config: unknown;
