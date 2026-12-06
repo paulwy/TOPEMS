@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 1079
-    ledger_rows_14digit: 1065
+    ledger_rows: 1082
+    ledger_rows_14digit: 1068
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261206010000"
+    anchor: "20261206092000"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -77,6 +77,12 @@ ledger_evidence:
       1079 行 / max 20261206080000 / failed 0 / 14 位 1065 / 旧 3 位 14；
       本窗口新建 scm.po_health_supplier_reviews（RLS+FORCE、单条 rls_tenant_isolation、topems_app 四授权、11 列、0 行），
       finance.finance_u8_import_records 状态约束扩至八态含 partial
+      2026-12-06 20:21:12 / 21:01:54 并行会话应用窗口（--only 20261206090000,091000,092000，
+      本次应用时 anchor 已推进到 092000）应用后复核：
+      1082 行 / max 20261206092000 / failed 0 / 14 位 1068 / 旧 3 位 14；
+      20261206090000 给 scm.po_health_supplier_reviews 补 warned_at（T212 到期前预警），
+      20261206091000 给 public.audit_logs 补 origin VARCHAR(16) + 部分索引（索引与 COMMENT 已核），
+      20261206092000 给 erp.announcements 补 category VARCHAR(50) + 索引（公告分类落库）
   baseline_snapshot:
     file: "database/baseline/prod_ledger_20261105235700.sql"
     ledger_rows: 576
@@ -4188,8 +4194,8 @@ pending_forward_patches:
     note: "2026-12-06 T209 新增（#156 漏门禁补登台账）；结论中文标签由应用层 verdict_label 映射；一家供应商多次定级取 created_at 最新一条展示、历史保留；未提供独立 rollback 脚本，回滚按迁移头部注释 DROP TABLE scm.po_health_supplier_reviews"
   - version: "20261206092000"
     file: "database/migrations/20261206092000_erp_announcement_category.sql"
-    status: to_apply
-    ledger_evidence: "未应用；QA26 BUG-022 修复随分支待 review，生产下一个发布窗口由 apply-forward 应用；ADD COLUMN/CREATE INDEX 均 IF NOT EXISTS，幂等可重放"
+    status: applied
+    ledger_evidence: "2026-12-06 20:21:12 生产 success（installed_on 20:21:12.209461+08，#202 改号 092000 后应用；ADD COLUMN/CREATE INDEX 均 IF NOT EXISTS，幂等可重放）"
     effect: "erp.announcements 增加 category VARCHAR(50)，用于公告分类（notice/announcement/policy/activity/other）；建 category 索引；不改存量行取值（历史行保持 NULL，前端回退 other）"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ALTER TABLE ADD COLUMN IF NOT EXISTS、COMMENT、CREATE INDEX IF NOT EXISTS；无存量数据改写"
     note: "2026-12-06 QA26 D2 公告页缺陷修复：分类选择/筛选此前无落库字段，列表误用 priority 冒充 category；本迁移补列，后端 model/SQL 与前端 payload 同步"
@@ -4205,15 +4211,15 @@ pending_forward_patches:
 
   - version: "20261206090000"
     file: "database/migrations/20261206090000_scm_po_health_supplier_review_warn.sql"
-    status: to_apply
-    ledger_evidence: "未应用；本地/生产账本无 success 行（T212 随 #193 合并，本地隔离库尚未 drill；生产按正常窗口 apply-forward 即可，ADD COLUMN IF NOT EXISTS 幂等可重放）"
+    status: applied
+    ledger_evidence: "2026-12-06 20:21:12 生产 success（installed_on 20:21:12.130854+08，随公告/审计并行应用窗口落地；ADD COLUMN IF NOT EXISTS 幂等）"
     effect: "scm.po_health_supplier_reviews 追加 warned_at timestamptz 列（定级到期前 14 天预警处理时间，防重复生成「供应商定级即将到期」待办）；加列 + COMMENT，不改 RLS/权限/存量数据"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/COLUMN；ADD COLUMN IF NOT EXISTS 幂等；无存量数据改写"
     note: "2026-12-06 T212 新增（#193 漏门禁补登台账）；回滚按迁移头部注释 ALTER TABLE scm.po_health_supplier_reviews DROP COLUMN IF EXISTS warned_at；未提供独立 rollback 脚本"
   - version: "20261206091000"
     file: "database/migrations/20261206091000_audit_logs_origin.sql"
-    status: to_apply
-    ledger_evidence: "未应用；QA26 BUG-014 修复随分支待 review，生产下个发布窗口 apply-forward；ADD COLUMN/INDEX 均 IF NOT EXISTS，幂等"
+    status: applied
+    ledger_evidence: "2026-12-06 21:01:54 生产 success（installed_on 21:01:54.431743+08，#201 合并后应用；ADD COLUMN/INDEX 均 IF NOT EXISTS，幂等）"
     effect: "public.audit_logs 增加 origin VARCHAR(16) 与部分索引；补齐 shared-db create_audit_log 的 `UPDATE ... SET origin` 目标列"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS、COMMENT、CREATE INDEX IF NOT EXISTS；无存量行改写"
     note: "2026-12-06 D2 审计缺陷：审计写入报 column origin does not exist，导致审计丢失；列补上后 UPDATE 正常"
