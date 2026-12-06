@@ -1104,13 +1104,14 @@ mod b1_prepayment_db_tests {
             r#"INSERT INTO finance.core_finance_vouchers
                (id, tenant_id, company_id, voucher_no, voucher_date, period, voucher_type,
                 total_debit, total_credit, status, created_by, source_module, source_id)
-               VALUES ($1,$2,$3,'DRAFT-FIX',NOW(),'202612','general',$4,$5,'draft',$3,'reconcile_fixture',$1)"#,
+               VALUES ($1,$2,$3,'DRAFT-FIX',NOW(),'202612','general',$4,$5,'draft','system','reconcile_fixture',$6)"#,
         )
         .bind(vid)
         .bind(tenant)
         .bind(company)
         .bind(debit)
         .bind(credit)
+        .bind(vid.to_string())
         .execute(&mut sys)
         .await
         .expect("种子草稿凭证头");
