@@ -210,6 +210,12 @@ pub async fn counts_of(
     let reviews = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
+        WITH latest AS (
+            SELECT DISTINCT ON (supplier_name) valid_until
+            FROM scm.po_health_supplier_reviews
+            WHERE tenant_id = $1::uuid
+            ORDER BY supplier_name, created_at DESC
+        )
         SELECT COUNT(*) FILTER (
                    WHERE valid_until IS NOT NULL
                      AND valid_until < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
@@ -219,8 +225,7 @@ pub async fn counts_of(
                      AND valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
                      AND valid_until <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date + 14
                )::bigint AS expiring
-        FROM scm.po_health_supplier_reviews
-        WHERE tenant_id = $1::uuid
+        FROM latest
         "#
     ))
     .bind(tenant)
