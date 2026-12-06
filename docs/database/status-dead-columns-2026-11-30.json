@@ -61,17 +61,7 @@
       "reads": [
         "svc/analytics/src/modules/report/report.rs:77 SELECT"
       ],
-      "enum": {
-        "type": "bi.report_status",
-        "values": [
-          "draft",
-          "published",
-          "archived",
-          "pending",
-          "scheduled",
-          "cancelled"
-        ]
-      },
+      "enum": null,
       "verdict": "landed"
     },
     {
@@ -127,7 +117,7 @@
       "ui": "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx",
       "ui_column_shown": false,
       "owner": "hrm",
-      "rows": 3,
+      "rows": 13,
       "nonnull": 0,
       "writes": [],
       "fe": [],
@@ -393,7 +383,7 @@
       "ui": "apps/web/src/components/wms/InboundOrderPage.tsx",
       "ui_column_shown": false,
       "owner": "wms",
-      "rows": 0,
+      "rows": 3,
       "nonnull": 0,
       "writes": [],
       "fe": [
@@ -403,7 +393,7 @@
         "svc/wms/src/modules/inbound_order.rs:182 SELECT"
       ],
       "enum": null,
-      "verdict": "fe_only"
+      "verdict": "table_live_column_empty"
     }
   ]
 }

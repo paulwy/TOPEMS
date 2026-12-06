@@ -89,14 +89,10 @@ impl FinanceService {
 
         if let Some(ref b) = bucket {
             let date_condition = match b.as_str() {
-                "0-30天" => "due_date >= CURRENT_DATE - INTERVAL '30 days'",
-                "31-60天" => {
-                    "due_date < CURRENT_DATE - INTERVAL '30 days' AND due_date >= CURRENT_DATE - INTERVAL '60 days'"
-                }
-                "61-90天" => {
-                    "due_date < CURRENT_DATE - INTERVAL '60 days' AND due_date >= CURRENT_DATE - INTERVAL '90 days'"
-                }
-                "90天以上" => "due_date < CURRENT_DATE - INTERVAL '90 days'",
+                "0-30天" => "due_date >= CURRENT_DATE - 30",
+                "31-60天" => "due_date < CURRENT_DATE - 30 AND due_date >= CURRENT_DATE - 60",
+                "61-90天" => "due_date < CURRENT_DATE - 60 AND due_date >= CURRENT_DATE - 90",
+                "90天以上" => "due_date < CURRENT_DATE - 90",
                 _ => "1=1",
             };
             sql.push_str(" AND ");
@@ -117,14 +113,13 @@ impl FinanceService {
             .map(|row| {
                 let id: Uuid = sqlx::Row::get(row, "id");
                 let amount: Option<Decimal> = sqlx::Row::try_get(row, "amount").ok();
-                let due_date: Option<chrono::DateTime<chrono::Utc>> =
-                    sqlx::Row::try_get(row, "due_date").ok();
+                let due_date: Option<chrono::NaiveDate> = sqlx::Row::try_get(row, "due_date").ok();
                 let name: Option<String> = sqlx::Row::try_get(row, "party_name").ok();
                 json!({
                     "id": id.to_string(),
                     "name": name,
                     "amount": amount,
-                    "due_date": due_date.map(|d| d.to_rfc3339()),
+                    "due_date": due_date.map(|d| d.to_string()),
                 })
             })
             .collect();
