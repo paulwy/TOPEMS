@@ -382,6 +382,8 @@
   "shared.dashboard_sections.k4": "收起",
   "shared.dashboard_sections.k5": "展开全部",
   "shared.hybrid_dashboard.po20240087_0": "审批采购订单 PO-2024-0087",
+  "shared.hybrid_dashboard.no_items": "暂无数据",
+  "shared.hybrid_dashboard.activity_completed": "完成了 {{title}}",
   "shared.hybrid_dashboard.q3_1": "完成Q3生产计划排程",
   "shared.hybrid_dashboard.k2": "客户样品发货确认",
   "shared.hybrid_dashboard.k3": "月度财务报表审核",

@@ -2218,6 +2218,8 @@
       "k5": "Expand All"
     },
     "hybrid_dashboard": {
+      "no_items": "No data",
+      "activity_completed": "completed {{title}}",
       "po20240087_0": "Approval Procurement Order PO-2024-0087",
       "q3_1": "Complete Q3 Production Plan Scheduling",
       "k2": "Customer Sample Ship Confirm",

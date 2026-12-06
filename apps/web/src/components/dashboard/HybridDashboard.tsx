@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Box, Typography, Paper, Button, Checkbox, Avatar, Badge, IconButton } from '@mui/material';
 import { Grid } from '@/components';
 import { useNavigate } from 'react-router-dom';
@@ -8,106 +9,52 @@ import { getUserDisplayName } from '@topems/shared-types';
 import { DASHBOARD_PATHS } from '@/routes/dashboard';
 import { designTokens } from '@topems/tokens';
 import i18n from '@/i18n';
+import { taskApi } from '@/api/workflow/task';
+import type { Task } from '@/api/workflow/types';
+import { employeeApi } from '@/api/hrm/employee';
+import type { Employee } from '@/api/hrm/types';
 
-// ── Mock Data ──────────────────────────────────────────────
+// ── Real data types ─────────────────────────────────────────
 
-const todoData = [
-  {
-    id: 1,
-    title: i18n.t('shared.hybrid_dashboard.po20240087_0'),
-    time: '10:30',
-    priority: 'urgent' as const,
-  },
-  {
-    id: 2,
-    title: i18n.t('shared.hybrid_dashboard.q3_1'),
-    time: '09:15',
-    priority: 'warning' as const,
-  },
-  {
-    id: 3,
-    title: i18n.t('shared.hybrid_dashboard.k2'),
-    time: i18n.t('components.hybrid_dashboard.1642_0'),
-    priority: 'normal' as const,
-  },
-  {
-    id: 4,
-    title: i18n.t('shared.hybrid_dashboard.k3'),
-    time: i18n.t('components.hybrid_dashboard.1420_1'),
-    priority: 'urgent' as const,
-  },
-  {
-    id: 5,
-    title: i18n.t('shared.hybrid_dashboard.k4'),
-    time: i18n.t('components.hybrid_dashboard.1105_2'),
-    priority: 'normal' as const,
-  },
-];
+type Priority = 'urgent' | 'warning' | 'normal';
 
-const activityData = [
-  {
-    name: i18n.t('shared.hybrid_dashboard.k5'),
-    initial: i18n.t('shared.hybrid_dashboard.k6'),
-    action: i18n.t('shared.hybrid_dashboard.k7'),
-    time: i18n.t('components.hybrid_dashboard.5_3'),
-    gradient: 'primary' as const,
-  },
-  {
-    name: i18n.t('shared.hybrid_dashboard.k8'),
-    initial: i18n.t('shared.hybrid_dashboard.k9'),
-    action: i18n.t('shared.hybrid_dashboard.b2024156_10'),
-    time: i18n.t('components.hybrid_dashboard.23_4'),
-    gradient: 'success' as const,
-  },
-  {
-    name: i18n.t('shared.hybrid_dashboard.k11'),
-    initial: i18n.t('shared.hybrid_dashboard.k12'),
-    action: i18n.t('components.hybrid_dashboard.k5') + i18n.t('shared.hybrid_dashboard.k13'),
-    time: i18n.t('components.hybrid_dashboard.1_6'),
-    gradient: 'warning' as const,
-  },
-  {
-    name: i18n.t('shared.hybrid_dashboard.k14'),
-    initial: i18n.t('shared.hybrid_dashboard.k15'),
-    action: i18n.t('shared.hybrid_dashboard.78_16'),
-    time: i18n.t('components.hybrid_dashboard.2_7'),
-    gradient: 'info' as const,
-  },
-  {
-    name: i18n.t('shared.hybrid_dashboard.k17'),
-    initial: i18n.t('shared.hybrid_dashboard.k18'),
-    action: i18n.t('shared.hybrid_dashboard.k19'),
-    time: i18n.t('components.hybrid_dashboard.3_8'),
-    gradient: 'secondary' as const,
-  },
-];
+interface TodoItem {
+  id: string;
+  title: string;
+  time: string;
+  priority: Priority;
+}
 
-const contactData = [
-  {
-    name: i18n.t('shared.hybrid_dashboard.k22'),
-    initial: i18n.t('shared.hybrid_dashboard.k21'),
-    role: i18n.t('shared.hybrid_dashboard.k20'),
-    color: 'primary' as const,
-  },
-  {
-    name: i18n.t('shared.hybrid_dashboard.k25'),
-    initial: i18n.t('shared.hybrid_dashboard.k24'),
-    role: i18n.t('shared.hybrid_dashboard.k23'),
-    color: 'success' as const,
-  },
-  {
-    name: i18n.t('shared.hybrid_dashboard.k28'),
-    initial: i18n.t('shared.hybrid_dashboard.k27'),
-    role: i18n.t('shared.hybrid_dashboard.k26'),
-    color: 'info' as const,
-  },
-  {
-    name: i18n.t('shared.hybrid_dashboard.k31'),
-    initial: i18n.t('shared.hybrid_dashboard.k30'),
-    role: i18n.t('shared.hybrid_dashboard.k29'),
-    color: 'warning' as const,
-  },
-];
+interface ActivityItem {
+  name: string;
+  initial: string;
+  action: string;
+  time: string;
+  gradient: 'primary' | 'success' | 'warning' | 'info' | 'secondary';
+}
+
+interface ContactItem {
+  name: string;
+  initial: string;
+  role: string;
+  color: 'primary' | 'success' | 'info' | 'warning';
+}
+
+/** 兼容裸数组、{ list }、{ items } 三种分页响应。 */
+const extractRows = <T,>(response: unknown): T[] => {
+  const res = response as { data?: { list?: T[]; items?: T[] } | T[] } | T[] | null | undefined;
+  if (Array.isArray(res)) return res;
+  const data = res?.data;
+  if (Array.isArray(data)) return data;
+  return data?.list || data?.items || [];
+};
+
+const formatTime = (value?: string): string => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+};
 
 // ── Helper: get greeting based on time of day ──────────────
 
@@ -283,7 +230,7 @@ const CompactHero: React.FC = () => {
 };
 
 /** Todo List Column */
-const TodoList: React.FC = () => {
+const TodoList: React.FC<{ items: TodoItem[]; isLoading: boolean }> = ({ items, isLoading }) => {
   const navigate = useNavigate();
 
   return (
@@ -297,7 +244,7 @@ const TodoList: React.FC = () => {
         </Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <Badge
-            badgeContent={todoData.length}
+            badgeContent={items.length}
             color='primary'
             sx={{
               '& .MuiBadge-badge': {
@@ -317,47 +264,66 @@ const TodoList: React.FC = () => {
           </Typography>
         </Box>
       </Box>
-      {todoData.map((item, index) => (
-        <Box
-          key={item.id}
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1.5,
-            py: 1.25,
-            borderBottom: index < todoData.length - 1 ? '1px solid' : 'none',
-            borderColor: 'divider',
-          }}
+      {isLoading ? (
+        <Typography
+          variant='body2'
+          color='text.secondary'
         >
-          <Checkbox size='small' />
-          <Box sx={{ flex: 1 }}>
-            <Typography variant='body2'>{item.title}</Typography>
-            <Typography
-              variant='caption'
-              color='text.secondary'
-              sx={{ ml: 1 }}
-            >
-              {item.time}
-            </Typography>
-          </Box>
+          {i18n.t('common.loading')}
+        </Typography>
+      ) : items.length === 0 ? (
+        <Typography
+          variant='body2'
+          color='text.secondary'
+        >
+          {i18n.t('shared.hybrid_dashboard.no_items')}
+        </Typography>
+      ) : (
+        items.map((item, index) => (
           <Box
+            key={item.id}
             sx={{
-              width: 6,
-              height: 6,
-              borderRadius: '50%',
-              bgcolor: priorityColor(item.priority),
-              ml: 'auto',
-              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              py: 1.25,
+              borderBottom: index < items.length - 1 ? '1px solid' : 'none',
+              borderColor: 'divider',
             }}
-          />
-        </Box>
-      ))}
+          >
+            <Checkbox size='small' />
+            <Box sx={{ flex: 1 }}>
+              <Typography variant='body2'>{item.title}</Typography>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+                sx={{ ml: 1 }}
+              >
+                {item.time}
+              </Typography>
+            </Box>
+            <Box
+              sx={{
+                width: 6,
+                height: 6,
+                borderRadius: '50%',
+                bgcolor: priorityColor(item.priority),
+                ml: 'auto',
+                flexShrink: 0,
+              }}
+            />
+          </Box>
+        ))
+      )}
     </Paper>
   );
 };
 
 /** Recent Activities Column */
-const RecentActivities: React.FC = () => {
+const RecentActivities: React.FC<{ items: ActivityItem[]; isLoading: boolean }> = ({
+  items,
+  isLoading,
+}) => {
   const navigate = useNavigate();
 
   return (
@@ -379,56 +345,75 @@ const RecentActivities: React.FC = () => {
           {i18n.t('components.hybrid_dashboard.k7')}
         </Typography>
       </Box>
-      {activityData.map((item, index) => (
-        <Box
-          key={index}
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1.5,
-            py: 1.25,
-            borderBottom: index < activityData.length - 1 ? '1px solid' : 'none',
-            borderColor: 'divider',
-          }}
+      {isLoading ? (
+        <Typography
+          variant='body2'
+          color='text.secondary'
         >
-          <Avatar
+          {i18n.t('common.loading')}
+        </Typography>
+      ) : items.length === 0 ? (
+        <Typography
+          variant='body2'
+          color='text.secondary'
+        >
+          {i18n.t('shared.hybrid_dashboard.no_items')}
+        </Typography>
+      ) : (
+        items.map((item, index) => (
+          <Box
+            key={index}
             sx={{
-              width: 32,
-              height: 32,
-              background: gradientMap[item.gradient] || gradientMap.primary,
-              color: 'common.white',
-              fontWeight: 600,
-              fontSize: designTokens.typography.fontSize.scale['0.8rem'],
-              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              py: 1.25,
+              borderBottom: index < items.length - 1 ? '1px solid' : 'none',
+              borderColor: 'divider',
             }}
           >
-            {item.initial}
-          </Avatar>
-          <Box sx={{ flex: 1 }}>
-            <Typography variant='body2'>
-              <Box
-                component='span'
-                sx={{ fontWeight: 600 }}
-              >
-                {item.name}
-              </Box>{' '}
-              {item.action}
-            </Typography>
-            <Typography
-              variant='caption'
-              color='text.secondary'
+            <Avatar
+              sx={{
+                width: 32,
+                height: 32,
+                background: gradientMap[item.gradient] || gradientMap.primary,
+                color: 'common.white',
+                fontWeight: 600,
+                fontSize: designTokens.typography.fontSize.scale['0.8rem'],
+                flexShrink: 0,
+              }}
             >
-              {item.time}
-            </Typography>
+              {item.initial}
+            </Avatar>
+            <Box sx={{ flex: 1 }}>
+              <Typography variant='body2'>
+                <Box
+                  component='span'
+                  sx={{ fontWeight: 600 }}
+                >
+                  {item.name}
+                </Box>{' '}
+                {item.action}
+              </Typography>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
+                {item.time}
+              </Typography>
+            </Box>
           </Box>
-        </Box>
-      ))}
+        ))
+      )}
     </Paper>
   );
 };
 
 /** Frequent Contacts Column */
-const FrequentContacts: React.FC = () => {
+const FrequentContacts: React.FC<{ items: ContactItem[]; isLoading: boolean }> = ({
+  items,
+  isLoading,
+}) => {
   const navigate = useNavigate();
 
   return (
@@ -447,63 +432,79 @@ const FrequentContacts: React.FC = () => {
           {i18n.t('components.hybrid_dashboard.k9')}
         </Typography>
       </Box>
-      {contactData.map((item, index) => (
-        <Box
-          key={index}
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1.5,
-            py: 1.25,
-            borderBottom: index < contactData.length - 1 ? '1px solid' : 'none',
-            borderColor: 'divider',
-          }}
+      {isLoading ? (
+        <Typography
+          variant='body2'
+          color='text.secondary'
         >
-          <Avatar
+          {i18n.t('common.loading')}
+        </Typography>
+      ) : items.length === 0 ? (
+        <Typography
+          variant='body2'
+          color='text.secondary'
+        >
+          {i18n.t('shared.hybrid_dashboard.no_items')}
+        </Typography>
+      ) : (
+        items.map((item, index) => (
+          <Box
+            key={index}
             sx={{
-              width: 36,
-              height: 36,
-              bgcolor: `${item.color}.15`,
-              color: `${item.color}.main`,
-              fontWeight: 600,
-              fontSize: designTokens.typography.fontSize.scale['0.9rem'],
-              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              py: 1.25,
+              borderBottom: index < items.length - 1 ? '1px solid' : 'none',
+              borderColor: 'divider',
             }}
           >
-            {item.initial}
-          </Avatar>
-          <Box sx={{ flex: 1 }}>
-            <Typography
-              variant='body2'
-              sx={{ fontWeight: 500 }}
+            <Avatar
+              sx={{
+                width: 36,
+                height: 36,
+                bgcolor: `${item.color}.15`,
+                color: `${item.color}.main`,
+                fontWeight: 600,
+                fontSize: designTokens.typography.fontSize.scale['0.9rem'],
+                flexShrink: 0,
+              }}
             >
-              {item.name}
-            </Typography>
-            <Typography
-              variant='caption'
-              color='text.secondary'
-            >
-              {item.role}
-            </Typography>
+              {item.initial}
+            </Avatar>
+            <Box sx={{ flex: 1 }}>
+              <Typography
+                variant='body2'
+                sx={{ fontWeight: 500 }}
+              >
+                {item.name}
+              </Typography>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
+                {item.role}
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', gap: 0.5 }}>
+              <IconButton
+                size='small'
+                sx={{ color: 'text.secondary' }}
+                aria-label={i18n.t('shared.hybrid_dashboard.k36')}
+              >
+                <MessageSquare size={16} />
+              </IconButton>
+              <IconButton
+                size='small'
+                sx={{ color: 'text.secondary' }}
+                aria-label={i18n.t('shared.hybrid_dashboard.k37')}
+              >
+                <Phone size={16} />
+              </IconButton>
+            </Box>
           </Box>
-          <Box sx={{ display: 'flex', gap: 0.5 }}>
-            <IconButton
-              size='small'
-              sx={{ color: 'text.secondary' }}
-              aria-label={i18n.t('shared.hybrid_dashboard.k36')}
-            >
-              <MessageSquare size={16} />
-            </IconButton>
-            <IconButton
-              size='small'
-              sx={{ color: 'text.secondary' }}
-              aria-label={i18n.t('shared.hybrid_dashboard.k37')}
-            >
-              <Phone size={16} />
-            </IconButton>
-          </Box>
-        </Box>
-      ))}
+        ))
+      )}
     </Paper>
   );
 };
@@ -511,6 +512,75 @@ const FrequentContacts: React.FC = () => {
 // ── Main Dashboard ───────────────────────────────────────────
 
 export const HybridDashboard: React.FC = () => {
+  const todosQuery = useQuery<Task[]>({
+    queryKey: ['dashboard', 'hybrid', 'pending-tasks'],
+    queryFn: async () => extractRows<Task>(await taskApi.myPending({ page: 1, page_size: 10 })),
+    staleTime: 60 * 1000,
+    retry: 1,
+  });
+
+  const completedQuery = useQuery<Task[]>({
+    queryKey: ['dashboard', 'hybrid', 'completed-tasks'],
+    queryFn: async () => extractRows<Task>(await taskApi.myCompleted({ page: 1, page_size: 5 })),
+    staleTime: 60 * 1000,
+    retry: 1,
+  });
+
+  const employeesQuery = useQuery<Employee[]>({
+    queryKey: ['dashboard', 'hybrid', 'employees'],
+    queryFn: async () => extractRows<Employee>(await employeeApi.list({ page: 1, page_size: 8 })),
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+  });
+
+  const todoItems = useMemo<TodoItem[]>(
+    () =>
+      (todosQuery.data || []).map((task) => ({
+        id: task.id,
+        title:
+          task.name ||
+          task.instance_name ||
+          task.process_definition_name ||
+          task.description ||
+          '-',
+        time: formatTime(task.due_time || task.create_time || task.created_at),
+        priority: task.priority === 1 ? 'urgent' : task.priority === 2 ? 'warning' : 'normal',
+      })),
+    [todosQuery.data]
+  );
+
+  const activityItems = useMemo<ActivityItem[]>(() => {
+    const gradients: ActivityItem['gradient'][] = [
+      'primary',
+      'success',
+      'warning',
+      'info',
+      'secondary',
+    ];
+    return (completedQuery.data || []).map((task, index) => {
+      const title =
+        task.name || task.instance_name || task.process_definition_name || task.description || '-';
+      const name = task.assignee_name || task.start_user_name || task.initiator_name || '-';
+      return {
+        name,
+        initial: name.charAt(0),
+        action: i18n.t('shared.hybrid_dashboard.activity_completed', { title }),
+        time: formatTime(task.end_time || task.updated_at || task.created_at),
+        gradient: gradients[index % gradients.length],
+      };
+    });
+  }, [completedQuery.data]);
+
+  const contactItems = useMemo<ContactItem[]>(() => {
+    const colors: ContactItem['color'][] = ['primary', 'success', 'info', 'warning'];
+    return (employeesQuery.data || []).slice(0, 4).map((employee, index) => ({
+      name: employee.name,
+      initial: employee.name.charAt(0),
+      role: employee.position || employee.department_name || employee.employee_no || '-',
+      color: colors[index % colors.length],
+    }));
+  }, [employeesQuery.data]);
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
       {/* 1. Personal Info Card + Compact Hero (combined row) */}
@@ -533,13 +603,22 @@ export const HybridDashboard: React.FC = () => {
           spacing={2}
         >
           <Grid size={{ xs: 12, md: 4 }}>
-            <TodoList />
+            <TodoList
+              items={todoItems}
+              isLoading={todosQuery.isLoading}
+            />
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
-            <RecentActivities />
+            <RecentActivities
+              items={activityItems}
+              isLoading={completedQuery.isLoading}
+            />
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
-            <FrequentContacts />
+            <FrequentContacts
+              items={contactItems}
+              isLoading={employeesQuery.isLoading}
+            />
           </Grid>
         </Grid>
       </Box>
