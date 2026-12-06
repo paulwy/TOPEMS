@@ -16,6 +16,7 @@ import {
 import { CalendarCheck, Copy, FileText, RefreshCw } from 'lucide-react';
 import { poHealthWeeklyReportApi } from '@/api/scm/poHealthWeeklyReport';
 import PoHealthFollowupDialog from '@/components/scm/PoHealthFollowupDialog';
+import PoHealthSupplierScorecardDialog from '@/components/scm/PoHealthSupplierScorecardDialog';
 import type { WeekRow, WeeklyReport } from '@/api/scm/poHealthWeeklyReport';
 import { useNotificationStore } from '@/store/notificationStore';
 import { formatNumber } from '@/utils/format';
@@ -44,6 +45,7 @@ export default function PoHealthWeeklyReportDialog({
   const [data, setData] = useState<WeeklyReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [todoOpen, setTodoOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -176,6 +178,8 @@ export default function PoHealthWeeklyReportDialog({
                 <Chip
                   size='small'
                   variant='outlined'
+                  onClick={() => setReviewOpen(true)}
+                  sx={{ cursor: 'pointer' }}
                   label={t('scm.po_health_weekly.k24', {
                     keep: data?.supplierReviewsKeep ?? 0,
                     down: data?.supplierReviewsDowngrade ?? 0,
@@ -284,6 +288,11 @@ export default function PoHealthWeeklyReportDialog({
         <Button onClick={onClose}>{t('scm.po_health_weekly.k6')}</Button>
       </DialogActions>
       <PoHealthFollowupDialog open={todoOpen} onClose={() => setTodoOpen(false)} />
+      <PoHealthSupplierScorecardDialog
+        open={reviewOpen}
+        onClose={() => setReviewOpen(false)}
+        initialSort='urgency'
+      />
     </Dialog>
   );
 }

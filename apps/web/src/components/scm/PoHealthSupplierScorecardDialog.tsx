@@ -40,6 +40,8 @@ interface Props {
   initialFilter?: ReviewFilter;
   /** T218：从定级类整改待办点「去定级」时直接打开该供应商的定级弹窗 */
   initialSupplier?: string | null;
+  /** T221：调用方指定的初始排序；未指定时按筛选推断（到期类筛选默认最紧急优先） */
+  initialSort?: ReviewSort;
 }
 
 const isExpired = (r: Pick<SupplierScore, 'reviewVerdict' | 'reviewDaysLeft' | 'reviewStatus'>): boolean =>
@@ -60,7 +62,7 @@ const gradeColor = (grade: string): 'success' | 'warning' | 'error' =>
  *
  * 回执台账只看单条，考核看的是「这家供应商整体拖不拖」。
  */
-export default function PoHealthSupplierScorecardDialog({ open, onClose, initialFilter, initialSupplier }: Props) {
+export default function PoHealthSupplierScorecardDialog({ open, onClose, initialFilter, initialSupplier, initialSort }: Props) {
   const { t } = useTranslation('scm');
   const { addNotification } = useNotificationStore();
   const [data, setData] = useState<SupplierScorecard | null>(null);
@@ -119,6 +121,7 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
   useEffect(() => {
     if (open) {
       setFilter(initialFilter ?? 'all');
+      setSort(initialSort ?? (initialFilter && initialFilter !== 'all' ? 'urgency' : 'score'));
       void fetchData().then(() => {
         if (initialSupplier) {
           setReviewSupplier(initialSupplier);
@@ -132,7 +135,7 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
         }
       });
     }
-  }, [open, fetchData, initialFilter, initialSupplier]);
+  }, [open, fetchData, initialFilter, initialSupplier, initialSort]);
 
   const rows = data?.suppliers ?? [];
   const expiredCount = rows.filter(isExpired).length;
