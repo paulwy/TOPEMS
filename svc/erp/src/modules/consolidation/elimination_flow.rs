@@ -42,7 +42,7 @@ pub(crate) enum ScopeLoadError {
 
 /// 加载合并范围内、期间内有效的成员公司。
 pub(crate) async fn load_eligible_companies(
-    txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    txn: &mut topems_shared_db::scope::ScopedTxn<'_>,
     scope_id: Uuid,
     period_end: chrono::NaiveDate,
 ) -> Result<Vec<EligibleCompany>, ScopeLoadError> {
@@ -56,7 +56,7 @@ pub(crate) async fn load_eligible_companies(
         "#,
     )
     .bind(scope_id)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *txn)
     .await
     .map_err(ScopeLoadError::Db)?;
 
@@ -87,7 +87,7 @@ pub(crate) async fn load_eligible_companies(
     ))
     .bind(scope_id)
     .bind(period_end)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *txn)
     .await
     .map_err(ScopeLoadError::Db)?;
 
@@ -314,7 +314,7 @@ fn scan_pairs(companies: &[EligibleCompany], entries: &[LedgerEntry]) -> (Vec<Ma
     responses((status = 200, description = "凭证扫描完成（仅产候选）", body = ApiResponse<serde_json::Value>))
 )]
 pub async fn scan_elimination_candidates(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<ScanCandidatesRequest>,
@@ -336,7 +336,7 @@ pub async fn scan_elimination_candidates(
         None => unreachable!("rls txn missing"),
     };
 
-    let result = match scan_core(txn, req.scope_id, &period, period_end).await {
+    let result = match scan_core(&state.db, txn, req.scope_id, &period, period_end).await {
         Ok(result) => result,
         Err(e) => return scope_error(e),
     };
@@ -352,12 +352,14 @@ pub async fn scan_elimination_candidates(
 }
 
 pub(crate) async fn scan_core(
+    db: &topems_shared_db::scope::Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     scope_id: Uuid,
     period: &str,
     period_end: chrono::NaiveDate,
 ) -> Result<ScanCandidatesResult, ScopeLoadError> {
-    let companies = load_eligible_companies(txn, scope_id, period_end).await?;
+    let mut scope = db.scope_with(txn).await.map_err(ScopeLoadError::Db)?;
+    let companies = load_eligible_companies(&mut scope, scope_id, period_end).await?;
     if companies.len() < 2 {
         return Ok(ScanCandidatesResult {
             scope_id,
@@ -395,7 +397,7 @@ pub(crate) async fn scan_core(
     ))
     .bind(period)
     .bind(&company_ids)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await
     .map_err(ScopeLoadError::Db)?;
 
@@ -443,7 +445,7 @@ pub(crate) async fn scan_core(
         .bind(pair.from.id)
         .bind(pair.to.id)
         .bind(pair.to.aux_id.or(pair.from.aux_id))
-        .execute(&mut **txn)
+        .execute(&mut scope)
         .await
         .map_err(ScopeLoadError::Db)?;
         if result.rows_affected() > 0 {
@@ -564,7 +566,7 @@ impl PairAggregate {
 }
 
 async fn build_reconciliation(
-    txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    txn: &mut topems_shared_db::scope::ScopedTxn<'_>,
     companies: &[EligibleCompany],
     period: &str,
 ) -> Result<Vec<PairAggregate>, sqlx::Error> {
@@ -582,7 +584,7 @@ async fn build_reconciliation(
     )
     .bind(period)
     .bind(&company_ids)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *txn)
     .await?;
 
     let mut grouped: BTreeMap<(Uuid, Uuid, String), PairAggregate> = BTreeMap::new();
@@ -639,6 +641,7 @@ fn company_name(companies: &[EligibleCompany], id: Uuid) -> String {
     responses((status = 200, description = "内部交易对账汇总", body = ApiResponse<serde_json::Value>))
 )]
 pub async fn get_reconciliation_summary(
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(query): Query<ReconciliationQuery>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -659,22 +662,25 @@ pub async fn get_reconciliation_summary(
         None => unreachable!("rls txn missing"),
     };
 
-    let summary = match reconciliation_core(txn, query.scope_id, &period, period_end).await {
-        Ok(summary) => summary,
-        Err(e) => return scope_error(e),
-    };
+    let summary =
+        match reconciliation_core(&state.db, txn, query.scope_id, &period, period_end).await {
+            Ok(summary) => summary,
+            Err(e) => return scope_error(e),
+        };
 
     ApiResponse::success(summary, "获取对账汇总成功")
 }
 
 pub(crate) async fn reconciliation_core(
+    db: &topems_shared_db::scope::Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     scope_id: Uuid,
     period: &str,
     period_end: chrono::NaiveDate,
 ) -> Result<ReconciliationSummary, ScopeLoadError> {
-    let companies = load_eligible_companies(txn, scope_id, period_end).await?;
-    let aggregates = build_reconciliation(txn, &companies, period)
+    let mut scope = db.scope_with(txn).await.map_err(ScopeLoadError::Db)?;
+    let companies = load_eligible_companies(&mut scope, scope_id, period_end).await?;
+    let aggregates = build_reconciliation(&mut scope, &companies, period)
         .await
         .map_err(ScopeLoadError::Db)?;
 
@@ -774,6 +780,7 @@ fn draft_voucher(agg: &PairAggregate, amount: Decimal) -> Option<EliminationDraf
     responses((status = 200, description = "抵消预演（不落库、不生成凭证）", body = ApiResponse<serde_json::Value>))
 )]
 pub async fn preview_eliminations(
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<EliminationPreviewRequest>,
@@ -795,6 +802,7 @@ pub async fn preview_eliminations(
     };
 
     let preview = match preview_core(
+        &state.db,
         txn,
         req.scope_id,
         &period,
@@ -811,14 +819,16 @@ pub async fn preview_eliminations(
 }
 
 pub(crate) async fn preview_core(
+    db: &topems_shared_db::scope::Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     scope_id: Uuid,
     period: &str,
     period_end: chrono::NaiveDate,
     company_pairs: Option<&Vec<Vec<Uuid>>>,
 ) -> Result<EliminationPreview, ScopeLoadError> {
-    let companies = load_eligible_companies(txn, scope_id, period_end).await?;
-    let aggregates = build_reconciliation(txn, &companies, period)
+    let mut scope = db.scope_with(txn).await.map_err(ScopeLoadError::Db)?;
+    let companies = load_eligible_companies(&mut scope, scope_id, period_end).await?;
+    let aggregates = build_reconciliation(&mut scope, &companies, period)
         .await
         .map_err(ScopeLoadError::Db)?;
 
@@ -1352,8 +1362,9 @@ mod tests {
         .await;
 
         let mut txn = pool.begin().await.unwrap();
+        let db = topems_shared_db::scope::Db::new(pool.clone(), "erp, public, shared");
         let period_end = chrono::NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
-        let result = scan_core(&mut txn, scope, "202611", period_end)
+        let result = scan_core(&db, &mut txn, scope, "202611", period_end)
             .await
             .unwrap();
         assert_eq!(result.eligible_company_count, 2);
@@ -1403,6 +1414,7 @@ mod tests {
         .await;
 
         let mut txn = pool.begin().await.unwrap();
+        let db = topems_shared_db::scope::Db::new(pool.clone(), "erp, public, shared");
         let period_end = chrono::NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
         let summary = reconciliation_core(&mut txn, scope, "202611", period_end)
             .await
@@ -1456,6 +1468,7 @@ mod tests {
         .await;
 
         let mut txn = pool.begin().await.unwrap();
+        let db = topems_shared_db::scope::Db::new(pool.clone(), "erp, public, shared");
         let period_end = chrono::NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
         let preview = preview_core(&mut txn, scope, "202611", period_end, None)
             .await
@@ -1499,6 +1512,7 @@ mod tests {
         .await;
 
         let mut txn = pool.begin().await.unwrap();
+        let db = topems_shared_db::scope::Db::new(pool.clone(), "erp, public, shared");
         let period_end = chrono::NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
         let preview = preview_core(&mut txn, scope, "202611", period_end, None)
             .await

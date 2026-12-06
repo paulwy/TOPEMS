@@ -54,6 +54,7 @@ pub struct LifecycleQuery {
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 async fn record_lifecycle_audit(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    db: &topems_shared_db::Db,
     master_data_id: &str,
     domain: &str,
     action: &str,
@@ -62,6 +63,9 @@ async fn record_lifecycle_audit(
     new_status: &str,
     reason: Option<&str>,
 ) {
+    let Ok(mut scope) = db.scope_with(txn).await else {
+        return;
+    };
     let id = uuid::Uuid::new_v4();
     let now = chrono::Utc::now();
     let old_values = serde_json::json!({
@@ -91,7 +95,7 @@ async fn record_lifecycle_audit(
     .bind(old_values)
     .bind(new_values)
     .bind(now)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 }
 
@@ -105,7 +109,7 @@ async fn record_lifecycle_audit(
     responses((status = 200, description = "OK")),
 )]
 pub async fn archive_master_data_ref(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(_claims): Extension<Claims>,
     Path(master_data_id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -160,6 +164,7 @@ pub async fn archive_master_data_ref(
                 Ok(_) => {
                     record_lifecycle_audit(
                         txn,
+                        &state.db,
                         &master_data_id,
                         &domain,
                         "archive",
@@ -218,7 +223,7 @@ pub async fn archive_master_data_ref(
     responses((status = 200, description = "OK")),
 )]
 pub async fn restore_master_data_ref(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(_claims): Extension<Claims>,
     Path(master_data_id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -267,6 +272,7 @@ pub async fn restore_master_data_ref(
                 Ok(_) => {
                     record_lifecycle_audit(
                         txn,
+                        &state.db,
                         &master_data_id,
                         &domain,
                         "restore",
@@ -325,7 +331,7 @@ pub async fn restore_master_data_ref(
     responses((status = 200, description = "OK")),
 )]
 pub async fn schedule_destruction(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(_claims): Extension<Claims>,
     Path(master_data_id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -380,6 +386,7 @@ pub async fn schedule_destruction(
                 Ok(_) => {
                     record_lifecycle_audit(
                         txn,
+                        &state.db,
                         &master_data_id,
                         &domain,
                         "schedule_destruction",
@@ -438,7 +445,7 @@ pub async fn schedule_destruction(
     responses((status = 200, description = "OK")),
 )]
 pub async fn cancel_destruction(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(_claims): Extension<Claims>,
     Path(master_data_id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -486,6 +493,7 @@ pub async fn cancel_destruction(
                 Ok(_) => {
                     record_lifecycle_audit(
                         txn,
+                        &state.db,
                         &master_data_id,
                         &domain,
                         "cancel_destruction",
@@ -564,7 +572,7 @@ pub async fn destroy_master_data_ref_delete(
     responses((status = 200, description = "OK")),
 )]
 pub async fn destroy_master_data_ref(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(_claims): Extension<Claims>,
     Path(master_data_id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -616,6 +624,7 @@ pub async fn destroy_master_data_ref(
                 Ok(_) => {
                     record_lifecycle_audit(
                         txn,
+                        &state.db,
                         &master_data_id,
                         &domain,
                         "destroy",

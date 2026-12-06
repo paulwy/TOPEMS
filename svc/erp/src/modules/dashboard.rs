@@ -39,15 +39,22 @@ pub struct ErpDashboardStats {
     pub pending_vouchers: i64,
 }
 
-async fn count_table(txn: &mut sqlx::Transaction<'static, sqlx::Postgres>, table: &str) -> i64 {
+async fn count_table(
+    txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    db: &topems_shared_db::Db,
+    table: &str,
+) -> i64 {
     let Some(table) = validate_table(table) else {
+        return 0;
+    };
+    let Ok(mut scope) = db.scope_with(txn).await else {
         return 0;
     };
     match sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM {} WHERE deleted_at IS NULL",
         table
     )))
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     {
         Ok(v) => v,
@@ -56,7 +63,7 @@ async fn count_table(txn: &mut sqlx::Transaction<'static, sqlx::Postgres>, table
                 "SELECT COUNT(*) FROM {}",
                 table
             )))
-            .fetch_one(&mut **txn)
+            .fetch_one(&mut scope)
             .await
             {
                 Ok(v) => v,
@@ -68,10 +75,14 @@ async fn count_table(txn: &mut sqlx::Transaction<'static, sqlx::Postgres>, table
 
 async fn count_table_with_status(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    db: &topems_shared_db::Db,
     table: &str,
     status: &str,
 ) -> i64 {
     let Some(table) = validate_table(table) else {
+        return 0;
+    };
+    let Ok(mut scope) = db.scope_with(txn).await else {
         return 0;
     };
     match sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
@@ -79,7 +90,7 @@ async fn count_table_with_status(
         table
     )))
     .bind(status)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     {
         Ok(v) => v,
@@ -89,7 +100,7 @@ async fn count_table_with_status(
                 table
             )))
             .bind(status)
-            .fetch_one(&mut **txn)
+            .fetch_one(&mut scope)
             .await
             {
                 Ok(v) => v,
@@ -107,7 +118,7 @@ async fn count_table_with_status(
     responses((status = 200, description = "获取 ERP 仪表盘统计成功"))
 )]
 pub async fn get_dashboard(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(_claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<ErpDashboardStats> {
@@ -116,11 +127,12 @@ pub async fn get_dashboard(
         Some(txn) => txn,
         None => unreachable!("rls txn missing"),
     };
-    let total_assets = count_table(txn, "assets").await;
-    let active_assets = count_table_with_status(txn, "assets", "active").await;
+    let total_assets = count_table(txn, &state.db, "assets").await;
+    let active_assets = count_table_with_status(txn, &state.db, "assets", "active").await;
 
-    let total_orders = count_table(txn, "production_orders").await;
-    let pending_orders = count_table_with_status(txn, "production_orders", "pending").await;
+    let total_orders = count_table(txn, &state.db, "production_orders").await;
+    let pending_orders =
+        count_table_with_status(txn, &state.db, "production_orders", "pending").await;
 
     let total_inventory = sqlx::query_scalar(only_own_schema_query!(
         "erp",
@@ -144,14 +156,14 @@ pub async fn get_dashboard(
         0
     });
 
-    let total_suppliers = count_table(txn, "suppliers").await;
-    let active_suppliers = count_table_with_status(txn, "suppliers", "active").await;
+    let total_suppliers = count_table(txn, &state.db, "suppliers").await;
+    let active_suppliers = count_table_with_status(txn, &state.db, "suppliers", "active").await;
 
-    let total_customers = count_table(txn, "customers").await;
-    let active_customers = count_table_with_status(txn, "customers", "active").await;
+    let total_customers = count_table(txn, &state.db, "customers").await;
+    let active_customers = count_table_with_status(txn, &state.db, "customers", "active").await;
 
-    let total_vouchers = count_table(txn, "vouchers").await;
-    let pending_vouchers = count_table_with_status(txn, "vouchers", "draft").await;
+    let total_vouchers = count_table(txn, &state.db, "vouchers").await;
+    let pending_vouchers = count_table_with_status(txn, &state.db, "vouchers", "draft").await;
 
     let stats = ErpDashboardStats {
         total_assets,
