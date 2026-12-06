@@ -81,7 +81,6 @@ export default function PoHealthClosureAuditDialog({
     if (!open) return;
     setLastHint('');
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const run = async () => {
@@ -216,9 +215,7 @@ export default function PoHealthClosureAuditDialog({
                   >
                     {t('scm.po_health_audit.k9')}
                   </TableCell>
-                  <TableCell
-                    sx={{ width: 112, whiteSpace: 'nowrap' }}
-                  >
+                  <TableCell sx={{ width: 112, whiteSpace: 'nowrap' }}>
                     {t('scm.po_health_audit.k10')}
                   </TableCell>
                   <TableCell sx={{ width: 178 }}>{t('scm.po_health_audit.k11')}</TableCell>
@@ -273,7 +270,9 @@ export default function PoHealthClosureAuditDialog({
                       <TableCell align='center'>
                         <Chip
                           size='small'
-                          color={r.riskScore >= 3 ? 'error' : r.riskScore > 0 ? 'warning' : 'success'}
+                          color={
+                            r.riskScore >= 3 ? 'error' : r.riskScore > 0 ? 'warning' : 'success'
+                          }
                           label={r.riskScore}
                         />
                       </TableCell>
@@ -401,7 +400,10 @@ export default function PoHealthClosureAuditDialog({
           {t('scm.po_health_audit.k24', { count: rows.length })}
         </Button>
       </DialogActions>
-      <PoHealthClosureBatchDialog open={batchOpen} onClose={() => setBatchOpen(false)} />
+      <PoHealthClosureBatchDialog
+        open={batchOpen}
+        onClose={() => setBatchOpen(false)}
+      />
     </Dialog>
   );
 }

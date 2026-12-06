@@ -54,7 +54,9 @@ export default function PoHealthReminderReceiptDialog({
     async (onlyPending: boolean) => {
       setLoading(true);
       try {
-        const res = await poHealthReminderReceiptApi.list({ pending_only: onlyPending || undefined });
+        const res = await poHealthReminderReceiptApi.list({
+          pending_only: onlyPending || undefined,
+        });
         setData(res.data);
       } catch (e) {
         addNotification({
@@ -67,7 +69,7 @@ export default function PoHealthReminderReceiptDialog({
         setLoading(false);
       }
     },
-    [addNotification, t],
+    [addNotification, t]
   );
 
   useEffect(() => {
@@ -82,7 +84,7 @@ export default function PoHealthReminderReceiptDialog({
     try {
       const res = await poHealthReminderReceiptApi.ack(
         row.batchNo,
-        t('scm.po_health_reminder_receipt.k26'),
+        t('scm.po_health_reminder_receipt.k26')
       );
       addNotification({ type: 'success', message: res.data.hint });
       await fetchData(pendingOnly);
@@ -101,9 +103,21 @@ export default function PoHealthReminderReceiptDialog({
   const rows = data?.rows ?? [];
   const oldest = data?.oldestHours ?? 0;
   const cards = [
-    { label: t('scm.po_health_reminder_receipt.k5'), text: formatNumber(data?.batches ?? 0, 0), color: 'text.primary' },
-    { label: t('scm.po_health_reminder_receipt.k6'), text: formatNumber(data?.pending ?? 0, 0), color: 'warning.main' },
-    { label: t('scm.po_health_reminder_receipt.k7'), text: formatNumber(data?.acked ?? 0, 0), color: 'success.main' },
+    {
+      label: t('scm.po_health_reminder_receipt.k5'),
+      text: formatNumber(data?.batches ?? 0, 0),
+      color: 'text.primary',
+    },
+    {
+      label: t('scm.po_health_reminder_receipt.k6'),
+      text: formatNumber(data?.pending ?? 0, 0),
+      color: 'warning.main',
+    },
+    {
+      label: t('scm.po_health_reminder_receipt.k7'),
+      text: formatNumber(data?.acked ?? 0, 0),
+      color: 'success.main',
+    },
     {
       label: t('scm.po_health_reminder_receipt.k8'),
       text: oldest === 0 ? '-' : t('scm.po_health_reminder_receipt.k18', { hours: oldest }),
@@ -129,7 +143,12 @@ export default function PoHealthReminderReceiptDialog({
         <MailCheck size={18} />
         {t('scm.po_health_reminder_receipt.k9')}
         <Box sx={{ flex: 1 }} />
-        <IconButton size='small' onClick={() => void fetchData(pendingOnly)} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData(pendingOnly)}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={14} />
         </IconButton>
       </DialogTitle>
@@ -140,13 +159,28 @@ export default function PoHealthReminderReceiptDialog({
           </Box>
         ) : (
           <>
-            <Stack direction='row' spacing={1.5} sx={{ mb: 2, flexWrap: 'wrap' }} useFlexGap>
+            <Stack
+              direction='row'
+              spacing={1.5}
+              sx={{ mb: 2, flexWrap: 'wrap' }}
+              useFlexGap
+            >
               {cards.map((c) => (
-                <Paper key={c.label} variant='outlined' sx={{ px: 2, py: 1, minWidth: 120 }}>
-                  <Typography variant='caption' color='text.secondary'>
+                <Paper
+                  key={c.label}
+                  variant='outlined'
+                  sx={{ px: 2, py: 1, minWidth: 120 }}
+                >
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {c.label}
                   </Typography>
-                  <Typography variant='h6' sx={{ color: c.color }}>
+                  <Typography
+                    variant='h6'
+                    sx={{ color: c.color }}
+                  >
                     {c.text}
                   </Typography>
                 </Paper>
@@ -154,12 +188,20 @@ export default function PoHealthReminderReceiptDialog({
             </Stack>
 
             {data?.hint && (
-              <Alert severity={data.overdue > 0 ? 'error' : data.pending > 0 ? 'warning' : 'success'} sx={{ mb: 2 }}>
+              <Alert
+                severity={data.overdue > 0 ? 'error' : data.pending > 0 ? 'warning' : 'success'}
+                sx={{ mb: 2 }}
+              >
                 {data.hint}
               </Alert>
             )}
 
-            <Stack direction='row' spacing={1} sx={{ mb: 2, alignItems: 'center' }} useFlexGap>
+            <Stack
+              direction='row'
+              spacing={1}
+              sx={{ mb: 2, alignItems: 'center' }}
+              useFlexGap
+            >
               <Chip
                 size='small'
                 label={t('scm.po_health_reminder_receipt.k10')}
@@ -181,7 +223,10 @@ export default function PoHealthReminderReceiptDialog({
                 }}
               />
               <Box sx={{ flex: 1 }} />
-              <Typography variant='caption' color='text.secondary'>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {t('scm.po_health_reminder_receipt.k20')}
               </Typography>
             </Stack>
@@ -191,7 +236,10 @@ export default function PoHealthReminderReceiptDialog({
                 {t('scm.po_health_reminder_receipt.k12')}
               </Box>
             ) : (
-              <TableContainer component={Paper} variant='outlined'>
+              <TableContainer
+                component={Paper}
+                variant='outlined'
+              >
                 <Table size='small'>
                   <TableHead>
                     <TableRow>
@@ -199,7 +247,9 @@ export default function PoHealthReminderReceiptDialog({
                       <TableCell>{t('scm.po_health_reminder_receipt.k14')}</TableCell>
                       <TableCell align='right'>{t('scm.po_health_reminder_receipt.k15')}</TableCell>
                       <TableCell>{t('scm.po_health_reminder_receipt.k16')}</TableCell>
-                      <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.po_health_reminder_receipt.k17')}</TableCell>
+                      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                        {t('scm.po_health_reminder_receipt.k17')}
+                      </TableCell>
                       <TableCell align='right'>{t('scm.po_health_reminder_receipt.k21')}</TableCell>
                       <TableCell>{t('scm.po_health_reminder_receipt.k22')}</TableCell>
                       <TableCell>{t('scm.po_health_reminder_receipt.k23')}</TableCell>
@@ -207,7 +257,10 @@ export default function PoHealthReminderReceiptDialog({
                   </TableHead>
                   <TableBody>
                     {rows.map((r: ReceiptRow) => (
-                      <TableRow key={r.batchNo} hover>
+                      <TableRow
+                        key={r.batchNo}
+                        hover
+                      >
                         <TableCell sx={{ whiteSpace: 'nowrap', fontFamily: 'monospace' }}>
                           {r.batchNo.slice(0, 8)}
                         </TableCell>
@@ -216,7 +269,9 @@ export default function PoHealthReminderReceiptDialog({
                         <TableCell>{r.ownerText}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.sentAt ?? '-'}</TableCell>
                         <TableCell align='right'>
-                          {r.status === 'acked' ? '-' : t('scm.po_health_reminder_receipt.k18', { hours: r.hours })}
+                          {r.status === 'acked'
+                            ? '-'
+                            : t('scm.po_health_reminder_receipt.k18', { hours: r.hours })}
                         </TableCell>
                         <TableCell>
                           <Chip
@@ -229,7 +284,10 @@ export default function PoHealthReminderReceiptDialog({
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
                           {r.status === 'acked' ? (
                             <Tooltip title={r.note ?? ''}>
-                              <Typography variant='caption' color='text.secondary'>
+                              <Typography
+                                variant='caption'
+                                color='text.secondary'
+                              >
                                 {r.ackedAt ?? '-'}
                                 {r.ackedName ? ` · ${r.ackedName}` : ''}
                               </Typography>
@@ -255,7 +313,11 @@ export default function PoHealthReminderReceiptDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_reminder_receipt.k25')}
         </Typography>
         <Button onClick={onClose}>{t('scm.po_health_reminder_receipt.k27')}</Button>

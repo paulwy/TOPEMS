@@ -74,7 +74,6 @@ export default function PoChangeLedgerDialog({ open, onClose }: PoChangeLedgerDi
     if (!open) return;
     setKeyword('');
     void load(days, '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = data?.rows ?? [];
@@ -100,7 +99,14 @@ export default function PoChangeLedgerDialog({ open, onClose }: PoChangeLedgerDi
         />
       );
     }
-    return <Chip size='small' variant='outlined' icon={<Minus size={14} />} label={t('scm.change_ledger.k10')} />;
+    return (
+      <Chip
+        size='small'
+        variant='outlined'
+        icon={<Minus size={14} />}
+        label={t('scm.change_ledger.k10')}
+      />
+    );
   };
 
   return (
@@ -127,7 +133,11 @@ export default function PoChangeLedgerDialog({ open, onClose }: PoChangeLedgerDi
           sx={{ mr: 1 }}
         >
           {WINDOWS.map((d) => (
-            <ToggleButton key={d} value={d} sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              key={d}
+              value={d}
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.change_ledger.k20', { days: d })}
             </ToggleButton>
           ))}
@@ -163,37 +173,77 @@ export default function PoChangeLedgerDialog({ open, onClose }: PoChangeLedgerDi
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.change_ledger.k4')}
             </Typography>
             <Typography variant='h6'>{data?.total ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.change_ledger.k5')}
             </Typography>
             <Typography variant='h6'>{data?.orders ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.change_ledger.k6')}
             </Typography>
-            <Typography variant='h6' color='warning.main'>
+            <Typography
+              variant='h6'
+              color='warning.main'
+            >
               {formatMoney(data?.increaseAmount ?? 0)}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.change_ledger.k7')}
             </Typography>
-            <Typography variant='h6' color='success.main'>
+            <Typography
+              variant='h6'
+              color='success.main'
+            >
               {formatMoney(data?.decreaseAmount ?? 0)}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.change_ledger.k8')}
             </Typography>
             <Typography variant='h6'>{data?.dateChanges ?? 0}</Typography>
@@ -201,7 +251,10 @@ export default function PoChangeLedgerDialog({ open, onClose }: PoChangeLedgerDi
         </Stack>
 
         {data ? (
-          <Alert severity={data.total > 0 ? 'info' : 'success'} sx={{ mb: 2 }}>
+          <Alert
+            severity={data.total > 0 ? 'info' : 'success'}
+            sx={{ mb: 2 }}
+          >
             {data.hint}
           </Alert>
         ) : null}
@@ -240,7 +293,10 @@ export default function PoChangeLedgerDialog({ open, onClose }: PoChangeLedgerDi
               </TableHead>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={row.id} hover>
+                  <TableRow
+                    key={row.id}
+                    hover
+                  >
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                       <Typography variant='caption'>{row.createdAt}</Typography>
                     </TableCell>
@@ -257,25 +313,41 @@ export default function PoChangeLedgerDialog({ open, onClose }: PoChangeLedgerDi
                       >
                         {row.orderNo}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {t('scm.change_ledger.k19', { no: row.changeNo })}
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Stack spacing={0.25} sx={{ alignItems: 'flex-start' }}>
+                      <Stack
+                        spacing={0.25}
+                        sx={{ alignItems: 'flex-start' }}
+                      >
                         {deltaChip(row)}
-                        <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
                           {formatMoney(row.beforeTotal)} → {formatMoney(row.afterTotal)}
                         </Typography>
                       </Stack>
                     </TableCell>
                     <TableCell>
                       {row.dateChanged ? (
-                        <Typography variant='caption' sx={{ display: 'block', lineHeight: 1.4 }}>
+                        <Typography
+                          variant='caption'
+                          sx={{ display: 'block', lineHeight: 1.4 }}
+                        >
                           {row.beforeExpectedDate || '-'} → {row.afterExpectedDate || '-'}
                         </Typography>
                       ) : (
-                        <Typography variant='caption' color='text.secondary'>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                        >
                           -
                         </Typography>
                       )}
@@ -296,7 +368,11 @@ export default function PoChangeLedgerDialog({ open, onClose }: PoChangeLedgerDi
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant='caption' color='text.secondary' title={row.changedBy ?? ''}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        title={row.changedBy ?? ''}
+                      >
                         {row.changedBy ? `${row.changedBy.slice(0, 8)}…` : '-'}
                       </Typography>
                     </TableCell>

@@ -53,7 +53,10 @@ const riskColor = (risk: string): 'error' | 'warning' | 'success' => {
  * 供应商 360 看单家细节；这里把在途与历史订单一屏横着比，
  * 直接回答“哪几家风险最高、钱压在哪、反复出的是哪类问题”。
  */
-export default function SupplierRiskProfileDialog({ open, onClose }: SupplierRiskProfileDialogProps) {
+export default function SupplierRiskProfileDialog({
+  open,
+  onClose,
+}: SupplierRiskProfileDialogProps) {
   const { t } = useTranslation('scm');
   const { addNotification } = useNotificationStore();
   const [data, setData] = useState<SupplierRiskBoard | null>(null);
@@ -88,9 +91,20 @@ export default function SupplierRiskProfileDialog({ open, onClose }: SupplierRis
 
   const summary = useMemo(
     () => [
-      { label: t('scm.supplier_risk_profile.k0'), value: formatNumber(data?.totalSuppliers ?? 0, 0) },
-      { label: t('scm.supplier_risk_profile.k1'), value: formatNumber(data?.high ?? 0, 0), tone: 'error' as const },
-      { label: t('scm.supplier_risk_profile.k2'), value: formatNumber(data?.medium ?? 0, 0), tone: 'warning' as const },
+      {
+        label: t('scm.supplier_risk_profile.k0'),
+        value: formatNumber(data?.totalSuppliers ?? 0, 0),
+      },
+      {
+        label: t('scm.supplier_risk_profile.k1'),
+        value: formatNumber(data?.high ?? 0, 0),
+        tone: 'error' as const,
+      },
+      {
+        label: t('scm.supplier_risk_profile.k2'),
+        value: formatNumber(data?.medium ?? 0, 0),
+        tone: 'warning' as const,
+      },
       { label: t('scm.supplier_risk_profile.k3'), value: formatMoney(data?.noContractAmount ?? 0) },
       { label: t('scm.supplier_risk_profile.k4'), value: formatMoney(data?.overpaidAmount ?? 0) },
       { label: t('scm.supplier_risk_profile.k5'), value: formatNumber(data?.unregistered ?? 0, 0) },
@@ -136,7 +150,13 @@ export default function SupplierRiskProfileDialog({ open, onClose }: SupplierRis
               </Typography>
               <Typography
                 variant='h6'
-                color={item.tone === 'error' ? 'error.main' : item.tone === 'warning' ? 'warning.main' : 'text.primary'}
+                color={
+                  item.tone === 'error'
+                    ? 'error.main'
+                    : item.tone === 'warning'
+                      ? 'warning.main'
+                      : 'text.primary'
+                }
               >
                 {item.value}
               </Typography>

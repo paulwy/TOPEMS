@@ -103,7 +103,12 @@ export default function PoHealthFollowupEscalationDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <ShieldAlert size={18} />
         {t('scm.po_health_followup_escalation.k0')}
@@ -115,7 +120,12 @@ export default function PoHealthFollowupEscalationDialog({
             color={sevColor(data.severity)}
           />
         )}
-        <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData()}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={16} />
         </IconButton>
       </DialogTitle>
@@ -137,7 +147,10 @@ export default function PoHealthFollowupEscalationDialog({
                   variant='outlined'
                   sx={{ p: 1.5, minWidth: 104, flex: '1 1 104px' }}
                 >
-                  <Typography variant='caption' color='text.secondary'>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {c.label}
                   </Typography>
                   <Typography variant='h6'>{formatNumber(c.value, 0)}</Typography>
@@ -147,7 +160,10 @@ export default function PoHealthFollowupEscalationDialog({
 
             {data.candidates.length > 0 && (
               <Box>
-                <Typography variant='subtitle2' sx={{ mb: 1 }}>
+                <Typography
+                  variant='subtitle2'
+                  sx={{ mb: 1 }}
+                >
                   {t('scm.po_health_followup_escalation.k8')}
                 </Typography>
                 <Stack spacing={0.8}>
@@ -158,10 +174,17 @@ export default function PoHealthFollowupEscalationDialog({
                       sx={{ p: 1, borderColor: c.alreadyEscalated ? undefined : 'warning.main' }}
                     >
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                        <Typography
+                          variant='body2'
+                          sx={{ fontWeight: 600 }}
+                        >
                           {c.title}
                         </Typography>
-                        <Chip size='small' variant='outlined' label={c.ownerName} />
+                        <Chip
+                          size='small'
+                          variant='outlined'
+                          label={c.ownerName}
+                        />
                         <Chip
                           size='small'
                           color={c.alreadyEscalated ? 'default' : 'warning'}
@@ -175,7 +198,10 @@ export default function PoHealthFollowupEscalationDialog({
                           />
                         )}
                         <Box sx={{ flex: 1 }} />
-                        <Typography variant='caption' color='text.secondary'>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                        >
                           {t('scm.po_health_followup_escalation.k14', {
                             date: c.dueDate,
                             n: c.daysPast,
@@ -190,24 +216,41 @@ export default function PoHealthFollowupEscalationDialog({
 
             {data.history.length > 0 && (
               <Box>
-                <Typography variant='subtitle2' sx={{ mb: 1 }}>
+                <Typography
+                  variant='subtitle2'
+                  sx={{ mb: 1 }}
+                >
                   {t('scm.po_health_followup_escalation.k15')}
                 </Typography>
                 <Stack spacing={0.8}>
                   {data.history.map((h) => (
-                    <Paper key={h.id} variant='outlined' sx={{ p: 1 }}>
+                    <Paper
+                      key={h.id}
+                      variant='outlined'
+                      sx={{ p: 1 }}
+                    >
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                        <Typography
+                          variant='body2'
+                          sx={{ fontWeight: 600 }}
+                        >
                           {h.title}
                         </Typography>
-                        <Chip size='small' variant='outlined' label={h.ownerName} />
+                        <Chip
+                          size='small'
+                          variant='outlined'
+                          label={h.ownerName}
+                        />
                         <Chip
                           size='small'
                           color={h.status === 'acked' ? 'success' : 'warning'}
                           label={h.statusLabel}
                         />
                         <Box sx={{ flex: 1 }} />
-                        <Typography variant='caption' color='text.secondary'>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                        >
                           {t('scm.po_health_followup_escalation.k16', {
                             to: h.escalateTo,
                             at: h.createdAt,
@@ -222,7 +265,10 @@ export default function PoHealthFollowupEscalationDialog({
                           </Button>
                         )}
                         {h.status === 'acked' && (
-                          <Typography variant='caption' color='text.secondary'>
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                          >
                             {t('scm.po_health_followup_escalation.k18', {
                               name: h.ackedName ?? '',
                               at: h.ackedAt ?? '',
@@ -239,7 +285,11 @@ export default function PoHealthFollowupEscalationDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_followup_escalation.k2', { date: data?.asOf ?? '' })}
         </Typography>
         <Button

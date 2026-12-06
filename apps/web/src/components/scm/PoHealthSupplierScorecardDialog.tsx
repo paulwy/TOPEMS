@@ -26,7 +26,11 @@ import {
   getReviewHistory,
   submitSupplierReview,
 } from '@/api/scm/poHealthSupplierScorecard';
-import type { ReviewHistoryRow, SupplierScore, SupplierScorecard } from '@/api/scm/poHealthSupplierScorecard';
+import type {
+  ReviewHistoryRow,
+  SupplierScore,
+  SupplierScorecard,
+} from '@/api/scm/poHealthSupplierScorecard';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
 
@@ -44,15 +48,21 @@ interface Props {
   initialSort?: ReviewSort;
 }
 
-const isExpired = (r: Pick<SupplierScore, 'reviewVerdict' | 'reviewDaysLeft' | 'reviewStatus'>): boolean =>
+const isExpired = (
+  r: Pick<SupplierScore, 'reviewVerdict' | 'reviewDaysLeft' | 'reviewStatus'>
+): boolean =>
   Boolean(r.reviewVerdict) && (r.reviewStatus === 'reviewing' || (r.reviewDaysLeft ?? 0) < 0);
 
 const isExpiring = (r: Pick<SupplierScore, 'reviewStatus' | 'reviewDaysLeft'>): boolean =>
-  r.reviewStatus === 'decided' && r.reviewDaysLeft != null && r.reviewDaysLeft >= 0 && r.reviewDaysLeft <= 14;
+  r.reviewStatus === 'decided' &&
+  r.reviewDaysLeft != null &&
+  r.reviewDaysLeft >= 0 &&
+  r.reviewDaysLeft <= 14;
 
 /** T220：到期紧迫度排序分组——已到期在前，其次 14 天内到期，其余按分数；同组内到期天数越小越靠前。 */
-export const urgencyRank = (r: Pick<SupplierScore, 'reviewVerdict' | 'reviewDaysLeft' | 'reviewStatus'>): number =>
-  isExpired(r) ? 0 : isExpiring(r) ? 1 : 2;
+export const urgencyRank = (
+  r: Pick<SupplierScore, 'reviewVerdict' | 'reviewDaysLeft' | 'reviewStatus'>
+): number => (isExpired(r) ? 0 : isExpiring(r) ? 1 : 2);
 
 const gradeColor = (grade: string): 'success' | 'warning' | 'error' =>
   grade === 'healthy' ? 'success' : grade === 'watch' ? 'warning' : 'error';
@@ -62,7 +72,13 @@ const gradeColor = (grade: string): 'success' | 'warning' | 'error' =>
  *
  * 回执台账只看单条，考核看的是「这家供应商整体拖不拖」。
  */
-export default function PoHealthSupplierScorecardDialog({ open, onClose, initialFilter, initialSupplier, initialSort }: Props) {
+export default function PoHealthSupplierScorecardDialog({
+  open,
+  onClose,
+  initialFilter,
+  initialSupplier,
+  initialSort,
+}: Props) {
   const { t } = useTranslation('scm');
   const { addNotification } = useNotificationStore();
   const [data, setData] = useState<SupplierScorecard | null>(null);
@@ -141,7 +157,11 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
   const expiredCount = rows.filter(isExpired).length;
   const expiringCount = rows.filter(isExpiring).length;
   const filteredRows =
-    filter === 'expired' ? rows.filter(isExpired) : filter === 'expiring' ? rows.filter(isExpiring) : rows;
+    filter === 'expired'
+      ? rows.filter(isExpired)
+      : filter === 'expiring'
+        ? rows.filter(isExpiring)
+        : rows;
   const visibleRows =
     sort === 'urgency'
       ? [...filteredRows].sort((a, b) => {
@@ -154,12 +174,22 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
       : [...filteredRows].sort((a, b) => a.score - b.score);
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Gauge size={18} />
         {t('scm.po_health_supplier_scorecard.k0')}
         <Box sx={{ flex: 1 }} />
-        <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData()}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={16} />
         </IconButton>
       </DialogTitle>
@@ -170,58 +200,91 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
           </Box>
         ) : (
           <>
-            <Paper variant='outlined' sx={{ p: 1.5, mb: 2, bgcolor: 'warning.50' }}>
-              <Typography variant='body2'>{data?.hint ?? t('scm.po_health_supplier_scorecard.k1')}</Typography>
-              <Typography variant='caption' color='text.secondary'>
+            <Paper
+              variant='outlined'
+              sx={{ p: 1.5, mb: 2, bgcolor: 'warning.50' }}
+            >
+              <Typography variant='body2'>
+                {data?.hint ?? t('scm.po_health_supplier_scorecard.k1')}
+              </Typography>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {data?.basis}
               </Typography>
             </Paper>
-            <Stack direction='row' spacing={2} sx={{ mb: 2, flexWrap: 'wrap', rowGap: 1 }}>
+            <Stack
+              direction='row'
+              spacing={2}
+              sx={{ mb: 2, flexWrap: 'wrap', rowGap: 1 }}
+            >
               <Typography variant='body2'>
                 {t('scm.po_health_supplier_scorecard.k2', { n: data?.totalSuppliers ?? 0 })}
               </Typography>
               <Typography variant='body2'>
                 {t('scm.po_health_supplier_scorecard.k3', { h: data?.avgRespondHours ?? 0 })}
               </Typography>
-              <Typography variant='body2' color={data && data.belowThreshold > 0 ? 'error.main' : 'text.secondary'}>
+              <Typography
+                variant='body2'
+                color={data && data.belowThreshold > 0 ? 'error.main' : 'text.secondary'}
+              >
                 {t('scm.po_health_supplier_scorecard.k4', { n: data?.belowThreshold ?? 0 })}
               </Typography>
             </Stack>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 1.5 }}>
-            <ToggleButtonGroup
-              exclusive
-              size='small'
-              value={filter}
-              onChange={(_, v: ReviewFilter | null) => v && setFilter(v)}
-            >
-              <ToggleButton value='all'>{t('scm.po_health_supplier_scorecard.k52', { n: rows.length })}</ToggleButton>
-              <ToggleButton value='expired'>
-                {t('scm.po_health_supplier_scorecard.k53', { n: expiredCount })}
-              </ToggleButton>
-              <ToggleButton value='expiring'>
-                {t('scm.po_health_supplier_scorecard.k54', { n: expiringCount })}
-              </ToggleButton>
-            </ToggleButtonGroup>
-            <Box sx={{ flex: 1 }} />
-            <ToggleButtonGroup
-              exclusive
-              size='small'
-              value={sort}
-              onChange={(_, v: ReviewSort | null) => v && setSort(v)}
-            >
-              <ToggleButton value='score'>{t('scm.po_health_supplier_scorecard.k56')}</ToggleButton>
-              <ToggleButton value='urgency'>{t('scm.po_health_supplier_scorecard.k57')}</ToggleButton>
-            </ToggleButtonGroup>
+              <ToggleButtonGroup
+                exclusive
+                size='small'
+                value={filter}
+                onChange={(_, v: ReviewFilter | null) => v && setFilter(v)}
+              >
+                <ToggleButton value='all'>
+                  {t('scm.po_health_supplier_scorecard.k52', { n: rows.length })}
+                </ToggleButton>
+                <ToggleButton value='expired'>
+                  {t('scm.po_health_supplier_scorecard.k53', { n: expiredCount })}
+                </ToggleButton>
+                <ToggleButton value='expiring'>
+                  {t('scm.po_health_supplier_scorecard.k54', { n: expiringCount })}
+                </ToggleButton>
+              </ToggleButtonGroup>
+              <Box sx={{ flex: 1 }} />
+              <ToggleButtonGroup
+                exclusive
+                size='small'
+                value={sort}
+                onChange={(_, v: ReviewSort | null) => v && setSort(v)}
+              >
+                <ToggleButton value='score'>
+                  {t('scm.po_health_supplier_scorecard.k56')}
+                </ToggleButton>
+                <ToggleButton value='urgency'>
+                  {t('scm.po_health_supplier_scorecard.k57')}
+                </ToggleButton>
+              </ToggleButtonGroup>
             </Box>
             {visibleRows.length === 0 ? (
-              <Typography variant='body2' color='text.secondary' sx={{ py: 3, textAlign: 'center' }}>
+              <Typography
+                variant='body2'
+                color='text.secondary'
+                sx={{ py: 3, textAlign: 'center' }}
+              >
                 {t('scm.po_health_supplier_scorecard.k55')}
               </Typography>
             ) : null}
             <Stack spacing={1}>
               {visibleRows.map((r, i) => (
-                <Paper key={`${r.supplierName}-${i}`} variant='outlined' sx={{ p: 1.25 }}>
-                  <Stack direction='row' spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
+                <Paper
+                  key={`${r.supplierName}-${i}`}
+                  variant='outlined'
+                  sx={{ p: 1.25 }}
+                >
+                  <Stack
+                    direction='row'
+                    spacing={1}
+                    sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}
+                  >
                     <Typography variant='subtitle2'>{r.supplierName}</Typography>
                     <Chip
                       size='small'
@@ -230,7 +293,10 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
                       variant='outlined'
                     />
                     <Box sx={{ flex: 1 }} />
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {t('scm.po_health_supplier_scorecard.k5', {
                         req: r.requests,
                         done: r.responded,
@@ -238,19 +304,35 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
                       })}
                     </Typography>
                   </Stack>
-                  <Stack direction='row' spacing={1.5} sx={{ mt: 0.5, flexWrap: 'wrap', rowGap: 0.5 }}>
+                  <Stack
+                    direction='row'
+                    spacing={1.5}
+                    sx={{ mt: 0.5, flexWrap: 'wrap', rowGap: 0.5 }}
+                  >
                     <Typography variant='caption'>
                       {t('scm.po_health_supplier_scorecard.k6', { h: r.avgRespondHours })}
                     </Typography>
-                    <Typography variant='caption' color={r.overdueRate > 0 ? 'error.main' : 'text.secondary'}>
+                    <Typography
+                      variant='caption'
+                      color={r.overdueRate > 0 ? 'error.main' : 'text.secondary'}
+                    >
                       {t('scm.po_health_supplier_scorecard.k7', { p: r.overdueRate })}
                     </Typography>
-                    <Typography variant='caption' color={r.escalationRate > 0 ? 'warning.main' : 'text.secondary'}>
+                    <Typography
+                      variant='caption'
+                      color={r.escalationRate > 0 ? 'warning.main' : 'text.secondary'}
+                    >
                       {t('scm.po_health_supplier_scorecard.k8', { p: r.escalationRate })}
                     </Typography>
                     <Typography
                       variant='caption'
-                      color={r.actionsOpen > 0 ? 'error.main' : r.actionsTotal > 0 ? 'success.main' : 'text.secondary'}
+                      color={
+                        r.actionsOpen > 0
+                          ? 'error.main'
+                          : r.actionsTotal > 0
+                            ? 'success.main'
+                            : 'text.secondary'
+                      }
                     >
                       {t('scm.po_health_supplier_scorecard.k13', {
                         open: r.actionsOpen,
@@ -260,7 +342,13 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
                     {r.reviewStatus === 'decided' ? (
                       <Chip
                         size='small'
-                        color={r.reviewVerdict === 'keep' ? 'success' : r.reviewVerdict === 'downgrade' ? 'warning' : 'error'}
+                        color={
+                          r.reviewVerdict === 'keep'
+                            ? 'success'
+                            : r.reviewVerdict === 'downgrade'
+                              ? 'warning'
+                              : 'error'
+                        }
                         label={t('scm.po_health_supplier_scorecard.k33', {
                           v: r.reviewVerdictLabel ?? '',
                           d: r.reviewedOn ?? '',
@@ -282,7 +370,11 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
                     r.reviewDaysLeft != null &&
                     r.reviewDaysLeft <= 14 &&
                     r.reviewDaysLeft >= 0 ? (
-                      <Chip size='small' color='warning' label={t('scm.po_health_supplier_scorecard.k45')} />
+                      <Chip
+                        size='small'
+                        color='warning'
+                        label={t('scm.po_health_supplier_scorecard.k45')}
+                      />
                     ) : null}
                     {r.reviewStatus === 'decided' && r.reviewDaysLeft != null ? (
                       <Typography
@@ -313,7 +405,10 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
                 </Paper>
               ))}
               {rows.length === 0 && (
-                <Typography variant='body2' color='text.secondary'>
+                <Typography
+                  variant='body2'
+                  color='text.secondary'
+                >
                   {t('scm.po_health_supplier_scorecard.k10')}
                 </Typography>
               )}
@@ -345,7 +440,12 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
         </Button>
         <Button onClick={onClose}>{t('scm.po_health_overview.k13')}</Button>
       </DialogActions>
-      <Dialog open={reviewOpen} onClose={() => setReviewOpen(false)} maxWidth='xs' fullWidth>
+      <Dialog
+        open={reviewOpen}
+        onClose={() => setReviewOpen(false)}
+        maxWidth='xs'
+        fullWidth
+      >
         <DialogTitle>
           {t('scm.po_health_supplier_scorecard.k37', { name: reviewSupplier })}
         </DialogTitle>
@@ -358,7 +458,9 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
             sx={{ mb: 2 }}
           >
             <ToggleButton value='keep'>{t('scm.po_health_supplier_scorecard.k38')}</ToggleButton>
-            <ToggleButton value='downgrade'>{t('scm.po_health_supplier_scorecard.k39')}</ToggleButton>
+            <ToggleButton value='downgrade'>
+              {t('scm.po_health_supplier_scorecard.k39')}
+            </ToggleButton>
             <ToggleButton value='backup'>{t('scm.po_health_supplier_scorecard.k40')}</ToggleButton>
           </ToggleButtonGroup>
           <TextField
@@ -382,23 +484,48 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
           />
           {history.length > 0 ? (
             <>
-              <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 2 }}>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+                sx={{ display: 'block', mt: 2 }}
+              >
                 {t('scm.po_health_supplier_scorecard.k48')}
               </Typography>
-              <List dense disablePadding>
+              <List
+                dense
+                disablePadding
+              >
                 {history.map((h) => (
-                  <ListItem key={h.createdAt} disableGutters sx={{ py: 0.5 }}>
+                  <ListItem
+                    key={h.createdAt}
+                    disableGutters
+                    sx={{ py: 0.5 }}
+                  >
                     <ListItemText
                       primary={
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                          <Typography variant='caption' color='text.secondary'>
+                        <Box
+                          sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}
+                        >
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                          >
                             {h.createdAt.slice(0, 10)}
                           </Typography>
-                          <Chip size='small' label={h.verdictLabel} />
+                          <Chip
+                            size='small'
+                            label={h.verdictLabel}
+                          />
                           <Chip
                             size='small'
                             variant='outlined'
-                            color={h.state === 'expired' ? 'error' : h.state === 'expiring' ? 'warning' : 'success'}
+                            color={
+                              h.state === 'expired'
+                                ? 'error'
+                                : h.state === 'expiring'
+                                  ? 'warning'
+                                  : 'success'
+                            }
                             label={
                               h.state === 'expired'
                                 ? t('scm.po_health_supplier_scorecard.k50')
@@ -422,7 +549,11 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setReviewOpen(false)}>{t('scm.po_health_overview.k13')}</Button>
-          <Button variant='contained' disabled={savingReview} onClick={() => void handleSaveReview()}>
+          <Button
+            variant='contained'
+            disabled={savingReview}
+            onClick={() => void handleSaveReview()}
+          >
             {t('scm.po_health_supplier_scorecard.k42')}
           </Button>
         </DialogActions>

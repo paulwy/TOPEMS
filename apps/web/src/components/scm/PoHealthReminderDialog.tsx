@@ -94,7 +94,6 @@ export default function PoHealthReminderDialog({ open, onClose }: PoHealthRemind
     setDays(3);
     setLastHint('');
     void load(3);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = data?.rows ?? [];
@@ -139,7 +138,10 @@ export default function PoHealthReminderDialog({ open, onClose }: PoHealthRemind
       });
       const result = res.data;
       setLastHint(result?.hint ?? t('scm.po_health_reminder.k23'));
-      addNotification({ type: 'success', message: result?.hint ?? t('scm.po_health_reminder.k23') });
+      addNotification({
+        type: 'success',
+        message: result?.hint ?? t('scm.po_health_reminder.k23'),
+      });
       if (result?.messages?.length) {
         void copyText(result.messages.join('\n\n'));
       }
@@ -159,7 +161,11 @@ export default function PoHealthReminderDialog({ open, onClose }: PoHealthRemind
   const summary = useMemo(
     () => [
       { label: t('scm.po_health_reminder.k0'), value: String(data?.total ?? 0) },
-      { label: t('scm.po_health_reminder.k1'), value: String(data?.overdue ?? 0), danger: (data?.overdue ?? 0) > 0 },
+      {
+        label: t('scm.po_health_reminder.k1'),
+        value: String(data?.overdue ?? 0),
+        danger: (data?.overdue ?? 0) > 0,
+      },
       {
         label: t('scm.po_health_reminder.k2', { days }),
         value: String(data?.dueSoon ?? 0),
@@ -526,7 +532,10 @@ export default function PoHealthReminderDialog({ open, onClose }: PoHealthRemind
           {t('scm.po_health_reminder.k38', { count: selected.length })}
         </Button>
       </DialogActions>
-      <PoHealthReminderReceiptDialog open={receiptOpen} onClose={() => setReceiptOpen(false)} />
+      <PoHealthReminderReceiptDialog
+        open={receiptOpen}
+        onClose={() => setReceiptOpen(false)}
+      />
     </Dialog>
   );
 }

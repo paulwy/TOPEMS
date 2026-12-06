@@ -39,7 +39,9 @@ export const poHealthOwnerPingApi = {
   board: async (): Promise<ApiResponse<PingBoard>> => {
     return apiClient.scm.get('/purchase-orders/health-owner-pings');
   },
-  send: async (owners: string[]): Promise<ApiResponse<{ sent: number; skipped: string[] } & Omit<PingBoard, 'candidates'>>> => {
+  send: async (
+    owners: string[]
+  ): Promise<ApiResponse<{ sent: number; skipped: string[] } & Omit<PingBoard, 'candidates'>>> => {
     return apiClient.scm.post('/purchase-orders/health-owner-pings', { owners });
   },
   ack: async (id: string): Promise<ApiResponse<Omit<PingBoard, 'candidates'>>> => {

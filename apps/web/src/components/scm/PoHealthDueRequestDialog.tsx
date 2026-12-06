@@ -117,7 +117,12 @@ export default function PoHealthDueRequestDialog({ open, onClose }: PoHealthDueR
   const rows = data?.rows ?? [];
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <CalendarCheck size={20} />
         {t('scm.po_health_due.k1')}
@@ -130,13 +135,22 @@ export default function PoHealthDueRequestDialog({ open, onClose }: PoHealthDueR
         ) : (
           <Stack spacing={2}>
             {data && (
-              <Typography variant='caption' color='text.secondary'>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {data.hint}
               </Typography>
             )}
 
-            <Paper variant='outlined' sx={{ p: 2 }}>
-              <Typography variant='subtitle2' sx={{ mb: 1 }}>
+            <Paper
+              variant='outlined'
+              sx={{ p: 2 }}
+            >
+              <Typography
+                variant='subtitle2'
+                sx={{ mb: 1 }}
+              >
                 {t('scm.po_health_due.k6')}
               </Typography>
               <Stack spacing={1.5}>
@@ -150,14 +164,20 @@ export default function PoHealthDueRequestDialog({ open, onClose }: PoHealthDueR
                   fullWidth
                 >
                   {actions.map((a) => (
-                    <MenuItem key={a.poNo} value={a.poNo}>
+                    <MenuItem
+                      key={a.poNo}
+                      value={a.poNo}
+                    >
                       {`${a.poNo} · ${a.ownerName ?? '-'} · ${t('scm.po_health_due.k13', {
                         date: a.dueDate ?? '-',
                       })}`}
                     </MenuItem>
                   ))}
                 </TextField>
-                <Stack direction='row' spacing={1.5}>
+                <Stack
+                  direction='row'
+                  spacing={1.5}
+                >
                   <TextField
                     variant='outlined'
                     size='small'
@@ -204,12 +224,27 @@ export default function PoHealthDueRequestDialog({ open, onClose }: PoHealthDueR
                       borderColor: 'divider',
                     }}
                   >
-                    <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center' }}>
-                      <Typography variant='body2' sx={{ minWidth: 130 }}>
+                    <Stack
+                      direction='row'
+                      spacing={1.5}
+                      sx={{ alignItems: 'center' }}
+                    >
+                      <Typography
+                        variant='body2'
+                        sx={{ minWidth: 130 }}
+                      >
                         {r.poNo}
                       </Typography>
-                      <Chip size='small' color={statusColor(r.status)} label={r.statusLabel} />
-                      <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>
+                      <Chip
+                        size='small'
+                        color={statusColor(r.status)}
+                        label={r.statusLabel}
+                      />
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
                         {`${r.oldDue ?? '-'} → ${r.newDue}`}
                       </Typography>
                       <Chip
@@ -220,20 +255,37 @@ export default function PoHealthDueRequestDialog({ open, onClose }: PoHealthDueR
                       <Box sx={{ flex: 1 }} />
                       {r.status === 'pending' && (
                         <>
-                          <Button size='small' sx={{ whiteSpace: 'nowrap' }} onClick={() => void handleDecide(r, true)}>
+                          <Button
+                            size='small'
+                            sx={{ whiteSpace: 'nowrap' }}
+                            onClick={() => void handleDecide(r, true)}
+                          >
                             {t('scm.po_health_due.k18')}
                           </Button>
-                          <Button size='small' color='inherit' sx={{ whiteSpace: 'nowrap' }} onClick={() => void handleDecide(r, false)}>
+                          <Button
+                            size='small'
+                            color='inherit'
+                            sx={{ whiteSpace: 'nowrap' }}
+                            onClick={() => void handleDecide(r, false)}
+                          >
                             {t('scm.po_health_due.k19')}
                           </Button>
                         </>
                       )}
                     </Stack>
-                    <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.5 }}>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                      sx={{ display: 'block', mt: 0.5 }}
+                    >
                       {r.reason}
                     </Typography>
                     {(r.decidedName || r.decisionNote) && (
-                      <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ display: 'block' }}
+                      >
                         {t('scm.po_health_due.k20', {
                           name: r.decidedName ?? '-',
                           time: r.decidedAt ?? '-',
@@ -249,7 +301,11 @@ export default function PoHealthDueRequestDialog({ open, onClose }: PoHealthDueR
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_due.k21')}
         </Typography>
         <Button onClick={onClose}>{t('scm.po_health_due.k22')}</Button>

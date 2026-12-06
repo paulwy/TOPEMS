@@ -49,10 +49,7 @@ const tierColor = (tier: EscalationTier): 'error' | 'warning' | 'info' | 'defaul
  * 这里按逾期天数分「红 / 黄 / 临期 / 无承诺」四档，给出失控红线日（承诺日 + 14 天）
  * 与距红线天数（负数即已越线），催办顺序就是严重程度顺序。
  */
-export default function PoHealthEscalationDialog({
-  open,
-  onClose,
-}: PoHealthEscalationDialogProps) {
+export default function PoHealthEscalationDialog({ open, onClose }: PoHealthEscalationDialogProps) {
   const { t } = useTranslation('scm');
   const { addNotification } = useNotificationStore();
   const [data, setData] = useState<EscalationBoard | null>(null);
@@ -77,7 +74,7 @@ export default function PoHealthEscalationDialog({
         setLoading(false);
       }
     },
-    [addNotification, t],
+    [addNotification, t]
   );
 
   // 只在打开时初始化，筛选参数显式传入，避免依赖回环把条件清空。
@@ -124,13 +121,28 @@ export default function PoHealthEscalationDialog({
           </Box>
         ) : (
           <>
-            <Stack direction='row' spacing={1.5} sx={{ mb: 2, flexWrap: 'wrap' }} useFlexGap>
+            <Stack
+              direction='row'
+              spacing={1.5}
+              sx={{ mb: 2, flexWrap: 'wrap' }}
+              useFlexGap
+            >
               {cards.map((c) => (
-                <Paper key={c.label} variant='outlined' sx={{ px: 2, py: 1, minWidth: 110 }}>
-                  <Typography variant='caption' color='text.secondary'>
+                <Paper
+                  key={c.label}
+                  variant='outlined'
+                  sx={{ px: 2, py: 1, minWidth: 110 }}
+                >
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {c.label}
                   </Typography>
-                  <Typography variant='h6' sx={{ color: c.color }}>
+                  <Typography
+                    variant='h6'
+                    sx={{ color: c.color }}
+                  >
                     {formatNumber(c.value, 0)}
                   </Typography>
                 </Paper>
@@ -153,7 +165,10 @@ export default function PoHealthEscalationDialog({
             </Stack>
 
             {data?.hint && (
-              <Alert severity={data.red > 0 ? 'error' : data.yellow > 0 ? 'warning' : 'success'} sx={{ mb: 2 }}>
+              <Alert
+                severity={data.red > 0 ? 'error' : data.yellow > 0 ? 'warning' : 'success'}
+                sx={{ mb: 2 }}
+              >
                 {data.hint}
               </Alert>
             )}
@@ -163,7 +178,10 @@ export default function PoHealthEscalationDialog({
                 {t('scm.po_health_escalation.k23')}
               </Box>
             ) : (
-              <TableContainer component={Paper} variant='outlined'>
+              <TableContainer
+                component={Paper}
+                variant='outlined'
+              >
                 <Table size='small'>
                   <TableHead>
                     <TableRow>
@@ -189,16 +207,19 @@ export default function PoHealthEscalationDialog({
                         {t('scm.po_health_escalation.k18')}
                       </TableCell>
                       <TableCell>{t('scm.po_health_escalation.k19')}</TableCell>
-                      <TableCell sx={{ minWidth: 230 }}>{t('scm.po_health_escalation.k20')}</TableCell>
+                      <TableCell sx={{ minWidth: 230 }}>
+                        {t('scm.po_health_escalation.k20')}
+                      </TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {rows.map((r) => (
-                      <TableRow key={r.poNo} hover>
+                      <TableRow
+                        key={r.poNo}
+                        hover
+                      >
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.poNo}</TableCell>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                          {r.ownerName ?? '-'}
-                        </TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.ownerName ?? '-'}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.statusLabel}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.dueDate ?? '-'}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
@@ -222,7 +243,11 @@ export default function PoHealthEscalationDialog({
                           {r.daysToRedline == null ? (
                             '-'
                           ) : (
-                            <Tooltip title={t('scm.po_health_escalation.k31', { date: r.redlineDate ?? '-' })}>
+                            <Tooltip
+                              title={t('scm.po_health_escalation.k31', {
+                                date: r.redlineDate ?? '-',
+                              })}
+                            >
                               <Typography
                                 component='span'
                                 variant='caption'
@@ -241,13 +266,26 @@ export default function PoHealthEscalationDialog({
                         </TableCell>
                         <TableCell>
                           {r.flagLabels.length === 0 ? (
-                            <Typography variant='caption' color='text.secondary'>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                            >
                               {t('scm.po_health_escalation.k22')}
                             </Typography>
                           ) : (
-                            <Stack direction='row' spacing={0.5} sx={{ flexWrap: 'wrap' }} useFlexGap>
+                            <Stack
+                              direction='row'
+                              spacing={0.5}
+                              sx={{ flexWrap: 'wrap' }}
+                              useFlexGap
+                            >
                               {r.flagLabels.map((f) => (
-                                <Chip key={f} size='small' variant='outlined' label={f} />
+                                <Chip
+                                  key={f}
+                                  size='small'
+                                  variant='outlined'
+                                  label={f}
+                                />
                               ))}
                             </Stack>
                           )}
@@ -278,7 +316,11 @@ export default function PoHealthEscalationDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_escalation.k21')}
         </Typography>
         <Button

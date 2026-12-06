@@ -77,7 +77,6 @@ export default function ContractOrderabilityDialog({
     if (!open) return;
     setBlockedOnly(false);
     void load(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = data?.rows ?? [];
@@ -103,7 +102,14 @@ export default function ContractOrderabilityDialog({
         />
       );
     }
-    return <Chip size='small' color='success' variant='outlined' label={t('scm.contract_orderability.k11')} />;
+    return (
+      <Chip
+        size='small'
+        color='success'
+        variant='outlined'
+        label={t('scm.contract_orderability.k11')}
+      />
+    );
   };
 
   return (
@@ -143,31 +149,65 @@ export default function ContractOrderabilityDialog({
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_orderability.k3')}
             </Typography>
             <Typography variant='h6'>{data?.total ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_orderability.k4')}
             </Typography>
-            <Typography variant='h6' color={(data?.blocked ?? 0) > 0 ? 'error.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.blocked ?? 0) > 0 ? 'error.main' : 'text.primary'}
+            >
               {data?.blocked ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_orderability.k5')}
             </Typography>
-            <Typography variant='h6' color={(data?.expired ?? 0) > 0 ? 'warning.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.expired ?? 0) > 0 ? 'warning.main' : 'text.primary'}
+            >
               {data?.expired ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_orderability.k6')}
             </Typography>
             <Typography variant='h6'>{formatMoney(data?.availableAmount ?? 0)}</Typography>
@@ -189,7 +229,10 @@ export default function ContractOrderabilityDialog({
             <CircularProgress size={24} />
           </Box>
         ) : rows.length === 0 ? (
-          <Alert severity='success' icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle2 size={18} />}
+          >
             {blockedOnly ? t('scm.contract_orderability.k18') : t('scm.contract_orderability.k19')}
           </Alert>
         ) : (
@@ -209,13 +252,22 @@ export default function ContractOrderabilityDialog({
                   <TableCell sx={{ width: 130, whiteSpace: 'nowrap' }}>
                     {t('scm.contract_orderability.k9')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_orderability.k20')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_orderability.k21')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_orderability.k22')}
                   </TableCell>
                   <TableCell sx={{ width: 140, whiteSpace: 'nowrap' }}>
@@ -226,7 +278,10 @@ export default function ContractOrderabilityDialog({
               </TableHead>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={row.contractId} hover>
+                  <TableRow
+                    key={row.contractId}
+                    hover
+                  >
                     <TableCell>
                       <Typography
                         variant='body2'
@@ -255,36 +310,66 @@ export default function ContractOrderabilityDialog({
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant='body2' noWrap title={row.supplierName ?? ''}>
+                      <Typography
+                        variant='body2'
+                        noWrap
+                        title={row.supplierName ?? ''}
+                      >
                         {row.supplierName || t('scm.contract_orderability.k23')}
                       </Typography>
                     </TableCell>
                     <TableCell>{statusChip(row)}</TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.totalAmount)}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.orderedAmount)}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.remainingAmount)}
                     </TableCell>
                     <TableCell>
-                      <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+                      <Stack
+                        direction='row'
+                        spacing={1}
+                        sx={{ alignItems: 'center' }}
+                      >
                         <LinearProgress
                           variant='determinate'
                           value={Math.min(100, Math.max(0, row.executionRate))}
-                          color={row.executionRate >= 100 ? 'error' : row.executionRate >= 80 ? 'warning' : 'success'}
+                          color={
+                            row.executionRate >= 100
+                              ? 'error'
+                              : row.executionRate >= 80
+                                ? 'warning'
+                                : 'success'
+                          }
                           sx={{ flex: 1, height: 6, borderRadius: 3 }}
                         />
-                        <Typography variant='caption' sx={{ whiteSpace: 'nowrap' }}>
+                        <Typography
+                          variant='caption'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
                           {formatNumber(row.executionRate)}%
                         </Typography>
                       </Stack>
                     </TableCell>
                     <TableCell>
                       {row.canOrder ? (
-                        <Chip size='small' color='success' label={t('scm.contract_orderability.k15')} />
+                        <Chip
+                          size='small'
+                          color='success'
+                          label={t('scm.contract_orderability.k15')}
+                        />
                       ) : (
                         <Typography
                           variant='caption'

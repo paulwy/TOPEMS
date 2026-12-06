@@ -164,7 +164,10 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
     const over = Math.round((newTotal - remaining) * 100) / 100;
     const overQuota = over > 0.005;
     return (
-      <Alert severity={overQuota ? 'error' : 'warning'} icon={<AlertTriangle size={18} />}>
+      <Alert
+        severity={overQuota ? 'error' : 'warning'}
+        icon={<AlertTriangle size={18} />}
+      >
         合同 {preview.contractNo}
         {preview.contractDaysLeft != null && preview.contractDaysLeft >= 0
           ? `（还有 ${preview.contractDaysLeft} 天到期）`

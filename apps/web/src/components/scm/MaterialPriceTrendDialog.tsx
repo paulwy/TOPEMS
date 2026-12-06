@@ -312,7 +312,8 @@ export default function MaterialPriceTrendDialog({ open, onClose }: MaterialPric
                 <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 1.5, overflowX: 'auto' }}>
                   {selected.points.map((p, idx) => {
                     const span = selected.maxPrice - selected.minPrice;
-                    const height = span > 0 ? 28 + ((p.unitPrice - selected.minPrice) / span) * 84 : 56;
+                    const height =
+                      span > 0 ? 28 + ((p.unitPrice - selected.minPrice) / span) * 84 : 56;
                     return (
                       <Box
                         key={`${p.orderNo}-${idx}`}

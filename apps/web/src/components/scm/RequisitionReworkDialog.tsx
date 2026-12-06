@@ -85,12 +85,12 @@ export default function RequisitionReworkDialog({
     setReason('');
     setSelected([]);
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = data?.rows ?? [];
   const readyRows = rows.filter((r) => r.canResubmit);
-  const allSelected = readyRows.length > 0 && readyRows.every((r) => selected.includes(r.requisitionId));
+  const allSelected =
+    readyRows.length > 0 && readyRows.every((r) => selected.includes(r.requisitionId));
 
   const toggleAll = () => {
     setSelected(allSelected ? [] : readyRows.map((r) => r.requisitionId));
@@ -190,15 +190,29 @@ export default function RequisitionReworkDialog({
   };
 
   const blockers = (row: RequisitionReworkRow) => (
-    <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 0.5 }}>
+    <Stack
+      direction='row'
+      sx={{ flexWrap: 'wrap', gap: 0.5 }}
+    >
       {row.blockers.map((b) => (
-        <Chip key={b} size='small' color='warning' variant='outlined' label={blockerLabel(b)} />
+        <Chip
+          key={b}
+          size='small'
+          color='warning'
+          variant='outlined'
+          label={blockerLabel(b)}
+        />
       ))}
     </Stack>
   );
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='xl' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='xl'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <RotateCcw size={20} />
         {t('scm.requisition_rework.k0')}
@@ -214,31 +228,64 @@ export default function RequisitionReworkDialog({
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_rework.k3')}
             </Typography>
             <Typography variant='h6'>
               {data?.total ?? 0}
-              <Typography component='span' variant='caption' color='text.secondary' sx={{ ml: 1 }}>
+              <Typography
+                component='span'
+                variant='caption'
+                color='text.secondary'
+                sx={{ ml: 1 }}
+              >
                 {formatMoney(data?.amount ?? 0)}
               </Typography>
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_rework.k4')}
             </Typography>
-            <Typography variant='h6' color='success.main'>
+            <Typography
+              variant='h6'
+              color='success.main'
+            >
               {data?.ready ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_rework.k5')}
             </Typography>
-            <Typography variant='h6' color='warning.main'>
+            <Typography
+              variant='h6'
+              color='warning.main'
+            >
               {data?.blocked ?? 0}
             </Typography>
           </Paper>
@@ -247,9 +294,7 @@ export default function RequisitionReworkDialog({
         {data ? (
           <Alert
             severity={data.ready > 0 ? 'info' : data.total > 0 ? 'warning' : 'success'}
-            icon={
-              data.total === 0 ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />
-            }
+            icon={data.total === 0 ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}
             sx={{ mb: 2 }}
           >
             {data.hint}
@@ -268,14 +313,26 @@ export default function RequisitionReworkDialog({
         />
 
         {result ? (
-          <Alert severity='success' sx={{ mb: 2 }} icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            sx={{ mb: 2 }}
+            icon={<CheckCircle2 size={18} />}
+          >
             {result}
           </Alert>
         ) : null}
         {failures.length > 0 ? (
-          <Alert severity='error' sx={{ mb: 2 }} icon={<XCircle size={18} />}>
+          <Alert
+            severity='error'
+            sx={{ mb: 2 }}
+            icon={<XCircle size={18} />}
+          >
             {failures.map((f) => (
-              <Typography key={f} variant='caption' sx={{ display: 'block' }}>
+              <Typography
+                key={f}
+                variant='caption'
+                sx={{ display: 'block' }}
+              >
                 {f}
               </Typography>
             ))}
@@ -287,7 +344,10 @@ export default function RequisitionReworkDialog({
             <CircularProgress size={24} />
           </Box>
         ) : rows.length === 0 ? (
-          <Alert severity='success' icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle2 size={18} />}
+          >
             {t('scm.requisition_rework.k24')}
           </Alert>
         ) : (
@@ -298,7 +358,10 @@ export default function RequisitionReworkDialog({
             >
               <TableHead>
                 <TableRow>
-                  <TableCell padding='checkbox' sx={{ width: 48 }}>
+                  <TableCell
+                    padding='checkbox'
+                    sx={{ width: 48 }}
+                  >
                     <Checkbox
                       size='small'
                       checked={allSelected}
@@ -313,21 +376,36 @@ export default function RequisitionReworkDialog({
                   <TableCell sx={{ width: 170, whiteSpace: 'nowrap' }}>
                     {t('scm.requisition_rework.k7')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 72, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 72, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.requisition_rework.k8')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 76, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 76, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.requisition_rework.k9')}
                   </TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.requisition_rework.k12')}</TableCell>
-                  <TableCell align='right' sx={{ width: 190, whiteSpace: 'nowrap' }}>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    {t('scm.requisition_rework.k12')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 190, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.requisition_rework.k19')}
                   </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={row.requisitionId} hover selected={selected.includes(row.requisitionId)}>
+                  <TableRow
+                    key={row.requisitionId}
+                    hover
+                    selected={selected.includes(row.requisitionId)}
+                  >
                     <TableCell padding='checkbox'>
                       <Checkbox
                         size='small'
@@ -364,18 +442,30 @@ export default function RequisitionReworkDialog({
                       </Typography>
                     </TableCell>
                     <TableCell>{blockers(row)}</TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {row.itemCount}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.totalAmount ?? 0)}
                     </TableCell>
                     <TableCell>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {row.hint}
                       </Typography>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       <Button
                         size='small'
                         startIcon={<Send size={14} />}
@@ -402,7 +492,11 @@ export default function RequisitionReworkDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ mr: 'auto', ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ mr: 'auto', ml: 1 }}
+        >
           {t('scm.requisition_rework.k27', { count: selected.length })}
         </Typography>
         <Button onClick={onClose}>{t('scm.requisition_rework.k28')}</Button>

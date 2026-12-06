@@ -81,12 +81,22 @@ export default function PoHealthWeeklyReportDialog({
   const rows = data?.rows ?? [];
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <FileText size={20} />
         {t('scm.po_health_weekly.k1')}
         <Box sx={{ flex: 1 }} />
-        <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData()}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={16} />
         </IconButton>
       </DialogTitle>
@@ -97,7 +107,10 @@ export default function PoHealthWeeklyReportDialog({
           </Box>
         ) : (
           <Stack spacing={2}>
-            <Typography variant='caption' color='text.secondary'>
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.po_health_weekly.k9')}
             </Typography>
 
@@ -106,8 +119,7 @@ export default function PoHealthWeeklyReportDialog({
                 size='small'
                 variant='outlined'
                 label={t('scm.po_health_weekly.k15', {
-                  rate:
-                    data?.commitmentRate == null ? '—' : `${data.commitmentRate}%`,
+                  rate: data?.commitmentRate == null ? '—' : `${data.commitmentRate}%`,
                   late: data?.commitmentLate ?? 0,
                 })}
                 color={data && data.commitmentLate > 0 ? 'warning' : 'default'}
@@ -149,9 +161,7 @@ export default function PoHealthWeeklyReportDialog({
                     n: data?.receiptEscalated ?? 0,
                     pending: data?.receiptEscalationPending ?? 0,
                   })}
-                  color={
-                    (data?.receiptEscalationPending ?? 0) > 0 ? 'warning' : 'default'
-                  }
+                  color={(data?.receiptEscalationPending ?? 0) > 0 ? 'warning' : 'default'}
                 />
               )}
               {(data?.supplierLowCount ?? 0) > 0 || (data?.supplierActionsTotal ?? 0) > 0 ? (
@@ -174,7 +184,10 @@ export default function PoHealthWeeklyReportDialog({
                   label={t('scm.po_health_weekly.k22', { n: data?.supplierActionsOverdue ?? 0 })}
                 />
               )}
-              {(data?.supplierReviewsKeep ?? 0) + (data?.supplierReviewsDowngrade ?? 0) + (data?.supplierReviewsBackup ?? 0) > 0 && (
+              {(data?.supplierReviewsKeep ?? 0) +
+                (data?.supplierReviewsDowngrade ?? 0) +
+                (data?.supplierReviewsBackup ?? 0) >
+                0 && (
                 <Chip
                   size='small'
                   variant='outlined'
@@ -222,10 +235,16 @@ export default function PoHealthWeeklyReportDialog({
                     spacing={1.5}
                     sx={{ alignItems: 'center', flexWrap: 'wrap' }}
                   >
-                    <Typography variant='body2' sx={{ minWidth: 96 }}>
+                    <Typography
+                      variant='body2'
+                      sx={{ minWidth: 96 }}
+                    >
                       {r.start} ~ {r.end}
                     </Typography>
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {t('scm.po_health_weekly.k10', {
                         newCount: r.newActions,
                         closedCount: r.closedActions,
@@ -237,7 +256,10 @@ export default function PoHealthWeeklyReportDialog({
                       variant='outlined'
                       label={`${r.net > 0 ? '+' : ''}${r.net} · ${r.note}`}
                     />
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {t('scm.po_health_weekly.k11', {
                         escalated: r.escalated,
                         reminded: r.remindedBatches,
@@ -245,11 +267,19 @@ export default function PoHealthWeeklyReportDialog({
                     </Typography>
                     <Box sx={{ flex: 1 }} />
                     {r.score !== null && (
-                      <Chip size='small' variant='outlined' label={`${r.score} 分`} />
+                      <Chip
+                        size='small'
+                        variant='outlined'
+                        label={`${r.score} 分`}
+                      />
                     )}
                   </Stack>
                   {r.topOwners && (
-                    <Typography variant='caption' color='text.secondary' sx={{ pl: 12 }}>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                      sx={{ pl: 12 }}
+                    >
                       {t('scm.po_health_weekly.k12', { owners: r.topOwners })}
                     </Typography>
                   )}
@@ -259,14 +289,22 @@ export default function PoHealthWeeklyReportDialog({
 
             {data && (
               <Box>
-                <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 0.5 }}>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                  sx={{ display: 'block', mb: 0.5 }}
+                >
                   {t('scm.po_health_weekly.k13')}
                 </Typography>
                 <Paper
                   variant='outlined'
                   sx={{ p: 1.5, bgcolor: 'action.hover', whiteSpace: 'pre-wrap' }}
                 >
-                  <Typography variant='caption' component='pre' sx={{ m: 0, fontFamily: 'inherit' }}>
+                  <Typography
+                    variant='caption'
+                    component='pre'
+                    sx={{ m: 0, fontFamily: 'inherit' }}
+                  >
                     {data.digest}
                   </Typography>
                 </Paper>
@@ -276,18 +314,33 @@ export default function PoHealthWeeklyReportDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_weekly.k14')}
         </Typography>
-        <Button size='small' startIcon={<Copy size={15} />} onClick={() => void handleCopy()}>
+        <Button
+          size='small'
+          startIcon={<Copy size={15} />}
+          onClick={() => void handleCopy()}
+        >
           {t('scm.po_health_weekly.k2')}
         </Button>
-        <Button size='small' startIcon={<CalendarCheck size={15} />} onClick={() => setTodoOpen(true)}>
+        <Button
+          size='small'
+          startIcon={<CalendarCheck size={15} />}
+          onClick={() => setTodoOpen(true)}
+        >
           {t('scm.po_health_followup.k0')}
         </Button>
         <Button onClick={onClose}>{t('scm.po_health_weekly.k6')}</Button>
       </DialogActions>
-      <PoHealthFollowupDialog open={todoOpen} onClose={() => setTodoOpen(false)} />
+      <PoHealthFollowupDialog
+        open={todoOpen}
+        onClose={() => setTodoOpen(false)}
+      />
       <PoHealthSupplierScorecardDialog
         open={reviewOpen}
         onClose={() => setReviewOpen(false)}

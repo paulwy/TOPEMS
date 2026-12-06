@@ -79,12 +79,12 @@ export default function ContractLinkAuditDialog({ open, onClose }: ContractLinkA
     if (!open) return;
     setIssue('');
     void load(days, '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = data?.rows ?? [];
 
-  const issueLabel = (row: LinkAuditRow) => t(`scm.contract_link.issue.${row.issue}`, { defaultValue: row.issue });
+  const issueLabel = (row: LinkAuditRow) =>
+    t(`scm.contract_link.issue.${row.issue}`, { defaultValue: row.issue });
 
   return (
     <Dialog
@@ -110,7 +110,11 @@ export default function ContractLinkAuditDialog({ open, onClose }: ContractLinkA
           sx={{ mr: 1 }}
         >
           {WINDOWS.map((d) => (
-            <ToggleButton key={d} value={d} sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              key={d}
+              value={d}
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.contract_link.k20', { days: d })}
             </ToggleButton>
           ))}
@@ -126,45 +130,92 @@ export default function ContractLinkAuditDialog({ open, onClose }: ContractLinkA
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_link.k3')}
             </Typography>
-            <Typography variant='h6' color={(data?.total ?? 0) > 0 ? 'error.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.total ?? 0) > 0 ? 'error.main' : 'text.primary'}
+            >
               {data?.total ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_link.k4')}
             </Typography>
             <Typography variant='h6'>{data?.noContract ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_link.k5')}
             </Typography>
             <Typography variant='h6'>{data?.contractInvalid ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_link.k6')}
             </Typography>
-            <Typography variant='h6' color={(data?.supplierMismatch ?? 0) > 0 ? 'warning.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.supplierMismatch ?? 0) > 0 ? 'warning.main' : 'text.primary'}
+            >
               {data?.supplierMismatch ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_link.k7')}
             </Typography>
             <Typography variant='h6'>{formatMoney(data?.affectedAmount ?? 0)}</Typography>
           </Paper>
         </Stack>
 
-        <Stack direction='row' spacing={1} sx={{ mb: 2, alignItems: 'center' }}>
-          <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 2, alignItems: 'center' }}
+        >
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.contract_link.k8')}
           </Typography>
           <ToggleButtonGroup
@@ -176,19 +227,34 @@ export default function ContractLinkAuditDialog({ open, onClose }: ContractLinkA
               void load(days, v ?? '');
             }}
           >
-            <ToggleButton value='' sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              value=''
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.contract_link.k9')}
             </ToggleButton>
-            <ToggleButton value='no_contract' sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              value='no_contract'
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.contract_link.issue.no_contract')}
             </ToggleButton>
-            <ToggleButton value='contract_missing' sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              value='contract_missing'
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.contract_link.issue.contract_missing')}
             </ToggleButton>
-            <ToggleButton value='contract_invalid' sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              value='contract_invalid'
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.contract_link.issue.contract_invalid')}
             </ToggleButton>
-            <ToggleButton value='supplier_mismatch' sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              value='supplier_mismatch'
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.contract_link.issue.supplier_mismatch')}
             </ToggleButton>
           </ToggleButtonGroup>
@@ -209,7 +275,10 @@ export default function ContractLinkAuditDialog({ open, onClose }: ContractLinkA
             <CircularProgress size={24} />
           </Box>
         ) : rows.length === 0 ? (
-          <Alert severity='success' icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle2 size={18} />}
+          >
             {t('scm.contract_link.k16')}
           </Alert>
         ) : (
@@ -229,7 +298,10 @@ export default function ContractLinkAuditDialog({ open, onClose }: ContractLinkA
                   <TableCell sx={{ width: 170, whiteSpace: 'nowrap' }}>
                     {t('scm.contract_link.k12')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_link.k13')}
                   </TableCell>
                   <TableCell sx={{ width: 120, whiteSpace: 'nowrap' }}>
@@ -243,7 +315,10 @@ export default function ContractLinkAuditDialog({ open, onClose }: ContractLinkA
               </TableHead>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={`${row.orderId}-${row.issue}`} hover>
+                  <TableRow
+                    key={`${row.orderId}-${row.issue}`}
+                    hover
+                  >
                     <TableCell>
                       <Typography
                         variant='body2'
@@ -257,13 +332,21 @@ export default function ContractLinkAuditDialog({ open, onClose }: ContractLinkA
                       >
                         {row.orderNo}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {row.orderStatus}
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant='body2' noWrap title={row.supplierName ?? row.supplierId ?? ''}>
-                        {row.supplierName || (row.supplierId ? `${row.supplierId.slice(0, 8)}…` : '-')}
+                      <Typography
+                        variant='body2'
+                        noWrap
+                        title={row.supplierName ?? row.supplierId ?? ''}
+                      >
+                        {row.supplierName ||
+                          (row.supplierId ? `${row.supplierId.slice(0, 8)}…` : '-')}
                       </Typography>
                     </TableCell>
                     <TableCell>
@@ -279,20 +362,33 @@ export default function ContractLinkAuditDialog({ open, onClose }: ContractLinkA
                       >
                         {row.contractNo || '-'}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {row.contractStatus || '-'}
                       </Typography>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.orderAmount)}
                     </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {row.createdAt || '-'}
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Chip size='small' color={ISSUE_COLOR[row.issue]} label={issueLabel(row)} />
+                      <Chip
+                        size='small'
+                        color={ISSUE_COLOR[row.issue]}
+                        label={issueLabel(row)}
+                      />
                     </TableCell>
                     <TableCell>
                       <Typography

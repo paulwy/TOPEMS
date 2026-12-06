@@ -43,17 +43,11 @@ export const requisitionReworkApi = {
     return apiClient.scm.get('/purchase-requisitions/rework-board');
   },
 
-  resubmit: async (
-    id: string,
-    reason?: string
-  ): Promise<ApiResponse<RequisitionReworkOutcome>> => {
+  resubmit: async (id: string, reason?: string): Promise<ApiResponse<RequisitionReworkOutcome>> => {
     return apiClient.scm.post(`/purchase-requisitions/${id}/rework/resubmit`, { reason });
   },
 
-  abandon: async (
-    id: string,
-    reason: string
-  ): Promise<ApiResponse<RequisitionReworkOutcome>> => {
+  abandon: async (id: string, reason: string): Promise<ApiResponse<RequisitionReworkOutcome>> => {
     return apiClient.scm.post(`/purchase-requisitions/${id}/rework/abandon`, { reason });
   },
 };

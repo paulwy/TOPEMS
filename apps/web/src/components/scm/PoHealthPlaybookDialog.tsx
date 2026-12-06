@@ -63,7 +63,12 @@ export default function PoHealthPlaybookDialog({ open, onClose }: PoHealthPlaybo
   }, [open, fetchData]);
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <BookOpen size={18} />
         {t('scm.po_health_playbook.k0')}
@@ -75,7 +80,12 @@ export default function PoHealthPlaybookDialog({ open, onClose }: PoHealthPlaybo
             color={sevColor(data.severity)}
           />
         )}
-        <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData()}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={16} />
         </IconButton>
       </DialogTitle>
@@ -91,14 +101,20 @@ export default function PoHealthPlaybookDialog({ open, onClose }: PoHealthPlaybo
                 { label: t('scm.po_health_playbook.k4'), value: data.recurringCount, alarm: true },
                 { label: t('scm.po_health_playbook.k5'), value: data.closedCount },
                 { label: t('scm.po_health_playbook.k6'), value: data.documentedCount },
-                { label: t('scm.po_health_playbook.k7'), text: `${formatNumber(data.documentedRate, 0)}%` },
+                {
+                  label: t('scm.po_health_playbook.k7'),
+                  text: `${formatNumber(data.documentedRate, 0)}%`,
+                },
               ].map((c) => (
                 <Paper
                   key={c.label}
                   variant='outlined'
                   sx={{ p: 1.5, minWidth: 100, flex: '1 1 100px' }}
                 >
-                  <Typography variant='caption' color='text.secondary'>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {c.label}
                   </Typography>
                   <Typography
@@ -109,11 +125,13 @@ export default function PoHealthPlaybookDialog({ open, onClose }: PoHealthPlaybo
                   </Typography>
                 </Paper>
               ))}
-
             </Box>
 
             {data.cards.length === 0 ? (
-              <Typography variant='caption' color='text.secondary'>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {t('scm.po_health_playbook.k8')}
               </Typography>
             ) : (
@@ -125,22 +143,39 @@ export default function PoHealthPlaybookDialog({ open, onClose }: PoHealthPlaybo
                     sx={{ p: 1.4, borderColor: c.recurring ? 'error.main' : undefined }}
                   >
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.6 }}>
-                      <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontWeight: 600 }}
+                      >
                         {c.label}
                       </Typography>
-                      <Chip size='small' variant='outlined' label={c.flag} />
+                      <Chip
+                        size='small'
+                        variant='outlined'
+                        label={c.flag}
+                      />
                       {c.recurring && (
-                        <Chip size='small' color='error' label={t('scm.po_health_playbook.k9')} />
+                        <Chip
+                          size='small'
+                          color='error'
+                          label={t('scm.po_health_playbook.k9')}
+                        />
                       )}
                       <Box sx={{ flex: 1 }} />
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {t('scm.po_health_playbook.k10', {
                           closed: c.closedCount,
                           open: c.openCount,
                         })}
                       </Typography>
                       {c.avgCloseDays != null && (
-                        <Typography variant='caption' color='text.secondary'>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                        >
                           {t('scm.po_health_playbook.k11', { n: c.avgCloseDays })}
                         </Typography>
                       )}
@@ -156,18 +191,27 @@ export default function PoHealthPlaybookDialog({ open, onClose }: PoHealthPlaybo
                             key={`${s.poNo}-${s.note}`}
                             sx={{ pl: 1, borderLeft: 2, borderColor: 'divider' }}
                           >
-                            <Typography variant='caption' sx={{ fontWeight: 600 }}>
+                            <Typography
+                              variant='caption'
+                              sx={{ fontWeight: 600 }}
+                            >
                               {s.poNo} · {s.ownerName}
                               {s.closedOn ? ` · ${s.closedOn}` : ''}
                             </Typography>
-                            <Typography variant='body2' color='text.secondary'>
+                            <Typography
+                              variant='body2'
+                              color='text.secondary'
+                            >
                               {s.note}
                             </Typography>
                           </Box>
                         ))}
                       </Stack>
                     ) : (
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {t('scm.po_health_playbook.k12')}
                       </Typography>
                     )}
@@ -179,7 +223,11 @@ export default function PoHealthPlaybookDialog({ open, onClose }: PoHealthPlaybo
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_playbook.k1', { date: data?.asOf ?? '' })}
         </Typography>
         <Button onClick={onClose}>{t('scm.po_health_playbook.k13')}</Button>

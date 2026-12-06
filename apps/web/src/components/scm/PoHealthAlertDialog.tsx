@@ -113,13 +113,29 @@ export default function PoHealthAlertDialog({ open, onClose }: PoHealthAlertDial
   const labelOf = (kind: string) => t(`scm.po_health_alert.${kind}`);
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Bell size={20} />
         {t('scm.po_health_alert.k1')}
-        {data && data.unread > 0 && <Chip size='small' color='error' label={data.unread} />}
+        {data && data.unread > 0 && (
+          <Chip
+            size='small'
+            color='error'
+            label={data.unread}
+          />
+        )}
         <Box sx={{ flex: 1 }} />
-        <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData()}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={16} />
         </IconButton>
       </DialogTitle>
@@ -130,11 +146,21 @@ export default function PoHealthAlertDialog({ open, onClose }: PoHealthAlertDial
           </Box>
         ) : (
           <Stack spacing={2}>
-            <Paper variant='outlined' sx={{ p: 1.5 }}>
-              <Typography variant='subtitle2' sx={{ mb: 0.5 }}>
+            <Paper
+              variant='outlined'
+              sx={{ p: 1.5 }}
+            >
+              <Typography
+                variant='subtitle2'
+                sx={{ mb: 0.5 }}
+              >
                 {t('scm.po_health_alert.k6')}
               </Typography>
-              <Stack direction='row' spacing={2} sx={{ flexWrap: 'wrap' }}>
+              <Stack
+                direction='row'
+                spacing={2}
+                sx={{ flexWrap: 'wrap' }}
+              >
                 {(sub?.available ?? []).map((kind) => (
                   <FormControlLabel
                     key={kind}
@@ -151,14 +177,20 @@ export default function PoHealthAlertDialog({ open, onClose }: PoHealthAlertDial
                 ))}
               </Stack>
               {sub && (
-                <Typography variant='caption' color='text.secondary'>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {sub.hint}
                 </Typography>
               )}
             </Paper>
 
             {data && (
-              <Typography variant='caption' color='text.secondary'>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {data.hint}
               </Typography>
             )}
@@ -196,10 +228,17 @@ export default function PoHealthAlertDialog({ open, onClose }: PoHealthAlertDial
                       label={it.kindLabel}
                       sx={{ minWidth: 92 }}
                     />
-                    <Typography variant='caption' color='text.secondary' sx={{ flex: 1 }}>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                      sx={{ flex: 1 }}
+                    >
                       {it.detail}
                     </Typography>
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {it.at}
                     </Typography>
                   </Box>
@@ -210,10 +249,18 @@ export default function PoHealthAlertDialog({ open, onClose }: PoHealthAlertDial
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_alert.k12')}
         </Typography>
-        <Button size='small' onClick={() => void handleAck()} disabled={items.length === 0}>
+        <Button
+          size='small'
+          onClick={() => void handleAck()}
+          disabled={items.length === 0}
+        >
           {t('scm.po_health_alert.k2')}
         </Button>
         <Button onClick={onClose}>{t('scm.po_health_alert.k8')}</Button>

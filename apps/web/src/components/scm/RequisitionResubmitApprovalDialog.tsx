@@ -96,7 +96,6 @@ export default function RequisitionResubmitApprovalDialog({
     setReason('');
     setSelected([]);
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = data?.rows ?? [];
@@ -241,7 +240,12 @@ export default function RequisitionResubmitApprovalDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='xl' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='xl'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <ThumbsUp size={20} />
         {t('scm.requisition_resubmit_approval.k0')}
@@ -257,28 +261,58 @@ export default function RequisitionResubmitApprovalDialog({
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_resubmit_approval.k3')}
             </Typography>
             <Typography variant='h6'>
               {data?.total ?? 0}
-              <Typography component='span' variant='caption' color='text.secondary' sx={{ ml: 1 }}>
+              <Typography
+                component='span'
+                variant='caption'
+                color='text.secondary'
+                sx={{ ml: 1 }}
+              >
                 {formatMoney(data?.amount ?? 0)}
               </Typography>
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_resubmit_approval.k4', { days: data?.staleDays ?? 3 })}
             </Typography>
-            <Typography variant='h6' color='warning.main'>
+            <Typography
+              variant='h6'
+              color='warning.main'
+            >
               {data?.overdue ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_resubmit_approval.k5')}
             </Typography>
             <Typography variant='h6'>{rows.length}</Typography>
@@ -288,9 +322,7 @@ export default function RequisitionResubmitApprovalDialog({
         {data ? (
           <Alert
             severity={data.overdue > 0 ? 'warning' : data.total > 0 ? 'info' : 'success'}
-            icon={
-              data.total === 0 ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />
-            }
+            icon={data.total === 0 ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}
             sx={{ mb: 2 }}
           >
             {data.hint}
@@ -309,14 +341,26 @@ export default function RequisitionResubmitApprovalDialog({
         />
 
         {result ? (
-          <Alert severity='success' sx={{ mb: 2 }} icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            sx={{ mb: 2 }}
+            icon={<CheckCircle2 size={18} />}
+          >
             {result}
           </Alert>
         ) : null}
         {failures.length > 0 ? (
-          <Alert severity='error' sx={{ mb: 2 }} icon={<XCircle size={18} />}>
+          <Alert
+            severity='error'
+            sx={{ mb: 2 }}
+            icon={<XCircle size={18} />}
+          >
             {failures.map((f) => (
-              <Typography key={f} variant='caption' sx={{ display: 'block' }}>
+              <Typography
+                key={f}
+                variant='caption'
+                sx={{ display: 'block' }}
+              >
                 {f}
               </Typography>
             ))}
@@ -328,7 +372,10 @@ export default function RequisitionResubmitApprovalDialog({
             <CircularProgress size={24} />
           </Box>
         ) : rows.length === 0 ? (
-          <Alert severity='success' icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle2 size={18} />}
+          >
             {t('scm.requisition_resubmit_approval.k24')}
           </Alert>
         ) : (
@@ -339,7 +386,10 @@ export default function RequisitionResubmitApprovalDialog({
             >
               <TableHead>
                 <TableRow>
-                  <TableCell padding='checkbox' sx={{ width: 48 }}>
+                  <TableCell
+                    padding='checkbox'
+                    sx={{ width: 48 }}
+                  >
                     <Checkbox
                       size='small'
                       checked={allSelected}
@@ -353,10 +403,16 @@ export default function RequisitionResubmitApprovalDialog({
                   <TableCell sx={{ width: 160, whiteSpace: 'nowrap' }}>
                     {t('scm.requisition_resubmit_approval.k7')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 68, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 68, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.requisition_resubmit_approval.k8')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.requisition_resubmit_approval.k9')}
                   </TableCell>
                   <TableCell sx={{ width: 96, whiteSpace: 'nowrap' }}>
@@ -366,14 +422,21 @@ export default function RequisitionResubmitApprovalDialog({
                     {t('scm.requisition_resubmit_approval.k14')}
                   </TableCell>
                   <TableCell>{t('scm.requisition_resubmit_approval.k15')}</TableCell>
-                  <TableCell align='right' sx={{ width: 230, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 230, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.requisition_resubmit_approval.k25')}
                   </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={row.requisitionId} hover selected={selected.includes(row.requisitionId)}>
+                  <TableRow
+                    key={row.requisitionId}
+                    hover
+                    selected={selected.includes(row.requisitionId)}
+                  >
                     <TableCell padding='checkbox'>
                       <Checkbox
                         size='small'
@@ -409,14 +472,24 @@ export default function RequisitionResubmitApprovalDialog({
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant='body2' noWrap title={row.supplierName ?? ''}>
+                      <Typography
+                        variant='body2'
+                        noWrap
+                        title={row.supplierName ?? ''}
+                      >
                         {row.supplierName || t('scm.requisition_resubmit_approval.k27')}
                       </Typography>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {row.itemCount}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.totalAmount ?? 0)}
                     </TableCell>
                     <TableCell>{waitChip(row)}</TableCell>
@@ -443,7 +516,10 @@ export default function RequisitionResubmitApprovalDialog({
                         {row.lastNote ?? row.hint}
                       </Typography>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       <Button
                         size='small'
                         color='success'
@@ -480,7 +556,11 @@ export default function RequisitionResubmitApprovalDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ mr: 'auto', ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ mr: 'auto', ml: 1 }}
+        >
           {t('scm.requisition_resubmit_approval.k31', { count: selected.length })}
         </Typography>
         <Button onClick={onClose}>{t('scm.requisition_resubmit_approval.k32')}</Button>

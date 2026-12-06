@@ -70,14 +70,19 @@ export default function ChangeQuotaBoardDialog({ open, onClose }: ChangeQuotaBoa
     if (!open) return;
     setTightOnly(false);
     void load(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = data?.rows ?? [];
 
   const statusChip = (row: ChangeQuotaRow) => {
     if (row.blockedReason) {
-      return <Chip size='small' color='error' label={t('scm.change_quota.k12')} />;
+      return (
+        <Chip
+          size='small'
+          color='error'
+          label={t('scm.change_quota.k12')}
+        />
+      );
     }
     if (row.daysLeft !== null && row.daysLeft !== undefined && row.daysLeft < 0) {
       return (
@@ -90,9 +95,22 @@ export default function ChangeQuotaBoardDialog({ open, onClose }: ChangeQuotaBoa
       );
     }
     if (row.tight) {
-      return <Chip size='small' color='warning' label={t('scm.change_quota.k11')} />;
+      return (
+        <Chip
+          size='small'
+          color='warning'
+          label={t('scm.change_quota.k11')}
+        />
+      );
     }
-    return <Chip size='small' color='success' variant='outlined' label={t('scm.change_quota.k10')} />;
+    return (
+      <Chip
+        size='small'
+        color='success'
+        variant='outlined'
+        label={t('scm.change_quota.k10')}
+      />
+    );
   };
 
   return (
@@ -132,31 +150,65 @@ export default function ChangeQuotaBoardDialog({ open, onClose }: ChangeQuotaBoa
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.change_quota.k3')}
             </Typography>
             <Typography variant='h6'>{data?.total ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.change_quota.k4')}
             </Typography>
-            <Typography variant='h6' color={(data?.tight ?? 0) > 0 ? 'warning.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.tight ?? 0) > 0 ? 'warning.main' : 'text.primary'}
+            >
               {data?.tight ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.change_quota.k5')}
             </Typography>
-            <Typography variant='h6' color={(data?.blocked ?? 0) > 0 ? 'error.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.blocked ?? 0) > 0 ? 'error.main' : 'text.primary'}
+            >
               {data?.blocked ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.change_quota.k6')}
             </Typography>
             <Typography variant='h6'>{formatMoney(data?.headroomAmount ?? 0)}</Typography>
@@ -178,7 +230,10 @@ export default function ChangeQuotaBoardDialog({ open, onClose }: ChangeQuotaBoa
             <CircularProgress size={24} />
           </Box>
         ) : rows.length === 0 ? (
-          <Alert severity='success' icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle2 size={18} />}
+          >
             {tightOnly ? t('scm.change_quota.k18') : t('scm.change_quota.k19')}
           </Alert>
         ) : (
@@ -198,16 +253,28 @@ export default function ChangeQuotaBoardDialog({ open, onClose }: ChangeQuotaBoa
                   <TableCell sx={{ width: 120, whiteSpace: 'nowrap' }}>
                     {t('scm.change_quota.k8')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.change_quota.k21')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.change_quota.k22')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.change_quota.k23')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.change_quota.k24')}
                   </TableCell>
                   <TableCell>{t('scm.change_quota.k14')}</TableCell>
@@ -215,7 +282,10 @@ export default function ChangeQuotaBoardDialog({ open, onClose }: ChangeQuotaBoa
               </TableHead>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={row.orderId} hover>
+                  <TableRow
+                    key={row.orderId}
+                    hover
+                  >
                     <TableCell>
                       <Typography
                         variant='body2'
@@ -229,7 +299,10 @@ export default function ChangeQuotaBoardDialog({ open, onClose }: ChangeQuotaBoa
                       >
                         {row.orderNo}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {row.orderStatus}
                       </Typography>
                     </TableCell>
@@ -257,15 +330,24 @@ export default function ChangeQuotaBoardDialog({ open, onClose }: ChangeQuotaBoa
                       </Typography>
                     </TableCell>
                     <TableCell>{statusChip(row)}</TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.contractRemainingAmount)}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.orderAmount)}
                     </TableCell>
                     <TableCell
                       align='right'
-                      sx={{ whiteSpace: 'nowrap', color: row.tight ? 'warning.main' : 'text.primary' }}
+                      sx={{
+                        whiteSpace: 'nowrap',
+                        color: row.tight ? 'warning.main' : 'text.primary',
+                      }}
                     >
                       {row.slack === null || row.slack === undefined
                         ? t('scm.change_quota.k25')
@@ -273,7 +355,10 @@ export default function ChangeQuotaBoardDialog({ open, onClose }: ChangeQuotaBoa
                     </TableCell>
                     <TableCell
                       align='right'
-                      sx={{ whiteSpace: 'nowrap', color: row.tight ? 'warning.main' : 'text.primary' }}
+                      sx={{
+                        whiteSpace: 'nowrap',
+                        color: row.tight ? 'warning.main' : 'text.primary',
+                      }}
                     >
                       {row.contractTotalAmount > 0 ? formatMoney(row.contractTotalAmount) : '-'}
                     </TableCell>

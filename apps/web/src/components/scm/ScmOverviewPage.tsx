@@ -194,7 +194,17 @@ const ScmOverviewPage: React.FC = () => {
         onClick: () => navigate(SCM_PATHS.deliveryAppointment),
       },
     ],
-    [summary, overview, purchase, inventory, suppliers, delivery, mrpQuery.data, healthQuery.data, navigate]
+    [
+      summary,
+      overview,
+      purchase,
+      inventory,
+      suppliers,
+      delivery,
+      mrpQuery.data,
+      healthQuery.data,
+      navigate,
+    ]
   );
 
   const categoryData = useMemo(

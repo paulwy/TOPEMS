@@ -56,7 +56,9 @@ export const poHealthReceiptEscalationApi = {
     return apiClient.scm.get('/purchase-orders/health-supplier-receipts/escalations');
   },
   run: async (note?: string): Promise<ApiResponse<ReceiptEscalationBoard>> => {
-    return apiClient.scm.post('/purchase-orders/health-supplier-receipts/escalations/run', { note });
+    return apiClient.scm.post('/purchase-orders/health-supplier-receipts/escalations/run', {
+      note,
+    });
   },
   ack: async (id: string, note?: string): Promise<ApiResponse<ReceiptEscalationBoard>> => {
     return apiClient.scm.post('/purchase-orders/health-supplier-receipts/escalations/ack', {
@@ -72,7 +74,7 @@ export const poHealthReceiptEscalationApi = {
   leadEscalate: async (): Promise<ApiResponse<ReceiptEscalationBoard>> => {
     return apiClient.scm.post(
       '/purchase-orders/health-supplier-receipts/escalations/lead-escalate',
-      {},
+      {}
     );
   },
 };

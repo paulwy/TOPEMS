@@ -25,7 +25,14 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { AlertTriangle, CalendarCheck, CheckCircle2, RefreshCw, RotateCcw, XCircle } from 'lucide-react';
+import {
+  AlertTriangle,
+  CalendarCheck,
+  CheckCircle2,
+  RefreshCw,
+  RotateCcw,
+  XCircle,
+} from 'lucide-react';
 import { contractRenewalApi } from '@/api/scm/contractRenewal';
 import type { ContractRenewalBoard, ContractRenewalRow } from '@/api/scm/contractRenewal';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -100,7 +107,6 @@ export default function ContractRenewalDialog({
     setSelected([]);
     setNewExpiry(defaultExpiry());
     void load(days);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = data?.rows ?? [];
@@ -221,28 +227,58 @@ export default function ContractRenewalDialog({
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_renewal.k3', { days: data?.windowDays ?? days })}
             </Typography>
             <Typography variant='h6'>
               {data?.total ?? 0}
-              <Typography component='span' variant='caption' color='text.secondary' sx={{ ml: 1 }}>
+              <Typography
+                component='span'
+                variant='caption'
+                color='text.secondary'
+                sx={{ ml: 1 }}
+              >
                 {formatMoney(data?.amount ?? 0)}
               </Typography>
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_renewal.k4')}
             </Typography>
-            <Typography variant='h6' color={(data?.overdue ?? 0) > 0 ? 'error.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.overdue ?? 0) > 0 ? 'error.main' : 'text.primary'}
+            >
               {data?.overdue ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_renewal.k5')}
             </Typography>
             <Typography
@@ -252,8 +288,14 @@ export default function ContractRenewalDialog({
               {data?.within30 ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.contract_renewal.k6')}
             </Typography>
             <Typography variant='h6'>{rows.length}</Typography>
@@ -270,7 +312,11 @@ export default function ContractRenewalDialog({
           </Alert>
         ) : null}
 
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
           <TextField
             size='small'
             type='date'
@@ -291,14 +337,26 @@ export default function ContractRenewalDialog({
         </Stack>
 
         {result ? (
-          <Alert severity='success' sx={{ mb: 2 }} icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            sx={{ mb: 2 }}
+            icon={<CheckCircle2 size={18} />}
+          >
             {result}
           </Alert>
         ) : null}
         {failures.length > 0 ? (
-          <Alert severity='error' sx={{ mb: 2 }} icon={<XCircle size={18} />}>
+          <Alert
+            severity='error'
+            sx={{ mb: 2 }}
+            icon={<XCircle size={18} />}
+          >
             {failures.map((f) => (
-              <Typography key={f} variant='caption' sx={{ display: 'block' }}>
+              <Typography
+                key={f}
+                variant='caption'
+                sx={{ display: 'block' }}
+              >
                 {f}
               </Typography>
             ))}
@@ -310,7 +368,10 @@ export default function ContractRenewalDialog({
             <CircularProgress size={24} />
           </Box>
         ) : rows.length === 0 ? (
-          <Alert severity='success' icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle2 size={18} />}
+          >
             {t('scm.contract_renewal.k25')}
           </Alert>
         ) : (
@@ -321,7 +382,10 @@ export default function ContractRenewalDialog({
             >
               <TableHead>
                 <TableRow>
-                  <TableCell padding='checkbox' sx={{ width: 48 }}>
+                  <TableCell
+                    padding='checkbox'
+                    sx={{ width: 48 }}
+                  >
                     <Checkbox
                       size='small'
                       checked={allSelected}
@@ -341,10 +405,16 @@ export default function ContractRenewalDialog({
                   <TableCell sx={{ width: 110, whiteSpace: 'nowrap' }}>
                     {t('scm.contract_renewal.k14')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_renewal.k28')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 110, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 110, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_renewal.k29')}
                   </TableCell>
                   <TableCell sx={{ width: 140, whiteSpace: 'nowrap' }}>
@@ -353,7 +423,10 @@ export default function ContractRenewalDialog({
                   <TableCell sx={{ width: 240, whiteSpace: 'nowrap' }}>
                     {t('scm.contract_renewal.k19')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 90, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 90, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.contract_renewal.k17')}
                   </TableCell>
                 </TableRow>
@@ -400,27 +473,44 @@ export default function ContractRenewalDialog({
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant='body2' noWrap title={row.supplierName ?? ''}>
+                      <Typography
+                        variant='body2'
+                        noWrap
+                        title={row.supplierName ?? ''}
+                      >
                         {row.supplierName || t('scm.contract_renewal.k31')}
                       </Typography>
                     </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.expiryDate}</TableCell>
                     <TableCell>{bucketChip(row)}</TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.totalAmount)}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.orderedAmount)}
                     </TableCell>
                     <TableCell>
-                      <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+                      <Stack
+                        direction='row'
+                        spacing={1}
+                        sx={{ alignItems: 'center' }}
+                      >
                         <LinearProgress
                           variant='determinate'
                           value={Math.min(100, Math.max(0, row.executionRate))}
                           color={rateColor(row.executionRate)}
                           sx={{ flex: 1, height: 6, borderRadius: 3 }}
                         />
-                        <Typography variant='caption' sx={{ whiteSpace: 'nowrap' }}>
+                        <Typography
+                          variant='caption'
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
                           {formatNumber(row.executionRate)}%
                         </Typography>
                       </Stack>

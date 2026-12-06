@@ -15,7 +15,18 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { Bell, FileText, Gauge, HeartPulse, RefreshCw, RotateCcw, TrendingUp, Users, BookOpen, FileCheck } from 'lucide-react';
+import {
+  Bell,
+  FileText,
+  Gauge,
+  HeartPulse,
+  RefreshCw,
+  RotateCcw,
+  TrendingUp,
+  Users,
+  BookOpen,
+  FileCheck,
+} from 'lucide-react';
 import { poHealthOverviewApi } from '@/api/scm/poHealthOverview';
 import PoHealthTrendDialog from '@/components/scm/PoHealthTrendDialog';
 import PoHealthWeeklyReportDialog from '@/components/scm/PoHealthWeeklyReportDialog';
@@ -106,7 +117,12 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
         <HeartPulse size={18} />
         {t('scm.po_health_overview.k8')}
         <Box sx={{ flex: 1 }} />
-        <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData()}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={14} />
         </IconButton>
       </DialogTitle>
@@ -117,19 +133,46 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
           </Box>
         ) : (
           <>
-            <Stack direction='row' spacing={1.5} sx={{ mb: 2, alignItems: 'center' }}>
-              <Paper variant='outlined' sx={{ px: 3, py: 1.5, minWidth: 130, textAlign: 'center' }}>
-                <Typography variant='caption' color='text.secondary'>
+            <Stack
+              direction='row'
+              spacing={1.5}
+              sx={{ mb: 2, alignItems: 'center' }}
+            >
+              <Paper
+                variant='outlined'
+                sx={{ px: 3, py: 1.5, minWidth: 130, textAlign: 'center' }}
+              >
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {t('scm.po_health_overview.k4')}
                 </Typography>
-                <Typography variant='h3' sx={{ color: `${scoreColor}.main`, lineHeight: 1.2 }}>
+                <Typography
+                  variant='h3'
+                  sx={{ color: `${scoreColor}.main`, lineHeight: 1.2 }}
+                >
                   {formatNumber(data?.score ?? 0, 0)}
                 </Typography>
               </Paper>
-              <Stack sx={{ flex: 1 }} spacing={1}>
-                <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
-                  <Chip color={scoreColor} label={data?.gradeLabel ?? '-'} size='small' />
-                  <Typography variant='caption' color='text.secondary'>
+              <Stack
+                sx={{ flex: 1 }}
+                spacing={1}
+              >
+                <Stack
+                  direction='row'
+                  spacing={1}
+                  sx={{ alignItems: 'center' }}
+                >
+                  <Chip
+                    color={scoreColor}
+                    label={data?.gradeLabel ?? '-'}
+                    size='small'
+                  />
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {t('scm.po_health_overview.k9')}
                   </Typography>
                 </Stack>
@@ -139,7 +182,10 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
                   color={scoreColor}
                   sx={{ height: 8, borderRadius: 1 }}
                 />
-                <Typography variant='caption' color='text.secondary'>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {data?.hint ?? ''}
                 </Typography>
               </Stack>
@@ -163,18 +209,22 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
                   onClick={
                     it.key === 'supplier_reviews_expired' || it.key === 'supplier_reviews_expiring'
                       ? () => {
-                          setScorecardFilter(it.key === 'supplier_reviews_expired' ? 'expired' : 'expiring');
+                          setScorecardFilter(
+                            it.key === 'supplier_reviews_expired' ? 'expired' : 'expiring'
+                          );
                           setScorecardOpen(true);
                         }
                       : undefined
                   }
                   sx={{
                     cursor:
-                      it.key === 'supplier_reviews_expired' || it.key === 'supplier_reviews_expiring'
+                      it.key === 'supplier_reviews_expired' ||
+                      it.key === 'supplier_reviews_expiring'
                         ? 'pointer'
                         : 'default',
                     '&:hover':
-                      it.key === 'supplier_reviews_expired' || it.key === 'supplier_reviews_expiring'
+                      it.key === 'supplier_reviews_expired' ||
+                      it.key === 'supplier_reviews_expiring'
                         ? { bgcolor: 'action.hover' }
                         : undefined,
                     display: 'flex',
@@ -189,10 +239,17 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
                   <Box sx={{ minWidth: 130 }}>
                     <Typography variant='body2'>{it.label}</Typography>
                   </Box>
-                  <Typography variant='h6' sx={{ minWidth: 40 }}>
+                  <Typography
+                    variant='h6'
+                    sx={{ minWidth: 40 }}
+                  >
                     {formatNumber(it.count, 0)}
                   </Typography>
-                  <Typography variant='caption' color='text.secondary' sx={{ flex: 1 }}>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                    sx={{ flex: 1 }}
+                  >
                     {it.hint}
                   </Typography>
                   <Chip
@@ -289,19 +346,43 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
         </Button>
         <Button onClick={onClose}>{t('scm.po_health_overview.k13')}</Button>
       </DialogActions>
-      <PoHealthTrendDialog open={trendOpen} onClose={() => setTrendOpen(false)} />
-      <PoHealthWeeklyReportDialog open={weeklyOpen} onClose={() => setWeeklyOpen(false)} />
+      <PoHealthTrendDialog
+        open={trendOpen}
+        onClose={() => setTrendOpen(false)}
+      />
+      <PoHealthWeeklyReportDialog
+        open={weeklyOpen}
+        onClose={() => setWeeklyOpen(false)}
+      />
       <PoHealthSupplierScorecardDialog
         open={scorecardOpen}
         onClose={() => setScorecardOpen(false)}
         initialFilter={scorecardFilter}
       />
-      <PoHealthOwnerLedgerDialog open={ownerOpen} onClose={() => setOwnerOpen(false)} />
-      <PoHealthAlertDialog open={alertOpen} onClose={() => setAlertOpen(false)} />
-      <PoHealthCommitmentDialog open={commitOpen} onClose={() => setCommitOpen(false)} />
-      <PoHealthRecurrenceDialog open={recurrenceOpen} onClose={() => setRecurrenceOpen(false)} />
-      <PoHealthPlaybookDialog open={playbookOpen} onClose={() => setPlaybookOpen(false)} />
-      <PoHealthSupplierReceiptDialog open={receiptOpen} onClose={() => setReceiptOpen(false)} />
+      <PoHealthOwnerLedgerDialog
+        open={ownerOpen}
+        onClose={() => setOwnerOpen(false)}
+      />
+      <PoHealthAlertDialog
+        open={alertOpen}
+        onClose={() => setAlertOpen(false)}
+      />
+      <PoHealthCommitmentDialog
+        open={commitOpen}
+        onClose={() => setCommitOpen(false)}
+      />
+      <PoHealthRecurrenceDialog
+        open={recurrenceOpen}
+        onClose={() => setRecurrenceOpen(false)}
+      />
+      <PoHealthPlaybookDialog
+        open={playbookOpen}
+        onClose={() => setPlaybookOpen(false)}
+      />
+      <PoHealthSupplierReceiptDialog
+        open={receiptOpen}
+        onClose={() => setReceiptOpen(false)}
+      />
     </Dialog>
   );
 }

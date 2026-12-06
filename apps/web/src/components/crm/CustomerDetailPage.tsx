@@ -722,7 +722,9 @@ const CustomerDetailPage: React.FC = () => {
                   alignItems: 'center',
                 }}
               >
-                <Typography sx={{ fontWeight: 'medium' }}>{record.collection_no ?? record.collection_number}</Typography>
+                <Typography sx={{ fontWeight: 'medium' }}>
+                  {record.collection_no ?? record.collection_number}
+                </Typography>
                 <Typography align='right'>{formatMoney(record.amount)}</Typography>
                 <Typography>
                   {record.payment_method === 'bank_transfer'

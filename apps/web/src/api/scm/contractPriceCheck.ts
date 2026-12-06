@@ -81,7 +81,11 @@ export interface FixSummary {
 
 /** 按合同价回填超价明细（T167）：服务端取合同价，前端只负责确认。 */
 export const contractPriceFixApi = {
-  fix: async (payload: { orderIds?: string[]; dryRun: boolean; reason?: string }): Promise<ApiResponse<FixSummary>> => {
+  fix: async (payload: {
+    orderIds?: string[];
+    dryRun: boolean;
+    reason?: string;
+  }): Promise<ApiResponse<FixSummary>> => {
     return apiClient.scm.post<FixSummary>('/purchase-orders/contract-price-fix', payload);
   },
 };

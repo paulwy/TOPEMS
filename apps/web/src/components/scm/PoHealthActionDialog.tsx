@@ -26,7 +26,18 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { AlertTriangle, CalendarCheck, CheckCircle2, Clock, HeartPulse, History, RefreshCw, Timer, Users, Wrench } from 'lucide-react';
+import {
+  AlertTriangle,
+  CalendarCheck,
+  CheckCircle2,
+  Clock,
+  HeartPulse,
+  History,
+  RefreshCw,
+  Timer,
+  Users,
+  Wrench,
+} from 'lucide-react';
 import PoHealthEscalationDialog from './PoHealthEscalationDialog';
 import PoHealthDueRequestDialog from './PoHealthDueRequestDialog';
 import PoHealthSlaDialog from './PoHealthSlaDialog';
@@ -74,7 +85,12 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [dueOpen, setDueOpen] = useState(false);
   const [timelinePo, setTimelinePo] = useState<string | null>(null);
-  const [form, setForm] = useState<{ status: ActionStatus; ownerName: string; dueDate: string; note: string }>({
+  const [form, setForm] = useState<{
+    status: ActionStatus;
+    ownerName: string;
+    dueDate: string;
+    note: string;
+  }>({
     status: 'notified',
     ownerName: '',
     dueDate: '',
@@ -106,7 +122,6 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
     if (!open) return;
     setUnfinishedOnly(true);
     void load(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const openForm = (row: ActionRow) => {
@@ -151,7 +166,11 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
       { label: t('scm.po_health_action.k1'), value: String(data?.open ?? 0) },
       { label: t('scm.po_health_action.k2'), value: String(data?.notified ?? 0) },
       { label: t('scm.po_health_action.k3'), value: String(data?.closed ?? 0) },
-      { label: t('scm.po_health_action.k4'), value: String(data?.overdue ?? 0), danger: (data?.overdue ?? 0) > 0 },
+      {
+        label: t('scm.po_health_action.k4'),
+        value: String(data?.overdue ?? 0),
+        danger: (data?.overdue ?? 0) > 0,
+      },
       {
         label: t('scm.po_health_action.k5'),
         value: `${(data?.closureRate ?? 0).toFixed(1)}%`,
@@ -316,7 +335,11 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
                         sx={r.overdue ? { bgcolor: 'error.lighter' } : undefined}
                       >
                         <TableCell>
-                          <Stack direction='row' spacing={0.25} sx={{ alignItems: 'center' }}>
+                          <Stack
+                            direction='row'
+                            spacing={0.25}
+                            sx={{ alignItems: 'center' }}
+                          >
                             <Typography
                               variant='body2'
                               sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}
@@ -325,6 +348,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
                             </Typography>
                             <Tooltip title={t('scm.po_health_action.k39')}>
                               <IconButton
+                                aria-label={t('scm.po_health_common.refresh')}
                                 size='small'
                                 onClick={() => setTimelinePo(r.poNo)}
                                 sx={{ p: 0.25 }}
@@ -470,12 +494,30 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
         </DialogActions>
       </Dialog>
 
-      <PoHealthTimelineDialog poNo={timelinePo} onClose={() => setTimelinePo(null)} />
-      <PoHealthEscalationDialog open={escalationOpen} onClose={() => setEscalationOpen(false)} />
-      <PoHealthSlaDialog open={slaOpen} onClose={() => setSlaOpen(false)} />
-      <PoHealthOverviewDialog open={overviewOpen} onClose={() => setOverviewOpen(false)} />
-      <PoHealthDueRequestDialog open={dueOpen} onClose={() => setDueOpen(false)} />
-      <PoHealthOwnerClosureDialog open={ownerOpen} onClose={() => setOwnerOpen(false)} />
+      <PoHealthTimelineDialog
+        poNo={timelinePo}
+        onClose={() => setTimelinePo(null)}
+      />
+      <PoHealthEscalationDialog
+        open={escalationOpen}
+        onClose={() => setEscalationOpen(false)}
+      />
+      <PoHealthSlaDialog
+        open={slaOpen}
+        onClose={() => setSlaOpen(false)}
+      />
+      <PoHealthOverviewDialog
+        open={overviewOpen}
+        onClose={() => setOverviewOpen(false)}
+      />
+      <PoHealthDueRequestDialog
+        open={dueOpen}
+        onClose={() => setDueOpen(false)}
+      />
+      <PoHealthOwnerClosureDialog
+        open={ownerOpen}
+        onClose={() => setOwnerOpen(false)}
+      />
 
       <Dialog
         open={Boolean(target)}

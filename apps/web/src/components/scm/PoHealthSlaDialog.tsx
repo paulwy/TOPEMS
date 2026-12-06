@@ -64,7 +64,7 @@ export default function PoHealthSlaDialog({ open, onClose }: PoHealthSlaDialogPr
         setLoading(false);
       }
     },
-    [addNotification, t],
+    [addNotification, t]
   );
 
   useEffect(() => {
@@ -121,7 +121,12 @@ export default function PoHealthSlaDialog({ open, onClose }: PoHealthSlaDialogPr
         <Timer size={18} />
         {t('scm.po_health_sla.k8')}
         <Box sx={{ flex: 1 }} />
-        <IconButton size='small' onClick={() => void fetchData(behindOnly)} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData(behindOnly)}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={14} />
         </IconButton>
       </DialogTitle>
@@ -132,13 +137,28 @@ export default function PoHealthSlaDialog({ open, onClose }: PoHealthSlaDialogPr
           </Box>
         ) : (
           <>
-            <Stack direction='row' spacing={1.5} sx={{ mb: 2, flexWrap: 'wrap' }} useFlexGap>
+            <Stack
+              direction='row'
+              spacing={1.5}
+              sx={{ mb: 2, flexWrap: 'wrap' }}
+              useFlexGap
+            >
               {cards.map((c) => (
-                <Paper key={c.label} variant='outlined' sx={{ px: 2, py: 1, minWidth: 120 }}>
-                  <Typography variant='caption' color='text.secondary'>
+                <Paper
+                  key={c.label}
+                  variant='outlined'
+                  sx={{ px: 2, py: 1, minWidth: 120 }}
+                >
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {c.label}
                   </Typography>
-                  <Typography variant='h6' sx={{ color: c.color }}>
+                  <Typography
+                    variant='h6'
+                    sx={{ color: c.color }}
+                  >
                     {typeof c.value === 'number' ? formatNumber(c.value, 0) : c.value}
                   </Typography>
                 </Paper>
@@ -146,12 +166,20 @@ export default function PoHealthSlaDialog({ open, onClose }: PoHealthSlaDialogPr
             </Stack>
 
             {data?.hint && (
-              <Alert severity={data.behind > 0 ? 'warning' : 'success'} sx={{ mb: 2 }}>
+              <Alert
+                severity={data.behind > 0 ? 'warning' : 'success'}
+                sx={{ mb: 2 }}
+              >
                 {data.hint}
               </Alert>
             )}
 
-            <Stack direction='row' spacing={1} sx={{ mb: 2, alignItems: 'center' }} useFlexGap>
+            <Stack
+              direction='row'
+              spacing={1}
+              sx={{ mb: 2, alignItems: 'center' }}
+              useFlexGap
+            >
               <Chip
                 size='small'
                 label={t('scm.po_health_sla.k9')}
@@ -173,7 +201,10 @@ export default function PoHealthSlaDialog({ open, onClose }: PoHealthSlaDialogPr
                 }}
               />
               <Box sx={{ flex: 1 }} />
-              <Typography variant='caption' color='text.secondary'>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {t('scm.po_health_sla.k16')}
               </Typography>
             </Stack>
@@ -183,7 +214,10 @@ export default function PoHealthSlaDialog({ open, onClose }: PoHealthSlaDialogPr
                 {t('scm.po_health_sla.k11')}
               </Box>
             ) : (
-              <TableContainer component={Paper} variant='outlined'>
+              <TableContainer
+                component={Paper}
+                variant='outlined'
+              >
                 <Table size='small'>
                   <TableHead>
                     <TableRow>
@@ -199,26 +233,41 @@ export default function PoHealthSlaDialog({ open, onClose }: PoHealthSlaDialogPr
                   </TableHead>
                   <TableBody>
                     {rows.map((r: SlaOwnerRow) => (
-                      <TableRow key={r.owner} hover>
+                      <TableRow
+                        key={r.owner}
+                        hover
+                      >
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.owner}</TableCell>
                         <TableCell align='right'>{formatNumber(r.orders, 0)}</TableCell>
                         <TableCell align='right'>
                           {formatNumber(r.open, 0)}
                           {r.closed > 0 && (
-                            <Typography variant='caption' color='text.secondary'>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                            >
                               {t('scm.po_health_sla.k21', { n: r.closed })}
                             </Typography>
                           )}
                         </TableCell>
                         <TableCell align='right'>
                           {r.overdueOpen > 0 ? (
-                            <Chip size='small' color='error' variant='outlined' label={formatNumber(r.overdueOpen, 0)} />
+                            <Chip
+                              size='small'
+                              color='error'
+                              variant='outlined'
+                              label={formatNumber(r.overdueOpen, 0)}
+                            />
                           ) : (
                             formatNumber(0, 0)
                           )}
                         </TableCell>
                         <TableCell>
-                          <Tooltip title={t('scm.po_health_sla.k22', { rate: formatNumber(r.overdueRate * 100, 0) })}>
+                          <Tooltip
+                            title={t('scm.po_health_sla.k22', {
+                              rate: formatNumber(r.overdueRate * 100, 0),
+                            })}
+                          >
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                               <LinearProgress
                                 variant='determinate'
@@ -226,7 +275,10 @@ export default function PoHealthSlaDialog({ open, onClose }: PoHealthSlaDialogPr
                                 color={rateColor(r.overdueRate)}
                                 sx={{ flex: 1, height: 6, borderRadius: 1 }}
                               />
-                              <Typography variant='caption' sx={{ minWidth: 34 }}>
+                              <Typography
+                                variant='caption'
+                                sx={{ minWidth: 34 }}
+                              >
                                 {formatNumber(r.overdueRate * 100, 0)}%
                               </Typography>
                             </Box>
@@ -252,7 +304,11 @@ export default function PoHealthSlaDialog({ open, onClose }: PoHealthSlaDialogPr
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_sla.k23')}
         </Typography>
         <Button onClick={onClose}>{t('scm.po_health_sla.k24')}</Button>

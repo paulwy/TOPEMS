@@ -9,10 +9,7 @@ import type { ApiResponse } from '../client';
  */
 
 export type LinkIssue =
-  | 'no_contract'
-  | 'contract_missing'
-  | 'contract_invalid'
-  | 'supplier_mismatch';
+  'no_contract' | 'contract_missing' | 'contract_invalid' | 'supplier_mismatch';
 
 export interface LinkAuditRow {
   orderId: string;

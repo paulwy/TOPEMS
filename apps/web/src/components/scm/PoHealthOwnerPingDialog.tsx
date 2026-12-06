@@ -114,17 +114,33 @@ export default function PoHealthOwnerPingDialog({ open, onClose }: PoHealthOwner
   const rows = data?.rows ?? [];
   const preview = useMemo<PingCandidate | undefined>(
     () => candidates.find((c) => selected.includes(c.ownerName)),
-    [candidates, selected],
+    [candidates, selected]
   );
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Megaphone size={20} />
         {t('scm.po_health_ping.k1')}
-        {data && data.pending > 0 && <Chip size='small' color='warning' label={data.pending} />}
+        {data && data.pending > 0 && (
+          <Chip
+            size='small'
+            color='warning'
+            label={data.pending}
+          />
+        )}
         <Box sx={{ flex: 1 }} />
-        <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData()}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={16} />
         </IconButton>
       </DialogTitle>
@@ -135,20 +151,34 @@ export default function PoHealthOwnerPingDialog({ open, onClose }: PoHealthOwner
           </Box>
         ) : (
           <Stack spacing={2}>
-            <Paper variant='outlined' sx={{ p: 1.5 }}>
+            <Paper
+              variant='outlined'
+              sx={{ p: 1.5 }}
+            >
               <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
                 <Typography variant='subtitle2'>{t('scm.po_health_ping.k6')}</Typography>
                 <Box sx={{ flex: 1 }} />
                 <Button
                   size='small'
                   onClick={() =>
-                    setSelected(selected.length === candidates.length ? [] : candidates.map((c) => c.ownerName))
+                    setSelected(
+                      selected.length === candidates.length
+                        ? []
+                        : candidates.map((c) => c.ownerName)
+                    )
                   }
                   disabled={candidates.length === 0}
                 >
-                  {selected.length === candidates.length ? t('scm.po_health_ping.k13') : t('scm.po_health_ping.k12')}
+                  {selected.length === candidates.length
+                    ? t('scm.po_health_ping.k13')
+                    : t('scm.po_health_ping.k12')}
                 </Button>
-                <Button size='small' variant='contained' onClick={() => void handleSend()} disabled={sending}>
+                <Button
+                  size='small'
+                  variant='contained'
+                  onClick={() => void handleSend()}
+                  disabled={sending}
+                >
                   {t('scm.po_health_ping.k2')}
                 </Button>
               </Box>
@@ -168,11 +198,21 @@ export default function PoHealthOwnerPingDialog({ open, onClose }: PoHealthOwner
                     }
                     label={
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                        <Typography variant='body2' sx={{ fontWeight: 500 }}>
+                        <Typography
+                          variant='body2'
+                          sx={{ fontWeight: 500 }}
+                        >
                           {c.ownerName}
                         </Typography>
-                        <Chip size='small' variant='outlined' label={t('scm.po_health_ping.k14', { count: c.openCount })} />
-                        <Typography variant='caption' color='text.secondary'>
+                        <Chip
+                          size='small'
+                          variant='outlined'
+                          label={t('scm.po_health_ping.k14', { count: c.openCount })}
+                        />
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                        >
                           {c.nearestDue
                             ? t('scm.po_health_ping.k15', { date: c.nearestDue })
                             : t('scm.po_health_ping.k16')}
@@ -183,14 +223,21 @@ export default function PoHealthOwnerPingDialog({ open, onClose }: PoHealthOwner
                 ))
               )}
               {preview && (
-                <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1 }}>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                  sx={{ display: 'block', mt: 1 }}
+                >
                   {t('scm.po_health_ping.k17', { message: preview.preview })}
                 </Typography>
               )}
             </Paper>
 
             {data && (
-              <Typography variant='caption' color='text.secondary'>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {data.hint}
               </Typography>
             )}
@@ -212,7 +259,10 @@ export default function PoHealthOwnerPingDialog({ open, onClose }: PoHealthOwner
                       gap: 1.5,
                     }}
                   >
-                    <Typography variant='body2' sx={{ fontWeight: 500, minWidth: 56, whiteSpace: 'nowrap' }}>
+                    <Typography
+                      variant='body2'
+                      sx={{ fontWeight: 500, minWidth: 56, whiteSpace: 'nowrap' }}
+                    >
                       {row.ownerName}
                     </Typography>
                     <Chip
@@ -221,16 +271,34 @@ export default function PoHealthOwnerPingDialog({ open, onClose }: PoHealthOwner
                       variant='outlined'
                       label={row.statusLabel}
                     />
-                    <Typography variant='caption' color='text.secondary' sx={{ flex: 1 }}>
-                      {t('scm.po_health_ping.k19', { count: row.poCount, nos: row.poNos.join('、') })}
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                      sx={{ flex: 1 }}
+                    >
+                      {t('scm.po_health_ping.k19', {
+                        count: row.poCount,
+                        nos: row.poNos.join('、'),
+                      })}
                     </Typography>
-                    <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {row.ackedAt
-                        ? t('scm.po_health_ping.k20', { who: row.ackedName ?? '-', at: row.ackedAt })
+                        ? t('scm.po_health_ping.k20', {
+                            who: row.ackedName ?? '-',
+                            at: row.ackedAt,
+                          })
                         : row.createdAt}
                     </Typography>
                     {row.status === 'sent' && (
-                      <Button size='small' sx={{ whiteSpace: 'nowrap' }} onClick={() => void handleAck(row)}>
+                      <Button
+                        size='small'
+                        sx={{ whiteSpace: 'nowrap' }}
+                        onClick={() => void handleAck(row)}
+                      >
                         {t('scm.po_health_ping.k21')}
                       </Button>
                     )}
@@ -242,7 +310,11 @@ export default function PoHealthOwnerPingDialog({ open, onClose }: PoHealthOwner
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_ping.k22')}
         </Typography>
         <Button onClick={onClose}>{t('scm.po_health_ping.k23')}</Button>

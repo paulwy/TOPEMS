@@ -71,7 +71,6 @@ export default function SupplierMasterGapDialog({ open, onClose }: SupplierMaste
     if (!open) return;
     setKind('');
     void load('');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = data?.rows ?? [];
@@ -99,53 +98,106 @@ export default function SupplierMasterGapDialog({ open, onClose }: SupplierMaste
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_master_gap.k3')}
             </Typography>
             <Typography variant='h6'>{data?.totalGaps ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_master_gap.k4')}
             </Typography>
-            <Typography variant='h6' color={(data?.unregistered ?? 0) > 0 ? 'warning.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.unregistered ?? 0) > 0 ? 'warning.main' : 'text.primary'}
+            >
               {data?.unregistered ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_master_gap.k5')}
             </Typography>
-            <Typography variant='h6' color={(data?.deleted ?? 0) > 0 ? 'error.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.deleted ?? 0) > 0 ? 'error.main' : 'text.primary'}
+            >
               {data?.deleted ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_master_gap.k6')}
             </Typography>
             <Typography variant='h6'>
               {data?.contractCount ?? 0} / {data?.orderCount ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_master_gap.k7')}
             </Typography>
             <Typography variant='h6'>{formatMoney(data?.orderAmount ?? 0)}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.supplier_master_gap.k8')}
             </Typography>
             <Typography variant='h6'>{data?.unassignedOrders ?? 0}</Typography>
           </Paper>
         </Stack>
 
-        <Stack direction='row' spacing={1} sx={{ mb: 2, alignItems: 'center' }}>
-          <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 2, alignItems: 'center' }}
+        >
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.supplier_master_gap.k9')}
           </Typography>
           <ToggleButtonGroup
@@ -159,7 +211,11 @@ export default function SupplierMasterGapDialog({ open, onClose }: SupplierMaste
             }}
           >
             {FILTERS.map((key) => (
-              <ToggleButton key={key || 'all'} value={key} sx={{ px: 1.5, py: 0.25 }}>
+              <ToggleButton
+                key={key || 'all'}
+                value={key}
+                sx={{ px: 1.5, py: 0.25 }}
+              >
                 {key === ''
                   ? t('scm.supplier_master_gap.k10')
                   : t(`scm.supplier_master_gap.kind.${key}`)}
@@ -183,7 +239,10 @@ export default function SupplierMasterGapDialog({ open, onClose }: SupplierMaste
             <CircularProgress size={24} />
           </Box>
         ) : rows.length === 0 ? (
-          <Alert severity='success' icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle2 size={18} />}
+          >
             {t('scm.supplier_master_gap.k16')}
           </Alert>
         ) : (
@@ -200,16 +259,28 @@ export default function SupplierMasterGapDialog({ open, onClose }: SupplierMaste
                   <TableCell sx={{ width: 130, whiteSpace: 'nowrap' }}>
                     {t('scm.supplier_master_gap.k13')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 90, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 90, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.supplier_master_gap.k17')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 120, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 120, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.supplier_master_gap.k18')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 90, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 90, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.supplier_master_gap.k19')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 130, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 130, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.supplier_master_gap.k20')}
                   </TableCell>
                   <TableCell sx={{ width: 110, whiteSpace: 'nowrap' }}>
@@ -223,9 +294,16 @@ export default function SupplierMasterGapDialog({ open, onClose }: SupplierMaste
               </TableHead>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={row.supplierId} hover>
+                  <TableRow
+                    key={row.supplierId}
+                    hover
+                  >
                     <TableCell>
-                      <Typography variant='body2' noWrap title={row.supplierName ?? row.masterName ?? ''}>
+                      <Typography
+                        variant='body2'
+                        noWrap
+                        title={row.supplierName ?? row.masterName ?? ''}
+                      >
                         {row.supplierName || row.masterName || t('scm.supplier_master_gap.k25')}
                       </Typography>
                       <Typography
@@ -258,7 +336,11 @@ export default function SupplierMasterGapDialog({ open, onClose }: SupplierMaste
                       />
                     </TableCell>
                     <TableCell>
-                      <Typography variant='caption' color='text.secondary' title={row.hint}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        title={row.hint}
+                      >
                         {row.hint}
                       </Typography>
                     </TableCell>

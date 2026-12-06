@@ -127,11 +127,22 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <CalendarCheck size={20} />
         {t('scm.po_health_followup.k1')}
-        {data && data.overdueCount > 0 && <Chip size='small' color='error' label={data.overdueCount} />}
+        {data && data.overdueCount > 0 && (
+          <Chip
+            size='small'
+            color='error'
+            label={data.overdueCount}
+          />
+        )}
         {data && (
           <Chip
             size='small'
@@ -144,7 +155,12 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
           />
         )}
         <Box sx={{ flex: 1 }} />
-        <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData()}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={16} />
         </IconButton>
       </DialogTitle>
@@ -176,8 +192,14 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
                 />
               </Box>
             )}
-            <Paper variant='outlined' sx={{ p: 1.5 }}>
-              <Typography variant='subtitle2' sx={{ mb: 1 }}>
+            <Paper
+              variant='outlined'
+              sx={{ p: 1.5 }}
+            >
+              <Typography
+                variant='subtitle2'
+                sx={{ mb: 1 }}
+              >
                 {t('scm.po_health_followup.k6')}
               </Typography>
               <Stack spacing={1.5}>
@@ -226,7 +248,12 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
                     onChange={(e) => setForm({ ...form, note: e.target.value })}
                     sx={{ flex: 1 }}
                   />
-                  <Button variant='contained' size='small' onClick={() => void handleCreate()} disabled={saving}>
+                  <Button
+                    variant='contained'
+                    size='small'
+                    onClick={() => void handleCreate()}
+                    disabled={saving}
+                  >
                     {t('scm.po_health_followup.k2')}
                   </Button>
                 </Box>
@@ -234,7 +261,10 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
             </Paper>
 
             {data && (
-              <Typography variant='caption' color='text.secondary'>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {data.hint}
               </Typography>
             )}
@@ -260,7 +290,13 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
                       size='small'
                       color={row.status === 'done' ? 'success' : row.overdue ? 'error' : 'warning'}
                       variant='outlined'
-                      label={row.status === 'done' ? row.statusLabel : row.overdue ? t('scm.po_health_followup.k19') : row.statusLabel}
+                      label={
+                        row.status === 'done'
+                          ? row.statusLabel
+                          : row.overdue
+                            ? t('scm.po_health_followup.k19')
+                            : row.statusLabel
+                      }
                       sx={{ minWidth: 72 }}
                     />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -276,13 +312,20 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
                       >
                         {row.title}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {row.ownerName}
                         {row.poNo ? ` · ${row.poNo}` : ''}
                         {` · ${t('scm.po_health_followup.k20', { date: row.dueDate })}`}
                         {row.status !== 'done' ? ` · ${daysText(row)}` : ''}
-                        {row.doneAt ? ` · ${t('scm.po_health_followup.k21', { who: row.doneName ?? '-', at: row.doneAt })}` : ''}
-                        {row.status === 'open' && row.supplierName ? ` · ${t('scm.po_health_followup.k29')}` : ''}
+                        {row.doneAt
+                          ? ` · ${t('scm.po_health_followup.k21', { who: row.doneName ?? '-', at: row.doneAt })}`
+                          : ''}
+                        {row.status === 'open' && row.supplierName
+                          ? ` · ${t('scm.po_health_followup.k29')}`
+                          : ''}
                       </Typography>
                     </Box>
                     {row.status === 'open' && row.supplierName && (
@@ -296,7 +339,11 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
                       </Button>
                     )}
                     {row.status === 'open' && !row.supplierName && (
-                      <Button size='small' sx={{ whiteSpace: 'nowrap' }} onClick={() => void handleDone(row)}>
+                      <Button
+                        size='small'
+                        sx={{ whiteSpace: 'nowrap' }}
+                        onClick={() => void handleDone(row)}
+                      >
                         {t('scm.po_health_followup.k22')}
                       </Button>
                     )}
@@ -308,7 +355,11 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_followup.k23')}
         </Typography>
         <Button
@@ -320,7 +371,10 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
         </Button>
         <Button onClick={onClose}>{t('scm.po_health_followup.k24')}</Button>
       </DialogActions>
-      <PoHealthFollowupEscalationDialog open={escOpen} onClose={() => setEscOpen(false)} />
+      <PoHealthFollowupEscalationDialog
+        open={escOpen}
+        onClose={() => setEscOpen(false)}
+      />
       <PoHealthSupplierScorecardDialog
         open={reviewTarget !== null}
         onClose={() => {

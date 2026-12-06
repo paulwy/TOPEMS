@@ -72,7 +72,6 @@ export default function RequisitionSourceDialog({ open, onClose }: RequisitionSo
     if (!open) return;
     setSevere(false);
     void load(days, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = data?.rows ?? [];
@@ -101,7 +100,11 @@ export default function RequisitionSourceDialog({ open, onClose }: RequisitionSo
           sx={{ mr: 1 }}
         >
           {WINDOWS.map((d) => (
-            <ToggleButton key={d} value={d} sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              key={d}
+              value={d}
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.requisition_source.k20', { days: d })}
             </ToggleButton>
           ))}
@@ -117,51 +120,104 @@ export default function RequisitionSourceDialog({ open, onClose }: RequisitionSo
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_source.k3')}
             </Typography>
             <Typography variant='h6'>{data?.totalOrders ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_source.k4')}
             </Typography>
             <Typography variant='h6'>{data?.withRequisition ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_source.k5')}
             </Typography>
-            <Typography variant='h6' color={(data?.withoutRequisition ?? 0) > 0 ? 'warning.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.withoutRequisition ?? 0) > 0 ? 'warning.main' : 'text.primary'}
+            >
               {data?.withoutRequisition ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_source.k6')}
             </Typography>
             <Typography variant='h6'>{(data?.sourceRate ?? 0).toFixed(0)}%</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_source.k7')}
             </Typography>
-            <Typography variant='h6' color={(data?.severe ?? 0) > 0 ? 'error.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.severe ?? 0) > 0 ? 'error.main' : 'text.primary'}
+            >
               {data?.severe ?? 0} / {formatMoney(data?.severeAmount ?? 0)}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_source.k8')}
             </Typography>
             <Typography variant='h6'>{formatMoney(data?.gapAmount ?? 0)}</Typography>
           </Paper>
         </Stack>
 
-        <Stack direction='row' spacing={1} sx={{ mb: 2, alignItems: 'center' }}>
-          <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 2, alignItems: 'center' }}
+        >
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.requisition_source.k9')}
           </Typography>
           <ToggleButtonGroup
@@ -174,10 +230,16 @@ export default function RequisitionSourceDialog({ open, onClose }: RequisitionSo
               void load(days, next);
             }}
           >
-            <ToggleButton value={false} sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              value={false}
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.requisition_source.k10')}
             </ToggleButton>
-            <ToggleButton value sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              value
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.requisition_source.k11')}
             </ToggleButton>
           </ToggleButtonGroup>
@@ -185,7 +247,9 @@ export default function RequisitionSourceDialog({ open, onClose }: RequisitionSo
 
         {data ? (
           <Alert
-            severity={data.severe > 0 ? 'error' : data.withoutRequisition > 0 ? 'warning' : 'success'}
+            severity={
+              data.severe > 0 ? 'error' : data.withoutRequisition > 0 ? 'warning' : 'success'
+            }
             icon={
               data.withoutRequisition > 0 ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />
             }
@@ -200,7 +264,10 @@ export default function RequisitionSourceDialog({ open, onClose }: RequisitionSo
             <CircularProgress size={24} />
           </Box>
         ) : rows.length === 0 ? (
-          <Alert severity='success' icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle2 size={18} />}
+          >
             {t('scm.requisition_source.k16')}
           </Alert>
         ) : (
@@ -217,7 +284,10 @@ export default function RequisitionSourceDialog({ open, onClose }: RequisitionSo
                   <TableCell sx={{ width: 160, whiteSpace: 'nowrap' }}>
                     {t('scm.requisition_source.k13')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 120, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 120, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.requisition_source.k14')}
                   </TableCell>
                   <TableCell sx={{ width: 110, whiteSpace: 'nowrap' }}>
@@ -234,7 +304,10 @@ export default function RequisitionSourceDialog({ open, onClose }: RequisitionSo
               </TableHead>
               <TableBody>
                 {rows.map((row: SourceRow) => (
-                  <TableRow key={row.orderId} hover>
+                  <TableRow
+                    key={row.orderId}
+                    hover
+                  >
                     <TableCell>
                       <Typography
                         variant='body2'
@@ -248,19 +321,30 @@ export default function RequisitionSourceDialog({ open, onClose }: RequisitionSo
                       >
                         {row.orderNo}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {row.status}
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant='body2' noWrap title={row.supplierName ?? row.supplierId ?? ''}>
-                        {row.supplierName || (row.supplierId ? `…${row.supplierId.slice(-6)}` : '-')}
+                      <Typography
+                        variant='body2'
+                        noWrap
+                        title={row.supplierName ?? row.supplierId ?? ''}
+                      >
+                        {row.supplierName ||
+                          (row.supplierId ? `…${row.supplierId.slice(-6)}` : '-')}
                       </Typography>
                     </TableCell>
                     <TableCell align='right'>{formatMoney(row.totalAmount)}</TableCell>
                     <TableCell>{row.createdAt || '-'}</TableCell>
                     <TableCell>
-                      <Typography variant='caption' sx={{ fontFamily: 'monospace' }}>
+                      <Typography
+                        variant='caption'
+                        sx={{ fontFamily: 'monospace' }}
+                      >
                         {row.contractNo || '-'}
                       </Typography>
                     </TableCell>

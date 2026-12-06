@@ -96,7 +96,6 @@ export default function PoHealthCheckDialog({ open, onClose }: PoHealthCheckDial
     if (!open) return;
     setRiskOnly(false);
     void load(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = data?.rows ?? [];
@@ -122,77 +121,159 @@ export default function PoHealthCheckDialog({ open, onClose }: PoHealthCheckDial
         >
           {t('scm.po_health.k26')}
         </Button>
-        <Button size='small' variant='text' startIcon={<RefreshCw size={16} />} onClick={() => void load(riskOnly)} disabled={loading}>
+        <Button
+          size='small'
+          variant='text'
+          startIcon={<RefreshCw size={16} />}
+          onClick={() => void load(riskOnly)}
+          disabled={loading}
+        >
           {t('scm.po_health.k2')}
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.po_health.k3')}
             </Typography>
             <Typography variant='h6'>{data?.totalOrders ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.po_health.k4')}
             </Typography>
-            <Typography variant='h6' color={(data?.high ?? 0) > 0 ? 'error.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.high ?? 0) > 0 ? 'error.main' : 'text.primary'}
+            >
               {data?.high ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.po_health.k5')}
             </Typography>
-            <Typography variant='h6' color={(data?.medium ?? 0) > 0 ? 'warning.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.medium ?? 0) > 0 ? 'warning.main' : 'text.primary'}
+            >
               {data?.medium ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.po_health.k6')}
             </Typography>
-            <Typography variant='h6' color={(data?.noContract ?? 0) > 0 ? 'error.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.noContract ?? 0) > 0 ? 'error.main' : 'text.primary'}
+            >
               {data?.noContract ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.po_health.k7')}
             </Typography>
-            <Typography variant='h6' color={(data?.priceAboveContract ?? 0) > 0 ? 'warning.main' : 'text.primary'}>
+            <Typography
+              variant='h6'
+              color={(data?.priceAboveContract ?? 0) > 0 ? 'warning.main' : 'text.primary'}
+            >
               {data?.priceAboveContract ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.po_health.k8')}
             </Typography>
             <Typography variant='h6'>{data?.noRequisition ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.po_health.k9')}
             </Typography>
             <Typography variant='h6'>{data?.supplierMissing ?? 0}</Typography>
           </Paper>
         </Stack>
 
-        <Stack direction='row' spacing={1} sx={{ mb: 2, alignItems: 'center' }}>
-          <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 2, alignItems: 'center' }}
+        >
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {t('scm.po_health.k10')}
           </Typography>
-          <ToggleButtonGroup size='small' exclusive value={riskOnly} onChange={(_, v: boolean | null) => {
-            const next = v ?? false;
-            setRiskOnly(next);
-            void load(next);
-          }}>
-            <ToggleButton value={false} sx={{ px: 1.5, py: 0.25 }}>
+          <ToggleButtonGroup
+            size='small'
+            exclusive
+            value={riskOnly}
+            onChange={(_, v: boolean | null) => {
+              const next = v ?? false;
+              setRiskOnly(next);
+              void load(next);
+            }}
+          >
+            <ToggleButton
+              value={false}
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.po_health.k11')}
             </ToggleButton>
-            <ToggleButton value sx={{ px: 1.5, py: 0.25 }}>
+            <ToggleButton
+              value
+              sx={{ px: 1.5, py: 0.25 }}
+            >
               {t('scm.po_health.k12')}
             </ToggleButton>
           </ToggleButtonGroup>
@@ -201,7 +282,9 @@ export default function PoHealthCheckDialog({ open, onClose }: PoHealthCheckDial
         {data ? (
           <Alert
             severity={data.high > 0 ? 'error' : data.medium > 0 ? 'warning' : 'success'}
-            icon={data.high + data.medium > 0 ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />}
+            icon={
+              data.high + data.medium > 0 ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />
+            }
             sx={{ mb: 2 }}
           >
             {data.hint}
@@ -213,31 +296,56 @@ export default function PoHealthCheckDialog({ open, onClose }: PoHealthCheckDial
             <CircularProgress size={24} />
           </Box>
         ) : rows.length === 0 ? (
-          <Alert severity='success' icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle2 size={18} />}
+          >
             {t('scm.po_health.k15')}
           </Alert>
         ) : (
           <TableContainer>
-            <Table size='small' sx={{ tableLayout: 'fixed', '& td, & th': { verticalAlign: 'middle', px: 1.5 } }}>
+            <Table
+              size='small'
+              sx={{ tableLayout: 'fixed', '& td, & th': { verticalAlign: 'middle', px: 1.5 } }}
+            >
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ width: 170, whiteSpace: 'nowrap' }}>{t('scm.po_health.k16')}</TableCell>
-                  <TableCell sx={{ width: 150, whiteSpace: 'nowrap' }}>{t('scm.po_health.k17')}</TableCell>
-                  <TableCell align='right' sx={{ width: 120, whiteSpace: 'nowrap' }}>
+                  <TableCell sx={{ width: 170, whiteSpace: 'nowrap' }}>
+                    {t('scm.po_health.k16')}
+                  </TableCell>
+                  <TableCell sx={{ width: 150, whiteSpace: 'nowrap' }}>
+                    {t('scm.po_health.k17')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 120, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.po_health.k18')}
                   </TableCell>
-                  <TableCell sx={{ width: 150, whiteSpace: 'nowrap' }}>{t('scm.po_health.k19')}</TableCell>
-                  <TableCell align='center' sx={{ width: 80, whiteSpace: 'nowrap' }}>
+                  <TableCell sx={{ width: 150, whiteSpace: 'nowrap' }}>
+                    {t('scm.po_health.k19')}
+                  </TableCell>
+                  <TableCell
+                    align='center'
+                    sx={{ width: 80, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.po_health.k20')}
                   </TableCell>
-                  <TableCell sx={{ width: 90, whiteSpace: 'nowrap' }}>{t('scm.po_health.k21')}</TableCell>
-                  <TableCell sx={{ width: 300, whiteSpace: 'nowrap' }}>{t('scm.po_health.k22')}</TableCell>
+                  <TableCell sx={{ width: 90, whiteSpace: 'nowrap' }}>
+                    {t('scm.po_health.k21')}
+                  </TableCell>
+                  <TableCell sx={{ width: 300, whiteSpace: 'nowrap' }}>
+                    {t('scm.po_health.k22')}
+                  </TableCell>
                   <TableCell>{t('scm.po_health.k23')}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={row.orderId} hover>
+                  <TableRow
+                    key={row.orderId}
+                    hover
+                  >
                     <TableCell>
                       <Typography
                         variant='body2'
@@ -252,18 +360,30 @@ export default function PoHealthCheckDialog({ open, onClose }: PoHealthCheckDial
                       >
                         {row.poNo}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {row.status} · {row.orderDate || '-'}
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant='body2' noWrap title={row.supplierName ?? '-'}>
+                      <Typography
+                        variant='body2'
+                        noWrap
+                        title={row.supplierName ?? '-'}
+                      >
                         {row.supplierName || '-'}
                       </Typography>
                     </TableCell>
                     <TableCell align='right'>{formatMoney(row.totalAmount)}</TableCell>
                     <TableCell>
-                      <Typography variant='caption' sx={{ fontFamily: 'monospace' }} noWrap title={row.contractNo ?? '-'}>
+                      <Typography
+                        variant='caption'
+                        sx={{ fontFamily: 'monospace' }}
+                        noWrap
+                        title={row.contractNo ?? '-'}
+                      >
                         {row.contractNo || '-'}
                       </Typography>
                     </TableCell>
@@ -271,19 +391,30 @@ export default function PoHealthCheckDialog({ open, onClose }: PoHealthCheckDial
                     <TableCell>
                       <Chip
                         size='small'
-                        color={row.risk === 'high' ? 'error' : row.risk === 'medium' ? 'warning' : 'success'}
+                        color={
+                          row.risk === 'high'
+                            ? 'error'
+                            : row.risk === 'medium'
+                              ? 'warning'
+                              : 'success'
+                        }
                         variant={row.risk === 'ok' ? 'outlined' : 'filled'}
                         label={t(`scm.po_health.risk.${row.risk}`)}
                       />
                     </TableCell>
                     <TableCell>
-                      <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 0.5 }}>
+                      <Stack
+                        direction='row'
+                        sx={{ flexWrap: 'wrap', gap: 0.5 }}
+                      >
                         {row.flagLabels.map((label, idx) => (
                           <Chip
                             key={`${row.orderId}-${row.flags[idx]}`}
                             size='small'
                             color={
-                              ['no_contract', 'contract_invalid', 'over_quota'].includes(row.flags[idx])
+                              ['no_contract', 'contract_invalid', 'over_quota'].includes(
+                                row.flags[idx]
+                              )
                                 ? 'error'
                                 : 'warning'
                             }
@@ -296,7 +427,12 @@ export default function PoHealthCheckDialog({ open, onClose }: PoHealthCheckDial
                       </Stack>
                     </TableCell>
                     <TableCell>
-                      <Typography variant='caption' color='text.secondary' title={row.hint} noWrap>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        title={row.hint}
+                        noWrap
+                      >
                         {row.hint}
                       </Typography>
                     </TableCell>

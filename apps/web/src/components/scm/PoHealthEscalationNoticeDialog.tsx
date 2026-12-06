@@ -22,11 +22,22 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { Building2, CheckCircle2, Clock, Download, Megaphone, RefreshCw, FileCheck } from 'lucide-react';
+import {
+  Building2,
+  CheckCircle2,
+  Clock,
+  Download,
+  Megaphone,
+  RefreshCw,
+  FileCheck,
+} from 'lucide-react';
 import { poHealthEscalationNoticeApi } from '@/api/scm/poHealthEscalationNotice';
 import PoHealthEscalationSupplierDialog from './PoHealthEscalationSupplierDialog';
 import PoHealthSupplierReceiptDialog from './PoHealthSupplierReceiptDialog';
-import type { EscalationNoticeBoard, EscalationNoticeRow } from '@/api/scm/poHealthEscalationNotice';
+import type {
+  EscalationNoticeBoard,
+  EscalationNoticeRow,
+} from '@/api/scm/poHealthEscalationNotice';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
@@ -86,7 +97,7 @@ export default function PoHealthEscalationNoticeDialog({
         setLoading(false);
       }
     },
-    [addNotification, t],
+    [addNotification, t]
   );
 
   // 只在打开时初始化，筛选条件显式传参，避免依赖回环把条件清空。
@@ -127,7 +138,10 @@ export default function PoHealthEscalationNoticeDialog({
 
   const handleAck = async (row: EscalationNoticeRow) => {
     try {
-      const res = await poHealthEscalationNoticeApi.ack(row.id, t('scm.po_health_escalation_notice.k33'));
+      const res = await poHealthEscalationNoticeApi.ack(
+        row.id,
+        t('scm.po_health_escalation_notice.k33')
+      );
       addNotification({ type: 'success', message: res.data.hint });
       await fetchData({ status, keyword });
     } catch (e) {
@@ -173,7 +187,7 @@ export default function PoHealthEscalationNoticeDialog({
       a.href = url;
       const now = new Date();
       const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(
-        now.getDate(),
+        now.getDate()
       ).padStart(2, '0')}`;
       a.download = `${t('scm.po_health_escalation_notice.k26')}_${stamp}.csv`;
       a.click();
@@ -192,9 +206,21 @@ export default function PoHealthEscalationNoticeDialog({
 
   const rows = data?.rows ?? [];
   const cards = [
-    { label: t('scm.po_health_escalation_notice.k4'), value: data?.total ?? 0, color: 'text.primary' },
-    { label: t('scm.po_health_escalation_notice.k5'), value: data?.pending ?? 0, color: 'warning.main' },
-    { label: t('scm.po_health_escalation_notice.k6'), value: data?.acked ?? 0, color: 'success.main' },
+    {
+      label: t('scm.po_health_escalation_notice.k4'),
+      value: data?.total ?? 0,
+      color: 'text.primary',
+    },
+    {
+      label: t('scm.po_health_escalation_notice.k5'),
+      value: data?.pending ?? 0,
+      color: 'warning.main',
+    },
+    {
+      label: t('scm.po_health_escalation_notice.k6'),
+      value: data?.acked ?? 0,
+      color: 'success.main',
+    },
     { label: t('scm.po_health_escalation_notice.k7'), value: data?.today ?? 0, color: 'info.main' },
     {
       label: t('scm.po_health_escalation_notice.k42'),
@@ -231,7 +257,12 @@ export default function PoHealthEscalationNoticeDialog({
         >
           {t('scm.po_health_escalation_notice.k9')}
         </Button>
-        <IconButton size='small' onClick={() => void fetchData({ status, keyword })} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData({ status, keyword })}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={14} />
         </IconButton>
       </DialogTitle>
@@ -242,13 +273,28 @@ export default function PoHealthEscalationNoticeDialog({
           </Box>
         ) : (
           <>
-            <Stack direction='row' spacing={1.5} sx={{ mb: 2, flexWrap: 'wrap' }} useFlexGap>
+            <Stack
+              direction='row'
+              spacing={1.5}
+              sx={{ mb: 2, flexWrap: 'wrap' }}
+              useFlexGap
+            >
               {cards.map((c) => (
-                <Paper key={c.label} variant='outlined' sx={{ px: 2, py: 1, minWidth: 110 }}>
-                  <Typography variant='caption' color='text.secondary'>
+                <Paper
+                  key={c.label}
+                  variant='outlined'
+                  sx={{ px: 2, py: 1, minWidth: 110 }}
+                >
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {c.label}
                   </Typography>
-                  <Typography variant='h6' sx={{ color: c.color }}>
+                  <Typography
+                    variant='h6'
+                    sx={{ color: c.color }}
+                  >
                     {formatNumber(c.value, 0)}
                   </Typography>
                 </Paper>
@@ -276,7 +322,12 @@ export default function PoHealthEscalationNoticeDialog({
               </Alert>
             )}
 
-            <Stack direction='row' spacing={1} sx={{ mb: 2, flexWrap: 'wrap', alignItems: 'center' }} useFlexGap>
+            <Stack
+              direction='row'
+              spacing={1}
+              sx={{ mb: 2, flexWrap: 'wrap', alignItems: 'center' }}
+              useFlexGap
+            >
               {[
                 { key: '' as const, label: t('scm.po_health_escalation_notice.k10') },
                 { key: 'sent' as const, label: t('scm.po_health_escalation_notice.k11') },
@@ -305,7 +356,10 @@ export default function PoHealthEscalationNoticeDialog({
                 }}
                 sx={{ width: 220 }}
               />
-              <Button size='small' onClick={() => void fetchData({ status, keyword })}>
+              <Button
+                size='small'
+                onClick={() => void fetchData({ status, keyword })}
+              >
                 {t('scm.po_health_escalation_notice.k14')}
               </Button>
             </Stack>
@@ -315,7 +369,10 @@ export default function PoHealthEscalationNoticeDialog({
                 {t('scm.po_health_escalation_notice.k23')}
               </Box>
             ) : (
-              <TableContainer component={Paper} variant='outlined'>
+              <TableContainer
+                component={Paper}
+                variant='outlined'
+              >
                 <Table size='small'>
                   <TableHead>
                     <TableRow>
@@ -349,7 +406,10 @@ export default function PoHealthEscalationNoticeDialog({
                   </TableHead>
                   <TableBody>
                     {rows.map((r) => (
-                      <TableRow key={r.id} hover>
+                      <TableRow
+                        key={r.id}
+                        hover
+                      >
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
                           {r.poNo}
                           {r.auto && (
@@ -370,11 +430,15 @@ export default function PoHealthEscalationNoticeDialog({
                             size='small'
                             variant='outlined'
                             label={r.tierLabel}
-                            color={r.tier === 'red' ? 'error' : r.tier === 'yellow' ? 'warning' : 'info'}
+                            color={
+                              r.tier === 'red' ? 'error' : r.tier === 'yellow' ? 'warning' : 'info'
+                            }
                           />
                         </TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                          {r.daysPast == null ? '-' : t('scm.po_health_escalation_notice.k34', { days: r.daysPast })}
+                          {r.daysPast == null
+                            ? '-'
+                            : t('scm.po_health_escalation_notice.k34', { days: r.daysPast })}
                         </TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.escalateTo}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.channelLabel}</TableCell>
@@ -414,7 +478,10 @@ export default function PoHealthEscalationNoticeDialog({
                             </Button>
                           ) : (
                             <Tooltip title={r.ackedNote ?? ''}>
-                              <Typography variant='caption' color='text.secondary'>
+                              <Typography
+                                variant='caption'
+                                color='text.secondary'
+                              >
                                 {r.ackedAt ?? '-'}
                               </Typography>
                             </Tooltip>
@@ -430,7 +497,11 @@ export default function PoHealthEscalationNoticeDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_escalation_notice.k36')}
         </Typography>
         <Button
@@ -448,8 +519,14 @@ export default function PoHealthEscalationNoticeDialog({
           {t('scm.po_health_supplier_receipt.k0')}
         </Button>
         <Button onClick={onClose}>{t('scm.po_health_escalation_notice.k37')}</Button>
-        <PoHealthEscalationSupplierDialog open={supplierOpen} onClose={() => setSupplierOpen(false)} />
-        <PoHealthSupplierReceiptDialog open={receiptOpen} onClose={() => setReceiptOpen(false)} />
+        <PoHealthEscalationSupplierDialog
+          open={supplierOpen}
+          onClose={() => setSupplierOpen(false)}
+        />
+        <PoHealthSupplierReceiptDialog
+          open={receiptOpen}
+          onClose={() => setReceiptOpen(false)}
+        />
       </DialogActions>
     </Dialog>
   );

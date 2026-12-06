@@ -36,9 +36,7 @@ export interface EscalationSupplierBoard {
 }
 
 export const poHealthEscalationSupplierApi = {
-  list: async (params?: {
-    only_risk?: boolean;
-  }): Promise<ApiResponse<EscalationSupplierBoard>> => {
+  list: async (params?: { only_risk?: boolean }): Promise<ApiResponse<EscalationSupplierBoard>> => {
     return apiClient.scm.get('/purchase-orders/health-actions/escalation-suppliers', {
       params,
     });

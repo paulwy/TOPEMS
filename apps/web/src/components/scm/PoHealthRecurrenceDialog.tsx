@@ -73,7 +73,10 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
   const handleGenerate = async () => {
     try {
       const res = await poHealthFollowupApi.generate('recurrence');
-      addNotification({ type: 'success', message: res.message || t('scm.po_health_recurrence.k17') });
+      addNotification({
+        type: 'success',
+        message: res.message || t('scm.po_health_recurrence.k17'),
+      });
       setTodoOpen(true);
       void fetchData();
     } catch (e) {
@@ -105,7 +108,12 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <RotateCcw size={18} />
         {t('scm.po_health_recurrence.k0')}
@@ -117,7 +125,12 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
             color={sevColor(data.severity)}
           />
         )}
-        <IconButton size='small' onClick={() => void fetchData()} disabled={loading}>
+        <IconButton
+          size='small'
+          onClick={() => void fetchData()}
+          disabled={loading}
+          aria-label={t('scm.po_health_common.refresh')}
+        >
           <RefreshCw size={16} />
         </IconButton>
       </DialogTitle>
@@ -131,7 +144,11 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
               {[
                 { label: t('scm.po_health_recurrence.k4'), value: data.actionCount },
                 { label: t('scm.po_health_recurrence.k5'), value: data.tokenCount },
-                { label: t('scm.po_health_recurrence.k6'), value: data.recurringCount, alarm: true },
+                {
+                  label: t('scm.po_health_recurrence.k6'),
+                  value: data.recurringCount,
+                  alarm: true,
+                },
                 { label: t('scm.po_health_recurrence.k7'), value: data.closedWithoutNote },
               ].map((c) => (
                 <Paper
@@ -139,7 +156,10 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
                   variant='outlined'
                   sx={{ p: 1.5, minWidth: 110, flex: '1 1 110px' }}
                 >
-                  <Typography variant='caption' color='text.secondary'>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
                     {c.label}
                   </Typography>
                   <Typography
@@ -164,7 +184,10 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
             />
 
             {tokens.length === 0 ? (
-              <Typography variant='caption' color='text.secondary'>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
                 {t('scm.po_health_recurrence.k9')}
               </Typography>
             ) : (
@@ -179,23 +202,44 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
                     }}
                   >
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.6 }}>
-                      <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontWeight: 600 }}
+                      >
                         {x.label}
                       </Typography>
-                      <Chip size='small' variant='outlined' label={x.flag} />
+                      <Chip
+                        size='small'
+                        variant='outlined'
+                        label={x.flag}
+                      />
                       {x.recurring && (
-                        <Chip size='small' color='error' label={t('scm.po_health_recurrence.k12')} />
+                        <Chip
+                          size='small'
+                          color='error'
+                          label={t('scm.po_health_recurrence.k12')}
+                        />
                       )}
                       <Box sx={{ flex: 1 }} />
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {t('scm.po_health_recurrence.k10', { n: x.closedCount })}
                       </Typography>
-                      <Typography variant='caption' sx={{ color: 'error.main' }}>
+                      <Typography
+                        variant='caption'
+                        sx={{ color: 'error.main' }}
+                      >
                         {t('scm.po_health_recurrence.k11', { n: x.openCount })}
                       </Typography>
                     </Box>
                     {x.lastClosedPo && (
-                      <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ display: 'block' }}
+                      >
                         {t('scm.po_health_recurrence.k13', {
                           po: x.lastClosedPo,
                           date: x.lastClosedOn ?? '',
@@ -203,7 +247,11 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
                       </Typography>
                     )}
                     {x.recurring && x.openPos.length > 0 && (
-                      <Typography variant='caption' color='text.secondary' sx={{ display: 'block' }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ display: 'block' }}
+                      >
                         {t('scm.po_health_recurrence.k14', { pos: x.openPos.join('、') })}
                       </Typography>
                     )}
@@ -214,25 +262,46 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
 
             {data.supplierRelapses.length > 0 && (
               <Box>
-                <Typography variant='subtitle2' sx={{ mb: 1 }}>
+                <Typography
+                  variant='subtitle2'
+                  sx={{ mb: 1 }}
+                >
                   {t('scm.po_health_recurrence.k19', { n: data.supplierRelapses.length })}
                 </Typography>
                 <Stack spacing={0.8}>
                   {data.supplierRelapses.map((r) => (
-                    <Paper key={r.supplierName} variant='outlined' sx={{ p: 1, borderColor: 'error.main' }}>
+                    <Paper
+                      key={r.supplierName}
+                      variant='outlined'
+                      sx={{ p: 1, borderColor: 'error.main' }}
+                    >
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                        <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                        <Typography
+                          variant='body2'
+                          sx={{ fontWeight: 600 }}
+                        >
                           {r.supplierName}
                         </Typography>
-                        <Chip size='small' color='error' variant='outlined' label={`${r.score} 分`} />
-                        <Typography variant='caption' color='text.secondary'>
+                        <Chip
+                          size='small'
+                          color='error'
+                          variant='outlined'
+                          label={`${r.score} 分`}
+                        />
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                        >
                           {t('scm.po_health_recurrence.k20', {
                             closed: r.closedActions,
                             open: r.openActions,
                           })}
                         </Typography>
                         <Box sx={{ flex: 1 }} />
-                        <Typography variant='caption' color='text.secondary'>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                        >
                           {t('scm.po_health_recurrence.k21', { date: r.lastClosedOn ?? '—' })}
                         </Typography>
                       </Box>
@@ -244,19 +313,36 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
 
             {data.noNoteList.length > 0 && (
               <Box>
-                <Typography variant='subtitle2' sx={{ mb: 1 }}>
+                <Typography
+                  variant='subtitle2'
+                  sx={{ mb: 1 }}
+                >
                   {t('scm.po_health_recurrence.k15', { n: data.noNoteList.length })}
                 </Typography>
                 <Stack spacing={0.8}>
                   {data.noNoteList.map((r) => (
-                    <Paper key={r.poNo} variant='outlined' sx={{ p: 1 }}>
+                    <Paper
+                      key={r.poNo}
+                      variant='outlined'
+                      sx={{ p: 1 }}
+                    >
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                        <Typography
+                          variant='body2'
+                          sx={{ fontWeight: 600 }}
+                        >
                           {r.poNo}
                         </Typography>
-                        <Chip size='small' variant='outlined' label={r.ownerName} />
+                        <Chip
+                          size='small'
+                          variant='outlined'
+                          label={r.ownerName}
+                        />
                         <Box sx={{ flex: 1 }} />
-                        <Typography variant='caption' color='text.secondary'>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                        >
                           {r.closedOn ?? ''}
                         </Typography>
                       </Box>
@@ -269,7 +355,11 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, pl: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ flex: 1, pl: 1 }}
+        >
           {t('scm.po_health_recurrence.k2', { date: data?.asOf ?? '' })}
         </Typography>
         <Button
@@ -290,7 +380,10 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
         </Button>
         <Button onClick={onClose}>{t('scm.po_health_recurrence.k1')}</Button>
       </DialogActions>
-      <PoHealthFollowupDialog open={todoOpen} onClose={() => setTodoOpen(false)} />
+      <PoHealthFollowupDialog
+        open={todoOpen}
+        onClose={() => setTodoOpen(false)}
+      />
     </Dialog>
   );
 }

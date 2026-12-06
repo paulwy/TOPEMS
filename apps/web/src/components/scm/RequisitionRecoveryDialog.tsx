@@ -24,7 +24,10 @@ import {
 } from '@mui/material';
 import { AlertTriangle, CheckCircle2, RefreshCw, ShieldAlert, Undo2, XCircle } from 'lucide-react';
 import { requisitionRecoveryApi } from '@/api/scm/requisitionRecovery';
-import type { RequisitionRecoveryBoard, RequisitionRecoveryRow } from '@/api/scm/requisitionRecovery';
+import type {
+  RequisitionRecoveryBoard,
+  RequisitionRecoveryRow,
+} from '@/api/scm/requisitionRecovery';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
 
@@ -84,7 +87,6 @@ export default function RequisitionRecoveryDialog({
     setReason('');
     setSelected([]);
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const rows = data?.rows ?? [];
@@ -120,9 +122,10 @@ export default function RequisitionRecoveryDialog({
     const errors: string[] = [];
     for (const id of ids) {
       try {
-        const res = action === 'reopen'
-          ? await requisitionRecoveryApi.reopen(id, reason.trim())
-          : await requisitionRecoveryApi.terminate(id, reason.trim());
+        const res =
+          action === 'reopen'
+            ? await requisitionRecoveryApi.reopen(id, reason.trim())
+            : await requisitionRecoveryApi.terminate(id, reason.trim());
         if (res.success === false) {
           throw new Error(res.message || 'failed');
         }
@@ -154,7 +157,11 @@ export default function RequisitionRecoveryDialog({
   };
 
   const rowBadge = (row: RequisitionRecoveryRow) => (
-    <Stack direction='row' spacing={0.5} sx={{ flexWrap: 'wrap', gap: 0.5 }}>
+    <Stack
+      direction='row'
+      spacing={0.5}
+      sx={{ flexWrap: 'wrap', gap: 0.5 }}
+    >
       {row.issues.map((issue) => (
         <Chip
           key={issue}
@@ -168,7 +175,12 @@ export default function RequisitionRecoveryDialog({
   );
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='xl' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='xl'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <ShieldAlert size={20} />
         {t('scm.requisition_recovery.k0')}
@@ -184,26 +196,53 @@ export default function RequisitionRecoveryDialog({
         </Button>
       </DialogTitle>
       <DialogContent dividers>
-        <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ mb: 2 }}
+        >
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_recovery.k3')}
             </Typography>
             <Typography variant='h6'>
               {data?.total ?? 0}
-              <Typography component='span' variant='caption' color='text.secondary' sx={{ ml: 1 }}>
+              <Typography
+                component='span'
+                variant='caption'
+                color='text.secondary'
+                sx={{ ml: 1 }}
+              >
                 {formatMoney(data?.amount ?? 0)}
               </Typography>
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_recovery.k4')}
             </Typography>
             <Typography variant='h6'>{data?.noItems ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
-            <Typography variant='caption' color='text.secondary'>
+          <Paper
+            variant='outlined'
+            sx={{ px: 2, py: 1.5, flex: 1 }}
+          >
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
               {t('scm.requisition_recovery.k5')}
             </Typography>
             <Typography variant='h6'>{data?.noSupplier ?? 0}</Typography>
@@ -232,14 +271,26 @@ export default function RequisitionRecoveryDialog({
         />
 
         {result ? (
-          <Alert severity='success' sx={{ mb: 2 }} icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            sx={{ mb: 2 }}
+            icon={<CheckCircle2 size={18} />}
+          >
             {result}
           </Alert>
         ) : null}
         {failures.length > 0 ? (
-          <Alert severity='error' sx={{ mb: 2 }} icon={<XCircle size={18} />}>
+          <Alert
+            severity='error'
+            sx={{ mb: 2 }}
+            icon={<XCircle size={18} />}
+          >
             {failures.map((f) => (
-              <Typography key={f} variant='caption' sx={{ display: 'block' }}>
+              <Typography
+                key={f}
+                variant='caption'
+                sx={{ display: 'block' }}
+              >
                 {f}
               </Typography>
             ))}
@@ -251,7 +302,10 @@ export default function RequisitionRecoveryDialog({
             <CircularProgress size={24} />
           </Box>
         ) : rows.length === 0 ? (
-          <Alert severity='success' icon={<CheckCircle2 size={18} />}>
+          <Alert
+            severity='success'
+            icon={<CheckCircle2 size={18} />}
+          >
             {t('scm.requisition_recovery.k24')}
           </Alert>
         ) : (
@@ -262,7 +316,10 @@ export default function RequisitionRecoveryDialog({
             >
               <TableHead>
                 <TableRow>
-                  <TableCell padding='checkbox' sx={{ width: 48 }}>
+                  <TableCell
+                    padding='checkbox'
+                    sx={{ width: 48 }}
+                  >
                     <Checkbox
                       size='small'
                       checked={allSelected}
@@ -276,21 +333,36 @@ export default function RequisitionRecoveryDialog({
                   <TableCell sx={{ width: 170, whiteSpace: 'nowrap' }}>
                     {t('scm.requisition_recovery.k7')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 80, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 80, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.requisition_recovery.k8')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 100, whiteSpace: 'nowrap' }}>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 100, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.requisition_recovery.k9')}
                   </TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.requisition_recovery.k10')}</TableCell>
-                  <TableCell align='right' sx={{ width: 190, whiteSpace: 'nowrap' }}>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    {t('scm.requisition_recovery.k10')}
+                  </TableCell>
+                  <TableCell
+                    align='right'
+                    sx={{ width: 190, whiteSpace: 'nowrap' }}
+                  >
                     {t('scm.requisition_recovery.k11')}
                   </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {rows.map((row) => (
-                  <TableRow key={row.requisitionId} hover selected={selected.includes(row.requisitionId)}>
+                  <TableRow
+                    key={row.requisitionId}
+                    hover
+                    selected={selected.includes(row.requisitionId)}
+                  >
                     <TableCell padding='checkbox'>
                       <Checkbox
                         size='small'
@@ -326,18 +398,30 @@ export default function RequisitionRecoveryDialog({
                       </Typography>
                     </TableCell>
                     <TableCell>{rowBadge(row)}</TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {row.itemCount}
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       {formatMoney(row.totalAmount ?? 0)}
                     </TableCell>
                     <TableCell>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {row.hint}
                       </Typography>
                     </TableCell>
-                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                    <TableCell
+                      align='right'
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
                       <Button
                         size='small'
                         startIcon={<Undo2 size={14} />}
@@ -364,7 +448,11 @@ export default function RequisitionRecoveryDialog({
         )}
       </DialogContent>
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ mr: 'auto', ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ mr: 'auto', ml: 1 }}
+        >
           {t('scm.requisition_recovery.k26', { count: selected.length })}
         </Typography>
         <Button onClick={onClose}>{t('scm.requisition_recovery.k27')}</Button>

@@ -38,9 +38,7 @@ async function toCreatePayload(data: InvoiceFormData) {
     tax_amount: taxAmount,
     totalAmount: amount + taxAmount,
     invoice_type: ((data.invoice_type as string | undefined) || '普通发票') as
-      | 'tax'
-      | '普通发票'
-      | '专用发票',
+      'tax' | '普通发票' | '专用发票',
   };
 }
 

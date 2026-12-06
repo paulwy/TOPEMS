@@ -200,7 +200,14 @@ const HrmEmployeeRedesignPage: React.FC = () => {
   }, [searchQuery]);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: [...QUERY_KEY, currentPage, pageSize, debouncedSearch, deptFilter, departments.length],
+    queryKey: [
+      ...QUERY_KEY,
+      currentPage,
+      pageSize,
+      debouncedSearch,
+      deptFilter,
+      departments.length,
+    ],
     queryFn: async () => {
       try {
         // 尝试调用真实 API（服务端分页）

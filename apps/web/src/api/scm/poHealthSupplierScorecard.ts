@@ -47,7 +47,7 @@ export async function submitSupplierReview(payload: {
 }): Promise<ReviewResult> {
   const res = await apiClient.scm.post<ApiResponse<ReviewResult>>(
     '/purchase-orders/health-supplier-receipts/supplier-scorecard/reviews',
-    payload,
+    payload
   );
   return (res as unknown as { data: ReviewResult }).data;
 }
@@ -69,7 +69,7 @@ export interface ReviewHistoryRow {
 export async function getReviewHistory(supplier: string, limit = 5): Promise<ReviewHistoryRow[]> {
   const res = await apiClient.scm.get<ApiResponse<ReviewHistoryRow[]>>(
     '/purchase-orders/health-supplier-receipts/supplier-scorecard/reviews',
-    { params: { supplier, limit } },
+    { params: { supplier, limit } }
   );
   return (res as unknown as { data: ReviewHistoryRow[] }).data;
 }
@@ -99,21 +99,21 @@ export interface RelapseFollowupResult {
 
 export async function createFollowupsForRelapses(): Promise<RelapseFollowupResult> {
   const res = await apiClient.scm.post<ApiResponse<RelapseFollowupResult>>(
-    '/purchase-orders/health-supplier-receipts/supplier-scorecard/relapses/to-followups',
+    '/purchase-orders/health-supplier-receipts/supplier-scorecard/relapses/to-followups'
   );
   return (res as unknown as { data: RelapseFollowupResult }).data;
 }
 
 export async function createActionsForLowSuppliers(): Promise<ToActionsResult> {
   const res = await apiClient.scm.post<ApiResponse<ToActionsResult>>(
-    '/purchase-orders/health-supplier-receipts/supplier-scorecard/to-actions',
+    '/purchase-orders/health-supplier-receipts/supplier-scorecard/to-actions'
   );
   return (res as unknown as { data: ToActionsResult }).data;
 }
 
 export async function fetchSupplierScorecard(): Promise<SupplierScorecard> {
   const res = await apiClient.scm.get<ApiResponse<SupplierScorecard>>(
-    '/purchase-orders/health-supplier-receipts/supplier-scorecard',
+    '/purchase-orders/health-supplier-receipts/supplier-scorecard'
   );
   return (res as unknown as { data: SupplierScorecard }).data;
 }
