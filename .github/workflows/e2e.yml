@@ -604,7 +604,7 @@ jobs:
     name: E2E Summary
     runs-on: ubuntu-latest
     needs: [e2e-smoke, e2e-business, e2e-cross-browser]
-    if: always() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci/e2e'))
+    if: always() && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci/e2e')) && needs.e2e-smoke.result != 'cancelled' && needs.e2e-business.result != 'cancelled' && needs.e2e-cross-browser.result != 'cancelled'
     steps:
       - name: Build summary
         run: |
