@@ -5,7 +5,7 @@
 //! 并可把低于考核线的供应商一键落到整改动作里。
 
 use axum::{
-    extract::{Extension, Json, State},
+    extract::{Extension, Json, Query, State},
     routing::{get, post},
     Router,
 };
@@ -76,7 +76,7 @@ pub fn create_routes() -> Router<ApiState> {
         )
         .route(
             "/purchase-orders/health-supplier-receipts/supplier-scorecard/reviews",
-            post(review),
+            post(review).get(review_history),
         )
 }
 
@@ -1021,6 +1021,135 @@ pub(crate) async fn review(
         },
         "ok",
     )
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ReviewHistoryQuery {
+    /// 只看某家供应商；不传则按时间倒序给全租户的定级记录。
+    pub supplier: Option<String>,
+    /// 返回条数，默认 10，范围 1..=50。
+    pub limit: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewHistoryRow {
+    pub supplier_name: String,
+    pub score: i32,
+    pub verdict: String,
+    pub verdict_label: String,
+    pub note: Option<String>,
+    pub valid_days: i32,
+    pub valid_until: Option<String>,
+    /// valid / expiring / expired：有效、14 天内到期、已到期回收。
+    pub state: String,
+    pub days_left: Option<i32>,
+    pub created_at: String,
+}
+
+/// 定级历史（T214）：把每次复评定级的结论、有效期与回收状态摊开，
+/// 让「为什么这家现在不能下单」有据可查。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/health-supplier-receipts/supplier-scorecard/reviews",
+    operation_id = "scm_po_health_supplier_scorecard_review_history",
+    params(
+        ("supplier" = Option<String>, Query, description = "供应商名称，留空查全部"),
+        ("limit" = Option<i64>, Query, description = "条数，默认 10，1~50")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub(crate) async fn review_history(
+    State(_state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(q): Query<ReviewHistoryQuery>,
+) -> ApiResponse<Vec<ReviewHistoryRow>> {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
+        return e.0;
+    }
+    let tenant = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    let limit = q.limit.unwrap_or(10).clamp(1, 50);
+    let supplier = q
+        .supplier
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+    let rows = sqlx::query(
+        r#"
+        SELECT supplier_name, score, verdict, note, valid_days,
+               valid_until::text AS valid_until,
+               (valid_until - (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date) AS days_left,
+               expired_at IS NOT NULL AS expired,
+               created_at::text AS created_at
+        FROM scm.po_health_supplier_reviews
+        WHERE tenant_id = $1::uuid
+          AND ($2::text IS NULL OR supplier_name = $2::text)
+        ORDER BY created_at DESC
+        LIMIT $3
+        "#,
+    )
+    .bind(tenant)
+    .bind(supplier)
+    .bind(limit)
+    .fetch_all(&mut **txn)
+    .await;
+
+    let state = match rows {
+        Ok(v) => v,
+        Err(e) => {
+            return ApiResponse::from(topems_shared_core::TopemsError::internal(
+                "读取定级历史失败",
+                e,
+            ));
+        }
+    };
+    let items: Vec<ReviewHistoryRow> = state
+        .iter()
+        .map(|r| {
+            let verdict: String = r.try_get("verdict").unwrap_or_default();
+            let expired: bool = r.try_get("expired").unwrap_or(false);
+            let days_left: Option<i32> = r.try_get("days_left").ok();
+            let st = if expired || days_left.is_some_and(|d| d < 0) {
+                "expired"
+            } else if days_left.is_some_and(|d| d <= REVIEW_WARN_DAYS) {
+                "expiring"
+            } else {
+                "valid"
+            };
+            ReviewHistoryRow {
+                supplier_name: r.try_get("supplier_name").unwrap_or_default(),
+                score: r.try_get("score").unwrap_or(0),
+                verdict_label: verdict_label(&verdict),
+                verdict,
+                note: r.try_get("note").ok(),
+                valid_days: r.try_get("valid_days").unwrap_or(0),
+                valid_until: r.try_get("valid_until").ok(),
+                state: st.to_string(),
+                days_left,
+                created_at: r.try_get("created_at").unwrap_or_default(),
+            }
+        })
+        .collect();
+
+    if let Some(t) = guard.take() {
+        let _ = t.commit().await;
+    }
+    ApiResponse::success(items, "ok")
 }
 
 #[cfg(test)]

@@ -8,6 +8,9 @@ import {
   DialogContent,
   DialogTitle,
   Button,
+  List,
+  ListItem,
+  ListItemText,
   IconButton,
   Paper,
   Stack,
@@ -20,9 +23,10 @@ import { Gauge, RefreshCw } from 'lucide-react';
 import {
   createActionsForLowSuppliers,
   fetchSupplierScorecard,
+  getReviewHistory,
   submitSupplierReview,
 } from '@/api/scm/poHealthSupplierScorecard';
-import type { SupplierScorecard } from '@/api/scm/poHealthSupplierScorecard';
+import type { ReviewHistoryRow, SupplierScorecard } from '@/api/scm/poHealthSupplierScorecard';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
 
@@ -50,6 +54,8 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props
   const [verdict, setVerdict] = useState<'keep' | 'downgrade' | 'backup'>('downgrade');
   const [reviewNote, setReviewNote] = useState('');
   const [savingReview, setSavingReview] = useState(false);
+  const [validDays, setValidDays] = useState('');
+  const [history, setHistory] = useState<ReviewHistoryRow[]>([]);
 
   const handleSaveReview = async () => {
     setSavingReview(true);
@@ -58,10 +64,12 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props
         supplierName: reviewSupplier,
         verdict,
         note: reviewNote.trim() || undefined,
+        validDays: validDays.trim() ? Number(validDays) : undefined,
       });
       addNotification({ type: 'success', message: r.message });
       setReviewOpen(false);
       setReviewNote('');
+      setValidDays('');
       await fetchData();
     } catch (e) {
       addNotification({
@@ -208,6 +216,9 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props
                       size='small'
                       onClick={() => {
                         setReviewSupplier(r.supplierName);
+                        void getReviewHistory(r.supplierName)
+                          .then(setHistory)
+                          .catch(() => setHistory([]));
                         setVerdict('downgrade');
                         setReviewNote('');
                         setReviewOpen(true);
@@ -277,7 +288,56 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props
             label={t('scm.po_health_supplier_scorecard.k41')}
             value={reviewNote}
             onChange={(e) => setReviewNote(e.target.value)}
+            sx={{ mb: 2 }}
           />
+          <TextField
+            size='small'
+            type='number'
+            label={t('scm.po_health_supplier_scorecard.k46')}
+            helperText={t('scm.po_health_supplier_scorecard.k47')}
+            value={validDays}
+            onChange={(e) => setValidDays(e.target.value)}
+            slotProps={{ htmlInput: { min: 1, max: 365 } }}
+          />
+          {history.length > 0 ? (
+            <>
+              <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 2 }}>
+                {t('scm.po_health_supplier_scorecard.k48')}
+              </Typography>
+              <List dense disablePadding>
+                {history.map((h) => (
+                  <ListItem key={h.createdAt} disableGutters sx={{ py: 0.5 }}>
+                    <ListItemText
+                      primary={
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                          <Typography variant='caption' color='text.secondary'>
+                            {h.createdAt.slice(0, 10)}
+                          </Typography>
+                          <Chip size='small' label={h.verdictLabel} />
+                          <Chip
+                            size='small'
+                            variant='outlined'
+                            color={h.state === 'expired' ? 'error' : h.state === 'expiring' ? 'warning' : 'success'}
+                            label={
+                              h.state === 'expired'
+                                ? t('scm.po_health_supplier_scorecard.k50')
+                                : h.state === 'expiring'
+                                  ? t('scm.po_health_supplier_scorecard.k45')
+                                  : t('scm.po_health_supplier_scorecard.k51')
+                            }
+                          />
+                        </Box>
+                      }
+                      secondary={t('scm.po_health_supplier_scorecard.k49', {
+                        days: h.validDays,
+                        until: h.validUntil ?? '-',
+                      })}
+                    />
+                  </ListItem>
+                ))}
+              </List>
+            </>
+          ) : null}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setReviewOpen(false)}>{t('scm.po_health_overview.k13')}</Button>
