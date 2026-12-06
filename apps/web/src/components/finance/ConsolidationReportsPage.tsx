@@ -335,13 +335,13 @@ export default function ConsolidationReportsPage() {
                 : '',
           }),
           total_assets: report.total_assets
-            ? `¥${report.total_assets.toLocaleString('zh-CN')}`
+            ? `¥${(Number(report.total_assets) || 0).toLocaleString('zh-CN')}`
             : '-',
           net_profit:
             (report as unknown as Record<string, unknown>)[
               i18n.t('pages.consolidation_reports_page.k0')
             ] || report.net_profit
-              ? `¥${Math.abs(((report as unknown as Record<string, unknown>)[i18n.t('pages.consolidation_reports_page.k1')] as number) || report.net_profit || 0).toLocaleString('zh-CN')}`
+              ? `¥${Math.abs(Number((report as unknown as Record<string, unknown>)[i18n.t('pages.consolidation_reports_page.k1')]) || Number(report.net_profit) || 0).toLocaleString('zh-CN')}`
               : '-',
           status: STATUS_CONFIG[report.status]?.label || report.status,
           approval_status:
@@ -503,7 +503,7 @@ export default function ConsolidationReportsPage() {
                     variant='h6'
                     sx={{ fontWeight: 'bold', mt: 0.5 }}
                   >
-                    ¥{selectedReport.total_assets.toLocaleString('zh-CN')}
+                    ¥{(Number(selectedReport.total_assets) || 0).toLocaleString('zh-CN')}
                   </Typography>
                 </Box>
                 {selectedReport.total_liabilities && (
@@ -518,7 +518,7 @@ export default function ConsolidationReportsPage() {
                       variant='h6'
                       sx={{ fontWeight: 'bold', mt: 0.5 }}
                     >
-                      ¥{selectedReport.total_liabilities.toLocaleString('zh-CN')}
+                      ¥{(Number(selectedReport.total_liabilities) || 0).toLocaleString('zh-CN')}
                     </Typography>
                   </Box>
                 )}
@@ -534,7 +534,7 @@ export default function ConsolidationReportsPage() {
                       variant='h6'
                       sx={{ fontWeight: 'bold', mt: 0.5 }}
                     >
-                      ¥{selectedReport.total_equity.toLocaleString('zh-CN')}
+                      ¥{(Number(selectedReport.total_equity) || 0).toLocaleString('zh-CN')}
                     </Typography>
                   </Box>
                 )}
@@ -551,10 +551,11 @@ export default function ConsolidationReportsPage() {
                       sx={{
                         fontWeight: 'bold',
                         mt: 0.5,
-                        color: selectedReport.net_profit >= 0 ? 'success.main' : 'error.main',
+                        color:
+                          Number(selectedReport.net_profit) >= 0 ? 'success.main' : 'error.main',
                       }}
                     >
-                      ¥{selectedReport.net_profit.toLocaleString('zh-CN')}
+                      ¥{(Number(selectedReport.net_profit) || 0).toLocaleString('zh-CN')}
                     </Typography>
                   </Box>
                 )}
@@ -620,8 +621,8 @@ export default function ConsolidationReportsPage() {
                   </thead>
                   <tbody>
                     {reportDetail.data.map((line) => {
-                      const currentPeriod = line.current_period ?? 0;
-                      const priorPeriod = line.prior_period ?? 0;
+                      const currentPeriod = Number(line.current_period) || 0;
+                      const priorPeriod = Number(line.prior_period) || 0;
                       const change = currentPeriod - priorPeriod;
                       const changeRate = priorPeriod !== 0 ? (change / priorPeriod) * 100 : 0;
                       return (

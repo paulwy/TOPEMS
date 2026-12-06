@@ -756,3 +756,314 @@ impl FinanceService {
         })
     }
 }
+
+#[cfg(test)]
+mod b3_payment_db_tests {
+    use super::*;
+    use topems_shared_auth::middleware::tenant::{scope_request_tenant, RlsRequestTenant};
+    use topems_shared_db::scope::Db;
+    use topems_shared_service_client::service_client::{TypedServiceClient, WorkflowApi};
+    use uuid::Uuid;
+
+    topems_test_support::sqlx_dsn_guard!();
+
+    fn test_service(db: Db) -> FinanceService {
+        let client = TypedServiceClient::new(WorkflowApi, "http://localhost:0")
+            .expect("空壳 workflow 客户端");
+        FinanceService::new(db, client)
+    }
+
+    /// 系统通道播种：测试租户 + 唯一公司主体 + 默认科目（bootstrap 含 1002 / 2202）。
+    async fn seed_tenant_with_company_accounts(db: &Db) -> Uuid {
+        let tenant = Uuid::new_v4();
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query("INSERT INTO public.core_tenants (id, name, code) VALUES ($1, $2, $3)")
+            .bind(tenant)
+            .bind("F-V Payment E2E")
+            .bind(format!("fvp-{}", &tenant.to_string()[..8]))
+            .execute(&mut sys)
+            .await
+            .expect("创建测试租户失败");
+        sqlx::query(
+            "INSERT INTO hrm.companies (tenant_id, name, code, status) VALUES ($1, 'F-V 测试公司', 'DEFAULT', 'active')",
+        )
+        .bind(tenant)
+        .execute(&mut sys)
+        .await
+        .expect("创建测试公司失败");
+        sqlx::query("SELECT finance.bootstrap_defaults($1)")
+            .bind(tenant)
+            .execute(&mut sys)
+            .await
+            .expect("播种默认科目失败");
+        sys.commit().await.expect("种子提交");
+        tenant
+    }
+
+    /// 独立租户：仅登记租户、不挂公司主体，用于验证公司归属 fail-closed。
+    async fn seed_tenant_without_company(db: &Db) -> Uuid {
+        let tenant = Uuid::new_v4();
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query("INSERT INTO public.core_tenants (id, name, code) VALUES ($1, $2, $3)")
+            .bind(tenant)
+            .bind("F-V No-Company")
+            .bind(format!("fvn-{}", &tenant.to_string()[..8]))
+            .execute(&mut sys)
+            .await
+            .expect("创建无公司租户失败");
+        sys.commit().await.expect("种子提交");
+        tenant
+    }
+
+    async fn cleanup_payment_tenant(db: &Db, tid: Uuid) {
+        let mut sys = db.scope_system().await.expect("清理作用域开启");
+        sqlx::query("DELETE FROM finance.core_finance_payment_items WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理付款明细");
+        sqlx::query("DELETE FROM finance.core_finance_payments WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理付款单");
+        sqlx::query("DELETE FROM finance.core_finance_voucher_lines WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理凭证明细");
+        sqlx::query("DELETE FROM finance.core_finance_vouchers WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理凭证头");
+        sqlx::query("DELETE FROM finance.core_finance_accounts WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理科目");
+        sqlx::query("DELETE FROM finance.core_finance_periods WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理会计期间");
+        sqlx::query("DELETE FROM hrm.companies WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理公司主体");
+        sqlx::query("DELETE FROM public.core_tenants WHERE id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理租户");
+        sys.commit().await.expect("清理提交");
+    }
+
+    fn payment_request(total: Decimal, item_amount: Decimal) -> CreatePaymentRequest {
+        CreatePaymentRequest {
+            supplier_id: None,
+            supplier_name: Some("测试供应商".to_string()),
+            payment_method: "银行转账".to_string(),
+            bank_account_id: None,
+            bank_name: None,
+            bank_account_no: None,
+            total_amount: total,
+            currency: None,
+            payment_date: None,
+            remark: None,
+            items: vec![PaymentItemRequest {
+                invoice_id: None,
+                invoice_no: None,
+                payable_id: None,
+                payable_amount: item_amount,
+                payment_amount: item_amount,
+                remark: None,
+            }],
+        }
+    }
+
+    /// 入口校验：明细合计与总金额不一致拒绝，不落付款单、不生成凭证。
+    #[tokio::test]
+    async fn create_payment_mismatched_total_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+
+        let tenant =
+            seed_tenant_with_company_accounts(&Db::new(pool.clone(), "finance, public, shared"))
+                .await;
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+        let actor = Uuid::new_v4().to_string();
+        // 明细 80，总金额填 100，合计不符
+        let req = payment_request(Decimal::new(100, 0), Decimal::new(80, 0));
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let err = svc
+                .create_payment(tenant, req, &actor, "zh-CN", &mut txn)
+                .await
+                .expect_err("合计不符必须拒绝");
+            txn.rollback().await.unwrap();
+            err
+        })
+        .await;
+
+        assert!(
+            err.to_string().contains("合计与总金额不一致"),
+            "错误应指明明细合计与总金额不符: {err}"
+        );
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let pay_count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM finance.core_finance_payments WHERE tenant_id = $1",
+        )
+        .bind(tenant)
+        .fetch_one(&mut sys)
+        .await
+        .expect("付款单计数");
+        let voucher_count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE tenant_id = $1",
+        )
+        .bind(tenant)
+        .fetch_one(&mut sys)
+        .await
+        .expect("凭证计数");
+        sys.rollback().await.expect("查询回滚");
+        assert_eq!(pay_count, 0, "拒绝后不得落付款单");
+        assert_eq!(voucher_count, 0, "拒绝后不得生成凭证");
+        cleanup_payment_tenant(&db, tenant).await;
+    }
+
+    /// fail-closed：租户无公司主体，拒绝生成凭证，不落付款单。
+    #[tokio::test]
+    async fn create_payment_missing_company_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_without_company(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+        let actor = Uuid::new_v4().to_string();
+        let req = payment_request(Decimal::new(80, 0), Decimal::new(80, 0));
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let err = svc
+                .create_payment(tenant, req, &actor, "zh-CN", &mut txn)
+                .await
+                .expect_err("无公司主体必须拒绝");
+            txn.rollback().await.unwrap();
+            err
+        })
+        .await;
+
+        assert!(
+            err.to_string().contains("无公司主体"),
+            "错误应指明无公司主体: {err}"
+        );
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let pay_count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM finance.core_finance_payments WHERE tenant_id = $1",
+        )
+        .bind(tenant)
+        .fetch_one(&mut sys)
+        .await
+        .expect("付款单计数");
+        sys.rollback().await.expect("查询回滚");
+        assert_eq!(pay_count, 0, "拒绝后不得落付款单");
+        cleanup_payment_tenant(&db, tenant).await;
+    }
+
+    /// 空库导出：query_as 空结果不构造 Payment 行（规避 #131 日期类型解码），返回零计数与空数组。
+    #[tokio::test]
+    async fn export_empty_returns_zero() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_with_company_accounts(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let req = ExportPaymentRequest {
+            format: ExportFormat::Json,
+            status: None,
+            start_date: None,
+            end_date: None,
+        };
+
+        let resp = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc.export_payments(tenant, req, &mut txn).await;
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await
+        .expect("空库导出应成功");
+
+        assert_eq!(resp.total_count, 0);
+        assert_eq!(resp.total_amount, Decimal::ZERO);
+        assert_eq!(resp.file_data, "[]");
+        cleanup_payment_tenant(&db, tenant).await;
+    }
+
+    /// 空库付款列表：query_as 空结果不构造 Payment 行（规避 #131 日期解码），返空 Vec 与总数 0。
+    #[tokio::test]
+    async fn list_empty_returns_zero() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_with_company_accounts(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let params = PaymentQueryParams {
+            supplier_id: None,
+            status: None,
+            start_date: None,
+            end_date: None,
+            page: None,
+            page_size: None,
+        };
+
+        let (results, total) = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc.list_payments(tenant, params, &mut txn).await;
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await
+        .expect("空库列表应成功");
+
+        assert!(results.is_empty());
+        assert_eq!(total, 0);
+        cleanup_payment_tenant(&db, tenant).await;
+    }
+}

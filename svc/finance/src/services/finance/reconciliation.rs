@@ -1217,3 +1217,206 @@ impl ReconciliationService {
         })
     }
 }
+
+#[cfg(test)]
+mod b3_reconciliation_db_tests {
+    use super::*;
+    use topems_shared_auth::middleware::tenant::{scope_request_tenant, RlsRequestTenant};
+    use topems_shared_db::scope::Db;
+    use uuid::Uuid;
+
+    topems_test_support::sqlx_dsn_guard!();
+
+    async fn ensure_tables(pool: &sqlx::PgPool) {
+        let _fixture_guard = topems_test_support::fixture_lock().lock().await;
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    async fn cleanup_sessions(db: &Db, tenant: Uuid) {
+        let mut sys = db.scope_system().await.expect("清理作用域开启");
+        sqlx::query("DELETE FROM finance.core_finance_reconciliation_items WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut sys)
+            .await
+            .expect("清理对账明细");
+        sqlx::query(
+            "DELETE FROM finance.core_finance_reconciliation_sessions WHERE tenant_id = $1",
+        )
+        .bind(tenant)
+        .execute(&mut sys)
+        .await
+        .expect("清理对账会话");
+        sys.commit().await.expect("清理提交");
+    }
+
+    /// 期间起止日期非法格式拒绝，不落会话。
+    ///
+    /// 注：会话 create/import/auto_match/complete 写路径当前阻塞于双轨 enum 漂移——
+    /// 列绑 `public.reconciliation_type/status/item_source`，模型 sqlx::Type 裸名按
+    /// search_path（finance 在前）先命中 `finance.*` 同名 enum，bind 类型不兼容
+    /// （drill 库实测 `column "reco_type" is of type public.reconciliation_type but
+    /// expression is of type reconciliation_type`）。该迁移/schema 对齐列入待源码批次，
+    /// 本批仅落入口校验拒绝例；状态机与强匹配计数例待 enum 轨统一后补。
+    #[tokio::test]
+    async fn create_session_invalid_period_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = ReconciliationService::new(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let bad = CreateReconciliationSessionRequest {
+            reco_type: ReconciliationType::Bank,
+            period_start: "not-a-date".to_string(),
+            period_end: "2026-11-30".to_string(),
+            bank_account_id: None,
+            entity_id: None,
+        };
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let r = svc.create_session(tenant, bad, "tester", &mut txn).await;
+            txn.rollback().await.unwrap();
+            r
+        })
+        .await;
+
+        assert!(err.is_err(), "非法日期应拒绝");
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM finance.core_finance_reconciliation_sessions WHERE tenant_id = $1",
+        )
+        .bind(tenant)
+        .fetch_one(&mut sys)
+        .await
+        .expect("会话计数");
+        sys.rollback().await.expect("查询回滚");
+        assert_eq!(count, 0, "拒绝后不得落会话");
+        cleanup_sessions(&db, tenant).await;
+    }
+
+    /// 空库列表：不传类型/状态过滤参数（规避双轨 enum bind），返回空集合与总数 0。
+    #[tokio::test]
+    async fn list_sessions_empty_returns_zero() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = ReconciliationService::new(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let (sessions, total) = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .list_sessions(tenant, None, None, 1, 20, &mut txn)
+                .await
+                .expect("对账会话列表");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert!(sessions.is_empty());
+        assert_eq!(total, 0);
+        cleanup_sessions(&db, tenant).await;
+    }
+
+    /// 空库差异统计：纯 COUNT/SUM 聚合（`::text` cast、不 bind enum、不解码 Item 模型），
+    /// 零差异项、零金额、原因/状态分组均为空集合。
+    #[tokio::test]
+    async fn diff_statistics_empty_returns_zero() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let session_id = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = ReconciliationService::new(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let stats = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .get_diff_statistics(tenant, session_id, &mut txn)
+                .await
+                .expect("空库差异统计");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(stats.session_id, session_id);
+        assert_eq!(stats.total_diff_items, 0);
+        assert_eq!(stats.total_diff_amount, Decimal::ZERO);
+        assert!(stats.by_reason.is_empty());
+        assert!(stats.by_status.is_empty());
+        cleanup_sessions(&db, tenant).await;
+    }
+
+    /// 空库对账账龄：应收方向六桶全零；纯 SUM/COUNT 元组聚合，方向/状态文本硬编码，不 bind enum。
+    #[tokio::test]
+    async fn aging_empty_returns_zero_buckets() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = ReconciliationService::new(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+        let as_of = chrono::NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
+
+        let report = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .get_aging(tenant, as_of, "receivable", &mut txn)
+                .await
+                .expect("空库对账账龄");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(report.direction, "receivable");
+        assert_eq!(report.total_amount, Decimal::ZERO);
+        assert_eq!(report.total_count, 0);
+        assert_eq!(report.buckets.len(), 6);
+        for bucket in &report.buckets {
+            assert_eq!(bucket.amount, Decimal::ZERO);
+            assert_eq!(bucket.count, 0);
+        }
+        cleanup_sessions(&db, tenant).await;
+    }
+}

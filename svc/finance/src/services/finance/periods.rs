@@ -1146,3 +1146,381 @@ mod tests {
         ));
     }
 }
+
+#[cfg(test)]
+mod b3_period_db_tests {
+    use super::*;
+    use topems_shared_auth::middleware::tenant::{scope_request_tenant, RlsRequestTenant};
+    use topems_shared_db::scope::Db;
+    use topems_shared_service_client::service_client::{TypedServiceClient, WorkflowApi};
+    use uuid::Uuid;
+
+    topems_test_support::sqlx_dsn_guard!();
+
+    async fn ensure_periods_table(pool: &sqlx::PgPool) {
+        let _fixture_guard = topems_test_support::fixture_lock().lock().await;
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS finance.core_finance_periods (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                tenant_id UUID,
+                year INTEGER,
+                month INTEGER,
+                period_name TEXT,
+                status period_status DEFAULT 'open',
+                start_date TIMESTAMPTZ,
+                end_date TIMESTAMPTZ,
+                closed_at TIMESTAMPTZ,
+                closed_by TEXT,
+                created_at TIMESTAMPTZ DEFAULT NOW(),
+                updated_at TIMESTAMPTZ DEFAULT NOW(),
+                deleted_at TIMESTAMPTZ
+            )"#,
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    fn test_service(db: Db) -> FinanceService {
+        let client = TypedServiceClient::new(WorkflowApi, "http://localhost:0")
+            .expect("空壳 workflow 客户端");
+        FinanceService::new(db, client)
+    }
+
+    async fn cleanup_periods(db: &Db, tenant: Uuid) {
+        let mut cleanup = db.scope_system().await.expect("清理作用域开启");
+        sqlx::query("DELETE FROM finance.core_finance_periods WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut cleanup)
+            .await
+            .expect("清理期间");
+        cleanup.commit().await.expect("清理提交");
+    }
+
+    async fn period_status(
+        db: &Db,
+        tenant: Uuid,
+        year: i32,
+        month: i32,
+    ) -> (String, Option<String>) {
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        let row: Option<(String, Option<String>)> = sqlx::query_as(
+            "SELECT status::text, closed_by FROM finance.core_finance_periods \
+             WHERE tenant_id = $1 AND year = $2 AND month = $3 AND deleted_at IS NULL",
+        )
+        .bind(tenant)
+        .bind(year)
+        .bind(month)
+        .fetch_optional(&mut sys)
+        .await
+        .expect("期间核查");
+        sys.rollback().await.expect("查询回滚");
+        row.unwrap_or(("__missing__".to_string(), None))
+    }
+
+    /// 新建期间落 Open，期间名 YYYYMM 正确。
+    #[tokio::test]
+    async fn open_period_creates_open_period() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_periods_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .open_period(tenant, 2026, 11, &mut txn)
+                .await
+                .expect("新建期间应成功");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(out.status, PeriodStatus::Open);
+        assert_eq!(out.period_name, "202611");
+        assert_eq!(out.year, 2026);
+        assert_eq!(out.month, 11);
+        assert!(out.closed_at.is_none());
+
+        let (status, closed_by) = period_status(&db, tenant, 2026, 11).await;
+        assert_eq!(status, "open");
+        assert!(closed_by.is_none());
+        cleanup_periods(&db, tenant).await;
+    }
+
+    /// Closed 期间可重开回 Open，关闭时点/审计人清空。
+    #[tokio::test]
+    async fn open_period_reopens_closed_period() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_periods_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            svc.open_period(tenant, 2026, 11, &mut txn)
+                .await
+                .expect("开期间");
+            svc.close_period(tenant, 2026, 11, "actor-1", &mut txn)
+                .await
+                .expect("关期间");
+            txn.commit().await.unwrap();
+        })
+        .await;
+
+        let reopened = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .open_period(tenant, 2026, 11, &mut txn)
+                .await
+                .expect("重开期间应成功");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(reopened.status, PeriodStatus::Open);
+        assert!(reopened.closed_at.is_none());
+        assert!(reopened.closed_by.is_none());
+        let (status, closed_by) = period_status(&db, tenant, 2026, 11).await;
+        assert_eq!(status, "open");
+        assert!(closed_by.is_none());
+        cleanup_periods(&db, tenant).await;
+    }
+
+    /// 关闭 Open 期间落 Closed，记录审计人与关闭时点。
+    #[tokio::test]
+    async fn close_period_marks_closed_with_auditor() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_periods_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            svc.open_period(tenant, 2026, 11, &mut txn)
+                .await
+                .expect("开期间");
+            txn.commit().await.unwrap();
+        })
+        .await;
+
+        let closed = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .close_period(tenant, 2026, 11, "auditor-9", &mut txn)
+                .await
+                .expect("关期间应成功");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(closed.status, PeriodStatus::Closed);
+        assert_eq!(closed.closed_by.as_deref(), Some("auditor-9"));
+        assert!(closed.closed_at.is_some());
+        let (status, closed_by) = period_status(&db, tenant, 2026, 11).await;
+        assert_eq!(status, "closed");
+        assert_eq!(closed_by.as_deref(), Some("auditor-9"));
+        cleanup_periods(&db, tenant).await;
+    }
+
+    /// 前置月份未关时，关闭本月被拒，本月状态保持 Open。
+    #[tokio::test]
+    async fn close_period_rejected_when_earlier_month_open() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_periods_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            svc.open_period(tenant, 2026, 10, &mut txn)
+                .await
+                .expect("开 10 月");
+            svc.open_period(tenant, 2026, 11, &mut txn)
+                .await
+                .expect("开 11 月");
+            txn.commit().await.unwrap();
+        })
+        .await;
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let r = svc
+                .close_period(tenant, 2026, 11, "auditor", &mut txn)
+                .await;
+            txn.rollback().await.unwrap();
+            r
+        })
+        .await;
+
+        assert!(err.is_err(), "前置月份未关应拒绝关本月");
+        let (nov_status, _) = period_status(&db, tenant, 2026, 11).await;
+        assert_eq!(nov_status, "open", "本月状态应保持 Open");
+        cleanup_periods(&db, tenant).await;
+    }
+
+    /// 已 Closed 期间重复关闭被拒（终态锁定）。
+    #[tokio::test]
+    async fn close_period_rejected_when_already_closed() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_periods_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            svc.open_period(tenant, 2026, 11, &mut txn)
+                .await
+                .expect("开期间");
+            svc.close_period(tenant, 2026, 11, "auditor", &mut txn)
+                .await
+                .expect("首次关期间");
+            txn.commit().await.unwrap();
+        })
+        .await;
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let r = svc
+                .close_period(tenant, 2026, 11, "auditor", &mut txn)
+                .await;
+            txn.rollback().await.unwrap();
+            r
+        })
+        .await;
+
+        assert!(err.is_err(), "已 Closed 期间重复关闭应拒绝");
+        cleanup_periods(&db, tenant).await;
+    }
+
+    /// 过账锁定期：Closed 期间拒绝创建分录，Open 期间放行，无记录期间放行。
+    #[tokio::test]
+    async fn check_period_open_closed_rejects_open_allows() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_periods_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            svc.open_period(tenant, 2026, 11, &mut txn)
+                .await
+                .expect("开期间");
+            svc.close_period(tenant, 2026, 11, "auditor", &mut txn)
+                .await
+                .expect("关期间");
+            txn.commit().await.unwrap();
+        })
+        .await;
+
+        let closed_check = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let r = svc
+                .check_period_open(tenant, "202611".to_string(), &mut txn)
+                .await;
+            txn.rollback().await.unwrap();
+            r
+        })
+        .await;
+        assert!(closed_check.is_err(), "Closed 期间应拒绝过账");
+
+        scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            svc.open_period(tenant, 2026, 10, &mut txn)
+                .await
+                .expect("开 10 月");
+            txn.commit().await.unwrap();
+        })
+        .await;
+        let open_check = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let r = svc
+                .check_period_open(tenant, "202610".to_string(), &mut txn)
+                .await;
+            txn.rollback().await.unwrap();
+            r
+        })
+        .await;
+        assert!(open_check.is_ok(), "Open 期间应放行过账");
+
+        let missing_check = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let r = svc
+                .check_period_open(tenant, "202699".to_string(), &mut txn)
+                .await;
+            txn.rollback().await.unwrap();
+            r
+        })
+        .await;
+        assert!(missing_check.is_ok(), "无记录期间应放行");
+
+        cleanup_periods(&db, tenant).await;
+    }
+}

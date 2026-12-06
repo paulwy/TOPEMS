@@ -64,13 +64,14 @@ const aggregateTaxEntries = async (): Promise<TaxEntry[]> => {
     (salesInvoicesRes.success && salesInvoicesRes.data?.items) ||
     []
   ).map((r: SalesInvoice) => {
-    const taxAmount = r.tax_amount || Math.round(r.amount * 0.13);
-    const paidAmount = r.received_amount || 0;
+    const amount = Number(r.amount) || 0;
+    const taxAmount = Number(r.tax_amount) || Math.round(amount * 0.13);
+    const paidAmount = Number(r.received_amount) || 0;
     return {
       id: r.id,
       tax_type: 'output',
       declaration_period: r.invoice_date?.slice(0, 7) || new Date().toISOString().slice(0, 7),
-      taxable_income: r.amount,
+      taxable_income: amount,
       tax_rate: 13,
       tax_amount: taxAmount,
       paid_amount: paidAmount,
@@ -85,13 +86,14 @@ const aggregateTaxEntries = async (): Promise<TaxEntry[]> => {
     (purchaseInvoicesRes.success && purchaseInvoicesRes.data?.items) ||
     []
   ).map((p: PurchaseInvoice) => {
-    const taxAmount = p.tax_amount || Math.round(p.amount * 0.25);
-    const paidAmount = p.paid_amount || 0;
+    const amount = Number(p.amount) || 0;
+    const taxAmount = Number(p.tax_amount) || Math.round(amount * 0.25);
+    const paidAmount = Number(p.paid_amount) || 0;
     return {
       id: p.id,
       tax_type: 'input',
       declaration_period: p.invoice_date?.slice(0, 7) || new Date().toISOString().slice(0, 7),
-      taxable_income: p.amount,
+      taxable_income: amount,
       tax_rate: 25,
       tax_amount: taxAmount,
       paid_amount: paidAmount,

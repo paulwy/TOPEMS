@@ -2220,3 +2220,1076 @@ mod tests {
         assert!(result.is_err(), "non-numeric year should fail");
     }
 }
+
+#[cfg(test)]
+mod b3_voucher_db_tests {
+    use super::*;
+    use rust_decimal::Decimal;
+    use topems_shared_auth::middleware::tenant::{scope_request_tenant, RlsRequestTenant};
+    use topems_shared_db::scope::Db;
+    use topems_shared_service_client::service_client::{TypedServiceClient, WorkflowApi};
+    use uuid::Uuid;
+
+    topems_test_support::sqlx_dsn_guard!();
+
+    fn test_service(db: Db) -> FinanceService {
+        let client = TypedServiceClient::new(WorkflowApi, "http://localhost:0")
+            .expect("空壳 workflow 客户端");
+        FinanceService::new(db, client)
+    }
+
+    async fn ensure_tables(pool: &sqlx::PgPool) {
+        let _fixture_guard = topems_test_support::fixture_lock().lock().await;
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    /// 系统通道播种：测试租户 + 唯一公司主体 + 默认科目（bootstrap 含 1002/2202）+ 当前月 open 期间。
+    async fn seed_tenant_with_company_accounts(db: &Db) -> Uuid {
+        let tenant = Uuid::new_v4();
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query("INSERT INTO public.core_tenants (id, name, code) VALUES ($1, $2, $3)")
+            .bind(tenant)
+            .bind("F-V Voucher E2E")
+            .bind(format!("fvv-{}", &tenant.to_string()[..8]))
+            .execute(&mut sys)
+            .await
+            .expect("创建测试租户失败");
+        sqlx::query(
+            "INSERT INTO hrm.companies (tenant_id, name, code, status) VALUES ($1, 'F-V 测试公司', 'DEFAULT', 'active')",
+        )
+        .bind(tenant)
+        .execute(&mut sys)
+        .await
+        .expect("创建测试公司失败");
+        sqlx::query("SELECT finance.bootstrap_defaults($1)")
+            .bind(tenant)
+            .execute(&mut sys)
+            .await
+            .expect("播种默认科目失败");
+        sys.commit().await.expect("种子提交");
+        tenant
+    }
+
+    /// 独立租户：仅登记租户、不挂公司主体，用于验证公司归属 fail-closed。
+    async fn seed_tenant_without_company(db: &Db) -> Uuid {
+        let tenant = Uuid::new_v4();
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query("INSERT INTO public.core_tenants (id, name, code) VALUES ($1, $2, $3)")
+            .bind(tenant)
+            .bind("F-V Voucher No-Company")
+            .bind(format!("fvn-{}", &tenant.to_string()[..8]))
+            .execute(&mut sys)
+            .await
+            .expect("创建无公司租户失败");
+        sys.commit().await.expect("种子提交");
+        tenant
+    }
+
+    async fn cleanup_voucher_tenant(db: &Db, tid: Uuid) {
+        let mut sys = db.scope_system().await.expect("清理作用域开启");
+        sqlx::query("DELETE FROM finance.core_finance_aux_balances WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理辅助余额");
+        sqlx::query("DELETE FROM finance.core_finance_ledger WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理总账分录");
+        sqlx::query("DELETE FROM finance.core_finance_voucher_lines WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理凭证明细");
+        sqlx::query("DELETE FROM finance.core_finance_vouchers WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理凭证头");
+        sqlx::query("DELETE FROM finance.core_finance_accounts WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理科目");
+        sqlx::query("DELETE FROM finance.core_finance_periods WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理会计期间");
+        sqlx::query("DELETE FROM hrm.companies WHERE tenant_id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理公司主体");
+        sqlx::query("DELETE FROM public.core_tenants WHERE id = $1")
+            .bind(tid)
+            .execute(&mut sys)
+            .await
+            .expect("清理租户");
+        sys.commit().await.expect("清理提交");
+    }
+
+    fn line(code: &str, debit: i64, credit: i64) -> VoucherLineRequest {
+        VoucherLineRequest {
+            account_code: code.to_string(),
+            description: None,
+            debit: Decimal::new(debit, 0),
+            credit: Decimal::new(credit, 0),
+            project_id: None,
+            department_id: None,
+            aux_type: None,
+            aux_id: None,
+        }
+    }
+
+    /// 平衡凭证连两行分录落库 draft，借贷合计相等、明细回带。
+    #[tokio::test]
+    async fn create_voucher_balanced_persists_draft() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_with_company_accounts(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let req = CreateVoucherRequest {
+            voucher_date: Utc::now(),
+            voucher_type: VoucherType::General,
+            lines: vec![line("1002", 100, 0), line("2202", 0, 100)],
+            description: Some("F-V 平衡测试凭证".to_string()),
+            template_id: None,
+        };
+
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .create_voucher(tenant, req, "tester", "zh", &mut txn)
+                .await
+                .expect("平衡凭证应创建成功");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(out.status, VoucherStatus::Draft);
+        assert_eq!(out.lines.len(), 2);
+        assert_eq!(out.total_debit, Decimal::new(100, 0));
+        assert_eq!(out.total_credit, Decimal::new(100, 0));
+        assert!(!out.voucher_no.is_empty());
+
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE tenant_id = $1",
+        )
+        .bind(tenant)
+        .fetch_one(&mut sys)
+        .await
+        .expect("凭证计数");
+        sys.rollback().await.expect("查询回滚");
+        assert_eq!(count, 1);
+        cleanup_voucher_tenant(&db, tenant).await;
+    }
+
+    /// 借贷不平凭证拒绝，不落凭证头与明细。
+    #[tokio::test]
+    async fn create_voucher_unbalanced_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_with_company_accounts(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let req = CreateVoucherRequest {
+            voucher_date: Utc::now(),
+            voucher_type: VoucherType::General,
+            lines: vec![line("1002", 100, 0), line("2202", 0, 80)],
+            description: None,
+            template_id: None,
+        };
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let r = svc
+                .create_voucher(tenant, req, "tester", "zh", &mut txn)
+                .await;
+            txn.rollback().await.unwrap();
+            r
+        })
+        .await;
+
+        assert!(err.is_err(), "借贷不平应拒绝");
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE tenant_id = $1",
+        )
+        .bind(tenant)
+        .fetch_one(&mut sys)
+        .await
+        .expect("凭证计数");
+        sys.rollback().await.expect("查询回滚");
+        assert_eq!(count, 0, "拒绝后不得落凭证");
+        cleanup_voucher_tenant(&db, tenant).await;
+    }
+
+    /// 草稿→提交→审核→过账全链路状态流转，过账写入两条平衡总账分录。
+    #[tokio::test]
+    async fn submit_approve_post_transitions_and_writes_ledger() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_with_company_accounts(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let req = CreateVoucherRequest {
+            voucher_date: Utc::now(),
+            voucher_type: VoucherType::General,
+            lines: vec![line("1002", 100, 0), line("2202", 0, 100)],
+            description: Some("F-V 状态机测试凭证".to_string()),
+            template_id: None,
+        };
+
+        let voucher_id = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .create_voucher(tenant, req, "tester", "zh", &mut txn)
+                .await
+                .expect("创建凭证");
+            txn.commit().await.unwrap();
+            out.id
+        })
+        .await;
+
+        scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let submitted = svc
+                .submit_voucher(tenant, voucher_id, &mut txn)
+                .await
+                .expect("提交凭证");
+            assert_eq!(submitted.status, VoucherStatus::Submitted);
+            txn.commit().await.unwrap();
+        })
+        .await;
+
+        scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let approved = svc
+                .approve_voucher(tenant, voucher_id, "auditor", &mut txn)
+                .await
+                .expect("审核凭证");
+            assert_eq!(approved.status, VoucherStatus::Approved);
+            txn.commit().await.unwrap();
+        })
+        .await;
+
+        let posted = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .post_voucher(tenant, voucher_id, "poster", &mut txn)
+                .await
+                .expect("过账凭证");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+        assert_eq!(posted.status, VoucherStatus::Posted);
+
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let ledger_count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM finance.core_finance_ledger WHERE tenant_id = $1 AND voucher_id = $2",
+        )
+        .bind(tenant)
+        .bind(voucher_id)
+        .fetch_one(&mut sys)
+        .await
+        .expect("总账分录计数");
+        let (debit_sum, credit_sum): (Option<Decimal>, Option<Decimal>) = sqlx::query_as(
+            "SELECT COALESCE(SUM(debit),0), COALESCE(SUM(credit),0) FROM finance.core_finance_ledger WHERE tenant_id = $1 AND voucher_id = $2",
+        )
+        .bind(tenant)
+        .bind(voucher_id)
+        .fetch_one(&mut sys)
+        .await
+        .expect("总账借贷合计");
+        sys.rollback().await.expect("查询回滚");
+
+        assert_eq!(ledger_count, 2);
+        assert_eq!(debit_sum, Some(Decimal::new(100, 0)));
+        assert_eq!(credit_sum, Some(Decimal::new(100, 0)));
+        cleanup_voucher_tenant(&db, tenant).await;
+    }
+
+    /// 无公司主体租户创建凭证 fail-closed，不落台账。
+    #[tokio::test]
+    async fn create_voucher_without_company_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_without_company(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let req = CreateVoucherRequest {
+            voucher_date: Utc::now(),
+            voucher_type: VoucherType::General,
+            lines: vec![line("1002", 100, 0), line("2202", 0, 100)],
+            description: None,
+            template_id: None,
+        };
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let r = svc
+                .create_voucher(tenant, req, "tester", "zh", &mut txn)
+                .await;
+            txn.rollback().await.unwrap();
+            r
+        })
+        .await;
+
+        assert!(err.is_err(), "无公司主体应 fail-closed 拒绝");
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE tenant_id = $1",
+        )
+        .bind(tenant)
+        .fetch_one(&mut sys)
+        .await
+        .expect("凭证计数");
+        sys.rollback().await.expect("查询回滚");
+        assert_eq!(count, 0);
+        cleanup_voucher_tenant(&db, tenant).await;
+    }
+
+    /// 按 id 查询凭证，回带两行明细与草稿状态、借贷金额。
+    #[tokio::test]
+    async fn get_voucher_returns_lines() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_with_company_accounts(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let voucher_id = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let req = CreateVoucherRequest {
+                voucher_date: Utc::now(),
+                voucher_type: VoucherType::General,
+                lines: vec![line("1002", 100, 0), line("2202", 0, 100)],
+                description: Some("F-V 查询测试凭证".to_string()),
+                template_id: None,
+            };
+            let out = svc
+                .create_voucher(tenant, req, "tester", "zh", &mut txn)
+                .await
+                .expect("创建凭证");
+            txn.commit().await.unwrap();
+            out.id
+        })
+        .await;
+
+        let fetched = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .get_voucher(tenant, voucher_id, &mut txn)
+                .await
+                .expect("查询凭证");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(fetched.status, VoucherStatus::Draft);
+        assert_eq!(fetched.lines.len(), 2);
+        assert_eq!(fetched.total_debit, Decimal::new(100, 0));
+        assert_eq!(fetched.total_credit, Decimal::new(100, 0));
+        cleanup_voucher_tenant(&db, tenant).await;
+    }
+
+    /// 列表按租户隔离，并支持状态过滤；跨租户不可见。
+    #[tokio::test]
+    async fn list_vouchers_scoped_and_status_filter() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_with_company_accounts(&db).await;
+        let other = seed_tenant_with_company_accounts(&db).await;
+        let svc = test_service(db.clone());
+
+        let make = |_tid: Uuid| CreateVoucherRequest {
+            voucher_date: Utc::now(),
+            voucher_type: VoucherType::General,
+            lines: vec![line("1002", 100, 0), line("2202", 0, 100)],
+            description: None,
+            template_id: None,
+        };
+
+        scope_request_tenant(
+            RlsRequestTenant {
+                tenant,
+                system: false,
+            },
+            async {
+                let mut txn = pool.begin().await.unwrap();
+                svc.create_voucher(tenant, make(tenant), "tester", "zh", &mut txn)
+                    .await
+                    .expect("凭证 1");
+                svc.create_voucher(tenant, make(tenant), "tester", "zh", &mut txn)
+                    .await
+                    .expect("凭证 2");
+                txn.commit().await.unwrap();
+            },
+        )
+        .await;
+
+        let all = scope_request_tenant(
+            RlsRequestTenant {
+                tenant,
+                system: false,
+            },
+            async {
+                let mut txn = pool.begin().await.unwrap();
+                let out = svc
+                    .list_vouchers(tenant, None, None, &mut txn)
+                    .await
+                    .expect("全量列表");
+                txn.rollback().await.unwrap();
+                out
+            },
+        )
+        .await;
+        assert_eq!(all.len(), 2);
+
+        let drafts = scope_request_tenant(
+            RlsRequestTenant {
+                tenant,
+                system: false,
+            },
+            async {
+                let mut txn = pool.begin().await.unwrap();
+                let out = svc
+                    .list_vouchers(tenant, Some(VoucherStatus::Draft), None, &mut txn)
+                    .await
+                    .expect("草稿过滤");
+                txn.rollback().await.unwrap();
+                out
+            },
+        )
+        .await;
+        assert_eq!(drafts.len(), 2);
+
+        let posted = scope_request_tenant(
+            RlsRequestTenant {
+                tenant,
+                system: false,
+            },
+            async {
+                let mut txn = pool.begin().await.unwrap();
+                let out = svc
+                    .list_vouchers(tenant, Some(VoucherStatus::Posted), None, &mut txn)
+                    .await
+                    .expect("过账过滤");
+                txn.rollback().await.unwrap();
+                out
+            },
+        )
+        .await;
+        assert!(posted.is_empty());
+
+        let cross = scope_request_tenant(
+            RlsRequestTenant {
+                tenant: other,
+                system: false,
+            },
+            async {
+                let mut txn = pool.begin().await.unwrap();
+                let out = svc
+                    .list_vouchers(other, None, None, &mut txn)
+                    .await
+                    .expect("跨租户列表");
+                txn.rollback().await.unwrap();
+                out
+            },
+        )
+        .await;
+        assert!(cross.is_empty());
+
+        cleanup_voucher_tenant(&db, tenant).await;
+        cleanup_voucher_tenant(&db, other).await;
+    }
+
+    /// 已提交凭证可驳回，终态回到 rejected。
+    #[tokio::test]
+    async fn reject_voucher_transitions_to_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_with_company_accounts(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let voucher_id = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let req = CreateVoucherRequest {
+                voucher_date: Utc::now(),
+                voucher_type: VoucherType::General,
+                lines: vec![line("1002", 100, 0), line("2202", 0, 100)],
+                description: None,
+                template_id: None,
+            };
+            let out = svc
+                .create_voucher(tenant, req, "tester", "zh", &mut txn)
+                .await
+                .expect("创建凭证");
+            txn.commit().await.unwrap();
+            out.id
+        })
+        .await;
+
+        scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            svc.submit_voucher(tenant, voucher_id, &mut txn)
+                .await
+                .expect("提交凭证");
+            txn.commit().await.unwrap();
+        })
+        .await;
+
+        let rejected = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .reject_voucher(tenant, voucher_id, "reviewer", &mut txn)
+                .await
+                .expect("驳回凭证");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+        assert_eq!(rejected.status, VoucherStatus::Rejected);
+        cleanup_voucher_tenant(&db, tenant).await;
+    }
+
+    /// 草稿凭证可整体替换分录与描述，回带新明细与金额。
+    #[tokio::test]
+    async fn update_voucher_draft_replaces_lines() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_with_company_accounts(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let voucher_id = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let req = CreateVoucherRequest {
+                voucher_date: Utc::now(),
+                voucher_type: VoucherType::General,
+                lines: vec![line("1002", 100, 0), line("2202", 0, 100)],
+                description: Some("原始描述".to_string()),
+                template_id: None,
+            };
+            let out = svc
+                .create_voucher(tenant, req, "tester", "zh", &mut txn)
+                .await
+                .expect("创建凭证");
+            txn.commit().await.unwrap();
+            out.id
+        })
+        .await;
+
+        let update_req = UpdateVoucherRequest {
+            voucher_date: None,
+            voucher_type: None,
+            lines: Some(vec![line("1002", 50, 0), line("6601", 0, 50)]),
+            description: Some("更新后描述".to_string()),
+        };
+        let updated = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .update_voucher(tenant, voucher_id, update_req, "editor", "zh", &mut txn)
+                .await
+                .expect("更新凭证");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(updated.lines.len(), 2);
+        assert_eq!(updated.total_debit, Decimal::new(50, 0));
+        assert_eq!(updated.total_credit, Decimal::new(50, 0));
+        assert_eq!(updated.description, Some("更新后描述".to_string()));
+        cleanup_voucher_tenant(&db, tenant).await;
+    }
+
+    /// 批量提交逐项计数：草稿成功、不存在 ID 失败，互不牵连。
+    #[tokio::test]
+    async fn batch_submit_mixed_success_fail_counted() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_with_company_accounts(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let good = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let req = CreateVoucherRequest {
+                voucher_date: Utc::now(),
+                voucher_type: VoucherType::General,
+                lines: vec![line("1002", 100, 0), line("2202", 0, 100)],
+                description: None,
+                template_id: None,
+            };
+            let out = svc
+                .create_voucher(tenant, req, "tester", "zh", &mut txn)
+                .await
+                .expect("创建凭证");
+            txn.commit().await.unwrap();
+            out.id
+        })
+        .await;
+        let missing = Uuid::new_v4();
+
+        let resp = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .batch_submit_vouchers(tenant, vec![good, missing], &mut txn)
+                .await
+                .expect("批量提交");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(resp.success_count, 1);
+        assert_eq!(resp.fail_count, 1);
+        assert_eq!(resp.results.len(), 2);
+        assert!(resp.results[0].success);
+        assert!(!resp.results[1].success);
+        cleanup_voucher_tenant(&db, tenant).await;
+    }
+
+    /// 批量过账逐项计数：已审核成功、草稿未审核失败，逐条兜底。
+    #[tokio::test]
+    async fn batch_post_mixed_success_fail_counted() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_with_company_accounts(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let make = async |txn: &mut sqlx::Transaction<'static, sqlx::Postgres>| -> Uuid {
+            let req = CreateVoucherRequest {
+                voucher_date: Utc::now(),
+                voucher_type: VoucherType::General,
+                lines: vec![line("1002", 100, 0), line("2202", 0, 100)],
+                description: None,
+                template_id: None,
+            };
+            svc.create_voucher(tenant, req, "tester", "zh", txn)
+                .await
+                .expect("创建凭证")
+                .id
+        };
+
+        let approved = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let id = make(&mut txn).await;
+            svc.submit_voucher(tenant, id, &mut txn)
+                .await
+                .expect("提交");
+            svc.approve_voucher(tenant, id, "auditor", &mut txn)
+                .await
+                .expect("审核");
+            txn.commit().await.unwrap();
+            id
+        })
+        .await;
+
+        let draft = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let id = make(&mut txn).await;
+            txn.commit().await.unwrap();
+            id
+        })
+        .await;
+
+        let resp = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .batch_post_vouchers(tenant, vec![approved, draft], "poster", &mut txn)
+                .await
+                .expect("批量过账");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(resp.success_count, 1);
+        assert_eq!(resp.fail_count, 1);
+        assert!(resp.results[0].success);
+        assert!(!resp.results[1].success);
+        cleanup_voucher_tenant(&db, tenant).await;
+    }
+
+    /// 空库导出：JOIN 无分录行，返回空集合与零借贷合计。
+    #[tokio::test]
+    async fn export_empty_returns_zero_totals() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_with_company_accounts(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let req = ExportVoucherRequest {
+            voucher_ids: vec![],
+            format: ExportFormat::Csv,
+            include_attachments: false,
+            period: None,
+            status: None,
+            start_date: None,
+            end_date: None,
+        };
+
+        let resp = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .export_vouchers(tenant, req, &mut txn)
+                .await
+                .expect("导出凭证");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(resp.total_count, 0);
+        assert_eq!(resp.total_debit, Decimal::ZERO);
+        assert_eq!(resp.total_credit, Decimal::ZERO);
+        assert_eq!(resp.file_data, "[]");
+        cleanup_voucher_tenant(&db, tenant).await;
+    }
+
+    async fn post_balanced_voucher(
+        svc: &FinanceService,
+        pool: &sqlx::PgPool,
+        tenant: Uuid,
+        ctx: RlsRequestTenant,
+    ) -> Uuid {
+        let voucher_id = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let req = CreateVoucherRequest {
+                voucher_date: Utc::now(),
+                voucher_type: VoucherType::General,
+                lines: vec![line("1002", 100, 0), line("2202", 0, 100)],
+                description: None,
+                template_id: None,
+            };
+            let id = svc
+                .create_voucher(tenant, req, "tester", "zh", &mut txn)
+                .await
+                .expect("创建凭证")
+                .id;
+            svc.submit_voucher(tenant, id, &mut txn)
+                .await
+                .expect("提交");
+            svc.approve_voucher(tenant, id, "auditor", &mut txn)
+                .await
+                .expect("审核");
+            svc.post_voucher(tenant, id, "poster", &mut txn)
+                .await
+                .expect("过账");
+            txn.commit().await.unwrap();
+            id
+        })
+        .await;
+        voucher_id
+    }
+
+    /// 草稿凭证可软删，同时清空分录；软删后不再出现在活跃凭证集合。
+    #[tokio::test]
+    async fn delete_draft_voucher_soft_deletes_and_clears_lines() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_with_company_accounts(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let voucher_id = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let req = CreateVoucherRequest {
+                voucher_date: Utc::now(),
+                voucher_type: VoucherType::General,
+                lines: vec![line("1002", 100, 0), line("2202", 0, 100)],
+                description: None,
+                template_id: None,
+            };
+            let id = svc
+                .create_voucher(tenant, req, "tester", "zh", &mut txn)
+                .await
+                .expect("创建凭证")
+                .id;
+            txn.commit().await.unwrap();
+            id
+        })
+        .await;
+
+        scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            svc.delete_voucher(tenant, voucher_id, &mut txn)
+                .await
+                .expect("删除草稿凭证");
+            txn.commit().await.unwrap();
+        })
+        .await;
+
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let deleted_at: Option<chrono::DateTime<Utc>> = sqlx::query_scalar(
+            "SELECT deleted_at FROM finance.core_finance_vouchers WHERE tenant_id = $1 AND id = $2",
+        )
+        .bind(tenant)
+        .bind(voucher_id)
+        .fetch_one(&mut sys)
+        .await
+        .expect("读取删除标记");
+        let lines: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM finance.core_finance_voucher_lines WHERE tenant_id = $1 AND voucher_id = $2",
+        )
+        .bind(tenant)
+        .bind(voucher_id)
+        .fetch_one(&mut sys)
+        .await
+        .expect("分录计数");
+        let active: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE tenant_id = $1 AND deleted_at IS NULL",
+        )
+        .bind(tenant)
+        .fetch_one(&mut sys)
+        .await
+        .expect("活跃凭证计数");
+        sys.rollback().await.expect("查询回滚");
+
+        assert!(deleted_at.is_some());
+        assert_eq!(lines, 0);
+        assert_eq!(active, 0);
+        cleanup_voucher_tenant(&db, tenant).await;
+    }
+
+    /// 已过账凭证保留台账，删除被状态守卫拒绝。
+    #[tokio::test]
+    async fn delete_posted_voucher_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_with_company_accounts(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let voucher_id = post_balanced_voucher(&svc, &pool, tenant, ctx).await;
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc.delete_voucher(tenant, voucher_id, &mut txn).await;
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await
+        .expect_err("已过账应拒绝删除");
+        assert!(err.to_string().contains("不允许删除"));
+
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let active: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE tenant_id = $1 AND deleted_at IS NULL",
+        )
+        .bind(tenant)
+        .fetch_one(&mut sys)
+        .await
+        .expect("活跃凭证计数");
+        sys.rollback().await.expect("查询回滚");
+        assert_eq!(active, 1);
+        cleanup_voucher_tenant(&db, tenant).await;
+    }
+
+    /// 反过账把 posted 回退到 approved，并软删该凭证的活跃总账分录。
+    #[tokio::test]
+    async fn unpost_posted_voucher_reverts_and_soft_deletes_ledger() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_with_company_accounts(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let voucher_id = post_balanced_voucher(&svc, &pool, tenant, ctx).await;
+
+        let reverted = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc.unpost_voucher(tenant, voucher_id, &mut txn).await;
+            txn.commit().await.unwrap();
+            out
+        })
+        .await
+        .expect("反过账");
+        assert_eq!(reverted.status, VoucherStatus::Approved);
+
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let active_ledger: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM finance.core_finance_ledger WHERE tenant_id = $1 AND voucher_id = $2 AND deleted_at IS NULL",
+        )
+        .bind(tenant)
+        .bind(voucher_id)
+        .fetch_one(&mut sys)
+        .await
+        .expect("活跃分录计数");
+        sys.rollback().await.expect("查询回滚");
+        assert_eq!(active_ledger, 0);
+        cleanup_voucher_tenant(&db, tenant).await;
+    }
+
+    /// 删除不存在凭证返回 NotFound（空结果不触发行解码）。
+    #[tokio::test]
+    async fn delete_nonexistent_rejected_not_found() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_tables(&pool).await;
+
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let tenant = seed_tenant_with_company_accounts(&db).await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc.delete_voucher(tenant, Uuid::new_v4(), &mut txn).await;
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await
+        .expect_err("不存在应 NotFound");
+        assert!(err.to_string().contains("凭证不存在"));
+        cleanup_voucher_tenant(&db, tenant).await;
+    }
+}

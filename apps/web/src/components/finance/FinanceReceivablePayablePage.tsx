@@ -168,15 +168,15 @@ export default function FinanceReceivablePayablePage() {
     Math.max(0, Number(rowOf(p).amount ?? 0) - Number(rowOf(p).paid_amount ?? 0));
 
   const totalReceivable = receivables.reduce(
-    (sum: number, r) => sum + ((rowOf(r).amount as number) || 0),
+    (sum: number, r) => sum + (Number(rowOf(r).amount) || 0),
     0
   );
   const pendingReceivable = receivables
     .filter((r) => !isReceivableSettled(r))
-    .reduce((sum: number, r) => sum + ((rowOf(r).balance as number) || 0), 0);
+    .reduce((sum: number, r) => sum + (Number(rowOf(r).balance) || 0), 0);
   const overdueReceivable = receivables
     .filter((r) => isOverdue(rowOf(r).due_date as string) && !isReceivableSettled(r))
-    .reduce((sum: number, r) => sum + ((rowOf(r).balance as number) || 0), 0);
+    .reduce((sum: number, r) => sum + (Number(rowOf(r).balance) || 0), 0);
 
   const totalPayable = payables.reduce((sum: number, p) => sum + (Number(rowOf(p).amount) || 0), 0);
   const pendingPayable = payables

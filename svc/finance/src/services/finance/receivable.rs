@@ -1306,4 +1306,376 @@ mod b3_db_tests {
         assert_eq!(out["received_amount"].as_str().unwrap(), "100");
         assert_eq!(out["balance"].as_str().unwrap(), "0");
     }
+
+    async fn seed_receivable_ledger(
+        db: &Db,
+        tenant: Uuid,
+        rid: Uuid,
+        amount: i64,
+        ledger_status: &str,
+        customer_name: &str,
+    ) {
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query(
+            r#"INSERT INTO finance.erp_receivables
+               (id, tenant_id, customer_name, amount, currency, received_amount, status, settlement_status)
+               VALUES ($1,$2,$3,$4,'CNY',0,$5,'unpaid')"#,
+        )
+        .bind(rid)
+        .bind(tenant)
+        .bind(customer_name)
+        .bind(Decimal::new(amount, 0))
+        .bind(ledger_status)
+        .execute(&mut sys)
+        .await
+        .expect("测试应收插入");
+        sys.commit().await.expect("测试应收提交");
+    }
+
+    async fn cleanup_receivable(db: &Db, tenant: Uuid) {
+        let mut cleanup = db.scope_system().await.expect("清理作用域开启");
+        sqlx::query("DELETE FROM finance.erp_receivables WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut cleanup)
+            .await
+            .expect("清理应收");
+        cleanup.commit().await.expect("清理提交");
+    }
+
+    /// CRUD：新建应收落库 active、未收 0、进度态 unpaid，客户名/金额回写。
+    #[tokio::test]
+    async fn create_receivable_persists_active_unpaid() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_receivable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .create_receivable(
+                    tenant,
+                    json!({"customer_name": "CRUD客户", "amount": 80}),
+                    &Uuid::new_v4().to_string(),
+                    &mut txn,
+                )
+                .await
+                .expect("新建应收应成功");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+
+        let new_id = Uuid::parse_str(out["id"].as_str().unwrap()).expect("应收 id 解析");
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let (name, amount, status, settlement, received): (
+            String,
+            Decimal,
+            String,
+            String,
+            Decimal,
+        ) = sqlx::query_as(
+            "SELECT customer_name, amount, status, settlement_status, COALESCE(received_amount,0)
+                 FROM finance.erp_receivables WHERE id = $1",
+        )
+        .bind(new_id)
+        .fetch_one(&mut sys)
+        .await
+        .expect("应收落库核查");
+        sys.rollback().await.expect("查询回滚");
+
+        assert_eq!(name, "CRUD客户");
+        assert_eq!(amount, Decimal::new(80, 0));
+        assert_eq!(status, "active", "新建应收台账态应为 active");
+        assert_eq!(settlement, "unpaid", "新建应收进度态应为 unpaid");
+        assert_eq!(received, Decimal::ZERO, "新建应收已收应为 0");
+        cleanup_receivable(&db, tenant).await;
+    }
+
+    /// CRUD：active 应收可更名/改金额，台账态保持 active。
+    #[tokio::test]
+    async fn update_receivable_active_editable() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_receivable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let rid = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_receivable_ledger(&db, tenant, rid, 100, "active", "旧客户").await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            svc.update_receivable(
+                tenant,
+                rid,
+                json!({"customer_name": "更名客户", "amount": 120}),
+                &mut txn,
+            )
+            .await
+            .expect("active 应收应可编辑");
+            txn.commit().await.unwrap();
+        })
+        .await;
+
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let (name, amount, status): (String, Decimal, String) = sqlx::query_as(
+            "SELECT customer_name, amount, status FROM finance.erp_receivables WHERE id = $1",
+        )
+        .bind(rid)
+        .fetch_one(&mut sys)
+        .await
+        .expect("应收编辑核查");
+        sys.rollback().await.expect("查询回滚");
+
+        assert_eq!(name, "更名客户");
+        assert_eq!(amount, Decimal::new(120, 0));
+        assert_eq!(status, "active");
+        cleanup_receivable(&db, tenant).await;
+    }
+
+    /// CRUD：已归档应收不可编辑，字段保持不变。
+    #[tokio::test]
+    async fn update_receivable_archived_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_receivable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let rid = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_receivable_ledger(&db, tenant, rid, 100, "archived", "归档客户").await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let err = svc
+                .update_receivable(tenant, rid, json!({"customer_name": "试图更名"}), &mut txn)
+                .await
+                .expect_err("归档应收必须拒绝编辑");
+            txn.rollback().await.unwrap();
+            err
+        })
+        .await;
+
+        assert!(
+            err.to_string().contains("已归档"),
+            "错误应指明已归档不可编辑: {err}"
+        );
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let name: String =
+            sqlx::query_scalar("SELECT customer_name FROM finance.erp_receivables WHERE id = $1")
+                .bind(rid)
+                .fetch_one(&mut sys)
+                .await
+                .expect("应收字段核查");
+        sys.rollback().await.expect("查询回滚");
+        assert_eq!(name, "归档客户", "拒绝后字段不变");
+        cleanup_receivable(&db, tenant).await;
+    }
+
+    /// CRUD：inactive（停用）应收可软删；active 启用中应收拒绝删除。
+    #[tokio::test]
+    async fn delete_receivable_inactive_soft_deletes_and_active_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_receivable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let inactive = Uuid::new_v4();
+        let active = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_receivable_ledger(&db, tenant, inactive, 60, "inactive", "停用客户").await;
+        seed_receivable_ledger(&db, tenant, active, 60, "active", "启用客户").await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        // inactive 停用应收：独立事务提交软删
+        scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            svc.delete_receivable(tenant, inactive, &mut txn)
+                .await
+                .expect("停用应收软删应成功");
+            txn.commit().await.unwrap();
+        })
+        .await;
+
+        // active 启用中应收：拒绝删除，事务回滚
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let err = svc
+                .delete_receivable(tenant, active, &mut txn)
+                .await
+                .expect_err("启用中应收必须拒绝删除");
+            txn.rollback().await.unwrap();
+            err
+        })
+        .await;
+
+        assert!(
+            err.to_string().contains("启用中"),
+            "错误应指明启用中不可删除: {err}"
+        );
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let inactive_deleted: bool = sqlx::query_scalar(
+            "SELECT deleted_at IS NOT NULL FROM finance.erp_receivables WHERE id = $1",
+        )
+        .bind(inactive)
+        .fetch_one(&mut sys)
+        .await
+        .expect("停用应收删除核查");
+        let active_deleted: bool = sqlx::query_scalar(
+            "SELECT deleted_at IS NOT NULL FROM finance.erp_receivables WHERE id = $1",
+        )
+        .bind(active)
+        .fetch_one(&mut sys)
+        .await
+        .expect("启用应收删除核查");
+        sys.rollback().await.expect("查询回滚");
+
+        assert!(inactive_deleted, "停用应收应已软删");
+        assert!(!active_deleted, "启用应收不应被删除");
+        cleanup_receivable(&db, tenant).await;
+    }
+
+    /// CRUD 批量：两笔合法应收逐项创建，success_count=2 / fail_count=0，台账各落 active/unpaid。
+    #[tokio::test]
+    async fn batch_create_receivables_success_counts_items() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_receivable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+        let actor = Uuid::new_v4().to_string();
+        let items = vec![
+            json!({"customer_name": "批量甲", "amount": 60}),
+            json!({"customer_name": "批量乙", "amount": 40}),
+        ];
+
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .batch_create_receivables(tenant, items, &actor, &mut txn)
+                .await
+                .expect("批量创建应收应成功");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(out["success_count"].as_i64().unwrap(), 2);
+        assert_eq!(out["fail_count"].as_i64().unwrap(), 0);
+        let results = out["results"].as_array().expect("results 数组");
+        assert_eq!(results.len(), 2);
+        assert!(results.iter().all(|r| r["success"].as_bool().unwrap()));
+
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let (total, active, unpaid): (i64, i64, i64) = sqlx::query_as(
+            r#"SELECT
+                 COUNT(*),
+                 COUNT(*) FILTER (WHERE status = 'active'),
+                 COUNT(*) FILTER (WHERE settlement_status = 'unpaid')
+               FROM finance.erp_receivables WHERE tenant_id = $1"#,
+        )
+        .bind(tenant)
+        .fetch_one(&mut sys)
+        .await
+        .expect("批量应收计数核查");
+        sys.rollback().await.expect("查询回滚");
+
+        assert_eq!(total, 2);
+        assert_eq!(active, 2);
+        assert_eq!(unpaid, 2);
+        cleanup_receivable(&db, tenant).await;
+    }
+
+    /// create：操作人 ID 非合法 UUID 拒绝建账，不落应收台账。
+    #[tokio::test]
+    async fn create_receivable_invalid_created_by_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_receivable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let err = svc
+                .create_receivable(
+                    tenant,
+                    json!({"customer_name": "坏操作人客户", "amount": 30}),
+                    "not-a-uuid",
+                    &mut txn,
+                )
+                .await
+                .expect_err("非法操作人必须拒绝");
+            txn.rollback().await.unwrap();
+            err
+        })
+        .await;
+
+        assert!(
+            err.to_string().contains("无效的操作人ID"),
+            "错误应指明操作人 ID 无效: {err}"
+        );
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM finance.erp_receivables WHERE tenant_id = $1")
+                .bind(tenant)
+                .fetch_one(&mut sys)
+                .await
+                .expect("应收计数");
+        sys.rollback().await.expect("查询回滚");
+        assert_eq!(count, 0, "拒绝后不得落应收台账");
+        cleanup_receivable(&db, tenant).await;
+    }
 }

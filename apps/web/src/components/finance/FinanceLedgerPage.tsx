@@ -5,7 +5,7 @@ import { ledgerSchema } from '@/schemas/finance';
 import { accountApi } from '@/api/finance';
 import { useQuery } from '@tanstack/react-query';
 import { Box, Card, CardContent, Typography, alpha, useTheme } from '@mui/material';
-import { FileText, Calculator, Wallet, TrendingUp, TrendingDown } from 'lucide-react';
+import { FileText, Calculator, Wallet, TrendingUp, TrendingDown, Layers } from 'lucide-react';
 import { designTokens } from '@/theme/tokens';
 import type { Account } from '@/types/finance';
 
@@ -77,6 +77,7 @@ const LedgerStats: React.FC = () => {
       asset: accounts.filter((a: Account) => a.category === 'asset').length,
       liability: accounts.filter((a: Account) => a.category === 'liability').length,
       equity: accounts.filter((a: Account) => a.category === 'equity').length,
+      cost: accounts.filter((a: Account) => a.category === 'cost').length,
       expenseIncome: accounts.filter(
         (a: Account) => a.category === 'expense' || a.category === 'income'
       ).length,
@@ -114,6 +115,13 @@ const LedgerStats: React.FC = () => {
       icon: <TrendingDown sx={{ width: 20, height: 20 }} />,
     },
     {
+      label: t('finance.finance_ledger_page.k10'),
+      value: stats.cost,
+      color: 'grey.700',
+      bgColor: 'grey.100',
+      icon: <Layers sx={{ width: 20, height: 20 }} />,
+    },
+    {
       label: t('finance.finance_ledger_page.k7'),
       value: stats.expenseIncome,
       color: 'warning.700',
@@ -140,7 +148,7 @@ const LedgerStats: React.FC = () => {
     <Box
       sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: 'repeat(1, 1fr)', md: 'repeat(5, 1fr)' },
+        gridTemplateColumns: { xs: 'repeat(1, 1fr)', md: 'repeat(6, 1fr)' },
         gap: 2,
         mb: 4,
       }}

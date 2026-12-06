@@ -424,7 +424,7 @@ impl FinanceService {
         // 锁退款单：仅 approved 可执行，终态锁定
         let refund = sqlx::query(only_own_schema_query!(
             "finance",
-            "SELECT id, source_type, source_id, amount, currency, status
+            "SELECT id, source_type, source_id, customer_id, customer_name, amount, currency, status
              FROM finance.erp_refund_records
              WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2
              FOR UPDATE"
@@ -451,6 +451,8 @@ impl FinanceService {
         let source_id: Uuid = sqlx::Row::get(&refund, "source_id");
         let amount: Decimal = sqlx::Row::get(&refund, "amount");
         let refund_currency: Option<String> = sqlx::Row::try_get(&refund, "currency").ok();
+        let customer_id: Option<Uuid> = sqlx::Row::try_get(&refund, "customer_id").ok().flatten();
+        let customer_name: Option<String> = sqlx::Row::try_get(&refund, "customer_name").ok();
 
         // 锁预收行：执行前再次快照校验，防审批后余额 / 币种 / 状态变动
         let prep = sqlx::query(only_own_schema_query!(
@@ -537,6 +539,10 @@ impl FinanceService {
             "id": id.to_string(),
             "status": STATUS_REFUNDED,
             "amount": amount,
+            "source_id": source_id.to_string(),
+            "customer_id": customer_id.map(|v| v.to_string()),
+            "customer_name": customer_name,
+            "currency": refund_currency,
             "prepayment_balance": new_balance,
             "message": "退款执行完成"
         }))
@@ -1144,5 +1150,38 @@ mod refund_db_tests {
         assert_eq!(approved_cancel.1 .0, "pending", "approved 撤回回退 pending");
         assert!(approved_cancel.1 .1.is_none(), "回退后清审批人");
         assert!(approved_cancel.1 .2.is_none(), "回退后清审批时点");
+    }
+
+    /// 空库退款列表：原生 query 空 Vec 不调 `refund_row_to_value`，不传状态/来源/客户过滤，返空 items 与 total 0。
+    #[tokio::test]
+    async fn list_refunds_empty_returns_zero() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_refund_tables(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db);
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .list_refunds(tenant, 1, 20, None, None, None, &mut txn)
+                .await
+                .expect("空库退款列表");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+
+        assert!(out["items"].as_array().unwrap().is_empty());
+        assert_eq!(out["total"].as_i64().unwrap(), 0);
     }
 }

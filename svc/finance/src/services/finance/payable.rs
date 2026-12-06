@@ -464,3 +464,416 @@ impl FinanceService {
         }))
     }
 }
+
+#[cfg(test)]
+mod b3_payable_db_tests {
+    use super::*;
+    use topems_shared_auth::middleware::tenant::{scope_request_tenant, RlsRequestTenant};
+    use topems_shared_db::scope::Db;
+    use topems_shared_service_client::service_client::{TypedServiceClient, WorkflowApi};
+    use uuid::Uuid;
+
+    topems_test_support::sqlx_dsn_guard!();
+
+    async fn ensure_payable_table(pool: &sqlx::PgPool) {
+        let _fixture_guard = topems_test_support::fixture_lock().lock().await;
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS finance")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS finance.erp_payables (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                tenant_id UUID,
+                amount NUMERIC,
+                currency TEXT,
+                paid_amount NUMERIC DEFAULT 0,
+                status TEXT DEFAULT 'active',
+                due_date TIMESTAMPTZ,
+                deleted_at TIMESTAMPTZ,
+                created_at TIMESTAMPTZ DEFAULT NOW(),
+                updated_at TIMESTAMPTZ DEFAULT NOW()
+            )"#,
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        for stmt in [
+            "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS payable_no TEXT",
+            "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS supplier_id UUID",
+            "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS supplier_name TEXT",
+            "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS invoice_no TEXT",
+            "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS invoice_date TIMESTAMPTZ",
+            "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS description TEXT",
+            "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS created_by UUID",
+        ] {
+            sqlx::query(stmt).execute(pool).await.unwrap();
+        }
+    }
+
+    fn test_service(db: Db) -> FinanceService {
+        let client = TypedServiceClient::new(WorkflowApi, "http://localhost:0")
+            .expect("空壳 workflow 客户端");
+        FinanceService::new(db, client)
+    }
+
+    /// 经系统作用域插入测试应付（绕过 RLS 插数；业务校验仍走租户通道）。
+    async fn seed_payable_ledger(
+        db: &Db,
+        tenant: Uuid,
+        pid: Uuid,
+        amount: i64,
+        ledger_status: &str,
+        supplier_name: &str,
+    ) {
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
+        sqlx::query(
+            r#"INSERT INTO finance.erp_payables
+               (id, tenant_id, supplier_name, amount, currency, paid_amount, status)
+               VALUES ($1,$2,$3,$4,'CNY',0,$5)"#,
+        )
+        .bind(pid)
+        .bind(tenant)
+        .bind(supplier_name)
+        .bind(Decimal::new(amount, 0))
+        .bind(ledger_status)
+        .execute(&mut sys)
+        .await
+        .expect("测试应付插入");
+        sys.commit().await.expect("测试应付提交");
+    }
+
+    async fn cleanup_payable(db: &Db, tenant: Uuid) {
+        let mut cleanup = db.scope_system().await.expect("清理作用域开启");
+        sqlx::query("DELETE FROM finance.erp_payables WHERE tenant_id = $1")
+            .bind(tenant)
+            .execute(&mut cleanup)
+            .await
+            .expect("清理应付");
+        cleanup.commit().await.expect("清理提交");
+    }
+
+    /// CRUD：新建应付落库 active，供应商名/金额回写。
+    #[tokio::test]
+    async fn create_payable_persists_active() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_payable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .create_payable(
+                    tenant,
+                    json!({"supplier_name": "CRUD供应商", "amount": 80}),
+                    &Uuid::new_v4().to_string(),
+                    &mut txn,
+                )
+                .await
+                .expect("新建应付应成功");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+
+        let new_id = Uuid::parse_str(out["id"].as_str().unwrap()).expect("应付 id 解析");
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let (name, amount, status): (String, Decimal, String) = sqlx::query_as(
+            "SELECT supplier_name, amount, status FROM finance.erp_payables WHERE id = $1",
+        )
+        .bind(new_id)
+        .fetch_one(&mut sys)
+        .await
+        .expect("应付落库核查");
+        sys.rollback().await.expect("查询回滚");
+
+        assert_eq!(name, "CRUD供应商");
+        assert_eq!(amount, Decimal::new(80, 0));
+        assert_eq!(status, "active", "新建应付台账态应为 active");
+        cleanup_payable(&db, tenant).await;
+    }
+
+    /// CRUD：active 应付可更名/改金额，台账态保持 active。
+    #[tokio::test]
+    async fn update_payable_active_editable() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_payable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let pid = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_payable_ledger(&db, tenant, pid, 100, "active", "旧供应商").await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            svc.update_payable(
+                tenant,
+                pid,
+                json!({"supplier_name": "更名供应商", "amount": 120}),
+                &mut txn,
+            )
+            .await
+            .expect("active 应付应可编辑");
+            txn.commit().await.unwrap();
+        })
+        .await;
+
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let (name, amount, status): (String, Decimal, String) = sqlx::query_as(
+            "SELECT supplier_name, amount, status FROM finance.erp_payables WHERE id = $1",
+        )
+        .bind(pid)
+        .fetch_one(&mut sys)
+        .await
+        .expect("应付编辑核查");
+        sys.rollback().await.expect("查询回滚");
+
+        assert_eq!(name, "更名供应商");
+        assert_eq!(amount, Decimal::new(120, 0));
+        assert_eq!(status, "active");
+        cleanup_payable(&db, tenant).await;
+    }
+
+    /// CRUD：已归档应付不可编辑，字段保持不变。
+    #[tokio::test]
+    async fn update_payable_archived_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_payable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let pid = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_payable_ledger(&db, tenant, pid, 100, "archived", "归档供应商").await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let err = svc
+                .update_payable(tenant, pid, json!({"supplier_name": "试图更名"}), &mut txn)
+                .await
+                .expect_err("归档应付必须拒绝编辑");
+            txn.rollback().await.unwrap();
+            err
+        })
+        .await;
+
+        assert!(
+            err.to_string().contains("已归档"),
+            "错误应指明已归档不可编辑: {err}"
+        );
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let name: String =
+            sqlx::query_scalar("SELECT supplier_name FROM finance.erp_payables WHERE id = $1")
+                .bind(pid)
+                .fetch_one(&mut sys)
+                .await
+                .expect("应付字段核查");
+        sys.rollback().await.expect("查询回滚");
+        assert_eq!(name, "归档供应商", "拒绝后字段不变");
+        cleanup_payable(&db, tenant).await;
+    }
+
+    /// CRUD：inactive（停用）应付可软删；active 启用中应付拒绝删除。
+    #[tokio::test]
+    async fn delete_payable_inactive_soft_deletes_and_active_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_payable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let inactive = Uuid::new_v4();
+        let active = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        seed_payable_ledger(&db, tenant, inactive, 60, "inactive", "停用供应商").await;
+        seed_payable_ledger(&db, tenant, active, 60, "active", "启用供应商").await;
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        // inactive 停用应付：独立事务提交软删
+        scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            svc.delete_payable(tenant, inactive, &mut txn)
+                .await
+                .expect("停用应付软删应成功");
+            txn.commit().await.unwrap();
+        })
+        .await;
+
+        // active 启用中应付：拒绝删除，事务回滚
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let err = svc
+                .delete_payable(tenant, active, &mut txn)
+                .await
+                .expect_err("启用中应付必须拒绝删除");
+            txn.rollback().await.unwrap();
+            err
+        })
+        .await;
+
+        assert!(
+            err.to_string().contains("启用中"),
+            "错误应指明启用中不可删除: {err}"
+        );
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let inactive_deleted: bool = sqlx::query_scalar(
+            "SELECT deleted_at IS NOT NULL FROM finance.erp_payables WHERE id = $1",
+        )
+        .bind(inactive)
+        .fetch_one(&mut sys)
+        .await
+        .expect("停用应付删除核查");
+        let active_deleted: bool = sqlx::query_scalar(
+            "SELECT deleted_at IS NOT NULL FROM finance.erp_payables WHERE id = $1",
+        )
+        .bind(active)
+        .fetch_one(&mut sys)
+        .await
+        .expect("启用应付删除核查");
+        sys.rollback().await.expect("查询回滚");
+
+        assert!(inactive_deleted, "停用应付应已软删");
+        assert!(!active_deleted, "启用应付不应被删除");
+        cleanup_payable(&db, tenant).await;
+    }
+
+    /// CRUD 批量：两笔合法应付逐项创建，success_count=2 / fail_count=0，台账各落 active。
+    #[tokio::test]
+    async fn batch_create_payables_success_counts_items() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_payable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+        let actor = Uuid::new_v4().to_string();
+        let items = vec![
+            json!({"supplier_name": "批量甲", "amount": 60}),
+            json!({"supplier_name": "批量乙", "amount": 40}),
+        ];
+
+        let out = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .batch_create_payables(tenant, items, &actor, &mut txn)
+                .await
+                .expect("批量创建应付应成功");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+
+        assert_eq!(out["success_count"].as_i64().unwrap(), 2);
+        assert_eq!(out["fail_count"].as_i64().unwrap(), 0);
+        let results = out["results"].as_array().expect("results 数组");
+        assert_eq!(results.len(), 2);
+        assert!(results.iter().all(|r| r["success"].as_bool().unwrap()));
+
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let (total, active): (i64, i64) = sqlx::query_as(
+            r#"SELECT COUNT(*), COUNT(*) FILTER (WHERE status = 'active')
+               FROM finance.erp_payables WHERE tenant_id = $1"#,
+        )
+        .bind(tenant)
+        .fetch_one(&mut sys)
+        .await
+        .expect("批量应付计数核查");
+        sys.rollback().await.expect("查询回滚");
+
+        assert_eq!(total, 2);
+        assert_eq!(active, 2);
+        cleanup_payable(&db, tenant).await;
+    }
+
+    /// create：操作人 ID 非合法 UUID 拒绝建账，不落应付台账。
+    #[tokio::test]
+    async fn create_payable_invalid_created_by_rejected() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_payable_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let err = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let err = svc
+                .create_payable(
+                    tenant,
+                    json!({"supplier_name": "坏操作人供应商", "amount": 30}),
+                    "not-a-uuid",
+                    &mut txn,
+                )
+                .await
+                .expect_err("非法操作人必须拒绝");
+            txn.rollback().await.unwrap();
+            err
+        })
+        .await;
+
+        assert!(
+            err.to_string().contains("无效的操作人ID"),
+            "错误应指明操作人 ID 无效: {err}"
+        );
+        let mut sys = db.scope_system().await.expect("核查作用域开启");
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM finance.erp_payables WHERE tenant_id = $1")
+                .bind(tenant)
+                .fetch_one(&mut sys)
+                .await
+                .expect("应付计数");
+        sys.rollback().await.expect("查询回滚");
+        assert_eq!(count, 0, "拒绝后不得落应付台账");
+        cleanup_payable(&db, tenant).await;
+    }
+}
