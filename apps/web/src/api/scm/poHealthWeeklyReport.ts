@@ -57,6 +57,8 @@ export interface WeeklyReport {
   supplierReviewsDowngrade: number;
   supplierReviewsBackup: number;
   supplierReviewsExpired: number;
+  /** T222：已到期待复评中最久的逾期天数 */
+  supplierReviewsExpiredMaxDays: number | null;
 }
 
 export const poHealthWeeklyReportApi = {
