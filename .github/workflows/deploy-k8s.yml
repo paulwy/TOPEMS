@@ -31,7 +31,11 @@ jobs:
   deploy:
     name: Deploy to ${{ github.event.inputs.environment || 'staging' }}
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    # [2026-12-07] push 触发改为显式开关：本仓未配置 KUBE_CONFIG_STAGING / KUBE_CONFIG_PROD，
+    # push 到 main 的部署恒在 "Create namespace" 处失败（kubectl 回落到 localhost:8080），
+    # 每次合入都产出一条红灯 run。集群凭据补齐后把仓库变量 K8S_DEPLOY_ENABLED 置为 true 即恢复自动部署；
+    # 手动 workflow_dispatch 与打标签发布不受影响。
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && vars.K8S_DEPLOY_ENABLED == 'true')
     environment: ${{ github.event.inputs.environment || 'staging' }}
     permissions:
       contents: read
@@ -57,13 +61,22 @@ jobs:
           version: 'v1.30.0'
 
       - name: Configure kubectl
+        env:
+          KUBE_CONFIG_STAGING: ${{ secrets.KUBE_CONFIG_STAGING }}
+          KUBE_CONFIG_PROD: ${{ secrets.KUBE_CONFIG_PROD }}
         run: |
-          mkdir -p $HOME/.kube
-          if [ "${{ github.event.inputs.environment || 'staging' }}" = "production" ]; then
-            echo "${{ secrets.KUBE_CONFIG_PROD }}" | base64 -d > $HOME/.kube/config
+          TARGET_ENV="${{ github.event.inputs.environment || 'staging' }}"
+          if [ "${TARGET_ENV}" = "production" ]; then
+            KUBE_CONFIG_B64="${KUBE_CONFIG_PROD}"
           else
-            echo "${{ secrets.KUBE_CONFIG_STAGING }}" | base64 -d > $HOME/.kube/config
+            KUBE_CONFIG_B64="${KUBE_CONFIG_STAGING}"
           fi
+          if [ -z "${KUBE_CONFIG_B64}" ]; then
+            echo "::error::缺少 ${TARGET_ENV} 的 kubeconfig secret（KUBE_CONFIG_STAGING / KUBE_CONFIG_PROD），部署无法进行；请先在仓库 Secrets 注入 base64 后的 kubeconfig，再把仓库变量 K8S_DEPLOY_ENABLED 置为 true。"
+            exit 1
+          fi
+          mkdir -p $HOME/.kube
+          printf '%s' "${KUBE_CONFIG_B64}" | base64 -d > $HOME/.kube/config
           chmod 600 $HOME/.kube/config
 
       - name: Create namespace if not exists
