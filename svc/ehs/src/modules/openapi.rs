@@ -499,7 +499,7 @@ fn _doc_api_ehs_sync_to_qms_post() {}
 /// 文档用：DELETE /api/ehs/occupational-health/exam-plans/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["ehs:plan:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/ehs/occupational-health/exam-plans/{id}",
     tag = "OpenAPI-Backfill",
@@ -510,7 +510,7 @@ fn _doc_gap_t215_6fa7dfd387() {}
 /// 文档用：DELETE /api/ehs/occupational-health/exam-records/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["ehs:plan:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/ehs/occupational-health/exam-records/{id}",
     tag = "OpenAPI-Backfill",
@@ -521,7 +521,7 @@ fn _doc_gap_t215_537a5cba31() {}
 /// 文档用：GET /api/ehs/occupational-health/exam-plans（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["ehs:plan:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/ehs/occupational-health/exam-plans",
     tag = "OpenAPI-Backfill",
@@ -532,7 +532,7 @@ fn _doc_gap_t215_456632ceef() {}
 /// 文档用：GET /api/ehs/occupational-health/exam-plans/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["ehs:plan:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/ehs/occupational-health/exam-plans/{id}",
     tag = "OpenAPI-Backfill",
@@ -543,7 +543,7 @@ fn _doc_gap_t215_f90777da8c() {}
 /// 文档用：GET /api/ehs/occupational-health/exam-records（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["ehs:plan:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/ehs/occupational-health/exam-records",
     tag = "OpenAPI-Backfill",
@@ -554,7 +554,7 @@ fn _doc_gap_t215_5b37be76d3() {}
 /// 文档用：GET /api/ehs/occupational-health/exam-records/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["ehs:plan:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/ehs/occupational-health/exam-records/{id}",
     tag = "OpenAPI-Backfill",
@@ -565,7 +565,7 @@ fn _doc_gap_t215_6eea294c9d() {}
 /// 文档用：POST /api/ehs/occupational-health/exam-plans（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["ehs:plan:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/ehs/occupational-health/exam-plans",
     tag = "OpenAPI-Backfill",
@@ -576,7 +576,7 @@ fn _doc_gap_t215_c4c5683d18() {}
 /// 文档用：POST /api/ehs/occupational-health/exam-records（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["ehs:plan:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/ehs/occupational-health/exam-records",
     tag = "OpenAPI-Backfill",
@@ -587,7 +587,7 @@ fn _doc_gap_t215_15dee0382e() {}
 /// 文档用：PUT /api/ehs/occupational-health/exam-plans/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["ehs:plan:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/ehs/occupational-health/exam-plans/{id}",
     tag = "OpenAPI-Backfill",
@@ -598,7 +598,7 @@ fn _doc_gap_t215_67dc424d3f() {}
 /// 文档用：PUT /api/ehs/occupational-health/exam-records/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["ehs:plan:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/ehs/occupational-health/exam-records/{id}",
     tag = "OpenAPI-Backfill",
