@@ -8,8 +8,22 @@
       "GET /api/integration/external-erp"
     ],
     "extra_in_openapi": [
+      "GET /api/core/form-definitions/workflow/{p}",
+      "GET /api/core/form-definitions/{p}/export",
+      "GET /api/core/form-instances/{p}/export",
+      "GET /api/core/workflows/{p}/export",
       "GET /api/finance/ar/collections",
-      "POST /api/finance/ar/collections"
+      "POST /api/core/form-definitions/{p}/activate",
+      "POST /api/core/form-definitions/{p}/copy",
+      "POST /api/core/form-definitions/{p}/deactivate",
+      "POST /api/core/form-definitions/{p}/publish",
+      "POST /api/core/instances/{p}/activate",
+      "POST /api/core/instances/{p}/terminate",
+      "POST /api/core/tasks/{p}/reassign",
+      "POST /api/core/workflows/{p}/copy",
+      "POST /api/finance/ar/collections",
+      "PUT /api/core/file/scan/rules/{p}",
+      "PUT /api/core/file/storage/categories/{p}"
     ]
   },
   "classification": {
@@ -1508,5 +1522,6 @@
       }
     ]
   },
-  "_note_20261204": "upstream batches (T155+/finance prepayment) added live routes without openapi registration; registered as pending gaps, to be closed by B4-1 re-export. finance/ar/collections was retired in live but still in spec. 2026-12-04: /api/<svc> 服务信息端点（15 条）归 framework-info 设计豁免；integration external-erp 4 条登记待办。"
+  "_note_20261204": "upstream batches (T155+/finance prepayment) added live routes without openapi registration; registered as pending gaps, to be closed by B4-1 re-export. finance/ar/collections was retired in live but still in spec. 2026-12-04: /api/<svc> 服务信息端点（15 条）归 framework-info 设计豁免；integration external-erp 4 条登记待办。",
+  "_note_20261206": "T215：_doc_ 占位回收补齐后，#211 下线 81 条 flow/file 桩路由，spec 中相应 14 条 _doc 占位成为 spec-only（live 无），登记为 extra 待办，由 flow 契约正式落地后清理。"
 }

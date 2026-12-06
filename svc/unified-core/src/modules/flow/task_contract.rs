@@ -296,7 +296,7 @@ pub async fn create_task_attachment(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["workflow:write"])),
-    path = "/api/core/flow/tasks/{id}/attachments/{attachment_id}",
+    path = "/api/core/flow/tasks/{id}/attachments/{sub}",
     tag = "Flow-Task",
     params(
         ("id" = Uuid, Path, description = "任务ID"),
