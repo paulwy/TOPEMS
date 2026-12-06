@@ -12,13 +12,13 @@ use rust_decimal::Decimal;
 use sqlx::{PgPool, Row};
 use std::sync::Arc;
 use topems_shared_core::error::TopemsError;
+use uuid::Uuid;
 use topems_shared_event::event::{
     commit_retry, require_event_tenant, Event, EventPublisher, EventResult, EventSubscriber,
     EventType, InboundOrderRequestedPayload, PurchaseOrderApprovedPayload,
     PurchaseOrderCreatedPayload, WmsInventoryItemReceivedPayload, WmsInventoryItemShippedPayload,
     WmsInventoryLowStockPayload, WmsWarehouseTransferCompletedPayload,
 };
-use uuid::Uuid;
 
 type HandlerResult = std::result::Result<(), TopemsError>;
 
