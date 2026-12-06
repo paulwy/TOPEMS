@@ -11,6 +11,7 @@ pub struct Announcement {
     pub content: Option<String>,
     pub author: String,
     pub status: String,
+    pub category: Option<String>,
     pub priority: Option<String>,
     pub publish_at: Option<DateTime<Utc>>,
     pub expire_at: Option<DateTime<Utc>>,
@@ -25,6 +26,7 @@ pub struct CreateAnnouncementRequest {
     pub title_en: Option<String>,
     pub content_en: Option<String>,
     pub author: String,
+    pub category: Option<String>,
     pub priority: Option<String>,
     pub expire_at: Option<DateTime<Utc>>,
 }
@@ -37,6 +39,7 @@ pub struct UpdateAnnouncementRequest {
     pub content_en: Option<String>,
     pub author: Option<String>,
     pub status: Option<String>,
+    pub category: Option<String>,
     pub priority: Option<String>,
     pub expire_at: Option<DateTime<Utc>>,
 }
@@ -67,6 +70,7 @@ mod tests {
             content: Some("本周六凌晨2点系统升级".into()),
             author: "admin".into(),
             status: "published".into(),
+            category: Some("notice".into()),
             priority: Some("high".into()),
             publish_at: Some(Utc::now()),
             expire_at: None,
@@ -83,6 +87,7 @@ mod tests {
             title_en: None,
             content_en: None,
             author: "tester".into(),
+            category: Some("notice".into()),
             priority: Some("low".into()),
             expire_at: Some(Utc::now()),
         });
@@ -97,6 +102,7 @@ mod tests {
             content_en: None,
             author: None,
             status: Some("draft".into()),
+            category: Some("notice".into()),
             priority: None,
             expire_at: None,
         });

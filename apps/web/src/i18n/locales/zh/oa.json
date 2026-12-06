@@ -108,6 +108,9 @@
   "oa.announcement_page.k44": "点击或拖拽文件到此处上传，支持 PDF/Word/Excel/图片等格式",
   "oa.announcement_page.k45": "公告发布成功",
   "oa.announcement_page.k46": "公告已删除",
+  "oa.announcement_page.k47": "公告更新成功",
+  "oa.announcement_page.k48": "删除公告",
+  "oa.announcement_page.k49": "删除后不可恢复，确定删除这条公告吗？",
   "oa.demo.ann_title_1": "关于 2026 年国庆节放假安排的通知",
   "oa.demo.ann_content_1": "根据国务院办公厅通知精神，结合公司实际情况，现将 2026 年国庆节放假安排通知如下：\n\n一、放假时间：10 月 1 日（星期四）至 10 月 7 日（星期三）放假调休，共 7 天。\n\n二、10 月 10 日（星期六）上班。\n\n三、请各部门提前做好工作安排，确保放假期间各项工作正常运转。\n\n四、放假期间请大家注意安全，祝大家节日快乐！",
   "oa.demo.ann_author_hr": "人力资源部",
@@ -124,5 +127,6 @@
   "oa.demo.ann_author_it": "IT 部门",
   "oa.announcement_page.error_load": "公告加载失败，请重试",
   "oa.announcement_page.toast.create_failed": "公告发布失败，请重试",
+  "oa.announcement_page.toast.update_failed": "公告更新失败，请重试",
   "oa.announcement_page.toast.delete_failed": "删除公告失败，请重试"
 }

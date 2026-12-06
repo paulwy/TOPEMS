@@ -138,5 +138,9 @@
   "oa.demo.ann_author_it": "IT Dept",
   "oa.announcement_page.error_load": "Failed to load announcements, please retry",
   "oa.announcement_page.toast.create_failed": "Failed to publish announcement, please retry",
+  "oa.announcement_page.toast.update_failed": "Failed to update announcement, please retry",
+  "oa.announcement_page.k47": "Announcement updated",
+  "oa.announcement_page.k48": "Delete announcement",
+  "oa.announcement_page.k49": "This cannot be undone. Delete this announcement?",
   "oa.announcement_page.toast.delete_failed": "Failed to delete announcement, please retry"
 }

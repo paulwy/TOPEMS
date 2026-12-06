@@ -8,6 +8,7 @@ export interface Announcement {
   content: string;
   author?: string;
   status: 'draft' | 'published' | 'expired' | 'archived';
+  category?: string;
   priority?: 'low' | 'normal' | 'high' | 'urgent';
   publish_at?: string;
   expire_at?: string;
@@ -27,6 +28,7 @@ export interface CreateAnnouncementRequest {
   author: string;
   title_en?: string;
   content_en?: string;
+  category?: string;
   priority?: 'low' | 'normal' | 'high' | 'urgent';
   publish_at?: string;
   expire_at?: string;
@@ -36,6 +38,7 @@ interface UpdateAnnouncementRequest {
   title?: string;
   content?: string;
   author?: string;
+  category?: string;
   priority?: 'low' | 'normal' | 'high' | 'urgent';
   publish_at?: string;
   expire_at?: string;

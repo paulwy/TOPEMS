@@ -38,7 +38,7 @@ interface Announcement {
   created_at: string;
   category: string;
   status: string;
-  priority?: 'high' | 'normal' | 'low';
+  priority: 'high' | 'normal' | 'low';
   views?: number;
 }
 
@@ -78,6 +78,7 @@ const AnnouncementPage: React.FC = () => {
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [selectedAnnouncement, setSelectedAnnouncement] = useState<Announcement | null>(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Announcement | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   // 新建公告表单
@@ -115,19 +116,25 @@ const AnnouncementPage: React.FC = () => {
         content: a.content,
         author: a.author ?? '-',
         created_at: a.created_at,
-        category: a.priority ?? 'normal',
+        category: a.category ?? 'other',
+        priority: (a.priority as 'high' | 'normal' | 'low' | undefined) ?? 'normal',
         status: a.status,
       }));
     },
   });
+
+  const closeForm = () => {
+    setCreateModalOpen(false);
+    setSelectedAnnouncement(null);
+    setFormData({ title: '', content: '', category: 'notice', priority: 'normal' });
+  };
 
   const createMutation = useMutation({
     mutationFn: (data: CreateAnnouncementRequest) => announcementApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
       pushToast('success', t('oa.announcement_page.k45'));
-      setCreateModalOpen(false);
-      setFormData({ title: '', content: '', category: 'notice', priority: 'normal' });
+      closeForm();
     },
     onError: (err) => {
       pushToast(
@@ -138,11 +145,29 @@ const AnnouncementPage: React.FC = () => {
     },
   });
 
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: CreateAnnouncementRequest }) =>
+      announcementApi.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+      pushToast('success', t('oa.announcement_page.k47'));
+      closeForm();
+    },
+    onError: (err) => {
+      pushToast(
+        'error',
+        t('oa.announcement_page.toast.update_failed') +
+          (err instanceof Error && err.message ? `: ${err.message}` : '')
+      );
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id: string) => announcementApi.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
       pushToast('success', t('oa.announcement_page.k46'));
+      setDeleteTarget(null);
     },
     onError: (err) => {
       pushToast(
@@ -294,7 +319,7 @@ const AnnouncementPage: React.FC = () => {
             size='sm'
             variant='ghost'
             leftIcon={<Trash2 size={14} />}
-            onClick={() => deleteMutation.mutate(row.id)}
+            onClick={() => setDeleteTarget(row)}
             className={styles.il8}
           >
             {t('oa.announcement_page.k27')}
@@ -346,7 +371,11 @@ const AnnouncementPage: React.FC = () => {
               <Button
                 variant='primary'
                 leftIcon={<Plus size={16} />}
-                onClick={() => setCreateModalOpen(true)}
+                onClick={() => {
+                  setSelectedAnnouncement(null);
+                  setFormData({ title: '', content: '', category: 'notice', priority: 'normal' });
+                  setCreateModalOpen(true);
+                }}
               >
                 {t('oa.announcement_page.k11')}
               </Button>
@@ -455,10 +484,7 @@ const AnnouncementPage: React.FC = () => {
       {/* 发布/编辑公告弹窗 */}
       <Modal
         open={createModalOpen}
-        onClose={() => {
-          setCreateModalOpen(false);
-          setFormData({ title: '', content: '', category: 'notice', priority: 'normal' });
-        }}
+        onClose={closeForm}
         title={
           selectedAnnouncement && formData.title
             ? t('oa.announcement_page.k33')
@@ -469,25 +495,28 @@ const AnnouncementPage: React.FC = () => {
           <>
             <Button
               variant='ghost'
-              onClick={() => {
-                setCreateModalOpen(false);
-                setFormData({ title: '', content: '', category: 'notice', priority: 'normal' });
-              }}
+              onClick={closeForm}
             >
               {t('oa.announcement_page.k35')}
             </Button>
             <Button
               variant='primary'
-              onClick={() =>
-                createMutation.mutate({
+              onClick={() => {
+                const payload: CreateAnnouncementRequest = {
                   title: formData.title.trim(),
                   content: formData.content.trim(),
+                  category: formData.category,
                   priority: formData.priority,
                   author: displayName || 'system',
-                })
-              }
+                };
+                if (selectedAnnouncement) {
+                  updateMutation.mutate({ id: selectedAnnouncement.id, data: payload });
+                } else {
+                  createMutation.mutate(payload);
+                }
+              }}
               disabled={!formData.title.trim() || !formData.content.trim()}
-              loading={createMutation.isPending}
+              loading={createMutation.isPending || updateMutation.isPending}
             >
               {selectedAnnouncement && formData.title
                 ? t('oa.announcement_page.k36')
@@ -594,6 +623,34 @@ const AnnouncementPage: React.FC = () => {
             />
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        title={t('oa.announcement_page.k48')}
+        size='sm'
+        footer={
+          <>
+            <Button
+              variant='ghost'
+              onClick={() => setDeleteTarget(null)}
+            >
+              {t('oa.announcement_page.k35')}
+            </Button>
+            <Button
+              variant='danger'
+              loading={deleteMutation.isPending}
+              onClick={() => {
+                if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+              }}
+            >
+              {t('oa.announcement_page.k27')}
+            </Button>
+          </>
+        }
+      >
+        <p>{t('oa.announcement_page.k49')}</p>
       </Modal>
 
       <ToastContainer
