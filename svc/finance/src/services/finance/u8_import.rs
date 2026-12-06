@@ -1,6 +1,6 @@
 #![allow(unused_assignments)]
 
-use chrono::{DateTime, Datelike, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, Utc};
 use serde_json::Value;
 use topems_shared_boundary::only_own_schema_query;
 use uuid::Uuid;
@@ -14,7 +14,7 @@ pub struct U8ImportRecord {
     pub tenant_id: Uuid,
     pub import_batch_no: String,
     pub source_system: String,
-    pub import_time: DateTime<Utc>,
+    pub import_time: Option<NaiveDate>,
     pub total_count: i32,
     pub success_count: i32,
     pub failed_count: i32,
@@ -95,14 +95,16 @@ impl FinanceService {
                  total_count, success_count, failed_count, status, 
                  created_by, created_at, updated_at)
             VALUES ($1, $2, $3, $4, $5, $6, 0, 0, 'processing', $7, $8, $8)
-            RETURNING *
+            RETURNING id, tenant_id, import_batch_no, source_system, import_time,
+                total_count, success_count, failed_count, status, error_message,
+                created_by, created_at, updated_at
             "#
         ))
         .bind(import_id)
         .bind(tenant_id)
         .bind(&batch_no)
         .bind(&source_system)
-        .bind(now)
+        .bind(now.date_naive())
         .bind(total_count)
         .bind(imported_by)
         .bind(now)
@@ -203,7 +205,7 @@ impl FinanceService {
         let tenant_id = super::require_tenant(tenant_id)?;
         let mut scope = self.read_scope(txn).await?;
         let record: U8ImportRecord = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, file_name, file_type, total_count, imported_count, failed_count, status, error_message, created_by, created_at, updated_at FROM finance.finance_u8_import_records WHERE (tenant_id = $1::uuid) AND id = $2"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, import_batch_no, source_system, import_time, total_count, success_count, failed_count, status, error_message, created_by, created_at, updated_at FROM finance.finance_u8_import_records WHERE (tenant_id = $1::uuid) AND id = $2"),
         )
         .bind(tenant_id)
         .bind(import_id)
@@ -228,7 +230,7 @@ impl FinanceService {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     ) -> Result<Vec<U8ImportRecord>, TopemsError> {
         let tenant_id = super::require_tenant(tenant_id)?;
-        let mut sql = "SELECT id, tenant_id, file_name, file_type, total_count, imported_count, failed_count, status, error_message, created_by, created_at, updated_at FROM finance.finance_u8_import_records WHERE (tenant_id = $1::uuid)".to_string();
+        let mut sql = "SELECT id, tenant_id, import_batch_no, source_system, import_time, total_count, success_count, failed_count, status, error_message, created_by, created_at, updated_at FROM finance.finance_u8_import_records WHERE (tenant_id = $1::uuid)".to_string();
         let mut param_idx = 2;
 
         if query.status.is_some() {
@@ -265,7 +267,7 @@ impl FinanceService {
         let tenant_id = super::require_tenant(tenant_id)?;
         let mut scope = self.read_scope(txn).await?;
         let record: U8ImportRecord = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, file_name, file_type, total_count, imported_count, failed_count, status, error_message, created_by, created_at, updated_at FROM finance.finance_u8_import_records WHERE (tenant_id = $1::uuid) AND id = $2"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, import_batch_no, source_system, import_time, total_count, success_count, failed_count, status, error_message, created_by, created_at, updated_at FROM finance.finance_u8_import_records WHERE (tenant_id = $1::uuid) AND id = $2"),
         )
         .bind(tenant_id)
         .bind(import_id)
@@ -336,7 +338,7 @@ mod tests {
             tenant_id: uid(),
             import_batch_no: "U8IMP-20260815-001".into(),
             source_system: "U8".into(),
-            import_time: now(),
+            import_time: Some(now().date_naive()),
             total_count: 100,
             success_count: 99,
             failed_count: 1,
@@ -353,7 +355,7 @@ mod tests {
             tenant_id: uid(),
             import_batch_no: "X".into(),
             source_system: "Sap".into(),
-            import_time: now(),
+            import_time: None,
             total_count: 0,
             success_count: 0,
             failed_count: 0,

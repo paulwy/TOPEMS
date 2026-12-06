@@ -4168,6 +4168,14 @@ pending_forward_patches:
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ALTER COLUMN TYPE（text→jsonb），前置表存在断言 + 后置两列 jsonb 类型断言；当前表 0 行，无存量文本转换负担"
     note: "2026-12-06 M1 新增：回滚 database/rollback/20261206010000_finance_generation_rules_config_jsonb.rollback.sql；拍板方案 docs/audit/2026-12/2026-12-06-b1-finance-六类后端漂移拍板方案.md §类4"
 
+  - version: "20261206020000"
+    file: "database/migrations/20261206020000_finance_u8_import_status_partial.sql"
+    status: to_apply
+    ledger_evidence: "未应用；生产账本无 success 行（M1+M2 类6 漂移收口，2026-12-06 本地隔离 drill 库演练：表 0 行，CHECK 七态→八态两遍幂等 + 回滚退回七态已核；生产按正常窗口 apply-forward 即可）"
+    effect: "finance.finance_u8_import_records 的 ck_finance_u8_import_records_status_standard 由七态放宽为八态（追加 partial），覆盖批次收尾「有成功也有失败」写入的 status='partial'，消除 23514 check_violation；不改列名/列类型/可空性/RLS/权限"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT，前置表存在断言 + 后置八态完整断言；当前表 0 行，无存量状态清洗负担"
+    note: "2026-12-06 M1+M2 新增：回滚 database/rollback/20261206020000_finance_u8_import_status_partial.rollback.sql；拍板方案 docs/audit/2026-12/2026-12-06-b1-finance-六类后端漂移拍板方案.md §类6；配套 Rust 侧 SELECT 列集对齐、计数回 success_count、import_time 改 Option<NaiveDate>"
+
   - version: "20261206070000"
     file: "database/migrations/20261206070000_scm_po_health_supplier_reviews.sql"
     status: to_apply
