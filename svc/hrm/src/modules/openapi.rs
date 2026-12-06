@@ -255,7 +255,7 @@ pub struct ApiDoc;
 // 路径与方法都是对外契约，补文档并如实描述行为。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["hrm:role:read"])),
     path = "/api/hrm/roles",
     tag = "roles",
     responses((status = 200, description = "get /api/hrm/roles（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
@@ -263,7 +263,7 @@ pub struct ApiDoc;
 fn _doc_hrm_roles_list() {}
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["hrm:role:create"])),
     path = "/api/hrm/roles",
     tag = "roles",
     responses((status = 200, description = "post /api/hrm/roles（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
@@ -271,7 +271,7 @@ fn _doc_hrm_roles_list() {}
 fn _doc_hrm_roles_create() {}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["hrm:role:read"])),
     path = "/api/hrm/roles/{id}",
     tag = "roles",
     params(
@@ -282,7 +282,7 @@ fn _doc_hrm_roles_create() {}
 fn _doc_hrm_roles_get() {}
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["hrm:role:update"])),
     path = "/api/hrm/roles/{id}",
     tag = "roles",
     params(
@@ -293,7 +293,7 @@ fn _doc_hrm_roles_get() {}
 fn _doc_hrm_roles_update() {}
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["hrm:role:delete"])),
     path = "/api/hrm/roles/{id}",
     tag = "roles",
     params(
