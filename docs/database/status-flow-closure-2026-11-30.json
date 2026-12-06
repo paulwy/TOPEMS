@@ -239,8 +239,26 @@
     "svc/mes/src/modules/anomaly_detection.rs:1513 reads rejected"
    ],
    "closed": false
+  },
+  {
+   "key": "wms.inbound_order_items.quality_status",
+   "schema": "wms",
+   "table": "inbound_order_items",
+   "column": "quality_status",
+   "allowed": [
+    "pending",
+    "qualified"
+   ],
+   "enum": null,
+   "test_only": false,
+   "owner": "wms",
+   "prod_leak": [],
+   "test_leak": [],
+   "indirect": [],
+   "reads": [],
+   "closed": true
   }
  ],
- "closed": 5,
+ "closed": 6,
  "leak": 7
 }

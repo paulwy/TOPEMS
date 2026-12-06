@@ -25,6 +25,7 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
+use topems_shared_db::ScopedTxn;
 use uuid::Uuid;
 
 use super::supplier_mdm_sync::mdm_base_url;
@@ -299,7 +300,7 @@ pub struct AlignBatchRequest {
 }
 
 async fn align_one(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(key): Path<String>,
@@ -317,12 +318,22 @@ async fn align_one(
         Ok(v) => v,
         Err(e) => return e.0,
     };
-    let id = match resolve_supplier(txn, tenant, &key).await {
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("建立 MDM 状态对齐作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
+    let id = match resolve_supplier(&mut scope, tenant, &key).await {
         Ok(id) => id,
         Err(msg) => return ApiResponse::from(TopemsError::ValidationFailed(msg)),
     };
     let token = auth_header(&headers);
-    match align_in_txn(txn, tenant, id, token.as_deref()).await {
+    let outcome = align_in_txn(&mut scope, tenant, id, token.as_deref()).await;
+    drop(scope);
+    match outcome {
         Ok(receipt) => {
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
@@ -337,7 +348,7 @@ async fn align_one(
 }
 
 async fn align_batch(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     headers: HeaderMap,
@@ -355,7 +366,6 @@ async fn align_batch(
         Ok(v) => v,
         Err(e) => return e.0,
     };
-
     let ids: Vec<Uuid> = match req.ids {
         Some(list) if !list.is_empty() => list
             .iter()
@@ -393,14 +403,21 @@ async fn align_batch(
         .collect(),
     };
 
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("建立 MDM 同步作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
     let token = auth_header(&headers);
     let mut aligned: Vec<AlignReceipt> = Vec::new();
     let mut failed: Vec<AlignFailure> = Vec::new();
     for id in ids {
-        match align_in_txn(txn, tenant, id, token.as_deref()).await {
+        match align_in_txn(&mut scope, tenant, id, token.as_deref()).await {
             Ok(r) => aligned.push(r),
             Err(reason) => {
-                let (no, name) = supplier_label(txn, tenant, id)
+                let (no, name) = supplier_label(&mut scope, tenant, id)
                     .await
                     .unwrap_or_else(|| ("-".to_string(), "-".to_string()));
                 failed.push(AlignFailure {
@@ -411,6 +428,7 @@ async fn align_batch(
             }
         }
     }
+    drop(scope);
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
             tracing::error!("MDM 状态批量对齐提交失败: {}", e);
@@ -441,7 +459,7 @@ async fn align_batch(
 }
 
 async fn align_in_txn(
-    txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    txn: &mut ScopedTxn<'_>,
     tenant: Uuid,
     id: Uuid,
     token: Option<&str>,
@@ -466,7 +484,7 @@ async fn align_in_txn(
     ))
     .bind(id)
     .bind(tenant)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *txn)
     .await
     .map_err(|e| format!("读取供应商失败: {e}"))?
     .ok_or_else(|| "供应商不存在".to_string())?;
@@ -503,7 +521,7 @@ async fn align_in_txn(
         "#
     ))
     .bind(id)
-    .execute(&mut **txn)
+    .execute(&mut *txn)
     .await
     .ok();
 
@@ -601,7 +619,7 @@ fn auth_header(headers: &HeaderMap) -> Option<String> {
 }
 
 async fn resolve_supplier(
-    txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    txn: &mut ScopedTxn<'_>,
     tenant: Uuid,
     key: &str,
 ) -> Result<Uuid, String> {
@@ -619,14 +637,14 @@ async fn resolve_supplier(
     ))
     .bind(tenant)
     .bind(key)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *txn)
     .await
     .map_err(|e| format!("查供应商失败: {e}"))?
     .ok_or_else(|| format!("找不到供应商 {key}"))
 }
 
 async fn supplier_label(
-    txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    txn: &mut ScopedTxn<'_>,
     tenant: Uuid,
     id: Uuid,
 ) -> Option<(String, String)> {
@@ -639,7 +657,7 @@ async fn supplier_label(
     ))
     .bind(id)
     .bind(tenant)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *txn)
     .await
     {
         // 读失败按「供应商缺失」处理会静默跳过同步，必须留痕

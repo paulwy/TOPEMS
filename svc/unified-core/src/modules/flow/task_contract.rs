@@ -202,7 +202,18 @@ pub async fn list_task_attachments(
             return ApiResponse::from(TopemsError::Internal("查询任务附件失败".to_string()));
         }
     };
-    let rows = sqlx::query_as::<_, (Uuid, String, i64, Option<String>, Option<String>, Option<Uuid>, chrono::DateTime<chrono::Utc>)>(
+    let rows = sqlx::query_as::<
+        _,
+        (
+            Uuid,
+            String,
+            i64,
+            Option<String>,
+            Option<String>,
+            Option<Uuid>,
+            chrono::DateTime<chrono::Utc>,
+        ),
+    >(
         r#"SELECT id, file_name, file_size, content_type, storage_key, uploaded_by, created_at
            FROM public.core_flow_task_attachments
            WHERE task_id = $1 AND deleted_at IS NULL
@@ -300,7 +311,7 @@ pub async fn create_task_attachment(
     tag = "Flow-Task",
     params(
         ("id" = Uuid, Path, description = "任务ID"),
-        ("attachment_id" = Uuid, Path, description = "附件ID"),
+        ("sub" = Uuid, Path, description = "附件ID"),
     ),
     responses(
         (status = 200, description = "附件已删除"),
@@ -500,7 +511,16 @@ pub async fn get_task_history(
             return ApiResponse::from(TopemsError::Internal("查询任务历史失败".to_string()));
         }
     };
-    let rows = sqlx::query_as::<_, (Uuid, String, Option<Uuid>, Option<Value>, chrono::DateTime<chrono::Utc>)>(
+    let rows = sqlx::query_as::<
+        _,
+        (
+            Uuid,
+            String,
+            Option<Uuid>,
+            Option<Value>,
+            chrono::DateTime<chrono::Utc>,
+        ),
+    >(
         r#"SELECT id, event_type, actor_id, payload, created_at
            FROM public.core_flow_task_events
            WHERE task_id = $1
@@ -553,7 +573,16 @@ pub async fn get_task_timeline(
             return ApiResponse::from(TopemsError::Internal("查询任务时间线失败".to_string()));
         }
     };
-    let task = sqlx::query_as::<_, (Option<Uuid>, Option<String>, chrono::DateTime<chrono::Utc>, Option<chrono::DateTime<chrono::Utc>>, Option<chrono::DateTime<chrono::Utc>>)>(
+    let task = sqlx::query_as::<
+        _,
+        (
+            Option<Uuid>,
+            Option<String>,
+            chrono::DateTime<chrono::Utc>,
+            Option<chrono::DateTime<chrono::Utc>>,
+            Option<chrono::DateTime<chrono::Utc>>,
+        ),
+    >(
         r#"SELECT assignee_id, status, created_at, claimed_at, completed_at
            FROM public.core_workflow_tasks WHERE id = $1"#,
     )
@@ -570,7 +599,15 @@ pub async fn get_task_timeline(
             return ApiResponse::from(TopemsError::Internal("查询任务时间线失败".to_string()));
         }
     };
-    let events = sqlx::query_as::<_, (String, Option<Uuid>, Option<Value>, chrono::DateTime<chrono::Utc>)>(
+    let events = sqlx::query_as::<
+        _,
+        (
+            String,
+            Option<Uuid>,
+            Option<Value>,
+            chrono::DateTime<chrono::Utc>,
+        ),
+    >(
         r#"SELECT event_type, actor_id, payload, created_at FROM public.core_flow_task_events
            WHERE task_id = $1 ORDER BY created_at"#,
     )
@@ -598,16 +635,28 @@ pub async fn get_task_timeline(
         json!({"type": "created", "actor_id": null, "content": "任务创建", "status": status}),
     ));
     if let Some(at) = claimed_at {
-        points.push((at, json!({"type": "claimed", "actor_id": assignee, "content": "任务认领"})));
+        points.push((
+            at,
+            json!({"type": "claimed", "actor_id": assignee, "content": "任务认领"}),
+        ));
     }
     if let Some(at) = completed_at {
-        points.push((at, json!({"type": "completed", "actor_id": assignee, "content": "任务完成"})));
+        points.push((
+            at,
+            json!({"type": "completed", "actor_id": assignee, "content": "任务完成"}),
+        ));
     }
     for (etype, actor, payload, at) in events {
-        points.push((at, json!({"type": etype, "actor_id": actor, "payload": payload})));
+        points.push((
+            at,
+            json!({"type": etype, "actor_id": actor, "payload": payload}),
+        ));
     }
     for (author, content, at) in comments {
-        points.push((at, json!({"type": "comment", "actor_id": author, "content": content})));
+        points.push((
+            at,
+            json!({"type": "comment", "actor_id": author, "content": content}),
+        ));
     }
     points.sort_by_key(|p| p.0);
     let items: Vec<Value> = points
@@ -672,9 +721,7 @@ pub async fn urge_task(
         }
     };
     if matches!(status.as_str(), "approved" | "rejected" | "completed") {
-        return ApiResponse::from(TopemsError::Validation(
-            "任务已结束，无需催办".to_string(),
-        ));
+        return ApiResponse::from(TopemsError::Validation("任务已结束，无需催办".to_string()));
     }
     let payload = json!({"comment": payload.comment, "assignee_id": assignee, "status": status});
     match sqlx::query_as::<_, (Uuid, chrono::DateTime<chrono::Utc>)>(
