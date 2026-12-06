@@ -34,8 +34,132 @@ env:
   IMAGE_PREFIX: ${{ github.repository_owner }}/topems
 
 jobs:
+  changes:
+    name: Detect Changed Services
+    runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.decide.outputs.full }}
+      services_json: ${{ steps.decide.outputs.services_json }}
+      frontend: ${{ steps.decide.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # 仅 push 事件有「变更路径」概念；tag / workflow_dispatch 由 decide 直接兜底。
+      - name: Filter changed paths
+        id: filter
+        if: github.event_name == 'push'
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            backend_shared:
+              - 'lib/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain'
+              - 'rust-toolchain.toml'
+              - '.cargo/**'
+              - 'deny.toml'
+              - 'deploy/docker/Dockerfile.service'
+              - 'deploy/docker/Dockerfile.server'
+              - 'deploy/docker/build-service.sh'
+              - 'svc/unified-core/**'
+              - 'svc/server/**'
+            erp:         ['svc/erp/**']
+            finance:     ['svc/finance/**']
+            ai:          ['svc/ai/**']
+            hrm:         ['svc/hrm/**']
+            pm:          ['svc/pm/**']
+            crm:         ['svc/crm/**']
+            mes:         ['svc/mes/**']
+            pdm:         ['svc/pdm/**']
+            scm:         ['svc/scm/**']
+            wms:         ['svc/wms/**']
+            srm:         ['svc/srm/**']
+            qms:         ['svc/qms/**']
+            lims:        ['svc/lims/**']
+            ehs:         ['svc/ehs/**']
+            rd:          ['svc/rd/**']
+            analytics:   ['svc/analytics/**']
+            portal:      ['svc/portal/**']
+            mobile:      ['svc/mobile/**']
+            gis:         ['svc/gis/**']
+            integration: ['svc/integration/**']
+            frontend:
+              - 'apps/web/**'
+              - 'packages/**'
+              - 'apps/web/Dockerfile'
+              - 'pnpm-lock.yaml'
+
+      - name: Decide target images
+        id: decide
+        run: |
+          event="${{ github.event_name }}"
+          full="false"; frontend="false"; names=""
+
+          if [[ "$event" == "workflow_dispatch" ]]; then
+            # 按逗号/空白切分输入，去空段后重组；空输入 → 全量兜底
+            IFS=', ' read -ra _arr <<< "${{ github.event.inputs.services }}"
+            _parts=()
+            for _s in "${_arr[@]}"; do [[ -n "$_s" ]] && _parts+=("$_s"); done
+            if [[ ${#_parts[@]} -gt 0 ]]; then
+              names="$(IFS=,; echo "${_parts[*]}")"
+            else
+              full="true"
+            fi
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            full="true"
+          else
+            shared="${{ steps.filter.outputs.backend_shared }}"
+            frontend="${{ steps.filter.outputs.frontend }}"
+            if [[ "$shared" == "true" ]]; then
+              full="true"
+            else
+              [[ "${{ steps.filter.outputs.erp }}" == "true" ]]         && names="$names,erp"
+              [[ "${{ steps.filter.outputs.finance }}" == "true" ]]     && names="$names,finance"
+              [[ "${{ steps.filter.outputs.ai }}" == "true" ]]         && names="$names,ai"
+              [[ "${{ steps.filter.outputs.hrm }}" == "true" ]]         && names="$names,hrm"
+              [[ "${{ steps.filter.outputs.pm }}" == "true" ]]          && names="$names,pm"
+              [[ "${{ steps.filter.outputs.crm }}" == "true" ]]         && names="$names,crm"
+              [[ "${{ steps.filter.outputs.mes }}" == "true" ]]         && names="$names,mes"
+              [[ "${{ steps.filter.outputs.pdm }}" == "true" ]]          && names="$names,pdm"
+              [[ "${{ steps.filter.outputs.scm }}" == "true" ]]        && names="$names,scm"
+              [[ "${{ steps.filter.outputs.wms }}" == "true" ]]         && names="$names,wms"
+              [[ "${{ steps.filter.outputs.srm }}" == "true" ]]         && names="$names,srm"
+              [[ "${{ steps.filter.outputs.qms }}" == "true" ]]        && names="$names,qms"
+              [[ "${{ steps.filter.outputs.lims }}" == "true" ]]        && names="$names,lims"
+              [[ "${{ steps.filter.outputs.ehs }}" == "true" ]]         && names="$names,ehs"
+              [[ "${{ steps.filter.outputs.rd }}" == "true" ]]          && names="$names,rd"
+              [[ "${{ steps.filter.outputs.analytics }}" == "true" ]]   && names="$names,analytics"
+              [[ "${{ steps.filter.outputs.portal }}" == "true" ]]       && names="$names,portal"
+              [[ "${{ steps.filter.outputs.mobile }}" == "true" ]]       && names="$names,mobile"
+              [[ "${{ steps.filter.outputs.gis }}" == "true" ]]         && names="$names,gis"
+              [[ "${{ steps.filter.outputs.integration }}" == "true" ]] && names="$names,integration"
+              # 单体与核心随任一后端服务变更一起重建
+              if [[ -n "$names" ]]; then
+                names="$names,monolith,unified-core"
+              fi
+            fi
+          fi
+
+          # 名单转 JSON 数组（空 → []），纯 bash 数组拼接，供下游 fromJSON 精确元素匹配
+          IFS=',' read -ra _arr <<< "$names"
+          _parts=()
+          for _s in "${_arr[@]}"; do [[ -n "$_s" ]] && _parts+=("\"$_s\""); done
+          if [[ ${#_parts[@]} -gt 0 ]]; then
+            services_json="[$(IFS=,; echo "${_parts[*]}")]"
+          else
+            services_json='[]'
+          fi
+
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "services_json=$services_json" >> "$GITHUB_OUTPUT"
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+
   build-and-push:
     name: Build ${{ matrix.service }}
+    needs: changes
+    # full=全量兜底；否则仅构建命中名单内的服务。fromJSON 数组精确匹配，避免子串误判（如 ai 命中 analytics）。
+    if: ${{ needs.changes.outputs.full == 'true' || contains(fromJSON(needs.changes.outputs.services_json), matrix.service) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -138,6 +262,8 @@ jobs:
 
   build-frontend:
     name: Build Frontend Image
+    needs: changes
+    if: ${{ needs.changes.outputs.full == 'true' || needs.changes.outputs.frontend == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
