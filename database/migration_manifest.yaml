@@ -4184,6 +4184,14 @@ pending_forward_patches:
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；CREATE TABLE/INDEX IF NOT EXISTS 幂等；DO 块内 DROP POLICY IF EXISTS 后重建策略（可重复执行）；无存量数据改写"
     note: "2026-12-06 T209 新增（#156 漏门禁补登台账）；结论中文标签由应用层 verdict_label 映射；一家供应商多次定级取 created_at 最新一条展示、历史保留；未提供独立 rollback 脚本，回滚按迁移头部注释 DROP TABLE scm.po_health_supplier_reviews"
 
+  - version: "20261206080000"
+    file: "database/migrations/20261206080000_scm_po_health_supplier_review_validity.sql"
+    status: to_apply
+    ledger_evidence: "未应用；生产账本无 success 行（T211 随 #183 合并；依赖 20261206070000 建表，应用前该表 0 行）"
+    effect: "scm.po_health_supplier_reviews 追加 valid_days / valid_until / expired_at 三列（valid_days 默认 90 天），并按 verdict（downgrade 30 / backup 180 / 维持 90）回填存量行的有效期；不改列名/RLS/权限，阈值可由接口覆盖"
+    destructive_scan: "含 1 条带豁免标记的 UPDATE（T211 有效期回填）：WHERE valid_until IS NULL + destructive-max-rows: 0 fail-closed；ticket CHG-2026-1206-T211-VALIDITY；应用时需 --allow-destructive=20261206080000 + PROD_CHANGE_TICKET"
+    note: "2026-12-06 T211 新增（#183）；回滚按文件头部注释 DROP COLUMN expired_at / valid_until / valid_days；到期后回到复评中并生成复评待办"
+
 backfilled_legacy_versions:
   # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
   # 由并行会话于 08:06:59–08:07:06 经 --apply-deferred 补投进生产账本（ticket CHG-2026-1203-MIG-BACKLOG）。
