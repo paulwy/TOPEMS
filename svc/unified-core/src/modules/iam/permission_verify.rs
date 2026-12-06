@@ -245,7 +245,7 @@ pub struct CheckResourcePermissionRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["admin:iam:write"])),
     path = "/iam/permissions/check-resource",
     tag = "Core-IAM",
     responses((status = 200, description = "Core permissions/check-resource POST"), (status = 500, description = "服务内部错误")),

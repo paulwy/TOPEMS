@@ -91,7 +91,7 @@ pub async fn list_positions(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["admin:iam:write"])),
     path = "/iam/positions",
     tag = "Core-IAM",
     responses((status = 200, description = "Core positions POST"), (status = 500, description = "服务内部错误")),
@@ -158,7 +158,7 @@ pub async fn create_position(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:read"])),
     path = "/iam/positions/{id}",
     tag = "Core-IAM",
     params(
@@ -226,7 +226,7 @@ pub async fn get_position(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["admin:iam:write"])),
     path = "/iam/positions/{id}",
     tag = "Core-IAM",
     params(
@@ -332,7 +332,7 @@ pub async fn update_position(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["admin:iam:delete"])),
     path = "/iam/positions/{id}",
     tag = "Core-IAM",
     params(

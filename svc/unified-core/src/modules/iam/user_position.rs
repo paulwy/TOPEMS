@@ -40,7 +40,7 @@ fn user_positions_response(rows: Vec<sqlx::postgres::PgRow>) -> Json<serde_json:
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:read"])),
     path = "/iam/users/{user_id}/positions",
     tag = "Core-IAM",
     params(
@@ -100,7 +100,7 @@ pub async fn get_user_positions(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["admin:iam:write"])),
     path = "/iam/users/{user_id}/positions",
     tag = "Core-IAM",
     params(
@@ -186,7 +186,7 @@ pub async fn assign_position(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["admin:iam:write"])),
     path = "/iam/users/batch-positions",
     tag = "Core-IAM",
     responses((status = 200, description = "Core users/batch-positions POST"), (status = 500, description = "服务内部错误")),
@@ -251,7 +251,7 @@ pub async fn batch_assign_positions(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["admin:iam:write"])),
     path = "/iam/users/{user_id}/positions/{position_id}",
     tag = "Core-IAM",
     params(
@@ -322,7 +322,7 @@ pub async fn unassign_position(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:read"])),
     path = "/iam/positions/{position_id}/users",
     tag = "Core-IAM",
     params(

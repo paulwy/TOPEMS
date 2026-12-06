@@ -31,7 +31,7 @@ struct UserPermissionResponse {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:read"])),
     path = "/iam/user-permissions/{user_id}",
     tag = "Core-IAM",
     params(
@@ -184,7 +184,7 @@ pub async fn get_user_permissions(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["admin:iam:write"])),
     path = "/iam/user-permissions/{user_id}",
     tag = "Core-IAM",
     params(
