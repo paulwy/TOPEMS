@@ -974,6 +974,13 @@ pub async fn materialize(
         return ApiResponse::server_error("回写准入单失败");
     }
 
+    // 建档即补推 MDM：工作流写路径也必须经主数据唯一写入口，
+    // 否则 scm.suppliers 多出一条、mdm_suppliers 永远缺这家（T130 手工补推擦屁股）。
+    // 失败只落 sync_error 并告警，不让准入审批因主数据服务抖动而失败。
+    if let Err(e) = super::supplier_mdm_sync::push_in_txn(txn, tenant, supplier_uuid, None).await {
+        tracing::warn!("supplier onboarding push to MDM failed: {}", e);
+    }
+
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
             tracing::error!("supplier onboarding materialize commit failed: {}", e);

@@ -516,6 +516,52 @@ async fn align_in_txn(
     })
 }
 
+/// 业务状态流转后自动把新状态回落到 MDM（T131 的自动版）。
+///
+/// 只在 MDM 里已有同编号供应商时 PATCH；没有建档的交给 T130 补推。
+/// 失败不阻塞业务事务，由 `suppliers/mdm-status-drift` + 批量对齐兜底。
+pub(crate) async fn align_after_transition(
+    db: &topems_shared_db::Db,
+    txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    tenant: Uuid,
+    supplier_id: Uuid,
+    status: &str,
+) -> Result<(), String> {
+    let mut scope = db
+        .scope_with(&mut *txn)
+        .await
+        .map_err(|e| format!("开启租户作用域失败: {e}"))?;
+    let supplier_no: Option<String> = sqlx::query_scalar(only_own_schema_query!(
+        "scm",
+        "SELECT supplier_no FROM scm.suppliers WHERE id = $1::uuid"
+    ))
+    .bind(supplier_id)
+    .fetch_optional(&mut scope)
+    .await
+    .map_err(|e| format!("读供应商编号失败: {e}"))?;
+    let Some(supplier_no) = supplier_no.filter(|v| !v.trim().is_empty()) else {
+        return Ok(());
+    };
+    let mdm_id: Option<Uuid> = sqlx::query_scalar(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT id FROM master_data.mdm_suppliers
+        WHERE supplier_no = $1 AND deleted_at IS NULL
+        ORDER BY created_at
+        LIMIT 1
+        "#,
+        "master_data"
+    ))
+    .bind(&supplier_no)
+    .fetch_optional(&mut scope)
+    .await
+    .map_err(|e| format!("查 MDM 供应商失败: {e}"))?;
+    let Some(mdm_id) = mdm_id else {
+        return Ok(());
+    };
+    patch_mdm_status(mdm_id, map_status(status), tenant, None).await
+}
+
 async fn patch_mdm_status(
     mdm_id: Uuid,
     status: &str,
@@ -531,6 +577,9 @@ async fn patch_mdm_status(
         .patch(&url)
         .header("x-tenant-id", tenant.to_string())
         .json(&serde_json::json!({ "status": status }));
+    let token = token
+        .map(str::to_string)
+        .or_else(super::supplier_mdm_sync::service_token);
     if let Some(t) = token {
         req = req.header("authorization", t);
     }

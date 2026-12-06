@@ -559,7 +559,7 @@ async fn inflight_stats(
 }
 
 pub async fn freeze(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -712,6 +712,17 @@ pub async fn freeze(
     .await
     {
         return ApiResponse::from(TopemsError::internal("update supplier status", e));
+    }
+    if let Err(e) = super::supplier_mdm_status_sync::align_after_transition(
+        &state.db,
+        txn,
+        tenant,
+        supplier_uuid,
+        frozen_status,
+    )
+    .await
+    {
+        tracing::warn!("supplier freeze status align to MDM failed: {}", e);
     }
 
     let (inflight_orders, inflight_amount) = match inflight_stats(txn, supplier_uuid).await {
@@ -884,7 +895,7 @@ pub async fn unfreeze_check(
 }
 
 pub async fn unfreeze(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -1049,6 +1060,17 @@ pub async fn unfreeze(
     .await
     {
         return ApiResponse::from(TopemsError::internal("restore supplier status", e));
+    }
+    if let Err(e) = super::supplier_mdm_status_sync::align_after_transition(
+        &state.db,
+        txn,
+        tenant,
+        supplier_uuid,
+        &previous_status,
+    )
+    .await
+    {
+        tracing::warn!("supplier unfreeze status align to MDM failed: {}", e);
     }
 
     let record = match load_record(txn, new_id).await {

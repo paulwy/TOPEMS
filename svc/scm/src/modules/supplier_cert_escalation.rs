@@ -352,7 +352,7 @@ pub async fn remind(
 }
 
 pub async fn escalate(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -480,6 +480,15 @@ pub async fn escalate(
             .await
             {
                 return ApiResponse::from(TopemsError::internal("update supplier", e));
+            }
+            if let Some(sid) = parse_uuid(&item.supplier_id) {
+                if let Err(e) = super::supplier_mdm_status_sync::align_after_transition(
+                    &state.db, txn, tenant, sid, "inactive",
+                )
+                .await
+                {
+                    tracing::warn!("supplier cert escalation align to MDM failed: {}", e);
+                }
             }
             supplier_status = "inactive".into();
             blocks_order = true;
