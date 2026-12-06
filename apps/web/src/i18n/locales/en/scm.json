@@ -4841,5 +4841,7 @@
   "scm.po_health_supplier_scorecard.k54": "Expiring {{n}}",
   "scm.po_health_supplier_scorecard.k55": "No supplier under this filter",
   "scm.po_health_followup.k28": "Review now",
-  "scm.po_health_followup.k29": "Auto-closes after review"
+  "scm.po_health_followup.k29": "Auto-closes after review",
+  "scm.po_health_supplier_scorecard.k56": "By score",
+  "scm.po_health_supplier_scorecard.k57": "Most urgent expiry"
 }

@@ -31,6 +31,7 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
 
 export type ReviewFilter = 'all' | 'expired' | 'expiring';
+export type ReviewSort = 'score' | 'urgency';
 
 interface Props {
   open: boolean;
@@ -46,6 +47,10 @@ const isExpired = (r: Pick<SupplierScore, 'reviewVerdict' | 'reviewDaysLeft' | '
 
 const isExpiring = (r: Pick<SupplierScore, 'reviewStatus' | 'reviewDaysLeft'>): boolean =>
   r.reviewStatus === 'decided' && r.reviewDaysLeft != null && r.reviewDaysLeft >= 0 && r.reviewDaysLeft <= 14;
+
+/** T220：到期紧迫度排序分组——已到期在前，其次 14 天内到期，其余按分数；同组内到期天数越小越靠前。 */
+export const urgencyRank = (r: Pick<SupplierScore, 'reviewVerdict' | 'reviewDaysLeft' | 'reviewStatus'>): number =>
+  isExpired(r) ? 0 : isExpiring(r) ? 1 : 2;
 
 const gradeColor = (grade: string): 'success' | 'warning' | 'error' =>
   grade === 'healthy' ? 'success' : grade === 'watch' ? 'warning' : 'error';
@@ -69,6 +74,7 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
   const [validDays, setValidDays] = useState('');
   const [history, setHistory] = useState<ReviewHistoryRow[]>([]);
   const [filter, setFilter] = useState<ReviewFilter>('all');
+  const [sort, setSort] = useState<ReviewSort>('score');
 
   const handleSaveReview = async () => {
     setSavingReview(true);
@@ -131,8 +137,18 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
   const rows = data?.suppliers ?? [];
   const expiredCount = rows.filter(isExpired).length;
   const expiringCount = rows.filter(isExpiring).length;
-  const visibleRows =
+  const filteredRows =
     filter === 'expired' ? rows.filter(isExpired) : filter === 'expiring' ? rows.filter(isExpiring) : rows;
+  const visibleRows =
+    sort === 'urgency'
+      ? [...filteredRows].sort((a, b) => {
+          const rank = urgencyRank(a) - urgencyRank(b);
+          if (rank !== 0) return rank;
+          const da = a.reviewDaysLeft ?? Number.MAX_SAFE_INTEGER;
+          const db = b.reviewDaysLeft ?? Number.MAX_SAFE_INTEGER;
+          return da - db || a.score - b.score;
+        })
+      : [...filteredRows].sort((a, b) => a.score - b.score);
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
@@ -168,12 +184,12 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
                 {t('scm.po_health_supplier_scorecard.k4', { n: data?.belowThreshold ?? 0 })}
               </Typography>
             </Stack>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 1.5 }}>
             <ToggleButtonGroup
               exclusive
               size='small'
               value={filter}
               onChange={(_, v: ReviewFilter | null) => v && setFilter(v)}
-              sx={{ mb: 1.5 }}
             >
               <ToggleButton value='all'>{t('scm.po_health_supplier_scorecard.k52', { n: rows.length })}</ToggleButton>
               <ToggleButton value='expired'>
@@ -183,6 +199,17 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
                 {t('scm.po_health_supplier_scorecard.k54', { n: expiringCount })}
               </ToggleButton>
             </ToggleButtonGroup>
+            <Box sx={{ flex: 1 }} />
+            <ToggleButtonGroup
+              exclusive
+              size='small'
+              value={sort}
+              onChange={(_, v: ReviewSort | null) => v && setSort(v)}
+            >
+              <ToggleButton value='score'>{t('scm.po_health_supplier_scorecard.k56')}</ToggleButton>
+              <ToggleButton value='urgency'>{t('scm.po_health_supplier_scorecard.k57')}</ToggleButton>
+            </ToggleButtonGroup>
+            </Box>
             {visibleRows.length === 0 ? (
               <Typography variant='body2' color='text.secondary' sx={{ py: 3, textAlign: 'center' }}>
                 {t('scm.po_health_supplier_scorecard.k55')}
