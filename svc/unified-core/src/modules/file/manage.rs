@@ -65,7 +65,7 @@ pub struct FilePermissionRequest {
 // admin-only: gate 显式标注（Perm-Gate R3）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:read"])),
     path = "/file/files",
     tag = "Core-File",
     responses((status = 200, description = "/file/files get"), (status = 500, description = "服务内部错误")),
@@ -262,7 +262,7 @@ fn forbidden_response(message: &str) -> Response {
 // admin-only: gate 显式标注（Perm-Gate R3）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:read"])),
     path = "/file/files/{id}",
     tag = "Core-File",
     params(
@@ -417,7 +417,7 @@ pub async fn get_file(
 // admin-only: gate 显式标注（Perm-Gate R3）
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:write"])),
     path = "/file/files/{id}",
     tag = "Core-File",
     params(
@@ -620,7 +620,7 @@ pub async fn update_file(
 // admin-only: gate 显式标注（Perm-Gate R3）
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:delete"])),
     path = "/file/files/{id}",
     tag = "Core-File",
     params(
@@ -798,7 +798,7 @@ pub async fn delete_file(
 // admin-only: gate 显式标注（Perm-Gate R3）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:write"])),
     path = "/file/files/{id}/move",
     tag = "Core-File",
     params(
@@ -981,7 +981,7 @@ pub async fn move_file(
 // admin-only: gate 显式标注（Perm-Gate R3）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:write"])),
     path = "/file/files/{id}/copy",
     tag = "Core-File",
     params(
@@ -1211,7 +1211,7 @@ pub async fn copy_file(
 /// 设置文件权限
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:write"])),
     path = "/file/files/{id}/permissions",
     tag = "Core-File",
     params(
@@ -1241,7 +1241,7 @@ pub async fn set_file_permissions(
 /// 获取文件权限
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:read"])),
     path = "/file/files/{id}/permissions",
     tag = "Core-File",
     params(
@@ -1270,7 +1270,7 @@ pub async fn get_file_permissions(
 /// 获取我分享的文件列表
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:read"])),
     path = "/file/files/shared",
     tag = "Core-File",
     responses((status = 200, description = "get /file/files/shared"), (status = 500, description = "服务内部错误")),
@@ -1295,7 +1295,7 @@ pub async fn get_shared_files(
 /// 获取文件统计信息
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:read"])),
     path = "/file/stats",
     tag = "Core-File",
     responses((status = 200, description = "get /file/stats"), (status = 500, description = "服务内部错误")),
@@ -1323,7 +1323,7 @@ pub async fn get_file_stats(
 // gate: admin-only
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:write"])),
     path = "/file/files/export",
     tag = "Core-File",
     responses((status = 200, description = "post /file/files/export"), (status = 500, description = "服务内部错误")),
@@ -1348,7 +1348,7 @@ pub async fn export_files(
 /// 搜索文件
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:read"])),
     path = "/file/files/search",
     tag = "Core-File",
     responses((status = 200, description = "/file/files/search get"), (status = 500, description = "服务内部错误")),
