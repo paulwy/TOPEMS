@@ -1,6 +1,6 @@
 # 模块 ↔ 服务 ↔ API 前缀 ↔ 主表
 
-> 自动生成：`node scripts/generate-module-service-map.mjs --write`（2026-12-05）。
+> 自动生成：`node scripts/generate-module-service-map.mjs --write`（2026-12-06）。
 > 校验：`node scripts/generate-module-service-map.mjs --check`（模块/服务/前缀/schema 任一新增未登记即失败）。
 
 ## 1. 模块 → 服务 → schema
@@ -59,7 +59,7 @@
 | iam | core | 8000 | unified-core | `/api/core/iam` | public, hrm | 254 |
 | integration | infrastructure | 8072 | integration | `/api/integration` | integration, public | 240 |
 | lims | quality-rd | 8051 | lims | `/api/lims` | lims, public | 273 |
-| master-data | master-data | 8090 | master-data | `/api/master-data` | master_data, public, scm, srm | 414 |
+| master-data | master-data | 8090 | master-data | `/api/master-data` | master_data, public, scm, srm | 415 |
 | mes | manufacturing | 8030 | mes | `/api/mes` | mes, public, erp | 333 |
 | mobile | infrastructure | 8070 | mobile | `/api/mobile` | mobile, public, iam | 285 |
 | monitor | infrastructure | 8095 | monitor | `/api/monitor` | public | 227 |
@@ -69,7 +69,7 @@
 | portal | analytics | 8063 | portal | `/api/portal` | portal, public | 341 |
 | qms | quality-rd | 8050 | qms | `/api/qms` | qms, public | 261 |
 | rd | quality-rd | 8053 | rd | `/api/rd` | rs, public | 247 |
-| scm | supply-chain | 8040 | scm | `/api/scm` | scm, public, shared, master_data, wms, erp | 480 |
+| scm | supply-chain | 8040 | scm | `/api/scm` | scm, public, shared, master_data, wms, erp | 481 |
 | search | extension | 8082 | search | `/api/search` | public, iam | 252 |
 | server | extension | 8099 | server | — | — | 0 |
 | srm | supply-chain | 8042 | srm | `/api/srm` | srm, public, shared, master_data | 344 |

@@ -1,6 +1,6 @@
 # 模块 ↔ 服务 ↔ API 前缀 ↔ 主表 映射（自动生成，勿手改）
 # 生成器：scripts/generate-module-service-map.mjs --write
-# 生成日期：2026-12-05
+# 生成日期：2026-12-06
 # 说明：模块→服务 由「组件实际 import 的 @/api 目录 → 客户端 → /api 前缀」推导；
 #       服务→schema 取 scripts/schema_boundary.json；表数取迁移里的 CREATE TABLE 计数。
 version: 1
@@ -96,7 +96,7 @@ services:
     service_dir: master-data
     schemas: [master_data, public, scm, srm]
     api_prefixes: [/api/master-data]
-    table_count: 414
+    table_count: 415
   - name: mes
     group: manufacturing
     port: 8030
@@ -166,7 +166,7 @@ services:
     service_dir: scm
     schemas: [scm, public, shared, master_data, wms, erp]
     api_prefixes: [/api/scm]
-    table_count: 480
+    table_count: 481
   - name: search
     group: extension
     port: 8082
