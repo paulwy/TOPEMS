@@ -301,16 +301,7 @@ fn _detailed_health() {}
         super::health::delete_record,
         super::occupational_disease::update_detection_record,
         super::safety::create_safety_check,
-        super::training::get_training_statistics,        _doc_ehs_exam_plans_list,
-        _doc_ehs_exam_plans_create,
-        _doc_ehs_exam_plans_get,
-        _doc_ehs_exam_plans_update,
-        _doc_ehs_exam_plans_delete,
-        _doc_ehs_exam_records_list,
-        _doc_ehs_exam_records_create,
-        _doc_ehs_exam_records_get,
-        _doc_ehs_exam_records_update,
-        _doc_ehs_exam_records_delete,
+        super::training::get_training_statistics,
         crate::modules::openapi::_doc_api_ehs_accidents_get,
         crate::modules::openapi::_doc_api_ehs_drills_id_delete,
         crate::modules::openapi::_doc_api_ehs_drills_id_get,
@@ -334,104 +325,6 @@ pub struct ApiDoc;
 // ==================== 职业健康 exam-* 别名文档（2026-12-02）====================
 // exam-plans / exam-records 是前端契约名，历史路由 check-plans / check-records 为权威实现，
 // 两套并存（注释明写「保留两套别名，避免前端 404」）。注解只写了历史路径，这里补新契约名。
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/ehs/occupational-health/exam-plans",
-    tag = "ehs",
-    responses((status = 200, description = "get /api/ehs/occupational-health/exam-plans"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_ehs_exam_plans_list() {}
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/ehs/occupational-health/exam-plans",
-    tag = "ehs",
-    responses((status = 200, description = "post /api/ehs/occupational-health/exam-plans"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_ehs_exam_plans_create() {}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/ehs/occupational-health/exam-plans/{id}",
-    tag = "ehs",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "get /api/ehs/occupational-health/exam-plans/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_ehs_exam_plans_get() {}
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = [])),
-    path = "/api/ehs/occupational-health/exam-plans/{id}",
-    tag = "ehs",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "put /api/ehs/occupational-health/exam-plans/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_ehs_exam_plans_update() {}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = [])),
-    path = "/api/ehs/occupational-health/exam-plans/{id}",
-    tag = "ehs",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "delete /api/ehs/occupational-health/exam-plans/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_ehs_exam_plans_delete() {}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/ehs/occupational-health/exam-records",
-    tag = "ehs",
-    responses((status = 200, description = "get /api/ehs/occupational-health/exam-records"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_ehs_exam_records_list() {}
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/ehs/occupational-health/exam-records",
-    tag = "ehs",
-    responses((status = 200, description = "post /api/ehs/occupational-health/exam-records"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_ehs_exam_records_create() {}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/ehs/occupational-health/exam-records/{id}",
-    tag = "ehs",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "get /api/ehs/occupational-health/exam-records/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_ehs_exam_records_get() {}
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = [])),
-    path = "/api/ehs/occupational-health/exam-records/{id}",
-    tag = "ehs",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "put /api/ehs/occupational-health/exam-records/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_ehs_exam_records_update() {}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = [])),
-    path = "/api/ehs/occupational-health/exam-records/{id}",
-    tag = "ehs",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "delete /api/ehs/occupational-health/exam-records/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_ehs_exam_records_delete() {}
 
 /// 文档用：GET /api/ehs/accidents（别名/兼容路径，handler 已另行声明）
 #[utoipa::path(
