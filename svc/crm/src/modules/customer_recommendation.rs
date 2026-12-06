@@ -473,15 +473,19 @@ async fn recommend_products(
 
 #[allow(clippy::as_conversions, clippy::cast_sign_loss)]
 async fn recommend_opportunities(
-    _state: &ApiState,
+    state: &ApiState,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     customer_id: &Uuid,
     top_k: i32,
 ) -> Vec<RecommendationItem> {
+    let Ok(mut scope) = state.db.scope_with(txn).await else {
+        tracing::warn!("推荐机会建立作用域失败，按无行业信息处理");
+        return vec![];
+    };
     let industry_result =
         sqlx::query_scalar::<_, Option<String>>("SELECT industry FROM crm.customers WHERE id = $1")
             .bind(customer_id)
-            .fetch_optional(&mut **txn)
+            .fetch_optional(&mut scope)
             .await;
 
     let industry = industry_result

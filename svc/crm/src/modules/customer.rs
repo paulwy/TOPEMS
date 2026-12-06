@@ -330,7 +330,7 @@ pub async fn create_customer(
         .unwrap_or_else(|| {
             format!(
                 "CUST-{}",
-                &Uuid::new_v4().simple().to_string()[..8].to_uppercase()
+                Uuid::new_v4().simple().to_string()[..8].to_uppercase()
             )
         });
 

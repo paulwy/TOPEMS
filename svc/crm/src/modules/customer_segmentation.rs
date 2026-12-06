@@ -260,7 +260,7 @@ pub(crate) async fn create_segment(
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
 
-    let customer_count = count_matching_customers(txn, &req.criteria).await;
+    let customer_count = count_matching_customers(&state.db, txn, &req.criteria).await;
 
     let result = sqlx::query_as::<_, CustomerSegment>(
         r#"
@@ -407,9 +407,9 @@ pub async fn get_segment_customers(
 
     let criteria: SegmentCriteria = serde_json::from_value(criteria).unwrap_or_default();
 
-    let customers = fetch_segment_customers(txn, &criteria, page_size, offset).await;
+    let customers = fetch_segment_customers(&state.db, txn, &criteria, page_size, offset).await;
 
-    let total = count_matching_customers(txn, &criteria).await;
+    let total = count_matching_customers(&state.db, txn, &criteria).await;
 
     ApiResponse::success(
         serde_json::json!({
@@ -510,7 +510,7 @@ pub async fn auto_segment(
 
     let mut results = Vec::new();
     for (name, criteria) in segments {
-        let count = count_matching_customers(txn, &criteria).await;
+        let count = count_matching_customers(&state.db, txn, &criteria).await;
         results.push(serde_json::json!({
             "name": name,
             "criteria": criteria,
@@ -522,9 +522,14 @@ pub async fn auto_segment(
 }
 
 async fn count_matching_customers(
+    db: &topems_shared_db::scope::Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     criteria: &SegmentCriteria,
 ) -> i64 {
+    let Ok(mut scope) = db.scope_with(txn).await else {
+        tracing::error!("统计分群客户建立作用域失败");
+        return 0;
+    };
     let mut conditions = Vec::new();
     let mut params = Vec::new();
     let mut param_idx = 1;
@@ -632,7 +637,7 @@ async fn count_matching_customers(
         sqlx_query = sqlx_query.bind(param);
     }
 
-    match sqlx_query.fetch_one(&mut **txn).await {
+    match sqlx_query.fetch_one(&mut scope).await {
         Ok(row) => row.get_unchecked(0),
         Err(e) => {
             tracing::error!("统计分群客户数量失败: {}", e);
@@ -642,11 +647,16 @@ async fn count_matching_customers(
 }
 
 async fn fetch_segment_customers(
+    db: &topems_shared_db::scope::Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     criteria: &SegmentCriteria,
     limit: i64,
     offset: i64,
 ) -> Vec<SegmentedCustomer> {
+    let Ok(mut scope) = db.scope_with(txn).await else {
+        tracing::error!("获取分群客户建立作用域失败");
+        return vec![];
+    };
     let mut conditions = Vec::new();
     let mut params = Vec::new();
     let mut param_idx = 1;
@@ -767,7 +777,7 @@ async fn fetch_segment_customers(
     }
     sqlx_query = sqlx_query.bind(limit).bind(offset);
 
-    match sqlx_query.fetch_all(&mut **txn).await {
+    match sqlx_query.fetch_all(&mut scope).await {
         Ok(mut customers) => {
             for customer in &mut customers {
                 customer.segment_tags = generate_segment_tags(customer);

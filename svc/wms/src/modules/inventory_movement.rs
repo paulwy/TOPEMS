@@ -22,11 +22,23 @@ use topems_shared_core::TopemsError;
 /// 暴露为 pub 供集成测试验证编号规则（tests/inventory_movement_numbering.rs）。
 #[doc(hidden)]
 pub async fn generate_movement_no(
+    state: &ApiState,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     tenant_id: Uuid,
 ) -> String {
     let today = Utc::now().format("%Y%m%d").to_string();
     let prefix = format!("MV-{}", today);
+
+    let mut scope = match crate::shared::scope::wms_db(&state.db)
+        .scope_with(txn)
+        .await
+    {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::warn!(error = %e, "生成库存流水号建立作用域失败，按 000001 兜底");
+            return format!("{}-000001", prefix);
+        }
+    };
 
     let seq: i64 = sqlx::query_scalar(only_own_schema_query!(
         "wms",
@@ -37,7 +49,7 @@ pub async fn generate_movement_no(
     ))
     .bind(tenant_id)
     .bind(format!("{}%", prefix))
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     .unwrap_or_else(|e| {
         tracing::warn!(error = %e, "seq 统计失败，按 0 展示");
@@ -209,7 +221,7 @@ async fn create_inventory_movement(
 
     let now = Utc::now();
     let id = Uuid::new_v4();
-    let movement_no = generate_movement_no(&mut *txn, tenant_id).await;
+    let movement_no = generate_movement_no(&state, &mut *txn, tenant_id).await;
     let operator_id = Uuid::parse_str(&claims.sub).ok();
 
     let result = sqlx::query_as::<_, InventoryMovement>(only_own_schema_query!(

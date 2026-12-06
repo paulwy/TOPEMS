@@ -167,9 +167,11 @@ fn setup_tenant(claims: &Claims) -> Result<Uuid, TopemsError> {
 /// 迁移只给默认租户播种，新租户不会重放迁移；读写路径都调用本函数自愈。
 /// 依赖 20261124150000 创建的 `(tenant_id, step_name)` 唯一索引。
 async fn ensure_init_status_rows(
+    db: &topems_shared_db::scope::Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     tenant: Uuid,
 ) -> Result<(), sqlx::Error> {
+    let mut scope = db.scope_with(txn).await?;
     sqlx::query(only_own_schema_query!(
         "hrm",
         r#"
@@ -187,18 +189,23 @@ async fn ensure_init_status_rows(
         "#
     ))
     .bind(tenant)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await?;
     Ok(())
 }
 
 /// P1-2：置完成单步进度；影响行数不为 1 视为进度行缺失，fail-closed 返回 500。
 async fn mark_step_completed(
+    db: &topems_shared_db::scope::Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     tenant: Uuid,
     step: &str,
     now: chrono::DateTime<Utc>,
 ) -> Result<(), TopemsError> {
+    let mut scope = db
+        .scope_with(txn)
+        .await
+        .map_err(|e| TopemsError::Internal(format!("建立初始化状态作用域失败: {e}")))?;
     let res = sqlx::query(only_own_schema_query!(
         "hrm",
         r#"
@@ -210,7 +217,7 @@ async fn mark_step_completed(
     .bind(now)
     .bind(tenant)
     .bind(step)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await
     .map_err(|e| TopemsError::Internal(format!("更新初始化进度失败: {e}")))?;
 
@@ -264,7 +271,7 @@ fn parse_optional_date(
     tag = "setup"
 )]
 pub async fn get_init_progress(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<InitProgressResponse> {
@@ -279,7 +286,7 @@ pub async fn get_init_progress(
         Err(e) => return ApiResponse::from(e),
     };
     // P1-2：读取前幂等补种当前租户的 5 条进度行（迁移只覆盖默认租户）
-    if let Err(e) = ensure_init_status_rows(txn, org_id).await {
+    if let Err(e) = ensure_init_status_rows(&state.db, txn, org_id).await {
         tracing::error!("初始化进度补种失败: {}", e);
         return ApiResponse::from(TopemsError::Internal("获取初始化进度失败".to_string()));
     }
@@ -384,7 +391,7 @@ pub async fn get_init_progress(
     tag = "setup"
 )]
 pub async fn setup_company_info(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CompanyInfoRequest>,
@@ -401,7 +408,7 @@ pub async fn setup_company_info(
         Err(e) => return ApiResponse::from(e),
     };
     // P1-2：写入前确保本租户进度行存在
-    if let Err(e) = ensure_init_status_rows(txn, org_id).await {
+    if let Err(e) = ensure_init_status_rows(&state.db, txn, org_id).await {
         tracing::error!("初始化进度补种失败: {}", e);
         return ApiResponse::from(TopemsError::Internal("保存公司信息失败".to_string()));
     }
@@ -537,7 +544,7 @@ pub async fn setup_company_info(
     match result {
         Ok(company) => {
             // P1-2：进度置完成，影响 0 行即 500（不再静默成功）
-            if let Err(e) = mark_step_completed(txn, org_id, "company_info", now).await {
+            if let Err(e) = mark_step_completed(&state.db, txn, org_id, "company_info", now).await {
                 return ApiResponse::from(e);
             }
 
@@ -610,7 +617,7 @@ pub struct Company {
     tag = "setup"
 )]
 pub async fn setup_departments(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<DepartmentsBatchRequest>,
@@ -627,7 +634,7 @@ pub async fn setup_departments(
         Err(e) => return ApiResponse::from(e),
     };
     // P1-2：写入前确保本租户进度行存在
-    if let Err(e) = ensure_init_status_rows(txn, org_id).await {
+    if let Err(e) = ensure_init_status_rows(&state.db, txn, org_id).await {
         tracing::error!("初始化进度补种失败: {}", e);
         return ApiResponse::from(TopemsError::Internal(
             "创建部门失败，整批已回滚".to_string(),
@@ -652,7 +659,7 @@ pub async fn setup_departments(
                 "请至少创建一个部门".to_string(),
             ));
         }
-        if let Err(e) = mark_step_completed(txn, org_id, "departments", now).await {
+        if let Err(e) = mark_step_completed(&state.db, txn, org_id, "departments", now).await {
             return ApiResponse::from(e);
         }
         if let Some(t) = guard.take() {
@@ -849,7 +856,7 @@ pub async fn setup_departments(
     }
 
     // P1-2：进度置完成，影响 0 行即 500
-    if let Err(e) = mark_step_completed(txn, org_id, "departments", now).await {
+    if let Err(e) = mark_step_completed(&state.db, txn, org_id, "departments", now).await {
         return ApiResponse::from(e);
     }
 
@@ -904,7 +911,7 @@ pub struct Department {
     tag = "setup"
 )]
 pub async fn setup_positions(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<PositionsBatchRequest>,
@@ -921,7 +928,7 @@ pub async fn setup_positions(
         Err(e) => return ApiResponse::from(e),
     };
     // P1-2：写入前确保本租户进度行存在
-    if let Err(e) = ensure_init_status_rows(txn, org_id).await {
+    if let Err(e) = ensure_init_status_rows(&state.db, txn, org_id).await {
         tracing::error!("初始化进度补种失败: {}", e);
         return ApiResponse::from(TopemsError::Internal(
             "创建职位失败，整批已回滚".to_string(),
@@ -946,7 +953,7 @@ pub async fn setup_positions(
                 "请至少创建一个职位".to_string(),
             ));
         }
-        if let Err(e) = mark_step_completed(txn, org_id, "positions", now).await {
+        if let Err(e) = mark_step_completed(&state.db, txn, org_id, "positions", now).await {
             return ApiResponse::from(e);
         }
         if let Some(t) = guard.take() {
@@ -1104,7 +1111,7 @@ pub async fn setup_positions(
     }
 
     // P1-2：进度置完成，影响 0 行即 500
-    if let Err(e) = mark_step_completed(txn, org_id, "positions", now).await {
+    if let Err(e) = mark_step_completed(&state.db, txn, org_id, "positions", now).await {
         return ApiResponse::from(e);
     }
 
@@ -1181,7 +1188,7 @@ pub struct Position {
     tag = "setup"
 )]
 pub async fn setup_admin_user(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<AdminUserRequest>,
@@ -1198,7 +1205,7 @@ pub async fn setup_admin_user(
         Err(e) => return ApiResponse::from(e),
     };
     // P1-2：写入前确保本租户进度行存在
-    if let Err(e) = ensure_init_status_rows(txn, org_id).await {
+    if let Err(e) = ensure_init_status_rows(&state.db, txn, org_id).await {
         tracing::error!("初始化进度补种失败: {}", e);
         return ApiResponse::from(TopemsError::Internal("创建管理员账户失败".to_string()));
     }
@@ -1484,7 +1491,7 @@ pub async fn setup_admin_user(
         Ok(employee) => {
             // 方案B：hrm 不落密码哈希、不写 iam.users；账号开通由前端串联 IAM 建号端点。
             // P1-2：进度置完成，影响 0 行即 500。
-            if let Err(e) = mark_step_completed(txn, org_id, "admin_user", now).await {
+            if let Err(e) = mark_step_completed(&state.db, txn, org_id, "admin_user", now).await {
                 return ApiResponse::from(e);
             }
 
@@ -1558,7 +1565,7 @@ pub struct Employee {
     tag = "setup"
 )]
 pub async fn complete_initialization(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CompleteInitRequest>,
@@ -1575,7 +1582,7 @@ pub async fn complete_initialization(
         Err(e) => return ApiResponse::from(e),
     };
     // P1-2：写入前确保本租户进度行存在
-    if let Err(e) = ensure_init_status_rows(txn, org_id).await {
+    if let Err(e) = ensure_init_status_rows(&state.db, txn, org_id).await {
         tracing::error!("初始化进度补种失败: {}", e);
         return ApiResponse::from(TopemsError::Internal("完成初始化失败".to_string()));
     }
@@ -1619,7 +1626,7 @@ pub async fn complete_initialization(
             // is_completed。默认角色/权限由 IAM 建号端点分配（方案B，hrm 不跨服务直写
             // core_user_roles，避免孤儿/错位角色行），此处只做结果核验与汇总。
             // P1-2：影响 0 行即 500，不得返回成功。
-            if let Err(e) = mark_step_completed(txn, org_id, "completion", now).await {
+            if let Err(e) = mark_step_completed(&state.db, txn, org_id, "completion", now).await {
                 return ApiResponse::from(e);
             }
 

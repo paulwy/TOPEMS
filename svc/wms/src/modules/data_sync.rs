@@ -157,6 +157,19 @@ pub async fn create_shipping_from_outbound_internal(
     ApiResponse<serde_json::Value>,
     Option<ShippingOrderRequestedPayload>,
 ) {
+    let mut scope = match crate::shared::scope::wms_db(&state.db)
+        .scope_with(txn)
+        .await
+    {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("创建发运单建立作用域失败: {}", e);
+            return (
+                ApiResponse::from(TopemsError::Internal("建立发运单作用域失败".to_string())),
+                None,
+            );
+        }
+    };
     let outbound_order = sqlx::query_as::<_, OutboundOrder>(only_own_schema_query!(
         "wms",
         r#"
@@ -168,7 +181,7 @@ pub async fn create_shipping_from_outbound_internal(
         "wms"
     ))
     .bind(outbound_order_id)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     let outbound_order = match outbound_order {
@@ -220,7 +233,7 @@ pub async fn create_shipping_from_outbound_internal(
     let tenant_id: Option<Uuid> = sqlx::query_scalar(
         "SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid",
     )
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await
     .unwrap_or_else(|e| {
         tracing::warn!(error = %e, "读取当前租户失败，事件 payload 不带租户，下游需按事件主键回查");
@@ -259,7 +272,7 @@ pub async fn create_shipping_from_outbound_internal(
     .bind(&shipping_order_number)
     .bind(now)
     .bind(tenant_id)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
     match status_updated {
         Ok(r) if r.rows_affected() == 1 => {}
@@ -279,6 +292,8 @@ pub async fn create_shipping_from_outbound_internal(
             );
         }
     }
+
+    drop(scope);
 
     if let Err(e) = record_sync_log(
         &state,
@@ -565,7 +580,7 @@ pub async fn get_sync_logs(
 }
 
 pub async fn record_sync_log(
-    _state: &ApiState,
+    state: &ApiState,
     sync_type: &str,
     source_module: &str,
     target_module: &str,
@@ -580,6 +595,9 @@ pub async fn record_sync_log(
     retry_count: i32,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
 ) -> Result<(), sqlx::Error> {
+    let mut scope = crate::shared::scope::wms_db(&state.db)
+        .scope_with(txn)
+        .await?;
     sqlx::query(only_own_schema_query!(
         "wms",
         r#"
@@ -606,7 +624,7 @@ pub async fn record_sync_log(
     .bind(3)
     .bind(Utc::now())
     .bind(Utc::now())
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await?;
     Ok(())
 }
