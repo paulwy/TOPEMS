@@ -1,0 +1,7 @@
+模块,页面路由,页面名称,实体,用例编号,操作,优先级,结果,缺陷号,执行人,执行时间,截图
+finance,/finance/vouchers,凭证管理,凭证,TC-FIN-VCH-CREATE-001,新增,P0,未执行,,,
+finance,/finance/vouchers,凭证管理,凭证,TC-FIN-VCH-POST-002,审核过账,P0,未执行,,,
+scm,/scm/purchase-orders,采购订单,采购订单,TC-SCM-PO-CREATE-001,新增,P0,未执行,,,
+scm,/scm/purchase-orders,采购订单,采购订单,TC-SCM-PO-EDIT-002,部分收货后编辑,P1,未执行,,,
+hrm,/hrm/employees,员工档案,员工,TC-HRM-EMP-CREATE-001,新增,P0,未执行,,,
+master,/master/materials,物料主数据,物料,TC-MDM-MAT-CREATE-001,新增,P0,未执行,,,
