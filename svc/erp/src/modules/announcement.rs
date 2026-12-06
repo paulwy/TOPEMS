@@ -84,8 +84,8 @@ pub async fn list_announcements(
         "erp",
         r#"
         SELECT id,
-               CASE WHEN $6 = 'en' THEN COALESCE(title_en, title) ELSE title END AS title,
-               CASE WHEN $6 = 'en' THEN COALESCE(content_en, content) ELSE content END AS content,
+               CASE WHEN $7 = 'en' THEN COALESCE(title_en, title) ELSE title END AS title,
+               CASE WHEN $7 = 'en' THEN COALESCE(content_en, content) ELSE content END AS content,
                author, status, category, priority, publish_at, expire_at, created_at, updated_at
         FROM erp.announcements
         WHERE deleted_at IS NULL
