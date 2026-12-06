@@ -113,7 +113,13 @@ impl WmsEventHandlers {
             payload.total_amount,
             payload.payable_amount,
             "approved",
-            payload.approved_by,
+            // approved_by 在 wms 快照表是 uuid 列；两种生产方口径不同：
+            // ERP 投的是 claims.sub（uuid 串），SCM 投的是审批人姓名（非 uuid）。
+            // 解析不出 uuid 时存 NULL，不因一个展示字段把整条事件打成永久重试。
+            payload
+                .approved_by
+                .as_deref()
+                .and_then(|v| uuid::Uuid::parse_str(v).ok()),
             payload.approved_at,
             tenant_id,
         )
@@ -414,7 +420,7 @@ async fn store_po_snapshot(
     total_amount: Option<rust_decimal::Decimal>,
     payable_amount: Option<rust_decimal::Decimal>,
     status: &str,
-    approved_by: Option<String>,
+    approved_by: Option<uuid::Uuid>,
     approved_at: Option<chrono::DateTime<chrono::Utc>>,
     tenant_id: uuid::Uuid,
 ) -> Result<(), TopemsError> {
