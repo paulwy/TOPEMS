@@ -14812,6 +14812,24 @@
     },
     {
       "schema": "scm",
+      "table": "po_health_supplier_reviews",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)",
+          "with_check": "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
       "table": "price_comparison_items",
       "rls_enabled": true,
       "force_rls": true,
