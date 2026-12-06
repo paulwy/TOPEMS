@@ -220,3 +220,4 @@ Finance 模块共 19 条前端路由，按 5 个分组组织 `[Data-backed]`：
 - [标准端口分配](../../architecture/ports.md)
 - [事件驱动架构](../../architecture/event-driven.md)
 - [Code Wiki 项目百科](../../architecture/code-wiki.md)
+- [费用报销与借款缺口范围建议](./finance-expense-loan-gap.md)
