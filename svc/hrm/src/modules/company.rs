@@ -170,20 +170,44 @@ pub async fn create_company(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
+    // 新租户的写入必须带上真实租户：线上策略只允许 tenant_id = app.tenant_id，
+    // 不再有 tenant_id IS NULL 的放行分支。优先用请求显式租户，否则回退到 JWT 租户。
+    let tenant_id = match req.tenant_id.or_else(|| {
+        claims
+            .tenant_id
+            .as_deref()
+            .and_then(|s| Uuid::parse_str(s).ok())
+    }) {
+        Some(t) => t,
+        None => return ApiResponse::bad_request("缺少租户上下文，无法创建公司"),
+    };
+
+    // code 为 NOT NULL 且无默认值；兼容旧客户端未传 code 的情况，
+    // 依次回退到统一社会信用代码、公司名，最后用 ID 前缀兜底。
+    let code = req
+        .code
+        .clone()
+        .filter(|c| !c.trim().is_empty())
+        .or_else(|| {
+            req.registration_number
+                .clone()
+                .filter(|c| !c.trim().is_empty())
+        })
+        .unwrap_or_else(|| format!("C{}", &id.simple().to_string()[..8]));
+
     let result = sqlx::query_as::<_, Company>(
         only_own_schema_query!("hrm", r#"
         INSERT INTO hrm.companies (
-            id, tenant_id, name, short_name, registration_number, tax_number, address,
+            id, tenant_id, code, name, short_name, registration_number, tax_number, address,
             contact_phone, contact_email, website, description, status, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'active', $12, $13)
-        RETURNING id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, name, short_name, registration_number, tax_number, address,
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'active', $13, $14)
+        RETURNING id, tenant_id, name, short_name, registration_number, tax_number, address,
                   contact_phone, contact_email as email, website, description, status, created_at, updated_at
         "#),
     )
     .bind(id)
-    // 直接绑请求租户（Option<Uuid>）：None → SQL NULL，命中 RLS 策略 `tenant_id IS NULL` 放行分支；
-    // 去掉原硬编码 '...0001' 回退（超管/nil 上下文下会被幸存严格策略拒绝）。
-    .bind(req.tenant_id)
+    .bind(tenant_id)
+    .bind(&code)
     .bind(&req.name)
     .bind(&req.short_name)
     .bind(&req.registration_number)
