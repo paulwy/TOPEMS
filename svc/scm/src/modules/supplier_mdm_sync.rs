@@ -528,7 +528,7 @@ async fn load_payload(
     })
 }
 
-async fn push_in_txn(
+pub(crate) async fn push_in_txn(
     txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     tenant: Uuid,
     id: Uuid,
@@ -650,6 +650,7 @@ async fn post_to_mdm(
         .post(&url)
         .header("x-tenant-id", tenant.to_string())
         .json(body);
+    let token = token.map(str::to_string).or_else(service_token);
     if let Some(t) = token {
         req = req.header("authorization", t);
     }
@@ -671,6 +672,19 @@ async fn post_to_mdm(
         .and_then(|v| v.as_str())
         .and_then(|s| Uuid::parse_str(s).ok());
     id.ok_or_else(|| "MDM 没返回供应商 id".to_string())
+}
+
+/// SCM 调用 MDM 的服务令牌（M2M）。用户请求没带 token 时兜底，
+/// 保证工作流内部补推/状态回落不依赖前端透传的 Authorization。
+pub(crate) fn service_token() -> Option<String> {
+    let secret = std::env::var("JWT_SECRET").ok()?;
+    topems_shared_auth::service::issue_service_token(
+        &secret,
+        "scm-service",
+        &["master-data:write", "master-data:read"],
+        None,
+    )
+    .ok()
 }
 
 fn truncate(s: &str, n: usize) -> String {

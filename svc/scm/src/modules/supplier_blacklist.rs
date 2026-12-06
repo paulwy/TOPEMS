@@ -897,7 +897,7 @@ pub async fn create_entry(
 }
 
 pub async fn release_entry(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path((id, record_id)): Path<(String, String)>,
@@ -911,9 +911,10 @@ pub async fn release_entry(
     if let Err(e) = check_scm_code(&claims, "scm:supplier:write") {
         return e.0;
     }
-    if let Err(e) = require_tenant_bind(&claims) {
-        return e.0;
-    }
+    let tenant = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
     let supplier = match resolve_supplier(txn, &id).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
@@ -1022,6 +1023,16 @@ pub async fn release_entry(
     .await
     {
         return ApiResponse::from(TopemsError::internal("restore supplier status", e));
+    }
+    if let Err(e) = super::supplier_mdm_status_sync::align_after_transition(
+        &state.db, txn, tenant, supplier, target,
+    )
+    .await
+    {
+        tracing::warn!(
+            "supplier blacklist release status align to MDM failed: {}",
+            e
+        );
     }
 
     if let Some(t) = guard.take() {

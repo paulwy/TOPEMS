@@ -4,15 +4,16 @@
 > **口径**：文件名带日期的一次性报告（审计/修复/交付/评估），按 `YYYY-MM` 归档，组内按日期倒序。
 > **活文档**在 [../quality/](../quality/) 等主题目录；**明确过期的历史**在 [../archive/](../archive/)。
 
-共 **612** 份，跨 5 个月份分组。
+共 **613** 份，跨 5 个月份分组。
 
-## 2026-12（33）
+## 2026-12（34）
 
 - [2026-12-06-b1-finance-六类后端漂移拍板方案](<./2026-12/2026-12-06-b1-finance-六类后端漂移拍板方案.md>)
 - [2026-12-06-b1-finance-归并发布前检查清单](<./2026-12/2026-12-06-b1-finance-归并发布前检查清单.md>)
 - [2026-12-06-b3-rebase-main-冲突预演清单](<./2026-12/2026-12-06-b3-rebase-main-冲突预演清单.md>)
 - [2026-12-06-b3-rebase-main-试跑结论清单](<./2026-12/2026-12-06-b3-rebase-main-试跑结论清单.md>)
 - [2026-12-06-known-gaps-57-execution-plan](<./2026-12/2026-12-06-known-gaps-57-execution-plan.md>)
+- [2026-12-06-openapi-doc-placeholder-定性](<./2026-12/2026-12-06-openapi-doc-placeholder-定性.md>)
 - [2026-12-06-openapi-security-回填审计](<./2026-12/2026-12-06-openapi-security-回填审计.md>)
 - [2026-12-06-prod-mdm-supp-retry-cleanup](<./2026-12/2026-12-06-prod-mdm-supp-retry-cleanup.md>)
 - [2026-12-05-master-data-stub-routes](<./2026-12/2026-12-05-master-data-stub-routes.md>)

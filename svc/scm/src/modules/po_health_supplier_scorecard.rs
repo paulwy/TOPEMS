@@ -996,7 +996,7 @@ pub(crate) async fn review(
     .execute(&mut **txn)
     .await;
     let closed_n = match closed {
-        Ok(r) => r.rows_affected() as i64,
+        Ok(r) => r.rows_affected().cast_signed(),
         Err(e) => {
             tracing::error!("定级后销号待办失败: {}", e);
             0

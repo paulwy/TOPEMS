@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-05T21:48:25.363Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-06T13:19:08.769Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,9 +8,9 @@
 
 ## 汇总
 
-- 前端：41 个域、507 个不同值
+- 前端：41 个域、509 个不同值
 - 后端：28 个服务、687 个不同值
-- 代码用到但库内无任何约束覆盖的值：850 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：852 个（前端+后端合计）
 
 ## 前端词表
 
@@ -28,7 +28,7 @@
 | doc | 1 | 1 | 1（该 schema 无任何 status 约束） |
 | ehs | 19 | 31 | 14 |
 | erp | 29 | 64 | 22 |
-| finance | 23 | 64 | 10 |
+| finance | 23 | 65 | 10 |
 | gis | 1 | 8 | 0 |
 | hrm | 19 | 52 | 9 |
 | iam | 1 | 2 | 0 |
@@ -46,7 +46,7 @@
 | qms | 28 | 110 | 13 |
 | rd | 9 | 14 | 5 |
 | report | 1 | 1 | 1（该 schema 无任何 status 约束） |
-| scm | 28 | 132 | 17 |
+| scm | 30 | 137 | 19 |
 | shared | 5 | 12 | 5（该 schema 无任何 status 约束） |
 | srm | 21 | 66 | 11 |
 | system | 6 | 9 | 6（该 schema 无任何 status 约束） |
@@ -110,7 +110,7 @@ active(5)、completed(4)、**valid**(2)、**in_progress**(2)、**planned**(2)、
 
 ### finance
 
-pending(10)、active(9)、approved(5)、confirmed(5)、**all**(3)、completed(3)、open(3)、**posted**(3)、draft(2)、**disabled**(2)、unpaid(2)、partial(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、**closed**(1)、**closing**(1)、settled(1)、paid(1)、**partial_received**(1)
+active(10)、pending(10)、approved(5)、confirmed(5)、**all**(3)、completed(3)、open(3)、**posted**(3)、draft(2)、**disabled**(2)、unpaid(2)、partial(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、**closed**(1)、**closing**(1)、settled(1)、paid(1)、**partial_received**(1)
 
 ### gis
 
@@ -182,7 +182,7 @@ in_progress(16)、cancelled(16)、completed(15)、closed(13)、open(7)、verifie
 
 ### scm
 
-pending(25)、draft(13)、approved(12)、active(11)、done(10)、**open**(7)、**acked**(7)、**sent**(5)、waived(5)、verified(4)、**completed**(4)、**closed**(4)、**confirmed**(3)、cancelled(2)、**notified**(2)、**responded**(2)、**negotiating**(2)、**resolved**(2)、**arrived**(2)、**shipped**(2)、**ok**(1)、**caution**(1)、**passed**(1)、**failed**(1)、rejected(1)、released(1)、expired(1)、**shortlisted**(1)
+pending(25)、draft(13)、approved(12)、active(11)、done(10)、**open**(7)、**acked**(7)、**sent**(5)、waived(5)、verified(4)、**completed**(4)、**closed**(4)、**decided**(4)、**confirmed**(3)、cancelled(2)、**notified**(2)、**responded**(2)、**negotiating**(2)、**resolved**(2)、**arrived**(2)、**shipped**(2)、**ok**(1)、**caution**(1)、**reviewing**(1)、**passed**(1)、**failed**(1)、rejected(1)、released(1)、expired(1)、**shortlisted**(1)
 
 ### shared
 
@@ -236,7 +236,7 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 | crm | 29 | 109 | 17 |
 | ehs | 33 | 82 | 25 |
 | erp | 62 | 239 | 48 |
-| finance | 50 | 246 | 18 |
+| finance | 50 | 253 | 18 |
 | gis | 7 | 17 | 5 |
 | hrm | 30 | 130 | 16 |
 | integration | 12 | 76 | 5 |
@@ -251,7 +251,7 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 | portal | 20 | 46 | 20（该 schema 无任何 status 约束） |
 | qms | 21 | 79 | 7 |
 | rd | 26 | 90 | 18 |
-| scm | 49 | 509 | 34 |
+| scm | 49 | 520 | 34 |
 | server | 3 | 3 | 3（该 schema 无任何 status 约束） |
 | srm | 21 | 91 | 7 |
 | ticket | 6 | 17 | 0 |
@@ -287,7 +287,7 @@ active(49)、pending(26)、draft(13)、approved(11)、inactive(8)、confirmed(7)
 
 ### finance
 
-pending(25)、approved(25)、draft(23)、active(15)、unpaid(14)、rejected(11)、completed(9)、cancelled(9)、submitted(8)、matched(8)、diff(8)、open(7)、**posted**(7)、**x**(6)、inactive(5)、confirmed(5)、written_off(5)、unmatched(4)、resolved(3)、archived(3)、paid(3)、locked(3)、**linked**(3)、**closed**(3)、**sent**(2)、**success**(2)、processing(2)、acknowledged(2)、**disputed**(2)、issued(2)、**verified**(2)、**recognized**(2)、failed(1)、frozen(1)、exhausted(1)、partial(1)、**reimbursed**(1)、**suppressed**(1)、**running**(1)、**suspended**(1)、**error**(1)、**in_progress**(1)、overdue(1)、manual(1)、**accepted**(1)、**calculated**(1)、settled(1)、refunded(1)、rolled_back(1)、**closing**(1)
+pending(25)、approved(25)、draft(23)、unpaid(18)、active(17)、rejected(11)、completed(9)、cancelled(9)、submitted(8)、matched(8)、diff(8)、open(7)、**posted**(7)、written_off(6)、**x**(6)、inactive(5)、confirmed(5)、unmatched(4)、resolved(3)、archived(3)、paid(3)、locked(3)、**linked**(3)、**closed**(3)、**sent**(2)、**success**(2)、processing(2)、acknowledged(2)、**disputed**(2)、issued(2)、**verified**(2)、**recognized**(2)、failed(1)、frozen(1)、exhausted(1)、partial(1)、**reimbursed**(1)、**suppressed**(1)、**running**(1)、**suspended**(1)、**error**(1)、**in_progress**(1)、overdue(1)、manual(1)、**accepted**(1)、**calculated**(1)、settled(1)、refunded(1)、rolled_back(1)、**closing**(1)
 
 ### gis
 
@@ -347,7 +347,7 @@ completed(17)、in_progress(16)、pending(9)、rejected(4)、open(4)、**resolve
 
 ### scm
 
-pending(91)、approved(46)、draft(42)、active(35)、**closed**(25)、**open**(25)、**completed**(22)、done(20)、rejected(18)、**frozen**(16)、**failed**(15)、**acked**(14)、**received**(13)、**submitted**(12)、**arrived**(12)、cancelled(11)、**sent**(11)、inactive(10)、**confirmed**(8)、**notified**(7)、**passed**(6)、released(4)、declined(3)、expired(3)、waived(3)、**converted**(3)、**shortlisted**(3)、**receiving**(2)、**shipped**(2)、quoted(2)、invited(2)、**terminated**(2)、**success**(2)、**in_progress**(2)、**responded**(2)、**resolved**(2)、**not_started**(1)、**partial**(1)、**over**(1)、**deleted**(1)、calculated(1)、**high**(1)、**overdue**(1)、**reviewing**(1)、**signed**(1)、**renewed**(1)、**running**(1)、**healthy**(1)、**degraded**(1)
+pending(91)、approved(46)、draft(42)、active(35)、**open**(29)、**closed**(28)、**completed**(22)、done(21)、rejected(18)、**frozen**(16)、**failed**(15)、**sent**(14)、**acked**(14)、**received**(13)、**submitted**(12)、**arrived**(12)、cancelled(11)、inactive(10)、**confirmed**(8)、**notified**(7)、**passed**(6)、released(4)、declined(3)、expired(3)、waived(3)、**converted**(3)、**shortlisted**(3)、**receiving**(2)、**shipped**(2)、quoted(2)、invited(2)、**terminated**(2)、**success**(2)、**in_progress**(2)、**responded**(2)、**resolved**(2)、**not_started**(1)、**partial**(1)、**over**(1)、**deleted**(1)、calculated(1)、**high**(1)、**overdue**(1)、**reviewing**(1)、**signed**(1)、**renewed**(1)、**running**(1)、**healthy**(1)、**degraded**(1)
 
 ### server
 

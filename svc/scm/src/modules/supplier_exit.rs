@@ -461,7 +461,7 @@ pub async fn review(
 }
 
 pub async fn execute_exit(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -527,6 +527,13 @@ pub async fn execute_exit(
     .await
     {
         return ApiResponse::from(TopemsError::internal("update supplier status", e));
+    }
+    if let Err(e) = super::supplier_mdm_status_sync::align_after_transition(
+        &state.db, txn, tenant, supplier, to_status,
+    )
+    .await
+    {
+        tracing::warn!("supplier exit status align to MDM failed: {}", e);
     }
 
     let exit_id = Uuid::new_v4();
