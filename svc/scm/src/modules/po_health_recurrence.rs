@@ -120,6 +120,10 @@ pub struct RecurrenceBoard {
     pub no_note_list: Vec<ClosedWithoutNote>,
     /// T207：销号后再次低于考核线的供应商。
     pub supplier_relapses: Vec<SupplierRelapse>,
+    /// T226：定级已到期仍未复评的供应商数与名单（按逾期最久排序）。
+    pub supplier_review_expired: u32,
+    pub supplier_review_expired_names: Vec<String>,
+    pub supplier_review_expired_max_days: Option<i64>,
     pub supplier_relapse_count: u32,
 }
 
@@ -260,6 +264,46 @@ pub(crate) async fn board(
     }
     let supplier_relapse_count = u32::try_from(supplier_relapses.len()).unwrap_or(0);
 
+    // T226：定级到期未复评，和复发一样是「表面闭环、风险还在」的信号。
+    let review_rows = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        WITH latest AS (
+            SELECT DISTINCT ON (supplier_name) supplier_name, valid_until
+            FROM scm.po_health_supplier_reviews
+            WHERE tenant_id = $1::uuid
+            ORDER BY supplier_name, created_at DESC
+        )
+        SELECT supplier_name,
+               ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date - valid_until)::bigint AS days
+        FROM latest
+        WHERE valid_until IS NOT NULL
+          AND valid_until < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
+        ORDER BY days DESC, supplier_name
+        "#
+    ))
+    .bind(tenant)
+    .fetch_all(&mut **txn)
+    .await;
+    let review_rows = match review_rows {
+        Ok(v) => v,
+        Err(e) => {
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            return ApiResponse::from(TopemsError::internal("读取供应商定级到期数据失败", e));
+        }
+    };
+    let supplier_review_expired_names: Vec<String> = review_rows
+        .iter()
+        .take(5)
+        .map(|r| r.try_get::<String, _>("supplier_name").unwrap_or_default())
+        .collect();
+    let supplier_review_expired = u32::try_from(review_rows.len()).unwrap_or(0);
+    let supplier_review_expired_max_days: Option<i64> = review_rows
+        .first()
+        .and_then(|r| r.try_get::<i64, _>("days").ok());
+
     let mut tokens: BTreeMap<String, RecurrenceToken> = BTreeMap::new();
     let mut closed_count = 0u32;
     let mut no_note_list: Vec<ClosedWithoutNote> = Vec::new();
@@ -339,15 +383,16 @@ pub(crate) async fn board(
 
     let recurring_count = list.iter().filter(|t| t.recurring).count() as u32;
     let token_count = list.len() as u32;
-    let severity = if recurring_count > 0 || supplier_relapse_count > 0 {
-        "alert"
-    } else if closed_count > 0 && no_note_list.is_empty() {
-        "ok"
-    } else if !no_note_list.is_empty() {
-        "watch"
-    } else {
-        "ok"
-    };
+    let severity =
+        if recurring_count > 0 || supplier_relapse_count > 0 || supplier_review_expired > 0 {
+            "alert"
+        } else if closed_count > 0 && no_note_list.is_empty() {
+            "ok"
+        } else if !no_note_list.is_empty() {
+            "watch"
+        } else {
+            "ok"
+        };
     let mut hint = build_hint(
         rows.len() as u32,
         recurring_count,
@@ -358,6 +403,16 @@ pub(crate) async fn board(
         hint.push_str(&format!(
             " 另外 {supplier_relapse_count} 家供应商整改销号后再次低于考核线。"
         ));
+    }
+    if supplier_review_expired > 0 {
+        match supplier_review_expired_max_days {
+            Some(d) => hint.push_str(&format!(
+                " 另有 {supplier_review_expired} 家供应商定级已到期未复评（最久已逾期 {d} 天），降级/备选结论仍在下单生效。"
+            )),
+            None => hint.push_str(&format!(
+                " 另有 {supplier_review_expired} 家供应商定级已到期未复评。"
+            )),
+        }
     }
 
     let as_of = today_cst().to_string();
@@ -379,6 +434,9 @@ pub(crate) async fn board(
             no_note_list,
             supplier_relapses,
             supplier_relapse_count,
+            supplier_review_expired,
+            supplier_review_expired_names,
+            supplier_review_expired_max_days,
         },
         "ok",
     )

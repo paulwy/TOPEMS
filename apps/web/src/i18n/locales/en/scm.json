@@ -4844,5 +4844,7 @@
   "scm.po_health_followup.k29": "Auto-closes after review",
   "scm.po_health_supplier_scorecard.k56": "By score",
   "scm.po_health_supplier_scorecard.k57": "Most urgent expiry",
-  "scm.po_health_common.refresh": "Refresh"
+  "scm.po_health_common.refresh": "Refresh",
+  "scm.po_health_recurrence.k23": "{{n}} supplier(s) past review due date (worst {{days}} days overdue)",
+  "scm.po_health_recurrence.k24": "Re-review them in the supplier scorecard; this clears once a new review is saved"
 }
