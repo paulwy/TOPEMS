@@ -1333,7 +1333,8 @@ CREATE TABLE ai.qa_history (
     rating integer,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at timestamp with time zone,
-    tenant_id uuid
+    tenant_id uuid,
+    user_id uuid
 );
 
 ALTER TABLE ONLY ai.qa_history FORCE ROW LEVEL SECURITY;
@@ -5182,6 +5183,7 @@ CREATE TABLE erp.announcements (
     tenant_id uuid,
     title_en character varying(500),
     content_en text,
+    category character varying(50),
     CONSTRAINT announcements_status_check CHECK (((status)::text = ANY (ARRAY['draft'::text, 'published'::text, 'expired'::text, 'archived'::text])))
 );
 
@@ -6890,6 +6892,9 @@ CREATE TABLE finance.erp_collection_records (
     deleted_at timestamp with time zone,
     confirmed_by character varying(255),
     confirmed_at timestamp with time zone,
+    applied_amount numeric NOT NULL DEFAULT 0,
+    receivable_id uuid,
+    remaining_amount numeric,
     CONSTRAINT ck_erp_collection_records_status_sc CHECK (((status IS NULL) OR (status = ANY (ARRAY['acknowledged'::text, 'active'::text, 'approved'::text, 'archived'::text, 'cancelled'::text, 'completed'::text, 'draft'::text, 'exhausted'::text, 'failed'::text, 'frozen'::text, 'inactive'::text, 'issued'::text, 'overdue'::text, 'paid'::text, 'pending'::text, 'processing'::text, 'rejected'::text, 'resolved'::text, 'rolled_back'::text, 'submitted'::text, 'written_off'::text])))),
     CONSTRAINT ck_erp_collection_records_status_standard CHECK ((status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'written_off'::text])))
 );
@@ -6968,6 +6973,7 @@ CREATE TABLE finance.erp_receivables (
     tenant_id uuid,
     updated_at timestamp with time zone,
     deleted_at timestamp with time zone,
+    settlement_status text NOT NULL DEFAULT 'unpaid'::text,
     CONSTRAINT ck_erp_receivables_status_sc CHECK (((status IS NULL) OR (status = ANY (ARRAY['acknowledged'::text, 'active'::text, 'approved'::text, 'archived'::text, 'cancelled'::text, 'completed'::text, 'draft'::text, 'exhausted'::text, 'failed'::text, 'frozen'::text, 'inactive'::text, 'issued'::text, 'overdue'::text, 'paid'::text, 'pending'::text, 'processing'::text, 'rejected'::text, 'resolved'::text, 'rolled_back'::text, 'submitted'::text, 'written_off'::text])))),
     CONSTRAINT ck_erp_receivables_status_standard CHECK (((status IS NULL) OR (status = ANY (ARRAY[('active'::character varying)::text, ('inactive'::character varying)::text, ('archived'::character varying)::text]))))
 );
@@ -20956,7 +20962,8 @@ CREATE TABLE public.core_doc_document_collaborators (
     role character varying(32) DEFAULT 'viewer'::character varying NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone
+    deleted_at timestamp with time zone,
+    created_by character varying(128)
 );
 
 ALTER TABLE ONLY public.core_doc_document_collaborators FORCE ROW LEVEL SECURITY;
@@ -61320,6 +61327,499 @@ ALTER TABLE wms.wms_approval_events ENABLE ROW LEVEL SECURITY;
 -- Name: wms_master_data_refs; Type: ROW SECURITY; Schema: wms; Owner: -
 
 ALTER TABLE wms.wms_master_data_refs ENABLE ROW LEVEL SECURITY;
+
+
+-- ── 债③ 增量补录（2026-12-07）：以下 21 张表由迁移链落地、快照滞后未纳入；只增不删 ──
+
+CREATE TABLE communication.notification_push_subscriptions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    endpoint text NOT NULL,
+    p256dh text NOT NULL,
+    auth text NOT NULL,
+    locale text,
+    user_agent text,
+    enabled boolean DEFAULT true NOT NULL,
+    failure_count integer DEFAULT 0 NOT NULL,
+    last_error text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT chk_notification_push_subscriptions_auth CHECK (((char_length(auth) >= 20) AND (char_length(auth) <= 40))),
+    CONSTRAINT chk_notification_push_subscriptions_endpoint CHECK (((char_length(endpoint) >= 20) AND (char_length(endpoint) <= 2048))),
+    CONSTRAINT chk_notification_push_subscriptions_failures CHECK ((failure_count >= 0)),
+    CONSTRAINT chk_notification_push_subscriptions_p256dh CHECK (((char_length(p256dh) >= 80) AND (char_length(p256dh) <= 120)))
+);
+ALTER TABLE ONLY communication.notification_push_subscriptions FORCE ROW LEVEL SECURITY;
+CREATE TABLE communication.web_push_settings (
+    tenant_id uuid NOT NULL,
+    vapid_public_key text NOT NULL,
+    vapid_private_key text NOT NULL,
+    subject text DEFAULT 'mailto:ops@topems.local'::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    rotated_at timestamp with time zone,
+    CONSTRAINT chk_web_push_settings_private_key CHECK (((char_length(vapid_private_key) >= 30) AND (char_length(vapid_private_key) <= 80))),
+    CONSTRAINT chk_web_push_settings_public_key CHECK (((char_length(vapid_public_key) >= 80) AND (char_length(vapid_public_key) <= 120))),
+    CONSTRAINT chk_web_push_settings_subject CHECK (((subject ~~ 'mailto:%'::text) OR (subject ~~ 'https://%'::text)))
+);
+ALTER TABLE ONLY communication.web_push_settings FORCE ROW LEVEL SECURITY;
+CREATE TABLE finance.erp_collection_allocations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    collection_id uuid,
+    receivable_id uuid,
+    amount numeric NOT NULL,
+    currency text,
+    settled_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_erp_collection_allocations_amount CHECK ((amount > (0)::numeric))
+);
+ALTER TABLE ONLY finance.erp_collection_allocations FORCE ROW LEVEL SECURITY;
+CREATE TABLE finance.erp_customer_prepayments (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    customer_id uuid,
+    customer_name text,
+    currency text,
+    amount numeric DEFAULT 0 NOT NULL,
+    balance numeric DEFAULT 0 NOT NULL,
+    status text DEFAULT 'open'::text NOT NULL,
+    source_collection_id uuid,
+    remark text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_erp_customer_prepayments_amount_range CHECK (((amount >= (0)::numeric) AND (balance >= (0)::numeric) AND (balance <= amount))),
+    CONSTRAINT ck_erp_customer_prepayments_status CHECK ((status = ANY (ARRAY['open'::text, 'settled'::text])))
+);
+ALTER TABLE ONLY finance.erp_customer_prepayments FORCE ROW LEVEL SECURITY;
+CREATE TABLE finance.erp_prepayment_applications (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    prepayment_id uuid,
+    receivable_id uuid,
+    amount numeric NOT NULL,
+    currency text,
+    applied_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_erp_prepayment_applications_amount CHECK ((amount > (0)::numeric))
+);
+ALTER TABLE ONLY finance.erp_prepayment_applications FORCE ROW LEVEL SECURITY;
+CREATE TABLE finance.erp_refund_records (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    refund_no text,
+    source_type text NOT NULL,
+    source_id uuid NOT NULL,
+    customer_id uuid,
+    customer_name text,
+    currency text,
+    amount numeric NOT NULL,
+    reason text,
+    status text DEFAULT 'pending'::text NOT NULL,
+    reject_reason text,
+    applicant_id uuid,
+    approver_id uuid,
+    approved_at timestamp with time zone,
+    refunded_at timestamp with time zone,
+    deleted_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_erp_refund_records_amount CHECK ((amount > (0)::numeric)),
+    CONSTRAINT ck_erp_refund_records_source_type CHECK ((source_type = ANY (ARRAY['prepayment'::text, 'receivable'::text, 'collection'::text]))),
+    CONSTRAINT ck_erp_refund_records_status CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'refunded'::text, 'rejected'::text])))
+);
+ALTER TABLE ONLY finance.erp_refund_records FORCE ROW LEVEL SECURITY;
+CREATE TABLE public.core_doc_document_checkouts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    document_id uuid NOT NULL,
+    checked_out_by uuid NOT NULL,
+    checked_out_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone,
+    released_at timestamp with time zone,
+    note text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+ALTER TABLE ONLY public.core_doc_document_checkouts FORCE ROW LEVEL SECURITY;
+CREATE TABLE scm.po_health_actions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    po_no character varying(64) NOT NULL,
+    order_id uuid,
+    supplier_name character varying(200),
+    risk_score integer DEFAULT 0 NOT NULL,
+    flags text,
+    status character varying(16) DEFAULT 'open'::character varying NOT NULL,
+    owner_name character varying(100),
+    due_date date,
+    note text,
+    created_by uuid,
+    updated_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+ALTER TABLE ONLY scm.po_health_actions FORCE ROW LEVEL SECURITY;
+CREATE TABLE scm.po_health_alert_prefs (
+    tenant_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    kinds text[] DEFAULT '{}'::text[] NOT NULL,
+    last_ack_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+ALTER TABLE ONLY scm.po_health_alert_prefs FORCE ROW LEVEL SECURITY;
+CREATE TABLE scm.po_health_closure_audits (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    po_no character varying(64) NOT NULL,
+    verdict character varying(16) NOT NULL,
+    flags_before text,
+    flags_now text,
+    note text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    batch_no character varying(32),
+    operator_name character varying(64)
+);
+ALTER TABLE ONLY scm.po_health_closure_audits FORCE ROW LEVEL SECURITY;
+CREATE TABLE scm.po_health_due_requests (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    po_no character varying(64) NOT NULL,
+    owner_name character varying(100),
+    old_due date,
+    new_due date NOT NULL,
+    days_pushed integer DEFAULT 0 NOT NULL,
+    reason text NOT NULL,
+    status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
+    decided_by uuid,
+    decided_name character varying(100),
+    decided_at timestamp with time zone,
+    decision_note text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+ALTER TABLE ONLY scm.po_health_due_requests FORCE ROW LEVEL SECURITY;
+CREATE TABLE scm.po_health_escalation_notices (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    po_no character varying(64) NOT NULL,
+    tier character varying(16) NOT NULL,
+    days_past integer,
+    owner_name character varying(128),
+    escalate_to character varying(128) NOT NULL,
+    channel character varying(16) DEFAULT 'in_app'::character varying NOT NULL,
+    note text,
+    status character varying(16) DEFAULT 'sent'::character varying NOT NULL,
+    acked_at timestamp with time zone,
+    acked_by uuid,
+    acked_note text,
+    created_by uuid,
+    operator_name character varying(128),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    auto boolean DEFAULT false NOT NULL,
+    auto_from uuid
+);
+ALTER TABLE ONLY scm.po_health_escalation_notices FORCE ROW LEVEL SECURITY;
+CREATE TABLE scm.po_health_followup_escalations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    followup_id uuid NOT NULL,
+    title character varying(200) NOT NULL,
+    owner_name character varying(100),
+    due_date date,
+    days_past integer,
+    tier character varying(16) DEFAULT 'yellow'::character varying NOT NULL,
+    escalate_to character varying(128) NOT NULL,
+    note text,
+    status character varying(16) DEFAULT 'sent'::character varying NOT NULL,
+    acked_at timestamp with time zone,
+    acked_by uuid,
+    acked_name character varying(128),
+    acked_note text,
+    created_by uuid,
+    operator_name character varying(128),
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+ALTER TABLE ONLY scm.po_health_followup_escalations FORCE ROW LEVEL SECURITY;
+CREATE TABLE scm.po_health_followups (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    title character varying(200) NOT NULL,
+    owner_name character varying(100) NOT NULL,
+    po_no character varying(64),
+    due_date date NOT NULL,
+    note text,
+    status character varying(16) DEFAULT 'open'::character varying NOT NULL,
+    done_at timestamp with time zone,
+    done_by uuid,
+    done_name character varying(100),
+    done_note text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+ALTER TABLE ONLY scm.po_health_followups FORCE ROW LEVEL SECURITY;
+CREATE TABLE scm.po_health_owner_pings (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    owner_name character varying(100) NOT NULL,
+    po_count integer DEFAULT 0 NOT NULL,
+    po_nos text[] DEFAULT '{}'::text[] NOT NULL,
+    message text NOT NULL,
+    status character varying(16) DEFAULT 'sent'::character varying NOT NULL,
+    acked_at timestamp with time zone,
+    acked_by uuid,
+    acked_name character varying(100),
+    acked_note text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+ALTER TABLE ONLY scm.po_health_owner_pings FORCE ROW LEVEL SECURITY;
+CREATE TABLE scm.po_health_receipt_escalations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    receipt_id uuid NOT NULL,
+    po_no character varying(64) NOT NULL,
+    supplier_name character varying(200),
+    request_title character varying(200) NOT NULL,
+    sent_day date,
+    days_past integer,
+    tier character varying(16) DEFAULT 'yellow'::character varying NOT NULL,
+    escalate_to character varying(128) NOT NULL,
+    note text,
+    status character varying(16) DEFAULT 'sent'::character varying NOT NULL,
+    acked_at timestamp with time zone,
+    acked_by uuid,
+    acked_name character varying(128),
+    acked_note text,
+    created_by uuid,
+    operator_name character varying(128),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    remind_count integer DEFAULT 0 NOT NULL,
+    last_reminded_at timestamp with time zone,
+    escalated_to_lead boolean DEFAULT false NOT NULL,
+    lead_at timestamp with time zone
+);
+ALTER TABLE ONLY scm.po_health_receipt_escalations FORCE ROW LEVEL SECURITY;
+CREATE TABLE scm.po_health_reminder_receipts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    batch_no uuid NOT NULL,
+    level character varying(16) NOT NULL,
+    po_count integer DEFAULT 0 NOT NULL,
+    owner_text text,
+    sent_at timestamp with time zone NOT NULL,
+    acked_at timestamp with time zone,
+    acked_by uuid,
+    acked_name character varying(100),
+    note text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+ALTER TABLE ONLY scm.po_health_reminder_receipts FORCE ROW LEVEL SECURITY;
+CREATE TABLE scm.po_health_reminders (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    po_no character varying(64) NOT NULL,
+    batch_no uuid NOT NULL,
+    level character varying(16) NOT NULL,
+    owner_name character varying(100),
+    due_date date,
+    risk_score integer DEFAULT 0 NOT NULL,
+    flags text,
+    message text NOT NULL,
+    note text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+ALTER TABLE ONLY scm.po_health_reminders FORCE ROW LEVEL SECURITY;
+CREATE TABLE scm.po_health_snapshots (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    snapshot_date date NOT NULL,
+    score integer NOT NULL,
+    grade character varying(16) NOT NULL,
+    actions_overdue integer DEFAULT 0 NOT NULL,
+    notices_pending integer DEFAULT 0 NOT NULL,
+    receipts_overdue integer DEFAULT 0 NOT NULL,
+    behind_owners integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+ALTER TABLE ONLY scm.po_health_snapshots FORCE ROW LEVEL SECURITY;
+CREATE TABLE scm.po_health_supplier_receipts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    po_no character varying(64) NOT NULL,
+    supplier_name character varying(200),
+    channel character varying(16) DEFAULT 'followup'::character varying NOT NULL,
+    request_title character varying(200) NOT NULL,
+    sent_day date NOT NULL,
+    sent_at timestamp with time zone DEFAULT now() NOT NULL,
+    status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
+    responded_at timestamp with time zone,
+    response_note text,
+    responded_by character varying(128),
+    created_by uuid,
+    operator_name character varying(128),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+ALTER TABLE ONLY scm.po_health_supplier_receipts FORCE ROW LEVEL SECURITY;
+CREATE TABLE scm.po_health_supplier_reviews (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    supplier_name character varying(200) NOT NULL,
+    score integer DEFAULT 0 NOT NULL,
+    verdict character varying(16) NOT NULL,
+    note text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    valid_days integer DEFAULT 90 NOT NULL,
+    valid_until date,
+    expired_at timestamp with time zone,
+    warned_at timestamp with time zone
+);
+ALTER TABLE ONLY scm.po_health_supplier_reviews FORCE ROW LEVEL SECURITY;
+ALTER TABLE ONLY communication.notification_push_subscriptions
+    ADD CONSTRAINT notification_push_subscriptions_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY communication.notification_push_subscriptions
+    ADD CONSTRAINT uq_notification_push_subscriptions_endpoint UNIQUE (tenant_id, endpoint);
+ALTER TABLE ONLY communication.web_push_settings
+    ADD CONSTRAINT web_push_settings_pkey PRIMARY KEY (tenant_id);
+ALTER TABLE ONLY finance.erp_collection_allocations
+    ADD CONSTRAINT erp_collection_allocations_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY finance.erp_customer_prepayments
+    ADD CONSTRAINT erp_customer_prepayments_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY finance.erp_prepayment_applications
+    ADD CONSTRAINT erp_prepayment_applications_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY finance.erp_refund_records
+    ADD CONSTRAINT erp_refund_records_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.core_doc_document_checkouts
+    ADD CONSTRAINT core_doc_document_checkouts_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY scm.po_health_actions
+    ADD CONSTRAINT po_health_actions_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY scm.po_health_alert_prefs
+    ADD CONSTRAINT po_health_alert_prefs_pkey PRIMARY KEY (tenant_id, user_id);
+ALTER TABLE ONLY scm.po_health_closure_audits
+    ADD CONSTRAINT po_health_closure_audits_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY scm.po_health_due_requests
+    ADD CONSTRAINT po_health_due_requests_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY scm.po_health_escalation_notices
+    ADD CONSTRAINT po_health_escalation_notices_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY scm.po_health_followup_escalations
+    ADD CONSTRAINT po_health_followup_escalations_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY scm.po_health_followups
+    ADD CONSTRAINT po_health_followups_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY scm.po_health_owner_pings
+    ADD CONSTRAINT po_health_owner_pings_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY scm.po_health_receipt_escalations
+    ADD CONSTRAINT po_health_receipt_escalations_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY scm.po_health_reminder_receipts
+    ADD CONSTRAINT po_health_reminder_receipts_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY scm.po_health_reminders
+    ADD CONSTRAINT po_health_reminders_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY scm.po_health_snapshots
+    ADD CONSTRAINT po_health_snapshots_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY scm.po_health_supplier_receipts
+    ADD CONSTRAINT po_health_supplier_receipts_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY scm.po_health_supplier_reviews
+    ADD CONSTRAINT po_health_supplier_reviews_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY scm.po_health_reminder_receipts
+    ADD CONSTRAINT uq_scm_po_health_reminder_receipts_batch UNIQUE (tenant_id, batch_no);
+ALTER TABLE ONLY scm.po_health_snapshots
+    ADD CONSTRAINT uq_scm_po_health_snapshots_day UNIQUE (tenant_id, snapshot_date);
+CREATE INDEX idx_push_subscriptions_user ON communication.notification_push_subscriptions USING btree (tenant_id, user_id) WHERE enabled;
+CREATE INDEX idx_erp_collection_allocations_tenant_collection ON finance.erp_collection_allocations USING btree (tenant_id, collection_id);
+CREATE INDEX idx_erp_collection_allocations_tenant_receivable ON finance.erp_collection_allocations USING btree (tenant_id, receivable_id);
+CREATE INDEX idx_erp_customer_prepayments_tenant_customer ON finance.erp_customer_prepayments USING btree (tenant_id, customer_id);
+CREATE INDEX idx_erp_customer_prepayments_tenant_status ON finance.erp_customer_prepayments USING btree (tenant_id, status);
+CREATE INDEX idx_erp_prepayment_applications_tenant_prepayment ON finance.erp_prepayment_applications USING btree (tenant_id, prepayment_id);
+CREATE INDEX idx_erp_prepayment_applications_tenant_receivable ON finance.erp_prepayment_applications USING btree (tenant_id, receivable_id);
+CREATE INDEX idx_erp_refund_records_tenant_customer ON finance.erp_refund_records USING btree (tenant_id, customer_id);
+CREATE INDEX idx_erp_refund_records_tenant_source ON finance.erp_refund_records USING btree (tenant_id, source_type, source_id);
+CREATE INDEX idx_erp_refund_records_tenant_status ON finance.erp_refund_records USING btree (tenant_id, status);
+CREATE INDEX idx_core_doc_checkouts_doc ON public.core_doc_document_checkouts USING btree (document_id);
+CREATE INDEX idx_core_doc_checkouts_user ON public.core_doc_document_checkouts USING btree (tenant_id, checked_out_by, checked_out_at DESC) WHERE ((released_at IS NULL) AND (deleted_at IS NULL));
+CREATE UNIQUE INDEX uq_core_doc_checkouts_active ON public.core_doc_document_checkouts USING btree (document_id) WHERE ((released_at IS NULL) AND (deleted_at IS NULL));
+CREATE INDEX idx_scm_po_health_actions_status ON scm.po_health_actions USING btree (tenant_id, status) WHERE (deleted_at IS NULL);
+CREATE INDEX idx_scm_po_health_closure_audits_batch ON scm.po_health_closure_audits USING btree (tenant_id, batch_no, created_at DESC);
+CREATE INDEX idx_scm_po_health_closure_audits_po ON scm.po_health_closure_audits USING btree (tenant_id, po_no, created_at DESC);
+CREATE INDEX idx_scm_po_health_due_requests_tenant ON scm.po_health_due_requests USING btree (tenant_id, status, created_at DESC);
+CREATE INDEX idx_scm_po_health_escalation_notices_po ON scm.po_health_escalation_notices USING btree (tenant_id, po_no, created_at DESC);
+CREATE INDEX idx_scm_po_health_escalation_notices_status ON scm.po_health_escalation_notices USING btree (tenant_id, status, created_at DESC);
+CREATE INDEX idx_scm_po_health_followup_escalations_followup ON scm.po_health_followup_escalations USING btree (tenant_id, followup_id);
+CREATE INDEX idx_scm_po_health_followup_escalations_status ON scm.po_health_followup_escalations USING btree (tenant_id, status);
+CREATE INDEX idx_scm_po_health_followups_owner ON scm.po_health_followups USING btree (tenant_id, owner_name, created_at DESC);
+CREATE INDEX idx_scm_po_health_followups_status ON scm.po_health_followups USING btree (tenant_id, status, due_date);
+CREATE INDEX idx_scm_po_health_owner_pings_owner ON scm.po_health_owner_pings USING btree (tenant_id, owner_name, created_at DESC);
+CREATE INDEX idx_scm_po_health_owner_pings_status ON scm.po_health_owner_pings USING btree (tenant_id, status, created_at DESC);
+CREATE INDEX idx_scm_po_health_receipt_escalations_receipt ON scm.po_health_receipt_escalations USING btree (tenant_id, receipt_id);
+CREATE INDEX idx_scm_po_health_receipt_escalations_status ON scm.po_health_receipt_escalations USING btree (tenant_id, status);
+CREATE INDEX idx_scm_po_health_reminder_receipts_tenant ON scm.po_health_reminder_receipts USING btree (tenant_id, acked_at);
+CREATE INDEX idx_scm_po_health_reminders_batch ON scm.po_health_reminders USING btree (tenant_id, batch_no);
+CREATE INDEX idx_scm_po_health_reminders_po ON scm.po_health_reminders USING btree (tenant_id, po_no, created_at DESC);
+CREATE INDEX idx_scm_po_health_snapshots_tenant ON scm.po_health_snapshots USING btree (tenant_id, snapshot_date DESC);
+CREATE INDEX idx_scm_po_health_supplier_receipts_po ON scm.po_health_supplier_receipts USING btree (tenant_id, po_no);
+CREATE INDEX idx_scm_po_health_supplier_receipts_status ON scm.po_health_supplier_receipts USING btree (tenant_id, status);
+CREATE INDEX idx_scm_po_health_supplier_reviews_supplier ON scm.po_health_supplier_reviews USING btree (tenant_id, supplier_name, created_at DESC);
+CREATE UNIQUE INDEX uq_scm_po_health_actions_po ON scm.po_health_actions USING btree (tenant_id, po_no) WHERE (deleted_at IS NULL);
+CREATE UNIQUE INDEX uq_scm_po_health_due_requests_pending ON scm.po_health_due_requests USING btree (tenant_id, po_no) WHERE ((status)::text = 'pending'::text);
+ALTER TABLE ONLY finance.erp_collection_allocations
+    ADD CONSTRAINT erp_collection_allocations_collection_id_fkey FOREIGN KEY (collection_id) REFERENCES finance.erp_collection_records(id) ON DELETE SET NULL;
+ALTER TABLE ONLY finance.erp_collection_allocations
+    ADD CONSTRAINT erp_collection_allocations_receivable_id_fkey FOREIGN KEY (receivable_id) REFERENCES finance.erp_receivables(id) ON DELETE SET NULL;
+ALTER TABLE ONLY finance.erp_customer_prepayments
+    ADD CONSTRAINT erp_customer_prepayments_source_collection_id_fkey FOREIGN KEY (source_collection_id) REFERENCES finance.erp_collection_records(id) ON DELETE SET NULL;
+ALTER TABLE ONLY finance.erp_prepayment_applications
+    ADD CONSTRAINT erp_prepayment_applications_prepayment_id_fkey FOREIGN KEY (prepayment_id) REFERENCES finance.erp_customer_prepayments(id) ON DELETE SET NULL;
+ALTER TABLE ONLY finance.erp_prepayment_applications
+    ADD CONSTRAINT erp_prepayment_applications_receivable_id_fkey FOREIGN KEY (receivable_id) REFERENCES finance.erp_receivables(id) ON DELETE SET NULL;
+ALTER TABLE ONLY public.core_doc_document_checkouts
+    ADD CONSTRAINT core_doc_document_checkouts_document_id_fkey FOREIGN KEY (document_id) REFERENCES public.core_doc_documents(id) ON DELETE CASCADE;
+ALTER TABLE communication.notification_push_subscriptions ENABLE ROW LEVEL SECURITY;
+CREATE POLICY push_subscriptions_tenant_isolation ON communication.notification_push_subscriptions USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+ALTER TABLE communication.web_push_settings ENABLE ROW LEVEL SECURITY;
+CREATE POLICY web_push_settings_tenant_isolation ON communication.web_push_settings USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+ALTER TABLE finance.erp_collection_allocations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE finance.erp_customer_prepayments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE finance.erp_prepayment_applications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE finance.erp_refund_records ENABLE ROW LEVEL SECURITY;
+CREATE POLICY rls_tenant_isolation ON finance.erp_collection_allocations USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON finance.erp_customer_prepayments USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON finance.erp_prepayment_applications USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON finance.erp_refund_records USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+ALTER TABLE public.core_doc_document_checkouts ENABLE ROW LEVEL SECURITY;
+CREATE POLICY rls_tenant_isolation ON public.core_doc_document_checkouts USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY p_scm_po_health_alert_prefs_tenant ON scm.po_health_alert_prefs USING ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)) WITH CHECK ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid));
+CREATE POLICY p_scm_po_health_due_requests_tenant ON scm.po_health_due_requests USING ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)) WITH CHECK ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid));
+CREATE POLICY p_scm_po_health_reminder_receipts_tenant ON scm.po_health_reminder_receipts USING ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)) WITH CHECK ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid));
+CREATE POLICY p_scm_po_health_snapshots_tenant ON scm.po_health_snapshots USING ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)) WITH CHECK ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid));
+ALTER TABLE scm.po_health_actions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scm.po_health_alert_prefs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scm.po_health_closure_audits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scm.po_health_due_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scm.po_health_escalation_notices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scm.po_health_followup_escalations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scm.po_health_followups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scm.po_health_owner_pings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scm.po_health_receipt_escalations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scm.po_health_reminder_receipts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scm.po_health_reminders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scm.po_health_snapshots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scm.po_health_supplier_receipts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scm.po_health_supplier_reviews ENABLE ROW LEVEL SECURITY;
+CREATE POLICY rls_tenant_isolation ON scm.po_health_actions USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON scm.po_health_closure_audits USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON scm.po_health_escalation_notices USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON scm.po_health_followups USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON scm.po_health_owner_pings USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON scm.po_health_reminders USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON scm.po_health_supplier_reviews USING ((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK ((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+CREATE POLICY scm_po_health_followup_escalations_tenant_isolation ON scm.po_health_followup_escalations TO topems_app USING ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)) WITH CHECK ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid));
+CREATE POLICY scm_po_health_receipt_escalations_tenant_isolation ON scm.po_health_receipt_escalations TO topems_app USING ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)) WITH CHECK ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid));
+CREATE POLICY scm_po_health_supplier_receipts_tenant_isolation ON scm.po_health_supplier_receipts TO topems_app USING ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)) WITH CHECK ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid));
 
 -- PostgreSQL database dump complete
 
