@@ -24,6 +24,7 @@ pub struct AnnouncementQueryParams {
     pub page_size: Option<i64>,
     pub search: Option<String>,
     pub status: Option<String>,
+    pub category: Option<String>,
     pub priority: Option<String>,
 }
 pub fn create_routes() -> Router<ApiState> {
@@ -76,6 +77,7 @@ pub async fn list_announcements(
         },
         None => None,
     };
+    let category_filter = params.category.clone();
     let priority_filter = params.priority.clone();
     let locale = Locale::from_headers(&headers).as_sql();
     let result = sqlx::query_as::<_, Announcement>(only_own_schema_query!(
@@ -84,19 +86,21 @@ pub async fn list_announcements(
         SELECT id,
                CASE WHEN $6 = 'en' THEN COALESCE(title_en, title) ELSE title END AS title,
                CASE WHEN $6 = 'en' THEN COALESCE(content_en, content) ELSE content END AS content,
-               author, status, priority, publish_at, expire_at, created_at, updated_at
+               author, status, category, priority, publish_at, expire_at, created_at, updated_at
         FROM erp.announcements
         WHERE deleted_at IS NULL
           AND ($1::text IS NULL OR title ILIKE $1 OR content ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
           AND ($3::text IS NULL OR priority = $3)
+          AND ($4::text IS NULL OR category = $4)
         ORDER BY publish_at DESC NULLS LAST, created_at DESC
-        LIMIT $4 OFFSET $5
+        LIMIT $5 OFFSET $6
         "#
     ))
     .bind(&search_pattern)
     .bind(&status_filter)
     .bind(&priority_filter)
+    .bind(&category_filter)
     .bind(page_size)
     .bind(offset)
     .bind(locale)
@@ -110,11 +114,13 @@ pub async fn list_announcements(
                 WHERE deleted_at IS NULL AND ($1::text IS NULL OR title ILIKE $1 OR content ILIKE $1)
                   AND ($2::text IS NULL OR status = $2)
                   AND ($3::text IS NULL OR priority = $3)
+                  AND ($4::text IS NULL OR category = $4)
                 "#),
             )
             .bind(&search_pattern)
             .bind(&status_filter)
             .bind(&priority_filter)
+            .bind(&category_filter)
             .fetch_one(&mut **txn)
             .await;
             let total = count_result.unwrap_or(0);
@@ -166,18 +172,19 @@ pub async fn create_announcement(
         .unwrap_or(uuid::Uuid::from_u128(1));
     let result = sqlx::query_as::<_, Announcement>(
         only_own_schema_query!("erp", r#"
-        INSERT INTO erp.announcements (id, title, content, author, priority, expire_at, status, created_at, updated_at, tenant_id, title_en, content_en)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        INSERT INTO erp.announcements (id, title, content, author, category, priority, expire_at, status, created_at, updated_at, tenant_id, title_en, content_en)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
         RETURNING id,
-                  CASE WHEN $13 = 'en' THEN COALESCE(title_en, title) ELSE title END AS title,
-                  CASE WHEN $13 = 'en' THEN COALESCE(content_en, content) ELSE content END AS content,
-                  author, status, priority, publish_at, expire_at, created_at, updated_at
+                  CASE WHEN $14 = 'en' THEN COALESCE(title_en, title) ELSE title END AS title,
+                  CASE WHEN $14 = 'en' THEN COALESCE(content_en, content) ELSE content END AS content,
+                  author, status, category, priority, publish_at, expire_at, created_at, updated_at
         "#),
     )
     .bind(id)
     .bind(&req.title)
     .bind(&req.content)
     .bind(&req.author)
+    .bind(&req.category)
     .bind(&req.priority)
     .bind(req.expire_at)
     .bind(AnnouncementStatus::DEFAULT.as_db_str())
@@ -269,7 +276,7 @@ pub async fn get_announcement(
         SELECT id,
                CASE WHEN $2 = 'en' THEN COALESCE(title_en, title) ELSE title END AS title,
                CASE WHEN $2 = 'en' THEN COALESCE(content_en, content) ELSE content END AS content,
-               author, status, priority, publish_at, expire_at, created_at, updated_at
+               author, status, category, priority, publish_at, expire_at, created_at, updated_at
         FROM erp.announcements WHERE deleted_at IS NULL AND id = $1
         "#
     ))
@@ -313,7 +320,7 @@ pub async fn update_announcement(
         None => unreachable!("rls txn missing"),
     };
     let existing = sqlx::query_as::<_, Announcement>(
-        only_own_schema_query!("erp", "SELECT id, title, content, author, status, priority, publish_at, expire_at, created_at, updated_at FROM erp.announcements WHERE deleted_at IS NULL AND id = $1"),
+        only_own_schema_query!("erp", "SELECT id, title, content, author, status, category, priority, publish_at, expire_at, created_at, updated_at FROM erp.announcements WHERE deleted_at IS NULL AND id = $1"),
     )
     .bind(id)
     .fetch_optional(&mut **txn)
@@ -342,19 +349,20 @@ pub async fn update_announcement(
             }
         },
     };
+    let category = req.category.or(existing.category);
     let priority = req.priority.or(existing.priority);
     let expire_at = req.expire_at.or(existing.expire_at);
     let now = Utc::now();
     let result = sqlx::query_as::<_, Announcement>(
         only_own_schema_query!("erp", r#"
         UPDATE erp.announcements SET
-            title = $2, content = $3, author = $4, status = $5, priority = $6, expire_at = $7, updated_at = $8,
-            title_en = COALESCE($9, title_en), content_en = COALESCE($10, content_en)
+            title = $2, content = $3, author = $4, status = $5, priority = $6, category = $7, expire_at = $8, updated_at = $9,
+            title_en = COALESCE($10, title_en), content_en = COALESCE($11, content_en)
         WHERE id = $1
         RETURNING id,
-                  CASE WHEN $11 = 'en' THEN COALESCE(title_en, title) ELSE title END AS title,
-                  CASE WHEN $11 = 'en' THEN COALESCE(content_en, content) ELSE content END AS content,
-                  author, status, priority, publish_at, expire_at, created_at, updated_at
+                  CASE WHEN $12 = 'en' THEN COALESCE(title_en, title) ELSE title END AS title,
+                  CASE WHEN $12 = 'en' THEN COALESCE(content_en, content) ELSE content END AS content,
+                  author, status, category, priority, publish_at, expire_at, created_at, updated_at
         "#),
     )
     .bind(id)
@@ -363,6 +371,7 @@ pub async fn update_announcement(
     .bind(&author)
     .bind(&status)
     .bind(&priority)
+    .bind(&category)
     .bind(expire_at)
     .bind(now)
     .bind(&req.title_en)

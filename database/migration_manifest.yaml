@@ -4186,6 +4186,14 @@ pending_forward_patches:
     effect: "新建 scm.po_health_supplier_reviews 供应商复评定级结论表：uuid 主键 + tenant_id + supplier_name + score（定级时考核分）+ verdict（keep/downgrade/backup 结论码）+ note + created_by + created_at；建 (tenant_id, supplier_name, created_at DESC) 索引；GRANT SELECT/INSERT/UPDATE/DELETE 给 topems_app；ENABLE+FORCE RLS 并建 rls_tenant_isolation 策略"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；CREATE TABLE/INDEX IF NOT EXISTS 幂等；DO 块内 DROP POLICY IF EXISTS 后重建策略（可重复执行）；无存量数据改写"
     note: "2026-12-06 T209 新增（#156 漏门禁补登台账）；结论中文标签由应用层 verdict_label 映射；一家供应商多次定级取 created_at 最新一条展示、历史保留；未提供独立 rollback 脚本，回滚按迁移头部注释 DROP TABLE scm.po_health_supplier_reviews"
+  - version: "20261206090000"
+    file: "database/migrations/20261206090000_erp_announcement_category.sql"
+    status: to_apply
+    ledger_evidence: "未应用；QA26 BUG-022 修复随分支待 review，生产下一个发布窗口由 apply-forward 应用；ADD COLUMN/CREATE INDEX 均 IF NOT EXISTS，幂等可重放"
+    effect: "erp.announcements 增加 category VARCHAR(50)，用于公告分类（notice/announcement/policy/activity/other）；建 category 索引；不改存量行取值（历史行保持 NULL，前端回退 other）"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ALTER TABLE ADD COLUMN IF NOT EXISTS、COMMENT、CREATE INDEX IF NOT EXISTS；无存量数据改写"
+    note: "2026-12-06 QA26 D2 公告页缺陷修复：分类选择/筛选此前无落库字段，列表误用 priority 冒充 category；本迁移补列，后端 model/SQL 与前端 payload 同步"
+
 
   - version: "20261206080000"
     file: "database/migrations/20261206080000_scm_po_health_supplier_review_validity.sql"
