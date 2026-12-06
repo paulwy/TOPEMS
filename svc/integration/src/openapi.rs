@@ -268,7 +268,7 @@ fn _doc_api_integration_conversion_rules_id_put() {}
 /// 文档用：DELETE /api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:mapping:delete"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}",
     tag = "OpenAPI-Backfill",
@@ -279,7 +279,7 @@ fn _doc_gap_t215_4f45f5cf29() {}
 /// 文档用：DELETE /api/integration/external-erp/connections/{id}/mappings/{entity}/{mapping_id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:mapping:delete"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/connections/{id}/mappings/{entity}/{mapping_id}",
     tag = "OpenAPI-Backfill",
@@ -290,7 +290,7 @@ fn _doc_gap_t215_07df6b21ac() {}
 /// 文档用：GET /api/integration/external-erp/connections（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:connection:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/connections",
     tag = "OpenAPI-Backfill",
@@ -301,7 +301,7 @@ fn _doc_gap_t215_3c13dd0193() {}
 /// 文档用：GET /api/integration/external-erp/connections/{id}/company-mappings（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:mapping:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/connections/{id}/company-mappings",
     tag = "OpenAPI-Backfill",
@@ -312,7 +312,7 @@ fn _doc_gap_t215_38f580a9d6() {}
 /// 文档用：GET /api/integration/external-erp/connections/{id}/mappings/{entity}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:mapping:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/connections/{id}/mappings/{entity}",
     tag = "OpenAPI-Backfill",
@@ -323,7 +323,7 @@ fn _doc_gap_t215_d5e12dba28() {}
 /// 文档用：GET /api/integration/external-erp/connections/{id}/preview/{entity}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:mapping:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/connections/{id}/preview/{entity}",
     tag = "OpenAPI-Backfill",
@@ -334,7 +334,7 @@ fn _doc_gap_t215_2eb30afcf8() {}
 /// 文档用：GET /api/integration/external-erp/connections/{id}/sync-statistics（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:connection:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/connections/{id}/sync-statistics",
     tag = "OpenAPI-Backfill",
@@ -345,7 +345,7 @@ fn _doc_gap_t215_1f8bbc2bcb() {}
 /// 文档用：GET /api/integration/external-erp/sync-logs（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:sync:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/sync-logs",
     tag = "OpenAPI-Backfill",
@@ -356,7 +356,7 @@ fn _doc_gap_t215_2f87f31389() {}
 /// 文档用：GET /api/integration/external-erp/sync-statistics（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:sync:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/sync-statistics",
     tag = "OpenAPI-Backfill",
@@ -367,7 +367,7 @@ fn _doc_gap_t215_45f3cba1d0() {}
 /// 文档用：POST /api/integration/external-erp/connections（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:connection:create"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/connections",
     tag = "OpenAPI-Backfill",
@@ -378,7 +378,7 @@ fn _doc_gap_t215_9046041457() {}
 /// 文档用：POST /api/integration/external-erp/connections/{id}/company-mappings（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:mapping:create"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/connections/{id}/company-mappings",
     tag = "OpenAPI-Backfill",
@@ -389,7 +389,7 @@ fn _doc_gap_t215_882c6e7ffd() {}
 /// 文档用：POST /api/integration/external-erp/connections/{id}/mappings/{entity}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:mapping:create"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/connections/{id}/mappings/{entity}",
     tag = "OpenAPI-Backfill",
@@ -400,7 +400,7 @@ fn _doc_gap_t215_72d5923290() {}
 /// 文档用：POST /api/integration/external-erp/connections/{id}/mappings/{entity}/auto-match（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:mapping:create"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/connections/{id}/mappings/{entity}/auto-match",
     tag = "OpenAPI-Backfill",
@@ -411,7 +411,7 @@ fn _doc_gap_t215_11ef3f3fea() {}
 /// 文档用：POST /api/integration/external-erp/connections/{id}/mappings/{entity}/batch（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:mapping:create"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/connections/{id}/mappings/{entity}/batch",
     tag = "OpenAPI-Backfill",
@@ -422,7 +422,7 @@ fn _doc_gap_t215_1370ccf73f() {}
 /// 文档用：POST /api/integration/external-erp/connections/{id}/sync-status（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:connection:create"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/connections/{id}/sync-status",
     tag = "OpenAPI-Backfill",
@@ -433,7 +433,7 @@ fn _doc_gap_t215_8773fe6573() {}
 /// 文档用：POST /api/integration/external-erp/sync/{entity}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:sync:create"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/sync/{entity}",
     tag = "OpenAPI-Backfill",
@@ -444,7 +444,7 @@ fn _doc_gap_t215_e3940a66db() {}
 /// 文档用：PUT /api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:mapping:update"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}",
     tag = "OpenAPI-Backfill",
@@ -455,7 +455,7 @@ fn _doc_gap_t215_c62d2ab95a() {}
 /// 文档用：PUT /api/integration/external-erp/connections/{id}/mappings/{entity}/{mapping_id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:mapping:update"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/connections/{id}/mappings/{entity}/{mapping_id}",
     tag = "OpenAPI-Backfill",
@@ -466,7 +466,7 @@ fn _doc_gap_t215_0d3d79366b() {}
 /// 文档用：PUT /api/integration/external-erp/connections/{id}/toggle（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:connection:update"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/integration/external-erp/connections/{id}/toggle",
     tag = "OpenAPI-Backfill",

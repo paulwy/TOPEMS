@@ -510,7 +510,7 @@ fn _doc_api_master_data_mdm_v59_governance_entity_entity_type_entity_id_get() {}
 /// 文档用：DELETE /api/master-data/uoms/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:master_data:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/uoms/{id}",
     tag = "OpenAPI-Backfill",
@@ -521,7 +521,7 @@ fn _doc_gap_t215_7a940d5cef() {}
 /// 文档用：GET /api/master-data/continuity/plans（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:disaster:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/continuity/plans",
     tag = "OpenAPI-Backfill",
@@ -532,7 +532,7 @@ fn _doc_gap_t215_bcfbfbd7bc() {}
 /// 文档用：GET /api/master-data/continuity/tests（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:disaster:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/continuity/tests",
     tag = "OpenAPI-Backfill",
@@ -543,7 +543,7 @@ fn _doc_gap_t215_db1f84f77d() {}
 /// 文档用：GET /api/master-data/dashboard/recent（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:data-asset:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/dashboard/recent",
     tag = "OpenAPI-Backfill",
@@ -554,7 +554,7 @@ fn _doc_gap_t215_ec25f7d33f() {}
 /// 文档用：GET /api/master-data/dashboard/recent/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:data-asset:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/dashboard/recent/{id}",
     tag = "OpenAPI-Backfill",
@@ -565,7 +565,7 @@ fn _doc_gap_t215_c76f4e1632() {}
 /// 文档用：GET /api/master-data/data-products（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:governance:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/data-products",
     tag = "OpenAPI-Backfill",
@@ -576,7 +576,7 @@ fn _doc_gap_t215_91b271bca7() {}
 /// 文档用：GET /api/master-data/dict-types（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:master_data:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/dict-types",
     tag = "OpenAPI-Backfill",
@@ -587,7 +587,7 @@ fn _doc_gap_t215_ae8eeb0712() {}
 /// 文档用：GET /api/master-data/dict-types/{dict_type_id}/items（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:master_data:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/dict-types/{dict_type_id}/items",
     tag = "OpenAPI-Backfill",
@@ -598,7 +598,7 @@ fn _doc_gap_t215_d0b5807577() {}
 /// 文档用：GET /api/master-data/lifecycle/policies（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:schema:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/lifecycle/policies",
     tag = "OpenAPI-Backfill",
@@ -609,7 +609,7 @@ fn _doc_gap_t215_30d198370e() {}
 /// 文档用：GET /api/master-data/lifecycle/policies/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:schema:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/lifecycle/policies/{id}",
     tag = "OpenAPI-Backfill",
@@ -620,7 +620,7 @@ fn _doc_gap_t215_8b76934752() {}
 /// 文档用：GET /api/master-data/mdm-v60/lifecycle/policies/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:schema:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/mdm-v60/lifecycle/policies/{id}",
     tag = "OpenAPI-Backfill",
@@ -631,7 +631,7 @@ fn _doc_gap_t215_ce2ba2440d() {}
 /// 文档用：GET /api/master-data/metadata/search（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:schema:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/metadata/search",
     tag = "OpenAPI-Backfill",
@@ -642,7 +642,7 @@ fn _doc_gap_t215_fac63d2a0d() {}
 /// 文档用：GET /api/master-data/metadata/search/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:schema:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/metadata/search/{id}",
     tag = "OpenAPI-Backfill",
@@ -653,7 +653,7 @@ fn _doc_gap_t215_6678679b46() {}
 /// 文档用：GET /api/master-data/permissions/resource（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:versioning:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/permissions/resource",
     tag = "OpenAPI-Backfill",
@@ -664,7 +664,7 @@ fn _doc_gap_t215_61f0439625() {}
 /// 文档用：GET /api/master-data/permissions/resource/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:versioning:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/permissions/resource/{id}",
     tag = "OpenAPI-Backfill",
@@ -675,7 +675,7 @@ fn _doc_gap_t215_80d6dd7d4d() {}
 /// 文档用：GET /api/master-data/recovery/points（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:disaster:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/recovery/points",
     tag = "OpenAPI-Backfill",
@@ -686,7 +686,7 @@ fn _doc_gap_t215_31e75a429a() {}
 /// 文档用：GET /api/master-data/recovery/points/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:disaster:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/recovery/points/{id}",
     tag = "OpenAPI-Backfill",
@@ -697,7 +697,7 @@ fn _doc_gap_t215_d79b6b8a3e() {}
 /// 文档用：GET /api/master-data/samples/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:master_data:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/samples/{id}",
     tag = "OpenAPI-Backfill",
@@ -708,7 +708,7 @@ fn _doc_gap_t215_5cfaf5fc59() {}
 /// 文档用：GET /api/master-data/score（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:quality:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/score",
     tag = "OpenAPI-Backfill",
@@ -719,7 +719,7 @@ fn _doc_gap_t215_e55dcc7341() {}
 /// 文档用：GET /api/master-data/trending（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:knowledge:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/trending",
     tag = "OpenAPI-Backfill",
@@ -730,7 +730,7 @@ fn _doc_gap_t215_a9c72703e0() {}
 /// 文档用：GET /api/master-data/uoms（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:master_data:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/uoms",
     tag = "OpenAPI-Backfill",
@@ -741,7 +741,7 @@ fn _doc_gap_t215_868ff87646() {}
 /// 文档用：GET /api/master-data/uoms/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:master_data:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/uoms/{id}",
     tag = "OpenAPI-Backfill",
@@ -752,7 +752,7 @@ fn _doc_gap_t215_ba1391b8b0() {}
 /// 文档用：GET /api/master-data/version/diff（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:versioning:read"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/version/diff",
     tag = "OpenAPI-Backfill",
@@ -763,7 +763,7 @@ fn _doc_gap_t215_4a7b802442() {}
 /// 文档用：POST /api/master-data/ai/predict（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:quality:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/ai/predict",
     tag = "OpenAPI-Backfill",
@@ -774,7 +774,7 @@ fn _doc_gap_t215_a6eac17922() {}
 /// 文档用：POST /api/master-data/data-product（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:governance:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/data-product",
     tag = "OpenAPI-Backfill",
@@ -785,7 +785,7 @@ fn _doc_gap_t215_ffd61f7acb() {}
 /// 文档用：POST /api/master-data/export（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:data-asset:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/export",
     tag = "OpenAPI-Backfill",
@@ -796,7 +796,7 @@ fn _doc_gap_t215_f14efb6fee() {}
 /// 文档用：POST /api/master-data/lineage/export（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:lineage:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/lineage/export",
     tag = "OpenAPI-Backfill",
@@ -807,7 +807,7 @@ fn _doc_gap_t215_9b467b8429() {}
 /// 文档用：POST /api/master-data/lineage/refresh（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:lineage:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/lineage/refresh",
     tag = "OpenAPI-Backfill",
@@ -818,7 +818,7 @@ fn _doc_gap_t215_45d5bb2631() {}
 /// 文档用：POST /api/master-data/lineage/refresh/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:lineage:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/lineage/refresh/{id}",
     tag = "OpenAPI-Backfill",
@@ -829,7 +829,7 @@ fn _doc_gap_t215_bf779aea27() {}
 /// 文档用：POST /api/master-data/metadata（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:schema:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/metadata",
     tag = "OpenAPI-Backfill",
@@ -840,7 +840,7 @@ fn _doc_gap_t215_aa463c779e() {}
 /// 文档用：POST /api/master-data/search/reindex（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:semantic:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/search/reindex",
     tag = "OpenAPI-Backfill",
@@ -851,7 +851,7 @@ fn _doc_gap_t215_da338cc9e1() {}
 /// 文档用：POST /api/master-data/uoms（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:master_data:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/uoms",
     tag = "OpenAPI-Backfill",
@@ -862,7 +862,7 @@ fn _doc_gap_t215_18981f9088() {}
 /// 文档用：PUT /api/master-data/uoms/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["master-data:master_data:write"])),
     description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
     path = "/api/master-data/uoms/{id}",
     tag = "OpenAPI-Backfill",
