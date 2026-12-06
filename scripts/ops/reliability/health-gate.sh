@@ -55,9 +55,11 @@ else bad "本地 26h 内无 topems_prod dump"; fi
 
 # 4) 双仓可用性与快照时效
 snap_age() { # $1=repo → 秒；失败返回空
+  # `--latest 1` 是按 (host, paths) 分组各取最新，备份路径集变化后会返回多组，
+  # 因此这里取所有返回快照中 time 最大者，而不是 d[0]（否则会读到旧路径组的快照，误报 >26h）。
   RESTIC_REPOSITORY="$1" RESTIC_PASSWORD_FILE="$BASE/.secrets/restic-pass" \
     restic snapshots --latest 1 --json 2>/dev/null \
-    | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d[0]["time"] if d else "")' 2>/dev/null \
+    | python3 -c 'import sys,json;d=json.load(sys.stdin);print(max((s["time"] for s in d), default=""))' 2>/dev/null \
     | { read -r t; [ -n "$t" ] || exit 1
         E=$(date -j -f '%Y-%m-%dT%H:%M:%S' "${t%%.*}" +%s 2>/dev/null) || exit 1
         echo $(( $(date +%s) - E )); }
