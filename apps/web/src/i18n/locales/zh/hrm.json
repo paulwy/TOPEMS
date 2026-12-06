@@ -2403,6 +2403,8 @@
   "hrm.attendance_redesign_page.k47": "保存修改",
   "hrm.attendance_redesign_page.k48": "确认补录",
   "hrm.attendance_redesign_page.k49": "员工 *",
+  "hrm.attendance_redesign_page.employee_loading": "加载员工中...",
+  "hrm.attendance_redesign_page.employee_empty": "暂无员工",
   "hrm.attendance_redesign_page.k50": "日期 *",
   "hrm.attendance_redesign_page.k53": "考勤状态",
   "hrm.attendance_redesign_page.k54": "加班时长（小时）",
