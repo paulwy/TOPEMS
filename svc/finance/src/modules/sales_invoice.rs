@@ -795,7 +795,10 @@ pub async fn issue_sales_invoice(
                     to_dt(due_date),
                     total_amount,
                     "CNY",
-                    &claims.username,
+                    &claims
+                        .user_id()
+                        .map(|id| id.to_string())
+                        .unwrap_or_else(|_| claims.sub.clone()),
                     &mut scope,
                 )
                 .await

@@ -523,31 +523,39 @@ impl FinanceEventHandlers {
                 .unwrap_or_else(|| "未知供应商".to_string())
         );
 
-        match self
-            .create_auto_voucher(
-                "general",
-                &description,
-                "purchase_order",
-                payload.order_id,
-                payload.approved_by.as_deref(),
-                Self::require_tenant(payload.tenant_id)?,
-                vec![
-                    AutoVoucherLine::debit(
-                        "1403",
-                        amount,
-                        format!("采购订单{}原材料入库", payload.order_no),
-                    )
-                    .with_aux("supplier", payload.supplier_id),
-                    AutoVoucherLine::credit(
-                        "2202",
-                        amount,
-                        format!("采购订单{}应付账款", payload.order_no),
-                    )
-                    .with_aux("supplier", payload.supplier_id),
-                ],
+        let auto_voucher = self.create_auto_voucher(
+            "general",
+            &description,
+            "purchase_order",
+            payload.order_id,
+            payload.approved_by.as_deref(),
+            Self::require_tenant(payload.tenant_id)?,
+            vec![
+                AutoVoucherLine::debit(
+                    "1403",
+                    amount,
+                    format!("采购订单{}原材料入库", payload.order_no),
+                )
+                .with_aux("supplier", payload.supplier_id),
+                AutoVoucherLine::credit(
+                    "2202",
+                    amount,
+                    format!("采购订单{}应付账款", payload.order_no),
+                )
+                .with_aux("supplier", payload.supplier_id),
+            ],
+        );
+        // 多主体租户以审批请求声明的公司落账；旧事件无 company_id 时仍走唯一公司推断。
+        let voucher_result = if let Some(company_id) = payload.company_id {
+            topems_shared_auth::company_context::scope(
+                topems_shared_auth::company_context::CompanyContext::single(company_id),
+                auto_voucher,
             )
             .await
-        {
+        } else {
+            auto_voucher.await
+        };
+        match voucher_result {
             Ok(Some(voucher_id)) => {
                 tracing::info!("[finance] 应付凭证生成成功: voucher_id={}", voucher_id);
             }

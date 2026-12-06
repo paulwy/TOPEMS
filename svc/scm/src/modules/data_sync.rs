@@ -52,6 +52,7 @@ use topems_shared_core::TopemsError;
 
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_event::event::commit_retry;
+use topems_shared_event::event::event_types::InboundOrderRequestedItem;
 use topems_shared_event::{EventType, InboundOrderRequestedPayload};
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -625,6 +626,42 @@ pub async fn create_inbound_from_purchase_internal(
         tracing::warn!(error = %e, "读取当前租户失败，事件 payload 不带租户，下游需按事件主键回查");
         None
     });
+            // 事件携带采购明细，WMS 才能落 inbound_order_items 并完成收货；
+            // 只建单头会让入库单永远停在 pending（BUG-027）。
+            let inbound_items: Vec<InboundOrderRequestedItem> = match sqlx::query(
+                "SELECT line_no, item_name, specification, unit, quantity, unit_price
+                 FROM scm.purchase_order_items
+                 WHERE order_id = $1 AND deleted_at IS NULL
+                   AND ($2::uuid IS NULL OR tenant_id = $2::uuid)
+                 ORDER BY line_no",
+            )
+            .bind(purchase_order_id)
+            .bind(tenant_bind)
+            .fetch_all(&mut **txn)
+            .await
+            {
+                Ok(rows) => rows
+                    .into_iter()
+                    .map(|row| InboundOrderRequestedItem {
+                        line_no: sqlx::Row::get(&row, "line_no"),
+                        item_name: sqlx::Row::get(&row, "item_name"),
+                        specification: sqlx::Row::try_get(&row, "specification").ok().flatten(),
+                        unit: sqlx::Row::try_get(&row, "unit").ok().flatten(),
+                        quantity: sqlx::Row::get(&row, "quantity"),
+                        unit_price: sqlx::Row::try_get(&row, "unit_price").ok().flatten(),
+                    })
+                    .collect(),
+                Err(e) => {
+                    tracing::error!(target: "scm_sync", "读取采购明细用于入库事件失败: {}", e);
+                    return (
+                        ApiResponse::from(TopemsError::Internal(
+                            "读取采购明细用于入库事件失败".to_string(),
+                        )),
+                        None,
+                        None,
+                    );
+                }
+            };
             let to_emit = Some(InboundOrderRequestedPayload {
                 inbound_order_id: inbound_id,
                 inbound_order_number: inbound_order_number.clone(),
@@ -633,6 +670,7 @@ pub async fn create_inbound_from_purchase_internal(
                 purchase_order_id,
                 purchase_order_number: purchase_order.order_number.clone(),
                 requested_at: now,
+                items: inbound_items,
                 tenant_id,
             });
 
@@ -2032,6 +2070,8 @@ pub async fn batch_sync_purchase_to_wms(
                                 purchase_order_id: po.id,
                                 purchase_order_number: po.order_number.clone(),
                                 requested_at: now,
+                                // 批量补投路径暂未回读明细，先建单头；单笔转单已带全量明细。
+                                items: Vec::new(),
                                 tenant_id,
                             });
 

@@ -4,7 +4,7 @@ use axum::{
     routing::*,
     Json, Router,
 };
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
@@ -24,7 +24,7 @@ pub struct FixedAsset {
     pub asset_name: String,
     pub asset_type: String,
     pub asset_category: String,
-    pub purchase_date: Option<DateTime<Utc>>,
+    pub purchase_date: Option<NaiveDate>,
     pub original_value: f64,
     pub accumulated_depreciation: f64,
     pub net_value: f64,
@@ -44,7 +44,7 @@ pub struct CreateFixedAssetRequest {
     pub asset_name: String,
     pub asset_type: String,
     pub asset_category: String,
-    pub purchase_date: Option<DateTime<Utc>>,
+    pub purchase_date: Option<NaiveDate>,
     pub original_value: f64,
     pub depreciation_method: String,
     pub useful_life_months: i32,
@@ -57,7 +57,7 @@ pub struct UpdateFixedAssetRequest {
     pub asset_name: Option<String>,
     pub asset_type: Option<String>,
     pub asset_category: Option<String>,
-    pub purchase_date: Option<DateTime<Utc>>,
+    pub purchase_date: Option<NaiveDate>,
     pub original_value: Option<f64>,
     pub accumulated_depreciation: Option<f64>,
     pub depreciation_method: Option<String>,
