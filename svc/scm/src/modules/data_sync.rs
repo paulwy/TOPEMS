@@ -2031,7 +2031,8 @@ pub async fn batch_sync_purchase_to_wms(
     };
     let approved_po = sqlx::query_as::<_, PurchaseOrder>(
         only_own_schema_query!("scm", r#"
-        SELECT id, po_no AS order_number, supplier_id, order_date, delivery_date, total_amount, status, remarks, created_at, updated_at
+        SELECT id, po_no AS order_number, supplier_id, order_date, delivery_date, total_amount, status, remarks, created_at, updated_at,
+               contract_id, inbound_order_id, inbound_order_number, is_synced_to_wms
         FROM scm.purchase_orders
         WHERE status = 'approved' AND is_synced_to_wms = FALSE AND tenant_id = $1::uuid
         ORDER BY created_at ASC
