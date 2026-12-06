@@ -44,4 +44,16 @@ ERROR topems_erp::event_handlers: [erp-mdm] 本地 ref 同步失败 - master_dat
 ## 遗留与观察
 
 - `erp.erp_master_data_refs` 仍有 `supp-20261026-087387a1 / 0cd0a425 / 4de665c7` 三个历史测试 ID 存在跨租户行；对应事件已不再重投，当前无触发。若后续重放，按同一脚本清理。
-- DLQ 剩余 7 条为非 `supp-test` 的真实失败事件，留待业务侧审阅，不自动删除。
+
+## DLQ 审阅与收口（2026-12-06 续）
+
+对清理后残留的 7 条 `topems:mdm_dlq:supp` 逐条解析：
+
+| # | master_data_id | action | tenant | 判读 |
+| --- | --- | --- | --- | --- |
+| 1–3 | `supp-20261026-0cd0a425` / `4de665c7` / `087387a1` | deleted | nil | payload 的 `code`/`name` 为空、`id` 重复，属脏测试事件的删除动作；`erp_master_data_refs` 无对应行，删除语义无需落库 |
+| 4–7 | `supp-20261117-8d295caf` / `ee8a5098` / `0d15f0d3` / `c7f13ef7` | created | nil | `erp_master_data_refs` 已有对应行（`status=active`，`updated_at` 2026-12-06 09:24:41），即重启后重试已自愈，DLQ 记录是 11-17 的历史残留 |
+
+处置：7 条原样备份到生产 `~/topems/ops/dq-backup/mdm-supp-dlq-20261206.jsonl`，随后清空 DLQ；`XPENDING` 归零，`retry:*` 为 0。
+
+结论：**无待重放事件**，supp 域事件通道恢复干净状态（stream 内保留历史消息供追溯，pending/retry/DLQ 全部清零）。
