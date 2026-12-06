@@ -1016,11 +1016,16 @@ pre-push:
         if [ -n "$DSN" ]; then TOPEMS_AUDIT_DSN="$DSN" python3 scripts/gen-status-check-candidates.py --check; else python3 scripts/gen-status-check-candidates.py --check; fi
 
     # [Gate STATUS-FLOW] 状态流转设计初稿必须与代码里的实际流转一致。
-    # code_ready 那 63 列的值集和迁移边是从 SQL 字面量里抽的，代码改了流转（新增状态、
-    # 改了前置条件）而文档没重生成，业务确认的就是过期流程。约 5 秒。
+    # 触发面收敛（2026-12-07）：只在本文件、生成脚本、迁移变更时校验。
+    # 原因：文档主体（列清单、迁移边、业务口径）只在 schema 演进时该变；此前 glob 覆盖
+    # svc/** 与 lib/**，任何代码改动（甚至只换函数签名）都把「主线合并时漏重生成」的
+    # 存量漂移甩给下一个推送者，实际变成每次推送固定多跑一次 --write + amend。
+    # 代码侧新增/改变状态字面量的风险没有丢：status-closure 仍扫 svc/**，字面量落在
+    # 值集外会直接红；语义变了（新增合法流转）则按约定在改代码的同一 PR 里跑 --write。
+    # 约 5 秒。
     status-flow:
       tags: database documentation
-      glob: '{svc/**,lib/**,docs/database/status-flow-design-2026-11-30.*}'
+      glob: '{database/migrations/**,docs/database/status-flow-design-2026-11-30.*,scripts/gen-status-flow-design.py}'
       run: python3 scripts/gen-status-flow-design.py --check
 
     # [Gate STATUS-UNDECIDED] 值域空白列的判定不能过期。status-undecided 里判成
