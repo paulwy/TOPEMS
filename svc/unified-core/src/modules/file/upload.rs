@@ -30,7 +30,7 @@ struct FileUploadResponse {
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:write"])),
     path = "/file/upload",
     tag = "Core-File",
     responses((status = 200, description = "post /file/upload"), (status = 500, description = "服务内部错误")),
@@ -267,7 +267,7 @@ pub async fn upload_file(
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:write"])),
     path = "/file/upload/multiple",
     tag = "Core-File",
     responses((status = 200, description = "post /file/upload/multiple"), (status = 500, description = "服务内部错误")),

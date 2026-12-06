@@ -39,7 +39,7 @@ fn tenant_scope_or_400(
 // admin-only: gate 显式标注（Perm-Gate R3）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:read"])),
     path = "/file/download/{id}",
     tag = "Core-File",
     params(
@@ -222,7 +222,7 @@ pub async fn download_file(
 // admin-only: gate 显式标注（Perm-Gate R3）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:read"])),
     path = "/file/preview/{id}",
     tag = "Core-File",
     params(
@@ -405,7 +405,7 @@ pub async fn preview_file(
 // admin-only: gate 显式标注（Perm-Gate R3）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:read"])),
     path = "/file/thumbnail/{id}",
     tag = "Core-File",
     params(
@@ -612,7 +612,7 @@ pub async fn get_thumbnail(
 /// 兼容双段调用，忽略 size 参数复用单段逻辑。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["file:read"])),
     path = "/file/thumbnail/{id}/{size}",
     tag = "Core-File",
     params(
