@@ -673,17 +673,6 @@ pub struct Permission {
         crate::modules::migration::handlers::apply_migration,
         crate::modules::migration::handlers::list_services,
         crate::modules::migration::handlers::rollback_migration,
-        crate::modules::openapi::_doc_api_core_automation_dashboard_stats_get,
-        crate::modules::openapi::_doc_api_core_automation_designer_resources_get,
-        crate::modules::openapi::_doc_api_core_iam_v1_audit_logs_export_get,
-        crate::modules::openapi::_doc_api_core_tenant_tenants_get,
-        crate::modules::openapi::_doc_api_core_tenant_tenants_post,
-        crate::modules::openapi::_doc_api_core_tenant_tenants_id_get,
-        crate::modules::openapi::_doc_api_core_tenant_tenants_id_put,
-        crate::modules::openapi::_doc_api_core_tenant_tenants_id_activate_post,
-        crate::modules::openapi::_doc_api_core_tenant_tenants_id_suspend_post,
-        crate::modules::openapi::_doc_api_core_tenant_id_billing_invoices_get,
-        crate::modules::openapi::_doc_api_core_tenant_id_metrics_get,
         crate::modules::openapi::_doc_api_core_iam_auth_forgot_password_post,
         crate::modules::openapi::_doc_api_core_iam_auth_logout_post,
         crate::modules::openapi::_doc_api_core_iam_auth_refresh_post,
@@ -1268,116 +1257,6 @@ mod tests {
         tracing::info!("OpenAPI spec written to {:?}", out_path);
     }
 }
-
-/// 文档用：GET /api/core/automation/dashboard/stats（别名/兼容路径，实际 handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/automation/dashboard/stats",
-    tag = "automation",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_automation_dashboard_stats_get() {}
-
-/// 文档用：GET /api/core/automation/designer/resources（别名/兼容路径，实际 handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/automation/designer/resources",
-    tag = "automation",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_automation_designer_resources_get() {}
-
-/// 文档用：GET /api/core/iam/v1/audit/logs/export（别名/兼容路径，实际 handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/iam/v1/audit/logs/export",
-    tag = "iam",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_iam_v1_audit_logs_export_get() {}
-
-/// 文档用：GET /api/core/tenant/tenants（别名/兼容路径，实际 handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/tenant/tenants",
-    tag = "tenant",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_tenant_tenants_get() {}
-
-/// 文档用：POST /api/core/tenant/tenants（别名/兼容路径，实际 handler 已另行声明）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/tenant/tenants",
-    tag = "tenant",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_tenant_tenants_post() {}
-
-/// 文档用：GET /api/core/tenant/tenants/{id}（别名/兼容路径，实际 handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/tenant/tenants/{id}",
-    tag = "tenant",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_tenant_tenants_id_get() {}
-
-/// 文档用：PUT /api/core/tenant/tenants/{id}（别名/兼容路径，实际 handler 已另行声明）
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/tenant/tenants/{id}",
-    tag = "tenant",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_tenant_tenants_id_put() {}
-
-/// 文档用：POST /api/core/tenant/tenants/{id}/activate（别名/兼容路径，实际 handler 已另行声明）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/tenant/tenants/{id}/activate",
-    tag = "tenant",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_tenant_tenants_id_activate_post() {}
-
-/// 文档用：POST /api/core/tenant/tenants/{id}/suspend（别名/兼容路径，实际 handler 已另行声明）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/tenant/tenants/{id}/suspend",
-    tag = "tenant",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_tenant_tenants_id_suspend_post() {}
-
-/// 文档用：GET /api/core/tenant/{id}/billing/invoices（别名/兼容路径，实际 handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/tenant/{id}/billing/invoices",
-    tag = "tenant",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_tenant_id_billing_invoices_get() {}
-
-/// 文档用：GET /api/core/tenant/{id}/metrics（别名/兼容路径，实际 handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/tenant/{id}/metrics",
-    tag = "tenant",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_tenant_id_metrics_get() {}
 
 /// 文档用：POST /api/core/iam/auth/forgot-password（handler 为内联闭包或无注解，占位声明入 spec）
 #[utoipa::path(
