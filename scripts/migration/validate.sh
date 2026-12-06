@@ -361,7 +361,10 @@ for dir in "${MIGRATION_DIRS[@]}"; do
     fi
     base="${name%.sql}"
     down_file="$full_dir/${base}.down.sql"
-    if [[ ! -f "$down_file" ]]; then
+    # 仓库现行回滚约定是 database/rollback/<base>.rollback.sql（全仓 224 个，无 .down.sql）；
+    # 两种都认，避免把「已有回滚脚本」误判成缺失。
+    rollback_file="$REPO_ROOT/database/rollback/${base}.rollback.sql"
+    if [[ ! -f "$down_file" && ! -f "$rollback_file" ]]; then
       rel="$(rel_path "$file")"
       DOWN_MIGRATION_WARNINGS+=("$rel")
       DOWN_OK=false
