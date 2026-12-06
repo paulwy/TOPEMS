@@ -233,7 +233,7 @@ pub struct ItemVouchersQuery {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/reports/item-vouchers",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/reports/item-vouchers"), (status = 500, description = "服务内部错误")),
@@ -432,7 +432,7 @@ pub struct TrendQuery {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/reports/trend",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/reports/trend"), (status = 500, description = "服务内部错误")),
@@ -597,7 +597,7 @@ pub struct PeriodOverPeriodQuery {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/reports/period-over-period",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/reports/period-over-period"), (status = 500, description = "服务内部错误")),
@@ -713,7 +713,7 @@ pub struct ConsolidatedReportQuery {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/reports/consolidated/{consolidation_id}",
     tag = "Auto-Backfill",
     params(
@@ -1013,7 +1013,7 @@ pub async fn create_consolidation_entity(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:update"])),
     path = "/api/finance/reports/consolidated/entities/{entity_id}",
     tag = "Auto-Backfill",
     params(
@@ -1034,7 +1034,7 @@ pub async fn update_consolidation_entity(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:delete"])),
     path = "/api/finance/reports/consolidated/entities/{entity_id}",
     tag = "Auto-Backfill",
     params(
@@ -1188,7 +1188,7 @@ pub async fn get_intercompany_elims(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/reports/consolidated/elims",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/reports/consolidated/elims"), (status = 500, description = "服务内部错误")),
@@ -1236,7 +1236,7 @@ pub async fn export_consolidated_report(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/reports/export/batch",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/reports/export/batch"), (status = 500, description = "服务内部错误")),
@@ -2735,7 +2735,7 @@ pub async fn get_cash_flow(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/reports/cash-flow/history",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/reports/cash-flow/history"), (status = 500, description = "服务内部错误")),
@@ -3246,7 +3246,7 @@ pub async fn get_business_overview(
 /// 项目汇总报表：按项目维度汇总凭证金额
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/reports/project-summary",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/reports/project-summary"), (status = 500, description = "服务内部错误")),
@@ -3547,7 +3547,7 @@ pub async fn get_aging_analysis(
 /// 凭证统计报表：按状态/类型统计凭证数量和金额
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/reports/voucher-statistics",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/reports/voucher-statistics"), (status = 500, description = "服务内部错误")),
@@ -3701,7 +3701,7 @@ pub async fn get_cash_flow_analysis(
 /// 费用分析报表：按费用类科目汇总费用
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/reports/expense-analysis",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/reports/expense-analysis"), (status = 500, description = "服务内部错误")),

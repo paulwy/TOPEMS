@@ -171,7 +171,7 @@ pub async fn process_events(Json(req): Json<ProcessEventsRequest>) -> ApiRespons
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:event:read"])),
     path = "/api/finance/sagas",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/sagas"), (status = 500, description = "服务内部错误")),
@@ -261,7 +261,7 @@ pub async fn compensate_saga(Path(saga_id): Path<String>) -> ApiResponse<Compens
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:event:read"])),
     path = "/api/finance/sagas/stats",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/sagas/stats"), (status = 500, description = "服务内部错误")),

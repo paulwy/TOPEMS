@@ -2107,7 +2107,7 @@ pub async fn reconcile_single_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:read"])),
     path = "/api/finance/finance-v55/reconcile/results",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v55/reconcile/results"), (status = 500, description = "服务内部错误")),
@@ -2174,7 +2174,7 @@ pub async fn create_recon_rule_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:read"])),
     path = "/api/finance/finance-v55/reconcile/rules",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v55/reconcile/rules"), (status = 500, description = "服务内部错误")),
@@ -2307,7 +2307,7 @@ pub async fn recognize_invoice_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:read"])),
     path = "/api/finance/finance-v55/invoice/{id}",
     tag = "Auto-Backfill",
     params(
@@ -2339,7 +2339,7 @@ pub async fn get_invoice_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:read"])),
     path = "/api/finance/finance-v55/invoices",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v55/invoices"), (status = 500, description = "服务内部错误")),
@@ -2546,7 +2546,7 @@ pub async fn initiate_payment_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:read"])),
     path = "/api/finance/finance-v55/payment/{id}/status",
     tag = "Auto-Backfill",
     params(
@@ -2704,7 +2704,7 @@ pub async fn schedule_payment_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:read"])),
     path = "/api/finance/finance-v55/payment/methods",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v55/payment/methods"), (status = 500, description = "服务内部错误")),

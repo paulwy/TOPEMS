@@ -1073,7 +1073,7 @@ pub async fn create_control_point_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:compliance:read"])),
     path = "/api/finance/compliance-v51/control-points",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/compliance-v51/control-points"), (status = 500, description = "服务内部错误")),
@@ -1110,7 +1110,7 @@ pub async fn list_control_points_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:compliance:read"])),
     path = "/api/finance/compliance-v51/control-points/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1141,7 +1141,7 @@ pub async fn get_control_point_handler(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:compliance:update"])),
     path = "/api/finance/compliance-v51/control-points/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1169,7 +1169,7 @@ pub async fn update_control_point_handler(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:compliance:delete"])),
     path = "/api/finance/compliance-v51/control-points/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1222,7 +1222,7 @@ pub async fn generate_control_matrix_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:compliance:read"])),
     path = "/api/finance/compliance-v51/control-matrices/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1253,7 +1253,7 @@ pub async fn get_control_matrix_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:compliance:read"])),
     path = "/api/finance/compliance-v51/control-matrices",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/compliance-v51/control-matrices"), (status = 500, description = "服务内部错误")),
@@ -1281,7 +1281,7 @@ pub async fn list_control_matrices_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:compliance:create"])),
     path = "/api/finance/compliance-v51/risk-assessments",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/compliance-v51/risk-assessments"), (status = 500, description = "服务内部错误")),
@@ -1306,7 +1306,7 @@ pub async fn assess_risk_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:compliance:read"])),
     path = "/api/finance/compliance-v51/risk-assessments/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1383,7 +1383,7 @@ pub async fn list_risk_assessments_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:compliance:read"])),
     path = "/api/finance/compliance-v51/risk-assessments/summary",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/compliance-v51/risk-assessments/summary"), (status = 500, description = "服务内部错误")),
@@ -1428,7 +1428,7 @@ async fn generate_compliance_report_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:compliance:read"])),
     path = "/api/finance/compliance-v51/reports/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1497,7 +1497,7 @@ pub async fn list_compliance_reports_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:compliance:read"])),
     path = "/api/finance/compliance-v51/reports/{id}/export",
     tag = "Auto-Backfill",
     params(

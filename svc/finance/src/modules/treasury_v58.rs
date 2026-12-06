@@ -1273,7 +1273,7 @@ pub async fn create_pool_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:read"])),
     path = "/api/finance/finance-v58/pool/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1304,7 +1304,7 @@ pub async fn get_pool_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:read"])),
     path = "/api/finance/finance-v58/pools",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v58/pools"), (status = 500, description = "服务内部错误")),
@@ -1379,7 +1379,7 @@ pub async fn transfer_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:read"])),
     path = "/api/finance/finance-v58/pool/{id}/balance",
     tag = "Auto-Backfill",
     params(
@@ -1410,7 +1410,7 @@ pub async fn get_pool_balance_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:read"])),
     path = "/api/finance/finance-v58/pool/{id}/history",
     tag = "Auto-Backfill",
     params(
@@ -1508,7 +1508,7 @@ pub async fn run_forecast_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:read"])),
     path = "/api/finance/finance-v58/forecast/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1591,7 +1591,7 @@ async fn compare_scenarios_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:read"])),
     path = "/api/finance/finance-v58/forecast/summary",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v58/forecast/summary"), (status = 500, description = "服务内部错误")),
@@ -1648,7 +1648,7 @@ pub async fn update_assumptions_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:read"])),
     path = "/api/finance/finance-v58/liquidity/snapshot",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v58/liquidity/snapshot"), (status = 500, description = "服务内部错误")),
@@ -1699,7 +1699,7 @@ pub async fn optimize_liquidity_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:read"])),
     path = "/api/finance/finance-v58/liquidity/recommendations",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v58/liquidity/recommendations"), (status = 500, description = "服务内部错误")),
@@ -1745,7 +1745,7 @@ pub async fn execute_action_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:read"])),
     path = "/api/finance/finance-v58/liquidity/targets",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v58/liquidity/targets"), (status = 500, description = "服务内部错误")),
@@ -1800,7 +1800,7 @@ pub async fn set_target_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:treasury:read"])),
     path = "/api/finance/finance-v58/liquidity/history",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v58/liquidity/history"), (status = 500, description = "服务内部错误")),

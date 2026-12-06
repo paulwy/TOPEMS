@@ -1336,7 +1336,7 @@ pub struct ReportListQueryParams {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/report/template",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/report/template"), (status = 500, description = "服务内部错误")),
@@ -1361,7 +1361,7 @@ pub async fn create_template_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/finance-v57/report/templates",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v57/report/templates"), (status = 500, description = "服务内部错误")),
@@ -1391,7 +1391,7 @@ pub async fn get_templates_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/report/generate",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/report/generate"), (status = 500, description = "服务内部错误")),
@@ -1416,7 +1416,7 @@ pub async fn generate_report_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/finance-v57/reports",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v57/reports"), (status = 500, description = "服务内部错误")),
@@ -1480,7 +1480,7 @@ async fn get_report_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/finance-v57/report/{id}/download",
     tag = "Auto-Backfill",
     params(
@@ -1512,7 +1512,7 @@ pub async fn download_report_handler(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:delete"])),
     path = "/api/finance/finance-v57/report/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1540,7 +1540,7 @@ pub async fn delete_report_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/report/schedule",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/report/schedule"), (status = 500, description = "服务内部错误")),
@@ -1572,7 +1572,7 @@ pub struct AnalysisHistoryQueryParams {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/analysis",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/analysis"), (status = 500, description = "服务内部错误")),
@@ -1597,7 +1597,7 @@ pub async fn analyze_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/analysis/pivot",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/analysis/pivot"), (status = 500, description = "服务内部错误")),
@@ -1622,7 +1622,7 @@ pub async fn pivot_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/analysis/drill-down",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/analysis/drill-down"), (status = 500, description = "服务内部错误")),
@@ -1647,7 +1647,7 @@ pub async fn drill_down_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/analysis/roll-up",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/analysis/roll-up"), (status = 500, description = "服务内部错误")),
@@ -1672,7 +1672,7 @@ pub async fn roll_up_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/analysis/slice",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/analysis/slice"), (status = 500, description = "服务内部错误")),
@@ -1697,7 +1697,7 @@ pub async fn slice_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/analysis/dice",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/analysis/dice"), (status = 500, description = "服务内部错误")),
@@ -1722,7 +1722,7 @@ pub async fn dice_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/finance-v57/analysis/history",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v57/analysis/history"), (status = 500, description = "服务内部错误")),
@@ -1762,7 +1762,7 @@ pub struct TrendQueryParams {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/forecast",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/forecast"), (status = 500, description = "服务内部错误")),
@@ -1805,7 +1805,7 @@ async fn detect_anomalies_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/finance-v57/insights",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v57/insights"), (status = 500, description = "服务内部错误")),
@@ -1834,7 +1834,7 @@ pub async fn get_insights_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/model/train",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v57/model/train"), (status = 500, description = "服务内部错误")),
@@ -1859,7 +1859,7 @@ pub async fn train_model_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/finance-v57/models",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v57/models"), (status = 500, description = "服务内部错误")),
@@ -1887,7 +1887,7 @@ pub async fn list_models_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/finance-v57/trend",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v57/trend"), (status = 500, description = "服务内部错误")),

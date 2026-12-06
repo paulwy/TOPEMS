@@ -784,7 +784,7 @@ pub struct AutoGenerateRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/voucher/generate/auto",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/voucher/generate/auto"), (status = 500, description = "服务内部错误")),
@@ -874,7 +874,7 @@ pub async fn auto_generate(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/voucher/generate/regenerate/{original_voucher_id}",
     tag = "Auto-Backfill",
     params(

@@ -151,7 +151,7 @@ pub async fn create_reconciliation(
 /// GET /api/core/settlement-center/reconciliations/{id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:read"])),
     path = "/api/finance/api/core/settlement-center/reconciliations/{id}",
     tag = "Auto-Backfill",
     params(
@@ -380,7 +380,7 @@ pub async fn create_settlement(
 /// GET /api/core/settlement-center/settlements/{id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:read"])),
     path = "/api/finance/api/core/settlement-center/settlements/{id}",
     tag = "Auto-Backfill",
     params(
@@ -815,7 +815,7 @@ pub async fn reject_difference(
 /// GET /api/core/settlement-center/dashboard
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:settlement:read"])),
     path = "/api/finance/api/core/settlement-center/dashboard",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/api/core/settlement-center/dashboard"), (status = 500, description = "服务内部错误")),

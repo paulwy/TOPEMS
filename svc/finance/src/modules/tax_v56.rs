@@ -1626,7 +1626,7 @@ pub struct TaxSummaryQueryParams {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:create"])),
     path = "/api/finance/finance-v56/tax/generate",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v56/tax/generate"), (status = 500, description = "服务内部错误")),
@@ -1651,7 +1651,7 @@ pub async fn generate_tax_form_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:read"])),
     path = "/api/finance/finance-v56/tax/forms",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v56/tax/forms"), (status = 500, description = "服务内部错误")),
@@ -1693,7 +1693,7 @@ pub async fn get_tax_forms_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:read"])),
     path = "/api/finance/finance-v56/tax/forms/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1725,7 +1725,7 @@ pub async fn get_tax_form_by_id_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:create"])),
     path = "/api/finance/finance-v56/tax/forms/{id}/submit",
     tag = "Auto-Backfill",
     params(
@@ -1753,7 +1753,7 @@ pub async fn submit_tax_form_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:create"])),
     path = "/api/finance/finance-v56/tax/forms/{id}/amend",
     tag = "Auto-Backfill",
     params(
@@ -1782,7 +1782,7 @@ pub async fn amend_tax_form_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:read"])),
     path = "/api/finance/finance-v56/tax/summary",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v56/tax/summary"), (status = 500, description = "服务内部错误")),
@@ -1811,7 +1811,7 @@ pub async fn get_tax_summary_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:read"])),
     path = "/api/finance/finance-v56/tax/schedule",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v56/tax/schedule"), (status = 500, description = "服务内部错误")),
@@ -1843,7 +1843,7 @@ pub struct RateScheduleQueryParams {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:create"])),
     path = "/api/finance/finance-v56/tax/calculate",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v56/tax/calculate"), (status = 500, description = "服务内部错误")),
@@ -1924,7 +1924,7 @@ pub async fn calculate_tax_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:read"])),
     path = "/api/finance/finance-v56/tax/rates",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v56/tax/rates"), (status = 500, description = "服务内部错误")),
@@ -1961,7 +1961,7 @@ pub async fn get_rate_schedule_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:read"])),
     path = "/api/finance/finance-v56/tax/rates/lookup",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v56/tax/rates/lookup"), (status = 500, description = "服务内部错误")),
@@ -2000,7 +2000,7 @@ pub async fn lookup_rate_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:read"])),
     path = "/api/finance/finance-v56/tax/breakdown",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v56/tax/breakdown"), (status = 500, description = "服务内部错误")),
@@ -2038,7 +2038,7 @@ pub async fn get_tax_breakdown_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:read"])),
     path = "/api/finance/finance-v56/tax/validate",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v56/tax/validate"), (status = 500, description = "服务内部错误")),
@@ -2074,7 +2074,7 @@ pub struct ComplianceQueryParams {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:create"])),
     path = "/api/finance/finance-v56/tax/plan",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v56/tax/plan"), (status = 500, description = "服务内部错误")),
@@ -2099,7 +2099,7 @@ pub async fn create_plan_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:create"])),
     path = "/api/finance/finance-v56/tax/scenario",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v56/tax/scenario"), (status = 500, description = "服务内部错误")),
@@ -2124,7 +2124,7 @@ pub async fn analyze_scenario_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:read"])),
     path = "/api/finance/finance-v56/tax/suggestions",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v56/tax/suggestions"), (status = 500, description = "服务内部错误")),
@@ -2175,7 +2175,7 @@ async fn compare_scenarios_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:read"])),
     path = "/api/finance/finance-v56/tax/plans",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v56/tax/plans"), (status = 500, description = "服务内部错误")),
@@ -2217,7 +2217,7 @@ pub async fn list_plans_handler(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:update"])),
     path = "/api/finance/finance-v56/tax/plans/{id}/approve",
     tag = "Auto-Backfill",
     params(
@@ -2245,7 +2245,7 @@ pub async fn approve_plan_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:tax:read"])),
     path = "/api/finance/finance-v56/tax/compliance",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v56/tax/compliance"), (status = 500, description = "服务内部错误")),
