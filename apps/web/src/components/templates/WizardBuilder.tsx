@@ -336,7 +336,10 @@ export function WizardBuilder({
                 config={nt}
                 value={(values[nt.field] as Record<string, unknown>[]) || []}
                 onChange={(rows) => {
-                  onChange({ ...values, [nt.field]: rows });
+                  const next = nt.onChange
+                    ? nt.onChange(rows, values)
+                    : { ...values, [nt.field]: rows };
+                  onChange(next);
                 }}
                 mode={mode}
               />

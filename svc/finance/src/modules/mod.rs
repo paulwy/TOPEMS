@@ -44,7 +44,7 @@ use axum::{
     response::IntoResponse,
     Extension, Router,
 };
-use chrono::{DateTime, Datelike, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, Utc};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
@@ -9360,7 +9360,76 @@ pub struct ExpenseApprovalUpsert {
     approval_note: Option<String>,
     approver_id: Option<String>,
     approver_name: Option<String>,
-    items: Option<Vec<serde_json::Value>>,
+    items: Option<Vec<ExpenseItemUpsert>>,
+    /// BUG-033：限额覆盖原因。仅审批角色可用；写入 approval_note 留痕。
+    limit_override_reason: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ExpenseItemUpsert {
+    #[serde(alias = "expense_date")]
+    date: Option<String>,
+    category: Option<String>,
+    amount: Option<f64>,
+    receipt_no: Option<String>,
+    description: Option<String>,
+}
+
+#[derive(Debug)]
+struct ParsedExpenseItem {
+    date: DateTime<Utc>,
+    category: String,
+    amount: Decimal,
+    receipt_no: Option<String>,
+    description: Option<String>,
+}
+
+fn parse_expense_items(items: &[ExpenseItemUpsert]) -> Result<Vec<ParsedExpenseItem>, String> {
+    if items.len() > 100 {
+        return Err("费用明细不能超过 100 行".to_string());
+    }
+    let mut parsed = Vec::with_capacity(items.len());
+    for (idx, item) in items.iter().enumerate() {
+        let date = item
+            .date
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .and_then(parse_expense_date)
+            .ok_or_else(|| format!("第 {} 行明细日期无效", idx + 1))?;
+        let amount = item
+            .amount
+            .and_then(Decimal::from_f64_retain)
+            .ok_or_else(|| format!("第 {} 行明细金额无效", idx + 1))?;
+        if amount <= Decimal::ZERO {
+            return Err(format!("第 {} 行明细金额必须大于 0", idx + 1));
+        }
+        let category = item
+            .category
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("other")
+            .to_string();
+        if !matches!(
+            category.as_str(),
+            "transport" | "accommodation" | "meal" | "office" | "communication" | "other"
+        ) {
+            return Err(format!("第 {} 行费用类别无效", idx + 1));
+        }
+        parsed.push(ParsedExpenseItem {
+            date,
+            category,
+            amount,
+            receipt_no: item.receipt_no.clone().filter(|s| !s.trim().is_empty()),
+            description: item.description.clone().filter(|s| !s.trim().is_empty()),
+        });
+    }
+    Ok(parsed)
+}
+
+fn expense_items_total(items: &[ParsedExpenseItem]) -> Decimal {
+    items.iter().map(|i| i.amount).sum()
 }
 
 /// 兼容 E2E/前端两种日期口径：RFC3339 与 `YYYY-MM-DD`。
@@ -9558,12 +9627,40 @@ pub async fn create_expense_approval(
         _ => Utc::now(),
     };
     let expense_type = req.expense_type;
-    let total_amount = match req.total_amount {
+    let requested_total = match req.total_amount {
         Some(v) if !v.is_finite() || v < 0.0 => {
             return ApiResponse::unprocessable("total_amount 不能为负数")
         }
         other => other,
     };
+    let mut parsed_items = match req.items.as_ref() {
+        Some(items) => match parse_expense_items(items) {
+            Ok(v) => v,
+            Err(msg) => return ApiResponse::unprocessable(&msg),
+        },
+        None => Vec::new(),
+    };
+    // 兼容旧客户端：只传主单金额时补一条汇总明细，保证明细表始终有数据。
+    if parsed_items.is_empty() {
+        if let Some(v) = requested_total.filter(|v| *v > 0.0) {
+            parsed_items.push(ParsedExpenseItem {
+                date: expense_date,
+                category: expense_type
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("other")
+                    .to_string(),
+                amount: Decimal::from_f64_retain(v).unwrap_or(Decimal::ZERO),
+                receipt_no: None,
+                description: Some("主单金额自动补录".to_string()),
+            });
+        }
+    }
+    if parsed_items.is_empty() {
+        return ApiResponse::unprocessable("费用明细不能为空");
+    }
+    let total_amount = expense_items_total(&parsed_items);
     let status = match req.status.as_deref() {
         None => ExpenseApprovalStatus::DEFAULT,
         Some(raw) => match normalize_expense_status(raw) {
@@ -9620,8 +9717,41 @@ pub async fn create_expense_approval(
     match result {
         Ok(row) => {
             let id: Uuid = row.try_get("id").unwrap_or_default();
+            for item in &parsed_items {
+                if let Err(e) = sqlx::query(only_own_schema_query!(
+                    "finance",
+                    r#"INSERT INTO finance.expense_approval_items
+                           (tenant_id, approval_id, expense_date, category, amount, receipt_no, description)
+                       VALUES ($1, $2, $3, $4, $5, $6, $7)"#
+                ))
+                .bind(tenant_id)
+                .bind(id)
+                .bind(item.date)
+                .bind(&item.category)
+                .bind(item.amount)
+                .bind(&item.receipt_no)
+                .bind(&item.description)
+                .execute(&mut scope)
+                .await
+                {
+                    drop(scope);
+                    if let Some(txn) = guard.take() {
+                        let _ = txn.rollback().await;
+                    }
+                    return ApiResponse::from(TopemsError::DatabaseQuery(format!(
+                        "费用明细写入失败: {}",
+                        e
+                    )));
+                }
+            }
             ApiResponse::success(
-                serde_json::json!({"id": id, "expense_no": expense_no, "status": status}),
+                serde_json::json!({
+                    "id": id,
+                    "expense_no": expense_no,
+                    "status": status,
+                    "total_amount": total_amount,
+                    "items_count": parsed_items.len(),
+                }),
                 "创建成功",
             )
         }
@@ -9697,6 +9827,36 @@ pub async fn get_expense_approval(
             else {
                 return ApiResponse::conflict("费用审批状态不在规范集合内");
             };
+            let item_rows = match sqlx::query(only_own_schema_query!(
+                "finance",
+                r#"SELECT id, expense_date, category, amount, receipt_no, description
+                   FROM finance.expense_approval_items
+                   WHERE approval_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
+                   ORDER BY expense_date, created_at"#
+            ))
+            .bind(id_uuid)
+            .bind(tenant_id)
+            .fetch_all(&mut scope)
+            .await
+            {
+                Ok(rows) => rows,
+                Err(e) => {
+                    return ApiResponse::from(TopemsError::internal("费用明细查询失败", e));
+                }
+            };
+            let items_json: Vec<serde_json::Value> = item_rows
+                .iter()
+                .map(|r| {
+                    serde_json::json!({
+                        "id": r.try_get::<Uuid, _>("id").ok(),
+                        "date": r.try_get::<Option<chrono::NaiveDate>, _>("expense_date").ok().flatten(),
+                        "category": r.try_get::<Option<String>, _>("category").ok().flatten(),
+                        "amount": r.try_get::<Option<Decimal>, _>("amount").ok().flatten(),
+                        "receipt_no": r.try_get::<Option<String>, _>("receipt_no").ok().flatten(),
+                        "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
+                    })
+                })
+                .collect();
             ApiResponse::success(
                 serde_json::json!({
                     "id": row.try_get::<Uuid, _>("id").ok(),
@@ -9714,6 +9874,7 @@ pub async fn get_expense_approval(
                     "approval_note": row.try_get::<Option<String>, _>("approval_note").ok().flatten(),
                     "created_at": row.try_get::<Option<chrono::DateTime<Utc>>, _>("created_at").ok().flatten(),
                     "updated_at": row.try_get::<Option<chrono::DateTime<Utc>>, _>("updated_at").ok().flatten(),
+                    "items": items_json,
                 }),
                 "查询成功",
             )
@@ -9760,6 +9921,17 @@ pub async fn update_expense_approval(
             return ApiResponse::unprocessable("total_amount 不能为负数");
         }
     }
+    let parsed_items = match req.items.as_ref() {
+        Some(items) => match parse_expense_items(items) {
+            Ok(v) if v.is_empty() => return ApiResponse::unprocessable("费用明细不能为空"),
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::unprocessable(&msg),
+        },
+        None => None,
+    };
+    let computed_total = parsed_items
+        .as_ref()
+        .map(|items| expense_items_total(items));
     let target_status = match req.status.as_deref() {
         None => None,
         Some(raw) => match normalize_expense_status(raw) {
@@ -9785,7 +9957,8 @@ pub async fn update_expense_approval(
         || req.description.is_some()
         || req.approver_id.is_some()
         || req.approver_name.is_some()
-        || req.approval_note.is_some();
+        || req.approval_note.is_some()
+        || req.items.is_some();
     let employee_id = req
         .employee_id
         .as_deref()
@@ -9888,7 +10061,7 @@ pub async fn update_expense_approval(
     .bind(req.department)
     .bind(expense_date)
     .bind(req.expense_type)
-    .bind(req.total_amount)
+    .bind(computed_total.or(req.total_amount.and_then(Decimal::from_f64_retain)))
     .bind(req.description)
     .bind(req.approval_note)
     .bind(approver_id)
@@ -9899,26 +10072,76 @@ pub async fn update_expense_approval(
     .fetch_optional(&mut scope)
     .await;
     match row {
-        Ok(Some(row)) => ApiResponse::success(
-            serde_json::json!({
-                "id": row.try_get::<Uuid, _>("id").ok(),
-                "expense_no": row.try_get::<String, _>("expense_no").ok(),
-                "employee_id": row.try_get::<Option<Uuid>, _>("employee_id").ok().flatten(),
-                "employee_name": row.try_get::<Option<String>, _>("employee_name").ok().flatten(),
-                "department": row.try_get::<Option<String>, _>("department").ok().flatten(),
-                "expense_date": row.try_get::<Option<chrono::NaiveDate>, _>("expense_date").ok().flatten(),
-                "expense_type": row.try_get::<Option<String>, _>("expense_type").ok().flatten(),
-                "total_amount": row.try_get::<Option<Decimal>, _>("total_amount").ok().flatten(),
-                "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
-                "description": row.try_get::<Option<String>, _>("description").ok().flatten(),
-                "approver_id": row.try_get::<Option<Uuid>, _>("approver_id").ok().flatten(),
-                "approver_name": row.try_get::<Option<String>, _>("approver_name").ok().flatten(),
-                "approval_note": row.try_get::<Option<String>, _>("approval_note").ok().flatten(),
-                "created_at": row.try_get::<Option<DateTime<Utc>>, _>("created_at").ok().flatten(),
-                "updated_at": row.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
-            }),
-            "更新成功",
-        ),
+        Ok(Some(row)) => {
+            if let Some(items) = parsed_items.as_ref() {
+                if let Err(e) = sqlx::query(only_own_schema_query!(
+                    "finance",
+                    r#"UPDATE finance.expense_approval_items SET deleted_at = NOW(), updated_at = NOW()
+                       WHERE approval_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"#
+                ))
+                .bind(id_uuid)
+                .bind(tenant_id)
+                .execute(&mut scope)
+                .await
+                {
+                    drop(scope);
+                    if let Some(txn) = guard.take() {
+                        let _ = txn.rollback().await;
+                    }
+                    return ApiResponse::from(TopemsError::DatabaseQuery(format!(
+                        "费用明细替换失败: {}",
+                        e
+                    )));
+                }
+                for item in items {
+                    if let Err(e) = sqlx::query(only_own_schema_query!(
+                        "finance",
+                        r#"INSERT INTO finance.expense_approval_items
+                               (tenant_id, approval_id, expense_date, category, amount, receipt_no, description)
+                           VALUES ($1, $2, $3, $4, $5, $6, $7)"#
+                    ))
+                    .bind(tenant_id)
+                    .bind(id_uuid)
+                    .bind(item.date)
+                    .bind(&item.category)
+                    .bind(item.amount)
+                    .bind(&item.receipt_no)
+                    .bind(&item.description)
+                    .execute(&mut scope)
+                    .await
+                    {
+                        drop(scope);
+                        if let Some(txn) = guard.take() {
+                            let _ = txn.rollback().await;
+                        }
+                        return ApiResponse::from(TopemsError::DatabaseQuery(format!(
+                            "费用明细写入失败: {}",
+                            e
+                        )));
+                    }
+                }
+            }
+            ApiResponse::success(
+                serde_json::json!({
+                    "id": row.try_get::<Uuid, _>("id").ok(),
+                    "expense_no": row.try_get::<String, _>("expense_no").ok(),
+                    "employee_id": row.try_get::<Option<Uuid>, _>("employee_id").ok().flatten(),
+                    "employee_name": row.try_get::<Option<String>, _>("employee_name").ok().flatten(),
+                    "department": row.try_get::<Option<String>, _>("department").ok().flatten(),
+                    "expense_date": row.try_get::<Option<chrono::NaiveDate>, _>("expense_date").ok().flatten(),
+                    "expense_type": row.try_get::<Option<String>, _>("expense_type").ok().flatten(),
+                    "total_amount": row.try_get::<Option<Decimal>, _>("total_amount").ok().flatten(),
+                    "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
+                    "description": row.try_get::<Option<String>, _>("description").ok().flatten(),
+                    "approver_id": row.try_get::<Option<Uuid>, _>("approver_id").ok().flatten(),
+                    "approver_name": row.try_get::<Option<String>, _>("approver_name").ok().flatten(),
+                    "approval_note": row.try_get::<Option<String>, _>("approval_note").ok().flatten(),
+                    "created_at": row.try_get::<Option<DateTime<Utc>>, _>("created_at").ok().flatten(),
+                    "updated_at": row.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
+                }),
+                "更新成功",
+            )
+        }
         Ok(None) => {
             drop(scope);
             if let Some(txn) = guard.take() {
@@ -10010,6 +10233,7 @@ pub async fn delete_expense_approval(
     path = "/expense-approvals/{id}/submit",
     tag = "Expense Approval",
     params(("id" = String, Path, description = "费用审批ID")),
+    request_body = serde_json::Value,
     responses(
         (status = 200, description = "提交成功", body = ApiResponse<serde_json::Value>),
         (status = 409, description = "当前状态不允许提交"),
@@ -10021,7 +10245,23 @@ pub async fn submit_expense_approval(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Path(id): Path<String>,
+    Json(req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
+    let override_reason = req
+        .get("limit_override_reason")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    if override_reason.is_some() && !can_override_expense_limit(&claims) {
+        return ApiResponse::error(403, "无费用限额覆盖权限，请联系审批角色处理");
+    }
+    let override_note =
+        match validate_expense_submission(&state, txn_arc.clone(), &claims, &id, override_reason)
+            .await
+        {
+            Ok(note) => note,
+            Err((code, msg)) => return ApiResponse::error(code, &msg),
+        };
     transition_expense_approval(
         &state,
         txn_arc,
@@ -10030,7 +10270,7 @@ pub async fn submit_expense_approval(
         ExpenseApprovalStatus::Draft,
         ExpenseApprovalStatus::Pending,
         None,
-        None,
+        override_note.as_deref(),
         "提交成功",
     )
     .await
@@ -10137,6 +10377,195 @@ pub async fn reject_expense_approval(
         "驳回成功",
     )
     .await
+}
+
+/// BUG-033 提交前校验：明细非空、合计一致、按员工+类别+月度限额硬拦截。
+/// 返回 `Ok(Some(note))` 表示发生限额覆盖，note 写入 approval_note 留痕。
+/// 限额覆盖仅允许具备审批职责的角色使用；普通报销人只能调整明细。
+fn can_override_expense_limit(claims: &Claims) -> bool {
+    if claims.is_superuser
+        || claims.role.eq_ignore_ascii_case("admin")
+        || claims
+            .permissions
+            .iter()
+            .any(|p| p == "finance:expense_approval:approve")
+    {
+        return true;
+    }
+    claims.roles.iter().any(|role| {
+        matches!(
+            role.to_ascii_lowercase().as_str(),
+            "admin" | "finance_manager" | "finance_approver" | "approver"
+        )
+    })
+}
+
+async fn validate_expense_submission(
+    state: &AppState,
+    txn_arc: RlsTxnCell,
+    claims: &Claims,
+    id: &str,
+    override_reason: Option<&str>,
+) -> Result<Option<String>, (u16, String)> {
+    let id_uuid = Uuid::parse_str(id).map_err(|_| (404, "费用审批不存在".to_string()))?;
+    let tenant_id = topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(claims)
+        .map_err(|(code, msg)| (code, msg))?;
+    if tenant_id.is_nil() {
+        return Err((400, "缺少租户上下文".to_string()));
+    }
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return Err((500, "请求事务缺失".to_string()));
+    };
+    let mut scope = state
+        .db
+        .scope_with(txn)
+        .await
+        .map_err(|e| (500, e.to_string()))?;
+
+    let approval = sqlx::query(only_own_schema_query!(
+        "finance",
+        r#"SELECT employee_id, expense_date, total_amount, status
+           FROM finance.expense_approvals
+           WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"#
+    ))
+    .bind(id_uuid)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await
+    .map_err(|e| (500, format!("费用审批查询失败: {}", e)))?
+    .ok_or_else(|| (404, "费用审批不存在".to_string()))?;
+
+    let employee_id: Option<Uuid> = approval.try_get("employee_id").ok().flatten();
+    let expense_date: Option<NaiveDate> = approval.try_get("expense_date").ok().flatten();
+    let total_amount: Option<Decimal> = approval.try_get("total_amount").ok().flatten();
+    let expense_date = expense_date.ok_or_else(|| (422, "报销日期缺失".to_string()))?;
+    let total_amount = total_amount.unwrap_or(Decimal::ZERO);
+    if total_amount <= Decimal::ZERO {
+        return Err((422, "报销总金额必须大于 0".to_string()));
+    }
+
+    let item_rows = sqlx::query(only_own_schema_query!(
+        "finance",
+        r#"SELECT category, SUM(amount) AS amount
+           FROM finance.expense_approval_items
+           WHERE approval_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
+           GROUP BY category"#
+    ))
+    .bind(id_uuid)
+    .bind(tenant_id)
+    .fetch_all(&mut scope)
+    .await
+    .map_err(|e| (500, format!("费用明细查询失败: {}", e)))?;
+    if item_rows.is_empty() {
+        return Err((422, "费用明细不能为空".to_string()));
+    }
+    let items_total: Decimal = item_rows
+        .iter()
+        .filter_map(|r| r.try_get::<Decimal, _>("amount").ok())
+        .sum();
+    if items_total != total_amount {
+        return Err((
+            422,
+            format!("明细合计 {} 与总金额 {} 不一致", items_total, total_amount),
+        ));
+    }
+
+    let month_start = NaiveDate::from_ymd_opt(expense_date.year(), expense_date.month(), 1)
+        .ok_or_else(|| (422, "报销日期无效".to_string()))?;
+    let next_month = if month_start.month() == 12 {
+        NaiveDate::from_ymd_opt(month_start.year() + 1, 1, 1)
+    } else {
+        NaiveDate::from_ymd_opt(month_start.year(), month_start.month() + 1, 1)
+    }
+    .ok_or_else(|| (422, "报销日期无效".to_string()))?;
+
+    let used_status = ExpenseApprovalStatus::raw_values_for(&[
+        ExpenseApprovalStatus::Pending.as_str(),
+        ExpenseApprovalStatus::Approved.as_str(),
+        ExpenseApprovalStatus::Reimbursed.as_str(),
+    ]);
+
+    let mut override_note: Option<String> = None;
+    for row in &item_rows {
+        let category: String = row
+            .try_get("category")
+            .unwrap_or_else(|_| "other".to_string());
+        let current: Decimal = row.try_get("amount").unwrap_or(Decimal::ZERO);
+
+        let limit: Option<Decimal> = sqlx::query_scalar(only_own_schema_query!(
+            "finance",
+            r#"SELECT limit_amount FROM finance.expense_limits
+               WHERE tenant_id = $1::uuid AND category = $2
+                 AND period_type = 'monthly' AND enabled
+                 AND effective_from <= $3
+                 AND (effective_to IS NULL OR effective_to >= $3)
+                 AND (employee_id = $4 OR employee_id IS NULL)
+               ORDER BY employee_id IS NULL
+               LIMIT 1"#
+        ))
+        .bind(tenant_id)
+        .bind(&category)
+        .bind(month_start)
+        .bind(employee_id)
+        .fetch_optional(&mut scope)
+        .await
+        .map_err(|e| (500, format!("费用限额查询失败: {}", e)))?;
+        let Some(limit) = limit else {
+            continue;
+        };
+
+        let used: Decimal = if let Some(emp) = employee_id {
+            sqlx::query_scalar(only_own_schema_query!(
+                "finance",
+                r#"SELECT COALESCE(SUM(i.amount), 0)
+                   FROM finance.expense_approval_items i
+                   JOIN finance.expense_approvals a
+                     ON a.id = i.approval_id AND a.tenant_id = i.tenant_id
+                   WHERE i.tenant_id = $1::uuid AND i.category = $2
+                     AND a.employee_id = $3 AND a.id <> $4
+                     AND a.status = ANY($5::text[]) AND a.deleted_at IS NULL
+                     AND i.deleted_at IS NULL
+                     AND i.expense_date >= $6 AND i.expense_date < $7"#
+            ))
+            .bind(tenant_id)
+            .bind(&category)
+            .bind(emp)
+            .bind(id_uuid)
+            .bind(&used_status)
+            .bind(month_start)
+            .bind(next_month)
+            .fetch_one(&mut scope)
+            .await
+            .map_err(|e| (500, format!("费用累计查询失败: {}", e)))?
+        } else {
+            Decimal::ZERO
+        };
+
+        if used + current > limit {
+            let over = used + current - limit;
+            match override_reason {
+                Some(reason) if !reason.trim().is_empty() => {
+                    override_note =
+                        Some(format!(
+                        "费用限额覆盖：{} 类别 {}，限额 {}，已用 {}，本单 {}，超出 {}；原因：{}",
+                        expense_date, category, limit, used, current, over, reason.trim()
+                    ));
+                }
+                _ => {
+                    return Err((
+                        422,
+                        format!(
+                            "费用限额超出：类别 {}，限额 {}，已用 {}，本单 {}，超出 {}。请调整明细或由审批角色填写覆盖原因。",
+                            category, limit, used, current, over
+                        ),
+                    ));
+                }
+            }
+        }
+    }
+
+    Ok(override_note)
 }
 
 async fn transition_expense_approval(
@@ -11270,6 +11699,52 @@ pub fn create_routes() -> Router<AppState> {
         .merge(approval_routes)
         .merge(ar_ap_routes)
     // V41.0 Phase 9: 应收/应付账款 CRUD 已由 operational 模块提供，此处仅保留额外接口
+}
+
+#[cfg(test)]
+mod expense_item_tests {
+    use super::*;
+
+    fn item(amount: Option<f64>, category: Option<&str>) -> ExpenseItemUpsert {
+        ExpenseItemUpsert {
+            date: Some("2026-12-07".to_string()),
+            category: category.map(str::to_string),
+            amount,
+            receipt_no: None,
+            description: None,
+        }
+    }
+
+    #[test]
+    fn parse_expense_items_sums_amounts() {
+        let rows = vec![
+            item(Some(120.5), Some("transport")),
+            item(Some(80.0), Some("meal")),
+        ];
+        let parsed = parse_expense_items(&rows).expect("valid items");
+        assert_eq!(expense_items_total(&parsed), Decimal::new(20050, 2));
+    }
+
+    #[test]
+    fn parse_expense_items_rejects_non_positive_amount() {
+        let err = parse_expense_items(&[item(Some(0.0), Some("transport"))]).unwrap_err();
+        assert!(err.contains("大于 0"));
+        let err = parse_expense_items(&[item(Some(-1.0), Some("transport"))]).unwrap_err();
+        assert!(err.contains("大于 0"));
+    }
+
+    #[test]
+    fn parse_expense_items_rejects_unknown_category() {
+        let err = parse_expense_items(&[item(Some(10.0), Some("travel"))]).unwrap_err();
+        assert!(err.contains("类别"));
+    }
+
+    #[test]
+    fn parse_expense_items_rejects_more_than_100_rows() {
+        let rows: Vec<_> = (0..101).map(|_| item(Some(1.0), Some("other"))).collect();
+        let err = parse_expense_items(&rows).unwrap_err();
+        assert!(err.contains("100"));
+    }
 }
 
 #[cfg(test)]

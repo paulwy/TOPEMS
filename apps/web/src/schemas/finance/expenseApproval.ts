@@ -77,9 +77,25 @@ const expenseItemsTable: NestedTableConfig = {
   allowDuplicate: true,
   addButtonText: i18n.t('finance.expense_approval.k12'),
   rowKeyField: 'id',
-  minRows: 0,
+  minRows: 1,
   maxRows: 100,
   formColCount: 2,
+  validate: (rows) => {
+    if (!rows.length) return i18n.t('finance.expense_approval.items_required');
+    const invalid = rows.find((row) => {
+      const amount = Number(row.amount);
+      return !Number.isFinite(amount) || amount <= 0;
+    });
+    return invalid ? i18n.t('finance.expense_approval.item_amount_invalid') : null;
+  },
+  onChange: (rows, values) => ({
+    ...values,
+    items: rows,
+    total_amount: rows.reduce((sum, row) => {
+      const amount = Number(row.amount);
+      return sum + (Number.isFinite(amount) ? amount : 0);
+    }, 0),
+  }),
 };
 
 // ============ 向导配置 ============
