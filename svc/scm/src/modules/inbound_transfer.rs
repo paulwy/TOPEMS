@@ -254,8 +254,13 @@ fn board_hint(total: i64, ready: i64, retry: i64, fix: i64, done: i64, broken: i
 
 pub(crate) async fn load_rows(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    db: &topems_shared_db::Db,
     tenant: Uuid,
 ) -> Result<Vec<TransferRow>, sqlx::Error> {
+    let mut scope = db.scope_with(txn).await.map_err(|e| {
+        tracing::error!("建立待转单查询作用域失败: {}", e);
+        e
+    })?;
     let orders = sqlx::query_as::<_, OrderRow>(only_own_schema_query!(
         "scm",
         r#"
@@ -298,7 +303,7 @@ pub(crate) async fn load_rows(
         "#
     ))
     .bind(tenant)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await?;
 
     let today = Utc::now().date_naive();
@@ -364,7 +369,7 @@ pub(crate) async fn load_rows(
     tag = "SCM/purchase"
 )]
 pub async fn board(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(q): Query<BoardQuery>,
@@ -382,7 +387,7 @@ pub async fn board(
         Err(e) => return e.0,
     };
 
-    let mut rows = match load_rows(txn, tenant).await {
+    let mut rows = match load_rows(txn, &state.db, tenant).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("查询待转单订单失败: {}", e);
@@ -526,7 +531,7 @@ pub async fn transfer_batch(
         .as_ref()
         .map(|v| v.iter().map(|s| s.trim().to_string()).collect::<Vec<_>>());
 
-    let rows = match load_rows(txn, tenant).await {
+    let rows = match load_rows(txn, &state.db, tenant).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("查询待转单订单失败: {}", e);

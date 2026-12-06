@@ -940,6 +940,7 @@ pub async fn update_policy(
 /// 只读一次订单与配置，返回拒绝原因；`None` 表示放行。
 pub async fn confirm_block_reason(
     txn_cell: &RlsTxnCell,
+    db: &topems_shared_db::Db,
     claims: &Claims,
     order_id: Uuid,
 ) -> Option<String> {
@@ -953,6 +954,13 @@ pub async fn confirm_block_reason(
         Some(t) if !t.is_nil() => t,
         _ => return Some("缺少租户上下文，无法校验采购阈值".to_string()),
     };
+    let mut scope = match db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("建立阈值校验作用域失败: {}", e);
+            return Some("无法校验采购阈值，请稍后重试".to_string());
+        }
+    };
     let row = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
@@ -963,7 +971,7 @@ pub async fn confirm_block_reason(
     ))
     .bind(order_id)
     .bind(tenant)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     let row = match row {
@@ -978,6 +986,7 @@ pub async fn confirm_block_reason(
 
     let status: String = row.try_get("status").unwrap_or_default();
     let amount: f64 = row.try_get("amount").unwrap_or(0.0);
+    drop(scope);
     let policy = load_threshold_policy(txn, tenant).await;
     // 不要 take + commit：事务还要交回给 confirm_order 继续用，take 走会让它拿不到连接。
     blocks_confirm(&policy, amount, &status)

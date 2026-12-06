@@ -457,6 +457,7 @@ pub async fn create_order(
         let order_amount = req.total_amount.and_then(|v| v.to_f64()).unwrap_or(0.0);
         match super::contract_orderability::ensure_contract_orderable(
             &mut *txn,
+            &state.db,
             tenant_bind,
             contract_id,
             order_amount,
@@ -1386,6 +1387,7 @@ pub async fn update_order(
         let order_amount = total_amount.and_then(|v| v.to_f64()).unwrap_or(0.0);
         match super::contract_orderability::ensure_contract_orderable(
             &mut *txn,
+            &state.db,
             tenant_bind,
             contract_id,
             order_amount,
@@ -2114,7 +2116,7 @@ pub async fn confirm_order(
 
     // T62：金额达到「需审批阈值」的待审批订单不允许直接确认。
     if let Some(reason) =
-        super::settings_policy::confirm_block_reason(&txn_arc.0, &claims, id).await
+        super::settings_policy::confirm_block_reason(&txn_arc.0, &state.db, &claims, id).await
     {
         return ApiResponse::from(TopemsError::ValidationFailed(reason));
     }

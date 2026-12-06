@@ -360,10 +360,12 @@ pub struct ComparisonItemRich {
 /// 同时保留 items / comparison 子对象向后兼容。
 pub async fn load_comparison_detail_json(
     txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    db: &topems_shared_db::Db,
     comparison_id: Uuid,
     tenant_id: Uuid,
     locale: &str,
 ) -> Result<serde_json::Value, sqlx::Error> {
+    let mut scope = db.scope_with(txn).await?;
     let comparison = sqlx::query_as::<_, ComparisonListRecord>(only_own_schema_query!(
         "scm",
         r#"
@@ -382,7 +384,7 @@ pub async fn load_comparison_detail_json(
     .bind(comparison_id)
     .bind(tenant_id)
     .bind(locale)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await?;
 
     let items = sqlx::query_as::<_, ComparisonItemRich>(only_own_schema_query!(
@@ -402,7 +404,7 @@ pub async fn load_comparison_detail_json(
     .bind(comparison_id)
     .bind(tenant_id)
     .bind(locale)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await?;
 
     let comparison_json =
@@ -1579,7 +1581,7 @@ pub async fn list_comparisons(
 )]
 
 pub async fn create_comparison(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreatePriceComparisonRequest>,
@@ -1692,7 +1694,8 @@ pub async fn create_comparison(
             }
 
             let locale = "zh";
-            let detail = load_comparison_detail_json(&mut *txn, id, tenant_bind, locale).await;
+            let detail =
+                load_comparison_detail_json(&mut *txn, &state.db, id, tenant_bind, locale).await;
 
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
@@ -1727,7 +1730,7 @@ pub async fn create_comparison(
     tag = "SCM/comparison"
 )]
 pub async fn get_comparison(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     headers: HeaderMap,
@@ -1747,7 +1750,7 @@ pub async fn get_comparison(
         Err(e) => return e.0,
     };
     let locale = Locale::from_headers(&headers).as_sql();
-    match load_comparison_detail_json(&mut *txn, id, tenant_bind, locale).await {
+    match load_comparison_detail_json(&mut *txn, &state.db, id, tenant_bind, locale).await {
         Ok(data) => ApiResponse::success(data, "获取比价分析详情成功"),
         Err(sqlx::Error::RowNotFound) => {
             ApiResponse::from(TopemsError::ResourceNotFound("比价分析不存在".to_string()))

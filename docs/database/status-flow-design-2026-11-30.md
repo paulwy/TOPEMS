@@ -445,7 +445,7 @@
 值集：`pending`
 
 初始值：
-- `pending` ← `svc/wms/src/event_handlers/mod.rs:195` · `handle_inbound_order_requested()`
+- `pending` ← `svc/wms/src/event_handlers/mod.rs:228` · `handle_inbound_order_requested()`
 
 被判断过（说明有分支语义）：`qualified`
 
