@@ -62,7 +62,10 @@ const VoucherCreatePage: React.FC = () => {
       // 不能读 finance.accounting_subjects：两表并行存在，后者无新租户播种。
       const result = await accountApi.list({ page_size: 1000, status: 'active' });
       if (result.success && result.data) {
-        return result.data.items || [];
+        // 后端 /accounts 当前返回裸数组，accountApi 也兼容 {items} 信封，两种都收。
+        const data = result.data as unknown as Account[] | { items?: Account[] };
+        if (Array.isArray(data)) return data;
+        return data.items || [];
       }
       return [];
     },
