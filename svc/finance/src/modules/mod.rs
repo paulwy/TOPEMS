@@ -10408,8 +10408,7 @@ async fn validate_expense_submission(
     override_reason: Option<&str>,
 ) -> Result<Option<String>, (u16, String)> {
     let id_uuid = Uuid::parse_str(id).map_err(|_| (404, "费用审批不存在".to_string()))?;
-    let tenant_id = topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(claims)
-        .map_err(|(code, msg)| (code, msg))?;
+    let tenant_id = topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(claims)?;
     if tenant_id.is_nil() {
         return Err((400, "缺少租户上下文".to_string()));
     }
