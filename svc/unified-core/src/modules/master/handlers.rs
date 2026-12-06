@@ -1,6 +1,6 @@
 //! MDM 主数据处理器
 //!
-//! 提供 5 大主数据域的 CRUD API 和事件发布。
+//! 提供主数据域的 CRUD API 和事件发布。
 //! 所有变更操作都会通过 Redis Pub/Sub 发布 MasterDataEvent。
 
 use std::str::FromStr;

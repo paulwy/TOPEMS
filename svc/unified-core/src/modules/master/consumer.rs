@@ -25,6 +25,7 @@ fn all_domains() -> Vec<MasterDataDomain> {
         MasterDataDomain::Organization,
         MasterDataDomain::Employee,
         MasterDataDomain::AccountSubject,
+        MasterDataDomain::Warehouse,
     ]
 }
 

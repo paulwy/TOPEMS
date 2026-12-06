@@ -1,6 +1,6 @@
 //! MDM 主数据变更事件
 //!
-//! 提供 5 大主数据域（客户/供应商/物料/组织/员工/科目）的统一事件结构。
+//! 提供主数据域（客户/供应商/物料/组织/员工/科目/仓库）的统一事件结构。
 //! 所有主数据变更都通过 MasterDataEvent 发布到 Redis 事件总线。
 
 use chrono::{DateTime, Utc};
@@ -42,7 +42,7 @@ pub fn validate_master_data_id(id: &str) -> bool {
     parse_master_data_id(id).is_some()
 }
 
-/// 5 大主数据域标识
+/// 主数据域标识
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MasterDataDomain {
@@ -52,6 +52,8 @@ pub enum MasterDataDomain {
     Organization,
     Employee,
     AccountSubject,
+    /// 仓库（wms.warehouses）：仓储主数据
+    Warehouse,
 }
 
 impl MasterDataDomain {
@@ -63,6 +65,7 @@ impl MasterDataDomain {
             MasterDataDomain::Organization => "org",
             MasterDataDomain::Employee => "emp",
             MasterDataDomain::AccountSubject => "acct",
+            MasterDataDomain::Warehouse => "wh",
         }
     }
 
@@ -75,6 +78,7 @@ impl MasterDataDomain {
             MasterDataDomain::Organization => "organization",
             MasterDataDomain::Employee => "employee",
             MasterDataDomain::AccountSubject => "account_subject",
+            MasterDataDomain::Warehouse => "warehouse",
         }
     }
 
@@ -86,6 +90,7 @@ impl MasterDataDomain {
             MasterDataDomain::Organization => "organizations",
             MasterDataDomain::Employee => "employees",
             MasterDataDomain::AccountSubject => "account_subjects",
+            MasterDataDomain::Warehouse => "warehouses",
         }
     }
 }
