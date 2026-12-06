@@ -351,7 +351,7 @@ pub(crate) async fn list(
         return ApiResponse::server_error("rls transaction unavailable");
     };
     // T203：进看板即巡检一次（满 48 小时未确认自动上报负责人）。
-    let _ = super::po_health_receipt_escalation_sweep::sweep_for_tenant(txn, tenant).await;
+    let _ = super::po_health_receipt_escalation_sweep::sweep_for_tenant(&mut **txn, tenant).await;
     let today = today_cst();
     match load_board(&mut **txn, tenant, today).await {
         Ok(b) => {
@@ -727,7 +727,7 @@ pub(crate) async fn sweep(
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::server_error("rls transaction unavailable");
     };
-    match super::po_health_receipt_escalation_sweep::sweep_for_tenant(txn, tenant).await {
+    match super::po_health_receipt_escalation_sweep::sweep_for_tenant(&mut **txn, tenant).await {
         Ok(n) => {
             if let Some(t) = guard.take() {
                 let _ = t.commit().await;
