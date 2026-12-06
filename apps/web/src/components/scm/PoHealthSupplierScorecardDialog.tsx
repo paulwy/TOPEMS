@@ -14,7 +14,10 @@ import {
   Typography,
 } from '@mui/material';
 import { Gauge, RefreshCw } from 'lucide-react';
-import { fetchSupplierScorecard } from '@/api/scm/poHealthSupplierScorecard';
+import {
+  createActionsForLowSuppliers,
+  fetchSupplierScorecard,
+} from '@/api/scm/poHealthSupplierScorecard';
 import type { SupplierScorecard } from '@/api/scm/poHealthSupplierScorecard';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
@@ -37,6 +40,7 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props
   const { addNotification } = useNotificationStore();
   const [data, setData] = useState<SupplierScorecard | null>(null);
   const [loading, setLoading] = useState(false);
+  const [acting, setActing] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -137,6 +141,27 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose }: Props
         )}
       </DialogContent>
       <DialogActions>
+        <Button
+          size='small'
+          disabled={acting || (data?.belowThreshold ?? 0) === 0}
+          onClick={async () => {
+            setActing(true);
+            try {
+              const r = await createActionsForLowSuppliers();
+              addNotification({ type: 'success', message: r.message });
+              await fetchData();
+            } catch (e) {
+              addNotification({
+                type: 'error',
+                message: e instanceof Error ? e.message : String(e),
+              });
+            } finally {
+              setActing(false);
+            }
+          }}
+        >
+          {t('scm.po_health_supplier_scorecard.k12', { n: data?.belowThreshold ?? 0 })}
+        </Button>
         <Button onClick={onClose}>{t('scm.po_health_overview.k13')}</Button>
       </DialogActions>
     </Dialog>

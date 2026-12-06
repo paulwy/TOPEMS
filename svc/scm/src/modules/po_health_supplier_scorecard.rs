@@ -1,19 +1,20 @@
-//! 供应商响应时效考核（T204）。
+//! 供应商响应时效考核（T204）+ 低分一键整改（T205）。
 //!
 //! 回执台账只能看到单条回执是否超时，看不出「哪家供应商整体拖」。
 //! 这里按供应商聚合回执响应数据，给出均响应时长、超时率、升级命中率与考核分，
-//! 让采购能把考核口径直接摆到供应商面前。
+//! 并可把低于考核线的供应商一键落到整改动作里。
 
 use axum::{
     extract::{Extension, State},
-    routing::get,
+    routing::{get, post},
     Router,
 };
 use serde::Serialize;
-use sqlx::Row;
+use sqlx::{Postgres, Row, Transaction};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::ApiResponse;
+use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
@@ -28,12 +29,19 @@ pub const PENALTY_ESCALATION_RATE: i32 = 2;
 pub const PENALTY_HOURS_CAP: i32 = 40;
 /// 低于该分数进入「需整改」。
 pub const WATCH_SCORE: i32 = 70;
+/// 一键整改的到期天数。
+pub const ACTION_DUE_DAYS: i64 = 7;
 
 pub fn create_routes() -> Router<ApiState> {
-    Router::new().route(
-        "/purchase-orders/health-supplier-receipts/supplier-scorecard",
-        get(scorecard),
-    )
+    Router::new()
+        .route(
+            "/purchase-orders/health-supplier-receipts/supplier-scorecard",
+            get(scorecard),
+        )
+        .route(
+            "/purchase-orders/health-supplier-receipts/supplier-scorecard/to-actions",
+            post(to_actions),
+        )
 }
 
 /// 考核分：均响应时长 + 超时率 + 升级命中率三项扣分，扣完不回血。
@@ -67,7 +75,7 @@ pub fn grade_of(score: i32) -> &'static str {
     }
 }
 
-#[derive(Debug, Serialize, sqlx::FromRow)]
+#[derive(Debug, Serialize, sqlx::FromRow, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct SupplierScore {
     pub supplier_name: String,
@@ -94,6 +102,15 @@ pub struct Scorecard {
     pub basis: String,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToActionResult {
+    pub created: i64,
+    pub skipped: i64,
+    pub suppliers: i64,
+    pub message: String,
+}
+
 fn build_hint(totals: i64, below: i64, worst: Option<&SupplierScore>) -> String {
     if totals == 0 {
         return "还没有回执数据，先发几条供应商回执再考核。".to_string();
@@ -115,34 +132,10 @@ fn build_hint(totals: i64, below: i64, worst: Option<&SupplierScore>) -> String 
     format!("{totals} 家供应商响应都在考核线以上，保持当前节奏。")
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:purchase-order:read"])),
-    path = "/purchase-orders/health-supplier-receipts/supplier-scorecard",
-    operation_id = "scm_po_health_supplier_scorecard",
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
-    tag = "SCM/purchase-orders"
-)]
-pub(crate) async fn scorecard(
-    State(_state): State<ApiState>,
-    Extension(claims): Extension<Claims>,
-    Extension(txn_arc): Extension<RlsTxnCell>,
-) -> ApiResponse<Scorecard> {
-    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
-        return e.0;
-    }
-    let tenant = match require_tenant_bind(&claims) {
-        Ok(v) => v,
-        Err(e) => return e.0,
-    };
-    let mut guard = txn_arc.lock().await;
-    let Some(txn) = guard.as_mut() else {
-        return ApiResponse::server_error("rls transaction unavailable");
-    };
-
+async fn load_scores(
+    txn: &mut Transaction<'_, Postgres>,
+    tenant: Uuid,
+) -> Result<Vec<SupplierScore>, sqlx::Error> {
     let rows = sqlx::query(
         r#"
         WITH r AS (
@@ -174,17 +167,7 @@ pub(crate) async fn scorecard(
     )
     .bind(tenant)
     .fetch_all(&mut **txn)
-    .await;
-
-    let rows = match rows {
-        Ok(v) => v,
-        Err(e) => {
-            return ApiResponse::from(topems_shared_core::TopemsError::internal(
-                "读取供应商考核数据失败",
-                e,
-            ));
-        }
-    };
+    .await?;
 
     let mut suppliers = Vec::with_capacity(rows.len());
     for row in rows {
@@ -219,6 +202,46 @@ pub(crate) async fn scorecard(
             grade: grade_of(score).to_string(),
         });
     }
+    Ok(suppliers)
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/health-supplier-receipts/supplier-scorecard",
+    operation_id = "scm_po_health_supplier_scorecard",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub(crate) async fn scorecard(
+    State(_state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<Scorecard> {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
+        return e.0;
+    }
+    let tenant = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+
+    let suppliers = match load_scores(txn, tenant).await {
+        Ok(v) => v,
+        Err(e) => {
+            return ApiResponse::from(topems_shared_core::TopemsError::internal(
+                "读取供应商考核数据失败",
+                e,
+            ));
+        }
+    };
 
     let total_suppliers = i64::try_from(suppliers.len()).unwrap_or(0);
     let below_threshold = suppliers.iter().filter(|s| s.score < WATCH_SCORE).count() as i64;
@@ -244,6 +267,163 @@ pub(crate) async fn scorecard(
             basis: format!(
                 "基准 {BASE_RESPOND_HOURS} 小时；超时率每 10% 扣 {PENALTY_OVERDUE_RATE} 分；升级命中率每 10% 扣 {PENALTY_ESCALATION_RATE} 分；低于 {WATCH_SCORE} 分需整改。"
             ),
+        },
+        "ok",
+    )
+}
+
+/// 低分供应商一键落整改（T205）：对低于考核线的供应商，按「仍有超时未回」的 PO
+/// 各开一条整改动作，已存在未闭环动作的 PO 跳过，保证可重复点。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/health-supplier-receipts/supplier-scorecard/to-actions",
+    operation_id = "scm_po_health_supplier_scorecard_to_actions",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub(crate) async fn to_actions(
+    State(_state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<ToActionResult> {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
+        return e.0;
+    }
+    let tenant = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    let operator = Uuid::parse_str(&claims.sub).ok();
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+
+    let scores = match load_scores(txn, tenant).await {
+        Ok(v) => v,
+        Err(e) => {
+            return ApiResponse::from(topems_shared_core::TopemsError::internal(
+                "读取供应商考核数据失败",
+                e,
+            ));
+        }
+    };
+    let low: Vec<SupplierScore> = scores
+        .into_iter()
+        .filter(|s| s.score < WATCH_SCORE)
+        .collect();
+    let low_count = i64::try_from(low.len()).unwrap_or(0);
+
+    let mut created = 0_i64;
+    let mut skipped = 0_i64;
+    for s in &low {
+        let pos = sqlx::query(
+            r#"
+            SELECT DISTINCT po_no
+            FROM scm.po_health_supplier_receipts
+            WHERE tenant_id = $1::uuid AND COALESCE(supplier_name, '(未命名供应商)') = $2
+              AND responded_at IS NULL
+              AND sent_day <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date - 3
+            "#,
+        )
+        .bind(tenant)
+        .bind(&s.supplier_name)
+        .fetch_all(&mut **txn)
+        .await;
+        let pos = match pos {
+            Ok(v) => v,
+            Err(e) => {
+                return ApiResponse::from(topems_shared_core::TopemsError::internal(
+                    "读取超时 PO 失败",
+                    e,
+                ));
+            }
+        };
+        for row in pos {
+            let po_no: String = row.get("po_no");
+            let exists = sqlx::query_scalar::<_, bool>(
+                r#"
+                SELECT EXISTS (
+                    SELECT 1 FROM scm.po_health_actions
+                    WHERE tenant_id = $1::uuid AND po_no = $2 AND deleted_at IS NULL
+                      AND status <> 'closed'
+                )
+                "#,
+            )
+            .bind(tenant)
+            .bind(&po_no)
+            .fetch_one(&mut **txn)
+            .await;
+            match exists {
+                Ok(true) => {
+                    skipped += 1;
+                    continue;
+                }
+                Ok(false) => {}
+                Err(e) => {
+                    return ApiResponse::from(topems_shared_core::TopemsError::internal(
+                        "检查既有整改动作失败",
+                        e,
+                    ));
+                }
+            }
+            let note = format!(
+                "[供应商考核] {} 考核 {} 分：均响应 {:.1} 小时、超时率 {:.1}%、升级命中 {:.1}%。请补交回执并约定响应时限。",
+                s.supplier_name, s.score, s.avg_respond_hours, s.overdue_rate, s.escalation_rate
+            );
+            let ins = sqlx::query(
+                r#"
+                INSERT INTO scm.po_health_actions
+                    (tenant_id, po_no, supplier_name, risk_score, flags, status,
+                     owner_name, due_date, note, created_by, updated_by)
+                VALUES ($1::uuid, $2, $3, $4, 'supplier_scorecard', 'open',
+                        NULL, (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date + $5::int,
+                        $6, $7, $7)
+                "#,
+            )
+            .bind(tenant)
+            .bind(&po_no)
+            .bind(&s.supplier_name)
+            .bind(100 - s.score)
+            .bind(ACTION_DUE_DAYS)
+            .bind(&note)
+            .bind(operator)
+            .execute(&mut **txn)
+            .await;
+            match ins {
+                Ok(_) => created += 1,
+                Err(e) => {
+                    return ApiResponse::from(topems_shared_core::TopemsError::internal(
+                        "写入整改动作失败",
+                        e,
+                    ));
+                }
+            }
+        }
+    }
+
+    if let Some(t) = guard.take() {
+        let _ = t.commit().await;
+    }
+    let message = if low_count == 0 {
+        "没有低于考核线的供应商，无需生成整改。".to_string()
+    } else if created == 0 {
+        format!("{low_count} 家低分供应商的 PO 都已有未闭环整改动作，跳过 {skipped} 条。")
+    } else {
+        format!(
+            "已为 {low_count} 家低分供应商生成 {created} 条整改动作（跳过已有未闭环 {skipped} 条），到期日 {ACTION_DUE_DAYS} 天后。"
+        )
+    };
+    ApiResponse::success(
+        ToActionResult {
+            created,
+            skipped,
+            suppliers: low_count,
+            message,
         },
         "ok",
     )
