@@ -164,7 +164,7 @@ impl WmsEventHandlers {
 
         sqlx::query(
             r#"INSERT INTO wms.inbound_orders
-                (id, org_id, organization_id, order_number, warehouse_id, supplier_id,
+                (id, org_id, order_number, warehouse_id, supplier_id,
                  purchase_order_id, purchase_order_number,
                  order_type, status, order_date, received_date, total_items, total_quantity, total_value,
                  created_at, updated_at, tenant_id)
