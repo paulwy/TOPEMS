@@ -4839,5 +4839,6 @@
   "scm.po_health_supplier_scorecard.k52": "All {{n}}",
   "scm.po_health_supplier_scorecard.k53": "Expired {{n}}",
   "scm.po_health_supplier_scorecard.k54": "Expiring {{n}}",
-  "scm.po_health_supplier_scorecard.k55": "No supplier under this filter"
+  "scm.po_health_supplier_scorecard.k55": "No supplier under this filter",
+  "scm.po_health_followup.k28": "Review now"
 }

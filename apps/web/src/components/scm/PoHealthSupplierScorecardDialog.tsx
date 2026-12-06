@@ -37,6 +37,8 @@ interface Props {
   onClose: () => void;
   /** T217：从健康度到期风险点进来时预置筛选 */
   initialFilter?: ReviewFilter;
+  /** T218：从定级类整改待办点「去定级」时直接打开该供应商的定级弹窗 */
+  initialSupplier?: string | null;
 }
 
 const isExpired = (r: Pick<SupplierScore, 'reviewVerdict' | 'reviewDaysLeft' | 'reviewStatus'>): boolean =>
@@ -53,7 +55,7 @@ const gradeColor = (grade: string): 'success' | 'warning' | 'error' =>
  *
  * 回执台账只看单条，考核看的是「这家供应商整体拖不拖」。
  */
-export default function PoHealthSupplierScorecardDialog({ open, onClose, initialFilter }: Props) {
+export default function PoHealthSupplierScorecardDialog({ open, onClose, initialFilter, initialSupplier }: Props) {
   const { t } = useTranslation('scm');
   const { addNotification } = useNotificationStore();
   const [data, setData] = useState<SupplierScorecard | null>(null);
@@ -111,9 +113,20 @@ export default function PoHealthSupplierScorecardDialog({ open, onClose, initial
   useEffect(() => {
     if (open) {
       setFilter(initialFilter ?? 'all');
-      void fetchData();
+      void fetchData().then(() => {
+        if (initialSupplier) {
+          setReviewSupplier(initialSupplier);
+          setVerdict('downgrade');
+          setReviewNote('');
+          setValidDays('');
+          void getReviewHistory(initialSupplier)
+            .then(setHistory)
+            .catch(() => setHistory([]));
+          setReviewOpen(true);
+        }
+      });
     }
-  }, [open, fetchData, initialFilter]);
+  }, [open, fetchData, initialFilter, initialSupplier]);
 
   const rows = data?.suppliers ?? [];
   const expiredCount = rows.filter(isExpired).length;
