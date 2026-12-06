@@ -1011,7 +1011,7 @@ fn _doc_core_file_scan_rules_post() {}
 /// 文档用：PUT /api/core/file/scan/rules/{id}
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/file/scan/rules/{id}",
     tag = "Core-File",
     responses((status = 200, description = "put /api/core/file/scan/rules/{id}"), (status = 500, description = "服务内部错误")),
@@ -1151,7 +1151,7 @@ fn _doc_core_file_storage_categories_post() {}
 /// 文档用：PUT /api/core/file/storage/categories/{id}
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/file/storage/categories/{id}",
     tag = "Core-File",
     responses((status = 200, description = "put /api/core/file/storage/categories/{id}"), (status = 500, description = "服务内部错误")),
@@ -1249,7 +1249,7 @@ fn _doc_core_file_attachments_id_download_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_business_tools_permissions_audit_logs_export_get() {}
@@ -1264,7 +1264,7 @@ fn _doc_business_tools_permissions_audit_logs_export_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_business_tools_permissions_audit_logs_id_get() {}
@@ -1294,7 +1294,7 @@ fn _doc_business_tools_permissions_check_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["iam:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_business_tools_permissions_user_user_id_get() {}
@@ -1309,7 +1309,7 @@ fn _doc_business_tools_permissions_user_user_id_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["workflow:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_login_log_logs_id_get() {}
@@ -1324,7 +1324,7 @@ fn _doc_login_log_logs_id_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_cache_clear_post() {}
@@ -1339,7 +1339,7 @@ fn _doc_system_cache_clear_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_cache_config_get() {}
@@ -1354,7 +1354,7 @@ fn _doc_system_cache_config_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_cache_config_put() {}
@@ -1369,7 +1369,7 @@ fn _doc_system_cache_config_put() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_cache_stats_get() {}
@@ -1384,7 +1384,7 @@ fn _doc_system_cache_stats_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_config_get() {}
@@ -1399,7 +1399,7 @@ fn _doc_system_config_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_config_put() {}
@@ -1414,7 +1414,7 @@ fn _doc_system_config_put() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_log_config_get() {}
@@ -1429,7 +1429,7 @@ fn _doc_system_log_config_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_log_config_put() {}
@@ -1444,7 +1444,7 @@ fn _doc_system_log_config_put() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_mdm_dlq_get() {}
@@ -1459,7 +1459,7 @@ fn _doc_system_mdm_dlq_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_mdm_dlq_events_event_id_get() {}
@@ -1474,7 +1474,7 @@ fn _doc_system_mdm_dlq_events_event_id_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_mdm_dlq_events_event_id_replay_post() {}
@@ -1489,7 +1489,7 @@ fn _doc_system_mdm_dlq_events_event_id_replay_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_params_get() {}
@@ -1504,7 +1504,7 @@ fn _doc_system_params_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_params_put() {}
@@ -1519,7 +1519,7 @@ fn _doc_system_params_put() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_v1_cache_clear_post() {}
@@ -1534,7 +1534,7 @@ fn _doc_system_v1_cache_clear_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_v1_cache_config_get() {}
@@ -1549,7 +1549,7 @@ fn _doc_system_v1_cache_config_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_v1_cache_config_put() {}
@@ -1564,7 +1564,7 @@ fn _doc_system_v1_cache_config_put() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_v1_cache_stats_get() {}
@@ -1579,7 +1579,7 @@ fn _doc_system_v1_cache_stats_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_v1_config_get() {}
@@ -1594,7 +1594,7 @@ fn _doc_system_v1_config_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_v1_config_put() {}
@@ -1609,7 +1609,7 @@ fn _doc_system_v1_config_put() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_v1_log_config_get() {}
@@ -1624,7 +1624,7 @@ fn _doc_system_v1_log_config_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_v1_log_config_put() {}
@@ -1639,7 +1639,7 @@ fn _doc_system_v1_log_config_put() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_v1_params_get() {}
@@ -1654,7 +1654,7 @@ fn _doc_system_v1_params_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_system_v1_params_put() {}
@@ -1669,7 +1669,7 @@ fn _doc_system_v1_params_put() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_versions_statistics_get() {}
@@ -1684,7 +1684,7 @@ fn _doc_versions_statistics_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["doc:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_versions_version_get() {}
@@ -1699,7 +1699,7 @@ fn _doc_versions_version_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["doc:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_versions_version_put() {}
@@ -1714,7 +1714,7 @@ fn _doc_versions_version_put() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["doc:admin"]))
 )]
 #[allow(dead_code)]
 fn _doc_versions_version_delete() {}
@@ -1762,7 +1762,7 @@ fn _doc_core_flow_form_definitions_categories_get() {}
 /// 文档用：GET /api/core/flow/form-definitions/workflow/{id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-definitions/workflow/{id}",
     tag = "Core-BusinessTools",
     responses((status = 200, description = "get /api/core/flow/form-definitions/workflow/{id}"), (status = 500, description = "服务内部错误")),
@@ -1782,7 +1782,7 @@ fn _doc_core_flow_form_definitions_id_get() {}
 /// 文档用：GET /api/core/flow/form-definitions/{id}/export
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-definitions/{id}/export",
     tag = "Core-BusinessTools",
     responses((status = 200, description = "get /api/core/flow/form-definitions/{id}/export"), (status = 500, description = "服务内部错误")),
@@ -1872,7 +1872,7 @@ fn _doc_core_flow_form_instances_id_data_get() {}
 /// 文档用：GET /api/core/flow/form-instances/{id}/export
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-instances/{id}/export",
     tag = "Core-BusinessTools",
     responses((status = 200, description = "get /api/core/flow/form-instances/{id}/export"), (status = 500, description = "服务内部错误")),
@@ -2052,7 +2052,7 @@ fn _doc_core_flow_workflows_id_compare_sub_extra_get() {}
 /// 文档用：GET /api/core/flow/workflows/{id}/export
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/workflows/{id}/export",
     tag = "Core-BusinessTools",
     responses((status = 200, description = "get /api/core/flow/workflows/{id}/export"), (status = 500, description = "服务内部错误")),
@@ -2072,7 +2072,7 @@ fn _doc_core_flow_form_definitions_import_post() {}
 /// 文档用：POST /api/core/flow/form-definitions/{id}/activate
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-definitions/{id}/activate",
     tag = "Core-BusinessTools",
     responses((status = 200, description = "post /api/core/flow/form-definitions/{id}/activate"), (status = 500, description = "服务内部错误")),
@@ -2082,7 +2082,7 @@ fn _doc_core_flow_form_definitions_id_activate_post() {}
 /// 文档用：POST /api/core/flow/form-definitions/{id}/copy
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-definitions/{id}/copy",
     tag = "Core-BusinessTools",
     responses((status = 200, description = "post /api/core/flow/form-definitions/{id}/copy"), (status = 500, description = "服务内部错误")),
@@ -2092,7 +2092,7 @@ fn _doc_core_flow_form_definitions_id_copy_post() {}
 /// 文档用：POST /api/core/flow/form-definitions/{id}/deactivate
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-definitions/{id}/deactivate",
     tag = "Core-BusinessTools",
     responses((status = 200, description = "post /api/core/flow/form-definitions/{id}/deactivate"), (status = 500, description = "服务内部错误")),
@@ -2112,7 +2112,7 @@ fn _doc_core_flow_form_definitions_id_preview_post() {}
 /// 文档用：POST /api/core/flow/form-definitions/{id}/publish
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-definitions/{id}/publish",
     tag = "Core-BusinessTools",
     responses((status = 200, description = "post /api/core/flow/form-definitions/{id}/publish"), (status = 500, description = "服务内部错误")),
@@ -2162,7 +2162,7 @@ fn _doc_core_flow_form_instances_id_submit_post() {}
 /// 文档用：POST /api/core/flow/instances/{id}/activate
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/instances/{id}/activate",
     tag = "Core-BusinessTools",
     responses((status = 200, description = "post /api/core/flow/instances/{id}/activate"), (status = 500, description = "服务内部错误")),
@@ -2172,7 +2172,7 @@ fn _doc_core_flow_instances_id_activate_post() {}
 /// 文档用：POST /api/core/flow/instances/{id}/terminate
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/instances/{id}/terminate",
     tag = "Core-BusinessTools",
     responses((status = 200, description = "post /api/core/flow/instances/{id}/terminate"), (status = 500, description = "服务内部错误")),
@@ -2272,7 +2272,7 @@ fn _doc_core_flow_tasks_id_jump_post() {}
 /// 文档用：POST /api/core/flow/tasks/{id}/reassign
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/reassign",
     tag = "Core-BusinessTools",
     responses((status = 200, description = "post /api/core/flow/tasks/{id}/reassign"), (status = 500, description = "服务内部错误")),
@@ -2332,7 +2332,7 @@ fn _doc_core_flow_tasks_id_withdraw_post() {}
 /// 文档用：POST /api/core/flow/workflows/{id}/copy
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/workflows/{id}/copy",
     tag = "Core-BusinessTools",
     responses((status = 200, description = "post /api/core/flow/workflows/{id}/copy"), (status = 500, description = "服务内部错误")),

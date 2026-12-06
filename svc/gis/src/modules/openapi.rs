@@ -404,7 +404,7 @@ pub struct GisApiDoc;
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:device:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_devices_register_post() {}
@@ -420,7 +420,7 @@ fn _doc_devices_register_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_devices_id_history_get() {}
@@ -436,7 +436,7 @@ fn _doc_devices_id_history_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:device:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_devices_id_location_post() {}
@@ -468,7 +468,7 @@ fn _doc_devices_device_code_report_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_devices_id_tracking_get() {}
@@ -500,7 +500,7 @@ fn _doc_geodata_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_geodata_upload_post() {}
@@ -532,7 +532,7 @@ fn _doc_geodata_id_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_geodata_id_put() {}
@@ -548,7 +548,7 @@ fn _doc_geodata_id_put() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_geodata_id_delete() {}
@@ -564,7 +564,7 @@ fn _doc_geodata_id_delete() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_geodata_id_convert_post() {}
@@ -596,7 +596,7 @@ fn _doc_geodata_id_features_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:business:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_locations_nearby_post() {}
@@ -612,7 +612,7 @@ fn _doc_locations_nearby_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:business:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_locations_route_post() {}
@@ -628,7 +628,7 @@ fn _doc_locations_route_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:business:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_locations_search_post() {}
@@ -660,7 +660,7 @@ fn _doc_maps_id_layers_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:map:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_maps_id_layers_post() {}
@@ -676,7 +676,7 @@ fn _doc_maps_id_layers_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:map:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_maps_id_layers_layer_id_delete() {}
@@ -692,7 +692,7 @@ fn _doc_maps_id_layers_layer_id_delete() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_spatial_buffer_post() {}
@@ -708,7 +708,7 @@ fn _doc_spatial_buffer_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_spatial_cluster_post() {}
@@ -724,7 +724,7 @@ fn _doc_spatial_cluster_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_spatial_difference_post() {}
@@ -740,7 +740,7 @@ fn _doc_spatial_difference_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_spatial_distance_post() {}
@@ -756,7 +756,7 @@ fn _doc_spatial_distance_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_spatial_intersect_post() {}
@@ -772,7 +772,7 @@ fn _doc_spatial_intersect_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_spatial_nearest_post() {}
@@ -788,7 +788,7 @@ fn _doc_spatial_nearest_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_spatial_union_post() {}
@@ -804,7 +804,7 @@ fn _doc_spatial_union_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_spatial_within_post() {}
@@ -820,7 +820,7 @@ fn _doc_spatial_within_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_sync_evidence_batch_post() {}
@@ -836,7 +836,7 @@ fn _doc_sync_evidence_batch_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_sync_offline_data_post() {}
@@ -852,7 +852,7 @@ fn _doc_sync_offline_data_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["gis:geodata:write"]))
 )]
 #[allow(dead_code)]
 fn _doc_sync_positions_batch_post() {}
