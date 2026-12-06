@@ -117,7 +117,7 @@
       "ui": "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx",
       "ui_column_shown": false,
       "owner": "hrm",
-      "rows": 13,
+      "rows": 3,
       "nonnull": 0,
       "writes": [],
       "fe": [],
@@ -383,7 +383,7 @@
       "ui": "apps/web/src/components/wms/InboundOrderPage.tsx",
       "ui_column_shown": false,
       "owner": "wms",
-      "rows": 4,
+      "rows": 0,
       "nonnull": 0,
       "writes": [],
       "fe": [
@@ -393,7 +393,7 @@
         "svc/wms/src/modules/inbound_order.rs:182 SELECT"
       ],
       "enum": null,
-      "verdict": "table_live_column_empty"
+      "verdict": "fe_only"
     }
   ]
 }
