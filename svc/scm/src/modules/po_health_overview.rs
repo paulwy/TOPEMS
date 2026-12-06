@@ -120,6 +120,12 @@ pub struct HealthCounts {
     pub supplier_reviews_expired: i64,
     /// 供应商定级 14 天内到期（T216）。
     pub supplier_reviews_expiring: i64,
+    /// T225：已到期中最久的逾期天数与供应商名。
+    pub supplier_reviews_expired_max_days: Option<i64>,
+    pub supplier_reviews_expired_worst: Option<String>,
+    /// T225：14 天内最近到期还剩的天数与供应商名。
+    pub supplier_reviews_expiring_min_days: Option<i64>,
+    pub supplier_reviews_expiring_worst: Option<String>,
 }
 
 impl HealthCounts {
@@ -211,21 +217,34 @@ pub async fn counts_of(
         "scm",
         r#"
         WITH latest AS (
-            SELECT DISTINCT ON (supplier_name) valid_until
+            SELECT DISTINCT ON (supplier_name) supplier_name, valid_until
             FROM scm.po_health_supplier_reviews
             WHERE tenant_id = $1::uuid
             ORDER BY supplier_name, created_at DESC
+        ),
+        dated AS (
+            SELECT supplier_name, valid_until,
+                   (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date AS today
+            FROM latest
+        ),
+        expired AS (
+            SELECT supplier_name, today - valid_until AS days
+            FROM dated
+            WHERE valid_until IS NOT NULL AND valid_until < today
+        ),
+        expiring AS (
+            SELECT supplier_name, valid_until - today AS days
+            FROM dated
+            WHERE valid_until IS NOT NULL
+              AND valid_until >= today
+              AND valid_until <= today + 14
         )
-        SELECT COUNT(*) FILTER (
-                   WHERE valid_until IS NOT NULL
-                     AND valid_until < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
-               )::bigint AS expired,
-               COUNT(*) FILTER (
-                   WHERE valid_until IS NOT NULL
-                     AND valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
-                     AND valid_until <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date + 14
-               )::bigint AS expiring
-        FROM latest
+        SELECT (SELECT COUNT(*)::bigint FROM expired) AS expired,
+               (SELECT COUNT(*)::bigint FROM expiring) AS expiring,
+               (SELECT MAX(days)::bigint FROM expired) AS expired_max_days,
+               (SELECT supplier_name FROM expired ORDER BY days DESC LIMIT 1) AS expired_worst,
+               (SELECT MIN(days)::bigint FROM expiring) AS expiring_min_days,
+               (SELECT supplier_name FROM expiring ORDER BY days ASC LIMIT 1) AS expiring_worst
         "#
     ))
     .bind(tenant)
@@ -254,6 +273,10 @@ pub async fn counts_of(
         supplier_actions_total: actions.try_get("supplier_total").unwrap_or(0),
         supplier_reviews_expired: reviews.try_get("expired").unwrap_or(0),
         supplier_reviews_expiring: reviews.try_get("expiring").unwrap_or(0),
+        supplier_reviews_expired_max_days: reviews.try_get("expired_max_days").ok().flatten(),
+        supplier_reviews_expired_worst: reviews.try_get("expired_worst").ok().flatten(),
+        supplier_reviews_expiring_min_days: reviews.try_get("expiring_min_days").ok().flatten(),
+        supplier_reviews_expiring_worst: reviews.try_get("expiring_worst").ok().flatten(),
         notices_total: notices.try_get("total").unwrap_or(0),
         notices_pending: notices.try_get("pending").unwrap_or(0),
         notices_auto: notices.try_get("auto").unwrap_or(0),
@@ -363,6 +386,10 @@ pub(crate) async fn overview(
         supplier_actions_total,
         supplier_reviews_expired,
         supplier_reviews_expiring,
+        supplier_reviews_expired_max_days,
+        supplier_reviews_expired_worst,
+        supplier_reviews_expiring_min_days,
+        supplier_reviews_expiring_worst,
     } = counts;
 
     let score = score_of(
@@ -426,16 +453,26 @@ pub(crate) async fn overview(
             label: "供应商定级已到期待复评".to_string(),
             count: supplier_reviews_expired,
             severity: if supplier_reviews_expired > 0 { "alert" } else { "ok" }.to_string(),
-            hint: format!(
-                "{supplier_reviews_expired} 家定级已过有效期，降级/备选结论仍按下单与换供规则生效，请去考核榜复评改定级"
-            ),
+            hint: match (supplier_reviews_expired_worst.as_deref(), supplier_reviews_expired_max_days) {
+                (Some(w), Some(d)) => format!(
+                    "{supplier_reviews_expired} 家定级已过有效期（最久：{w} 逾期 {d} 天），降级/备选结论仍按下单与换供规则生效，请去考核榜复评改定级"
+                ),
+                _ => format!(
+                    "{supplier_reviews_expired} 家定级已过有效期，降级/备选结论仍按下单与换供规则生效，请去考核榜复评改定级"
+                ),
+            },
         },
         OverviewItem {
             key: "supplier_reviews_expiring".to_string(),
             label: "供应商定级 14 天内到期".to_string(),
             count: supplier_reviews_expiring,
             severity: if supplier_reviews_expiring > 0 { "watch" } else { "ok" }.to_string(),
-            hint: format!("{supplier_reviews_expiring} 家定级 14 天内到期，已生成即将到期待办"),
+            hint: match (supplier_reviews_expiring_worst.as_deref(), supplier_reviews_expiring_min_days) {
+                (Some(w), Some(d)) => format!(
+                    "{supplier_reviews_expiring} 家定级 14 天内到期（最近：{w} 还剩 {d} 天），已生成即将到期待办"
+                ),
+                _ => format!("{supplier_reviews_expiring} 家定级 14 天内到期，已生成即将到期待办"),
+            },
         },
         OverviewItem {
             key: "behind_owners".to_string(),

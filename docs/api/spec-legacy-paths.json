@@ -1,7 +1,17 @@
 {
-  "note": "历史遗留路径已全部转为影子函数注解。此文件保留为空清单 + 守卫机制：以后若出现「spec 有、注解集没有」的路径，spec-legacy-check 会报红，必须补注解或显式登记。 | 2026-12-04: 曾登记 finance settlement-center 15 条（因 cc72d91e0c 把注解误改为 /api/core/*），作者已改回 /api/finance/api/core/*，本条清空。 | 2026-12-06: sse connect/session 两条（SSE 端点无注解可生成）登记为 legacy。 | 2026-12-06: sse connect/session 两条（SSE 端点无 utoipa 注解）登记为 legacy。 | 2026-12-06: main #119 给 sse 两条补了 security(()) 公开标注，注解集已能生成，legacy 清单清零。",
+  "note": "历史遗留路径已全部转为影子函数注解。此文件保留为空清单 + 守卫机制：以后若出现「spec 有、注解集没有」的路径，spec-legacy-check 会报红，必须补注解或显式登记。 | 2026-12-04: 曾登记 finance settlement-center 15 条（因 cc72d91e0c 把注解误改为 /api/core/*），作者已改回 /api/finance/api/core/*，本条清空。 | 2026-12-06: sse connect/session 两条（SSE 端点无注解可生成）登记为 legacy。 | 2026-12-06: sse connect/session 两条（SSE 端点无 utoipa 注解）登记为 legacy。 | 2026-12-06: main #119 给 sse 两条补了 security(()) 公开标注，注解集已能生成，legacy 清单清零。 | 2026-12-07: 主干并行批次带入 unified-core 9 条（tenant 管理 / automation / audit export）未带 utoipa 注解，先显式登记避免 spec-legacy 假红；由对应模块负责人补注解后清退。",
   "generated_at": "2026-12-03T06:15:00Z",
   "basis": "已清零：docs/api/openapi.json(4248) == openapi-gen 纯注解集产物(4248)",
-  "count": 0,
-  "paths": []
+  "count": 9,
+  "paths": [
+    "/api/core/automation/dashboard/stats",
+    "/api/core/automation/designer/resources",
+    "/api/core/iam/v1/audit/logs/export",
+    "/api/core/tenant/tenants",
+    "/api/core/tenant/tenants/{id}",
+    "/api/core/tenant/tenants/{id}/activate",
+    "/api/core/tenant/tenants/{id}/suspend",
+    "/api/core/tenant/{id}/billing/invoices",
+    "/api/core/tenant/{id}/metrics"
+  ]
 }
