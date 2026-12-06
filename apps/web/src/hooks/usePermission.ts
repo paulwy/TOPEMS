@@ -11,6 +11,20 @@ import { logger } from '@/utils/logger';
 const PERMISSION_CACHE_KEY = 'permission_cache';
 const CACHE_TTL = 5 * 60 * 1000;
 
+const MODULE_PERMISSION_NAMESPACES: Record<string, string[]> = {
+  master: ['master', 'master-data'],
+  'master-data': ['master-data', 'master'],
+};
+
+const hasModuleScopedPermission = (userPermissions: string[], module: string): boolean => {
+  const namespaces = MODULE_PERMISSION_NAMESPACES[module] ?? [module];
+  return userPermissions.some((permission) =>
+    namespaces.some(
+      (namespace) => permission === namespace || permission.startsWith(`${namespace}:`)
+    )
+  );
+};
+
 /**
  * P3 权限码兼容层（2026-11-06）：
  * 历史前端引用存在 `*:*:view` 与后端校验 / DB 授权实码 `*:*:read` 不一致的情况
@@ -164,9 +178,13 @@ export const usePermission = () => {
   const canAccessModule = useCallback(
     (module: string): boolean => {
       if (user?.is_superuser) return true;
-      return checkPermission(`${module}:read`);
+      if (checkPermission(`${module}:read`)) return true;
+      // 细粒度权限（oa:announcement:read、master-data:governance:read）没有模块级
+      // `${module}:read` 时，仍应视为可进入该模块；否则 ModuleGate 会整块返回 null，
+      // 表现为路由整页白屏。master 模块权限命名空间为 master-data。
+      return hasModuleScopedPermission([...permissions, ...cachedInheritedPermissions], module);
     },
-    [checkPermission, user?.is_superuser]
+    [checkPermission, user?.is_superuser, permissions, cachedInheritedPermissions]
   );
 
   const canWriteModule = useCallback(
