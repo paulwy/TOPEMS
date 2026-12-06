@@ -107,13 +107,13 @@
 
 | 事件类型 | 触发分支 | 说明 |
 |---------|---------|------|
-| `push` | `main`, `develop`, `v*` tags | 自动构建 |
+| `push` | `main`, `v*` tags | 自动构建（develop 不出镜像） |
 | `pull_request` | `main` | PR 验证 |
 | `workflow_dispatch` | 任意 | 可指定服务列表 |
 
 ### 构建矩阵
 
-使用统一模板 `docker/Dockerfile.service` 构建 27+ 个服务镜像，推送到 `ghcr.io`。
+使用统一模板 `docker/Dockerfile.service` 构建服务镜像，推送到 `ghcr.io`。生产 K8s 节点纯 amd64，镜像仅构建 `linux/amd64` 单平台；`changes` job 按变更路径裁剪矩阵，只重建受影响服务（共享路径变更 / tag / 空输入兜底全量）。
 
 ---
 
@@ -123,7 +123,7 @@
 
 | 事件类型 | 触发分支 | 说明 |
 |---------|---------|------|
-| `push` | `main`, `develop`, `v*` tags | 自动部署 |
+| `push` | `main`, `v*` tags | 自动部署（develop 不自动部署） |
 | `workflow_dispatch` | 任意 | 可指定环境和 image_tag |
 
 ### 部署流程
