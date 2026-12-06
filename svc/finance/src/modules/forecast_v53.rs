@@ -1393,7 +1393,7 @@ pub async fn predict_cash_flow_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:budget:read"])),
     path = "/api/finance/forecast-v53/cash-flow/predictions",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/forecast-v53/cash-flow/predictions"), (status = 500, description = "服务内部错误")),
@@ -1552,7 +1552,7 @@ pub async fn analyze_budget_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:budget:read"])),
     path = "/api/finance/forecast-v53/budget/variance",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/forecast-v53/budget/variance"), (status = 500, description = "服务内部错误")),
@@ -1669,7 +1669,7 @@ pub async fn detect_anomalies_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:budget:read"])),
     path = "/api/finance/forecast-v53/budget/trends",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/forecast-v53/budget/trends"), (status = 500, description = "服务内部错误")),

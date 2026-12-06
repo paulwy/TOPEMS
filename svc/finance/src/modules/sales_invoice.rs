@@ -1197,7 +1197,7 @@ pub async fn get_collection(
 /// POST /sales-collections
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:receipt:create"])),
     path = "/api/finance/sales-collections",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/sales-collections"), (status = 500, description = "服务内部错误")),

@@ -119,7 +119,7 @@ pub async fn create_session_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:reconciliation:read"])),
     path = "/api/finance/reconciliation/sessions/{session_id}",
     tag = "Auto-Backfill",
     params(
@@ -152,7 +152,7 @@ pub async fn get_session_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:reconciliation:read"])),
     path = "/api/finance/reconciliation/sessions",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/reconciliation/sessions"), (status = 500, description = "服务内部错误")),
@@ -369,7 +369,7 @@ pub async fn get_items_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:reconciliation:read"])),
     path = "/api/finance/reconciliation/sessions/{session_id}/summary",
     tag = "Auto-Backfill",
     params(
@@ -618,7 +618,7 @@ pub async fn batch_update_diff_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:reconciliation:read"])),
     path = "/api/finance/reconciliation/sessions/{session_id}/diff-stats",
     tag = "Auto-Backfill",
     params(
@@ -654,7 +654,7 @@ pub async fn get_diff_statistics_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:reconciliation:read"])),
     path = "/api/finance/reconciliation/aging",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/reconciliation/aging"), (status = 500, description = "服务内部错误")),

@@ -1592,7 +1592,7 @@ async fn create_scenario_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:create"])),
     path = "/api/finance/finance-v60/decision/evaluate/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1620,7 +1620,7 @@ pub async fn evaluate_scenario_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:read"])),
     path = "/api/finance/finance-v60/decision/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1671,7 +1671,7 @@ async fn list_scenarios_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:read"])),
     path = "/api/finance/finance-v60/decision/{id}/alternatives",
     tag = "Auto-Backfill",
     params(
@@ -1719,7 +1719,7 @@ async fn compare_scenarios_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:read"])),
     path = "/api/finance/finance-v60/decision/history",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v60/decision/history"), (status = 500, description = "服务内部错误")),
@@ -1746,7 +1746,7 @@ pub async fn get_decision_history_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:create"])),
     path = "/api/finance/finance-v60/decision/sensitivity/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1808,7 +1808,7 @@ pub async fn create_alert_rule_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:read"])),
     path = "/api/finance/finance-v60/alert/rules",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v60/alert/rules"), (status = 500, description = "服务内部错误")),
@@ -1835,7 +1835,7 @@ pub async fn get_alert_rules_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:create"])),
     path = "/api/finance/finance-v60/alert/evaluate",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v60/alert/evaluate"), (status = 500, description = "服务内部错误")),
@@ -1939,7 +1939,7 @@ pub async fn resolve_alert_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:read"])),
     path = "/api/finance/finance-v60/alert/history",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v60/alert/history"), (status = 500, description = "服务内部错误")),
@@ -1966,7 +1966,7 @@ pub async fn get_alert_history_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:create"])),
     path = "/api/finance/finance-v60/alert/channel",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v60/alert/channel"), (status = 500, description = "服务内部错误")),
@@ -1992,7 +1992,7 @@ pub async fn configure_channel_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:create"])),
     path = "/api/finance/finance-v60/schedule/task",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v60/schedule/task"), (status = 500, description = "服务内部错误")),
@@ -2028,7 +2028,7 @@ pub async fn create_task_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:read"])),
     path = "/api/finance/finance-v60/schedule/tasks",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v60/schedule/tasks"), (status = 500, description = "服务内部错误")),
@@ -2102,7 +2102,7 @@ async fn schedule_task_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:create"])),
     path = "/api/finance/finance-v60/schedule/{id}/run",
     tag = "Auto-Backfill",
     params(
@@ -2129,7 +2129,7 @@ pub async fn execute_task_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:read"])),
     path = "/api/finance/finance-v60/schedule/execution/{id}",
     tag = "Auto-Backfill",
     params(
@@ -2165,7 +2165,7 @@ pub struct ExecutionQueryParams {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:read"])),
     path = "/api/finance/finance-v60/schedule/executions",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v60/schedule/executions"), (status = 500, description = "服务内部错误")),
@@ -2193,7 +2193,7 @@ pub async fn list_executions_handler(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:update"])),
     path = "/api/finance/finance-v60/schedule/task/{id}",
     tag = "Auto-Backfill",
     params(
@@ -2242,7 +2242,7 @@ pub async fn update_task_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:create"])),
     path = "/api/finance/finance-v60/schedule/{id}/pause",
     tag = "Auto-Backfill",
     params(
@@ -2269,7 +2269,7 @@ pub async fn pause_task_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:decision:create"])),
     path = "/api/finance/finance-v60/schedule/{id}/resume",
     tag = "Auto-Backfill",
     params(

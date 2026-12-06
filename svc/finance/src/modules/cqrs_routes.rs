@@ -184,7 +184,7 @@ pub async fn list_voucher_summary(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:event:read"])),
     path = "/finance/cqrs/views/voucher-summary/{id}",
     tag = "Auto-Backfill",
     params(
@@ -204,7 +204,7 @@ pub async fn get_voucher_summary_by_id(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:event:read"])),
     path = "/finance/cqrs/views/receivable-aging",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/views/receivable-aging"), (status = 500, description = "服务内部错误")),
@@ -275,7 +275,7 @@ pub async fn rebuild_views() -> ApiResponse<()> {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:dashboard:read"])),
     path = "/finance/cqrs/stats",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/stats"), (status = 500, description = "服务内部错误")),
@@ -342,7 +342,7 @@ pub async fn get_projection_progress(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:event:read"])),
     path = "/finance/cqrs/events",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/events"), (status = 500, description = "服务内部错误")),

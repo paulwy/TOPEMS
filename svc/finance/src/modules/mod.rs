@@ -437,7 +437,7 @@ pub async fn list_accounts(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/vouchers"), (status = 500, description = "服务内部错误")),
@@ -476,7 +476,7 @@ pub async fn create_voucher(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:read"])),
     path = "/api/finance/vouchers/{voucher_id}",
     tag = "Auto-Backfill",
     params(
@@ -562,7 +562,7 @@ async fn list_vouchers(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers/{voucher_id}/submit",
     tag = "Auto-Backfill",
     params(
@@ -598,7 +598,7 @@ pub async fn submit_voucher(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers/{voucher_id}/approve",
     tag = "Auto-Backfill",
     params(
@@ -638,7 +638,7 @@ pub async fn approve_voucher(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers/{voucher_id}/post",
     tag = "Auto-Backfill",
     params(
@@ -720,7 +720,7 @@ async fn update_voucher(
 /// V39.0 Phase 7: 删除凭证
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:delete"])),
     path = "/api/finance/vouchers/{voucher_id}",
     tag = "Auto-Backfill",
     params(
@@ -757,7 +757,7 @@ pub async fn delete_voucher(
 /// V39.0 Phase 7: 反过账凭证
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers/{voucher_id}/unpost",
     tag = "Auto-Backfill",
     params(
@@ -793,7 +793,7 @@ pub async fn unpost_voucher(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:ledger:read"])),
     path = "/api/finance/ledger",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/ledger"), (status = 500, description = "服务内部错误")),
@@ -1177,7 +1177,7 @@ pub async fn get_aux_ledger(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:ledger:read"])),
     path = "/api/finance/aux-balance",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/aux-balance"), (status = 500, description = "服务内部错误")),
@@ -1273,7 +1273,7 @@ async fn get_cash_flow(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers/batch/submit",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/vouchers/batch/submit"), (status = 500, description = "服务内部错误")),
@@ -1309,7 +1309,7 @@ pub async fn batch_submit_vouchers(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers/batch/approve",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/vouchers/batch/approve"), (status = 500, description = "服务内部错误")),
@@ -1346,7 +1346,7 @@ pub async fn batch_approve_vouchers(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers/batch/post",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/vouchers/batch/post"), (status = 500, description = "服务内部错误")),
@@ -1467,7 +1467,7 @@ pub async fn year_end_close(
 // gate: admin-only
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:payment:create"])),
     path = "/api/finance/payments",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/payments"), (status = 500, description = "服务内部错误")),
@@ -1545,7 +1545,7 @@ pub async fn create_payment_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:payment:read"])),
     path = "/api/finance/payments/{payment_id}",
     tag = "Auto-Backfill",
     params(
@@ -1646,7 +1646,7 @@ pub async fn list_payments_handler(
 // gate: admin-only
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:payment:update"])),
     path = "/api/finance/payments/{payment_id}",
     tag = "Auto-Backfill",
     params(
@@ -1689,7 +1689,7 @@ pub async fn update_payment_handler(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:payment:delete"])),
     path = "/api/finance/payments/{payment_id}",
     tag = "Auto-Backfill",
     params(
@@ -1726,7 +1726,7 @@ pub async fn delete_payment_handler(
 // gate: admin-only
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:payment:create"])),
     path = "/api/finance/payments/{payment_id}/submit",
     tag = "Auto-Backfill",
     params(
@@ -1781,7 +1781,7 @@ pub async fn submit_payment_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:payment:create"])),
     path = "/api/finance/payments/{payment_id}/approve",
     tag = "Auto-Backfill",
     params(
@@ -1839,7 +1839,7 @@ pub async fn approve_payment_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:payment:create"])),
     path = "/api/finance/payments/{payment_id}/reject",
     tag = "Auto-Backfill",
     params(
@@ -1898,7 +1898,7 @@ pub async fn reject_payment_handler(
 // gate: admin-only
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:payment:create"])),
     path = "/api/finance/payments/{payment_id}/execute",
     tag = "Auto-Backfill",
     params(
@@ -1951,7 +1951,7 @@ pub struct WriteOffRequest {
 // gate: admin-only
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:payment:create"])),
     path = "/api/finance/payments/write-off",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/payments/write-off"), (status = 500, description = "服务内部错误")),
@@ -2037,7 +2037,7 @@ pub async fn export_payments_handler(
 // gate: admin-only
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:approval_config:read"])),
     path = "/api/finance/approval-configs",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/approval-configs"), (status = 500, description = "服务内部错误")),
@@ -2074,7 +2074,7 @@ pub async fn list_approval_configs_handler(
 // gate: admin-only
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:approval_config:create"])),
     path = "/api/finance/approval-configs",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/approval-configs"), (status = 500, description = "服务内部错误")),
@@ -2120,7 +2120,7 @@ pub async fn create_approval_config_handler(
 // gate: admin-only
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:approval_config:read"])),
     path = "/api/finance/approval-configs/{config_id}",
     tag = "Auto-Backfill",
     params(
@@ -2162,7 +2162,7 @@ pub async fn get_approval_config_handler(
 // gate: admin-only
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:approval_config:update"])),
     path = "/api/finance/approval-configs/{config_id}",
     tag = "Auto-Backfill",
     params(
@@ -2209,7 +2209,7 @@ pub async fn update_approval_config_handler(
 // gate: admin-only
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:approval_config:delete"])),
     path = "/api/finance/approval-configs/{config_id}",
     tag = "Auto-Backfill",
     params(
@@ -2256,7 +2256,7 @@ pub async fn delete_approval_config_handler(
 // gate: admin-only
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:approval:create"])),
     path = "/api/finance/approvals/submit",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/approvals/submit"), (status = 500, description = "服务内部错误")),
@@ -2391,7 +2391,7 @@ pub async fn approve_approval(
 // gate: admin-only
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:approval:create"])),
     path = "/api/finance/approvals/reject",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/approvals/reject"), (status = 500, description = "服务内部错误")),
@@ -2452,7 +2452,7 @@ pub async fn reject_approval(
 // gate: admin-only
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:approval:create"])),
     path = "/api/finance/approvals/cancel",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/approvals/cancel"), (status = 500, description = "服务内部错误")),
@@ -2487,7 +2487,7 @@ pub struct FinanceDashboardStats {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:dashboard:read"])),
     path = "/api/finance/dashboard",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/dashboard"), (status = 500, description = "服务内部错误")),
@@ -2659,7 +2659,7 @@ pub async fn list_voucher_templates_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:read"])),
     path = "/api/finance/voucher-templates/{template_id}",
     tag = "Auto-Backfill",
     params(
@@ -2701,7 +2701,7 @@ pub async fn get_voucher_template_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/voucher-templates",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/voucher-templates"), (status = 500, description = "服务内部错误")),
@@ -2795,7 +2795,7 @@ async fn update_voucher_template_handler(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:delete"])),
     path = "/api/finance/voucher-templates/{template_id}",
     tag = "Auto-Backfill",
     params(
@@ -2834,7 +2834,7 @@ pub async fn delete_voucher_template_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/voucher-templates/{template_id}/set-default",
     tag = "Auto-Backfill",
     params(
@@ -4297,7 +4297,7 @@ pub async fn import_vouchers_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:read"])),
     path = "/api/finance/u8-import/{import_id}/status",
     tag = "Auto-Backfill",
     params(
@@ -4336,7 +4336,7 @@ pub async fn get_import_status_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:read"])),
     path = "/api/finance/u8-import/records",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/u8-import/records"), (status = 500, description = "服务内部错误")),
@@ -4427,7 +4427,7 @@ pub async fn get_import_record_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/u8-import/{import_id}/rollback",
     tag = "Auto-Backfill",
     params(
@@ -4626,7 +4626,7 @@ pub async fn get_receivable_aging_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:receivable:create"])),
     path = "/api/finance/receivables/batch",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/receivables/batch"), (status = 500, description = "服务内部错误")),
@@ -4909,7 +4909,7 @@ pub struct RefundQueryParams {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:receipt:read"])),
     path = "/collections",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/collections"), (status = 500, description = "服务内部错误")),
@@ -4994,7 +4994,7 @@ pub async fn get_collection_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:receipt:create"])),
     path = "/collections",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/collections"), (status = 500, description = "服务内部错误")),
@@ -6247,7 +6247,7 @@ pub async fn settle_receivable_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:receipt:create"])),
     path = "/api/finance/collections/batch-write-off",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/collections/batch-write-off"), (status = 500, description = "服务内部错误")),
@@ -6345,7 +6345,7 @@ pub async fn list_payment_records_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:payment:read"])),
     path = "/api/finance/payment-records/{payment_id}",
     tag = "Auto-Backfill",
     params(
@@ -6382,7 +6382,7 @@ pub async fn get_payment_record_handler(
 // gate: admin-only
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:payment:create"])),
     path = "/ap/payments",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/payment-records"), (status = 500, description = "服务内部错误")),
@@ -6422,7 +6422,7 @@ pub async fn create_payment_record_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:payment:create"])),
     path = "/api/finance/ap/payments/{payment_id}/approve",
     tag = "Auto-Backfill",
     params(
@@ -6466,7 +6466,7 @@ pub async fn approve_payment_record_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:payment:create"])),
     path = "/api/finance/ap/payments/{payment_id}/reject",
     tag = "Auto-Backfill",
     params(
@@ -6586,7 +6586,7 @@ async fn delete_payment_record_handler(
 // gate: admin-only
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:payment:create"])),
     path = "/api/finance/payment-records/write-off",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/payment-records/write-off"), (status = 500, description = "服务内部错误")),
@@ -6690,7 +6690,7 @@ pub struct AgingQueryParams {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:receivable:read"])),
     path = "/api/finance/aging/receivable",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/aging/receivable"), (status = 500, description = "服务内部错误")),
@@ -6721,7 +6721,7 @@ pub async fn calculate_receivable_aging_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:receivable:read"])),
     path = "/api/finance/aging/payable",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/aging/payable"), (status = 500, description = "服务内部错误")),
@@ -6752,7 +6752,7 @@ pub async fn calculate_payable_aging_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:receivable:read"])),
     path = "/api/finance/aging/summary",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/aging/summary"), (status = 500, description = "服务内部错误")),
@@ -6830,7 +6830,7 @@ pub async fn get_aging_detail_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:receivable:read"])),
     path = "/api/finance/aging/trend",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/aging/trend"), (status = 500, description = "服务内部错误")),
@@ -6915,7 +6915,7 @@ pub struct ArAgingQuery {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:read"])),
     path = "/api/finance/vouchers/{voucher_id}/entries",
     tag = "Auto-Backfill",
     params(
@@ -6973,7 +6973,7 @@ pub async fn get_voucher_entries(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:read"])),
     path = "/api/finance/vouchers/{voucher_id}/items",
     tag = "Auto-Backfill",
     params(
@@ -7061,7 +7061,7 @@ pub async fn batch_create_vouchers(
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers/batch-delete",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/vouchers/batch-delete"), (status = 500, description = "服务内部错误")),
@@ -7123,7 +7123,7 @@ pub async fn batch_delete_vouchers(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers/{voucher_id}/unapprove",
     tag = "Auto-Backfill",
     params(
@@ -7178,7 +7178,7 @@ pub async fn unapprove_voucher(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers/{voucher_id}/reverse",
     tag = "Auto-Backfill",
     params(
@@ -7236,7 +7236,7 @@ pub async fn reverse_voucher(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:read"])),
     path = "/api/finance/vouchers/next-no",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/vouchers/next-no"), (status = 500, description = "服务内部错误")),
@@ -7290,7 +7290,7 @@ pub async fn get_next_voucher_no(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers/generate",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/vouchers/generate"), (status = 500, description = "服务内部错误")),
@@ -7397,7 +7397,7 @@ pub async fn import_vouchers_general(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/vouchers/import/u8",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/vouchers/import/u8"), (status = 500, description = "服务内部错误")),
@@ -7879,7 +7879,7 @@ pub async fn year_end_close_v2(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:receivable:read"])),
     path = "/api/finance/ar/aging",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/ar/aging"), (status = 500, description = "服务内部错误")),
@@ -10235,7 +10235,7 @@ async fn transition_expense_approval(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/reports/account-balance",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/reports/account-balance"), (status = 500, description = "服务内部错误")),
@@ -10304,7 +10304,7 @@ pub async fn get_account_balance_report(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/reports/account-ledger",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/reports/account-ledger"), (status = 500, description = "服务内部错误")),
@@ -10319,7 +10319,7 @@ pub async fn get_account_ledger_report(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/reports/dimension-detail",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/reports/dimension-detail"), (status = 500, description = "服务内部错误")),
@@ -10334,7 +10334,7 @@ pub async fn get_dimension_detail_report(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/reports/balance-sheet/export",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/reports/balance-sheet/export"), (status = 500, description = "服务内部错误")),
@@ -10377,7 +10377,7 @@ pub async fn export_income_statement_report(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/reports/cash-flow/export",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/reports/cash-flow/export"), (status = 500, description = "服务内部错误")),

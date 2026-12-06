@@ -48,7 +48,7 @@ pub struct ReorderEntriesRequest {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:read"])),
     path = "/api/finance/voucher-templates/{template_id}/entries",
     tag = "Auto-Backfill",
     params(
@@ -100,7 +100,7 @@ pub async fn list_entries(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:voucher:read"])),
     path = "/api/finance/voucher-templates/{template_id}/entries/{entry_id}",
     tag = "Auto-Backfill",
     params(
