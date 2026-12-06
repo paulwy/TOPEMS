@@ -326,7 +326,7 @@ pub async fn list_methods(
 
     post,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:test_method:create"])),
 
     path = "/api/lims/test-methods",
 
@@ -554,7 +554,7 @@ pub async fn get_method(
 
     put,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:test_method:update"])),
 
     path = "/api/lims/test-methods/{id}",
     params(
@@ -708,7 +708,7 @@ pub async fn update_method(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:test_method:delete"])),
 
     path = "/api/lims/test-methods/{id}",
     params(
@@ -856,7 +856,7 @@ pub async fn list_categories(
 
     post,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:test_method:create"])),
 
     path = "/api/lims/method-categories",
 
@@ -1045,7 +1045,7 @@ pub async fn update_category(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:test_method:delete"])),
 
     path = "/api/lims/method-categories/{id}",
     params(
@@ -1191,7 +1191,7 @@ pub async fn list_validations(
 
     post,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:test_method:create"])),
 
     path = "/api/lims/method-validations",
 

@@ -206,7 +206,7 @@ pub async fn list_material_boms(
     clippy::cast_possible_wrap
 )]
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:material:create"])),
     post,
     path = "/boms",
     tag = "mes",
@@ -575,7 +575,7 @@ pub async fn get_material_bom(
     clippy::cast_possible_wrap
 )]
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:material:update"])),
     put,
     path = "/boms/{id}",
     tag = "mes",
@@ -739,7 +739,7 @@ pub async fn update_material_bom(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:material:delete"])),
     delete,
     path = "/boms/{id}",
     tag = "mes",

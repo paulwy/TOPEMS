@@ -84,7 +84,7 @@ fn resolve_tenant(ctx: &TenantContext, claims: &Claims) -> Option<Uuid> {
 
     get,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:analyte:read"])),
 
     path = "/api/lims/analytes",
 
@@ -202,7 +202,7 @@ pub(crate) async fn list_analytes(
 
     get,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:analyte:read"])),
 
     path = "/api/lims/analytes/{id}",
     params(
@@ -278,7 +278,7 @@ pub(crate) async fn get_analyte(
 
     post,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:analyte:create"])),
 
     path = "/api/lims/analytes",
 
@@ -356,7 +356,7 @@ pub(crate) async fn create_analyte(
 
     put,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:analyte:update"])),
 
     path = "/api/lims/analytes/{id}",
     params(
@@ -456,7 +456,7 @@ pub(crate) async fn update_analyte(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:analyte:delete"])),
 
     path = "/api/lims/analytes/{id}",
     params(

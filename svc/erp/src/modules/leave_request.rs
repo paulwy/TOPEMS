@@ -167,7 +167,7 @@ pub fn create_routes() -> Router<ApiState> {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["erp:leave_request:read"])),
     path = "/api/erp/leave-requests",
     tag = "ERP-leave_request",
     responses((status = 200, description = "/api/erp/leave-requests GET"), (status = 500, description = "服务内部错误")),

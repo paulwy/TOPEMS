@@ -437,7 +437,7 @@ pub async fn create_capacity(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:capacity:update"])),
     put,
     path = "/capacities/{id}",
     tag = "mes",

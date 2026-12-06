@@ -202,7 +202,7 @@ pub struct WorkCalendarResponse {
 // ==================== 车间 ====================
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:workshop:read"])),
     get,
     path = "/workshops",
     tag = "mes",
@@ -310,7 +310,7 @@ async fn list_workshops(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:workshop:read"])),
     get,
     path = "/workshops/{id}",
     tag = "mes",
@@ -373,7 +373,7 @@ async fn get_workshop(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:workshop:create"])),
     post,
     path = "/workshops",
     tag = "mes",
@@ -445,7 +445,7 @@ async fn create_workshop(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:workshop:update"])),
     put,
     path = "/workshops/{id}",
     tag = "mes",
@@ -514,7 +514,7 @@ async fn update_workshop(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:workshop:delete"])),
     delete,
     path = "/workshops/{id}",
     tag = "mes",
@@ -575,7 +575,7 @@ async fn delete_workshop(
 // ==================== 产线 ====================
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:production_line:read"])),
     get,
     path = "/production-lines",
     tag = "mes",
@@ -683,7 +683,7 @@ async fn list_production_lines(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:production_line:read"])),
     get,
     path = "/production-lines/{id}",
     tag = "mes",
@@ -747,7 +747,7 @@ async fn get_production_line(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:production_line:create"])),
     post,
     path = "/production-lines",
     tag = "mes",
@@ -838,7 +838,7 @@ async fn create_production_line(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:production_line:update"])),
     put,
     path = "/production-lines/{id}",
     tag = "mes",
@@ -926,7 +926,7 @@ async fn update_production_line(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:production_line:delete"])),
     delete,
     path = "/production-lines/{id}",
     tag = "mes",
@@ -989,7 +989,7 @@ async fn delete_production_line(
 // ==================== 班次 ====================
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:shift:read"])),
     get,
     path = "/shifts",
     tag = "mes",
@@ -1097,7 +1097,7 @@ async fn list_shifts(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:shift:read"])),
     get,
     path = "/shifts/{id}",
     tag = "mes",
@@ -1161,7 +1161,7 @@ async fn get_shift(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:shift:create"])),
     post,
     path = "/shifts",
     tag = "mes",
@@ -1234,7 +1234,7 @@ async fn create_shift(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:shift:update"])),
     put,
     path = "/shifts/{id}",
     tag = "mes",
@@ -1305,7 +1305,7 @@ async fn update_shift(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:shift:delete"])),
     delete,
     path = "/shifts/{id}",
     tag = "mes",
@@ -1366,7 +1366,7 @@ async fn delete_shift(
 // ==================== 工作日历 ====================
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:work_calendar:read"])),
     get,
     path = "/work-calendars",
     tag = "mes",
@@ -1476,7 +1476,7 @@ async fn list_work_calendars(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:work_calendar:read"])),
     get,
     path = "/work-calendars/{id}",
     tag = "mes",
@@ -1542,7 +1542,7 @@ async fn get_work_calendar(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:work_calendar:create"])),
     post,
     path = "/work-calendars",
     tag = "mes",
@@ -1617,7 +1617,7 @@ async fn create_work_calendar(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:work_calendar:update"])),
     put,
     path = "/work-calendars/{id}",
     tag = "mes",
@@ -1690,7 +1690,7 @@ async fn update_work_calendar(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:work_calendar:delete"])),
     delete,
     path = "/work-calendars/{id}",
     tag = "mes",

@@ -441,7 +441,7 @@ pub async fn get_standard(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:quality:create"])),
     post,
     path = "/quality/standards",
     tag = "mes",
@@ -635,7 +635,7 @@ struct StandardUpdateRow {
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:quality:update"])),
     put,
     path = "/quality/standards/{id}",
     tag = "mes",
@@ -890,7 +890,7 @@ pub async fn update_standard(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:quality:delete"])),
     delete,
     path = "/quality/standards/{id}",
     tag = "mes",

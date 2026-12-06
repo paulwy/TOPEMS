@@ -357,7 +357,7 @@ pub async fn list_projects(
 
     post,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:uncertainty:create"])),
 
     path = "/api/lims/uncertainty-projects",
 
@@ -549,7 +549,7 @@ pub async fn get_project(
 
     put,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:uncertainty:update"])),
 
     path = "/api/lims/uncertainty-projects/{id}",
     params(
@@ -679,7 +679,7 @@ pub async fn update_project(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:uncertainty:delete"])),
 
     path = "/api/lims/uncertainty-projects/{id}",
     params(
@@ -1013,7 +1013,7 @@ pub async fn update_source(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:uncertainty:delete"])),
 
     path = "/api/lims/uncertainty-sources/{id}",
     params(
@@ -1391,7 +1391,7 @@ pub async fn update_component(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:uncertainty:delete"])),
 
     path = "/api/lims/uncertainty-components/{id}",
     params(

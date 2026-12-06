@@ -362,7 +362,7 @@ pub async fn get_instrument(
 
     put,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:instrument:update"])),
 
     path = "/api/lims/instruments/{id}",
     params(
@@ -539,7 +539,7 @@ pub async fn calibrate(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:instrument:delete"])),
 
     path = "/api/lims/instruments/{id}",
     params(
@@ -1438,7 +1438,7 @@ pub async fn update_maintenance(
 
     delete,
 
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["lims:instrument:delete"])),
 
     path = "/api/lims/maintenance/{id}",
     params(

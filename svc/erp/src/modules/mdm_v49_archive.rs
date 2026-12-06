@@ -596,7 +596,7 @@ pub struct ArchiveRecordVerbQuery {
 /// GET /mdm-v49/get-archive-policy
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["erp:master_data:read"])),
     path = "/api/erp/mdm-v49/get-archive-policy",
     tag = "ERP-mdm_v49_archive",
     responses((status = 200, description = "/api/erp/mdm-v49/get-archive-policy GET"), (status = 500, description = "服务内部错误")),
@@ -628,7 +628,7 @@ pub async fn get_archive_policy_verb(
 )]
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["erp:master_data:create"])),
     path = "/api/erp/mdm-v49/create-archive-policy",
     tag = "ERP-mdm_v49_archive",
     responses((status = 200, description = "/api/erp/mdm-v49/create-archive-policy POST"), (status = 500, description = "服务内部错误")),
@@ -689,7 +689,7 @@ pub async fn create_archive_policy_verb(
 )]
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["erp:master_data:update"])),
     path = "/api/erp/mdm-v49/update-archive-policy",
     tag = "ERP-mdm_v49_archive",
     responses((status = 200, description = "/api/erp/mdm-v49/update-archive-policy PUT"), (status = 500, description = "服务内部错误")),
@@ -763,7 +763,7 @@ pub async fn update_archive_policy_verb(
 /// DELETE /mdm-v49/delete-archive-policy
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["erp:master_data:delete"])),
     path = "/api/erp/mdm-v49/delete-archive-policy",
     tag = "ERP-mdm_v49_archive",
     responses((status = 200, description = "/api/erp/mdm-v49/delete-archive-policy DELETE"), (status = 500, description = "服务内部错误")),
@@ -801,7 +801,7 @@ pub async fn delete_archive_policy_verb(
 /// POST /mdm-v49/restore-archive-record
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["erp:master_data:create"])),
     path = "/api/erp/mdm-v49/restore-archive-record",
     tag = "ERP-mdm_v49_archive",
     responses((status = 200, description = "/api/erp/mdm-v49/restore-archive-record POST"), (status = 500, description = "服务内部错误")),

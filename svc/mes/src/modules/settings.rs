@@ -104,7 +104,7 @@ pub async fn get_settings(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:module:update"])),
     put,
     path = "/settings/{category}",
     tag = "mes",

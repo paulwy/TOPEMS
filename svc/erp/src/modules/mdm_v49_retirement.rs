@@ -488,7 +488,7 @@ fn payload_first_str(v: &serde_json::Value, keys: &[&str]) -> Option<String> {
 /// GET /mdm-v49/cancel-retirement-plan
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["erp:master_data:read"])),
     path = "/api/erp/mdm-v49/cancel-retirement-plan",
     tag = "ERP-mdm_v49_retirement",
     responses((status = 200, description = "/api/erp/mdm-v49/cancel-retirement-plan GET"), (status = 500, description = "服务内部错误")),
@@ -520,7 +520,7 @@ pub async fn cancel_retirement_plan_verb(
 /// POST /mdm-v49/rollback-retirement-plan
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["erp:master_data:create"])),
     path = "/api/erp/mdm-v49/rollback-retirement-plan",
     tag = "ERP-mdm_v49_retirement",
     responses((status = 200, description = "/api/erp/mdm-v49/rollback-retirement-plan POST"), (status = 500, description = "服务内部错误")),

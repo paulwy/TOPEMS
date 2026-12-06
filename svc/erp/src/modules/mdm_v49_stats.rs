@@ -272,7 +272,7 @@ pub async fn get_lifecycle_dashboard(
 /// POST /mdm-v49/run-sla-check
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["erp:master_data:create"])),
     path = "/api/erp/mdm-v49/run-sla-check",
     tag = "ERP-mdm_v49_stats",
     responses((status = 200, description = "/api/erp/mdm-v49/run-sla-check POST"), (status = 500, description = "服务内部错误")),
@@ -331,7 +331,7 @@ pub async fn run_sla_check_verb(
 )]
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["erp:master_data:read"])),
     path = "/api/erp/mdm-v49/get-lifecycle-dashboard",
     tag = "ERP-mdm_v49_stats",
     responses((status = 200, description = "/api/erp/mdm-v49/get-lifecycle-dashboard GET"), (status = 500, description = "服务内部错误")),
