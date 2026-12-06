@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 1074
-    ledger_rows_14digit: 1003
+    ledger_rows: 1079
+    ledger_rows_14digit: 1065
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261205100000"
+    anchor: "20261206010000"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -72,6 +72,11 @@ ledger_evidence:
       以 SET LOCAL ROLE topems_app 实测（事务回滚、测试行已删、残留 0）：
       租户 0001 可见平台阈值 1 行、告警 2 行；写平台阈值 / ack 平台告警 / 删平台告警均 0 行；
       租户 0002 仅见平台告警 1 行、平台阈值 1 行（看不到 0001 行）
+      2026-12-06 19:32:59 apply-forward 窗口（--prod，--only 20261206020000,070000,080000，anchor=20261206010000；
+      其中 20261206080000 走 --allow-destructive + ticket CHG-2026-1206-T211-VALIDITY，预演 UPDATE 0 行/上限 0）应用后复核：
+      1079 行 / max 20261206080000 / failed 0 / 14 位 1065 / 旧 3 位 14；
+      本窗口新建 scm.po_health_supplier_reviews（RLS+FORCE、单条 rls_tenant_isolation、topems_app 四授权、11 列、0 行），
+      finance.finance_u8_import_records 状态约束扩至八态含 partial
   baseline_snapshot:
     file: "database/baseline/prod_ledger_20261105235700.sql"
     ledger_rows: 576
@@ -4170,24 +4175,24 @@ pending_forward_patches:
 
   - version: "20261206020000"
     file: "database/migrations/20261206020000_finance_u8_import_status_partial.sql"
-    status: to_apply
-    ledger_evidence: "未应用；生产账本无 success 行（M1+M2 类6 漂移收口，2026-12-06 本地隔离 drill 库演练：表 0 行，CHECK 七态→八态两遍幂等 + 回滚退回七态已核；生产按正常窗口 apply-forward 即可）"
+    status: applied
+    ledger_evidence: "2026-12-06 19:32:59 生产 success（窗口 --only 20261206020000,070000,080000，anchor=20261206010000；应用后 ck_finance_u8_import_records_status_standard 实测八态含 partial，表 0 行）"
     effect: "finance.finance_u8_import_records 的 ck_finance_u8_import_records_status_standard 由七态放宽为八态（追加 partial），覆盖批次收尾「有成功也有失败」写入的 status='partial'，消除 23514 check_violation；不改列名/列类型/可空性/RLS/权限"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT，前置表存在断言 + 后置八态完整断言；当前表 0 行，无存量状态清洗负担"
     note: "2026-12-06 M1+M2 新增：回滚 database/rollback/20261206020000_finance_u8_import_status_partial.rollback.sql；拍板方案 docs/audit/2026-12/2026-12-06-b1-finance-六类后端漂移拍板方案.md §类6；配套 Rust 侧 SELECT 列集对齐、计数回 success_count、import_time 改 Option<NaiveDate>"
 
   - version: "20261206070000"
     file: "database/migrations/20261206070000_scm_po_health_supplier_reviews.sql"
-    status: to_apply
-    ledger_evidence: "未应用；生产账本无 success 行（T209 随 #156 合并，本地隔离库尚未 drill；生产按正常窗口 apply-forward 即可，CREATE TABLE/INDEX IF NOT EXISTS 幂等可重放）"
+    status: applied
+    ledger_evidence: "2026-12-06 19:32:59 生产 success（同窗口 --only 应用；应用后实测 RLS+FORCE 开启、rls_tenant_isolation 策略 1 条、topems_app 四授权齐、11 列、0 行）"
     effect: "新建 scm.po_health_supplier_reviews 供应商复评定级结论表：uuid 主键 + tenant_id + supplier_name + score（定级时考核分）+ verdict（keep/downgrade/backup 结论码）+ note + created_by + created_at；建 (tenant_id, supplier_name, created_at DESC) 索引；GRANT SELECT/INSERT/UPDATE/DELETE 给 topems_app；ENABLE+FORCE RLS 并建 rls_tenant_isolation 策略"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；CREATE TABLE/INDEX IF NOT EXISTS 幂等；DO 块内 DROP POLICY IF EXISTS 后重建策略（可重复执行）；无存量数据改写"
     note: "2026-12-06 T209 新增（#156 漏门禁补登台账）；结论中文标签由应用层 verdict_label 映射；一家供应商多次定级取 created_at 最新一条展示、历史保留；未提供独立 rollback 脚本，回滚按迁移头部注释 DROP TABLE scm.po_health_supplier_reviews"
 
   - version: "20261206080000"
     file: "database/migrations/20261206080000_scm_po_health_supplier_review_validity.sql"
-    status: to_apply
-    ledger_evidence: "未应用；生产账本无 success 行（T211 随 #183 合并；依赖 20261206070000 建表，应用前该表 0 行）"
+    status: applied
+    ledger_evidence: "2026-12-06 19:32:59 生产 success（ticket CHG-2026-1206-T211-VALIDITY，--allow-destructive=20261206080000；预演 UPDATE 0 行/上限 0，三列已建）"
     effect: "scm.po_health_supplier_reviews 追加 valid_days / valid_until / expired_at 三列（valid_days 默认 90 天），并按 verdict（downgrade 30 / backup 180 / 维持 90）回填存量行的有效期；不改列名/RLS/权限，阈值可由接口覆盖"
     destructive_scan: "含 1 条带豁免标记的 UPDATE（T211 有效期回填）：WHERE valid_until IS NULL + destructive-max-rows: 0 fail-closed；ticket CHG-2026-1206-T211-VALIDITY；应用时需 --allow-destructive=20261206080000 + PROD_CHANGE_TICKET"
     note: "2026-12-06 T211 新增（#183）；回滚按文件头部注释 DROP COLUMN expired_at / valid_until / valid_days；到期后回到复评中并生成复评待办"
