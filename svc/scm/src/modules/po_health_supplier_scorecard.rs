@@ -255,6 +255,85 @@ pub(crate) async fn expire_reviews(
     Ok(created)
 }
 
+/// T212：到期前预警窗口（天）。
+pub const REVIEW_WARN_DAYS: i32 = 14;
+
+/// T212：到期前预警。对 14 天内到期且尚未预警的定级，落 warned_at 并生成
+/// 「供应商定级即将到期：{名称}」待办（3 天内到期），避免到期当天才被动整改。
+pub(crate) async fn warn_upcoming_reviews(
+    conn: &mut sqlx::PgConnection,
+    tenant: Uuid,
+) -> Result<i64, sqlx::Error> {
+    let rows = sqlx::query(
+        r#"
+        UPDATE scm.po_health_supplier_reviews
+        SET warned_at = now()
+        WHERE tenant_id = $1::uuid
+          AND warned_at IS NULL
+          AND expired_at IS NULL
+          AND valid_until IS NOT NULL
+          AND valid_until >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date
+          AND valid_until <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date + $2::int
+        RETURNING supplier_name, verdict, score, valid_until::text AS valid_until,
+                  (valid_until - (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date) AS days_left
+        "#,
+    )
+    .bind(tenant)
+    .bind(REVIEW_WARN_DAYS)
+    .fetch_all(&mut *conn)
+    .await?;
+
+    let existing = sqlx::query(
+        r#"
+        SELECT title FROM scm.po_health_followups
+        WHERE tenant_id = $1::uuid AND status = 'open'
+        "#,
+    )
+    .bind(tenant)
+    .fetch_all(&mut *conn)
+    .await?;
+    let titles: std::collections::BTreeSet<String> = existing
+        .iter()
+        .filter_map(|r| r.try_get::<String, _>("title").ok())
+        .collect();
+
+    let mut created = 0_i64;
+    for row in &rows {
+        let name: String = row.try_get("supplier_name").unwrap_or_default();
+        let verdict: String = row.try_get("verdict").unwrap_or_default();
+        let score: i32 = row.try_get("score").unwrap_or(0);
+        let until: Option<String> = row.try_get("valid_until").ok();
+        let days_left: i32 = row.try_get("days_left").unwrap_or(0);
+        let title = format!("供应商定级即将到期：{name}");
+        if titles.contains(&title) {
+            continue;
+        }
+        let note = format!(
+            "[定级预警] {name} 的「{}」定级还有 {} 天到期（{}，当时 {} 分），请提前复评并重新定级。",
+            verdict_label(&verdict),
+            days_left,
+            until.unwrap_or_default(),
+            score
+        );
+        sqlx::query(
+            r#"
+            INSERT INTO scm.po_health_followups
+                (tenant_id, title, owner_name, po_no, due_date, note, status, created_by)
+            VALUES ($1::uuid, $2, '采购负责人', NULL,
+                    (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date + 3,
+                    $3, 'open', NULL)
+            "#,
+        )
+        .bind(tenant)
+        .bind(&title)
+        .bind(&note)
+        .execute(&mut *conn)
+        .await?;
+        created += 1;
+    }
+    Ok(created)
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewResult {
@@ -471,6 +550,9 @@ pub(crate) async fn scorecard(
 
     if let Err(e) = expire_reviews(&mut **txn, tenant).await {
         tracing::error!("定级到期巡检失败: {}", e);
+    }
+    if let Err(e) = warn_upcoming_reviews(&mut **txn, tenant).await {
+        tracing::error!("定级到期预警失败: {}", e);
     }
 
     let suppliers = match load_scores(&mut **txn, tenant).await {
