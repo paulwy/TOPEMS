@@ -821,6 +821,13 @@ pub async fn register(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss
 )]
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/iam/auth/refresh",
+    tag = "Core-IAM",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn refresh_token(
     State(state): State<crate::AppState>,
     headers: HeaderMap,
@@ -1194,6 +1201,13 @@ pub async fn refresh_token(
 /// 用户登出接口
 /// 通过请求体中的 refresh_token 哈希查找 user_id 并吊销所有会话/刷新令牌。
 /// 该接口不需要 access_token（access_token 可能已过期，但用户仍希望吊销 refresh token）。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/iam/auth/logout",
+    tag = "Core-IAM",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn logout(
     State(state): State<crate::AppState>,
     headers: HeaderMap,
@@ -1395,6 +1409,13 @@ pub async fn logout(
 }
 
 /// 发送密码重置邮件
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/iam/auth/forgot-password",
+    tag = "Core-IAM",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn forgot_password(
     State(state): State<crate::AppState>,
     Json(payload): Json<serde_json::Value>,

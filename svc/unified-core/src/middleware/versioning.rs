@@ -484,6 +484,13 @@ pub async fn versioning_middleware(
     response
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:read"])),
+    path = "/versions",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_versions(
     State(state): State<AppState>,
 ) -> Json<crate::CoreResponse<Vec<ApiVersionConfigRecord>>> {
@@ -553,6 +560,13 @@ pub async fn get_version(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["system:write"])),
+    path = "/versions",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_version(
     State(state): State<AppState>,
     Json(req): Json<CreateVersionRequest>,

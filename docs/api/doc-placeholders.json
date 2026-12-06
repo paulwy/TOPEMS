@@ -1,7 +1,7 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-06",
-  "count": 443,
+  "count": 431,
   "by_crate": {
     "analytics": 13,
     "communication": 12,
@@ -21,7 +21,7 @@
     "scm": 78,
     "search": 1,
     "server": 11,
-    "unified-core": 83,
+    "unified-core": 71,
     "wms": 4
   },
   "placeholders": [
@@ -2749,51 +2749,9 @@
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
     {
-      "symbol": "_doc_api_core_iam_auth_forgot_password_post",
-      "method": "POST",
-      "path": "/api/core/iam/auth/forgot-password",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_core_iam_auth_logout_post",
-      "method": "POST",
-      "path": "/api/core/iam/auth/logout",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_core_iam_auth_refresh_post",
-      "method": "POST",
-      "path": "/api/core/iam/auth/refresh",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
       "symbol": "_doc_api_core_iam_auth_reset_password_post",
       "method": "POST",
       "path": "/api/core/iam/auth/reset-password",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_core_iam_v1_audit_logs_get",
-      "method": "GET",
-      "path": "/api/core/iam/v1/audit/logs",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_core_iam_v1_audit_logs_stats_get",
-      "method": "GET",
-      "path": "/api/core/iam/v1/audit/logs/stats",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_core_iam_v1_audit_sources_get",
-      "method": "GET",
-      "path": "/api/core/iam/v1/audit/sources",
       "domain": "core",
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
@@ -2829,13 +2787,6 @@
       "symbol": "_doc_gap_t215_4587448697",
       "method": "DELETE",
       "path": "/api/core/business-tools/permissions/{tenant_id}/{user_id}",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_c530a58119",
-      "method": "DELETE",
-      "path": "/api/core/login-log/logs/{id}",
       "domain": "core",
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
@@ -2959,20 +2910,6 @@
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
     {
-      "symbol": "_doc_gap_t215_a4d2251ecf",
-      "method": "GET",
-      "path": "/api/core/login-log/logs",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_2cafb75a06",
-      "method": "GET",
-      "path": "/api/core/versions",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
       "symbol": "_doc_gap_t215_6dd0adb4f6",
       "method": "PATCH",
       "path": "/api/core/iam/auth/verify",
@@ -3039,27 +2976,6 @@
       "symbol": "_doc_gap_t215_9a51b952bb",
       "method": "POST",
       "path": "/api/core/business-tools/{tool}/execute",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_43b58a8d70",
-      "method": "POST",
-      "path": "/api/core/login-log/logs",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_02ad1815f2",
-      "method": "POST",
-      "path": "/api/core/login-log/logs/batch-delete",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_765e6dc0bd",
-      "method": "POST",
-      "path": "/api/core/versions",
       "domain": "core",
       "file": "svc/unified-core/src/modules/openapi.rs"
     },
