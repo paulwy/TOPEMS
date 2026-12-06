@@ -168,7 +168,7 @@ impl WmsEventHandlers {
                  purchase_order_id, purchase_order_number,
                  order_type, status, order_date, received_date, total_items, total_quantity, total_value,
                  created_at, updated_at, tenant_id)
-            VALUES ($1, $7, $7, $2, $3, $4, $8, $9, 'purchase', 'created', $5, NULL, $10, $11, $12, $5, $5, $6)
+            VALUES ($1, $7, $2, $3, $4, $8, $9, 'purchase', 'created', $5, NULL, $10, $11, $12, $5, $5, $6)
             ON CONFLICT (id) DO NOTHING"#,
         )
         .bind(payload.inbound_order_id)
