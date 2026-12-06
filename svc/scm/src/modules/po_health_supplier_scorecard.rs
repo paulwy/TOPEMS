@@ -5,11 +5,11 @@
 //! 并可把低于考核线的供应商一键落到整改动作里。
 
 use axum::{
-    extract::{Extension, State},
+    extract::{Extension, Json, State},
     routing::{get, post},
     Router,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
@@ -34,6 +34,22 @@ pub const ACTION_DUE_DAYS: i64 = 7;
 /// 复评待办的到期天数（T208）。
 pub const RELAPSE_DUE_DAYS: i64 = 7;
 
+/// 复评定级状态（T209）。
+pub const REVIEW_STATUS_NONE: &str = "none";
+pub const REVIEW_STATUS_REVIEWING: &str = "reviewing";
+pub const REVIEW_STATUS_DECIDED: &str = "decided";
+
+#[must_use]
+pub fn verdict_label(verdict: &str) -> String {
+    match verdict {
+        "keep" => "维持合作",
+        "downgrade" => "降级观察",
+        "backup" => "引入备选",
+        other => other,
+    }
+    .to_string()
+}
+
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route(
@@ -47,6 +63,10 @@ pub fn create_routes() -> Router<ApiState> {
         .route(
             "/purchase-orders/health-supplier-receipts/supplier-scorecard/relapses/to-followups",
             post(relapse_followups),
+        )
+        .route(
+            "/purchase-orders/health-supplier-receipts/supplier-scorecard/reviews",
+            post(review),
         )
 }
 
@@ -99,6 +119,11 @@ pub struct SupplierScore {
     pub actions_total: i64,
     pub actions_open: i64,
     pub actions_closed: i64,
+    /// T209：复评定级状态与最近一次结论。
+    pub review_status: String,
+    pub review_verdict: Option<String>,
+    pub review_verdict_label: Option<String>,
+    pub reviewed_on: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -110,6 +135,23 @@ pub struct Scorecard {
     pub below_threshold: i64,
     pub hint: String,
     pub basis: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewPayload {
+    pub supplier_name: String,
+    pub verdict: String,
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewResult {
+    pub supplier_name: String,
+    pub verdict: String,
+    pub verdict_label: String,
+    pub message: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -198,15 +240,25 @@ pub(crate) async fn load_scores(
             FROM scm.po_health_actions
             WHERE tenant_id = $1::uuid AND flags = 'supplier_scorecard' AND deleted_at IS NULL
             GROUP BY 1
+        ),
+        rv AS (
+            SELECT DISTINCT ON (supplier_name)
+                   supplier_name, verdict, (created_at AT TIME ZONE 'Asia/Shanghai')::date AS reviewed_on
+            FROM scm.po_health_supplier_reviews
+            WHERE tenant_id = $1::uuid
+            ORDER BY supplier_name, created_at DESC
         )
         SELECT r.supplier_name, r.requests, r.responded, r.pending, r.overdue,
                COALESCE(e.escalated, 0)::bigint AS escalated, r.avg_hours,
                COALESCE(a.total, 0)::bigint AS actions_total,
                COALESCE(a.open, 0)::bigint AS actions_open,
-               COALESCE(a.closed, 0)::bigint AS actions_closed
+               COALESCE(a.closed, 0)::bigint AS actions_closed,
+               rv.verdict AS review_verdict,
+               rv.reviewed_on::text AS reviewed_on
         FROM r
         LEFT JOIN e ON e.supplier_name = r.supplier_name
         LEFT JOIN a ON a.supplier_name = r.supplier_name
+        LEFT JOIN rv ON rv.supplier_name = r.supplier_name
         ORDER BY r.avg_hours DESC, r.requests DESC
         "#,
     )
@@ -223,6 +275,8 @@ pub(crate) async fn load_scores(
         let escalated: i64 = row.get("escalated");
         let avg_hours: f64 = row.get("avg_hours");
         let actions_total: i64 = row.get("actions_total");
+        let review_verdict: Option<String> = row.get("review_verdict");
+        let reviewed_on: Option<String> = row.get("reviewed_on");
         let actions_open: i64 = row.get("actions_open");
         let actions_closed: i64 = row.get("actions_closed");
         let overdue_rate = if requests > 0 {
@@ -251,6 +305,16 @@ pub(crate) async fn load_scores(
             actions_total,
             actions_open,
             actions_closed,
+            review_status: if review_verdict.is_some() {
+                REVIEW_STATUS_DECIDED.to_string()
+            } else if score < WATCH_SCORE && actions_closed > 0 {
+                REVIEW_STATUS_REVIEWING.to_string()
+            } else {
+                REVIEW_STATUS_NONE.to_string()
+            },
+            review_verdict_label: review_verdict.as_deref().map(verdict_label),
+            review_verdict,
+            reviewed_on,
         });
     }
     Ok(suppliers)
@@ -610,6 +674,99 @@ pub(crate) async fn relapse_followups(
     )
 }
 
+/// 复评定级（T209）：登记一家供应商的复评结论，考核榜随即显示「已定级」。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/health-supplier-receipts/supplier-scorecard/reviews",
+    operation_id = "scm_po_health_supplier_scorecard_review",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub(crate) async fn review(
+    State(_state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(payload): Json<ReviewPayload>,
+) -> ApiResponse<ReviewResult> {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
+        return e.0;
+    }
+    let tenant = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    let name = payload.supplier_name.trim();
+    if name.is_empty() {
+        return ApiResponse::bad_request("供应商名称不能为空");
+    }
+    if !matches!(payload.verdict.as_str(), "keep" | "downgrade" | "backup") {
+        return ApiResponse::bad_request("定级只能是 keep / downgrade / backup");
+    }
+    let operator = Uuid::parse_str(&claims.sub).ok();
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+
+    let scores = match load_scores(&mut **txn, tenant).await {
+        Ok(v) => v,
+        Err(e) => {
+            return ApiResponse::from(topems_shared_core::TopemsError::internal(
+                "读取供应商考核数据失败",
+                e,
+            ));
+        }
+    };
+    let Some(score) = scores
+        .iter()
+        .find(|s| s.supplier_name == name)
+        .map(|s| s.score)
+    else {
+        return ApiResponse::bad_request("该供应商不在考核榜里，先核对名称");
+    };
+
+    let ins = sqlx::query(
+        r#"
+        INSERT INTO scm.po_health_supplier_reviews
+            (tenant_id, supplier_name, score, verdict, note, created_by)
+        VALUES ($1::uuid, $2, $3, $4, $5, $6::uuid)
+        "#,
+    )
+    .bind(tenant)
+    .bind(name)
+    .bind(score)
+    .bind(&payload.verdict)
+    .bind(&payload.note)
+    .bind(operator)
+    .execute(&mut **txn)
+    .await;
+    if let Err(e) = ins {
+        return ApiResponse::from(topems_shared_core::TopemsError::internal(
+            "写入复评结论失败",
+            e,
+        ));
+    }
+
+    if let Some(t) = guard.take() {
+        let _ = t.commit().await;
+    }
+    let label = verdict_label(&payload.verdict);
+    ApiResponse::success(
+        ReviewResult {
+            supplier_name: name.to_string(),
+            verdict: payload.verdict.clone(),
+            verdict_label: label.clone(),
+            message: format!("{name} 已定级为「{label}」（定级分 {score}）。"),
+        },
+        "ok",
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -625,5 +782,8 @@ mod tests {
         assert_eq!(grade_of(85), "healthy");
         assert_eq!(grade_of(70), "watch");
         assert_eq!(grade_of(69), "alert");
+        assert_eq!(verdict_label("keep"), "维持合作");
+        assert_eq!(verdict_label("downgrade"), "降级观察");
+        assert_eq!(verdict_label("backup"), "引入备选");
     }
 }

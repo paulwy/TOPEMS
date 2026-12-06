@@ -19,6 +19,30 @@ export interface SupplierScore {
   actionsTotal: number;
   actionsOpen: number;
   actionsClosed: number;
+  /** T209：复评定级状态 none / reviewing / decided */
+  reviewStatus: string;
+  reviewVerdict: string | null;
+  reviewVerdictLabel: string | null;
+  reviewedOn: string | null;
+}
+
+export interface ReviewResult {
+  supplierName: string;
+  verdict: string;
+  verdictLabel: string;
+  message: string;
+}
+
+export async function submitSupplierReview(payload: {
+  supplierName: string;
+  verdict: 'keep' | 'downgrade' | 'backup';
+  note?: string;
+}): Promise<ReviewResult> {
+  const res = await apiClient.scm.post<ApiResponse<ReviewResult>>(
+    '/purchase-orders/health-supplier-receipts/supplier-scorecard/reviews',
+    payload,
+  );
+  return (res as unknown as { data: ReviewResult }).data;
 }
 
 export interface SupplierScorecard {
