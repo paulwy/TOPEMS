@@ -40,6 +40,8 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import fcntl
 import importlib.util
 import json
 import os
@@ -137,7 +139,43 @@ def _wait_quiet(max_wait: float = 150.0) -> bool:
     return False
 
 
+class BenchBusy(RuntimeError):
+    """另一条 bench 占着机器，本轮放弃测量。"""
+
+
+@contextlib.contextmanager
+def bench_lock(timeout: float = 900.0):
+    """跨 worktree 互斥：同一台机器同时跑两条 bench 时，两边读数都会互相污染。
+
+    2026-12-07 实测：另一个会话的 gate-watch 与本机 push hook 同时各起一组
+    pgbench（一组还连的是 topems_prod），双方 p99 互相抬高，各自重测三轮，单次
+    推送被拖到 40 分钟且三次读数全不可信。锁路径固定在临时目录，worktree 无关。
+    """
+    lock_path = Path(tempfile.gettempdir()) / 'topems_wms_gate.lock'
+    fh = open(lock_path, 'w')
+    t0 = time.time()
+    try:
+        while True:
+            try:
+                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.time() - t0 > timeout:
+                    raise BenchBusy('等待 bench 锁超时')
+                time.sleep(3)
+        yield
+    finally:
+        with contextlib.suppress(Exception):
+            fcntl.flock(fh, fcntl.LOCK_UN)
+        fh.close()
+
+
 def measure(bench, txns: int, sleep_s: float = 0.0) -> dict:
+    with bench_lock():
+        return _measure(bench, txns, sleep_s)
+
+
+def _measure(bench, txns: int, sleep_s: float = 0.0) -> dict:
     quiet = _wait_quiet()
     workdir = Path(tempfile.mkdtemp(prefix='wms_gate_'))
     long_sql = bench.LONG_SQL if not sleep_s else degraded_long(bench.LONG_SQL, sleep_s)
@@ -267,7 +305,11 @@ def main() -> int:
         print(msg)
         return 1 if a.require_db else 0
 
-    res = measure(bench, a.txns, a.probe_degrade)
+    try:
+        res = measure(bench, a.txns, a.probe_degrade)
+    except BenchBusy as e:
+        print(f'[Gate WMS-LOCK-BUDGET] SKIP：{e}（另一条 bench 正在跑，读数会互相污染）')
+        return 0
     fails, notes = judge(res)
     first = {'fails': list(fails), 'notes': list(notes)}
     retried = False
@@ -286,7 +328,12 @@ def main() -> int:
             break
         print(f'[Gate WMS-LOCK-BUDGET] 第 {len(attempts)} 次未通过，重测'
               f'（性能门禁按三次取中位判，阈值不变）')
-        r2 = measure(bench, a.txns)
+        try:
+            r2 = measure(bench, a.txns)
+        except BenchBusy as e:
+            budget_exhausted = True
+            print(f'[Gate WMS-LOCK-BUDGET] 重测中止：{e}')
+            break
         f2, n2 = judge(r2)
         attempts.append((r2, f2, n2))
     if len(attempts) > 1:
