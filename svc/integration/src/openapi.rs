@@ -116,7 +116,7 @@ pub struct ApiDoc;
 /// 文档用：GET /api/integration/external-erp/connections/{id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:read"])),
     path = "/api/integration/external-erp/connections/{id}",
     params(("id" = String, Path, description = "ERP 连接 ID")),
     tag = "integration",
@@ -127,7 +127,7 @@ fn _doc_integration_external_erp_connections_id_get() {}
 /// 文档用：PUT /api/integration/external-erp/connections/{id}
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:connection:update"])),
     path = "/api/integration/external-erp/connections/{id}",
     params(("id" = String, Path, description = "ERP 连接 ID")),
     tag = "integration",
@@ -138,7 +138,7 @@ fn _doc_integration_external_erp_connections_id_put() {}
 /// 文档用：DELETE /api/integration/external-erp/connections/{id}
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:connection:delete"])),
     path = "/api/integration/external-erp/connections/{id}",
     params(("id" = String, Path, description = "ERP 连接 ID")),
     tag = "integration",
@@ -179,7 +179,7 @@ fn _doc_integration_external_erp_sync_logs_log_id_get() {}
 /// 文档用：POST /api/integration/external-erp/connections/test
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["integration:connection:create"])),
     path = "/api/integration/external-erp/connections/test",
     tag = "integration",
     responses((status = 200, description = "post /api/integration/external-erp/connections/test"), (status = 500, description = "服务内部错误")),
