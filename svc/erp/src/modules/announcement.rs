@@ -80,32 +80,54 @@ pub async fn list_announcements(
     let category_filter = params.category.clone();
     let priority_filter = params.priority.clone();
     let locale = Locale::from_headers(&headers).as_sql();
-    let result = sqlx::query_as::<_, Announcement>(only_own_schema_query!(
-        "erp",
-        r#"
-        SELECT id,
-               CASE WHEN $7 = 'en' THEN COALESCE(title_en, title) ELSE title END AS title,
-               CASE WHEN $7 = 'en' THEN COALESCE(content_en, content) ELSE content END AS content,
-               author, status, category, priority, publish_at, expire_at, created_at, updated_at
-        FROM erp.announcements
-        WHERE deleted_at IS NULL
-          AND ($1::text IS NULL OR title ILIKE $1 OR content ILIKE $1)
-          AND ($2::text IS NULL OR status = $2)
-          AND ($3::text IS NULL OR priority = $3)
-          AND ($4::text IS NULL OR category = $4)
-        ORDER BY publish_at DESC NULLS LAST, created_at DESC
-        LIMIT $5 OFFSET $6
-        "#
-    ))
-    .bind(&search_pattern)
-    .bind(&status_filter)
-    .bind(&priority_filter)
-    .bind(&category_filter)
-    .bind(page_size)
-    .bind(offset)
-    .bind(locale)
-    .fetch_all(&mut **txn)
-    .await;
+    // 语言不能作为 SQL 参数参与 LIMIT/OFFSET 之外的占位符编号：
+    // SQLx 对 `$7 = 'en'` 的类型推断在部分连接上会把参数按 bigint 编码，
+    // 生产实测报 `invalid input syntax for type bigint: "en"`（BUG-025）。
+    // 这里按语言选择两条静态 SQL，彻底移除第 7 个绑定参数。
+    let announcements_sql = if locale == "en" {
+        only_own_schema_query!(
+            "erp",
+            r#"
+            SELECT id,
+                   COALESCE(title_en, title) AS title,
+                   COALESCE(content_en, content) AS content,
+                   author, status, category, priority, publish_at, expire_at, created_at, updated_at
+            FROM erp.announcements
+            WHERE deleted_at IS NULL
+              AND ($1::text IS NULL OR title ILIKE $1 OR content ILIKE $1)
+              AND ($2::text IS NULL OR status = $2)
+              AND ($3::text IS NULL OR priority = $3)
+              AND ($4::text IS NULL OR category = $4)
+            ORDER BY publish_at DESC NULLS LAST, created_at DESC
+            LIMIT $5 OFFSET $6
+            "#
+        )
+    } else {
+        only_own_schema_query!(
+            "erp",
+            r#"
+            SELECT id, title, content,
+                   author, status, category, priority, publish_at, expire_at, created_at, updated_at
+            FROM erp.announcements
+            WHERE deleted_at IS NULL
+              AND ($1::text IS NULL OR title ILIKE $1 OR content ILIKE $1)
+              AND ($2::text IS NULL OR status = $2)
+              AND ($3::text IS NULL OR priority = $3)
+              AND ($4::text IS NULL OR category = $4)
+            ORDER BY publish_at DESC NULLS LAST, created_at DESC
+            LIMIT $5 OFFSET $6
+            "#
+        )
+    };
+    let result = sqlx::query_as::<_, Announcement>(announcements_sql)
+        .bind(&search_pattern)
+        .bind(&status_filter)
+        .bind(&priority_filter)
+        .bind(&category_filter)
+        .bind(page_size)
+        .bind(offset)
+        .fetch_all(&mut **txn)
+        .await;
     match result {
         Ok(announcements) => {
             let count_result = sqlx::query_scalar::<_, i64>(
