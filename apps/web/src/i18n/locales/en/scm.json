@@ -4812,5 +4812,7 @@
   "scm.po_health_weekly.k23": "{{n}} suppliers fell below threshold again",
   "scm.po_health_recurrence.k19": "{{n}} suppliers slipped below the threshold again after closure",
   "scm.po_health_recurrence.k20": "{{closed}} closed · {{open}} open",
-  "scm.po_health_recurrence.k21": "Last closed {{date}}"
+  "scm.po_health_recurrence.k21": "Last closed {{date}}",
+  "scm.po_health_recurrence.k22": "Create re-evaluation follow-ups ({{n}})",
+  "scm.po_health_supplier_receipt.k32": "Below threshold again after closure"
 }

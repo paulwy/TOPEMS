@@ -31,6 +31,8 @@ pub const PENALTY_HOURS_CAP: i32 = 40;
 pub const WATCH_SCORE: i32 = 70;
 /// 一键整改的到期天数。
 pub const ACTION_DUE_DAYS: i64 = 7;
+/// 复评待办的到期天数（T208）。
+pub const RELAPSE_DUE_DAYS: i64 = 7;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -41,6 +43,10 @@ pub fn create_routes() -> Router<ApiState> {
         .route(
             "/purchase-orders/health-supplier-receipts/supplier-scorecard/to-actions",
             post(to_actions),
+        )
+        .route(
+            "/purchase-orders/health-supplier-receipts/supplier-scorecard/relapses/to-followups",
+            post(relapse_followups),
         )
 }
 
@@ -104,6 +110,15 @@ pub struct Scorecard {
     pub below_threshold: i64,
     pub hint: String,
     pub basis: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RelapseFollowupResult {
+    pub created: i64,
+    pub skipped: i64,
+    pub suppliers: i64,
+    pub message: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -459,6 +474,136 @@ pub(crate) async fn to_actions(
             created,
             skipped,
             suppliers: low_count,
+            message,
+        },
+        "ok",
+    )
+}
+
+/// 供应商复发一键复评（T208）：对「已经整改销号、现在又低于考核线」的供应商，
+/// 各生成一条复评待办（指派采购负责人、限期 7 天），同名未完成待办不重复生成。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/health-supplier-receipts/supplier-scorecard/relapses/to-followups",
+    operation_id = "scm_po_health_supplier_scorecard_relapse_followups",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
+pub(crate) async fn relapse_followups(
+    State(_state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<RelapseFollowupResult> {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
+        return e.0;
+    }
+    let tenant = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    let operator = Uuid::parse_str(&claims.sub).ok();
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+
+    let scores = match load_scores(&mut **txn, tenant).await {
+        Ok(v) => v,
+        Err(e) => {
+            return ApiResponse::from(topems_shared_core::TopemsError::internal(
+                "读取供应商考核数据失败",
+                e,
+            ));
+        }
+    };
+    let relapses: Vec<SupplierScore> = scores
+        .into_iter()
+        .filter(|s| s.score < WATCH_SCORE && s.actions_closed > 0)
+        .collect();
+    let supplier_count = i64::try_from(relapses.len()).unwrap_or(0);
+
+    let existing = sqlx::query(
+        r#"
+        SELECT title FROM scm.po_health_followups
+        WHERE tenant_id = $1::uuid AND status = 'open'
+        "#,
+    )
+    .bind(tenant)
+    .fetch_all(&mut **txn)
+    .await;
+    let existing_titles: std::collections::BTreeSet<String> = match existing {
+        Ok(rows) => rows
+            .iter()
+            .filter_map(|r| r.try_get::<String, _>("title").ok())
+            .collect(),
+        Err(e) => {
+            return ApiResponse::from(topems_shared_core::TopemsError::internal(
+                "读取现有待办失败",
+                e,
+            ));
+        }
+    };
+
+    let mut created = 0_i64;
+    let mut skipped = 0_i64;
+    for s in &relapses {
+        let title = format!("供应商复评：{}（{} 分）", s.supplier_name, s.score);
+        if existing_titles.contains(&title) {
+            skipped += 1;
+            continue;
+        }
+        let note = format!(
+            "[供应商复发] {} 已因低分整改销号 {} 条，现又跌回 {} 分：均响应 {:.1} 小时、超时率 {:.1}%、升级命中 {:.1}%。请复评并约定新的响应时限，必要时调整配额或引入备选供应商。",
+            s.supplier_name, s.actions_closed, s.score, s.avg_respond_hours, s.overdue_rate, s.escalation_rate
+        );
+        let ins = sqlx::query(
+            r#"
+            INSERT INTO scm.po_health_followups
+                (tenant_id, title, owner_name, po_no, due_date, note, status, created_by)
+            VALUES ($1::uuid, $2, '采购负责人', NULL,
+                    (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date + $3::int,
+                    $4, 'open', $5::uuid)
+            "#,
+        )
+        .bind(tenant)
+        .bind(&title)
+        .bind(RELAPSE_DUE_DAYS)
+        .bind(&note)
+        .bind(operator)
+        .execute(&mut **txn)
+        .await;
+        match ins {
+            Ok(_) => created += 1,
+            Err(e) => {
+                return ApiResponse::from(topems_shared_core::TopemsError::internal(
+                    "写入复评待办失败",
+                    e,
+                ));
+            }
+        }
+    }
+
+    if let Some(t) = guard.take() {
+        let _ = t.commit().await;
+    }
+    let message = if supplier_count == 0 {
+        "没有销号后再次低于考核线的供应商，无需复评。".to_string()
+    } else if created == 0 {
+        format!("{supplier_count} 家复发供应商都已有未完成复评待办，跳过 {skipped} 条。")
+    } else {
+        format!(
+            "已为 {supplier_count} 家复发供应商生成 {created} 条复评待办（指派采购负责人，{RELAPSE_DUE_DAYS} 天内完成），跳过 {skipped} 条。"
+        )
+    };
+    ApiResponse::success(
+        RelapseFollowupResult {
+            created,
+            skipped,
+            suppliers: supplier_count,
             message,
         },
         "ok",

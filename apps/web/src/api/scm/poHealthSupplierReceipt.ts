@@ -22,6 +22,8 @@ export interface ReceiptRow {
   responseNote: string | null;
   respondedBy: string | null;
   operatorName: string | null;
+  /** T208：该供应商整改销号后再次低于考核线。 */
+  supplierRelapsed: boolean;
 }
 
 export interface ReceiptBoard {
