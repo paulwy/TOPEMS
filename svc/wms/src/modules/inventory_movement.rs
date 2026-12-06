@@ -22,17 +22,14 @@ use topems_shared_core::TopemsError;
 /// 暴露为 pub 供集成测试验证编号规则（tests/inventory_movement_numbering.rs）。
 #[doc(hidden)]
 pub async fn generate_movement_no(
-    state: &ApiState,
+    db: &topems_shared_db::scope::Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     tenant_id: Uuid,
 ) -> String {
     let today = Utc::now().format("%Y%m%d").to_string();
     let prefix = format!("MV-{}", today);
 
-    let mut scope = match crate::shared::scope::wms_db(&state.db)
-        .scope_with(txn)
-        .await
-    {
+    let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::warn!(error = %e, "生成库存流水号建立作用域失败，按 000001 兜底");
@@ -221,7 +218,12 @@ async fn create_inventory_movement(
 
     let now = Utc::now();
     let id = Uuid::new_v4();
-    let movement_no = generate_movement_no(&state, &mut *txn, tenant_id).await;
+    let movement_no = generate_movement_no(
+        &crate::shared::scope::wms_db(&state.db),
+        &mut *txn,
+        tenant_id,
+    )
+    .await;
     let operator_id = Uuid::parse_str(&claims.sub).ok();
 
     let result = sqlx::query_as::<_, InventoryMovement>(only_own_schema_query!(
