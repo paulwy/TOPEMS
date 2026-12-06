@@ -97,7 +97,7 @@ case "$rc" in
   *) vol_dead "ACASIS 卷无响应（SMB 会话挂起），请重启 TC 电源后重试；本地 dump 保留" ;;
 esac
 
-with_timeout 15 /bin/mkdir -p "$DEST_DIR" 2>/dev/null || vol_dead "无法创建归档目录 $DEST_DIR（卷无响应）"
+with_timeout 15 /bin/mkdir -p "$DEST_DIR" 2>/dev/null || vol_dead "无法创建归档目录 ${DEST_DIR}（卷无响应）"
 
 # 容量：至少保留 5 GB 余量
 AVAIL_KB=$(with_timeout 15 df -k "$DEST_DIR" 2>/dev/null | awk 'NR==2{print $4}')

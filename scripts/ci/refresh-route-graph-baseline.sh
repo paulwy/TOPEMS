@@ -33,7 +33,7 @@ if [ -n "$CSV" ]; then
 else
   echo "[1/3] 编译 route-graph（release）"
   cargo build --release --manifest-path tools/route-graph/Cargo.toml
-  echo "[2/3] 重跑 AST 抽取 → $OUT（约 15-20 分钟）"
+  echo "[2/3] 重跑 AST 抽取 → ${OUT}（约 15-20 分钟）"
   ./target/release/route-graph --repo . --out "$OUT"
 fi
 
