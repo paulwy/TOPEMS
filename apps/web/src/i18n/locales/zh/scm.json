@@ -4745,5 +4745,11 @@
   "scm.switch_supplier.k39": "备选池",
   "scm.po_health_supplier_scorecard.k43": "{{d}} 天后到期",
   "scm.po_health_supplier_scorecard.k44": "定级已到期、待复评",
-  "scm.po_health_supplier_scorecard.k45": "即将到期"
+  "scm.po_health_supplier_scorecard.k45": "即将到期",
+  "scm.po_health_supplier_scorecard.k46": "有效期天数（可选）",
+  "scm.po_health_supplier_scorecard.k47": "留空按定级默认：降级 30 / 备选 180 / 维持 90",
+  "scm.po_health_supplier_scorecard.k48": "历史定级",
+  "scm.po_health_supplier_scorecard.k49": "有效期 {{days}} 天，至 {{until}}",
+  "scm.po_health_supplier_scorecard.k50": "已到期回收",
+  "scm.po_health_supplier_scorecard.k51": "有效"
 }

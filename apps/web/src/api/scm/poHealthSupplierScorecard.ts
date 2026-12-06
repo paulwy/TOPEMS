@@ -42,12 +42,36 @@ export async function submitSupplierReview(payload: {
   supplierName: string;
   verdict: 'keep' | 'downgrade' | 'backup';
   note?: string;
+  /** T211：覆盖默认有效期天数（1~365） */
+  validDays?: number;
 }): Promise<ReviewResult> {
   const res = await apiClient.scm.post<ApiResponse<ReviewResult>>(
     '/purchase-orders/health-supplier-receipts/supplier-scorecard/reviews',
     payload,
   );
   return (res as unknown as { data: ReviewResult }).data;
+}
+
+/** T214：定级历史 */
+export interface ReviewHistoryRow {
+  supplierName: string;
+  score: number;
+  verdict: string;
+  verdictLabel: string;
+  note: string | null;
+  validDays: number;
+  validUntil: string | null;
+  state: 'valid' | 'expiring' | 'expired';
+  daysLeft: number | null;
+  createdAt: string;
+}
+
+export async function getReviewHistory(supplier: string, limit = 5): Promise<ReviewHistoryRow[]> {
+  const res = await apiClient.scm.get<ApiResponse<ReviewHistoryRow[]>>(
+    '/purchase-orders/health-supplier-receipts/supplier-scorecard/reviews',
+    { params: { supplier, limit } },
+  );
+  return (res as unknown as { data: ReviewHistoryRow[] }).data;
 }
 
 export interface SupplierScorecard {
