@@ -48,6 +48,16 @@ pre-commit:
       tags: database
       run: python3 scripts/ci/check-migration-deletion.py --changed-only
 
+    # [Gate MY] 迁移台账 YAML 语法防线（2026-12-06）：
+    # 曾出现孤立续行、双引号标量内联未转义引号、并列两条同名 note，标准 YAML 解析器
+    # 直接失败，而 validate.sh 的自有宽松解析照常通过、CI 全绿。仅台账变更时触发。
+    manifest-yaml:
+      tags: database
+      run: |
+        CHANGED=$(git diff --cached --name-only --diff-filter=ACM | grep -F 'database/migration_manifest.yaml' || true)
+        [ -z "$CHANGED" ] && exit 0
+        python3 scripts/ci/check-manifest-yaml.py
+
     # [Gate MN] 菜单前端↔DB 权威一致（A 方案：public.core_menus 单一权威）
     # 前端 navItems 的 code 必须在「全量菜单迁移并集」中有对应记录，且 path 一致；
     # 仅在 module-configs / 菜单迁移 / init 变更时触发，避免无关提交空跑。
