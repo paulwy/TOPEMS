@@ -2048,5 +2048,11 @@
   "finance.finance_refund_page.k0": "原路退款",
   "finance.finance_refund_page.k1": "财务",
   "finance.nav.finance-refunds": "原路退款",
-  "finance.nav.finance-refunds_desc": "原路退款台账"
+  "finance.nav.finance-refunds_desc": "原路退款台账",
+  "finance.invoice.k38": "客户",
+  "finance.invoice.k39": "税额",
+  "finance.invoice.k40": "价税合计",
+  "finance.invoice.k41": "到期日",
+  "finance.invoice.k43": "已收款",
+  "finance.invoice.k44": "逾期"
 }
