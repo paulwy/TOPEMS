@@ -4814,5 +4814,15 @@
   "scm.po_health_recurrence.k20": "{{closed}} closed · {{open}} open",
   "scm.po_health_recurrence.k21": "Last closed {{date}}",
   "scm.po_health_recurrence.k22": "Create re-evaluation follow-ups ({{n}})",
-  "scm.po_health_supplier_receipt.k32": "Below threshold again after closure"
+  "scm.po_health_supplier_receipt.k32": "Below threshold again after closure",
+  "scm.po_health_supplier_scorecard.k33": "Decided: {{v}} ({{d}})",
+  "scm.po_health_supplier_scorecard.k34": "Under review",
+  "scm.po_health_supplier_scorecard.k35": "Grade",
+  "scm.po_health_supplier_scorecard.k36": "Re-grade",
+  "scm.po_health_supplier_scorecard.k37": "Grade supplier: {{name}}",
+  "scm.po_health_supplier_scorecard.k38": "Keep",
+  "scm.po_health_supplier_scorecard.k39": "Downgrade",
+  "scm.po_health_supplier_scorecard.k40": "Add backup",
+  "scm.po_health_supplier_scorecard.k41": "Note (optional)",
+  "scm.po_health_supplier_scorecard.k42": "Confirm"
 }

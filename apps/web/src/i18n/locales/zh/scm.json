@@ -4730,5 +4730,15 @@
   "scm.po_health_recurrence.k20": "已闭环 {{closed}} 条 · 未闭环 {{open}} 条",
   "scm.po_health_recurrence.k21": "上次销号 {{date}}",
   "scm.po_health_recurrence.k22": "生成复评待办 {{n}}",
-  "scm.po_health_supplier_receipt.k32": "供应商销号后再次低分"
+  "scm.po_health_supplier_receipt.k32": "供应商销号后再次低分",
+  "scm.po_health_supplier_scorecard.k33": "已定级：{{v}}（{{d}}）",
+  "scm.po_health_supplier_scorecard.k34": "复评中",
+  "scm.po_health_supplier_scorecard.k35": "定级",
+  "scm.po_health_supplier_scorecard.k36": "改定级",
+  "scm.po_health_supplier_scorecard.k37": "复评定级：{{name}}",
+  "scm.po_health_supplier_scorecard.k38": "维持合作",
+  "scm.po_health_supplier_scorecard.k39": "降级观察",
+  "scm.po_health_supplier_scorecard.k40": "引入备选",
+  "scm.po_health_supplier_scorecard.k41": "定级说明（可选）",
+  "scm.po_health_supplier_scorecard.k42": "确认定级"
 }
