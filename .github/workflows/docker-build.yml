@@ -84,6 +84,16 @@ jobs:
             mobile:      ['svc/mobile/**']
             gis:         ['svc/gis/**']
             integration: ['svc/integration/**']
+            # 仅编入 monolith、不出独立镜像的业务 crate（见 docs/architecture/cargo-path-dependency-map.md §5）。
+            # 改动这些目录只需重建单体镜像 monolith，不构建不存在的独立服务镜像。
+            monolith_only:
+              - 'svc/communication/**'
+              - 'svc/master-data/**'
+              - 'svc/monitor/**'
+              - 'svc/plugin-registry/**'
+              - 'svc/search/**'
+              - 'svc/ticket/**'
+              - 'svc/tms/**'
             frontend:
               - 'apps/web/**'
               - 'packages/**'
@@ -109,6 +119,7 @@ jobs:
             full="true"
           else
             shared="${{ steps.filter.outputs.backend_shared }}"
+            mono_only="${{ steps.filter.outputs.monolith_only }}"
             frontend="${{ steps.filter.outputs.frontend }}"
             if [[ "$shared" == "true" ]]; then
               full="true"
@@ -135,6 +146,9 @@ jobs:
               [[ "${{ steps.filter.outputs.integration }}" == "true" ]] && names="$names,integration"
               if [[ -n "$names" ]]; then
                 names="$names,monolith,unified-core"
+              elif [[ "$mono_only" == "true" ]]; then
+                # 仅 monolith-only crate 改动：只重建单体镜像，不带独立服务镜像与 unified-core。
+                names="monolith"
               fi
             fi
           fi
