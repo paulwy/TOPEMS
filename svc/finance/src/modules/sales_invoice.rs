@@ -782,17 +782,14 @@ pub async fn issue_sales_invoice(
                 inv.try_get("invoice_date").ok().flatten();
             let due_date: Option<chrono::NaiveDate> = inv.try_get("due_date").ok().flatten();
             let total_amount: Decimal = inv.try_get("total_amount").unwrap_or(Decimal::ZERO);
-            let to_dt = |d: Option<chrono::NaiveDate>| {
-                d.map(|x| x.and_time(chrono::NaiveTime::MIN).and_utc())
-            };
             if let Err(e) = service
                 .ensure_receivable_from_invoice(
                     tenant_id,
                     &invoice_number,
                     customer_id,
                     &customer_name,
-                    to_dt(invoice_date),
-                    to_dt(due_date),
+                    invoice_date,
+                    due_date,
                     total_amount,
                     "CNY",
                     &claims

@@ -97,10 +97,9 @@ impl FinanceService {
                 let supplier_id: Option<Uuid> =
                     sqlx::Row::try_get(row, "supplier_id").ok().flatten();
                 let invoice_no: Option<String> = sqlx::Row::try_get(row, "invoice_no").ok();
-                let invoice_date: Option<chrono::DateTime<chrono::Utc>> =
+                let invoice_date: Option<chrono::NaiveDate> =
                     sqlx::Row::try_get(row, "invoice_date").ok();
-                let due_date: Option<chrono::DateTime<chrono::Utc>> =
-                    sqlx::Row::try_get(row, "due_date").ok();
+                let due_date: Option<chrono::NaiveDate> = sqlx::Row::try_get(row, "due_date").ok();
                 let currency: Option<String> = sqlx::Row::try_get(row, "currency").ok();
                 let paid_amount: Decimal =
                     sqlx::Row::try_get(row, "paid_amount").unwrap_or(Decimal::ZERO);
@@ -118,8 +117,8 @@ impl FinanceService {
                     "paid_amount": paid_amount,
                     "status": status,
                     "description": description,
-                    "invoice_date": invoice_date.map(|d| d.to_rfc3339()),
-                    "due_date": due_date.map(|d| d.to_rfc3339()),
+                    "invoice_date": invoice_date.map(|d| d.to_string()),
+                    "due_date": due_date.map(|d| d.to_string()),
                     "created_at": created_at.map(|d| d.to_rfc3339()),
                     "updated_at": updated_at.map(|d| d.to_rfc3339()),
                 })
@@ -159,10 +158,8 @@ impl FinanceService {
         let payable_no: Option<String> = sqlx::Row::try_get(&row, "payable_no").ok();
         let supplier_id: Option<Uuid> = sqlx::Row::try_get(&row, "supplier_id").ok().flatten();
         let invoice_no: Option<String> = sqlx::Row::try_get(&row, "invoice_no").ok();
-        let invoice_date: Option<chrono::DateTime<chrono::Utc>> =
-            sqlx::Row::try_get(&row, "invoice_date").ok();
-        let due_date: Option<chrono::DateTime<chrono::Utc>> =
-            sqlx::Row::try_get(&row, "due_date").ok();
+        let invoice_date: Option<chrono::NaiveDate> = sqlx::Row::try_get(&row, "invoice_date").ok();
+        let due_date: Option<chrono::NaiveDate> = sqlx::Row::try_get(&row, "due_date").ok();
         let currency: Option<String> = sqlx::Row::try_get(&row, "currency").ok();
         let paid_amount: Decimal = sqlx::Row::try_get(&row, "paid_amount").unwrap_or(Decimal::ZERO);
         let description: Option<String> = sqlx::Row::try_get(&row, "description").ok();
@@ -180,8 +177,8 @@ impl FinanceService {
             "paid_amount": paid_amount,
             "status": status,
             "description": description,
-            "invoice_date": invoice_date.map(|d| d.to_rfc3339()),
-            "due_date": due_date.map(|d| d.to_rfc3339()),
+            "invoice_date": invoice_date.map(|d| d.to_string()),
+            "due_date": due_date.map(|d| d.to_string()),
             "updated_at": updated_at.map(|d| d.to_rfc3339()),
         }))
     }
@@ -380,23 +377,23 @@ impl FinanceService {
         let rows = sqlx::query(
             only_own_schema_query!("finance", "SELECT
                 '0-30天' as bucket,
-                COALESCE(SUM(CASE WHEN due_date >= CURRENT_DATE - INTERVAL '30 days' AND status = 'unpaid' THEN amount ELSE 0 END), 0) as amount,
-                COUNT(*) FILTER (WHERE due_date >= CURRENT_DATE - INTERVAL '30 days' AND status = 'unpaid') as cnt
+                COALESCE(SUM(CASE WHEN due_date >= CURRENT_DATE - 30 AND status = 'unpaid' THEN amount ELSE 0 END), 0) as amount,
+                COUNT(*) FILTER (WHERE due_date >= CURRENT_DATE - 30 AND status = 'unpaid') as cnt
              FROM finance.erp_payables WHERE (tenant_id = $1::uuid)
              UNION ALL
              SELECT '31-60天',
-                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - INTERVAL '30 days' AND due_date >= CURRENT_DATE - INTERVAL '60 days' AND status = 'unpaid' THEN amount ELSE 0 END), 0),
-                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - INTERVAL '30 days' AND due_date >= CURRENT_DATE - INTERVAL '60 days' AND status = 'unpaid')
+                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - 30 AND due_date >= CURRENT_DATE - 60 AND status = 'unpaid' THEN amount ELSE 0 END), 0),
+                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - 30 AND due_date >= CURRENT_DATE - 60 AND status = 'unpaid')
              FROM finance.erp_payables WHERE (tenant_id = $1::uuid)
              UNION ALL
              SELECT '61-90天',
-                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - INTERVAL '60 days' AND due_date >= CURRENT_DATE - INTERVAL '90 days' AND status = 'unpaid' THEN amount ELSE 0 END), 0),
-                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - INTERVAL '60 days' AND due_date >= CURRENT_DATE - INTERVAL '90 days' AND status = 'unpaid')
+                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - 60 AND due_date >= CURRENT_DATE - 90 AND status = 'unpaid' THEN amount ELSE 0 END), 0),
+                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - 60 AND due_date >= CURRENT_DATE - 90 AND status = 'unpaid')
              FROM finance.erp_payables WHERE (tenant_id = $1::uuid)
              UNION ALL
              SELECT '90天以上',
-                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - INTERVAL '90 days' AND status = 'unpaid' THEN amount ELSE 0 END), 0),
-                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - INTERVAL '90 days' AND status = 'unpaid')
+                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - 90 AND status = 'unpaid' THEN amount ELSE 0 END), 0),
+                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - 90 AND status = 'unpaid')
              FROM finance.erp_payables WHERE (tenant_id = $1::uuid)"),
         )
         .bind(tenant_id)
@@ -489,7 +486,7 @@ mod b3_payable_db_tests {
                 currency TEXT,
                 paid_amount NUMERIC DEFAULT 0,
                 status TEXT DEFAULT 'active',
-                due_date TIMESTAMPTZ,
+                due_date DATE,
                 deleted_at TIMESTAMPTZ,
                 created_at TIMESTAMPTZ DEFAULT NOW(),
                 updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -503,7 +500,7 @@ mod b3_payable_db_tests {
             "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS supplier_id UUID",
             "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS supplier_name TEXT",
             "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS invoice_no TEXT",
-            "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS invoice_date TIMESTAMPTZ",
+            "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS invoice_date DATE",
             "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS description TEXT",
             "ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS created_by UUID",
         ] {

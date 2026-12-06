@@ -1396,16 +1396,10 @@ pub async fn create_receivable(
     .bind(
         req.get("invoice_date")
             .and_then(|v| v.as_str())
-            .and_then(|s| {
-                chrono::DateTime::parse_from_rfc3339(s)
-                    .ok()
-                    .map(|d| d.with_timezone(&Utc))
-            }),
+            .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()),
     )
     .bind(req.get("due_date").and_then(|v| v.as_str()).and_then(|s| {
-        chrono::DateTime::parse_from_rfc3339(s)
-            .ok()
-            .map(|d| d.with_timezone(&Utc))
+        chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()
     }))
     .bind(status.as_str())
     .bind(now)
@@ -1577,16 +1571,10 @@ pub async fn update_receivable(
     .bind(
         req.get("invoice_date")
             .and_then(|v| v.as_str())
-            .and_then(|s| {
-                chrono::DateTime::parse_from_rfc3339(s)
-                    .ok()
-                    .map(|d| d.with_timezone(&Utc))
-            }),
+            .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()),
     )
     .bind(req.get("due_date").and_then(|v| v.as_str()).and_then(|s| {
-        chrono::DateTime::parse_from_rfc3339(s)
-            .ok()
-            .map(|d| d.with_timezone(&Utc))
+        chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()
     }))
     .bind(status.map(ReceivablePayableStatus::as_str))
     .bind(amount_decimal(&req, "received_amount"))
@@ -1867,17 +1855,13 @@ pub async fn create_payable(
     .bind(
         req.get("invoice_date")
             .and_then(|v| v.as_str())
-            .and_then(|s| {
-                chrono::DateTime::parse_from_rfc3339(s)
-                    .ok()
-                    .map(|d| d.with_timezone(&Utc))
-            }),
+            .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()),
     )
-    .bind(req.get("due_date").and_then(|v| v.as_str()).and_then(|s| {
-        chrono::DateTime::parse_from_rfc3339(s)
-            .ok()
-            .map(|d| d.with_timezone(&Utc))
-    }))
+    .bind(
+        req.get("due_date")
+            .and_then(|v| v.as_str())
+            .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()),
+    )
     .bind(status.as_str())
     .bind(now)
     .bind(now)
@@ -2048,17 +2032,13 @@ pub async fn update_payable(
     .bind(
         req.get("invoice_date")
             .and_then(|v| v.as_str())
-            .and_then(|s| {
-                chrono::DateTime::parse_from_rfc3339(s)
-                    .ok()
-                    .map(|d| d.with_timezone(&Utc))
-            }),
+            .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()),
     )
-    .bind(req.get("due_date").and_then(|v| v.as_str()).and_then(|s| {
-        chrono::DateTime::parse_from_rfc3339(s)
-            .ok()
-            .map(|d| d.with_timezone(&Utc))
-    }))
+    .bind(
+        req.get("due_date")
+            .and_then(|v| v.as_str())
+            .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()),
+    )
     .bind(status.map(ReceivablePayableStatus::as_str))
     .bind(amount_decimal(&req, "paid_amount"))
     .bind(req.get("payment_schedule"))
@@ -2232,8 +2212,8 @@ fn row_to_receivable_json(row: &sqlx::postgres::PgRow) -> Value {
         "contract_id": row.try_get::<Option<Uuid>, _>("contract_id").ok().flatten(),
         "project_name": row.try_get::<Option<String>, _>("project_name").ok().flatten(),
         "amount": row.try_get::<Decimal, _>("amount").ok(),
-        "invoice_date": row.try_get::<Option<chrono::DateTime<Utc>>, _>("invoice_date").ok().flatten(),
-        "due_date": row.try_get::<Option<chrono::DateTime<Utc>>, _>("due_date").ok().flatten(),
+        "invoice_date": row.try_get::<Option<chrono::NaiveDate>, _>("invoice_date").ok().flatten(),
+        "due_date": row.try_get::<Option<chrono::NaiveDate>, _>("due_date").ok().flatten(),
         "status": row
             .try_get::<String, _>("status")
             .ok()
@@ -2254,8 +2234,8 @@ fn row_to_payable_json(row: &sqlx::postgres::PgRow) -> Value {
         "contract_id": row.try_get::<Option<Uuid>, _>("contract_id").ok().flatten(),
         "category": row.try_get::<Option<String>, _>("category").ok().flatten(),
         "amount": row.try_get::<Decimal, _>("amount").ok(),
-        "invoice_date": row.try_get::<Option<chrono::DateTime<Utc>>, _>("invoice_date").ok().flatten(),
-        "due_date": row.try_get::<Option<chrono::DateTime<Utc>>, _>("due_date").ok().flatten(),
+        "invoice_date": row.try_get::<Option<chrono::NaiveDate>, _>("invoice_date").ok().flatten(),
+        "due_date": row.try_get::<Option<chrono::NaiveDate>, _>("due_date").ok().flatten(),
         "status": row
             .try_get::<String, _>("status")
             .ok()

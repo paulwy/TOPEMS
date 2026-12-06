@@ -119,8 +119,7 @@ impl FinanceService {
                 let receivable_no: Option<String> = sqlx::Row::try_get(row, "receivable_no").ok();
                 let invoice_no: Option<String> = sqlx::Row::try_get(row, "invoice_no").ok();
                 let currency: Option<String> = sqlx::Row::try_get(row, "currency").ok();
-                let due_date: Option<chrono::DateTime<chrono::Utc>> =
-                    sqlx::Row::try_get(row, "due_date").ok();
+                let due_date: Option<chrono::NaiveDate> = sqlx::Row::try_get(row, "due_date").ok();
                 let received_amount: Decimal =
                     sqlx::Row::try_get(row, "received_amount").unwrap_or(Decimal::ZERO);
                 let settlement_status: Option<String> =
@@ -139,7 +138,7 @@ impl FinanceService {
                     "balance": balance,
                     "status": status,
                     "settlement_status": settlement_status,
-                    "due_date": due_date.map(|d| d.to_rfc3339()),
+                    "due_date": due_date.map(|d| d.to_string()),
                     "created_at": created_at.map(|d| d.to_rfc3339()),
                 })
             })
@@ -179,8 +178,7 @@ impl FinanceService {
         let customer_id: Option<Uuid> = sqlx::Row::try_get(&row, "customer_id").ok().flatten();
         let invoice_no: Option<String> = sqlx::Row::try_get(&row, "invoice_no").ok();
         let currency: Option<String> = sqlx::Row::try_get(&row, "currency").ok();
-        let due_date: Option<chrono::DateTime<chrono::Utc>> =
-            sqlx::Row::try_get(&row, "due_date").ok();
+        let due_date: Option<chrono::NaiveDate> = sqlx::Row::try_get(&row, "due_date").ok();
         let received_amount: Decimal =
             sqlx::Row::try_get(&row, "received_amount").unwrap_or(Decimal::ZERO);
         let settlement_status: Option<String> = sqlx::Row::try_get(&row, "settlement_status").ok();
@@ -198,7 +196,7 @@ impl FinanceService {
             "balance": balance,
             "status": status,
             "settlement_status": settlement_status,
-            "due_date": due_date.map(|d| d.to_rfc3339()),
+            "due_date": due_date.map(|d| d.to_string()),
         }))
     }
 
@@ -396,23 +394,23 @@ impl FinanceService {
         let rows = sqlx::query(
             only_own_schema_query!("finance", "SELECT
                 '0-30天' as bucket,
-                COALESCE(SUM(CASE WHEN due_date >= CURRENT_DATE - INTERVAL '30 days' AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0) as amount,
-                COUNT(*) FILTER (WHERE due_date >= CURRENT_DATE - INTERVAL '30 days' AND settlement_status IN ('unpaid', 'partial')) as cnt
+                COALESCE(SUM(CASE WHEN due_date >= CURRENT_DATE - 30 AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0) as amount,
+                COUNT(*) FILTER (WHERE due_date >= CURRENT_DATE - 30 AND settlement_status IN ('unpaid', 'partial')) as cnt
              FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)
              UNION ALL
              SELECT '31-60天',
-                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - INTERVAL '30 days' AND due_date >= CURRENT_DATE - INTERVAL '60 days' AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
-                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - INTERVAL '30 days' AND due_date >= CURRENT_DATE - INTERVAL '60 days' AND settlement_status IN ('unpaid', 'partial'))
+                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - 30 AND due_date >= CURRENT_DATE - 60 AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
+                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - 30 AND due_date >= CURRENT_DATE - 60 AND settlement_status IN ('unpaid', 'partial'))
              FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)
              UNION ALL
              SELECT '61-90天',
-                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - INTERVAL '60 days' AND due_date >= CURRENT_DATE - INTERVAL '90 days' AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
-                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - INTERVAL '60 days' AND due_date >= CURRENT_DATE - INTERVAL '90 days' AND settlement_status IN ('unpaid', 'partial'))
+                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - 60 AND due_date >= CURRENT_DATE - 90 AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
+                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - 60 AND due_date >= CURRENT_DATE - 90 AND settlement_status IN ('unpaid', 'partial'))
              FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)
              UNION ALL
              SELECT '90天以上',
-                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - INTERVAL '90 days' AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
-                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - INTERVAL '90 days' AND settlement_status IN ('unpaid', 'partial'))
+                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - 90 AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
+                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - 90 AND settlement_status IN ('unpaid', 'partial'))
              FROM finance.erp_receivables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)"),
         )
         .bind(tenant_id)
@@ -619,8 +617,8 @@ impl FinanceService {
         invoice_no: &str,
         customer_id: Option<Uuid>,
         customer_name: &str,
-        invoice_date: Option<chrono::DateTime<chrono::Utc>>,
-        due_date: Option<chrono::DateTime<chrono::Utc>>,
+        invoice_date: Option<chrono::NaiveDate>,
+        due_date: Option<chrono::NaiveDate>,
         amount: Decimal,
         currency: &str,
         created_by: &str,
@@ -858,7 +856,7 @@ mod b3_db_tests {
                 received_amount NUMERIC DEFAULT 0,
                 status TEXT DEFAULT 'active',
                 settlement_status TEXT NOT NULL DEFAULT 'unpaid',
-                due_date TIMESTAMPTZ,
+                due_date DATE,
                 deleted_at TIMESTAMPTZ,
                 created_at TIMESTAMPTZ DEFAULT NOW(),
                 updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -879,12 +877,10 @@ mod b3_db_tests {
         .execute(pool)
         .await
         .unwrap();
-        sqlx::query(
-            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS due_date TIMESTAMPTZ",
-        )
-        .execute(pool)
-        .await
-        .unwrap();
+        sqlx::query("ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS due_date DATE")
+            .execute(pool)
+            .await
+            .unwrap();
         sqlx::query(
             "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS receivable_no TEXT",
         )
@@ -908,7 +904,7 @@ mod b3_db_tests {
             .await
             .unwrap();
         sqlx::query(
-            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS invoice_date TIMESTAMPTZ",
+            "ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS invoice_date DATE",
         )
         .execute(pool)
         .await
@@ -1088,7 +1084,7 @@ mod b3_db_tests {
                 sqlx::query(
                     r#"INSERT INTO finance.erp_receivables
                        (id, tenant_id, amount, currency, received_amount, status, settlement_status, due_date, deleted_at)
-                       VALUES ($1,$2,$3,'CNY',0,'active',$4, NOW() - INTERVAL '10 days',$5)"#,
+                       VALUES ($1,$2,$3,'CNY',0,'active',$4, CURRENT_DATE - 10,$5)"#,
                 )
                 .bind(Uuid::new_v4())
                 .bind(tenant)

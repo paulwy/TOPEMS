@@ -5,12 +5,14 @@ TOPEMS（Total Operations & Production Enterprise Management System）是面向�
 
 本文档中心按**读者角色**分层组织，帮助你快速找到所需文档。
 
-## 仓库结构
+## 文档统计
 
 <!-- BEGIN:repo-stats（脚本生成，勿手改：node scripts/generate-inventory.mjs） -->
 仓库结构清单（服务 / 前端模块明细）见 [`architecture/inventory.md`](architecture/inventory.md)。
 汇总数字按需取数：`node scripts/generate-inventory.mjs --json`（不落盘，避免合并期漂移）。
 <!-- END:repo-stats -->
+
+> 数字由 `node scripts/generate-inventory.mjs` 生成，pre-commit 校验（`--check`）；请勿手写。
 
 > **最近交付的审计/治理报告**：见 [audit/README.md](./audit/README.md) 顶部（按日期倒序，最新在最前）。
 

@@ -1207,7 +1207,7 @@ pub struct PaymentItem {
     pub payment_amount: Decimal,
     pub write_off_amount: Option<Decimal>,
     pub write_off_status: Option<String>,
-    pub write_off_date: Option<DateTime<Utc>>,
+    pub write_off_date: Option<chrono::NaiveDate>,
     pub write_off_by: Option<Uuid>,
     pub remaining_amount: Option<Decimal>,
     pub remark: Option<String>,

@@ -4214,6 +4214,13 @@ pending_forward_patches:
     effect: "scm.po_health_supplier_reviews 追加 valid_days / valid_until / expired_at 三列（valid_days 默认 90 天），并按 verdict（downgrade 30 / backup 180 / 维持 90）回填存量行的有效期；不改列名/RLS/权限，阈值可由接口覆盖"
     destructive_scan: "含 1 条带豁免标记的 UPDATE（T211 有效期回填）：WHERE valid_until IS NULL + destructive-max-rows: 0 fail-closed；ticket CHG-2026-1206-T211-VALIDITY；应用时需 --allow-destructive=20261206080000 + PROD_CHANGE_TICKET"
     note: "2026-12-06 T211 新增（#183）；回滚按文件头部注释 DROP COLUMN expired_at / valid_until / valid_days；到期后回到复评中并生成复评待办"
+  - version: "20261206100000"
+    file: "database/migrations/20261206100000_finance_business_date_to_date.sql"
+    status: to_apply
+    ledger_evidence: "未应用；生产账本无 success 行（M2 类1 漂移收口，2026-12-06 dev 库 topems 演练：7 表均 0 行，timestamptz→date 两遍幂等 + 后置 14 列 date 断言 + 回滚退回 timestamptz 已核；生产按正常窗口 apply-forward 即可）"
+    effect: "7 张活跃台账表 14 个业务日期列由 timestamp with time zone 归一为 date：core_finance_payments(payment_date, actual_payment_date)、core_finance_payment_items(write_off_date)、erp_payment_records(invoice_date, payment_date, due_date)、erp_payables(invoice_date, due_date)、erp_receivables(invoice_date, due_date)、payables(invoice_date, due_date)、receivables(invoice_date, due_date)；USING col::date，不改列名/可空性/RLS/权限；配套 Rust 侧结构体/row map 改 NaiveDate、账龄谓词对齐 date 区间、删 NaiveDate→DateTime 往返"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ALTER COLUMN TYPE（timestamptz→date），前置 7 表存在断言 + 后置 14 列 date 类型断言；仅当列当前为 timestamptz 才转换，已是 date 跳过，幂等可重放；当前表 0 行，无存量日期/时分秒清洗负担"
+    note: "2026-12-06 M2 新增：回滚 database/rollback/20261206100000_finance_business_date_to_date.rollback.sql；拍板方案 docs/audit/2026-12/2026-12-06-b1-finance-六类后端漂移拍板方案.md §类1；v55_invoices.invoice_date、settlement_snapshots.settlement_date、erp_collection_records.invoice_date 留 M3 随表归档处理"
 
   - version: "20261206090000"
     file: "database/migrations/20261206090000_scm_po_health_supplier_review_warn.sql"
