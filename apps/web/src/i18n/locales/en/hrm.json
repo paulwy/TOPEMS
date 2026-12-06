@@ -2480,6 +2480,8 @@
   "hrm.attendance_redesign_page.k47": "Save Changes",
   "hrm.attendance_redesign_page.k48": "Confirm Add",
   "hrm.attendance_redesign_page.k49": "Employee *",
+  "hrm.attendance_redesign_page.employee_loading": "Loading employees...",
+  "hrm.attendance_redesign_page.employee_empty": "No employees",
   "hrm.attendance_redesign_page.k50": "Date *",
   "hrm.attendance_redesign_page.k53": "Attendance Status",
   "hrm.attendance_redesign_page.k54": "Overtime Hours (hrs)",
