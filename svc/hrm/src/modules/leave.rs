@@ -106,16 +106,21 @@ pub struct QueryParams {
 
 /// 统一解析 user_id -> employee_id（与 attendance 模块同口径）
 async fn resolve_leave_employee_id(
+    db: &topems_shared_db::scope::Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     user_id: Option<&str>,
     employee_id: Option<Uuid>,
 ) -> Result<Option<Uuid>, TopemsError> {
+    let mut scope = db
+        .scope_with(txn)
+        .await
+        .map_err(|e| TopemsError::Internal(format!("建立休假员工解析作用域失败: {e}")))?;
     if let Some(uid) = user_id {
         sqlx::query_scalar::<_, Uuid>(
             "SELECT id FROM hrm.employees WHERE user_id = $1::uuid AND deleted_at IS NULL LIMIT 1",
         )
         .bind(uid)
-        .fetch_optional(&mut **txn)
+        .fetch_optional(&mut scope)
         .await
         .map_err(|e| TopemsError::ValidationFailed(format!("user_id 解析 employee_id 失败: {}", e)))
     } else {
@@ -151,7 +156,7 @@ pub fn create_routes() -> Router<ApiState> {
     security(("bearerAuth" = []))
 )]
 pub async fn list_leaves(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Query(params): Query<QueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
@@ -161,14 +166,20 @@ pub async fn list_leaves(
     let page_size = params.page_size.unwrap_or(10).min(100);
     let offset = (page - 1) * page_size;
 
-    let emp_id =
-        match resolve_leave_employee_id(txn, params.user_id.as_deref(), params.employee_id).await {
-            Ok(eid) => eid,
-            Err(msg) => {
-                tracing::error!("解析员工信息失败: {}", msg);
-                return ApiResponse::<serde_json::Value>::server_error("解析员工信息失败");
-            }
-        };
+    let emp_id = match resolve_leave_employee_id(
+        &state.db,
+        txn,
+        params.user_id.as_deref(),
+        params.employee_id,
+    )
+    .await
+    {
+        Ok(eid) => eid,
+        Err(msg) => {
+            tracing::error!("解析员工信息失败: {}", msg);
+            return ApiResponse::<serde_json::Value>::server_error("解析员工信息失败");
+        }
+    };
     let status_filter: Option<String> =
         match LeaveRecordStatus::parse_filter(params.status.as_deref()) {
             Ok(Some(status)) => Some(status.as_db_str().to_string()),
@@ -257,18 +268,21 @@ pub async fn create_leave(
 ) -> ApiResponse<LeaveRequest> {
     let mut guard = txn_arc.lock().await;
     let txn = guard.as_mut().expect("rls txn missing");
-    let employee_id = match resolve_leave_employee_id(txn, req.user_id.as_deref(), req.employee_id)
-        .await
-    {
-        Ok(Some(eid)) => eid,
-        Ok(None) => {
-            return ApiResponse::from(TopemsError::ValidationFailed("员工ID不能为空".to_string()))
-        }
-        Err(msg) => {
-            tracing::error!("解析员工信息失败: {}", msg);
-            return ApiResponse::from(TopemsError::Internal("解析员工信息失败".to_string()));
-        }
-    };
+    let employee_id =
+        match resolve_leave_employee_id(&state.db, txn, req.user_id.as_deref(), req.employee_id)
+            .await
+        {
+            Ok(Some(eid)) => eid,
+            Ok(None) => {
+                return ApiResponse::from(TopemsError::ValidationFailed(
+                    "员工ID不能为空".to_string(),
+                ))
+            }
+            Err(msg) => {
+                tracing::error!("解析员工信息失败: {}", msg);
+                return ApiResponse::from(TopemsError::Internal("解析员工信息失败".to_string()));
+            }
+        };
 
     if req.leave_type.is_empty() {
         return ApiResponse::from(TopemsError::ValidationFailed(

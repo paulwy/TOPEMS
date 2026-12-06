@@ -84,12 +84,20 @@ pub fn create_routes() -> Router<ApiState> {
 
 /// 生成退换单号: RET-YYYYMMDD-6位序列号
 async fn generate_return_no(
-    _state: &ApiState,
+    state: &ApiState,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     tenant_id: Uuid,
 ) -> String {
     let today = Utc::now().format("%Y%m%d").to_string();
     let prefix = format!("RET-{}", today);
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::warn!(error = %e, "生成退换单号建立作用域失败，按 000001 兜底");
+            return format!("{}-000001", prefix);
+        }
+    };
 
     let seq: i64 = sqlx::query_scalar(
         r#"
@@ -99,7 +107,7 @@ async fn generate_return_no(
     )
     .bind(tenant_id)
     .bind(format!("{}%", prefix))
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     .unwrap_or_else(|e| {
         tracing::warn!(error = %e, "seq 统计失败，按 0 展示");
@@ -117,11 +125,12 @@ fn extract_operator_id(claims: &Claims) -> Option<Uuid> {
 
 /// 重算退换单的退款金额：refund_amount = SUM(items.total_amount)
 async fn recalculate_refund_amount(
-    _state: &ApiState,
+    state: &ApiState,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     return_id: Uuid,
     tenant_id: Uuid,
 ) -> Result<Decimal, sqlx::Error> {
+    let mut scope = state.db.scope_with(txn).await?;
     let total: Option<Decimal> = sqlx::query_scalar(
         r#"
         SELECT COALESCE(SUM(total_amount), 0) FROM crm.return_items
@@ -130,7 +139,7 @@ async fn recalculate_refund_amount(
     )
     .bind(return_id)
     .bind(tenant_id)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await?;
 
     let total = total.unwrap_or(Decimal::ZERO);
@@ -142,7 +151,7 @@ async fn recalculate_refund_amount(
     .bind(total)
     .bind(Utc::now())
     .bind(tenant_id)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await?;
 
     Ok(total)
@@ -1606,6 +1615,11 @@ pub async fn sync_return_to_finance(
     tenant_id: Uuid,
     _locale: &str,
 ) -> Result<Uuid, TopemsError> {
+    let mut scope = state
+        .db
+        .scope_with(txn)
+        .await
+        .map_err(|e| TopemsError::internal("退款同步财务前建立作用域失败", e))?;
     let return_record: Return = sqlx::query_as::<_, Return>(
         r#"
         SELECT id, return_no, tenant_id, customer_id, order_id, return_type, reason, reason_detail,
@@ -1617,7 +1631,7 @@ pub async fn sync_return_to_finance(
     )
     .bind(return_id)
     .bind(tenant_id)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await?;
 
     let now = Utc::now();
@@ -1672,6 +1686,11 @@ pub async fn sync_return_to_inventory(
     return_id: Uuid,
     tenant_id: Uuid,
 ) -> Result<u64, TopemsError> {
+    let mut scope = state
+        .db
+        .scope_with(txn)
+        .await
+        .map_err(|e| TopemsError::internal("退款同步库存前建立作用域失败", e))?;
     let return_record: Return = sqlx::query_as::<_, Return>(
         r#"
         SELECT id, return_no, tenant_id, customer_id, order_id, return_type, reason, reason_detail,
@@ -1683,7 +1702,7 @@ pub async fn sync_return_to_inventory(
     )
     .bind(return_id)
     .bind(tenant_id)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await?;
 
     let warehouse_id = match return_record.warehouse_id {
@@ -1705,7 +1724,7 @@ pub async fn sync_return_to_inventory(
         "#,
     )
     .bind(return_id)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await?;
 
     if items.is_empty() {

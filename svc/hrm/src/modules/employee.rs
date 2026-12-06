@@ -56,15 +56,20 @@ fn employee_cache_keys_all_locales(tenant_id: &Uuid, id: &Uuid) -> [String; 2] {
 ///
 /// 仅用于读路径；写路径必须由 [`require_tenant`] 严格返回 400，禁止回退。
 async fn employee_tenant_by_id(
+    db: &topems_shared_db::scope::Db,
     txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     id: &Uuid,
 ) -> Result<Uuid, TopemsError> {
+    let mut scope = db
+        .scope_with(txn)
+        .await
+        .map_err(|e| TopemsError::Internal(format!("建立员工租户解析作用域失败: {e}")))?;
     let tenant = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
         "hrm",
         "SELECT tenant_id FROM hrm.employees WHERE id = $1 AND deleted_at IS NULL"
     ))
     .bind(id)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await
     .map_err(|e| TopemsError::Internal(format!("查询员工租户失败: {e}")))?
     .ok_or_else(|| TopemsError::ResourceNotFound("员工不存在".to_string()))?;
@@ -210,7 +215,7 @@ pub async fn get_employee(
     } else {
         match require_tenant(&claims, &headers) {
             Ok(tenant) => tenant,
-            Err(_) => match employee_tenant_by_id(txn, &id).await {
+            Err(_) => match employee_tenant_by_id(&state.db, txn, &id).await {
                 Ok(tenant) => tenant,
                 Err(e) => return ApiResponse::from(e),
             },
@@ -303,7 +308,7 @@ pub async fn get_employee_details(
     } else {
         match require_tenant(&claims, &headers) {
             Ok(tenant) => tenant,
-            Err(_) => match employee_tenant_by_id(txn, &id).await {
+            Err(_) => match employee_tenant_by_id(&state.db, txn, &id).await {
                 Ok(tenant) => tenant,
                 Err(e) => return ApiResponse::from(e),
             },
@@ -713,7 +718,7 @@ pub async fn delete_employee(
     // 部门删除不解析租户所以正常，表现为“部门能删、员工删不掉”。
     // 与 get_employee 的 by-id 回退保持一致：超管按目标员工行解析租户，再执行软删。
     let tenant_id = if claims.is_superuser {
-        match employee_tenant_by_id(txn, &id).await {
+        match employee_tenant_by_id(&state.db, txn, &id).await {
             Ok(tenant) => tenant,
             Err(e) => return ApiResponse::from(e),
         }

@@ -683,16 +683,21 @@ pub struct CheckRequest {
 
 /// 统一解析 user_id -> employee_id（与 today-status / stats 同口径）
 async fn resolve_employee_id_from_req(
+    db: &topems_shared_db::scope::Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     user_id: Option<&str>,
     employee_id: Option<Uuid>,
 ) -> Result<Option<Uuid>, TopemsError> {
+    let mut scope = db
+        .scope_with(txn)
+        .await
+        .map_err(|e| TopemsError::Internal(format!("建立员工解析作用域失败: {e}")))?;
     if let Some(uid) = user_id {
         sqlx::query_scalar::<_, Uuid>(
             "SELECT id FROM hrm.employees WHERE user_id = $1::uuid AND deleted_at IS NULL LIMIT 1",
         )
         .bind(uid)
-        .fetch_optional(&mut **txn)
+        .fetch_optional(&mut scope)
         .await
         .map_err(|e| TopemsError::ValidationFailed(format!("user_id 解析 employee_id 失败: {}", e)))
     } else {
@@ -723,7 +728,7 @@ pub struct AttendanceRecordsParams {
     tag = "attendance"
 )]
 pub async fn list_attendance_records(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Query(params): Query<AttendanceRecordsParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
@@ -731,6 +736,7 @@ pub async fn list_attendance_records(
     let txn = guard.as_mut().expect("rls txn missing");
 
     let employee_id = match resolve_employee_id_from_req(
+        &state.db,
         txn,
         params.user_id.as_deref(),
         params.employee_id,
@@ -820,6 +826,7 @@ pub async fn list_attendance_records(
     ),
 )]
 pub async fn check_in(
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CheckRequest>,
@@ -827,7 +834,9 @@ pub async fn check_in(
     let mut guard = txn_arc.lock().await;
     let txn = guard.as_mut().expect("rls txn missing");
     let employee_id =
-        match resolve_employee_id_from_req(txn, req.user_id.as_deref(), req.employee_id).await {
+        match resolve_employee_id_from_req(&state.db, txn, req.user_id.as_deref(), req.employee_id)
+            .await
+        {
             Ok(Some(eid)) => eid,
             Ok(None) => {
                 return ApiResponse::from(TopemsError::ValidationFailed(
@@ -938,6 +947,7 @@ pub async fn check_in(
     ),
 )]
 pub async fn check_out(
+    State(state): State<ApiState>,
     Extension(_claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CheckRequest>,
@@ -945,7 +955,9 @@ pub async fn check_out(
     let mut guard = txn_arc.lock().await;
     let txn = guard.as_mut().expect("rls txn missing");
     let employee_id =
-        match resolve_employee_id_from_req(txn, req.user_id.as_deref(), req.employee_id).await {
+        match resolve_employee_id_from_req(&state.db, txn, req.user_id.as_deref(), req.employee_id)
+            .await
+        {
             Ok(Some(eid)) => eid,
             Ok(None) => {
                 return ApiResponse::from(TopemsError::ValidationFailed(
