@@ -4751,5 +4751,9 @@
   "scm.po_health_supplier_scorecard.k48": "历史定级",
   "scm.po_health_supplier_scorecard.k49": "有效期 {{days}} 天，至 {{until}}",
   "scm.po_health_supplier_scorecard.k50": "已到期回收",
-  "scm.po_health_supplier_scorecard.k51": "有效"
+  "scm.po_health_supplier_scorecard.k51": "有效",
+  "scm.po_health_supplier_scorecard.k52": "全部 {{n}}",
+  "scm.po_health_supplier_scorecard.k53": "定级到期 {{n}}",
+  "scm.po_health_supplier_scorecard.k54": "即将到期 {{n}}",
+  "scm.po_health_supplier_scorecard.k55": "当前筛选下没有供应商，说明到期风险已清零"
 }

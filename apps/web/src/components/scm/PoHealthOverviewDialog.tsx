@@ -20,6 +20,7 @@ import { poHealthOverviewApi } from '@/api/scm/poHealthOverview';
 import PoHealthTrendDialog from '@/components/scm/PoHealthTrendDialog';
 import PoHealthWeeklyReportDialog from '@/components/scm/PoHealthWeeklyReportDialog';
 import PoHealthSupplierScorecardDialog from '@/components/scm/PoHealthSupplierScorecardDialog';
+import type { ReviewFilter } from '@/components/scm/PoHealthSupplierScorecardDialog';
 import PoHealthOwnerLedgerDialog from '@/components/scm/PoHealthOwnerLedgerDialog';
 import PoHealthAlertDialog from '@/components/scm/PoHealthAlertDialog';
 import PoHealthCommitmentDialog from '@/components/scm/PoHealthCommitmentDialog';
@@ -50,6 +51,7 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
   const [trendOpen, setTrendOpen] = useState(false);
   const [weeklyOpen, setWeeklyOpen] = useState(false);
   const [scorecardOpen, setScorecardOpen] = useState(false);
+  const [scorecardFilter, setScorecardFilter] = useState<ReviewFilter>('all');
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [alertOpen, setAlertOpen] = useState(false);
   const [commitOpen, setCommitOpen] = useState(false);
@@ -158,7 +160,23 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
               {items.map((it: OverviewItem, idx: number) => (
                 <Box
                   key={it.key}
+                  onClick={
+                    it.key === 'supplier_reviews_expired' || it.key === 'supplier_reviews_expiring'
+                      ? () => {
+                          setScorecardFilter(it.key === 'supplier_reviews_expired' ? 'expired' : 'expiring');
+                          setScorecardOpen(true);
+                        }
+                      : undefined
+                  }
                   sx={{
+                    cursor:
+                      it.key === 'supplier_reviews_expired' || it.key === 'supplier_reviews_expiring'
+                        ? 'pointer'
+                        : 'default',
+                    '&:hover':
+                      it.key === 'supplier_reviews_expired' || it.key === 'supplier_reviews_expiring'
+                        ? { bgcolor: 'action.hover' }
+                        : undefined,
                     display: 'flex',
                     alignItems: 'center',
                     gap: 1.5,
@@ -248,7 +266,10 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
         <Button
           size='small'
           startIcon={<Gauge size={15} />}
-          onClick={() => setScorecardOpen(true)}
+          onClick={() => {
+            setScorecardFilter('all');
+            setScorecardOpen(true);
+          }}
         >
           {t('scm.po_health_supplier_scorecard.k0')}
         </Button>
@@ -270,7 +291,11 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
       </DialogActions>
       <PoHealthTrendDialog open={trendOpen} onClose={() => setTrendOpen(false)} />
       <PoHealthWeeklyReportDialog open={weeklyOpen} onClose={() => setWeeklyOpen(false)} />
-      <PoHealthSupplierScorecardDialog open={scorecardOpen} onClose={() => setScorecardOpen(false)} />
+      <PoHealthSupplierScorecardDialog
+        open={scorecardOpen}
+        onClose={() => setScorecardOpen(false)}
+        initialFilter={scorecardFilter}
+      />
       <PoHealthOwnerLedgerDialog open={ownerOpen} onClose={() => setOwnerOpen(false)} />
       <PoHealthAlertDialog open={alertOpen} onClose={() => setAlertOpen(false)} />
       <PoHealthCommitmentDialog open={commitOpen} onClose={() => setCommitOpen(false)} />
