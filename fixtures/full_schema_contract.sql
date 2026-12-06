@@ -5183,7 +5183,7 @@ CREATE TABLE erp.announcements (
     tenant_id uuid,
     title_en character varying(500),
     content_en text,
-    category character varying(50)
+    category character varying(50),
     CONSTRAINT announcements_status_check CHECK (((status)::text = ANY (ARRAY['draft'::text, 'published'::text, 'expired'::text, 'archived'::text])))
 );
 
@@ -6894,7 +6894,7 @@ CREATE TABLE finance.erp_collection_records (
     confirmed_at timestamp with time zone,
     applied_amount numeric NOT NULL DEFAULT 0,
     receivable_id uuid,
-    remaining_amount numeric
+    remaining_amount numeric,
     CONSTRAINT ck_erp_collection_records_status_sc CHECK (((status IS NULL) OR (status = ANY (ARRAY['acknowledged'::text, 'active'::text, 'approved'::text, 'archived'::text, 'cancelled'::text, 'completed'::text, 'draft'::text, 'exhausted'::text, 'failed'::text, 'frozen'::text, 'inactive'::text, 'issued'::text, 'overdue'::text, 'paid'::text, 'pending'::text, 'processing'::text, 'rejected'::text, 'resolved'::text, 'rolled_back'::text, 'submitted'::text, 'written_off'::text])))),
     CONSTRAINT ck_erp_collection_records_status_standard CHECK ((status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'written_off'::text])))
 );
@@ -6973,7 +6973,7 @@ CREATE TABLE finance.erp_receivables (
     tenant_id uuid,
     updated_at timestamp with time zone,
     deleted_at timestamp with time zone,
-    settlement_status text NOT NULL DEFAULT 'unpaid'::text
+    settlement_status text NOT NULL DEFAULT 'unpaid'::text,
     CONSTRAINT ck_erp_receivables_status_sc CHECK (((status IS NULL) OR (status = ANY (ARRAY['acknowledged'::text, 'active'::text, 'approved'::text, 'archived'::text, 'cancelled'::text, 'completed'::text, 'draft'::text, 'exhausted'::text, 'failed'::text, 'frozen'::text, 'inactive'::text, 'issued'::text, 'overdue'::text, 'paid'::text, 'pending'::text, 'processing'::text, 'rejected'::text, 'resolved'::text, 'rolled_back'::text, 'submitted'::text, 'written_off'::text])))),
     CONSTRAINT ck_erp_receivables_status_standard CHECK (((status IS NULL) OR (status = ANY (ARRAY[('active'::character varying)::text, ('inactive'::character varying)::text, ('archived'::character varying)::text]))))
 );
