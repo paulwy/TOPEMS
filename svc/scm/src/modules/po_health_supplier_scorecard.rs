@@ -340,6 +340,8 @@ pub struct ReviewResult {
     pub supplier_name: String,
     pub verdict: String,
     pub verdict_label: String,
+    /// T213：本次定级自动销号的复评待办数。
+    pub closed_followups: i64,
     pub message: String,
 }
 
@@ -966,16 +968,56 @@ pub(crate) async fn review(
         ));
     }
 
+    // T213：定级即销号——把该供应商还挂着的「定级到期复评 / 定级即将到期」待办一并闭环，
+    // 避免采购负责人重新定级后还要手工去待办里点完成。
+    let closed = sqlx::query(
+        r#"
+        UPDATE scm.po_health_followups
+        SET status = 'done',
+            done_at = now(),
+            done_by = $2::uuid,
+            done_name = $3,
+            done_note = $4
+        WHERE tenant_id = $1::uuid
+          AND status = 'open'
+          AND title IN ($5, $6)
+        "#,
+    )
+    .bind(tenant)
+    .bind(operator)
+    .bind(&claims.username)
+    .bind(format!(
+        "已复评定级：{}，有效期 {} 天",
+        verdict_label(&payload.verdict),
+        days
+    ))
+    .bind(format!("供应商定级到期复评：{name}"))
+    .bind(format!("供应商定级即将到期：{name}"))
+    .execute(&mut **txn)
+    .await;
+    let closed_n = match closed {
+        Ok(r) => r.rows_affected() as i64,
+        Err(e) => {
+            tracing::error!("定级后销号待办失败: {}", e);
+            0
+        }
+    };
+
     if let Some(t) = guard.take() {
         let _ = t.commit().await;
     }
     let label = verdict_label(&payload.verdict);
+    let mut message = format!("{name} 已定级为「{label}」（定级分 {score}，有效期 {days} 天）。");
+    if closed_n > 0 {
+        message.push_str(&format!("已同步关闭 {closed_n} 条定级待办。"));
+    }
     ApiResponse::success(
         ReviewResult {
             supplier_name: name.to_string(),
             verdict: payload.verdict.clone(),
             verdict_label: label.clone(),
-            message: format!("{name} 已定级为「{label}」（定级分 {score}，有效期 {days} 天）。"),
+            closed_followups: closed_n,
+            message,
         },
         "ok",
     )
