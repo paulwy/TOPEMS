@@ -125,11 +125,7 @@ const mapApiAttendance = (apiRecords: RawApiAttendance[]): AttendanceRecord[] =>
 
 /** 兼容裸数组、{ list }、{ items } 三种分页响应。 */
 const extractRows = <T,>(response: unknown): T[] => {
-  const res = response as
-    | { data?: { list?: T[]; items?: T[] } | T[] }
-    | T[]
-    | null
-    | undefined;
+  const res = response as { data?: { list?: T[]; items?: T[] } | T[] } | T[] | null | undefined;
   if (Array.isArray(res)) return res;
   const data = res?.data;
   if (Array.isArray(data)) return data;

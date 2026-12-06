@@ -42,11 +42,7 @@ interface ContactItem {
 
 /** 兼容裸数组、{ list }、{ items } 三种分页响应。 */
 const extractRows = <T,>(response: unknown): T[] => {
-  const res = response as
-    | { data?: { list?: T[]; items?: T[] } | T[] }
-    | T[]
-    | null
-    | undefined;
+  const res = response as { data?: { list?: T[]; items?: T[] } | T[] } | T[] | null | undefined;
   if (Array.isArray(res)) return res;
   const data = res?.data;
   if (Array.isArray(data)) return data;
@@ -234,10 +230,7 @@ const CompactHero: React.FC = () => {
 };
 
 /** Todo List Column */
-const TodoList: React.FC<{ items: TodoItem[]; isLoading: boolean }> = ({
-  items,
-  isLoading,
-}) => {
+const TodoList: React.FC<{ items: TodoItem[]; isLoading: boolean }> = ({ items, isLoading }) => {
   const navigate = useNavigate();
 
   return (
@@ -272,48 +265,54 @@ const TodoList: React.FC<{ items: TodoItem[]; isLoading: boolean }> = ({
         </Box>
       </Box>
       {isLoading ? (
-        <Typography variant='body2' color='text.secondary'>
+        <Typography
+          variant='body2'
+          color='text.secondary'
+        >
           {i18n.t('common.loading')}
         </Typography>
       ) : items.length === 0 ? (
-        <Typography variant='body2' color='text.secondary'>
+        <Typography
+          variant='body2'
+          color='text.secondary'
+        >
           {i18n.t('shared.hybrid_dashboard.no_items')}
         </Typography>
       ) : (
         items.map((item, index) => (
-        <Box
-          key={item.id}
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1.5,
-            py: 1.25,
-            borderBottom: index < items.length - 1 ? '1px solid' : 'none',
-            borderColor: 'divider',
-          }}
-        >
-          <Checkbox size='small' />
-          <Box sx={{ flex: 1 }}>
-            <Typography variant='body2'>{item.title}</Typography>
-            <Typography
-              variant='caption'
-              color='text.secondary'
-              sx={{ ml: 1 }}
-            >
-              {item.time}
-            </Typography>
-          </Box>
           <Box
+            key={item.id}
             sx={{
-              width: 6,
-              height: 6,
-              borderRadius: '50%',
-              bgcolor: priorityColor(item.priority),
-              ml: 'auto',
-              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              py: 1.25,
+              borderBottom: index < items.length - 1 ? '1px solid' : 'none',
+              borderColor: 'divider',
             }}
-          />
-        </Box>
+          >
+            <Checkbox size='small' />
+            <Box sx={{ flex: 1 }}>
+              <Typography variant='body2'>{item.title}</Typography>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+                sx={{ ml: 1 }}
+              >
+                {item.time}
+              </Typography>
+            </Box>
+            <Box
+              sx={{
+                width: 6,
+                height: 6,
+                borderRadius: '50%',
+                bgcolor: priorityColor(item.priority),
+                ml: 'auto',
+                flexShrink: 0,
+              }}
+            />
+          </Box>
         ))
       )}
     </Paper>
@@ -347,57 +346,63 @@ const RecentActivities: React.FC<{ items: ActivityItem[]; isLoading: boolean }> 
         </Typography>
       </Box>
       {isLoading ? (
-        <Typography variant='body2' color='text.secondary'>
+        <Typography
+          variant='body2'
+          color='text.secondary'
+        >
           {i18n.t('common.loading')}
         </Typography>
       ) : items.length === 0 ? (
-        <Typography variant='body2' color='text.secondary'>
+        <Typography
+          variant='body2'
+          color='text.secondary'
+        >
           {i18n.t('shared.hybrid_dashboard.no_items')}
         </Typography>
       ) : (
         items.map((item, index) => (
-        <Box
-          key={index}
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1.5,
-            py: 1.25,
-            borderBottom: index < items.length - 1 ? '1px solid' : 'none',
-            borderColor: 'divider',
-          }}
-        >
-          <Avatar
+          <Box
+            key={index}
             sx={{
-              width: 32,
-              height: 32,
-              background: gradientMap[item.gradient] || gradientMap.primary,
-              color: 'common.white',
-              fontWeight: 600,
-              fontSize: designTokens.typography.fontSize.scale['0.8rem'],
-              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              py: 1.25,
+              borderBottom: index < items.length - 1 ? '1px solid' : 'none',
+              borderColor: 'divider',
             }}
           >
-            {item.initial}
-          </Avatar>
-          <Box sx={{ flex: 1 }}>
-            <Typography variant='body2'>
-              <Box
-                component='span'
-                sx={{ fontWeight: 600 }}
-              >
-                {item.name}
-              </Box>{' '}
-              {item.action}
-            </Typography>
-            <Typography
-              variant='caption'
-              color='text.secondary'
+            <Avatar
+              sx={{
+                width: 32,
+                height: 32,
+                background: gradientMap[item.gradient] || gradientMap.primary,
+                color: 'common.white',
+                fontWeight: 600,
+                fontSize: designTokens.typography.fontSize.scale['0.8rem'],
+                flexShrink: 0,
+              }}
             >
-              {item.time}
-            </Typography>
+              {item.initial}
+            </Avatar>
+            <Box sx={{ flex: 1 }}>
+              <Typography variant='body2'>
+                <Box
+                  component='span'
+                  sx={{ fontWeight: 600 }}
+                >
+                  {item.name}
+                </Box>{' '}
+                {item.action}
+              </Typography>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
+                {item.time}
+              </Typography>
+            </Box>
           </Box>
-        </Box>
         ))
       )}
     </Paper>
@@ -428,70 +433,76 @@ const FrequentContacts: React.FC<{ items: ContactItem[]; isLoading: boolean }> =
         </Typography>
       </Box>
       {isLoading ? (
-        <Typography variant='body2' color='text.secondary'>
+        <Typography
+          variant='body2'
+          color='text.secondary'
+        >
           {i18n.t('common.loading')}
         </Typography>
       ) : items.length === 0 ? (
-        <Typography variant='body2' color='text.secondary'>
+        <Typography
+          variant='body2'
+          color='text.secondary'
+        >
           {i18n.t('shared.hybrid_dashboard.no_items')}
         </Typography>
       ) : (
         items.map((item, index) => (
-        <Box
-          key={index}
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1.5,
-            py: 1.25,
-            borderBottom: index < items.length - 1 ? '1px solid' : 'none',
-            borderColor: 'divider',
-          }}
-        >
-          <Avatar
+          <Box
+            key={index}
             sx={{
-              width: 36,
-              height: 36,
-              bgcolor: `${item.color}.15`,
-              color: `${item.color}.main`,
-              fontWeight: 600,
-              fontSize: designTokens.typography.fontSize.scale['0.9rem'],
-              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              py: 1.25,
+              borderBottom: index < items.length - 1 ? '1px solid' : 'none',
+              borderColor: 'divider',
             }}
           >
-            {item.initial}
-          </Avatar>
-          <Box sx={{ flex: 1 }}>
-            <Typography
-              variant='body2'
-              sx={{ fontWeight: 500 }}
+            <Avatar
+              sx={{
+                width: 36,
+                height: 36,
+                bgcolor: `${item.color}.15`,
+                color: `${item.color}.main`,
+                fontWeight: 600,
+                fontSize: designTokens.typography.fontSize.scale['0.9rem'],
+                flexShrink: 0,
+              }}
             >
-              {item.name}
-            </Typography>
-            <Typography
-              variant='caption'
-              color='text.secondary'
-            >
-              {item.role}
-            </Typography>
+              {item.initial}
+            </Avatar>
+            <Box sx={{ flex: 1 }}>
+              <Typography
+                variant='body2'
+                sx={{ fontWeight: 500 }}
+              >
+                {item.name}
+              </Typography>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
+                {item.role}
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', gap: 0.5 }}>
+              <IconButton
+                size='small'
+                sx={{ color: 'text.secondary' }}
+                aria-label={i18n.t('shared.hybrid_dashboard.k36')}
+              >
+                <MessageSquare size={16} />
+              </IconButton>
+              <IconButton
+                size='small'
+                sx={{ color: 'text.secondary' }}
+                aria-label={i18n.t('shared.hybrid_dashboard.k37')}
+              >
+                <Phone size={16} />
+              </IconButton>
+            </Box>
           </Box>
-          <Box sx={{ display: 'flex', gap: 0.5 }}>
-            <IconButton
-              size='small'
-              sx={{ color: 'text.secondary' }}
-              aria-label={i18n.t('shared.hybrid_dashboard.k36')}
-            >
-              <MessageSquare size={16} />
-            </IconButton>
-            <IconButton
-              size='small'
-              sx={{ color: 'text.secondary' }}
-              aria-label={i18n.t('shared.hybrid_dashboard.k37')}
-            >
-              <Phone size={16} />
-            </IconButton>
-          </Box>
-        </Box>
         ))
       )}
     </Paper>
@@ -510,16 +521,14 @@ export const HybridDashboard: React.FC = () => {
 
   const completedQuery = useQuery<Task[]>({
     queryKey: ['dashboard', 'hybrid', 'completed-tasks'],
-    queryFn: async () =>
-      extractRows<Task>(await taskApi.myCompleted({ page: 1, page_size: 5 })),
+    queryFn: async () => extractRows<Task>(await taskApi.myCompleted({ page: 1, page_size: 5 })),
     staleTime: 60 * 1000,
     retry: 1,
   });
 
   const employeesQuery = useQuery<Employee[]>({
     queryKey: ['dashboard', 'hybrid', 'employees'],
-    queryFn: async () =>
-      extractRows<Employee>(await employeeApi.list({ page: 1, page_size: 8 })),
+    queryFn: async () => extractRows<Employee>(await employeeApi.list({ page: 1, page_size: 8 })),
     staleTime: 5 * 60 * 1000,
     retry: 1,
   });
@@ -535,8 +544,7 @@ export const HybridDashboard: React.FC = () => {
           task.description ||
           '-',
         time: formatTime(task.due_time || task.create_time || task.created_at),
-        priority:
-          task.priority === 1 ? 'urgent' : task.priority === 2 ? 'warning' : 'normal',
+        priority: task.priority === 1 ? 'urgent' : task.priority === 2 ? 'warning' : 'normal',
       })),
     [todosQuery.data]
   );
@@ -552,8 +560,7 @@ export const HybridDashboard: React.FC = () => {
     return (completedQuery.data || []).map((task, index) => {
       const title =
         task.name || task.instance_name || task.process_definition_name || task.description || '-';
-      const name =
-        task.assignee_name || task.start_user_name || task.initiator_name || '-';
+      const name = task.assignee_name || task.start_user_name || task.initiator_name || '-';
       return {
         name,
         initial: name.charAt(0),
@@ -569,11 +576,7 @@ export const HybridDashboard: React.FC = () => {
     return (employeesQuery.data || []).slice(0, 4).map((employee, index) => ({
       name: employee.name,
       initial: employee.name.charAt(0),
-      role:
-        employee.position ||
-        employee.department_name ||
-        employee.employee_no ||
-        '-',
+      role: employee.position || employee.department_name || employee.employee_no || '-',
       color: colors[index % colors.length],
     }));
   }, [employeesQuery.data]);
