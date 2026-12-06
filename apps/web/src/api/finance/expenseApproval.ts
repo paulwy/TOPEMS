@@ -95,8 +95,13 @@ export const expenseApprovalApi = {
     return apiClient.finance.delete(`/expense-approvals/${id}`);
   },
 
-  submit: async (id: string): Promise<ApiResponse<ExpenseApproval>> => {
-    return apiClient.finance.post(`/expense-approvals/${id}/submit`, {});
+  submit: async (
+    id: string,
+    limitOverrideReason?: string
+  ): Promise<ApiResponse<ExpenseApproval>> => {
+    return apiClient.finance.post(`/expense-approvals/${id}/submit`, {
+      limit_override_reason: limitOverrideReason || undefined,
+    });
   },
 
   approve: async (id: string): Promise<ApiResponse<ExpenseApproval>> => {

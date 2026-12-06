@@ -47,6 +47,14 @@ export interface NestedTableConfig {
   /** 子表数据校验函数 */
   validate?: (rows: Record<string, unknown>[]) => string | null;
   /**
+   * 子表变更钩子（仅 wizard 模式生效）。
+   * 返回新的父表单 values；用于明细合计回写主单字段。
+   */
+  onChange?: (
+    rows: Record<string, unknown>[],
+    values: Record<string, unknown>
+  ) => Record<string, unknown>;
+  /**
    * 子表提交钩子（仅 wizard 模式生效）。
    * 向导完成、主表创建成功并拿到 parentId 后，CrudPage 会把该子表的行交给此函数落库。
    * 未配置时子表数据只留在前端（旧行为），需要落库的页面必须提供。
