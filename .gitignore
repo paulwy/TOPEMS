@@ -410,3 +410,6 @@ scripts/.relocate-docs.map.json
 
 # 前端冒烟产物（2026-11-30）
 target-web-smoke/
+
+# QA 浏览器/审计截图产物（生成物，不入库）
+.screenshots/
