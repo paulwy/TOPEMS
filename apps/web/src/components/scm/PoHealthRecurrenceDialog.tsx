@@ -194,6 +194,36 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
               </Stack>
             )}
 
+            {data.supplierRelapses.length > 0 && (
+              <Box>
+                <Typography variant='subtitle2' sx={{ mb: 1 }}>
+                  {t('scm.po_health_recurrence.k19', { n: data.supplierRelapses.length })}
+                </Typography>
+                <Stack spacing={0.8}>
+                  {data.supplierRelapses.map((r) => (
+                    <Paper key={r.supplierName} variant='outlined' sx={{ p: 1, borderColor: 'error.main' }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                        <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                          {r.supplierName}
+                        </Typography>
+                        <Chip size='small' color='error' variant='outlined' label={`${r.score} 分`} />
+                        <Typography variant='caption' color='text.secondary'>
+                          {t('scm.po_health_recurrence.k20', {
+                            closed: r.closedActions,
+                            open: r.openActions,
+                          })}
+                        </Typography>
+                        <Box sx={{ flex: 1 }} />
+                        <Typography variant='caption' color='text.secondary'>
+                          {t('scm.po_health_recurrence.k21', { date: r.lastClosedOn ?? '—' })}
+                        </Typography>
+                      </Box>
+                    </Paper>
+                  ))}
+                </Stack>
+              </Box>
+            )}
+
             {data.noNoteList.length > 0 && (
               <Box>
                 <Typography variant='subtitle2' sx={{ mb: 1 }}>

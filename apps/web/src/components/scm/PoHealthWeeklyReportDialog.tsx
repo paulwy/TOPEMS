@@ -152,6 +152,34 @@ export default function PoHealthWeeklyReportDialog({
                   }
                 />
               )}
+              {(data?.supplierLowCount ?? 0) > 0 || (data?.supplierActionsTotal ?? 0) > 0 ? (
+                <Chip
+                  size='small'
+                  variant='outlined'
+                  label={t('scm.po_health_weekly.k21', {
+                    low: data?.supplierLowCount ?? 0,
+                    total: data?.supplierActionsTotal ?? 0,
+                    newN: data?.supplierActionsNew ?? 0,
+                    closed: data?.supplierActionsClosed ?? 0,
+                  })}
+                  color={(data?.supplierRelapses ?? 0) > 0 ? 'error' : 'default'}
+                />
+              ) : null}
+              {(data?.supplierActionsOverdue ?? 0) > 0 && (
+                <Chip
+                  size='small'
+                  color='error'
+                  label={t('scm.po_health_weekly.k22', { n: data?.supplierActionsOverdue ?? 0 })}
+                />
+              )}
+              {(data?.supplierRelapses ?? 0) > 0 && (
+                <Chip
+                  size='small'
+                  color='warning'
+                  variant='outlined'
+                  label={t('scm.po_health_weekly.k23', { n: data?.supplierRelapses ?? 0 })}
+                />
+              )}
               {data?.receiptEscalationRate != null && (
                 <Chip
                   size='small'

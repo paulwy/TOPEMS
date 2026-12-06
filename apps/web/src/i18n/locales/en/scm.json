@@ -4806,5 +4806,11 @@
   "scm.po_health_supplier_scorecard.k10": "No supplier receipt data yet",
   "scm.po_health_supplier_scorecard.k11": "{{score}} pts",
   "scm.po_health_supplier_scorecard.k12": "Create actions for {{n}} low scorers",
-  "scm.po_health_supplier_scorecard.k13": "{{open}}/{{total}} corrective actions open"
+  "scm.po_health_supplier_scorecard.k13": "{{open}}/{{total}} corrective actions open",
+  "scm.po_health_weekly.k21": "Supplier scorecard: {{low}} low · {{total}} actions ({{newN}} new / {{closed}} closed)",
+  "scm.po_health_weekly.k22": "{{n}} supplier corrective actions overdue",
+  "scm.po_health_weekly.k23": "{{n}} suppliers fell below threshold again",
+  "scm.po_health_recurrence.k19": "{{n}} suppliers slipped below the threshold again after closure",
+  "scm.po_health_recurrence.k20": "{{closed}} closed · {{open}} open",
+  "scm.po_health_recurrence.k21": "Last closed {{date}}"
 }

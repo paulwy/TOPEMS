@@ -26,6 +26,7 @@ use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
 use super::ApiState;
+use crate::modules::po_health_supplier_scorecard::{load_scores, WATCH_SCORE};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const TOKEN_LIMIT: usize = 20;
@@ -66,6 +67,7 @@ pub fn flag_label(code: &str) -> &str {
         "no_batch" => "无批次",
         "late_delivery" => "交期延误",
         "qty_mismatch" => "数量不符",
+        "supplier_scorecard" => "供应商考核低分",
         other => other,
     }
 }
@@ -92,6 +94,17 @@ pub struct ClosedWithoutNote {
     pub closed_on: Option<String>,
 }
 
+/// 供应商销号后再次低于考核线（T207）：同一家已经因低分被整改过、现在又掉回去。
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupplierRelapse {
+    pub supplier_name: String,
+    pub score: i32,
+    pub closed_actions: u32,
+    pub open_actions: u32,
+    pub last_closed_on: Option<String>,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecurrenceBoard {
@@ -105,6 +118,9 @@ pub struct RecurrenceBoard {
     pub hint: String,
     pub tokens: Vec<RecurrenceToken>,
     pub no_note_list: Vec<ClosedWithoutNote>,
+    /// T207：销号后再次低于考核线的供应商。
+    pub supplier_relapses: Vec<SupplierRelapse>,
+    pub supplier_relapse_count: u32,
 }
 
 fn today_cst() -> NaiveDate {
@@ -178,6 +194,71 @@ pub(crate) async fn board(
             return ApiResponse::from(TopemsError::internal("读取整改命中项失败", e));
         }
     };
+
+    let relapse_rows = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT COALESCE(supplier_name, '(未命名供应商)') AS supplier_name,
+               COUNT(*)::bigint AS closed_n,
+               MAX((updated_at AT TIME ZONE 'Asia/Shanghai')::date) AS last_closed
+        FROM scm.po_health_actions
+        WHERE tenant_id = $1::uuid
+          AND flags = 'supplier_scorecard'
+          AND status = 'closed'
+          AND deleted_at IS NULL
+        GROUP BY 1
+        "#
+    ))
+    .bind(tenant)
+    .fetch_all(&mut **txn)
+    .await;
+    let relapse_rows = match relapse_rows {
+        Ok(v) => v,
+        Err(e) => {
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            return ApiResponse::from(TopemsError::internal("读取供应商整改闭环失败", e));
+        }
+    };
+    let scores = match load_scores(&mut **txn, tenant).await {
+        Ok(v) => v,
+        Err(e) => {
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            return ApiResponse::from(TopemsError::internal("读取供应商考核数据失败", e));
+        }
+    };
+
+    let mut supplier_relapses: Vec<SupplierRelapse> = Vec::new();
+    for s in &scores {
+        if s.score >= WATCH_SCORE || s.actions_closed == 0 {
+            continue;
+        }
+        let closed_n = relapse_rows
+            .iter()
+            .find(|r| {
+                let name: String = r.try_get("supplier_name").unwrap_or_default();
+                name == s.supplier_name
+            })
+            .map_or(0, |r| r.try_get::<i64, _>("closed_n").unwrap_or(0));
+        let last_closed: Option<NaiveDate> = relapse_rows
+            .iter()
+            .find(|r| {
+                let name: String = r.try_get("supplier_name").unwrap_or_default();
+                name == s.supplier_name
+            })
+            .and_then(|r| r.try_get("last_closed").ok().flatten());
+        supplier_relapses.push(SupplierRelapse {
+            supplier_name: s.supplier_name.clone(),
+            score: s.score,
+            closed_actions: u32::try_from(closed_n).unwrap_or(0),
+            open_actions: u32::try_from(s.actions_open).unwrap_or(0),
+            last_closed_on: last_closed.map(|d| d.to_string()),
+        });
+    }
+    let supplier_relapse_count = u32::try_from(supplier_relapses.len()).unwrap_or(0);
 
     let mut tokens: BTreeMap<String, RecurrenceToken> = BTreeMap::new();
     let mut closed_count = 0u32;
@@ -258,7 +339,7 @@ pub(crate) async fn board(
 
     let recurring_count = list.iter().filter(|t| t.recurring).count() as u32;
     let token_count = list.len() as u32;
-    let severity = if recurring_count > 0 {
+    let severity = if recurring_count > 0 || supplier_relapse_count > 0 {
         "alert"
     } else if closed_count > 0 && no_note_list.is_empty() {
         "ok"
@@ -267,12 +348,17 @@ pub(crate) async fn board(
     } else {
         "ok"
     };
-    let hint = build_hint(
+    let mut hint = build_hint(
         rows.len() as u32,
         recurring_count,
         closed_count,
         no_note_list.len() as u32,
     );
+    if supplier_relapse_count > 0 {
+        hint.push_str(&format!(
+            " 另外 {supplier_relapse_count} 家供应商整改销号后再次低于考核线。"
+        ));
+    }
 
     let as_of = today_cst().to_string();
     if let Some(t) = guard.take() {
@@ -291,6 +377,8 @@ pub(crate) async fn board(
             hint,
             tokens: list,
             no_note_list,
+            supplier_relapses,
+            supplier_relapse_count,
         },
         "ok",
     )
@@ -342,6 +430,7 @@ mod tests {
     fn labels_fall_back_to_code() {
         assert_eq!(flag_label("no_contract"), "无合同");
         assert_eq!(flag_label("price_above_contract"), "高于合同价");
+        assert_eq!(flag_label("supplier_scorecard"), "供应商考核低分");
         assert_eq!(flag_label("custom_flag"), "custom_flag");
     }
 
