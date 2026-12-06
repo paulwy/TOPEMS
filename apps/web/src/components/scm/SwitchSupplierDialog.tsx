@@ -305,6 +305,15 @@ export default function SwitchSupplierDialog({
                                   label={t('scm.switch_supplier.k38', { n: c.blockedLast30 })}
                                 />
                               ) : null}
+                              {c.reviewVerdict === 'backup' ? (
+                                <Chip
+                                  size='small'
+                                  color='info'
+                                  variant='outlined'
+                                  sx={{ width: 'fit-content' }}
+                                  label={t('scm.switch_supplier.k39')}
+                                />
+                              ) : null}
                             </Stack>
                           </TableCell>
                           <TableCell sx={{ whiteSpace: 'nowrap' }}>

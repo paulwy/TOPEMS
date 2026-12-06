@@ -137,6 +137,29 @@ pub struct Scorecard {
     pub basis: String,
 }
 
+/// 按供应商 id 取最近一次复评结论（T210，下单校验用）。
+pub(crate) async fn latest_verdict_for_supplier(
+    conn: &mut sqlx::PgConnection,
+    tenant: Uuid,
+    supplier_id: Uuid,
+) -> Result<Option<String>, sqlx::Error> {
+    let row = sqlx::query(
+        r#"
+        SELECT r.verdict
+        FROM scm.po_health_supplier_reviews r
+        JOIN scm.suppliers s ON s.name = r.supplier_name AND s.deleted_at IS NULL
+        WHERE r.tenant_id = $1::uuid AND s.id = $2::uuid
+        ORDER BY r.created_at DESC
+        LIMIT 1
+        "#,
+    )
+    .bind(tenant)
+    .bind(supplier_id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    Ok(row.and_then(|r| r.try_get::<String, _>("verdict").ok()))
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewPayload {

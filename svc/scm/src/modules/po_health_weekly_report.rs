@@ -93,6 +93,10 @@ pub struct WeeklyReport {
     pub supplier_actions_closed: i64,
     pub supplier_actions_overdue: i64,
     pub supplier_relapses: i64,
+    /// T210：本周期内的复评定级变化。
+    pub supplier_reviews_keep: i64,
+    pub supplier_reviews_downgrade: i64,
+    pub supplier_reviews_backup: i64,
 }
 
 #[must_use]
@@ -398,6 +402,9 @@ pub(crate) async fn report(
             supplier_actions_closed: supplier.closed_in_window,
             supplier_actions_overdue: supplier.open_overdue,
             supplier_relapses: supplier.relapses,
+            supplier_reviews_keep: supplier.reviews_keep,
+            supplier_reviews_downgrade: supplier.reviews_downgrade,
+            supplier_reviews_backup: supplier.reviews_backup,
         },
         "ok",
     )
@@ -519,6 +526,9 @@ struct SupplierSummary {
     closed_in_window: i64,
     open_overdue: i64,
     relapses: i64,
+    reviews_keep: i64,
+    reviews_downgrade: i64,
+    reviews_backup: i64,
 }
 
 async fn load_supplier_summary(
@@ -574,6 +584,27 @@ async fn load_supplier_summary(
     s.closed_in_window = row.try_get("closed_n").unwrap_or(0);
     s.open_overdue = row.try_get("overdue_n").unwrap_or(0);
     s.total = row.try_get("total_n").unwrap_or(0);
+
+    let review_row = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT
+            COUNT(*) FILTER (WHERE verdict = 'keep') AS keep_n,
+            COUNT(*) FILTER (WHERE verdict = 'downgrade') AS down_n,
+            COUNT(*) FILTER (WHERE verdict = 'backup') AS backup_n
+        FROM scm.po_health_supplier_reviews
+        WHERE tenant_id = $1::uuid
+          AND created_at >= date_trunc('week', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date)::date
+                            - (($2::integer - 1) * 7)
+        "#
+    ))
+    .bind(tenant)
+    .bind(i32::try_from(weeks).unwrap_or(4))
+    .fetch_one(&mut *txn)
+    .await?;
+    s.reviews_keep = review_row.try_get("keep_n").unwrap_or(0);
+    s.reviews_downgrade = review_row.try_get("down_n").unwrap_or(0);
+    s.reviews_backup = review_row.try_get("backup_n").unwrap_or(0);
     Ok(s)
 }
 
@@ -905,6 +936,12 @@ fn build_digest(
         line.push('\n');
         lines.push_str(&line);
     }
+    if sup.reviews_keep + sup.reviews_downgrade + sup.reviews_backup > 0 {
+        lines.push_str(&format!(
+            "本期定级：维持 {} / 降级观察 {} / 引入备选 {}。\n",
+            sup.reviews_keep, sup.reviews_downgrade, sup.reviews_backup
+        ));
+    }
     lines
 }
 
@@ -973,6 +1010,9 @@ mod tests {
                 closed_in_window: 1,
                 open_overdue: 0,
                 relapses: 1,
+                reviews_keep: 0,
+                reviews_downgrade: 1,
+                reviews_backup: 0,
             },
         );
         assert!(text.contains("11-24~11-30"));

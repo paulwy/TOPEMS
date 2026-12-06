@@ -32,6 +32,8 @@ export interface SwitchCandidate {
   leadEdgePct: number;
   /** T112：候选自己近 30 天被拦几次，已计入扣分 */
   blockedLast30: number;
+  /** T210：复评定级为 backup 时进入备选池并加分 */
+  reviewVerdict?: string | null;
   score: number;
   sharedCodes: string[];
 }
