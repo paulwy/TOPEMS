@@ -392,6 +392,13 @@
   "finance.voucher_create_page.e3": "Add Entry",
   "finance.voucher_create_page.e4": "Debit Amount",
   "finance.voucher_create_page.e5": "Credit Amount",
+  "finance.voucher_create_page.bootstrap_error_title": "Initialization failed",
+  "finance.voucher_create_page.bootstrap_error_fallback": "Please try again later",
+  "finance.voucher_create_page.bootstrap_success_title": "Finance baseline initialized",
+  "finance.voucher_create_page.bootstrap_success_message": "Default accounts and periods backfilled for {{count}} tenant(s)",
+  "finance.voucher_create_page.bootstrap_pending": "Initializing...",
+  "finance.voucher_create_page.bootstrap_action": "Initialize default accounts",
+  "finance.voucher_create_page.bootstrap_empty_hint": "This tenant has no chart of accounts yet. Initialize the default accounts and current accounting period before creating vouchers.",
   "finance.voucher_create_page.m1": "Debit-Credit Unbalanced:",
   "finance.payment.k43": "Draft",
   "finance": {
