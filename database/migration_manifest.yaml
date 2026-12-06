@@ -4160,6 +4160,14 @@ pending_forward_patches:
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / ALTER TABLE ENABLE|FORCE ROW LEVEL SECURITY / CREATE POLICY 与 GRANT（可重复执行）"
     note: "2026-12-04 B416 新增：两张表均 ENABLE+FORCE RLS，策略 tenant_id = current_setting('app.tenant_id')，app.rls_system='on' 放行；GRANT 四件套给 topems_app 与 topems_owner；回滚见 database/rollback/20261204090000_web_push_subscriptions.rollback.sql；闭环证据 docs/audit/2026-11/遗留问题总清单-2026-11-30.md §8.76"
 
+  - version: "20261206010000"
+    file: "database/migrations/20261206010000_finance_generation_rules_config_jsonb.sql"
+    status: to_apply
+    ledger_evidence: "未应用；生产账本无 success 行（M1 类4 漂移收口，2026-12-06 本地隔离 drill 库演练：表 0 行，text→jsonb 两遍幂等 + 回滚还原 text 已核；生产按正常窗口 apply-forward 即可）"
+    effect: "finance.finance_voucher_generation_rules 的 mapping_config、source_filter 两配置列由 text 归一为 jsonb（仅列当前为 text 时转换，已是 jsonb 跳过，幂等可重放）；USING col::jsonb，不改列名/可空性/RLS/权限；配套 Rust 侧去 ::jsonb 强转与 Value::to_string() 往返，直绑 Option<&Value>"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ALTER COLUMN TYPE（text→jsonb），前置表存在断言 + 后置两列 jsonb 类型断言；当前表 0 行，无存量文本转换负担"
+    note: "2026-12-06 M1 新增：回滚 database/rollback/20261206010000_finance_generation_rules_config_jsonb.rollback.sql；拍板方案 docs/audit/2026-12/2026-12-06-b1-finance-六类后端漂移拍板方案.md §类4"
+
 backfilled_legacy_versions:
   # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
   # 由并行会话于 08:06:59–08:07:06 经 --apply-deferred 补投进生产账本（ticket CHG-2026-1203-MIG-BACKLOG）。
