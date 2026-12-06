@@ -78,6 +78,14 @@ export const accountApi = {
   },
 
   /**
+   * 新租户财务基础数据补播（默认科目 + 当前月会计期间，幂等）。
+   * 后端 POST /api/finance/bootstrap，按会话租户补播。
+   */
+  bootstrap: async (): Promise<ApiResponse<{ backfilled_tenants: number; target: string }>> => {
+    return apiClient.finance.post('/bootstrap', {});
+  },
+
+  /**
    * V72.5 第二批 绑定样板：get_account operation（openapi: GET /finance/accounts/{account_id}）
    */
   get: async (id: string): Promise<TypedApiResponse<Account>> => {

@@ -28,9 +28,10 @@ import { FormPageTemplate } from '@/components/templates';
 import { PageContainer } from '@/components/common';
 import { formatMoney } from '@/utils/format';
 import { voucherApi } from '@/api/finance/voucher';
-import { accountingSubjectApi } from '@/api/finance/accountingSubject';
+import { accountApi } from '@/api/finance/account';
 import { auxAccountApi } from '@/api/finance/auxAccount';
-import type { AccountingSubject, VoucherItemRequest, AuxAccount } from '@/api/finance';
+import type { Account } from '@/types/finance';
+import type { VoucherItemRequest, AuxAccount } from '@/api/finance';
 import { localizedName } from '@/utils/i18n';
 import { useNotificationStore } from '@/store';
 
@@ -54,12 +55,17 @@ const VoucherCreatePage: React.FC = () => {
 
   const [voucherItems, setVoucherItems] = useState<VoucherItemRequest[]>([]);
 
-  const subjectsQuery = useQuery<AccountingSubject[]>({
+  const subjectsQuery = useQuery<Account[]>({
     queryKey: QUERY_KEYS.FINANCE.ACCOUNTS,
     queryFn: async () => {
-      const result = await accountingSubjectApi.list();
+      // 凭证科目必须读 finance.core_finance_accounts（与后端凭证校验同源），
+      // 不能读 finance.accounting_subjects：两表并行存在，后者无新租户播种。
+      const result = await accountApi.list({ page_size: 1000, status: 'active' });
       if (result.success && result.data) {
-        return result.data.items || [];
+        // 后端 /accounts 当前返回裸数组，accountApi 也兼容 {items} 信封，两种都收。
+        const data = result.data as unknown as Account[] | { items?: Account[] };
+        if (Array.isArray(data)) return data;
+        return data.items || [];
       }
       return [];
     },
@@ -68,6 +74,35 @@ const VoucherCreatePage: React.FC = () => {
   });
 
   const subjects = subjectsQuery.data || [];
+
+  const bootstrapMutation = useMutation({
+    mutationFn: () => accountApi.bootstrap(),
+    onSuccess: async (result) => {
+      if (!result.success) {
+        addNotification({
+          type: 'error',
+          title: t('finance.voucher_create_page.bootstrap_error_title'),
+          message: result.message || t('finance.voucher_create_page.bootstrap_error_fallback'),
+        });
+        return;
+      }
+      await subjectsQuery.refetch();
+      addNotification({
+        type: 'success',
+        title: t('finance.voucher_create_page.bootstrap_success_title'),
+        message: t('finance.voucher_create_page.bootstrap_success_message', {
+          count: result.data?.backfilled_tenants ?? 0,
+        }),
+      });
+    },
+    onError: (error: Error) => {
+      addNotification({
+        type: 'error',
+        title: t('finance.voucher_create_page.bootstrap_error_title'),
+        message: error.message,
+      });
+    },
+  });
 
   // 辅助核算类型选项（对应后端 aux_type 枚举）
   const auxTypes: { value: string; label: string }[] = [
@@ -379,6 +414,27 @@ const VoucherCreatePage: React.FC = () => {
   const voucherItemsSection = (
     <Card>
       <CardContent>
+        {subjects.length === 0 && !subjectsQuery.isLoading && (
+          <Alert
+            severity='warning'
+            sx={{ mb: 2 }}
+            action={
+              <Button
+                color='warning'
+                size='small'
+                variant='outlined'
+                disabled={bootstrapMutation.isPending}
+                onClick={() => bootstrapMutation.mutate()}
+              >
+                {bootstrapMutation.isPending
+                  ? t('finance.voucher_create_page.bootstrap_pending')
+                  : t('finance.voucher_create_page.bootstrap_action')}
+              </Button>
+            }
+          >
+            {t('finance.voucher_create_page.bootstrap_empty_hint')}
+          </Alert>
+        )}
         <Box
           sx={{
             display: 'flex',
