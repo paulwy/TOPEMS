@@ -12,12 +12,10 @@
 #![cfg(feature = "module-finance")]
 
 use crate::module::{Module, ModuleContext, ModuleGroup, ModuleHealth};
-use axum::response::IntoResponse;
 use axum::Router;
 use topems_finance::shared::AppState;
 use topems_shared_auth::middleware::{require_module_access, require_scope_write};
 use topems_shared_auth::tenant_middleware;
-use topems_shared_auth::Claims;
 use topems_shared_bootstrap::{bootstrap_service_with_search_path, ServiceConfig};
 use topems_shared_core::error::{Result, TopemsError};
 use topems_shared_service_client::service_client::{TypedServiceClient, WorkflowApi};
@@ -122,18 +120,13 @@ impl FinanceRealModule {
                 tenant_middleware(),
             ))
             // 模块门只回答「能否进入财务模块」：持有任一 `finance:` 前缀码即可；
-            // 审批/执行/配置等敏感动作仍由内层 `finance:admin` / `finance:settlement:*`
-            // 独立校验（见 svc/finance/src/modules/mod.rs 的 5 个 has_permission 点）。
-            // 子域写门（B2-1b）：与独立部署 <svc> 的 require_scope_write 同口径，
+            // 子域写门（B2-1b）：与独立部署 `svc/finance` 同口径，写按资源域细码判，
             // 否则从 BFF 单进程进来只剩模块级门，子域细码形同虚设。
             .layer(axum::middleware::from_fn(require_scope_write(
                 "finance",
                 topems_finance::modules::scopes::WRITE_SCOPES,
             )))
             .layer(axum::middleware::from_fn(require_module_access("finance")))
-            // 写操作独立权限点：模块门放宽到「只读码」后，非只读方法仍需 finance:admin，
-            // 避免 finance:read 角色经模块门直达财务写端点（改门前所有写操作本就要求 admin）。
-            .layer(axum::middleware::from_fn(require_finance_write))
             .with_state(state.clone());
         let routes = axum::Router::new()
             .nest(config.api_prefix, protected_routes)
@@ -161,34 +154,12 @@ impl FinanceRealModule {
 // 开发验证模式的模拟认证中间件（已提取到 dev_claims.rs 共用）
 // ================================================
 
-/// 财务写操作的独立权限点：模块门（`require_module_access("finance")`）只负责
-/// 「能进财务模块」，读接口持有任一 `finance:` 前缀码即可；非只读方法（POST/PUT/
-/// PATCH/DELETE）仍要求 `finance:admin`。这保持了改门前「无 finance:admin 不能写」
-/// 的实际效果，避免 `finance:read` 角色经放宽后的模块门直达写端点。
-/// 内层已声明 admin-only 的审批配置 5 个 handler 会再做一次校验（纵深防御）。
-async fn require_finance_write(
-    req: axum::extract::Request,
-    next: axum::middleware::Next,
-) -> axum::response::Response {
-    use axum::http::Method;
-    if matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS) {
-        return next.run(req).await;
-    }
-    let allowed = req
-        .extensions()
-        .get::<Claims>()
-        .map(|c| c.has_permission("finance:admin"))
-        .unwrap_or(false);
-    if allowed {
-        return next.run(req).await;
-    }
-    (
-        axum::http::StatusCode::FORBIDDEN,
-        [(axum::http::header::CONTENT_TYPE, "application/json")],
-        r#"{"success":false,"message":"权限不足：需要财务管理员权限（finance:admin）","code":403}"#,
-    )
-        .into_response()
-}
+// 写门只有一层：`require_scope_write("finance", WRITE_SCOPES)`（见上）。
+// 2026-12-06（12-06-07）：此处曾叠一个 `require_finance_write`，非只读方法一律要求
+// `finance:admin`，把子域 scopes 完全遮蔽——单体经 BFF 进来细码从未生效，与独立部署
+// `svc/finance`（只挂 scope 门）语义不一致。摘除后两处部署同口径：写按资源域细码判，
+// `<finance:admin>` 作为伞码仍通过；scopes 未覆盖的路径由 require_scope_write 内部
+// 回退 `has_module_write_permission("finance")`。
 
 #[async_trait::async_trait]
 impl Module for FinanceRealModule {
