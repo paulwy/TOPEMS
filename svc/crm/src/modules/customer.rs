@@ -104,10 +104,14 @@ fn customer_list_cache_key(
 
 /// 客户数据变更后失效本地缓存并发布跨实例失效事件
 ///
-/// 列表缓存无法精确按键删除，因此清空本地 L1；
-/// 同时发布 `crm:customer:*` pattern 事件，驱动其它实例清空 L1。
+/// 列表/详情缓存键都以 `crm:customer:` 开头；必须同时清 L1 和 L2，
+/// 只清 L1 会让本实例继续命中 Redis 中的旧列表，直到 L2 TTL（600s）结束。
+/// 同时发布 `crm:customer:*` pattern 事件，驱动其它实例按同一前缀失效。
 async fn invalidate_customer_cache(state: &ApiState, reason: &str) {
-    state.customer_cache.clear_l1();
+    state
+        .customer_cache
+        .invalidate_pattern("crm:customer:*")
+        .await;
     if let Some(publisher) = &state.event_publisher {
         if let Err(e) = publisher
             .publish_cache_invalidated("crm:customer:*", "pattern", Some(reason))
