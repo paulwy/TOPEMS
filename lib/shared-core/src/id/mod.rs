@@ -1,6 +1,6 @@
 //! 主数据 ID 生成器
 //!
-//! 为 5 大主数据域生成语义化 ID，格式为 `{prefix}-{uuid}`。
+//! 为各主数据域生成语义化 ID，格式为 `{prefix}-{uuid}`。
 //! 如 `cust-550e8400-e29b-41d4-a716-446655440000`。
 
 use std::str::FromStr;
@@ -15,6 +15,8 @@ pub enum MasterDataDomain {
     Organization,
     Employee,
     AccountSubject,
+    /// 仓库（wms.warehouses）：仓储主数据，供 ERP/BI 订阅库位与产能口径
+    Warehouse,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,6 +39,7 @@ impl MasterDataDomain {
             Self::Organization => "org",
             Self::Employee => "emp",
             Self::AccountSubject => "acct",
+            Self::Warehouse => "wh",
         }
     }
 
@@ -48,6 +51,7 @@ impl MasterDataDomain {
             Self::Organization => "organizations",
             Self::Employee => "employees",
             Self::AccountSubject => "account_subjects",
+            Self::Warehouse => "warehouses",
         }
     }
 }
@@ -63,6 +67,7 @@ impl FromStr for MasterDataDomain {
             "organization" | "organizations" | "org" => Ok(Self::Organization),
             "employee" | "employees" | "emp" => Ok(Self::Employee),
             "account_subject" | "account_subjects" | "acct" => Ok(Self::AccountSubject),
+            "warehouse" | "warehouses" | "wh" => Ok(Self::Warehouse),
             _ => Err(ParseMasterDataDomainError(s.to_string())),
         }
     }
@@ -93,6 +98,7 @@ pub fn parse_master_data_id(id: &str) -> Option<(MasterDataDomain, Uuid)> {
         "org" => MasterDataDomain::Organization,
         "emp" => MasterDataDomain::Employee,
         "acct" => MasterDataDomain::AccountSubject,
+        "wh" => MasterDataDomain::Warehouse,
         _ => return None,
     };
 
@@ -136,6 +142,7 @@ mod tests {
             MasterDataDomain::Organization,
             MasterDataDomain::Employee,
             MasterDataDomain::AccountSubject,
+            MasterDataDomain::Warehouse,
         ] {
             let id = generate_master_data_id(domain);
             let (parsed_domain, _) = parse_master_data_id(&id).unwrap();

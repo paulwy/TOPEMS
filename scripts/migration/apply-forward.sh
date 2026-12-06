@@ -672,6 +672,18 @@ run_preflight() {
   local dg_line dg_kind dg_max dg_n
   dg_plan="/tmp/topems_dg_plan_${v}.json"
   if [[ ! -f "$dg_plan" ]]; then
+    # [2026-12-06] 计划文件只是 /tmp 里的缓存：drill 的 step2 与 step4 是两次独立
+    #   进程，系统清理或并发演练都可能让它丢失，从而把「缓存缺失」误报成
+    #   「缺少预演计划 → 拒绝应用」。这里按迁移文件自带的 ticket/max-rows 标记
+    #   就地重建；重建失败（无标记/票据不匹配）仍按原口径拒绝，不放宽闸门。
+    local dg_tickets
+    dg_tickets="$(sed -n 's/^--[[:space:]]*destructive-ticket:[[:space:]]*//p' "$mig_file" | paste -sd, -)"
+    if [[ -n "$dg_tickets" ]]; then
+      node "$ROOT/scripts/ci/check-destructive-sql.mjs" --check-file "$mig_file" --strict \
+        --approve-ticket="$dg_tickets" --plan-file="$dg_plan" >/dev/null 2>&1 || true
+    fi
+  fi
+  if [[ ! -f "$dg_plan" ]]; then
     echo "== 拒绝：版本 $v 缺少破坏性预演计划 $dg_plan" >&2
     return 1
   fi

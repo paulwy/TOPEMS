@@ -19,6 +19,11 @@ on:
         required: false
         default: ''
 
+# 部署按 ref 串行排队；进行中的部署不可中途取消，避免同一环境出现半部署状态。
+concurrency:
+  group: deploy-k8s-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   K8S_NAMESPACE: topems
 

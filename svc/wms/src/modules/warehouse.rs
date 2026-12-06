@@ -15,12 +15,14 @@ use crate::modules::warehouse_status::WarehouseStatus;
 use crate::modules::ApiState;
 use std::sync::Arc;
 use topems_shared_auth::auth::Claims;
+use topems_shared_auth::mdm_publish::defer_master_data_event;
 use topems_shared_auth::require_tenant;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::{ApiResponse, PaginationParams};
 use topems_shared_core::TopemsError;
 use topems_shared_event::event::{
-    commit_retry, CacheInvalidatedPayload, EventPublisher, EventType,
+    commit_retry, CacheInvalidatedPayload, EventPublisher, EventType, MasterDataAction,
+    MasterDataDomain,
 };
 
 /// D6：发布 CacheInvalidated（缓存失效）；失败入 Redis ZSET 重试队列。
@@ -309,6 +311,21 @@ pub async fn create_warehouse(
         }
         state.warehouse_cache.clear_l1();
         tracing::debug!("🗑️ 仓库列表缓存已清空（创建仓库）");
+        if let Ok(created) = &result {
+            // 仓库是主数据域之一：写入成功后向总线发布变更，供 ERP/BI 收敛引用。
+            // 走 defer_post_commit，事务未提交（上面 commit 失败会早退）不会投出事件。
+            defer_master_data_event(
+                MasterDataDomain::Warehouse,
+                MasterDataAction::Created,
+                "wms",
+                &created.id.to_string(),
+                created.code.as_deref().unwrap_or_default(),
+                &created.name,
+                &created.status,
+                created.tenant_id,
+                vec!["name".to_string(), "code".to_string(), "status".to_string()],
+            );
+        }
         if let Some(publisher) = &state.event_publisher {
             publish_cache_invalidated_with_retry(
                 publisher,
@@ -555,6 +572,19 @@ pub async fn update_warehouse(
         state.warehouse_cache.remove(&cache_key).await;
         state.warehouse_cache.clear_l1();
         tracing::debug!("🗑️ 仓库缓存已失效: {}", cache_key);
+        if let Ok(updated) = &result {
+            defer_master_data_event(
+                MasterDataDomain::Warehouse,
+                MasterDataAction::Updated,
+                "wms",
+                &updated.id.to_string(),
+                updated.code.as_deref().unwrap_or_default(),
+                &updated.name,
+                &updated.status,
+                updated.tenant_id,
+                vec!["name".to_string(), "code".to_string(), "status".to_string()],
+            );
+        }
         if let Some(publisher) = &state.event_publisher {
             publish_cache_invalidated_with_retry(
                 publisher,
@@ -618,6 +648,18 @@ pub async fn delete_warehouse(
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
 
+    // 先取主数据要素（code/name/tenant），删除成功后随事件投给下游收敛引用。
+    let mdm_snapshot = sqlx::query_as::<_, (Option<String>, String, Option<Uuid>)>(
+        only_own_schema_query!(
+            "wms",
+            r#"SELECT warehouse_code, warehouse_name, tenant_id FROM wms.warehouses WHERE id = $1 AND deleted_at IS NULL"#
+        ),
+    )
+    .bind(id)
+    .fetch_optional(&mut **txn)
+    .await
+    .unwrap_or(None);
+
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"UPDATE wms.warehouses SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL"#
@@ -666,6 +708,21 @@ pub async fn delete_warehouse(
         state.warehouse_cache.remove(&cache_key).await;
         state.warehouse_cache.clear_l1();
         tracing::debug!("🗑️ 仓库缓存已失效: {}", cache_key);
+        if let Some((code, name, row_tenant)) = &mdm_snapshot {
+            defer_master_data_event(
+                MasterDataDomain::Warehouse,
+                MasterDataAction::Deleted,
+                "wms",
+                &id.to_string(),
+                code.as_deref().unwrap_or_default(),
+                name,
+                // 与 scm/supplier 删除口径一致：Deleted 事件的 status 统一投 "deleted"，
+                // 下游无需再判断软删行快照里的历史状态。
+                "deleted",
+                *row_tenant,
+                vec!["status".to_string()],
+            );
+        }
         if let Some(publisher) = &state.event_publisher {
             publish_cache_invalidated_with_retry(
                 publisher,
