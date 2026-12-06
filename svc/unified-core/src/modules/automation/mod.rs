@@ -217,7 +217,7 @@ pub struct RunLogQueryParams {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:read"])),
     path = "/automation/rules",
     tag = "Core-Automation",
     responses((status = 200, description = "Core automation/rules GET"), (status = 500, description = "服务内部错误")),
@@ -296,7 +296,7 @@ pub async fn list_rules(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:read"])),
     path = "/automation/rules/{id}",
     tag = "Core-Automation",
     params(
@@ -342,7 +342,7 @@ pub async fn get_rule(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:read"])),
     path = "/automation/rules/by-code/{code}",
     tag = "Core-Automation",
     params(
@@ -388,7 +388,7 @@ pub async fn get_rule_by_code(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/rules",
     tag = "Core-Automation",
     responses((status = 200, description = "Core automation/rules POST"), (status = 500, description = "服务内部错误")),
@@ -453,7 +453,7 @@ pub async fn create_rule(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/rules/{id}",
     tag = "Core-Automation",
     params(
@@ -533,7 +533,7 @@ pub async fn update_rule(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/rules/{id}",
     tag = "Core-Automation",
     params(
@@ -592,7 +592,7 @@ pub async fn delete_rule(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/rules/{id}/enable",
     tag = "Core-Automation",
     params(
@@ -610,7 +610,7 @@ pub async fn enable_rule(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/rules/{id}/disable",
     tag = "Core-Automation",
     params(
@@ -683,7 +683,7 @@ async fn set_rule_status(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/rules/{id}/duplicate",
     tag = "Core-Automation",
     params(
@@ -747,7 +747,7 @@ pub async fn duplicate_rule(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/rules/{id}/trigger",
     tag = "Core-Automation",
     params(
@@ -830,7 +830,7 @@ pub async fn trigger_rule(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:read"])),
     path = "/automation/runs",
     tag = "Core-Automation",
     responses((status = 200, description = "Core automation/runs GET"), (status = 500, description = "服务内部错误")),
@@ -912,7 +912,7 @@ pub async fn list_runs(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:read"])),
     path = "/automation/runs/{id}",
     tag = "Core-Automation",
     params(
@@ -960,7 +960,7 @@ pub async fn get_run(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/runs/{id}/retry",
     tag = "Core-Automation",
     params(
@@ -1030,7 +1030,7 @@ pub async fn retry_run(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/runs/{id}/cancel",
     tag = "Core-Automation",
     params(
@@ -1094,7 +1094,7 @@ pub async fn cancel_run(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:read"])),
     path = "/automation/runs/{id}/steps",
     tag = "Core-Automation",
     params(
@@ -1141,7 +1141,7 @@ pub async fn get_run_steps(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:read"])),
     path = "/automation/runs/{id}/logs",
     tag = "Core-Automation",
     params(
@@ -1201,7 +1201,7 @@ pub async fn get_run_logs(
 /// 返回（待上游支持按 log_id 取条目）。避免该路径落到 BFF catch-all 裸 404。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:read"])),
     path = "/automation/runs/{id}/logs/{log_id}",
     tag = "Core-Automation",
     params(
@@ -1227,7 +1227,7 @@ pub async fn get_run_log_by_id(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/runs/purge",
     tag = "Core-Automation",
     responses((status = 200, description = "Core automation/runs/purge POST"), (status = 500, description = "服务内部错误")),
@@ -1276,7 +1276,7 @@ pub async fn purge_runs(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:read"])),
     path = "/automation/variables",
     tag = "Core-Automation",
     responses((status = 200, description = "Core automation/variables GET"), (status = 500, description = "服务内部错误")),
@@ -1366,7 +1366,7 @@ pub async fn list_variables(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:read"])),
     path = "/automation/variables/{key}",
     tag = "Core-Automation",
     params(
@@ -1418,7 +1418,7 @@ pub async fn get_variable(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/variables",
     tag = "Core-Automation",
     responses((status = 200, description = "Core automation/variables POST"), (status = 500, description = "服务内部错误")),
@@ -1487,7 +1487,7 @@ pub async fn create_variable(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/variables/{key}",
     tag = "Core-Automation",
     params(
@@ -1564,7 +1564,7 @@ pub async fn update_variable(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/variables/{key}",
     tag = "Core-Automation",
     params(
@@ -1627,7 +1627,7 @@ pub async fn delete_variable(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:read"])),
     path = "/automation/variables/{key}/reveal",
     tag = "Core-Automation",
     params(
@@ -1676,7 +1676,7 @@ pub async fn reveal_variable(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/variables/bulk-import",
     tag = "Core-Automation",
     responses((status = 200, description = "Core automation/variables/bulk-import POST"), (status = 500, description = "服务内部错误")),
@@ -1748,7 +1748,7 @@ pub async fn bulk_import_variables(
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:read"])),
     path = "/automation/dashboard",
     tag = "Core-Automation",
     responses((status = 200, description = "Core automation/dashboard GET"), (status = 500, description = "服务内部错误")),
@@ -1862,7 +1862,7 @@ pub async fn get_dashboard_stats(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:read"])),
     path = "/automation/health",
     tag = "Core-Automation",
     responses((status = 200, description = "Core automation/health GET"), (status = 500, description = "服务内部错误")),
@@ -1875,7 +1875,7 @@ pub async fn health_check() -> ApiResponse<String> {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:read"])),
     path = "/automation/designer/schema",
     tag = "Core-Automation",
     responses((status = 200, description = "Core automation/designer/schema GET"), (status = 500, description = "服务内部错误")),
@@ -1952,7 +1952,7 @@ pub async fn get_designer_resources() -> ApiResponse<DesignerResources> {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:read"])),
     path = "/automation/designer/canvas/{rule_id}",
     tag = "Core-Automation",
     params(
@@ -2004,7 +2004,7 @@ pub async fn get_designer_canvas(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/designer/canvas/{rule_id}",
     tag = "Core-Automation",
     params(
@@ -2068,7 +2068,7 @@ pub async fn save_designer_canvas(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/designer/canvas/{rule_id}/validate",
     tag = "Core-Automation",
     params(
@@ -2086,7 +2086,7 @@ pub async fn validate_canvas(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/designer/canvas/{rule_id}/sync-to-rule",
     tag = "Core-Automation",
     params(
@@ -2151,7 +2151,7 @@ pub async fn sync_to_rule(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["system:automation:write"])),
     path = "/automation/designer/canvas/{rule_id}/sync-from-rule",
     tag = "Core-Automation",
     params(
