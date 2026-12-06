@@ -193,12 +193,17 @@ def load_live(csv_path: str | None, strict: bool):
 
 # route-graph 从主 CSV 里剔除非契约面路由时写下的旁文件（`<out>.non-contract.txt`），
 # 每行：`reason<TAB>METHOD<TAB>full_path<TAB>file:line`。
-# 只有这两类是「真实挂载但不在 /api/{svc} 契约面」的进程根系统端点，可作为注解证据。
-SYSTEM_MOUNT_REASONS = {"system-root", "root-system"}
+# 这四类都是「真实挂载但不在 /api/{svc} 契约面」的路由，且旁文件记录的 full_path 就是注解
+# 对外路径，可作为「handler 确实挂载」的证据：
+#   system-root / root-system —— 装配层挂在进程根的健康/指标/文档/审计入口；
+#   root-artifact —— 根级 merge 与 nest 段误拼（MCP 挂根、integration `/external-erp`）；
+#   root-ws —— unified-core/server/mes/analytics 的 `/ws/*` 直接挂进程根。
+# `cross-crate-prefix`（本 crate 里写死别的服务前缀）不是本服务真实挂载，仍按漂移处理。
+ROOT_MOUNT_REASONS = {"system-root", "root-system", "root-artifact", "root-ws"}
 
 
 def load_system_mounts(csv_path: str) -> set[tuple[str, str]]:
-    """读剔除非契约面清单，返回 (METHOD, full_path) 集合（仅系统根端点）。"""
+    """读剔除非契约面清单，返回 (METHOD, full_path) 集合（仅根级真实挂载）。"""
     side = f"{csv_path}.non-contract.txt"
     if not os.path.exists(side):
         return set()
@@ -206,7 +211,7 @@ def load_system_mounts(csv_path: str) -> set[tuple[str, str]]:
     with open(side, encoding="utf-8") as f:
         for line in f:
             parts = line.rstrip("\n").split("\t")
-            if len(parts) < 3 or parts[0] not in SYSTEM_MOUNT_REASONS:
+            if len(parts) < 3 or parts[0] not in ROOT_MOUNT_REASONS:
                 continue
             method, path = parts[1].upper(), parts[2]
             out.add((method, re.sub(r":([A-Za-z0-9_]+)", r"{\1}", path)))
@@ -222,9 +227,10 @@ def main() -> int:
     ap.add_argument("--strict", action="store_true")
     args = ap.parse_args()
 
-    rows, system_mounts = load_live(args.live_csv, args.strict)
-    if rows is None:
+    loaded = load_live(args.live_csv, args.strict)
+    if not loaded:
         return 1 if args.strict else 0
+    rows, system_mounts = loaded
 
     live_paths = {r["path"] for r in rows}
     by_handler = collections.defaultdict(set)
@@ -250,7 +256,7 @@ def main() -> int:
         if a["norm"] in live_paths:
             continue
         if (a["method"], a["norm"]) in system_mounts:
-            # 真实挂在进程根的系统端点（system-root / root-system），不是幻影契约
+            # 真实挂在进程根（system-root / root-system / root-artifact / root-ws），不是幻影契约
             system_ok += 1
             continue
         key = f"{a['method']} {a['norm']}"
@@ -266,9 +272,9 @@ def main() -> int:
         else:
             unregistered.append((a, cands))
 
-    print(f"注解 {len(ann)} 条；live 路径 {len(live_paths)} 条；系统根挂载 {len(system_mounts)} 条")
+    print(f"注解 {len(ann)} 条；live 路径 {len(live_paths)} 条；根级挂载记录 {len(system_mounts)} 条")
     print(f"  一致            {len(ann) - len(fixable) - len(allowlisted) - len(unregistered) - placeholder_skipped - system_ok}")
-    print(f"  系统根挂载      {system_ok}")
+    print(f"  根级挂载通过    {system_ok}")
     print(f"  可机械修正      {len(fixable)}")
     print(f"  占位豁免(_doc)  {placeholder_skipped}")
     print(f"  allowlist 登记  {len(allowlisted)}")
