@@ -388,6 +388,14 @@ pub struct SyncStatistics {
 
 // ===== connections =====
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["integration:connection:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/connections",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn list_connections(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -605,6 +613,13 @@ pub(crate) async fn probe_http_url(api_url: &str, timeout_ms: u64) -> ProbeResul
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss
 )]
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["integration:connection:create"])),
+    path = "/api/integration/external-erp/connections/test",
+    tag = "integration",
+    responses((status = 200, description = "post /api/integration/external-erp/connections/test"), (status = 500, description = "服务内部错误")),
+)]
 async fn test_connection(
     State(_state): State<AppState>,
     Json(body): Json<serde_json::Value>,
@@ -637,6 +652,14 @@ async fn test_connection(
     ApiResponse::success(body, "测试完成")
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["integration:read"])),
+    path = "/api/integration/external-erp/connections/{id}",
+    params(("id" = String, Path, description = "ERP 连接 ID")),
+    tag = "integration",
+    responses((status = 200, description = "get /api/integration/external-erp/connections/{id}"), (status = 500, description = "服务内部错误")),
+)]
 async fn get_connection(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -799,6 +822,14 @@ pub async fn delete_connection(
 
 // ===== connections/{id}/{entity}-mappings =====
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["integration:mapping:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/connections/{id}/mappings/{entity}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn list_entity_mappings(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -835,6 +866,14 @@ pub async fn list_entity_mappings(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["integration:mapping:create"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/connections/{id}/mappings/{entity}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 async fn create_entity_mapping(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -909,6 +948,14 @@ async fn create_entity_mapping(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["integration:mapping:create"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/connections/{id}/mappings/{entity}/batch",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn batch_entity_mappings(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -999,6 +1046,14 @@ pub async fn batch_entity_mappings(
 
 // ===== connections/{id}/preview/{entity} =====
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["integration:mapping:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/connections/{id}/preview/{entity}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn preview_entity(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -1244,6 +1299,14 @@ async fn write_to_staging(
     clippy::as_conversions,
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap
+)]
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["integration:sync:create"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/sync/{entity}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
 )]
 pub async fn sync_entity(
     State(state): State<AppState>,
@@ -1517,6 +1580,14 @@ pub async fn sync_entity(
 
 // ===== sync-logs =====
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["integration:sync:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/sync-logs",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn sync_logs(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -1551,6 +1622,14 @@ pub async fn sync_logs(
 
 // ===== sync-statistics =====
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["integration:sync:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/sync-statistics",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn sync_statistics(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -1642,6 +1721,13 @@ pub async fn sync_statistics(
 
 // ===== export =====
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["integration:mapping:read"])),
+    path = "/api/integration/external-erp/export/mappings",
+    tag = "integration",
+    responses((status = 200, description = "get /api/integration/external-erp/export/mappings"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn export_mappings(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -1680,6 +1766,13 @@ pub async fn export_mappings(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["integration:sync:read"])),
+    path = "/api/integration/external-erp/export/sync-logs",
+    tag = "integration",
+    responses((status = 200, description = "get /api/integration/external-erp/export/sync-logs"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn export_sync_logs(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -1721,6 +1814,14 @@ pub async fn export_sync_logs(
 
 // ===== connections/{id}/toggle =====
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["integration:connection:update"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/connections/{id}/toggle",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn toggle_connection(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1767,6 +1868,14 @@ pub async fn toggle_connection(
 
 // ===== connections/{id}/sync-status =====
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["integration:connection:create"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/connections/{id}/sync-status",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn sync_connection_status(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1802,6 +1911,14 @@ pub async fn sync_connection_status(
 
 // ===== connections/{id}/company-mappings =====
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["integration:mapping:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/connections/{id}/company-mappings",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn list_company_mappings(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -1837,6 +1954,14 @@ pub async fn list_company_mappings(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["integration:mapping:create"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/connections/{id}/company-mappings",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn create_company_mapping(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1908,6 +2033,14 @@ pub async fn create_company_mapping(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["integration:mapping:update"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn update_company_mapping(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1959,6 +2092,14 @@ pub async fn update_company_mapping(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["integration:mapping:delete"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn delete_company_mapping(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1995,6 +2136,14 @@ pub async fn delete_company_mapping(
 
 // ===== connections/{id}/mappings/{entity}/{mapping_id} =====
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["integration:mapping:update"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/connections/{id}/mappings/{entity}/{mapping_id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn update_entity_mapping(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2047,6 +2196,14 @@ pub async fn update_entity_mapping(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["integration:mapping:delete"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/connections/{id}/mappings/{entity}/{mapping_id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn delete_entity_mapping(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2083,6 +2240,14 @@ pub async fn delete_entity_mapping(
 }
 
 /// 自动匹配映射（待上游支持：依赖主数据服务，当前返回空匹配）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["integration:mapping:create"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/connections/{id}/mappings/{entity}/auto-match",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn auto_match_mappings() -> ApiResponse<serde_json::Value> {
     ApiResponse::success(
         serde_json::json!({"matched": 0, "total": 0}),
@@ -2093,6 +2258,13 @@ pub async fn auto_match_mappings() -> ApiResponse<serde_json::Value> {
 // ===== sync/{log_id}/cancel =====
 
 /// 取消同步（待上游支持：此处校验日志存在性后返回成功，真实中断后续接入）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["integration:sync:update"])),
+    path = "/api/integration/external-erp/sync/{log_id}/cancel",
+    tag = "integration",
+    responses((status = 200, description = "post /api/integration/external-erp/sync/{log_id}/cancel"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn cancel_sync(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2127,6 +2299,13 @@ pub async fn cancel_sync(
 
 // ===== sync-logs/{log_id} =====
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["integration:sync:read"])),
+    path = "/api/integration/external-erp/sync-logs/{log_id}",
+    tag = "integration",
+    responses((status = 200, description = "get /api/integration/external-erp/sync-logs/{log_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_sync_log(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2164,6 +2343,14 @@ pub async fn get_sync_log(
 
 // ===== connections/{id}/sync-statistics =====
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["integration:connection:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/integration/external-erp/connections/{id}/sync-statistics",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn connection_sync_statistics(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

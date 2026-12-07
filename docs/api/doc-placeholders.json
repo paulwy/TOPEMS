@@ -1,7 +1,7 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-07",
-  "count": 329,
+  "count": 305,
   "by_crate": {
     "analytics": 13,
     "communication": 12,
@@ -11,7 +11,7 @@
     "finance": 22,
     "gis": 29,
     "hrm": 5,
-    "integration": 32,
+    "integration": 8,
     "lims": 6,
     "master-data": 3,
     "mes": 19,
@@ -949,13 +949,6 @@
       "file": "svc/hrm/src/modules/openapi.rs"
     },
     {
-      "symbol": "_doc_integration_external_erp_connections_id_get",
-      "method": "GET",
-      "path": "/api/integration/external-erp/connections/{id}",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
       "symbol": "_doc_integration_external_erp_connections_id_put",
       "method": "PUT",
       "path": "/api/integration/external-erp/connections/{id}",
@@ -966,41 +959,6 @@
       "symbol": "_doc_integration_external_erp_connections_id_delete",
       "method": "DELETE",
       "path": "/api/integration/external-erp/connections/{id}",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_integration_external_erp_export_mappings_get",
-      "method": "GET",
-      "path": "/api/integration/external-erp/export/mappings",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_integration_external_erp_export_sync_logs_get",
-      "method": "GET",
-      "path": "/api/integration/external-erp/export/sync-logs",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_integration_external_erp_sync_logs_log_id_get",
-      "method": "GET",
-      "path": "/api/integration/external-erp/sync-logs/{log_id}",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_integration_external_erp_connections_test_post",
-      "method": "POST",
-      "path": "/api/integration/external-erp/connections/test",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_integration_external_erp_sync_log_id_cancel_post",
-      "method": "POST",
-      "path": "/api/integration/external-erp/sync/{log_id}/cancel",
       "domain": "integration",
       "file": "svc/integration/src/openapi.rs"
     },
@@ -1040,135 +998,9 @@
       "file": "svc/integration/src/openapi.rs"
     },
     {
-      "symbol": "_doc_gap_t215_4f45f5cf29",
-      "method": "DELETE",
-      "path": "/api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_07df6b21ac",
-      "method": "DELETE",
-      "path": "/api/integration/external-erp/connections/{id}/mappings/{entity}/{mapping_id}",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_3c13dd0193",
-      "method": "GET",
-      "path": "/api/integration/external-erp/connections",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_38f580a9d6",
-      "method": "GET",
-      "path": "/api/integration/external-erp/connections/{id}/company-mappings",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_d5e12dba28",
-      "method": "GET",
-      "path": "/api/integration/external-erp/connections/{id}/mappings/{entity}",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_2eb30afcf8",
-      "method": "GET",
-      "path": "/api/integration/external-erp/connections/{id}/preview/{entity}",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_1f8bbc2bcb",
-      "method": "GET",
-      "path": "/api/integration/external-erp/connections/{id}/sync-statistics",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_2f87f31389",
-      "method": "GET",
-      "path": "/api/integration/external-erp/sync-logs",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_45f3cba1d0",
-      "method": "GET",
-      "path": "/api/integration/external-erp/sync-statistics",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
       "symbol": "_doc_gap_t215_9046041457",
       "method": "POST",
       "path": "/api/integration/external-erp/connections",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_882c6e7ffd",
-      "method": "POST",
-      "path": "/api/integration/external-erp/connections/{id}/company-mappings",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_72d5923290",
-      "method": "POST",
-      "path": "/api/integration/external-erp/connections/{id}/mappings/{entity}",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_11ef3f3fea",
-      "method": "POST",
-      "path": "/api/integration/external-erp/connections/{id}/mappings/{entity}/auto-match",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_1370ccf73f",
-      "method": "POST",
-      "path": "/api/integration/external-erp/connections/{id}/mappings/{entity}/batch",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_8773fe6573",
-      "method": "POST",
-      "path": "/api/integration/external-erp/connections/{id}/sync-status",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_e3940a66db",
-      "method": "POST",
-      "path": "/api/integration/external-erp/sync/{entity}",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_c62d2ab95a",
-      "method": "PUT",
-      "path": "/api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_0d3d79366b",
-      "method": "PUT",
-      "path": "/api/integration/external-erp/connections/{id}/mappings/{entity}/{mapping_id}",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_efcca4f1bd",
-      "method": "PUT",
-      "path": "/api/integration/external-erp/connections/{id}/toggle",
       "domain": "integration",
       "file": "svc/integration/src/openapi.rs"
     },
