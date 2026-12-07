@@ -13,7 +13,10 @@ import {
   Typography,
 } from '@mui/material';
 import { scmApi } from '@/api/scm';
+import { useTranslation } from 'react-i18next';
 import type { SupplierTierRow } from '@/api/scm';
+
+const TIER_KEY: Record<string, number> = { A: 9, B: 10, C: 11, D: 12, unrated: 13 };
 
 const TIER_COLOR: Record<string, 'success' | 'info' | 'warning' | 'error' | 'default'> = {
   A: 'success',
@@ -23,14 +26,6 @@ const TIER_COLOR: Record<string, 'success' | 'info' | 'warning' | 'error' | 'def
   unrated: 'default',
 };
 
-const TIER_LABEL: Record<string, string> = {
-  A: 'A 级',
-  B: 'B 级',
-  C: 'C 级',
-  D: 'D 级',
-  unrated: '未评级',
-};
-
 /**
  * 供应商分级结果（T62）。
  *
@@ -38,6 +33,7 @@ const TIER_LABEL: Record<string, string> = {
  * 这里按最新一次评估综合分实时归档，改完分数线保存后立刻能看到档位变化。
  */
 export default function SupplierTierTable() {
+  const { t } = useTranslation();
   const [rows, setRows] = useState<SupplierTierRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | undefined>();
@@ -51,7 +47,7 @@ export default function SupplierTierTable() {
           if (res?.success && Array.isArray(res.data)) {
             setRows(res.data);
           } else {
-            setError(res?.message || '读取供应商分级失败');
+            setError(res?.message || t('scm.supplier_tier.k1'));
           }
         }
       } catch (e) {
@@ -73,7 +69,7 @@ export default function SupplierTierTable() {
     );
   }
   if (error) return <Alert severity='error'>{error}</Alert>;
-  if (!rows.length) return <Alert severity='info'>暂无供应商数据</Alert>;
+  if (!rows.length) return <Alert severity='info'>{t('scm.supplier_tier.k2')}</Alert>;
 
   const buckets: Record<string, SupplierTierRow[]> = { A: [], B: [], C: [], D: [], unrated: [] };
   for (const r of rows) (buckets[r.tier] ?? buckets.unrated).push(r);
@@ -96,7 +92,9 @@ export default function SupplierTierTable() {
               borderRadius: 2,
             }}
           >
-            <Box sx={{ color: 'text.secondary', fontSize: 13 }}>{TIER_LABEL[tier]}</Box>
+            <Box sx={{ color: 'text.secondary', fontSize: 13 }}>
+              {t(`scm.supplier_tier.k${TIER_KEY[tier]}`)}
+            </Box>
             <Box sx={{ fontSize: 22, fontWeight: 600 }}>{buckets[tier].length}</Box>
           </Box>
         ))}
@@ -105,11 +103,11 @@ export default function SupplierTierTable() {
       <Table size='small'>
         <TableHead>
           <TableRow>
-            <TableCell>供应商</TableCell>
-            <TableCell>编码</TableCell>
-            <TableCell align='right'>综合分</TableCell>
-            <TableCell>档位</TableCell>
-            <TableCell>最近评估</TableCell>
+            <TableCell>{t('scm.supplier_tier.k3')}</TableCell>
+            <TableCell>{t('scm.supplier_tier.k4')}</TableCell>
+            <TableCell align='right'>{t('scm.supplier_tier.k5')}</TableCell>
+            <TableCell>{t('scm.supplier_tier.k6')}</TableCell>
+            <TableCell>{t('scm.supplier_tier.k7')}</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -123,7 +121,7 @@ export default function SupplierTierTable() {
               <TableCell>
                 <Chip
                   size='small'
-                  label={TIER_LABEL[r.tier] ?? r.tier}
+                  label={TIER_KEY[r.tier] ? t(`scm.supplier_tier.k${TIER_KEY[r.tier]}`) : r.tier}
                   color={TIER_COLOR[r.tier] ?? 'default'}
                   variant='outlined'
                 />
@@ -140,7 +138,7 @@ export default function SupplierTierTable() {
         color='text.secondary'
         sx={{ display: 'block', mt: 1 }}
       >
-        共 {rows.length} 家供应商，按最新评估综合分归档；无评估记录记为未评级。
+        {t('scm.supplier_tier.k8', { n: rows.length })}
       </Typography>
     </Box>
   );

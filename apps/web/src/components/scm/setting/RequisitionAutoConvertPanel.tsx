@@ -14,6 +14,7 @@ import {
   Typography,
 } from '@mui/material';
 import { requisitionAutoConvert } from '@/api/scm/requisitionAutoConvert';
+import { useTranslation } from 'react-i18next';
 import type { ConvertPreview } from '@/api/scm/requisitionAutoConvert';
 
 function Stat({ label, value, tone }: { label: string; value: React.ReactNode; tone?: string }) {
@@ -50,6 +51,7 @@ function Stat({ label, value, tone }: { label: string; value: React.ReactNode; t
  * 这里提前把会受影响的申请分组，缺供应商的申请一眼能看出来要先补。
  */
 export default function RequisitionAutoConvertPanel() {
+  const { t } = useTranslation();
   const [data, setData] = useState<ConvertPreview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,10 +67,11 @@ export default function RequisitionAutoConvertPanel() {
           setData(res.data);
           setError(null);
         } else {
-          setError(res.message || '读取自动转单预检失败');
+          setError(res.message || t('scm.requisition_convert.k1'));
         }
       } catch (e) {
-        if (alive) setError((e as { message?: string })?.message || '读取自动转单预检失败');
+        if (alive)
+          setError((e as { message?: string })?.message || t('scm.requisition_convert.k1'));
       } finally {
         if (alive) setLoading(false);
       }
@@ -93,23 +96,23 @@ export default function RequisitionAutoConvertPanel() {
     <Stack spacing={2}>
       <Alert severity={data.autoConvertEnabled ? 'success' : 'info'}>
         {data.autoConvertEnabled
-          ? `自动转单已开启：审批通过后供应商齐全的申请会直接生成 draft 采购订单，当前 ${s.convertible} 张会立即转单。`
-          : '自动转单当前关闭：审批通过只改状态，需要手动「转采购订单」。打开上方开关后新审批的申请会自动转单。'}
+          ? t('scm.requisition_convert.k2', { n: s.convertible })
+          : t('scm.requisition_convert.k3')}
       </Alert>
 
       <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
         <Stat
-          label='可自动转单'
+          label={t('scm.requisition_convert.k4')}
           value={s.convertible}
           tone='success.main'
         />
         <Stat
-          label='缺供应商'
+          label={t('scm.requisition_convert.k5')}
           value={s.missingSupplier}
           tone={s.missingSupplier ? 'warning.main' : undefined}
         />
         <Stat
-          label='已转过单'
+          label={t('scm.requisition_convert.k6')}
           value={s.converted}
         />
       </Box>
@@ -118,10 +121,10 @@ export default function RequisitionAutoConvertPanel() {
         <Table size='small'>
           <TableHead>
             <TableRow>
-              <TableCell>申请单号</TableCell>
-              <TableCell>标题</TableCell>
-              <TableCell align='right'>金额</TableCell>
-              <TableCell>自动转单</TableCell>
+              <TableCell>{t('scm.requisition_convert.k7')}</TableCell>
+              <TableCell>{t('scm.requisition_convert.k8')}</TableCell>
+              <TableCell align='right'>{t('scm.requisition_convert.k9')}</TableCell>
+              <TableCell>{t('scm.requisition_convert.k10')}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -137,19 +140,19 @@ export default function RequisitionAutoConvertPanel() {
                   {row.state === 'converted' ? (
                     <Chip
                       size='small'
-                      label='已转过单'
+                      label={t('scm.requisition_convert.k6')}
                     />
                   ) : row.state === 'missing_supplier' ? (
                     <Chip
                       size='small'
                       color='warning'
-                      label={row.reason || '缺供应商'}
+                      label={row.reason || t('scm.requisition_convert.k11')}
                     />
                   ) : (
                     <Chip
                       size='small'
                       color='success'
-                      label='开关开启即转单'
+                      label={t('scm.requisition_convert.k12')}
                     />
                   )}
                 </TableCell>
@@ -162,7 +165,7 @@ export default function RequisitionAutoConvertPanel() {
                   align='center'
                   sx={{ color: 'text.secondary', py: 3 }}
                 >
-                  暂无已审批的采购申请
+                  {t('scm.requisition_convert.k13')}
                 </TableCell>
               </TableRow>
             )}

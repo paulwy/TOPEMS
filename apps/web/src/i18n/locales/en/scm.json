@@ -4965,5 +4965,52 @@
     "k16": "After withdrawal, {{who}} no longer counts as submitted; the quote becomes a draft that can be edited and resubmitted.",
     "k17": "Update price",
     "k18": "Withdraw"
+  },
+  "scm.inquiry_quote": {
+    "k1": "Failed to load quote coverage",
+    "k2": "Minimum {{min}} quotes required: of {{total}} inquiries pending award, {{ok}} meet it and {{short}} fall short. Inquiries short of quotes are blocked at award (an override reason can let them through).",
+    "k3": "Inquiries",
+    "k4": "Meets minimum",
+    "k5": "Short of quotes",
+    "k6": "Missing quotes",
+    "k7": "Inquiry no.",
+    "k8": "Title",
+    "k9": "Status",
+    "k10": "Quoting suppliers",
+    "k11": "Minimum",
+    "k12": "Meets",
+    "k13": "Awarded",
+    "k14": "{{n}} short",
+    "k15": "No inquiries"
+  },
+  "scm.requisition_convert": {
+    "k1": "Failed to load the auto-convert preview",
+    "k2": "Auto-convert is on: requisitions with complete supplier info become draft purchase orders right after approval; {{n}} would convert now.",
+    "k3": "Auto-convert is off: approval only changes the status and you must convert manually. Turn the switch above on and newly approved requisitions will convert automatically.",
+    "k4": "Auto-convertible",
+    "k5": "Missing supplier",
+    "k6": "Converted",
+    "k7": "Requisition no.",
+    "k8": "Title",
+    "k9": "Amount",
+    "k10": "Auto-convert",
+    "k11": "Missing supplier",
+    "k12": "Converts once enabled",
+    "k13": "No approved requisitions"
+  },
+  "scm.supplier_tier": {
+    "k1": "Failed to load supplier tiers",
+    "k2": "No supplier data yet",
+    "k3": "Supplier",
+    "k4": "Code",
+    "k5": "Score",
+    "k6": "Tier",
+    "k7": "Last evaluation",
+    "k8": "{{n}} suppliers bucketed by the latest evaluation score; those without evaluations are unrated.",
+    "k9": "Tier A",
+    "k10": "Tier B",
+    "k11": "Tier C",
+    "k12": "Tier D",
+    "k13": "Unrated"
   }
 }
