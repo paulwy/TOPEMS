@@ -63,6 +63,9 @@ SVC_NAMES = {
     "monitor", "communication", "notification", "plugin-registry", "plugin",
     "scheduler", "workflow", "iam", "rbac",  # auth 不算 svc 前缀：/auth/login 这类路径段极常见
     "analytics", "pdm", "ticket",  # 与 svc/ 目录对齐：漏登记会让该服务路由全行业务端「组装后路径」不匹配
+    # unified-core 在网关上挂 /api/core，其后端 utoipa 路径写成 /mdm/approvals、/iam/v1/...（不带 core）。
+    # 前端 baseURL 也是 /api/core/xxx，所以 core 必须当服务段剥掉，否则两边永远差一段。
+    "core",
 }
 
 
@@ -91,6 +94,7 @@ def parse_method(body: str) -> Optional[str]:
 def normalize(p: str) -> str:
     """路径归一化：去 /api 前缀、去服务名前段、去参数占位符，转小写。"""
     p = p.split("?")[0].split("#")[0].strip()
+    p = re.sub(r"/{2,}", "/", p)
     p = re.sub(r"^/api/", "", p)
     p = re.sub(r"\{(?:[^}]*)\}", "{}", p)
     p = re.sub(r"\$\{(?:[^}]*)\}", "{}", p)
@@ -107,6 +111,7 @@ def normalize_nostrip(p: str) -> str:
     normalize 把前者的 consolidation 当服务名剥成 `scopes`，后者剥 erp 后是
     `consolidation/scopes`，两边对不上）。"""
     p = p.split("?")[0].split("#")[0].strip()
+    p = re.sub(r"/{2,}", "/", p)
     p = re.sub(r"^/api/", "", p)
     p = re.sub(r"\{(?:[^}]*)\}", "{}", p)
     p = re.sub(r"\$\{(?:[^}]*)\}", "{}", p)
@@ -383,9 +388,27 @@ def _crud_factories():
     return verbs
 
 
+def _fe_service_base():
+    """解析 apps/web/src/config/runtime.ts 的 services 映射：服务名 → baseURL。
+    如 flow/workflow→/api/core/flow、notification→/api/communication/notification、
+    file→/api/core/file、analytics→/api/bi。apiClient.<svc> 的相对路径必须补上它，
+    否则 /history、/groups 这种片段永远对不上后端真实路径。"""
+    out = {}
+    fp = os.path.join(ROOT, "apps/web/src/config/runtime.ts")
+    if not os.path.exists(fp):
+        return out
+    txt = open(fp, encoding="utf-8", errors="replace").read()
+    for m in re.finditer(
+        r"(?:'([\w-]+)'|(\w+))\s*:\s*getEnv\('VITE_\w+',\s*'(/[^']+)'", txt
+    ):
+        out[m.group(1) or m.group(2)] = m.group(3)
+    return out
+
+
 def extract_frontend_refs():
     """扫描前端提取 api 调用路径。返回 {norm_path: [(verb, raw, file)]}"""
     refs = defaultdict(list)
+    fe_base = _fe_service_base()
     api_re = re.compile(
         # apiClient.<svc>.<verb>(...) 与 mobile 专用 apiClient.<verb>(...)（无命名空间）
         r"apiClient(?:\.(?P<svc>[a-zA-Z0-9_]+))?\.(?P<verb>get|post|put|patch|delete)"
@@ -405,6 +428,15 @@ def extract_frontend_refs():
         if consts:
             path = re.sub(r"\$\{(\w+)\}",
                           lambda m: consts.get(m.group(1), m.group(0)), path)
+            # 常量本身以 / 开头（API_BASE='/tenant'）时，模板前缀会拼出 /api/core//tenant，
+            # 压掉重复斜杠，否则键永远匹配不上后端 /api/core/tenant/...
+            path = re.sub(r"/{2,}", "/", path)
+            # `${encodeId(x)}` 这类函数调用模板会被截断成 `${encodeId(x` 残片：
+            # 在 `${` 处截断保留前段（前端确实调了这个端点，整条丢弃会虚增缺口）
+            if "${" in path:
+                path = path.split("${")[0].rstrip("/")
+                if not path:
+                    return
         p = normalize(path)
         entry = (verb, path, os.path.relpath(fp, ROOT))
         refs[p].append(entry)
@@ -425,7 +457,11 @@ def extract_frontend_refs():
             path = m.group("path")
             if not path.startswith("/"):  # `apiClient.pm.post(BASE, data)`：常量解析
                 path = consts.get(path, path)
-            add(fp, path, m.group("verb").lower(), consts)
+            verb = m.group("verb").lower()
+            add(fp, path, verb, consts)
+            base = fe_base.get(m.group("svc") or "")
+            if base and not path.startswith(base):
+                add(fp, base + "/" + path.lstrip("/"), verb, consts)
         for m in fetch_re.finditer(text):
             add(fp, m.group("path"), "fetch", consts)
         for m in inst_re.finditer(text):
@@ -577,13 +613,15 @@ def main():
     # /monitor/instances/${id}（apps/web/src/api/workflow/*）。这里只登记
     # 已核实的前缀，不做通用剥段——通用剥段会把 /login-log/logs/{id} 撞到
     # /monitor/logs/${id}、finance schedule/task/{id} 撞到 mobile /task/${id}。
-    KNOWN_FE_BASEURLS = ("/api/core/flow",)
+    # 后端全路径 → 前端相对路径的对照：raw 命中某服务 baseURL 前缀时，剥掉它再与
+    # 前端引用比对（apiClient.workflow 的 baseURL=/api/core/flow，调用只写 /history）。
+    FE_BASES = sorted({v for v in _fe_service_base().values() if v.startswith("/api")}, key=len, reverse=True)
 
     def _bound(raw, method):
         norm = normalize(raw)
         if norm in refs:
             return True
-        for pre in KNOWN_FE_BASEURLS:
+        for pre in FE_BASES:
             if raw.startswith(pre + "/") and normalize(raw[len(pre):]) in refs:
                 return True
         for rp in refs:
