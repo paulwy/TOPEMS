@@ -79,7 +79,7 @@ python3 scripts/ci/mutation-spot-check.py --env --dsn "dbname=topems_prod"
 | `migration-state` | `audit_migration_state.py` | 无注入口（`--probe` 是业务参数） | gate 绿 + 假 DSN 红（rc=2） |
 | `status-dead-columns` | `gen-status-dead-column-report.py` | 改临时副本里的判定 | probe 判红 + check 绿 + 去掉 `psql` 后 rc=2（DSN 固定 topems_prod） |
 | `status-legacy-schema` | `audit-legacy-schema.py` | 临时建废弃表 `_deprecated_probe` | probe 判红 + check 绿 + 假 DSN 红 |
-| `status-default-conflict` | `audit-status-default-conflict.py` | 临时建 `status DEFAULT 'zzz'` 表 | probe 判红 + check 绿（脚本内固定 `-d topems_prod`） |
+| `status-default-conflict` | `audit-status-default-conflict.py` | 临时建 `status DEFAULT 'zzz'` 表 | probe 判红 + check 绿 + 假 DSN 红 |
 | `resource-read-gaps` | `audit-resource-read-gaps.py` | 临时建缺 create 权限的资源 | probe 双分支 + gate 绿 + 假 DSN 红 |
 | `plugin-token-enforce` | `audit-plugin-token-enforce.py` | 离线结构检查，`--probe` 自带注入 | probe 有效 + `--readiness` 绿 |
 
