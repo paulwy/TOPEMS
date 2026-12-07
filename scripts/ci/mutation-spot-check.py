@@ -765,11 +765,15 @@ def env_case_status_dead_columns(dsn):
     script = "scripts/gen-status-dead-column-report.py"
     probe = run([sys.executable, script, "--probe"], timeout=300)
     check = run([sys.executable, script, "--check"], timeout=240)
+    # PATH 里去掉 psql → 必须 ERROR + rc=2，不许在“没有库”时假装通过
+    naked = run([sys.executable, script, "--check"], timeout=120,
+                env_extra={"PATH": "/usr/bin:/bin"})
     return (
-        "死列报告：改坏判定必红 / 报告与库一致必绿",
-        probe.returncode == 0 and "命中=True" in probe.stdout + probe.stderr,
+        "死列报告：改坏判定必红 / 报告与库一致必绿 / 无 psql fail-closed 必红",
+        probe.returncode == 0 and "命中=True" in probe.stdout + probe.stderr
+        and naked.returncode == 2 and "ERROR" in naked.stdout + naked.stderr,
         check.returncode == 0,
-        f"probe rc={probe.returncode} / check rc={check.returncode}",
+        f"probe rc={probe.returncode} / check rc={check.returncode} / no-psql rc={naked.returncode}",
     )
 
 
