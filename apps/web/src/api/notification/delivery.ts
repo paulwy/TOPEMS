@@ -86,22 +86,22 @@ export const deliveryApi = {
   listDeliveries: async (
     params?: DeliveryListQuery
   ): Promise<ApiResponse<DeliveryListResponse>> => {
-    return apiClient.notification.get('/notification/deliveries', { params });
+    return apiClient.notification.get('deliveries', { params });
   },
 
   getDelivery: async (id: string): Promise<ApiResponse<DeliveryRecord>> => {
-    return apiClient.notification.get(`/notification/deliveries/${id}`);
+    return apiClient.notification.get(`deliveries/${id}`);
   },
 
   retryDelivery: async (id: string): Promise<ApiResponse<RetryDeliveryResponse>> => {
-    return apiClient.notification.post(`/notification/deliveries/${id}/retry`);
+    return apiClient.notification.post(`deliveries/${id}/retry`);
   },
 
   getBatchDeliveries: async (
     batchId: string,
     params?: { page?: number; page_size?: number }
   ): Promise<ApiResponse<DeliveryListResponse>> => {
-    return apiClient.notification.get(`/notification/deliveries/batch/${batchId}`, {
+    return apiClient.notification.get(`deliveries/batch/${batchId}`, {
       params,
     });
   },
@@ -110,7 +110,7 @@ export const deliveryApi = {
     userId: string,
     params?: { page?: number; page_size?: number; status?: DeliveryStatus }
   ): Promise<ApiResponse<DeliveryListResponse>> => {
-    return apiClient.notification.get(`/notification/deliveries/by-user/${userId}`, {
+    return apiClient.notification.get(`deliveries/by-user/${userId}`, {
       params,
     });
   },
@@ -120,7 +120,7 @@ export const deliveryApi = {
     to_date?: string;
     channel?: DeliveryChannel;
   }): Promise<ApiResponse<DeliveryStats>> => {
-    return apiClient.notification.get('/notification/deliveries/stats', { params });
+    return apiClient.notification.get('deliveries/stats', { params });
   },
 
   getFailedDeliveries: async (params?: {
@@ -129,24 +129,24 @@ export const deliveryApi = {
     from_date?: string;
     to_date?: string;
   }): Promise<ApiResponse<DeliveryListResponse>> => {
-    return apiClient.notification.get('/notification/deliveries/failed', { params });
+    return apiClient.notification.get('deliveries/failed', { params });
   },
 
   retryAllFailed: async (): Promise<ApiResponse<{ retried_count: number }>> => {
-    return apiClient.notification.post('/notification/deliveries/retry-all');
+    return apiClient.notification.post('deliveries/retry-all');
   },
 
   getChannelDeliveries: async (
     channel: DeliveryChannel,
     params?: { page?: number; page_size?: number; status?: DeliveryStatus }
   ): Promise<ApiResponse<DeliveryListResponse>> => {
-    return apiClient.notification.get(`/notification/deliveries/by-channel/${channel}`, {
+    return apiClient.notification.get(`deliveries/by-channel/${channel}`, {
       params,
     });
   },
 
   deleteDelivery: async (id: string): Promise<ApiResponse<boolean>> => {
-    return apiClient.notification.delete(`/notification/deliveries/${id}`);
+    return apiClient.notification.delete(`deliveries/${id}`);
   },
 };
 

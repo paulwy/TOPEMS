@@ -92,41 +92,41 @@ export const channelApi = {
     page?: number;
     page_size?: number;
   }): Promise<ApiResponse<PaginatedResponse<NotificationChannel>>> => {
-    return apiClient.notification.get('/notification/channels', { params });
+    return apiClient.notification.get('channels', { params });
   },
 
   getChannel: async (id: string): Promise<ApiResponse<NotificationChannel>> => {
-    return apiClient.notification.get(`/notification/channels/${id}`);
+    return apiClient.notification.get(`channels/${id}`);
   },
 
   createChannel: async (data: CreateChannelRequest): Promise<ApiResponse<NotificationChannel>> => {
-    return apiClient.notification.post('/notification/channels', data);
+    return apiClient.notification.post('channels', data);
   },
 
   updateChannel: async (
     id: string,
     data: UpdateChannelRequest
   ): Promise<ApiResponse<NotificationChannel>> => {
-    return apiClient.notification.put(`/notification/channels/${id}`, data);
+    return apiClient.notification.put(`channels/${id}`, data);
   },
 
   deleteChannel: async (id: string): Promise<ApiResponse<{ deleted: boolean }>> => {
-    return apiClient.notification.delete(`/notification/channels/${id}`);
+    return apiClient.notification.delete(`channels/${id}`);
   },
 
   testChannel: async (id: string): Promise<ApiResponse<{ success: boolean; message?: string }>> => {
-    return apiClient.notification.post(`/notification/channels/${id}/test`);
+    return apiClient.notification.post(`channels/${id}/test`);
   },
 
   getChannelMetrics: async (
     id: string,
     params?: { from_date?: string; to_date?: string }
   ): Promise<ApiResponse<ChannelMetrics>> => {
-    return apiClient.notification.get(`/notification/channels/${id}/metrics`, { params });
+    return apiClient.notification.get(`channels/${id}/metrics`, { params });
   },
 
   setDefaultChannel: async (id: string): Promise<ApiResponse<NotificationChannel>> => {
-    return apiClient.notification.put(`/notification/channels/${id}`, {
+    return apiClient.notification.put(`channels/${id}`, {
       is_default: true,
     });
   },
@@ -137,40 +137,40 @@ export const channelApi = {
     type?: ChannelType;
     status?: ProviderStatus;
   }): Promise<ApiResponse<NotificationProvider[]>> => {
-    return apiClient.notification.get('/notification/providers', { params });
+    return apiClient.notification.get('providers', { params });
   },
 
   getProvider: async (id: string): Promise<ApiResponse<NotificationProvider>> => {
-    return apiClient.notification.get(`/notification/providers/${id}`);
+    return apiClient.notification.get(`providers/${id}`);
   },
 
   createProvider: async (
     data: Omit<NotificationProvider, 'id' | 'created_at' | 'updated_at' | 'is_predefined'>
   ): Promise<ApiResponse<NotificationProvider>> => {
-    return apiClient.notification.post('/notification/providers', data);
+    return apiClient.notification.post('providers', data);
   },
 
   updateProvider: async (
     id: string,
     data: Partial<Omit<NotificationProvider, 'id' | 'created_at' | 'updated_at'>>
   ): Promise<ApiResponse<NotificationProvider>> => {
-    return apiClient.notification.put(`/notification/providers/${id}`, data);
+    return apiClient.notification.put(`providers/${id}`, data);
   },
 
   deleteProvider: async (id: string): Promise<ApiResponse<{ deleted: boolean }>> => {
-    return apiClient.notification.delete(`/notification/providers/${id}`);
+    return apiClient.notification.delete(`providers/${id}`);
   },
 
   getProviderTypes: async (): Promise<
     ApiResponse<Array<{ type: ChannelType; name: string; is_configurable: boolean }>>
   > => {
-    return apiClient.notification.get('/notification/provider-types');
+    return apiClient.notification.get('provider-types');
   },
 
   testProvider: async (
     id: string
   ): Promise<ApiResponse<{ success: boolean; message?: string }>> => {
-    return apiClient.notification.post(`/notification/providers/${id}/test`);
+    return apiClient.notification.post(`providers/${id}/test`);
   },
 };
 

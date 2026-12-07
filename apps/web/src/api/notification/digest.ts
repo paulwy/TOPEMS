@@ -94,47 +94,47 @@ export const digestApi = {
     page?: number;
     page_size?: number;
   }): Promise<ApiResponse<PaginatedResponse<NotificationDigest>>> => {
-    return apiClient.notification.get('/notification/digests', { params });
+    return apiClient.notification.get('digests', { params });
   },
 
   getDigest: async (id: string): Promise<ApiResponse<NotificationDigest>> => {
-    return apiClient.notification.get(`/notification/digests/${id}`);
+    return apiClient.notification.get(`digests/${id}`);
   },
 
   createDigest: async (data: CreateDigestRequest): Promise<ApiResponse<NotificationDigest>> => {
-    return apiClient.notification.post('/notification/digests', data);
+    return apiClient.notification.post('digests', data);
   },
 
   updateDigest: async (
     id: string,
     data: Partial<CreateDigestRequest>
   ): Promise<ApiResponse<NotificationDigest>> => {
-    return apiClient.notification.put(`/notification/digests/${id}`, data);
+    return apiClient.notification.put(`digests/${id}`, data);
   },
 
   deleteDigest: async (id: string): Promise<ApiResponse<{ deleted: boolean }>> => {
-    return apiClient.notification.delete(`/notification/digests/${id}`);
+    return apiClient.notification.delete(`digests/${id}`);
   },
 
   sendDigest: async (
     id: string
   ): Promise<ApiResponse<{ sent_count: number; item_count: number }>> => {
-    return apiClient.notification.post(`/notification/digests/${id}/send`);
+    return apiClient.notification.post(`digests/${id}/send`);
   },
 
   getDigestHistory: async (
     id: string,
     params?: { page?: number; page_size?: number }
   ): Promise<ApiResponse<PaginatedResponse<DigestHistory>>> => {
-    return apiClient.notification.get(`/notification/digests/${id}/history`, { params });
+    return apiClient.notification.get(`digests/${id}/history`, { params });
   },
 
   pauseDigest: async (id: string): Promise<ApiResponse<NotificationDigest>> => {
-    return apiClient.notification.put(`/notification/digests/${id}`, { status: 'paused' });
+    return apiClient.notification.put(`digests/${id}`, { status: 'paused' });
   },
 
   resumeDigest: async (id: string): Promise<ApiResponse<NotificationDigest>> => {
-    return apiClient.notification.put(`/notification/digests/${id}`, { status: 'active' });
+    return apiClient.notification.put(`digests/${id}`, { status: 'active' });
   },
 
   // ==================== 定时通知 ====================
@@ -146,40 +146,40 @@ export const digestApi = {
     page?: number;
     page_size?: number;
   }): Promise<ApiResponse<PaginatedResponse<ScheduledNotification>>> => {
-    return apiClient.notification.get('/notification/scheduled', { params });
+    return apiClient.notification.get('scheduled', { params });
   },
 
   getScheduled: async (id: string): Promise<ApiResponse<ScheduledNotification>> => {
-    return apiClient.notification.get(`/notification/scheduled/${id}`);
+    return apiClient.notification.get(`scheduled/${id}`);
   },
 
   createScheduled: async (
     data: CreateScheduledRequest
   ): Promise<ApiResponse<ScheduledNotification>> => {
-    return apiClient.notification.post('/notification/scheduled', data);
+    return apiClient.notification.post('scheduled', data);
   },
 
   updateScheduled: async (
     id: string,
     data: Partial<CreateScheduledRequest>
   ): Promise<ApiResponse<ScheduledNotification>> => {
-    return apiClient.notification.put(`/notification/scheduled/${id}`, data);
+    return apiClient.notification.put(`scheduled/${id}`, data);
   },
 
   deleteScheduled: async (id: string): Promise<ApiResponse<{ deleted: boolean }>> => {
-    return apiClient.notification.delete(`/notification/scheduled/${id}`);
+    return apiClient.notification.delete(`scheduled/${id}`);
   },
 
   sendScheduledNow: async (id: string): Promise<ApiResponse<ScheduledNotification>> => {
-    return apiClient.notification.post(`/notification/scheduled/${id}/send`);
+    return apiClient.notification.post(`scheduled/${id}/send`);
   },
 
   cancelScheduled: async (id: string): Promise<ApiResponse<ScheduledNotification>> => {
-    return apiClient.notification.post(`/notification/scheduled/${id}/cancel`);
+    return apiClient.notification.post(`scheduled/${id}/cancel`);
   },
 
   getMyScheduled: async (): Promise<ApiResponse<ScheduledNotification[]>> => {
-    return apiClient.notification.get('/notification/my-scheduled');
+    return apiClient.notification.get('my-scheduled');
   },
 
   // ==================== 摘要统计 ====================
@@ -194,7 +194,7 @@ export const digestApi = {
       by_frequency: Record<DigestFrequency, number>;
     }>
   > => {
-    return apiClient.notification.get('/notification/digests/summary', { params });
+    return apiClient.notification.get('digests/summary', { params });
   },
 };
 

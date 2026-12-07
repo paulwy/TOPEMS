@@ -79,39 +79,39 @@ export const groupApi = {
     page?: number;
     page_size?: number;
   }): Promise<ApiResponse<PaginatedResponse<NotificationGroup>>> => {
-    return apiClient.notification.get('/notification/groups', { params });
+    return apiClient.notification.get('groups', { params });
   },
 
   getGroup: async (id: string): Promise<ApiResponse<NotificationGroup>> => {
-    return apiClient.notification.get(`/notification/groups/${id}`);
+    return apiClient.notification.get(`groups/${id}`);
   },
 
   createGroup: async (data: CreateGroupRequest): Promise<ApiResponse<NotificationGroup>> => {
-    return apiClient.notification.post('/notification/groups', data);
+    return apiClient.notification.post('groups', data);
   },
 
   updateGroup: async (
     id: string,
     data: Partial<Pick<CreateGroupRequest, 'name' | 'description' | 'is_private'>>
   ): Promise<ApiResponse<NotificationGroup>> => {
-    return apiClient.notification.put(`/notification/groups/${id}`, data);
+    return apiClient.notification.put(`groups/${id}`, data);
   },
 
   deleteGroup: async (id: string): Promise<ApiResponse<{ deleted: boolean }>> => {
-    return apiClient.notification.delete(`/notification/groups/${id}`);
+    return apiClient.notification.delete(`groups/${id}`);
   },
 
   // ==================== 分组成员 ====================
 
   listGroupMembers: async (groupId: string): Promise<ApiResponse<GroupMember[]>> => {
-    return apiClient.notification.get(`/notification/groups/${groupId}/members`);
+    return apiClient.notification.get(`groups/${groupId}/members`);
   },
 
   addGroupMembers: async (
     groupId: string,
     userIds: string[]
   ): Promise<ApiResponse<{ added_count: number }>> => {
-    return apiClient.notification.post(`/notification/groups/${groupId}/members`, {
+    return apiClient.notification.post(`groups/${groupId}/members`, {
       user_ids: userIds,
     });
   },
@@ -120,7 +120,7 @@ export const groupApi = {
     groupId: string,
     userId: string
   ): Promise<ApiResponse<{ deleted: boolean }>> => {
-    return apiClient.notification.delete(`/notification/groups/${groupId}/members/${userId}`);
+    return apiClient.notification.delete(`groups/${groupId}/members/${userId}`);
   },
 
   setGroupMemberRole: async (
@@ -128,7 +128,7 @@ export const groupApi = {
     userId: string,
     role: 'owner' | 'admin' | 'member'
   ): Promise<ApiResponse<GroupMember>> => {
-    return apiClient.notification.put(`/notification/groups/${groupId}/members/${userId}`, {
+    return apiClient.notification.put(`groups/${groupId}/members/${userId}`, {
       role,
     });
   },
@@ -137,7 +137,7 @@ export const groupApi = {
     groupId: string,
     data: { title: string; content: string; notification_type?: string }
   ): Promise<ApiResponse<{ sent_count: number }>> => {
-    return apiClient.notification.post(`/notification/groups/${groupId}/broadcast`, data);
+    return apiClient.notification.post(`groups/${groupId}/broadcast`, data);
   },
 
   // ==================== 话题/订阅源 ====================
@@ -149,44 +149,44 @@ export const groupApi = {
     page?: number;
     page_size?: number;
   }): Promise<ApiResponse<PaginatedResponse<NotificationTopic>>> => {
-    return apiClient.notification.get('/notification/topics', { params });
+    return apiClient.notification.get('topics', { params });
   },
 
   getTopic: async (id: string): Promise<ApiResponse<NotificationTopic>> => {
-    return apiClient.notification.get(`/notification/topics/${id}`);
+    return apiClient.notification.get(`topics/${id}`);
   },
 
   createTopic: async (data: CreateTopicRequest): Promise<ApiResponse<NotificationTopic>> => {
-    return apiClient.notification.post('/notification/topics', data);
+    return apiClient.notification.post('topics', data);
   },
 
   updateTopic: async (
     id: string,
     data: Partial<Pick<CreateTopicRequest, 'name' | 'description' | 'group_id'>>
   ): Promise<ApiResponse<NotificationTopic>> => {
-    return apiClient.notification.put(`/notification/topics/${id}`, data);
+    return apiClient.notification.put(`topics/${id}`, data);
   },
 
   deleteTopic: async (id: string): Promise<ApiResponse<{ deleted: boolean }>> => {
-    return apiClient.notification.delete(`/notification/topics/${id}`);
+    return apiClient.notification.delete(`topics/${id}`);
   },
 
   subscribeToTopic: async (topicId: string): Promise<ApiResponse<{ subscribed: boolean }>> => {
-    return apiClient.notification.post(`/notification/topics/${topicId}/subscribe`);
+    return apiClient.notification.post(`topics/${topicId}/subscribe`);
   },
 
   unsubscribeFromTopic: async (
     topicId: string
   ): Promise<ApiResponse<{ unsubscribed: boolean }>> => {
-    return apiClient.notification.delete(`/notification/topics/${topicId}/subscribe`);
+    return apiClient.notification.delete(`topics/${topicId}/subscribe`);
   },
 
   getMyTopics: async (): Promise<ApiResponse<NotificationTopic[]>> => {
-    return apiClient.notification.get('/notification/my-topics');
+    return apiClient.notification.get('my-topics');
   },
 
   listGroupTopics: async (groupId: string): Promise<ApiResponse<NotificationTopic[]>> => {
-    return apiClient.notification.get(`/notification/groups/${groupId}/topics`);
+    return apiClient.notification.get(`groups/${groupId}/topics`);
   },
 };
 

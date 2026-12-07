@@ -78,30 +78,30 @@ export interface CategoryPreferenceResponse {
 
 export const preferenceApi = {
   getMyPreferences: async (): Promise<ApiResponse<UserPreferences>> => {
-    return apiClient.notification.get('/notification/preferences');
+    return apiClient.notification.get('preferences');
   },
 
   updateMyPreferences: async (
     data: UpdatePreferenceRequest
   ): Promise<ApiResponse<UserPreferences>> => {
-    return apiClient.notification.put('/notification/preferences', data);
+    return apiClient.notification.put('preferences', data);
   },
 
   getCategoryPreferences: async (): Promise<ApiResponse<CategoryPreferenceResponse>> => {
-    return apiClient.notification.get('/notification/preferences/categories');
+    return apiClient.notification.get('preferences/categories');
   },
 
   updateCategoryPreference: async (
     category: NotificationCategory,
     data: Partial<CategoryPreference>
   ): Promise<ApiResponse<CategoryPreference>> => {
-    return apiClient.notification.put(`/notification/preferences/categories/${category}`, data);
+    return apiClient.notification.put(`preferences/categories/${category}`, data);
   },
 
   enableCategory: async (
     category: NotificationCategory
   ): Promise<ApiResponse<CategoryPreference>> => {
-    return apiClient.notification.put(`/notification/preferences/categories/${category}`, {
+    return apiClient.notification.put(`preferences/categories/${category}`, {
       enabled: true,
     });
   },
@@ -109,7 +109,7 @@ export const preferenceApi = {
   disableCategory: async (
     category: NotificationCategory
   ): Promise<ApiResponse<CategoryPreference>> => {
-    return apiClient.notification.put(`/notification/preferences/categories/${category}`, {
+    return apiClient.notification.put(`preferences/categories/${category}`, {
       enabled: false,
     });
   },
@@ -118,7 +118,7 @@ export const preferenceApi = {
     category: NotificationCategory,
     channels: DeliveryChannel[]
   ): Promise<ApiResponse<CategoryPreference>> => {
-    return apiClient.notification.put(`/notification/preferences/categories/${category}`, {
+    return apiClient.notification.put(`preferences/categories/${category}`, {
       channels,
     });
   },
@@ -127,36 +127,36 @@ export const preferenceApi = {
     muted_until?: string,
     reason?: string
   ): Promise<ApiResponse<GlobalMute>> => {
-    return apiClient.notification.post('/notification/preferences/global-mute', {
+    return apiClient.notification.post('preferences/global-mute', {
       muted_until,
       reason,
     });
   },
 
   cancelGlobalMute: async (): Promise<ApiResponse<GlobalMute>> => {
-    return apiClient.notification.delete('/notification/preferences/global-mute');
+    return apiClient.notification.delete('preferences/global-mute');
   },
 
   getQuietHours: async (): Promise<ApiResponse<QuietHours>> => {
-    return apiClient.notification.get('/notification/preferences/quiet-hours');
+    return apiClient.notification.get('preferences/quiet-hours');
   },
 
   updateQuietHours: async (data: QuietHours): Promise<ApiResponse<QuietHours>> => {
-    return apiClient.notification.put('/notification/preferences/quiet-hours', data);
+    return apiClient.notification.put('preferences/quiet-hours', data);
   },
 
   resetPreferences: async (): Promise<ApiResponse<UserPreferences>> => {
-    return apiClient.notification.post('/notification/preferences/reset');
+    return apiClient.notification.post('preferences/reset');
   },
 
   getDefaultPreferences: async (): Promise<ApiResponse<UserPreferences>> => {
-    return apiClient.notification.get('/notification/preferences/defaults');
+    return apiClient.notification.get('preferences/defaults');
   },
 
   setDefaultChannels: async (
     channels: DeliveryChannel[]
   ): Promise<ApiResponse<UserPreferences>> => {
-    return apiClient.notification.put('/notification/preferences', {
+    return apiClient.notification.put('preferences', {
       default_channels: channels,
     });
   },

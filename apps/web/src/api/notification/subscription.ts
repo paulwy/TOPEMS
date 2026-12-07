@@ -64,48 +64,48 @@ export const subscriptionApi = {
   listSubscriptions: async (
     params?: SubscriptionListQuery
   ): Promise<ApiResponse<PaginatedResponse<NotificationSubscription>>> => {
-    return apiClient.notification.get('/notification/subscriptions', { params });
+    return apiClient.notification.get('subscriptions', { params });
   },
 
   getSubscription: async (id: string): Promise<ApiResponse<NotificationSubscription>> => {
-    return apiClient.notification.get(`/notification/subscriptions/${id}`);
+    return apiClient.notification.get(`subscriptions/${id}`);
   },
 
   createSubscription: async (
     data: CreateSubscriptionRequest
   ): Promise<ApiResponse<NotificationSubscription>> => {
-    return apiClient.notification.post('/notification/subscriptions', data);
+    return apiClient.notification.post('subscriptions', data);
   },
 
   updateSubscription: async (
     id: string,
     data: UpdateSubscriptionRequest
   ): Promise<ApiResponse<NotificationSubscription>> => {
-    return apiClient.notification.put(`/notification/subscriptions/${id}`, data);
+    return apiClient.notification.put(`subscriptions/${id}`, data);
   },
 
   deleteSubscription: async (id: string): Promise<ApiResponse<{ deleted: boolean }>> => {
-    return apiClient.notification.delete(`/notification/subscriptions/${id}`);
+    return apiClient.notification.delete(`subscriptions/${id}`);
   },
 
   pauseSubscription: async (id: string): Promise<ApiResponse<NotificationSubscription>> => {
-    return apiClient.notification.post(`/notification/subscriptions/${id}/pause`);
+    return apiClient.notification.post(`subscriptions/${id}/pause`);
   },
 
   resumeSubscription: async (id: string): Promise<ApiResponse<NotificationSubscription>> => {
-    return apiClient.notification.post(`/notification/subscriptions/${id}/resume`);
+    return apiClient.notification.post(`subscriptions/${id}/resume`);
   },
 
   getMySubscriptions: async (
     params?: SubscriptionListQuery
   ): Promise<ApiResponse<PaginatedResponse<NotificationSubscription>>> => {
-    return apiClient.notification.get('/notification/my-subscriptions', { params });
+    return apiClient.notification.get('my-subscriptions', { params });
   },
 
   batchSubscribe: async (
     subscriptions: CreateSubscriptionRequest[]
   ): Promise<ApiResponse<{ created_count: number }>> => {
-    return apiClient.notification.post('/notification/batch-subscribe', {
+    return apiClient.notification.post('batch-subscribe', {
       subscriptions,
     });
   },
@@ -113,7 +113,7 @@ export const subscriptionApi = {
   batchUnsubscribe: async (
     subscriptionIds: string[]
   ): Promise<ApiResponse<{ cancelled_count: number }>> => {
-    return apiClient.notification.delete('/notification/batch-unsubscribe', {
+    return apiClient.notification.delete('batch-unsubscribe', {
       data: { ids: subscriptionIds },
     });
   },
@@ -122,14 +122,14 @@ export const subscriptionApi = {
     eventType: string,
     channels: DeliveryChannel[]
   ): Promise<ApiResponse<NotificationSubscription>> => {
-    return apiClient.notification.post('/notification/subscriptions', {
+    return apiClient.notification.post('subscriptions', {
       event_type: eventType,
       channels,
     });
   },
 
   unsubscribeFromEvent: async (eventType: string): Promise<ApiResponse<{ deleted: boolean }>> => {
-    return apiClient.notification.delete('/notification/subscriptions/event', {
+    return apiClient.notification.delete('subscriptions/event', {
       params: { event_type: eventType },
     });
   },
@@ -137,7 +137,7 @@ export const subscriptionApi = {
   listEventTypes: async (): Promise<
     ApiResponse<Array<{ event_type: string; description: string; category: string }>>
   > => {
-    return apiClient.notification.get('/notification/event-types');
+    return apiClient.notification.get('event-types');
   },
 };
 

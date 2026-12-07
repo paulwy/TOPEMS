@@ -109,55 +109,55 @@ export interface WebhookEventListResponse {
 
 export const webhookApi = {
   listWebhooks: async (): Promise<ApiResponse<WebhookListResponse>> => {
-    return apiClient.notification.get('/notification/webhooks');
+    return apiClient.notification.get('webhooks');
   },
 
   createWebhook: async (data: CreateWebhookRequest): Promise<ApiResponse<WebhookConfig>> => {
-    return apiClient.notification.post('/notification/webhooks', data);
+    return apiClient.notification.post('webhooks', data);
   },
 
   getWebhook: async (id: string): Promise<ApiResponse<WebhookConfig>> => {
-    return apiClient.notification.get(`/notification/webhooks/${id}`);
+    return apiClient.notification.get(`webhooks/${id}`);
   },
 
   updateWebhook: async (
     id: string,
     data: UpdateWebhookRequest
   ): Promise<ApiResponse<WebhookConfig>> => {
-    return apiClient.notification.put(`/notification/webhooks/${id}`, data);
+    return apiClient.notification.put(`webhooks/${id}`, data);
   },
 
   deleteWebhook: async (id: string): Promise<ApiResponse<boolean>> => {
-    return apiClient.notification.delete(`/notification/webhooks/${id}`);
+    return apiClient.notification.delete(`webhooks/${id}`);
   },
 
   testWebhook: async (id: string): Promise<ApiResponse<TestWebhookResponse>> => {
-    return apiClient.notification.post(`/notification/webhooks/${id}/test`);
+    return apiClient.notification.post(`webhooks/${id}/test`);
   },
 
   getWebhookEvents: async (
     id: string,
     params?: { page?: number; page_size?: number; event_type?: WebhookEventType }
   ): Promise<ApiResponse<WebhookEventListResponse>> => {
-    return apiClient.notification.get(`/notification/webhooks/${id}/events`, {
+    return apiClient.notification.get(`webhooks/${id}/events`, {
       params,
     });
   },
 
   enableWebhook: async (id: string): Promise<ApiResponse<WebhookConfig>> => {
-    return apiClient.notification.post(`/notification/webhooks/${id}/enable`);
+    return apiClient.notification.post(`webhooks/${id}/enable`);
   },
 
   disableWebhook: async (id: string): Promise<ApiResponse<WebhookConfig>> => {
-    return apiClient.notification.post(`/notification/webhooks/${id}/disable`);
+    return apiClient.notification.post(`webhooks/${id}/disable`);
   },
 
   rotateWebhookSecret: async (id: string): Promise<ApiResponse<WebhookConfig>> => {
-    return apiClient.notification.post(`/notification/webhooks/${id}/rotate-secret`);
+    return apiClient.notification.post(`webhooks/${id}/rotate-secret`);
   },
 
   getEventDeliveries: async (eventId: string): Promise<ApiResponse<WebhookDelivery[]>> => {
-    return apiClient.notification.get(`/notification/webhooks/events/${eventId}/deliveries`);
+    return apiClient.notification.get(`webhooks/events/${eventId}/deliveries`);
   },
 };
 
