@@ -749,6 +749,14 @@ pub fn verify_message_signature(message: &str, signature: &str, secret: &str) ->
     expected_signature == signature
 }
 
+/// 服务间内部端点判定。除了裸 `/api/internal/...`，服务前缀下的内部路由也必须命中：
+/// `nest("/api/lims")` + 路由 `/api/internal/lims/...` 的实际路径是
+/// `/api/lims/api/internal/lims/...`，只用 `starts_with("/api/internal/")` 会漏判、
+/// 掉进 JWT 分支（LIMS/QMS/EHS 的 integration 端点正是这个形态，2026-12 核实）。
+pub(crate) fn is_internal_path(path: &str) -> bool {
+    path.contains("/api/internal/") || path.starts_with("/internal/")
+}
+
 /// 服务间内部端点共享密钥校验：`INTERNAL_API_TOKEN` 与请求头 `X-Internal-Token` 常量时间比较。
 /// 环境变量缺失 / 空串一律视为未配置 → 拒绝。
 fn internal_token_matches(req: &Request<Body>) -> bool {
@@ -873,7 +881,7 @@ pub async fn auth_middleware(
 
     // 服务间内部集成端点（/api/internal/*）：用共享密钥 X-Internal-Token 认证。
     // 未设置 INTERNAL_API_TOKEN 时一律拒绝（fail-closed），避免漏配即全开。
-    if path.starts_with("/api/internal/") || path.starts_with("/internal/") {
+    if is_internal_path(&path) {
         if !internal_token_matches(&req) {
             tracing::warn!(
                 path = %path,
@@ -1745,5 +1753,35 @@ mod tests {
             "department_id":null,"position_id":null,"position_code":null}"#;
         let c: Claims = serde_json::from_str(legacy).expect("legacy claims decode ok");
         assert!(!c.must_change_password);
+    }
+}
+
+#[cfg(test)]
+mod internal_path_tests {
+    use super::is_internal_path;
+
+    #[test]
+    fn bare_internal_path() {
+        assert!(is_internal_path("/api/internal/lims/samples/integration"));
+    }
+
+    #[test]
+    fn internal_path_under_service_prefix() {
+        // nest("/api/lims") 后的实际对外路径
+        assert!(is_internal_path(
+            "/api/lims/api/internal/lims/samples/integration"
+        ));
+        assert!(is_internal_path(
+            "/api/qms/api/internal/qms/actions/integration"
+        ));
+        assert!(is_internal_path("/api/ehs/api/internal/ehs/alerts"));
+    }
+
+    #[test]
+    fn normal_paths_are_not_internal() {
+        assert!(!is_internal_path("/api/lims/lims/samples"));
+        assert!(!is_internal_path("/api/core/iam/auth/verify"));
+        // 形近但不是内部段（缺尾斜杠）
+        assert!(!is_internal_path("/api/internalized/report"));
     }
 }
