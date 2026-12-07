@@ -4774,5 +4774,6 @@
   "scm.supplier_risk_profile.k28": "合同失效",
   "scm.supplier_risk_profile.k29": "高于合同价",
   "scm.supplier_risk_profile.k30": "无请购来源",
-  "scm.supplier_risk_profile.k31": "主数据未登记"
+  "scm.supplier_risk_profile.k31": "主数据未登记",
+  "scm.po_health_supplier_scorecard.k58": "搜索供应商名称"
 }
