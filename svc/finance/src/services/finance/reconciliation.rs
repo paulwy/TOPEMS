@@ -128,45 +128,19 @@ impl ReconciliationService {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     ) -> Result<(Vec<ReconciliationSession>, i64), TopemsError> {
         let tenant_id = super::require_tenant(tenant_id)?;
-        let mut query =
-            String::from("SELECT id, tenant_id, session_no, reco_type, period_start, period_end, bank_account_id, entity_id, status, total_items, matched_items, unmatched_items, diff_items, created_by, created_at, updated_at, completed_at FROM finance.core_finance_reconciliation_sessions WHERE (tenant_id = $1::uuid) AND deleted_at IS NULL");
-        let mut count_query = String::from(
-            "SELECT COUNT(*) FROM finance.core_finance_reconciliation_sessions WHERE (tenant_id = $1::uuid) AND deleted_at IS NULL",
-        );
+        let query = "SELECT id, tenant_id, session_no, reco_type, period_start, period_end, bank_account_id, entity_id, status, total_items, matched_items, unmatched_items, diff_items, created_by, created_at, updated_at, completed_at FROM finance.core_finance_reconciliation_sessions WHERE (tenant_id = $1::uuid) AND deleted_at IS NULL AND ($2::text IS NULL OR reco_type::text = $2) AND ($3::text IS NULL OR status::text = $3) ORDER BY created_at DESC LIMIT $4 OFFSET $5";
+        let count_query = "SELECT COUNT(*) FROM finance.core_finance_reconciliation_sessions WHERE (tenant_id = $1::uuid) AND deleted_at IS NULL AND ($2::text IS NULL OR reco_type::text = $2) AND ($3::text IS NULL OR status::text = $3)";
 
-        let reco_type_param = reco_type.clone();
-        let status_param = status.clone();
-        let mut data_param_idx = 2i32;
-        let mut count_param_idx = 2i32;
+        // reco_type / status 是自定义枚举列，先转文本再绑定，SQL 侧再 ::text 比较。
+        let reco_type_param = reco_type.as_ref().map(ToString::to_string);
+        let status_param = status.as_ref().map(ToString::to_string);
 
-        if reco_type_param.is_some() {
-            query.push_str(&format!(" AND reco_type = ${}", data_param_idx));
-            count_query.push_str(&format!(" AND reco_type = ${}", count_param_idx));
-            data_param_idx += 1;
-            count_param_idx += 1;
-        }
-        if status_param.is_some() {
-            query.push_str(&format!(" AND status = ${}", data_param_idx));
-            count_query.push_str(&format!(" AND status = ${}", count_param_idx));
-            data_param_idx += 1;
-            // count_param_idx 无需自增：count 查询不使用 LIMIT/OFFSET，这是最后一次引用
-        }
-
-        query.push_str(&format!(
-            " ORDER BY created_at DESC LIMIT ${} OFFSET ${}",
-            data_param_idx,
-            data_param_idx + 1
-        ));
-
-        let mut sessions_qb =
-            sqlx::query_as::<_, ReconciliationSession>(sqlx::AssertSqlSafe(query)).bind(tenant_id);
-        if let Some(rt) = reco_type_param {
-            sessions_qb = sessions_qb.bind(rt);
-        }
-        if let Some(s) = status_param {
-            sessions_qb = sessions_qb.bind(s);
-        }
-        sessions_qb = sessions_qb.bind(page_size).bind((page - 1) * page_size);
+        let sessions_qb = sqlx::query_as::<_, ReconciliationSession>(query)
+            .bind(tenant_id)
+            .bind(reco_type_param.as_deref())
+            .bind(status_param.as_deref())
+            .bind(page_size)
+            .bind((page - 1) * page_size);
 
         let mut scope = self.read_scope(txn).await?;
         let sessions = sessions_qb
@@ -174,13 +148,10 @@ impl ReconciliationService {
             .await
             .map_err(|e| TopemsError::Database(e.to_string()))?;
 
-        let mut count_qb = sqlx::query_scalar(sqlx::AssertSqlSafe(count_query)).bind(tenant_id);
-        if let Some(rt) = reco_type.clone() {
-            count_qb = count_qb.bind(rt);
-        }
-        if let Some(s) = status.clone() {
-            count_qb = count_qb.bind(s);
-        }
+        let count_qb = sqlx::query_scalar::<_, i64>(count_query)
+            .bind(tenant_id)
+            .bind(reco_type_param.as_deref())
+            .bind(status_param.as_deref());
 
         let total: i64 = count_qb.fetch_one(&mut scope).await.unwrap_or_else(|e| {
             tracing::warn!(error = %e, "对账会话总数统计失败，分页总数按 0 展示");
@@ -562,33 +533,17 @@ impl ReconciliationService {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     ) -> Result<Vec<ReconciliationItem>, TopemsError> {
         let tenant_id = super::require_tenant(tenant_id)?;
-        let mut query = String::from(
-            "SELECT id, session_id, tenant_id, source_type, transaction_date, amount, direction, counterparty_name, counterparty_account, reference_no, description, match_status, matched_item_id, diff_reason, diff_amount, notes, created_at, updated_at FROM finance.core_finance_reconciliation_items WHERE session_id = $1 AND (tenant_id = $2::uuid) AND deleted_at IS NULL",
-        );
+        let query = "SELECT id, session_id, tenant_id, source_type, transaction_date, amount, direction, counterparty_name, counterparty_account, reference_no, description, match_status, matched_item_id, diff_reason, diff_amount, notes, created_at, updated_at FROM finance.core_finance_reconciliation_items WHERE session_id = $1 AND (tenant_id = $2::uuid) AND deleted_at IS NULL AND ($3::text IS NULL OR source_type::text = $3) AND ($4::text IS NULL OR match_status::text = $4) ORDER BY transaction_date, amount";
 
-        let source_type_param = source_type.clone();
-        let match_status_param = match_status.clone();
-        let mut param_idx = 3i32;
+        // source_type / match_status 是自定义枚举列，转文本后与 text 参数比较。
+        let source_type_param = source_type.as_ref().map(ToString::to_string);
+        let match_status_param = match_status.as_ref().map(ToString::to_string);
 
-        if source_type_param.is_some() {
-            query.push_str(&format!(" AND source_type = ${}", param_idx));
-            param_idx += 1;
-        }
-        if match_status_param.is_some() {
-            query.push_str(&format!(" AND match_status = ${}", param_idx));
-        }
-
-        query.push_str(" ORDER BY transaction_date, amount");
-
-        let mut qb = sqlx::query_as::<_, ReconciliationItem>(sqlx::AssertSqlSafe(query))
+        let qb = sqlx::query_as::<_, ReconciliationItem>(query)
             .bind(session_id)
-            .bind(tenant_id);
-        if let Some(st) = source_type_param {
-            qb = qb.bind(st);
-        }
-        if let Some(ms) = match_status_param {
-            qb = qb.bind(ms);
-        }
+            .bind(tenant_id)
+            .bind(source_type_param.as_deref())
+            .bind(match_status_param.as_deref());
 
         let mut scope = self.read_scope(txn).await?;
         let items = qb

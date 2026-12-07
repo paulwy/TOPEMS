@@ -87,26 +87,12 @@ impl FinanceService {
         let tenant_id = super::require_tenant(tenant_id)?;
         let mut scope = self.read_scope(txn).await?;
 
-        let mut query =
-            "SELECT id, tenant_id, name, source_type, source_filter, mapping_config, output_voucher_type, status, priority, description, created_at, updated_at, created_by FROM finance.finance_voucher_generation_rules WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)".to_string();
+        let query = "SELECT id, tenant_id, name, source_type, source_filter, mapping_config, output_voucher_type, status, priority, description, created_at, updated_at, created_by FROM finance.finance_voucher_generation_rules WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND ($2::text IS NULL OR source_type = $2) AND ($3::text IS NULL OR status = $3) ORDER BY priority ASC, created_at DESC";
 
-        if source_type.is_some() {
-            query.push_str(" AND source_type = $2");
-        }
-        if status.is_some() {
-            let idx = if source_type.is_some() { 3 } else { 2 };
-            query.push_str(&format!(" AND status = ${}", idx));
-        }
-        query.push_str(" ORDER BY priority ASC, created_at DESC");
-
-        let mut query_builder =
-            sqlx::query_as::<_, VoucherGenerationRule>(sqlx::AssertSqlSafe(query)).bind(tenant_id);
-        if let Some(st) = &source_type {
-            query_builder = query_builder.bind(st);
-        }
-        if let Some(s) = &status {
-            query_builder = query_builder.bind(s);
-        }
+        let query_builder = sqlx::query_as::<_, VoucherGenerationRule>(query)
+            .bind(tenant_id)
+            .bind(source_type.as_deref())
+            .bind(status.as_deref());
 
         let rules = query_builder.fetch_all(&mut scope).await?;
         Ok(rules)
@@ -363,11 +349,6 @@ impl FinanceService {
         let mut scope = self.write_scope(txn).await?;
         let source_rows: Vec<(Uuid, String, f64)> = match rule.source_type.as_str() {
             "payment" => {
-                let mut query = String::from(
-                    "SELECT id, payment_no, total_amount::float8 FROM finance.core_finance_payments \
-                     WHERE tenant_id = $1 AND status = 'approved' AND voucher_id IS NULL AND deleted_at IS NULL",
-                );
-                let mut source_ids_bound = false;
                 let ids: Vec<Uuid> = req
                     .source_ids
                     .as_ref()
@@ -377,18 +358,15 @@ impl FinanceService {
                             .collect()
                     })
                     .unwrap_or_default();
-                if !ids.is_empty() {
-                    query.push_str(" AND id = ANY($2)");
-                    source_ids_bound = true;
-                }
-                query.push_str(" ORDER BY payment_date ASC");
+                let ids_param = if ids.is_empty() { None } else { Some(ids) };
 
-                let mut q = sqlx::query_as::<_, (Uuid, String, f64)>(sqlx::AssertSqlSafe(query))
-                    .bind(tenant_id);
-                if source_ids_bound {
-                    q = q.bind(&ids);
-                }
-                q.fetch_all(&mut scope).await?
+                let query = "SELECT id, payment_no, total_amount::float8 FROM finance.core_finance_payments WHERE tenant_id = $1 AND status = 'approved' AND voucher_id IS NULL AND deleted_at IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[])) ORDER BY payment_date ASC";
+
+                sqlx::query_as::<_, (Uuid, String, f64)>(query)
+                    .bind(tenant_id)
+                    .bind(ids_param.as_deref())
+                    .fetch_all(&mut scope)
+                    .await?
             }
             other => {
                 return Err(TopemsError::ValidationFailed(format!(

@@ -230,28 +230,12 @@ impl FinanceService {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     ) -> Result<Vec<U8ImportRecord>, TopemsError> {
         let tenant_id = super::require_tenant(tenant_id)?;
-        let mut sql = "SELECT id, tenant_id, import_batch_no, source_system, import_time, total_count, success_count, failed_count, status, error_message, created_by, created_at, updated_at FROM finance.finance_u8_import_records WHERE (tenant_id = $1::uuid)".to_string();
-        let mut param_idx = 2;
+        let sql = "SELECT id, tenant_id, import_batch_no, source_system, import_time, total_count, success_count, failed_count, status, error_message, created_by, created_at, updated_at FROM finance.finance_u8_import_records WHERE (tenant_id = $1::uuid) AND ($2::text IS NULL OR status = $2) AND ($3::text IS NULL OR source_system = $3) ORDER BY created_at DESC LIMIT 100";
 
-        if query.status.is_some() {
-            sql.push_str(&format!(" AND status = ${}", param_idx));
-            param_idx += 1;
-        }
-        if query.source_system.is_some() {
-            sql.push_str(&format!(" AND source_system = ${}", param_idx));
-            param_idx += 1;
-        }
-
-        sql.push_str(" ORDER BY created_at DESC LIMIT 100");
-
-        let mut query_builder =
-            sqlx::query_as::<_, U8ImportRecord>(sqlx::AssertSqlSafe(sql)).bind(tenant_id);
-        if let Some(s) = &query.status {
-            query_builder = query_builder.bind(s);
-        }
-        if let Some(sys) = &query.source_system {
-            query_builder = query_builder.bind(sys);
-        }
+        let query_builder = sqlx::query_as::<_, U8ImportRecord>(sql)
+            .bind(tenant_id)
+            .bind(query.status.as_deref())
+            .bind(query.source_system.as_deref());
 
         let mut scope = self.read_scope(txn).await?;
         let records = query_builder.fetch_all(&mut scope).await?;
