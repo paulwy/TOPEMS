@@ -155,3 +155,5 @@ DSN = os.environ.get('TOPEMS_BENCH_DSN', 'dbname=topems_gate')   # 改后
 - 台账两条 `server fe8da2ded`、`web topems-keyset-nototal-20261207`（`2026-12-07T19:44:38`）。
 - 复现脚本 `scripts/perf/keyset-nototal-check.py`（断言首页 total 精确、默认续页 total=null、`with_total=true` 精确）。
 
+19:45 一台并行会话安装 `c4d44ab8b`（PR #470 的 merge commit，在 `origin/main` 上，含 #468）覆盖了 `fe8da2ded`；19:53 在该版本复验：续页 p50 33.7 ms / total=null，`with_total=true` p50 75.1 ms / total=68,360，首页 total 精确。台账已补登 `server c4d44ab8b`（`2026-12-07T19:53:31`）。
+
