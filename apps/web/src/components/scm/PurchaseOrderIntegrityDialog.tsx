@@ -25,6 +25,7 @@ import { Calculator, Check, FilePlus, Pencil, Trash2 } from 'lucide-react';
 import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
 import type { IntegrityItem, IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
 import { useNotificationStore } from '@/store';
+import { useTranslation } from 'react-i18next';
 
 interface PurchaseOrderIntegrityDialogProps {
   open: boolean;
@@ -46,6 +47,7 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
   onFixLines,
   onChanged,
 }) => {
+  const { t } = useTranslation();
   const addNotification = useNotificationStore((state) => state.addNotification);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<IntegrityOverview | null>(null);
@@ -64,12 +66,12 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
     try {
       const res = await purchaseOrderIntegrity.overview();
       if (!res.success || !res.data) {
-        throw new Error(res.message || '读取体检结果失败');
+        throw new Error(res.message || t('scm.po_integrity.k1'));
       }
       setData(res.data);
     } catch (err) {
       setData(null);
-      setError((err as Error)?.message || '读取体检结果失败');
+      setError((err as Error)?.message || t('scm.po_integrity.k1'));
     } finally {
       setLoading(false);
     }
@@ -95,17 +97,21 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
     try {
       const res = await purchaseOrderIntegrity.recalcTotal(item.id);
       if (!res.success || !res.data) {
-        throw new Error(res.message || '重算失败');
+        throw new Error(res.message || t('scm.po_integrity.k2'));
       }
       addNotification({
-        title: '金额已对齐',
-        message: `${res.data.poNo}：${formatNumber(res.data.beforeTotal)} → ${formatNumber(res.data.afterTotal)}`,
+        title: t('scm.po_integrity.k3'),
+        message: t('scm.po_integrity.k4', {
+          poNo: res.data.poNo,
+          before: formatNumber(res.data.beforeTotal),
+          after: formatNumber(res.data.afterTotal),
+        }),
         type: 'success',
       });
       await load();
       onChanged();
     } catch (err) {
-      setError((err as Error)?.message || '重算失败');
+      setError((err as Error)?.message || t('scm.po_integrity.k2'));
     } finally {
       setBusyId(null);
     }
@@ -117,18 +123,21 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
     try {
       const res = await purchaseOrderIntegrity.placeholderLine(item.id);
       if (!res.success || !res.data) {
-        throw new Error(res.message || '生成占位明细失败');
+        throw new Error(res.message || t('scm.po_integrity.k5'));
       }
       addNotification({
-        title: '已生成占位明细',
-        message: `${res.data.poNo}：1 × ${formatNumber(res.data.unitPrice)}，请补全物料信息`,
+        title: t('scm.po_integrity.k6'),
+        message: t('scm.po_integrity.k7', {
+          poNo: res.data.poNo,
+          price: formatNumber(res.data.unitPrice),
+        }),
         type: 'success',
       });
       setConfirmId(null);
       await load();
       onChanged();
     } catch (err) {
-      setError((err as Error)?.message || '生成占位明细失败');
+      setError((err as Error)?.message || t('scm.po_integrity.k5'));
     } finally {
       setBusyId(null);
     }
@@ -149,18 +158,18 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
     try {
       const res = await purchaseOrderIntegrity.purgeShellDrafts(draftShell.map((i) => i.id));
       if (!res.success || !res.data) {
-        throw new Error(res.message || '清理空草稿单失败');
+        throw new Error(res.message || t('scm.po_integrity.k8'));
       }
       addNotification({
-        title: '已清理空草稿单',
-        message: `软删 ${res.data.purged} 张没有明细、没有金额的草稿订单`,
+        title: t('scm.po_integrity.k9'),
+        message: t('scm.po_integrity.k10', { n: res.data.purged }),
         type: 'success',
       });
       setPurgeConfirm(false);
       await load();
       onChanged();
     } catch (err) {
-      setError((err as Error)?.message || '清理空草稿单失败');
+      setError((err as Error)?.message || t('scm.po_integrity.k8'));
     } finally {
       setPurgeBusy(false);
     }
@@ -172,13 +181,13 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
     try {
       const res = await purchaseOrderIntegrity.placeholderLines(payableShell.map((i) => i.id));
       if (!res.success || !res.data) {
-        throw new Error(res.message || '批量生成占位明细失败');
+        throw new Error(res.message || t('scm.po_integrity.k11'));
       }
       const skipped = res.data.skipped.length;
       addNotification({
-        title: '已批量生成占位明细',
-        message: `处理 ${res.data.processed} 张订单${
-          skipped > 0 ? `，跳过 ${skipped} 张（表头金额为 0，需直接补明细）` : ''
+        title: t('scm.po_integrity.k12'),
+        message: `${t('scm.po_integrity.k13', { n: res.data.processed })}${
+          skipped > 0 ? t('scm.po_integrity.k14', { n: skipped }) : ''
         }`,
         type: 'success',
       });
@@ -186,7 +195,7 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
       await load();
       onChanged();
     } catch (err) {
-      setError((err as Error)?.message || '批量生成占位明细失败');
+      setError((err as Error)?.message || t('scm.po_integrity.k11'));
     } finally {
       setBatchBusy(false);
     }
@@ -200,7 +209,7 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
       fullWidth
       sx={{ '& .MuiDialog-paper': { maxWidth: 1180, width: '94vw' } }}
     >
-      <DialogTitle>订单明细体检</DialogTitle>
+      <DialogTitle>{t('scm.po_integrity.k15')}</DialogTitle>
       <DialogContent dividers>
         {loading ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
@@ -209,11 +218,12 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
         ) : (
           <Stack spacing={2}>
             <Alert severity={shell + mismatch > 0 ? 'warning' : 'success'}>
-              共 {data?.summary.totalOrders ?? 0} 张采购订单：{shell} 张没有明细行、{mismatch}{' '}
-              张明细合计与表头金额不一致。
-              {shell > 0
-                ? ' 空壳订单转入库单会被拦下，可补明细或按表头生成占位明细；金额不一致可按明细重算对齐。'
-                : ''}
+              {t('scm.po_integrity.k16', {
+                orders: data?.summary.totalOrders ?? 0,
+                shell,
+                mismatch,
+              })}
+              {shell > 0 ? t('scm.po_integrity.k17') : ''}
             </Alert>
             {error ? <Alert severity='error'>{error}</Alert> : null}
             {data && data.items.length === 0 ? (
@@ -221,7 +231,7 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
                 variant='body2'
                 color='text.secondary'
               >
-                没有需要处理的订单。
+                {t('scm.po_integrity.k18')}
               </Typography>
             ) : null}
             {data && data.items.length > 0 ? (
@@ -232,37 +242,41 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
                 >
                   <TableHead>
                     <TableRow>
-                      <TableCell sx={{ width: '24%', whiteSpace: 'nowrap' }}>订单号</TableCell>
-                      <TableCell sx={{ width: '11%', whiteSpace: 'nowrap' }}>问题</TableCell>
+                      <TableCell sx={{ width: '24%', whiteSpace: 'nowrap' }}>
+                        {t('scm.po_integrity.k19')}
+                      </TableCell>
+                      <TableCell sx={{ width: '11%', whiteSpace: 'nowrap' }}>
+                        {t('scm.po_integrity.k20')}
+                      </TableCell>
                       <TableCell
                         align='right'
                         sx={{ width: '8%', whiteSpace: 'nowrap' }}
                       >
-                        明细行
+                        {t('scm.po_integrity.k21')}
                       </TableCell>
                       <TableCell
                         align='right'
                         sx={{ width: '12%', whiteSpace: 'nowrap' }}
                       >
-                        表头金额
+                        {t('scm.po_integrity.k22')}
                       </TableCell>
                       <TableCell
                         align='right'
                         sx={{ width: '12%', whiteSpace: 'nowrap' }}
                       >
-                        明细合计
+                        {t('scm.po_integrity.k23')}
                       </TableCell>
                       <TableCell
                         align='right'
                         sx={{ width: '9%', whiteSpace: 'nowrap' }}
                       >
-                        差额
+                        {t('scm.po_integrity.k24')}
                       </TableCell>
                       <TableCell
                         align='center'
                         sx={{ width: '24%', whiteSpace: 'nowrap' }}
                       >
-                        操作
+                        {t('scm.po_integrity.k25')}
                       </TableCell>
                     </TableRow>
                   </TableHead>
@@ -283,14 +297,18 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
                           >
                             {item.status}
                             {item.receivedInbounds > 0
-                              ? ` · 已收货 ${item.receivedInbounds} 单`
+                              ? t('scm.po_integrity.k26', { n: item.receivedInbounds })
                               : ''}
                           </Typography>
                         </TableCell>
                         <TableCell>
                           <Chip
                             size='small'
-                            label={item.issue === 'shell' ? '无明细' : '金额不一致'}
+                            label={
+                              item.issue === 'shell'
+                                ? t('scm.po_integrity.k27')
+                                : t('scm.po_integrity.k28')
+                            }
                             color={item.issue === 'shell' ? 'error' : 'warning'}
                             variant='outlined'
                             title={item.advice}
@@ -309,7 +327,7 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
                           <Tooltip title={item.advice}>
                             <IconButton
                               size='small'
-                              aria-label='补明细'
+                              aria-label={t('scm.po_integrity.k29')}
                               onClick={() => onFixLines(item)}
                             >
                               <Pencil size={16} />
@@ -317,12 +335,12 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
                           </Tooltip>
                           {item.issue === 'shell' ? (
                             confirmId === item.id ? (
-                              <Tooltip title='确认生成占位明细'>
+                              <Tooltip title={t('scm.po_integrity.k30')}>
                                 <span>
                                   <IconButton
                                     size='small'
                                     color='warning'
-                                    aria-label='确认生成占位明细'
+                                    aria-label={t('scm.po_integrity.k30')}
                                     disabled={busyId === item.id}
                                     onClick={() => void handlePlaceholder(item)}
                                   >
@@ -334,14 +352,14 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
                               <Tooltip
                                 title={
                                   item.totalAmount > 0
-                                    ? '按表头金额生成占位明细'
-                                    : '表头金额为 0，无法生成占位明细，请先补明细行'
+                                    ? t('scm.po_integrity.k31')
+                                    : t('scm.po_integrity.k32')
                                 }
                               >
                                 <span>
                                   <IconButton
                                     size='small'
-                                    aria-label='生成占位明细'
+                                    aria-label={t('scm.po_integrity.k33')}
                                     disabled={busyId === item.id || item.totalAmount <= 0}
                                     onClick={() => setConfirmId(item.id)}
                                   >
@@ -351,11 +369,11 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
                               </Tooltip>
                             )
                           ) : (
-                            <Tooltip title='按明细合计重算表头金额'>
+                            <Tooltip title={t('scm.po_integrity.k34')}>
                               <span>
                                 <IconButton
                                   size='small'
-                                  aria-label='按明细重算'
+                                  aria-label={t('scm.po_integrity.k35')}
                                   disabled={busyId === item.id}
                                   onClick={() => void handleRecalc(item)}
                                 >
@@ -382,8 +400,7 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
               color='text.secondary'
               sx={{ mr: 'auto' }}
             >
-              将软删 {draftShell.length} 张「草稿 + 无明细 + 金额为
-              0」的订单，列表里不再出现；已删除的单据可回溯恢复
+              {t('scm.po_integrity.k36', { n: draftShell.length })}
             </Typography>
             <Button
               color='error'
@@ -391,13 +408,13 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
               disabled={purgeBusy}
               onClick={() => void handlePurgeShellDrafts()}
             >
-              确认清理
+              {t('scm.po_integrity.k37')}
             </Button>
             <Button
               disabled={purgeBusy}
               onClick={() => setPurgeConfirm(false)}
             >
-              取消
+              {t('scm.po_integrity.k38')}
             </Button>
           </>
         ) : batchConfirm ? (
@@ -407,8 +424,8 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
               color='text.secondary'
               sx={{ mr: 'auto' }}
             >
-              将为 {payableShell.length} 张订单按表头金额生成占位明细
-              {zeroShell > 0 ? `；${zeroShell} 张表头金额为 0 会跳过，需直接补明细` : ''}
+              {t('scm.po_integrity.k39', { n: payableShell.length })}
+              {zeroShell > 0 ? t('scm.po_integrity.k40', { n: zeroShell }) : ''}
             </Typography>
             <Button
               color='warning'
@@ -416,13 +433,13 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
               disabled={batchBusy}
               onClick={() => void handleBatchPlaceholder()}
             >
-              确认批量生成
+              {t('scm.po_integrity.k41')}
             </Button>
             <Button
               disabled={batchBusy}
               onClick={() => setBatchConfirm(false)}
             >
-              取消
+              {t('scm.po_integrity.k38')}
             </Button>
           </>
         ) : (
@@ -433,7 +450,7 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
               sx={{ mr: 'auto' }}
               onClick={() => setBatchConfirm(true)}
             >
-              批量生成占位（{payableShell.length}）
+              {t('scm.po_integrity.k42', { n: payableShell.length })}
             </Button>
             <Button
               color='error'
@@ -441,19 +458,19 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
               disabled={loading || draftShell.length === 0}
               onClick={() => setPurgeConfirm(true)}
             >
-              清理空草稿（{draftShell.length}）
+              {t('scm.po_integrity.k43', { n: draftShell.length })}
             </Button>
             <Button
               onClick={() => void load()}
               disabled={loading}
             >
-              刷新
+              {t('scm.po_integrity.k44')}
             </Button>
             <Button
               onClick={onClose}
               variant='contained'
             >
-              关闭
+              {t('scm.po_integrity.k45')}
             </Button>
           </>
         )}
