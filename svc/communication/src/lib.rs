@@ -6,6 +6,7 @@ pub mod im_service;
 pub mod mail;
 pub mod models;
 pub mod notification;
+pub mod notification_digest;
 pub mod notification_group;
 pub mod openapi;
 pub mod web_push;

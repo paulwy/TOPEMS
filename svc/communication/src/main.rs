@@ -22,6 +22,7 @@ mod im_service;
 mod mail;
 mod models;
 mod notification;
+mod notification_digest;
 mod notification_group;
 pub mod openapi;
 mod web_push;
@@ -396,11 +397,75 @@ async fn main() -> anyhow::Result<()> {
             post(notification_group::subscribe_topic).delete(notification_group::unsubscribe_topic),
         );
 
+    // 通知中心「摘要 / 定时发送」：前端 apps/web/src/api/notification/digest.ts 的 18 个调用
+    let notification_digest_read = Router::new()
+        .route(
+            "/notification/digests",
+            get(notification_digest::list_digests),
+        )
+        .route(
+            "/notification/digests/summary",
+            get(notification_digest::summary_digests),
+        )
+        .route(
+            "/notification/digests/{id}",
+            get(notification_digest::get_digest),
+        )
+        .route(
+            "/notification/digests/{id}/history",
+            get(notification_digest::digest_history),
+        )
+        .route(
+            "/notification/scheduled",
+            get(notification_digest::list_scheduled),
+        )
+        .route(
+            "/notification/my-scheduled",
+            get(notification_digest::my_scheduled),
+        )
+        .route(
+            "/notification/scheduled/{id}",
+            get(notification_digest::get_scheduled),
+        );
+
+    let notification_digest_write = Router::new()
+        .route(
+            "/notification/digests",
+            post(notification_digest::create_digest),
+        )
+        .route(
+            "/notification/digests/{id}",
+            put(notification_digest::update_digest).delete(notification_digest::delete_digest),
+        )
+        .route(
+            "/notification/digests/{id}/send",
+            post(notification_digest::send_digest),
+        )
+        .route(
+            "/notification/scheduled",
+            post(notification_digest::create_scheduled),
+        )
+        .route(
+            "/notification/scheduled/{id}",
+            put(notification_digest::update_scheduled)
+                .delete(notification_digest::delete_scheduled),
+        )
+        .route(
+            "/notification/scheduled/{id}/cancel",
+            post(notification_digest::cancel_scheduled),
+        )
+        .route(
+            "/notification/scheduled/{id}/send",
+            post(notification_digest::send_scheduled),
+        );
+
     let protected_routes = Router::new()
         .merge(notification_read)
         .merge(notification_write)
         .merge(notification_group_read)
         .merge(notification_group_write)
+        .merge(notification_digest_read)
+        .merge(notification_digest_write)
         .merge(im_routes)
         .merge(mail_read)
         .merge(mail_write)
