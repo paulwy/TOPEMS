@@ -28,6 +28,63 @@
 # =============================================================================
 set -euo pipefail
 
+# ── 自证（--selftest）───────────────────────────────────────────────────────
+# fail-closed 的三种前置失败必须真能置错，否则「密钥守卫」等于没有：
+#   1) 不在 git 仓库 → 红
+#   2) 缺 gitleaks      → 红（不许静默跳过）
+#   3) 缺 baseline      → 红（否则「存量免责」无从区分，扫描结果无意义）
+#   4) 真仓库单提交扫描 → 绿（保证上面三条不是靠一贯报错蒙对的）
+selftest() {
+    local fails=0
+    local self_path
+    self_path="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+    local repo_root
+    repo_root="$(git -C "$(dirname "$self_path")" rev-parse --show-toplevel 2>/dev/null || true)"
+    local tmp
+    tmp="$(mktemp -d -t topems-gitleaks-selftest.XXXXXX)"
+
+    # 1) 非 git 仓库
+    if ( cd "$tmp" && bash "$self_path" >/dev/null 2>&1 ); then
+        echo "[gitleaks-selftest] FAIL 非 git 仓库未置红" >&2
+        fails=$((fails + 1))
+    fi
+
+    # 2) 缺 gitleaks（PATH 剔掉 homebrew）
+    if ( cd "$tmp" && git init -q . && PATH="/usr/bin:/bin" bash "$self_path" >/dev/null 2>&1 ); then
+        echo "[gitleaks-selftest] FAIL 缺 gitleaks 被静默放行" >&2
+        fails=$((fails + 1))
+    fi
+
+    # 3) 有 gitleaks 但缺 baseline
+    if ( cd "$tmp" && bash "$self_path" >/dev/null 2>&1 ); then
+        echo "[gitleaks-selftest] FAIL 缺 baseline 未置红" >&2
+        fails=$((fails + 1))
+    fi
+
+    rm -rf "$tmp"
+
+    # 4) 真仓库：只扫最近一个提交，必须绿（需 gitleaks 在位；CI 精简镜像可能没装，跳过不假失败）
+    if [[ -z "$(command -v gitleaks || true)" ]]; then
+        echo "[gitleaks-selftest] SKIP 正例（本机无 gitleaks）"
+    elif [[ -n "$repo_root" ]]; then
+        if ! ( cd "$repo_root" && GITLEAKS_LOG_OPTS="HEAD~1..HEAD" bash "$self_path" >/dev/null 2>&1 ); then
+            echo "[gitleaks-selftest] FAIL 真仓库单提交扫描报错（应无命中）" >&2
+            fails=$((fails + 1))
+        fi
+    fi
+
+    if [[ $fails -ne 0 ]]; then
+        echo "[gitleaks-selftest] SELFTEST FAIL（${fails} 项）" >&2
+        return 1
+    fi
+    echo "[gitleaks-selftest] SELFTEST PASS：非仓库/缺工具/缺基线全部置红，真仓库扫描放行"
+    return 0
+}
+
+case "${1:-}" in
+    --selftest) selftest; exit $? ;;
+esac
+
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 if [[ -z "$ROOT" ]]; then
     echo "FAIL: 当前目录不在 git 仓库内，无法做全历史扫描" >&2

@@ -2742,6 +2742,38 @@ jobs:
       - name: "Run 查询失败静默归零检查（--changed-only · 仅拦新增）"
         run: node scripts/ci/check-silent-fallback.mjs --changed-only
 
+  # ──────────────────────────────────────────────────────────────────────────
+  # Gate ST · 门禁自证（selftest）
+  #
+  # 背景：第五十四到五十六条门禁是「门禁自己也有 bug」暴露出来的——恒 SKIP、
+  #       假红、空转。补 --selftest 只解决一半：没人跑等于没有，自测烂掉也没人
+  #       发现。本 job 把 6 条自证串成一条命令跑，并要求自证覆盖率基线不得回退
+  #       （scripts/ci/gate-selftest-coverage.py --check，当前 64/64 = 100%）。
+  #
+  # 覆盖：i18n 硬编码中文扫描器（注入即红）/ allow 名单防腐化（坏 JSON 阻断）/
+  #       shellcheck 回归防线（缺工具置红）/ gitleaks 全历史守卫（fail-closed）/
+  #       业务域探活（离线 SKIP_WARN）/ 覆盖率账本本身。
+  #
+  # 本地等价：bash scripts/ci/run-gate-selftests.sh
+  # ──────────────────────────────────────────────────────────────────────────
+  gate-selftest:
+    name: Gate ST · 门禁自证（6 条 --selftest + 覆盖率基线）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # 自证要跑 git 相关分支（gitleaks 自测扫最近提交），并读 lefthook.yml
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: Run gate selftests
+        run: bash scripts/ci/run-gate-selftests.sh
+
   quality-gate:
     name: Quality Gate
     runs-on: ubuntu-latest
@@ -2774,6 +2806,7 @@ jobs:
       - changelog-gate
       - error-handling-gate
       - silent-fallback-gate
+      - gate-selftest
     if: always()
     steps:
       # ────────────────────────────────────────────────────────────────────

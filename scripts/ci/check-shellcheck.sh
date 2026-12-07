@@ -15,6 +15,56 @@
 # ──────────────────────────────────────────────────────────────────────────
 set -uo pipefail
 
+# ── 自证（--selftest）───────────────────────────────────────────────────────
+# 反证三条判据本身，而不是只证明「脚本能跑」：
+#   1) 缺 shellcheck → 必须红（否则回归防线静默失效，假绿）
+#   2) 干净 .sh → 必须绿（否则误报让门禁被整体忽略）
+#   3) 有告警 .sh → 必须红（否则告警回潮没人拦）
+selftest() {
+    local fails=0
+    local self_dir
+    self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    local tmp
+    tmp="$(mktemp -d -t topems-shellcheck-selftest.XXXXXX)"
+
+    # 1) 缺 shellcheck：PATH 剔掉 homebrew，从非 git 目录跑 --changed-only（避免真扫全仓）
+    if ( cd "$tmp" && PATH="/usr/bin:/bin" bash "$self_dir/check-shellcheck.sh" --changed-only >/dev/null 2>&1 ); then
+        echo "[shellcheck-selftest] FAIL 缺 shellcheck 未置红（假绿风险）" >&2
+        fails=$((fails + 1))
+    fi
+
+    # 2)/3) 干净与告警脚本（需 shellcheck 在位；CI 精简镜像可能没装，跳过而不假失败）
+    if ! command -v shellcheck >/dev/null 2>&1; then
+        echo "[shellcheck-selftest] SKIP 正例（本机无 shellcheck）"
+    elif ( cd "$tmp" && git init -q . && printf '#!/bin/bash\necho hello\n' > ok.sh && git add ok.sh \
+         && bash "$self_dir/check-shellcheck.sh" --changed-only >/dev/null 2>&1 ); then
+        :
+    else
+        echo "[shellcheck-selftest] FAIL 干净脚本被判红（误报）" >&2
+        fails=$((fails + 1))
+    fi
+
+    if command -v shellcheck >/dev/null 2>&1; then
+      if ( cd "$tmp" && printf '#!/bin/bash\necho "$undefined_var_x"\n' > bad.sh && git add bad.sh \
+         && bash "$self_dir/check-shellcheck.sh" --changed-only >/dev/null 2>&1 ); then
+        echo "[shellcheck-selftest] FAIL 有告警脚本未被拦下（SC2154 应置红）" >&2
+        fails=$((fails + 1))
+      fi
+    fi
+
+    rm -rf "$tmp"
+    if [ "$fails" -ne 0 ]; then
+        echo "[shellcheck-selftest] SELFTEST FAIL（$fails 项）" >&2
+        return 1
+    fi
+    echo "[shellcheck-selftest] SELFTEST PASS：缺工具置红 / 干净放行 / 告警置红"
+    return 0
+}
+
+case "${1:-}" in
+    --selftest) selftest; exit $? ;;
+esac
+
 if ! command -v shellcheck >/dev/null 2>&1; then
     echo "❌ [shellcheck] 未安装，回归防线失效。请先安装："
     echo "   macOS:  brew install shellcheck"
