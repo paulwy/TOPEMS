@@ -12,6 +12,74 @@
 set -uo pipefail
 
 PSQL_BIN="${PSQL_BIN:-$(command -v psql 2>/dev/null || true)}"
+
+# 自证：四态用假 psql 注入 pg_hba_file_rules 的输出形态。
+# 门禁本身要靠 psql 才能读规则，所以「读不到就跳过」必须与「读到不合规就红」分开证，
+# 否则策略被改宽时门禁只会静默跳过。
+selftest() {
+  local tmp fails=0
+  tmp="$(mktemp -d)"
+  cat >"$tmp/psql" <<'EOS'
+#!/usr/bin/env bash
+if [ -n "${FAKE_RULES:-}" ]; then
+  printf '%s\n' "$FAKE_RULES"
+fi
+exit 0
+EOS
+  chmod +x "$tmp/psql"
+
+  local ok_rules gap_rules trust_rules
+  ok_rules="local|all|all|peer|,
+host|all|all|scram-sha-256|127.0.0.1
+host|all|all|scram-sha-256|::1
+local|all|replication|trust|,
+host|all|replication|trust|127.0.0.1"
+  gap_rules="local|all|all|peer|,
+host|all|all|trust|127.0.0.1"
+  trust_rules="local|all|all|trust|,
+host|all|all|scram-sha-256|127.0.0.1"
+
+  if FAKE_RULES="$trust_rules" PSQL_BIN="$tmp/psql" bash "$0" >/dev/null 2>&1; then
+    echo "  FAIL local=trust 未置红"
+    fails=$((fails + 1))
+  else
+    echo "  ok   local=trust → 红"
+  fi
+
+  if FAKE_RULES="$gap_rules" PSQL_BIN="$tmp/psql" bash "$0" >/dev/null 2>&1; then
+    echo "  FAIL loopback=trust（应为 scram）未置红"
+    fails=$((fails + 1))
+  else
+    echo "  ok   loopback=trust → 红"
+  fi
+
+  if FAKE_RULES="$ok_rules" PSQL_BIN="$tmp/psql" bash "$0" >/dev/null 2>&1; then
+    echo "  ok   peer + scram 成对 → 放行"
+  else
+    echo "  FAIL 合规策略被误拦"
+    fails=$((fails + 1))
+  fi
+
+  if FAKE_RULES="" PSQL_BIN="$tmp/psql" bash "$0" >/dev/null 2>&1; then
+    echo "  ok   读不到规则 → 跳过（非阻断）"
+  else
+    echo "  FAIL 读不到规则时未跳过"
+    fails=$((fails + 1))
+  fi
+
+  rm -rf "$tmp"
+  if [ "$fails" -ne 0 ]; then
+    echo "SELFTEST FAIL（$fails 项）" >&2
+    return 1
+  fi
+  echo "SELFTEST PASS（trust 红 / loopback 非 scram 红 / 合规放行 / 读不到跳过）"
+  return 0
+}
+
+if [ "${1:-}" = "--selftest" ]; then
+  selftest
+  exit $?
+fi
 if [ -z "$PSQL_BIN" ]; then
   echo "⚠️ [pg-auth] 未找到 psql，跳过（非阻断）"
   exit 0

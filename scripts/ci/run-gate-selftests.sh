@@ -89,9 +89,10 @@ run "仓库层 nil 租户绑定" node scripts/ci/check-repo-tenant-nil-bind.cjs 
 run "账本核销（owner/超期/陈旧键）" node scripts/ci/check-ledger-staleness.mjs --selftest
 run "launchd 明文密钥" bash scripts/ci/check-launchd-secrets.sh --selftest
 run "Props 字段真实性棘轮" node scripts/ci/check-props-alignment.cjs --selftest
+run "本机 pg_hba 认证策略" bash scripts/ci/check-pg-auth-hardening.sh --selftest
 
 if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
     exit 1
 fi
-echo "GATE_SELFTEST_OK（62 项自证全部通过）"
+echo "GATE_SELFTEST_OK（63 项自证全部通过）"

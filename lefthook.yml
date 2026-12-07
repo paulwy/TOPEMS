@@ -1672,6 +1672,13 @@ pre-push:
       tags: ci gates
       run: bash scripts/ci/check-launchd-secrets.sh
 
+    # [Gate PG-AUTH] 本机 pg_hba 认证策略：local=peer / loopback=scram-sha-256。
+    # 无 glob：风险来自 Homebrew 升级覆盖或手改回 trust，不来自仓库变更。
+    # 2026-12-07：本机 local 通道从 trust 收紧为 peer（备份 .secrets/pg_hba.conf.trust.bak-20261207）。
+    pg-auth-hardening:
+      tags: ci gates
+      run: bash scripts/ci/check-pg-auth-hardening.sh
+
     # 模块路由多形态复用：被别的 crate merge 的路由必须写成相对路径（前缀由装配方补）。
     # 起因：plugin-registry 的 create_routes 同时被 build_application(nest /api) 与 BFF(裸 merge)
     # 挂载，硬编码 "/api/plugin/..." 会让独立进程落到 /api/api/plugin/* 。详见报告 7.52–7.53。
