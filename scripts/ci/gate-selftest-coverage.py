@@ -191,6 +191,22 @@ def ci_scripts() -> list[str]:
     return seen
 
 
+FAKE_SELFTEST_RE = re.compile(
+    r'(?:node|python3|bash)\s+(scripts/[A-Za-z0-9_./-]+\.(?:py|mjs|cjs|js|sh))'
+    r'[^\n]*?--selftest')
+
+
+def fake_runner_selftests(runner_src: str, covered_by_script: dict) -> list:
+    """runner 里用 `--selftest` 调用的脚本，若账本判定它无自证 → runner 那项在空转。"""
+    out: list[str] = []
+    for m in FAKE_SELFTEST_RE.finditer(runner_src):
+        script = m.group(1)
+        if (script in covered_by_script and not covered_by_script[script]
+                and script not in out):
+            out.append(script)
+    return out
+
+
 def build() -> dict:
     commands = load_commands()
     proxy_src = read(PROXY)
@@ -245,6 +261,18 @@ def build() -> dict:
             if not proxied:
                 prepush_runner_missing.append(r["gate"])
 
+    # runner 空转守卫：runner 里写了 `--selftest`，但脚本根本没实现该参数（main 静默忽略
+    # 未知参数 → rc=0 假绿）。账本里这类脚本 covered=False，runner 却把它当「已执行」。
+    # 2026-12-07 实测：scripts/audit_menu_consistency.py 的 runner 行就是这种空转。
+    covered_by_script: dict[str, bool] = {}
+    for r in rows:
+        for s in r["scripts"]:
+            if s["script"] == "(inline)":
+                continue
+            covered_by_script[s["script"]] = (
+                covered_by_script.get(s["script"], False) or r["covered"])
+    runner_fake_selftest = fake_runner_selftests(runner_src, covered_by_script)
+
     # 执行点并集：ci.yml 调用 + lefthook 调用 + runner 调用
     executed = set(ci_scripts()) | set(SCRIPT_RE.findall(read("lefthook.yml"))) | runner_scripts
     orphans = orphan_gates(executed)
@@ -265,6 +293,7 @@ def build() -> dict:
         "ci_runner_covered": len(ci_rows) - len(ci_runner_missing),
         "ci_runner_missing": ci_runner_missing,
         "prepush_runner_missing": prepush_runner_missing,
+        "runner_fake_selftest": runner_fake_selftest,
         "orphan_gates": orphans,
     }
 
@@ -404,6 +433,11 @@ def selftest() -> int:
             bad.append("业务参数 --probe（add_argument('--probe')）被误判为自证")
         if not has_probe("scripts/ci/check-migration-txn-blocks.py", "")[0]:
             bad.append("PROBE_TRUSTED 白名单（真 --probe 自证）未被识别")
+        runner_line = 'run "x" python3 scripts/ci/fake.py --selftest\n'
+        if fake_runner_selftests(runner_line, {"scripts/ci/fake.py": False}) != ["scripts/ci/fake.py"]:
+            bad.append("runner 跑 --selftest 但脚本无自证（空转）未被识别")
+        if fake_runner_selftests(runner_line, {"scripts/ci/fake.py": True}) != []:
+            bad.append("runner 项有自证却被误判为空转")
     finally:
         import shutil
 
@@ -453,7 +487,7 @@ def main() -> int:
             json.dump({k: report[k] for k in (
                 "total", "covered", "ratio", "ci_total", "ci_covered", "ci_ratio",
                 "ci_runner_covered", "uncovered_gates", "env_type_uncovered",
-                "prepush_runner_missing"
+                "prepush_runner_missing", "runner_fake_selftest"
             )}, fh,
                       ensure_ascii=False, indent=2)
             fh.write("\n")
@@ -518,6 +552,14 @@ def do_check(report: dict) -> int:
         fails.append(
             f"{len(new_prun)} 个 pre-push 门禁有自证但未进 runner（只许降不增）："
             + "、".join(new_prun)
+        )
+
+    base_fake = set(base.get("runner_fake_selftest", []) or [])
+    new_fake = sorted(set(report["runner_fake_selftest"]) - base_fake)
+    if new_fake:
+        fails.append(
+            f"{len(new_fake)} 个 runner 项在跑 --selftest 但脚本没有该自证（空转假绿，只许降不增）："
+            + "、".join(new_fake)
         )
 
     base_uncovered = set(base.get("uncovered_gates", []) or [])
