@@ -44,9 +44,12 @@ run "图标完整性" node scripts/ci/check-icons.cjs --selftest
 run "破坏性 SQL 守卫" node scripts/ci/check-destructive-sql.mjs --selftest
 run "请求事务复用" node scripts/ci/check-request-txn.mjs --selftest
 run "运行期权限自举" node scripts/ci/check-no-runtime-permission-insert.mjs --selftest
+run "迁移归档/判读表" node scripts/ci/check-migration-archive.mjs --selftest
+run "池连接取用" node scripts/ci/check-pool-acquire.mjs --selftest
+run "定向迁移命名" node scripts/ci/check-directed-migrations.mjs --selftest
 
 if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
     exit 1
 fi
-echo "GATE_SELFTEST_OK（17 项自证全部通过）"
+echo "GATE_SELFTEST_OK（20 项自证全部通过）"

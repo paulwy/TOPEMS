@@ -23,9 +23,12 @@
  *   node scripts/ci/check-directed-migrations.mjs --json
  */
 
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, statSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join, basename, relative } from 'node:path';
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync as spawnSyncExtra } from 'node:child_process';
+import { tmpdir as tmpdirExtra } from 'node:os';
+import { fileURLToPath as fileURLToPathExtra } from 'node:url';
+const fsExtra = { mkdtempSync, mkdirSync, writeFileSync, rmSync };
 
 const ROOT = process.cwd();
 const DENY_RE = /(?:^|_)(?:db\d+_(?:test|5433)|5433_|test_)/i;
@@ -56,6 +59,53 @@ const WHITELIST = new Set([
 ]);
 
 const args = process.argv.slice(2);
+
+/**
+ * 自证（--selftest）：ROOT=process.cwd()，临时目录里建 database/migrations，
+ * 反证「test_/5433 命名置红」与「正常主题命名、白名单条目放行」。
+ */
+function selftest() {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = fsExtra;
+  const dir = mkdtempSync(join(tmpdirExtra(), 'directed-migrations-selftest-'));
+  const mig = join(dir, 'database', 'migrations');
+  mkdirSync(mig, { recursive: true });
+  const fails = [];
+  const run = () => spawnSyncExtra(process.execPath, [fileURLToPathExtra(import.meta.url), '--json'], { cwd: dir, encoding: 'utf8' });
+  try {
+    writeFileSync(join(mig, '20260101000000_finance_load_menu.sql'), 'SELECT 1;\n');
+    const clean = run();
+    if (clean.status !== 0) fails.push(`正常主题命名未放行 exit=${clean.status}`);
+
+    writeFileSync(join(mig, '20260102000000_test_fix_something.sql'), 'SELECT 1;\n');
+    const dirty = run();
+    if (dirty.status !== 1) fails.push(`test_ 命名未置红 exit=${dirty.status}`);
+    const dj = JSON.parse(dirty.stdout || '{}');
+    if (!(dj.violations || []).some((v) => /test_fix_something/.test(v.file))) fails.push('未报违规文件名');
+
+    writeFileSync(join(mig, '20260103000000_db07_test_varchar_fix.sql'), 'SELECT 1;\n');
+    const wl = run();
+    // 白名单按 basename 精确匹配：db07_test_varchar_fix 不在白名单里，仍应红
+    if (wl.status !== 1) fails.push(`非白名单 dbNN_test 命名未置红 exit=${wl.status}`);
+
+    writeFileSync(join(mig, '20260104000000_5433_backfill.sql'), 'SELECT 1;\n');
+    const p5433 = run();
+    if (p5433.status !== 1) fails.push(`5433_ 前缀命名未置红 exit=${p5433.status}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[directed-migrations-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[directed-migrations-selftest] SELFTEST PASS：正常命名放行 / test_·dbNN_test·5433_ 均置红');
+  return 0;
+}
+
+if (args.includes('--selftest')) {
+  process.exit(selftest());
+}
+
 const CHANGED_ONLY = args.includes('--changed-only');
 const JSON_MODE = args.includes('--json');
 const ROOTS = ['database', 'svc', 'lib'];

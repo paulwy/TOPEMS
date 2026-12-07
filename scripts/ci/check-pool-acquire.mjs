@@ -27,7 +27,11 @@
  * 退出码：0 通过；1 存在未登记调用。
  */
 
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { spawnSync as spawnSyncExtra } from 'node:child_process';
+import { tmpdir as tmpdirExtra } from 'node:os';
+import { fileURLToPath as fileURLToPathExtra } from 'node:url';
+const fsExtra = { mkdtempSync, mkdirSync, writeFileSync, rmSync };
 import { join, relative } from 'node:path';
 import { execSync } from 'node:child_process';
 
@@ -36,6 +40,54 @@ const SVCS_DIR = join(ROOT, 'svc');
 const BASELINE_FILE = join(ROOT, 'scripts/ci/pool-acquire-baseline.json');
 
 const args = process.argv.slice(2);
+
+/**
+ * 自证（--selftest）：ROOT=process.cwd()、基线在该 cwd 下，故在临时目录里跑——
+ * 自建 svc/demo/src 与 scripts/ci/pool-acquire-baseline.json，
+ * 反证「未登记 acquire 置红」与「已登记/改走 scope 放行」。
+ */
+function selftest() {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = fsExtra;
+  const dir = mkdtempSync(join(tmpdirExtra(), 'pool-acquire-selftest-'));
+  const src = join(dir, 'svc', 'demo', 'src');
+  const ciDir = join(dir, 'scripts', 'ci');
+  mkdirSync(src, { recursive: true });
+  mkdirSync(ciDir, { recursive: true });
+  const fails = [];
+  const run = () => spawnSyncExtra(process.execPath, [fileURLToPathExtra(import.meta.url), '--json'], { cwd: dir, encoding: 'utf8' });
+  const setBaseline = (entries) =>
+    writeFileSync(join(ciDir, 'pool-acquire-baseline.json'), JSON.stringify({ generated: '2026-12-07', note: 'selftest', entries }, null, 2) + '\n');
+  try {
+    writeFileSync(join(src, 'clean.rs'), 'pub async fn f(db: &Db) { let t = db.scope().await; }\n');
+    setBaseline([]);
+    const clean = run();
+    if (clean.status !== 0) fails.push(`改走 scope 未放行 exit=${clean.status}`);
+
+    writeFileSync(join(src, 'dirty.rs'), 'pub async fn f(p: &PgPool) { let c = p.acquire().await; }\n');
+    const fresh = run();
+    if (fresh.status !== 1) fails.push(`未登记 acquire 未置红 exit=${fresh.status}`);
+    const fj = JSON.parse(fresh.stdout || '{}');
+    if (!(fj.new_sites || []).length) fails.push('未列出未登记调用');
+
+    setBaseline([{ file: 'svc/demo/src/dirty.rs', reason: 'selftest：已登记' }]);
+    const known = run();
+    if (known.status !== 0) fails.push(`已登记 acquire 未放行 exit=${known.status}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[pool-acquire-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[pool-acquire-selftest] SELFTEST PASS：改走 scope 放行 / 未登记 acquire 置红 / 已登记放行');
+  return 0;
+}
+
+if (args.includes('--selftest')) {
+  process.exit(selftest());
+}
+
 const CHANGED_ONLY = args.includes('--changed-only');
 const JSON_MODE = args.includes('--json');
 const UPDATE_BASELINE = args.includes('--update-baseline');

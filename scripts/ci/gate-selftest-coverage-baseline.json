@@ -3,6 +3,6 @@
   "covered": 64,
   "ratio": 1.0,
   "ci_total": 57,
-  "ci_covered": 20,
-  "ci_ratio": 0.3509
+  "ci_covered": 23,
+  "ci_ratio": 0.4035
 }
