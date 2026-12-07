@@ -89,6 +89,7 @@
 | `migration-test` | migration | DB migration up-down-up 幂等测试 |
 | `desktop-build` | desktop | 跨平台 Tauri 桌面应用构建 (ubuntu/windows/macos) |
 | `quality-gate` | always | 最终质量门禁汇总 |
+| `ci-converge` | always | run 收敛锚点（K25）：`needs` 覆盖其余全部 job、恒绿、仅保证 run 收敛为 `completed` |
 
 ### 质量门禁规则
 
@@ -99,6 +100,12 @@
 - i18n: fake-en / mixed-structure / hardcoded CJK 任一 failure
 - 权限/菜单/API 审计任一 failure
 - Migration / Desktop / Code Quality 任一 failure（仅当对应路径变更时）
+
+### Run 收敛锚点（K25）
+
+`ci-converge` 是 `ci.yml` 的终态节点：`needs` 列出其余全部 job、`if: always()`、不 checkout 不起服务、恒绿退出。它不做门禁判定（门禁仍由 `quality-gate` 与各命令自身负责），唯一作用是把 run 的完成钉在一个必然最后执行并结束的 job 上，避免"全部 job 已 completed 但 run 悬在 in_progress、占并发槽"的平台侧不收敛（台账见 `docs/database/known-gate-defects.md` K25）。
+
+漂移防线：`environment-check` 内置校验会解析 `ci.yml`，锚点缺失 / `if` 不是 `always()` / `needs` 漏覆盖任何 job / 引用了不存在的 job，任一即红。**新增 job 必须同步加入 `ci-converge.needs`。**
 
 ---
 
