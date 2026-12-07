@@ -378,6 +378,12 @@ jobs:
       - name: Pool direct + system scope gate
         run: python3 scripts/ci/check-pool-direct-system-scope.py
 
+      - name: Repo tenant nil bind gate (repositories only, fail-closed)
+        run: node scripts/ci/check-repo-tenant-nil-bind.cjs
+
+      - name: Gate ledger staleness (owner / expiry / stale keys)
+        run: node scripts/ci/check-ledger-staleness.mjs
+
   # ──────────────────────────────────────────────────────────────────────────
   # [Gate SC] Shellcheck 回归防线（P1-1 清零 195→0 后固化）
   # 全量扫描所有 git 跟踪的 *.sh；任何告警/语法错误即 job 失败。
@@ -1209,6 +1215,11 @@ jobs:
 
       - name: Run i18n check (V65)
         run: node scripts/ci/check-i18n.cjs --strict
+
+      # Props realness 棘轮：247 条存量（页面声明了 Props 字段但不解构）冻结在基线，
+      # 只许升不许降；新路由必须直接到 90%（新代码没有历史包袱可讲）。
+      - name: Run props field realness ratchet (baseline)
+        run: node scripts/ci/check-props-alignment.cjs --threshold=90 --baseline=scripts/ci/props-alignment-baseline.json
 
   # ──────────────────────────────────────────────────────────────────────────
   # OpenAPI 契约 ↔ 文档同步门禁（W6-C，2026-11-07 接线）
@@ -2344,8 +2355,20 @@ jobs:
       - name: Static check — migration naming convention
         run: node scripts/check-migration-names.mjs --strict
 
+      # 基准比对（2026-12-07）：check-migrations 的「禁止修改已提交迁移」现在比对基准分支
+      # （默认 origin/main），不再比对 HEAD——旧实现只看未提交改动，CI 工作区干净时恒空转，
+      # #394 修改已提交的 20260831191000 才得以一路绿进 main。
+      # 本作业默认 fetch-depth: 1（PR 场景只取 merge ref，没有 origin/main），故显式补拉基准树。
+      - name: Fetch base branch for migration gate
+        run: |
+          BASE="${{ github.base_ref || 'main' }}"
+          git fetch --no-tags --depth=1 origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
+
       - name: Static check — migration integrity
         run: node scripts/check-migrations.mjs
+
+      - name: Selftest — migration integrity gate
+        run: node scripts/check-migrations.mjs --selftest
 
       # 归档表门禁（2026-11-25）：database/migrations-archive.tsv 用于解释 43 条历史空档的
       # pending 噪声，必须冻结——新增迁移（>= 20261201000000）禁止入表，防止它腐化成隐藏迁移的白名单。

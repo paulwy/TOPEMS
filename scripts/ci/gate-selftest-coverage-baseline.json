@@ -1,8 +1,9 @@
 {
-  "total": 64,
-  "covered": 64,
+  "total": 67,
+  "covered": 67,
   "ratio": 1.0,
-  "ci_total": 52,
-  "ci_covered": 52,
-  "ci_ratio": 1.0
+  "ci_total": 55,
+  "ci_covered": 55,
+  "ci_ratio": 1.0,
+  "ci_runner_covered": 55
 }

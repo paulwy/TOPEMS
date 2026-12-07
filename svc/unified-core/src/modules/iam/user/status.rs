@@ -15,7 +15,7 @@ use crate::modules::iam::tenant_scope::{self, UserTarget};
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:write"])),
     path = "/iam/users/{id}/disable",
     tag = "Core-IAM",
     params(
@@ -149,7 +149,7 @@ pub async fn disable_user(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:write"])),
     path = "/iam/users/{id}/enable",
     tag = "Core-IAM",
     params(
@@ -283,7 +283,7 @@ pub async fn enable_user(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:write"])),
     path = "/iam/users/{id}/password",
     tag = "Core-IAM",
     params(

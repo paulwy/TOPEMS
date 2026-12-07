@@ -356,6 +356,18 @@
       "approved": true
     },
     {
+      "id": "B20261207-394-comment-revert",
+      "date": "2026-12-07",
+      "committer": "air",
+      "reason": "#394 为让 check-destructive-sql 在 main 上转绿，给两条【已应用】迁移补了纯注释豁免标记（16 行 -- destructive-*），未在本登记表留痕（checkNoModify 在提交侧被绕过）。后果不是门禁变绿而是账本漂移：sqlx 按文件 sha384 校验，dev topems 与 prod topems_prod 的 _sqlx_migrations 里 20260831191000 仍记旧字节，任何走 sqlx migrate run 的库会整库中止（previously applied but has been modified）；而本仓前进通道 scripts/db/apply-pending.sh 不看 checksum，本地完全无感。本次受控修正 = 删掉那 16 行注释、文件逐字节回到账本，豁免登记改由 scripts/ci/destructive-sql-baseline.json 承担（--write-baseline 仅新增这 2 条 grandfather 记录）；同时新增 pre-push 门禁 scripts/ci/check-migration-immutability.py 防止再犯。checksums.txt 仅更新这两行。",
+      "files": [
+        "20260831191000_drop_erp_accounting_subjects.sql",
+        "20261207120000_finance_loan_menu_icon.sql"
+      ],
+      "evidence": "dev（dbname=topems user=air）账本：20260831191000=2199c977e617d489…、20261207120000=d71db5eb973b6ac7…；回滚后 shasum -a 384 与账本逐字节一致（漂移 2→0）。prod topems_prod 只读核验（2026-12-07，PGOPTIONS=default_transaction_read_only=on）：20260831191000 存在且 checksum=2199c977e617d489…、installed_on=2026-10-26 14:01:29，20261207120000 无行（未应用）。门禁实测：check-migration-immutability.py → PASS 已应用 1068 条/账本 1092 条、漂移 0；check-destructive-sql.mjs → PASS（基线 132 文件，仅新增这 2 条）；gen-manifest.sh --check → 无漂移；validate.sh Errors 0。",
+      "approved": true
+    },
+    {
       "id": "B20261207160000-destructive-markers",
       "date": "2026-12-07",
       "committer": "topmap163",
