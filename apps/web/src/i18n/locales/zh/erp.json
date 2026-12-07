@@ -1102,46 +1102,18 @@
         "batchSubmit": {
           "success": "Success",
           "fail": "Fail",
-          "error": "Error",
-          "label": "Label",
-          "confirmMessage": "？"
+          "error": "Error"
         },
         "batchApprove": {
           "success": "Success",
           "fail": "Fail",
-          "error": "Error",
-          "label": "Label",
-          "confirmMessage": "？"
+          "error": "Error"
         }
       },
       "meta": {
-        "title": "Title",
-        "description": "，、、",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
-      },
-      "voucher_number": {
-        "label": "Label"
-      },
-      "voucher_date": {
-        "label": "Label"
-      },
-      "period": {
-        "label": "Label"
-      },
-      "voucher_type": {
-        "label": "Label",
-        "option": {}
-      },
-      "summary": {
-        "label": "Label"
-      },
-      "attachment_count": {
-        "label": "Label"
+        "description": "，、、"
       },
       "status": {
-        "label": "Label",
         "option": {
           "draft": "Draft",
           "submitted": "Submitted",
@@ -1152,7 +1124,6 @@
       },
       "filter": {
         "status": {
-          "label": "Label",
           "option": {
             "all": "All",
             "draft": "Draft",
@@ -1163,37 +1134,17 @@
           }
         },
         "voucher_type": {
-          "label": "Label",
           "option": {
             "all": "All"
           }
-        }
-      },
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
         }
       }
     },
     "announcement": {
       "meta": {
-        "title": "Title",
-        "description": "，、、、",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
-      },
-      "title": {
-        "label": "Label"
-      },
-      "author": {
-        "label": "Label"
+        "description": "，、、、"
       },
       "priority": {
-        "label": "Label",
         "option": {
           "low": "Low",
           "normal": "Normal",
@@ -1202,22 +1153,14 @@
         }
       },
       "status": {
-        "label": "Label",
         "option": {
           "draft": "Draft",
           "published": "Published",
           "archived": "Archived"
         }
       },
-      "content": {
-        "label": "Label"
-      },
-      "publish_at": {
-        "label": "Label"
-      },
       "filter": {
         "status": {
-          "label": "Label",
           "option": {
             "all": "All",
             "draft": "Draft",
@@ -1226,7 +1169,6 @@
           }
         },
         "priority": {
-          "label": "Label",
           "option": {
             "all": "All",
             "low": "Low",
@@ -1235,59 +1177,14 @@
             "urgent": "Urgent"
           }
         }
-      },
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
-        }
       }
     },
     "asset": {
       "meta": {
-        "title": "Title",
-        "description": "，、、",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
-      },
-      "name": {
-        "label": "Label"
-      },
-      "asset_number": {
-        "label": "Label"
-      },
-      "category": {
-        "label": "Label"
-      },
-      "brand": {
-        "label": "Label"
-      },
-      "model": {
-        "label": "Label"
-      },
-      "serial_number": {
-        "label": "Label"
-      },
-      "manufacturer": {
-        "label": "Label"
-      },
-      "department": {
-        "label": "Label"
-      },
-      "location": {
-        "label": "Label"
+        "description": "，、、"
       },
       "responsible_id": {
         "label": "ID"
-      },
-      "purchase_date": {
-        "label": "Label"
-      },
-      "purchase_amount": {
-        "label": "Label"
       },
       "rated_power": {
         "label": "(kW)"
@@ -1298,11 +1195,7 @@
       "rated_current": {
         "label": "(A)"
       },
-      "specifications": {
-        "label": "Label"
-      },
       "status": {
-        "label": "Label",
         "option": {
           "active": "Active",
           "idle": "Idle",
@@ -1313,7 +1206,6 @@
       },
       "filter": {
         "status": {
-          "label": "Label",
           "option": {
             "all": "All",
             "active": "Active",
@@ -1324,101 +1216,37 @@
           }
         },
         "category": {
-          "label": "Label",
           "option": {
             "all": "All"
           }
-        }
-      },
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
-        },
-        "2": {
-          "title": "Title"
-        },
-        "3": {
-          "title": "Title"
-        },
-        "4": {
-          "title": "Title"
         }
       }
     },
     "asset_category": {
       "meta": {
-        "title": "Title",
-        "description": "，",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
-      },
-      "code": {
-        "label": "Label"
-      },
-      "name": {
-        "label": "Label"
-      },
-      "parentId": {
-        "label": "Label"
-      },
-      "description": {
-        "label": "Label"
+        "description": "，"
       },
       "status": {
-        "label": "Label",
         "option": {
           "active": "Active",
           "inactive": "Inactive"
         }
       },
-      "created_at": {
-        "label": "Label"
-      },
       "filter": {
         "status": {
-          "label": "Label",
           "option": {
             "all": "All",
             "active": "Active",
             "inactive": "Inactive"
           }
         }
-      },
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
-        }
       }
     },
     "bank_account": {
       "meta": {
-        "title": "Title",
-        "description": "，、、、",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
-      },
-      "bank_name": {
-        "label": "Label"
-      },
-      "branch_name": {
-        "label": "Label"
-      },
-      "account_name": {
-        "label": "Label"
-      },
-      "account_number": {
-        "label": "Label"
+        "description": "，、、、"
       },
       "account_type": {
-        "label": "Label",
         "option": {
           "basic": "Basic",
           "general": "General",
@@ -1426,11 +1254,7 @@
           "temporary": "Temporary"
         }
       },
-      "balance": {
-        "label": "Label"
-      },
       "currency": {
-        "label": "Label",
         "option": {
           "CNY": "(CNY)",
           "USD": "(USD)",
@@ -1438,7 +1262,6 @@
         }
       },
       "status": {
-        "label": "Label",
         "option": {
           "active": "Active",
           "frozen": "Frozen",
@@ -1448,7 +1271,6 @@
       },
       "filter": {
         "status": {
-          "label": "Label",
           "option": {
             "all": "All",
             "active": "Active",
@@ -1458,7 +1280,6 @@
           }
         },
         "account_type": {
-          "label": "Label",
           "option": {
             "all": "All",
             "basic": "Basic",
@@ -1467,26 +1288,13 @@
             "temporary": "Temporary"
           }
         }
-      },
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
-        }
       }
     },
     "budget": {
       "meta": {
-        "title": "Title",
-        "description": "，、、",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
+        "description": "，、、"
       },
       "budget_type": {
-        "label": "Label",
         "option": {
           "annual": "Annual",
           "quarterly": "Quarterly",
@@ -1494,28 +1302,7 @@
           "project": "Project"
         }
       },
-      "department_id": {
-        "label": "Label",
-        "placeholder": "Placeholder"
-      },
-      "fiscal_year": {
-        "label": "Label",
-        "placeholder": "Placeholder"
-      },
-      "total_budget": {
-        "label": "Label"
-      },
-      "used_amount": {
-        "label": "Label"
-      },
-      "remaining_amount": {
-        "label": "Label"
-      },
-      "usage_rate": {
-        "label": "Label"
-      },
       "status": {
-        "label": "Label",
         "option": {
           "active": "Active",
           "completed": "Completed",
@@ -1524,12 +1311,8 @@
           "cancelled": "Cancelled"
         }
       },
-      "created_at": {
-        "label": "Label"
-      },
       "filter": {
         "status": {
-          "label": "Label",
           "option": {
             "all": "All",
             "active": "Active",
@@ -1539,41 +1322,14 @@
             "cancelled": "Cancelled"
           }
         }
-      },
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
-        }
       }
     },
     "expense": {
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
-        },
-        "2": {
-          "title": "Title"
-        },
-        "3": {
-          "title": "Title"
-        }
-      },
       "meta": {
-        "description": "，、、",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
+        "description": "，、、"
       },
-      "label": "Label",
       "filter": {
         "status": {
-          "label": "Label",
           "option": {
             "all": "All",
             "active": "Active",
@@ -1586,31 +1342,9 @@
     },
     "customer": {
       "meta": {
-        "title": "Title",
-        "description": "，、、、",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
-      },
-      "customer_code": {
-        "label": "Label"
-      },
-      "customer_name": {
-        "label": "Label"
-      },
-      "short_name": {
-        "label": "Label"
-      },
-      "category": {
-        "label": "Label",
-        "option": {}
-      },
-      "industry": {
-        "label": "Label",
-        "option": {}
+        "description": "，、、、"
       },
       "credit_rating": {
-        "label": "Label",
         "option": {
           "AAA": "AAA ()",
           "AA": "AA ()",
@@ -1620,55 +1354,14 @@
         }
       },
       "status": {
-        "label": "Label",
         "option": {
           "active": "Active",
           "inactive": "Inactive",
           "blacklisted": "Blacklisted"
         }
       },
-      "contact_person": {
-        "label": "Label"
-      },
-      "contact_phone": {
-        "label": "Label"
-      },
-      "contact_email": {
-        "label": "Label"
-      },
-      "address": {
-        "label": "Label"
-      },
-      "country": {
-        "label": "Label"
-      },
-      "province": {
-        "label": "Label"
-      },
-      "city": {
-        "label": "Label"
-      },
-      "zip_code": {
-        "label": "Label"
-      },
-      "tax_number": {
-        "label": "Label"
-      },
-      "bank_name": {
-        "label": "Label"
-      },
-      "bank_account": {
-        "label": "Label"
-      },
-      "credit_limit": {
-        "label": "Label"
-      },
-      "remark": {
-        "label": "Label"
-      },
       "filter": {
         "status": {
-          "label": "Label",
           "option": {
             "all": "All",
             "active": "Active",
@@ -1677,117 +1370,32 @@
           }
         },
         "category": {
-          "label": "Label",
           "option": {
             "all": "All"
           }
         },
         "industry": {
-          "label": "Label",
           "option": {
             "all": "All"
           }
-        }
-      },
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
-        },
-        "2": {
-          "title": "Title"
-        },
-        "3": {
-          "title": "Title"
         }
       }
     },
     "inventory": {
       "meta": {
-        "title": "Title",
-        "description": "，、、、",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
-      },
-      "material_code": {
-        "label": "Label",
-        "placeholder": "Placeholder"
-      },
-      "material_name": {
-        "label": "Label",
-        "placeholder": "Placeholder"
+        "description": "，、、、"
       },
       "material_id": {
         "label": "ID"
       },
-      "specification": {
-        "label": "Label",
-        "placeholder": "Placeholder"
-      },
-      "unit": {
-        "label": "Label",
-        "placeholder": "Placeholder"
-      },
-      "warehouse_name": {
-        "label": "Label",
-        "option": {}
-      },
       "warehouse_id": {
         "label": "ID"
-      },
-      "location_name": {
-        "label": "Label",
-        "placeholder": "Placeholder"
       },
       "location_id": {
         "label": "ID"
       },
-      "quantity": {
-        "label": "Label"
-      },
-      "available_quantity": {
-        "label": "Label"
-      },
-      "reserved_quantity": {
-        "label": "Label"
-      },
-      "safety_stock": {
-        "label": "Label"
-      },
-      "max_stock": {
-        "label": "Label"
-      },
-      "unit_cost": {
-        "label": "Label"
-      },
-      "total_cost": {
-        "label": "Label"
-      },
-      "batch_number": {
-        "label": "Label",
-        "placeholder": "Placeholder"
-      },
-      "production_date": {
-        "label": "Label"
-      },
-      "expiry_date": {
-        "label": "Label"
-      },
-      "stock_status": {
-        "label": "Label"
-      },
-      "created_at": {
-        "label": "Label"
-      },
-      "updated_at": {
-        "label": "Label"
-      },
       "filter": {
         "warehouse": {
-          "label": "Label",
           "option": {
             "all": "All",
             "W001": "W001",
@@ -1795,65 +1403,21 @@
             "W003": "W003"
           }
         }
-      },
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
-        },
-        "2": {
-          "title": "Title"
-        },
-        "3": {
-          "title": "Title"
-        }
       }
     },
     "material": {
       "meta": {
-        "title": "Title",
-        "description": "，、、、",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
-      },
-      "material_code": {
-        "label": "Label"
-      },
-      "material_name": {
-        "label": "Label"
-      },
-      "specification": {
-        "label": "Label"
-      },
-      "category": {
-        "label": "Label",
-        "option": {}
-      },
-      "unit": {
-        "label": "Label"
-      },
-      "unit_price": {
-        "label": "Label"
+        "description": "，、、、"
       },
       "supplier_id": {
         "label": "ID"
       },
-      "supplier_name": {
-        "label": "Label"
-      },
       "status": {
-        "label": "Label",
         "option": {
           "active": "Active",
           "inactive": "Inactive",
           "obsolete": "Obsolete"
         }
-      },
-      "barcode": {
-        "label": "Label"
       },
       "weight": {
         "label": "(kg)"
@@ -1861,12 +1425,8 @@
       "volume": {
         "label": "(m³)"
       },
-      "description": {
-        "label": "Label"
-      },
       "filter": {
         "status": {
-          "label": "Label",
           "option": {
             "all": "All",
             "active": "Active",
@@ -1875,49 +1435,17 @@
           }
         },
         "category": {
-          "label": "Label",
           "option": {
             "all": "All"
           }
-        }
-      },
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
-        },
-        "2": {
-          "title": "Title"
-        },
-        "3": {
-          "title": "Title"
         }
       }
     },
     "meeting_room": {
       "meta": {
-        "title": "Title",
-        "description": "，、、、",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
-      },
-      "name": {
-        "label": "Label"
-      },
-      "location": {
-        "label": "Label"
-      },
-      "capacity": {
-        "label": "Label"
-      },
-      "facilities": {
-        "label": "Label"
+        "description": "，、、、"
       },
       "status": {
-        "label": "Label",
         "option": {
           "available": "Available",
           "occupied": "Occupied",
@@ -1927,7 +1455,6 @@
       },
       "filter": {
         "status": {
-          "label": "Label",
           "option": {
             "all": "All",
             "available": "Available",
@@ -1936,29 +1463,13 @@
             "unavailable": "Unavailable"
           }
         }
-      },
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
-        }
       }
     },
     "office_supply": {
       "meta": {
-        "title": "Title",
-        "description": "，、、、",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
-      },
-      "name": {
-        "label": "Label"
+        "description": "，、、、"
       },
       "category": {
-        "label": "Label",
         "option": {
           "stationery": "Stationery",
           "electronics": "Electronics",
@@ -1967,20 +1478,7 @@
           "other": "Other"
         }
       },
-      "quantity": {
-        "label": "Label"
-      },
-      "unit": {
-        "label": "Label"
-      },
-      "price": {
-        "label": "Label"
-      },
-      "location": {
-        "label": "Label"
-      },
       "status": {
-        "label": "Label",
         "option": {
           "in_stock": "In Stock",
           "low_stock": "Low Stock",
@@ -1990,7 +1488,6 @@
       },
       "filter": {
         "status": {
-          "label": "Label",
           "option": {
             "all": "All",
             "in_stock": "In Stock",
@@ -2000,7 +1497,6 @@
           }
         },
         "category": {
-          "label": "Label",
           "option": {
             "all": "All",
             "stationery": "Stationery",
@@ -2010,41 +1506,13 @@
             "other": "Other"
           }
         }
-      },
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
-        }
       }
     },
     "purchase_order": {
       "meta": {
-        "title": "Title",
-        "description": "，、、、",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
-      },
-      "order_number": {
-        "label": "Label"
-      },
-      "supplier_name": {
-        "label": "Label"
-      },
-      "total_amount": {
-        "label": "Label"
-      },
-      "order_date": {
-        "label": "Label"
-      },
-      "expected_date": {
-        "label": "Label"
+        "description": "，、、、"
       },
       "currency": {
-        "label": "Label",
         "option": {
           "CNY": "(CNY)",
           "USD": "(USD)",
@@ -2052,7 +1520,6 @@
         }
       },
       "status": {
-        "label": "Label",
         "option": {
           "draft": "Draft",
           "pending": "Pending",
@@ -2062,12 +1529,8 @@
           "cancelled": "Cancelled"
         }
       },
-      "remark": {
-        "label": "Label"
-      },
       "filter": {
         "status": {
-          "label": "Label",
           "option": {
             "all": "All",
             "draft": "Draft",
@@ -2078,44 +1541,13 @@
             "cancelled": "Cancelled"
           }
         }
-      },
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
-        },
-        "2": {
-          "title": "Title"
-        }
       }
     },
     "sales_order": {
       "meta": {
-        "title": "Title",
-        "description": "，、、、",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
-      },
-      "order_number": {
-        "label": "Label"
-      },
-      "customer_name": {
-        "label": "Label"
-      },
-      "total_amount": {
-        "label": "Label"
-      },
-      "order_date": {
-        "label": "Label"
-      },
-      "delivery_date": {
-        "label": "Label"
+        "description": "，、、、"
       },
       "currency": {
-        "label": "Label",
         "option": {
           "CNY": "(CNY)",
           "USD": "(USD)",
@@ -2123,7 +1555,6 @@
         }
       },
       "status": {
-        "label": "Label",
         "option": {
           "draft": "Draft",
           "pending": "Pending",
@@ -2134,12 +1565,8 @@
           "cancelled": "Cancelled"
         }
       },
-      "remark": {
-        "label": "Label"
-      },
       "filter": {
         "status": {
-          "label": "Label",
           "option": {
             "all": "All",
             "draft": "Draft",
@@ -2151,42 +1578,13 @@
             "cancelled": "Cancelled"
           }
         }
-      },
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
-        },
-        "2": {
-          "title": "Title"
-        }
       }
     },
     "supplier": {
       "meta": {
-        "title": "Title",
-        "description": "，、、、",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
-      },
-      "supplier_code": {
-        "label": "Label"
-      },
-      "supplier_name": {
-        "label": "Label"
-      },
-      "short_name": {
-        "label": "Label"
-      },
-      "category": {
-        "label": "Label",
-        "option": {}
+        "description": "，、、、"
       },
       "credit_rating": {
-        "label": "Label",
         "option": {
           "AAA": "AAA ()",
           "AA": "AA ()",
@@ -2196,52 +1594,14 @@
         }
       },
       "status": {
-        "label": "Label",
         "option": {
           "active": "Active",
           "inactive": "Inactive",
           "blacklisted": "Blacklisted"
         }
       },
-      "contact_person": {
-        "label": "Label"
-      },
-      "contact_phone": {
-        "label": "Label"
-      },
-      "contact_email": {
-        "label": "Label"
-      },
-      "address": {
-        "label": "Label"
-      },
-      "country": {
-        "label": "Label"
-      },
-      "province": {
-        "label": "Label"
-      },
-      "city": {
-        "label": "Label"
-      },
-      "zip_code": {
-        "label": "Label"
-      },
-      "tax_number": {
-        "label": "Label"
-      },
-      "bank_name": {
-        "label": "Label"
-      },
-      "bank_account": {
-        "label": "Label"
-      },
-      "remark": {
-        "label": "Label"
-      },
       "filter": {
         "status": {
-          "label": "Label",
           "option": {
             "all": "All",
             "active": "Active",
@@ -2250,46 +1610,17 @@
           }
         },
         "category": {
-          "label": "Label",
           "option": {
             "all": "All"
           }
-        }
-      },
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
-        },
-        "2": {
-          "title": "Title"
-        },
-        "3": {
-          "title": "Title"
         }
       }
     },
     "vehicle": {
       "meta": {
-        "title": "Title",
-        "description": "，、、、、",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
-      },
-      "plate_number": {
-        "label": "Label"
-      },
-      "brand": {
-        "label": "Label"
-      },
-      "model": {
-        "label": "Label"
+        "description": "，、、、、"
       },
       "vehicle_type": {
-        "label": "Label",
         "option": {
           "sedan": "Sedan",
           "van": "Van",
@@ -2297,17 +1628,10 @@
           "bus": "Bus"
         }
       },
-      "driver": {
-        "label": "Label"
-      },
       "mileage": {
         "label": "(km)"
       },
-      "last_service": {
-        "label": "Label"
-      },
       "fuel_type": {
-        "label": "Label",
         "option": {
           "gasoline": "Gasoline",
           "diesel": "Diesel",
@@ -2316,7 +1640,6 @@
         }
       },
       "status": {
-        "label": "Label",
         "option": {
           "available": "Available",
           "in_use": "In Use",
@@ -2326,7 +1649,6 @@
       },
       "filter": {
         "status": {
-          "label": "Label",
           "option": {
             "all": "All",
             "available": "Available",
@@ -2336,7 +1658,6 @@
           }
         },
         "vehicle_type": {
-          "label": "Label",
           "option": {
             "all": "All",
             "sedan": "Sedan",
@@ -2345,44 +1666,13 @@
             "bus": "Bus"
           }
         }
-      },
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
-        }
       }
     },
     "vehicle_request": {
       "meta": {
-        "title": "Title",
-        "description": "，、、、",
-        "createTitle": "Createtitle",
-        "editTitle": "Edittitle",
-        "detailTitle": "Detailtitle"
-      },
-      "vehicle_plate": {
-        "label": "Label"
-      },
-      "requester": {
-        "label": "Label"
-      },
-      "purpose": {
-        "label": "Label"
-      },
-      "start_time": {
-        "label": "Label"
-      },
-      "end_time": {
-        "label": "Label"
-      },
-      "driver_required": {
-        "label": "Label"
+        "description": "，、、、"
       },
       "status": {
-        "label": "Label",
         "option": {
           "pending": "Pending",
           "approved": "Approved",
@@ -2392,7 +1682,6 @@
       },
       "filter": {
         "status": {
-          "label": "Label",
           "option": {
             "all": "All",
             "pending": "Pending",
@@ -2400,14 +1689,6 @@
             "rejected": "Rejected",
             "completed": "Completed"
           }
-        }
-      },
-      "section": {
-        "0": {
-          "title": "Title"
-        },
-        "1": {
-          "title": "Title"
         }
       }
     },
