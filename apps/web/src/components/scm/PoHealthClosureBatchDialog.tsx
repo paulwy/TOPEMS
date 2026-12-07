@@ -100,7 +100,7 @@ export default function PoHealthClosureBatchDialog({
       const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(
         now.getDate()
       ).padStart(2, '0')}`;
-      a.download = `采购订单闭环复核批次_${stamp}.csv`;
+      a.download = t('scm.po_health_audit.k44', { stamp });
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {

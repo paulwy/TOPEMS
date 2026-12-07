@@ -270,7 +270,7 @@ export default function PoHealthWeeklyReportDialog({
                       <Chip
                         size='small'
                         variant='outlined'
-                        label={`${r.score} 分`}
+                        label={`${t('scm.po_health_weekly.k25', { n: r.score })}`}
                       />
                     )}
                   </Stack>

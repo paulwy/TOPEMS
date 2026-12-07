@@ -350,7 +350,7 @@ export default function ReceiptBoardDialog({ open, onClose, onChanged }: Receipt
                   color='text.secondary'
                 >
                   {r.orderNumber} · {r.ok ? r.reason : `${t('scm.receipt_board.k15')}：${r.reason}`}
-                  {r.ok && r.quantity > 0 ? ` · ${r.quantity} 件` : ''}
+                  {r.ok && r.quantity > 0 ? ` · ${t('scm.receipt_board.k31', { n: r.quantity })}` : ''}
                 </Typography>
               ))}
             </Stack>

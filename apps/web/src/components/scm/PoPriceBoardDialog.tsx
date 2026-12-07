@@ -198,9 +198,9 @@ export default function PoPriceBoardDialog({ open, onClose, onChanged }: PoPrice
             }}
             sx={{ width: 132 }}
           >
-            <MenuItem value={90}>90 天</MenuItem>
-            <MenuItem value={180}>180 天</MenuItem>
-            <MenuItem value={365}>365 天</MenuItem>
+            <MenuItem value={90}>{t('scm.po_price.k36', { n: 90 })}</MenuItem>
+            <MenuItem value={180}>{t('scm.po_price.k36', { n: 180 })}</MenuItem>
+            <MenuItem value={365}>{t('scm.po_price.k36', { n: 365 })}</MenuItem>
           </TextField>
           <Button
             size='small'

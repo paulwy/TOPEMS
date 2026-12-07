@@ -229,6 +229,31 @@ try {
   baseline = 0;
 }
 
+// 非 UI 中文字面量白名单：接口枚举值、demo 初始值、导出文件名等，翻译会改变数据语义。
+// 每条必须写明原因；只按「文件 + 内容片段」精确匹配，不做模糊放行。
+let allowlist = [];
+try {
+  allowlist = JSON.parse(
+    fs.readFileSync(path.resolve(__dirname, '../../scripts/ci/i18n-hardcoded-allowlist.json'), 'utf8'),
+  ).entries || [];
+} catch {
+  allowlist = [];
+}
+const allowlisted = new Set();
+for (const d of details) {
+  if (
+    allowlist.some(
+      (e) =>
+        (d.file === e.file || d.file.endsWith(e.file)) &&
+        d.content.includes(e.contains),
+    )
+  ) {
+    allowlisted.add(`${d.file}:${d.line}`);
+  }
+}
+const allowedCount = details.filter((d) => allowlisted.has(`${d.file}:${d.line}`)).length;
+total = details.filter((d) => !allowlisted.has(`${d.file}:${d.line}`)).length;
+
 if (OPTS.jsonOut) {
   fs.writeFileSync(path.resolve(OPTS.jsonOut), JSON.stringify(report, null, 2));
 }
