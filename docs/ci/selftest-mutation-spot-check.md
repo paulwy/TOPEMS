@@ -9,7 +9,7 @@
 3. runner 标记断言（`run-gate-selftests.sh` 的 `run()`）：证明自证**真的执行了**（rc=0 且输出带自证标记），堵「静默忽略 --selftest」的空转。
 4. **mutation 抽查（本层）**：selftest 的夹具与实现同源、同时写错时，第 1 层仍然全绿。这里用**外部独立构造**的坏输入再验一遍 red 支——门禁必须红，干净输入必须放行。
 
-## 当前覆盖（6 类，按季度继续轮换补齐 96 项 runner 项）
+## 当前覆盖（21 类，已覆盖全部「可外部注入」门禁）
 
 | case | 坏输入 | 门禁命令 | 期望 |
 |---|---|---|---|
@@ -19,6 +19,21 @@
 | `design-tokens` | `style={{color:'#ff0000'}}`（`GATE_SCAN_ROOTS` 临时目录） | `check-design-tokens.cjs --strict` | rc≠0 |
 | `props-alignment` | 声明 `RouteConfigV2<DemoProps>` 但页面零解构（`GATE_REPO_ROOT`+`GATE_WEB_SRC`） | `check-props-alignment.cjs --threshold=90` | rc≠0 且含 `realness` |
 | `nav-route` | 导航多出 `billing`，路由/映射未注册（`GATE_WEB_ROOT`） | `check-nav-route.cjs --strict --json` | rc≠0 且含 `billing` |
+| `icons` | 引用 `IconThatDoesNotExistXyz`（`GATE_WEB_ROOT` 临时 web 根） | `check-icons.cjs --strict` | rc≠0 且含 `缺失图标: 1` |
+| `migration-txn-blocks` | 迁移文件自带 `BEGIN;`（`MIG_TXN_ROOT` 临时仓 + `--scope worktree`） | `check-migration-txn-blocks.py` | rc≠0 且含文件名 |
+| `route-annotation-paths` | 注解 `path = "/wrong/orders"`，handler 实际挂 `/api/demo/orders`（`GATE_ROUTE_REPO` + `--live-csv`） | `check-route-annotation-paths.py` | rc≠0 且含 `[FIX]` |
+| `api-boundary` | 前端 `apiClient.mes.get('/widgets')`，后端只注册 `/other`（三个 `GATE_*` 钩子） | `check-api-boundary.cjs` | rc≠0 且含 `widgets` |
+| `schema-boundary` | 裸 `sqlx::query("... other_schema.t_demo")`（`GATE_SVC_DIR` + `GATE_SCHEMA_BOUNDARY_ALLOWLIST`） | `check-schema-boundary.cjs` | rc≠0 且含 `other_schema` |
+| `error-handling` | `ApiResponse::error(format!("…{}", e))` 拼原始错误（`GATE_SVC_DIR`/`GATE_LIB_DIR`/baseline 四个钩子） | `check-error-handling.cjs --strict` | rc≠0 且含 `leak-internal-error` |
+| `nullable-mapping` | 假扫描器喂「可空列 × 非 Option」（`GATE_NULLABLE_SCANNER`/`GATE_NULLABLE_CATALOG`） | `check-nullable-mapping.mjs --gate` | rc≠0 且含 `new\|...mut_probe.rs:42` |
+| `axum-layer-order` | `tenant` 写在 `auth` 之后（`GATE_REPO_ROOT` 临时仓） | `check-axum-layer-order.cjs --fail-fast` | rc≠0 且含 `R1` |
+| `config-sources` | `ports.env` 端口 +7 漂移（六份真相源复制到 `GATE_REPO_ROOT`） | `check-config-sources.cjs --check` | rc≠0 且含 `A:` |
+| `baseline-integrity` | 临时 git 仓里回填 `20250101000000_*.sql`（版本 ≤ 锚点） | `check-baseline-integrity.mjs --json` | rc≠0 且含 `新增迁移版本必须 > 锚点` |
+| `repo-tenant-nil-bind` | `sqlx::query(...).bind(Uuid::nil())` | `check-repo-tenant-nil-bind.cjs`（`GATE_REPO_ROOT`） | rc≠0 且含 `nil 租户绑定` |
+| `pool-direct-system-scope` | `TenantScope::system()` + `fetch_all(&state.pool)` | `check-pool-direct-system-scope.py`（`GATE_REPO_ROOT`） | rc≠0 且含 `POOL-SYSTEM` |
+| `a11y` | `IconButton` 缺 `aria-label`（`GATE_WEB_ROOT` 临时 web 根） | `check-a11y.cjs --strict --json` | rc≠0 且命中文件名 |
+| `dependency-audit` | 假审计 JSON 里新增 `critical`（`GATE_AUDIT_JSON`/`GATE_AUDIT_ALLOWLIST`） | `check-dependency-audit.cjs` | rc≠0 且含 `BLOCKS` |
+| `group2-services` | `plugin.yaml` 端口 9102 vs 常量 9101（`GATE_REPO_ROOT` 临时仓） | `check-group2-services.cjs` | rc≠0 且含 `不一致` |
 
 每个 case 同时跑一份干净输入，必须 rc=0——只红不绿是假红，同样不算通过。
 
@@ -30,18 +45,48 @@ python3 scripts/ci/mutation-spot-check.py --only=design-tokens
 python3 scripts/ci/mutation-spot-check.py --json
 ```
 
-已挂进 `scripts/ci/run-gate-selftests.sh`（第 97 项，约 4s，全量 97 项约 87s）。
+已挂进 `scripts/ci/run-gate-selftests.sh`（第 97 项，约 23s，全量 97 项约 108s）。
+
+## 覆盖面入账（第 5 道守卫，2026-12-07 追加）
+
+抽查本身也要有账本，否则"覆盖了 8 类"只是文档里的一句话：
+
+- `mutation-spot-check.py --covers-json` 是唯一真相，输出 `CASE_GATES`（case → 被测门禁脚本）。改抽查只改这张表，账本不另存副本。
+- 账本 `gate-selftest-coverage.py` 自动把「带外部注入钩子的门禁」——源码里读 `GATE_*` / `*_ROOT` 的 `scripts/ci/check-*` 与 `scripts/audit_*.py`，再加已进抽查的「参数注入型」（`--check-file` / `--paths`）——作为分母，算出 `mutation_covered` / `mutation_missing` 写进基线。
+- 两条判据都只降不增：`mutation_missing` 出现新条目即红；`mutation_covered / mutation_injectable_total` 比率下降即红（分子分母交叉乘法，避免浮点误差）。
+- 现状：可注入 **21** 条、已覆盖 **21** 条、缺口 **0**。基线里 `mutation_missing` 为空，因此**任何新增带注入钩子的门禁只要没写 case，`--check` 立刻红**——覆盖面成为只升不降的硬约束，而不再是存量债账本。
+
+效果：新增一条带 `GATE_*` 钩子的门禁却没写 case，`--check` 直接报「未被 mutation 抽查覆盖」并 FAIL——"覆盖面"从文档挪进了判据。
+
+## env 抽查（本地通道，2026-12-07 追加）
+
+账本里 7 条环境型门禁（`ENV_DB_GATES`）需要真实 DB，CI runner 起不了库，所以另开一条只在本地跑的通道：
+
+```bash
+python3 scripts/ci/mutation-spot-check.py --env            # DSN 默认 dbname=topems_prod
+python3 scripts/ci/mutation-spot-check.py --env --dsn "dbname=topems_prod"
+```
+
+每条 env case 三个断言缺一不可：
+
+1. **注入必红**：造一张裸奔表（`public._probe_rls_bare`）→ gate 必须 FAIL 且命中该表名；
+2. **干净库必绿**：真实库 gate 必须 PASS；
+3. **fail-closed**：显式给一个不存在的 DSN → gate 必须红（rc=2），不许「库挂了还绿」。
+
+第 3 条是顺手修出来的真 bug：`audit-rls-coverage.py --gate --dsn` 连库失败时此前打 `SKIP` 并 `return 0`，等于库挂了门禁照样通过。现在改成 `ERROR` + `return 2`。
+
+账本新增 `env_mutation_covered / env_mutation_injectable_total / env_mutation_missing`，分母 = `ENV_DB_GATES` 对应的审计脚本，同样只降不增；`--env` 不进 runner（无库环境会误红），当前 **1/7**，缺口 6 条入账。
 
 ## 如何补下一批 case
 
 1. 选一个「有独立可注入入口」的门禁：`--check-file` / `--paths` / `GATE_*_ROOT` / `*_ROOT` 等环境钩子优先。
 2. 写一个 `case_*()`：坏输入 → 跑门禁 → 断言 rc≠0 **且**命中具体规则 id（不是只判 rc）；再跑干净输入 → 断言 rc=0。
-3. 注册进 `CASES`。禁止改真实仓文件，禁止改门禁脚本本身。
+3. 注册进 `CASES`，**并在 `CASE_GATES` 里登记被测门禁脚本**（账本靠它算覆盖面，漏登即红）。两者不同步时脚本自身会以 rc=1 拒绝运行。禁止改真实仓文件（加钩子除外），禁止改门禁判据本身。
 4. 若门禁没有外部注入入口，先给它加 `GATE_*_ROOT`/`--check-file` 钩子（参考 `check-props-alignment.cjs` 的 `GATE_WEB_SRC`）。
 
 ## 边界与注意
 
 - 夹具一律 `tempfile`；`hardcoded-passwords` 的 `--paths` 按 ROOT 解析，夹具落在 `scripts/ci/.mutation-probe/`，`finally` 必删，跑完 `git status` 必须干净。
 - 不改门禁脚本，避免工作树污染与「mutation 打到测试自身」的假阳性。
-- 本层是**抽样**，不是全量：96 项逐项定制注入成本过高，按季度轮换、每批 4 项，重点覆盖「可注入 + 高价值」的门禁（安全 / 迁移 / 前端约束 / 菜单一致性）。
+- 本层是**抽样**，不是全量：96 项逐项定制注入成本过高，按季度轮换、每批 2–4 项（env 通道单独计账），重点覆盖「可注入 + 高价值」的门禁（安全 / 迁移 / 前端约束 / 菜单一致性）。
 - 抽查失败意味着：门禁在真实坏输入下不红 → 先修门禁判据，再把 case 改为期望红；若 input 本身不构成违规，调 case 而不是调期望。

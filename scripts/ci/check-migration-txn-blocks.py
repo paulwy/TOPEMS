@@ -39,7 +39,10 @@ import re
 import subprocess
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# MIG_TXN_ROOT：允许外部抽查把扫描根指到临时仓（--scope worktree 走磁盘），
+# 这样坏输入不必落进真实仓。未设置时保持原行为。
+ROOT = os.environ.get('MIG_TXN_ROOT') or os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ALLOWLIST = os.path.join(ROOT, 'scripts/migration/legacy-transaction-block-allowlist.txt')
 TXN_RE = re.compile(r'^[ \t]*(BEGIN|COMMIT|ROLLBACK)[ \t]*;')
 VERSION_RE = re.compile(r'^(\d+)')
