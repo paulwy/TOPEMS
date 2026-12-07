@@ -27,6 +27,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -51,9 +52,13 @@ order by 1
 """
 
 
-def scan() -> list[dict]:
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', SQL],
-                       capture_output=True, text=True)
+def _psql(sql: str, dsn: str) -> subprocess.CompletedProcess:
+    return subprocess.run(['psql', '-w', dsn, '-tAc', sql],
+                          capture_output=True, text=True)
+
+
+def scan(dsn: str) -> list[dict]:
+    r = _psql(SQL, dsn)
     if r.returncode != 0:
         raise SystemExit(f'psql 失败：{r.stderr.strip()}')
     out = []
@@ -85,14 +90,13 @@ PROBE_SETUP = ("DROP SCHEMA IF EXISTS probe_tmp CASCADE;"
 PROBE_TEARDOWN = "DROP SCHEMA IF EXISTS probe_tmp CASCADE;"
 
 
-def probe() -> int:
+def probe(dsn: str) -> int:
     """反证：造一条 DEFAULT 'zzz' 但 CHECK 只允许 a/b 的列，--check 必须判红。"""
-    r0 = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', PROBE_SETUP],
-                        capture_output=True, text=True)
+    r0 = _psql(PROBE_SETUP, dsn)
     if r0.returncode != 0:
         raise SystemExit(f'probe 准备失败：{r0.stderr.strip()}')
     try:
-        r = subprocess.run([sys.executable, __file__, '--check'],
+        r = subprocess.run([sys.executable, __file__, '--check', '--dsn', dsn],
                            capture_output=True, text=True)
         hit = 'probe_tbl' in (r.stdout + r.stderr)
         ok = r.returncode == 1 and hit
@@ -100,8 +104,7 @@ def probe() -> int:
               f'rc={r.returncode} 命中={hit}：{"判红正确" if ok else "判据失灵"}')
         return 0 if ok else 1
     finally:
-        subprocess.run(['psql', '-d', 'topems_prod', '-tAc', PROBE_TEARDOWN],
-                       capture_output=True, text=True)
+        _psql(PROBE_TEARDOWN, dsn)
 
 
 def main() -> int:
@@ -109,12 +112,14 @@ def main() -> int:
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--probe', action='store_true',
                     help='反证：临时造默认值越界列，断言 --check 判红后清理')
+    ap.add_argument('--dsn', default=os.environ.get('TOPEMS_DSN', 'dbname=topems_prod'),
+                    help='libpq 连接串（默认 dbname=topems_prod，可用 TOPEMS_DSN 覆盖）')
     args = ap.parse_args()
 
     if args.probe:
-        return probe()
+        return probe(args.dsn)
 
-    rows = scan()
+    rows = scan(args.dsn)
     live = [r for r in rows if r['key'] not in EXEMPT]
     for r in live:
         print(f"  ✗ {r['key']}  DEFAULT '{r['default']}' 不在约束内 "

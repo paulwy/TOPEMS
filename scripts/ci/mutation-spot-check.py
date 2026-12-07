@@ -721,14 +721,16 @@ def env_case_legacy_schema(dsn):
 
 def env_case_status_default_conflict(dsn):
     script = "scripts/audit-status-default-conflict.py"
-    probe = run([sys.executable, script, "--probe"], timeout=240)
-    check = run([sys.executable, script, "--check"], timeout=240)
+    probe = run([sys.executable, script, "--probe", "--dsn", dsn], timeout=240)
+    check = run([sys.executable, script, "--check", "--dsn", dsn], timeout=240)
+    absent = run([sys.executable, script, "--check",
+                  "--dsn", "dbname=topems_mut_absent"], timeout=120)
     return (
-        "状态默认值冲突：注入 DEFAULT 'zzz' 必红 / 真库绿",
-        probe.returncode == 0 and "命中=True" in probe.stdout + probe.stderr,
+        "状态默认值冲突：注入 DEFAULT 'zzz' 必红 / 真库绿 / 无库 fail-closed",
+        probe.returncode == 0 and "命中=True" in probe.stdout + probe.stderr
+        and absent.returncode != 0,
         check.returncode == 0,
-        f"probe rc={probe.returncode} / check rc={check.returncode}"
-        "（该脚本 DSN 固定 topems_prod，无假 DSN 断言）",
+        f"probe rc={probe.returncode} / check rc={check.returncode} / absent rc={absent.returncode}",
     )
 
 
@@ -827,7 +829,12 @@ def main():
             print("[mut] SKIP：--env 需要 --dsn 或 TOPEMS_DSN")
             return 0
         results = []
-        for n, (fn, _gate) in ENV_CASES.items():
+        env_names = [x for x in a.only.split(",") if x] or list(ENV_CASES)
+        for n in env_names:
+            if n not in ENV_CASES:
+                print(f"[mut] 未知 env case：{n}", file=sys.stderr)
+                return 2
+            fn, _gate2 = ENV_CASES[n]
             try:
                 name, red_ok, green_ok, detail = fn(a.dsn)
             except Exception as exc:  # noqa: BLE001
