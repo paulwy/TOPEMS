@@ -11,6 +11,7 @@ import {
 import { Ban } from 'lucide-react';
 import { purchaseOrderChange } from '@/api/scm/purchaseOrderChange';
 import { useNotificationStore } from '@/store';
+import { useTranslation } from 'react-i18next';
 
 interface PurchaseOrderTerminateDialogProps {
   open: boolean;
@@ -33,6 +34,7 @@ const PurchaseOrderTerminateDialog: React.FC<PurchaseOrderTerminateDialogProps> 
   onClose,
   onChanged,
 }) => {
+  const { t } = useTranslation();
   const addNotification = useNotificationStore((state) => state.addNotification);
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
@@ -52,16 +54,19 @@ const PurchaseOrderTerminateDialog: React.FC<PurchaseOrderTerminateDialogProps> 
     try {
       const res = await purchaseOrderChange.terminate(orderId, reason.trim());
       if (!res.success || !res.data) {
-        throw new Error(res.message || '终止失败');
+        throw new Error(res.message || t('scm.po_terminate.k1'));
       }
       addNotification({
-        title: '订单已终止',
-        message: `${res.data.poNo} · ${res.data.cancelledLines} 行剩余已终止`,
+        title: t('scm.po_terminate.k2'),
+        message: t('scm.po_terminate.k3', {
+          poNo: res.data.poNo,
+          n: res.data.cancelledLines,
+        }),
         type: 'success',
       });
       onChanged();
     } catch (err) {
-      setError((err as { message?: string })?.message || '终止失败');
+      setError((err as { message?: string })?.message || t('scm.po_terminate.k1'));
     } finally {
       setSaving(false);
     }
@@ -74,19 +79,21 @@ const PurchaseOrderTerminateDialog: React.FC<PurchaseOrderTerminateDialogProps> 
       maxWidth='sm'
       fullWidth
     >
-      <DialogTitle>终止剩余{orderNo ? ` · ${orderNo}` : ''}</DialogTitle>
+      <DialogTitle>
+        {t('scm.po_terminate.k4')}
+        {orderNo ? ` · ${orderNo}` : ''}
+      </DialogTitle>
       <DialogContent dividers>
         <Alert
           severity='warning'
           sx={{ mb: 2 }}
         >
-          终止后订单状态变为已关闭，剩余未收货数量不再执行；已收货物不受影响。
-          这个动作会被记录，包含终止原因与操作时间。
+          {t('scm.po_terminate.k5')}
         </Alert>
         <TextField
           fullWidth
           size='small'
-          label='终止原因（不少于 2 个字）'
+          label={t('scm.po_terminate.k6')}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           multiline
@@ -106,7 +113,7 @@ const PurchaseOrderTerminateDialog: React.FC<PurchaseOrderTerminateDialogProps> 
           onClick={onClose}
           disabled={saving}
         >
-          取消
+          {t('scm.po_terminate.k7')}
         </Button>
         <Button
           variant='contained'
@@ -115,7 +122,7 @@ const PurchaseOrderTerminateDialog: React.FC<PurchaseOrderTerminateDialogProps> 
           disabled={saving || reason.trim().length < 2}
           onClick={() => void handleSubmit()}
         >
-          确认终止
+          {t('scm.po_terminate.k8')}
         </Button>
       </DialogActions>
     </Dialog>

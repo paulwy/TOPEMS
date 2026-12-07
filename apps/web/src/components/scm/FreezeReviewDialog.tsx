@@ -131,8 +131,8 @@ export default function FreezeReviewDialog({
     { key: 'onTime', before: (s) => pct(s.onTimeRate), after: (s) => pct(s.onTimeRate) },
     {
       key: 'avgOverdue',
-      before: (s) => `${s.avgOverdueDays.toFixed(1)} 天`,
-      after: (s) => `${s.avgOverdueDays.toFixed(1)} 天`,
+      before: (s) => t('scm.freeze_review.k29', { n: s.avgOverdueDays.toFixed(1) }),
+      after: (s) => t('scm.freeze_review.k29', { n: s.avgOverdueDays.toFixed(1) }),
     },
     { key: 'returns', before: (s) => `${s.returns}`, after: (s) => `${s.returns}` },
     {

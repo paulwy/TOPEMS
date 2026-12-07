@@ -39,11 +39,11 @@ interface SwitchExecuteDialogProps {
 
 const pct = (v?: number | null) => `${(v ?? 0).toFixed(1)}%`;
 
-const STATUS_LABEL: Record<string, string> = {
-  draft: '草稿',
-  pending: '待审批',
-  approved: '已批准',
-  confirmed: '已确认',
+const STATUS_KEY: Record<string, string> = {
+  draft: 'scm.switch_execute.k41',
+  pending: 'scm.switch_execute.k42',
+  approved: 'scm.switch_execute.k43',
+  confirmed: 'scm.switch_execute.k44',
 };
 
 /**
@@ -300,7 +300,7 @@ export default function SwitchExecuteDialog({
                               <Chip
                                 size='small'
                                 variant='outlined'
-                                label={STATUS_LABEL[o.status] ?? o.status}
+                                label={STATUS_KEY[o.status] ? t(STATUS_KEY[o.status]) : o.status}
                               />
                             </TableCell>
                             <TableCell align='right'>{formatMoney(o.amount)}</TableCell>
