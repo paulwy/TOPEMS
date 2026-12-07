@@ -1,0 +1,52 @@
+name: Derived Assets Drift
+
+# 派生资产定时巡检（§8.92 的挂账）：spec / module-service-map / manifest+checksums 这类
+# 「代码先走、资产没跟上」的红曾在一天内被撞三次。本 job 只读巡检（不写文件），
+# 每周一次 + 手工触发；本地仍由 pre-push 门禁负责（openapi-gate 真阻断）。
+#
+# 为什么不开 --with-openapi：spec 重生成要 `cargo run -p topems-server --bin openapi-gen`
+# （cargo build 级耗时），而改路由的推送本来就被 openapi-gate 拦在本地，这里不必重复烧 runner。
+#
+# 判红时人工跑：bash scripts/ci/regen-derived.sh --write
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'  # 周一 03:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: derived-assets-drift
+  cancel-in-progress: true
+
+jobs:
+  drift:
+    name: 派生资产一致性
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 巡检（只读）
+        run: bash scripts/ci/regen-derived.sh
+
+      - name: 判红时给出修法
+        if: failure()
+        run: |
+          {
+            echo "### 派生资产漂移"
+            echo ""
+            echo "本地修复："
+            echo '```'
+            echo 'bash scripts/ci/regen-derived.sh --write'
+            echo '```'
+            echo "改了 Rust 路由时补 \`--with-openapi\`；改完把派生文件一起提交。"
+            echo ""
+            echo "口径见 docs/audit/2026-11/遗留问题总清单-2026-11-30.md §8.92。"
+          } >> "$GITHUB_STEP_SUMMARY"

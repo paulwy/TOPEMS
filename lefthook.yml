@@ -1603,6 +1603,21 @@ pre-push:
           exit 0
         fi
         python3 scripts/ci/check-migration-order.py
+    # [Gate MIG-IMMUTABLE] 已应用迁移内容不可变：磁盘 sha384 必须等于账本 checksum。
+    # sqlx 会把「previously applied but has been modified」当成整库中止；而本仓的前进通道
+    # scripts/db/apply-pending.sh 不看 checksum，改写因此在本地毫无痛感，只会在 prod 重新
+    # 走 sqlx 时炸。2026-12-07 (#394) 实测：为让破坏性 SQL 门禁变绿，给两条已应用迁移补
+    # 纯注释豁免标记 → dev/prod 账本 checksum 双双漂移。豁免标记该进 baseline，不进迁移本体。
+    # 连库才判（无 DSN 自 SKIP，与 migration-order 同口径）。
+    migration-immutability:
+      tags: database
+      glob: '{database/migrations/**,database/checksums.txt,scripts/ci/check-migration-immutability.py,scripts/ci/migration-checksum-drift-allow.json}'
+      run: |
+        if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then
+          printf '\033[33m[Gate MIG-IMMUTABLE] SKIP\033[0m 未配置 DSN，跳过已应用迁移不可变校验\n'
+          exit 0
+        fi
+        python3 scripts/ci/check-migration-immutability.py
     # [Gate MIG-TXN] 迁移文件不得自带 BEGIN/COMMIT/ROLLBACK。
     # 文件内 COMMIT 会提前结束 apply-forward 的 --single-transaction，账本 INSERT 落到
     # 事务外；一旦账本写入被守卫拒绝，就留下「DDL 已提交、账本未写」的半应用态
@@ -1644,10 +1659,25 @@ pre-push:
     # 但覆盖率靠人工数必漂移。这条把覆盖率本身变成判据：掉下来就红。
     # 环境型（cargo / clippy / gitleaks / shellcheck / drill / domain-probe）不靠
     # --selftest 证明，反证成本等于跑全集，单独在报告里列明，不计入覆盖分母之外。
+    # glob 故意放到整个 scripts/ci/**：新增一条门禁脚本本身不会碰那三个文件，
+    # 旧 glob 让「新增门禁没带 --selftest」在 pre-push 完全不触发——守卫链断在这里。
     selftest-coverage:
       tags: ci gates
-      glob: '{lefthook.yml,scripts/ci/gate-selftest-coverage.py,scripts/ci/gate-selftest-coverage-baseline.json}'
+      glob: '{lefthook.yml,.github/workflows/ci.yml,scripts/ci/**}'
       run: python3 scripts/ci/gate-selftest-coverage.py --check
+
+    # [Gate LAUNCHD-SECRETS] 本机 launchd 单元里不得出现明文密钥。
+    # 无 glob：风险来自手改 ~/Library/LaunchAgents，不来自仓库变更，必须每次 push 都扫。
+    launchd-secrets:
+      tags: ci gates
+      run: bash scripts/ci/check-launchd-secrets.sh
+
+    # [Gate PG-AUTH] 本机 pg_hba 认证策略：local=peer / loopback=scram-sha-256。
+    # 无 glob：风险来自 Homebrew 升级覆盖或手改回 trust，不来自仓库变更。
+    # 2026-12-07：本机 local 通道从 trust 收紧为 peer（备份 .secrets/pg_hba.conf.trust.bak-20261207）。
+    pg-auth-hardening:
+      tags: ci gates
+      run: bash scripts/ci/check-pg-auth-hardening.sh
 
     # 模块路由多形态复用：被别的 crate merge 的路由必须写成相对路径（前缀由装配方补）。
     # 起因：plugin-registry 的 create_routes 同时被 build_application(nest /api) 与 BFF(裸 merge)

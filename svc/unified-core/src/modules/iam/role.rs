@@ -181,7 +181,7 @@ pub async fn list_roles(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:write"])),
     path = "/iam/roles",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /iam/roles"), (status = 500, description = "服务内部错误")),
@@ -466,7 +466,7 @@ pub async fn get_role(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:write"])),
     path = "/iam/roles/{id}",
     tag = "Auto-Backfill",
     params(
@@ -711,7 +711,7 @@ pub async fn update_role(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:delete"])),
     path = "/iam/roles/{id}",
     tag = "Auto-Backfill",
     params(
@@ -879,7 +879,7 @@ pub async fn delete_role(
 /// GET /roles/{id}/permissions — 列出角色已授权的权限 code 列表
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:role:read"])),
     path = "/iam/roles/{id}/permissions",
     tag = "Auto-Backfill",
     params(
@@ -961,7 +961,7 @@ pub async fn get_role_permissions(
 /// body 兼容三种形态：{permission_id}、{permission_code}、{permission_ids:[...]}
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:write"])),
     path = "/iam/roles/{id}/permissions",
     tag = "Auto-Backfill",
     params(
@@ -1103,7 +1103,7 @@ pub async fn add_role_permission(
 /// DELETE /roles/{id}/permissions/{permission_id} — 移除角色的权限授权
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:delete"])),
     path = "/iam/roles/{id}/permissions/{permission_id}",
     tag = "Auto-Backfill",
     params(

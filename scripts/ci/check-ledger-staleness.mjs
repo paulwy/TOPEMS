@@ -21,7 +21,10 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
 
 const ROOT = process.cwd();
@@ -130,8 +133,73 @@ const CHECKS = {
   'txn-write-non2xx': (ledger) => staleForNon2xx(ledger),
 };
 
+/**
+ * 自证：账本元数据缺失字段 / 超期未复核 / 陈旧键，三种都必须红；
+ * 全部合格时放行。依赖的门禁（check-schema-prefix）用假脚本注入，
+ * 不跑真实全仓扫描——本门禁只在 cwd 里读账本，夹具以 cwd 隔离。
+ */
+function selftest() {
+  const cases = [
+    ['元数据完整且未过期 → 放行', 0, {}, { entries: [] }, { violations: [] }],
+    ['缺 owner → 必红', 1, { owner: null }, { entries: [] }, { violations: [] }],
+    ['复核超期 → 必红', 1, { reviewed_at: '2020-01-01' }, { entries: [] }, { violations: [] }],
+    [
+      '陈旧键未核销 → 必红',
+      1,
+      {},
+      { entries: [{ file: 'a.rs', table: 't' }] },
+      { violations: [] },
+    ],
+  ];
+  let fails = 0;
+  for (const [desc, want, metaOverride, ledger, gateOut] of cases) {
+    const tmp = mkdtempSync(join(tmpdir(), 'ledger-staleness-'));
+    try {
+      mkdirSync(join(tmp, 'scripts/ci'), { recursive: true });
+      const meta = {
+        ledgers: {
+          'scripts/ci/x-baseline.json': {
+            owner: 'someone',
+            reviewed_at: '2026-12-01',
+            expires_days: 90,
+            stale_source: 'schema-prefix',
+            evidence_cmd: 'node scripts/ci/check-schema-prefix.mjs --json',
+            ...metaOverride,
+          },
+        },
+      };
+      writeFileSync(join(tmp, 'scripts/ci/ledger-meta.json'), JSON.stringify(meta));
+      writeFileSync(join(tmp, 'scripts/ci/x-baseline.json'), JSON.stringify(ledger));
+      writeFileSync(
+        join(tmp, 'scripts/ci/check-schema-prefix.mjs'),
+        `console.log(JSON.stringify(${JSON.stringify(gateOut)}));\n`,
+      );
+      const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
+        cwd: tmp,
+        encoding: 'utf8',
+      });
+      if (r.status === want) {
+        console.log(`  ok   ${desc}（rc=${r.status}）`);
+      } else {
+        console.log(`  FAIL ${desc}（期望 rc=${want}，实际 rc=${r.status}）`);
+        console.log(`       ${(r.stdout || '').split('\n').slice(0, 3).join(' / ')}`);
+        fails += 1;
+      }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+  if (fails) {
+    console.error(`SELFTEST FAIL（${fails} 项）`);
+    return 1;
+  }
+  console.log('SELFTEST PASS（完整放行 / 缺字段红 / 超期红 / 陈旧键红）');
+  return 0;
+}
+
 function main() {
   const args = process.argv.slice(2);
+  if (args.includes('--selftest')) return selftest();
   const jsonMode = args.includes('--json');
   const strictUnregistered = args.includes('--strict-unregistered');
 

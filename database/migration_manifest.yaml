@@ -4714,3 +4714,17 @@ backfilled_legacy_versions:
     effect: "P1 列表性能：给 mes.work_orders 建覆盖索引 idx_work_orders_tenant_plan_start（tenant_id, plan_start_date, created_at DESC）INCLUDE (status) WHERE deleted_at IS NULL，让「租户 + 计划开始日期区间 + 状态」的列表 COUNT 走 index-only scan；随后 ANALYZE 刷新统计。实测（生产 2026-12-07，10 万行工单）：带区间 COUNT 冷态 483ms / 热态 8.4ms，原计划为 Parallel Seq Scan + 48056 行被过滤，因为已有索引只有 (tenant_id, created_at DESC)。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE INDEX IF NOT EXISTS（幂等）与 ANALYZE，不改表结构、不动数据。"
     note: "regen-assets 自动补登 2026-12-07；effect/destructive_scan 已人工复核补齐（#417）"
+  - version: "20261207160000"
+    file: "database/migrations/20261207160000_core_menus_path_alignment.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261207060000）"
+    effect: "菜单 path 对齐前端已注册路由（MENU-PATH-ALIGN）：core_menus 中 code='admin-bank-account' 的 path 由 /admin/bank-account 改为 /finance/bank-accounts、code='erp-financial-analysis' 由 /erp/financial-analysis 改为 /finance/financial-analysis，消除后台点击后落到未注册路由的 404。仅改 path 与 updated_at，WHERE 限定 path 不一致的行，重复执行无副作用。"
+    destructive_scan: "2 条 UPDATE ... SET path, updated_at WHERE code=... AND deleted_at IS NULL AND path IS DISTINCT FROM ...；无 DELETE/TRUNCATE/DROP TABLE。两组各带完整 destructive-gate 标记（owner=web、ticket=MENU-PATH-ALIGN、expires 2027-05-31、max-rows 2/1）；生产两行已是正确值（幂等 no-op），本地实测命中 2 行。SET LOCAL app.rls_system='on' 仅用于 core_menus 的 RLS 系统通道放行。"
+    note: "regen-assets 自动补登 2026-12-07；effect/destructive_scan 已人工按 SQL 补齐（#424）；第二条 UPDATE 的破坏性标记为补加，登记见 database/migration-exemptions.json B20261207160000-destructive-markers"
+  - version: "20261207170000"
+    file: "database/migrations/20261207170000_rls_failopen_hardening.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261207060000）"
+    effect: "RLS fail-open 收敛（RLS-FAILCLOSED）：把 5 张表的策略由「租户上下文为空/空串/零值即全量放行」改成 fail-closed —— 无租户上下文即拒绝，仅 app.rls_system=on 的系统通道或本租户可见。范围：public.core_flow_task_attachments/_comments/_events（覆盖 20261206093000 的 fail-open 模板，按『已应用迁移不得改字节』另起新迁移）与 erp.repair_steps/repair_workflows（旧库手工遗留、生产不存在，DO$$ 内 to_regclass 判空跳过）。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE。语句为 ALTER TABLE ENABLE/FORCE ROW LEVEL SECURITY、DROP POLICY IF EXISTS、CREATE POLICY（策略重建，不删数据）；五表本地 0 行、生产 flow 三表 0 行，收敛无数据损失。SET LOCAL app.rls_system='on' 仅为在新策略生效前完成 DDL。"
+    note: "regen-assets 自动补登 2026-12-07；effect/destructive_scan 已人工按 SQL 补齐（#424）"

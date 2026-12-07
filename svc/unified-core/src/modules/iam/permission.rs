@@ -184,7 +184,7 @@ pub async fn list_grantable_permissions(
 /// unified-core 无权限定义写入数据源，不再返回假成功回执。
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:permission:update"])),
     path = "/iam/permissions/{id}",
     tag = "Auto-Backfill",
     params(
@@ -210,7 +210,7 @@ pub async fn update_permission(
 /// unified-core 无权限定义写入数据源，不再返回假成功回执。
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:permission:delete"])),
     path = "/iam/permissions/{id}",
     tag = "Auto-Backfill",
     params(
@@ -237,7 +237,7 @@ pub async fn delete_permission(
 /// 对齐前端 PermissionManagementPage 的 createPermission；路由保留挂载避免 405。
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:permission:create"])),
     path = "/iam/permissions",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /iam/permissions"), (status = 500, description = "服务内部错误")),
