@@ -444,8 +444,8 @@ pub struct BulkTransitionRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:metadata:write"])),
-    path = "/mdm-v60/metadata",
+    security(("BearerAuth" = ["master-data:schema:write"])),
+    path = "/api/master-data/metadata",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -616,8 +616,8 @@ pub async fn create_metadata_compat(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:metadata:read"])),
-    path = "/mdm-v60/metadata/{id}",
+    security(("BearerAuth" = ["master-data:schema:read"])),
+    path = "/api/master-data/metadata/search/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -709,8 +709,8 @@ pub async fn list_metadata(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:metadata:read"])),
-    path = "/mdm-v60/metadata/search",
+    security(("BearerAuth" = ["master-data:schema:read"])),
+    path = "/api/master-data/metadata/search",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1875,8 +1875,8 @@ pub async fn create_policy(
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:metadata:read"])),
-    path = "/mdm-v60/lifecycle/policies",
+    security(("BearerAuth" = ["master-data:schema:read"])),
+    path = "/api/master-data/lifecycle/policies",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")

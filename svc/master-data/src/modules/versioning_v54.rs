@@ -784,8 +784,8 @@ pub async fn get_version(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:versioning:read"])),
-    path = "/mdm-v54/version/diff",
+    security(("BearerAuth" = ["master-data:versioning:read"])),
+    path = "/api/master-data/version/diff",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -2034,8 +2034,8 @@ pub async fn get_user_permissions(
 // gate: admin-only
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:versioning:read"])),
-    path = "/mdm-v54/permissions/resource",
+    security(("BearerAuth" = ["master-data:versioning:read"])),
+    path = "/api/master-data/permissions/resource",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
