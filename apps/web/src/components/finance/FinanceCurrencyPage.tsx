@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import i18n from '@/i18n';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Banknote, Plus, Pencil, Trash2 } from 'lucide-react';
@@ -268,12 +269,14 @@ const FinanceCurrencyPage: React.FC = () => {
                         </TableCell>
                         <TableCell align='right'>
                           <IconButton
+                            aria-label={i18n.t('common.edit')}
                             size='small'
                             onClick={() => openEdit(row)}
                           >
                             <Pencil size={16} />
                           </IconButton>
                           <IconButton
+                            aria-label={i18n.t('common.delete')}
                             size='small'
                             color='error'
                             onClick={() => deleteMutation.mutate(row.id)}

@@ -203,5 +203,19 @@
   "common.ui.close_drawer": "Close drawer",
   "common.ui.close_modal": "Close modal",
   "common.ui.remove_tag": "Remove tag",
-  "common.ui.toggle_section": "Toggle section"
+  "common.ui.toggle_section": "Toggle section",
+  "common.ui.view_detail": "View Details",
+  "common.ui.apply": "Apply",
+  "common.ui.dismiss": "Ignore",
+  "common.ui.train": "Train",
+  "common.ui.confirm_match": "Confirm match",
+  "common.ui.reject_match": "Reject match",
+  "common.ui.confirm_classification": "Confirm classification",
+  "common.ui.correct_classification": "Correct classification",
+  "common.ui.upgrade_plan": "Upgrade plan",
+  "common.ui.cancel_subscription": "Cancel subscription",
+  "common.ui.mark_paid": "Mark as paid",
+  "common.ui.rollback": "Rollback",
+  "common.ui.show_password": "Show password",
+  "common.ui.hide_password": "Hide password"
 }

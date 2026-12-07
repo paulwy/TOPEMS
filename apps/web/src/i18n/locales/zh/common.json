@@ -203,5 +203,19 @@
   "common.ui.close_drawer": "关闭抽屉",
   "common.ui.close_modal": "关闭弹窗",
   "common.ui.remove_tag": "移除标签",
-  "common.ui.toggle_section": "展开或收起分组"
+  "common.ui.toggle_section": "展开或收起分组",
+  "common.ui.view_detail": "查看详情",
+  "common.ui.apply": "采纳",
+  "common.ui.dismiss": "忽略",
+  "common.ui.train": "训练",
+  "common.ui.confirm_match": "确认匹配",
+  "common.ui.reject_match": "拒绝匹配",
+  "common.ui.confirm_classification": "确认分类",
+  "common.ui.correct_classification": "纠正分类",
+  "common.ui.upgrade_plan": "升级套餐",
+  "common.ui.cancel_subscription": "取消订阅",
+  "common.ui.mark_paid": "标记已付",
+  "common.ui.rollback": "回滚",
+  "common.ui.show_password": "显示密码",
+  "common.ui.hide_password": "隐藏密码"
 }

@@ -358,6 +358,7 @@ const SchemaRegistryPage: React.FC = () => {
                       <TableCell>
                         <Tooltip title={t('view')}>
                           <IconButton
+                            aria-label={i18n.t('common.ui.view_detail')}
                             size='small'
                             onClick={() => handleViewDetail(s)}
                           >
@@ -366,6 +367,7 @@ const SchemaRegistryPage: React.FC = () => {
                         </Tooltip>
                         <Tooltip title={t('edit')}>
                           <IconButton
+                            aria-label={i18n.t('common.edit')}
                             size='small'
                             onClick={() => openEdit(s)}
                           >
@@ -374,6 +376,7 @@ const SchemaRegistryPage: React.FC = () => {
                         </Tooltip>
                         <Tooltip title={t('delete')}>
                           <IconButton
+                            aria-label={i18n.t('common.delete')}
                             size='small'
                             color='error'
                             onClick={() => handleDelete(s)}
@@ -558,6 +561,7 @@ const SchemaRegistryPage: React.FC = () => {
                         </Typography>
                         <Tooltip title={t('edit')}>
                           <IconButton
+                            aria-label={i18n.t('common.edit')}
                             size='small'
                             onClick={() => openDataEdit(r)}
                           >
@@ -566,6 +570,7 @@ const SchemaRegistryPage: React.FC = () => {
                         </Tooltip>
                         <Tooltip title={t('delete')}>
                           <IconButton
+                            aria-label={i18n.t('common.delete')}
                             size='small'
                             color='error'
                             onClick={() => handleDataDelete(r)}

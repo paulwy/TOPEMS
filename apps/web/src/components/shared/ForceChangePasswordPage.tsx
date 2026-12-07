@@ -205,6 +205,11 @@ const ForceChangePasswordPage: React.FC = () => {
                   endAdornment: (
                     <InputAdornment position='end'>
                       <IconButton
+                        aria-label={
+                          showCurrent
+                            ? i18n.t('common.ui.hide_password')
+                            : i18n.t('common.ui.show_password')
+                        }
                         onClick={() => setShowCurrent((v) => !v)}
                         edge='end'
                         size='small'
@@ -233,6 +238,11 @@ const ForceChangePasswordPage: React.FC = () => {
                   endAdornment: (
                     <InputAdornment position='end'>
                       <IconButton
+                        aria-label={
+                          showNew
+                            ? i18n.t('common.ui.hide_password')
+                            : i18n.t('common.ui.show_password')
+                        }
                         onClick={() => setShowNew((v) => !v)}
                         edge='end'
                         size='small'
@@ -260,6 +270,11 @@ const ForceChangePasswordPage: React.FC = () => {
                   endAdornment: (
                     <InputAdornment position='end'>
                       <IconButton
+                        aria-label={
+                          showConfirm
+                            ? i18n.t('common.ui.hide_password')
+                            : i18n.t('common.ui.show_password')
+                        }
                         onClick={() => setShowConfirm((v) => !v)}
                         edge='end'
                         size='small'
