@@ -21,6 +21,7 @@ import { poHealthRecurrenceApi } from '@/api/scm/poHealthRecurrence';
 import { createFollowupsForRelapses } from '@/api/scm/poHealthSupplierScorecard';
 import { poHealthFollowupApi } from '@/api/scm/poHealthFollowup';
 import PoHealthFollowupDialog from '@/components/scm/PoHealthFollowupDialog';
+import PoHealthSupplierScorecardDialog from '@/components/scm/PoHealthSupplierScorecardDialog';
 import type { RecurrenceBoard, RecurrenceToken } from '@/api/scm/poHealthRecurrence';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -47,6 +48,7 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
   const [loading, setLoading] = useState(false);
   const [onlyRecurring, setOnlyRecurring] = useState(false);
   const [todoOpen, setTodoOpen] = useState(false);
+  const [reviewTarget, setReviewTarget] = useState<string | null>(null);
   const [creatingRelapse, setCreatingRelapse] = useState(false);
 
   const fetchData = useCallback(async () => {
@@ -283,6 +285,7 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
                         color='warning'
                         variant='outlined'
                         label={name}
+                        onClick={() => setReviewTarget(name)}
                       />
                     ))}
                   </Box>
@@ -419,6 +422,15 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
       <PoHealthFollowupDialog
         open={todoOpen}
         onClose={() => setTodoOpen(false)}
+      />
+      <PoHealthSupplierScorecardDialog
+        open={reviewTarget !== null}
+        onClose={() => {
+          setReviewTarget(null);
+          void fetchData();
+        }}
+        initialFilter='expired'
+        initialSupplier={reviewTarget}
       />
     </Dialog>
   );

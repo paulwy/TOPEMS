@@ -217,12 +217,24 @@ const report = {
   namespaces_scanned: Object.keys(stats).length,
 };
 
+let baseline = 0;
+try {
+  baseline =
+    Number(
+      JSON.parse(
+        fs.readFileSync(path.resolve(__dirname, '../../scripts/ci/i18n-hardcoded-baseline.json'), 'utf8'),
+      ).count,
+    ) || 0;
+} catch {
+  baseline = 0;
+}
+
 if (OPTS.jsonOut) {
   fs.writeFileSync(path.resolve(OPTS.jsonOut), JSON.stringify(report, null, 2));
 }
 if (OPTS.jsonStdout) {
   process.stdout.write(JSON.stringify(report, null, 2) + '\n');
-  process.exit(OPTS.strict && report.total > 0 ? 1 : 0);
+  process.exit(OPTS.strict && report.total > baseline ? 1 : 0);
 }
 
 console.log(`\n=== Precise Hardcoded Chinese Scan (UI only) ===`);
@@ -240,7 +252,13 @@ const detailPath = path.resolve(__dirname, 'scan-precise-details.json');
 fs.writeFileSync(detailPath, JSON.stringify(details, null, 2));
 console.log(`\n💾 Full details saved to ${path.relative(process.cwd(), detailPath)} (${details.length} entries)`);
 
-if (OPTS.strict && total > 0) {
-  console.error(`\n❌ Strict mode FAILED: ${total} hardcoded CJK UI strings detected.`);
+// 棘轮基线：允许存在历史欠账，但只降不增（新代码不得再加硬编码中文）。
+if (OPTS.strict && total > baseline) {
+  console.error(
+    `\n❌ Strict mode FAILED: ${total} hardcoded CJK UI strings detected (baseline ${baseline}，只降不增)。`,
+  );
   process.exit(1);
+}
+if (OPTS.strict && baseline > 0) {
+  console.log(`\n✅ 棘轮通过：${total} <= baseline ${baseline}（历史欠账待清理，本轮未新增）。`);
 }

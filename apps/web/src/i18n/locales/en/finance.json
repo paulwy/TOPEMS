@@ -1967,7 +1967,7 @@
   "finance.finance_expense_approval_page.reject_action": "Reject",
   "finance.finance_expense_approval_page.reject_success": "Rejected",
   "finance.finance_expense_approval_page.reject_failed": "Reject failed",
-  "finance.finance_expense_approval_page.action_failed": "Action failed",
+  "finance.finance_expense_approval_page.action_failed": "Operation failed",
   "finance.finance_expense_approval_page.limit_keyword": "expense limit exceeded",
   "finance.finance_expense_approval_page.limit_override_title": "Expense Limit Exceeded",
   "finance.finance_expense_approval_page.limit_override_hint": "This claim exceeds the expense limit. Provide an override reason to submit; it will be recorded in the approval note.",
