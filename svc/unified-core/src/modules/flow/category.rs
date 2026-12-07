@@ -107,7 +107,7 @@ pub struct SortCategoriesRequest {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/categories",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/categories"), (status = 500, description = "服务内部错误")),
@@ -190,7 +190,7 @@ pub async fn list_categories(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/categories/{id}",
     tag = "Auto-Backfill",
     params(
@@ -237,7 +237,7 @@ pub async fn get_category(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/categories",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/core/flow/categories"), (status = 500, description = "服务内部错误")),
@@ -307,7 +307,7 @@ pub async fn create_category(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/categories/{id}",
     tag = "Auto-Backfill",
     params(
@@ -390,7 +390,7 @@ pub async fn update_category(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/categories/{id}",
     tag = "Auto-Backfill",
     params(
@@ -436,7 +436,7 @@ pub async fn delete_category(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/categories/active",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/categories/active"), (status = 500, description = "服务内部错误")),
@@ -480,7 +480,7 @@ pub async fn list_active_categories(
 /// 待前端流程设计器落地、workflow 表加 category_id 后启用真实关联查询）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/categories/{id}/workflows",
     tag = "Auto-Backfill",
     params(
@@ -509,7 +509,7 @@ pub async fn get_category_workflows(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/categories/tree",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/categories/tree"), (status = 500, description = "服务内部错误")),
@@ -571,7 +571,7 @@ pub async fn get_category_tree(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/categories/sort",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/core/flow/categories/sort"), (status = 500, description = "服务内部错误")),
