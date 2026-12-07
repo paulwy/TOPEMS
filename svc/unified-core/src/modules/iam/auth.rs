@@ -1438,9 +1438,14 @@ pub async fn forgot_password(
         let mut scope = state.db.scope_read_system().await?;
         let count = sqlx::query_scalar::<_, i64>(
             r#"
-        SELECT COUNT(*) FROM iam.users
-        WHERE status = 'active' AND deleted_at IS NULL
-          AND (is_superuser OR 'admin' = ANY(roles))
+        SELECT COUNT(*) FROM iam.users u
+        WHERE u.status = 'active' AND u.deleted_at IS NULL
+          AND (u.is_superuser OR EXISTS (
+                SELECT 1 FROM public.core_user_roles ur
+                  JOIN public.core_roles r ON r.id = ur.role_id
+                 WHERE ur.user_id = u.id
+                   AND r.name IN ('admin', 'tenant_admin')
+                   AND r.deleted_at IS NULL))
         "#,
         )
         .fetch_one(&mut scope)
