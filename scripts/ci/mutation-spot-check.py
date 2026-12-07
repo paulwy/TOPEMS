@@ -704,8 +704,100 @@ def env_case_rls_coverage(dsn):
     )
 
 
+def env_case_legacy_schema(dsn):
+    script = "scripts/audit-legacy-schema.py"
+    probe = run([sys.executable, script, "--probe", "--dsn", dsn], timeout=240)
+    check = run([sys.executable, script, "--check", "--dsn", dsn], timeout=240)
+    absent = run([sys.executable, script, "--check",
+                  "--dsn", "dbname=topems_mut_absent"], timeout=120)
+    return (
+        "遗留 schema：注入废弃表必红 / 干净库绿 / 无库 fail-closed",
+        probe.returncode == 0 and "命中=True" in probe.stdout + probe.stderr
+        and absent.returncode != 0,
+        check.returncode == 0,
+        f"probe rc={probe.returncode} / check rc={check.returncode} / absent rc={absent.returncode}",
+    )
+
+
+def env_case_status_default_conflict(dsn):
+    script = "scripts/audit-status-default-conflict.py"
+    probe = run([sys.executable, script, "--probe"], timeout=240)
+    check = run([sys.executable, script, "--check"], timeout=240)
+    return (
+        "状态默认值冲突：注入 DEFAULT 'zzz' 必红 / 真库绿",
+        probe.returncode == 0 and "命中=True" in probe.stdout + probe.stderr,
+        check.returncode == 0,
+        f"probe rc={probe.returncode} / check rc={check.returncode}"
+        "（该脚本 DSN 固定 topems_prod，无假 DSN 断言）",
+    )
+
+
+def env_case_resource_read_gaps(dsn):
+    script = "scripts/audit-resource-read-gaps.py"
+    probe = run([sys.executable, script, "--probe", "--dsn", dsn], timeout=240)
+    gate = run([sys.executable, script, "--gate", "--dsn", dsn], timeout=240)
+    absent = run([sys.executable, script, "--gate",
+                  "--dsn", "dbname=topems_mut_absent"], timeout=120)
+    return (
+        "资源读缺口：注入缺 create 的资源必红 / 干净库绿 / 无库 fail-closed",
+        probe.returncode == 0 and "双分支正确" in probe.stdout + probe.stderr
+        and absent.returncode != 0,
+        gate.returncode == 0,
+        f"probe rc={probe.returncode} / gate rc={gate.returncode} / absent rc={absent.returncode}",
+    )
+
+
+def env_case_migration_state(dsn):
+    script = "scripts/audit_migration_state.py"
+    gate = run([sys.executable, script, "--gate", "--dsn", dsn], timeout=300)
+    absent = run([sys.executable, script, "--gate",
+                  "--dsn", "dbname=topems_mut_absent"], timeout=120)
+    return (
+        "迁移基线：真库一致必绿 / 无库 fail-closed 必红",
+        absent.returncode == 2,
+        gate.returncode == 0,
+        f"gate rc={gate.returncode} / absent rc={absent.returncode}（期望 0 / 2）",
+    )
+
+
+def env_case_status_dead_columns(dsn):
+    del dsn  # 该脚本 DSN 固定 topems_prod
+    script = "scripts/gen-status-dead-column-report.py"
+    probe = run([sys.executable, script, "--probe"], timeout=300)
+    check = run([sys.executable, script, "--check"], timeout=240)
+    return (
+        "死列报告：改坏判定必红 / 报告与库一致必绿",
+        probe.returncode == 0 and "命中=True" in probe.stdout + probe.stderr,
+        check.returncode == 0,
+        f"probe rc={probe.returncode} / check rc={check.returncode}",
+    )
+
+
+def env_case_plugin_token_enforce(dsn):
+    del dsn  # 离线结构性检查，不连库
+    script = "scripts/audit-plugin-token-enforce.py"
+    probe = run([sys.executable, script, "--probe"], timeout=240)
+    readiness = run([sys.executable, script, "--readiness"], timeout=240)
+    return (
+        "插件 token 强制：漏发请求头被识别 / 结构就绪必绿",
+        probe.returncode == 0 and "扫描器有效" in probe.stdout + probe.stderr,
+        readiness.returncode == 0,
+        f"probe rc={probe.returncode} / readiness rc={readiness.returncode}",
+    )
+
+
 ENV_CASES = {
     "rls-coverage": (env_case_rls_coverage, "scripts/audit-rls-coverage.py"),
+    "migration-state": (env_case_migration_state, "scripts/audit_migration_state.py"),
+    "status-dead-columns": (env_case_status_dead_columns,
+                            "scripts/gen-status-dead-column-report.py"),
+    "status-legacy-schema": (env_case_legacy_schema, "scripts/audit-legacy-schema.py"),
+    "status-default-conflict": (env_case_status_default_conflict,
+                                "scripts/audit-status-default-conflict.py"),
+    "resource-read-gaps": (env_case_resource_read_gaps,
+                           "scripts/audit-resource-read-gaps.py"),
+    "plugin-token-enforce": (env_case_plugin_token_enforce,
+                             "scripts/audit-plugin-token-enforce.py"),
 }
 
 
