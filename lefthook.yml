@@ -48,6 +48,17 @@ pre-commit:
       tags: database
       run: python3 scripts/ci/check-migration-deletion.py --changed-only
 
+    # [Gate DUP] 重复提交防线（2026-12-07 事故）：manifest 的同一补丁在 main 已直推后，
+    # 并行会话又从旧 base 提交成 PR #325（patch-id 相同、diff 为空、合并没有产出）。
+    # 分支落后 origin/main 时，`git cherry -v` 能把「等价补丁已在上游」的提交标成 `-`；
+    # 命中且落在迁移/清单面即阻断，先 rebase 对齐 main 再提交。仅迁移面变更时触发。
+    duplicate-upstream:
+      tags: database migrations
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^database/(migrations/.*\.sql|rollback/.*\.sql|checksums\.txt|migration_manifest\.yaml)$|^scripts/migration/' || true)
+        [ -z "$STAGED" ] && exit 0
+        python3 scripts/ci/check-duplicate-upstream.py --fetch
+
     # [Gate MY] 迁移台账 YAML 语法防线（2026-12-06）：
     # 曾出现孤立续行、双引号标量内联未转义引号、并列两条同名 note，标准 YAML 解析器
     # 直接失败，而 validate.sh 的自有宽松解析照常通过、CI 全绿。仅台账变更时触发。
@@ -883,6 +894,13 @@ pre-push:
     shellcheck-workspace:
       tags: shellcheck
       run: bash scripts/ci/check-shellcheck.sh
+
+    # [Gate DUP] 重复提交全量兜底（秒级，置于 cargo 门禁前）：分支落后 origin/main 且
+    # 存在等价补丁（`git cherry -v` 标 `-`）时阻断，避免 PR 合并出空 diff 或静默回退 main。
+    # pre-commit 只在迁移面变更时跑；这里每次 push 都判，网络不可用只 WARN 不拦。
+    duplicate-upstream:
+      tags: database migrations
+      run: python3 scripts/ci/check-duplicate-upstream.py
 
     # [Gate ALLOWLIST] 业务豁免名单防腐化（B4-2 转阻断）：13 个 allow 型名单全量扫一遍，
     # 可解析 / 容器形态一致 / 每条依据非空，0.03s。pre-commit 只扫改动文件，这里兜底全量。

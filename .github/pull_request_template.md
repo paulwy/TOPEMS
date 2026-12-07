@@ -46,6 +46,9 @@
 - [ ] API 路由遵循 `/api/{service}/v1/*` 格式
 - [ ] 业务表包含 `tenant_id` 字段
 - [ ] 未引入循环依赖
+<!-- 迁移/清单类改动：先 git fetch origin main && git rebase origin/main，再跑
+     python3 scripts/ci/check-duplicate-upstream.py（同一补丁已在 main 时这里会判红） -->
+- [ ] 数据库/迁移面改动已 rebase 到最新 main，且无重复补丁（`check-duplicate-upstream` 通过）
 - [ ] Bundle 大小未显著增加
 
 ## 关联 Issue
