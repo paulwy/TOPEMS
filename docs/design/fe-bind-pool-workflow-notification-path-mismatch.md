@@ -153,3 +153,22 @@ PY
 
 一处实现顺序教训：补扫分支若插在 `text` 读取之前，会复用上一个文件的 `text` 变量、静默扫错文件（v90 仍报 2 条即此因），
 必须放在读取之后。
+
+## 五、`PUT /notification/preferences`（主池 P0 单点判读）
+
+主池 v91 里 P0 只剩这一条（写端点、前端标 `weak`）。逐项取证后结论是**统计标签问题，不是缺口**：
+
+| 环节 | 事实 | 位置 |
+|---|---|---|
+| 后端实现 | `update_preferences`，`PUT /notification/preferences`，读写 `core_notification_preferences`，读失败失败关闭不覆盖用户设置 | `svc/communication/src/notification.rs:4301` |
+| 请求体 | `PreferencesUpdate { categories, quiet_hours, default_channels, language, timezone }`，全部 `Option` | `svc/communication/src/models.rs:103` |
+| 前端调用 | `preferenceApi.updatePreferences` → `apiClient.notification.put('preferences', data)` | `apps/web/src/api/notification/preference.ts:87` |
+| 实际 URL | notification 子客户端 baseURL = `/api/communication/notification`，axios `combineURLs` 拼成 `/api/communication/notification/preferences` | `apps/web/src/config/runtime.ts:79` |
+| 字段对齐 | `UpdatePreferenceRequest` 与 `PreferencesUpdate` 字段与可选性一一对应 | `preference.ts:67` vs `models.rs:103` |
+
+`weak` 的成因：脚本 `add()` 丢弃「无前导 `/`」的路径，而 `preference.ts` 里 20 处偏好调用全用相对写法
+（`'preferences'`、`'preferences/categories/${category}'` 等），只能靠文件头注释里的字符串计入，因此标 `weak`。
+
+**不打算在 `add()` 阶段盲拼 baseURL**：历史上 `apiClient.workflow.get(endpoint, ...)` 的形参名就被拼成
+`/api/core/flow/endpoint` 假端点。要提升为强绑定，只能在「后端池已知」之后再拼接匹配，且要能区分形参名与
+真实相对路径——这属于下一轮的口径优化，本轮不动，避免重新引入假端点。
