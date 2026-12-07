@@ -63,6 +63,44 @@
         "POST /sync/suppliers-from-srm"
       ],
       "reason": "服务间集成/数据同步入口，消费方是另一个服务而不是浏览器：integration 服务在 svc/integration/src/qms_lims_ehs.rs 主动调用 ehs/lims/qms 的 /api/internal/*/integration；wms/srm/scm 的 /sync/* 由对端服务同步数据（svc/*/src/modules/data_sync.rs）。前端 api 扫描天然抓不到，不是业务缺口。"
+    },
+    {
+      "paths": [
+        "POST /api/finance/audit-v52/anomaly/detect",
+        "GET /api/finance/audit-v52/findings",
+        "POST /audit-v52/findings/{id}/resolve",
+        "POST /api/finance/audit-v52/run",
+        "POST /api/finance/audit-v52/anomaly/config",
+        "GET /api/finance/audit-v52/alerts",
+        "GET /api/finance/audit-v52/alerts/config/list",
+        "POST /api/finance/events/process",
+        "GET /sagas/{saga_id}",
+        "POST /api/finance/sagas/{saga_id}/compensate",
+        "GET /api/finance/sagas/stats",
+        "GET /pipeline/stats",
+        "POST /finance/cqrs/commands/post-voucher/{id}",
+        "POST /finance/cqrs/commands/reverse-voucher/{id}",
+        "GET /finance/cqrs/views/voucher-summary/{id}",
+        "GET /finance/cqrs/views/receivable-aging",
+        "GET /finance/cqrs/events/{aggregate_id}",
+        "POST /finance/cqrs/views/rebuild",
+        "GET /finance/cqrs/stats",
+        "GET /finance/cqrs/events",
+        "POST /finance/cqrs/views/replay/{view_name}",
+        "POST /api/finance/audit-v52/findings/{id}/resolve",
+        "GET /api/finance/sagas/{saga_id}",
+        "GET /api/finance/pipeline/stats",
+        "POST /api/finance/cqrs/commands/post-voucher/{id}",
+        "POST /api/finance/cqrs/commands/reverse-voucher/{id}",
+        "GET /api/finance/cqrs/views/voucher-summary/{id}",
+        "GET /api/finance/cqrs/views/receivable-aging",
+        "GET /api/finance/cqrs/events/{aggregate_id}",
+        "POST /api/finance/cqrs/views/rebuild",
+        "GET /api/finance/cqrs/stats",
+        "GET /api/finance/cqrs/events",
+        "POST /api/finance/cqrs/views/replay/{view_name}"
+      ],
+      "reason": "finance 域技术端点：CQRS 读写分离（cqrs/*）、审计引擎（audit-v52/*）、Saga 编排（sagas/*、events/process）、流水线统计（pipeline/stats）。消费方是内部编排与事件总线，不是业务前端；部分 utoipa 写成相对路径（/finance/cqrs/*、/sagas/*、/pipeline/stats），故同一端点两种写法都列，避免前缀修正后豁免失效"
     }
   ]
 }
