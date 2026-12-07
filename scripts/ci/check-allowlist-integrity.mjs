@@ -32,12 +32,14 @@
  *   node scripts/ci/check-allowlist-integrity.mjs --json
  */
 
-import { readFileSync, existsSync } from 'node:fs';
-import { join, basename } from 'node:path';
-import { execSync } from 'node:child_process';
+import { readFileSync, existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve, basename } from 'node:path';
+import { execSync, spawnSync } from 'node:child_process';
 
 const ROOT = process.cwd();
-const CI_DIR = join(ROOT, 'scripts', 'ci');
+// 自证用：允许把名单目录指向临时 fixture 目录（否则 --selftest 只能跑真名单，验不出误判）
+const CI_DIR = process.env.ALLOWLIST_CI_DIR ? resolve(process.env.ALLOWLIST_CI_DIR) : join(ROOT, 'scripts', 'ci');
 
 const args = process.argv.slice(2);
 const CHANGED_ONLY = args.includes('--changed-only');
@@ -192,6 +194,68 @@ function checkOne(spec) {
   }
 }
 
+/**
+ * 自证（--selftest）：名单防腐化门禁自己必须能分辨「合规 / 缺依据 / 坏 JSON」。
+ * 用临时 fixture 目录（ALLOWLIST_CI_DIR）跑真解析路径，避免只测到真名单。
+ */
+function runSelf() {
+  const dir = mkdtempSync(join(tmpdir(), 'allowlist-integrity-selftest-'));
+  const writeAll = () => {
+    for (const spec of ALLOWLISTS) {
+      const container = spec.container === null ? null : spec.container;
+      let body;
+      if (spec.kind === 'object-array') body = { [container]: [{ name: 'x', reason: 'fixture' }] };
+      else if (spec.kind === 'object-map') body = { [container]: { k1: { reason: 'fixture' } } };
+      else if (spec.kind === 'text-map') body = container === null ? { x: '说明' } : { [container]: { x: '说明' } };
+      else if (spec.kind === 'string-list') body = { [container]: ['CVE-2024-0001'] };
+      else body = { [container]: [] };
+      writeFileSync(join(dir, spec.file), JSON.stringify(body));
+    }
+  };
+  const run = (extra) => spawnSync(process.execPath, [process.argv[1], ...extra], {
+    encoding: 'utf8',
+    env: { ...process.env, ALLOWLIST_CI_DIR: dir },
+  }).status;
+  const failures = [];
+
+  writeAll();
+  if (run(['--json']) !== 0) failures.push('全合规 fixture 应 exit 0');
+
+  // 缺依据 → 默认只 warn 不阻断；--gate 必须阻断
+  const target = ALLOWLISTS.find((x) => x.kind === 'object-array');
+  writeFileSync(join(dir, target.file), JSON.stringify({ [target.container]: [{ name: 'x' }] }));
+  const warnOut = spawnSync(process.execPath, [process.argv[1], '--json'], {
+    encoding: 'utf8', env: { ...process.env, ALLOWLIST_CI_DIR: dir },
+  });
+  const warnJson = JSON.parse(warnOut.stdout);
+  if (warnOut.status !== 0) failures.push('缺依据在 warn 模式下不应阻断');
+  if (warnJson.warnings < 1) failures.push('缺依据未被计入 warnings');
+  if (run(['--gate']) !== 1) failures.push('缺依据在 --gate 模式下未阻断');
+
+  // 坏 JSON → 任何模式都必须阻断
+  writeFileSync(join(dir, target.file), '{"entries": [}');
+  if (run(['--json']) !== 1) failures.push('坏 JSON 未置红');
+
+  // 计数自洽：顶层 total 与实际条目数不符 → 至少一条 warn
+  writeAll();
+  writeFileSync(join(dir, target.file), JSON.stringify({ total: 99, [target.container]: [{ reason: 'fixture' }] }));
+  const mismatch = spawnSync(process.execPath, [process.argv[1], '--json'], {
+    encoding: 'utf8', env: { ...process.env, ALLOWLIST_CI_DIR: dir },
+  });
+  if (JSON.parse(mismatch.stdout).warnings < 1) failures.push('total 与条目数不一致未告警');
+
+  rmSync(dir, { recursive: true, force: true });
+
+  if (failures.length) {
+    console.error('[allowlist-integrity-selftest] SELFTEST FAIL');
+    for (const f of failures) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[allowlist-integrity-selftest] SELFTEST PASS：合规放行 / 缺依据 warn 且 --gate 阻断 / 坏 JSON 阻断 / 计数不符告警');
+  return 0;
+}
+
+
 function main() {
   let selected = ALLOWLISTS;
 
@@ -226,4 +290,7 @@ function main() {
   process.exit(blocking ? 1 : 0);
 }
 
+if (args.includes('--selftest')) {
+  process.exit(runSelf());
+}
 main();

@@ -43,7 +43,10 @@
 | `check-api-coverage.cjs` | API coverage checker |
 | `check-axum-layer-order.cjs` | Axum middleware layer order check (Gate M: R1/R2/R3) |
 | `check-i18n-quality.cjs` | i18n R11 style guide quality check |
-| `check-i18n.cjs` | i18n basic quality check |
+| `check-i18n.cjs` | i18n basic quality check（`--selftest`：注入硬编码必须置红） |
+| `check-allowlist-integrity.mjs` | allow 名单防腐化（`--selftest`：缺依据/坏 JSON/计数不符） |
+| `gate-selftest-coverage.py` | 门禁自证覆盖率账本（`--check` 不得低于基线，现 64/64） |
+| `run-gate-selftests.sh` | 门禁自证统一入口（CI Gate ST + 本地 `bash` 直跑） |
 | `check-icons.cjs` | Icon completeness check (V64) |
 | `check-nav-route.cjs` | Nav → route registration check |
 | `check-props-alignment.cjs` | Props field realness AST scan |
