@@ -435,6 +435,15 @@ def selftest() -> int:
         print('[selftest] 判定函数用例失败（读写分类 / 语句归属）')
         return 1
 
+    # Gate ST 的 CI job 不带 Postgres；没有库时 `--check` 拿不到 enum 值集，
+    # 同步分支必然红，属于环境缺失而不是判据失灵。显式 SKIP，避免把「没库」
+    # 误报成「自证失败」。
+    probe = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', 'select 1'],
+                           capture_output=True, text=True)
+    if probe.returncode != 0:
+        print('[selftest] SKIP：本机无 topems_prod 连接（Gate ST 无数据库服务）')
+        return 0
+
     if not (OUT_JSON.exists() and OUT_MD.exists()):
         print('[selftest] 缺生成物，先 --write', file=sys.stderr)
         return 1

@@ -66,8 +66,8 @@ def read_sources() -> dict[str, str]:
     src: dict[str, str] = {}
     for root in SCAN_ROOTS:
         for dp, dns, fns in os.walk(ROOT / root):
-            dns[:] = [d for d in dns if d not in ('target', 'node_modules')]
-            for fn in fns:
+            dns[:] = sorted(d for d in dns if d not in ('target', 'node_modules'))
+            for fn in sorted(fns):
                 if fn.endswith('.rs'):
                     p = Path(dp) / fn
                     src[str(p.relative_to(ROOT))] = p.read_text(encoding='utf-8', errors='ignore')

@@ -171,12 +171,22 @@ def run(cmd):
     return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=300)
 
 
+def db_reachable() -> bool:
+    """CI 的 Gate ST job 不带 Postgres；候选 SQL 判据需要读库内枚举。"""
+    r = subprocess.run(['psql', DSN, '-tAc', 'select 1'],
+                       capture_output=True, text=True, timeout=30)
+    return r.returncode == 0
+
+
 def main() -> int:
     failures = []
     for case in CASES:
         target = os.path.join(ROOT, case["target"])
         if not os.path.exists(target):
             failures.append(f"{case['name']}: 目标文件不存在 {case['target']}")
+            continue
+        if case["name"] == "status-candidates" and not db_reachable():
+            print(f"  - {case['name']}：SKIP（本机无 topems_prod 连接）")
             continue
         original = open(target, "rb").read()
         desc = ""

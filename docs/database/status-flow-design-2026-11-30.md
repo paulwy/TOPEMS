@@ -45,7 +45,7 @@
 | `communication.core_notification_deliveries.status` | E2 | `pending` | *→pending、failed→pending | — | — |
 | `communication.core_notification_subscriptions.status` | E2 | `paused`, `active` | *→paused、*→active | — | — |
 | `communication.notification_channels.status` | E2 | — | — | — | — |
-| `core.core_plugin_instances.runtime_status` | E2 | `running`, `offline`, `stopped` | running→offline、*→running、*→stopped | `running` | — |
+| `core.core_plugin_instances.runtime_status` | E2 | `running`, `stopped`, `offline` | *→running、*→stopped、running→offline | `running` | — |
 | `core.knowledge_bases.status` | E1 | `active` | — | `active` | — |
 | `ehs.qa_ehs_disease_cases.compensation_status` | E2 | — | — | — | — |
 | `finance.core_finance_payment_items.write_off_status` | E2 | — | — | — | — |
@@ -67,7 +67,7 @@
 | `lims.qa_lab_reagents.status` | E1 | `normal` | — | `normal` | — |
 | `lims.qa_lims_analytes.status` | E1 | — | — | — | — |
 | `lims.qa_lims_collection_tasks.status` | E2 | `active` | — | `active` | — |
-| `lims.qa_lims_instrument_data.status` | E2 | `pending`, `collected` | — | `pending`、`collected` | — |
+| `lims.qa_lims_instrument_data.status` | E2 | `collected`, `pending` | — | `collected`、`pending` | — |
 | `lims.qa_lims_parse_rules.status` | E2 | `active` | — | `active` | — |
 | `lims.qa_lims_pt_corrective_actions.status` | E2 | `pending` | — | `pending` | — |
 | `lims.qa_lims_pt_plans.status` | E1 | `planning`, `sample_received`, `testing`, `evaluated` | *→sample_received、*→testing、*→evaluated | `planning` | — |
@@ -171,18 +171,18 @@
 
 ### `core.core_plugin_instances.runtime_status`
 
-值集：`running`、`offline`、`stopped`
+值集：`running`、`stopped`、`offline`
 
 初始值：
 - `running` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:182` · `register_plugin()`
 
 迁移边：
+- 任意 → `running` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:182` · `register_plugin()`
+- 任意 → `stopped` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:390` · `unregister_plugin()`
 - running → `offline` ← `svc/unified-core/src/embedded.rs:400` · `evaluate_stale_plugin_heartbeats()`
 - running → `offline` ← `svc/unified-core/src/embedded.rs:413` · `evaluate_stale_plugin_heartbeats()`
 - running → `offline` ← `svc/unified-core/src/main.rs:632` · `main()`
 - running → `offline` ← `svc/unified-core/src/main.rs:653` · `main()`
-- 任意 → `running` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:182` · `register_plugin()`
-- 任意 → `stopped` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:390` · `unregister_plugin()`
 
 ### `core.knowledge_bases.status`
 
@@ -304,11 +304,11 @@
 
 ### `lims.qa_lims_instrument_data.status`
 
-值集：`pending`、`collected`
+值集：`collected`、`pending`
 
 初始值：
-- `pending` ← `svc/lims/src/modules/instrument_data/instrument_data_crud.rs:272` · `create_instrument_data()`
 - `collected` ← `svc/lims/src/modules/instrument_data/collection_tasks.rs:118` · `trigger_collection()`
+- `pending` ← `svc/lims/src/modules/instrument_data/instrument_data_crud.rs:272` · `create_instrument_data()`
 
 ### `lims.qa_lims_parse_rules.status`
 
