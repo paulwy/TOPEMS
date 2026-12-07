@@ -2104,6 +2104,14 @@
   "finance.expense_limit.k27": "财务管理",
   "finance.nav.finance-expense-limits": "费用限额",
   "finance.nav.finance-expense-limits_desc": "按员工、类别、月度维护费用限额",
+  "finance.loan_page.k39": "查看",
+  "finance.loan_page.k40": "查询失败",
+  "finance.loan_page.k41": "借款详情加载失败",
+  "finance.loan_page.k42": "还款记录",
+  "finance.loan_page.k43": "金额",
+  "finance.loan_page.k44": "凭证号",
+  "finance.loan_page.k45": "暂无还款记录",
+  "finance.loan_page.k46": "关闭",
   "nav": {
     "finance-loans": "借款管理",
     "finance-loans_desc": "员工借款申请、审批、放款与还款"
