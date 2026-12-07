@@ -205,6 +205,7 @@ pub use shared::*;
         // ===== File module - upload =====
         // ===== Feature Flag management =====
         crate::routes::feature_flag::list_feature_flags,
+        crate::routes::feature_flag::check_feature_flag,
         crate::routes::feature_flag::get_feature_flag,
         crate::routes::feature_flag::update_feature_flag,
         crate::routes::feature_flag::refresh_feature_flag,

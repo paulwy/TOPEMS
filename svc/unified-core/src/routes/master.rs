@@ -539,6 +539,10 @@ pub fn master_routes(state: &AppState) -> Router<AppState> {
             get(modules::master::handlers::list_pending_approvals_handler),
         )
         .route(
+            "/mdm/approvals/history",
+            get(modules::master::handlers::list_all_approval_history_handler),
+        )
+        .route(
             "/mdm/approvals/history/{master_data_id}",
             get(modules::master::handlers::list_approval_history_handler),
         )

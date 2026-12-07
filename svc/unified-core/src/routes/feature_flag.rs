@@ -6,7 +6,7 @@ use utoipa::ToSchema;
 
 use crate::middleware::permission::require_permission;
 use crate::AppState;
-use topems_shared_core::feature_flag::{FeatureFlag, FeatureState};
+use topems_shared_core::feature_flag::{FeatureContext, FeatureFlag, FeatureState};
 use topems_shared_core::response::{api_success, ApiResponse};
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, ToSchema)]
@@ -54,6 +54,58 @@ pub(crate) async fn get_feature_flag(
             "Feature flag 不存在".to_string(),
         ))),
     }
+}
+
+/// `POST /api/core/feature-flags/check` 请求体（前端 useFeatureFlag 直接读 `enabled`）
+#[derive(Debug, Clone, serde::Deserialize, ToSchema)]
+pub struct CheckFeatureFlagRequest {
+    pub key: String,
+    #[serde(default)]
+    pub context: Option<CheckFeatureFlagContext>,
+}
+
+#[derive(Debug, Clone, Default, serde::Deserialize, ToSchema)]
+pub struct CheckFeatureFlagContext {
+    pub tenant_id: Option<String>,
+    pub user_id: Option<String>,
+    pub environment: Option<String>,
+    pub plan_tier: Option<String>,
+}
+
+/// 单个开关的求值：前端 hooks/useFeatureFlag.ts 就是打这个端点。
+///
+/// 返回**扁平** `{enabled}`（无 ApiResponse 包装）——前端按 `res.enabled` 读，
+/// 这里不能套 api_success，否则永远取不到值。
+#[utoipa::path(
+    post,
+    path = "/feature-flags/check",
+    tag = "FeatureFlag",
+    request_body = CheckFeatureFlagRequest,
+    responses(
+        (status = 200, description = "开关求值结果（扁平 {enabled}）")
+    ),
+    security(("BearerAuth" = []))
+)]
+pub(crate) async fn check_feature_flag(
+    State(state): State<AppState>,
+    Json(req): Json<CheckFeatureFlagRequest>,
+) -> Json<serde_json::Value> {
+    let ctx = req.context.unwrap_or_default();
+    let fc = FeatureContext {
+        tenant_id: ctx
+            .tenant_id
+            .as_deref()
+            .and_then(|v| uuid::Uuid::parse_str(v).ok()),
+        user_id: ctx
+            .user_id
+            .as_deref()
+            .and_then(|v| uuid::Uuid::parse_str(v).ok()),
+        environment: ctx.environment.unwrap_or_else(|| "prod".to_string()),
+        plan_tier: ctx.plan_tier,
+        metadata: std::collections::HashMap::new(),
+    };
+    let enabled = state.feature_flag_service.is_enabled(&req.key, &fc);
+    Json(serde_json::json!({ "enabled": enabled, "key": req.key }))
 }
 
 #[utoipa::path(
@@ -125,6 +177,7 @@ pub(crate) async fn refresh_feature_flag(
 
 pub fn feature_flag_routes(state: &AppState) -> Router<AppState> {
     let read = Router::new()
+        .route("/feature-flags/check", post(check_feature_flag))
         .route("/system/feature-flags", get(list_feature_flags))
         .route("/system/feature-flags/{key}", get(get_feature_flag))
         .layer(axum::middleware::from_fn_with_state(
