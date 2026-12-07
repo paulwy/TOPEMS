@@ -171,7 +171,10 @@ def extract_router_routes():
                     seen.add(key)
                     fn_src = text[m.end(): m.end() + 2500]
                     is_write = method != "GET" and write_marker(fn_src)  # GET 一律按读：函数体里的 update/delete 关键词不该把读端点算成写
-                    routes.append((svc_dir, method, path, fn, fn, is_write, fn_src))
+                    # 不以 /api 开头 = Router::route 的相对路径（nest 前缀拿不到，且该
+                    # 函数缺 #[utoipa::path]）；真实路径无法定位，主循环里剔除单列。
+                    routes.append((svc_dir, method, path, fn, fn, is_write, fn_src,
+                                   not path.startswith("/api")))
     return routes
 
 
@@ -597,11 +600,18 @@ def main():
     stats_stub = defaultdict(int)
     stats_alias = defaultdict(int)
     exempt_hits = defaultdict(int)
-    for svc, method, raw, opid, fn, is_write, _ in routes:
+    for row in routes:
+        svc, method, raw, opid, fn, is_write = row[:6]
         norm = normalize(raw)
         is_bound = _bound(raw, method)
         if is_bound:
             continue  # 已绑定，移出池
+        if len(row) > 7 and row[7]:
+            # Router::route 相对路径（无 nest 前缀、无 utoipa 注解）：真实全路径静态定不了，
+            # 也就无法判断前端调没调，只能单列「未定位」，不进优先级也不进下线候选。
+            stats["router-rel"] += 1
+            stats["router-rel-w" if method not in ("GET", "ANY") else "router-rel-r"] += 1
+            continue
 
         # 非前端绑定豁免：先于优先级判定，但仍记入 CSV 便于审计
         exempt_prefix = None
@@ -674,6 +684,7 @@ def main():
         f"# to_bind {tag} 重建池（{__import__('datetime').date.today().isoformat()}）",
         "",
         f"> 脚本：`scripts/rebuild-to-bind-pool.py --tag {tag}`；后端路由 {len(routes)}（utoipa + Router::route）× 前端 api 调用 {len(refs)}。",
+        f"> 「未定位」= {stats['router-rel']} 条 `Router::route` 相对路径（其中写端点 {stats['router-rel-w']} / 读端点 {stats['router-rel-r']}）（`/batch`、`/register`、`/search/index`、`/files`、`/file/upload` 等）：缺 nest 前缀且函数无 `#[utoipa::path]`，真实全路径无法静态确定，本池不计入。",
         "> 口径：后端有文档端点 + 前端无 api 调用 → 候选；P0=写+弱引用 / P1=写+无引用 / P2=读+弱引用 / 下线候选=读+无引用。",
         "> 「契约兜底桩」= `.route(..., get(contract_fallbacks::ok/list/array))`：契约已定、实现未做，线上返回空数据，属待实现。",
         "> 「占位/别名」= handler 为 `_doc_*`（spec 占位，后端未实现）或 `_alias_*`（历史路径文档别名），未挂载；删了会让 spec 掉条目、假缺口变多，故不进优先级也不进下线候选。",
