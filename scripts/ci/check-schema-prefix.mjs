@@ -35,9 +35,13 @@
  * 退出码：0 通过；1 存在未在基线内的违规。
  */
 
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+const SELF_PATH = fileURLToPath(import.meta.url);
 
 const ROOT = process.cwd();
 const SVCS_DIR = join(ROOT, 'svc');
@@ -46,10 +50,67 @@ const TABLES_FILE = join(ROOT, 'scripts/schema_boundary_tables.json');
 const BASELINE_FILE = join(ROOT, 'scripts/ci/schema-prefix-baseline.json');
 
 const args = process.argv.slice(2);
+if (args.includes('--selftest')) {
+  process.exit(selftest());
+}
 const CHANGED_ONLY = args.includes('--changed-only');
 const JSON_MODE = args.includes('--json');
 const REPORT_ONLY = args.includes('--report-only');
 const UPDATE_BASELINE = args.includes('--update-baseline');
+
+/**
+ * 自证（--selftest）：临时仓库里喂三份 SQL——裸引用他人 schema 的表（CROSS_SCHEMA，
+ * 不可基线豁免）、基线内允许的 SEARCH_PATH_DEPENDENT、显式 schema 前缀——反证
+ * 「全限定名放行 / 裸表名置红」两向都真的在按口径判定。
+ */
+function selftest() {
+  const dir = mkdtempSync(join(tmpdir(), 'schema-prefix-selftest-'));
+  const fails = [];
+  const run = () => spawnSync(process.execPath, [SELF_PATH, '--json'], { cwd: dir, encoding: 'utf8' });
+  try {
+    mkdirSync(join(dir, 'svc/demo/src'), { recursive: true });
+    mkdirSync(join(dir, 'scripts/ci'), { recursive: true });
+    writeFileSync(
+      join(dir, 'scripts/schema_boundary.json'),
+      JSON.stringify({ default_shared: ['public'], services: { demo: { schema: 'demo', search_path: 'demo, public', allow: [] } } })
+    );
+    writeFileSync(
+      join(dir, 'scripts/schema_boundary_tables.json'),
+      JSON.stringify({ table_owner: { secret_tbl: 'iam', legacy_tbl: 'demo', ok_tbl: 'demo' }, ambiguous: [] })
+    );
+    writeFileSync(join(dir, 'scripts/ci/schema-prefix-baseline.json'), JSON.stringify({ entries: [] }));
+
+    // 1) 裸引用他人 schema 的表 → CROSS_SCHEMA，硬阻断
+    writeFileSync(join(dir, 'svc/demo/src/a.rs'), 'fn q() { sqlx::query("SELECT * FROM secret_tbl"); }\n');
+    const dirty = run();
+    if (dirty.status !== 1) fails.push(`裸引用他人 schema 未置红 exit=${dirty.status}`);
+    else {
+      const dj = JSON.parse(dirty.stdout || '{}');
+      if (!(dj.new_violations || []).some((v) => v.level === 'CROSS_SCHEMA')) fails.push('未判为 CROSS_SCHEMA');
+    }
+
+    // 2) 显式 schema 前缀 → 放行
+    writeFileSync(join(dir, 'svc/demo/src/a.rs'), 'fn q() { sqlx::query("SELECT * FROM demo.ok_tbl"); }\n');
+    if (run().status !== 0) fails.push('显式 schema 前缀未放行');
+
+    // 3) 基线内的 SEARCH_PATH_DEPENDENT → 放行
+    writeFileSync(join(dir, 'svc/demo/src/a.rs'), 'fn q() { sqlx::query("SELECT * FROM legacy_tbl"); }\n');
+    writeFileSync(
+      join(dir, 'scripts/ci/schema-prefix-baseline.json'),
+      JSON.stringify({ entries: [{ file: 'svc/demo/src/a.rs', table: 'legacy_tbl' }] })
+    );
+    if (run().status !== 0) fails.push('基线内违规未放行');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[schema-prefix-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[schema-prefix-selftest] SELFTEST PASS：全限定名放行 / 裸引用他人 schema 置红 / 基线内放行');
+  return 0;
+}
 
 const SKIP_RELATIONS = new Set([
   'select', 'values', 'lateral', 'only', 'unnest', 'generate_series', 'json_each',
