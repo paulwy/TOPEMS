@@ -49,6 +49,7 @@ env:
   DATABASE_URL: postgres://topems_e2e:topems_e2e_secret@localhost:5432/topems_e2e_baseline
   REDIS_URL: redis://localhost:6379/0
   JWT_SECRET: e2e-jwt-secret-key-for-testing-only-32chars
+  JWT_REFRESH_SECRET: e2e-jwt-refresh-secret-for-testing-only-32chars
   APP_ENV: e2e
   # apps/web 套件实跑口径（本地已验证命令）：
   API_URL: http://localhost:8099

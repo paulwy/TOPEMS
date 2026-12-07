@@ -52,6 +52,9 @@ env:
   DATABASE_URL: postgres://topems_e2e:topems_e2e_secret@localhost:5432/topems_e2e_baseline
   REDIS_URL: redis://localhost:6379/0
   JWT_SECRET: e2e-jwt-secret-key-for-testing-only-32chars
+  # 2026-12-07：AuthState::from_env 对「默认 refresh 密钥」一律 panic（含 e2e），
+  # 缺这条会让整个 E2E 卡在 Wait for backend health 360s 后失败。
+  JWT_REFRESH_SECRET: e2e-jwt-refresh-secret-for-testing-only-32chars
   APP_ENV: e2e
   BASE_URL: http://localhost:8063
   API_BASE_URL: http://localhost:8080
