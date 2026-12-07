@@ -431,6 +431,13 @@ jobs:
       - name: "Check config single-source-of-truth (P0-3: services.yaml ↔ ports.env/Cargo.toml/ports.ts/vite.config)"
         run: node scripts/ci/check-config-sources.cjs --check
 
+      # 台账漂移（2026-12-07）：gen-manifest --check 此前只在本地 lefthook 与守望任务里跑，
+      # 网页端 Merge 按钮不执行任何本地钩子。BUG-033 的两条迁移因此反复「先到者写 applied、
+      # 后到者按旧锚点补 to_apply」，合并时 Git 双侧保留 → duplicate=2，当天连红四次。
+      # 本步零依赖（awk + git + 仓库内文件），每次 PR 都跑，把漂移拦在合并前。
+      - name: Static check — migration manifest drift (gen-manifest --check)
+        run: bash scripts/migration/gen-manifest.sh --check
+
   # ──────────────────────────────────────────────────────────────────────────
   # [12-06-04] OpenAPI 空 security 占位棘轮
   # `security(("BearerAuth" = []))` 在 OpenAPI 语义里是「无需认证」，与运行时权限门相反。
