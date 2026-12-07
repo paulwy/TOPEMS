@@ -1364,6 +1364,31 @@ impl MasterDataService {
     }
 
     /// 查询审批历史
+    /// 全量审批历史（不按 master_data_id 过滤），对应前端 `GET /mdm/approvals/history`。
+    pub async fn list_all_approval_history(
+        &self,
+        scope: &mut ScopedTxn<'_>,
+        domain: Option<&str>,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Vec<MasterDataApproval>, sqlx::Error> {
+        sqlx::query_as::<_, MasterDataApproval>(
+            r#"
+            SELECT id, tenant_id, master_data_id, domain, action, requested_by, requested_at,
+                   status, reviewed_by, reviewed_at, review_comment, payload
+            FROM public.core_mdm_approvals
+            WHERE ($1::text IS NULL OR domain = $1)
+            ORDER BY requested_at DESC
+            LIMIT $2 OFFSET $3
+            "#,
+        )
+        .bind(domain)
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(&mut *scope)
+        .await
+    }
+
     pub async fn list_approval_history(
         &self,
         scope: &mut ScopedTxn<'_>,
@@ -2240,6 +2265,63 @@ pub async fn list_pending_approvals_handler(
     {
         Ok(approvals) => ApiResponse::success(approvals, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("list_pending_approvals_handler", e)),
+    }
+}
+
+/// 全量审批历史查询参数
+#[derive(Debug, Clone, Deserialize)]
+pub struct AllApprovalHistoryQuery {
+    pub domain: Option<String>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+}
+
+/// 全量审批历史（列表版，前端 `GET /mdm/approvals/history`）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:read"])),
+    path = "/mdm/approvals/history",
+    tag = "Core-MDM",
+    responses((status = 200, description = "/mdm/approvals/history get"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn list_all_approval_history_handler(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(q): Query<AllApprovalHistoryQuery>,
+) -> ApiResponse<Vec<MasterDataApproval>> {
+    let size = q.page_size.or(q.limit).unwrap_or(20).clamp(1, 200);
+    let offset = q
+        .offset
+        .unwrap_or_else(|| {
+            let page = q.page.unwrap_or(1).max(1);
+            (page - 1) * size
+        })
+        .max(0);
+    let service = MasterDataService::from_db(state.db.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("初始化主数据审批历史事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "初始化主数据审批历史事务作用域失败".to_string(),
+            ));
+        }
+    };
+    match service
+        .list_all_approval_history(&mut scope, q.domain.as_deref(), size, offset)
+        .await
+    {
+        Ok(history) => ApiResponse::success(history, "查询成功"),
+        Err(e) => ApiResponse::from(TopemsError::internal(
+            "list_all_approval_history_handler",
+            e,
+        )),
     }
 }
 
