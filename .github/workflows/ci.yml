@@ -44,7 +44,16 @@ on:
 
 # Cancel superseded runs on the same ref to save CI minutes.
 #
-# 2026-12-06 起 main 也恢复取消（原先 main 豁免）。
+# 2026-12-07 起 push（含 main）不再取消：两条机器高频推送下，取消策略让 main
+# 「刚起就被后一条掐断」，任何一条合入都拿不到跑完的门禁结论（#317/#318/#319/#320
+# 40 分钟连进，Gate OA、runtime SQL contract、DB integration、Rust Coverage 全 cancelled）。
+# 只保留 PR 取消自己的过期 run；push 一律排队跑完。
+#
+# 节流：Rust Coverage（llvm-cov 全量插桩，最贵的一条）在 push 上跳过，只在 PR /
+# 夜间 schedule / 手动 dispatch 跑；Rust Tests 保留在 push 上，保证「合入即校验」
+# 能真正验证含 #[sqlx::test] 的 crate。
+#
+# 历史（2026-12-04/05 裸豁免 main 的代价，仍适用为上限约束）：
 #
 # 豁免期的理由（2026-12-04）：两台机器高频向 main 推送，取消策略下每轮刚起就被
 # 下一轮掐断，main 上永远没有「最近一次跑完」的结果，红灯无从发现。
@@ -52,15 +61,13 @@ on:
 # 都排一条 51-job 的完整运行，队列只增不减（107 queued / 0 in progress），并触发
 # 账号侧托管 runner 限流。
 #
-# 现在把「每天必有一次完整结果」交给不参与取消的两条路径：
-#   - schedule 02:00 UTC 夜间全量；
-#   - 手动 workflow_dispatch（skip_rust=false）。
-# push（含 main）与 PR 一律取消旧运行，只保留最新提交。
-# schedule（夜间全量）与 workflow_dispatch（人工全量）永不取消：它们是「每天必有一次
-# 完整结果」的两条唯一路径，一旦被顶掉就彻底失去 main 的完整绿灯信号。
+# 因此 2026-12-06 曾回到「push 与 PR 一律取消、完整结果只靠 schedule / dispatch」。
+# 2026-12-07 再调：push 不取消（每条合入都要有跑完的结论），PR 仍取消自己的过期 run；
+# 完整结果仍由 schedule 02:00 UTC 夜间全量与手动 workflow_dispatch（skip_rust=false）
+# 兜底，且这两条路径永不取消。
 concurrency:
   group: ci-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -869,7 +876,9 @@ jobs:
     # 覆盖率单独成 job：完整 workspace 的 llvm-cov 需要重新插桩编译，
     # 与 Rust Tests 串行会超过单 job 时间上限；拆开后两条链路并行且各自可解释。
     needs: [changes, rust-lint, cargo-check]
-    if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
+    # 2026-12-07：push 上跳过 Coverage（最贵的全量插桩），把 push 的结论锁定在
+    # lint / gates / cargo check / Rust Tests；Coverage 由 PR、夜间 schedule、手动 dispatch 覆盖。
+    if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 110
     env:
