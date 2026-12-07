@@ -1562,6 +1562,14 @@ pub async fn export_lineage(
 }
 
 /// 扁平契约 `POST /lineage/export`：与 GET export_lineage 同一导出管线，入参改为 JSON body。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:lineage:write"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/master-data/lineage/export",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn export_lineage_post(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1599,6 +1607,14 @@ pub async fn export_lineage_post(
 }
 
 /// 扁平契约 `POST /lineage/refresh`：全量重算血缘图谱快照（复用模块内 refresh_graph）。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:lineage:write"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/master-data/lineage/refresh",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn refresh_lineage(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1633,6 +1649,14 @@ pub async fn refresh_lineage(
 }
 
 /// 扁平契约 `POST /lineage/refresh/{id}`：按节点 id 定向刷新；节点不存在返回业务 404。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:lineage:write"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/master-data/lineage/refresh/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn refresh_lineage_by_id(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,

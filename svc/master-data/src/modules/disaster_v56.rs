@@ -866,6 +866,14 @@ pub async fn list_recovery_points(
 }
 
 /// 扁平契约 `GET /recovery/points/{id}`：单条恢复点查询，不存在返回业务 404。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:disaster:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/master-data/recovery/points/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn get_recovery_point(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1731,6 +1739,14 @@ pub async fn test_plan(
     ApiResponse::success(bc_test, "连续性计划测试完成")
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:disaster:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/master-data/continuity/tests",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn get_test_results(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

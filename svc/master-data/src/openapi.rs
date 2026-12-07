@@ -166,6 +166,17 @@ fn _detailed_health() {}
         ),
     ),
     paths(
+        crate::modules::disaster_v56::get_test_results,
+        crate::modules::master_plugin::list_recent_activities,
+        crate::modules::master_plugin::get_recent_activity,
+        crate::modules::dict::handlers::list_dict_types,
+        crate::modules::dict::handlers::list_dict_items,
+        crate::modules::versioning_v54::get_resource_permission,
+        crate::modules::disaster_v56::get_recovery_point,
+        crate::modules::master_plugin::export_archive,
+        crate::modules::lineage_v52::export_lineage_post,
+        crate::modules::lineage_v52::refresh_lineage,
+        crate::modules::lineage_v52::refresh_lineage_by_id,
         crate::modules::quality_v51::run_quality_check,
         crate::modules::quality_v51::list_quality_checks,
         crate::modules::quality_v51::list_quality_rules,
@@ -175,12 +186,10 @@ fn _detailed_health() {}
         crate::modules::quality_v51::apply_auto_fix,
         crate::modules::quality_v51::generate_suggestions,
         // ===== Dict module =====
-        crate::modules::dict::handlers::list_dict_types,
         crate::modules::dict::handlers::get_dict_type,
         crate::modules::dict::handlers::create_dict_type,
         crate::modules::dict::handlers::update_dict_type,
         crate::modules::dict::handlers::delete_dict_type,
-        crate::modules::dict::handlers::list_dict_items,
         crate::modules::dict::handlers::get_dict_item,
         crate::modules::dict::handlers::create_dict_item,
         crate::modules::dict::handlers::update_dict_item,
@@ -427,23 +436,18 @@ fn _detailed_health() {}
         crate::modules::supplier_master::update_supplier,
         crate::modules::supplier_master::delete_supplier,
         crate::openapi::_doc_api_master_data_mdm_v59_governance_entity_entity_type_entity_id_get,
-        _doc_gap_t215_7a940d5cef,
-        _doc_gap_t215_bcfbfbd7bc,
-        _doc_gap_t215_db1f84f77d,
-        _doc_gap_t215_ec25f7d33f,
-        _doc_gap_t215_c76f4e1632,
-        _doc_gap_t215_91b271bca7,
         _doc_gap_t215_ae8eeb0712,
         _doc_gap_t215_d0b5807577,
+        _doc_gap_t215_7a940d5cef,
+        _doc_gap_t215_bcfbfbd7bc,
+        _doc_gap_t215_91b271bca7,
         _doc_gap_t215_30d198370e,
         _doc_gap_t215_8b76934752,
         _doc_gap_t215_ce2ba2440d,
         _doc_gap_t215_fac63d2a0d,
         _doc_gap_t215_6678679b46,
         _doc_gap_t215_61f0439625,
-        _doc_gap_t215_80d6dd7d4d,
         _doc_gap_t215_31e75a429a,
-        _doc_gap_t215_d79b6b8a3e,
         _doc_gap_t215_5cfaf5fc59,
         _doc_gap_t215_e55dcc7341,
         _doc_gap_t215_a9c72703e0,
@@ -452,10 +456,6 @@ fn _detailed_health() {}
         _doc_gap_t215_4a7b802442,
         _doc_gap_t215_a6eac17922,
         _doc_gap_t215_ffd61f7acb,
-        _doc_gap_t215_f14efb6fee,
-        _doc_gap_t215_9b467b8429,
-        _doc_gap_t215_45d5bb2631,
-        _doc_gap_t215_bf779aea27,
         _doc_gap_t215_aa463c779e,
         _doc_gap_t215_da338cc9e1,
         _doc_gap_t215_18981f9088,
@@ -529,39 +529,6 @@ fn _doc_gap_t215_7a940d5cef() {}
 )]
 fn _doc_gap_t215_bcfbfbd7bc() {}
 
-/// 文档用：GET /api/master-data/continuity/tests（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["master-data:disaster:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/master-data/continuity/tests",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_db1f84f77d() {}
-
-/// 文档用：GET /api/master-data/dashboard/recent（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["master-data:data-asset:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/master-data/dashboard/recent",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_ec25f7d33f() {}
-
-/// 文档用：GET /api/master-data/dashboard/recent/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["master-data:data-asset:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/master-data/dashboard/recent/{id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_c76f4e1632() {}
-
 /// 文档用：GET /api/master-data/data-products（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
@@ -572,28 +539,6 @@ fn _doc_gap_t215_c76f4e1632() {}
     responses((status = 200, description = "OK"))
 )]
 fn _doc_gap_t215_91b271bca7() {}
-
-/// 文档用：GET /api/master-data/dict-types（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["master-data:master_data:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/master-data/dict-types",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_ae8eeb0712() {}
-
-/// 文档用：GET /api/master-data/dict-types/{dict_type_id}/items（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["master-data:master_data:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/master-data/dict-types/{dict_type_id}/items",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_d0b5807577() {}
 
 /// 文档用：GET /api/master-data/lifecycle/policies（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
@@ -661,17 +606,6 @@ fn _doc_gap_t215_6678679b46() {}
 )]
 fn _doc_gap_t215_61f0439625() {}
 
-/// 文档用：GET /api/master-data/permissions/resource/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["master-data:versioning:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/master-data/permissions/resource/{id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_80d6dd7d4d() {}
-
 /// 文档用：GET /api/master-data/recovery/points（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
@@ -682,17 +616,6 @@ fn _doc_gap_t215_80d6dd7d4d() {}
     responses((status = 200, description = "OK"))
 )]
 fn _doc_gap_t215_31e75a429a() {}
-
-/// 文档用：GET /api/master-data/recovery/points/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["master-data:disaster:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/master-data/recovery/points/{id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_d79b6b8a3e() {}
 
 /// 文档用：GET /api/master-data/samples/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
@@ -782,50 +705,6 @@ fn _doc_gap_t215_a6eac17922() {}
 )]
 fn _doc_gap_t215_ffd61f7acb() {}
 
-/// 文档用：POST /api/master-data/export（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["master-data:data-asset:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/master-data/export",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_f14efb6fee() {}
-
-/// 文档用：POST /api/master-data/lineage/export（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["master-data:lineage:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/master-data/lineage/export",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_9b467b8429() {}
-
-/// 文档用：POST /api/master-data/lineage/refresh（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["master-data:lineage:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/master-data/lineage/refresh",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_45d5bb2631() {}
-
-/// 文档用：POST /api/master-data/lineage/refresh/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["master-data:lineage:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/master-data/lineage/refresh/{id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_bf779aea27() {}
-
 /// 文档用：POST /api/master-data/metadata（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     post,
@@ -869,3 +748,23 @@ fn _doc_gap_t215_18981f9088() {}
     responses((status = 200, description = "OK"))
 )]
 fn _doc_gap_t215_d2e8adb10c() {}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:master_data:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/master-data/dict-types",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_gap_t215_ae8eeb0712() {}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:master_data:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/master-data/dict-types/{dict_type_id}/items",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_gap_t215_d0b5807577() {}

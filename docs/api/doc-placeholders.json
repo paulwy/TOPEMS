@@ -1,7 +1,7 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-07",
-  "count": 360,
+  "count": 351,
   "by_crate": {
     "analytics": 13,
     "communication": 12,
@@ -13,7 +13,7 @@
     "hrm": 5,
     "integration": 32,
     "lims": 6,
-    "master-data": 34,
+    "master-data": 25,
     "mes": 19,
     "mobile": 7,
     "portal": 35,
@@ -1236,44 +1236,9 @@
       "file": "svc/master-data/src/openapi.rs"
     },
     {
-      "symbol": "_doc_gap_t215_db1f84f77d",
-      "method": "GET",
-      "path": "/api/master-data/continuity/tests",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_ec25f7d33f",
-      "method": "GET",
-      "path": "/api/master-data/dashboard/recent",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_c76f4e1632",
-      "method": "GET",
-      "path": "/api/master-data/dashboard/recent/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
       "symbol": "_doc_gap_t215_91b271bca7",
       "method": "GET",
       "path": "/api/master-data/data-products",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_ae8eeb0712",
-      "method": "GET",
-      "path": "/api/master-data/dict-types",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_d0b5807577",
-      "method": "GET",
-      "path": "/api/master-data/dict-types/{dict_type_id}/items",
       "domain": "master-data",
       "file": "svc/master-data/src/openapi.rs"
     },
@@ -1320,23 +1285,9 @@
       "file": "svc/master-data/src/openapi.rs"
     },
     {
-      "symbol": "_doc_gap_t215_80d6dd7d4d",
-      "method": "GET",
-      "path": "/api/master-data/permissions/resource/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
       "symbol": "_doc_gap_t215_31e75a429a",
       "method": "GET",
       "path": "/api/master-data/recovery/points",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_d79b6b8a3e",
-      "method": "GET",
-      "path": "/api/master-data/recovery/points/{id}",
       "domain": "master-data",
       "file": "svc/master-data/src/openapi.rs"
     },
@@ -1397,34 +1348,6 @@
       "file": "svc/master-data/src/openapi.rs"
     },
     {
-      "symbol": "_doc_gap_t215_f14efb6fee",
-      "method": "POST",
-      "path": "/api/master-data/export",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_9b467b8429",
-      "method": "POST",
-      "path": "/api/master-data/lineage/export",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_45d5bb2631",
-      "method": "POST",
-      "path": "/api/master-data/lineage/refresh",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_bf779aea27",
-      "method": "POST",
-      "path": "/api/master-data/lineage/refresh/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
       "symbol": "_doc_gap_t215_aa463c779e",
       "method": "POST",
       "path": "/api/master-data/metadata",
@@ -1449,6 +1372,20 @@
       "symbol": "_doc_gap_t215_d2e8adb10c",
       "method": "PUT",
       "path": "/api/master-data/uoms/{id}",
+      "domain": "master-data",
+      "file": "svc/master-data/src/openapi.rs"
+    },
+    {
+      "symbol": "_doc_gap_t215_ae8eeb0712",
+      "method": "GET",
+      "path": "/api/master-data/dict-types",
+      "domain": "master-data",
+      "file": "svc/master-data/src/openapi.rs"
+    },
+    {
+      "symbol": "_doc_gap_t215_d0b5807577",
+      "method": "GET",
+      "path": "/api/master-data/dict-types/{dict_type_id}/items",
       "domain": "master-data",
       "file": "svc/master-data/src/openapi.rs"
     },
