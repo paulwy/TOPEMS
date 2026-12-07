@@ -7,8 +7,6 @@
   "common.master_detail_page_template.k0": "共",
   "common.tenant_switcher.label": "租户",
   "common.loading": "加载中",
-  "common.${baseConfig.labelKey}": "标签",
-  "common.${base.labelKey}": "标签",
   "common.view": "查看",
   "common.edit": "编辑",
   "common.delete": "删除",

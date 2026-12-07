@@ -326,7 +326,7 @@
       "k6": "Active Equipment",
       "k7": "Equipment Points",
       "k11": "Factory Map",
-      "e1": "${get Greeting()}, Map view and spatial analysis",
+      "e1": "Map view and spatial analysis",
       "k1": "Good afternoon",
       "k5": "Storage Location",
       "k8": "Pipeline",

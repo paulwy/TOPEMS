@@ -456,7 +456,6 @@
     "category": "Category",
     "level": "Level",
     "duration": "Duration",
-    "duration_hours_dynamic": "${row.duration_hours} hours",
     "instructor": "Instructor",
     "open_registration": "Open Registration",
     "close": "Closed",
@@ -473,7 +472,6 @@
     "completed_2": "Completed",
     "incomplete": "Incomplete",
     "score": "Score",
-    "score_cell_template": ">{row.score ? `${row.score}pts` : ",
     "view_detail": "View Details",
     "confirm_2": "Are You Sure to Delete This Training Record?",
     "training_management": "Training Management",
@@ -502,8 +500,7 @@
     "please_input_4": "Enter Instructor Name...",
     "please_input_5": "Enter Course Description...",
     "save_1": "Save",
-    "create_1": "Create",
-    "score_dynamic": "${selected Record.score} pts"
+    "create_1": "Create"
   },
   "hrm_leave_page": {
     "success": "Success",
@@ -655,7 +652,6 @@
     "please_input_1": "Enter Cost Center Code...",
     "please_input_2": "Enter Expense Account Code...",
     "please_input_3": "Enter Taxpayer ID...",
-    "child_deduction_dynamic": "${finance Info.taxlevel} child deduction",
     "no_deduction": "No Deduction"
   },
   "hrm_company_page": {
@@ -681,7 +677,6 @@
     "active_1": "Enabled",
     "disabled": "Disable",
     "archive": "Archive",
-    "dept_length_dynamic": "${departments.length}",
     "no_data": "No Department Data",
     "create_2": "Failed to Create Company",
     "update_2": "Failed to Update Company",
@@ -728,9 +723,6 @@
     "operation_failed": "Operation failed",
     "company": "Company",
     "department": "Department",
-    "people_count_dynamic": "${employees.length} people",
-    "dept_count_dynamic": "${departments.filter((d) => d.company_id === (selected Node.data as Node Data).data.id).length} departments",
-    "code": "Code: ${(selected Node.data as Node Data).data.code as string}",
     "no_data": "No Employee Data",
     "no_position": "No Position",
     "employed": "Active",
@@ -785,7 +777,6 @@
     "reason": "Reason",
     "view_detail": "View Details",
     "detail": "Salary Adjustment Details",
-    "view": "View ${row.employee_name} Salary Adjustment Details",
     "approval": "Approval",
     "salary_adjustment": "Salary Adjustment",
     "emp_salary_adj_mgmt": "Employee Salary Adjustment Record Management",
@@ -813,7 +804,6 @@
     "bachelor_degree": "Bachelor's Degree",
     "masters_degree": "Master's Degree",
     "doctorate": "Doctorate",
-    "tenure_years_dynamic": "${calculate Work Years()} years tenure",
     "fulltime": "Full-time",
     "parttime": "Part-time",
     "info": "Basic Information",
@@ -1002,13 +992,11 @@
     "active_1": "Enabled",
     "disabled": "Disable",
     "none": "None",
-    "people_count_dynamic": "${employees.length} people",
     "no_data": "No Employees in This Department",
     "no_position": "No Position",
     "create": "Create Failed:",
     "update": "Update Failed:",
     "department_management": "Department Management",
-    "total_dept_dynamic": "${total Departments} departments",
     "search": "Search Department...",
     "add": "Add Department",
     "detail": "Department Details",
@@ -1035,7 +1023,6 @@
   "hrm_contract_detail_page": {
     "contract_id_empty": "Contract ID is empty",
     "detail": "Failed to Get Contract Details",
-    "labor_contract_dynamic": "${employee Res.data?.name || contract Data.contract.employee_name || ''} Labor Contract",
     "detail_1": "Failed to Load Contract Details",
     "draft": "Draft",
     "pending_approval": "Pending Approval",
@@ -1055,11 +1042,7 @@
     "hourly_salary": "Hourly Salary",
     "project_based": "Project-based",
     "commission_based": "Commission-based",
-    "contract_expired_days_ago": "Contract expired ${Math.abs(days Remaining)} days ago",
     "today": "Contract Expires Today",
-    "contract_expires_renew_soon": "Contract will expire in ${days Remaining} days, please process renewal promptly",
-    "contract_expires_in_days": "Contract will expire in ${days Remaining} days",
-    "contract_valid_remaining_days": "Contract valid for ${days Remaining} days remaining",
     "info": "Basic Information",
     "info_1": "Term Information",
     "info_2": "Salary Information",
@@ -1100,7 +1083,6 @@
     "recruitment_management": "Recruitment Management",
     "plan": "Training Program",
     "hr_dashboard": "HR Dashboard",
-    "greeting_management": "${get Greeting()}, Employee Management & Performance Review",
     "action": "Quick Actions"
   },
   "hrm_employee_edit_page": {
@@ -1167,7 +1149,6 @@
     "delete_success": "Employee Deleted Successfully",
     "delete": "Failed to Delete Employee",
     "delete_1": "Delete Failed:",
-    "delete_2": "Successfully Deleted ${batch Delete Ids.length} Employees",
     "batch_delete": "Batch Delete Failed",
     "create_2": "Create Failed:",
     "update_2": "Update Failed:",
@@ -1210,8 +1191,7 @@
     "view_2": "Select a Department from the Left Tree to View Department Members",
     "confirm_delete": "Confirm Delete",
     "confirm": "Are You Sure to Delete This Employee?",
-    "batch_delete_2": "Batch Delete Confirm",
-    "confirm_1": "Are You Sure to Delete the Selected ${batch Delete Ids.length} Employees?"
+    "batch_delete_2": "Batch Delete Confirm"
   },
   "hrm_employee_page_components__employee_form_dialog": {
     "add": "Add Employee",
@@ -1260,7 +1240,7 @@
       "e8": "Tax ID",
       "e9": "Address",
       "e10": "Department List",
-      "e11": "${company Depts.length}",
+      "e11": "Departments",
       "e12": "No Departments",
       "r1": "Code:"
     },
@@ -1334,7 +1314,7 @@
       "e3": "Disable Department",
       "e4": "Selected Department Headcount",
       "e5": "Department Members",
-      "e6": "${employees.length} people"
+      "e6": "People"
     },
     "hrm_employee_detail_page": {
       "k20": "Remarks",
@@ -1424,7 +1404,7 @@
       "fail": "Failed",
       "completed_1": "Completed",
       "fail_1": "Failed",
-      "people_unit": "${employees.length} people",
+      "people_unit": "people",
       "avg_wage": "Metric name",
       "distributed_batch": "Metric name",
       "base_salary": "Base Salary",
@@ -2073,7 +2053,7 @@
       "k2": "Recruitment Process"
     },
     "dashboard_page": {
-      "e1": "${get Greeting()}, Employee Management & Performance Review",
+      "e1": "Employee Management & Performance Review",
       "total_employees": "Metric name",
       "last_week": "vs. Last Week",
       "this_month": "New Hires This Month",

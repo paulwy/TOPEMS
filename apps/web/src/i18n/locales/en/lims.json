@@ -1605,12 +1605,6 @@
       "k0": "Reagent Management"
     },
     "dashboard": {
-      "${sc": {
-        "id}": "Title"
-      },
-      "${ch": {
-        "id}": "Title"
-      },
       "title": "Laboratory Information Management"
     },
     "methodCategories": {

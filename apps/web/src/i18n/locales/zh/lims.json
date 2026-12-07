@@ -1616,8 +1616,6 @@
   "lims.inspection_result_page.col_sample_no": "样品编号",
   "lims.inspection_result_page.col_status": "状态",
   "lims.parse_test_dialog.empty_hint": "点击\"{{action}}\"{{suffix}}",
-  "lims.dashboard.${sc.id}": "标题",
-  "lims.dashboard.${ch.id}": "标题",
   "lims.nav.lims-analytes": "检验项目",
   "lims.analytes.title": "检验项目",
   "lims.analytes.titleDesc": "管理 LIMS 检验项目（analyte）主数据",
