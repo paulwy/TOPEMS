@@ -58,6 +58,18 @@ pre-commit:
         [ -z "$CHANGED" ] && exit 0
         python3 scripts/ci/check-manifest-yaml.py
 
+    # [Gate MANIFEST-DRIFT-PRECOMMIT] 迁移登记前置到 commit 时：
+    # 2026-12-07 一天内两次「作者新加迁移没登记 manifest/checksums → 合进 main 后
+    # 所有人推送都被 manifest-drift 拦」。pre-push 才拦太晚（作者已合、主干预热），
+    # 所以同一判据在 pre-commit 对迁移改动先跑一遍，让作者在自己机器上补齐。
+    manifest-drift-precommit:
+      tags: database migrations
+      glob: 'database/migrations/**'
+      run: |
+        if bash scripts/migration/gen-manifest.sh --check; then exit 0; fi
+        echo "处置：bash scripts/ci/regen-assets.sh --write（自动补登漏登记的前向补丁，随后人工补 effect/destructive_scan）" >&2
+        exit 1
+
     # [Gate MN] 菜单前端↔DB 权威一致（A 方案：public.core_menus 单一权威）
     # 前端 navItems 的 code 必须在「全量菜单迁移并集」中有对应记录，且 path 一致；
     # 仅在 module-configs / 菜单迁移 / init 变更时触发，避免无关提交空跑。
