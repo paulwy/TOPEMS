@@ -589,7 +589,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       module: 'finance',
       code: 'finance-loans',
       get title() {
-        return '借款管理';
+        return i18n.t('finance.nav.finance-loans');
       },
       titleKey: 'finance.nav.finance-loans',
       template: 'list',
@@ -1042,7 +1042,7 @@ export const financeNavConfig: ModuleNavConfig = {
     {
       code: 'finance-loans',
       get label() {
-        return '借款管理';
+        return i18n.t('finance.nav.finance-loans');
       },
       labelKey: 'finance.nav.finance-loans',
       icon: 'Wallet',
@@ -1052,7 +1052,7 @@ export const financeNavConfig: ModuleNavConfig = {
       group: 'business',
       showInSidebar: true,
       get description() {
-        return '员工借款申请、审批、放款与还款';
+        return i18n.t('finance.nav.finance-loans_desc');
       },
     },
     {

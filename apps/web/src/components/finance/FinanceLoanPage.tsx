@@ -18,6 +18,7 @@ import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { loanSchema } from '@/schemas/finance/loan';
 import { loanApi } from '@/api/finance/loan';
 import { useNotificationStore } from '@/store';
+import i18n from '@/i18n';
 
 const apiAdapter = createCrudPageAdapter(loanApi);
 
@@ -71,9 +72,9 @@ export default function FinanceLoanPage() {
       const id = String(row.id ?? '');
       if (!id) return;
       const titles = {
-        submit: '提交成功',
-        approve: '审批通过',
-        cancel: '已撤回',
+        submit: i18n.t('finance.loan_page.k0'),
+        approve: i18n.t('finance.loan_page.k1'),
+        cancel: i18n.t('finance.loan_page.k2'),
       } as const;
       try {
         const res =
@@ -83,13 +84,16 @@ export default function FinanceLoanPage() {
               ? await loanApi.approve(id)
               : await loanApi.cancel(id);
         if (!res.success) {
-          notifyError(`${titles[action]}失败`, res.message || '');
+          notifyError(i18n.t('finance.loan_page.k3', { x: titles[action] }), res.message || '');
           return;
         }
         refresh();
         addNotification({ type: 'success', title: titles[action], message: '' });
       } catch (err) {
-        notifyError(`${titles[action]}失败`, extractErrorMessage(err));
+        notifyError(
+          i18n.t('finance.loan_page.k3', { x: titles[action] }),
+          extractErrorMessage(err)
+        );
       }
     },
     [addNotification, notifyError, refresh]
@@ -115,17 +119,17 @@ export default function FinanceLoanPage() {
     if (!id) return;
 
     if (dialog.kind === 'reject' && !reason.trim()) {
-      notifyError('驳回失败', '请填写驳回原因');
+      notifyError(i18n.t('finance.loan_page.k4'), i18n.t('finance.loan_page.k5'));
       return;
     }
     if (dialog.kind === 'repay') {
       const value = Number(amount);
       if (!Number.isFinite(value) || value <= 0) {
-        notifyError('还款失败', '还款金额必须大于 0');
+        notifyError(i18n.t('finance.loan_page.k6'), i18n.t('finance.loan_page.k7'));
         return;
       }
       if (dialog.maxAmount && value > dialog.maxAmount) {
-        notifyError('还款失败', '还款金额不能超过未还余额');
+        notifyError(i18n.t('finance.loan_page.k6'), i18n.t('finance.loan_page.k8'));
         return;
       }
     }
@@ -149,31 +153,54 @@ export default function FinanceLoanPage() {
               });
       if (!res.success) {
         notifyError(
-          dialog.kind === 'reject' ? '驳回失败' : dialog.kind === 'disburse' ? '放款失败' : '还款失败',
+          dialog.kind === 'reject'
+            ? i18n.t('finance.loan_page.k4')
+            : dialog.kind === 'disburse'
+              ? i18n.t('finance.loan_page.k9')
+              : i18n.t('finance.loan_page.k6'),
           res.message || ''
         );
         return;
       }
       const title =
-        dialog.kind === 'reject' ? '已驳回' : dialog.kind === 'disburse' ? '放款成功' : '还款登记成功';
+        dialog.kind === 'reject'
+          ? i18n.t('finance.loan_page.k10')
+          : dialog.kind === 'disburse'
+            ? i18n.t('finance.loan_page.k11')
+            : i18n.t('finance.loan_page.k12');
       refresh();
       setDialog(null);
       addNotification({ type: 'success', title, message: '' });
     } catch (err) {
       notifyError(
-        dialog.kind === 'reject' ? '驳回失败' : dialog.kind === 'disburse' ? '放款失败' : '还款失败',
+        dialog.kind === 'reject'
+          ? i18n.t('finance.loan_page.k4')
+          : dialog.kind === 'disburse'
+            ? i18n.t('finance.loan_page.k9')
+            : i18n.t('finance.loan_page.k6'),
         extractErrorMessage(err)
       );
     } finally {
       setBusy(false);
     }
-  }, [actionDate, addNotification, amount, dialog, method, notifyError, reason, refresh, repayNote, voucherNo]);
+  }, [
+    actionDate,
+    addNotification,
+    amount,
+    dialog,
+    method,
+    notifyError,
+    reason,
+    refresh,
+    repayNote,
+    voucherNo,
+  ]);
 
   const customRowActions = useMemo<RowAction[]>(
     () => [
       {
         key: 'loan-submit',
-        label: '提交',
+        label: i18n.t('finance.loan_page.k13'),
         icon: <Send size={16} />,
         color: 'primary',
         show: (row) => row.status === 'draft',
@@ -181,7 +208,7 @@ export default function FinanceLoanPage() {
       },
       {
         key: 'loan-approve',
-        label: '审批通过',
+        label: i18n.t('finance.loan_page.k1'),
         icon: <CheckCircle2 size={16} />,
         color: 'success',
         show: (row) => row.status === 'pending',
@@ -189,7 +216,7 @@ export default function FinanceLoanPage() {
       },
       {
         key: 'loan-reject',
-        label: '驳回',
+        label: i18n.t('finance.loan_page.k14'),
         icon: <XCircle size={16} />,
         color: 'error',
         show: (row) => row.status === 'pending',
@@ -197,17 +224,17 @@ export default function FinanceLoanPage() {
       },
       {
         key: 'loan-cancel',
-        label: '撤回',
+        label: i18n.t('finance.loan_page.k15'),
         icon: <Ban size={16} />,
         color: 'warning',
         show: (row) => row.status === 'draft' || row.status === 'pending',
         confirm: true,
-        confirmMessage: '撤回后该借款单不可继续流转，确认撤回？',
+        confirmMessage: i18n.t('finance.loan_page.k16'),
         onClick: (row) => void runSimple(row, 'cancel'),
       },
       {
         key: 'loan-disburse',
-        label: '放款',
+        label: i18n.t('finance.loan_page.k17'),
         icon: <Banknote size={16} />,
         color: 'primary',
         show: (row) => row.status === 'approved',
@@ -215,7 +242,7 @@ export default function FinanceLoanPage() {
       },
       {
         key: 'loan-repay',
-        label: '还款',
+        label: i18n.t('finance.loan_page.k18'),
         icon: <Wallet size={16} />,
         color: 'success',
         show: (row) =>
@@ -228,25 +255,42 @@ export default function FinanceLoanPage() {
   );
 
   const dialogTitle =
-    dialog?.kind === 'reject' ? '驳回借款' : dialog?.kind === 'disburse' ? '放款登记' : '还款登记';
+    dialog?.kind === 'reject'
+      ? i18n.t('finance.loan_page.k19')
+      : dialog?.kind === 'disburse'
+        ? i18n.t('finance.loan_page.k20')
+        : i18n.t('finance.loan_page.k21');
 
   return (
     <>
       <CrudPage
         schema={loanSchema}
         apiAdapter={apiAdapter}
-        rowActionGuard={(action, row) => row.status === 'draft' && (action === 'edit' || action === 'delete')}
+        rowActionGuard={(action, row) =>
+          row.status === 'draft' && (action === 'edit' || action === 'delete')
+        }
         customRowActions={customRowActions}
-        breadcrumbs={[{ label: '财务' }, { label: '借款管理' }]}
+        breadcrumbs={[
+          { label: i18n.t('finance.loan_page.k22') },
+          { label: i18n.t('finance.loan.k8') },
+        ]}
       />
 
-      <Dialog open={!!dialog} onClose={() => (busy ? undefined : setDialog(null))} maxWidth="sm" fullWidth>
+      <Dialog
+        open={!!dialog}
+        onClose={() => (busy ? undefined : setDialog(null))}
+        maxWidth='sm'
+        fullWidth
+      >
         <DialogTitle>{dialogTitle}</DialogTitle>
         <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
+          <Stack
+            spacing={2}
+            sx={{ mt: 1 }}
+          >
             {dialog?.kind === 'reject' ? (
               <TextField
-                label="驳回原因"
+                label={i18n.t('finance.loan.k22')}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 multiline
@@ -258,8 +302,12 @@ export default function FinanceLoanPage() {
 
             {dialog?.kind === 'disburse' || dialog?.kind === 'repay' ? (
               <TextField
-                label={dialog.kind === 'disburse' ? '放款日期' : '还款日期'}
-                type="date"
+                label={
+                  dialog.kind === 'disburse'
+                    ? i18n.t('finance.loan.k20')
+                    : i18n.t('finance.loan_page.k23')
+                }
+                type='date'
                 value={actionDate}
                 onChange={(e) => setActionDate(e.target.value)}
                 fullWidth
@@ -269,28 +317,32 @@ export default function FinanceLoanPage() {
             {dialog?.kind === 'repay' ? (
               <>
                 <TextField
-                  label="还款金额"
-                  type="number"
+                  label={i18n.t('finance.loan_page.k24')}
+                  type='number'
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   required
                   fullWidth
-                  helperText={dialog.maxAmount ? `未还余额 ${dialog.maxAmount.toFixed(2)} 元` : undefined}
+                  helperText={
+                    dialog.maxAmount
+                      ? i18n.t('finance.loan_page.k25', { amount: dialog.maxAmount.toFixed(2) })
+                      : undefined
+                  }
                 />
                 <TextField
                   select
-                  label="还款方式"
+                  label={i18n.t('finance.loan_page.k26')}
                   value={method}
                   onChange={(e) => setMethod(e.target.value)}
                   fullWidth
                 >
-                  <MenuItem value="bank">银行转账</MenuItem>
-                  <MenuItem value="cash">现金</MenuItem>
-                  <MenuItem value="payroll">工资代扣</MenuItem>
-                  <MenuItem value="other">其他</MenuItem>
+                  <MenuItem value='bank'>{i18n.t('finance.loan_page.k27')}</MenuItem>
+                  <MenuItem value='cash'>{i18n.t('finance.loan_page.k28')}</MenuItem>
+                  <MenuItem value='payroll'>{i18n.t('finance.loan_page.k29')}</MenuItem>
+                  <MenuItem value='other'>{i18n.t('finance.loan_page.k30')}</MenuItem>
                 </TextField>
                 <TextField
-                  label="还款备注"
+                  label={i18n.t('finance.loan_page.k31')}
                   value={repayNote}
                   onChange={(e) => setRepayNote(e.target.value)}
                   multiline
@@ -302,7 +354,11 @@ export default function FinanceLoanPage() {
 
             {dialog?.kind === 'disburse' || dialog?.kind === 'repay' ? (
               <TextField
-                label={dialog.kind === 'disburse' ? '放款凭证号' : '还款凭证号'}
+                label={
+                  dialog.kind === 'disburse'
+                    ? i18n.t('finance.loan.k21')
+                    : i18n.t('finance.loan_page.k32')
+                }
                 value={voucherNo}
                 onChange={(e) => setVoucherNo(e.target.value)}
                 fullWidth
@@ -310,18 +366,28 @@ export default function FinanceLoanPage() {
             ) : null}
 
             {dialog?.kind === 'disburse' ? (
-              <Typography variant="body2" color="text.secondary">
-                放款仅登记日期与凭证号，不生成付款单或总账凭证。
+              <Typography
+                variant='body2'
+                color='text.secondary'
+              >
+                {i18n.t('finance.loan_page.k33')}
               </Typography>
             ) : null}
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDialog(null)} disabled={busy}>
-            取消
+          <Button
+            onClick={() => setDialog(null)}
+            disabled={busy}
+          >
+            {i18n.t('finance.loan_page.k34')}
           </Button>
-          <Button onClick={() => void confirmDialog()} variant="contained" disabled={busy}>
-            确认
+          <Button
+            onClick={() => void confirmDialog()}
+            variant='contained'
+            disabled={busy}
+          >
+            {i18n.t('finance.loan_page.k35')}
           </Button>
         </DialogActions>
       </Dialog>

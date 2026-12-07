@@ -6,26 +6,27 @@
  */
 
 import type { EntitySchema } from '@/schema-dsl';
+import i18n from '@/i18n';
 import { loadHrmEmployeeOptions } from '@/schemas/dynamicLoaders';
 import { formatMoney as formatMoneyText } from '@/utils/format';
 
 const formatMoney = (amount?: number | string | null) => formatMoneyText(amount);
 
 const STATUS_LABELS: Record<string, string> = {
-  draft: '草稿',
-  pending: '待审批',
-  approved: '已审批',
-  disbursed: '已放款',
-  repaying: '还款中',
-  closed: '已结清',
-  rejected: '已驳回',
-  cancelled: '已撤回',
+  draft: i18n.t('finance.loan.k0'),
+  pending: i18n.t('finance.loan.k1'),
+  approved: i18n.t('finance.loan.k2'),
+  disbursed: i18n.t('finance.loan.k3'),
+  repaying: i18n.t('finance.loan.k4'),
+  closed: i18n.t('finance.loan.k5'),
+  rejected: i18n.t('finance.loan.k6'),
+  cancelled: i18n.t('finance.loan.k7'),
 };
 
 export const loanSchema: EntitySchema = {
   entity: 'financeLoan',
-  title: '借款管理',
-  description: '员工借款申请、审批、放款与还款登记',
+  title: i18n.t('finance.loan.k8'),
+  description: i18n.t('finance.loan.k9'),
 
   api: {
     module: 'finance',
@@ -46,13 +47,13 @@ export const loanSchema: EntitySchema = {
     {
       name: 'loan_no',
       hideInForm: true,
-      label: '借款单号',
+      label: i18n.t('finance.loan.k10'),
       type: 'text',
       listWidth: 150,
     },
     {
       name: 'employee_id',
-      label: '借款人',
+      label: i18n.t('finance.loan.k11'),
       type: 'select',
       required: true,
       listWidth: 160,
@@ -61,21 +62,21 @@ export const loanSchema: EntitySchema = {
     },
     {
       name: 'employee_name',
-      label: '借款人姓名',
+      label: i18n.t('finance.loan.k12'),
       type: 'text',
       listWidth: 120,
       validation: [{ type: 'maxLength', value: 80 }],
     },
     {
       name: 'department',
-      label: '部门',
+      label: i18n.t('finance.loan.k13'),
       type: 'text',
       listWidth: 110,
       validation: [{ type: 'maxLength', value: 80 }],
     },
     {
       name: 'amount',
-      label: '借款金额',
+      label: i18n.t('finance.loan.k14'),
       type: 'number',
       required: true,
       listWidth: 120,
@@ -85,7 +86,7 @@ export const loanSchema: EntitySchema = {
     {
       name: 'repaid_amount',
       hideInForm: true,
-      label: '已还金额',
+      label: i18n.t('finance.loan.k15'),
       type: 'number',
       listWidth: 120,
       renderCell: (row: Record<string, unknown>, _index: number) =>
@@ -94,7 +95,7 @@ export const loanSchema: EntitySchema = {
     {
       name: 'outstanding_amount',
       hideInForm: true,
-      label: '未还余额',
+      label: i18n.t('finance.loan.k16'),
       type: 'number',
       listWidth: 120,
       renderCell: (row: Record<string, unknown>, _index: number) =>
@@ -102,21 +103,21 @@ export const loanSchema: EntitySchema = {
     },
     {
       name: 'purpose',
-      label: '借款用途',
+      label: i18n.t('finance.loan.k17'),
       type: 'text',
       listWidth: 180,
       validation: [{ type: 'maxLength', value: 200 }],
     },
     {
       name: 'expected_repayment_date',
-      label: '预计还款日',
+      label: i18n.t('finance.loan.k18'),
       type: 'date',
       listWidth: 120,
     },
     {
       name: 'status',
       hideInForm: true,
-      label: '状态',
+      label: i18n.t('finance.loan.k19'),
       type: 'select',
       listWidth: 100,
       options: {
@@ -127,14 +128,14 @@ export const loanSchema: EntitySchema = {
     {
       name: 'disburse_date',
       hideInForm: true,
-      label: '放款日期',
+      label: i18n.t('finance.loan.k20'),
       type: 'date',
       listWidth: 120,
     },
     {
       name: 'voucher_no',
       hideInForm: true,
-      label: '放款凭证号',
+      label: i18n.t('finance.loan.k21'),
       type: 'text',
       listWidth: 160,
       validation: [{ type: 'maxLength', value: 80 }],
@@ -142,13 +143,13 @@ export const loanSchema: EntitySchema = {
     {
       name: 'reject_reason',
       hideInForm: true,
-      label: '驳回原因',
+      label: i18n.t('finance.loan.k22'),
       type: 'textarea',
       listWidth: 180,
     },
     {
       name: 'note',
-      label: '备注',
+      label: i18n.t('finance.loan.k23'),
       type: 'textarea',
       validation: [{ type: 'maxLength', value: 500 }],
     },
@@ -185,10 +186,10 @@ export const loanSchema: EntitySchema = {
     filters: [
       {
         id: 'status',
-        label: '借款状态',
+        label: i18n.t('finance.loan.k24'),
         type: 'select',
         options: [
-          { label: '全部', value: 'all' },
+          { label: i18n.t('finance.loan.k25'), value: 'all' },
           ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })),
         ],
         defaultValue: 'all',
@@ -200,7 +201,7 @@ export const loanSchema: EntitySchema = {
 
   formSections: [
     {
-      title: '借款信息',
+      title: i18n.t('finance.loan.k26'),
       fields: [
         'employee_id',
         'employee_name',
@@ -214,7 +215,7 @@ export const loanSchema: EntitySchema = {
   ],
 
   formColCount: 2,
-  createTitle: '新建借款申请',
-  editTitle: '编辑借款申请',
-  detailTitle: '借款详情',
+  createTitle: i18n.t('finance.loan.k27'),
+  editTitle: i18n.t('finance.loan.k28'),
+  detailTitle: i18n.t('finance.loan.k29'),
 };
