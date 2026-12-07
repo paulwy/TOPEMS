@@ -157,3 +157,53 @@ DSN = os.environ.get('TOPEMS_BENCH_DSN', 'dbname=topems_gate')   # 改后
 
 19:45 一台并行会话安装 `c4d44ab8b`（PR #470 的 merge commit，在 `origin/main` 上，含 #468）覆盖了 `fe8da2ded`；19:53 在该版本复验：续页 p50 33.7 ms / total=null，`with_total=true` p50 75.1 ms / total=68,360，首页 total 精确。台账已补登 `server c4d44ab8b`（`2026-12-07T19:53:31`）。
 
+## 九、过滤条件改固定占位符（3.4.2 收口）
+
+问题不在单据本身，而在 SQL 文本：`list_work_orders` 按「启用了哪些条件」动态拼 `$1..$n`，5 个可选条件最多产生 32 种 WHERE 文本、叠加 offset/cursor 两种分页形态。每种文本都是一条独立的 prepared statement，sqlx 语句缓存与 PG 计划缓存都复用不上——生产 `pg_stat_statements` 里同一列表查询因此分裂成 **3 条 queryid**。
+
+改法（`svc/mes/src/modules/work_order.rs`，PR #490 → `7f4805c95`）：
+
+| 占位符 | 含义 | 未启用时 |
+| --- | --- | --- |
+| `$1` | status | NULL，`$1::text IS NULL OR (wo.status)::text = $1::text` |
+| `$2` | search（`%kw%`） | NULL，`$2 IS NULL OR` 4 列 ILIKE |
+| `$3` | work_station | NULL |
+| `$4` / `$5` | planned_from / planned_to | NULL，日期仍按 Asia/Shanghai 取日历日边界 |
+| `$6` | tenant_id | 恒传 |
+| `$7` / `$8` | cursor ts / id | NULL（offset 分页） |
+| `$9` / `$10` | LIMIT / OFFSET | 续页 OFFSET=0 |
+
+COUNT 与 FETCH 的 WHERE 由 `concat!` 拼同一片段，避免两处漂移；SQL 变成 `&'static str`，`AssertSqlSafe` 随之去掉。
+
+**改前先在库里做计划预校验**（app 角色 + RLS，10 万行租户）：
+
+| 场景 | 计划 | 耗时 |
+| --- | --- | --- |
+| 区间筛选，generic plan | Parallel Index Scan `idx_work_orders_tenant_created_id` + Filter | 9.3 ms |
+| 区间筛选，custom plan | Index Scan 同上 | 3.0 ms |
+| 深页 `offset 99900` | Parallel Index Scan 同上 | 63 ms（原动态文本 124 ms） |
+
+代价是：区间筛选不再能走 `idx_work_orders_tenant_plan_start`（改写前 COUNT 是 Index Only Scan 14.5 ms），generic plan 下退化为按 `created_at` 索引扫 68k 行再 Filter。绝对值 +6 ms 级，无数量级回退——这正是不敢直接上的原因，先证伪才动代码。
+
+部署（2026-12-07 20:47，`install-release.sh`）：release 构建 11m00s，sha256 校验、codesign adhoc 重签、DSN 断言 `topems_prod`、探针 BFF/nginx 200、menu gate 0；回滚锚点 `bin/topems-server.prev`（`c4d44ab8b`，19:39:58）。台账已登记 `server topems-server-7f4805c95-20261207-204744`（`20:48:57`）。
+
+实测（20:48–20:49，load 4.1–4.5，无 cargo/pgbench）：
+
+| 组合 | 耗时 | total |
+| --- | --- | --- |
+| 无筛选 page=1 | 61.6 ms | 100000 |
+| `status=completed` | 32.8 ms | 20000 |
+| `search=WO` | 167.4 ms | 0 |
+| 区间 `2026-08-01..2026-12-01` | 52.8 ms | 68360 |
+| `page=500`（深页） | 60.4 ms | 100000 |
+| status+search+区间 | 76.4 ms | 0 |
+
+`search=WO` 的 167 ms 与本次改动无关，是 4 列 ILIKE 全表过滤的固有成本。
+
+keyset 断言脚本复测：默认续页 p50 **23.7 ms**（改造前 33.7）、`total=null`；`with_total=true` p50 77.6 ms、total=68360；省 53.9 ms（3.28×）。
+
+**收益的正面证据**在 `pg_stat_statements`：改造后恒定 **2 条 queryid**——COUNT（calls=17, mean 46.08 ms）与 FETCH（calls=26, mean 6.43 ms）；六种不同过滤组合各打一轮后条数不增长，而改造前是 3 条且组合继续新增还会分裂。COUNT 的 mean 偏高是区间/无筛选两类重查询混在一起，不代表单条退化。
+
+残留：其余模块同样有动态拼占位符（lims/crm/quality_management 等几十处），本次只收工单列表这条 P1 主路径，同模式可分批推进。
+
+
