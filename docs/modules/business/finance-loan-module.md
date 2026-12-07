@@ -2,7 +2,7 @@
 
 - 状态：已立项，待排期开发
 - 级别：P1
-- 关联：`docs/modules/business/finance-expense-loan-gap.md` §4
+- 关联：GitHub Issue #346；`docs/modules/business/finance-expense-loan-gap.md` §4
 - 日期：2026-12-07
 
 ## 1. 立项结论
