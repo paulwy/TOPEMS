@@ -928,6 +928,7 @@ pub(crate) async fn preview_core(
 mod tests {
     #![cfg(feature = "db-tests")]
     use super::*;
+    use topems_shared_auth::middleware::tenant::{scope_request_tenant, RlsRequestTenant};
 
     fn entry(
         id: Uuid,
@@ -1361,21 +1362,31 @@ mod tests {
         )
         .await;
 
-        let mut txn = pool.begin().await.unwrap();
-        let db = topems_shared_db::scope::Db::new(pool.clone(), "erp, public, shared");
         let period_end = chrono::NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
-        let result = scan_core(&db, &mut txn, scope, "202611", period_end)
-            .await
-            .unwrap();
+        let (result, candidates): (
+            ScanCandidatesResult,
+            Vec<(Uuid, Uuid, Decimal, String)>,
+        ) = scope_request_tenant(
+            RlsRequestTenant { tenant, system: false },
+            async {
+                let mut txn = pool.begin().await.unwrap();
+                let db = topems_shared_db::scope::Db::new(pool.clone(), "erp, public, shared");
+                let result = scan_core(&db, &mut txn, scope, "202611", period_end)
+                    .await
+                    .unwrap();
+                let candidates: Vec<(Uuid, Uuid, Decimal, String)> = sqlx::query_as(
+                    "SELECT from_company_id, to_company_id, amount, status FROM erp.elimination_candidates",
+                )
+                .fetch_all(&mut *txn)
+                .await
+                .unwrap();
+                (result, candidates)
+            },
+        )
+        .await;
         assert_eq!(result.eligible_company_count, 2);
         assert_eq!(result.candidates_created, 1, "只有 A/B 内部往来进入候选");
 
-        let candidates: Vec<(Uuid, Uuid, Decimal, String)> = sqlx::query_as(
-            "SELECT from_company_id, to_company_id, amount, status FROM erp.elimination_candidates",
-        )
-        .fetch_all(&mut *txn)
-        .await
-        .unwrap();
         assert_eq!(candidates.len(), 1);
         assert_eq!(candidates[0].0, a);
         assert_eq!(candidates[0].1, b);
@@ -1413,21 +1424,31 @@ mod tests {
         )
         .await;
 
-        let mut txn = pool.begin().await.unwrap();
-        let db = topems_shared_db::scope::Db::new(pool.clone(), "erp, public, shared");
         let period_end = chrono::NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
-        let summary = reconciliation_core(&db, &mut txn, scope, "202611", period_end)
-            .await
-            .unwrap();
+        let (summary, preview): (ReconciliationSummary, EliminationPreview) = scope_request_tenant(
+            RlsRequestTenant {
+                tenant,
+                system: false,
+            },
+            async {
+                let mut txn = pool.begin().await.unwrap();
+                let db = topems_shared_db::scope::Db::new(pool.clone(), "erp, public, shared");
+                let summary = reconciliation_core(&db, &mut txn, scope, "202611", period_end)
+                    .await
+                    .unwrap();
+                let preview = preview_core(&db, &mut txn, scope, "202611", period_end, None)
+                    .await
+                    .unwrap();
+                (summary, preview)
+            },
+        )
+        .await;
         assert_eq!(summary.pairs.len(), 1);
         let pair = &summary.pairs[0];
         assert_eq!(pair.status, "unmatched");
         // a/b 在聚合内按 UUID 排序，差额方向随随机 UUID 变化，此处校验绝对值
         assert_eq!(pair.difference.abs(), Decimal::new(2000, 2));
 
-        let preview = preview_core(&db, &mut txn, scope, "202611", period_end, None)
-            .await
-            .unwrap();
         assert!(preview.blocked, "差额未清必须阻断合并");
         assert_eq!(preview.pairs.len(), 1);
         assert_eq!(preview.pairs[0].eliminable_amount, Decimal::new(8000, 2));
@@ -1467,12 +1488,21 @@ mod tests {
         )
         .await;
 
-        let mut txn = pool.begin().await.unwrap();
-        let db = topems_shared_db::scope::Db::new(pool.clone(), "erp, public, shared");
         let period_end = chrono::NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
-        let preview = preview_core(&db, &mut txn, scope, "202611", period_end, None)
-            .await
-            .unwrap();
+        let preview: EliminationPreview = scope_request_tenant(
+            RlsRequestTenant {
+                tenant,
+                system: false,
+            },
+            async {
+                let mut txn = pool.begin().await.unwrap();
+                let db = topems_shared_db::scope::Db::new(pool.clone(), "erp, public, shared");
+                preview_core(&db, &mut txn, scope, "202611", period_end, None)
+                    .await
+                    .unwrap()
+            },
+        )
+        .await;
         assert!(!preview.blocked);
         assert_eq!(preview.total_eliminable, Decimal::new(10000, 2));
         let draft = preview.pairs[0].draft_voucher.as_ref().unwrap();
@@ -1511,12 +1541,21 @@ mod tests {
         )
         .await;
 
-        let mut txn = pool.begin().await.unwrap();
-        let db = topems_shared_db::scope::Db::new(pool.clone(), "erp, public, shared");
         let period_end = chrono::NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
-        let preview = preview_core(&db, &mut txn, scope, "202611", period_end, None)
-            .await
-            .unwrap();
+        let preview: EliminationPreview = scope_request_tenant(
+            RlsRequestTenant {
+                tenant,
+                system: false,
+            },
+            async {
+                let mut txn = pool.begin().await.unwrap();
+                let db = topems_shared_db::scope::Db::new(pool.clone(), "erp, public, shared");
+                preview_core(&db, &mut txn, scope, "202611", period_end, None)
+                    .await
+                    .unwrap()
+            },
+        )
+        .await;
         assert!(preview.blocked);
         assert_eq!(preview.pairs[0].status, "disputed");
         assert_eq!(preview.pairs[0].eliminable_amount, Decimal::ZERO);
