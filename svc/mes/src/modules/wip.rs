@@ -323,46 +323,36 @@ pub async fn list_wips(
     let page_size = query.page_size.unwrap_or(10) as i64;
     let offset = (page - 1) * page_size;
 
-    let mut params: Vec<serde_json::Value> = Vec::new();
-    let mut where_clause = String::new();
-
-    if let Some(raw_status) = query.status.as_deref() {
-        let raw_status = raw_status.trim();
-        if !raw_status.is_empty() && !raw_status.eq_ignore_ascii_case("all") {
-            let Some(status) = WipStatus::from_db_str(raw_status) else {
+    // 固定占位符：$1 status、$2 search（四列共用）、$3/$4 LIMIT/OFFSET。
+    let status: Option<String> = match query.status.as_deref().map(str::trim) {
+        Some(raw) if !raw.is_empty() && !raw.eq_ignore_ascii_case("all") => {
+            let Some(status) = WipStatus::from_db_str(raw) else {
                 return ApiResponse::bad_request("无效的在制品状态");
             };
-            where_clause.push_str(" WHERE w.status = $1");
-            params.push(serde_json::Value::String(status.as_db_str().to_string()));
+            Some(status.as_db_str().to_string())
         }
+        _ => None,
+    };
+    let search: Option<String> = query.search.map(|s| format!("%{}%", s));
+
+    macro_rules! w_where {
+        () => {
+            " WHERE ($1::text IS NULL OR w.status = $1::text) \
+             AND ($2::text IS NULL OR w.wip_no ILIKE $2::text \
+                             OR w.order_no ILIKE $2::text \
+                             OR w.product_name ILIKE $2::text \
+                             OR w.product_code ILIKE $2::text)"
+        };
     }
 
-    if let Some(search) = query.search {
-        let pattern = format!("%{}%", search);
-        if where_clause.is_empty() {
-            where_clause.push_str(" WHERE (w.wip_no ILIKE $1 OR w.order_no ILIKE $1 OR w.product_name ILIKE $1 OR w.product_code ILIKE $1)");
-        } else {
-            where_clause.push_str(&format!(
-                " AND (w.wip_no ILIKE ${} OR w.order_no ILIKE ${} OR w.product_name ILIKE ${} OR w.product_code ILIKE ${})",
-                params.len() + 1,
-                params.len() + 1,
-                params.len() + 1,
-                params.len() + 1
-            ));
-        }
-        params.push(serde_json::Value::String(pattern));
-    }
+    let count_sql = concat!("SELECT COUNT(*) as total FROM mes.wips w", w_where!());
 
-    let count_sql = format!("SELECT COUNT(*) as total FROM mes.wips w{}", where_clause);
-
-    let mut count_query = sqlx::query_scalar(sqlx::AssertSqlSafe(count_sql));
-    for p in &params {
-        // params 仅由本函数 push 的 String 变体组成，as_str 恒有值；兜底空串仅为消除 unwrap（杜绝 panic），正常路径行为不变
-        count_query = count_query.bind(p.as_str().unwrap_or(""));
-    }
-
-    let count_result = count_query.fetch_one(&mut scope).await;
-    let total: Option<i64> = match count_result {
+    let count_result = sqlx::query_scalar::<_, i64>(count_sql)
+        .bind(status.as_deref())
+        .bind(search.as_deref())
+        .fetch_one(&mut scope)
+        .await;
+    let total: i64 = match count_result {
         Ok(c) => c,
         Err(e) => {
             tracing::error!("Failed to count WIPs: {}", e);
@@ -370,7 +360,7 @@ pub async fn list_wips(
         }
     };
 
-    let fetch_sql = format!(
+    let fetch_sql = concat!(
         r#"
         SELECT 
             w.id, w.wip_no, w.order_id, w.order_no,
@@ -382,22 +372,19 @@ pub async fn list_wips(
             ws.station_name as work_station_name
         FROM mes.wips w
         LEFT JOIN mes.production_processes pp ON w.current_process_id = pp.id
-        LEFT JOIN mes.work_stations ws ON w.current_work_station_id = ws.id
-        {}
+        LEFT JOIN mes.work_stations ws ON w.current_work_station_id = ws.id"#,
+        w_where!(),
+        r#"
         ORDER BY w.created_at DESC
-        LIMIT ${} OFFSET ${}
-        "#,
-        where_clause,
-        params.len() + 1,
-        params.len() + 2
+        LIMIT $3 OFFSET $4
+        "#
     );
 
-    let mut fetch_query = sqlx::query(sqlx::AssertSqlSafe(fetch_sql));
-    for p in &params {
-        // params 仅由本函数 push 的 String 变体组成，as_str 恒有值；兜底空串仅为消除 unwrap（杜绝 panic），正常路径行为不变
-        fetch_query = fetch_query.bind(p.as_str().unwrap_or(""));
-    }
-    fetch_query = fetch_query.bind(page_size).bind(offset);
+    let fetch_query = sqlx::query(fetch_sql)
+        .bind(status.as_deref())
+        .bind(search.as_deref())
+        .bind(page_size)
+        .bind(offset);
 
     let wips = match fetch_query.fetch_all(&mut scope).await {
         Ok(w) => w,
@@ -472,7 +459,7 @@ pub async fn list_wips(
     ApiResponse::success(
         ListWipResponse {
             wips: wip_list,
-            total: total.unwrap_or(0),
+            total,
             page,
             page_size,
         },

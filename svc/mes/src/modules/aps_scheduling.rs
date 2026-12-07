@@ -753,47 +753,31 @@ async fn fetch_pending_orders(
     order_ids: Option<&Vec<Uuid>>,
     tenant_id: Uuid,
 ) -> Result<Vec<WorkOrderInfo>, TopemsError> {
-    let query = if let Some(ids) = order_ids {
+    if let Some(ids) = order_ids {
         if ids.is_empty() {
             return Ok(vec![]);
         }
-        let placeholders: Vec<String> = (1..=ids.len()).map(|i| format!("${}", i)).collect();
-        format!(
-            r#"
-            SELECT id, order_number AS order_no, product_name, product_code, quantity::numeric,
-                   planned_start_date, planned_end_date, status, priority
-            FROM mes.production_orders
-            WHERE id IN ({0}) AND status IN ('pending', 'released')
-                   AND tenant_id = ${1}::uuid
-            ORDER BY priority DESC, planned_start_date ASC
-            "#,
-            placeholders.join(", "),
-            ids.len() + 1
-        )
-    } else {
+    }
+    // 固定占位符：$1 = 订单 id 数组（NULL 即全量），$2 = tenant。
+    // 原来按 id 个数展开 `$1..$n`，语句随批量大小分裂；改 `= ANY($1::uuid[])` 后恒为一条。
+    let ids_param: Option<Vec<Uuid>> = order_ids.cloned();
+
+    let rows = sqlx::query(
         r#"
         SELECT id, order_number AS order_no, product_name, product_code, quantity::numeric,
                planned_start_date, planned_end_date, status, priority
         FROM mes.production_orders
-        WHERE status IN ('pending', 'released')
-               AND tenant_id = $1::uuid
+        WHERE ($1::uuid[] IS NULL OR id = ANY($1::uuid[]))
+          AND status IN ('pending', 'released')
+          AND tenant_id = $2::uuid
         ORDER BY priority DESC, planned_start_date ASC
-        "#
-        .to_string()
-    };
-
-    let mut query_builder = sqlx::query(sqlx::AssertSqlSafe(query));
-    if let Some(ids) = order_ids {
-        for id in ids {
-            query_builder = query_builder.bind(*id);
-        }
-    }
-    query_builder = query_builder.bind(tenant_id);
-
-    let rows = query_builder
-        .fetch_all(&mut *scope)
-        .await
-        .map_err(|e| TopemsError::DatabaseQuery(format!("获取待排程订单失败: {}", e)))?;
+        "#,
+    )
+    .bind(ids_param)
+    .bind(tenant_id)
+    .fetch_all(&mut *scope)
+    .await
+    .map_err(|e| TopemsError::DatabaseQuery(format!("获取待排程订单失败: {}", e)))?;
 
     let orders: Vec<WorkOrderInfo> = rows
         .into_iter()

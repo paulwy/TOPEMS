@@ -307,40 +307,21 @@ pub async fn list_oee_records(
     let page_size = query.page_size.unwrap_or(10) as i64;
     let offset = (page - 1) * page_size;
 
-    let mut params: Vec<serde_json::Value> = Vec::new();
-    let mut where_clause = String::from(" WHERE oee.deleted_at IS NULL");
-
-    if let Some(shift) = query.shift {
-        where_clause.push_str(" AND oee.shift = $1");
-        params.push(serde_json::Value::String(shift));
-    }
-
-    if let Some(search) = query.search {
-        let pattern = format!("%{}%", search);
-        if where_clause.is_empty() {
-            where_clause.push_str(
-                " WHERE (e.equipment_name ILIKE $1 OR e.equipment_code ILIKE $1 OR oee.operator ILIKE $1)",
-            );
-        } else {
-            where_clause.push_str(&format!(
-                " AND (e.equipment_name ILIKE ${} OR e.equipment_code ILIKE ${} OR oee.operator ILIKE ${})",
-                params.len() + 1,
-                params.len() + 1,
-                params.len() + 1
-            ));
-        }
-        params.push(serde_json::Value::String(pattern));
-    }
-
-    // tenant 隔离（读路径 Claims bind，nil=全见）
-    let tenant_ph = params.len() + 1;
-    let tenant_filter = format!("oee.tenant_id = ${}::uuid", tenant_ph);
-    if where_clause.is_empty() {
-        where_clause.push_str(&format!(" WHERE {}", tenant_filter));
-    } else {
-        where_clause.push_str(&format!(" AND {}", tenant_filter));
-    }
+    // 固定占位符：$1 tenant、$2 shift、$3 search（三列共用）、$4/$5 LIMIT/OFFSET。
     let tenant_uuid = get_tenant_id(&claims);
+    let shift: Option<String> = query.shift;
+    let search: Option<String> = query.search.map(|s| format!("%{}%", s));
+
+    macro_rules! oee_where {
+        () => {
+            " WHERE oee.deleted_at IS NULL \
+             AND oee.tenant_id = $1::uuid \
+             AND ($2::text IS NULL OR oee.shift = $2::text) \
+             AND ($3::text IS NULL OR e.equipment_name ILIKE $3::text \
+                             OR e.equipment_code ILIKE $3::text \
+                             OR oee.operator ILIKE $3::text)"
+        };
+    }
 
     // 租户作用域读：equipment_oee 受 RLS 保护，裸 pool 无 app.tenant_id GUC 会返回 0 行。
     let mut guard = txn_arc.lock().await;
@@ -357,20 +338,17 @@ pub async fn list_oee_records(
         }
     };
 
-    let count_sql = format!(
-        "SELECT COUNT(*) as total FROM mes.equipment_oee oee LEFT JOIN mes.equipment e ON oee.equipment_id = e.id{}",
-        where_clause
+    let count_sql = concat!(
+        "SELECT COUNT(*) as total FROM mes.equipment_oee oee LEFT JOIN mes.equipment e ON oee.equipment_id = e.id",
+        oee_where!()
     );
 
-    let mut count_query = sqlx::query_scalar(sqlx::AssertSqlSafe(count_sql));
-    for p in &params {
-        // params 仅由本函数 push 的 String 变体组成，as_str 恒有值；兜底空串仅为消除 unwrap（杜绝 panic），正常路径行为不变
-        count_query = count_query.bind(p.as_str().unwrap_or(""));
-    }
-    count_query = count_query.bind(tenant_uuid);
+    let count_query = sqlx::query_scalar::<_, i64>(count_sql)
+        .bind(tenant_uuid)
+        .bind(shift.as_deref())
+        .bind(search.as_deref());
 
-    let count_result = count_query.fetch_one(&mut scope).await;
-    let total: Option<i64> = match count_result {
+    let total: i64 = match count_query.fetch_one(&mut scope).await {
         Ok(c) => c,
         Err(e) => {
             tracing::error!("Failed to count OEE records: {}", e);
@@ -378,7 +356,7 @@ pub async fn list_oee_records(
         }
     };
 
-    let fetch_sql = format!(
+    let fetch_sql = concat!(
         r#"
         SELECT 
             oee.id, oee.equipment_id, oee.record_date,
@@ -388,23 +366,20 @@ pub async fn list_oee_records(
             oee.shift, oee.operator, oee.notes, oee.created_at, oee.updated_at,
             e.equipment_name as equipment_name, e.equipment_code as equipment_no
         FROM mes.equipment_oee oee
-        LEFT JOIN mes.equipment e ON oee.equipment_id = e.id
-        {}
+        LEFT JOIN mes.equipment e ON oee.equipment_id = e.id"#,
+        oee_where!(),
+        r#"
         ORDER BY oee.record_date DESC
-        LIMIT ${} OFFSET ${}
-        "#,
-        where_clause,
-        // tenant 隔离占 1 位，LIMIT/OFFSET 顺延 N+1/N+2（无筛选时 LIMIT $1 会复用 tenant_uuid → uuid 类型错误 → 500）
-        params.len() + 2,
-        params.len() + 3
+        LIMIT $4 OFFSET $5
+        "#
     );
 
-    let mut fetch_query = sqlx::query(sqlx::AssertSqlSafe(fetch_sql));
-    for p in &params {
-        // params 仅由本函数 push 的 String 变体组成，as_str 恒有值；兜底空串仅为消除 unwrap（杜绝 panic），正常路径行为不变
-        fetch_query = fetch_query.bind(p.as_str().unwrap_or(""));
-    }
-    fetch_query = fetch_query.bind(tenant_uuid).bind(page_size).bind(offset);
+    let fetch_query = sqlx::query(fetch_sql)
+        .bind(tenant_uuid)
+        .bind(shift.as_deref())
+        .bind(search.as_deref())
+        .bind(page_size)
+        .bind(offset);
 
     let records = match fetch_query.fetch_all(&mut scope).await {
         Ok(r) => r,
@@ -486,7 +461,7 @@ pub async fn list_oee_records(
     ApiResponse::success(
         ListOeeRecordsResponse {
             records: records_list,
-            total: total.unwrap_or(0),
+            total,
             page,
             page_size,
         },

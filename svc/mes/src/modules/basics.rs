@@ -235,32 +235,31 @@ async fn list_workshops(
         Ok(t) => t,
         Err(resp) => return resp,
     };
+    // 固定占位符：$1 tenant、$2 status、$3 search（name/code 共用）、$4/$5 LIMIT/OFFSET（此前 LIMIT/OFFSET 是被内插的常量）。
     let page = q.page.unwrap_or(1).max(1);
     let page_size = q.page_size.unwrap_or(20).clamp(1, 100);
-    let search = q.search.clone().unwrap_or_default();
-    let status = q.status.clone().unwrap_or_default();
-    let mut where_sql = String::from("WHERE deleted_at IS NULL");
-    if !status.is_empty() {
-        where_sql.push_str(" AND status = $1");
+    let offset = (page - 1) * page_size;
+    let status: Option<String> = q.status.clone().filter(|s| !s.is_empty());
+    let search: Option<String> = q
+        .search
+        .clone()
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{s}%"));
+
+    macro_rules! ws_l_where {
+        () => {
+            " WHERE deleted_at IS NULL \
+             AND tenant_id = $1::uuid \
+             AND ($2::text IS NULL OR status = $2::text) \
+             AND ($3::text IS NULL OR name ILIKE $3::text OR code ILIKE $3::text)"
+        };
     }
-    if !search.is_empty() {
-        where_sql.push_str(if status.is_empty() {
-            " AND (name ILIKE $1 OR code ILIKE $1)"
-        } else {
-            " AND (name ILIKE $2 OR code ILIKE $2)"
-        });
-    }
-    let tenant_param = 1 + usize::from(!status.is_empty()) + usize::from(!search.is_empty());
-    where_sql.push_str(&format!(" AND tenant_id = ${tenant_param}::uuid"));
-    let count_sql = format!("SELECT COUNT(*) FROM mes.workshops {where_sql}");
-    let mut count_query = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_sql));
-    if !status.is_empty() {
-        count_query = count_query.bind(&status);
-    }
-    if !search.is_empty() {
-        count_query = count_query.bind(format!("%{search}%"));
-    }
-    count_query = count_query.bind(tenant_id);
+
+    let count_sql = concat!("SELECT COUNT(*) FROM mes.workshops", ws_l_where!());
+    let count_query = sqlx::query_scalar::<_, i64>(count_sql)
+        .bind(tenant_id)
+        .bind(status.as_deref())
+        .bind(search.as_deref());
     let total = match count_query.fetch_one(&mut scope).await {
         Ok(t) => t,
         Err(e) => {
@@ -268,20 +267,18 @@ async fn list_workshops(
             return ApiResponse::server_error("查询车间失败");
         }
     };
-    let mut fetch_sql = format!(
+    let fetch_sql = concat!(
         "SELECT id, code, name, location, manager, status, description, created_at, updated_at \
-         FROM mes.workshops {where_sql} ORDER BY created_at DESC LIMIT {page_size} OFFSET {}",
-        (page - 1) * page_size
+         FROM mes.workshops",
+        ws_l_where!(),
+        " ORDER BY created_at DESC LIMIT $4 OFFSET $5"
     );
-    let _ = &mut fetch_sql;
-    let mut fetch_query = sqlx::query(sqlx::AssertSqlSafe(fetch_sql));
-    if !status.is_empty() {
-        fetch_query = fetch_query.bind(&status);
-    }
-    if !search.is_empty() {
-        fetch_query = fetch_query.bind(format!("%{search}%"));
-    }
-    fetch_query = fetch_query.bind(tenant_id);
+    let fetch_query = sqlx::query(fetch_sql)
+        .bind(tenant_id)
+        .bind(status.as_deref())
+        .bind(search.as_deref())
+        .bind(page_size)
+        .bind(offset);
     let rows = match fetch_query.fetch_all(&mut scope).await {
         Ok(r) => r,
         Err(e) => {
@@ -610,32 +607,31 @@ async fn list_production_lines(
         Ok(t) => t,
         Err(resp) => return resp,
     };
+    // 固定占位符：$1 tenant、$2 status、$3 search（name/code 共用）、$4/$5 LIMIT/OFFSET。
     let page = q.page.unwrap_or(1).max(1);
     let page_size = q.page_size.unwrap_or(20).clamp(1, 100);
-    let search = q.search.clone().unwrap_or_default();
-    let status = q.status.clone().unwrap_or_default();
-    let mut where_sql = String::from("WHERE deleted_at IS NULL");
-    if !status.is_empty() {
-        where_sql.push_str(" AND status = $1");
+    let offset = (page - 1) * page_size;
+    let status: Option<String> = q.status.clone().filter(|s| !s.is_empty());
+    let search: Option<String> = q
+        .search
+        .clone()
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{s}%"));
+
+    macro_rules! pl_where {
+        () => {
+            " WHERE deleted_at IS NULL \
+             AND tenant_id = $1::uuid \
+             AND ($2::text IS NULL OR status = $2::text) \
+             AND ($3::text IS NULL OR name ILIKE $3::text OR code ILIKE $3::text)"
+        };
     }
-    if !search.is_empty() {
-        where_sql.push_str(if status.is_empty() {
-            " AND (name ILIKE $1 OR code ILIKE $1)"
-        } else {
-            " AND (name ILIKE $2 OR code ILIKE $2)"
-        });
-    }
-    let tenant_param = 1 + usize::from(!status.is_empty()) + usize::from(!search.is_empty());
-    where_sql.push_str(&format!(" AND tenant_id = ${tenant_param}::uuid"));
-    let count_sql = format!("SELECT COUNT(*) FROM mes.production_lines {where_sql}");
-    let mut count_query = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_sql));
-    if !status.is_empty() {
-        count_query = count_query.bind(&status);
-    }
-    if !search.is_empty() {
-        count_query = count_query.bind(format!("%{search}%"));
-    }
-    count_query = count_query.bind(tenant_id);
+
+    let count_sql = concat!("SELECT COUNT(*) FROM mes.production_lines", pl_where!());
+    let count_query = sqlx::query_scalar::<_, i64>(count_sql)
+        .bind(tenant_id)
+        .bind(status.as_deref())
+        .bind(search.as_deref());
     let total = match count_query.fetch_one(&mut scope).await {
         Ok(t) => t,
         Err(e) => {
@@ -643,19 +639,18 @@ async fn list_production_lines(
             return ApiResponse::server_error("查询产线失败");
         }
     };
-    let fetch_sql = format!(
+    let fetch_sql = concat!(
         "SELECT id, code, name, workshop_id, description, status, created_at, updated_at \
-         FROM mes.production_lines {where_sql} ORDER BY created_at DESC LIMIT {page_size} OFFSET {}",
-        (page - 1) * page_size
+         FROM mes.production_lines",
+        pl_where!(),
+        " ORDER BY created_at DESC LIMIT $4 OFFSET $5"
     );
-    let mut fetch_query = sqlx::query(sqlx::AssertSqlSafe(fetch_sql));
-    if !status.is_empty() {
-        fetch_query = fetch_query.bind(&status);
-    }
-    if !search.is_empty() {
-        fetch_query = fetch_query.bind(format!("%{search}%"));
-    }
-    fetch_query = fetch_query.bind(tenant_id);
+    let fetch_query = sqlx::query(fetch_sql)
+        .bind(tenant_id)
+        .bind(status.as_deref())
+        .bind(search.as_deref())
+        .bind(page_size)
+        .bind(offset);
     let rows = match fetch_query.fetch_all(&mut scope).await {
         Ok(r) => r,
         Err(e) => {
@@ -1022,32 +1017,31 @@ async fn list_shifts(
         Ok(t) => t,
         Err(resp) => return resp,
     };
+    // 固定占位符：$1 tenant、$2 status、$3 search（name/code 共用）、$4/$5 LIMIT/OFFSET。
     let page = q.page.unwrap_or(1).max(1);
     let page_size = q.page_size.unwrap_or(20).clamp(1, 100);
-    let search = q.search.clone().unwrap_or_default();
-    let status = q.status.clone().unwrap_or_default();
-    let mut where_sql = String::from("WHERE deleted_at IS NULL");
-    if !status.is_empty() {
-        where_sql.push_str(" AND status = $1");
+    let offset = (page - 1) * page_size;
+    let status: Option<String> = q.status.clone().filter(|s| !s.is_empty());
+    let search: Option<String> = q
+        .search
+        .clone()
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{s}%"));
+
+    macro_rules! sh_where {
+        () => {
+            " WHERE deleted_at IS NULL \
+             AND tenant_id = $1::uuid \
+             AND ($2::text IS NULL OR status = $2::text) \
+             AND ($3::text IS NULL OR name ILIKE $3::text OR code ILIKE $3::text)"
+        };
     }
-    if !search.is_empty() {
-        where_sql.push_str(if status.is_empty() {
-            " AND (name ILIKE $1 OR code ILIKE $1)"
-        } else {
-            " AND (name ILIKE $2 OR code ILIKE $2)"
-        });
-    }
-    let tenant_param = 1 + usize::from(!status.is_empty()) + usize::from(!search.is_empty());
-    where_sql.push_str(&format!(" AND tenant_id = ${tenant_param}::uuid"));
-    let count_sql = format!("SELECT COUNT(*) FROM mes.shifts {where_sql}");
-    let mut count_query = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_sql));
-    if !status.is_empty() {
-        count_query = count_query.bind(&status);
-    }
-    if !search.is_empty() {
-        count_query = count_query.bind(format!("%{search}%"));
-    }
-    count_query = count_query.bind(tenant_id);
+
+    let count_sql = concat!("SELECT COUNT(*) FROM mes.shifts", sh_where!());
+    let count_query = sqlx::query_scalar::<_, i64>(count_sql)
+        .bind(tenant_id)
+        .bind(status.as_deref())
+        .bind(search.as_deref());
     let total = match count_query.fetch_one(&mut scope).await {
         Ok(t) => t,
         Err(e) => {
@@ -1055,19 +1049,18 @@ async fn list_shifts(
             return ApiResponse::server_error("查询班次失败");
         }
     };
-    let fetch_sql = format!(
+    let fetch_sql = concat!(
         "SELECT id, code, name, start_time, end_time, is_overnight, status, description, created_at, updated_at \
-         FROM mes.shifts {where_sql} ORDER BY created_at DESC LIMIT {page_size} OFFSET {}",
-        (page - 1) * page_size
+         FROM mes.shifts",
+        sh_where!(),
+        " ORDER BY created_at DESC LIMIT $4 OFFSET $5"
     );
-    let mut fetch_query = sqlx::query(sqlx::AssertSqlSafe(fetch_sql));
-    if !status.is_empty() {
-        fetch_query = fetch_query.bind(&status);
-    }
-    if !search.is_empty() {
-        fetch_query = fetch_query.bind(format!("%{search}%"));
-    }
-    fetch_query = fetch_query.bind(tenant_id);
+    let fetch_query = sqlx::query(fetch_sql)
+        .bind(tenant_id)
+        .bind(status.as_deref())
+        .bind(search.as_deref())
+        .bind(page_size)
+        .bind(offset);
     let rows = match fetch_query.fetch_all(&mut scope).await {
         Ok(r) => r,
         Err(e) => {
@@ -1401,32 +1394,31 @@ async fn list_work_calendars(
         Ok(t) => t,
         Err(resp) => return resp,
     };
+    // 固定占位符：$1 tenant、$2 calendar_type、$3 search（name/code 共用）、$4/$5 LIMIT/OFFSET。
     let page = q.page.unwrap_or(1).max(1);
     let page_size = q.page_size.unwrap_or(20).clamp(1, 100);
-    let search = q.search.clone().unwrap_or_default();
-    let status = q.status.clone().unwrap_or_default();
-    let mut where_sql = String::from("WHERE deleted_at IS NULL");
-    if !status.is_empty() {
-        where_sql.push_str(" AND calendar_type = $1");
+    let offset = (page - 1) * page_size;
+    let status: Option<String> = q.status.clone().filter(|s| !s.is_empty());
+    let search: Option<String> = q
+        .search
+        .clone()
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{s}%"));
+
+    macro_rules! wc_where {
+        () => {
+            " WHERE deleted_at IS NULL \
+             AND tenant_id = $1::uuid \
+             AND ($2::text IS NULL OR calendar_type = $2::text) \
+             AND ($3::text IS NULL OR name ILIKE $3::text OR code ILIKE $3::text)"
+        };
     }
-    if !search.is_empty() {
-        where_sql.push_str(if status.is_empty() {
-            " AND (name ILIKE $1 OR code ILIKE $1)"
-        } else {
-            " AND (name ILIKE $2 OR code ILIKE $2)"
-        });
-    }
-    let tenant_param = 1 + usize::from(!status.is_empty()) + usize::from(!search.is_empty());
-    where_sql.push_str(&format!(" AND tenant_id = ${tenant_param}::uuid"));
-    let count_sql = format!("SELECT COUNT(*) FROM mes.work_calendars {where_sql}");
-    let mut count_query = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_sql));
-    if !status.is_empty() {
-        count_query = count_query.bind(&status);
-    }
-    if !search.is_empty() {
-        count_query = count_query.bind(format!("%{search}%"));
-    }
-    count_query = count_query.bind(tenant_id);
+
+    let count_sql = concat!("SELECT COUNT(*) FROM mes.work_calendars", wc_where!());
+    let count_query = sqlx::query_scalar::<_, i64>(count_sql)
+        .bind(tenant_id)
+        .bind(status.as_deref())
+        .bind(search.as_deref());
     let total = match count_query.fetch_one(&mut scope).await {
         Ok(t) => t,
         Err(e) => {
@@ -1434,19 +1426,18 @@ async fn list_work_calendars(
             return ApiResponse::server_error("查询日历失败");
         }
     };
-    let fetch_sql = format!(
+    let fetch_sql = concat!(
         "SELECT id, code, name, calendar_type, work_date, shift_id, is_working, remark, created_at, updated_at \
-         FROM mes.work_calendars {where_sql} ORDER BY work_date DESC LIMIT {page_size} OFFSET {}",
-        (page - 1) * page_size
+         FROM mes.work_calendars",
+        wc_where!(),
+        " ORDER BY work_date DESC LIMIT $4 OFFSET $5"
     );
-    let mut fetch_query = sqlx::query(sqlx::AssertSqlSafe(fetch_sql));
-    if !status.is_empty() {
-        fetch_query = fetch_query.bind(&status);
-    }
-    if !search.is_empty() {
-        fetch_query = fetch_query.bind(format!("%{search}%"));
-    }
-    fetch_query = fetch_query.bind(tenant_id);
+    let fetch_query = sqlx::query(fetch_sql)
+        .bind(tenant_id)
+        .bind(status.as_deref())
+        .bind(search.as_deref())
+        .bind(page_size)
+        .bind(offset);
     let rows = match fetch_query.fetch_all(&mut scope).await {
         Ok(r) => r,
         Err(e) => {

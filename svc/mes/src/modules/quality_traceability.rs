@@ -640,76 +640,51 @@ pub async fn list_quality_records(
     let page_size = query.page_size.unwrap_or(10);
     let offset = (page - 1) * page_size;
 
-    let mut params: Vec<serde_json::Value> = Vec::new();
-    let mut where_clause = String::new();
-
-    if let Some(status) = query
+    // 固定占位符：$1 status、$2 record_type、$3 order_id、$4 batch_no、$5 search、$6/$7 LIMIT/OFFSET。
+    let status: Option<String> = match query
         .status
         .as_deref()
         .filter(|s| !s.is_empty() && *s != "all")
     {
-        let Some(status) = QualityRecordStatus::from_db_str(status) else {
-            return ApiResponse::bad_request(
-                "质量记录状态非法，允许值: pending/qualified/rejected",
-            );
+        Some(raw) => match QualityRecordStatus::from_db_str(raw) {
+            Some(status) => Some(status.as_db_str().to_string()),
+            None => {
+                return ApiResponse::bad_request(
+                    "质量记录状态非法，允许值: pending/qualified/rejected",
+                )
+            }
+        },
+        None => None,
+    };
+    let record_type: Option<&str> = query.record_type.as_deref();
+    let order_id: Option<&str> = query.order_id.as_deref();
+    let batch_no: Option<&str> = query.batch_no.as_deref();
+    let search: Option<String> = query.search.as_ref().map(|s| format!("%{}%", s));
+
+    macro_rules! qr_where {
+        () => {
+            " WHERE ($1::text IS NULL OR quality_status = $1::text) \
+             AND ($2::text IS NULL OR record_type = $2::text) \
+             AND ($3::uuid IS NULL OR order_id = $3::uuid) \
+             AND ($4::text IS NULL OR batch_no = $4::text) \
+             AND ($5::text IS NULL OR record_no ILIKE $5::text \
+                             OR order_no ILIKE $5::text \
+                             OR product_name ILIKE $5::text \
+                             OR product_code ILIKE $5::text \
+                             OR inspector ILIKE $5::text)"
         };
-        where_clause.push_str(" WHERE quality_status = $1");
-        params.push(serde_json::Value::String(status.as_db_str().to_string()));
     }
 
-    if let Some(record_type) = &query.record_type {
-        if where_clause.is_empty() {
-            where_clause.push_str(" WHERE record_type = $1");
-        } else {
-            where_clause.push_str(&format!(" AND record_type = ${}", params.len() + 1));
-        }
-        params.push(serde_json::Value::String(record_type.clone()));
-    }
-
-    if let Some(order_id) = &query.order_id {
-        if where_clause.is_empty() {
-            where_clause.push_str(" WHERE order_id = $1::uuid");
-        } else {
-            where_clause.push_str(&format!(" AND order_id = ${}::uuid", params.len() + 1));
-        }
-        params.push(serde_json::Value::String(order_id.clone()));
-    }
-
-    if let Some(batch_no) = &query.batch_no {
-        if where_clause.is_empty() {
-            where_clause.push_str(" WHERE batch_no = $1");
-        } else {
-            where_clause.push_str(&format!(" AND batch_no = ${}", params.len() + 1));
-        }
-        params.push(serde_json::Value::String(batch_no.clone()));
-    }
-
-    if let Some(search) = &query.search {
-        let pattern = format!("%{}%", search);
-        if where_clause.is_empty() {
-            where_clause.push_str(" WHERE (record_no ILIKE $1 OR order_no ILIKE $1 OR product_name ILIKE $1 OR product_code ILIKE $1 OR inspector ILIKE $1)");
-        } else {
-            where_clause.push_str(&format!(
-                " AND (record_no ILIKE ${} OR order_no ILIKE ${} OR product_name ILIKE ${} OR product_code ILIKE ${} OR inspector ILIKE ${})",
-                params.len() + 1,
-                params.len() + 1,
-                params.len() + 1,
-                params.len() + 1,
-                params.len() + 1
-            ));
-        }
-        params.push(serde_json::Value::String(pattern));
-    }
-
-    let count_sql = format!(
-        "SELECT COUNT(*) as total FROM mes.quality_records{}",
-        where_clause
+    let count_sql = concat!(
+        "SELECT COUNT(*) as total FROM mes.quality_records",
+        qr_where!()
     );
-    let mut count_query = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_sql));
-    for p in &params {
-        // params 仅由本函数 push 的 String 变体组成，as_str 恒有值；兜底空串仅为消除 unwrap（杜绝 panic），正常路径行为不变
-        count_query = count_query.bind(p.as_str().unwrap_or(""));
-    }
+    let count_query = sqlx::query_scalar::<_, i64>(count_sql)
+        .bind(status.as_deref())
+        .bind(record_type)
+        .bind(order_id)
+        .bind(batch_no)
+        .bind(search.as_deref());
 
     let total: i64 = match count_query.fetch_one(&mut scope).await {
         Ok(c) => c,
@@ -719,29 +694,29 @@ pub async fn list_quality_records(
         }
     };
 
-    let fetch_sql = format!(
+    let fetch_sql = concat!(
         r#"
         SELECT id, record_no, record_type, order_id, order_no,
             product_id, product_name, product_code, batch_no,
             quantity, qualified_quantity, defective_quantity,
             quality_status, inspector, inspection_time,
             defect_reason, notes, created_at, updated_at
-        FROM mes.quality_records
-        {}
+        FROM mes.quality_records"#,
+        qr_where!(),
+        r#"
         ORDER BY created_at DESC
-        LIMIT ${} OFFSET ${}
-        "#,
-        where_clause,
-        params.len() + 1,
-        params.len() + 2
+        LIMIT $6 OFFSET $7
+        "#
     );
 
-    let mut fetch_query = sqlx::query(sqlx::AssertSqlSafe(fetch_sql));
-    for p in &params {
-        // params 仅由本函数 push 的 String 变体组成，as_str 恒有值；兜底空串仅为消除 unwrap（杜绝 panic），正常路径行为不变
-        fetch_query = fetch_query.bind(p.as_str().unwrap_or(""));
-    }
-    fetch_query = fetch_query.bind(page_size).bind(offset);
+    let fetch_query = sqlx::query(fetch_sql)
+        .bind(status.as_deref())
+        .bind(record_type)
+        .bind(order_id)
+        .bind(batch_no)
+        .bind(search.as_deref())
+        .bind(page_size)
+        .bind(offset);
 
     use sqlx::Row;
     let records = match fetch_query.fetch_all(&mut scope).await {

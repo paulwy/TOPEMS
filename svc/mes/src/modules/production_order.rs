@@ -281,44 +281,28 @@ pub async fn list_production_orders(
     let (page, page_size) = normalize_page_params(query.page, query.page_size);
     let offset = (page - 1) * page_size;
 
-    let mut params: Vec<serde_json::Value> = Vec::new();
-    let mut where_clause = String::from(" WHERE deleted_at IS NULL AND status IN ('pending','released','in_progress','paused','completed','closed','cancelled','planned')");
-
-    if let Some(raw) = query.status {
-        let status = match ProductionOrderStatus::from_db_str(&raw) {
-            Some(v) => v.as_db_str().to_string(),
-            None => return ApiResponse::bad_request("无效的生产订单状态"),
-        };
-        where_clause.push_str(" AND status = $1");
-        params.push(serde_json::Value::String(status));
-    }
-
-    if let Some(search) = query.search {
-        let pattern = format!("%{}%", search);
-        if where_clause.is_empty() {
-            where_clause.push_str(
-                " WHERE (order_number ILIKE $1 OR product_name ILIKE $1 OR product_code ILIKE $1)",
-            );
-        } else {
-            where_clause.push_str(&format!(
-                " AND (order_number ILIKE ${} OR product_name ILIKE ${} OR product_code ILIKE ${})",
-                params.len() + 1,
-                params.len() + 1,
-                params.len() + 1
-            ));
-        }
-        params.push(serde_json::Value::String(pattern));
-    }
-
-    // tenant 隔离（读路径 Claims bind，nil=全见）
-    let tenant_ph = params.len() + 1;
-    let tenant_filter = format!("tenant_id = ${}::uuid", tenant_ph);
-    if where_clause.is_empty() {
-        where_clause.push_str(&format!(" WHERE {}", tenant_filter));
-    } else {
-        where_clause.push_str(&format!(" AND {}", tenant_filter));
-    }
+    // 固定占位符：$1 tenant、$2 status、$3 search（三列共用）、$4/$5 LIMIT/OFFSET。
     let tenant_uuid = get_tenant_id(&claims);
+    let status: Option<String> = match query.status {
+        Some(raw) => match ProductionOrderStatus::from_db_str(&raw) {
+            Some(v) => Some(v.as_db_str().to_string()),
+            None => return ApiResponse::bad_request("无效的生产订单状态"),
+        },
+        None => None,
+    };
+    let search: Option<String> = query.search.map(|s| format!("%{}%", s));
+
+    macro_rules! po_where {
+        () => {
+            " WHERE deleted_at IS NULL \
+             AND status IN ('pending','released','in_progress','paused','completed','closed','cancelled','planned') \
+             AND tenant_id = $1::uuid \
+             AND ($2::text IS NULL OR status = $2::text) \
+             AND ($3::text IS NULL OR order_number ILIKE $3::text \
+                             OR product_name ILIKE $3::text \
+                             OR product_code ILIKE $3::text)"
+        };
+    }
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -334,20 +318,17 @@ pub async fn list_production_orders(
         }
     };
 
-    let count_sql = format!(
-        "SELECT COUNT(*) as total FROM mes.production_orders{}",
-        where_clause
+    let count_sql = concat!(
+        "SELECT COUNT(*) as total FROM mes.production_orders",
+        po_where!()
     );
 
-    let mut count_query = sqlx::query_scalar(sqlx::AssertSqlSafe(count_sql));
-    for p in &params {
-        // params 仅由本函数 push 的 String 变体组成，as_str 恒有值；兜底空串仅为消除 unwrap（杜绝 panic），正常路径行为不变
-        count_query = count_query.bind(p.as_str().unwrap_or(""));
-    }
-    count_query = count_query.bind(tenant_uuid);
+    let count_query = sqlx::query_scalar::<_, i64>(count_sql)
+        .bind(tenant_uuid)
+        .bind(status.as_deref())
+        .bind(search.as_deref());
 
-    let count_result = count_query.fetch_one(&mut scope).await;
-    let total: Option<i64> = match count_result {
+    let total: i64 = match count_query.fetch_one(&mut scope).await {
         Ok(c) => c,
         Err(e) => {
             tracing::error!("Failed to count production orders: {}", e);
@@ -355,7 +336,7 @@ pub async fn list_production_orders(
         }
     };
 
-    let fetch_sql = format!(
+    let fetch_sql = concat!(
         r#"
         SELECT 
             id, order_number AS order_no, NULL::uuid AS product_id, product_name, product_code,
@@ -364,24 +345,20 @@ pub async fn list_production_orders(
             planned_start_date::timestamptz AS planned_start_date, planned_end_date::timestamptz AS planned_end_date,
             actual_start_date::timestamptz AS actual_start_date, actual_end_date::timestamptz AS actual_end_date,
             workshop_id, notes, created_at::timestamptz AS created_at, updated_at::timestamptz AS updated_at
-        FROM mes.production_orders
-        {}
+        FROM mes.production_orders"#,
+        po_where!(),
+        r#"
         ORDER BY created_at DESC
-        LIMIT ${} OFFSET ${}
-        "#,
-        where_clause,
-        // 占位符编号：where/status/search 用 1..n、tenant 用 n+1；LIMIT/OFFSET 顺延 n+2/n+3
-        // （旧代码 n+1 与 tenant 同号冲突 → bind 不匹配 500）
-        params.len() + 2,
-        params.len() + 3
+        LIMIT $4 OFFSET $5
+        "#
     );
 
-    let mut fetch_query = sqlx::query(sqlx::AssertSqlSafe(fetch_sql));
-    for p in &params {
-        // params 仅由本函数 push 的 String 变体组成，as_str 恒有值；兜底空串仅为消除 unwrap（杜绝 panic），正常路径行为不变
-        fetch_query = fetch_query.bind(p.as_str().unwrap_or(""));
-    }
-    fetch_query = fetch_query.bind(tenant_uuid).bind(page_size).bind(offset);
+    let fetch_query = sqlx::query(fetch_sql)
+        .bind(tenant_uuid)
+        .bind(status.as_deref())
+        .bind(search.as_deref())
+        .bind(page_size)
+        .bind(offset);
 
     let orders = match fetch_query.fetch_all(&mut scope).await {
         Ok(o) => o,
@@ -461,7 +438,7 @@ pub async fn list_production_orders(
     ApiResponse::success(
         ListProductionOrdersResponse {
             orders: orders_list,
-            total: total.unwrap_or(0),
+            total,
             page,
             page_size,
         },
