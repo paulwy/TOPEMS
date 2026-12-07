@@ -18,6 +18,7 @@ scripts/ci/gate-selftest-coverage.py 入账（mutation_covered / mutation_missin
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -261,6 +262,10 @@ CASE_GATES = {
     "route-annotation-paths": "scripts/ci/check-route-annotation-paths.py",
     "api-boundary": "scripts/ci/check-api-boundary.cjs",
     "schema-boundary": "scripts/ci/check-schema-boundary.cjs",
+    "error-handling": "scripts/ci/check-error-handling.cjs",
+    "nullable-mapping": "scripts/ci/check-nullable-mapping.mjs",
+    "axum-layer-order": "scripts/ci/check-axum-layer-order.cjs",
+    "config-sources": "scripts/ci/check-config-sources.cjs",
 }
 
 def case_route_annotation_paths():
@@ -361,6 +366,121 @@ def case_schema_boundary():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def case_error_handling():
+    """错误处理：format! 把原始错误拼进响应 → 必须红；TopemsError::internal → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-errh-")
+    try:
+        mods = os.path.join(d, "svc", "demo", "src", "modules")
+        lib = os.path.join(d, "lib")
+        os.makedirs(mods, exist_ok=True)
+        os.makedirs(lib, exist_ok=True)
+        baseline = os.path.join(d, "baseline.json")
+        _write(baseline, "{}")
+        f = os.path.join(mods, "mod.rs")
+        cmd = [NODE, "scripts/ci/check-error-handling.cjs", "--strict"]
+        env = {"GATE_SVC_DIR": os.path.join(d, "svc"), "GATE_LIB_DIR": lib,
+               "GATE_ERROR_BASELINE": baseline, "GATE_REPO_ROOT": d}
+
+        _write(f, 'pub async fn h(e: Error) -> Response { ApiResponse::error(format!("查询失败: {}", e)) }\n')
+        rd = run(cmd, env)
+        _write(f, 'pub async fn h(e: Error) -> Response { ApiResponse::from(TopemsError::internal("查询失败", e)) }\n')
+        rc = run(cmd, env)
+        return (
+            "错误处理：format! 拼原始错误必须红",
+            rd.returncode != 0 and "leak-internal-error" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_nullable_mapping():
+    """可空映射棘轮：可空列 × 非 Option 字段 → --gate 必须红；无命中 → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-nullable-")
+    try:
+        scanner = os.path.join(d, "fake-scanner.mjs")
+        catalog = os.path.join(d, "prod_cols.psv")
+        _write(catalog, "demo|t|order_date|date|t|r\n")
+        cmd = [NODE, "scripts/ci/check-nullable-mapping.mjs", "--gate"]
+        env = {"GATE_NULLABLE_SCANNER": scanner, "GATE_NULLABLE_CATALOG": catalog,
+               "GATE_REPO_ROOT": d}
+
+        _write(scanner,
+               'console.log("medium|svc/demo/src/mut_probe.rs:42|DemoRow:order_date|'
+               'demo.t.order_date|DB 列可空 × Rust 字段非 Option");\n')
+        rd = run(cmd, env)
+        _write(scanner, "// 无命中\n")
+        rc = run(cmd, env)
+        return (
+            "可空映射：可空列 × 非 Option 必须红",
+            rd.returncode != 0 and "new|svc/demo/src/mut_probe.rs:42" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_axum_layer_order():
+    """axum 层序：tenant 写在 auth 之后（Missing Claims）→ 必须红；顺序正确 → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-axum-")
+    try:
+        src = os.path.join(d, "svc", "demo", "src")
+        os.makedirs(src, exist_ok=True)
+        f = os.path.join(src, "routes.rs")
+        cmd = [NODE, "scripts/ci/check-axum-layer-order.cjs", "--fail-fast", "--scan", "svc/**/*.rs"]
+        env = {"GATE_REPO_ROOT": d}
+        head = ('pub fn build() {\n    let router = axum::Router::new()\n'
+                '        .route("/x", axum::routing::get(handler))\n')
+
+        _write(f, head + '        .layer(axum::middleware::from_fn_with_state(state, auth_middleware))\n'
+                    '        .layer(axum::middleware::from_fn_with_state(state, tenant_middleware));\n}\n')
+        rd = run(cmd, env)
+        _write(f, head + '        .layer(axum::middleware::from_fn_with_state(state, tenant_middleware))\n'
+                    '        .layer(axum::middleware::from_fn_with_state(state, auth_middleware));\n}\n')
+        rc = run(cmd, env)
+        return (
+            "axum 层序：tenant 在 auth 之后必须红",
+            rd.returncode != 0 and "R1" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_config_sources():
+    """配置真相源：ports.env 端口漂移 → 必须红（A 类）；六向一致 → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-configsrc-")
+    try:
+        files = ["config/services.yaml", "config/ports.env", "Cargo.toml",
+                 "apps/web/src/config/ports.ts", "apps/web/vite.config.ts", "apps/web/nginx.conf"]
+        for rel in files:
+            dst = os.path.join(d, rel)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copyfile(os.path.join(ROOT, rel), dst)
+        cmd = [NODE, "scripts/ci/check-config-sources.cjs", "--check", "--quiet"]
+        env = {"GATE_REPO_ROOT": d}
+        rc = run(cmd, env)
+
+        ports = os.path.join(d, "config", "ports.env")
+        raw = open(ports, encoding="utf-8").read()
+        m = re.search(r"([A-Z0-9_]+_PORT)=([0-9]+)", raw)
+        if not m:
+            return ("配置真相源：端口漂移必须红", False, rc.returncode == 0, "夹具里没有 *_PORT 条目")
+        _write(ports, raw.replace(m.group(0), f"{m.group(1)}={int(m.group(2)) + 7}"))
+        rd = run(cmd, env)
+        return (
+            "配置真相源：ports.env 端口漂移必须红",
+            rd.returncode != 0 and "A:" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 CASES = {
     "destructive-sql": case_destructive_sql,
     "hardcoded-passwords": case_hardcoded_passwords,
@@ -373,6 +493,10 @@ CASES = {
     "route-annotation-paths": case_route_annotation_paths,
     "api-boundary": case_api_boundary,
     "schema-boundary": case_schema_boundary,
+    "error-handling": case_error_handling,
+    "nullable-mapping": case_nullable_mapping,
+    "axum-layer-order": case_axum_layer_order,
+    "config-sources": case_config_sources,
 }
 
 
