@@ -456,7 +456,6 @@
     "category": "分类",
     "level": "级别",
     "duration": "时长",
-    "duration_hours_dynamic": "${row.duration_hours}小时",
     "instructor": "讲师",
     "open_registration": "开放报名",
     "close": "已关闭",
@@ -473,7 +472,6 @@
     "completed_2": "已完成",
     "incomplete": "未完成",
     "score": "成绩",
-    "score_cell_template": ">{row.score ? `${row.score}分` : ",
     "view_detail": "查看详情",
     "confirm_2": "确定要删除这个培训记录吗？",
     "training_management": "培训管理",
@@ -502,8 +500,7 @@
     "please_input_4": "请输入讲师姓名",
     "please_input_5": "请输入课程描述",
     "save_1": "保存",
-    "create_1": "创建",
-    "score_dynamic": "${selectedRecord.score}分"
+    "create_1": "创建"
   },
   "hrm_leave_page": {
     "success": "成功",
@@ -655,7 +652,6 @@
     "please_input_1": "请输入成本中心编码",
     "please_input_2": "请输入费用科目编码",
     "please_input_3": "请输入纳税人识别号",
-    "child_deduction_dynamic": "${financeInfo.taxlevel}孩扣除",
     "no_deduction": "无扣除"
   },
   "hrm_company_page": {
@@ -681,7 +677,6 @@
     "active_1": "启用",
     "disabled": "禁用",
     "archive": "归档",
-    "dept_length_dynamic": "${departments.length} 个",
     "no_data": "暂无部门数据",
     "create_2": "创建公司失败",
     "update_2": "更新公司失败",
@@ -728,9 +723,6 @@
     "operation_failed": "操作失败",
     "company": "公司",
     "department": "部门",
-    "people_count_dynamic": "${employees.length} 人",
-    "dept_count_dynamic": "${departments.filter((d) => d.company_id === (selectedNode.data as NodeData).data.id).length} 个部门",
-    "code": "编码: ${(selectedNode.data as NodeData).data.code as string}",
     "no_data": "暂无员工数据",
     "no_position": "无职位",
     "employed": "在职",
@@ -785,7 +777,6 @@
     "reason": "原因",
     "view_detail": "查看详情",
     "detail": "调薪详情",
-    "view": "查看 ${row.employee_name} 的调薪详情",
     "approval": "审批",
     "salary_adjustment": "薪资调整",
     "emp_salary_adj_mgmt": "员工薪资调整记录管理",
@@ -813,7 +804,6 @@
     "bachelor_degree": "本科",
     "masters_degree": "硕士",
     "doctorate": "博士",
-    "tenure_years_dynamic": "${calculateWorkYears()}年工龄",
     "fulltime": "全职",
     "parttime": "兼职",
     "info": "基本信息",
@@ -1002,13 +992,11 @@
     "active_1": "启用",
     "disabled": "禁用",
     "none": "无",
-    "people_count_dynamic": "${employees.length} 人",
     "no_data": "该部门暂无员工",
     "no_position": "无职位",
     "create": "创建失败:",
     "update": "更新失败:",
     "department_management": "部门管理",
-    "total_dept_dynamic": "${totalDepartments} 个部门",
     "search": "搜索部门...",
     "add": "新增部门",
     "detail": "部门详情",
@@ -1035,7 +1023,6 @@
   "hrm_contract_detail_page": {
     "contract_id_empty": "合同ID为空",
     "detail": "获取合同详情失败",
-    "labor_contract_dynamic": "${employeeRes.data?.name || contractData.contract.employee_name || ''}劳动合同",
     "detail_1": "加载合同详情失败",
     "draft": "草稿",
     "pending_approval": "待审批",
@@ -1055,11 +1042,7 @@
     "hourly_salary": "时薪",
     "project_based": "项目制",
     "commission_based": "提成制",
-    "contract_expired_days_ago": "合同已过期 ${Math.abs(daysRemaining)} 天",
     "today": "合同今日到期",
-    "contract_expires_renew_soon": "合同将在 ${daysRemaining} 天后到期，请及时处理续签",
-    "contract_expires_in_days": "合同将在 ${daysRemaining} 天后到期",
-    "contract_valid_remaining_days": "合同有效期剩余 ${daysRemaining} 天",
     "info": "基本信息",
     "info_1": "期限信息",
     "info_2": "薪资信息",
@@ -1100,7 +1083,6 @@
     "recruitment_management": "招聘管理",
     "plan": "培训计划",
     "hr_dashboard": "人力资源仪表盘",
-    "greeting_management": "${getGreeting()}，员工管理与绩效考核",
     "action": "快捷操作"
   },
   "hrm_employee_edit_page": {
@@ -1167,7 +1149,6 @@
     "delete_success": "员工删除成功",
     "delete": "删除员工失败",
     "delete_1": "删除失败:",
-    "delete_2": "成功删除 ${batchDeleteIds.length} 名员工",
     "batch_delete": "批量删除失败",
     "create_2": "创建失败:",
     "update_2": "更新失败:",
@@ -1210,8 +1191,7 @@
     "view_2": "从左侧部门树中选择一个部门，查看部门成员信息",
     "confirm_delete": "确认删除",
     "confirm": "确定要删除这个员工吗？",
-    "batch_delete_2": "批量删除确认",
-    "confirm_1": "确定要删除选中的 ${batchDeleteIds.length} 名员工吗？"
+    "batch_delete_2": "批量删除确认"
   },
   "hrm_employee_page_components__employee_form_dialog": {
     "add": "新增员工",

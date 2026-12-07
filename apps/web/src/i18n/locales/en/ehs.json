@@ -315,7 +315,6 @@
     "date": "Assessment Date",
     "evaluator": "Evaluator",
     "risk_level": "Risk Level",
-    "risk_result_level_risk": "${risk Result.level} Risk",
     "suggested_measures": "Suggested Measures",
     "type": "Measure Type",
     "description": "Measure Description",
@@ -328,7 +327,6 @@
     "risk_assessment": "Risk Assessment",
     "control_measures": "Control Measures",
     "severity": "Severity",
-    "risk_info_level_risk": "${risk Info.level} Risk",
     "add_control_measures": "Add Control Measures",
     "please_input_2": "Enter Category...",
     "please_input_3": "Enter Location...",
@@ -658,10 +656,8 @@
     "all": "All",
     "plan_1": "Inspection Plan",
     "inspection_record": "Inspection Record",
-    "search": "Search ${active Tab === 'plans' ? 'Plan No. or Name' : 'Record No. or Name'}...",
     "add": "Add Plan",
     "add_1": "Add Record",
-    "no_data": "No ${active Tab === 'plans' ? 'Inspection Plans' : 'Inspection Records'}",
     "name_2": "Plan Name *",
     "please_input": "Please input Plan Name",
     "description": "Description",
@@ -1054,19 +1050,12 @@
       "manager_1": "Manager 1",
       "confirm_delete": "Confirm Delete",
       "confirm": "Confirm",
-      "${riskLevelKey}_risk": "Label",
       "total_records": "Record",
-      "${\n                    riskInfo": {
-        "score >= 6 ? ": "Score >= 6 ?"
-      },
       "measure_type_required": "Measure Type Required",
       "measure_desc_required": "Measure Description Required",
       "total_measures": "Total Measures",
       "hazard_name_required": "hazard Name Required",
-      "level_risk": "Level {{arg0}} Risk",
-      "${SEVERITY_KEY_MAP[formData": {
-        "severity]}": "Severity]}"
-      }
+      "level_risk": "Level {{arg0}} Risk"
     },
     "ehs_hazard_page": {
       "k0": "Failed to load hazard list",
@@ -1840,12 +1829,6 @@
     },
     "title": "Title",
     "dashboard": {
-      "${sc": {
-        "id}": "Title"
-      },
-      "${ch": {
-        "id}": "Title"
-      },
       "title": "Safety & Environmental Dashboard"
     },
     "environment_page": {
