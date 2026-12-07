@@ -62,6 +62,7 @@ SVC_NAMES = {
     "master-data", "master-data-refs",
     "monitor", "communication", "notification", "plugin-registry", "plugin",
     "scheduler", "workflow", "iam", "rbac",  # auth 不算 svc 前缀：/auth/login 这类路径段极常见
+    "analytics", "pdm", "ticket",  # 与 svc/ 目录对齐：漏登记会让该服务路由全行业务端「组装后路径」不匹配
 }
 
 
@@ -399,7 +400,7 @@ def extract_frontend_refs():
             path = m.group("path")
             if not path.startswith("/"):  # `apiClient.pm.post(BASE, data)`：常量解析
                 path = consts.get(path, path)
-            add(fp, path, m.group("verb").lower())
+            add(fp, path, m.group("verb").lower(), consts)
         for m in fetch_re.finditer(text):
             add(fp, m.group("path"), "fetch", consts)
         for m in inst_re.finditer(text):
