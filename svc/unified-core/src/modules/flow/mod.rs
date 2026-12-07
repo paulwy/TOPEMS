@@ -2,6 +2,7 @@
 
 pub mod approval;
 pub mod category;
+pub mod definition_extra;
 pub mod delegate;
 pub mod form;
 pub mod form_instance;
@@ -13,6 +14,7 @@ pub mod monitor;
 pub mod openapi;
 pub mod record;
 pub mod rule;
+pub mod runtime;
 pub mod setting;
 pub mod statistics;
 pub mod task;
