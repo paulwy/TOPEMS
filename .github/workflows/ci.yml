@@ -2794,6 +2794,14 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      # Props 自证会以临时 web 树真实跑一遍 AST 扫描，必须能 require('typescript')；
+      # 只装依赖，不跑生命周期脚本。
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
       - name: Run gate selftests
         run: bash scripts/ci/run-gate-selftests.sh
 
