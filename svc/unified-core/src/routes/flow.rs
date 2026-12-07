@@ -7,6 +7,35 @@ use crate::AppState;
 
 pub fn flow_routes(state: &AppState) -> Router<AppState> {
     let read = Router::new()
+        // 表单定义（form-definitions）：前端 form.ts 的 19 个调用
+        .route(
+            "/form-definitions",
+            get(modules::flow::form::list_form_definitions),
+        )
+        .route(
+            "/form-definitions/categories",
+            get(modules::flow::form::form_categories),
+        )
+        .route(
+            "/form-definitions/workflow/{workflow_id}",
+            get(modules::flow::form::forms_by_workflow),
+        )
+        .route(
+            "/form-definitions/{id}",
+            get(modules::flow::form::get_form_definition),
+        )
+        .route(
+            "/form-definitions/{id}/versions",
+            get(modules::flow::form::list_versions),
+        )
+        .route(
+            "/form-definitions/{id}/versions/{version_id}",
+            get(modules::flow::form::get_version),
+        )
+        .route(
+            "/form-definitions/{id}/export",
+            get(modules::flow::form::export_form),
+        )
         .route("/tasks", get(modules::flow::task::list_tasks))
         .route("/tasks/my", get(modules::flow::task::my_tasks))
         .route(
@@ -345,6 +374,48 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
         ));
 
     let write = Router::new()
+        // 表单定义写操作
+        .route(
+            "/form-definitions",
+            post(modules::flow::form::create_form_definition),
+        )
+        .route(
+            "/form-definitions/{id}",
+            put(modules::flow::form::update_form_definition)
+                .delete(modules::flow::form::delete_form_definition),
+        )
+        .route(
+            "/form-definitions/{id}/activate",
+            post(modules::flow::form::activate_form),
+        )
+        .route(
+            "/form-definitions/{id}/deactivate",
+            post(modules::flow::form::deactivate_form),
+        )
+        .route(
+            "/form-definitions/{id}/publish",
+            post(modules::flow::form::publish_form),
+        )
+        .route(
+            "/form-definitions/{id}/copy",
+            post(modules::flow::form::copy_form),
+        )
+        .route(
+            "/form-definitions/{id}/versions/{version_id}/rollback",
+            post(modules::flow::form::rollback_version),
+        )
+        .route(
+            "/form-definitions/{id}/preview",
+            post(modules::flow::form::preview_form),
+        )
+        .route(
+            "/form-definitions/{id}/validate",
+            post(modules::flow::form::validate_form),
+        )
+        .route(
+            "/form-definitions/import",
+            post(modules::flow::form::import_form),
+        )
         // ===== Flow category 写操作 =====
         .route(
             "/categories",
