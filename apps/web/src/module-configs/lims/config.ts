@@ -2,175 +2,6 @@ import { lazyWithRetry } from '@/routes/utils';
 import type { RouteConfigV2, RouteModuleConfig } from '@/routes/v2/types';
 import type { ModuleNavConfig } from '@/lib/navigation/types';
 import i18n from '@/i18n';
-
-// ---- 路径常量：唯一真相源 ----
-// 组件中应引用 LIMS_PATHS.xxx，而非硬编码字符串
-/** LimsSamplePage 路由 Props · 模板=list */
-interface AnalytePageProps {
-  /** 检验项目编码 */
-  analyteCode?: string;
-}
-
-interface LimsSamplePageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** LimsSampleDetailPage 路由 Props · 模板=detail */
-interface LimsSampleDetailPageProps {
-  /** 主实体 ID（如订单号、设备编码） */
-  id?: string;
-  /** 实体类型标记（用于 detail 模板多态渲染） */
-  entityType?: string;
-}
-
-/** SampleReceivePage 路由 Props · 模板=form */
-interface SampleReceivePageProps {
-  /** 表单三态：新建 / 编辑 / 只读 */
-  mode?: 'create' | 'edit' | 'view';
-  /** 表单回填初始值 */
-  initialValues?: Record<string, unknown>;
-}
-
-/** LimsTaskPage 路由 Props · 模板=list */
-interface LimsTaskPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** LimsTaskDetailPage 路由 Props · 模板=detail */
-interface LimsTaskDetailPageProps {
-  /** 主实体 ID（如订单号、设备编码） */
-  id?: string;
-  /** 实体类型标记（用于 detail 模板多态渲染） */
-  entityType?: string;
-}
-
-/** InspectionTaskPage 路由 Props · 模板=list */
-interface InspectionTaskPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** LimsProcessPage 路由 Props · 模板=list */
-interface LimsProcessPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** LimsInstrumentPage 路由 Props · 模板=list */
-interface LimsInstrumentPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** LimsInstrumentDetailPage 路由 Props · 模板=detail */
-interface LimsInstrumentDetailPageProps {
-  /** 主实体 ID（如订单号、设备编码） */
-  id?: string;
-  /** 实体类型标记（用于 detail 模板多态渲染） */
-  entityType?: string;
-}
-
-/** LimsInstrumentDataPage 路由 Props · 模板=detail */
-interface LimsInstrumentDataPageProps {
-  /** 主实体 ID（如订单号、设备编码） */
-  id?: string;
-  /** 实体类型标记（用于 detail 模板多态渲染） */
-  entityType?: string;
-}
-
-/** LimsInstrumentMaintenancePage 路由 Props · 模板=form */
-interface LimsInstrumentMaintenancePageProps {
-  /** 表单三态：新建 / 编辑 / 只读 */
-  mode?: 'create' | 'edit' | 'view';
-  /** 表单回填初始值 */
-  initialValues?: Record<string, unknown>;
-}
-
-/** ReagentPage 路由 Props · 模板=list */
-interface ReagentPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** LimsTestMethodPage 路由 Props · 模板=list */
-interface LimsTestMethodPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** BarcodePage 路由 Props · 模板=list */
-interface BarcodePageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** LimsUncertaintyPage 路由 Props · 模板=stats */
-interface LimsUncertaintyPageProps {
-  /** 统计面板展示的指标列表 */
-  metrics?: string[];
-  /** 统计起止时间 ISO 字符串 */
-  timeRange?: [string, string];
-}
-
-/** InspectionResultPage 路由 Props · 模板=detail */
-interface InspectionResultPageProps {
-  /** 主实体 ID（如订单号、设备编码） */
-  id?: string;
-  /** 实体类型标记（用于 detail 模板多态渲染） */
-  entityType?: string;
-}
-
-/** LimsProficiencyTestingPage 路由 Props · 模板=list */
-interface LimsProficiencyTestingPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** LimsDashboardPage 路由 Props · 模板=dashboard */
-interface LimsDashboardPageProps {
-  /** 仪表盘视图类型 */
-  variant?: 'overview' | 'executive';
-  /** 看板全局筛选条件 */
-  filters?: Record<string, unknown>;
-}
 export const LIMS_PATHS = {
   root: '/lims',
   sample: '/lims/sample',
@@ -226,7 +57,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'master',
-    } satisfies RouteConfigV2<AnalytePageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.sample,
       element: lazyWithRetry(() => import('@/components/lims/LimsSamplePage'), 'LimsSamplePage'),
@@ -240,7 +71,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'master',
-    } satisfies RouteConfigV2<LimsSamplePageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.sampleDetail,
       element: lazyWithRetry(
@@ -257,7 +88,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'detail',
       group: 'business',
-    } satisfies RouteConfigV2<LimsSampleDetailPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.sampleReceive,
       element: lazyWithRetry(
@@ -274,7 +105,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'write',
       template: 'form',
       group: 'process',
-    } satisfies RouteConfigV2<SampleReceivePageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.task,
       element: lazyWithRetry(() => import('@/components/lims/LimsTaskPage'), 'LimsTaskPage'),
@@ -288,7 +119,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'process',
-    } satisfies RouteConfigV2<LimsTaskPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.taskDetail,
       element: lazyWithRetry(
@@ -305,7 +136,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'detail',
       group: 'business',
-    } satisfies RouteConfigV2<LimsTaskDetailPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.inspectionTask,
       element: lazyWithRetry(
@@ -322,7 +153,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'process',
-    } satisfies RouteConfigV2<InspectionTaskPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.process,
       element: lazyWithRetry(() => import('@/components/lims/LimsProcessPage'), 'LimsProcessPage'),
@@ -336,7 +167,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'process',
-    } satisfies RouteConfigV2<LimsProcessPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.instrument,
       element: lazyWithRetry(
@@ -353,7 +184,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'master',
-    } satisfies RouteConfigV2<LimsInstrumentPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.instrumentDetail,
       element: lazyWithRetry(
@@ -370,7 +201,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'detail',
       group: 'master',
-    } satisfies RouteConfigV2<LimsInstrumentDetailPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.instrumentData,
       element: lazyWithRetry(
@@ -387,7 +218,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'detail',
       group: 'master',
-    } satisfies RouteConfigV2<LimsInstrumentDataPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.instrumentMaintenance,
       element: lazyWithRetry(
@@ -404,7 +235,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'write',
       template: 'form',
       group: 'master',
-    } satisfies RouteConfigV2<LimsInstrumentMaintenancePageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.reagent,
       element: lazyWithRetry(() => import('@/components/lims/ReagentPage'), 'ReagentPage'),
@@ -418,7 +249,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'master',
-    } satisfies RouteConfigV2<ReagentPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.testMethod,
       element: lazyWithRetry(
@@ -435,7 +266,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'setting',
-    } satisfies RouteConfigV2<LimsTestMethodPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.barcode,
       element: lazyWithRetry(() => import('@/components/lims/BarcodePage'), 'BarcodePage'),
@@ -449,7 +280,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'setting',
-    } satisfies RouteConfigV2<BarcodePageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.uncertainty,
       element: lazyWithRetry(
@@ -466,7 +297,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'stats',
       group: 'analytics',
-    } satisfies RouteConfigV2<LimsUncertaintyPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.inspectionResult,
       element: lazyWithRetry(
@@ -483,7 +314,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'detail',
       group: 'analytics',
-    } satisfies RouteConfigV2<InspectionResultPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.proficiencyTesting,
       element: lazyWithRetry(
@@ -500,7 +331,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'analytics',
-    } satisfies RouteConfigV2<LimsProficiencyTestingPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.dashboard,
       element: lazyWithRetry(
@@ -517,7 +348,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'dashboard',
       group: 'overview',
-    } satisfies RouteConfigV2<LimsDashboardPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: LIMS_PATHS.methodCategories,
       element: lazyWithRetry(
@@ -534,7 +365,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       group: 'master',
       requiredPermissions: ['lims:test_method:read'],
       action: 'read',
-    } satisfies RouteConfigV2<LimsDashboardPageProps>,
+    } satisfies RouteConfigV2,
   ],
 };
 

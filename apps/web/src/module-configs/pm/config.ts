@@ -3,32 +3,6 @@ import type { RouteConfigV2, RouteModuleConfig } from '@/routes/v2/types';
 import type { ModuleNavConfig } from '@/lib/navigation/types';
 import i18n from '@/i18n';
 
-interface PmDashboardPageProps {}
-interface PmProjectListPageProps {
-  page?: number;
-  pageSize?: number;
-  status?: string;
-}
-interface PmProjectDetailPageProps {
-  id?: string;
-  projectId?: string;
-  tab?: string;
-}
-interface PmProjectCreatePageProps {}
-interface TaskBoardProps {
-  projectId?: string;
-  sprintId?: string;
-  filters?: Record<string, unknown>;
-}
-interface PmContractListPageProps {}
-interface PmContractDetailPageProps {
-  id?: string;
-}
-interface PmContractCreatePageProps {}
-interface ProjectTimelinePageProps {
-  projectId?: string;
-}
-
 // ---- 路径常量：唯一真相源 ----
 // 组件中应引用 PM_PATHS.xxx，而非硬编码字符串
 export const PM_PATHS = {
@@ -54,7 +28,7 @@ export const PM_PATHS = {
 // ---- 路由配置（供路由系统使用） ----
 // P34-4: PM 默认所有路由为 basic 层级；advanced 模块（project_approval/service_integration/...）
 // 在前端未提供独立页面，故不在此配置。
-const pmDashboardRoute: RouteConfigV2<PmDashboardPageProps> = {
+const pmDashboardRoute: RouteConfigV2 = {
   path: PM_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/pm/DashboardPage'), 'DashboardPage'),
   module: 'pm',
@@ -69,7 +43,7 @@ const pmDashboardRoute: RouteConfigV2<PmDashboardPageProps> = {
   action: 'read',
 };
 
-const pmProjectListRoute: RouteConfigV2<PmProjectListPageProps> = {
+const pmProjectListRoute: RouteConfigV2 = {
   path: PM_PATHS.projects,
   element: lazyWithRetry(() => import('@/components/pm/PmProjectListPage'), 'PmProjectListPage'),
   module: 'pm',
@@ -84,7 +58,7 @@ const pmProjectListRoute: RouteConfigV2<PmProjectListPageProps> = {
   action: 'read',
 };
 
-const pmProjectDetailRoute: RouteConfigV2<PmProjectDetailPageProps> = {
+const pmProjectDetailRoute: RouteConfigV2 = {
   path: PM_PATHS.projectDetail,
   element: lazyWithRetry(
     () => import('@/components/pm/PmProjectDetailPage'),
@@ -102,7 +76,7 @@ const pmProjectDetailRoute: RouteConfigV2<PmProjectDetailPageProps> = {
   action: 'read',
 };
 
-const taskKanbanRoute: RouteConfigV2<TaskBoardProps> = {
+const taskKanbanRoute: RouteConfigV2 = {
   path: PM_PATHS.taskKanban,
   element: lazyWithRetry(
     () => import('@/components/pm/ProjectTaskKanbanPage'),
@@ -120,7 +94,7 @@ const taskKanbanRoute: RouteConfigV2<TaskBoardProps> = {
   action: 'read',
 };
 
-const pmContractListRoute: RouteConfigV2<PmContractListPageProps> = {
+const pmContractListRoute: RouteConfigV2 = {
   path: PM_PATHS.contracts,
   element: lazyWithRetry(() => import('@/components/pm/PmContractListPage'), 'PmContractListPage'),
   module: 'pm',
@@ -135,7 +109,7 @@ const pmContractListRoute: RouteConfigV2<PmContractListPageProps> = {
   action: 'read',
 };
 
-const pmContractDetailRoute: RouteConfigV2<PmContractDetailPageProps> = {
+const pmContractDetailRoute: RouteConfigV2 = {
   path: PM_PATHS.contractDetail,
   element: lazyWithRetry(
     () => import('@/components/pm/PmContractDetailPage'),
@@ -153,7 +127,7 @@ const pmContractDetailRoute: RouteConfigV2<PmContractDetailPageProps> = {
   action: 'read',
 };
 
-const projectTimelineRoute: RouteConfigV2<ProjectTimelinePageProps> = {
+const projectTimelineRoute: RouteConfigV2 = {
   path: PM_PATHS.timeline,
   element: lazyWithRetry(
     () => import('@/components/pm/ProjectTimelinePage'),
@@ -190,7 +164,7 @@ const pmRoutes: RouteConfigV2[] = [
     group: 'business',
     requiredPermissions: ['pm:project:create'],
     action: 'write',
-  } as RouteConfigV2<PmProjectCreatePageProps>,
+  } as RouteConfigV2,
   pmProjectDetailRoute,
   {
     path: PM_PATHS.projectEdit,
@@ -205,7 +179,7 @@ const pmRoutes: RouteConfigV2[] = [
     group: 'business',
     requiredPermissions: ['pm:project:read', 'pm:project:create'],
     action: 'write',
-  } as RouteConfigV2<Record<string, never>>,
+  } as RouteConfigV2,
   pmContractListRoute,
   {
     path: PM_PATHS.contractCreate,
@@ -223,7 +197,7 @@ const pmRoutes: RouteConfigV2[] = [
     group: 'business',
     requiredPermissions: ['pm:contract:create'],
     action: 'write',
-  } as RouteConfigV2<PmContractCreatePageProps>,
+  } as RouteConfigV2,
   pmContractDetailRoute,
   {
     path: PM_PATHS.resources,

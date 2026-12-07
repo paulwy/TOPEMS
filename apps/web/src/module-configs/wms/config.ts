@@ -2,42 +2,7 @@ import { lazyWithRetry } from '@/routes/utils';
 import type { RouteConfigV2, RouteModuleConfig } from '@/routes/v2/types';
 import type { ModuleNavConfig } from '@/lib/navigation/types';
 import i18n from '@/i18n';
-
-interface WmsDashboardPageProps {}
-interface WarehouseManagementPageProps {
-  warehouseId?: string;
-}
-interface LocationPageProps {
-  warehouseId?: string;
-}
-interface InboundPageProps {
-  status?: string;
-}
-interface StockInFormProps {
-  orderId?: string;
-  warehouseId?: string;
-  items?: Array<Record<string, unknown>>;
-}
-interface WmsInboundDetailPageProps {
-  id?: string;
-}
-interface OutboundPageProps {
-  status?: string;
-}
-interface WmsOutboundDetailPageProps {
-  id?: string;
-}
-interface InventoryPageProps {
-  warehouseId?: string;
-  sku?: string;
-}
 interface SupplierManagementPageProps {}
-interface SupplierDetailPageProps {
-  id?: string;
-}
-interface WmsStockTakeDetailPageProps {
-  id?: string;
-}
 
 // ---- 路径常量：唯一真相源 ----
 // 组件中应引用 WMS_PATHS.xxx，而非硬编码字符串
@@ -80,7 +45,7 @@ export const WMS_PATHS = {
 } as const;
 
 // ---- 路由配置（供路由系统使用） ----
-const wmsDashboardRoute: RouteConfigV2<WmsDashboardPageProps> = {
+const wmsDashboardRoute: RouteConfigV2 = {
   path: WMS_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/wms/DashboardPage'), 'DashboardPage'),
   module: 'wms',
@@ -95,7 +60,7 @@ const wmsDashboardRoute: RouteConfigV2<WmsDashboardPageProps> = {
   action: 'read',
 };
 
-const warehouseManagementRoute: RouteConfigV2<WarehouseManagementPageProps> = {
+const warehouseManagementRoute: RouteConfigV2 = {
   path: WMS_PATHS.warehouseManagement,
   element: lazyWithRetry(
     () => import('@/components/wms/WarehouseManagementPage'),
@@ -111,7 +76,7 @@ const warehouseManagementRoute: RouteConfigV2<WarehouseManagementPageProps> = {
   action: 'read',
 };
 
-const locationManagementRoute: RouteConfigV2<LocationPageProps> = {
+const locationManagementRoute: RouteConfigV2 = {
   path: WMS_PATHS.locationManagement,
   element: lazyWithRetry(() => import('@/components/wms/LocationPage'), 'LocationPage'),
   module: 'wms',
@@ -126,7 +91,7 @@ const locationManagementRoute: RouteConfigV2<LocationPageProps> = {
   action: 'read',
 };
 
-const inboundRoute: RouteConfigV2<InboundPageProps> = {
+const inboundRoute: RouteConfigV2 = {
   path: WMS_PATHS.inbound,
   element: lazyWithRetry(() => import('@/components/wms/InboundPage'), 'InboundPage'),
   module: 'wms',
@@ -141,10 +106,10 @@ const inboundRoute: RouteConfigV2<InboundPageProps> = {
   action: 'read',
 };
 
-const stockInFormRoute: RouteConfigV2<StockInFormProps> =
-  inboundRoute as RouteConfigV2<StockInFormProps>;
+const stockInFormRoute: RouteConfigV2 =
+  inboundRoute as RouteConfigV2;
 
-const wmsInboundDetailRoute: RouteConfigV2<WmsInboundDetailPageProps> = {
+const wmsInboundDetailRoute: RouteConfigV2 = {
   path: WMS_PATHS.WmsInboundDetail,
   element: lazyWithRetry(
     () => import('@/components/wms/WmsInboundDetailPage'),
@@ -162,7 +127,7 @@ const wmsInboundDetailRoute: RouteConfigV2<WmsInboundDetailPageProps> = {
   action: 'read',
 };
 
-const outboundRoute: RouteConfigV2<OutboundPageProps> = {
+const outboundRoute: RouteConfigV2 = {
   path: WMS_PATHS.outbound,
   element: lazyWithRetry(() => import('@/components/wms/OutboundPage'), 'OutboundPage'),
   module: 'wms',
@@ -177,7 +142,7 @@ const outboundRoute: RouteConfigV2<OutboundPageProps> = {
   action: 'read',
 };
 
-const wmsOutboundDetailRoute: RouteConfigV2<WmsOutboundDetailPageProps> = {
+const wmsOutboundDetailRoute: RouteConfigV2 = {
   path: WMS_PATHS.WmsOutboundDetail,
   element: lazyWithRetry(
     () => import('@/components/wms/WmsOutboundDetailPage'),
@@ -195,7 +160,7 @@ const wmsOutboundDetailRoute: RouteConfigV2<WmsOutboundDetailPageProps> = {
   action: 'read',
 };
 
-const inventoryRoute: RouteConfigV2<InventoryPageProps> = {
+const inventoryRoute: RouteConfigV2 = {
   path: WMS_PATHS.inventory,
   element: lazyWithRetry(() => import('@/components/wms/InventoryPage'), 'InventoryPage'),
   module: 'wms',
@@ -210,7 +175,7 @@ const inventoryRoute: RouteConfigV2<InventoryPageProps> = {
   action: 'read',
 };
 
-const supplierManagementRoute: RouteConfigV2<SupplierManagementPageProps> = {
+const supplierManagementRoute: RouteConfigV2 = {
   path: WMS_PATHS.supplierManagement,
   element: lazyWithRetry(
     () => import('@/components/wms/SupplierManagementPage'),
@@ -228,7 +193,7 @@ const supplierManagementRoute: RouteConfigV2<SupplierManagementPageProps> = {
   action: 'read',
 };
 
-const supplierDetailRoute: RouteConfigV2<SupplierDetailPageProps> = {
+const supplierDetailRoute: RouteConfigV2 = {
   path: WMS_PATHS.supplierDetail,
   element: lazyWithRetry(() => import('@/components/wms/SupplierDetailPage'), 'SupplierDetailPage'),
   module: 'wms',
@@ -243,7 +208,7 @@ const supplierDetailRoute: RouteConfigV2<SupplierDetailPageProps> = {
   action: 'read',
 };
 
-const wmsStockTakeDetailRoute: RouteConfigV2<WmsStockTakeDetailPageProps> = {
+const wmsStockTakeDetailRoute: RouteConfigV2 = {
   path: WMS_PATHS.WmsStockTakeDetail,
   element: lazyWithRetry(
     () => import('@/components/wms/WmsStockTakeDetailPage'),
@@ -261,7 +226,7 @@ const wmsStockTakeDetailRoute: RouteConfigV2<WmsStockTakeDetailPageProps> = {
   action: 'read',
 };
 
-const wmsStocktakeRoute: RouteConfigV2<Record<string, never>> = {
+const wmsStocktakeRoute: RouteConfigV2 = {
   path: WMS_PATHS.stocktake,
   element: lazyWithRetry(() => import('@/components/wms/WmsStocktakePage'), 'WmsStocktakePage'),
   module: 'wms',

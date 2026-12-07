@@ -11,13 +11,7 @@ export const TICKET_PATHS = {
 
 interface DashboardPageProps {}
 
-interface TicketCenterPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
+const dashboardRoute: RouteConfigV2 = {
   path: TICKET_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/ticket/DashboardPage'), 'DashboardPage'),
   module: 'ticket',
@@ -32,7 +26,7 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   group: 'overview',
 };
 
-const ticketCenterRoute: RouteConfigV2<TicketCenterPageProps> = {
+const ticketCenterRoute: RouteConfigV2 = {
   path: TICKET_PATHS.center,
   element: lazyWithRetry(() => import('@/components/ticket/TicketCenterPage'), 'TicketCenterPage'),
   module: 'ticket',

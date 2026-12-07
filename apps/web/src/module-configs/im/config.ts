@@ -14,13 +14,7 @@ export const IM_PATHS = {
 } as const;
 export interface DashboardPageProps {}
 
-interface MailPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
+const dashboardRoute: RouteConfigV2 = {
   path: IM_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/im/DashboardPage'), 'DashboardPage'),
   module: 'im',
@@ -35,7 +29,7 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   group: 'overview',
 };
 
-const chatRoute: RouteConfigV2<DashboardPageProps> = {
+const chatRoute: RouteConfigV2 = {
   path: IM_PATHS.chat,
   element: lazyWithRetry(() => import('@/components/im/ChatPage'), 'ChatPage'),
   module: 'im',
@@ -48,7 +42,7 @@ const chatRoute: RouteConfigV2<DashboardPageProps> = {
   group: 'business',
 };
 
-const mailRoute: RouteConfigV2<MailPageProps> = {
+const mailRoute: RouteConfigV2 = {
   path: IM_PATHS.mail,
   element: lazyWithRetry(() => import('@/components/im/MailPage'), 'MailPage'),
   module: 'im',

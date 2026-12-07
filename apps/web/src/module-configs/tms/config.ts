@@ -29,7 +29,6 @@ export const TMS_PATHS = {
   routeDetail: '/tms/routes/:id',
   transportPlanDetail: '/tms/transport-plans/:id',
 } as const;
-interface TmsDashboardPageProps {}
 
 export interface VehicleManagementPageProps {
   page?: number;
@@ -37,73 +36,7 @@ export interface VehicleManagementPageProps {
   filters?: Record<string, unknown>;
 }
 
-interface DriverManagementPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface CarrierManagementPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface RouteManagementPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface ShipmentManagementPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface ShipmentTrendPageProps {}
-
-interface VehicleUtilizationPageProps {}
-
-interface DriverPerformancePageProps {}
-
-interface CarrierPerformancePageProps {}
-
-interface RouteEfficiencyPageProps {}
-
-interface FreightCostPageProps {}
-
-interface ShipmentDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface VehicleDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface DriverDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface CarrierDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface RouteDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface TransportPlanDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-const tmsDashboardRoute: RouteConfigV2<TmsDashboardPageProps> = {
+const tmsDashboardRoute: RouteConfigV2 = {
   path: TMS_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/tms/TmsDashboardPage'), 'TmsDashboardPage'),
   module: 'tms',
@@ -118,7 +51,7 @@ const tmsDashboardRoute: RouteConfigV2<TmsDashboardPageProps> = {
   action: 'read',
 };
 
-const vehicleManagementRoute: RouteConfigV2<VehicleManagementPageProps> = {
+const vehicleManagementRoute: RouteConfigV2 = {
   path: TMS_PATHS.vehicles,
   element: lazyWithRetry(
     () => import('@/components/tms/VehicleManagementPage'),
@@ -136,7 +69,7 @@ const vehicleManagementRoute: RouteConfigV2<VehicleManagementPageProps> = {
   action: 'read',
 };
 
-const driverManagementRoute: RouteConfigV2<DriverManagementPageProps> = {
+const driverManagementRoute: RouteConfigV2 = {
   path: TMS_PATHS.drivers,
   element: lazyWithRetry(
     () => import('@/components/tms/DriverManagementPage'),
@@ -154,7 +87,7 @@ const driverManagementRoute: RouteConfigV2<DriverManagementPageProps> = {
   action: 'read',
 };
 
-const carrierManagementRoute: RouteConfigV2<CarrierManagementPageProps> = {
+const carrierManagementRoute: RouteConfigV2 = {
   path: TMS_PATHS.carriers,
   element: lazyWithRetry(
     () => import('@/components/tms/CarrierManagementPage'),
@@ -172,7 +105,7 @@ const carrierManagementRoute: RouteConfigV2<CarrierManagementPageProps> = {
   action: 'read',
 };
 
-const routeManagementRoute: RouteConfigV2<RouteManagementPageProps> = {
+const routeManagementRoute: RouteConfigV2 = {
   path: TMS_PATHS.routes,
   element: lazyWithRetry(
     () => import('@/components/tms/RouteManagementPage'),
@@ -190,7 +123,7 @@ const routeManagementRoute: RouteConfigV2<RouteManagementPageProps> = {
   action: 'read',
 };
 
-const shipmentManagementRoute: RouteConfigV2<ShipmentManagementPageProps> = {
+const shipmentManagementRoute: RouteConfigV2 = {
   path: TMS_PATHS.shipments,
   element: lazyWithRetry(
     () => import('@/components/tms/ShipmentManagementPage'),
@@ -208,7 +141,7 @@ const shipmentManagementRoute: RouteConfigV2<ShipmentManagementPageProps> = {
   action: 'read',
 };
 
-const shipmentTrendRoute: RouteConfigV2<ShipmentTrendPageProps> = {
+const shipmentTrendRoute: RouteConfigV2 = {
   path: TMS_PATHS.shipmentTrend,
   element: lazyWithRetry(
     () => import('@/components/tms/analytics/ShipmentTrendPage'),
@@ -226,7 +159,7 @@ const shipmentTrendRoute: RouteConfigV2<ShipmentTrendPageProps> = {
   action: 'read',
 };
 
-const vehicleUtilizationRoute: RouteConfigV2<VehicleUtilizationPageProps> = {
+const vehicleUtilizationRoute: RouteConfigV2 = {
   path: TMS_PATHS.vehicleUtilization,
   element: lazyWithRetry(
     () => import('@/components/tms/analytics/VehicleUtilizationPage'),
@@ -244,7 +177,7 @@ const vehicleUtilizationRoute: RouteConfigV2<VehicleUtilizationPageProps> = {
   action: 'read',
 };
 
-const driverPerformanceRoute: RouteConfigV2<DriverPerformancePageProps> = {
+const driverPerformanceRoute: RouteConfigV2 = {
   path: TMS_PATHS.driverPerformance,
   element: lazyWithRetry(
     () => import('@/components/tms/analytics/DriverPerformancePage'),
@@ -262,7 +195,7 @@ const driverPerformanceRoute: RouteConfigV2<DriverPerformancePageProps> = {
   action: 'read',
 };
 
-const carrierPerformanceRoute: RouteConfigV2<CarrierPerformancePageProps> = {
+const carrierPerformanceRoute: RouteConfigV2 = {
   path: TMS_PATHS.carrierPerformance,
   element: lazyWithRetry(
     () => import('@/components/tms/analytics/CarrierPerformancePage'),
@@ -280,7 +213,7 @@ const carrierPerformanceRoute: RouteConfigV2<CarrierPerformancePageProps> = {
   action: 'read',
 };
 
-const routeEfficiencyRoute: RouteConfigV2<RouteEfficiencyPageProps> = {
+const routeEfficiencyRoute: RouteConfigV2 = {
   path: TMS_PATHS.routeEfficiency,
   element: lazyWithRetry(
     () => import('@/components/tms/analytics/RouteEfficiencyPage'),
@@ -298,7 +231,7 @@ const routeEfficiencyRoute: RouteConfigV2<RouteEfficiencyPageProps> = {
   action: 'read',
 };
 
-const freightCostRoute: RouteConfigV2<FreightCostPageProps> = {
+const freightCostRoute: RouteConfigV2 = {
   path: TMS_PATHS.freightCost,
   element: lazyWithRetry(
     () => import('@/components/tms/analytics/FreightCostPage'),
@@ -316,7 +249,7 @@ const freightCostRoute: RouteConfigV2<FreightCostPageProps> = {
   action: 'read',
 };
 
-const shipmentDetailRoute: RouteConfigV2<ShipmentDetailPageProps> = {
+const shipmentDetailRoute: RouteConfigV2 = {
   path: TMS_PATHS.shipmentDetail,
   element: lazyWithRetry(() => import('@/components/tms/ShipmentDetailPage'), 'ShipmentDetailPage'),
   module: 'tms',
@@ -331,7 +264,7 @@ const shipmentDetailRoute: RouteConfigV2<ShipmentDetailPageProps> = {
   action: 'read',
 };
 
-const vehicleDetailRoute: RouteConfigV2<VehicleDetailPageProps> = {
+const vehicleDetailRoute: RouteConfigV2 = {
   path: TMS_PATHS.vehicleDetail,
   element: lazyWithRetry(() => import('@/components/tms/VehicleDetailPage'), 'VehicleDetailPage'),
   module: 'tms',
@@ -346,7 +279,7 @@ const vehicleDetailRoute: RouteConfigV2<VehicleDetailPageProps> = {
   action: 'read',
 };
 
-const driverDetailRoute: RouteConfigV2<DriverDetailPageProps> = {
+const driverDetailRoute: RouteConfigV2 = {
   path: TMS_PATHS.driverDetail,
   element: lazyWithRetry(() => import('@/components/tms/DriverDetailPage'), 'DriverDetailPage'),
   module: 'tms',
@@ -361,7 +294,7 @@ const driverDetailRoute: RouteConfigV2<DriverDetailPageProps> = {
   action: 'read',
 };
 
-const carrierDetailRoute: RouteConfigV2<CarrierDetailPageProps> = {
+const carrierDetailRoute: RouteConfigV2 = {
   path: TMS_PATHS.carrierDetail,
   element: lazyWithRetry(() => import('@/components/tms/CarrierDetailPage'), 'CarrierDetailPage'),
   module: 'tms',
@@ -376,7 +309,7 @@ const carrierDetailRoute: RouteConfigV2<CarrierDetailPageProps> = {
   action: 'read',
 };
 
-const routeDetailRoute: RouteConfigV2<RouteDetailPageProps> = {
+const routeDetailRoute: RouteConfigV2 = {
   path: TMS_PATHS.routeDetail,
   element: lazyWithRetry(() => import('@/components/tms/RouteDetailPage'), 'RouteDetailPage'),
   module: 'tms',
@@ -391,7 +324,7 @@ const routeDetailRoute: RouteConfigV2<RouteDetailPageProps> = {
   action: 'read',
 };
 
-const transportPlanDetailRoute: RouteConfigV2<TransportPlanDetailPageProps> = {
+const transportPlanDetailRoute: RouteConfigV2 = {
   path: TMS_PATHS.transportPlanDetail,
   element: lazyWithRetry(
     () => import('@/components/tms/TransportPlanDetailPage'),

@@ -13,21 +13,10 @@ export const OA_PATHS = {
 } as const;
 interface DashboardPageProps {}
 
-interface DocumentManagementPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
 export interface AnnouncementPageProps {
   page?: number;
   pageSize?: number;
   filters?: Record<string, unknown>;
-}
-
-interface MeetingManagementPageProps {
-  mode?: 'create' | 'edit' | 'view';
-  initialValues?: Record<string, unknown>;
 }
 
 interface VehicleManagementPageProps {
@@ -36,7 +25,7 @@ interface VehicleManagementPageProps {
   filters?: Record<string, unknown>;
 }
 
-const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
+const dashboardRoute: RouteConfigV2 = {
   path: OA_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/oa/DashboardPage'), 'DashboardPage'),
   module: 'oa',
@@ -51,7 +40,7 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   group: 'overview',
 };
 
-const documentManagementRoute: RouteConfigV2<DocumentManagementPageProps> = {
+const documentManagementRoute: RouteConfigV2 = {
   path: OA_PATHS.documents,
   element: lazyWithRetry(
     () => import('@/components/oa/DocumentManagementPage'),
@@ -69,7 +58,7 @@ const documentManagementRoute: RouteConfigV2<DocumentManagementPageProps> = {
   action: 'read',
 };
 
-const announcementRoute: RouteConfigV2<AnnouncementPageProps> = {
+const announcementRoute: RouteConfigV2 = {
   path: OA_PATHS.announcements,
   element: lazyWithRetry(() => import('@/components/oa/AnnouncementPage'), 'AnnouncementPage'),
   module: 'oa',
@@ -84,7 +73,7 @@ const announcementRoute: RouteConfigV2<AnnouncementPageProps> = {
   action: 'read',
 };
 
-const meetingManagementRoute: RouteConfigV2<MeetingManagementPageProps> = {
+const meetingManagementRoute: RouteConfigV2 = {
   path: OA_PATHS.meetings,
   element: lazyWithRetry(
     () => import('@/components/oa/MeetingManagementPage'),
@@ -102,7 +91,7 @@ const meetingManagementRoute: RouteConfigV2<MeetingManagementPageProps> = {
   action: 'read',
 };
 
-const vehicleManagementRoute: RouteConfigV2<VehicleManagementPageProps> = {
+const vehicleManagementRoute: RouteConfigV2 = {
   path: OA_PATHS.vehicles,
   element: lazyWithRetry(
     () => import('@/components/oa/VehicleManagementPage'),
