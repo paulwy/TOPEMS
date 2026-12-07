@@ -41,3 +41,30 @@ python3 scripts/audit-rls-coverage.py --probe                                   
 
 - 重装库若报「3 个插队迁移」拒绝：按上面 `--defer` 声明；本地演练可用 `TOPEMS_ALLOW_BACKLOG=1`。
 - `rls-coverage` 仍属环境型门禁（CI runner 无 DB），`--probe` 目前只作本地真自证，不接入 CI runner。
+
+## 2026-12-07 续：3 条 deferred 补投与 checksum 漂移
+
+上一轮用 `--defer` 把 3 条 `scm_po_health_*`（`20261204510000/04520000/04530000`）保持在 pending，它们低于账本水位，正常前向模式永远扫不到，需要单独补投：
+
+```bash
+bash backup-topems.sh          # 每批补投前都要有独立副本（产物 ~/topems/backups/topems_prod-<ts>.dump）
+for v in 20261204510000 20261204520000 20261204530000; do
+  bash scripts/migration/apply-forward.sh --dsn "dbname=topems_prod" \
+    --apply-deferred "$v" --ticket "T-LOCAL-20261207-$v"
+done
+```
+
+`--apply-deferred` 的硬规矩：只认单版本、不与 `--anchor/--only/--defer` 组合；缺 `--ticket` 直接 rc=2 拒绝。
+
+补投后 pending 归零，但 `audit_migration_state.py --gate` 仍会红在一条 checksum 漂移：`20261204340000_scm_po_health_actions.sql`（库内记录与现文件不符，且所有 git 历史版本的 `sha384` 都对不上 → 该行不是由当前文件应用的）。
+
+处置：**对象可重建就重建，不要拿仓库豁免清单给自己本机库的偏差兜底**。
+
+1. 确认该迁移只建一张空表、无外键引用：`select count(*) from scm.po_health_actions`（0 行）+ `select conrelid::regclass from pg_constraint where confrelid='scm.po_health_actions'::regclass`（空）；
+2. `begin; drop table if exists scm.po_health_actions; delete from _sqlx_migrations where version=20261204340000; commit;`
+3. `apply-forward.sh --apply-deferred 20261204340000 --ticket …` 重放；
+4. `python3 scripts/audit_migration_state.py --gate --dsn "dbname=topems_prod"` → rc=0。
+
+实测结论：本机 `topems_prod` 至此与仓库账本完全一致——**已应用 1095 条、pending 0、checksum 漂移 0、gate rc=0**，env 抽查 7 条全部成立。
+
+`database/migration-exemptions.json` 的用途是「仓库里的已提交迁移确实被有意修改」，登记需附验证证据；它不用于掩盖本机库历史上被旧稿应用过的偏差——那种情况要走上面重建 + 重放。
