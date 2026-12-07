@@ -2630,24 +2630,6 @@
     },
     {
       "schema": "erp",
-      "table": "core_erp_materials",
-      "rls_enabled": true,
-      "force_rls": true,
-      "policies": [
-        {
-          "name": "erp_allow_all_core_erp_materials",
-          "cmd": "ALL",
-          "permissive": true,
-          "roles": [
-            "public"
-          ],
-          "using": "true",
-          "with_check": "true"
-        }
-      ]
-    },
-    {
-      "schema": "erp",
       "table": "customers",
       "rls_enabled": true,
       "force_rls": true,
