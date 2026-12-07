@@ -1,10 +1,24 @@
 #!/usr/bin/env node
-import { readdirSync, statSync, readFileSync } from 'node:fs';
+import {
+  readdirSync,
+  statSync,
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+} from 'node:fs';
 import { join, basename, extname, relative } from 'node:path';
-import { execSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { execSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const MIGRATIONS_DIR = join(process.cwd(), 'database', 'migrations');
 const EXEMPTIONS_FILE = join(process.cwd(), 'database', 'migration-exemptions.json');
+const MIGRATIONS_PATHSPEC = 'database/migrations/';
+
+// 基准比对结果，供报告输出（由 checkNoModify 填充）
+let diffBase = { ref: null, cmp: null, mode: 'none' };
 
 const RE_EARLY = /^(\d{3})[-_]([A-Za-z0-9][A-Za-z0-9_-]*)\.sql$/;
 const RE_NEW = /^(\d{8})(\d{6})_(.+)\.sql$/;
@@ -191,17 +205,94 @@ function isExempt(file, exemptions) {
   return exemptions.some((e) => e.files.some((f) => norm(f) === norm(file)));
 }
 
+function git(args) {
+  return execSync(`git ${args}`, {
+    encoding: 'utf-8',
+    cwd: process.cwd(),
+    stdio: ['pipe', 'pipe', 'ignore'],
+    maxBuffer: 8 * 1024 * 1024,
+    timeout: 120000,
+  }).trim();
+}
+
+/**
+ * 基准分支解析（2026-12-07）：优先级
+ *   MIGRATION_BASE_REF（显式覆盖）→ PR 环境的 origin/<GITHUB_BASE_REF> → origin/main
+ *   → upstream/main → 本地 main。
+ * 全部不可解析时返回 null，由调用方走显式告警的降级路径。
+ */
+function resolveBaseRef() {
+  const candidates = [];
+  if (process.env.MIGRATION_BASE_REF) candidates.push(process.env.MIGRATION_BASE_REF);
+  if (process.env.GITHUB_BASE_REF) {
+    candidates.push(`origin/${process.env.GITHUB_BASE_REF}`, process.env.GITHUB_BASE_REF);
+  }
+  candidates.push('origin/main', 'refs/remotes/origin/main', 'upstream/main', 'main');
+
+  const tried = [];
+  for (const ref of candidates) {
+    if (!ref || tried.includes(ref)) continue;
+    tried.push(ref);
+    try {
+      git(`rev-parse --verify --quiet "${ref}^{commit}"`);
+      return { ref, tried };
+    } catch {
+      // 该候选不可解析，继续下一个
+    }
+  }
+  return { ref: null, tried };
+}
+
+/**
+ * 禁止修改已提交的迁移（内容变更）——基准比对，2026-12-07 改造：
+ * 旧实现 `git diff --name-status HEAD` 只比对「工作区 vs HEAD」，即只看未提交改动；
+ * CI 里工作区永远是干净的，于是这条门禁在 CI 中等价空转——#394 修改已提交的
+ * 20260831191000 就是这样一路绿进 main，直到 checksums 门禁才炸。
+ * 现改为与基准分支比对（默认 origin/main），取 merge-base（或基准树）到工作区的差异，
+ * 既覆盖「分支上已提交的改动」（PR 场景），也覆盖本地未提交改动（pre-commit 场景）。
+ * 仅 M（内容修改）为硬错误；A/D/R 属结构变更，走既有告警路径。
+ */
 function checkNoModify() {
   let nameStatus = '';
-  try {
-    nameStatus = execSync('git diff --name-status HEAD -- database/migrations/', {
-      encoding: 'utf-8',
-      cwd: process.cwd(),
-      stdio: ['pipe', 'pipe', 'ignore'],
-    });
-  } catch {
-    return;
+  const base = resolveBaseRef();
+
+  if (base.ref) {
+    // 优先用 merge-base：本地历史完整时，它能把「本地落后于基准」造成的伪差异排除掉；
+    // CI 只取一条 merge ref（浅克隆、无共同祖先）时 merge-base 会失败，退化为树级比对。
+    let cmpTree = base.ref;
+    let mergeBase = '';
+    try {
+      mergeBase = git(`merge-base "${base.ref}" HEAD`);
+    } catch {
+      // 浅克隆 / 无共同祖先：走树级比对
+    }
+    if (mergeBase) {
+      cmpTree = mergeBase;
+      diffBase = { ref: base.ref, cmp: mergeBase, mode: 'merge-base' };
+    } else {
+      diffBase = { ref: base.ref, cmp: base.ref, mode: 'tree' };
+    }
+    try {
+      nameStatus = git(`diff --name-status "${cmpTree}" -- ${MIGRATIONS_PATHSPEC}`);
+    } catch {
+      errors.push(`基准比对失败：git diff ${cmpTree} 无法执行（仓库状态异常？）`);
+      return;
+    }
+  } else {
+    // 基准不可解析时退回旧行为，但必须显式告警——这条路径看不到「已提交在分支上」的改动，
+    // 正是 #394 修改已提交迁移仍能过 CI 的成因，不能静默降级。
+    diffBase = { ref: null, cmp: 'HEAD', mode: 'fallback' };
+    warnings.push(
+      `无法解析基准分支（已尝试 ${base.tried.join(' / ')}），退化为仅比对未提交改动（git diff HEAD）：` +
+        '此路径看不到分支上已提交的迁移改动，请先 git fetch origin main，或显式设置 MIGRATION_BASE_REF 指定基准'
+    );
+    try {
+      nameStatus = git(`diff --name-status HEAD -- ${MIGRATIONS_PATHSPEC}`);
+    } catch {
+      return;
+    }
   }
+
   if (!nameStatus.trim()) return;
 
   // Only flag M (modified) entries.
@@ -245,10 +336,24 @@ function checkNoModify() {
   }
 }
 
+function describeBase() {
+  if (diffBase.mode === 'merge-base') {
+    return `${diffBase.ref} (merge-base ${String(diffBase.cmp).slice(0, 7)})`;
+  }
+  if (diffBase.mode === 'tree') {
+    return `${diffBase.ref}（无共同祖先，树级比对）`;
+  }
+  if (diffBase.mode === 'fallback') {
+    return 'HEAD（基准不可解析，仅未提交改动）';
+  }
+  return '（未执行）';
+}
+
 function reportJson(stats) {
   const report = {
     pass: errors.length === 0,
     stats,
+    base: diffBase,
     errors,
     warnings,
   };
@@ -261,6 +366,7 @@ function reportText(stats) {
   console.log('  TOPEMS Migration Gate — database/migrations/');
   console.log('='.repeat(60));
   console.log(`  扫描目录      : ${relative(process.cwd(), MIGRATIONS_DIR)}`);
+  console.log(`  基准比对      : ${describeBase()}`);
   console.log(`  总 SQL 文件   : ${stats.total}`);
   console.log(`    早期格式    : ${stats.earlyCount}  (NNN-description.sql)`);
   console.log(`    新格式      : ${stats.newCount}  (YYYYMMDDNNNNNN_*.sql)`);
@@ -282,7 +388,233 @@ function reportText(stats) {
   console.log('');
 }
 
+// ---------- selftest（--selftest：这条门禁自己的 bug 不再靠人肉相信） ----------
+// 2026-12-07：改造基准比对时发现原实现「只比对未提交改动」，CI 里恒空转。
+// 这种「门禁看着绿、其实没跑」的失效单靠跑一次 PASS 是发现不了的，所以把
+// 关键判据固化成自证：在沙箱仓库里构造已提交/未提交/豁免/落后基准/无共同祖先，
+// 断言门禁在该红时红、该绿时绿。
+const SELFTEST_ALPHA = '20260831191000_selftest_alpha.sql';
+const SELFTEST_BETA = '20261001000001_selftest_beta.sql';
+
+function runSelftest() {
+  const scriptPath = fileURLToPath(import.meta.url);
+  const sandbox = mkdtempSync(join(tmpdir(), 'tp-check-migrations-selftest-'));
+  const results = [];
+
+  const sh = (cmd, cwd) =>
+    execSync(cmd, { cwd, encoding: 'utf-8', stdio: ['pipe', 'pipe', 'ignore'] }).trim();
+  const migDir = (dir) => join(dir, 'database', 'migrations');
+
+  function makeRepo(dir) {
+    mkdirSync(migDir(dir), { recursive: true });
+    writeFileSync(join(migDir(dir), SELFTEST_ALPHA), '-- selftest alpha\nSELECT 1;\n');
+    writeFileSync(join(migDir(dir), SELFTEST_BETA), '-- selftest beta\nSELECT 2;\n');
+    writeFileSync(
+      join(dir, 'database', 'migration-exemptions.json'),
+      `${JSON.stringify({ schema: 1, policy: 'selftest', exemptions: [] }, null, 2)}\n`
+    );
+    sh('git init -q -b main', dir);
+    sh('git config user.email selftest@example.com', dir);
+    sh('git config user.name selftest', dir);
+    sh('git config commit.gpgsign false', dir);
+    sh('git add -A', dir);
+    sh('git commit -q -m base', dir);
+    sh(`git update-ref refs/remotes/origin/main ${sh('git rev-parse HEAD', dir)}`, dir);
+  }
+
+  function writeExemptions(dir, approved) {
+    writeFileSync(
+      join(dir, 'database', 'migration-exemptions.json'),
+      `${JSON.stringify(
+        {
+          schema: 1,
+          policy: 'selftest',
+          exemptions: [
+            {
+              id: 'SELFTEST-EXEMPT',
+              date: '2026-12-07',
+              committer: 'selftest',
+              reason: '自证用登记',
+              files: [SELFTEST_ALPHA],
+              evidence: '自证用证据',
+              approved,
+            },
+          ],
+        },
+        null,
+        2
+      )}\n`
+    );
+    sh('git add -A', dir);
+    sh('git commit -q -m exempt', dir);
+  }
+
+  function runGate(dir) {
+    const env = { ...process.env };
+    delete env.MIGRATION_BASE_REF;
+    delete env.GITHUB_BASE_REF;
+    const r = spawnSync(process.execPath, [scriptPath, '--json'], { cwd: dir, encoding: 'utf-8', env });
+    const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+    const at = out.indexOf('{\n  "pass"');
+    let json = null;
+    if (at >= 0) {
+      try {
+        json = JSON.parse(out.slice(at));
+      } catch {
+        json = null;
+      }
+    }
+    return { rc: r.status, out, json };
+  }
+
+  const cases = [
+    {
+      name: 'clean-baseline：无任何改动应 PASS',
+      setup: () => {},
+      expect: ({ rc, json }) => rc === 0 && Boolean(json) && json.errors.length === 0,
+    },
+    {
+      name: 'committed-modify：分支上已提交的内容修改必须红（旧实现看不见）',
+      setup: (dir) => {
+        sh('git checkout -q -b feature-committed', dir);
+        writeFileSync(join(migDir(dir), SELFTEST_ALPHA), '-- selftest alpha\nSELECT 99;\n');
+        sh('git add -A', dir);
+        sh('git commit -q -m modify-committed', dir);
+      },
+      expect: ({ rc, json }) =>
+        rc === 1 && Boolean(json) && json.errors.some((e) => e.includes('禁止修改已提交的迁移')),
+    },
+    {
+      name: 'uncommitted-modify：本地未提交的内容修改必须红（pre-commit 场景）',
+      setup: (dir) => {
+        writeFileSync(join(migDir(dir), SELFTEST_ALPHA), '-- selftest alpha\nSELECT 98;\n');
+      },
+      expect: ({ rc, json }) =>
+        rc === 1 && Boolean(json) && json.errors.some((e) => e.includes('禁止修改已提交的迁移')),
+    },
+    {
+      name: 'exempt-approved：已登记 approved 的受控修改应放行并告警',
+      setup: (dir) => {
+        writeFileSync(join(migDir(dir), SELFTEST_ALPHA), '-- selftest alpha\nSELECT 97;\n');
+        writeExemptions(dir, true);
+      },
+      expect: ({ rc, json }) =>
+        rc === 0 && Boolean(json) && json.warnings.some((w) => w.includes('受控修改豁免登记命中')),
+    },
+    {
+      name: 'exempt-unapproved：未 approved 的登记不得放行',
+      setup: (dir) => {
+        writeFileSync(join(migDir(dir), SELFTEST_ALPHA), '-- selftest alpha\nSELECT 96;\n');
+        writeExemptions(dir, false);
+      },
+      expect: ({ rc, json }) =>
+        rc === 1 && Boolean(json) && json.errors.some((e) => e.includes('禁止修改已提交的迁移')),
+    },
+    {
+      name: 'new-migration-edited：分支内新增文件被改写属 A 不属 M，不应误红',
+      setup: (dir) => {
+        sh('git checkout -q -b feature-new', dir);
+        const f = join(migDir(dir), '20261207000001_selftest_brand_new.sql');
+        writeFileSync(f, '-- brand new\nSELECT 3;\n');
+        sh('git add -A', dir);
+        sh('git commit -q -m add-new', dir);
+        writeFileSync(f, '-- brand new\nSELECT 4;\n');
+        sh('git add -A', dir);
+        sh('git commit -q -m tweak-new', dir);
+      },
+      expect: ({ rc }) => rc === 0,
+    },
+    {
+      name: 'behind-base：本地落后基准但无改动，不得误红（merge-base 排除伪差异）',
+      setup: (dir) => {
+        sh('git checkout -q -b ahead-branch', dir);
+        writeFileSync(join(migDir(dir), SELFTEST_BETA), '-- selftest beta\nSELECT 22;\n');
+        sh('git add -A', dir);
+        sh('git commit -q -m ahead', dir);
+        sh(`git update-ref refs/remotes/origin/main ${sh('git rev-parse HEAD', dir)}`, dir);
+        sh('git checkout -q main', dir);
+      },
+      expect: ({ rc, json }) => rc === 0 && Boolean(json) && json.errors.length === 0,
+    },
+    {
+      name: 'no-common-ancestor：CI 浅克隆形态（树级比对）仍须逮住已提交改动',
+      setup: (dir) => {
+        const baseSha = sh('git rev-parse HEAD', dir);
+        sh('git checkout -q --orphan ci-merge-ref', dir);
+        sh('git add -A', dir);
+        sh('git commit -q -m merge-ref-root', dir);
+        writeFileSync(join(migDir(dir), SELFTEST_ALPHA), '-- selftest alpha\nSELECT 94;\n');
+        sh('git add -A', dir);
+        sh('git commit -q -m modify-in-orphan', dir);
+        sh(`git update-ref refs/remotes/origin/main ${baseSha}`, dir);
+      },
+      expect: ({ rc, json }) =>
+        rc === 1 &&
+        Boolean(json) &&
+        json.base.mode === 'tree' &&
+        json.errors.some((e) => e.includes('禁止修改已提交的迁移')),
+    },
+    {
+      name: 'no-base-ref：基准不可解析时必须显式告警而非静默通过',
+      setup: (dir) => {
+        sh('git update-ref -d refs/remotes/origin/main', dir);
+        sh('git branch -m trunk', dir);
+        writeFileSync(join(migDir(dir), SELFTEST_ALPHA), '-- selftest alpha\nSELECT 95;\n');
+        sh('git add -A', dir);
+        sh('git commit -q -m modify-no-base', dir);
+      },
+      expect: ({ rc, json }) =>
+        rc === 0 &&
+        Boolean(json) &&
+        json.base.mode === 'fallback' &&
+        json.warnings.some((w) => w.includes('无法解析基准分支')),
+    },
+  ];
+
+  for (const c of cases) {
+    const dir = join(sandbox, String(cases.indexOf(c) + 1));
+    mkdirSync(dir, { recursive: true });
+    try {
+      makeRepo(dir);
+      c.setup(dir);
+      const res = runGate(dir);
+      const ok = Boolean(c.expect(res));
+      results.push({
+        name: c.name,
+        ok,
+        detail: ok ? '' : `rc=${res.rc}\n${(res.out || '').split('\n').slice(-8).join('\n')}`,
+      });
+    } catch (e) {
+      results.push({ name: c.name, ok: false, detail: `setup 抛错: ${e.message}` });
+    }
+  }
+
+  console.log('');
+  console.log('='.repeat(60));
+  console.log('  TOPEMS Migration Gate — selftest');
+  console.log('='.repeat(60));
+  let failed = 0;
+  for (const r of results) {
+    console.log(`  ${r.ok ? '✅' : '❌'} ${r.name}`);
+    if (!r.ok) {
+      failed++;
+      for (const line of r.detail.split('\n')) console.log(`       ${line}`);
+    }
+  }
+  console.log('-'.repeat(60));
+  console.log(`  自证通过: ${results.length - failed}/${results.length}`);
+  console.log('='.repeat(60));
+  console.log('');
+
+  rmSync(sandbox, { recursive: true, force: true });
+  return failed;
+}
+
 // ---------- main ----------
+if (process.argv.includes('--selftest')) {
+  process.exit(runSelftest() === 0 ? 0 : 1);
+}
+
 if (!statSync(MIGRATIONS_DIR, { throwIfNoEntry: false })) {
   console.error(`[check-migrations] 目录不存在: ${MIGRATIONS_DIR}`);
   process.exit(1);
