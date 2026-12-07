@@ -4,10 +4,11 @@
 > **口径**：文件名带日期的一次性报告（审计/修复/交付/评估），按 `YYYY-MM` 归档，组内按日期倒序。
 > **活文档**在 [../quality/](../quality/) 等主题目录；**明确过期的历史**在 [../archive/](../archive/)。
 
-共 **622** 份，跨 5 个月份分组。
+共 **623** 份，跨 5 个月份分组。
 
-## 2026-12（43）
+## 2026-12（44）
 
+- [20261208-finance-ar-ap-dual-impl-triage](<./2026-12/20261208-finance-ar-ap-dual-impl-triage.md>)
 - [20261207-c-group-closeout](<./2026-12/20261207-c-group-closeout.md>)
 - [20261207-ci-trigger-paths-tightening](<./2026-12/20261207-ci-trigger-paths-tightening.md>)
 - [20261207-keyset-pagination](<./2026-12/20261207-keyset-pagination.md>)
