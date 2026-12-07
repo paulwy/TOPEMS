@@ -12,6 +12,7 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
+import { useTranslation } from 'react-i18next';
 import { scmApi } from '@/api/scm';
 import type { SupplierTierRow } from '@/api/scm';
 
@@ -23,14 +24,6 @@ const TIER_COLOR: Record<string, 'success' | 'info' | 'warning' | 'error' | 'def
   unrated: 'default',
 };
 
-const TIER_LABEL: Record<string, string> = {
-  A: 'A 级',
-  B: 'B 级',
-  C: 'C 级',
-  D: 'D 级',
-  unrated: '未评级',
-};
-
 /**
  * 供应商分级结果（T62）。
  *
@@ -38,6 +31,14 @@ const TIER_LABEL: Record<string, string> = {
  * 这里按最新一次评估综合分实时归档，改完分数线保存后立刻能看到档位变化。
  */
 export default function SupplierTierTable() {
+  const { t } = useTranslation('scm');
+  const TIER_LABEL: Record<string, string> = {
+    A: t('scm.supplier_tier_table.tier_a'),
+    B: t('scm.supplier_tier_table.tier_b'),
+    C: t('scm.supplier_tier_table.tier_c'),
+    D: t('scm.supplier_tier_table.tier_d'),
+    unrated: t('scm.supplier_tier_table.tier_unrated'),
+  };
   const [rows, setRows] = useState<SupplierTierRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | undefined>();
@@ -51,7 +52,7 @@ export default function SupplierTierTable() {
           if (res?.success && Array.isArray(res.data)) {
             setRows(res.data);
           } else {
-            setError(res?.message || '读取供应商分级失败');
+            setError(res?.message || t('scm.supplier_tier_table.load_failed'));
           }
         }
       } catch (e) {
@@ -73,7 +74,7 @@ export default function SupplierTierTable() {
     );
   }
   if (error) return <Alert severity='error'>{error}</Alert>;
-  if (!rows.length) return <Alert severity='info'>暂无供应商数据</Alert>;
+  if (!rows.length) return <Alert severity='info'>{t('scm.supplier_tier_table.empty')}</Alert>;
 
   const buckets: Record<string, SupplierTierRow[]> = { A: [], B: [], C: [], D: [], unrated: [] };
   for (const r of rows) (buckets[r.tier] ?? buckets.unrated).push(r);
@@ -105,11 +106,11 @@ export default function SupplierTierTable() {
       <Table size='small'>
         <TableHead>
           <TableRow>
-            <TableCell>供应商</TableCell>
-            <TableCell>编码</TableCell>
-            <TableCell align='right'>综合分</TableCell>
-            <TableCell>档位</TableCell>
-            <TableCell>最近评估</TableCell>
+            <TableCell>{t('scm.supplier_tier_table.col_supplier')}</TableCell>
+            <TableCell>{t('scm.supplier_tier_table.col_code')}</TableCell>
+            <TableCell align='right'>{t('scm.supplier_tier_table.col_score')}</TableCell>
+            <TableCell>{t('scm.supplier_tier_table.col_tier')}</TableCell>
+            <TableCell>{t('scm.supplier_tier_table.col_eval_date')}</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -140,7 +141,7 @@ export default function SupplierTierTable() {
         color='text.secondary'
         sx={{ display: 'block', mt: 1 }}
       >
-        共 {rows.length} 家供应商，按最新评估综合分归档；无评估记录记为未评级。
+        {t('scm.supplier_tier_table.summary', { count: rows.length })}
       </Typography>
     </Box>
   );

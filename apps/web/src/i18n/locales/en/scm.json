@@ -4871,5 +4871,18 @@
   "scm.switch_supplier.k40": "{{n}} days",
   "scm.po_health_recurrence.k25": "{{n}} pts",
   "scm.po_health_weekly.k25": "{{n}} pts",
-  "scm.po_health_audit.k44": "purchase-order-closure-audit_{{stamp}}.csv"
+  "scm.po_health_audit.k44": "purchase-order-closure-audit_{{stamp}}.csv",
+  "scm.supplier_tier_table.tier_a": "Tier A",
+  "scm.supplier_tier_table.tier_b": "Tier B",
+  "scm.supplier_tier_table.tier_c": "Tier C",
+  "scm.supplier_tier_table.tier_d": "Tier D",
+  "scm.supplier_tier_table.tier_unrated": "Unrated",
+  "scm.supplier_tier_table.load_failed": "Failed to load supplier tiers",
+  "scm.supplier_tier_table.empty": "No supplier data",
+  "scm.supplier_tier_table.col_supplier": "Supplier",
+  "scm.supplier_tier_table.col_code": "Code",
+  "scm.supplier_tier_table.col_score": "Score",
+  "scm.supplier_tier_table.col_tier": "Tier",
+  "scm.supplier_tier_table.col_eval_date": "Last evaluation",
+  "scm.supplier_tier_table.summary": "{{count}} suppliers archived by latest evaluation score; those without records are unrated."
 }

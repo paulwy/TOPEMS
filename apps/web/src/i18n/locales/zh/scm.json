@@ -4787,5 +4787,18 @@
   "scm.switch_supplier.k40": "{{n}} 天",
   "scm.po_health_recurrence.k25": "{{n}} 分",
   "scm.po_health_weekly.k25": "{{n}} 分",
-  "scm.po_health_audit.k44": "采购订单闭环复核批次_{{stamp}}.csv"
+  "scm.po_health_audit.k44": "采购订单闭环复核批次_{{stamp}}.csv",
+  "scm.supplier_tier_table.tier_a": "A 级",
+  "scm.supplier_tier_table.tier_b": "B 级",
+  "scm.supplier_tier_table.tier_c": "C 级",
+  "scm.supplier_tier_table.tier_d": "D 级",
+  "scm.supplier_tier_table.tier_unrated": "未评级",
+  "scm.supplier_tier_table.load_failed": "读取供应商分级失败",
+  "scm.supplier_tier_table.empty": "暂无供应商数据",
+  "scm.supplier_tier_table.col_supplier": "供应商",
+  "scm.supplier_tier_table.col_code": "编码",
+  "scm.supplier_tier_table.col_score": "综合分",
+  "scm.supplier_tier_table.col_tier": "档位",
+  "scm.supplier_tier_table.col_eval_date": "最近评估",
+  "scm.supplier_tier_table.summary": "共 {{count}} 家供应商，按最新评估综合分归档；无评估记录记为未评级。"
 }
