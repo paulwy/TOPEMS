@@ -53,17 +53,30 @@ test.describe('Purchase Order - API', () => {
 
   test.beforeAll(async () => {
     ctx = await buildApiContext();
-    // Discover a valid supplier id for the lifecycle test
+    // 2026-12-07：create_order 现在把「未选供应商」翻成可读 400（scm.suppliers 是
+    // NOT NULL，不拦就会撞约束变 500）。基线恢复的 e2e 库里没有供应商行，
+    // 旧写法会退化成非 UUID 的 'demo-supplier' 直接拿 400，于是这里：先找现成的，
+    // 没有就用 admin 身份建一条固定编码的（幂等，第二次跑直接复用）。
+    let supplierId: string | undefined;
     try {
       const suppliers = await apiGet<PaginatedResponse<{ id: string }>>(
         ctx,
         API_PATHS.scm.supplier,
         { page: 1, page_size: 1 }
       );
-      testSupplierId = suppliers.items?.[0]?.id ?? 'demo-supplier';
+      supplierId = suppliers.items?.[0]?.id;
     } catch {
-      testSupplierId = 'demo-supplier';
+      supplierId = undefined;
     }
+    if (!supplierId) {
+      const created = await apiPost<{ id: string }>(ctx, API_PATHS.scm.supplier, {
+        name: 'E2E Supplier',
+        supplier_no: 'E2E-SUP-0001',
+        status: 'active',
+      });
+      supplierId = created.id;
+    }
+    testSupplierId = supplierId;
   });
 
   test.afterAll(async () => {
