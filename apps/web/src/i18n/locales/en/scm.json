@@ -4858,5 +4858,6 @@
   "scm.supplier_risk_profile.k28": "Contract expired",
   "scm.supplier_risk_profile.k29": "Above contract price",
   "scm.supplier_risk_profile.k30": "No requisition source",
-  "scm.supplier_risk_profile.k31": "Master data not registered"
+  "scm.supplier_risk_profile.k31": "Master data not registered",
+  "scm.po_health_supplier_scorecard.k58": "Search supplier name"
 }

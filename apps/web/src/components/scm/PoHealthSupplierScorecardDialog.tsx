@@ -93,6 +93,7 @@ export default function PoHealthSupplierScorecardDialog({
   const [history, setHistory] = useState<ReviewHistoryRow[]>([]);
   const [filter, setFilter] = useState<ReviewFilter>('all');
   const [sort, setSort] = useState<ReviewSort>('score');
+  const [keyword, setKeyword] = useState('');
 
   const handleSaveReview = async () => {
     setSavingReview(true);
@@ -156,12 +157,16 @@ export default function PoHealthSupplierScorecardDialog({
   const rows = data?.suppliers ?? [];
   const expiredCount = rows.filter(isExpired).length;
   const expiringCount = rows.filter(isExpiring).length;
+  const kw = keyword.trim().toLowerCase();
+  const matchedRows = kw
+    ? rows.filter((r) => r.supplierName.toLowerCase().includes(kw))
+    : rows;
   const filteredRows =
     filter === 'expired'
-      ? rows.filter(isExpired)
+      ? matchedRows.filter(isExpired)
       : filter === 'expiring'
-        ? rows.filter(isExpiring)
-        : rows;
+        ? matchedRows.filter(isExpiring)
+        : matchedRows;
   const visibleRows =
     sort === 'urgency'
       ? [...filteredRows].sort((a, b) => {
@@ -232,6 +237,14 @@ export default function PoHealthSupplierScorecardDialog({
                 {t('scm.po_health_supplier_scorecard.k4', { n: data?.belowThreshold ?? 0 })}
               </Typography>
             </Stack>
+            <TextField
+              size='small'
+              fullWidth
+              placeholder={t('scm.po_health_supplier_scorecard.k58')}
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              sx={{ mb: 1.5 }}
+            />
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 1.5 }}>
               <ToggleButtonGroup
                 exclusive
