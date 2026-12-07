@@ -768,6 +768,11 @@ jobs:
     needs: [changes, rust-lint, cargo-check]
     if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
     runs-on: ubuntu-latest
+    env:
+      # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
+      # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
+      TEST_DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
+      TOPEMS_TEST_DSN: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
 
     services:
       postgres:
@@ -867,6 +872,11 @@ jobs:
     if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
     runs-on: ubuntu-latest
     timeout-minutes: 110
+    env:
+      # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
+      # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库。
+      TEST_DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
+      TOPEMS_TEST_DSN: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
 
     services:
       postgres:
