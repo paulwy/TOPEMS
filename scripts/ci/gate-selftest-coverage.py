@@ -56,6 +56,9 @@ CI_SCOPE_EXCLUDE = {
     "scripts/ci/run-cargo-check.sh": "cargo wrapper（判据在 cargo 自身）",
     "scripts/ci/a11y-baseline.js": "a11y 基线数据文件（不是门禁，由 check-a11y.cjs 读取）",
     "scripts/ci/design-tokens-baseline.js": "design-token 基线数据文件（不是门禁，由 check-design-tokens.cjs 读取）",
+    "scripts/ci/check-i18n-quality.cjs": "薄包装（判据在 check-i18n.cjs，已自证）",
+    "scripts/ci/check-api-audit.cjs": "薄包装（判据在 check-api.cjs，已自证）",
+    "scripts/ci/check-api-coverage.cjs": "薄包装（判据在 check-api.cjs，已自证）",
 }
 
 

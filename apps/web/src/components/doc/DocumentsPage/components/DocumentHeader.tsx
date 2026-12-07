@@ -66,6 +66,7 @@ const DocumentHeader: React.FC<DocumentHeaderProps> = ({
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
             <Button
+              aria-label={t('doc.action.back')}
               variant='text'
               onClick={() => navigate(DASHBOARD_PATHS.dashboard)}
             >

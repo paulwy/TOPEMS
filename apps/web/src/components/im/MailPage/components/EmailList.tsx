@@ -500,6 +500,7 @@ const EmailList: React.FC<EmailListProps> = ({
                           <Button
                             variant='text'
                             size='small'
+                            aria-label={t('im.email_list.k8')}
                             onClick={() => openEmailDetail(email)}
                             title={t('im.email_list.k8')}
                           >
@@ -509,6 +510,7 @@ const EmailList: React.FC<EmailListProps> = ({
                             <Button
                               variant='text'
                               size='small'
+                              aria-label={t('im.email_list.k9')}
                               onClick={() => openResendEmailDialog(email.id)}
                               sx={{
                                 color: 'success.main',

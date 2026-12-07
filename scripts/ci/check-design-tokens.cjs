@@ -25,7 +25,10 @@ const path = require('path');
 const { execSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '../..');
-const SCAN_ROOTS = ['apps/web/src', 'packages/shared-components/src'];
+// 扫描根可用 GATE_SCAN_ROOTS（逗号分隔）覆盖：自证喂夹具、排障时只扫一个目录
+const SCAN_ROOTS = process.env.GATE_SCAN_ROOTS
+  ? process.env.GATE_SCAN_ROOTS.split(',').map((x) => x.trim()).filter(Boolean)
+  : ['apps/web/src', 'packages/shared-components/src'];
 const ALLOWED_FILES = new Set([
   'apps/web/src/theme/index.ts',
   'apps/web/src/theme/palette.ts',
@@ -193,7 +196,48 @@ function collectFindings(filePath) {
   return findings;
 }
 
+/**
+ * 自证（--selftest）：GATE_SCAN_ROOTS 指向临时夹具，反证「硬编码颜色会置红」
+ * 与「allowlist 允许的 theme 文件放行」。
+ */
+function selftest() {
+  const os = require('os');
+  const { spawnSync } = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'design-tokens-selftest-'));
+  const src = path.join(dir, 'src');
+  fs.mkdirSync(src, { recursive: true });
+  const baseline = path.join(dir, 'baseline.json');
+  const fails = [];
+  const run = () =>
+    spawnSync(process.execPath, [__filename, '--strict', '--json', '--baseline', baseline], {
+      encoding: 'utf8',
+      env: { ...process.env, GATE_SCAN_ROOTS: src },
+    });
+  try {
+    fs.writeFileSync(baseline, JSON.stringify({ total: 0, files: {} }, null, 2));
+    fs.writeFileSync(path.join(src, 'clean.tsx'), "export const A = () => <Box sx={{ color: theme.palette.primary.main }} />;\n");
+    const clean = run();
+    if (clean.status !== 0) fails.push(`合规写法未放行 exit=${clean.status}`);
+
+    fs.writeFileSync(path.join(src, 'dirty.tsx'), "export const A = () => <Box sx={{ color: '#ff0011' }} />;\n");
+    const dirty = run();
+    if (dirty.status !== 1) fails.push(`硬编码颜色未置红 exit=${dirty.status}`);
+    const dj = JSON.parse(dirty.stdout || '{}');
+    if (!(dj.findings || []).some((f) => f.rule === 'hardcoded-color')) fails.push('未报 hardcoded-color 规则');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[design-tokens-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[design-tokens-selftest] SELFTEST PASS：token 写法放行 / 硬编码颜色置红');
+  return 0;
+}
+
 function main() {
+  if (process.argv.includes('--selftest')) process.exit(selftest());
   let files = [];
 
   if (changedOnly || staged) {
@@ -205,7 +249,7 @@ function main() {
       .map((f) => path.join(ROOT, f))
       .filter((f) => fs.existsSync(f) && fs.statSync(f).isFile());
   } else {
-    files = SCAN_ROOTS.flatMap((scanRoot) => walk(path.join(ROOT, scanRoot)));
+    files = SCAN_ROOTS.flatMap((scanRoot) => walk(path.resolve(ROOT, scanRoot)));
   }
 
   const findings = files.flatMap(collectFindings);

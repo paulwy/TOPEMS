@@ -23,7 +23,8 @@
     "send": "Send",
     "reply": "Reply",
     "forward": "Forward",
-    "invite": "Invite"
+    "invite": "Invite",
+    "back": "Back"
   },
   "field": {
     "conversation_name": "Conversation Name",

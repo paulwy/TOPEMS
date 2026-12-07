@@ -47,6 +47,7 @@ const MailPage: React.FC = () => {
             >
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 <Button
+                  aria-label={t('im.action.back')}
                   variant='text'
                   onClick={() => navigate(DASHBOARD_PATHS.dashboard)}
                 >
