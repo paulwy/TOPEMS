@@ -300,8 +300,13 @@ def main() -> int:
     a = ap.parse_args()
 
     bench = load_bench()
+    dsn = getattr(bench, 'DSN', '')
+    if 'topems_prod' in dsn.lower():
+        print(f'[Gate WMS-LOCK-BUDGET] FAIL：压测目标指向生产库（{dsn}）。'
+              f'压测必须落在 topems_gate，未设 TOPEMS_BENCH_DSN 时默认即是。', file=sys.stderr)
+        return 1
     if not db_ok(bench):
-        msg = '[Gate WMS-LOCK-BUDGET] SKIP：连不上 topems_prod（可用 --require-db 改为失败）'
+        msg = f'[Gate WMS-LOCK-BUDGET] SKIP：连不上压测库（{dsn}；可用 --require-db 改为失败）'
         print(msg)
         return 1 if a.require_db else 0
 

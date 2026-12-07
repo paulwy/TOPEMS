@@ -96,3 +96,29 @@ EOSSH
 2. 接口层剩余成本主要在**每页都跑的 COUNT**（14.5 ms）与整行序列化；要再往下压，只能做契约变更 `with_total=false`（续页不重算 total），预计把续页压到 30 ms 量级，需前端确认"续页 total 不刷新"可接受。
 3. 这台机器的空载底噪 ~4（DoubaoWork 常驻），正式对外基线应约定「load 1m ≤ 5 且无 cargo/rustbench/pgbench」；本次窗口满足该条件。
 4. 生产 `mes.work_orders` 的 `relallvisible` 曾长期为 0 导致 COUNT 回表（500 ms/68,898 buffers）；`VACUUM (ANALYZE)` 后 Heap Fetches 归零。这是运维动作、不落迁移，新库/造数库必须补做一次。
+
+## 七、附：wms 锁行争用 bench 改为只打门禁库
+
+本次测量的污染源之一，是 `scripts/audit-wms-lock-budget.py` 调起的 `pgbench -c 20 -j 8 -t 5000` **直接连 `topems_prod`**（18:25 那次把 load 顶到 30+）。根因是 `scripts/wms/bench-lock-contention.py:47` 的默认值：
+
+```python
+DSN = os.environ.get('TOPEMS_BENCH_DSN', 'dbname=topems_prod')   # 改前
+DSN = os.environ.get('TOPEMS_BENCH_DSN', 'dbname=topems_gate')   # 改后
+```
+
+这个 bench 只在 `bench_wms` 一次性 schema 里建表、结束 `DROP SCHEMA`，不碰 `wms.*` 业务表——即它**不需要生产数据**，指 prod 纯属图省事。
+
+改动：
+
+1. 默认库改为门禁库 `topems_gate`（生产已有，115 MB，owner `xingzhai`）。
+2. 双防呆：`bench-lock-contention.py` 新增 `_guard_not_prod()`，DSN 含 `topems_prod` 时 `psql`/`pgbench` 直接拒跑（除非显式 `TOPEMS_BENCH_ALLOW_PROD=1`）；`audit-wms-lock-budget.py --check` 在加载后先查 DSN，指向 prod 直接 FAIL，不再"SKIP 连不上"。
+3. 新增 `scripts/ops/ensure-bench-db.sh`：幂等确保库存在（拒绝库名含 `prod`），并给 `topems_app` 授 `CONNECT/CREATE`。
+
+验证（生产 18:40–18:49）：
+
+- `m.DSN = dbname=topems_gate`，`select current_database()` 返回 `topems_gate`。
+- `TOPEMS_BENCH_DSN='dbname=topems_prod'` 跑 `--check` → `FAIL：压测目标指向生产库`，未发起任何连接。
+- `ensure-bench-db.sh topems_prod` → 拒绝建库。
+- `--selftest` PASS；真实 `--check --txns 200` PASS（p99 78.2→111.2 ms，0.73×）。
+- 台账已登记 `config`（`2026-12-07T18:49:14`）。
+
