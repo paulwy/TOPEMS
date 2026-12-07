@@ -129,7 +129,7 @@ function scanFile(rel) {
   // 权限校验只读系统权限表（不进业务租户数据），传池属预期用法，不计 R2。
   const isPermissionCheckPool = (idx) => {
     const snippet = lines.slice(Math.max(0, idx - 6), Math.min(lines.length, idx + 7)).join('\n');
-    return /check_module_permission\s*::|check_permission\s*::/.test(snippet);
+    return /\bcheck_(?:module_)?permission\s*(?:::|[<(])/.test(snippet);
   };
   const isEventHandler = /^svc\/[^/]+\/src\/.*\/?event_handlers\//.test(rel);
   const isModule = /^svc\/[^/]+\/src\/modules\//.test(rel);
