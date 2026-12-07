@@ -1054,8 +1054,7 @@
       "measure_type_required": "Measure Type Required",
       "measure_desc_required": "Measure Description Required",
       "total_measures": "Total Measures",
-      "hazard_name_required": "hazard Name Required",
-      "level_risk": "Level {{arg0}} Risk"
+      "hazard_name_required": "hazard Name Required"
     },
     "ehs_hazard_page": {
       "k0": "Failed to load hazard list",
