@@ -4735,3 +4735,10 @@ backfilled_legacy_versions:
     effect: "C 组续：工单列表 keyset 深翻页配套索引。给 mes.work_orders 建 idx_work_orders_tenant_created_id（tenant_id, created_at DESC, id DESC）WHERE deleted_at IS NULL，使 (created_at, id) 行比较式 keyset 分页可直接走索引定位，避免 OFFSET 深翻页（生产 10 万行时 OFFSET 99980 需 172–313ms、Buffer ≈100k）。保留原 idx_work_orders_tenant_created 供仅按时间的查询使用。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE INDEX IF NOT EXISTS（幂等）与 ANALYZE 刷新统计，不改表结构、不动数据。"
     note: "regen-assets 自动补登 2026-12-07（#432 合入时漏登记 manifest/checksums/docs 索引，由审核收口补齐）；effect/destructive_scan 已人工按 SQL 补齐。"
+  - version: "20261207190000"
+    file: "database/migrations/20261207190000_drop_legacy_erp_repair_tables.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261207060000）"
+    effect: "erp 旧库手工遗留表下线（ERP-LEGACY-REPAIR-DROP）：DROP erp.repair_steps / erp.repair_workflows。两表只存在于本地 dev 库（手工建表、仓库无迁移），生产从未存在；代码侧修复流落在内存 OnceLock（svc/erp/src/modules/master_data_quality_loop.rs:981），全仓无 SQL 读写。本地两表各 0 行，唯一依赖 repair_steps.workflow_id -> repair_workflows 外键，先子后父。本地已先以表 owner 身份手工 DROP，本迁移在本地/生产/CI 均为幂等 no-op，作用是把处置落进账本，避免快照检查继续把两表算成 dev 超前迁移。"
+    destructive_scan: "含 2 条 DROP TABLE IF EXISTS（erp.repair_steps、erp.repair_workflows），各自带完整 destructive-gate 标记（ticket ERP-LEGACY-REPAIR-DROP、rows-at-review 0、backup 说明），无 CASCADE。本地 0 行、生产不存在，无数据损失；无 DELETE/UPDATE/TRUNCATE。"
+    note: "2026-12-07 人工补齐 effect/destructive_scan；生产与本地均已 apply 并记账（version 20261207190000）。"

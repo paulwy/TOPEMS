@@ -105,8 +105,39 @@ flow 三表 qual：已无 IS NULL) OR 放行段
 台账：deploy-registry.tsv 新增两条 migration（160000、170000）
 ```
 
-## 五、遗留
+## 五、erp 两表处置（追加 · 2026-12-07）
 
-- `erp.repair_steps` / `repair_workflows` 生产不存在、仓库无迁移、本地 0 行：本次只做了缺表跳过，未删表。是否 DROP 需一次单独拍板（删结构属 D 级）。
-- 深翻页 keyset 与 RLS 参数化物化，列下一批。
-- 性能基线需在无负载窗口重跑一次，作为 P1 的正式 before/after。
+两张表是本地 dev 库的手工遗留对象：仓库从无迁移、生产从未存在、代码零引用（erp 质量闭环的修复流落在内存 `OnceLock`，见 `svc/erp/src/modules/master_data_quality_loop.rs:981`「不具备落库修复能力」）。本地各 0 行，唯一依赖是 `repair_steps.workflow_id -> repair_workflows` 外键。
+
+处置：
+
+1. 本地以**表 owner 身份**（这两张表 owner 是 `air`，不是迁移角色）先子后父 DROP，事后核对 `to_regclass` 双双为空。
+2. 迁移 `20261207190000_drop_legacy_erp_repair_tables.sql`：`DROP TABLE IF EXISTS` + destructive 标记（ticket `ERP-LEGACY-REPAIR-DROP`、rows-at-review 0），在本地与生产均为幂等 no-op，作用是把处置落进版本账本，避免后续快照检查继续把这两张表算成「dev 超前迁移」。
+3. 顺带修本地属主漂移：flow 三表 owner `air` → `topems_owner`，否则 170000 在本地 `apply-pending` 会 `must be owner of table` 中断（生产是 xingzhai superuser，不受影响）。这条漂移本身说明「本地手工建表 + 迁移角色"两套属主"会长期互相绊倒」。
+
+结果：本地/生产账本均 1096，max `20261207190000`，failed 0；生产 `erp.repair_steps` / `erp.repair_workflows` 均为 absent；本地两表已不存在。
+
+## 六、RLS 谓词物化：实测后决定「不做」
+
+原判断（3.4.3 那行「应用角色 40 ms vs superuser 3.5 ms」）不成立——那次比对跨了角色、也没有固定执行计划，`xingzhai` 本身是 superuser（`rolsuper=t`），所有「superuser 视角」的 EXPLAIN 里 RLS 谓词根本没进计划，不能当基线。
+
+重测口径：生产 PG18.4，`SET ROLE topems_app`（`rolsuper=f`，RLS 真实生效）+ `SET LOCAL app.tenant_id` / `app.rls_system='off'`，大租户 10 万行，`EXPLAIN (ANALYZE)`。
+
+| 场景 | 现行策略 | 子查询物化 | 说明 |
+|---|---|---|---|
+| 显式带 `tenant_id`（真实业务路径） | 0.019 ms | 0.055 ms | 只扫 20 行，RLS filter 只比较 20 次；物化反而多一次 InitPlan 固定开销 |
+| 不带 `tenant_id`（人为构造） | 25.3 ms | 7.5 ms | 全索引扫 100k 行；物化把逐行 `current_setting` 去掉，但 tenant 前缀仍无法下推成 index cond |
+| 现行 · 不带条件（前一次口径） | 25.3 ms | — | Filter 里每行 2 次 `current_setting` + uuid cast |
+
+结论：
+
+1. **不做全库物化**。821 张表用的是同一 fail-closed 模板；改子查询只对「不带显式 tenant 条件」的查询有收益，而 fail-closed 下这类查询本来就只能读到 0 行，线上不存在可用业务路径（真存在就是功能空白，早该暴露）。
+2. 真实业务路径上 RLS 成本 ≤0.14 ms，可忽略。瓶颈从来不是 `current_setting`，而是（a）VACUUM 缺失导致的回表、（b）深翻页 OFFSET（已由 keyset 解决）。
+3. 若将来真出现「靠 RLS 过滤做大范围扫描」的诉求，再对单表启用子查询形式：PG18.4 实测 `CREATE POLICY` + `EXPLAIN` 均可用（planner 会把它折成 `InitPlan`、`loops=1`）；**PG16 未验证**，启用前必须在目标版本上双测。
+4. 落地约定：list/detail 查询一律显式带 `tenant_id = $n`，不依赖 RLS 过滤——既为索引下推，也为计划可解释。
+
+## 七、遗留
+
+- 性能基线仍需在无负载窗口重跑一次，作为 P1 的正式 before/after（本机被 DoubaoWork 与 validate.sh 污染的历史结论已作废）。
+- `where_clause` 动态拼 `$1..$n` 导致 sqlx 预编译缓存复用率低，可改固定占位符 + 条件表达式（3.4.2 项，未动）。
+- 生产 `~/topems` 里 `20260918000068_deep_smoke_fixes_pdm_schema.sql` 长期 pending 且被 bootstrap 规则拒绝（自带 `CREATE SCHEMA`），需单独定性，与 C 组无关。
