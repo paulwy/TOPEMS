@@ -36,6 +36,7 @@
 - [ ] 本地测试通过
 - [ ] 有相关单测/集成测
 - [ ] 测试覆盖率达标（≥60%）
+- [ ] **动了迁移/路由/模块表？** → 已跑 `bash scripts/ci/regen-derived.sh`（改了 Rust 路由再加 `--with-openapi`），派生资产（`docs/api/openapi.json` / `docs/architecture/module-service-map.md` / `database/migration_manifest.yaml` + `checksums.txt`）已同步
 
 ## 代码审查检查项
 
