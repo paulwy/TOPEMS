@@ -774,10 +774,8 @@ impl AutoTaxFiler {
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let rows: Vec<(String, f64, i64)> = sqlx::query_as(sql)
-            .bind(year)
-            .fetch_all(&mut scope)
-            .await?;
+        let rows: Vec<(String, f64, i64)> =
+            sqlx::query_as(sql).bind(year).fetch_all(&mut scope).await?;
         scope.commit().await?;
 
         let mut summary = serde_json::json!({
