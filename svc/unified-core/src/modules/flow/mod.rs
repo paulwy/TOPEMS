@@ -16,6 +16,7 @@ pub mod setting;
 pub mod statistics;
 pub mod task;
 pub mod task_contract;
+pub mod task_extra;
 pub mod template;
 pub mod variable;
 pub mod workflow;

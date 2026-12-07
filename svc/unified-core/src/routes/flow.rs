@@ -7,6 +7,11 @@ use crate::AppState;
 
 pub fn flow_routes(state: &AppState) -> Router<AppState> {
     let read = Router::new()
+        // 任务扩展动作（加签/会签/转派/转交/撤回/退回/跳转/任务表单）
+        .route(
+            "/tasks/{id}/form",
+            get(modules::flow::task_extra::task_form),
+        )
         // 表单实例（form-instances）
         .route(
             "/form-instances",
@@ -407,6 +412,36 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
         ));
 
     let write = Router::new()
+        // 任务扩展动作
+        .route(
+            "/tasks/{id}/add-sign",
+            post(modules::flow::task_extra::add_sign),
+        )
+        .route(
+            "/tasks/{id}/counter-sign",
+            post(modules::flow::task_extra::counter_sign),
+        )
+        .route(
+            "/tasks/{id}/reassign",
+            post(modules::flow::task_extra::reassign),
+        )
+        .route(
+            "/tasks/{id}/transfer",
+            post(modules::flow::task_extra::transfer),
+        )
+        .route(
+            "/tasks/{id}/withdraw",
+            post(modules::flow::task_extra::withdraw),
+        )
+        .route(
+            "/tasks/{id}/return",
+            post(modules::flow::task_extra::return_task),
+        )
+        .route("/tasks/{id}/jump", post(modules::flow::task_extra::jump))
+        .route(
+            "/tasks/{id}/form",
+            post(modules::flow::task_extra::save_task_form),
+        )
         // 表单实例写操作
         .route(
             "/form-instances",
