@@ -202,6 +202,61 @@
   3. 同步排查 `metadata_v60.rs` 等其它 `tenant.unwrap_or_else(nil)` 写入点（同类缺陷面，未登记为独立条目）。
 - **状态**：OPEN，仅登记，不改代码、不阻断当前窗口。
 
+## K18 scm `reviewed_on` 日期字段以 `Option<String>` 承载 —— OPEN（2026-12-07 登记）
+
+- **来源**：PR #287（run `47698114061`）date-type-audit 门禁（job `146242068372`）失败归因。
+- **位置**：[svc/scm/src/modules/po_health_supplier_scorecard.rs](../../svc/scm/src/modules/po_health_supplier_scorecard.rs#L137)，实体 `SupplierScore.reviewed_on: Option<String>`（同结构 `review_valid_until: Option<String>` 待一并复核）。SQL 映射见 439 行 `(created_at AT TIME ZONE ...)::date AS reviewed_on`、452 行 `rv.reviewed_on::text AS reviewed_on`。
+- **现象**：日期/时间边界契约门禁命中实体层违规 1 处：应使用日期/时间类型的字段退化为 `Option<String>`；Instant 边界违规 0。
+- **修复方向（未实施）**：将该字段改为 `Option<NaiveDate>` / `Option<DateTime<Utc>>` 等契约类型，并对齐读取侧 SQL 与序列化；同结构 `review_valid_until` 一并核对。
+- **与本批关系**：非 finance 批次回归。本批 diff 仅 10 个 finance `.rs` 的 security 注解行 + `ratchet.json`，未触碰 scm；本地复跑 date-type-audit 为绿，远端命中行属 main 既有 scm 类型债。
+- **状态**：OPEN，仅登记，不放宽门禁基线。
+
+## K19 erp `elimination_flow` 测试调用漏传 `db: &Db`（4 处 E0061） —— OPEN（2026-12-07 登记）
+
+- **来源**：PR #287 run `47698114061`，db-tests（job `146242068305`）编译中断；Rust Tests / Rust Coverage 同因连带。
+- **位置**：[svc/erp/src/modules/consolidation/elimination_flow.rs](../../svc/erp/src/modules/consolidation/elimination_flow.rs)。
+  - 生产签名：`reconciliation_core(db: &Db, txn, scope_id, period, period_end)`（674，5 参）；`preview_core(db: &Db, txn, scope_id, period, period_end, ...)`（821，6 参）。
+  - 测试 mod 内 4 处调用漏传首个 `db: &Db` 参数：E0061「takes 5 but 4 supplied」调用点 1419:23（定义 674:21）；E0061「takes 6 but 5 supplied」调用点 1428:23 / 1473:23 / 1517:23（定义 821:21）。
+- **现象**：函数签名已加 `db: &Db` 句柄，但测试调用点未跟上，test target 编译失败；db-tests 跑到 erp 即 `set -e` 中断，finance/unified-core 未执行。
+- **修复方向（未实施）**：测试调用点补传测试内构造的 `Db` 句柄（`&state.db` 或对应测试夹具），使实参与签名一致；属测试代码漂移，不改生产事务语义。
+- **与本批关系**：非 finance 批次回归，本批未触碰 erp。
+- **状态**：OPEN，仅登记。
+
+## K20 RLS 策略引用缺失角色 `topems_app`，快照导入即失败 —— OPEN（2026-12-07 登记）
+
+- **来源**：PR #287 run `47698114061`，runtime SQL contract 门禁（job `146242068414`）exit 3。
+- **位置**：`fixtures/full_schema_contract.sql:61820`：
+  ```sql
+  CREATE POLICY scm_po_health_followup_escalations_tenant_isolation
+    ON scm.po_health_followup_escalations
+    TO topems_app
+    USING (...tenant_id = current_setting('app.tenant_id', true)::uuid)
+    WITH CHECK (...);
+  ```
+  快照导入阶段报 `role "topems_app" does not exist`，未进入 crate SQL 断言。
+- **根因**：策略 `TO topems_app` 引用的角色在该 job 的快照导入前置中未创建。对照 migration-test job（ci.yml ~2399）会先 `CREATE ROLE topems_app NOLOGIN`，而 runtime-sql-contract-gate 的快照导入链路未做同样的角色初始化，二者角色初始化脱节。
+- **修复方向（未实施）**：在该 job 快照导入前补建 `topems_app` 角色，或校正快照策略 `TO` 子句与迁移角色初始化口径一致；需复核快照生成流程是否应内联角色定义。
+- **与本批关系**：非 finance 批次回归，本批未触碰 schema/迁移/快照。
+- **状态**：OPEN，仅登记。
+
+## K21 27 条 `/api/core/*` 路由 live 有 / spec 无，新出现覆盖漂移 —— OPEN（2026-12-07 登记）
+
+- **来源**：PR #287 run `47698114061`，OpenAPI Contract Gate W6-C（job `146242068441`）失败归因。
+- **coverage 读数**：live 5881 / openapi paths 5664；missing 217 = 假缺口 0 + 设计豁免 190 + **待办新现 27**；extra 0。
+- **27 条新漂移（全部 `/api/core/*`，无一 finance）**：
+  - `GET /api/core/file/files/stats`
+  - `GET /api/core/monitor/analysis/departments`、`/analysis/trend`、`/analysis/users`
+  - `GET /api/core/monitor/instances/{p}`、`/api/core/monitor/sla-compliance`
+  - `GET /api/core/tasks/my/cc`、`/my/count`、`/my/created`、`/my/involved`
+  - `GET /api/core/tasks/{p}/attachments`、`/comments`、`/history`、`/timeline`、`/variables`
+  - `GET /api/core/v1/rate-limit/config`、`/config/anti-replay`
+  - `POST /api/core/approval-tasks/{p}/approve`、`/reject`
+  - `POST /api/core/monitor/instances/{p}/force-complete`、`/force-terminate`
+  - `POST /api/core/tasks/{p}/attachments`、`/comments`、`/urge`、`/variables`
+  - `PUT /api/core/v1/rate-limit/config`、`/config/anti-replay`
+- **修复方向（未实施）**：逐端点补注并注册到 openapi（真缺口）；若为 AST 假阳性则附线上实测证据登记 `docs/api/route-graph-known-gaps.json`；若属设计豁免则写入 `baseline.classification.design_exemptions` 并写明 reason。不得放宽 coverage 基线。
+- **与本批关系**：非 finance 批次回归。本批未新增/删除任何路由；本地 route-annotation-path strict 自核 [OK]、漂移 0。
+- **状态**：OPEN，仅登记。
 
 ## K22 Rust Tests / Rust Coverage 在列清单阶段守卫 panic（`TEST_DATABASE_URL` 未注入）—— FIXED（2026-12-07 合入 main）
 
