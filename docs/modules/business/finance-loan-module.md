@@ -142,5 +142,6 @@ draft → pending → approved → disbursed → repaying → closed
 - 迁移：`database/migrations/20261207110000_finance_loan_module.sql`、`20261207120000_finance_loan_menu_icon.sql`；回滚脚本同名置于 `database/rollback/`。
 - 后端：`svc/finance/src/modules/loans.rs`，路由与 OpenAPI 已注册；端点与第 6 节一致。
 - 前端：`FinanceLoanPage.tsx`、`schemas/finance/loan.ts`、`api/finance/loan.ts`，路由 `/finance/loans`，侧边栏“借款管理”。
-- 验收证据：API 全链路 `LN-202612-87E52641`（1200.50 → 200.50 + 1000 → closed）；UI 全链路 `LN-202612-EF42F501`（500 → 200 + 300 → closed）；驳回/撤回/超还 422 均通过。详见 `docs/testing/qa-playbook/records/QA-2026-12-A.md` 12.12。
+- 验收证据：API 全链路 `LN-202612-87E52641`（1200.50 → 200.50 + 1000 → closed）；UI 全链路 `LN-202612-EF42F501`（500 → 200 + 300 → closed），详情抽屉逐笔展示两笔还款的日期/金额/方式/凭证号/备注；驳回/撤回/超还 422 均通过。详见 `docs/testing/qa-playbook/records/QA-2026-12-A.md` 12.12。
+- 菜单图标：`20261207120000` 在 RLS 下为空更新，`20261207130000` 以系统上下文修正，生产回读 `finance-loans` 的 `icon=Wallet`。
 - 遗留：财务模块现有 `finance:admin` 模块级写入门仍在细码之前，仅持 `finance:loan:*` 的角色写入会被前置 403，需单独收敛。
