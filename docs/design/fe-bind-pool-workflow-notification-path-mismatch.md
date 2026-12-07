@@ -1,4 +1,4 @@
-# workflow / notification 路径不一致清单（全仓 229 条反向 miss 的最大两块）
+# workflow / notification 路径不一致清单（反向 miss 基线 164 条；notification 已收口）
 
 > 数据：`python3 scripts/rebuild-to-bind-pool.py --tag v76 --reverse-audit` → `artifacts/audit/orphan-review/v76-reverse-audit.csv`。
 > 口径：一条前端调用只要任一变体（含 baseURL 补全后的完整路径）在后端键集里存在就算已绑定；判据用全仓联合；同一次调用的「相对路径 / 补全路径」两种 raw 按（文件、方法、尾两段）合并判定。
@@ -37,6 +37,29 @@
 | `batch.ts` / `index.ts` | 3 | 批量操作与聚合入口 |
 
 后端实证：`grep '"/notification/groups"|"/notification/topics"' svc/communication` 无结果；而 `/notification/push-config`（`svc/communication/src/main.rs:58`）、`/notification/notifications`（`main.rs:54`）是有的。**通知中心前端是一半接上、一半没有后端**，用户点「新建分组」「发摘要」就会 404。
+
+
+## 二·补、notification 已收口（2026-12-08）
+
+用户拍板「通知中心走建」后，65 条按四块补齐并全部合入 main：
+
+| PR | 内容 | 端点 | 新增表 |
+|---|---|---|---|
+| #567 | 分组 / 话题 | 19 | `core_notification_groups`、`_group_members`、`_topics`、`_topic_subscriptions` |
+| #570 | 摘要 / 定时发送 | 16 | `core_notification_digests`、`_digest_history`、`core_notification_scheduled` |
+| #574 | Webhook（含真实外呼 + HMAC 签名测试） | 11 | `core_notification_webhooks`、`_webhook_events`、`_webhook_deliveries` |
+| #576 | 渠道服务商 providers / provider-types | 6 | `core_notification_providers` |
+| #577 | 模板 test / versions / clone / variables / status | 5 | `core_notification_template_versions`（并给模板表加 status/variables） |
+| #578 | 推送偏好 / 免打扰 / 渠道开关 | 6 | 复用 `core_notification_preferences`、`communication.notification_channels` |
+| #579 | 批量模板群发 / 批量进度 / 健康检查 | 3 | `core_notification_bulk_tasks` |
+
+反向核对从 **229 降到 164**，notification 项已归零（`v77-reverse-audit.csv` 无 notification 条目）。剩余 164 分布：workflow 63、hrm 28、scm 12、master-data 9、rd 9、lims 6、ai 5、automation 5、file 4、unified-core 4 等。
+
+补充两条落地时发现的契约事实，后续别再踩：
+
+- `core_users` 表在库里不存在，租户用户表是 `core_tenant_users`（`user_id` + `tenant_id`）；摘要发送按租户取人要用它。
+- `communication.core_notification_preferences.global_mute` 是 **jsonb** 而不是 boolean，且该表没有 `created_at` 列，写 UPSERT 时按 JSON 绑定、只写 `updated_at`。
+- `broadcast-with-template` 目前只接受 `target_user_ids`；按角色/部门定向需要组织架构表稳定契约，暂返回 400 而不是误发全租户。
 
 ## 三、workflow（63 条）
 
