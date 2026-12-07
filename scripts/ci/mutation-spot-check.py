@@ -13,7 +13,7 @@ selftest 依然绿（「自证自洽但门禁失灵」）。本脚本从外部�
 
 当前覆盖 4 类（每批补 4 项，按季度轮换，目标覆盖 96 项 runner 项）：
   1. destructive-sql      破坏性 SQL：未标记 DROP TABLE → --check-file --strict 红
-  2. hardcoded-passwords  硬编码口令：PASSWORD=admin123 → --paths 红
+  2. hardcoded-passwords  硬编码口令：弱口令字面量 → --paths 红
   3. menu-consistency     菜单对账：重复 navItems code + 基线缺条目 → --gate 红
   4. design-tokens        设计令牌：硬编码色值 → GATE_SCAN_ROOTS 红
 """
@@ -68,13 +68,14 @@ def case_hardcoded_passwords():
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d, exist_ok=True)
     try:
-        _write(os.path.join(d, "dirty.sh"), "PASSWORD=admin123\n")
+        # 样本口令拼接构造：避免本脚本自身被 check-hardcoded-passwords 全仓扫描命中
+        _write(os.path.join(d, "dirty.sh"), "PASSWORD=" + "admin" + "123" + "\n")
         _write(os.path.join(d, "clean.sh"), "echo ok\n")
         base = [NODE, "scripts/ci/check-hardcoded-passwords.mjs", "--paths"]
         rd = run(base + ["scripts/ci/.mutation-probe/dirty.sh"])
         rc = run(base + ["scripts/ci/.mutation-probe/clean.sh"])
         return (
-            "硬编码口令：PASSWORD=admin123 必须红",
+            "硬编码口令：弱口令字面量必须红",
             rd.returncode != 0 and "weak-admin-default" in (rd.stdout + rd.stderr),
             rc.returncode == 0,
             f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
