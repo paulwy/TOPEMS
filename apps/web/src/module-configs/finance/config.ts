@@ -581,6 +581,23 @@ export const financeModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2,
     {
+      path: FINANCE_PATHS.loans,
+      element: lazyWithRetry(
+        () => import('@/components/finance/FinanceLoanPage'),
+        'FinanceLoanPage'
+      ),
+      module: 'finance',
+      code: 'finance-loans',
+      get title() {
+        return '借款管理';
+      },
+      titleKey: 'finance.nav.finance-loans',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:loan:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
       path: FINANCE_PATHS.cost,
       element: lazyWithRetry(
         () => import('@/components/finance/FinanceCostPage'),
@@ -1020,6 +1037,22 @@ export const financeNavConfig: ModuleNavConfig = {
       showInSidebar: true,
       get description() {
         return i18n.t('finance.nav.finance-expense-limits_desc');
+      },
+    },
+    {
+      code: 'finance-loans',
+      get label() {
+        return '借款管理';
+      },
+      labelKey: 'finance.nav.finance-loans',
+      icon: 'Wallet',
+      path: FINANCE_PATHS.loans,
+      permission: 'finance:loan:read',
+      order: 10,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return '员工借款申请、审批、放款与还款';
       },
     },
     {

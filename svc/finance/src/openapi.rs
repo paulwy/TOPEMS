@@ -513,6 +513,17 @@ use crate::modules::*;
         crate::modules::expense_limits::create_expense_limit,
         crate::modules::expense_limits::update_expense_limit,
         crate::modules::expense_limits::delete_expense_limit,
+        crate::modules::loans::list_loans,
+        crate::modules::loans::get_loan,
+        crate::modules::loans::create_loan,
+        crate::modules::loans::update_loan,
+        crate::modules::loans::delete_loan,
+        crate::modules::loans::submit_loan,
+        crate::modules::loans::approve_loan,
+        crate::modules::loans::reject_loan,
+        crate::modules::loans::cancel_loan,
+        crate::modules::loans::disburse_loan,
+        crate::modules::loans::repay_loan,
         // RC4a 补齐: 报表基础
         crate::modules::export_income_statement_report,
         // === Audit-V52 ===

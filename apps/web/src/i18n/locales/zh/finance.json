@@ -2103,5 +2103,9 @@
   "finance.expense_limit.k25": "费用限额详情",
   "finance.expense_limit.k27": "财务管理",
   "finance.nav.finance-expense-limits": "费用限额",
-  "finance.nav.finance-expense-limits_desc": "按员工、类别、月度维护费用限额"
+  "finance.nav.finance-expense-limits_desc": "按员工、类别、月度维护费用限额",
+  "nav": {
+    "finance-loans": "借款管理",
+    "finance-loans_desc": "员工借款申请、审批、放款与还款"
+  }
 }

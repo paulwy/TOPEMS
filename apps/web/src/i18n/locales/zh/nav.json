@@ -502,7 +502,9 @@
       "finance-opening-balance_desc": "期初余额",
       "finance-consolidation_desc": "合并报表",
       "finance-consolidation-reports_desc": "合并报表中心",
-      "finance-budget-detail_desc": "预算明细"
+      "finance-budget-detail_desc": "预算明细",
+      "finance-loans": "借款管理",
+      "finance-loans_desc": "员工借款申请、审批、放款与还款"
     }
   },
   "gis": {

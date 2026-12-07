@@ -4237,6 +4237,20 @@ pending_forward_patches:
     effect: "新建 scm.po_health_supplier_reviews 供应商复评定级结论表：uuid 主键 + tenant_id + supplier_name + score（定级时考核分）+ verdict（keep/downgrade/backup 结论码）+ note + created_by + created_at；建 (tenant_id, supplier_name, created_at DESC) 索引；GRANT SELECT/INSERT/UPDATE/DELETE 给 topems_app；ENABLE+FORCE RLS 并建 rls_tenant_isolation 策略"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；CREATE TABLE/INDEX IF NOT EXISTS 幂等；DO 块内 DROP POLICY IF EXISTS 后重建策略（可重复执行）；无存量数据改写"
     note: "2026-12-06 T209 新增（#156 漏门禁补登台账）；结论中文标签由应用层 verdict_label 映射；一家供应商多次定级取 created_at 最新一条展示、历史保留；未提供独立 rollback 脚本，回滚按迁移头部注释 DROP TABLE scm.po_health_supplier_reviews"
+  - version: "20261207110000"
+    file: "database/migrations/20261207110000_finance_loan_module.sql"
+    status: applied
+    ledger_evidence: "2026-12-07 13:50 生产 sqlx migrate run --ignore-missing success（版本 20261207110000 已登记；本地 topems psql -1 预演先通过）"
+    effect: "新建 finance.loan_requests / finance.loan_repayments 两表；状态机 draft/pending/approved/disbursed/repaying/closed/rejected/cancelled；金额与余额约束、租户唯一单号、列表/员工索引；两表 GRANT topems_app + ENABLE/FORCE RLS + rls_tenant_isolation；新增 finance:loan:read/create/update/delete/approve/disburse/repay 七码并按角色授权；新增 finance-loans 菜单（/finance/loans，finance_business 组，sort 11）"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX/CONSTRAINT、GRANT、RLS 策略、权限与菜单 INSERT；新表无存量数据"
+    note: "BUG-032 借款模块一期（Issue #346）；回滚 database/rollback/20261207110000_finance_loan_module.rollback.sql；方案 docs/modules/business/finance-loan-module.md"
+  - version: "20261207120000"
+    file: "database/migrations/20261207120000_finance_loan_menu_icon.sql"
+    status: applied
+    ledger_evidence: "2026-12-07 13:56 生产 sqlx migrate run --ignore-missing success（版本 20261207120000 已登记）"
+    effect: "将 core_menus.code='finance-loans' 的 icon 从 HandCoins 收敛为 Wallet，与前端 lucide-react 可用图标对齐；仅全局菜单一行"
+    destructive_scan: "仅 1 条按 code 限定的 UPDATE，无 DELETE/TRUNCATE/DROP；重复执行无副作用"
+    note: "BUG-032 菜单图标修正；回滚 database/rollback/20261207120000_finance_loan_menu_icon.rollback.sql"
   - version: "20261206092000"
     file: "database/migrations/20261206092000_erp_announcement_category.sql"
     status: applied

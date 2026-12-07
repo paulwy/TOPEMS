@@ -18,6 +18,7 @@ pub mod financial_report_status;
 pub mod financial_reports;
 pub mod forecast_v53;
 pub mod forecasting;
+pub mod loans;
 pub mod operational;
 pub mod payment_item_write_off_status;
 pub mod payment_workflow_status;
@@ -11540,11 +11541,96 @@ pub fn create_routes() -> Router<AppState> {
             "finance:expense_approval:read",
         )));
 
+    let loan_read_routes = Router::new()
+        .route("/loans", axum::routing::get(loans::list_loans))
+        .route("/loans/{id}", axum::routing::get(loans::get_loan))
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:loan:read",
+        )));
+    let loan_create_routes = Router::new()
+        .route("/loans", axum::routing::post(loans::create_loan))
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:loan:create",
+        )))
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:loan:read",
+        )));
+    let loan_update_routes = Router::new()
+        .route("/loans/{id}", axum::routing::put(loans::update_loan))
+        .route(
+            "/loans/{id}/submit",
+            axum::routing::post(loans::submit_loan),
+        )
+        .route(
+            "/loans/{id}/cancel",
+            axum::routing::post(loans::cancel_loan),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:loan:update",
+        )))
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:loan:read",
+        )));
+    let loan_delete_routes = Router::new()
+        .route("/loans/{id}", axum::routing::delete(loans::delete_loan))
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:loan:delete",
+        )))
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:loan:read",
+        )));
+    let loan_approve_routes = Router::new()
+        .route(
+            "/loans/{id}/approve",
+            axum::routing::post(loans::approve_loan),
+        )
+        .route(
+            "/loans/{id}/reject",
+            axum::routing::post(loans::reject_loan),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:loan:approve",
+        )))
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:loan:read",
+        )));
+    let loan_disburse_routes = Router::new()
+        .route(
+            "/loans/{id}/disburse",
+            axum::routing::post(loans::disburse_loan),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:loan:disburse",
+        )))
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:loan:read",
+        )));
+    let loan_repay_routes = Router::new()
+        .route(
+            "/loans/{id}/repayments",
+            axum::routing::post(loans::repay_loan),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:loan:repay",
+        )))
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:loan:read",
+        )));
+    let loan_routes = Router::new()
+        .merge(loan_read_routes)
+        .merge(loan_create_routes)
+        .merge(loan_update_routes)
+        .merge(loan_delete_routes)
+        .merge(loan_approve_routes)
+        .merge(loan_disburse_routes)
+        .merge(loan_repay_routes);
+
     let approval_routes = Router::new()
         .merge(approval_config_read_routes)
         .merge(approval_config_write_routes)
         .merge(expense_approval_read_routes)
-        .merge(expense_approval_write_routes);
+        .merge(expense_approval_write_routes)
+        .merge(loan_routes);
 
     // ===== 应收/应付/收款/账龄 域 =====
     // B376：应收/应付域同样只挂 finance:receivable:read，只读角色可建收款单、改/删收款单、
