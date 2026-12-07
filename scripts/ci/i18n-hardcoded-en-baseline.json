@@ -1,0 +1,4 @@
+{
+  "count": 0,
+  "note": "前端硬编码英文 UI 文案棘轮基线：2026-12-07 首建即清零（共享 UI aria-label、lims/iam/qms/pdm/report 页头、借款模块已接入 i18n，剩余 9 条技术标识进 i18n-hardcoded-en-allowlist.json）。只降不增。"
+}

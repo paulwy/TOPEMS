@@ -1459,6 +1459,11 @@ jobs:
       - name: Run Hardcoded CJK 门禁 (strict 模式 · 全量)
         run: node scripts/i18n/scan-hardcoded-precise.cjs --strict --details 50
 
+      - name: Run Hardcoded English 门禁 (strict 模式 · 全量)
+        # 中文清零后补上另一侧：直接写死的英文 UI 文案（aria-label/label/placeholder/JSX 文本）
+        # 基线 scripts/ci/i18n-hardcoded-en-baseline.json（当前 0），技术标识走 allowlist
+        run: node scripts/i18n/scan-hardcoded-en.cjs --strict --details 50
+
   # ──────────────────────────────────────────────────────────────────────────
   # Glossary 一致性门禁已迁出本工作流
   #
