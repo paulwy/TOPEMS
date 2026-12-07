@@ -632,8 +632,35 @@ jobs:
           # 前向迁移到最新（隔离演练库自动注入闸门 GUC）。
           psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -f database/scripts/bootstrap_schemas.sql
           bash scripts/migration/apply-forward.sh --dsn "$ADMIN_DSN" --drill-gate-guc-auto
+          # 基线快照里残留 prod 侧 sqlx 测试框架数据（_sqlx_test.databases 表 + database_ids 序列），
+          # 属主是 prod 超级用户，测试角色无权改写，#[sqlx::test] 会以「must be owner of table
+          # databases」失败；bootstrap_schemas.sql 又会把该 schema 以 topems_owner 身份重建。
+          # 故在前向迁移之后清掉，让 sqlx 首次运行时以测试角色自行重建。CI 库是一次性演练库。
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "DROP SCHEMA IF EXISTS _sqlx_test CASCADE"
           # 授权给非超管测试角色：动态遍历 schema/表/序列 + 5 自愈 schema CREATE + 默认权限。
           psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -v runtime_role=topems_db_test -f scripts/db/grant-topems-app.sql
+          # 夹具大量使用 TRUNCATE … RESTART IDENTITY（全仓 1998 处），该语法要求调用者是表/序列属主，
+          # 只授 TRUNCATE 不够（会报 must be owner of table xxx）。把业务表与序列属主转给测试角色；
+          # FORCE RLS 对属主同样生效，因此 RLS 验证语义不变（用例经 Db::scope_system() 走系统通道）。
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q <<'SQL'
+          DO $$
+          DECLARE r RECORD;
+          BEGIN
+            FOR r IN
+              SELECT schemaname, tablename FROM pg_tables
+              WHERE schemaname NOT IN ('pg_catalog','information_schema')
+                AND schemaname NOT LIKE 'pg_toast%'
+            LOOP
+              EXECUTE format('ALTER TABLE %I.%I OWNER TO topems_db_test', r.schemaname, r.tablename);
+            END LOOP;
+            FOR r IN
+              SELECT sequence_schema, sequence_name FROM information_schema.sequences
+              WHERE sequence_schema NOT IN ('pg_catalog','information_schema')
+            LOOP
+              EXECUTE format('ALTER SEQUENCE %I.%I OWNER TO topems_db_test', r.sequence_schema, r.sequence_name);
+            END LOOP;
+          END $$;
+          SQL
           # 测试库专用补充：TRUNCATE 与函数 EXECUTE（生产运行角色口径不含 TRUNCATE；仅 CI 测试角色）。
           psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q <<'SQL'
           DO $$
