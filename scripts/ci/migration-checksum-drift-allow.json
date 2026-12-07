@@ -1,0 +1,4 @@
+{
+  "_comment": "已应用迁移 checksum 漂移的登记表（过渡用）。entries: {版本: {ticket, reason, expires}}，expires 过期即重新判红。首选修法是回滚文件内容；豁免标记属于 scripts/ci/destructive-sql-baseline.json，不属于迁移本体。",
+  "entries": {}
+}
