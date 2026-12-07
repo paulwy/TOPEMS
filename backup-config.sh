@@ -7,7 +7,7 @@
 #   secrets/  ~/topems/.secrets/* 与 ~/topems/secret/*（JWT / DB 口令 / admin）
 #   config/   config/*.yaml、.env.production*
 #   db/       _sqlx_migrations 已应用版本清单
-#   meta/     系统版本、机型、brew 版本、launchd 状态
+#   meta/     系统版本、机型、brew 版本、launchd 状态、部署台账、发布记录
 #
 # 产物：~/topems/backups/config/config-snapshot-<TS>.tar.gz（chmod 600，保留最近 8 份）
 # 该文件不含数据库数据，正常 < 2 MB，随后由 backup-offsite.sh 一并送去 MBP。
@@ -49,6 +49,10 @@ if ! psql -h 127.0.0.1 -U xingzhai -d topems_prod -tAF, \
      > "$STAGE/db/migrations.csv" 2>"$TMP/psql.err"; then
   echo "psql 查询失败：$(cat "$TMP/psql.err")" > "$STAGE/db/migrations.csv"
 fi
+
+# --- 发布追溯：部署台账 + 发布记录（生产被覆盖成谜时的唯一凭据）---
+cp "$HOME"/topems/deploy-registry.tsv "$STAGE/meta/" 2>/dev/null || true
+cp "$HOME"/topems/releases/RELEASES.md "$STAGE/meta/" 2>/dev/null || true
 
 # --- 环境信息 ---
 { sw_vers; echo "model: $(sysctl -n hw.model)"; echo "mem: $(sysctl -n hw.memsize)"; } > "$STAGE/meta/system.txt" 2>/dev/null || true

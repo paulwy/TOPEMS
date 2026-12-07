@@ -39,6 +39,8 @@
 
 keyset 每页仍执行 `COUNT(*)` 拿 total（约 14–37 ms），所以接口稳定在 ~50 ms 而非 15 ms。若前端能接受「续页不重算 total」，可再加 `with_total=false`，把 keyset 续页压到 15–20 ms；这属下一项契约变更，本期不做。
 
+> 2026-12-07 更新：该契约变更已按「默认跳过」落地（#468）：cursor 续页默认不计数、`total` 为 `null`，需要时显式 `with_total=true`。生产实测续页 p50 28–39 ms，详见 `20261207-p1-perf-baseline.md` 第八节。
+
 ## 兼容与风险
 
 - 前端不改也能用（offset 分支保留）；要吃到收益需在列表翻页处改用 `next_cursor`。
