@@ -25,6 +25,7 @@ mod notification;
 mod notification_digest;
 mod notification_group;
 mod notification_provider;
+mod notification_template_extra;
 mod notification_webhook;
 pub mod openapi;
 mod web_push;
@@ -532,6 +533,31 @@ async fn main() -> anyhow::Result<()> {
                 .delete(notification_provider::delete_provider),
         );
 
+    // 通知模板增量能力：test / versions / clone / variables / status
+    let notification_template_read = Router::new()
+        .route(
+            "/notification/notification-templates/{id}/versions",
+            get(notification_template_extra::template_versions),
+        )
+        .route(
+            "/notification/notification-templates/{id}/variables",
+            get(notification_template_extra::template_variables),
+        );
+
+    let notification_template_write = Router::new()
+        .route(
+            "/notification/notification-templates/{id}/test",
+            post(notification_template_extra::test_template),
+        )
+        .route(
+            "/notification/notification-templates/{id}/clone",
+            post(notification_template_extra::clone_template),
+        )
+        .route(
+            "/notification/notification-templates/{id}/status",
+            put(notification_template_extra::set_template_status),
+        );
+
     let protected_routes = Router::new()
         .merge(notification_read)
         .merge(notification_write)
@@ -543,6 +569,8 @@ async fn main() -> anyhow::Result<()> {
         .merge(notification_webhook_write)
         .merge(notification_provider_read)
         .merge(notification_provider_write)
+        .merge(notification_template_read)
+        .merge(notification_template_write)
         .merge(im_routes)
         .merge(mail_read)
         .merge(mail_write)
