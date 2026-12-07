@@ -468,7 +468,7 @@ const MesWorkOrderPage: React.FC = () => {
           <>
             {/* B4 修复：Tabs 原作为 children 传给 ListPageTemplate，但模板不支持 children，
                 导致状态筛选入口在页面上根本不存在；移入 toolbar 首行。 */}
-            <div style={{ marginBottom: 12 }}>
+            <div style={{ marginBottom: 'var(--space-3)' }}>
               <Tabs
                 tabs={tabsConfig}
                 activeTab={activeTab}
