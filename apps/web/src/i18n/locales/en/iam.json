@@ -1,8 +1,4 @@
 {
-  "companystructure": {},
-  "permissionmanagement": {},
-  "rolemanagement": {},
-  "usermanagement": {},
   "company_structure_page": {
     "": "Structure View",
     "confirm_delete": "Confirm Delete",
@@ -144,9 +140,6 @@
     }
   },
   "iam": {
-    "permissionmanagement": {},
-    "rolemanagement": {},
-    "usermanagement": {},
     "company_structure_page": {
       "k0": "Parent Company",
       "k1": "Subsidiary",

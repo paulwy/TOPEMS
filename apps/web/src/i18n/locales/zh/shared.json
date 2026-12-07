@@ -12,10 +12,6 @@
     "operation_success": "操作成功",
     "data_updated": "数据已更新"
   },
-  "attachments": {},
-  "comments": {},
-  "dashboard": {},
-  "error": {},
   "favorites": {
     "document_const_newfavid_setnewfavid_uses": "('document');\n  const [newFavId, setNewFavId] = useState('');\n  const [newFavName, setNewFavName] = useState('');\n\n  // 搜索建议\n  const [suggestions, setSuggestions] = useState"
   },
@@ -29,8 +25,6 @@
     "log_response": "登录响应:",
     "log_error": "登录错误:"
   },
-  "modulesoverview": {},
-  "pluginmarketplace": {},
   "profile": {
     "username_prefix": "用户名：",
     "role_prefix": "角色：",
@@ -90,7 +84,6 @@
     "loading": "加载中...",
     "no_activities": "暂无活动记录"
   },
-  "v4demo": {},
   "attachments_page.": "下载",
   "attachments_page.success": "附件上传成功",
   "attachments_page.fail": "附件下载失败",

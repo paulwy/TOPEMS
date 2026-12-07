@@ -564,10 +564,6 @@
   "shared.code-completion.url_22": "Remote Entry URL",
   "shared.code-completion.id_26": "Remote Module ID",
   "shared.code-completion.url_27": "Remote Entry URL",
-  "attachments": {},
-  "comments": {},
-  "dashboard": {},
-  "error": {},
   "favorites": {
     "document_const_newfavid_setnewfavid_uses": "('document'); const [new Fav Id, set New Fav Id] = use State(''); const [new Fav Name, set New Fav Name] = use State(''); // Search suggestions\n  const [suggestions, set Suggestions] = use State"
   },
@@ -581,8 +577,6 @@
     "log_response": "Login Response:",
     "log_error": "Login Error:"
   },
-  "modulesoverview": {},
-  "pluginmarketplace": {},
   "profile": {
     "username_prefix": "Username:",
     "role_prefix": "Role:",
@@ -642,7 +636,6 @@
     "loading": "Loading...",
     "no_activities": "No Activity Record"
   },
-  "v4demo": {},
   "comments_page": {
     "fail": "Operation failed",
     "": "None Method Update",

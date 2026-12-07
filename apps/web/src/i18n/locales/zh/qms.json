@@ -4,7 +4,6 @@
       "page": "APQP 产品质量先期策划"
     }
   },
-  "auditmanagement": {},
   "dashboard": {
     "message": {
       "load_fail": "加载质量概览失败"
@@ -59,7 +58,6 @@
       "recent_items": "最近事项"
     }
   },
-  "eightd": {},
   "fmea": {
     "breadcrumb": {
       "page": "FMEA 分析"
@@ -197,15 +195,11 @@
     "update_fail": "更新纠正措施失败",
     "delete_fail": "删除纠正措施失败"
   },
-  "qualitycontrol": {},
-  "qualitycost": {},
   "spc": {
     "breadcrumb": {
       "page": "SPC 统计过程控制"
     }
   },
-  "standarddetail": {},
-  "standardlist": {},
   "qms_apqp_page.apqp_product_quality": "APQP 产品质量先期策划",
   "qms_audit_management_page.loading_audit_plan_fail": "加载审核计划失败",
   "qms_audit_management_page.create_audit_plan": "暂不支持创建审核计划",
