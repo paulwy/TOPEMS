@@ -135,11 +135,77 @@ def case_design_tokens():
         shutil.rmtree(e, ignore_errors=True)
 
 
+def case_props_alignment():
+    """Props 棘轮：声明了 Props 但页面零解构 → 必须红；页面全解构 → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-props-")
+    try:
+        src = os.path.join(d, "apps", "web", "src")
+        os.makedirs(os.path.join(src, "module-configs", "demo"), exist_ok=True)
+        os.makedirs(os.path.join(src, "pages", "demo"), exist_ok=True)
+        cfg = os.path.join(src, "module-configs", "demo", "config.ts")
+        page = os.path.join(src, "pages", "demo", "DemoPage.tsx")
+        _write(cfg,
+               "interface DemoProps { used: string; dead: string; }\n"
+               "export const demoRoute: RouteConfigV2<DemoProps> = {\n"
+               "  element: lazyWithRetry(() => import('@/pages/demo/DemoPage'), 'demo'),\n};\n")
+        env = {"GATE_REPO_ROOT": d, "GATE_WEB_SRC": "apps/web/src"}
+        cmd = [NODE, "scripts/ci/check-props-alignment.cjs", "--threshold=90"]
+        _write(page, "export default function DemoPage() {\n  return <div/>;\n}\n")
+        rd = run(cmd, env)
+        _write(page, "export default function DemoPage({ used, dead }: DemoProps) {\n"
+                     "  return <div>{used}{dead}</div>;\n}\n")
+        rc = run(cmd, env)
+        return (
+            "Props 棘轮：声明了 Props 但页面零解构必须红",
+            rd.returncode != 0 and "realness" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_nav_route():
+    """导航↔路由：导航注册了模块但路由/映射缺失 → 必须红；三处一致 → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-nav-")
+    try:
+        nav = os.path.join(d, "lib", "navigation", "modules")
+        routes = os.path.join(d, "routes", "v2")
+        os.makedirs(nav, exist_ok=True)
+        os.makedirs(routes, exist_ok=True)
+        mapping = os.path.join(d, "lib", "navigation", "moduleMapping.ts")
+        cmd = [NODE, "scripts/ci/check-nav-route.cjs", "--strict", "--json"]
+        env = {"GATE_WEB_ROOT": d}
+
+        def write(nav_c, route_c, map_c):
+            _write(os.path.join(nav, "index.ts"),
+                   "".join(f"import {{ {c}NavConfig }} from '@/module-configs/{c}/config';\n"
+                           for c in nav_c))
+            _write(os.path.join(routes, "index.ts"),
+                   "".join(f"  {c}: () => import('./{c}'),\n" for c in route_c))
+            _write(mapping, "".join(f"  {k}: {{\n    icon: 'x',\n  }},\n" for k in map_c))
+
+        write(["ai", "finance", "billing"], ["ai", "finance"], ["ai", "finance"])
+        rd = run(cmd, env)
+        write(["ai", "finance"], ["ai", "finance"], ["ai", "finance"])
+        rc = run(cmd, env)
+        return (
+            "导航↔路由：导航多出模块必须红",
+            rd.returncode != 0 and "billing" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 CASES = {
     "destructive-sql": case_destructive_sql,
     "hardcoded-passwords": case_hardcoded_passwords,
     "menu-consistency": case_menu_consistency,
     "design-tokens": case_design_tokens,
+    "props-alignment": case_props_alignment,
+    "nav-route": case_nav_route,
 }
 
 
