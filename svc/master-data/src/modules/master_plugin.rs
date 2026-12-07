@@ -134,6 +134,14 @@ pub async fn plugin_health_check(State(state): State<AppState>) -> ApiResponse<(
 
 /// 扁平契约 `GET /dashboard/recent`：最近更新的主数据对象（以元数据对象为代理来源），
 /// 空表或查询异常均返回空集合，绝不裸 500。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:data-asset:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/master-data/dashboard/recent",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn list_recent_activities(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -194,6 +202,14 @@ pub async fn list_recent_activities(
 }
 
 /// 扁平契约 `GET /dashboard/recent/{id}`：单条最近记录查询，不存在返回业务 404。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:data-asset:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/master-data/dashboard/recent/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn get_recent_activity(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -258,6 +274,14 @@ pub async fn get_recent_activity(
 
 /// 扁平契约 `POST /export`：通用主数据导出受理（无明确子模块归属，挂插件根）。
 /// 请求体宽松，回显 scope/format 并给出受理时间；不触发重活。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:data-asset:write"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/master-data/export",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn export_archive(
     State(_state): State<AppState>,
     Json(req): Json<Value>,
