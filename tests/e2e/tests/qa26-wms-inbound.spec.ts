@@ -105,7 +105,7 @@ test.describe.serial('QA27 WMS 入库 - API', () => {
     );
     expect(confirmed.status).toBe('confirmed');
 
-    const received = await apiPost<InboundOrder>(
+    const received = await apiPost<{ order: InboundOrder; message: string }>(
       ctx,
       `/api/wms/inbound-orders/${created.id}/receive`,
       [
@@ -117,8 +117,8 @@ test.describe.serial('QA27 WMS 入库 - API', () => {
         },
       ]
     );
-    expect(received.status).toBe('received');
-    expect(Number(received.received_quantity)).toBe(100);
+    expect(received.order.status).toBe('received');
+    expect(Number(received.order.received_quantity)).toBe(100);
 
     const started = await apiPost<Record<string, unknown>>(
       ctx,

@@ -15,14 +15,25 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 
 fails=0
+# 自证标记：自证输出必须自己声明是自证，否则「静默忽略 --selftest、rc=0」的空转项
+# 会被当成通过（2026-12-07 实测 audit_menu_consistency.py 就是这么空转的）。
+SELFTEST_MARK_RE='selftest|自证|probe|探针|判红|双向'
 run() {
     local label="$1"
     shift
     echo "── ${label}"
-    if "$@"; then
-        :
-    else
+    local out rc
+    out=$("$@" 2>&1)
+    rc=$?
+    if [ $rc -ne 0 ]; then
+        printf '%s\n' "$out" | tail -60
         echo "❌ ${label} 自证失败：$*" >&2
+        fails=$((fails + 1))
+        return
+    fi
+    if ! printf '%s' "$out" | grep -qiE "$SELFTEST_MARK_RE"; then
+        printf '%s\n' "$out" | tail -20
+        echo "❌ ${label} 自证无标记（疑似空转：rc=0 但没跑断言）：$*" >&2
         fails=$((fails + 1))
     fi
 }
@@ -124,8 +135,11 @@ run "status 写入值对齐（反证）" python3 scripts/audit-status-code-vs-ch
 run "status 生成型判据（mutation 反证）" python3 scripts/ci/selftest-status-generators.py
 run "status 候选应用器" python3 scripts/apply-status-candidates.py --selftest
 
+# 外部 mutation 抽查：selftest 夹具与实现同源时可能一起绿；这里用独立构造的坏输入再验一遍 red 支
+run "mutation 抽查（6 类外部坏输入）" python3 scripts/ci/mutation-spot-check.py
+
 if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
     exit 1
 fi
-echo "GATE_SELFTEST_OK（96 项自证全部通过）"
+echo "GATE_SELFTEST_OK（97 项自证全部通过）"

@@ -38,7 +38,8 @@ audit_menu_consistency.py — TOPEMS 前端 navItems ↔ DB core_menus 菜单对
 """
 import re, os, sys, json, glob, subprocess
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# MENU_AUDIT_ROOT：供 --selftest 指向临时仓（默认恒为真实仓根，生产行为不变）
+ROOT = os.environ.get('MENU_AUDIT_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODS_DIR = os.path.join(ROOT, "apps", "web", "src", "module-configs")
 SEED_FILE = os.path.join(ROOT, "database", "migrations", "20260724000005_seed_module_menus.sql")
 
@@ -761,6 +762,115 @@ def _run_verify_gate(dsn):
                           capture_output=True, text=True)
 
 
+def selftest():
+    """离线双分支自证：临时仓里注入「navItems code 重复 / 基线缺条目 / path 漂移」必须红，
+    修正后必须绿。不碰真实仓，不连数据库。
+
+    背景：runner 早已执行 `--selftest`，但本脚本此前从未实现该参数（main() 把未知参数
+    静默忽略 → rc=0），runner 那一项长期空转。本函数补上真实现，并把三种判据各自
+    的红/绿两支都断言一遍。
+    """
+    import shutil
+    import subprocess
+    import tempfile
+
+    tmp = tempfile.mkdtemp(prefix='menu-audit-selftest-')
+    checks = []
+
+    def write(cfg_text, seed_text):
+        mods = os.path.join(tmp, 'apps', 'web', 'src', 'module-configs', 'demo')
+        mig = os.path.join(tmp, 'database', 'migrations')
+        os.makedirs(mods, exist_ok=True)
+        os.makedirs(mig, exist_ok=True)
+        with open(os.path.join(mods, 'config.ts'), 'w', encoding='utf-8') as fh:
+            fh.write(cfg_text)
+        # 用基线种子的真实文件名，load_union_seed 才会走 parse_seed（code 在前的旧格式）
+        with open(os.path.join(mig, '20260724000005_seed_module_menus.sql'),
+                  'w', encoding='utf-8') as fh:
+            fh.write(seed_text)
+
+    def run(sub_args):
+        return subprocess.run(
+            [sys.executable, os.path.abspath(__file__)] + sub_args,
+            env={**os.environ, 'MENU_AUDIT_ROOT': tmp},
+            capture_output=True, text=True)
+
+    seed_row = ("INSERT INTO public.core_menus (code,name,icon,sort,path,permission,group_code) VALUES\n"
+                "('%s','%s','demo-icon',1,'%s','demo:read','demo_main');\n")
+
+    try:
+        # 分支 A：重复 code + 基线缺条目 → dup=1 / orphan_FE=1 / --gate 红
+        write(
+            "export const demoConfig = {\n"
+            "  navItems: [\n"
+            "    { code: 'demo_a', path: '/demo/a', labelKey: 'demo.a' },\n"
+            "    { code: 'demo_a', path: '/demo/a2', labelKey: 'demo.a2' },\n"
+            "  ],\n"
+            "};\n",
+            seed_row % ('demo_b', '演示B', '/demo/b'))
+        ja = run(['--json'])
+        try:
+            a = json.loads(ja.stdout)
+        except Exception:  # noqa: BLE001 - 自证要报出原文而不是吞掉
+            print(f'[selftest] 分支A JSON 解析失败；stdout 前 200 字：{ja.stdout[:200]}')
+            a = {}
+        checks.append(('注入重复 code → dup_in_fe=1', len(a.get('dup_fe', [])) == 1))
+        checks.append(('注入缺基线条目 → orphan_FE=2（两条重复 navItem 都计入）',
+                       len(a.get('orphan_fe', [])) == 2))
+        ga = run(['--gate'])
+        checks.append(('--gate 对不一致必须红（rc=1）', ga.returncode == 1))
+        checks.append(('红的原因必须指明 orphan_FE',
+                       'baseline:orphan_FE=2' in (ga.stderr + ga.stdout)))
+
+        # 分支 B：修正为单条且基线齐备 → 全 0 / --gate 绿
+        write(
+            "export const demoConfig = {\n"
+            "  navItems: [\n"
+            "    { code: 'demo_a', path: '/demo/a', labelKey: 'demo.a' },\n"
+            "  ],\n"
+            "};\n",
+            seed_row % ('demo_a', '演示A', '/demo/a'))
+        jb = run(['--json'])
+        try:
+            b = json.loads(jb.stdout)
+        except Exception:  # noqa: BLE001
+            b = {}
+        checks.append(('修正后 dup_in_fe=0', len(b.get('dup_fe', [])) == 0))
+        checks.append(('修正后 orphan_FE=0', len(b.get('orphan_fe', [])) == 0))
+        checks.append(('修正后 orphan_DB=0', len(b.get('orphan_db', [])) == 0))
+        checks.append(('修正后 path_mismatch=0', len(b.get('path_mismatch', [])) == 0))
+        gb = run(['--gate'])
+        checks.append(('修正后 --gate 必须绿（rc=0 且 PASS）',
+                       gb.returncode == 0 and 'GATE] PASS' in gb.stderr))
+
+        # 分支 C：同 code 前后端 path 漂移 → path_mismatch=1 且 gate 红
+        write(
+            "export const demoConfig = {\n"
+            "  navItems: [\n"
+            "    { code: 'demo_c', path: '/demo/c-new', labelKey: 'demo.c' },\n"
+            "  ],\n"
+            "};\n",
+            seed_row % ('demo_c', '演示C', '/demo/c-old'))
+        jc = run(['--json'])
+        try:
+            c = json.loads(jc.stdout)
+        except Exception:  # noqa: BLE001
+            c = {}
+        checks.append(('path 漂移 → path_mismatch=1', len(c.get('path_mismatch', [])) == 1))
+        checks.append(('path 漂移 → --gate 红', run(['--gate']).returncode == 1))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    failed = [name for name, passed in checks if not passed]
+    for name, passed in checks:
+        print(f'  {"✓" if passed else "✗"} {name}')
+    if failed:
+        print(f'[Gate MENU] SELFTEST FAIL：{len(failed)}/{len(checks)} 条不成立：{", ".join(failed)}')
+        return 1
+    print(f'[Gate MENU] SELFTEST PASS：{len(checks)} 条判据均双分支成立')
+    return 0
+
+
 def probe(dsn=None):
     """双分支反证：干净库 PASS；插一行「旧系统租户」菜单应 FAIL，跑完必删。
 
@@ -797,6 +907,8 @@ def probe(dsn=None):
 
 def main():
     args = sys.argv[1:]
+    if '--selftest' in args:
+        sys.exit(selftest())
     if '--probe' in args:
         i = args.index('--dsn') if '--dsn' in args else -1
         sys.exit(probe(args[i + 1] if i >= 0 else None))

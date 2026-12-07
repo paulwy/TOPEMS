@@ -110,23 +110,46 @@ proc_dsn() {
     | sed -n '/^[[:space:]]*environment = {/,/^[[:space:]]*}/p' \
     | sed -n 's#^[[:space:]]*DATABASE_URL => ##p' | head -1
 }
-dsn=""
-n=0
-while [ "$n" -lt 15 ]; do
-  dsn="$(proc_dsn || true)"
-  [ -n "$dsn" ] && break
-  n=$((n+1)); sleep 2
-done
-case "$dsn" in
-  *"/topems_prod"*) ;;
-  *) fail "进程 DATABASE_URL 不是 topems_prod（当前: $(mask_dsn "${dsn:-<未取到>}")）；plist 是否被改成别的库？" ;;
-esac
-expected_dsn="$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:DATABASE_URL' \
-  "$HOME/Library/LaunchAgents/$LABEL.plist" 2>/dev/null | sed -n '/^postgres/p' | head -1)"
-if [ -n "$expected_dsn" ] && [ "$dsn" != "$expected_dsn" ]; then
-  fail "进程 DSN 与 plist 不一致（进程: $(mask_dsn "$dsn") / plist: $(mask_dsn "$expected_dsn")）；plist 未重载？"
+keychain_dsn() {
+  local svc="${TOPEMS_KEYCHAIN_PREFIX:-topems}-database-url" value=""
+  for kc in /Library/Keychains/System.keychain ""; do
+    if value="$(security find-generic-password -s "$svc" -w ${kc:+"$kc"} 2>/dev/null)" && [ -n "$value" ]; then
+      printf '%s' "$value"
+      return 0
+    fi
+  done
+  return 1
+}
+plist="$HOME/Library/LaunchAgents/$LABEL.plist"
+wrapper="$(/usr/libexec/PlistBuddy -c 'Print :ProgramArguments:0' "$plist" 2>/dev/null || true)"
+if [[ "$wrapper" == *launch-with-keychain.sh* ]]; then
+  # launchd 单元经 Keychain 包装脚本 exec，DATABASE_URL 不在 launchctl 的 plist
+  # 环境快照里，只存在于执行时的子进程环境；此时以 Keychain 的实际取值为准。
+  dsn="$(keychain_dsn || true)"
+  case "$dsn" in
+    *"/topems_prod"*) ;;
+    *) fail "Keychain topems-database-url 不是 topems_prod（当前: $(mask_dsn "${dsn:-<未取到>}")）；检查 Keychain 注入值" ;;
+  esac
+  log "      DSN 断言通过（Keychain）：$(mask_dsn "${dsn%%\?*}")"
+else
+  dsn=""
+  n=0
+  while [ "$n" -lt 15 ]; do
+    dsn="$(proc_dsn || true)"
+    [ -n "$dsn" ] && break
+    n=$((n+1)); sleep 2
+  done
+  case "$dsn" in
+    *"/topems_prod"*) ;;
+    *) fail "进程 DATABASE_URL 不是 topems_prod（当前: $(mask_dsn "${dsn:-<未取到>}")）；plist 是否被改成别的库？" ;;
+  esac
+  expected_dsn="$(/usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:DATABASE_URL' \
+    "$plist" 2>/dev/null | sed -n '/^postgres/p' | head -1)"
+  if [ -n "$expected_dsn" ] && [ "$dsn" != "$expected_dsn" ]; then
+    fail "进程 DSN 与 plist 不一致（进程: $(mask_dsn "$dsn") / plist: $(mask_dsn "$expected_dsn")）；plist 未重载？"
+  fi
+  log "      DSN 断言通过：$(mask_dsn "${dsn%%\?*}")"
 fi
-log "      DSN 断言通过：$(mask_dsn "${dsn%%\?*}")"
 
 log "[4/6] 已替换并重启 $LABEL"
 

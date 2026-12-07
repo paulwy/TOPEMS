@@ -26,6 +26,8 @@ B 路线的真实代价只有一个：**行锁持有期从「锁行→UPDATE→�
     python3 scripts/wms/bench-lock-contention.py --dry-run       # 只打印将要执行的 SQL
 
 注意：在 `bench_wms` schema 下建一次性表，压测结束 DROP SCHEMA。不碰 `wms.*` 业务表。
+**默认目标是门禁库 `topems_gate`**（`TOPEMS_BENCH_DSN` 可覆盖）；DSN 指向生产库会被
+`_guard_not_prod()` 直接拒跑，确需对生产做一次性压测才设 `TOPEMS_BENCH_ALLOW_PROD=1`。
 """
 
 from __future__ import annotations
@@ -44,8 +46,24 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DSN = os.environ.get('TOPEMS_BENCH_DSN', 'dbname=topems_prod')
+# 压测库默认走门禁库 topems_gate，绝不默认连 topems_prod：
+# 本 bench 只在 bench_wms schema 建一次性表、结束 DROP SCHEMA，不碰业务表，
+# 但它会拉满 20 并发 + 大量 UPDATE，连生产会直接污染线上读延迟与 WAL。
+# 2026-12-07 生产窗口实测：默认值指 topems_prod 时，gate 一轮 pgbench就把 load 顶到 30+，
+# 同机接口 p50 从 ~50ms 涨到 1.5–6s。
+DSN = os.environ.get('TOPEMS_BENCH_DSN', 'dbname=topems_gate')
 SCHEMA = 'bench_wms'
+
+
+def _guard_not_prod(dsn: str) -> None:
+    """压测库防呆：显式指向生产库必须显式二次确认，否则直接拒跑。"""
+    lowered = dsn.lower()
+    if ('topems_prod' in lowered or 'dbname=prod' in lowered) and os.environ.get('TOPEMS_BENCH_ALLOW_PROD') != '1':
+        raise SystemExit(
+            '压测拒绝连接生产库（DSN=%s）。\n'
+            '默认目标是 dbname=topems_gate；确需对生产做一次性压测时，'
+            '请显式设置 TOPEMS_BENCH_ALLOW_PROD=1，并自行承担锁竞争与 WAL 影响。' % dsn
+        )
 
 SETUP_SQL = f"""
 DROP SCHEMA IF EXISTS {SCHEMA} CASCADE;
@@ -119,6 +137,7 @@ COMMIT;
 
 def psql(sql: str, *, dsn: str | None = None, check: bool = True) -> str:
     dsn = dsn or DSN
+    _guard_not_prod(dsn)
     r = subprocess.run(['psql', dsn, '-tAq', '-v', 'ON_ERROR_STOP=1', '-c', sql],
                        capture_output=True, text=True)
     if check and r.returncode != 0:
@@ -181,6 +200,7 @@ def parse_pgbench_log(path: Path) -> list[float]:
 
 
 def pgbench_cmd(script_path: Path, threads: int, txns: int, prefix: Path | None) -> list[str]:
+    _guard_not_prod(DSN)
     cmd = ['pgbench', '-n', '-M', 'prepared',
            '-c', str(threads), '-j', str(min(threads, 8)),
            '-t', str(txns), '-f', str(script_path)]

@@ -314,14 +314,14 @@
 - **修复方向（未实施）**：逐端点补注并注册到 openapi（真缺口）；若为 AST 假阳性附线上实测证据登记 known-gaps；若属设计豁免写入 `baseline.classification.design_exemptions` 写明 reason。不得放宽 coverage 基线。
 - **状态**：OPEN，仅登记。
 
-## K27 Glossary Gate runner 缺 pnpm 可执行文件，job 在脚本执行前失败（环境配置债） —— OPEN（2026-12-07 登记）
+## K27 Glossary Gate runner 缺 pnpm 可执行文件，job 在脚本执行前失败（环境配置债） —— RESOLVED（2026-12-07 首绿验证通过）
 
 - **来源**：PR #363 run `47760757909`，Glossary Gate job `146434408055`（当时该 job 仍挂在 CI 大工作流里）：`##[error]Unable to locate executable file: pnpm. …`，job 在 `verify-glossary --strict` 步骤前失败退出。
 - **复核（2026-12-07 二次核实，纠正本台账上一版的错误结论）**：该债**没有**随拆分消失。独立工作流 `.github/workflows/glossary-gate.yml`（`385724ac3` 落地）至今 100 次运行：success **0**、failure **26**、cancelled 46、未完成 19；逐条查失败运行（如 `47777721533`），失败步骤统一是 `Run actions/setup-node@v5`，日志明确 `package-manager-cache: true` 后报 `Unable to locate executable file: pnpm`。根因：`package.json:6` 声明 `"packageManager": "pnpm@9.15.9"`，setup-node v5 的 `package-manager-cache` 默认 true，会据此解析 pnpm；runner 未预装 pnpm、工作流也没 `pnpm/action-setup`。本工作流只跑纯 node 脚本，根本不需要包管理器缓存。
 - **定性**：**CI 环境/action 配置债，非 glossary 内容漂移**。本地 `node scripts/ci/verify-glossary.cjs --strict` → exit 0（61 词条 / 67 命名空间 / 0 违规）。上一版把"未复现 pnpm 报错"记为已消失，是只抽了 cancelled 样本导致的误判，此处更正。
-- **修复（本 PR 实施）**：`setup-node` 显式加 `package-manager-cache: false`，不再探测 pnpm，也不引入 `pnpm/action-setup` 这种无谓依赖。
-- **后续**：待工作流跑出首次 success 后，再把 `Glossary Gate` 回填分支保护 required context（当前 `contexts=[]`）。
-- **状态**：FIX 待首绿验证（本 PR 已将 `setup-node` 的 `package-manager-cache` 关掉）。
+- **修复（#419 `e69d273c6` 已合入 main）**：`setup-node` 显式加 `package-manager-cache: false`，不再探测 pnpm，也不引入 `pnpm/action-setup` 这种无谓依赖；当前 `glossary-gate.yml:50` 已是该配置。
+- **后续**：首绿已达成；剩余收尾为把 `Glossary Gate` 回填分支保护 required context（当前 `contexts=[]`，尚未回填）。
+- **状态**：RESOLVED（#419 已关 `package-manager-cache`；main push 侧首绿 run `47800739281` / sha `a7fa1a11c`，2026-12-07 10:30:00Z `Glossary Gate` job success）。仅余分支保护上下文回填一项治理收尾，非缺陷本身。
 
 ## K28 迁移台账 WARN / 锁死区护栏（main 基线既存，归属 db 修复面） —— OPEN（2026-12-07 登记，docs PR 不处置）
 
