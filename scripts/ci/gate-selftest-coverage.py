@@ -240,7 +240,10 @@ def build() -> dict:
             continue
         ss = [s["script"] for s in r["scripts"] if s["script"] != "(inline)"]
         if ss and not any(x in runner_scripts for x in ss):
-            prepush_runner_missing.append(r["gate"])
+            # 代理反证的 gate（脚本写在 selftest-status-generators.py 里）：代理进 runner 即视为已执行
+            proxied = any(x in proxy_src for x in ss) and PROXY in runner_scripts
+            if not proxied:
+                prepush_runner_missing.append(r["gate"])
 
     # 执行点并集：ci.yml 调用 + lefthook 调用 + runner 调用
     executed = set(ci_scripts()) | set(SCRIPT_RE.findall(read("lefthook.yml"))) | runner_scripts

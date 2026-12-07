@@ -53,7 +53,7 @@
 | 1 | `hrm.salary_adjustments.approval_status` | `pending`, `approved`, `rejected` | 模块常量 | `svc/hrm/src/modules/salary_adjustment_status.rs::DB_VALUES` | ✅ 20261202000017 |
 | 2 | `lims.inspection_records.status` | `completed`, `needs_repair` | 模块常量 | `svc/mes/src/modules/equipment_inspection_record_status.rs::DB_VALUES` | ✅ 20261202000017 |
 
-## S 级 · 继承 / 流转边 / 库内枚举（8 列）
+## S 级 · 继承 / 流转边 / 库内枚举（9 列）
 
 「写读闭合」＝流转边抽出的值集，且该服务里所有 `列 = '值'`（生产代码，不含 `tests/`）都落在集合内；「其他」＝外键/同主体继承；「库内枚举」＝列上有对应的 PG enum 类型，标签就是值集（比代码扫描权威）。
 
@@ -66,7 +66,8 @@
 | 5 | `communication.core_notification_subscriptions.status` | `active`, `paused` | 写读闭合 | `status-flow-closure（生产写读闭合，communication）` | ✅ 20261202000018 |
 | 6 | `lims.qa_lims_pt_plans.status` | `evaluated`, `planning`, `sample_received`, `testing` | 写读闭合 | `status-flow-closure（生产写读闭合，lims）` | ✅ 20261202000018 |
 | 7 | `lims.qa_lims_rfid_tags.status` | `assigned`, `unused` | 写读闭合 | `status-flow-closure（生产写读闭合，lims）` | ✅ 20261202000018 |
-| 8 | `public.approvals.status` | `pending`, `approved`, `rejected`, `cancelled` | 库内枚举 | `pg-enum（approval_status）` | ✅ 20261202000020 |
+| 8 | `wms.inbound_order_items.quality_status` | `pending`, `qualified` | 写读闭合 | `status-flow-closure（生产写读闭合，wms）` | ✅ 20261202000024 |
+| 9 | `public.approvals.status` | `pending`, `approved`, `rejected`, `cancelled` | 库内枚举 | `pg-enum（approval_status）` | ✅ 20261202000020 |
 
 ## 证据自相矛盾（1 列，不进候选）
 
