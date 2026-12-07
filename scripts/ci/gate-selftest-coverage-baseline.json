@@ -1,7 +1,7 @@
 {
   "total": 67,
-  "covered": 58,
-  "ratio": 0.8657,
+  "covered": 59,
+  "ratio": 0.8806,
   "ci_total": 55,
   "ci_covered": 55,
   "ci_ratio": 1.0,
@@ -14,7 +14,16 @@
     "status-default-conflict",
     "resource-read-gaps",
     "rls-coverage",
-    "wms-post-commit-publish",
+    "plugin-token-enforce"
+  ],
+  "env_type_uncovered": [
+    "menu-db-verify",
+    "migration-state-db",
+    "status-dead-columns",
+    "status-legacy-schema",
+    "status-default-conflict",
+    "resource-read-gaps",
+    "rls-coverage",
     "plugin-token-enforce"
   ]
 }

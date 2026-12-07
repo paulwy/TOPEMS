@@ -42,6 +42,9 @@ PROXY = "scripts/ci/selftest-status-generators.py"
 ENV_TYPE_PREFIXES = (
     "cargo", "clippy", "gitleaks", "shellcheck", "drill", "domain-probe",
     "fmt-ownership", "migration-drill",
+    # 需真实 DB / 活服务：自证成本=造一套假库或起服务，按环境型登记（不许静默转普通缺口）
+    "menu-db-verify", "migration-state-db", "status-dead-columns", "status-legacy-schema",
+    "status-default-conflict", "resource-read-gaps", "rls-coverage", "plugin-token-enforce",
 )
 
 # 末尾加 (?![A-Za-z0-9])：否则 `--baseline=…/a-baseline.json` 里的 ".json"
@@ -134,6 +137,7 @@ PROBE_TRUSTED = {
     "scripts/ci/check-shell-pipefail-grepq.py": "注入 pipefail + git|grep -q 违规，断言判红",
     "scripts/ci/check-migration-txn-blocks.py": "注入未豁免 BEGIN/COMMIT，断言判红",
     "scripts/audit-status-code-vs-check.py": "离线自证 SET/INSERT 越界双向",
+    "scripts/audit-wms-post-commit-publish.py": "注入未挂提交后的发布点，断言判红",
 }
 PROBE_RE = re.compile(r"""["']--selftest["']""")
 # bash 没有 argv，判参数就是 `[ "$1" = "--selftest" ]` / `case "$1" in`。
@@ -436,7 +440,7 @@ def main() -> int:
         with open(BASELINE, "w", encoding="utf-8") as fh:
             json.dump({k: report[k] for k in (
                 "total", "covered", "ratio", "ci_total", "ci_covered", "ci_ratio",
-                "ci_runner_covered", "uncovered_gates"
+                "ci_runner_covered", "uncovered_gates", "env_type_uncovered"
             )}, fh,
                       ensure_ascii=False, indent=2)
             fh.write("\n")
@@ -485,6 +489,14 @@ def do_check(report: dict) -> int:
             f"{len(report['ci_runner_missing'])} 个 CI 门禁有 --selftest 但未挂进"
             f" scripts/ci/run-gate-selftests.sh（自证不会执行）："
             + "、".join(report["ci_runner_missing"])
+        )
+
+    base_env_uncovered = set(base.get("env_type_uncovered", []) or [])
+    new_env_uncovered = sorted(set(report["env_type_uncovered"]) - base_env_uncovered)
+    if new_env_uncovered:
+        fails.append(
+            f"{len(new_env_uncovered)} 个环境型门禁新增未覆盖（只许降不增）："
+            + "、".join(new_env_uncovered)
         )
 
     base_uncovered = set(base.get("uncovered_gates", []) or [])
