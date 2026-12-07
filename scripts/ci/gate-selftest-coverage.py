@@ -492,6 +492,31 @@ def _check_e2e() -> list[str]:
     return bad
 
 
+def _env_case_strength() -> list[str]:
+    """ENV_CASES 的每个 case 函数都必须真的判 rc，且数量与 ENV_DB_GATES 对齐。"""
+    import ast
+
+    src = read("scripts/ci/mutation-spot-check.py")
+    if not src:
+        return ["mutation-spot-check.py 不存在，env case 强度无法校验"]
+    try:
+        tree = ast.parse(src)
+    except SyntaxError as exc:
+        return [f"mutation-spot-check.py 语法错误：{exc}"]
+    funcs = [n for n in tree.body
+             if isinstance(n, ast.FunctionDef) and n.name.startswith("env_case_")]
+    out: list[str] = []
+    if len(funcs) != len(ENV_DB_GATES):
+        out.append(f"env case 函数 {len(funcs)} 个，与 ENV_DB_GATES {len(ENV_DB_GATES)} 条不一致")
+    for node in funcs:
+        body = ast.get_source_segment(src, node) or ""
+        if body.count("returncode") < 2:
+            out.append(f"{node.name} 断言强度不足：rc 比较少于 2 处（可能被写成恒真空壳）")
+        if "run(" not in body:
+            out.append(f"{node.name} 没有实际执行被测门禁（缺 run(...) 调用）")
+    return out
+
+
 def selftest() -> int:
     """反证 has_probe 本身：它误判一次，整张覆盖率账就是假的。"""
     import tempfile
@@ -557,6 +582,10 @@ def selftest() -> int:
             row = next((r for r in rep["gates"] if r["gate"] == g), None)
             if row is None or not row["covered"] or not row["env_only"]:
                 bad.append(f"env-only 判定不一致：{g}")
+        # env case 强度：覆盖面只证明「有 case」，不证明 case 真的在断言。
+        # 每个 env_case_* 函数体里必须至少两处 rc 比较（红分支 / 绿分支）——
+        # 挡住 `return (...,, True, True, "")` 这类把 7/7 空壳化的写法。
+        bad.extend(_env_case_strength())
     finally:
         import shutil
 
@@ -571,7 +600,7 @@ def selftest() -> int:
         return 1
     print("[gate-selftest] SELFTEST PASS：真解析识别（python/node/bash）/ 注释不算 / 业务 --probe 不算 /"
           " 代理清单识别 / 无关脚本不误判 / 新增无自证必红 / 有自证未进 runner 必红 / 比率下降必红 /"
-          " env-only 自证覆盖全部 ENV_DB_GATES")
+          " env-only 自证覆盖全部 ENV_DB_GATES / env case 强度（每个 case ≥2 处 rc 比较 + 真跑门禁）")
     return 0
 
 
