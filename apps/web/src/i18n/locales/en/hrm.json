@@ -1260,7 +1260,7 @@
       "e8": "Tax ID",
       "e9": "Address",
       "e10": "Department List",
-      "e11": "${company Depts.length}",
+      "e11": "Departments",
       "e12": "No Departments",
       "r1": "Code:"
     },
@@ -1334,7 +1334,7 @@
       "e3": "Disable Department",
       "e4": "Selected Department Headcount",
       "e5": "Department Members",
-      "e6": "${employees.length} people"
+      "e6": "People"
     },
     "hrm_employee_detail_page": {
       "k20": "Remarks",
@@ -1424,7 +1424,7 @@
       "fail": "Failed",
       "completed_1": "Completed",
       "fail_1": "Failed",
-      "people_unit": "${employees.length} people",
+      "people_unit": "people",
       "avg_wage": "Metric name",
       "distributed_batch": "Metric name",
       "base_salary": "Base Salary",
@@ -2073,7 +2073,7 @@
       "k2": "Recruitment Process"
     },
     "dashboard_page": {
-      "e1": "${get Greeting()}, Employee Management & Performance Review",
+      "e1": "Employee Management & Performance Review",
       "total_employees": "Metric name",
       "last_week": "vs. Last Week",
       "this_month": "New Hires This Month",

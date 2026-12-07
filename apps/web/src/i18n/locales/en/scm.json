@@ -146,7 +146,7 @@
       "k15": "Confirmed Arrival",
       "k20": "Cancel",
       "k21": "Cancel",
-      "e1": "${action}Failed:",
+      "e1": "Failed:",
       "e2": "Operation failed",
       "pending_approval": "Pending Approval"
     },
