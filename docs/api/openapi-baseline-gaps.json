@@ -14,20 +14,11 @@
       "GET /api/core/tasks/my/count",
       "GET /api/core/tasks/my/created",
       "GET /api/core/tasks/my/involved",
-      "GET /api/core/tasks/{p}/attachments",
-      "GET /api/core/tasks/{p}/comments",
-      "GET /api/core/tasks/{p}/history",
-      "GET /api/core/tasks/{p}/timeline",
-      "GET /api/core/tasks/{p}/variables",
       "GET /api/integration/external-erp",
       "POST /api/core/approval-tasks/{p}/approve",
       "POST /api/core/approval-tasks/{p}/reject",
       "POST /api/core/monitor/instances/{p}/force-complete",
-      "POST /api/core/monitor/instances/{p}/force-terminate",
-      "POST /api/core/tasks/{p}/attachments",
-      "POST /api/core/tasks/{p}/comments",
-      "POST /api/core/tasks/{p}/urge",
-      "POST /api/core/tasks/{p}/variables"
+      "POST /api/core/monitor/instances/{p}/force-terminate"
     ],
     "extra_in_openapi": [
       "GET /api/core/form-definitions/workflow/{p}",
