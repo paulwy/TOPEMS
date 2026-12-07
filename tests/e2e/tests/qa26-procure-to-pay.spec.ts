@@ -104,13 +104,14 @@ test.describe.serial('QA27 采购到付款 - API', () => {
     expect(created.order_number).toBe(orderNumber);
     expect(created.status).toBe('pending');
 
-    const item = await apiPost<PurchaseOrderItem>(
+    const itemResult = await apiPost<{ item: PurchaseOrderItem; orderId: string }>(
       ctx,
       `${API_PATHS.scm.purchaseOrder}/${created.id}/items`,
       { item_name: 'QA27 采购回归物料', quantity: 50, unit_price: 12.5 }
     );
-    expect(item.id).toBeTruthy();
-    expect(item.quantity).toBe(50);
+    expect(itemResult.item.id).toBeTruthy();
+    expect(itemResult.item.quantity).toBe(50);
+    expect(itemResult.orderId).toBe(created.id);
 
     const approved = await apiPost<PurchaseOrder>(
       ctx,

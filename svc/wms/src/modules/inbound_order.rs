@@ -946,6 +946,7 @@ pub async fn create_inbound_order_item(
     .bind(now)
     .bind(tenant_id)
     .bind(org_id)
+    .bind(org_id)
     .bind(InboundItemQualityStatus::DEFAULT.as_db_str())
     .fetch_one(&mut **txn)
     .await;
