@@ -25,6 +25,7 @@ mod notification;
 mod notification_digest;
 mod notification_group;
 mod notification_provider;
+mod notification_push_config;
 mod notification_template_extra;
 mod notification_webhook;
 pub mod openapi;
@@ -558,6 +559,31 @@ async fn main() -> anyhow::Result<()> {
             put(notification_template_extra::set_template_status),
         );
 
+    // 推送偏好 / 免打扰 / 渠道开关：前端 pushConfig.ts 缺的 6 个调用
+    let notification_push_read = Router::new().route(
+        "/notification/push-config/preferences",
+        get(notification_push_config::get_push_preferences),
+    );
+
+    let notification_push_write = Router::new()
+        .route(
+            "/notification/push-config/preferences",
+            put(notification_push_config::put_push_preferences),
+        )
+        .route(
+            "/notification/push-config/quiet-hours",
+            put(notification_push_config::put_quiet_hours)
+                .delete(notification_push_config::delete_quiet_hours),
+        )
+        .route(
+            "/notification/push-config/channels/{id}/enable",
+            put(notification_push_config::enable_push_channel),
+        )
+        .route(
+            "/notification/push-config/channels/{id}/disable",
+            put(notification_push_config::disable_push_channel),
+        );
+
     let protected_routes = Router::new()
         .merge(notification_read)
         .merge(notification_write)
@@ -571,6 +597,8 @@ async fn main() -> anyhow::Result<()> {
         .merge(notification_provider_write)
         .merge(notification_template_read)
         .merge(notification_template_write)
+        .merge(notification_push_read)
+        .merge(notification_push_write)
         .merge(im_routes)
         .merge(mail_read)
         .merge(mail_write)
