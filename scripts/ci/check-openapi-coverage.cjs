@@ -64,6 +64,10 @@ const ROUTE_GRAPH = resolveRouteGraph();
 
 // ─── 参数解析 ────────────────────────────────────────────────────────────
 const args = process.argv.slice(2);
+if (args.includes('--selftest')) {
+  // 自证不跑 extractor / 不建 route-graph，先分流
+  process.exit(selftest());
+}
 let liveCsvPath = null;
 let openapiPath = DEFAULT_OPENAPI;
 let baselinePath = DEFAULT_BASELINE;
@@ -303,6 +307,50 @@ function toNormalizedSet(routes) {
 }
 
 // ─── 主流程 ──────────────────────────────────────────────────────────────
+
+/**
+ * 自证（--selftest）：临时 live CSV / openapi JSON / 基线三输入，反证两阶段语义：
+ * 基线内已登记缺口放行 / 新出现漂移置红 / 无基线时仅 WARN 不阻断。
+ */
+function selftest() {
+  const os = require('node:os');
+  const { spawnSync } = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openapi-coverage-selftest-'));
+  const live = path.join(dir, 'live.csv');
+  const spec = path.join(dir, 'openapi.json');
+  const base = path.join(dir, 'gaps.json');
+  const fails = [];
+  const run = () =>
+    spawnSync(process.execPath, [__filename, '--live-csv', live, '--openapi-path', spec, '--baseline-path', base], {
+      encoding: 'utf8',
+    });
+  try {
+    fs.writeFileSync(live, 'method,full_path\nGET,/api/a\nGET,/api/b\n');
+    fs.writeFileSync(spec, JSON.stringify({ paths: { '/api/a': { get: {} } } }));
+
+    // 1) 无基线 → WARN-only，exit 0
+    if (run().status !== 0) fails.push('无基线时未仅告警');
+
+    // 2) 基线已登记 /api/b 缺口 → 放行
+    fs.writeFileSync(base, JSON.stringify({ gaps: { missing_in_openapi: ['GET /api/b'], extra_in_openapi: [] } }));
+    if (run().status !== 0) fails.push('基线内缺口未放行');
+
+    // 3) 基线没登记 → 新漂移 → 置红
+    fs.writeFileSync(base, JSON.stringify({ gaps: { missing_in_openapi: [], extra_in_openapi: [] } }));
+    const drifted = run();
+    if (drifted.status !== 1) fails.push(`新漂移未置红 exit=${drifted.status}`);
+    else if (!/live 有 \/ openapi 无/.test(drifted.stderr)) fails.push('未报 live 有/openapi 无');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[openapi-coverage-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[openapi-coverage-selftest] SELFTEST PASS：无基线告警放行 / 基线内放行 / 新漂移置红');
+  return 0;
+}
 
 function main() {
   // 1. 获取 live 路由
@@ -545,4 +593,4 @@ function main() {
   return 0;
 }
 
-process.exit(main());
+process.exit(process.argv.includes('--selftest') ? selftest() : main());

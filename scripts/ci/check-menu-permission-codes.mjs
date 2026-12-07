@@ -15,7 +15,13 @@
  *
  * 连接解析顺序：--dsn > RLS_POLICY_DB_URL > MIGRATION_DRIFT_DB_URL > DATABASE_URL > .env MIGRATE_URL。
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, chmodSync, rmSync } from "node:fs";
+import { join as joinPath } from "node:path";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+
+const SELF_PATH = fileURLToPath(import.meta.url);
 import { resolveDbUrl, dbLabel } from "./lib/rls-policy-snapshot.mjs";
 
 const TAG = "[Gate MENU-PERM]";
@@ -45,7 +51,59 @@ function psql(url, sql) {
   ).trim();
 }
 
+/**
+ * 自证（--selftest）：用假 psql（PATH 前置）模拟三种库状态，反证：
+ * 权限码全部存在 → 放行；有缺失码 → 置红并列出；缺表 → 置红。
+ * 不连真库，也不依赖 MIGRATE_URL。
+ */
+function selftest() {
+  const dir = mkdtempSync(joinPath(tmpdir(), "menu-perm-selftest-"));
+  const fakePsql = joinPath(dir, "psql");
+  writeFileSync(
+    fakePsql,
+    '#!/usr/bin/env bash\n' +
+      'sql="${@: -1}"\n' +
+      'if [[ "$sql" == *to_regclass* ]]; then\n' +
+      '  if [[ "${FAKE_NO_TABLE:-0}" == "1" ]]; then echo ""; else echo "core_menus"; fi; exit 0\n' +
+      'fi\n' +
+      'if [[ "$sql" == *"string_agg"* ]]; then echo "${FAKE_MISSING:-}"; exit 0; fi\n' +
+      'if [[ "$sql" == *"count(distinct"* ]]; then echo "${FAKE_TOTAL:-3}"; exit 0; fi\n' +
+      'echo ""\n',
+  );
+  chmodSync(fakePsql, 0o755);
+  const fails = [];
+  const run = (extraEnv = {}) =>
+    spawnSync(process.execPath, [SELF_PATH, "--dsn", "postgres://selftest@127.0.0.1/selftest"], {
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, ...extraEnv },
+    });
+  try {
+    // 1) 全部存在 → 放行
+    if (run().status !== 0) fails.push("权限码齐全未放行");
+
+    // 2) 有缺失码 → 置红并列出
+    const miss = run({ FAKE_MISSING: "crm:scoring:read" });
+    if (miss.status !== 1) fails.push(`缺失权限码未置红 exit=${miss.status}`);
+    else if (!/crm:scoring:read/.test(miss.stderr)) fails.push("未列出缺失码");
+
+    // 3) 缺 core_menus 表 → 置红
+    const noTable = run({ FAKE_NO_TABLE: "1" });
+    if (noTable.status !== 1) fails.push(`缺表未置红 exit=${noTable.status}`);
+    else if (!/缺少 core_menus/.test(noTable.stderr)) fails.push("未报缺表");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error("[menu-permission-codes-selftest] SELFTEST FAIL");
+    for (const f of fails) console.error("  - " + f);
+    return 1;
+  }
+  console.log("[menu-permission-codes-selftest] SELFTEST PASS：齐全放行 / 缺失码置红 / 缺表置红");
+  return 0;
+}
+
 function main() {
+  if (process.argv.includes("--selftest")) process.exit(selftest());
   const args = parseArgs(process.argv.slice(2));
   const { url, source } = resolveDbUrl(args.dsn);
   if (!url) {
