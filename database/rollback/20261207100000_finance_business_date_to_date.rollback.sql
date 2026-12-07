@@ -1,4 +1,4 @@
--- 回滚：撤销类 1 业务日期列 date 归一（20261206100000），14 列退回 timestamp with time zone
+-- 回滚：撤销类 1 业务日期列 date 归一（20261207100000），14 列退回 timestamp with time zone
 -- （只回滚列类型；不删除业务数据。回滚后需同时回退 Rust 侧 NaiveDate 绑定，否则类型不匹配，属预期）
 
 DO $$
