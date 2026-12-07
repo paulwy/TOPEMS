@@ -50,6 +50,20 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
             "/monitor/instances/{id}/variables",
             get(modules::flow::instance_extra::get_instance_variables),
         )
+        // 流程定义/运行时（读取）
+        .route("/health", get(modules::flow::runtime::flow_health))
+        .route(
+            "/performance",
+            get(modules::flow::runtime::flow_performance),
+        )
+        .route(
+            "/workflows/{id}/compare/{v1}/{v2}",
+            get(modules::flow::definition_extra::compare_versions),
+        )
+        .route(
+            "/workflows/{id}/export",
+            get(modules::flow::definition_extra::export_workflow),
+        )
         // 表单实例（form-instances）
         .route(
             "/form-instances",
@@ -492,6 +506,16 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
         .route(
             "/instances/{id}/variables",
             post(modules::flow::instance_extra::set_instance_variables),
+        )
+        // 流程定义/运行时（写入）
+        .route(
+            "/performance/reset",
+            post(modules::flow::runtime::flow_performance_reset),
+        )
+        .route("/rules/{id}/test", post(modules::flow::runtime::test_rule))
+        .route(
+            "/workflows/{id}/copy",
+            post(modules::flow::definition_extra::copy_workflow),
         )
         // 表单实例写操作
         .route(
