@@ -125,34 +125,16 @@ pub async fn list_currencies(
     let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
 
-    let mut conditions: Vec<String> = vec![];
-    let mut params: Vec<String> = vec![];
+    // 固定占位符：search 共用 $1，is_active 走 $2::bool（NULL 即不过滤）
+    let search = query
+        .search
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{s}%"));
+    let is_active = query.is_active;
 
-    if let Some(search) = &query.search {
-        conditions.push(format!(
-            "(code ILIKE ${} OR name ILIKE ${})",
-            params.len() + 1,
-            params.len() + 2
-        ));
-        params.push(format!("%{}%", search));
-        params.push(format!("%{}%", search));
-    }
-    if let Some(active) = query.is_active {
-        conditions.push(format!("is_active = ${}", params.len() + 1));
-        params.push(active.to_string());
-    }
+    let count_sql = "SELECT COUNT(*) FROM finance.core_finance_currencies WHERE ($1::text IS NULL OR code ILIKE $1 OR name ILIKE $1) AND ($2::bool IS NULL OR is_active = $2)";
 
-    let where_clause = if conditions.is_empty() {
-        String::new()
-    } else {
-        format!(" WHERE {}", conditions.join(" AND "))
-    };
-
-    let count_sql = format!("SELECT COUNT(*) FROM {} {}", TABLE, where_clause);
-    let mut count_qb = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_sql));
-    for p in &params {
-        count_qb = count_qb.bind(p);
-    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -168,7 +150,12 @@ pub async fn list_currencies(
             return Json(ApiResponse::error("查询失败"));
         }
     };
-    let total: i64 = match count_qb.fetch_one(&mut scope).await {
+    let total: i64 = match sqlx::query_scalar::<_, i64>(count_sql)
+        .bind(search.as_deref())
+        .bind(is_active)
+        .fetch_one(&mut scope)
+        .await
+    {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("查询币种总数失败: {}", e);
@@ -176,21 +163,16 @@ pub async fn list_currencies(
         }
     };
 
-    let data_sql = format!(
-        "SELECT id, tenant_id, code, name, symbol, exchange_rate::float8 AS exchange_rate, is_active, created_at::timestamptz AS created_at, updated_at::timestamptz AS updated_at \
-         FROM {} {} ORDER BY code ASC LIMIT ${} OFFSET ${}",
-        TABLE,
-        where_clause,
-        params.len() + 1,
-        params.len() + 2
-    );
-    let mut qb = sqlx::query_as::<_, Currency>(sqlx::AssertSqlSafe(data_sql));
-    for p in &params {
-        qb = qb.bind(p);
-    }
-    qb = qb.bind(page_size).bind(offset);
+    let data_sql = "SELECT id, tenant_id, code, name, symbol, exchange_rate::float8 AS exchange_rate, is_active, created_at::timestamptz AS created_at, updated_at::timestamptz AS updated_at FROM finance.core_finance_currencies WHERE ($1::text IS NULL OR code ILIKE $1 OR name ILIKE $1) AND ($2::bool IS NULL OR is_active = $2) ORDER BY code ASC LIMIT $3 OFFSET $4";
 
-    let items = match qb.fetch_all(&mut scope).await {
+    let items = match sqlx::query_as::<_, Currency>(data_sql)
+        .bind(search.as_deref())
+        .bind(is_active)
+        .bind(page_size)
+        .bind(offset)
+        .fetch_all(&mut scope)
+        .await
+    {
         Ok(items) => items,
         Err(e) => {
             tracing::error!("查询币种列表失败: {}", e);

@@ -406,28 +406,15 @@ impl AutoAuditEngine {
         category: Option<String>,
         is_active: Option<bool>,
     ) -> Result<Vec<AuditRule>, sqlx::Error> {
-        let mut query = String::from(
-            "SELECT id, tenant_id, name, category, condition, severity, schedule, is_active, created_by, created_at, updated_at FROM finance.finance_audit_rules_v52 WHERE deleted_at IS NULL",
-        );
-
-        if category.is_some() {
-            query.push_str(" AND category = $1");
-        }
-        if is_active.is_some() {
-            let idx = if category.is_some() { "2" } else { "1" };
-            query.push_str(&format!(" AND is_active = ${}", idx));
-        }
-        query.push_str(" ORDER BY created_at DESC");
+        // 固定占位符：category $1、is_active $2
+        let query = "SELECT id, tenant_id, name, category, condition, severity, schedule, is_active, created_by, created_at, updated_at FROM finance.finance_audit_rules_v52 WHERE deleted_at IS NULL AND ($1::text IS NULL OR category = $1) AND ($2::bool IS NULL OR is_active = $2) ORDER BY created_at DESC";
 
         let mut scope = db.scope_with(txn).await?;
-        let mut q = sqlx::query_as::<_, AuditRule>(sqlx::AssertSqlSafe(query));
-        if let Some(ref cat) = category {
-            q = q.bind(cat);
-        }
-        if let Some(active) = is_active {
-            q = q.bind(active);
-        }
-        let items = q.fetch_all(&mut scope).await?;
+        let items = sqlx::query_as::<_, AuditRule>(query)
+            .bind(category.as_deref())
+            .bind(is_active)
+            .fetch_all(&mut scope)
+            .await?;
         scope.commit().await?;
         Ok(items)
     }
@@ -1067,49 +1054,26 @@ impl AutoAuditEngine {
     ) -> Result<(Vec<AuditFinding>, i64), sqlx::Error> {
         let offset = (page - 1) * page_size;
 
-        let mut count_query =
-            String::from("SELECT COUNT(*) FROM finance.finance_audit_findings_v52 WHERE TRUE");
-        let mut data_query = String::from(
-            "SELECT id, tenant_id, rule_id, entity_type, entity_id, finding_type, severity, description, evidence, status, detected_at, resolved_at, resolved_by FROM finance.finance_audit_findings_v52 WHERE TRUE",
-        );
-
-        if status.is_some() {
-            count_query.push_str(" AND status = $1");
-            data_query.push_str(" AND status = $1");
-        }
-        if severity.is_some() {
-            let idx = if status.is_some() { "2" } else { "1" };
-            count_query.push_str(&format!(" AND severity = ${}", idx));
-            data_query.push_str(&format!(" AND severity = ${}", idx));
-        }
-        if entity_type.is_some() {
-            let base_idx =
-                if status.is_some() { 1 } else { 0 } + if severity.is_some() { 1 } else { 0 } + 1;
-            count_query.push_str(&format!(" AND entity_type = ${}", base_idx));
-            data_query.push_str(&format!(" AND entity_type = ${}", base_idx));
-        }
+        // 固定占位符：status $1、severity $2、entity_type $3、LIMIT $4 / OFFSET $5
+        let count_query = "SELECT COUNT(*) FROM finance.finance_audit_findings_v52 WHERE TRUE AND ($1::text IS NULL OR status = $1) AND ($2::text IS NULL OR severity = $2) AND ($3::text IS NULL OR entity_type = $3)";
+        let data_query = "SELECT id, tenant_id, rule_id, entity_type, entity_id, finding_type, severity, description, evidence, status, detected_at, resolved_at, resolved_by FROM finance.finance_audit_findings_v52 WHERE TRUE AND ($1::text IS NULL OR status = $1) AND ($2::text IS NULL OR severity = $2) AND ($3::text IS NULL OR entity_type = $3) ORDER BY detected_at DESC LIMIT $4 OFFSET $5";
 
         let mut scope = db.scope_with(txn).await?;
-        let total: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(count_query))
+        let total: i64 = sqlx::query_scalar::<_, i64>(count_query)
+            .bind(status.as_deref())
+            .bind(severity.as_deref())
+            .bind(entity_type.as_deref())
             .fetch_one(&mut scope)
             .await?;
 
-        data_query.push_str(" ORDER BY detected_at DESC LIMIT $LIMIT OFFSET $OFFSET");
-
-        let data_query = data_query.replace("$LIMIT", &page_size.to_string());
-        let data_query = data_query.replace("$OFFSET", &offset.to_string());
-
-        let mut q = sqlx::query_as::<_, AuditFinding>(sqlx::AssertSqlSafe(data_query));
-        if let Some(ref s) = status {
-            q = q.bind(s);
-        }
-        if let Some(ref sev) = severity {
-            q = q.bind(sev);
-        }
-        if let Some(ref et) = entity_type {
-            q = q.bind(et);
-        }
-        let items = q.fetch_all(&mut scope).await?;
+        let items = sqlx::query_as::<_, AuditFinding>(data_query)
+            .bind(status.as_deref())
+            .bind(severity.as_deref())
+            .bind(entity_type.as_deref())
+            .bind(page_size)
+            .bind(offset)
+            .fetch_all(&mut scope)
+            .await?;
         scope.commit().await?;
 
         Ok((items, total))
@@ -1598,49 +1562,26 @@ impl AnomalyDetector {
     ) -> Result<(Vec<AnomalyAlert>, i64), sqlx::Error> {
         let offset = (page - 1) * page_size;
 
-        let mut count_query =
-            String::from("SELECT COUNT(*) FROM finance.finance_anomaly_alerts_v52 WHERE TRUE");
-        let mut data_query = String::from(
-            "SELECT id, tenant_id, detection_type, entity_type, entity_id, metric_value, expected_range, confidence, severity, description, is_resolved, created_at FROM finance.finance_anomaly_alerts_v52 WHERE TRUE",
-        );
-
-        if detection_type.is_some() {
-            count_query.push_str(" AND detection_type = $1");
-            data_query.push_str(" AND detection_type = $1");
-        }
-        if severity.is_some() {
-            let idx = if detection_type.is_some() { "2" } else { "1" };
-            count_query.push_str(&format!(" AND severity = ${}", idx));
-            data_query.push_str(&format!(" AND severity = ${}", idx));
-        }
-        if is_resolved.is_some() {
-            let base = if detection_type.is_some() { 1 } else { 0 }
-                + if severity.is_some() { 1 } else { 0 }
-                + 1;
-            count_query.push_str(&format!(" AND is_resolved = ${}", base));
-            data_query.push_str(&format!(" AND is_resolved = ${}", base));
-        }
+        // 固定占位符：detection_type $1、severity $2、is_resolved $3、LIMIT $4 / OFFSET $5
+        let count_query = "SELECT COUNT(*) FROM finance.finance_anomaly_alerts_v52 WHERE TRUE AND ($1::text IS NULL OR detection_type = $1) AND ($2::text IS NULL OR severity = $2) AND ($3::bool IS NULL OR is_resolved = $3)";
+        let data_query = "SELECT id, tenant_id, detection_type, entity_type, entity_id, metric_value, expected_range, confidence, severity, description, is_resolved, created_at FROM finance.finance_anomaly_alerts_v52 WHERE TRUE AND ($1::text IS NULL OR detection_type = $1) AND ($2::text IS NULL OR severity = $2) AND ($3::bool IS NULL OR is_resolved = $3) ORDER BY created_at DESC LIMIT $4 OFFSET $5";
 
         let mut scope = db.scope_with(txn).await?;
-        let total: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(count_query))
+        let total: i64 = sqlx::query_scalar::<_, i64>(count_query)
+            .bind(detection_type.as_deref())
+            .bind(severity.as_deref())
+            .bind(is_resolved)
             .fetch_one(&mut scope)
             .await?;
 
-        data_query.push_str(" ORDER BY created_at DESC LIMIT $LIMIT OFFSET $OFFSET");
-        let data_query = data_query.replace("$LIMIT", &page_size.to_string());
-        let data_query = data_query.replace("$OFFSET", &offset.to_string());
-
-        let mut q = sqlx::query_as::<_, AnomalyAlert>(sqlx::AssertSqlSafe(data_query));
-        if let Some(ref dt) = detection_type {
-            q = q.bind(dt);
-        }
-        if let Some(ref sev) = severity {
-            q = q.bind(sev);
-        }
-        if let Some(resolved) = is_resolved {
-            q = q.bind(resolved);
-        }
-        let items = q.fetch_all(&mut scope).await?;
+        let items = sqlx::query_as::<_, AnomalyAlert>(data_query)
+            .bind(detection_type.as_deref())
+            .bind(severity.as_deref())
+            .bind(is_resolved)
+            .bind(page_size)
+            .bind(offset)
+            .fetch_all(&mut scope)
+            .await?;
         scope.commit().await?;
 
         Ok((items, total))
@@ -1837,49 +1778,26 @@ impl AlertManager {
     ) -> Result<(Vec<AlertHistory>, i64), sqlx::Error> {
         let offset = (page - 1) * page_size;
 
-        let mut count_query =
-            String::from("SELECT COUNT(*) FROM finance.finance_alert_history_v52 WHERE TRUE");
-        let mut data_query = String::from(
-            "SELECT id, tenant_id, channel, alert_type, entity_id, severity, message, is_delivered, is_acknowledged, acknowledged_by, created_at FROM finance.finance_alert_history_v52 WHERE TRUE",
-        );
-
-        if channel.is_some() {
-            count_query.push_str(" AND channel = $1");
-            data_query.push_str(" AND channel = $1");
-        }
-        if is_delivered.is_some() {
-            let idx = if channel.is_some() { "2" } else { "1" };
-            count_query.push_str(&format!(" AND is_delivered = ${}", idx));
-            data_query.push_str(&format!(" AND is_delivered = ${}", idx));
-        }
-        if is_acknowledged.is_some() {
-            let base = if channel.is_some() { 1 } else { 0 }
-                + if is_delivered.is_some() { 1 } else { 0 }
-                + 1;
-            count_query.push_str(&format!(" AND is_acknowledged = ${}", base));
-            data_query.push_str(&format!(" AND is_acknowledged = ${}", base));
-        }
+        // 固定占位符：channel $1、is_delivered $2、is_acknowledged $3、LIMIT $4 / OFFSET $5
+        let count_query = "SELECT COUNT(*) FROM finance.finance_alert_history_v52 WHERE TRUE AND ($1::text IS NULL OR channel = $1) AND ($2::bool IS NULL OR is_delivered = $2) AND ($3::bool IS NULL OR is_acknowledged = $3)";
+        let data_query = "SELECT id, tenant_id, channel, alert_type, entity_id, severity, message, is_delivered, is_acknowledged, acknowledged_by, created_at FROM finance.finance_alert_history_v52 WHERE TRUE AND ($1::text IS NULL OR channel = $1) AND ($2::bool IS NULL OR is_delivered = $2) AND ($3::bool IS NULL OR is_acknowledged = $3) ORDER BY created_at DESC LIMIT $4 OFFSET $5";
 
         let mut scope = db.scope_with(txn).await?;
-        let total: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(count_query))
+        let total: i64 = sqlx::query_scalar::<_, i64>(count_query)
+            .bind(channel.as_deref())
+            .bind(is_delivered)
+            .bind(is_acknowledged)
             .fetch_one(&mut scope)
             .await?;
 
-        data_query.push_str(" ORDER BY created_at DESC LIMIT $LIMIT OFFSET $OFFSET");
-        let data_query = data_query.replace("$LIMIT", &page_size.to_string());
-        let data_query = data_query.replace("$OFFSET", &offset.to_string());
-
-        let mut q = sqlx::query_as::<_, AlertHistory>(sqlx::AssertSqlSafe(data_query));
-        if let Some(ref ch) = channel {
-            q = q.bind(ch);
-        }
-        if let Some(delivered) = is_delivered {
-            q = q.bind(delivered);
-        }
-        if let Some(ack) = is_acknowledged {
-            q = q.bind(ack);
-        }
-        let items = q.fetch_all(&mut scope).await?;
+        let items = sqlx::query_as::<_, AlertHistory>(data_query)
+            .bind(channel.as_deref())
+            .bind(is_delivered)
+            .bind(is_acknowledged)
+            .bind(page_size)
+            .bind(offset)
+            .fetch_all(&mut scope)
+            .await?;
         scope.commit().await?;
 
         Ok((items, total))
