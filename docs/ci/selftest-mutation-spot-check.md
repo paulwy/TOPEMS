@@ -9,7 +9,7 @@
 3. runner 标记断言（`run-gate-selftests.sh` 的 `run()`）：证明自证**真的执行了**（rc=0 且输出带自证标记），堵「静默忽略 --selftest」的空转。
 4. **mutation 抽查（本层）**：selftest 的夹具与实现同源、同时写错时，第 1 层仍然全绿。这里用**外部独立构造**的坏输入再验一遍 red 支——门禁必须红，干净输入必须放行。
 
-## 当前覆盖（11 类，按季度继续轮换补齐 96 项 runner 项）
+## 当前覆盖（15 类，按季度继续轮换补齐 96 项 runner 项）
 
 | case | 坏输入 | 门禁命令 | 期望 |
 |---|---|---|---|
@@ -24,6 +24,10 @@
 | `route-annotation-paths` | 注解 `path = "/wrong/orders"`，handler 实际挂 `/api/demo/orders`（`GATE_ROUTE_REPO` + `--live-csv`） | `check-route-annotation-paths.py` | rc≠0 且含 `[FIX]` |
 | `api-boundary` | 前端 `apiClient.mes.get('/widgets')`，后端只注册 `/other`（三个 `GATE_*` 钩子） | `check-api-boundary.cjs` | rc≠0 且含 `widgets` |
 | `schema-boundary` | 裸 `sqlx::query("... other_schema.t_demo")`（`GATE_SVC_DIR` + `GATE_SCHEMA_BOUNDARY_ALLOWLIST`） | `check-schema-boundary.cjs` | rc≠0 且含 `other_schema` |
+| `error-handling` | `ApiResponse::error(format!("…{}", e))` 拼原始错误（`GATE_SVC_DIR`/`GATE_LIB_DIR`/baseline 四个钩子） | `check-error-handling.cjs --strict` | rc≠0 且含 `leak-internal-error` |
+| `nullable-mapping` | 假扫描器喂「可空列 × 非 Option」（`GATE_NULLABLE_SCANNER`/`GATE_NULLABLE_CATALOG`） | `check-nullable-mapping.mjs --gate` | rc≠0 且含 `new\|...mut_probe.rs:42` |
+| `axum-layer-order` | `tenant` 写在 `auth` 之后（`GATE_REPO_ROOT` 临时仓） | `check-axum-layer-order.cjs --fail-fast` | rc≠0 且含 `R1` |
+| `config-sources` | `ports.env` 端口 +7 漂移（六份真相源复制到 `GATE_REPO_ROOT`） | `check-config-sources.cjs --check` | rc≠0 且含 `A:` |
 
 每个 case 同时跑一份干净输入，必须 rc=0——只红不绿是假红，同样不算通过。
 
@@ -35,7 +39,7 @@ python3 scripts/ci/mutation-spot-check.py --only=design-tokens
 python3 scripts/ci/mutation-spot-check.py --json
 ```
 
-已挂进 `scripts/ci/run-gate-selftests.sh`（第 97 项，约 12s，全量 97 项约 95s）。
+已挂进 `scripts/ci/run-gate-selftests.sh`（第 97 项，约 16s，全量 97 项约 100s）。
 
 ## 覆盖面入账（第 5 道守卫，2026-12-07 追加）
 
@@ -44,7 +48,7 @@ python3 scripts/ci/mutation-spot-check.py --json
 - `mutation-spot-check.py --covers-json` 是唯一真相，输出 `CASE_GATES`（case → 被测门禁脚本）。改抽查只改这张表，账本不另存副本。
 - 账本 `gate-selftest-coverage.py` 自动把「带外部注入钩子的门禁」——源码里读 `GATE_*` / `*_ROOT` 的 `scripts/ci/check-*` 与 `scripts/audit_*.py`，再加已进抽查的「参数注入型」（`--check-file` / `--paths`）——作为分母，算出 `mutation_covered` / `mutation_missing` 写进基线。
 - 两条判据都只降不增：`mutation_missing` 出现新条目即红；`mutation_covered / mutation_injectable_total` 比率下降即红（分子分母交叉乘法，避免浮点误差）。
-- 现状：可注入 **21** 条、已覆盖 **11** 条、缺口 **10** 条如实入账（剩余 10 条在后续批次逐条补 case，或确认其钩子不可外部注入后收窄口径）。
+- 现状：可注入 **21** 条、已覆盖 **15** 条、缺口 **6** 条如实入账（剩余 6 条在后续批次处理）。
 
 效果：新增一条带 `GATE_*` 钩子的门禁却没写 case，`--check` 直接报「未被 mutation 抽查覆盖」并 FAIL——"覆盖面"从文档挪进了判据。
 
