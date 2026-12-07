@@ -1216,6 +1216,11 @@ jobs:
       - name: Run i18n check (V65)
         run: node scripts/ci/check-i18n.cjs --strict
 
+      # Props realness 棘轮：247 条存量（页面声明了 Props 字段但不解构）冻结在基线，
+      # 只许升不许降；新路由必须直接到 90%（新代码没有历史包袱可讲）。
+      - name: Run props field realness ratchet (baseline)
+        run: node scripts/ci/check-props-alignment.cjs --threshold=90 --baseline=scripts/ci/props-alignment-baseline.json
+
   # ──────────────────────────────────────────────────────────────────────────
   # OpenAPI 契约 ↔ 文档同步门禁（W6-C，2026-11-07 接线）
   #

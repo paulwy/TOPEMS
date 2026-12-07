@@ -28,8 +28,12 @@ try { ts = require('typescript'); } catch {
   process.exit(2);
 }
 
-const ROOT = path.resolve(__dirname, '../..');
-const WEB_SRC = path.join(ROOT, 'apps/web/src');
+const ROOT = process.env.GATE_REPO_ROOT
+  ? path.resolve(process.env.GATE_REPO_ROOT)
+  : path.resolve(__dirname, '../..');
+const WEB_SRC = process.env.GATE_WEB_SRC
+  ? path.resolve(ROOT, process.env.GATE_WEB_SRC)
+  : path.join(ROOT, 'apps/web/src');
 const MODULES_DIR = path.join(WEB_SRC, 'module-configs');
 
 // Built-in TS utility types — not user-defined Props interfaces
@@ -39,6 +43,12 @@ const args = process.argv.slice(2);
 const jsonMode = args.includes('--json');
 const thresholdArg = args.find(a => a.startsWith('--threshold='));
 const threshold = thresholdArg ? parseInt(thresholdArg.split('=')[1], 10) : 0;
+const baselineArg = args.find(a => a.startsWith('--baseline='));
+const baselinePath = baselineArg ? path.resolve(ROOT, baselineArg.split('=').slice(1).join('=')) : null;
+const writeBaselineArg = args.find(a => a.startsWith('--write-baseline='));
+const writeBaselinePath = writeBaselineArg
+  ? path.resolve(ROOT, writeBaselineArg.split('=').slice(1).join('='))
+  : null;
 
 /* ============================================================
  *  Helpers
@@ -228,6 +238,7 @@ function extractDestructuredProps(pagePath, propsTypeName) {
  * ============================================================ */
 function runScan() {
   const results = [];
+  const aliasRoutes = [];
   const modules = fs.existsSync(MODULES_DIR)
     ? fs.readdirSync(MODULES_DIR, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name)
     : [];
@@ -238,6 +249,12 @@ function runScan() {
 
     const routes = extractRoutesFromConfig(configPath);
     for (const route of routes) {
+      // 别名路由（`const x: RouteConfigV2<P> = y as RouteConfigV2<P>`）没有自己的页面，
+      // 真实字段由目标路由负责检查；算进来只会制造 page-not-found 假红。
+      if (!route.importPath) {
+        aliasRoutes.push(`${modName}/${route.varName}`);
+        continue;
+      }
       const declaredFields = extractPropsFields(configPath, route.propsTypeName);
       const pagePath = route.importPath ? resolveImportPath(route.importPath) : null;
       const { fields: destructuredFields, found } = extractDestructuredProps(pagePath, route.propsTypeName);
@@ -268,7 +285,7 @@ function runScan() {
     }
   }
 
-  return results;
+  return { results, aliasRoutes };
 }
 
 /* ============================================================
@@ -335,18 +352,190 @@ function printReport(results) {
 /* ============================================================
  *  CLI
  * ============================================================ */
-const results = runScan();
+/**
+ * 自证：棘轮必须真的咬人，否则「存量冻结」就只是文档里的说法。
+ * 夹具以 GATE_REPO_ROOT/GATE_WEB_SRC 指向临时 web 树，子进程重入本体。
+ *   ① 无基线且低于阈值 → 红
+ *   ② 基线内同分 → 放行（棘轮只反对下降，不反对存量）
+ *   ③ 页面改成零解构（劣化）→ 红
+ *   ④ 新增路由低于阈值（基线里没有）→ 红
+ *   ⑤ 别名路由（as 转型）不参与统计 → 路由数不虚增
+ */
+function selftest() {
+  const { spawnSync } = require('child_process');
+  const os = require('os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'props-alignment-'));
+  const src = path.join(tmp, 'apps/web/src');
+  fs.mkdirSync(path.join(src, 'module-configs/demo'), { recursive: true });
+  fs.mkdirSync(path.join(src, 'pages/demo'), { recursive: true });
+  const configPath = path.join(src, 'module-configs/demo/config.ts');
+  const pagePath = path.join(src, 'pages/demo/DemoPage.tsx');
+  const page2Path = path.join(src, 'pages/demo/Demo2Page.tsx');
+  const baseline = path.join(tmp, 'props-baseline.json');
+  fs.writeFileSync(pagePath, 'export default function DemoPage({ used }: DemoProps) {\n  return <div>{used}</div>;\n}\n');
+  fs.writeFileSync(page2Path, 'export default function Demo2Page({ a }: DemoProps2) {\n  return <div>{a}</div>;\n}\n');
+  const writeConfig = (withSecond) => {
+    const extra = withSecond
+      ? "export const demo2Route: RouteConfigV2<DemoProps2> = {\n  element: lazyWithRetry(() => import('@/pages/demo/Demo2Page'), 'demo2'),\n};\n"
+      : '';
+    fs.writeFileSync(
+      configPath,
+      "interface DemoProps { used: string; dead: string; }\n"
+      + "interface DemoProps2 { a: string; b: string; }\n"
+      + "export const demoRoute: RouteConfigV2<DemoProps> = {\n  element: lazyWithRetry(() => import('@/pages/demo/DemoPage'), 'demo'),\n};\n"
+      + "export const aliasRoute: RouteConfigV2<DemoProps> = demoRoute as RouteConfigV2<DemoProps>;\n"
+      + extra,
+    );
+  };
+  const run = (args) => spawnSync(process.execPath, [__filename, ...args], {
+    env: { ...process.env, GATE_REPO_ROOT: tmp, GATE_WEB_SRC: 'apps/web/src' },
+    encoding: 'utf8',
+  });
+  let fails = 0;
+  const expect = (desc, args, want, needle) => {
+    const r = run(args);
+    const out = `${r.stdout}${r.stderr}`;
+    if (r.status === want && (!needle || out.includes(needle))) {
+      console.log(`  ok   ${desc}（rc=${r.status}）`);
+    } else {
+      console.log(`  FAIL ${desc}（期望 rc=${want}${needle ? ` 且含「${needle}」` : ''}，实际 rc=${r.status}）`);
+      fails += 1;
+    }
+    return out;
+  };
+
+  writeConfig(false);
+  expect('无基线且低于阈值 → 红', ['--threshold=90'], 1, 'exit code: 1');
+
+  fs.writeFileSync(baseline, JSON.stringify({ version: 'props-alignment-baseline@1', routes: { 'demo/demoRoute': 50 } }));
+  expect('基线内同分 → 放行', ['--threshold=90', `--baseline=${baseline}`], 0);
+
+  fs.writeFileSync(pagePath, 'export default function DemoPage() {\n  return <div/>;\n}\n');
+  expect('页面零解构（劣化）→ 红', ['--threshold=90', `--baseline=${baseline}`], 1, '劣化');
+
+  fs.writeFileSync(pagePath, 'export default function DemoPage({ used }: DemoProps) {\n  return <div>{used}</div>;\n}\n');
+  writeConfig(true);
+  expect('新增路由低于阈值且基线无此键 → 红', ['--threshold=90', `--baseline=${baseline}`], 1, '新路由');
+
+  const json = run(['--json']);
+  const parsed = JSON.parse(json.stdout);
+  if (parsed.routeCount === 2 && parsed.aliasRoutes.length >= 1) {
+    console.log(`  ok   别名路由不参与统计（routes=2 / alias=${parsed.aliasRoutes.length}）`);
+  } else {
+    console.log(`  FAIL 别名统计（routes=${parsed.routeCount} / alias=${parsed.aliasRoutes.length}）`);
+    fails += 1;
+  }
+
+  fs.rmSync(tmp, { recursive: true, force: true });
+  if (fails) {
+    console.error(`[props-selftest] SELFTEST FAIL（${fails} 项）`);
+    return 1;
+  }
+  console.log('[props-selftest] SELFTEST PASS：无基线红 / 同分放行 / 劣化红 / 新增未达标红 / 别名不计');
+  return 0;
+}
+
+if (args.includes('--selftest')) {
+  process.exit(selftest());
+}
+
+const scan = runScan();
+const results = scan.results;
+const aliasRoutes = scan.aliasRoutes;
+
+/**
+ * 存量棘轮：基线里记录每条路由的 realness，只许升不许降。
+ * 未在基线里的新路由必须直接达到 threshold——新代码没有「历史包袱」可讲。
+ */
+function evaluateBaseline() {
+  if (!baselinePath) return [];
+  let base;
+  try {
+    base = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
+  } catch (err) {
+    if (writeBaselinePath) return [];
+    console.error(`[props] 基线读取失败：${baselinePath}（${err.message}）`);
+    process.exit(1);
+  }
+  const baseRoutes = base.routes || {};
+  const problems = [];
+  const current = {};
+  for (const r of results) {
+    const key = `${r.module}/${r.route}`;
+    current[key] = r.realness;
+    if (!r.pageFound) continue;
+    const floor = baseRoutes[key];
+    if (floor === undefined) {
+      if (threshold > 0 && r.realness < threshold) {
+        problems.push(`${key}: 新路由 realness=${r.realness}% < ${threshold}%（基线里没有它，新代码必须直接达标）`);
+      }
+    } else if (r.realness < floor) {
+      problems.push(`${key}: realness ${r.realness}% < 基线 ${floor}%（劣化）`);
+    }
+  }
+  const vanished = Object.keys(baseRoutes).filter((k) => k !== '*' && !(k in current));
+  return { problems, vanished, current };
+}
+
+const evaluated = evaluateBaseline();
+
+if (writeBaselinePath) {
+  const routes = {};
+  for (const r of results) {
+    if (!r.pageFound) continue;
+    if (r.realness < (threshold || 100)) routes[`${r.module}/${r.route}`] = r.realness;
+  }
+  const payload = {
+    version: 'props-alignment-baseline@1',
+    threshold: threshold || null,
+    generated_at: new Date().toISOString(),
+    note: '每条路由的 realness 只许升不许降（--check 用它做棘轮）；新路由必须达到 threshold。',
+    routes,
+  };
+  fs.writeFileSync(writeBaselinePath, `${JSON.stringify(payload, null, 2)}\n`);
+  console.log(`[props] 基线已写入 ${path.relative(ROOT, writeBaselinePath)}（${Object.keys(routes).length} 条低于阈值，${results.length} 条路由）`);
+  process.exit(0);
+}
+
+function printGateReport() {
+  const { problems = [], vanished = [] } = evaluated || {};
+  console.log(`[props] 路由 ${results.length} 条；别名路由 ${aliasRoutes.length} 条（不参与统计）`);
+  if (baselinePath) {
+    console.log(`[props] 基线 ${path.relative(ROOT, baselinePath)}；阈值 ${threshold || '(未设)'}`);
+    if (vanished.length) {
+      console.log(`[props] 提示：基线里 ${vanished.length} 条路由已不在配置中，可 --write-baseline 收缩基线`);
+    }
+    if (problems.length) {
+      console.error(`[props] FAIL：${problems.length} 处`);
+      for (const p of problems.slice(0, 20)) console.error(`  - ${p}`);
+      process.exit(1);
+    }
+    console.log('[props] PASS：无路由劣化，新增路由均达标');
+  }
+  const below = threshold > 0 ? results.filter((r) => r.realness < threshold) : [];
+  if (!baselinePath && threshold > 0 && below.length) {
+    console.error(`[props] FAIL：${below.length} 条路由 realness < ${threshold}%（未设 --baseline）`);
+    process.exit(1);
+  }
+  process.exit(0);
+}
 
 if (jsonMode) {
   console.log(JSON.stringify({
     version: 'props-alignment@1.0.0',
     createdAt: new Date().toISOString(),
     routeCount: results.length,
+    aliasRoutes,
     avgRealness: results.length > 0
       ? Math.round(results.reduce((s, r) => s + r.realness, 0) / results.length)
       : 0,
     routes: results,
   }, null, 2));
+  process.exit(0);
+}
+
+if (baselinePath) {
+  printGateReport();
 } else {
   printReport(results);
 }
