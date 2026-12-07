@@ -202,14 +202,14 @@
   3. 同步排查 `metadata_v60.rs` 等其它 `tenant.unwrap_or_else(nil)` 写入点（同类缺陷面，未登记为独立条目）。
 - **状态**：OPEN，仅登记，不改代码、不阻断当前窗口。
 
-## K18 scm `reviewed_on` 日期字段以 `Option<String>` 承载 —— OPEN（2026-12-07 登记）
+## K18 scm `review_valid_until` 仍以 `Option<String>` 承载日期 —— OPEN（2026-12-07 登记，同日按 main 现状收窄）
 
 - **来源**：PR #287（run `47698114061`）date-type-audit 门禁（job `146242068372`）失败归因。
-- **位置**：[svc/scm/src/modules/po_health_supplier_scorecard.rs](../../svc/scm/src/modules/po_health_supplier_scorecard.rs#L137)，实体 `SupplierScore.reviewed_on: Option<String>`（同结构 `review_valid_until: Option<String>` 待一并复核）。SQL 映射见 439 行 `(created_at AT TIME ZONE ...)::date AS reviewed_on`、452 行 `rv.reviewed_on::text AS reviewed_on`。
-- **现象**：日期/时间边界契约门禁命中实体层违规 1 处：应使用日期/时间类型的字段退化为 `Option<String>`；Instant 边界违规 0。
-- **修复方向（未实施）**：将该字段改为 `Option<NaiveDate>` / `Option<DateTime<Utc>>` 等契约类型，并对齐读取侧 SQL 与序列化；同结构 `review_valid_until` 一并核对。
+- **现状核对（2026-12-07，main）**：`reviewed_on` 已是 `Option<NaiveDate>`（[po_health_supplier_scorecard.rs:138](../../svc/scm/src/modules/po_health_supplier_scorecard.rs#L138)），原登记点已合规，不再作为本条对象；仍残留的是 `review_valid_until: Option<String>`（同文件 140），值来自 202 行 / 278 行 `valid_until::text` 与 306 行 `try_get("valid_until")`。故本条目收窄为「`review_valid_until` 用 String 承载日期」。
+- **现象**：日期以字符串过界，前端只能按文本比较/排序；与服务端 `(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date` 的口径存在格式与时区两处错位面。
+- **修复方向（未实施）**：实体改 `Option<NaiveDate>`，SQL 侧两处 `RETURNING ... valid_until::text` 去掉 `::text`；`review_days_left: Option<i64>` 保持。
 - **与本批关系**：非 finance 批次回归。本批 diff 仅 10 个 finance `.rs` 的 security 注解行 + `ratchet.json`，未触碰 scm；本地复跑 date-type-audit 为绿，远端命中行属 main 既有 scm 类型债。
-- **状态**：OPEN，仅登记，不放宽门禁基线。
+- **状态**：OPEN（范围已收窄为 `review_valid_until`），不放宽门禁基线。
 
 ## K19 erp `elimination_flow` 测试调用漏传 `db: &Db`（4 处 E0061） —— RESOLVED（2026-12-07 由 #326 修复合入）
 
@@ -222,22 +222,18 @@
 - **与本批关系**：非 finance 批次回归，本批未触碰 erp。
 - **状态**：RESOLVED，仅留档归因。
 
-## K20 RLS 策略引用缺失角色 `topems_app`，快照导入即失败 —— OPEN（2026-12-07 登记）
+## K20 RLS 策略引用缺失角色 `topems_app` —— 待 CI 复核（2026-12-07 登记，同日按新快照修正锚点）
 
 - **来源**：PR #287 run `47698114061`，runtime SQL contract 门禁（job `146242068414`）exit 3。
-- **位置**：`fixtures/full_schema_contract.sql:61820`：
-  ```sql
-  CREATE POLICY scm_po_health_followup_escalations_tenant_isolation
-    ON scm.po_health_followup_escalations
-    TO topems_app
-    USING (...tenant_id = current_setting('app.tenant_id', true)::uuid)
-    WITH CHECK (...);
-  ```
-  快照导入阶段报 `role "topems_app" does not exist`，未进入 crate SQL 断言。
-- **根因**：策略 `TO topems_app` 引用的角色在该 job 的快照导入前置中未创建。对照 migration-test job（ci.yml ~2399）会先 `CREATE ROLE topems_app NOLOGIN`，而 runtime-sql-contract-gate 的快照导入链路未做同样的角色初始化，二者角色初始化脱节。
-- **修复方向（未实施）**：在该 job 快照导入前补建 `topems_app` 角色，或校正快照策略 `TO` 子句与迁移角色初始化口径一致；需复核快照生成流程是否应内联角色定义。
+- **原锚点（旧快照）**：`fixtures/full_schema_contract.sql:61820`，策略 `scm_po_health_followup_escalations_tenant_isolation ... TO topems_app`，导入期报 `role "topems_app" does not exist`。
+- **现状核对（2026-12-07，fixture 已由 #315 按生产库重生成）**：
+  - 新快照 45,265 行（旧快照为 2,977,286B / 61,820 行量级），`grep -c topems_app` = **0**；
+  - 同一策略现在在 44,562 行为 `CREATE POLICY scm_po_health_followup_escalations_tenant_isolation ON scm.po_health_followup_escalations USING (...) WITH CHECK (...)`，**无 `TO` 子句**（默认 PUBLIC），不再引用该角色；
+  - 本机新建库实跑 `psql -v ON_ERROR_STOP=1 -f fixtures/full_schema_contract.sql` → **exit=0**，落库 1,120 张表，未出现角色缺失报错。
+  - 结论：原报错形态在当前快照上不可复现，根因里「快照带 `TO topems_app`」这一侧已消失。
+- **修复方向**：若 CI 复跑仍红，优先查该 job 的角色初始化（对照 migration-test job 的 `CREATE ROLE topems_app NOLOGIN`），而不是改快照；转绿后把本条置 RESOLVED。
 - **与本批关系**：非 finance 批次回归，本批未触碰 schema/迁移/快照。
-- **状态**：OPEN，仅登记。
+- **状态**：OPEN（待 CI 复核），不据此放宽任何基线。
 
 ## K21 27 条 `/api/core/*` 路由 live 有 / spec 无，新出现覆盖漂移 —— OPEN（2026-12-07 登记）
 
