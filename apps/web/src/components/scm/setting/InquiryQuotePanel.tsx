@@ -14,6 +14,7 @@ import {
 } from '@mui/material';
 import { sourcingRules } from '@/api/scm/sourcingRules';
 import type { SourcingOverview } from '@/api/scm/sourcingRules';
+import { useTranslation } from 'react-i18next';
 
 function Stat({ label, value, tone }: { label: string; value: React.ReactNode; tone?: string }) {
   return (
@@ -49,6 +50,7 @@ function Stat({ label, value, tone }: { label: string; value: React.ReactNode; t
  * 这里把每张询价单的已提交报价家数摆出来，定标时后端按同一口径拦。
  */
 export default function InquiryQuotePanel() {
+  const { t } = useTranslation();
   const [data, setData] = useState<SourcingOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,10 +66,10 @@ export default function InquiryQuotePanel() {
           setData(res.data);
           setError(null);
         } else {
-          setError(res.message || '读取询价报价达标情况失败');
+          setError(res.message || t('scm.inquiry_quote.k1'));
         }
       } catch (e) {
-        if (alive) setError((e as { message?: string })?.message || '读取询价报价达标情况失败');
+        if (alive) setError((e as { message?: string })?.message || t('scm.inquiry_quote.k1'));
       } finally {
         if (alive) setLoading(false);
       }
@@ -93,28 +95,31 @@ export default function InquiryQuotePanel() {
   return (
     <Stack spacing={2}>
       <Alert severity={s.insufficient > 0 ? 'warning' : 'success'}>
-        最低要求 {data.minSuppliersForRfq} 家报价：待定标的 {s.inquiriesTotal} 张询价单中{' '}
-        {s.sufficient} 张达标、{s.insufficient}{' '}
-        张不足。报价不足的询价单在定标时会被拦下（可凭破例理由放行）。
+        {t('scm.inquiry_quote.k2', {
+          min: data.minSuppliersForRfq,
+          total: s.inquiriesTotal,
+          ok: s.sufficient,
+          short: s.insufficient,
+        })}
       </Alert>
 
       <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
         <Stat
-          label='询价单'
+          label={t('scm.inquiry_quote.k3')}
           value={s.inquiriesTotal}
         />
         <Stat
-          label='报价达标'
+          label={t('scm.inquiry_quote.k4')}
           value={s.sufficient}
           tone='success.main'
         />
         <Stat
-          label='报价不足'
+          label={t('scm.inquiry_quote.k5')}
           value={s.insufficient}
           tone={s.insufficient ? 'warning.main' : undefined}
         />
         <Stat
-          label='还差报价家数'
+          label={t('scm.inquiry_quote.k6')}
           value={s.missingQuotes}
           tone={s.missingQuotes ? 'error.main' : undefined}
         />
@@ -124,12 +129,12 @@ export default function InquiryQuotePanel() {
         <Table size='small'>
           <TableHead>
             <TableRow>
-              <TableCell>询价单号</TableCell>
-              <TableCell>标题</TableCell>
-              <TableCell>状态</TableCell>
-              <TableCell align='right'>已报价供应商</TableCell>
-              <TableCell align='right'>最低要求</TableCell>
-              <TableCell>达标</TableCell>
+              <TableCell>{t('scm.inquiry_quote.k7')}</TableCell>
+              <TableCell>{t('scm.inquiry_quote.k8')}</TableCell>
+              <TableCell>{t('scm.inquiry_quote.k9')}</TableCell>
+              <TableCell align='right'>{t('scm.inquiry_quote.k10')}</TableCell>
+              <TableCell align='right'>{t('scm.inquiry_quote.k11')}</TableCell>
+              <TableCell>{t('scm.inquiry_quote.k12')}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -147,19 +152,21 @@ export default function InquiryQuotePanel() {
                   {row.awarded ? (
                     <Chip
                       size='small'
-                      label='已定标'
+                      label={t('scm.inquiry_quote.k13')}
                     />
                   ) : row.sufficient ? (
                     <Chip
                       size='small'
                       color='success'
-                      label='达标'
+                      label={t('scm.inquiry_quote.k12')}
                     />
                   ) : (
                     <Chip
                       size='small'
                       color='warning'
-                      label={`还差 ${row.minSuppliers - row.quoteSuppliers} 家`}
+                      label={t('scm.inquiry_quote.k14', {
+                        n: row.minSuppliers - row.quoteSuppliers,
+                      })}
                     />
                   )}
                 </TableCell>
@@ -172,7 +179,7 @@ export default function InquiryQuotePanel() {
                   align='center'
                   sx={{ color: 'text.secondary', py: 3 }}
                 >
-                  暂无询价单
+                  {t('scm.inquiry_quote.k15')}
                 </TableCell>
               </TableRow>
             )}
