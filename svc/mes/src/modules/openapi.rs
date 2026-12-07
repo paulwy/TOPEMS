@@ -434,7 +434,7 @@ pub struct MesApiDoc;
         (status = 400, description = "Bad request"),
         (status = 401, description = "Unauthorized")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["mes:production_order:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_production_orders_get() {}
@@ -449,7 +449,7 @@ fn _doc_production_orders_get() {}
         (status = 400, description = "Bad request"),
         (status = 401, description = "Unauthorized")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["mes:production_order:create"]))
 )]
 #[allow(dead_code)]
 fn _doc_production_orders_post() {}
@@ -457,7 +457,7 @@ fn _doc_production_orders_post() {}
 /// 文档用：GET /api/mes/analytics/capacity-utilization/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/capacity-utilization/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/analytics/capacity-utilization/{_id}"), (status = 500, description = "服务内部错误")),
@@ -467,7 +467,7 @@ fn _doc_mes_analytics_capacity_utilization_id_get() {}
 /// 文档用：GET /api/mes/analytics/delivery-analytics/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/delivery-analytics/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/analytics/delivery-analytics/{_id}"), (status = 500, description = "服务内部错误")),
@@ -477,7 +477,7 @@ fn _doc_mes_analytics_delivery_analytics_id_get() {}
 /// 文档用：GET /api/mes/analytics/energy-cost/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/energy-cost/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/analytics/energy-cost/{_id}"), (status = 500, description = "服务内部错误")),
@@ -487,7 +487,7 @@ fn _doc_mes_analytics_energy_cost_id_get() {}
 /// 文档用：GET /api/mes/analytics/equipment-mtbf/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/equipment-mtbf/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/analytics/equipment-mtbf/{_id}"), (status = 500, description = "服务内部错误")),
@@ -497,7 +497,7 @@ fn _doc_mes_analytics_equipment_mtbf_id_get() {}
 /// 文档用：GET /api/mes/analytics/oee-dashboard/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/oee-dashboard/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/analytics/oee-dashboard/{_id}"), (status = 500, description = "服务内部错误")),
@@ -507,7 +507,7 @@ fn _doc_mes_analytics_oee_dashboard_id_get() {}
 /// 文档用：GET /api/mes/analytics/quality-pareto/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:analytics:read"])),
     path = "/api/mes/analytics/quality-pareto/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/analytics/quality-pareto/{_id}"), (status = 500, description = "服务内部错误")),
@@ -517,7 +517,7 @@ fn _doc_mes_analytics_quality_pareto_id_get() {}
 /// 文档用：GET /api/mes/aps/schedule/bottleneck-analysis/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:production_schedule:read"])),
     path = "/api/mes/aps/schedule/bottleneck-analysis/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/aps/schedule/bottleneck-analysis/{_id}"), (status = 500, description = "服务内部错误")),
@@ -527,7 +527,7 @@ fn _doc_mes_aps_schedule_bottleneck_analysis_id_get() {}
 /// 文档用：GET /api/mes/equipment-oee/statistics/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:oee:read"])),
     path = "/api/mes/equipment-oee/statistics/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/equipment-oee/statistics/{_id}"), (status = 500, description = "服务内部错误")),
@@ -537,7 +537,7 @@ fn _doc_mes_equipment_oee_statistics_id_get() {}
 /// 文档用：GET /api/mes/inspections/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:equipment:read"])),
     path = "/api/mes/inspections/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/inspections/{_id}"), (status = 500, description = "服务内部错误")),
@@ -547,7 +547,7 @@ fn _doc_mes_inspections_id_get() {}
 /// 文档用：GET /api/mes/kanban/dashboard/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:kanban:read"])),
     path = "/api/mes/kanban/dashboard/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/kanban/dashboard/{_id}"), (status = 500, description = "服务内部错误")),
@@ -557,7 +557,7 @@ fn _doc_mes_kanban_dashboard_id_get() {}
 /// 文档用：GET /api/mes/kanban/equipment-status/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:kanban:read"])),
     path = "/api/mes/kanban/equipment-status/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/kanban/equipment-status/{_id}"), (status = 500, description = "服务内部错误")),
@@ -567,7 +567,7 @@ fn _doc_mes_kanban_equipment_status_id_get() {}
 /// 文档用：GET /api/mes/kanban/order-progress/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:kanban:read"])),
     path = "/api/mes/kanban/order-progress/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/kanban/order-progress/{_id}"), (status = 500, description = "服务内部错误")),
@@ -577,7 +577,7 @@ fn _doc_mes_kanban_order_progress_id_get() {}
 /// 文档用：GET /api/mes/kanban/quality-trend/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:kanban:read"])),
     path = "/api/mes/kanban/quality-trend/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/kanban/quality-trend/{_id}"), (status = 500, description = "服务内部错误")),
@@ -587,7 +587,7 @@ fn _doc_mes_kanban_quality_trend_id_get() {}
 /// 文档用：GET /api/mes/maintenances/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:equipment:read"])),
     path = "/api/mes/maintenances/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/maintenances/{_id}"), (status = 500, description = "服务内部错误")),
@@ -597,7 +597,7 @@ fn _doc_mes_maintenances_id_get() {}
 /// 文档用：GET /api/mes/schedules/gantt/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:production_schedule:read"])),
     path = "/api/mes/schedules/gantt/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/schedules/gantt/{_id}"), (status = 500, description = "服务内部错误")),
@@ -607,7 +607,7 @@ fn _doc_mes_schedules_gantt_id_get() {}
 /// 文档用：GET /api/mes/traceability/chain/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:traceability:read"])),
     path = "/api/mes/traceability/chain/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/traceability/chain/{_id}"), (status = 500, description = "服务内部错误")),
@@ -617,7 +617,7 @@ fn _doc_mes_traceability_chain_id_get() {}
 /// 文档用：GET /api/mes/traceability/quality-records/{_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:traceability:read"])),
     path = "/api/mes/traceability/quality-records/{_id}",
     tag = "MES",
     responses((status = 200, description = "get /api/mes/traceability/quality-records/{_id}"), (status = 500, description = "服务内部错误")),
