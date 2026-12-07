@@ -23,10 +23,6 @@ const fs = require('fs');
 const path = require('path');
 
 let ts;
-try { ts = require('typescript'); } catch {
-  console.error('[FATAL] typescript module not available. Install it first: pnpm add -w typescript');
-  process.exit(2);
-}
 
 const ROOT = process.env.GATE_REPO_ROOT
   ? path.resolve(process.env.GATE_REPO_ROOT)
@@ -442,6 +438,15 @@ function selftest() {
 
 if (args.includes('--selftest')) {
   process.exit(selftest());
+}
+
+// Gate ST 的 CI job 没有前端依赖；自证用临时 web 树，不需要 TypeScript。
+// 只有真正扫描主仓时才要求 typescript，缺了直接置红而不是让自证假失败。
+try {
+  ts = require('typescript');
+} catch {
+  console.error('[FATAL] typescript module not available. Install it first: pnpm add -w typescript');
+  process.exit(2);
 }
 
 const scan = runScan();
