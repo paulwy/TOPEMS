@@ -464,7 +464,7 @@ export const SideRail: React.FC<SideRailProps> = ({
         transition: 'width var(--duration-base) var(--ease-out)',
         ...style,
       }}
-      aria-label='Main navigation'
+      aria-label={t('common.ui.main_navigation')}
       {...rest}
     >
       <div className={styles.il1}>

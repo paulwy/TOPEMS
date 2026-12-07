@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import styles from './Toast.module.css';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, Info, X, XCircle, AlertTriangle } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 export type ToastVariant = 'info' | 'success' | 'warning' | 'error';
 
@@ -40,6 +41,7 @@ export const ToastItem: React.FC<{ toast: Toast; onDismiss: (id: string) => void
   toast,
   onDismiss,
 }) => {
+  const { t } = useTranslation();
   useEffect(() => {
     if (toast.duration === 0) return;
     const timer = setTimeout(() => onDismiss(toast.id), toast.duration ?? 4000);
@@ -78,7 +80,7 @@ export const ToastItem: React.FC<{ toast: Toast; onDismiss: (id: string) => void
       <button
         type='button'
         onClick={() => onDismiss(toast.id)}
-        aria-label='Dismiss notification'
+        aria-label={t('common.ui.dismiss_notification')}
         className={styles.il5}
       >
         <X size={16} />

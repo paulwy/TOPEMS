@@ -136,7 +136,7 @@ export function DataTable<T extends object>({
               <th className={styles.il4}>
                 <input
                   type='checkbox'
-                  aria-label='Select all rows'
+                  aria-label={t('common.ui.select_all_rows')}
                   checked={data.length > 0 && currentSelected.length === data.length}
                   ref={(el) => {
                     if (el)

@@ -3,6 +3,7 @@ import styles from './Modal.module.css';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { Button } from '../primitives';
+import { useTranslation } from 'react-i18next';
 
 export interface ModalProps {
   open: boolean;
@@ -23,6 +24,7 @@ export const Modal: React.FC<ModalProps> = ({
   footer,
   size = 'md',
 }) => {
+  const { t } = useTranslation();
   const overlayRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -139,7 +141,7 @@ export const Modal: React.FC<ModalProps> = ({
               variant='ghost'
               size='sm'
               onClick={onClose}
-              aria-label='Close modal'
+              aria-label={t('common.ui.close_modal')}
             >
               <X size={18} />
             </Button>

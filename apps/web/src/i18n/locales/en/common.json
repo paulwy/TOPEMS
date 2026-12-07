@@ -194,5 +194,14 @@
   "common.basic_info": "Basic Information",
   "common.home": "Home",
   "common.submit_failed": "Submission failed",
-  "common.unit_wan": "10K"
+  "common.unit_wan": "10K",
+  "common.ui.select_all_rows": "Select all rows",
+  "common.ui.main_navigation": "Main navigation",
+  "common.ui.dismiss_alert": "Dismiss alert",
+  "common.ui.dismiss_notification": "Dismiss notification",
+  "common.ui.dismiss_error": "Dismiss error",
+  "common.ui.close_drawer": "Close drawer",
+  "common.ui.close_modal": "Close modal",
+  "common.ui.remove_tag": "Remove tag",
+  "common.ui.toggle_section": "Toggle section"
 }
