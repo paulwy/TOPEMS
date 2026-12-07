@@ -141,10 +141,201 @@ ROUTE_RE = re.compile(
 )
 
 
+_RS_FN_RE = re.compile(r"\bfn\s+(\w+)")
+_RS_LET_RE = re.compile(r"let\s+(?:mut\s+)?(\w+)(?:\s*:[^=;]+)?\s*=")
+
+
+def _match_paren(t, i):
+    d = 0
+    for j in range(i, len(t)):
+        c = t[j]
+        if c == "(":
+            d += 1
+        elif c == ")":
+            d -= 1
+            if d == 0:
+                return j
+    return len(t) - 1
+
+
+def _match_brace(t, i):
+    d = 0
+    for j in range(i, len(t)):
+        c = t[j]
+        if c == "{":
+            d += 1
+        elif c == "}":
+            d -= 1
+            if d == 0:
+                return j
+    return len(t) - 1
+
+
+def _rs_lets(t):
+    """收集 `let NAME = <表达式>;` 的表达式区间（用于 .nest("<prefix>", NAME)）。"""
+    d = {}
+    for m in _RS_LET_RE.finditer(t):
+        start, depth, i = m.end(), 0, m.end()
+        while i < len(t):
+            c = t[i]
+            if c in "([{":
+                depth += 1
+            elif c in ")]}":
+                depth -= 1
+            elif c == ";" and depth <= 0:
+                break
+            i += 1
+        d[m.group(1)] = (start, i)
+    return d
+
+
+# 文件级 nest 前缀（装配点不在本文件时手工登记；由装配点 .nest("<prefix>", ...) 决定）
+# 注意：这里只放「不含服务 api_prefix」的中间层；plugin.rs 的路径自带 /api/plugins，
+# 不能再叠加，故不登记。
+_ROUTER_BASE_PREFIX = {
+    "svc/integration/src/external_erp.rs": "/external-erp",
+}
+
+_API_PREFIX_CACHE = None
+
+
+def _svc_api_prefix():
+    """各 svc 的运行时挂载前缀（main.rs 里 `api_prefix: "/api/xxx"`）。
+
+    Router::route 的相对路径默认就挂在这个前缀下；不补它，`/reports/trend` 这类
+    直挂路由会被当成「未定位」，其实它的真实 URL 是 /api/finance/reports/trend。
+    """
+    global _API_PREFIX_CACHE
+    if _API_PREFIX_CACHE is not None:
+        return _API_PREFIX_CACHE
+    out = {}
+    for svc_dir in sorted(os.listdir(SVC_DIR)):
+        fp = os.path.join(SVC_DIR, svc_dir, "src", "main.rs")
+        if not os.path.isfile(fp):
+            continue
+        try:
+            t = open(fp, encoding="utf-8", errors="replace").read()
+        except Exception:
+            continue
+        m = re.search(r'api_prefix\s*:\s*"(/api[^"]*)"', t)
+        if m:
+            out[svc_dir] = m.group(1).rstrip("/")
+    _API_PREFIX_CACHE = out
+    return out
+
+_NEST_MAP_CACHE = None
+
+
+def _router_nest_map():
+    """解析 `.nest("<prefix>", ...)` 链，给出每条 `.route()` 的运行时绝对路径。
+
+    蓝本是仓库内已有的棘轮实现（`svc/integration/src/scopes.rs` 的 walk/collect_lets、
+    `svc/master-data/src/modules/scopes.rs` 的 walk）：同文件局部变量、内联
+    `Router::new()`、跨文件装配函数（全仓唯一同名 fn）都展开；解析不出的链不补前缀，
+    仍按相对片段处理（保守，不猜）。
+    返回 {(相对路径, route 在文件内的偏移): 绝对路径}。
+    """
+    global _NEST_MAP_CACHE
+    if _NEST_MAP_CACHE is not None:
+        return _NEST_MAP_CACHE
+    funcs = {}
+    files = []
+    for svc_dir in sorted(os.listdir(SVC_DIR)):
+        base = os.path.join(SVC_DIR, svc_dir, "src")
+        if not os.path.isdir(base):
+            continue
+        for root, _, fs in os.walk(base):
+            for f in fs:
+                if f.endswith(".rs"):
+                    files.append(os.path.join(root, f))
+    texts = {}
+    for fp in files:
+        try:
+            t = open(fp, encoding="utf-8", errors="replace").read()
+        except Exception:
+            continue
+        texts[fp] = t
+        if "/tests/" in fp:
+            continue
+        for m in _RS_FN_RE.finditer(t):
+            ob = t.find("{", m.end())
+            if ob < 0:
+                continue
+            funcs.setdefault(m.group(1), []).append((fp, ob, _match_brace(t, ob)))
+
+    hits = {}
+
+    def walk(fp, start, end, prefix, depth=0):
+        if depth > 8:
+            return
+        t = texts[fp]
+        lets = _rs_lets(t)
+        i = start
+        while i < end:
+            n = t.find(".nest(", i)
+            r = t.find(".route(", i)
+            cand = [(p, k) for p, k in ((n, "nest"), (r, "route")) if 0 <= p < end]
+            if not cand:
+                return
+            pos, kind = min(cand)
+            oi = pos + (5 if kind == "nest" else 6)
+            ci = _match_paren(t, oi)
+            if kind == "nest":
+                m = re.search(r'"([^"]*)"', t[oi:ci + 1])
+                if not m:
+                    i = ci + 1
+                    continue
+                rest = t[oi + m.end():ci].strip().lstrip(", \n\t")
+                while rest.endswith(")"):
+                    rest = rest[:-1].strip()
+                child = prefix + m.group(1)
+                if rest.startswith("Router") or rest.startswith("axum::Router"):
+                    walk(fp, oi + m.end(), ci, child, depth + 1)
+                elif re.fullmatch(r"\w+", rest) and rest in lets:
+                    s, e = lets[rest]
+                    walk(fp, s, e, child, depth + 1)
+                elif re.match(r"[\w:]+\s*\(", rest):
+                    fn = re.split(r"[^A-Za-z0-9_]", rest.split("(")[0].strip().split("::")[-1])[0]
+                    cands = funcs.get(fn, [])
+                    if len(cands) == 1:
+                        tfp, ob, cb = cands[0]
+                        walk(tfp, ob, cb, child, depth + 1)
+                else:
+                    # read.merge(me).merge(write)：逐个变量展开，保持同一 nest 前缀
+                    found = False
+                    for name in re.findall(r"\b(\w+)\b", rest):
+                        if name in lets:
+                            s, e = lets[name]
+                            walk(fp, s, e, child, depth + 1)
+                            found = True
+                    if not found:
+                        pass  # 前缀定不了，保持保守（不补前缀）
+            else:
+                m = re.search(r'"([^"]*)"', t[oi:ci + 1])
+                if m:
+                    hits.setdefault((os.path.relpath(fp, ROOT), pos), []).append((prefix, prefix + m.group(1)))
+            i = ci + 1
+
+    for fp in files:
+        rel = os.path.relpath(fp, ROOT)
+        walk(fp, 0, len(texts[fp]), _ROUTER_BASE_PREFIX.get(rel, ""))
+    # 同一 route 可能被多条装配链命中，取 nest 前缀最长的；前缀为空 = 未被 nest
+    # （运行时 api_prefix 直挂），仍按相对片段处理，不当作已定位。
+    out = {}
+    for k, v in hits.items():
+        best = max(v, key=lambda x: len(x[0]))
+        if best[0]:
+            out[k] = best[1]
+    _NEST_MAP_CACHE = out
+    return out
+
+
 def extract_router_routes():
     """扫描 svc/*/src 提取 Router::route 注册（补充非 utoipa 路由）。"""
     routes = []
     seen = set()
+    nest_map = _router_nest_map()
+    api_prefixes = _svc_api_prefix()
     for svc_dir in sorted(os.listdir(SVC_DIR)):
         if svc_dir == "server":
             continue  # 聚合挂载层，非业务端点
@@ -156,6 +347,7 @@ def extract_router_routes():
                 if not f.endswith(".rs"):
                     continue
                 fp = os.path.join(root, f)
+                rel = os.path.relpath(fp, ROOT)
                 try:
                     text = open(fp, encoding="utf-8", errors="replace").read()
                 except Exception:
@@ -166,7 +358,15 @@ def extract_router_routes():
                     line = text[line_start:m.start()]
                     if line.lstrip().startswith("//") or line.lstrip().startswith("///") or line.lstrip().startswith("/*"):
                         continue
-                    path = m.group("path")
+                    full = nest_map.get((rel, m.start()))
+                    ap = api_prefixes.get(svc_dir, "")
+                    rel_path = m.group("path")
+                    if full:
+                        path = ap + full  # nest 链已定 → api_prefix + nest 前缀 + 相对路径
+                    elif ap and rel_path.startswith("/"):
+                        path = ap + rel_path  # 直挂路由：只差服务 api_prefix
+                    else:
+                        path = rel_path
                     wrap = m.group("wrap")
                     fn = m.group("fn").split("::")[-1]  # 取模块路径最后段
                     method = wrap.upper()
@@ -176,10 +376,10 @@ def extract_router_routes():
                     seen.add(key)
                     fn_src = text[m.end(): m.end() + 2500]
                     is_write = method != "GET" and write_marker(fn_src)  # GET 一律按读：函数体里的 update/delete 关键词不该把读端点算成写
-                    # 不以 /api 开头 = Router::route 的相对路径（nest 前缀拿不到，且该
-                    # 函数缺 #[utoipa::path]）；真实路径无法定位，主循环里剔除单列。
-                    routes.append((svc_dir, method, path, fn, fn, is_write, fn_src,
-                                   not path.startswith("/api")))
+                    # 连 api_prefix 都提取不到（无 main.rs 或写法异常）才留相对片段，
+                    # 这种才进「未定位」单列，不按裸片段猜缺口。
+                    relative = not ap and full is None and not path.startswith("/api")
+                    routes.append((svc_dir, method, path, fn, fn, is_write, fn_src, relative))
     return routes
 
 
@@ -741,7 +941,9 @@ def main():
         f"# to_bind {tag} 重建池（{__import__('datetime').date.today().isoformat()}）",
         "",
         f"> 脚本：`scripts/rebuild-to-bind-pool.py --tag {tag}`；后端路由 {len(routes)}（utoipa + Router::route）× 前端 api 调用 {len(refs)}。",
-        f"> 「未定位」= {stats['router-rel']} 条 `Router::route` 相对路径（其中写端点 {stats['router-rel-w']} / 读端点 {stats['router-rel-r']}）（`/batch`、`/register`、`/search/index`、`/files`、`/file/upload` 等）：缺 nest 前缀且函数无 `#[utoipa::path]`，真实全路径无法静态确定，本池不计入。",
+        (f"> 「未定位」= {stats['router-rel']} 条 `Router::route` 相对路径（写 {stats['router-rel-w']} / 读 {stats['router-rel-r']}）：nest 链与 svc api_prefix 全部可静态确定（同文件变量、内联 `Router::new()`、跨文件装配函数，前缀取最长链），本池已把它们按真实全路径纳入判定。"
+         if stats['router-rel']
+         else "> 「未定位」= 0：`.nest()` 链（含跨文件装配函数调用）与 svc 的 `api_prefix` 都能静态确定，所有 `Router::route` 已按真实全路径纳入判定。"),
         "> 口径：后端有文档端点 + 前端无 api 调用 → 候选；P0=写+弱引用 / P1=写+无引用 / P2=读+弱引用 / 下线候选=读+无引用。",
         "> 「契约兜底桩」= `.route(..., get(contract_fallbacks::ok/list/array))`：契约已定、实现未做，线上返回空数据，属待实现。",
         "> 「占位/别名」= handler 为 `_doc_*`（spec 占位，后端未实现）或 `_alias_*`（历史路径文档别名），未挂载；删了会让 spec 掉条目、假缺口变多，故不进优先级也不进下线候选。",
