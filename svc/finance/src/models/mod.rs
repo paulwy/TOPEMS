@@ -1716,9 +1716,8 @@ pub struct DiffStatusCount {
 
 // ============================================================
 // V286 B轨: settlement_center & 报表 & 交易对手 C 类补全
-// 对应 api-types.ts C 类 8 条：AccountOpeningBalance / AccountBalance
+// 对应 api-types.ts C 类 5 条：AccountOpeningBalance / AccountBalance
 // / CounterpartyType / ReportQueryParams / VoucherOperationResult
-// / SalesInvoice / PurchaseInvoice
 // ============================================================
 
 /// 科目期初余额
@@ -1810,73 +1809,6 @@ pub struct VoucherOperationFailure {
     pub voucher_no: Option<String>,
     pub error_code: String,
     pub error_message: String,
-}
-
-/// 销售发票（与 Invoice 结构对齐，属语义别名型 DTO）
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct SalesInvoice {
-    pub id: Uuid,
-    pub invoice_no: String,
-    pub customer_id: Option<Uuid>,
-    pub customer_name: Option<String>,
-    pub invoice_date: DateTime<Utc>,
-    pub due_date: Option<DateTime<Utc>>,
-    pub currency: String,
-    pub subtotal: Decimal,
-    pub tax_amount: Decimal,
-    pub total_amount: Decimal,
-    pub paid_amount: Decimal,
-    pub status: InvoiceStatus,
-    pub remark: Option<String>,
-    pub created_by: Option<String>,
-    pub approved_by: Option<String>,
-    pub posted_at: Option<DateTime<Utc>>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-}
-
-/// 采购发票（与 Invoice 结构对齐，属语义别名型 DTO）
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct PurchaseInvoice {
-    pub id: Uuid,
-    pub invoice_no: String,
-    pub supplier_id: Option<Uuid>,
-    pub supplier_name: Option<String>,
-    pub invoice_date: DateTime<Utc>,
-    pub due_date: Option<DateTime<Utc>>,
-    pub currency: String,
-    pub subtotal: Decimal,
-    pub tax_amount: Decimal,
-    pub total_amount: Decimal,
-    pub paid_amount: Decimal,
-    pub status: InvoiceStatus,
-    pub remark: Option<String>,
-    pub created_by: Option<String>,
-    pub approved_by: Option<String>,
-    pub posted_at: Option<DateTime<Utc>>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-}
-
-/// 发票状态枚举（与 settlement_v55::InvoiceStatus 语义一致，在 models 层提供统一引用）
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum InvoiceStatus {
-    Pending,
-    Recognized,
-    Verified,
-    Posted,
-}
-
-impl fmt::Display for InvoiceStatus {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            InvoiceStatus::Pending => write!(f, "pending"),
-            InvoiceStatus::Recognized => write!(f, "recognized"),
-            InvoiceStatus::Verified => write!(f, "verified"),
-            InvoiceStatus::Posted => write!(f, "posted"),
-        }
-    }
 }
 
 #[cfg(test)]
