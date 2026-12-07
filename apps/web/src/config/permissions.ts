@@ -1316,6 +1316,7 @@ export const CORE_PERMISSION_CODES: string[] = [
   'finance:expense:delete',
   'finance:expense:read',
   'finance:expense:update',
+  'finance:expense_approval:approve',
   'finance:expense_approval:create',
   'finance:expense_approval:delete',
   'finance:expense_approval:read',

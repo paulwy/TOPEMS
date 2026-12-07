@@ -564,6 +564,23 @@ export const financeModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2<FinanceExpenseApprovalPageProps>,
     {
+      path: FINANCE_PATHS.expenseLimits,
+      element: lazyWithRetry(
+        () => import('@/components/finance/FinanceExpenseLimitPage'),
+        'FinanceExpenseLimitPage'
+      ),
+      module: 'finance',
+      code: 'finance-expense-limits',
+      get title() {
+        return i18n.t('finance.nav.finance-expense-limits');
+      },
+      titleKey: 'finance.nav.finance-expense-limits',
+      template: 'list',
+      group: 'setting',
+      requiredPermissions: ['finance:expense_approval:read', 'finance:dashboard:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
       path: FINANCE_PATHS.cost,
       element: lazyWithRetry(
         () => import('@/components/finance/FinanceCostPage'),
@@ -987,6 +1004,22 @@ export const financeNavConfig: ModuleNavConfig = {
       showInSidebar: false,
       get description() {
         return i18n.t('finance.nav.finance-expense-approval_desc');
+      },
+    },
+    {
+      code: 'finance-expense-limits',
+      get label() {
+        return i18n.t('finance.nav.finance-expense-limits');
+      },
+      labelKey: 'finance.nav.finance-expense-limits',
+      icon: 'SlidersHorizontal',
+      path: FINANCE_PATHS.expenseLimits,
+      permission: 'finance:expense_approval:read',
+      order: 9,
+      group: 'setting',
+      showInSidebar: false,
+      get description() {
+        return i18n.t('finance.nav.finance-expense-limits_desc');
       },
     },
     {

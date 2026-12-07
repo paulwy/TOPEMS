@@ -8,6 +8,7 @@ import { periodApi } from './period';
 import { counterpartyFinanceApi } from './counterparty';
 import { paymentApi } from './payment';
 import { expenseApprovalApi } from './expenseApproval';
+import { expenseLimitApi } from './expenseLimit';
 import { cashFlowApi } from './cashFlow';
 import { voucherTemplateApi } from './voucherTemplate';
 import { auxAccountApi } from './auxAccount';
@@ -33,6 +34,8 @@ export { financeReportApi, toBackendPeriod } from './report';
 export { counterpartyFinanceApi } from './counterparty';
 export { paymentApi } from './payment';
 export { expenseApprovalApi } from './expenseApproval';
+export { expenseLimitApi } from './expenseLimit';
+export type { ExpenseLimit, ExpenseLimitUpsert } from './expenseLimit';
 export { cashFlowApi } from './cashFlow';
 export { expenseApi } from './expense';
 export { budgetApi } from './budget';
@@ -105,6 +108,7 @@ export const financeApi = {
   counterparty: counterpartyFinanceApi,
   payment: paymentApi,
   expenseApproval: expenseApprovalApi,
+  expenseLimit: expenseLimitApi,
   cashFlow: cashFlowApi,
   voucherTemplate: voucherTemplateApi,
   auxAccount: auxAccountApi,

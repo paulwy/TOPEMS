@@ -509,6 +509,10 @@ use crate::modules::*;
         crate::modules::approve_expense_approval,
         crate::modules::reimburse_expense_approval,
         crate::modules::reject_expense_approval,
+        crate::modules::expense_limits::list_expense_limits,
+        crate::modules::expense_limits::create_expense_limit,
+        crate::modules::expense_limits::update_expense_limit,
+        crate::modules::expense_limits::delete_expense_limit,
         // RC4a 补齐: 报表基础
         crate::modules::export_income_statement_report,
         // === Audit-V52 ===
