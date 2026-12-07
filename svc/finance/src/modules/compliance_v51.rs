@@ -348,45 +348,16 @@ impl ControlPoint {
         is_active: Option<bool>,
         risk_level: Option<String>,
     ) -> Result<Vec<Self>, sqlx::Error> {
-        let mut query = String::from(
-            "SELECT id, tenant_id, code, name, description, category, risk_level, \
-             control_type, frequency, is_active, created_by, created_at, updated_at \
-             FROM finance.finance_control_points WHERE deleted_at IS NULL",
-        );
-
-        if category.is_some() {
-            query.push_str(" AND category = $1");
-        }
-        if is_active.is_some() {
-            let idx = if category.is_some() { 2 } else { 1 };
-            query.push_str(&format!(" AND is_active = ${}", idx));
-        }
-        if risk_level.is_some() {
-            let idx = match (category.is_some(), is_active.is_some()) {
-                (true, true) => 3,
-                (true, false) => 2,
-                (false, true) => 2,
-                (false, false) => 1,
-            };
-            query.push_str(&format!(" AND risk_level = ${}", idx));
-        }
-
-        query.push_str(" ORDER BY code, created_at DESC");
+        let query = "SELECT id, tenant_id, code, name, description, category, risk_level, control_type, frequency, is_active, created_by, created_at, updated_at FROM finance.finance_control_points WHERE deleted_at IS NULL AND ($1::text IS NULL OR category = $1) AND ($2::bool IS NULL OR is_active = $2) AND ($3::text IS NULL OR risk_level = $3) ORDER BY code, created_at DESC";
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let mut q = sqlx::query_as::<_, Self>(sqlx::AssertSqlSafe(query));
-        if let Some(ref cat) = category {
-            q = q.bind(cat);
-        }
-        if let Some(active) = is_active {
-            q = q.bind(active);
-        }
-        if let Some(ref rl) = risk_level {
-            q = q.bind(rl);
-        }
-
-        let items = q.fetch_all(&mut scope).await?;
+        let items = sqlx::query_as::<_, Self>(query)
+            .bind(category.as_deref())
+            .bind(is_active)
+            .bind(risk_level.as_deref())
+            .fetch_all(&mut scope)
+            .await?;
         scope.commit().await?;
         Ok(items)
     }
@@ -706,32 +677,15 @@ impl RiskAssessment {
         control_point_id: Option<Uuid>,
         risk_level: Option<String>,
     ) -> Result<Vec<Self>, sqlx::Error> {
-        let mut query = String::from(
-            "SELECT id, tenant_id, control_point_id, likelihood, impact, risk_score, \
-             risk_level, mitigation_strategy, residual_risk, assessed_by, \
-             created_at, updated_at \
-             FROM finance.finance_risk_assessments",
-        );
-
-        if control_point_id.is_some() {
-            query.push_str(" AND control_point_id = $1");
-        }
-        if risk_level.is_some() {
-            let idx = if control_point_id.is_some() { "2" } else { "1" };
-            query.push_str(&format!(" AND risk_level = ${}", idx));
-        }
-        query.push_str(" ORDER BY created_at DESC");
+        let query = "SELECT id, tenant_id, control_point_id, likelihood, impact, risk_score, risk_level, mitigation_strategy, residual_risk, assessed_by, created_at, updated_at FROM finance.finance_risk_assessments WHERE 1=1 AND ($1::uuid IS NULL OR control_point_id = $1::uuid) AND ($2::text IS NULL OR risk_level = $2) ORDER BY created_at DESC";
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let mut q = sqlx::query_as::<_, Self>(sqlx::AssertSqlSafe(query));
-        if let Some(cp_id) = control_point_id {
-            q = q.bind(cp_id);
-        }
-        if let Some(ref rl) = risk_level {
-            q = q.bind(rl);
-        }
-        let items = q.fetch_all(&mut scope).await?;
+        let items = sqlx::query_as::<_, Self>(query)
+            .bind(control_point_id)
+            .bind(risk_level.as_deref())
+            .fetch_all(&mut scope)
+            .await?;
         scope.commit().await?;
         Ok(items)
     }

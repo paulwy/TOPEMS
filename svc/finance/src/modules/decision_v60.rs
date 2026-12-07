@@ -1030,33 +1030,13 @@ impl AlertEngine {
         params: AlertQueryParams,
     ) -> Result<Vec<AlertV60>, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
-        let mut query = String::from(
-            "SELECT id, rule_id, metric_name, current_value, threshold, severity, status, created_at FROM finance.finance_v60_alerts WHERE status = 'active'",
-        );
+        let query = "SELECT id, rule_id, metric_name, current_value, threshold, severity, status, created_at FROM finance.finance_v60_alerts WHERE status = 'active' AND ($1::text IS NULL OR severity = $1) AND ($2::text IS NULL OR metric_name = $2) ORDER BY created_at DESC LIMIT 200";
 
-        if let Some(ref severity) = params.severity {
-            query.push_str(" AND severity = $1");
-        }
-        if let Some(ref metric) = params.metric_name {
-            let placeholder = if params.severity.is_some() {
-                "$2"
-            } else {
-                "$1"
-            };
-            query.push_str(&format!(" AND metric_name = {}", placeholder));
-        }
-
-        query.push_str(" ORDER BY created_at DESC LIMIT 200");
-
-        let mut q = sqlx::query_as::<_, AlertV60>(sqlx::AssertSqlSafe(query));
-        if let Some(ref severity) = params.severity {
-            q = q.bind(severity);
-        }
-        if let Some(ref metric) = params.metric_name {
-            q = q.bind(metric);
-        }
-
-        let result = q.fetch_all(&mut scope).await;
+        let result = sqlx::query_as::<_, AlertV60>(query)
+            .bind(params.severity.as_deref())
+            .bind(params.metric_name.as_deref())
+            .fetch_all(&mut scope)
+            .await;
         scope.commit().await?;
         result
     }
@@ -1442,22 +1422,12 @@ impl IntelligentScheduler {
         task_id: Option<Uuid>,
     ) -> Result<Vec<ScheduleExecution>, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
-        let mut query = String::from(
-            "SELECT id, task_id, scheduled_at, started_at, completed_at, duration_ms, status, output FROM finance.finance_v60_schedule_executions",
-        );
+        let query = "SELECT id, task_id, scheduled_at, started_at, completed_at, duration_ms, status, output FROM finance.finance_v60_schedule_executions WHERE ($1::uuid IS NULL OR task_id = $1::uuid) ORDER BY started_at DESC LIMIT 200";
 
-        if task_id.is_some() {
-            query.push_str(" AND task_id = $1");
-        }
-
-        query.push_str(" ORDER BY started_at DESC LIMIT 200");
-
-        let mut q = sqlx::query_as::<_, ScheduleExecution>(sqlx::AssertSqlSafe(query));
-        if let Some(tid) = task_id {
-            q = q.bind(tid);
-        }
-
-        let result = q.fetch_all(&mut scope).await;
+        let result = sqlx::query_as::<_, ScheduleExecution>(query)
+            .bind(task_id)
+            .fetch_all(&mut scope)
+            .await;
         scope.commit().await?;
         result
     }

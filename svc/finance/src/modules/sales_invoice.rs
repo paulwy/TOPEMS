@@ -375,15 +375,13 @@ pub async fn list_sales_invoices(
         Err(e) => return crate::shared::err_resp(e),
     };
 
-    let where_sql = "($1::uuid IS NULL OR customer_id = $1)
+    let total: i64 = match sqlx::query(
+        "SELECT COUNT(*) FROM finance.sales_invoices WHERE ($1::uuid IS NULL OR customer_id = $1)
         AND ($2::text IS NULL OR status = $2)
         AND ($3::text IS NULL OR invoice_type = $3)
         AND ($4::date IS NULL OR invoice_date >= $4::date)
-        AND ($5::date IS NULL OR invoice_date <= $5::date)";
-
-    let total: i64 = match sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM finance.sales_invoices WHERE {where_sql}"
-    )))
+        AND ($5::date IS NULL OR invoice_date <= $5::date)",
+    )
     .bind(params.customer_id)
     .bind(&params.status)
     .bind(&params.invoice_type)
@@ -401,15 +399,19 @@ pub async fn list_sales_invoices(
         }
     };
 
-    let items = match sqlx::query(sqlx::AssertSqlSafe(format!(
+    let items = match sqlx::query(
         "SELECT id, invoice_number, customer_id, customer_name,
                 to_char(invoice_date, 'YYYY-MM-DD') AS invoice_date,
                 CASE WHEN due_date IS NULL THEN NULL ELSE to_char(due_date, 'YYYY-MM-DD') END AS due_date,
                 amount, tax_amount, total_amount, paid_amount,
                 status, invoice_type, cancel_reason, red_flush_of
-         FROM finance.sales_invoices WHERE {where_sql}
-         ORDER BY created_at DESC LIMIT $6 OFFSET $7"
-    )))
+         FROM finance.sales_invoices WHERE ($1::uuid IS NULL OR customer_id = $1)
+        AND ($2::text IS NULL OR status = $2)
+        AND ($3::text IS NULL OR invoice_type = $3)
+        AND ($4::date IS NULL OR invoice_date >= $4::date)
+        AND ($5::date IS NULL OR invoice_date <= $5::date)
+         ORDER BY created_at DESC LIMIT $6 OFFSET $7",
+    )
     .bind(params.customer_id)
     .bind(&params.status)
     .bind(&params.invoice_type)
@@ -1054,15 +1056,13 @@ pub async fn list_collections(
         Err(e) => return crate::shared::err_resp(e),
     };
 
-    let where_sql = "deleted_at IS NULL
+    let total: i64 = match sqlx::query(
+        "SELECT COUNT(*) FROM finance.erp_collection_records WHERE deleted_at IS NULL
         AND ($1::uuid IS NULL OR customer_id = $1)
         AND ($2::date IS NULL OR collection_date >= $2::date)
         AND ($3::date IS NULL OR collection_date <= $3::date)
-        AND ($4::text IS NULL OR payment_method = $4)";
-
-    let total: i64 = match sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM finance.erp_collection_records WHERE {where_sql}"
-    )))
+        AND ($4::text IS NULL OR payment_method = $4)",
+    )
     .bind(params.customer_id)
     .bind(&params.start_date)
     .bind(&params.end_date)
@@ -1079,7 +1079,7 @@ pub async fn list_collections(
         }
     };
 
-    let items = match sqlx::query(sqlx::AssertSqlSafe(format!(
+    let items = match sqlx::query(
         "SELECT id,
                 COALESCE(collection_no, '') AS collection_number,
                 (SELECT si.id FROM finance.sales_invoices si
@@ -1088,9 +1088,13 @@ pub async fn list_collections(
                 CASE WHEN collection_date IS NULL THEN NULL ELSE to_char(collection_date, 'YYYY-MM-DD') END AS collection_date,
                 amount, payment_method, NULL AS bank_account, remark, status, confirmed_by,
                 confirmed_at
-         FROM finance.erp_collection_records erc WHERE {where_sql}
-         ORDER BY created_at DESC LIMIT $5 OFFSET $6"
-    )))
+         FROM finance.erp_collection_records erc WHERE deleted_at IS NULL
+        AND ($1::uuid IS NULL OR customer_id = $1)
+        AND ($2::date IS NULL OR collection_date >= $2::date)
+        AND ($3::date IS NULL OR collection_date <= $3::date)
+        AND ($4::text IS NULL OR payment_method = $4)
+         ORDER BY created_at DESC LIMIT $5 OFFSET $6",
+    )
     .bind(params.customer_id)
     .bind(&params.start_date)
     .bind(&params.end_date)

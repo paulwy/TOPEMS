@@ -538,22 +538,13 @@ impl AntiFraudEngine {
         signal_type: Option<String>,
     ) -> Result<Vec<FraudSignal>, sqlx::Error> {
         let mut scope = db.scope_with(txn).await?;
-        let mut query = String::from(
-            "SELECT id, signal_type, score, confidence, metadata, detected_at FROM finance.finance_v59_fraud_signals",
-        );
+        // 原实现写 `AND signal_type = $2` 却只 bind 一次（$1 缺失），带条件时语句非法
+        let query = "SELECT id, signal_type, score, confidence, metadata, detected_at FROM finance.finance_v59_fraud_signals WHERE ($1::text IS NULL OR signal_type = $1) ORDER BY detected_at DESC LIMIT 500";
 
-        if signal_type.is_some() {
-            query.push_str(" AND signal_type = $2");
-        }
-
-        query.push_str(" ORDER BY detected_at DESC LIMIT 500");
-
-        let mut q = sqlx::query_as::<_, FraudSignal>(sqlx::AssertSqlSafe(query));
-        if let Some(ref st) = signal_type {
-            q = q.bind(st);
-        }
-
-        let signals = q.fetch_all(&mut scope).await;
+        let signals = sqlx::query_as::<_, FraudSignal>(query)
+            .bind(signal_type.as_deref())
+            .fetch_all(&mut scope)
+            .await;
         scope.commit().await?;
         signals
     }

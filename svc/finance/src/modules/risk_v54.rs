@@ -451,17 +451,11 @@ impl RealTimeRiskMonitor {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
 
-        let mut query = String::from(
-            "SELECT id, category, level, current_value, threshold, unit, updated_at FROM finance.finance_v54_risk_indicators",
-        );
-        let mut conditions = vec!["$1".to_string()];
+        // category 参数化：原实现把值字符串内插进 SQL、且 `$1` 无绑定（带 category 时语句本身不合法）
+        let query = "SELECT id, category, level, current_value, threshold, unit, updated_at FROM finance.finance_v54_risk_indicators WHERE ($1::text IS NULL OR category = $1)";
 
-        if let Some(ref cat) = req.category {
-            query.push_str(" AND category = $2");
-            conditions.push(format!("'{}'", cat));
-        }
-
-        let indicators: Vec<RiskIndicator> = sqlx::query_as(sqlx::AssertSqlSafe(query))
+        let indicators: Vec<RiskIndicator> = sqlx::query_as(query)
+            .bind(req.category.as_deref())
             .fetch_all(&mut scope)
             .await?;
         scope.commit().await?;
@@ -1069,29 +1063,13 @@ impl AutoComplianceReviewer {
     ) -> Result<Vec<ReviewResult>, sqlx::Error> {
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let mut query = String::from(
-            "SELECT id, entity_type, entity_id, rule_id, passed, details, reviewed_at, reviewer FROM finance.finance_v54_review_results",
-        );
+        let query = "SELECT id, entity_type, entity_id, rule_id, passed, details, reviewed_at, reviewer FROM finance.finance_v54_review_results WHERE 1=1 AND ($1::text IS NULL OR entity_type = $1) AND ($2::text IS NULL OR entity_id = $2) ORDER BY reviewed_at DESC LIMIT 500";
 
-        if entity_type.is_some() {
-            query.push_str(" AND entity_type = $1");
-        }
-        if entity_id.is_some() {
-            let idx = if entity_type.is_some() { "2" } else { "1" };
-            query.push_str(&format!(" AND entity_id = ${}", idx));
-        }
-
-        query.push_str(" ORDER BY reviewed_at DESC LIMIT 500");
-
-        let mut q = sqlx::query_as::<_, ReviewResult>(sqlx::AssertSqlSafe(query));
-        if let Some(ref et) = entity_type {
-            q = q.bind(et);
-        }
-        if let Some(ref eid) = entity_id {
-            q = q.bind(eid);
-        }
-
-        let results = q.fetch_all(&mut scope).await;
+        let results = sqlx::query_as::<_, ReviewResult>(query)
+            .bind(entity_type.as_deref())
+            .bind(entity_id.as_deref())
+            .fetch_all(&mut scope)
+            .await;
         scope.commit().await?;
         results
     }

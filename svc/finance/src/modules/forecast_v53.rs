@@ -599,48 +599,35 @@ impl CashFlowPredictor {
         let offset = (page - 1) * page_size;
         let mut scope = db.scope_with(txn).await?;
 
-        let mut count_query = String::from(
-            "SELECT COUNT(*) FROM finance.finance_cash_flow_predictions_v53 WHERE is_synthetic = false",
-        );
-        let mut data_query = String::from(
-            "SELECT id, entity_id, period, predicted_inflow, predicted_outflow, predicted_net, confidence, scenario, model_version, created_at, updated_at FROM finance.finance_cash_flow_predictions_v53 WHERE is_synthetic = false",
-        );
+        // 固定占位符：entity_id $1::uuid、period $2、scenario $3、LIMIT $4 / OFFSET $5
+        // entity_id 为 uuid 列，必须按 UUID 解析后绑定（原实现直接绑 String，类型对不上）。
+        let entity_uuid = match entity_id.as_deref() {
+            None => None,
+            Some(raw) => Some(Uuid::parse_str(raw).map_err(|_| {
+                sqlx::Error::Protocol(format!(
+                    "entity_id 必须是 UUID（finance_cash_flow_predictions_v53.entity_id 为 uuid）: {raw}"
+                ))
+            })?),
+        };
 
-        if entity_id.is_some() {
-            count_query.push_str(" AND entity_id = $1");
-            data_query.push_str(" AND entity_id = $1");
-        }
-        if period.is_some() {
-            let idx = if entity_id.is_some() { "2" } else { "1" };
-            count_query.push_str(&format!(" AND period = ${}", idx));
-            data_query.push_str(&format!(" AND period = ${}", idx));
-        }
-        if scenario.is_some() {
-            let base =
-                if entity_id.is_some() { 1 } else { 0 } + if period.is_some() { 1 } else { 0 } + 1;
-            count_query.push_str(&format!(" AND scenario = ${}", base));
-            data_query.push_str(&format!(" AND scenario = ${}", base));
-        }
+        let count_query = "SELECT COUNT(*) FROM finance.finance_cash_flow_predictions_v53 WHERE is_synthetic = false AND ($1::uuid IS NULL OR entity_id = $1::uuid) AND ($2::text IS NULL OR period = $2) AND ($3::text IS NULL OR scenario = $3)";
+        let data_query = "SELECT id, entity_id, period, predicted_inflow, predicted_outflow, predicted_net, confidence, scenario, model_version, created_at, updated_at FROM finance.finance_cash_flow_predictions_v53 WHERE is_synthetic = false AND ($1::uuid IS NULL OR entity_id = $1::uuid) AND ($2::text IS NULL OR period = $2) AND ($3::text IS NULL OR scenario = $3) ORDER BY created_at DESC LIMIT $4 OFFSET $5";
 
-        let total: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(count_query))
+        let total: i64 = sqlx::query_scalar::<_, i64>(count_query)
+            .bind(entity_uuid)
+            .bind(period.as_deref())
+            .bind(scenario.as_deref())
             .fetch_one(&mut scope)
             .await?;
 
-        data_query.push_str(" ORDER BY created_at DESC LIMIT $LIMIT OFFSET $OFFSET");
-        let data_query = data_query.replace("$LIMIT", &page_size.to_string());
-        let data_query = data_query.replace("$OFFSET", &offset.to_string());
-
-        let mut q = sqlx::query_as::<_, CashFlowPrediction>(sqlx::AssertSqlSafe(data_query));
-        if let Some(ref eid) = entity_id {
-            q = q.bind(eid);
-        }
-        if let Some(ref p) = period {
-            q = q.bind(p);
-        }
-        if let Some(ref s) = scenario {
-            q = q.bind(s);
-        }
-        let items = q.fetch_all(&mut scope).await?;
+        let items = sqlx::query_as::<_, CashFlowPrediction>(data_query)
+            .bind(entity_uuid)
+            .bind(period.as_deref())
+            .bind(scenario.as_deref())
+            .bind(page_size)
+            .bind(offset)
+            .fetch_all(&mut scope)
+            .await?;
 
         Ok((items, total))
     }
@@ -1132,45 +1119,26 @@ impl BudgetAnalyzer {
         period: Option<String>,
         classification: Option<String>,
     ) -> Result<Vec<BudgetVariance>, sqlx::Error> {
-        let mut query = String::from(
-            "SELECT id, budget_item_id, period, budget_amount, actual_amount, variance_amount, variance_percentage, classification, trend, created_at, updated_at FROM finance.finance_budget_variances_v53 WHERE 1=1",
-        );
-
-        if entity_id.is_some() {
-            query.push_str(" AND budget_item_id = $1");
-        }
-        if period.is_some() {
-            let idx = if entity_id.is_some() { "2" } else { "1" };
-            query.push_str(&format!(" AND period = ${}", idx));
-        }
-        if classification.is_some() {
-            let base =
-                if entity_id.is_some() { 1 } else { 0 } + if period.is_some() { 1 } else { 0 } + 1;
-            query.push_str(&format!(" AND classification = ${}", base));
-        }
-
-        query.push_str(" ORDER BY created_at DESC LIMIT 500");
-
-        let mut q = sqlx::query_as::<_, BudgetVariance>(sqlx::AssertSqlSafe(query));
-        if let Some(ref eid) = entity_id {
-            // budget_item_id 为 uuid，参数必须以 uuid 绑定，否则 uuid = text 无运算符。
-            let eid = Uuid::parse_str(eid).map_err(|_| {
+        // 固定占位符：budget_item_id $1::uuid、period $2、classification $3
+        // budget_item_id 为 uuid，参数必须以 uuid 绑定，否则 uuid = text 无运算符。
+        let entity_uuid = match entity_id.as_deref() {
+            None => None,
+            Some(raw) => Some(Uuid::parse_str(raw).map_err(|_| {
                 sqlx::Error::Protocol(format!(
-                    "entity_id 必须是 UUID（finance_budget_variances_v53.budget_item_id 为 uuid）: {}",
-                    eid
+                    "entity_id 必须是 UUID（finance_budget_variances_v53.budget_item_id 为 uuid）: {raw}"
                 ))
-            })?;
-            q = q.bind(eid);
-        }
-        if let Some(ref p) = period {
-            q = q.bind(p);
-        }
-        if let Some(ref c) = classification {
-            q = q.bind(c);
-        }
+            })?),
+        };
+
+        let query = "SELECT id, budget_item_id, period, budget_amount, actual_amount, variance_amount, variance_percentage, classification, trend, created_at, updated_at FROM finance.finance_budget_variances_v53 WHERE 1=1 AND ($1::uuid IS NULL OR budget_item_id = $1::uuid) AND ($2::text IS NULL OR period = $2) AND ($3::text IS NULL OR classification = $3) ORDER BY created_at DESC LIMIT 500";
 
         let mut scope = db.scope_with(txn).await?;
-        let variances = q.fetch_all(&mut scope).await;
+        let variances = sqlx::query_as::<_, BudgetVariance>(query)
+            .bind(entity_uuid)
+            .bind(period.as_deref())
+            .bind(classification.as_deref())
+            .fetch_all(&mut scope)
+            .await;
         variances
     }
 
@@ -1407,6 +1375,15 @@ pub async fn get_predictions_handler(
     let db = state.db.clone();
     let page = params.page.unwrap_or(1);
     let page_size = params.page_size.unwrap_or(20);
+
+    // entity_id 列为 uuid：格式非法在参数层直接 400，避免落到 DB 报错返 500。
+    if let Some(ref raw) = params.entity_id {
+        if Uuid::parse_str(raw).is_err() {
+            return ApiResponse::bad_request(
+                "entity_id 必须是 UUID（finance_cash_flow_predictions_v53.entity_id 为 uuid）",
+            );
+        }
+    }
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
