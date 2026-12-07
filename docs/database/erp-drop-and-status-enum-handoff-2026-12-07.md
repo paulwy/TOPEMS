@@ -25,7 +25,9 @@
 
 建议版本号 `20261207200000`（账本与磁盘 max 均为 `20261207190000`；生成时若又被推进，以账本 max+1 为准）：
 
-`database/migrations/20261207200000_drop_erp_core_erp_materials.sql`
+> **2026-12-08 改号（已执行）**：账本 max 推进到 `20261208060000` 后，原 `20261207200000` 成 R2 版本插队（`< 账本 max`，apply-forward 正常模式永不扫描），插队巡检 05:15:43 报 RED。现以 `20261208070000` 为准，文件与 checksums 已同步改名、SQL 内容一字未改，并已按窗口应用落账（账本 1099 行 / max `20261208070000`）。下文所有 `20261207200000` 引用请按 `20261208070000` 理解。
+
+`database/migrations/20261208070000_drop_erp_core_erp_materials.sql`
 
 ```sql
 -- erp 空壳表下线（ERP-CORE-ERP-MATERIALS-DROP）
