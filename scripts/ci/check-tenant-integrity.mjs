@@ -21,7 +21,10 @@
  *   node scripts/ci/check-tenant-integrity.mjs --json
  */
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const childProcessExtra = { spawnSync };
+const fileURLToPathExtra = fileURLToPath;
 
 const args = process.argv.slice(2);
 const JSON_MODE = args.includes('--json');
@@ -77,7 +80,45 @@ where not exists (
 )
 order by 1 limit 50`;
 
+/**
+ * 自证（--selftest）：这条门禁只有在 --db 下才真正干活，最容易退化成"永远跳过"。
+ * 反证三条：无 --db 时明确 skip（exit 0）；--db 但没给 DSN 必须 exit 2（不能当通过）；
+ * --db + 指向不可达库必须 exit 1 并逐条报 rule。
+ */
+function selftest() {
+    const { spawnSync } = childProcessExtra;
+    const fails = [];
+    const run = (args, env = {}) =>
+        spawnSync(process.execPath, [fileURLToPathExtra(import.meta.url), ...args], {
+            encoding: 'utf8',
+            env: { ...process.env, ...env },
+        });
+
+    const skip = run([]);
+    if (skip.status !== 0) fails.push(`未给 --db 未 skip exit=${skip.status}`);
+    if (!/跳过/.test(skip.stdout)) fails.push('未打印 skip 提示');
+
+    const noDsn = run(['--db'], { MIGRATE_URL: '', DATABASE_URL: '' });
+    if (noDsn.status !== 2) fails.push(`--db 缺 DSN 未 exit 2（实为 ${noDsn.status}）`);
+    if (!/MIGRATE_URL|DATABASE_URL/.test(noDsn.stderr)) fails.push('缺 DSN 未提示环境变量名');
+
+    const badDsn = run(['--db', '--json'], { MIGRATE_URL: 'postgres://127.0.0.1:1/topems_nope' });
+    if (badDsn.status !== 1) fails.push(`不可达库未 exit 1（实为 ${badDsn.status}）`);
+    let parsed = null;
+    try { parsed = JSON.parse(badDsn.stdout); } catch { /* ignore */ }
+    if (!parsed || parsed.ok !== false || !(parsed.errors || []).length) fails.push('未输出结构化 errors');
+
+    if (fails.length) {
+        console.error('[tenant-integrity-selftest] SELFTEST FAIL');
+        for (const f of fails) console.error('  - ' + f);
+        return 1;
+    }
+    console.log('[tenant-integrity-selftest] SELFTEST PASS：无 --db 跳过 / 缺 DSN exit 2 / 不可达库 exit 1 并报 rule');
+    return 0;
+}
+
 function main() {
+    if (args.includes('--selftest')) return selftest();
     if (!WITH_DB) {
         console.log('⏭  check-tenant-integrity：未给 --db，跳过 DB 体检');
         return 0;

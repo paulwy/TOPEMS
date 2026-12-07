@@ -39,7 +39,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const REPO_ROOT = path.join(__dirname, '..', '..');
-const SVC_DIR = path.join(REPO_ROOT, 'svc');
+// 扫描目录与 allowlist 均可用 env 覆盖：自证用、排障时可指向单个服务目录
+const SVC_DIR = process.env.GATE_SVC_DIR
+  ? path.resolve(process.env.GATE_SVC_DIR)
+  : path.join(REPO_ROOT, 'svc');
+const ALLOWLIST_PATH = process.env.GATE_SCHEMA_BOUNDARY_ALLOWLIST
+  ? path.resolve(process.env.GATE_SCHEMA_BOUNDARY_ALLOWLIST)
+  : path.join(__dirname, 'schema-boundary-allowlist.json');
 
 const SHARED_SCHEMAS = new Set([
   'public',
@@ -92,7 +98,9 @@ function findSqlxCalls(text) {
 
 function extractStringLiterals(chunk) {
   const strings = [];
-  const re = /r#?"([\s\S]*?)"#?/g;
+  // (?:r#?)? ：raw 前缀是可选的。原正则写成 /r#?"..."#?/ 时把裸 "..." 整片漏掉——
+  // 也就是 `sqlx::query("SELECT ... FROM other.t")` 这种最常见的写法从未被检查过。
+  const re = /(?:r#?)?"([\s\S]*?)"#?/g;
   let m;
   while ((m = re.exec(chunk)) !== null) strings.push(m[1]);
   return strings;
@@ -116,7 +124,7 @@ const EXTRA_OWNED_SCHEMAS = {
 const ALLOWLIST = new Set(
   Object.keys(
     JSON.parse(
-      fs.readFileSync(path.join(__dirname, 'schema-boundary-allowlist.json'), 'utf8')
+      fs.readFileSync(ALLOWLIST_PATH, 'utf8')
     ).entries
   )
 );
@@ -138,7 +146,59 @@ function walk(dir, out) {
   return out;
 }
 
+/**
+ * 自证（--selftest）：反证「裸 sqlx 里引用别的 schema 会被拦」，以及
+ * 「自己的 schema / 共享 schema / allowlist 登记」三条放行路径。
+ * 用 GATE_SVC_DIR / GATE_SCHEMA_BOUNDARY_ALLOWLIST 指向临时夹具。
+ */
+function selftest() {
+  const os = require('node:os');
+  const { spawnSync } = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'schema-boundary-selftest-'));
+  const src = path.join(dir, 'svc', 'demo', 'src');
+  fs.mkdirSync(src, { recursive: true });
+  const allow = path.join(dir, 'allowlist.json');
+  const fails = [];
+  const run = (allowPath) =>
+    spawnSync(process.execPath, [__filename], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GATE_SVC_DIR: path.join(dir, 'svc'),
+        GATE_SCHEMA_BOUNDARY_ALLOWLIST: allowPath,
+      },
+    });
+  try {
+    fs.writeFileSync(allow, JSON.stringify({ entries: {} }));
+    fs.writeFileSync(path.join(src, 'clean.rs'), 'pub fn f() { sqlx::query("SELECT id FROM demo.t_demo").execute(); }\n');
+    fs.writeFileSync(path.join(src, 'shared.rs'), 'pub fn f() { sqlx::query("SELECT id FROM public.t_demo").execute(); }\n');
+    const clean = run(allow);
+    if (clean.status !== 0) fails.push(`自身/共享 schema 未放行 exit=${clean.status}`);
+
+    fs.writeFileSync(path.join(src, 'dirty.rs'), 'pub fn f() { sqlx::query("SELECT id FROM other_schema.t_demo").execute(); }\n');
+    const dirty = run(allow);
+    if (dirty.status !== 1) fails.push(`跨 schema 裸引用未置红 exit=${dirty.status}`);
+    if (!/other_schema/.test(dirty.stderr)) fails.push('未报出被引用的 schema 名');
+
+    // 夹具在仓库外，rel 计算会落到绝对路径；allowlist 键与之保持一致
+    const key = path.join(src, 'dirty.rs').split(path.sep).join('/');
+    fs.writeFileSync(allow, JSON.stringify({ entries: { [key]: { reason: 'selftest：存量登记' } } }));
+    const listed = run(allow);
+    if (listed.status !== 0) fails.push(`allowlist 登记后未放行 exit=${listed.status}`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[schema-boundary-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[schema-boundary-selftest] SELFTEST PASS：自身/共享 schema 放行 / 跨 schema 置红 / allowlist 放行');
+  return 0;
+}
+
 function main() {
+  if (process.argv.includes('--selftest')) process.exit(selftest());
   if (!fs.existsSync(SVC_DIR)) {
     console.error('svc/ directory not found at', SVC_DIR);
     process.exit(1);

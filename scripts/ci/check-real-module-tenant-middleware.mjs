@@ -25,7 +25,13 @@
  *   node scripts/ci/check-real-module-tenant-middleware.mjs --dir=<dir> --baseline=<json>
  */
 
-import fs from 'node:fs';
+import fs, { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+const fsExtra = { mkdtempSync, mkdirSync, writeFileSync, rmSync };
+const childProcessExtra = { spawnSync };
+const tmpdirExtra = tmpdir;
+const fileURLToPathExtra = (p) => fileURLToPath(p);
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -45,6 +51,73 @@ const BASELINE_PATH = path.resolve(
 );
 
 const MIN_SCANNED_FILES = 10;
+
+/**
+ * 自证（--selftest）：脚本已有 --dir / --baseline 覆盖点，故在临时目录造 ≥10 个
+ * *_real_module.rs：R1（无 tenant_middleware）、R2（层序颠倒）、基线登记放行、
+ * 基线陈旧（BASELINE_STALE）四条判据逐一反证。
+ */
+function selftest() {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = fsExtra;
+  const { spawnSync } = childProcessExtra;
+  const dir = mkdtempSync(path.join(tmpdirExtra(), 'rmt-selftest-'));
+  const scan = path.join(dir, 'modules');
+  mkdirSync(scan, { recursive: true });
+  const baseline = path.join(dir, 'baseline.json');
+  const fails = [];
+  const run = () =>
+    spawnSync(process.execPath, [fileURLToPathExtra(import.meta.url), `--dir=${scan}`, `--baseline=${baseline}`], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    });
+  const writeModule = (name, body) => writeFileSync(path.join(scan, name), body);
+  const OK_BODY = 'let r = Router::new().route("/x", get(h));\nlet r = r.layer(tenant_middleware()).layer(auth_middleware());\n';
+  try {
+    writeFileSync(baseline, JSON.stringify({ exceptions: [] }));
+    // 10 个合规文件（auth 在外、tenant 在内）
+    for (let i = 0; i < 10; i += 1) writeModule(`m${i}_real_module.rs`, OK_BODY);
+    const clean = run();
+    if (clean.status !== 0) fails.push(`10 个合规文件未放行 exit=${clean.status}`);
+
+    // R1：只有 auth，没有 tenant
+    writeModule('r1_real_module.rs', 'let r = Router::new().layer(auth_middleware());\n');
+    const r1 = run();
+    if (r1.status !== 1) fails.push(`R1 未置红 exit=${r1.status}`);
+    if (!/R1/.test(r1.stdout)) fails.push('R1 未在输出里标注规则');
+
+    // 基线登记后放行
+    const relOf = (name) => path.relative(ROOT, path.join(scan, name)).split(path.sep).join('/');
+    writeFileSync(baseline, JSON.stringify({ exceptions: [{ file: relOf('r1_real_module.rs'), reason: 'selftest：存量登记' }] }));
+    const listed = run();
+    if (listed.status !== 0) fails.push(`R1 基线登记后未放行 exit=${listed.status}`);
+
+    // 基线陈旧：文件已修好但基线条目还在
+    writeModule('r1_real_module.rs', OK_BODY);
+    const stale = run();
+    if (stale.status !== 1) fails.push(`BASELINE_STALE 未置红 exit=${stale.status}`);
+    if (!/BASELINE_STALE/.test(stale.stdout)) fails.push('BASELINE_STALE 未标注');
+
+    // R2：层序颠倒（tenant 挂在 auth 之后 = 外层是 tenant）
+    writeFileSync(baseline, JSON.stringify({ exceptions: [] }));
+    writeModule('r2_real_module.rs', 'let r = Router::new().layer(auth_middleware()).layer(tenant_middleware());\n');
+    const r2 = run();
+    if (r2.status !== 1) fails.push(`R2 未置红 exit=${r2.status}`);
+    if (!/R2/.test(r2.stdout)) fails.push('R2 未在输出里标注规则');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[real-module-tenant-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[real-module-tenant-selftest] SELFTEST PASS：合规放行 / R1 置红 / 基线登记放行 / 基线陈旧置红 / R2 置红');
+  return 0;
+}
+
+if (ARGS.includes('--selftest')) {
+  process.exit(selftest());
+}
 
 // `_` 是单词字符，因此 \b 天然排除 tenant_middleware_no_txn / jwt_auth_middleware 的误命中。
 const AUTH_RE = /\bauth_middleware\b/;
