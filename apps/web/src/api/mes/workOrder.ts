@@ -21,9 +21,17 @@ export const workOrderApi = {
     if (params?.page_size) searchParams.set('page_size', params.page_size.toString());
     if (params?.search) searchParams.set('search', params.search);
     if (params?.status) searchParams.set('status', params.status);
+    if (params?.work_station) searchParams.set('work_station', params.work_station);
+    if (params?.planned_from) searchParams.set('planned_from', params.planned_from);
+    if (params?.planned_to) searchParams.set('planned_to', params.planned_to);
 
     const queryString = searchParams.toString();
     return apiClient.mes.get(`/work-orders${queryString ? `?${queryString}` : ''}`);
+  },
+
+  /** 工位值域（列表筛选下拉），与列表展示的 pp.work_station_name 同源 */
+  async workStations(): Promise<ApiResponse<{ work_stations: string[] }>> {
+    return apiClient.mes.get('/work-orders/work-stations');
   },
 
   async get(id: string): Promise<ApiResponse<WorkOrder>> {

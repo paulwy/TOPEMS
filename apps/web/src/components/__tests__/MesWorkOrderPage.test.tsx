@@ -193,6 +193,7 @@ vi.mock('@/api/mes', () => ({
       create: vi.fn().mockResolvedValue({ success: true }),
       update: vi.fn().mockResolvedValue({ success: true }),
       delete: vi.fn().mockResolvedValue({ success: true }),
+      workStations: vi.fn().mockResolvedValue({ success: true, data: { work_stations: [] } }),
     },
   },
 }));
@@ -207,12 +208,16 @@ const mockQueryOptions = vi.hoisted(() => ({
 }));
 vi.mock('@tanstack/react-query', () => ({
   useQuery: (opts: { queryKey?: unknown[]; queryFn?: () => Promise<unknown> }) => {
+    // 工位值域请求（页面第二个 useQuery）返回空列表，不覆盖主列表断言
+    if ((opts.queryKey ?? []).includes('work-stations')) {
+      return { data: [], isLoading: false, error: null, refetch: vi.fn() };
+    }
     mockQueryOptions.current = opts;
     return {
-      data: { orders: mockOrders, total: mockOrders.length },
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
+    data: { orders: mockOrders, total: mockOrders.length },
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
     };
   },
   useMutation: (opts: {
@@ -332,7 +337,17 @@ describe('MesWorkOrderPage（redesign 形态：ListPageTemplate + 4 StatTile + T
     render(<MesWorkOrderPage />);
     await screen.findByTestId('list-page-template');
 
-    expect(mockQueryOptions.current?.queryKey).toEqual(['mes', 'work-orders', 'all', '', 1, 10]);
+    expect(mockQueryOptions.current?.queryKey).toEqual([
+      'mes',
+      'work-orders',
+      'all',
+      '',
+      'all',
+      '',
+      '',
+      1,
+      10,
+    ]);
 
     const toolbar = render(<>{mockListPage.mock.calls.at(-1)[0].toolbar}</>);
     fireEvent.click(toolbar.getByText(/mes.work_order.k25/));
@@ -341,6 +356,9 @@ describe('MesWorkOrderPage（redesign 形态：ListPageTemplate + 4 StatTile + T
         'mes',
         'work-orders',
         'pending',
+        '',
+        'all',
+        '',
         '',
         1,
         10,

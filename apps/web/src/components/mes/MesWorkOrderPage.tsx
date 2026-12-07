@@ -171,14 +171,37 @@ const MesWorkOrderPage: React.FC = () => {
   };
 
   // B4 修复：分页、搜索、状态全部下推后端；queryKey 含页码/每页条数，变化即重发。
+  // 工位下拉值域与列表展示同源（pp.work_station_name），避免 i18n 文案与真实值域错配
+  const { data: stationData } = useQuery({
+    queryKey: ['mes', 'work-orders', 'work-stations'],
+    queryFn: async () => {
+      const response = await mesApi.workOrders.workStations();
+      return response.data?.work_stations ?? [];
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+  const stationOptions = stationData ?? [];
+
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: [...QUERY_KEY, activeTab, debouncedSearch, currentPage, pageSize],
+    queryKey: [
+      ...QUERY_KEY,
+      activeTab,
+      debouncedSearch,
+      workshopFilter,
+      dateRange?.start ?? '',
+      dateRange?.end ?? '',
+      currentPage,
+      pageSize,
+    ],
     queryFn: async () => {
       const response = await mesApi.workOrders.list({
         page: currentPage,
         page_size: pageSize,
         status: activeTab === 'all' ? undefined : activeTab,
         search: debouncedSearch || undefined,
+        work_station: workshopFilter === 'all' ? undefined : workshopFilter,
+        planned_from: dateRange?.start || undefined,
+        planned_to: dateRange?.end || undefined,
       });
       if (!response.success || !response.data) {
         throw new Error(response.message || t('mes.work_order_page.error_load'));
@@ -229,24 +252,9 @@ const MesWorkOrderPage: React.FC = () => {
   const orders = data?.orders ?? [];
   const total = data?.total ?? 0;
 
-  // 车间/日期后端暂不支持（值域也不一致），仍在本页内过滤；状态与搜索已由后端处理。
-  const filteredOrders = useMemo(() => {
-    let result = orders;
-    if (workshopFilter !== 'all') {
-      result = result.filter((o) => o.workshop === workshopFilter);
-    }
-    if (dateRange?.start) {
-      result = result.filter((o) => o.planned_start >= dateRange.start);
-    }
-    if (dateRange?.end) {
-      result = result.filter((o) => o.planned_start <= dateRange.end);
-    }
-    return result;
-  }, [orders, workshopFilter, dateRange]);
-
-  // 后端已分页，前端不再切片；分页器用后端 total 计页
+  // 状态/搜索/工位/计划日期全部下推后端，前端零过滤零切片；分页器用后端 total 计页
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const pagedOrders = filteredOrders;
+  const pagedOrders = orders;
 
   // 筛选变化时重置页码
   useEffect(() => {
@@ -482,18 +490,7 @@ const MesWorkOrderPage: React.FC = () => {
                 onChange={(e) => setWorkshopFilter(e.target.value)}
                 options={[
                   { value: 'all', label: t('mes.work_order_page.workshop_all') },
-                  {
-                    value: t('mes.work_order_page.workshop_1'),
-                    label: t('mes.work_order_page.workshop_1'),
-                  },
-                  {
-                    value: t('mes.work_order_page.workshop_2'),
-                    label: t('mes.work_order_page.workshop_2'),
-                  },
-                  {
-                    value: t('mes.work_order_page.workshop_3'),
-                    label: t('mes.work_order_page.workshop_3'),
-                  },
+                  ...stationOptions.map((name) => ({ value: name, label: name })),
                 ]}
                 className={css.il19}
               />
