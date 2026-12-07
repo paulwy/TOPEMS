@@ -402,6 +402,40 @@ pub async fn list_pending_approvals(
     ApiResponse::success(items, "查询成功")
 }
 
+/// POST /approval-tasks/{id}/approve（B 套别名，复用 [`approve_task`]；A 套 `/approvals/{id}/approve`）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    path = "/api/core/flow/approval-tasks/{id}/approve",
+    tag = "Flow-Approval",
+    params(
+        ("id" = String, Path, description = "审批任务ID"),
+    ),
+    request_body = TaskActionRequest,
+    responses(
+        (status = 200, description = "审批成功", body = ApiResponse<ApprovalTask>),
+        (status = 400, description = "无效的任务ID"),
+        (status = 404, description = "审批任务不存在或状态不正确"),
+        (status = 500, description = "审批失败"),
+    ),
+)]
+pub async fn approve_approval_task(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Json(payload): Json<TaskActionRequest>,
+) -> ApiResponse<ApprovalTask> {
+    approve_task(
+        State(state),
+        Extension(txn_arc),
+        Path(id),
+        headers,
+        Json(payload),
+    )
+    .await
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["unified-core:flow:task:write"])),
@@ -518,6 +552,40 @@ pub async fn approve_task(
             "审批任务不存在或状态不正确".to_string(),
         )),
     }
+}
+
+/// POST /approval-tasks/{id}/reject（B 套别名，复用 [`reject_task`]；A 套 `/approvals/{id}/reject`）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    path = "/api/core/flow/approval-tasks/{id}/reject",
+    tag = "Flow-Approval",
+    params(
+        ("id" = String, Path, description = "审批任务ID"),
+    ),
+    request_body = TaskActionRequest,
+    responses(
+        (status = 200, description = "驳回成功", body = ApiResponse<ApprovalTask>),
+        (status = 400, description = "无效的任务ID"),
+        (status = 404, description = "审批任务不存在或状态不正确"),
+        (status = 500, description = "驳回失败"),
+    ),
+)]
+pub async fn reject_approval_task(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Json(payload): Json<TaskActionRequest>,
+) -> ApiResponse<ApprovalTask> {
+    reject_task(
+        State(state),
+        Extension(txn_arc),
+        Path(id),
+        headers,
+        Json(payload),
+    )
+    .await
 }
 
 #[utoipa::path(

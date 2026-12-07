@@ -5,20 +5,7 @@
   "openapi_paths_count": 5684,
   "gaps": {
     "missing_in_openapi": [
-      "GET /api/core/monitor/analysis/departments",
-      "GET /api/core/monitor/analysis/trend",
-      "GET /api/core/monitor/analysis/users",
-      "GET /api/core/monitor/instances/{p}",
-      "GET /api/core/monitor/sla-compliance",
-      "GET /api/core/tasks/my/cc",
-      "GET /api/core/tasks/my/count",
-      "GET /api/core/tasks/my/created",
-      "GET /api/core/tasks/my/involved",
-      "GET /api/integration/external-erp",
-      "POST /api/core/approval-tasks/{p}/approve",
-      "POST /api/core/approval-tasks/{p}/reject",
-      "POST /api/core/monitor/instances/{p}/force-complete",
-      "POST /api/core/monitor/instances/{p}/force-terminate"
+      "GET /api/integration/external-erp"
     ],
     "extra_in_openapi": [
       "GET /api/core/form-definitions/workflow/{p}",

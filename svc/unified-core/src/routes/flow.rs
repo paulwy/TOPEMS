@@ -17,11 +17,17 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
             "/tasks/my/completed",
             get(modules::flow::task::my_completed_tasks),
         )
-        .route("/tasks/my/involved", get(modules::flow::task::my_tasks))
-        .route("/tasks/my/created", get(modules::flow::task::my_tasks))
-        .route("/tasks/my/count", get(modules::flow::task::get_task_count))
+        .route(
+            "/tasks/my/involved",
+            get(modules::flow::task::my_involved_tasks),
+        )
+        .route(
+            "/tasks/my/created",
+            get(modules::flow::task::my_created_tasks),
+        )
+        .route("/tasks/my/count", get(modules::flow::task::my_task_count))
         .route("/tasks/my/stats", get(modules::flow::task::get_task_stats))
-        .route("/tasks/my/cc", get(modules::flow::task::my_tasks))
+        .route("/tasks/my/cc", get(modules::flow::task::my_cc_tasks))
         .route(
             "/tasks/candidate",
             get(modules::flow::task::candidate_tasks),
@@ -282,7 +288,7 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
         // 监控实例详情 + 分析（复用真实 handler）
         .route(
             "/monitor/instances/{id}",
-            get(modules::flow::instance::get_instance),
+            get(modules::flow::instance::get_monitor_instance),
         )
         .route(
             "/monitor/analysis/{id}",
@@ -298,19 +304,19 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/monitor/analysis/trend",
-            get(modules::flow::monitor::get_trend_data),
+            get(modules::flow::monitor::get_trend_analysis),
         )
         .route(
             "/monitor/analysis/users",
-            get(modules::flow::monitor::get_user_stats),
+            get(modules::flow::monitor::get_user_analysis),
         )
         .route(
             "/monitor/analysis/departments",
-            get(modules::flow::monitor::get_department_stats),
+            get(modules::flow::monitor::get_department_analysis),
         )
         .route(
             "/monitor/sla-compliance",
-            get(modules::flow::monitor::get_sla_compliance),
+            get(modules::flow::monitor::get_sla_compliance_alias),
         )
         // 任务详情扩展（评论/附件/表单/变量/时间线/历史）
         .route(
@@ -504,11 +510,11 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/approval-tasks/{id}/approve",
-            post(modules::flow::approval::approve_task),
+            post(modules::flow::approval::approve_approval_task),
         )
         .route(
             "/approval-tasks/{id}/reject",
-            post(modules::flow::approval::reject_task),
+            post(modules::flow::approval::reject_approval_task),
         )
         .route(
             "/approval-tasks/{id}/claim",
@@ -587,11 +593,11 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
         // 监控强制完成/终止（复用真实 handler）
         .route(
             "/monitor/instances/{id}/force-complete",
-            post(modules::flow::monitor::force_complete),
+            post(modules::flow::monitor::force_complete_instance),
         )
         .route(
             "/monitor/instances/{id}/force-terminate",
-            post(modules::flow::monitor::force_terminate),
+            post(modules::flow::monitor::force_terminate_instance),
         )
         // 规则测试
         // 任务动作扩展

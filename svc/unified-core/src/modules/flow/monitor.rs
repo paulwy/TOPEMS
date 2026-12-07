@@ -831,6 +831,22 @@ pub async fn get_efficiency_analysis(
 }
 
 /// GET /monitor/analysis/trend
+/// GET /monitor/analysis/trend（B 套路径，复用 [`get_trend_data`]；A 套 `/monitor/trends`）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["workflow:read"])),
+    path = "/api/core/flow/monitor/analysis/trend",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/core/flow/monitor/analysis/trend"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_trend_analysis(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<StatsQueryParams>,
+) -> ApiResponse<Vec<TrendData>> {
+    get_trend_data(State(state), Extension(txn_arc), Query(params)).await
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["workflow:read"])),
@@ -885,6 +901,22 @@ pub async fn get_trend_data(
 }
 
 /// GET /monitor/analysis/users
+/// GET /monitor/analysis/users（B 套路径，复用 [`get_user_stats`]；A 套 `/monitor/users`）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["workflow:read"])),
+    path = "/api/core/flow/monitor/analysis/users",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/core/flow/monitor/analysis/users"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_user_analysis(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<StatsQueryParams>,
+) -> ApiResponse<Vec<UserWorkflowStat>> {
+    get_user_stats(State(state), Extension(txn_arc), Query(params)).await
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["workflow:read"])),
@@ -926,6 +958,22 @@ pub async fn get_user_stats(
 }
 
 /// GET /monitor/analysis/departments
+/// GET /monitor/analysis/departments（B 套路径，复用 [`get_department_stats`]；A 套 `/monitor/departments`）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["workflow:read"])),
+    path = "/api/core/flow/monitor/analysis/departments",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/core/flow/monitor/analysis/departments"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_department_analysis(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<StatsQueryParams>,
+) -> ApiResponse<Vec<DepartmentWorkflowStat>> {
+    get_department_stats(State(state), Extension(txn_arc), Query(params)).await
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["workflow:read"])),
@@ -1954,6 +2002,29 @@ pub async fn get_performance_metrics(
     )
 }
 
+/// GET /monitor/sla-compliance（B 套路径，复用 [`get_sla_compliance`]；A 套 `/monitor/sla`）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["workflow:read"])),
+    path = "/api/core/flow/monitor/sla-compliance",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/core/flow/monitor/sla-compliance"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_sla_compliance_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(params): Query<StatsQueryParams>,
+) -> ApiResponse<SlaCompliance> {
+    get_sla_compliance(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Query(params),
+    )
+    .await
+}
+
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
 /// GET /monitor/sla-compliance
 #[utoipa::path(
@@ -2215,6 +2286,34 @@ pub async fn skip_node(
     }
 }
 
+/// POST /monitor/instances/{id}/force-complete（B 套路径，复用 [`force_complete`]；A 套 `/monitor/instances/{id}/complete`）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["workflow:write"])),
+    path = "/api/core/flow/monitor/instances/{id}/force-complete",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/core/flow/monitor/instances/{id}/force-complete"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn force_complete_instance(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+    Json(payload): Json<Option<ForceActionRequest>>,
+) -> ApiResponse<WorkflowInstance> {
+    force_complete(
+        State(state),
+        Extension(claims),
+        Extension(txn_arc),
+        Path(id),
+        Json(payload),
+    )
+    .await
+}
+
 /// POST /monitor/instances/{id}/force-complete
 #[utoipa::path(
     post,
@@ -2299,6 +2398,34 @@ pub async fn force_complete(
             }
         }
     }
+}
+
+/// POST /monitor/instances/{id}/force-terminate（B 套路径，复用 [`force_terminate`]；A 套 `/monitor/instances/{id}/terminate`）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["workflow:write"])),
+    path = "/api/core/flow/monitor/instances/{id}/force-terminate",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/core/flow/monitor/instances/{id}/force-terminate"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn force_terminate_instance(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+    Json(payload): Json<Option<ForceActionRequest>>,
+) -> ApiResponse<WorkflowInstance> {
+    force_terminate(
+        State(state),
+        Extension(claims),
+        Extension(txn_arc),
+        Path(id),
+        Json(payload),
+    )
+    .await
 }
 
 /// POST /monitor/instances/{id}/force-terminate
