@@ -4762,5 +4762,5 @@
   "scm.po_health_supplier_scorecard.k57": "到期最紧急",
   "scm.po_health_common.refresh": "刷新",
   "scm.po_health_recurrence.k23": "{{n}} 家定级已到期未复评（最久已逾期 {{days}} 天）",
-  "scm.po_health_recurrence.k24": "去考核榜复评并重新定级后，这一项会自动消失"
+  "scm.po_health_recurrence.k24": "点供应商名字可直接复评并重新定级，定级后这一项会自动消失"
 }
