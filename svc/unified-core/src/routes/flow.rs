@@ -7,6 +7,39 @@ use crate::AppState;
 
 pub fn flow_routes(state: &AppState) -> Router<AppState> {
     let read = Router::new()
+        // 表单实例（form-instances）
+        .route(
+            "/form-instances",
+            get(modules::flow::form_instance::list_instances),
+        )
+        .route(
+            "/form-instances/my",
+            get(modules::flow::form_instance::my_instances),
+        )
+        .route(
+            "/form-instances/my/drafts",
+            get(modules::flow::form_instance::my_drafts),
+        )
+        .route(
+            "/form-instances/form-definition/{form_definition_id}",
+            get(modules::flow::form_instance::instances_by_definition),
+        )
+        .route(
+            "/form-instances/workflow-instance/{workflow_instance_id}",
+            get(modules::flow::form_instance::instances_by_workflow),
+        )
+        .route(
+            "/form-instances/{id}",
+            get(modules::flow::form_instance::get_instance),
+        )
+        .route(
+            "/form-instances/{id}/data",
+            get(modules::flow::form_instance::get_instance_data),
+        )
+        .route(
+            "/form-instances/{id}/history",
+            get(modules::flow::form_instance::instance_history),
+        )
         // 表单定义（form-definitions）：前端 form.ts 的 19 个调用
         .route(
             "/form-definitions",
@@ -374,6 +407,28 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
         ));
 
     let write = Router::new()
+        // 表单实例写操作
+        .route(
+            "/form-instances",
+            post(modules::flow::form_instance::create_instance),
+        )
+        .route(
+            "/form-instances/{id}",
+            put(modules::flow::form_instance::update_instance)
+                .delete(modules::flow::form_instance::delete_instance),
+        )
+        .route(
+            "/form-instances/{id}/data",
+            put(modules::flow::form_instance::put_instance_data),
+        )
+        .route(
+            "/form-instances/{id}/draft",
+            post(modules::flow::form_instance::save_draft),
+        )
+        .route(
+            "/form-instances/{id}/submit",
+            post(modules::flow::form_instance::submit_instance),
+        )
         // 表单定义写操作
         .route(
             "/form-definitions",

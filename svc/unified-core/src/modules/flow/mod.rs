@@ -4,6 +4,7 @@ pub mod approval;
 pub mod category;
 pub mod delegate;
 pub mod form;
+pub mod form_instance;
 pub mod history;
 pub mod instance;
 pub mod models;
