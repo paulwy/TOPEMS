@@ -940,6 +940,13 @@
       "kinds": {
         "update_set_no_marker": 6
       }
+    },
+    "database/migrations/20261208190000_finance_erp_ar_ap_amount_notnull.sql": {
+      "sha256": "e2b2dcfcee1a7f41c1903c405e6c497724939e78150d52ec9c07b5a7bb03bf5d",
+      "hits": 4,
+      "kinds": {
+        "update_set_no_marker": 4
+      }
     }
   }
 }
