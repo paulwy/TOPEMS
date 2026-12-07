@@ -7,6 +7,7 @@ pub mod form;
 pub mod form_instance;
 pub mod history;
 pub mod instance;
+pub mod instance_extra;
 pub mod models;
 pub mod monitor;
 pub mod openapi;

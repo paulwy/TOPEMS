@@ -12,6 +12,44 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
             "/tasks/{id}/form",
             get(modules::flow::task_extra::task_form),
         )
+        // 流程实例扩展动作
+        .route(
+            "/instances/{id}/variables",
+            get(modules::flow::instance_extra::get_instance_variables),
+        )
+        .route(
+            "/instances/{id}/tasks",
+            get(modules::flow::instance_extra::get_instance_tasks),
+        )
+        .route(
+            "/instances/{id}/history",
+            get(modules::flow::instance_extra::get_instance_history),
+        )
+        .route(
+            "/instances/{id}/logs",
+            get(modules::flow::instance_extra::get_instance_logs),
+        )
+        .route(
+            "/instances/{id}/diagram",
+            get(modules::flow::instance_extra::get_instance_diagram),
+        )
+        // monitor 侧复用同一实现
+        .route(
+            "/monitor/instances/{id}/diagram",
+            get(modules::flow::instance_extra::get_instance_diagram),
+        )
+        .route(
+            "/monitor/instances/{id}/history",
+            get(modules::flow::instance_extra::get_instance_history),
+        )
+        .route(
+            "/monitor/instances/{id}/tasks",
+            get(modules::flow::instance_extra::get_instance_tasks),
+        )
+        .route(
+            "/monitor/instances/{id}/variables",
+            get(modules::flow::instance_extra::get_instance_variables),
+        )
         // 表单实例（form-instances）
         .route(
             "/form-instances",
@@ -441,6 +479,19 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
         .route(
             "/tasks/{id}/form",
             post(modules::flow::task_extra::save_task_form),
+        )
+        // 流程实例扩展动作（写）
+        .route(
+            "/instances/{id}/activate",
+            post(modules::flow::instance_extra::activate_instance),
+        )
+        .route(
+            "/instances/{id}/terminate",
+            post(modules::flow::instance_extra::terminate_instance),
+        )
+        .route(
+            "/instances/{id}/variables",
+            post(modules::flow::instance_extra::set_instance_variables),
         )
         // 表单实例写操作
         .route(
