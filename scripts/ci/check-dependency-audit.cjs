@@ -26,15 +26,64 @@ const path = require('node:path');
 const ALLOWLIST = new Set(
   JSON.parse(
     fs.readFileSync(
-      path.join(__dirname, 'dependency-audit-allowlist.json'),
+      path.resolve(process.env.GATE_AUDIT_ALLOWLIST || path.join(__dirname, 'dependency-audit-allowlist.json')),
       'utf8'
     )
   ).advisories
 );
 
-function main() {
-  let raw = '';
+/**
+ * 自证（--selftest）：用 GATE_AUDIT_JSON 喂审计输出（不起 pnpm / 不联网），
+ * 反证「critical 且在 allowlist 放行 / 新 critical 阻断 / 只有 high 也算通过」。
+ */
+function selftest() {
+  const os = require('node:os');
+  const { spawnSync } = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dependency-audit-selftest-'));
+  const jsonPath = path.join(dir, 'audit.json');
+  const allowPath = path.join(dir, 'allow.json');
+  const fails = [];
+  const run = () =>
+    spawnSync(process.execPath, [__filename], {
+      encoding: 'utf8',
+      env: { ...process.env, GATE_AUDIT_JSON: jsonPath, GATE_AUDIT_ALLOWLIST: allowPath },
+    });
+  const writeAudit = (advisories, meta) =>
+    fs.writeFileSync(jsonPath, JSON.stringify({ advisories, metadata: { vulnerabilities: meta } }));
   try {
+    fs.writeFileSync(allowPath, JSON.stringify({ advisories: ['1111'] }));
+
+    // 1) critical 但已在 allowlist → 放行
+    writeAudit({ '1111': { severity: 'critical', module_name: 'tar' } }, { critical: 1, total: 1 });
+    if (run().status !== 0) fails.push('allowlist 内 critical 未放行');
+
+    // 2) 新 critical（不在 allowlist）→ 阻断
+    writeAudit({ '2222': { severity: 'critical', module_name: 'decompress' } }, { critical: 1, total: 1 });
+    const blocked = run();
+    if (blocked.status !== 1) fails.push(`新 critical 未阻断 exit=${blocked.status}`);
+    else if (!/BLOCKS/.test(blocked.stderr)) fails.push('未标出 BLOCKS');
+
+    // 3) 只有 high/moderate → 通过（本门禁只挡 critical）
+    writeAudit({ '3333': { severity: 'high', module_name: 'x' } }, { high: 1, total: 1 });
+    if (run().status !== 0) fails.push('仅 high 未放行');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[dependency-audit-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[dependency-audit-selftest] SELFTEST PASS：allowlist 内放行 / 新 critical 阻断 / 仅 high 通过');
+  return 0;
+}
+
+function main() {
+  if (process.argv.includes('--selftest')) process.exit(selftest());
+  let raw = '';
+  if (process.env.GATE_AUDIT_JSON) {
+    raw = fs.readFileSync(process.env.GATE_AUDIT_JSON, 'utf8');
+  } else try {
     raw = execSync('pnpm audit --registry https://registry.npmjs.org --json', {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,

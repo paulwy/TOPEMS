@@ -214,7 +214,62 @@ function report(title, hits, printDetail) {
   }
 }
 
+/**
+ * 自证（--selftest）：临时 svc 目录里喂三种写入写法，反证：
+ * 裸 Uuid::nil() 绑租户 → --strict 置红；带 `// tenant-system:` 注解 → 豁免放行；
+ * 用 claims 租户 → 放行。
+ */
+function selftest() {
+  const os = require('os');
+  const { spawnSync } = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tenant-write-sources-selftest-'));
+  const src = path.join(dir, 'svc/demo/src');
+  const fails = [];
+  const run = () => spawnSync(process.execPath, [__filename, '--strict'], { cwd: dir, encoding: 'utf8' });
+  const write = (body) => fs.writeFileSync(path.join(src, 'w.rs'), body);
+  try {
+    fs.mkdirSync(src, { recursive: true });
+
+    // 1) INSERT + 裸 Uuid::nil() 绑租户 → 写源命中，置红
+    write(
+      'async fn w() {\n' +
+        '    sqlx::query("INSERT INTO demo.t (tenant_id) VALUES ($1)").bind(Uuid::nil()).execute(&mut *tx).await?;\n' +
+        '}\n',
+    );
+    const dirty = run();
+    if (dirty.status !== 1) fails.push(`零租户写入未置红 exit=${dirty.status}`);
+    else if (!/WRITE 写源疑似/.test(dirty.stdout)) fails.push('未报 WRITE 写源');
+
+    // 2) 带 // tenant-system: 平台通道 注解 → 豁免放行
+    write(
+      'async fn w() {\n' +
+        '    // tenant-system: 平台通道显式常量\n' +
+        '    sqlx::query("INSERT INTO demo.t (tenant_id) VALUES ($1)").bind(Uuid::nil()).execute(&mut *tx).await?;\n' +
+        '}\n',
+    );
+    if (run().status !== 0) fails.push('tenant-system 注解未豁免');
+
+    // 3) 用 claims 租户 → 放行
+    write(
+      'async fn w(claims: Claims) {\n' +
+        '    sqlx::query("INSERT INTO demo.t (tenant_id) VALUES ($1)").bind(claims.tenant_id).execute(&mut *tx).await?;\n' +
+        '}\n',
+    );
+    if (run().status !== 0) fails.push('claims 租户未被误报');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[tenant-write-sources-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[tenant-write-sources-selftest] SELFTEST PASS：零租户写入置红 / tenant-system 豁免 / claims 租户放行');
+  return 0;
+}
+
 function main() {
+  if (process.argv.slice(2).includes('--selftest')) process.exit(selftest());
   const args = new Set(process.argv.slice(2));
   const changedOnly = args.has('--changed-only');
   const strict = args.has('--strict');
