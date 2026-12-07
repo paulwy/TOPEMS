@@ -1045,7 +1045,7 @@ pub async fn delete_quality_rule(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["master-data:quality:read"])),
-    path = "/api/master-data/quality-v51/score",
+    path = "/api/master-data/score",
     tag = "quality_v51",
     responses(
         (status = 200, description = "质量评分", body = ApiResponse<QualityScore>),
@@ -2020,8 +2020,8 @@ pub async fn get_governance_insights(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:quality:write"])),
-    path = "/quality-v51/ai/predict",
+    security(("BearerAuth" = ["master-data:quality:write"])),
+    path = "/api/master-data/ai/predict",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")

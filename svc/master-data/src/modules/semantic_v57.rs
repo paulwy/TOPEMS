@@ -1699,8 +1699,8 @@ pub async fn search_hybrid_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:semantic:write"])),
-    path = "/mdm-v57/search/reindex",
+    security(("BearerAuth" = ["master-data:semantic:write"])),
+    path = "/api/master-data/search/reindex",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")

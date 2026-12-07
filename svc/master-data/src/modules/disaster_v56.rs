@@ -788,8 +788,8 @@ pub async fn create_recovery_point(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:disaster:read"])),
-    path = "/mdm-v56/recovery/points",
+    security(("BearerAuth" = ["master-data:disaster:read"])),
+    path = "/api/master-data/recovery/points",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1471,8 +1471,8 @@ pub async fn create_continuity_plan(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:disaster:read"])),
-    path = "/mdm-v56/continuity/plans",
+    security(("BearerAuth" = ["master-data:disaster:read"])),
+    path = "/api/master-data/continuity/plans",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")

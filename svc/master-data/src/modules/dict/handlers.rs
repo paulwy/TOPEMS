@@ -58,8 +58,8 @@ fn create_tenant_id(claims: &Claims) -> Result<Uuid, String> {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
-    path = "/api/master-data/dict/dict-types",
+    security(("BearerAuth" = ["master-data:master_data:read"])),
+    path = "/api/master-data/dict-types",
     tag = "Dict",
     params(
         ("page" = Option<i64>, Query, description = "页码"),
@@ -500,8 +500,8 @@ pub async fn delete_dict_type(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
-    path = "/api/master-data/dict/dict-types/{dict_type_id}/items",
+    security(("BearerAuth" = ["master-data:master_data:read"])),
+    path = "/api/master-data/dict-types/{dict_type_id}/items",
     tag = "Dict",
     params(
         ("dict_type_id" = Uuid, Path, description = "字典类型ID"),

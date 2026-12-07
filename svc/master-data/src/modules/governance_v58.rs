@@ -1992,8 +1992,8 @@ pub async fn get_workflow_history(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:governance:write"])),
-    path = "/mdm-v58/data-product",
+    security(("BearerAuth" = ["master-data:governance:write"])),
+    path = "/api/master-data/data-product",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -2148,8 +2148,8 @@ pub async fn get_data_product(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:governance:read"])),
-    path = "/mdm-v58/data-products",
+    security(("BearerAuth" = ["master-data:governance:read"])),
+    path = "/api/master-data/data-products",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")

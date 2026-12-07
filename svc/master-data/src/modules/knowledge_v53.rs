@@ -1828,8 +1828,8 @@ pub async fn get_similar_items(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:knowledge:read"])),
-    path = "/kg-v53/trending",
+    security(("BearerAuth" = ["master-data:knowledge:read"])),
+    path = "/api/master-data/trending",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")

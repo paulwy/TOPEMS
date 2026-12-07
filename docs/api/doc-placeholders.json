@@ -1,7 +1,7 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-07",
-  "count": 351,
+  "count": 329,
   "by_crate": {
     "analytics": 13,
     "communication": 12,
@@ -13,7 +13,7 @@
     "hrm": 5,
     "integration": 32,
     "lims": 6,
-    "master-data": 25,
+    "master-data": 3,
     "mes": 19,
     "mobile": 7,
     "portal": 35,
@@ -1222,34 +1222,6 @@
       "file": "svc/master-data/src/openapi.rs"
     },
     {
-      "symbol": "_doc_gap_t215_7a940d5cef",
-      "method": "DELETE",
-      "path": "/api/master-data/uoms/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_bcfbfbd7bc",
-      "method": "GET",
-      "path": "/api/master-data/continuity/plans",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_91b271bca7",
-      "method": "GET",
-      "path": "/api/master-data/data-products",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_30d198370e",
-      "method": "GET",
-      "path": "/api/master-data/lifecycle/policies",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
       "symbol": "_doc_gap_t215_8b76934752",
       "method": "GET",
       "path": "/api/master-data/lifecycle/policies/{id}",
@@ -1260,132 +1232,6 @@
       "symbol": "_doc_gap_t215_ce2ba2440d",
       "method": "GET",
       "path": "/api/master-data/mdm-v60/lifecycle/policies/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_fac63d2a0d",
-      "method": "GET",
-      "path": "/api/master-data/metadata/search",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_6678679b46",
-      "method": "GET",
-      "path": "/api/master-data/metadata/search/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_61f0439625",
-      "method": "GET",
-      "path": "/api/master-data/permissions/resource",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_31e75a429a",
-      "method": "GET",
-      "path": "/api/master-data/recovery/points",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_5cfaf5fc59",
-      "method": "GET",
-      "path": "/api/master-data/samples/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_e55dcc7341",
-      "method": "GET",
-      "path": "/api/master-data/score",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_a9c72703e0",
-      "method": "GET",
-      "path": "/api/master-data/trending",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_868ff87646",
-      "method": "GET",
-      "path": "/api/master-data/uoms",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_ba1391b8b0",
-      "method": "GET",
-      "path": "/api/master-data/uoms/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_4a7b802442",
-      "method": "GET",
-      "path": "/api/master-data/version/diff",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_a6eac17922",
-      "method": "POST",
-      "path": "/api/master-data/ai/predict",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_ffd61f7acb",
-      "method": "POST",
-      "path": "/api/master-data/data-product",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_aa463c779e",
-      "method": "POST",
-      "path": "/api/master-data/metadata",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_da338cc9e1",
-      "method": "POST",
-      "path": "/api/master-data/search/reindex",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_18981f9088",
-      "method": "POST",
-      "path": "/api/master-data/uoms",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_d2e8adb10c",
-      "method": "PUT",
-      "path": "/api/master-data/uoms/{id}",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_ae8eeb0712",
-      "method": "GET",
-      "path": "/api/master-data/dict-types",
-      "domain": "master-data",
-      "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_d0b5807577",
-      "method": "GET",
-      "path": "/api/master-data/dict-types/{dict_type_id}/items",
       "domain": "master-data",
       "file": "svc/master-data/src/openapi.rs"
     },
