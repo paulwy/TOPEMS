@@ -1,46 +1,58 @@
-# workflow / notification 路径不一致清单（547 条反向 miss 里最大的两块）
+# workflow / notification 路径不一致清单（全仓 229 条反向 miss 的最大两块）
 
 > 数据：`python3 scripts/rebuild-to-bind-pool.py --tag v76 --reverse-audit` → `artifacts/audit/orphan-review/v76-reverse-audit.csv`。
-> 口径：一条前端调用只要任一变体（含 baseURL 补全后的全路径）在后端键集里存在就算已绑定；判据用全仓联合，避免服务名与前端目录名不一致造成的假 miss。
+> 口径：一条前端调用只要任一变体（含 baseURL 补全后的完整路径）在后端键集里存在就算已绑定；判据用全仓联合；同一次调用的「相对路径 / 补全路径」两种 raw 按（文件、方法、尾两段）合并判定。
 
-## 一、总量与分布
+## 一、总量
 
-全仓反向 miss **547 条**（前端调了、后端全仓没有）。前两块占 371：
+全仓反向 miss **229 条**（前端调了、后端全仓找不到）。前两块占 128：
 
-| 域 | 条数 | 前端 base | 后端承载 |
-| --- | --- | --- | --- |
-| workflow | 234 | `/api/core/flow` | `svc/unified-core/src/routes/flow.rs` + `modules/flow/**` |
-| notification | 137 | `/api/communication/notification` | `svc/communication/src/notification.rs`（部分实现） |
+| 域 | 条数 | 前端 base | 后端承载 | 性质 |
+| --- | --- | --- | --- | --- |
+| notification | 65 | `/api/communication/notification` | `svc/communication`（只做了 push-config / notifications） | 全部「真缺」 |
+| workflow | 63 | `/api/core/flow` | `svc/unified-core` 的 flow 模块 | 58 真缺 + 5 变量模板 |
 
-workflow 按文件：`form.ts` 50、`task.ts` 49、`monitor.ts` 36、`instance.ts` 21、`definition.ts` 16、`variable.ts` 11、`delegate.ts` 9、`approval.ts` 8、`utils.ts` 8、`rule.ts` 8、`category.ts` 6、`index.ts` 4、`history.ts` 3、`setting.ts` 3、`template.ts` 2。
+其余分布：`hrm` 28、`scm` 12、`master-data` 9、`rd` 9、`lims` 6、`ai` 5、`automation` 5、`unified-core` 4、`file` 4、`qms` 2、`crm` 2、`plugin` 2。
 
-notification 按文件：`group.ts` 38、`digest.ts` 32、`webhook.ts` 22、`channel.ts` 14、`pushConfig.ts` 12、`template.ts` 10、`batch.ts` 4、`mail.ts` 3、`index.ts` 2。
+> 此前一版报 547 条是脚本缺陷：同一次调用在 refs 里以「相对路径」和「baseURL 补全后的完整路径」两种 raw 登记，被当成两条独立调用，各自判定，于是每条调用都多出一条假 miss。按（文件、方法、尾两段）合并后是 229，这才是可信数。
 
-两个目录都被真实页面引用（`WorkflowApprovalsPage`、`MobileApprovalPage`、`HybridDashboard`、通知中心的模板/渠道页），不是死代码。
+## 二、notification（65 条，全是真缺）
 
-## 二、两类问题要分开处理
+前端 `apps/web/src/api/notification/**` 按文件拆：
 
-**A 类：路径少一段/多一段（改路径就能通）**
+| 文件 | 条数 | 缺的能力 |
+| --- | --- | --- |
+| `group.ts` | 19 | `groups` 的增删改查、`groups/{id}/members`（增删改）、`groups/{id}/topics`、`groups/{id}/broadcast`、`topics/{id}` 订阅 |
+| `digest.ts` | 15 | `digests` 增删改查、`digests/{id}/history`、`digests/{id}/send`、`digests/summary` |
+| `webhook.ts` | 11 | `webhooks` 增删改查、`webhooks/{id}/test`、`webhooks/{id}/deliveries` |
+| `channel.ts` | 6 | `providers` 增删改查 |
+| `pushConfig.ts` | 6 | 订阅的增删查（`push-config` 本体存在，`/subscriptions` 这组不存在） |
+| `template.ts` | 5 | `templates/{id}/test`、`/clone`、`/versions`、`/variables`、`/status` |
+| `batch.ts` / `index.ts` | 3 | 批量操作与聚合入口 |
 
-抽查 workflow 的 `/analysis/*`：前端拼出 `/api/core/flow/analysis/departments`，后端实际注册在 `/monitor/analysis/departments`（`svc/unified-core/src/routes/flow.rs:308`，handler 在 `modules/flow/monitor.rs:928`）。前端少了 `monitor` 这一段，线上必 404。这一族（`monitor.ts` 36 条为主）属改前端路径即可。
+后端实证：`grep '"/notification/groups"|"/notification/topics"' svc/communication` 无结果；而 `/notification/push-config`（`svc/communication/src/main.rs:58`）、`/notification/notifications`（`main.rs:54`）是有的。**通知中心前端是一半接上、一半没有后端**，用户点「新建分组」「发摘要」就会 404。
 
-**B 类：后端根本没有这组能力（要补实现或下线前端页）**
+## 三、workflow（63 条）
 
-- workflow：`/approval-tasks/*`（list / approve / claim / delegate / reassign …）全仓零定义。后端 flow 用的是 `approvals`、`tasks` 另一套表结构与路径，前端 `approval.ts`（8 条）与 `task.ts`（49 条）打的这套接口不存在。
-- notification：`groups`、`topics`、`providers`、`digest`、`webhook` 在 `svc/communication` 零定义（`grep '"/notification/groups"|"/notification/topics"' svc/communication` 无结果）；但 `push-config`、`notifications` 是有的（`svc/communication/src/main.rs:58`、`54`）。也就是说通知中心前端是「一半接上了、一半没有后端」。
+| 文件 | 条数 | 情况 |
+| --- | --- | --- |
+| `form.ts` | 26 | `flow/form-definitions/*`：类别、导入、activate/deactivate、copy、publish、validate、versions、export、preview。后端 `svc/unified-core` 零定义，属 **B 真缺** |
+| `task.ts` | 9 | 任务动作里后端没有的几条（转办、批量、统计类） |
+| `instance.ts` | 8 | 实例操作缺项 |
+| `monitor.ts` | 4 | 4 条真缺；此前报的「`/analysis/*` 少 `monitor` 段」是误判——`monitor.ts` 本身写的就是 `/monitor/analysis/...`，路径是对的 |
+| `utils.ts` | 5 | `${endpoint}/${id}` 变量模板，判不了，属扫描盲区（不是缺口） |
+| `category.ts` / `delegate.ts` / `definition.ts` / `rule.ts` / `index.ts` | 11 | `categories/{id}`、`delegates/{id}` 等单条 CRUD |
 
-## 三、建议顺序
+## 四、建议顺序
 
-1. **notification 优先**（137 条，后端最薄）：先确认 `groups/topics/providers` 是「要建」还是「要从页面下线」。这是纯 404，页面点了就报错，用户可感知。
-2. **workflow 的 A 类**（monitor 段为主，约 36 条）：前端补 `monitor` 前缀，改动集中在一两个文件，风险低。
-3. **workflow 的 B 类**（`approval-tasks` / `task` 共 57 条）：需要和 flow 模块负责人定「后端补别名」还是「前端改用 approvals/tasks 族」。不能只改前端路径，因为语义也不同（claim/delegate/reassign 在后端没有对应动作）。
-4. 剩余 176 条（hrm 35、scm 24、automation 18、im 14、master-data/ai 各 10、lims/rd 各 9 等）逐域排。
+1. **notification 先定「建或下线」**：65 条全真缺、用户可感知。产品要么补后端（分组/摘要/Webhook/渠道四块），要么把对应前端页面入口去掉。这是唯一一处「点一下就报错」的区域。
+2. **workflow `form-definitions`**（26 条）：表单设计器是核心功能，`form.ts` 也有页面引用；需要 flow 模块负责人确认这套 API 是否计划实现，否则前端表单页是空壳。
+3. 其余 101 条（hrm 28、scm 12、master-data 9、rd 9 …）逐域排，量已不大。
 
-## 四、复现
+## 五、复现
 
 ```bash
 python3 scripts/rebuild-to-bind-pool.py --tag v76 --reverse-audit
-# 按域取
 python3 - <<'PY'
 import csv
 rows=[r for r in csv.DictReader(open('artifacts/audit/orphan-review/v76-reverse-audit.csv'))]
