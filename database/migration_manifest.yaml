@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 1083
-    ledger_rows_14digit: 1069
+    ledger_rows: 1085
+    ledger_rows_14digit: 1071
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261206093000"
+    anchor: "20261207060000"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -89,6 +89,15 @@ ledger_evidence:
       core_flow_task_events（均 relrowsecurity+relforcerowsecurity=t、各 1 条 rls_tenant_isolation、
       任务维度索引齐；topems_app 实际权限三表均 SELECT/INSERT/UPDATE/DELETE，事件流比迁移声明多授 DELETE，
       由全局授权流程覆盖）
+      2026-12-07 10:46:44 账本外应用补登记（无 DDL 重放，仅写账本两行 success=true、checksum=SHA-384 文件字节）：
+      1085 行 / max 20261207060000 / failed 0 / 14 位 1071 / 旧 3 位 14；
+      20261207050000（BUG-033 费用明细与限额）与 20261207060000（历史类别归一）先前由并行会话在
+      topems_prod 就地建表/改数据、未落账，致账本水位停在 20261206093000 而库内已有对象
+      （finance.expense_approval_items 6 行 / expense_limits 2 行；两表 relrowsecurity+relforcerowsecurity=t、
+      各 1 条 rls_tenant_isolation、topems_app SELECT/INSERT/UPDATE/DELETE 四授权齐；
+      索引 expense_approval_items_pkey/idx_expense_approval_items_active/idx_expense_approval_items_category_date、
+      expense_limits_pkey/uq_expense_limits_scope/idx_expense_limits_lookup）；
+      类别实测已全为英文（transport 4 / meal 2），与归一脚本终态一致，故只补账本不重放 SQL
   baseline_snapshot:
     file: "database/baseline/prod_ledger_20261105235700.sql"
     ledger_rows: 576
@@ -1239,6 +1248,36 @@ entries:
     evidence:
       - { kind: ledger, ref: "topems_prod._sqlx_migrations version=20261114160000", detail: "success=true / installed_on=2026-11-14" }
     precondition: "无；已入账，禁止 in-place 重放"
+  - version: "20261207050000"
+    file: "database/migrations/20261207050000_finance_expense_items_limits.sql"
+    class: structure
+    why_deferred: "BUG-033 合入后由并行会话在 topems_prod 就地建表，未走 apply-forward 落账，账本水位停在 20261206093000"
+    declared_objects:
+      - "finance.expense_approval_items（明细行；11 列；RLS+FORCE；1 条 rls_tenant_isolation；topems_app 四授权；3 索引）"
+      - "finance.expense_limits（员工+类别+月度限额；13 列；RLS+FORCE；1 条 rls_tenant_isolation；topems_app 四授权；3 索引）"
+      - "历史主单按 total_amount 回填一条补录明细（表内 6 行现状）"
+    prod_presence: { status: "present", detail: "两表均存在，列/索引/策略/授权与迁移声明逐项核对一致；expense_approval_items 6 行、expense_limits 2 行" }
+    disposition: applied
+    basis: "2026-12-07 10:46 生产只读核对 + 账本补登记（无 DDL 重放；checksum=SHA-384 文件字节，与 apply-forward 口径一致）"
+    evidence:
+      - { kind: schema, ref: "topems_prod.finance.expense_approval_items / expense_limits", detail: "列 11/13 全中；relrowsecurity+relforcerowsecurity=t；各 1 条策略；topems_app 四 privileges" }
+      - { kind: ledger, ref: "topems_prod._sqlx_migrations version=20261207050000", detail: "success=true / installed_on=2026-12-07 10:46:44 / checksum 48 字节 SHA-384" }
+    precondition: "无；已补入账，禁止 in-place 重放（文件为 IF NOT EXISTS 幂等，重放为 no-op）"
+
+  - version: "20261207060000"
+    file: "database/migrations/20261207060000_finance_expense_items_category_normalize.sql"
+    class: data
+    why_deferred: "同上：就地执行未落账，账本水位停留在 20261206093000"
+    declared_objects:
+      - "finance.expense_approval_items.category 中文枚举→英文枚举映射（交通/差旅→transport、住宿→accommodation、餐饮→meal、办公→office、通讯→communication、其他/招待/娱乐→other）"
+    prod_presence: { status: "present", detail: "类别实测全为英文（transport 4 / meal 2），与归一终态一致；无中文残留" }
+    disposition: applied
+    basis: "2026-12-07 10:46 类别分布只读核对 + 账本补登记（不重放 UPDATE）"
+    evidence:
+      - { kind: data, ref: "SELECT category,count(*) FROM finance.expense_approval_items", detail: "transport=4 / meal=2，无中文值" }
+      - { kind: ledger, ref: "topems_prod._sqlx_migrations version=20261207060000", detail: "success=true / installed_on=2026-12-07 10:46:44 / checksum 48 字节 SHA-384" }
+    precondition: "无；已补入账，禁止 in-place 重放"
+
 # ===== 前向补丁清单（2026-11-18 台账对齐） =====
 # 说明：本清单承接 43 条旧文件的 forwarded 效果，不参与 43 条计数。
 # 2026-11-18 对齐：85 条 version <= 账本 max 20261118150000，已按方案 C 记为 applied
