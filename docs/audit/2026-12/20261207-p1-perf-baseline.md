@@ -1,0 +1,98 @@
+# P1 性能基线（2026-12-07 空闲窗口重跑）
+
+> 目的：给「工单列表深翻页改造（C 组）」一份可复核的 before/after，替换此前被同机编译/压测污染的数字。
+> 机器：生产 `xingzhai` Mac mini（`ssh topems-prod`），PostgreSQL 18.4（Homebrew），库 `topems_prod`。
+> 窗口：2026-12-07 18:27–18:40（北京时间）。此前 18:00–18:26 机上有 `build-release.sh b9480ca77`（cargo build -j6）与 `wms_gate` 的 `pgbench -c 20 -j 8 -t 5000`（直打 topems_prod），**两者结束后**才开测。
+
+## 一、窗口与负载
+
+| 时点 | load 1m / 5m / 15m | 机上活动 |
+|---|---|---|
+| 18:08 | 25.8 / 18.3 / 12.1 | 4 个 rustc 各 ~93%，`mds_stores` 192% |
+| 18:15 | 97.1 / 52.6 / 29.3 | cargo build 收尾（topems-server） |
+| 18:25 | 11.2 / 25.0 / 30.6 | `pgbench -c 20 -j 8 -t 5000 ... dbname=topems_prod`（wms_gate） |
+| 18:27 | 4.2–4.8 / 18 / 27 | pgbench 结束，开测 |
+| 18:39（三轮测量中） | **4.19 / 4.40 / 4.40** | 仅 DoubaoWork 常驻（~33% CPU、3.7 GB RSS） |
+
+三次测量的 `os.getloadavg()[0]` 依次为 4.4、4.4、4.19，波动 <5%，满足「同窗口可比」。注意这台机器的**空载底噪就是 ~4**（DoubaoWork 工作台常驻），不存在真正的 load≈0 窗口；后续任何低于 100 ms 的结论都必须附 load 采样。
+
+## 二、接口层结果（p50，3 轮 × 7 次取中位）
+
+口径：`127.0.0.1:8099` 直连（不含公网 RTT），qa26_admin 登录，租户 `2029d3a7-...`（`mes.work_orders` 10 万行）；每轮 6 个固定用例 + keyset 续页，round-robin 交错执行以抵消慢变负载。
+
+| 用例 | 请求 | p50 | p90 |
+|---|---|---|---|
+| health（固定开销） | `GET /api/mes/health` | 24.4 ms | 25.4 |
+| size=1 单日 | `?page=1&page_size=1&planned_from=2026-12-07&planned_to=2026-12-07` | 18.6 ms | 20.1 |
+| size=20 无筛选 | `?page=1&page_size=20` | 73.4 ms | 78.4 |
+| size=20 日期区间 | `?page=1&page_size=20&planned_from=2026-08-01&planned_to=2026-12-01` | 52.7 ms | 57.8 |
+| OFFSET 第 500 页 | `?page=500&page_size=20` | 78.0 ms | 81.1 |
+| OFFSET 第 4996 页 | `?page=4996&page_size=20` | 124.4 ms | 130.8 |
+| keyset 续页（第 2 页） | `?page_size=20&cursor=<page1.next_cursor>` | 72.3 ms | 75.6 |
+
+要点：
+
+- `size1_day`（18.6）低于 `health`（24.4）是真实的反常：health 端点本身要打 DB 健康检查 + 采集，不是纯内存接口；**不要拿 health 当"框架固定开销"的上限**。
+- 业务段 = 总耗时 − health：无筛选列表 49 ms、区间列表 28 ms、第 4996 页 100 ms、keyset 续页 48 ms。
+- keyset 续页 72.3 ms 与「size=20 无筛选」73.4 ms 基本同量级，说明**续页已经不再随页深退化**；剩下的 48 ms 业务段主要被每页必跑的 `COUNT(*)`（DB 层 14.5 ms）与整行序列化吃掉。
+
+## 三、DB 层证据（app 角色 + RLS 真实生效）
+
+口径：`SET ROLE topems_app`（`rolsuper=f`）、`SET LOCAL app.tenant_id`、`app.rls_system='off'`，`EXPLAIN (ANALYZE, BUFFERS)`。只用 `xingzhai`（superuser）测会绕过 RLS，计划里根本看不到策略谓词，结论无效。
+
+| 查询 | 计划 | 耗时 | Buffers |
+|---|---|---|---|
+| 区间 COUNT（`status IN (...) AND plan_start_date ∈ [08-01, 12-02)`） | `Parallel Index Only Scan` on `idx_work_orders_tenant_plan_start`，`Heap Fetches: 0` | 14.459 ms | 538 hit |
+| FETCH `LIMIT 20 OFFSET 99900` | `Index Scan` on `idx_work_orders_tenant_created_id` | 55.122 ms | **100,636 hit** |
+| FETCH keyset（真实深层游标：第 4996 页末行做 `(created_at,id)` 比较，窄投影 `id, created_at`） | `Index Only Scan` on `idx_work_orders_tenant_created_id`，`Heap Fetches: 0` | **0.277 ms** | **3 hit + 1 read** |
+
+同一深位置：OFFSET 55.1 ms / 100,636 buffers → keyset 0.277 ms / 4 buffers，**耗时约 199×、缓冲区约 25,000×**。这就是新索引 `idx_work_orders_tenant_created_id (tenant_id, created_at DESC, id DESC) WHERE deleted_at IS NULL` 的核心收益：`(created_at, id)` 行比较直接落成 Index Cond，扫 20 行即停。
+
+两个必须说明的口径差异：
+
+1. keyset 那条是**窄投影**（只取 `id, created_at`），能走 Index Only Scan；接口层要取整行 + 序列化 20 个对象，所以接口层不会出现 0.3 ms，只会看到「不随页深增长」。
+2. 10 万行压测数据的 `created_at` 大量相同（同一批直插共用 `now()`），只按时间做游标会重复/跳页；必须 `(created_at, id)` 双列决胜，这也是索引必须带 `id DESC` 的原因。改造后连续 8 页 160 行 0 重复已验证。
+
+## 四、与旧数字对比（同日早些时候，口径不同，仅作趋势参考）
+
+| 场景 | 旧（17:30 前后，VACUUM 后） | 新（18:39，load 4.2–4.4） |
+|---|---|---|
+| health | 17.8 ms | 24.4 ms |
+| size=1 单日 | 24.9 ms | 18.6 ms |
+| size=20 列表 | 43.3 ms | 73.4 ms |
+| 日期区间 size=20 | 57.1 ms | 52.7 ms |
+| 深翻页 | OFFSET 99980：172.3 ms | OFFSET 99900：124.4 ms；keyset 续页：72.3 ms |
+
+旧数字是在 16:30 前后、DoubaoWork + `validate.sh` 并行时采的，本身已被污染（同一脚本曾测出 1.5–6 s）。新数字是等 `cargo build` 与 `pgbench` 都退场、load 稳定 4.2–4.4 后采的，**以新表为准**。`size=20 列表` 变慢（43→73 ms）与新增 `ORDER BY created_at DESC, id DESC` 后 planner 改用新索引 + 每页 COUNT 走 Index Only Scan 10 万行有关，属于"用少量固定成本换掉深翻页的无界成本"。
+
+## 五、复现
+
+```bash
+# 接口层（脚本在仓库 scripts/perf/，需在生产本机执行，因为要连 127.0.0.1:8099）
+scp scripts/perf/p1-baseline.py topems-prod:/tmp/p1-baseline.py
+ssh topems-prod 'uptime; python3 /tmp/p1-baseline.py'
+
+# DB 层（必须走 app 角色，否则 RLS 被 superuser 绕过）
+ssh topems-prod bash -s <<'EOSSH'
+export PATH=/opt/homebrew/bin:$PATH
+psql "postgres:///topems_prod?host=/tmp" -v ON_ERROR_STOP=1 <<SQL
+BEGIN;
+SET ROLE topems_app;
+SET LOCAL app.tenant_id = '2029d3a7-9165-4710-b198-c72cbe970f60';
+SET LOCAL app.rls_system = 'off';
+EXPLAIN (ANALYZE, BUFFERS) SELECT wo.id, wo.created_at FROM mes.work_orders wo
+ WHERE wo.deleted_at IS NULL AND wo.tenant_id = '2029d3a7-9165-4710-b198-c72cbe970f60'
+   AND (wo.created_at, wo.id) < ('2026-06-11 11:43:26.466045+08'::timestamptz, '381a25e9-3645-4232-9b91-fcde9ade3089'::uuid)
+ ORDER BY wo.created_at DESC, wo.id DESC LIMIT 20;
+RESET ROLE;
+ROLLBACK;
+SQL
+EOSSH
+```
+
+## 六、结论与下一步
+
+1. P1 的核心目标（深翻页不再随页深线性变慢）在接口层与 DB 层都已达成：DB 层 199× / 25,000× buffers，接口层续页与首页同量级（72 vs 73 ms）。
+2. 接口层剩余成本主要在**每页都跑的 COUNT**（14.5 ms）与整行序列化；要再往下压，只能做契约变更 `with_total=false`（续页不重算 total），预计把续页压到 30 ms 量级，需前端确认"续页 total 不刷新"可接受。
+3. 这台机器的空载底噪 ~4（DoubaoWork 常驻），正式对外基线应约定「load 1m ≤ 5 且无 cargo/rustbench/pgbench」；本次窗口满足该条件。
+4. 生产 `mes.work_orders` 的 `relallvisible` 曾长期为 0 导致 COUNT 回表（500 ms/68,898 buffers）；`VACUUM (ANALYZE)` 后 Heap Fetches 归零。这是运维动作、不落迁移，新库/造数库必须补做一次。
