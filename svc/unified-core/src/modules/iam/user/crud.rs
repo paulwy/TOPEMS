@@ -584,7 +584,7 @@ pub async fn create_user(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:user:read"])),
     path = "/iam/users/{id}",
     tag = "Auto-Backfill",
     params(
@@ -752,7 +752,7 @@ pub async fn get_user(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:write"])),
     path = "/iam/users/{id}",
     tag = "Auto-Backfill",
     params(
@@ -960,7 +960,7 @@ pub async fn update_user(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:delete"])),
     path = "/iam/users/{id}",
     tag = "IAM-User",
     params(
