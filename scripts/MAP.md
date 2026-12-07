@@ -84,6 +84,7 @@
 | Script | Purpose |
 |--------|---------|
 | `scan-hardcoded-precise.cjs` | Hardcoded CJK scanner (CI + lefthook, `--strict`) |
+| `scan-hardcoded-en.cjs` | Hardcoded English UI scanner (CI `--strict`, 基线/白名单同 CJK 机制) |
 | `apply_glossary.cjs` | Apply glossary translations |
 | `audit_fake_en.cjs` | Audit fake `en` values |
 | `glossary.csv` | Translation glossary data |
