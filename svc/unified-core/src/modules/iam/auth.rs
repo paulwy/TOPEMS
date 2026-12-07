@@ -1764,6 +1764,62 @@ pub async fn reset_password(
     }))
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/core/iam/auth/verify",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn verify_token_delete(Extension(claims): Extension<Claims>) -> Response {
+    verify_token(Extension(claims)).await
+}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/core/iam/auth/verify",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn verify_token_get(Extension(claims): Extension<Claims>) -> Response {
+    verify_token(Extension(claims)).await
+}
+#[utoipa::path(
+    patch,
+    security(("BearerAuth" = [])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/core/iam/auth/verify",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn verify_token_patch(Extension(claims): Extension<Claims>) -> Response {
+    verify_token(Extension(claims)).await
+}
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/core/iam/auth/verify",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn verify_token_post(Extension(claims): Extension<Claims>) -> Response {
+    verify_token(Extension(claims)).await
+}
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/core/iam/auth/verify",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn verify_token_put(Extension(claims): Extension<Claims>) -> Response {
+    verify_token(Extension(claims)).await
+}
+
 /// JWT 校验端点（供 API 网关 Traefik jwt-auth forwardAuth 调用）。
 /// auth_middleware 已拦截缺失/无效 token（401）；此处仅对有效 token 返回 200，
 /// 并回写 X-Auth-* 透传头，供网关注入下游请求。
