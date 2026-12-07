@@ -81,6 +81,7 @@ env:
   DATABASE_URL: postgres://topems_ai:topems_ai_secret@localhost:5432/topems_ai
   REDIS_URL: redis://localhost:6379/0
   JWT_SECRET: ai-test-jwt-secret-key-for-testing-only-32chars
+  JWT_REFRESH_SECRET: ai-test-refresh-secret-for-testing-only-32ch
   AI_PROVIDER: mock
   AI_API_KEY: mock-key
   APP_ENV: test
