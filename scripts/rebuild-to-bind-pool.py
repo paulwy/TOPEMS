@@ -869,6 +869,42 @@ def _front_svc_from_file(rel):
     return m.group(1) if m else ""
 
 
+def augment_refs_with_rel(refs, routes):
+    """相对路径补登记：`apiClient.notification.put('preferences', data)` 这类不带
+    前导 `/` 的调用，axios 会用子客户端 baseURL（/api/communication/notification）
+    拼接，静态扫描看不到。这里**在后端池已知之后**拼接，且必须拼出来的路径真实
+    存在才登记——避免把工厂形参名（`apiClient.workflow.get(endpoint)` 的 endpoint）
+    拼成 /api/core/flow/endpoint 这种假端点（2026-11 踩过的坑）。
+    """
+    bases = _fe_service_base()
+    pool = {normalize(r[2]) for r in routes}
+    api_re = re.compile(
+        r"apiClient(?:\.(?P<svc>[a-zA-Z0-9_]+))?\.(?P<verb>get|post|put|patch|delete)"
+        r"[^`'\"(]*\(\s*[`'\"]?(?P<path>[^`'\"),>\s]+)",
+        re.I,
+    )
+    added = 0
+    for fp, text in _iter_front_files():
+        consts = {cm.group(1): cm.group(3) for cm in re.finditer(
+            r"const\s+(\w+)\s*=\s*([`'\"])([^`'\"]*)\2", text)}
+        for m in api_re.finditer(text):
+            path = consts.get(m.group("path"), m.group("path"))
+            if path.startswith("/") or path.startswith("${"):
+                continue
+            base = bases.get(m.group("svc") or "") or bases.get(_svc_ctx(fp) or "")
+            if not base:
+                continue
+            raw = base.rstrip("/") + "/" + path.lstrip("/")
+            raw = re.sub(r"\$\{[^}]*\?.*$", "", raw)
+            raw = re.sub(r"\$\{\w+$", "", raw)
+            norm = normalize(raw)
+            if norm not in pool:
+                continue
+            refs[norm].append((m.group("verb").lower(), raw, os.path.relpath(fp, ROOT)))
+            added += 1
+    return added
+
+
 def reverse_audit(tag):
     """反向核对：前端调了、后端没有。独立入口，不改变主池口径与基线。
 
@@ -962,6 +998,7 @@ def main():
         if (rr[0], normalize(rr[2])) not in utoipa_paths:
             routes.append(rr)
     refs = extract_frontend_refs()
+    rel_added = augment_refs_with_rel(refs, routes)
     front_blob = build_front_blob()
     weak = extract_weak_refs()
     prefixes, suffixes, contains, extras = load_exemptions()
@@ -977,7 +1014,7 @@ def main():
     dup_removed = len(routes) - len(dedup)
     routes = dedup
 
-    print(f"后端路由（utoipa+Router::route）: {len(routes)}（去重移除 {dup_removed}） | 前端 api 调用路径: {len(refs)} | 弱引用片段: {len(weak)} | 豁免规则: 前缀{len(prefixes)}/后缀{len(suffixes)}/包含{len(contains)}/精确{len(extras)}")
+    print(f"后端路由（utoipa+Router::route）: {len(routes)}（去重移除 {dup_removed}） | 前端 api 调用路径: {len(refs)} | 弱引用片段: {len(weak)} | 相对路径补登记: {rel_added} | 豁免规则: 前缀{len(prefixes)}/后缀{len(suffixes)}/包含{len(contains)}/精确{len(extras)}")
 
     # 前端 apiClient 子客户端的 baseURL 来自运行时配置，静态扫不到，会吃掉
     # 固定前缀：后端 /api/core/flow/monitor/instances/{id} 对应前端只写
