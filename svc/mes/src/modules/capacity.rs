@@ -318,7 +318,7 @@ pub async fn get_capacity(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:write"])),
     post,
     path = "/capacities",
     tag = "mes",
@@ -550,7 +550,7 @@ pub async fn update_capacity(
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:delete"])),
     delete,
     path = "/capacities/{id}",
     tag = "mes",
