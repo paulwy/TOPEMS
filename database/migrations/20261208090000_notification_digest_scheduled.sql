@@ -5,7 +5,6 @@
 -- my-scheduled）后端一直没实现。表结构见本迁移，handler 见
 -- svc/communication/src/notification_digest.rs。
 
-BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.core_notification_digests (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -60,9 +59,7 @@ CREATE TABLE IF NOT EXISTS public.core_notification_scheduled (
 CREATE INDEX IF NOT EXISTS idx_core_notification_scheduled_tenant
     ON public.core_notification_scheduled (tenant_id) WHERE deleted_at IS NULL;
 
-COMMIT;
 
-BEGIN;
 
 ALTER TABLE public.core_notification_digests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.core_notification_scheduled ENABLE ROW LEVEL SECURITY;
@@ -91,4 +88,3 @@ CREATE POLICY tenant_isolation ON public.core_notification_scheduled
         OR (tenant_id IS NOT NULL AND tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)
     );
 
-COMMIT;

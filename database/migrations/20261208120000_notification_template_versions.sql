@@ -5,7 +5,6 @@
 -- 后端缺失；模板表 core_notification_templates 本身没有 status / variables 列。
 -- handler 见 svc/communication/src/notification_template_extra.rs。
 
-BEGIN;
 
 ALTER TABLE public.core_notification_templates
     ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active';
@@ -29,4 +28,3 @@ CREATE TABLE IF NOT EXISTS public.core_notification_template_versions (
 CREATE INDEX IF NOT EXISTS idx_core_notification_template_versions_tpl
     ON public.core_notification_template_versions (template_id, version DESC);
 
-COMMIT;

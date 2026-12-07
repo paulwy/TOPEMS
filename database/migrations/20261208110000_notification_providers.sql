@@ -4,7 +4,6 @@
 -- provider-types 共 6 个调用后端缺失（channels CRUD 已有）。
 -- handler 见 svc/communication/src/notification_provider.rs。
 
-BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.core_notification_providers (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -25,9 +24,7 @@ CREATE TABLE IF NOT EXISTS public.core_notification_providers (
 CREATE INDEX IF NOT EXISTS idx_core_notification_providers_tenant
     ON public.core_notification_providers (tenant_id) WHERE deleted_at IS NULL;
 
-COMMIT;
 
-BEGIN;
 
 ALTER TABLE public.core_notification_providers ENABLE ROW LEVEL SECURITY;
 
@@ -43,4 +40,3 @@ CREATE POLICY tenant_isolation ON public.core_notification_providers
         OR (tenant_id IS NOT NULL AND tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)
     );
 
-COMMIT;
