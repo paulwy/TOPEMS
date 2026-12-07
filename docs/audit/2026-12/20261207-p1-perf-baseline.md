@@ -461,3 +461,34 @@ lims 表一旦有真实数据，这套语句即按固定 2–3 条缓存，不�
   - 干扰项：`SELECT $1,count(*) FROM finance.erp_payables UNION ALL …` 是表水位脚本。
 
 数据边界：`core_finance_vouchers` 9 行（接口 `items=7`，差 2 行是软删/租户过滤）、`core_finance_voucher_lines` 18、`core_finance_accounts` 56、`core_finance_ledger` 8、`core_finance_payments` 2 有真实数据；`erp_payables`、`erp_refund_records`、对账两表、生成规则、模板、u8 导入、预付款、付款记录均 0 行。因此列表类多数仍属预防性，可证的是行为不变、文本恒定、枚举类型比较正确。
+
+## 十七、finance 应收应付页字段对齐（P1a）
+
+起因是第三批收尾时发现的「双表双实现」：前端 `FinanceReceivablePayablePage` 的数据源是 `GET /api/finance/receivables` / `/payables`（`operational.rs`，查 `finance.receivables` / `finance.payables`），但两个 schema 的字段是按 `apps/web/src/api/erp/types.ts` 的 ERP 口径定义的（`receivable_no` / `payable_no` / `invoice_no` / `currency` / `balance` / `settlement_status` / `collection_progress`）。后端实际返回 `invoice_number` / `received_amount` / `paid_amount`，没有编号、币种、余额、核销状态列。
+
+三处错配（均为静默失败，不报错）：
+
+| 位置 | 错配 | 后果 |
+| --- | --- | --- |
+| 字段名 | 前端写 `invoice_no`，后端读 `invoice_number` | 列表编号列空白；创建必填校验通过但提交后后端 `invoice_number` 为空 → 400「发票号不能为空」 |
+| 台账状态枚举 | 前端 options 是 `active/inactive/archived`，后端 `ReceivablePayableStatus::DB_VALUES` 是 `draft/approved/posted/cancelled` | 状态列显示原始值、chip 颜色回 default |
+| 筛选参数 | 应收 filters 的 `id` 是 `settlement_status`，后端列表只认 `status` | 筛选条件被忽略 |
+
+处置：
+
+- 后端 `row_to_receivable_json` / `row_to_payable_json` 补三个派生字段，不新增表列：
+  - `balance = max(amount - received_amount/paid_amount, 0)`（`Decimal` 计算）
+  - `settlement_status`：`received<=0 → unpaid`、`received>=amount → paid`、其余 `partial`、`status=cancelled → written_off`
+  - `currency`：固定 `CNY`，两张表没有币种列，按本币记账（注释已写入代码）
+- 前端：`invoice_no → invoice_number`；删 `receivable_no` / `payable_no`（后端无此列，不做假编号）及对应的列表列、搜索字段、表单分组；状态 options 与 colorMap/labelMap 改 `draft/approved/posted/cancelled`，新增 i18n `k105-k108`；应收 filters 改 `status`。`collection_progress` / `payment_progress` 前端本来就用 `amount` 与已收/已付计算，不需要后端补。
+- 代码 PR #547（squash `f4ed7979e`），分支 `feat/finance-ar-ap-p1a`。
+
+验证（生产 `abf1dd830`，2026-12-08 04:49 CST，包 `topems-server-abf1dd830-20261208-044901.tar.gz`，sha256 `7c1e7fbdf…`）：
+
+- `cargo check -p topems-finance --lib` 干净；`tsc --noEmit` 干净；`eslint` 单文件干净（本机 `vitest` 缺模块，前端单测未跑，靠 tsc 与接口实测兜底）。
+- `GET /receivables` → `invoice_number=QA26-SINV-2612-001`、`amount=120000.00`、`received_amount=0`、`balance=120000.00`、`settlement_status=unpaid`、`currency=CNY`、`status=approved`。
+- `GET /payables` → 同上，`balance=48000.00`、`settlement_status=unpaid`。
+- `POST /receivables`（`{"invoice_number":…,"customer_name":…,"amount":100}`）→ 200，返回 `status=draft`、`balance=100.00`、`settlement_status=unpaid`；`DELETE` → 200。应付同，测试数据已清理。
+- 台账：`2026-12-08T04:49:00+0800 … topems-server-abf1dd830-…tar.gz finance 应收应付页字段对齐(P1a)`。
+
+未做（P1b，见 §十六 收尾与本文件同目录的 `20261208-finance-ar-ap-dual-impl-triage.md`）：回款、预付、核销、账龄仍读写 `finance.erp_receivables` / `finance.erp_payables`，与页面所示 `finance.receivables` / `payables` 是两套表。按模块边界（`erp.*` 由 `svc/erp` 事件消费者维护，finance 不跨写），正确方向是废弃 `finance.erp_*`、核销回写走 `PaymentReceived` / `PaymentMade` 事件。该项涉及约 160 处 SQL 与列语义映射，未在本批动。
