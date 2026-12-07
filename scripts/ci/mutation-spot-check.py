@@ -273,6 +273,8 @@ CASE_GATES = {
     "a11y": "scripts/ci/check-a11y.cjs",
     "dependency-audit": "scripts/ci/check-dependency-audit.cjs",
     "group2-services": "scripts/ci/check-group2-services.cjs",
+    "glossary": "scripts/ci/verify-glossary.cjs",
+    "spec-doc-placeholder": "scripts/ci/spec-doc-placeholder-check.mjs",
 }
 
 def case_route_annotation_paths():
@@ -657,6 +659,73 @@ def case_group2_services():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def case_glossary():
+    """术语表：把标准译法改成走样的大小写（非白名单别名）→ 必须红；标准译法 → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-gloss-")
+    try:
+        en = os.path.join(d, "en")
+        zh = os.path.join(d, "zh")
+        csv_path = os.path.join(d, "glossary.csv")
+        os.makedirs(en, exist_ok=True)
+        os.makedirs(zh, exist_ok=True)
+        _write(csv_path, "zh,en,category,notes,allowed_aliases\n待审批,Pending Approval,status,,\n")
+        _write(os.path.join(zh, "demo.json"), json.dumps({"t": {"a": "待审批"}}))
+        cmd = [NODE, "scripts/ci/verify-glossary.cjs", "--strict", "--json"]
+        env = {"GATE_GLOSSARY_EN_DIR": en, "GATE_GLOSSARY_ZH_DIR": zh,
+               "GATE_GLOSSARY_CSV": csv_path}
+
+        _write(os.path.join(en, "demo.json"), json.dumps({"t": {"a": "Pending approval"}}))
+        rd = run(cmd, env)
+        _write(os.path.join(en, "demo.json"), json.dumps({"t": {"a": "Pending Approval"}}))
+        rc = run(cmd, env)
+        return (
+            "术语表：走样译法必须红",
+            rd.returncode == 1 and "total_violations" in rd.stdout,
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_spec_doc_placeholder():
+    """spec 文档占位：spec 里删掉占位声明的 path → 死占位必须红；path 齐全 → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-specdoc-")
+    try:
+        svc = os.path.join(d, "svc", "demo", "src")
+        api = os.path.join(d, "docs", "api")
+        os.makedirs(svc, exist_ok=True)
+        os.makedirs(api, exist_ok=True)
+        _write(os.path.join(svc, "doc.rs"),
+               '\n#[utoipa::path(get, path = "/demo/orders", responses((status = 200)))]\n'
+               "fn _doc_demo_orders() {}\n")
+        _write(os.path.join(api, "doc-placeholders.json"), json.dumps({
+            "note": "x",
+            "count": 1,
+            "by_crate": {"demo": 1},
+            "placeholders": [{
+                "symbol": "_doc_demo_orders", "method": "GET", "path": "/demo/orders",
+                "domain": "demo", "file": "svc/demo/src/doc.rs",
+            }],
+        }, ensure_ascii=False))
+        cmd = [NODE, "scripts/ci/spec-doc-placeholder-check.mjs"]
+        env = {"GATE_SPEC_REPO": d}
+
+        _write(os.path.join(api, "openapi.json"), json.dumps({"paths": {}}))
+        rd = run(cmd, env)
+        _write(os.path.join(api, "openapi.json"),
+               json.dumps({"paths": {"/api/demo/orders": {"get": {}}}}))
+        rc = run(cmd, env)
+        return (
+            "spec 文档占位：死占位必须红",
+            rd.returncode == 1 and "死占位" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 CASES = {
     "destructive-sql": case_destructive_sql,
     "hardcoded-passwords": case_hardcoded_passwords,
@@ -679,6 +748,8 @@ CASES = {
     "a11y": case_a11y,
     "dependency-audit": case_dependency_audit,
     "group2-services": case_group2_services,
+    "glossary": case_glossary,
+    "spec-doc-placeholder": case_spec_doc_placeholder,
 }
 
 
@@ -898,7 +969,8 @@ def main():
     if bad:
         print(f"[mut] SPOT-CHECK FAIL：{len(bad)}/{len(results)} 条未双分支成立", file=sys.stderr)
         return 1
-    print(f"[mut] SPOT-CHECK PASS：{len(results)} 条外部坏输入均被判红、干净输入放行")
+    if not a.json:  # --json 必须是纯 JSON（供下游解析），PASS 文案只在人读模式打
+        print(f"[mut] SPOT-CHECK PASS：{len(results)} 条外部坏输入均被判红、干净输入放行")
     return 0
 
 

@@ -10,8 +10,8 @@
   "env_type_uncovered": [],
   "prepush_runner_missing": [],
   "runner_fake_selftest": [],
-  "mutation_covered": 21,
-  "mutation_injectable_total": 21,
+  "mutation_covered": 23,
+  "mutation_injectable_total": 23,
   "mutation_missing": [],
   "mutation_covered_gates": [
     "scripts/audit_menu_consistency.py",
@@ -34,7 +34,9 @@
     "scripts/ci/check-props-alignment.cjs",
     "scripts/ci/check-repo-tenant-nil-bind.cjs",
     "scripts/ci/check-route-annotation-paths.py",
-    "scripts/ci/check-schema-boundary.cjs"
+    "scripts/ci/check-schema-boundary.cjs",
+    "scripts/ci/spec-doc-placeholder-check.mjs",
+    "scripts/ci/verify-glossary.cjs"
   ],
   "env_mutation_covered": 7,
   "env_mutation_injectable_total": 7,
