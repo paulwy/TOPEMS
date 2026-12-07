@@ -4875,7 +4875,7 @@
   "scm.award_readiness.k30": "{{q}} / {{s}} suppliers",
   "scm.inbound_transfer.k31": "{{n}} pcs",
   "scm.receipt_board.k31": "{{n}} pcs",
-  "scm.return_settlement.k29": " · {{r}} return(s) / {{q}}",
+  "scm.return_settlement.k29": "{{name}} · {{r}} return(s) / {{q}}",
   "scm.po_price.k36": "{{n}} days",
   "scm.switch_supplier.k40": "{{n}} days",
   "scm.po_health_recurrence.k25": "{{n}} pts",
@@ -5177,7 +5177,7 @@
   "scm.po_terminate.k7": "Cancel",
   "scm.po_terminate.k8": "Confirm termination",
   "scm.switch_execute.k41": "Draft",
-  "scm.switch_execute.k42": "Pending approval",
+  "scm.switch_execute.k42": "Pending Approval",
   "scm.switch_execute.k43": "Approved",
   "scm.switch_execute.k44": "Confirmed",
   "scm.incoming_return.k57": "{{no}}: {{status}} (completed)",
@@ -5192,5 +5192,6 @@
   "scm.freeze_review.k26": "Failed to load review data",
   "scm.freeze_review.k27": "Release or replace needs a rationale",
   "scm.freeze_review.k28": "Conclusion recorded",
-  "scm.freeze_review.k29": "{{n}} days"
+  "scm.freeze_review.k29": "{{n}} days",
+  "scm.switch_supplier.k44": "unrecognized level"
 }
