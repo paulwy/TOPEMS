@@ -1257,7 +1257,10 @@ pre-push:
     # 实测约 40–60s（远端 ref 约 8.9k commits / 1.1GB），fail-closed。
     gitleaks-full:
       tags: security secrets
-      run: GITLEAKS_LOG_OPTS="--remotes" bash scripts/ci/check-gitleaks-full.sh
+      # 本地只扫「本次推送新增的提交」（HEAD --not --remotes），不再每次重扫 1.7GB 全历史：
+      # 全历史口径由 CI secret-scan（fetch-depth:0）负责；推送时真正的风险面是这次带出去的新提交。
+      # 手动全历史体检：GITLEAKS_LOG_OPTS="--remotes" bash scripts/ci/check-gitleaks-full.sh
+      run: GITLEAKS_LOG_OPTS="HEAD --not --remotes" bash scripts/ci/check-gitleaks-full.sh
 
     # [Gate MIG-DRILL] 迁移锚点演练（正式闸门，fail-closed）
     # 从生产基线快照恢复隔离库，只应用 anchor 之后的前向迁移 + 静态校验 + 权限码审计

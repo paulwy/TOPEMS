@@ -15,6 +15,12 @@
 # 纳入扫描只会制造本地假红。故按 ref 范围对齐，而非放宽命中判定：
 # baseline、脱敏、fail-closed、新增即阻断 全部保持不变。
 #
+# 2026-12-07：本地 pre-push 改为「只扫本次推送新增的提交」（log-opts=HEAD --not
+# --remotes）。原口径每次推送重扫 1.7GB / 1 万+ 提交、固定 90s+，成为推送时长第一
+# 大头；而全历史口径本来由 CI secret-scan（fetch-depth: 0）承担。新增命中判定
+# （baseline 冻结存量、内容指纹、fail-closed）一个字未改。需要本地全历史体检时：
+#   GITLEAKS_LOG_OPTS="--remotes" bash scripts/ci/check-gitleaks-full.sh
+#
 # fail-closed：gitleaks 未安装、不在 git 仓库、扫描器异常 一律非 0 退出；
 # 不提供 SKIP 开关（除非显式设置 LEFTHOOK_SKIP，由 lefthook 统一处理）。
 #
@@ -45,7 +51,7 @@ fi
 START=$(date +%s)
 # 扫描范围由调用方显式给定；缺省与 CI 对齐为 --remotes（只扫远端可达 ref）。
 LOG_OPTS="${GITLEAKS_LOG_OPTS:---remotes}"
-echo "[secret] gitleaks 扫描（CI 口径：fetch-depth: 0 + log-opts=${LOG_OPTS}；baseline 冻结存量，输出已脱敏）"
+echo "[secret] gitleaks 扫描（log-opts=${LOG_OPTS}；baseline 冻结存量，输出已脱敏）"
 
 # baseline 按「内容指纹」比对（RuleID + File + Match），不比 Commit/行号。
 # 原因：主线 rebase/重写历史后同一内容会落到新 SHA、行号也会随上游改动平移，
@@ -96,4 +102,8 @@ if [[ $RC -ne 0 ]]; then
     echo "[secret] FAIL: gitleaks 命中或执行异常（exit=${RC}，耗时 ${ELAPSED}s）" >&2
     exit $RC
 fi
-echo "[secret] PASS: gitleaks 全历史无命中（耗时 ${ELAPSED}s）"
+case "$LOG_OPTS" in
+    *--remotes*) SCOPE="全历史" ;;
+    *)           SCOPE="本次推送新增提交" ;;
+esac
+echo "[secret] PASS: gitleaks ${SCOPE}无命中（耗时 ${ELAPSED}s）"
