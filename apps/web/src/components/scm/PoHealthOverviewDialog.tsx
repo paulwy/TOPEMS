@@ -31,7 +31,10 @@ import { poHealthOverviewApi } from '@/api/scm/poHealthOverview';
 import PoHealthTrendDialog from '@/components/scm/PoHealthTrendDialog';
 import PoHealthWeeklyReportDialog from '@/components/scm/PoHealthWeeklyReportDialog';
 import PoHealthSupplierScorecardDialog from '@/components/scm/PoHealthSupplierScorecardDialog';
-import type { ReviewFilter } from '@/components/scm/PoHealthSupplierScorecardDialog';
+import type {
+  ReviewFilter,
+  ReviewSort,
+} from '@/components/scm/PoHealthSupplierScorecardDialog';
 import PoHealthOwnerLedgerDialog from '@/components/scm/PoHealthOwnerLedgerDialog';
 import PoHealthAlertDialog from '@/components/scm/PoHealthAlertDialog';
 import PoHealthCommitmentDialog from '@/components/scm/PoHealthCommitmentDialog';
@@ -63,6 +66,7 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
   const [weeklyOpen, setWeeklyOpen] = useState(false);
   const [scorecardOpen, setScorecardOpen] = useState(false);
   const [scorecardFilter, setScorecardFilter] = useState<ReviewFilter>('all');
+  const [scorecardSort, setScorecardSort] = useState<ReviewSort | undefined>(undefined);
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [alertOpen, setAlertOpen] = useState(false);
   const [commitOpen, setCommitOpen] = useState(false);
@@ -96,7 +100,14 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
     if (grade === 'watch') return 'warning';
     return 'error';
   };
-  const sevColor = (s: string): 'error' | 'warning' | 'success' => {
+  /** 可从总览点进考核榜的因子：定级到期/即将到期看名单，低分整改未闭环看分数。 */
+const REVIEW_ENTRY_KEYS = [
+  'supplier_reviews_expired',
+  'supplier_reviews_expiring',
+  'supplier_actions_open',
+];
+
+const sevColor = (s: string): 'error' | 'warning' | 'success' => {
     if (s === 'alert') return 'error';
     if (s === 'watch') return 'warning';
     return 'success';
@@ -207,21 +218,23 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
                 <Box
                   key={it.key}
                   onClick={
-                    it.key === 'supplier_reviews_expired' || it.key === 'supplier_reviews_expiring'
+                    REVIEW_ENTRY_KEYS.includes(it.key)
                       ? () => {
-                          setScorecardFilter(
-                            it.key === 'supplier_reviews_expired' ? 'expired' : 'expiring'
-                          );
+                          if (it.key === 'supplier_actions_open') {
+                            setScorecardFilter('all');
+                            setScorecardSort('score');
+                          } else {
+                            setScorecardFilter(
+                              it.key === 'supplier_reviews_expired' ? 'expired' : 'expiring'
+                            );
+                            setScorecardSort(undefined);
+                          }
                           setScorecardOpen(true);
                         }
                       : undefined
                   }
                   sx={{
-                    cursor:
-                      it.key === 'supplier_reviews_expired' ||
-                      it.key === 'supplier_reviews_expiring'
-                        ? 'pointer'
-                        : 'default',
+                    cursor: REVIEW_ENTRY_KEYS.includes(it.key) ? 'pointer' : 'default',
                     '&:hover':
                       it.key === 'supplier_reviews_expired' ||
                       it.key === 'supplier_reviews_expiring'
@@ -358,6 +371,7 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
         open={scorecardOpen}
         onClose={() => setScorecardOpen(false)}
         initialFilter={scorecardFilter}
+        initialSort={scorecardSort}
       />
       <PoHealthOwnerLedgerDialog
         open={ownerOpen}
