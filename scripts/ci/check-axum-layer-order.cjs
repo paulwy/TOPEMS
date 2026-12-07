@@ -15,8 +15,68 @@
 const fs = require('fs');
 const path = require('path');
 
-const TOPEMS_ROOT = path.resolve(__dirname, '..', '..');
+// GATE_REPO_ROOT 覆盖仓库根：自证在临时仓库里喂 layer 顺序夹具
+const TOPEMS_ROOT = path.resolve(process.env.GATE_REPO_ROOT || path.join(__dirname, '..', '..'));
 const ARGS = process.argv.slice(2);
+
+/* ---------- Selftest ---------- */
+/**
+ * 自证（--selftest）：临时仓库里摆两种 layer 顺序。
+ * Axum 语义「后加的在最外层、请求先跑」——所以 auth 必须最后、tenant 必须最先。
+ * 反证「顺序正确放行 / tenant 写在 auth 之后（Missing Claims 500）置红」。
+ */
+function selftest() {
+  const os = require('os');
+  const { spawnSync } = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axum-layer-selftest-'));
+  const src = path.join(dir, 'svc/demo/src');
+  const fails = [];
+  const run = () =>
+    spawnSync(process.execPath, [__filename, '--fail-fast', '--scan', 'svc/**/*.rs'], {
+      encoding: 'utf8',
+      env: { ...process.env, GATE_REPO_ROOT: dir },
+    });
+  const write = (order) =>
+    fs.writeFileSync(
+      path.join(src, 'routes.rs'),
+      [
+        'pub fn build() {',
+        '    let router = axum::Router::new()',
+        '        .route("/x", axum::routing::get(handler))',
+        order === 'bad'
+          ? '        .layer(axum::middleware::from_fn_with_state(state, auth_middleware))'
+          : '        .layer(axum::middleware::from_fn_with_state(state, tenant_middleware))',
+        order === 'bad'
+          ? '        .layer(axum::middleware::from_fn_with_state(state, tenant_middleware));'
+          : '        .layer(axum::middleware::from_fn_with_state(state, auth_middleware));',
+        '}',
+        '',
+      ].join('\n')
+    );
+  try {
+    fs.mkdirSync(src, { recursive: true });
+
+    write('good');
+    const good = run();
+    if (good.status !== 0) fails.push(`正确顺序未放行 exit=${good.status}`);
+
+    write('bad');
+    const bad = run();
+    if (bad.status !== 1) fails.push(`tenant 在 auth 之后未置红 exit=${bad.status}`);
+    else if (!/R1/.test(bad.stdout)) fails.push('未报 R1 层序错误');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[axum-layer-order-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[axum-layer-order-selftest] SELFTEST PASS：auth 最后/tenant 最先放行，反序置红 R1');
+  return 0;
+}
+
+if (ARGS.includes('--selftest')) process.exit(selftest());
 
 /* ---------- CLI Args (P4 pattern · supports --x=v OR --x v) ---------- */
 const argIdx = (name) => {
