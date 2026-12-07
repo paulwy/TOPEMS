@@ -106,7 +106,7 @@ pub struct ImportBody {
 fn form_row(row: &sqlx::postgres::PgRow) -> Value {
     json!({
         "id": row.get::<Uuid, _>("id"),
-        "name": row.get::<String, _>("name"),
+        "name": row.try_get::<String, _>("name").ok().unwrap_or_default(),
         "description": row.get::<Option<String>, _>("description"),
         "category": row.get::<Option<String>, _>("category"),
         "fields": row.get::<Value, _>("fields"),
@@ -226,7 +226,7 @@ pub async fn form_categories(
     let tenant = tenant_of(&claims);
     with_scope!(state, txn_arc, |scope| {
         let rows = sqlx::query(
-            "SELECT DISTINCT category FROM public.core_form_definitions \
+            "SELECT DISTINCT COALESCE(category, '') AS category FROM public.core_form_definitions \
              WHERE deleted_at IS NULL AND category IS NOT NULL \
                AND (tenant_id = $1 OR ($1::uuid IS NULL AND tenant_id IS NULL)) \
              ORDER BY category",
@@ -734,7 +734,7 @@ pub async fn list_versions(
             return fail(404, "表单定义不存在");
         }
         match sqlx::query(
-            "SELECT id, form_id, version, name, fields, layout, status, isactive, change_note, created_by, created_at \
+            "SELECT id, form_id, version, COALESCE(name, '') AS name, fields, layout, status, isactive, change_note, created_by, created_at \
              FROM public.core_form_definition_versions WHERE form_id = $1 ORDER BY created_at DESC LIMIT 100",
         )
         .bind(fid)
@@ -804,7 +804,7 @@ pub async fn get_version(
             return fail(404, "表单定义不存在");
         }
         match sqlx::query(
-            "SELECT id, form_id, version, name, fields, layout, status, isactive, change_note, created_at \
+            "SELECT id, form_id, version, COALESCE(name, '') AS name, fields, layout, status, isactive, change_note, created_at \
              FROM public.core_form_definition_versions WHERE id = $1 AND form_id = $2",
         )
         .bind(vid)
@@ -871,7 +871,7 @@ pub async fn rollback_version(
             return fail(404, "表单定义不存在");
         }
         let ver = match sqlx::query(
-            "SELECT version, name, fields, layout FROM public.core_form_definition_versions WHERE id = $1 AND form_id = $2",
+            "SELECT version, COALESCE(name, '') AS name, fields, layout FROM public.core_form_definition_versions WHERE id = $1 AND form_id = $2",
         )
         .bind(vid)
         .bind(fid)
@@ -1087,7 +1087,7 @@ pub async fn export_form(
         {
             Ok(Some(row)) => {
                 let definition = json!({
-                    "name": row.get::<String, _>("name"),
+                    "name": row.try_get::<String, _>("name").ok().unwrap_or_default(),
                     "description": row.get::<Option<String>, _>("description"),
                     "category": row.get::<Option<String>, _>("category"),
                     "fields": row.get::<Value, _>("fields"),

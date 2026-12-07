@@ -120,7 +120,7 @@ async fn load_board(
         r#"
         SELECT f.id,
                f.title,
-               f.owner_name,
+               COALESCE(f.owner_name, '') AS owner_name,
                f.due_date::text AS due_date,
                ($2::date - f.due_date)::bigint AS days_past,
                EXISTS (
@@ -172,7 +172,7 @@ async fn load_board(
     let history_rows = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT id, title, owner_name, due_date::text AS due_date,
+        SELECT id, title, COALESCE(owner_name, '') AS owner_name, due_date::text AS due_date,
                days_past::bigint AS days_past, tier, escalate_to, status,
                acked_name,
                to_char(acked_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') AS acked_at,
@@ -325,7 +325,7 @@ pub(crate) async fn run(
     let rows = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT f.id, f.title, f.owner_name, f.due_date::text AS due_date,
+        SELECT f.id, f.title, COALESCE(f.owner_name, '') AS owner_name, f.due_date::text AS due_date,
                ($2::date - f.due_date)::bigint AS days_past
         FROM scm.po_health_followups f
         WHERE f.tenant_id = $1::uuid

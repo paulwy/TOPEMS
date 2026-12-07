@@ -374,7 +374,7 @@ pub async fn clone_template(
     scoped!(db, txn_arc, claims, |tenant_id, scope| {
         let row = match sqlx::query(only_own_schema_query!(
             "public",
-            "SELECT name, title_template, content_template, notification_type, description, priority, data FROM public.core_notification_templates WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+            "SELECT name, title_template, content_template, COALESCE(notification_type, '') AS notification_type, description, priority, data FROM public.core_notification_templates WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
         ))
         .bind(tid)
         .bind(tenant_id)
@@ -397,7 +397,7 @@ pub async fn clone_template(
             .unwrap_or_else(|| format!("{base_name}（副本）"));
         let title_template: String = row.get("title_template");
         let content_template: String = row.get("content_template");
-        let notification_type: String = row.get("notification_type");
+        let notification_type: String = row.try_get("notification_type").unwrap_or_default();
         let description: Option<String> = row.get("description");
         let priority: Option<i32> = row.try_get("priority").ok();
         let data: Option<Value> = row.try_get("data").ok();
@@ -405,7 +405,7 @@ pub async fn clone_template(
         let user_id = Uuid::parse_str(&claims.sub).ok();
         match sqlx::query(only_own_schema_query!(
             "public",
-            "INSERT INTO public.core_notification_templates (id, name, title_template, content_template, notification_type, description, created_by, tenant_id, created_at, updated_at, priority, data, status, variables) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, now(), now(), $8, $9, 'draft', $10) RETURNING id, name, title_template, content_template, notification_type, description, priority, data, status, variables, created_at, updated_at"
+            "INSERT INTO public.core_notification_templates (id, name, title_template, content_template, notification_type, description, created_by, tenant_id, created_at, updated_at, priority, data, status, variables) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, now(), now(), $8, $9, 'draft', $10) RETURNING id, name, title_template, content_template, COALESCE(notification_type, '') AS notification_type, description, priority, data, status, variables, created_at, updated_at"
         ))
         .bind(&name)
         .bind(&title_template)

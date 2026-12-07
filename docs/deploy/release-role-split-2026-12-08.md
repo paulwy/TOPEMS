@@ -211,3 +211,12 @@ scp 两个文件 → topems-prod:~/topems/releases/
 **顺带暴露的既有欠账**：刷新列快照（19363 行，`ledger_max=190000`）后 `check-nullable-mapping --gate` 报 20 条 new，其中旧快照下就已红 8+ 条，全部来自并行批次：communication 1 条（`core_notification_templates.notification_type`）、scm po_health 10 条（`po_health_actions.owner_name/flags`、`po_health_closure_audits.batch_no/flags_*`、`po_health_followup_escalations.owner_name`）、flow/unified-core 9 条（`core_form_definition(_versions).name/category`、`core_workflow_instances.variables/status`、`core_workflow_tasks.status`）。这批属各自模块的收口项（COALESCE / `Option<T>` / 补 NOT NULL），本次**没有**写进基线（棘轮不放水），需模块负责人跟进。
 
 资产同步：`database/checksums.txt` +1、`migration_manifest.yaml` 人工补 `effect/destructive_scan`、`prod_cols.psv` 与 `.meta.json` 刷新。`regen-assets.sh` 复核 PASS。
+
+## 12. nullable 门禁 20 条新命中收口（2026-12-08）
+
+§11 暴露的 20 条既有欠账（communication 1 / scm po_health 10 / flow 9）已收口，做法与结论见
+`docs/audit/2026-12/20261208-finance-ar-ap-dual-impl-triage.md` §十四：
+
+- 只做读侧 `COALESCE` 兜底，不改表结构、不改可空语义；顺带把 4 处 `row.get::<String>` 硬解码降为 `try_get`。
+- 生产八张相关表行数均为 0，无数据迁移；`--gate` 回到 `new=0 stale=0`。
+- 无发版，生产二进制仍为 `5b31e3c15`。

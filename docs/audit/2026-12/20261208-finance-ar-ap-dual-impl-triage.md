@@ -249,3 +249,24 @@ WHERE settlement_status IS NULL;
 - 探针 BFF=200 / nginx=200 / menu=0，DSN 断言 `topems_prod`；启动日志无 panic/ERROR；`public` 下 19 张 `core_notification_*` / `core_form_*` 表就位。
 - 回滚锚点 `bin/topems-server.prev` = `2ca3c6f0c`。
 - 完整记录（包/校验/留痕/清理）见 `docs/deploy/release-role-split-2026-12-08.md` §9。
+
+## 十四、nullable 门禁 20 条新命中收口（2026-12-08）
+
+背景：金额列 NOT NULL（§十二 / #616）后刷新列快照，`check-nullable-mapping --gate` 暴露 20 条来自 12-08 并行批次（#577/#583/#584/#586/#588/#600）的既有命中。
+
+先核实风险面，再定修法：
+
+- 生产八张相关表行数全为 0（`core_workflow_instances/tasks`、`core_form_definitions/versions`、`core_notification_templates`、`scm.po_health_actions/closure_audits/followup_escalations`），无 NULL 数据落地，属"零数据风险、门禁格式欠账"。
+- 顺带冒烟确认新端点确已随 `5b31e3c15` 上线：`/api/core/flow/form-instances`、`/api/core/flow/form-definitions`、`/api/core/file/attachments` 均返回 401（路由存在、仅需鉴权），非 404。
+
+修法：只做读侧 `COALESCE` 兜底，不动表结构、不改可空语义，与 `po_health_commitment.rs:207` 既有写法一致。
+
+- unified-core flow：`form.rs` 版本表三处 SELECT 与 `form_categories` 加 `COALESCE(name,'')` / `COALESCE(category,'')`；`instance_extra.rs` 的 `status` / `variables` / `instance_status` 五处 SELECT 加兜底，并把 `form.rs` 两处、`instance_extra.rs` 两处 `row.get::<String>` 硬解码降为 `try_get().unwrap_or_default()`（消除 NULL 直接 panic 的隐患）。
+- communication：`notification_template_extra.rs` 的 clone 来源 SELECT 与 `RETURNING` 各加 `COALESCE(notification_type,'')`。
+- scm：5 个 po_health 文件的 10 处 SELECT 给 `owner_name` / `flags` / `batch_no` / `flags_before` / `flags_now` 加 `COALESCE(…,'')`；`IS NOT NULL` 过滤与 `'未指派'` 展示逻辑一律保留。
+
+结果：
+
+- `node scripts/ci/check-nullable-mapping.mjs --gate` → `hits=440 baselined=440 new=0 stale=0`（基线未新增、无 stale，无需 `--write-baseline`）。
+- `cargo check -p topems-unified-core -p topems-communication -p topems-scm` 通过。
+- 无迁移、无发版；生产侧零改动。

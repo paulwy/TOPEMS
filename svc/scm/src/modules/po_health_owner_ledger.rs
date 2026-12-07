@@ -94,7 +94,7 @@ pub(crate) async fn ledger(
         "scm",
         r#"
         WITH actions AS (
-            SELECT owner_name,
+            SELECT COALESCE(owner_name, '') AS owner_name,
                    COUNT(*) FILTER (WHERE status <> 'closed')::bigint AS open,
                    COUNT(*) FILTER (
                        WHERE status <> 'closed'
@@ -111,7 +111,7 @@ pub(crate) async fn ledger(
             GROUP BY owner_name
         ),
         reminders AS (
-            SELECT owner_name, COUNT(DISTINCT batch_no)::bigint AS cnt
+            SELECT COALESCE(owner_name, '') AS owner_name, COUNT(DISTINCT batch_no)::bigint AS cnt
             FROM scm.po_health_reminders
             WHERE tenant_id = $1::uuid AND owner_name IS NOT NULL
             GROUP BY owner_name
