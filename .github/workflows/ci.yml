@@ -3,7 +3,7 @@ name: CI
 # ────────────────────────────────────────────────────────────────────────────
 # 触发规则
 #
-# 1. push 到 main/develop 分支          → 全量 CI
+# 1. push 到 main/develop 分支          → 阻塞子集（20 job，见下方 push 子集说明）
 # 2. PR 目标为 main/develop             → 全量 CI（含路径过滤跳过无关变更）
 # 3. push v* 标签                       → 发布前验证（CI 全量 + 不取消）
 # 4. 每日 02:00 UTC (10:00 北京时间)     → 夜间全量回归
@@ -52,6 +52,24 @@ on:
 # 节流：Rust Coverage（llvm-cov 全量插桩，最贵的一条）在 push 上跳过，只在 PR /
 # 夜间 schedule / 手动 dispatch 跑；Rust Tests 保留在 push 上，保证「合入即校验」
 # 能真正验证含 #[sqlx::test] 的 crate。
+#
+# push 子集（2026-12-07，A 方案）：取消策略只把「排队爆炸」伪装成「全 cancelled」，
+# 真正约束是托管 runner 并发槽。main 每条 push 原本扇出 6 条 workflow ≈ 60 job，
+# 排队 9+ run / 0 在跑。因此：
+#   - 本 workflow 在 push 上收敛为 20 个阻塞 job：changes、rust-lint、cargo-check、
+#     rust-test、frontend-lint/design-system-check/typecheck/test、connection-governance、
+#     config-registry-gate、openapi-security-ratchet、runtime-sql-contract-gate、
+#     date-type-audit、nullable-nonoption-gate、schema-boundary-gate、schema-defense-gate、
+#     axum-layer-gate、error-handling-gate、silent-fallback-gate、quality-gate。
+#     其余 job（rust-smoke、shellcheck、mes-online-check、db-tests、schema-defense-drift、
+#     seed-quality、cargo-test、rust-audit、cargo-deny、frontend-audit、openapi-gate、
+#     i18n-quality-gate、permission-matrix-gate、menu-health-gate、api-audit-gate、
+#     frontend-coverage、frontend-build、lighthouse、security-scan、code-quality、
+#     migration-test、hrm-setup-smoke、desktop-build、slow-db-startup-test、
+#     environment-check）统一加 `!(github.event_name == 'push' && github.ref_type == 'branch')`，
+#     只在 PR / 夜间 / dispatch 跑；push v* 标签（ref_type == 'tag'）不受影响，仍全量。
+#   - e2e.yml / e2e-web.yml 撤下 push 触发，只留 PR（带 ci/e2e label）与夜间。
+# quality-gate 的判定对 skipped 宽容，push 子集里任一红灯仍会整体判红。
 #
 # 历史（2026-12-04/05 裸豁免 main 的代价，仍适用为上限约束）：
 #
@@ -254,7 +272,7 @@ jobs:
   rust-smoke:
     name: Rust Smoke (Phase 1.0 — 5 standalone services)
     needs: changes
-    if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)"
     runs-on: ubuntu-latest
     # lightweight 准入：不依赖 DB/Redis/sqlx-cli/nextest，改动导致 use 解析失败或
     # crate 边界缺失时最快 <3min 失败反馈；后续 lint/test 再做深度校验。
@@ -368,7 +386,7 @@ jobs:
   shellcheck:
     name: ShellCheck 回归防线
     needs: changes
-    if: needs.changes.outputs.ci == 'true'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.ci == 'true')"
     # ubuntu-latest 已切 26.04，其预置 packages.microsoft.com 源 403，apt-get update 直接失败
     runs-on: ubuntu-24.04
     steps:
@@ -479,7 +497,7 @@ jobs:
   mes-online-check:
     name: Gate · mes online compile (real schema snapshot)
     needs: changes
-    if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)"
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -524,7 +542,7 @@ jobs:
   db-tests:
     name: Gate · DB integration tests (db-tests feature)
     needs: changes
-    if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)"
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -660,7 +678,7 @@ jobs:
   schema-defense-drift:
     name: Gate · schema-defense-drift (TABLE_DEFS vs inline CREATE)
     needs: changes
-    if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -701,7 +719,7 @@ jobs:
   seed-quality:
     name: Gate · seed-quality (transaction/idempotency/prod-guard)
     needs: changes
-    if: needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -723,7 +741,7 @@ jobs:
     # 保留 job id/name 以兼容既有分支保护；口径已收敛为 doctest（见下方步骤注释）。
     name: Cargo Test (V251 blocking)
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # V251: 已连续 3 版守绿，切换为 blocking
@@ -878,7 +896,7 @@ jobs:
     needs: [changes, rust-lint, cargo-check]
     # 2026-12-07：push 上跳过 Coverage（最贵的全量插桩），把 push 的结论锁定在
     # lint / gates / cargo check / Rust Tests；Coverage 由 PR、夜间 schedule、手动 dispatch 覆盖。
-    if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && github.event_name != 'push'
+    if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && !(github.event_name == 'push' && github.ref_type == 'branch')
     runs-on: ubuntu-latest
     timeout-minutes: 110
     env:
@@ -1009,7 +1027,7 @@ jobs:
       RUSTC_WRAPPER: ''
     name: Rust Security Audit
     needs: [changes, rust-test]
-    if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -1046,7 +1064,7 @@ jobs:
       RUSTC_WRAPPER: ''
     name: Cargo Deny (License + Security + Bans)
     needs: [changes, rust-test]
-    if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -1148,7 +1166,7 @@ jobs:
   frontend-audit:
     name: Frontend Audit (V64)
     needs: changes
-    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -1199,7 +1217,7 @@ jobs:
   openapi-gate:
     name: OpenAPI Contract Gate（W6-C）
     needs: changes
-    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.ci == 'true'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.ci == 'true')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -1267,7 +1285,7 @@ jobs:
   i18n-quality-gate:
     name: i18n Quality Gate（fake-en · key-alignment · mixed-structure · glossary）
     needs: changes
-    if: needs.changes.outputs.i18n == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.i18n == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -1448,7 +1466,7 @@ jobs:
   permission-matrix-gate:
     name: Permission Matrix 3-Way Gate (Perm-Gate)
     needs: changes
-    if: needs.changes.outputs.permission == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.permission == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -1567,7 +1585,7 @@ jobs:
   menu-health-gate:
     name: Menu Health Gate (37 modules · Route×NavItem 2-way)
     needs: changes
-    if: needs.changes.outputs.menu == 'true' || needs.changes.outputs.permission == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.menu == 'true' || needs.changes.outputs.permission == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -1721,7 +1739,7 @@ jobs:
   api-audit-gate:
     name: API Audit Gate (P6 Page→API + P7 RBAC)
     needs: changes
-    if: needs.changes.outputs.api_audit == 'true' || needs.changes.outputs.ci == 'true'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.api_audit == 'true' || needs.changes.outputs.ci == 'true')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -1923,7 +1941,7 @@ jobs:
   frontend-coverage:
     name: Frontend Coverage
     needs: [changes, frontend-lint, frontend-typecheck]
-    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
     env:
       TZ: Asia/Shanghai
     runs-on: ubuntu-latest
@@ -2038,7 +2056,7 @@ jobs:
   frontend-build:
     name: Frontend Build & Bundle Check
     needs: [changes, frontend-lint, frontend-typecheck]
-    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -2128,7 +2146,7 @@ jobs:
   lighthouse:
     name: Lighthouse Performance Audit
     needs: [changes, frontend-build]
-    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -2197,7 +2215,7 @@ jobs:
   security-scan:
     name: Security Scan
     needs: changes
-    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -2238,7 +2256,7 @@ jobs:
   code-quality:
     name: Code Quality (API paths · naming · console.log · allow_baseline)
     needs: changes
-    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -2274,7 +2292,7 @@ jobs:
   migration-test:
     name: Migration Up-Down-Up Test
     needs: changes
-    if: needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -2473,7 +2491,7 @@ jobs:
   hrm-setup-smoke:
     name: Gate · HRM setup API smoke (baseline rebuild)
     needs: changes
-    if: needs.changes.outputs.hrm == 'true' && inputs.skip_rust != true
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.hrm == 'true' && inputs.skip_rust != true)"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -2570,7 +2588,7 @@ jobs:
   desktop-build:
     name: Desktop Build (${{ matrix.os }})
     needs: changes
-    if: needs.changes.outputs.desktop == 'true'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.desktop == 'true')"
     # 本 job 未安装 sccache，必须清空全局 RUSTC_WRAPPER；
     # Tauri 2.12 要求 rustc 1.90；同时避开 nightly 下 rustix 0.37 的 rustc 属性报错。
     env:
@@ -2935,7 +2953,7 @@ jobs:
   slow-db-startup-test:
     name: Slow DB Startup Test (regression)
     needs: [changes, schema-defense-gate]
-    if: always() && needs.changes.result == 'success' && (needs.changes.outputs.ci == 'true' || github.event_name == 'schedule') && inputs.skip_rust != true
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (always() && needs.changes.result == 'success' && (needs.changes.outputs.ci == 'true' || github.event_name == 'schedule') && inputs.skip_rust != true)"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -3015,7 +3033,7 @@ jobs:
   environment-check:
     name: Gate · environment consistency check
     needs: changes
-    if: needs.changes.outputs.ci == 'true' || github.event_name == 'schedule'
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.ci == 'true' || github.event_name == 'schedule')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

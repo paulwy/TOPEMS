@@ -3,7 +3,8 @@ name: E2E
 # End-to-end (Playwright) workflow for TOPEMS.
 #
 # Triggered:
-#   - On push to main / develop
+#   - No longer on push to main / develop (2026-12-07: push 收敛为 CI 阻塞子集，
+#     E2E 留 PR + 夜间；见 ci.yml 头部 "push 子集" 说明)
 #   - On pull_request targeting main / develop, ONLY when the PR carries the
 #     `ci/e2e` label. E2E is long-running and does not run by default on PRs,
 #     so hosted runner slots are freed for CI / Secret Scan; add the label to
@@ -16,8 +17,6 @@ name: E2E
 # the Playwright suite against them.
 
 on:
-  push:
-    branches: [main, develop]
   pull_request:
     branches: [main, develop]
     # `labeled` lets adding `ci/e2e` opt the PR in; `synchronize` re-runs on
