@@ -466,8 +466,9 @@ const MesWorkOrderPage: React.FC = () => {
         writePermission='mes:write'
         toolbar={
           <>
-            {/* B4 修复：Tabs 原作为 children 传给 ListPageTemplate，但模板不支持 children，
-                导致状态筛选入口在页面上根本不存在；移入 toolbar 首行。 */}
+            {/* B4 fix: Tabs used to be passed as children to ListPageTemplate, which does not
+                render children, so the status filter entry was missing from the page entirely.
+                Moved into the first toolbar row. */}
             <div style={{ marginBottom: 'var(--space-3)' }}>
               <Tabs
                 tabs={tabsConfig}

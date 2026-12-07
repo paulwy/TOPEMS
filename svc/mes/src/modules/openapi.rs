@@ -46,6 +46,7 @@ fn _home() {}
     paths(
         // ── Work Order ──────────────────────────────────────────────
         crate::modules::work_order::list_work_orders,
+        crate::modules::work_order::list_work_stations,
         crate::modules::work_order::create_work_order,
         crate::modules::work_order::get_work_order,
         crate::modules::work_order::update_work_order,
