@@ -35,6 +35,19 @@ pub fn file_routes(state: &AppState) -> Router<AppState> {
         // 二者同源（get_file_stats），补一条静态别名对齐前端契约（静态段优先于 {id}）。
         .route("/files/stats", get(modules::file::manage::get_file_stats))
         .route("/stats", get(modules::file::manage::get_file_stats))
+        // 业务附件（前端 attachmentApi）
+        .route(
+            "/attachments",
+            get(modules::file::attachment::list_attachments),
+        )
+        .route(
+            "/attachments/{id}",
+            get(modules::file::attachment::get_attachment),
+        )
+        .route(
+            "/attachments/{id}/download",
+            get(modules::file::attachment::download_attachment),
+        )
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             require_permission("file:read"),
@@ -54,6 +67,14 @@ pub fn file_routes(state: &AppState) -> Router<AppState> {
             post(modules::file::manage::set_file_permissions),
         )
         .route("/files/export", post(modules::file::manage::export_files))
+        .route(
+            "/attachments",
+            post(modules::file::attachment::create_attachment),
+        )
+        .route(
+            "/attachments/{id}",
+            delete(modules::file::attachment::delete_attachment),
+        )
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             require_permission("file:write"),
