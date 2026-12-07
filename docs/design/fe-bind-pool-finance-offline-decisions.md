@@ -31,7 +31,7 @@
 | finance-v57 `analysis` / `report` / `model` | 19 | `finance-v57` 零命中 | B | 同上 |
 | finance-v55 `reconcile` / `invoice` / `payment` | 19 | 有发票/付款页面，但未接 v55 这批端点 | C | 先补前端还是下线，需业务拍板 |
 | forecast-v53 `budget` / `cash-flow` | 9 | `forecast-v53` 零命中 | B | 同上 |
-| cqrs / audit-v52 / sagas / pipeline / events | 21 | 纯技术端点（命令、事件、补偿），前端不应直连 | D | 保留，但补进非前端豁免清单，避免每轮重复出现 |
+| cqrs / audit-v52 / sagas / pipeline / events | 21 | 纯技术端点（命令、事件、补偿），前端不应直连 | ✅ 已入豁免 | 已写进 `fe-bind-pool-non-frontend-exempt.json`（raw 与带 api 前缀两种写法都列），本轮已生效，池减 21 |
 | reconciliation `sessions` / `aging` | 8 | 有对账相关类型，无会话管理页 | A | 补「对账会话」页（建会话→自动匹配→差异→完成/报表） |
 | reports 报表族（含 consolidated / 各类报表 / 订阅 / submit-approval 等） | 25 | 报表中心页存在，只接了部分报表 | A/C | `consolidated` 走 A；`/reports/{trend,comparison,yoy,pop,item-*}` 走 A；`submit-approval` 序列走 C（前端有报表审批入口但路径不同） |
 | compliance-v51（control-points / matrices / risk-assessments） | 8 | 有集合 GET/POST，缺单条 GET/PUT/DELETE | A | 补详情/编辑页 |
@@ -40,12 +40,13 @@
 
 ## 四、执行批次（按风险从高到低）
 
-1. **批次 1（今天可做）**：修 `voucher-templates/export` 一条前端 404（前端改 `voucherTemplate.ts` 一处，改完这条从池里消失）。
-2. **批次 2（需业务确认）**：整域下线 `finance-v57` / `v58` / `v59` / `v60` / `forecast-v53` 共 94 条，技术端点（cqrs/audit/sagas）21 条转非前端豁免。合计 115 条一次性移出池。
+0. **批次 0（已完成）**：修 `voucher-templates/export` 一条 404；技术端点 21 条入非前端豁免。
+1. **批次 1（已完成）**：修 `voucher-templates/export` 一条前端 404（前端改 `voucherTemplate.ts` 一处，改完这条从池里消失）。
+2. **批次 2（需业务确认）**：整域下线 `finance-v57` / `v58` / `v59` / `v60` / `forecast-v53` 共 94 条（技术端点 21 条已在批次 0 转豁免，不再计入）。
 3. **批次 3（排期开发）**：报表族 25 条 + 对账会话 8 条 + 合规 8 条 = 41 条补前端页面。
 4. **批次 4（观察）**：`finance-v55` 19 条、`payment-records` 12 条、账务核心 22 条随资金档案迁移批次一起定归属。
 
-按这个顺序走完，finance 212 → 约 20 条（剩下的是归属未定的观察项），池总量可从 615 降到 500 上下。
+按这个顺序走完，finance 212 → 约 20 条（剩下的是归属未定的观察项），池总量可从 594 降到 480 上下。
 
 ## 五、复现与核对方法
 
