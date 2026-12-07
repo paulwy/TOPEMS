@@ -19,13 +19,66 @@
  *                                      [--floor scripts/ci/spec-floor.json]
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
 
 const METHODS = new Set(['get', 'post', 'put', 'delete', 'patch', 'head', 'options']);
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(name);
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
+}
+
+/**
+ * 自证（--selftest）：地板线门禁的两个判据 —— 不低于地板放行、低于地板置红。
+ * 用临时 fixture 走真实读文件/比较/退出路径，而不是只验「脚本能跑」。
+ */
+function selftest() {
+  const specFloor = function (...extra) {
+    try {
+      execFileSync(process.execPath, [process.argv[1], ...extra], { stdio: 'pipe' });
+      return 0;
+    } catch (e) {
+      return e.status === undefined ? 99 : e.status;
+    }
+  };
+  const dir = mkdtempSync(tmpdir() + '/spec-floor-selftest-');
+  const fails = [];
+  const write = (name, obj) => {
+    const f = dir + '/' + name;
+    writeFileSync(f, JSON.stringify(obj));
+    return f;
+  };
+  const mkSpec = (n) => ({
+    paths: Object.fromEntries(Array.from({ length: n }, (_, i) => ['/api/x' + i, { get: { responses: {} } }])),
+  });
+  try {
+    const floorAbove = write('floor-above.json', { paths: 1, operations: 1 });
+    const floorBelow = write('floor-below.json', { paths: 3, operations: 3 });
+    const okSpec = write('spec-ok.json', mkSpec(2));
+
+    if (specFloor('--spec', okSpec, '--floor', floorAbove) !== 0) fails.push('spec 高于地板线未放行');
+    if (specFloor('--spec', okSpec, '--floor', floorBelow) !== 1) fails.push('spec 低于地板线未置红');
+
+    const rcUpdate = specFloor('--spec', okSpec, '--floor', floorAbove, '--update');
+    if (rcUpdate !== 0) fails.push('--update 未正常退出');
+    const raised = JSON.parse(readFileSync(floorAbove, 'utf8'));
+    if (raised.paths < 2) fails.push(`--update 未抬地板（paths=${raised.paths}）`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[spec-floor-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[spec-floor-selftest] SELFTEST PASS：高于地板放行 / 低于地板置红 / --update 抬地板');
+  return 0;
+}
+
+if (process.argv.slice(2).includes('--selftest')) {
+  process.exit(selftest());
 }
 
 const specPath = arg('--spec', 'docs/api/openapi.json');

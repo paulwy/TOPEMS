@@ -31,6 +31,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LEFTHOOK = os.path.join(ROOT, "lefthook.yml")
+CI_YML = os.path.join(ROOT, ".github/workflows/ci.yml")
 BASELINE = os.path.join(ROOT, "scripts/ci/gate-selftest-coverage-baseline.json")
 PROXY = "scripts/ci/selftest-status-generators.py"
 
@@ -42,6 +43,18 @@ ENV_TYPE_PREFIXES = (
 )
 
 SCRIPT_RE = re.compile(r"(?:scripts|svc|apps|lib)/[A-Za-z0-9_./-]+\.(?:py|mjs|cjs|js|sh)")
+
+# CI 侧（非 pre-push）同样有大量门禁脚本，它们是 PR 的必经关卡。
+# 但这里不能把「工具/生成器」算进门禁分母，否则数字永远追不上：
+# 生成器（一次产生产物）、审计工具（人工触发）、自证 runner（本机制自身）都不属于门禁。
+CI_SCOPE_EXCLUDE = {
+    "scripts/ci/run-gate-selftests.sh": "自证 runner 自身（编排已覆盖的门禁）",
+    "scripts/ci/gen-permissions.mjs": "权限码生成器（产物由门禁校验）",
+    "scripts/ci/compare-api-modules.cjs": "人工比对工具",
+    "scripts/ci/page-audit.cjs": "人工页面审计工具",
+    "scripts/ci/perm-matrix-toolkit.cjs": "人工权限矩阵工具",
+    "scripts/ci/run-cargo-check.sh": "cargo wrapper（判据在 cargo 自身）",
+}
 
 
 def load_commands() -> dict:
@@ -99,6 +112,28 @@ def has_probe(script: str, proxy_src: str) -> tuple[bool, str]:
     return False, ""
 
 
+def ci_scripts() -> list[str]:
+    """收集 ci.yml 各 job `run:` 步骤里调用的 scripts/ci 脚本（去重，排除工具类）。"""
+    import yaml
+
+    with open(CI_YML, encoding="utf-8") as fh:
+        data = yaml.safe_load(fh)
+    seen: list[str] = []
+    for job in (data.get("jobs") or {}).values():
+        for step in job.get("steps") or []:
+            run = step.get("run") if isinstance(step, dict) else None
+            if not run:
+                continue
+            for p in scripts_of(run):
+                if not p.startswith("scripts/ci/"):
+                    continue
+                if p in CI_SCOPE_EXCLUDE:
+                    continue
+                if p not in seen:
+                    seen.append(p)
+    return seen
+
+
 def build() -> dict:
     commands = load_commands()
     proxy_src = read(PROXY)
@@ -126,6 +161,16 @@ def build() -> dict:
             "scripts": verdicts,
         })
     total = len(rows)
+
+    # CI 侧 scope：ci.yml 调用的门禁脚本，逐脚本判自证（同一个 has_probe）。
+    ci_rows = []
+    ci_covered = 0
+    for script in ci_scripts():
+        hit, how = has_probe(script, proxy_src)
+        if hit:
+            ci_covered += 1
+        ci_rows.append({"script": script, "probe": hit, "how": how})
+
     return {
         "total": total,
         "covered": covered,
@@ -133,6 +178,10 @@ def build() -> dict:
         "env_type_total": sum(1 for r in rows if r["env_type"]),
         "env_type_uncovered": [r["gate"] for r in rows if r["env_type"] and not r["covered"]],
         "gates": rows,
+        "ci_total": len(ci_rows),
+        "ci_covered": ci_covered,
+        "ci_ratio": round(ci_covered / len(ci_rows), 4) if ci_rows else 0.0,
+        "ci_scripts": ci_rows,
     }
 
 
@@ -203,6 +252,12 @@ def main() -> int:
     print(f"[gate-selftest] pre-push 门禁 {report['total']} 条；有自证 {report['covered']} 条"
           f"（{report['ratio'] * 100:.0f}%）；环境型未覆盖 {len(report['env_type_uncovered'])} 条")
 
+    print(f"[gate-selftest] CI-only 门禁脚本 {report['ci_total']} 个；有自证 {report['ci_covered']} 个"
+          f"（{report['ci_ratio'] * 100:.0f}%）；缺 {report['ci_total'] - report['ci_covered']} 个")
+    for r in report["ci_scripts"]:
+        if not r["probe"]:
+            print(f"  CI ✗ {r['script']}")
+
     missing = [r for r in report["gates"] if not r["covered"]]
     for r in missing:
         tag = "ENV " if r["env_type"] else "    "
@@ -211,7 +266,9 @@ def main() -> int:
 
     if "--write-baseline" in argv:
         with open(BASELINE, "w", encoding="utf-8") as fh:
-            json.dump({k: report[k] for k in ("total", "covered", "ratio")}, fh,
+            json.dump({k: report[k] for k in (
+                "total", "covered", "ratio", "ci_total", "ci_covered", "ci_ratio"
+            )}, fh,
                       ensure_ascii=False, indent=2)
             fh.write("\n")
         print(f"[gate-selftest] 基线已写入 {os.path.relpath(BASELINE, ROOT)}")
@@ -227,10 +284,15 @@ def main() -> int:
             print(f"[gate-selftest] FAIL 自证覆盖 {report['covered']} < 基线 {base.get('covered')}"
                   f"（门禁新增了却没有反证，或被改坏了）", file=sys.stderr)
             return 1
+        if report["ci_covered"] < base.get("ci_covered", 0):
+            print(f"[gate-selftest] FAIL CI 门禁自证覆盖 {report['ci_covered']} < 基线 {base.get('ci_covered')}"
+                  f"（CI 新增/改坏了门禁脚本却没有反证）", file=sys.stderr)
+            return 1
         if report["covered"] > base.get("covered", 0):
             print(f"[gate-selftest] 提示：覆盖已升到 {report['covered']}，可 --write-baseline 提基线"
                   f"（不提也不阻断）")
-        print(f"[gate-selftest] PASS 自证覆盖 {report['covered']}/{report['total']}")
+        print(f"[gate-selftest] PASS 自证覆盖 pre-push {report['covered']}/{report['total']}"
+              f"；CI 脚本 {report['ci_covered']}/{report['ci_total']}")
         return 0
 
     return 0

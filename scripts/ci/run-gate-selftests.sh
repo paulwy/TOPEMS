@@ -33,9 +33,13 @@ run "allow 名单防腐化" node scripts/ci/check-allowlist-integrity.mjs --self
 run "shellcheck 回归防线" bash scripts/ci/check-shellcheck.sh --selftest
 run "gitleaks 全历史守卫" bash scripts/ci/check-gitleaks-full.sh --selftest
 run "业务域运行态探活" bash scripts/dev/domain-probe.sh --selftest
+run "迁移台账结构" python3 scripts/ci/check-manifest-yaml.py --selftest
+run "OpenAPI 地板线" node scripts/ci/spec-floor-check.mjs --selftest
+run "swagger-ui 离线包" bash scripts/ci/check-swagger-ui-vendor.sh --selftest
+run "sqlx 离线缓存新鲜度" node scripts/ci/check-sqlx-cache-freshness.cjs --selftest
 
 if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
     exit 1
 fi
-echo "GATE_SELFTEST_OK（6 项自证全部通过）"
+echo "GATE_SELFTEST_OK（10 项自证全部通过）"
