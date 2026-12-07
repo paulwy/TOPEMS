@@ -330,9 +330,13 @@ def _iter_front_files():
 
 
 def _svc_ctx(fp):
-    """apps/web/src/api/<svc>/... → svc；后端全路径是 /api/<svc>/..."""
+    """apps/web/src/api/<svc>/... → svc；apps/mobile/src/api/task.ts 这类无子目录 → ""。"""
     rel = os.path.relpath(fp, ROOT).replace(os.sep, "/").split("/")
-    return rel[rel.index("api") + 1] if "api" in rel else ""
+    if "api" in rel[:-1]:
+        i = len(rel) - 1 - rel[::-1].index("api")
+        if i + 1 < len(rel) - 1:
+            return rel[i + 1]
+    return ""
 
 
 def _crud_factories():
@@ -360,18 +364,24 @@ def extract_frontend_refs():
     """扫描前端提取 api 调用路径。返回 {norm_path: [(verb, raw, file)]}"""
     refs = defaultdict(list)
     api_re = re.compile(
-        r"apiClient\.(?P<svc>[a-zA-Z0-9_]+)\.(?P<verb>get|post|put|patch|delete)"
+        # apiClient.<svc>.<verb>(...) 与 mobile 专用 apiClient.<verb>(...)（无命名空间）
+        r"apiClient(?:\.(?P<svc>[a-zA-Z0-9_]+))?\.(?P<verb>get|post|put|patch|delete)"
         r"[^`'\"(]*\(\s*"
         r"[`'\"]?(?P<path>[^`'\"),>\s]+)",  # 排除 , > ：post(BASE, data) 只取 BASE
         re.I,
     )
     fetch_re = re.compile(r"\b(fetch|axios)\s*\(\s*[`'\"]?(?P<path>/api/[^`'\")\s]+)")
     inst_re = re.compile(
-        r"\b(?:\w*[Aa]xios|\baxios)\.(?P<verb>get|post|put|patch|delete)\s*\(\s*[`'\"]?(?P<path>/[^`'\")\s]+)",
+        # path 允许模板开头：pluginAxios.post(`${API_BASE}/tenant/...`)（expand 还原 API_BASE）
+        r"\b(?:\w*[Aa]xios|\baxios)\.(?P<verb>get|post|put|patch|delete)[^`'\"(]*\(\s*[`'\"]?(?P<path>(?:/|\$\{)[^`'\")\s]+)",
     )
     factories = _crud_factories()
 
-    def add(fp, path, verb):
+    def add(fp, path, verb, consts=None):
+        # 模板字符串还原：`${API_BASE}/tenant/...`，API_BASE='' → /tenant/...（pluginAxios 系列）
+        if consts:
+            path = re.sub(r"\$\{(\w+)\}",
+                          lambda m: consts.get(m.group(1), m.group(0)), path)
         p = normalize(path)
         entry = (verb, path, os.path.relpath(fp, ROOT))
         refs[p].append(entry)
@@ -382,17 +392,18 @@ def extract_frontend_refs():
             refs[normalize(f"/api/{svc}{p}")].append(entry)
 
     for fp, text in _iter_front_files():
-        consts = {cm.group(1): cm.group(2) for cm in re.finditer(
-            r"const\s+(\w+)\s*=\s*[`'\"](/[^`'\"]+)[`'\"]", text)}
+        # 同文件字符串常量（含空串）：BASE='/x'、API_BASE=''——用于模板与变量还原
+        consts = {cm.group(1): cm.group(3) for cm in re.finditer(
+            r"const\s+(\w+)\s*=\s*([`'\"])([^`'\"]*)\2", text)}
         for m in api_re.finditer(text):
             path = m.group("path")
             if not path.startswith("/"):  # `apiClient.pm.post(BASE, data)`：常量解析
                 path = consts.get(path, path)
             add(fp, path, m.group("verb").lower())
         for m in fetch_re.finditer(text):
-            add(fp, m.group("path"), "fetch")
+            add(fp, m.group("path"), "fetch", consts)
         for m in inst_re.finditer(text):
-            add(fp, m.group("path"), m.group("verb").lower())
+            add(fp, m.group("path"), m.group("verb").lower(), consts)
         for name, verbs in factories.items():
             for m in re.finditer(
                 r"\b%s\s*(?:<[^>]*>)?\s*\(\s*(?:[`'\"](?P<path>/[^`'\"]+)[`'\"]|(?P<ref>\w+))"
@@ -403,7 +414,7 @@ def extract_frontend_refs():
                 if not path:
                     continue
                 for v in verbs:
-                    add(fp, path, v)
+                    add(fp, path, v, consts)
     return refs
 
 
@@ -508,21 +519,46 @@ def main():
 
     print(f"后端路由（utoipa+Router::route）: {len(routes)}（去重移除 {dup_removed}） | 前端 api 调用路径: {len(refs)} | 弱引用片段: {len(weak)} | 豁免规则: 前缀{len(prefixes)}/后缀{len(suffixes)}/包含{len(contains)}/精确{len(extras)}")
 
+    def _bound(raw):
+        norm = normalize(raw)
+        if norm in refs:
+            return True
+        for rp in refs:
+            n = min(len(tail_segments(rp)), len(tail_segments(norm)), 3)
+            if n >= 2 and tail_segments(rp)[-n:] == tail_segments(norm)[-n:]:
+                return True
+        return False
+
+    # 同一 handler 在别的路径已被前端绑定时，未绑定的那条只是兼容别名
+    # （如 DELETE /mobile-tasks/{id} 与 DELETE /task/{id} 同为 delete_task），
+    # 删掉会断外部旧路径，留着又不算缺口 → 单列「别名」，不进优先级。
+    per_handler = defaultdict(list)
+    for r in routes:
+        per_handler[(r[0], r[1], r[4])].append(r[2])
+
+    def _alias_of(norm, svc, method, fn):
+        """同 (svc, method, handler) 的另一条路径已被前端绑定，且是 norm 的 ≥2 段后缀别名。
+        例：/api/bi/lims/sample-timeline 与 /lims/sample-timeline（服务内双前缀）。
+        要求 ≥2 段，避免 `/generate` 这类单段把 embedding/generate 误并进来。"""
+        for p in per_handler.get((svc, method, fn), []):
+            np = normalize(p)
+            if np == norm:
+                continue
+            sa, sb = tail_segments(np), tail_segments(norm)
+            if len(sa) >= 2 and len(sa) <= len(sb) and sb[-len(sa):] == sa and _bound(p):
+                return True
+        return False
+
     out = []
     stats = defaultdict(int)
     stats_ex = defaultdict(int)
     stats_ph = defaultdict(int)
     stats_stub = defaultdict(int)
+    stats_alias = defaultdict(int)
     exempt_hits = defaultdict(int)
     for svc, method, raw, opid, fn, is_write, _ in routes:
         norm = normalize(raw)
-        is_bound = norm in refs
-        if not is_bound:
-            for rp in refs:
-                n = min(len(tail_segments(rp)), len(tail_segments(norm)), 3)
-                if n >= 2 and tail_segments(rp)[-n:] == tail_segments(norm)[-n:]:
-                    is_bound = True
-                    break
+        is_bound = _bound(raw)
         if is_bound:
             continue  # 已绑定，移出池
 
@@ -554,6 +590,11 @@ def main():
             pri = "占位/别名"
             tend = "不可下线"
             stats_ph[svc] += 1
+        elif _alias_of(norm, svc, method, fn):
+            # 同一 handler 已在后缀别名路径被前端消费：这条是兼容别名
+            pri = "别名"
+            tend = "同函数已绑"
+            stats_alias[svc] += 1
         else:
             if is_write and is_weak:
                 pri = "P0"
@@ -582,7 +623,7 @@ def main():
         w.writerows(out)
 
     # 摘要
-    actionable = [r for r in out if r[1] not in ("非前端绑定", "占位/别名", "契约兜底桩")]
+    actionable = [r for r in out if r[1] not in ("非前端绑定", "占位/别名", "契约兜底桩", "别名")]
     prev = load_prev(tag)
     cur_keys = {(r[2], r[3]) for r in out}
     added = sorted(cur_keys - prev) if prev else []
@@ -596,14 +637,15 @@ def main():
         "> 「契约兜底桩」= `.route(..., get(contract_fallbacks::ok/list/array))`：契约已定、实现未做，线上返回空数据，属待实现。",
         "> 「占位/别名」= handler 为 `_doc_*`（spec 占位，后端未实现）或 `_alias_*`（历史路径文档别名），未挂载；删了会让 spec 掉条目、假缺口变多，故不进优先级也不进下线候选。",
         "> 「非前端绑定」= 命中 `docs/design/fe-bind-pool-non-frontend-exempt.json`，管理端/运维/WS 等有意不绑前端，不计入优先级。",
+        "> 「别名」= 同一 (svc, method, handler) 已在别的路径被前端绑定（如 `DELETE /mobile-tasks/{id}` 与 `DELETE /task/{id}` 同为 delete_task），未绑的这条是兼容别名，删了会断外部旧路径，不计缺口。",
         "",
-        f"**候选总数：{len(actionable)}**（另列占位/别名 {sum(1 for r in out if r[1] == "占位/别名")} 条、契约兜底桩 {sum(1 for r in out if r[1] == "契约兜底桩")} 条、非前端绑定豁免 {sum(1 for r in out if r[1] == "非前端绑定")} 条）",
+        f"**候选总数：{len(actionable)}**（另列占位/别名 {sum(1 for r in out if r[1] == "占位/别名")} 条、别名 {sum(1 for r in out if r[1] == "别名")} 条、契约兜底桩 {sum(1 for r in out if r[1] == "契约兜底桩")} 条、非前端绑定豁免 {sum(1 for r in out if r[1] == "非前端绑定")} 条）",
         "",
         "## 优先级分布",
         "| 优先级 | 数量 |",
         "|---|---|",
     ]
-    for pri in ("P0", "P1", "P2", "下线候选", "占位/别名", "契约兜底桩", "非前端绑定"):
+    for pri in ("P0", "P1", "P2", "下线候选", "占位/别名", "别名", "契约兜底桩", "非前端绑定"):
         lines.append(f"| {pri} | {sum(1 for r in out if r[1] == pri)} |")
     lines += ["", "## 按服务分布（前 15，仅计可执行候选）", "| 服务 | 候选 | 豁免 |", "|---|---|---|"]
     for k, v in sorted(stats.items(), key=lambda x: -x[1])[:15]:
@@ -645,7 +687,7 @@ def main():
     ex_n = sum(1 for r in out if r[1] == "非前端绑定")
     st_n = sum(1 for r in out if r[1] == "契约兜底桩")
     print(f"to_bind 候选: {len(actionable)}（另列：占位/别名 {ph_n}、契约兜底桩 {st_n}、非前端绑定豁免 {ex_n}）")
-    for pri in ("P0", "P1", "P2", "下线候选", "占位/别名", "契约兜底桩", "非前端绑定"):
+    for pri in ("P0", "P1", "P2", "下线候选", "占位/别名", "别名", "契约兜底桩", "非前端绑定"):
         print(f"  {pri}: {sum(1 for r in out if r[1] == pri)}")
     print(f"\nCSV: {os.path.relpath(csv_path, ROOT)}\nSUM: {os.path.relpath(sum_path, ROOT)}")
 
