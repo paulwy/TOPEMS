@@ -344,7 +344,13 @@ def lims_legacy_tables() -> list[dict]:
     return out
 
 
-def collect() -> list[dict]:
+def collect(counts: dict | None = None) -> list[dict]:
+    """counts=None 时查活库行数（--write）；给定时用报告快照里的 rows/nonnull（--check）。
+
+    --check 不能查活库：表行数随业务随时变，`wms.inbound_orders` 从有行到零行就会把
+    `table_live_column_empty` 翻成 `fe_only`，而代码一个字没改——这条门禁因此反复假红。
+    判定里真正该被门禁盯住的是代码侧信号（写点/读点/前端字段/枚举），不是生产行数。
+    """
     out = []
     done = landed()
     enums = pg_enums()
@@ -356,8 +362,12 @@ def collect() -> list[dict]:
             out.append({**r, 'rows': 0, 'nonnull': 0, 'writes': [], 'fe': [], 'reads': [],
                         'enum': None, 'verdict': 'landed' if r['key'] in done else 'archived'})
             continue
-        total = int(psql(f'SELECT count(*) FROM {schema}.{table}') or 0)
-        nonnull = int(psql(f'SELECT count({column}) FROM {schema}.{table}') or 0)
+        if counts is not None and r['key'] in counts:
+            stored = counts[r['key']]
+            total, nonnull = int(stored.get('rows', 0)), int(stored.get('nonnull', 0))
+        else:
+            total = int(psql(f'SELECT count(*) FROM {schema}.{table}') or 0)
+            nonnull = int(psql(f'SELECT count({column}) FROM {schema}.{table}') or 0)
         svc_files = service_files(schema, table, r.get('owner', ''))
         writes = write_sites(svc_files, schema, table, column)
         reads = read_mentions(svc_files, schema, table, column)
@@ -498,23 +508,26 @@ def main() -> int:
     if a.probe:
         return probe()
 
-    rows = collect()
-    md = render(rows)
-    payload = json.dumps({'generated': '2026-11-30', 'rows': rows}, ensure_ascii=False, indent=2) + '\n'
-
+    old_rows: list[dict] = []
     if a.check:
         report = Path(a.report) if a.report else OUT_JSON
         if not report.exists():
             print('[dead-columns] FAIL 缺报告，先跑 --write', file=sys.stderr)
             return 1
-        old = {r['key']: r['verdict'] for r in
-               json.loads(report.read_text(encoding='utf-8'))['rows']}
+        old_rows = json.loads(report.read_text(encoding='utf-8'))['rows']
+    rows = collect({r['key']: r for r in old_rows} if a.check else None)
+    md = render(rows)
+    payload = json.dumps({'generated': '2026-11-30', 'rows': rows}, ensure_ascii=False, indent=2) + '\n'
+
+    if a.check:
+        old = {r['key']: r['verdict'] for r in old_rows}
         new = {r['key']: r['verdict'] for r in rows}
         # 只比判定，不比整篇 md：报告里有表行数，而生产库行数随时在变，
-        # 拿整篇文本比对会让这条门禁天天假 FAIL。
+        # 拿整篇文本比对会让这条门禁天天假 FAIL。行数用报告快照（见 collect），
+        # 所以这里的漂移只可能来自代码侧信号变化，消息也按「代码变了」写。
         drift = {k: (old.get(k), new[k]) for k in new if old.get(k) != new[k]}
         if drift:
-            print(f'[dead-columns] FAIL {len(drift)} 列判定漂移（表数据或代码变了），重跑 --write：',
+            print(f'[dead-columns] FAIL {len(drift)} 列判定漂移（代码侧信号变了），重跑 --write：',
                   file=sys.stderr)
             for k, (o, n) in list(drift.items())[:5]:
                 print(f'  - {k}: {o} → {n}', file=sys.stderr)
