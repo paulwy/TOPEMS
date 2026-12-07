@@ -811,13 +811,21 @@ def reverse_audit(tag):
         by_svc[r[0]].add(normalize(r[2]))
     allbk = set().union(*by_svc.values()) if by_svc else set()
     refs = extract_frontend_refs()
-    inv = defaultdict(set)
+    inv = defaultdict(lambda: {"keys": set(), "raws": set()})
     for k, ents in refs.items():
         for e in ents:
-            if len([s for s in e[1].split("/") if s]) >= 2:
-                inv[(e[2], e[0], e[1])].add(k)
+            segs = [s for s in e[1].split("/") if s]
+            if len(segs) < 2:
+                continue
+            # 同一次调用会以「相对路径」和「baseURL 补全后的完整路径」两种 raw 登记，
+            # 按 (文件, 方法, 尾两段) 合并，才能把两种写法的键并到一起判断，
+            # 否则每条调用都会多出一条假 miss。
+            slot = inv[(e[2], e[0], "/".join(segs[-2:]))]
+            slot["keys"].add(k)
+            slot["raws"].add(e[1])
     rows = []
-    for (file, verb, raw), keys, in inv.items():
+    for (file, verb, _tail), slot in inv.items():
+        keys = slot["keys"]
         svc = _front_svc_from_file(file)
         own = by_svc.get(svc, set())
         hit_own = bool(keys & own)
@@ -829,7 +837,7 @@ def reverse_audit(tag):
         rows.append({
             "svc": svc or "-",
             "method": verb.upper(),
-            "path": normalize(raw),
+            "path": normalize(max(slot["raws"], key=len)),
             "file": file,
             "note": "本服务内对上" if hit_own else "全仓零定义",
             "variants": " ".join(sorted(keys)),
