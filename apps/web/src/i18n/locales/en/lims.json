@@ -30,8 +30,7 @@
     "generated_at": "Generated At",
     "printed_at": "Printed At",
     "scanned_at": "Scanned At",
-    "created_by": "Created By",
-    "barcode_scanned_successfully": "Barcode {{arg0}} scanned successfully"
+    "created_by": "Created By"
   },
   "collectiontasktable": {
     "task_no": "Task No.",
@@ -213,10 +212,6 @@
     "in_progress": "In Progress",
     "description": "Description"
   },
-  "limsprocesspage": {
-    "pending": "Pending: {{arg0}}",
-    "in_progress": "In Progress: {{arg0}}"
-  },
   "limssampledetailpage": {
     "sample_not_found": "Sample not found",
     "update_failed_please_try_again_later": "Update failed, please try again later",
@@ -231,7 +226,6 @@
     "enter_sample_name": "Enter Sample Name...",
     "pass": "Pass",
     "non_conforming": "Non-Conforming",
-    "tbd": "TBD",
     "inspection_steps": "Inspection Steps",
     "inspector": "Inspector",
     "inspection_result": "Inspection Result",
@@ -260,9 +254,7 @@
     "enter_inspection_step_name": "Enter Inspection Step Name...",
     "enter_inspector_name": "Enter Inspector Name...",
     "enter_inspection_result": "Enter Inspection Result...",
-    "are_you_sure_you_want_to_delete_sample": "Are you sure you want to delete sample {{arg0}}?",
     "related_inspection_tasks": "Related Inspection Tasks",
-    "count_2": "Count: {{arg0}}",
     "total_samples": "Total Samples",
     "back_to_list": "Back to List",
     "cancel": "Cancel",
@@ -305,7 +297,6 @@
     "select_a_conclusion": "Select A Conclusion...",
     "pass": "Pass",
     "non_conforming": "Non-Conforming",
-    "tbd": "TBD",
     "complete_inspection_task": "Complete Inspection Task",
     "inspection_progress": "Inspection Progress",
     "back_to_list": "Back to List",
@@ -313,7 +304,6 @@
     "save_record": "Save Record",
     "task_no": "Task No.",
     "confirm_completion": "Confirm Completion",
-    "step": "Step {{arg0}}",
     "text_step_unit": "Step",
     "text_confirm_complete": "Are you sure to complete this inspection task? All incomplete steps will be marked as completed."
   },
@@ -345,9 +335,7 @@
     "click_start_parse_to_view_results": "Click \"Start Parse\" to view results",
     "close": "Close",
     "parsing": "Parsing...",
-    "parse_successful": "Parse Successful",
-    "test_items": "Test Items ({{arg0}})",
-    "quality_score": "Quality Score: {{arg0}}"
+    "parse_successful": "Parse Successful"
   },
   "reagent": {
     "reagent_management": "Reagent Management"
@@ -395,8 +383,7 @@
     "source": "Source",
     "count": "Count",
     "storage_location": "Storage Location",
-    "owner": "Owner",
-    "sample_status_changed_to": "Sample status changed to {{arg0}}"
+    "owner": "Owner"
   },
   "statisticscards": {
     "total_records": "Total Records",
@@ -491,8 +478,7 @@
     "new_inspection_task": "New Inspection Task",
     "inspection_task_creation_has_been_migrat": "Inspection task creation has been migrated to the task page. Please go to the corresponding page to create tasks.",
     "go_to_task_page": "Go to Task Page",
-    "lims_service_is_starting_please_refresh_": "LIMS service is starting, please refresh the page later or contact the administrator to start the service.",
-    "current_process": "Current process: {{arg0}}"
+    "lims_service_is_starting_please_refresh_": "LIMS service is starting, please refresh the page later or contact the administrator to start the service."
   },
   "proficiencytesting": {
     "failed_to_create_proficiency_testing_pla": "Failed to create proficiency testing plan",

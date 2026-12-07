@@ -51,8 +51,7 @@
     "generated_at": "生成时间",
     "printed_at": "打印时间",
     "scanned_at": "扫描时间",
-    "created_by": "创建人",
-    "barcode_scanned_successfully": "条码 {{arg0}} 扫描成功"
+    "created_by": "创建人"
   },
   "collectiontasktable": {
     "task_no": "任务编号",
@@ -384,10 +383,6 @@
   "limsinstrumentmaintenancepage": {},
   "limsinstrumentpage": {},
   "limsprocess": {},
-  "limsprocesspage": {
-    "pending": "待接收 {{arg0}}",
-    "in_progress": "进行中 {{arg0}}"
-  },
   "limsproficiencytesting": {},
   "limsproficiencytestingpage": {},
   "limssample": {},
@@ -406,7 +401,6 @@
     "enter_sample_name": "请输入样品名称",
     "pass": "合格",
     "non_conforming": "不合格",
-    "tbd": "待定",
     "inspection_steps": "检验步骤",
     "inspector": "检验员",
     "inspection_result": "检验结果",
@@ -435,9 +429,7 @@
     "enter_inspection_step_name": "请输入检验步骤名称",
     "enter_inspector_name": "请输入检验员姓名",
     "enter_inspection_result": "请输入检验结果",
-    "are_you_sure_you_want_to_delete_sample": "确定要删除样品 {{arg0}} 吗？",
     "related_inspection_tasks": "相关检验任务",
-    "count_2": "数量: {{arg0}}",
     "total_samples": "样品总数",
     "back_to_list": "返回列表",
     "cancel": "取消",
@@ -483,7 +475,6 @@
     "select_a_conclusion": "请选择结论",
     "pass": "合格",
     "non_conforming": "不合格",
-    "tbd": "待定",
     "complete_inspection_task": "完成检验任务",
     "inspection_progress": "检验进度",
     "back_to_list": "返回列表",
@@ -491,7 +482,6 @@
     "save_record": "保存记录",
     "task_no": "任务编号",
     "confirm_completion": "确认完成",
-    "step": "步骤 {{arg0}}",
     "text_step_unit": "步骤",
     "text_confirm_complete": "确定要完成此检验任务吗？这将标记所有未完成的步骤为已完成状态。"
   },
@@ -528,9 +518,7 @@
     "click_start_parse_to_view_results": "点击_开始解析_查看结果",
     "close": "关闭",
     "parsing": "解析中...",
-    "parse_successful": "解析成功",
-    "test_items": "检测项目 ({{arg0}})",
-    "quality_score": "质量分: {{arg0}}"
+    "parse_successful": "解析成功"
   },
   "reagent": {
     "reagent_management": "试剂管理"
@@ -595,8 +583,7 @@
     "source": "来源",
     "count": "数量",
     "storage_location": "存放位置",
-    "owner": "负责人",
-    "sample_status_changed_to": "样品状态变更为{{arg0}}"
+    "owner": "负责人"
   },
   "statisticscards": {
     "total_records": "数据总条数",
@@ -741,8 +728,7 @@
     "new_inspection_task": "新建检验任务",
     "inspection_task_creation_has_been_migrat": "检验任务创建功能已迁移至检验任务页面_请前往对应页面创建任务",
     "go_to_task_page": "前往任务页面",
-    "lims_service_is_starting_please_refresh_": "LIMS 服务正在启动中，请稍后刷新页面，或者联系管理员启动服务。",
-    "current_process": "当前选择流程: {{arg0}}"
+    "lims_service_is_starting_please_refresh_": "LIMS 服务正在启动中，请稍后刷新页面，或者联系管理员启动服务。"
   },
   "proficiencytesting": {
     "failed_to_create_proficiency_testing_pla": "创建能力验证计划失败",

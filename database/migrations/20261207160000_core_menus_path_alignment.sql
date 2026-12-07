@@ -21,6 +21,14 @@ WHERE code = 'admin-bank-account'
   AND deleted_at IS NULL
   AND path IS DISTINCT FROM '/finance/bank-accounts';
 
+-- destructive-gate: allow
+-- destructive-kind: UPDATE
+-- destructive-reason: 第二条菜单 path 对齐前端已注册路由（erp-financial-analysis），消除点击 404
+-- destructive-owner: web
+-- destructive-ticket: MENU-PATH-ALIGN
+-- destructive-expires: 2027-05-31
+-- destructive-max-rows: 1
+-- destructive-backup: 生产该行已为正确值（no-op）；本地仅改 path 字段
 UPDATE public.core_menus
 SET path = '/finance/financial-analysis', updated_at = now()
 WHERE code = 'erp-financial-analysis'

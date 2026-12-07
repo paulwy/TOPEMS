@@ -459,7 +459,7 @@ pub async fn delete_rule(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/rules/workflow/{workflowId}",
     tag = "Auto-Backfill",
     params(
@@ -512,7 +512,7 @@ pub async fn get_rules_by_workflow(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/rules/node/{workflowId}/{nodeId}",
     tag = "Auto-Backfill",
     params(
@@ -563,7 +563,7 @@ pub async fn get_rules_by_node(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/rules/type",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/rules/type"), (status = 500, description = "服务内部错误")),
@@ -615,7 +615,7 @@ pub async fn set_rule_status(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/rules/{id}/activate",
     tag = "Auto-Backfill",
     params(
@@ -646,7 +646,7 @@ pub async fn activate_rule(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/rules/{id}/deactivate",
     tag = "Auto-Backfill",
     params(
@@ -677,7 +677,7 @@ pub async fn deactivate_rule(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/flow/rules/batch-update",
     tag = "Core-Flow",
     responses((status = 200, description = "/flow/rules/batch-update post"), (status = 500, description = "服务内部错误")),
