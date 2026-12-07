@@ -1,13 +1,12 @@
 {
   "total": 67,
-  "covered": 59,
-  "ratio": 0.8806,
+  "covered": 60,
+  "ratio": 0.8955,
   "ci_total": 55,
   "ci_covered": 55,
   "ci_ratio": 1.0,
   "ci_runner_covered": 55,
   "uncovered_gates": [
-    "menu-db-verify",
     "migration-state-db",
     "status-dead-columns",
     "status-legacy-schema",
@@ -25,5 +24,6 @@
     "rls-coverage",
     "plugin-token-enforce"
   ],
-  "prepush_runner_missing": []
+  "prepush_runner_missing": [],
+  "runner_fake_selftest": []
 }
