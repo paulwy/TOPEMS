@@ -18,7 +18,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const WEB_ROOT = path.resolve(__dirname, '../../apps/web/src');
+// GATE_WEB_ROOT：允许自证/外部抽查把扫描根指到临时夹具，避免写真实仓
+const WEB_ROOT = process.env.GATE_WEB_ROOT
+  ? path.resolve(process.env.GATE_WEB_ROOT)
+  : path.resolve(__dirname, '../../apps/web/src');
 const MODULES_DIR = path.join(WEB_ROOT, 'module-configs');
 const ICON_MAPPING_FILE = path.join(WEB_ROOT, 'lib', 'iconMapping.tsx');
 
@@ -87,36 +90,47 @@ function collectRegisteredIcons() {
 }
 
 /**
- * 自证（--selftest）：往 module-configs 注入一个未注册图标，反证 --strict 真能置红；
- * 再确认移除夹具后回到绿。只验「跑得动」没意义——这条门禁曾长期恒绿。
+ * 自证（--selftest）：GATE_WEB_ROOT 指向临时夹具，反证「未注册图标 --strict 真能置红」
+ * 与「全部已注册 → 放行」。只验「跑得动」没意义——这条门禁曾长期恒绿。
  */
 function selftest() {
+  const os = require('node:os');
   const { spawnSync } = require('node:child_process');
-  const probeDir = path.join(MODULES_DIR, '__selftest__');
-  const probe = path.join(probeDir, 'config.ts');
-  const run = () => spawnSync(process.execPath, [__filename, '--strict'], { encoding: 'utf8' });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'icons-selftest-'));
   const fails = [];
   try {
-    fs.mkdirSync(probeDir, { recursive: true });
+    const libDir = path.join(dir, 'lib');
+    const demoDir = path.join(dir, 'module-configs', 'demo');
+    fs.mkdirSync(libDir, { recursive: true });
+    fs.mkdirSync(demoDir, { recursive: true });
     fs.writeFileSync(
-      probe,
-      "export const config = { nav: [{ key: 'demo', icon: 'IconThatDoesNotExistXyz' }] };\n"
+      path.join(libDir, 'iconMapping.tsx'),
+      "import { House } from 'lucide-react';\n\nexport const lucideIcons = {\n  House,\n};\n"
     );
+    const cfg = path.join(demoDir, 'config.ts');
+    const run = () => spawnSync(process.execPath, [__filename, '--strict'], {
+      encoding: 'utf8',
+      env: { ...process.env, GATE_WEB_ROOT: dir },
+    });
+
+    fs.writeFileSync(cfg, "export const config = { nav: [{ key: 'demo', icon: 'IconThatDoesNotExistXyz' }] };\n");
     const dirty = run();
     if (dirty.status !== 1) fails.push(`未注册图标未置红 exit=${dirty.status}`);
-    if (!/缺失图标: [1-9]/.test(dirty.stdout)) fails.push('未报缺失图标计数');
+    if (!/缺失图标: 1/.test(dirty.stdout)) fails.push(`未报缺失图标计数（out=${(dirty.stdout || '').slice(0, 120)}）`);
+
+    fs.writeFileSync(cfg, "export const config = { nav: [{ key: 'demo', icon: 'House' }] };\n");
+    const clean = run();
+    if (clean.status !== 0) fails.push(`已注册图标未放行 exit=${clean.status}`);
   } finally {
-    try { fs.rmSync(probeDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    fs.rmSync(dir, { recursive: true, force: true });
   }
-  const clean = run();
-  if (clean.status !== 0) fails.push(`移除夹具后未回到绿 exit=${clean.status}`);
 
   if (fails.length) {
     console.error('[icons-selftest] SELFTEST FAIL');
     for (const f of fails) console.error('  - ' + f);
     return 1;
   }
-  console.log('[icons-selftest] SELFTEST PASS：未注册图标置红 / 清理后放行');
+  console.log('[icons-selftest] SELFTEST PASS：未注册图标置红 / 全部已注册放行');
   return 0;
 }
 

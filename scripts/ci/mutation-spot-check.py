@@ -199,6 +199,57 @@ def case_nav_route():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def case_icons():
+    """图标完整性：引用未注册图标 → --strict 必须红；全部已注册 → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-icons-")
+    try:
+        lib = os.path.join(d, "lib")
+        demo = os.path.join(d, "module-configs", "demo")
+        os.makedirs(lib, exist_ok=True)
+        os.makedirs(demo, exist_ok=True)
+        _write(os.path.join(lib, "iconMapping.tsx"),
+               "import { House } from 'lucide-react';\n\nexport const lucideIcons = {\n  House,\n};\n")
+        cfg = os.path.join(demo, "config.ts")
+        cmd = [NODE, "scripts/ci/check-icons.cjs", "--strict"]
+        env = {"GATE_WEB_ROOT": d}
+        _write(cfg, "export const config = { nav: [{ key: 'demo', icon: 'IconThatDoesNotExistXyz' }] };\n")
+        rd = run(cmd, env)
+        _write(cfg, "export const config = { nav: [{ key: 'demo', icon: 'House' }] };\n")
+        rc = run(cmd, env)
+        return (
+            "图标完整性：引用未注册图标必须红",
+            rd.returncode != 0 and "缺失图标: 1" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_migration_txn_blocks():
+    """迁移事务块：文件自带 BEGIN; → 必须红；纯 DDL → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-mig-")
+    try:
+        mig = os.path.join(d, "database", "migrations")
+        os.makedirs(mig, exist_ok=True)
+        f = os.path.join(mig, "29991231000000_demo.sql")
+        cmd = [sys.executable, "scripts/ci/check-migration-txn-blocks.py",
+               "--scope", "worktree", "--json"]
+        env = {"MIG_TXN_ROOT": d}
+        _write(f, "create table t (id int);\nBEGIN;\n")
+        rd = run(cmd, env)
+        _write(f, "create table t (id int);\n")
+        rc = run(cmd, env)
+        return (
+            "迁移事务块：文件自带 BEGIN 必须红",
+            rd.returncode != 0 and "29991231000000_demo.sql" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 CASES = {
     "destructive-sql": case_destructive_sql,
     "hardcoded-passwords": case_hardcoded_passwords,
@@ -206,6 +257,8 @@ CASES = {
     "design-tokens": case_design_tokens,
     "props-alignment": case_props_alignment,
     "nav-route": case_nav_route,
+    "icons": case_icons,
+    "migration-txn-blocks": case_migration_txn_blocks,
 }
 
 
