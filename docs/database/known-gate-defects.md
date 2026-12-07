@@ -299,7 +299,7 @@
 
 - **现象**：一批已 MERGED PR 的 CI run，其全部 job 已 `completed`（success 或个别 failure），但 run 整体状态仍 `in_progress`、`conclusion=null`、未完成 job 数 = 0；仍被计入活跃并发槽，阻塞后续 PR 的 Rust/DB 重 job 调度（长期 queued 不分配 runner）。
 - **判定法**：`GET /actions/runs/{id}/jobs` 中 `completed` 数 = job 总数、`in_progress=0`、`queued=0`，而 run `status=in_progress` / `conclusion=null`，即僵尸；再 `gh pr list --head <branch>` 确认 PR 已 MERGED 后按口径 `gh run cancel` 释放槽位。
-- **已处置（2026-12-07）**：手动 cancel 14 个僵尸 run，对应 PR 均已合并：#322 / #328 / #330 / #333 / #338 / #345 / #348 / #349 / #350 / #352 / #354 / #355 / #359 / #361。cancel 后 #363 的 Rust Lint / Rust Smoke / Gate L / Cargo Test / DB integration 陆续拿到 runner。
+- **已处置（2026-12-07）**：累计手动 cancel 17 个僵尸 run，对应 PR 均已合并。第一批 14 个：#322 / #328 / #330 / #333 / #338 / #345 / #348 / #349 / #350 / #352 / #354 / #355 / #359 / #361；第二批（#414 推送后复核）3 个：#362（fix/gitleaks-incremental，run `47759809376`）/ #363（fix/erp-elimination-test-context，run `47760757909`）/ #372（fix/erp-announcement-e2e-category，run `47764069572`），三者 job 均 30/30 completed、running=0、queued=0，PR 状态 MERGED。另有 3 个同型残留 run（feat/i18n-scm-setting-pages / chore/i18n-hardcoded-batch3 / batch2）head_sha 未并入 main、远端分支已删，判为未合并废弃分支，按保守口径未取消。
 - **根因（未定位）**：workflow 各门禁 job 仅 `needs: changes`，无最终聚合/汇总 job 串联；初步指向平台侧 run 完成回调/状态回写丢失（run 聚合门禁 job 未触发，或 GitHub 回写异常）。workflow 配置层面尚未发现缺聚合 job 的硬缺陷。
 - **风险**：僵尸持续占用 GitHub-hosted 并发槽，新 PR 重 job 排队积压；手动 cancel 只是缓解，不收敛根因。
 - **修复方向（未实施）**：排查 run 收敛事件链路（聚合门禁 job 是否被 `if` 跳过 / webhook 回写）；必要时在 workflow 末尾补一个 `needs: <全部门禁>` 的汇总 job 作为 run 收敛锚点，或加定时清理僵尸 run 的脚本。
