@@ -9,7 +9,7 @@
 3. runner 标记断言（`run-gate-selftests.sh` 的 `run()`）：证明自证**真的执行了**（rc=0 且输出带自证标记），堵「静默忽略 --selftest」的空转。
 4. **mutation 抽查（本层）**：selftest 的夹具与实现同源、同时写错时，第 1 层仍然全绿。这里用**外部独立构造**的坏输入再验一遍 red 支——门禁必须红，干净输入必须放行。
 
-## 当前覆盖（每批 4 类，按季度轮换补齐 96 项 runner 项）
+## 当前覆盖（6 类，按季度继续轮换补齐 96 项 runner 项）
 
 | case | 坏输入 | 门禁命令 | 期望 |
 |---|---|---|---|
@@ -17,6 +17,8 @@
 | `hardcoded-passwords` | `PASSWORD=admin123` | `check-hardcoded-passwords.mjs --paths scripts/ci/.mutation-probe/dirty.sh` | rc≠0 且含 `weak-admin-default` |
 | `menu-consistency` | 重复 navItems code + 基线缺条目（`MENU_AUDIT_ROOT` 临时仓） | `audit_menu_consistency.py --gate` | rc≠0 且含 `orphan_FE` |
 | `design-tokens` | `style={{color:'#ff0000'}}`（`GATE_SCAN_ROOTS` 临时目录） | `check-design-tokens.cjs --strict` | rc≠0 |
+| `props-alignment` | 声明 `RouteConfigV2<DemoProps>` 但页面零解构（`GATE_REPO_ROOT`+`GATE_WEB_SRC`） | `check-props-alignment.cjs --threshold=90` | rc≠0 且含 `realness` |
+| `nav-route` | 导航多出 `billing`，路由/映射未注册（`GATE_WEB_ROOT`） | `check-nav-route.cjs --strict --json` | rc≠0 且含 `billing` |
 
 每个 case 同时跑一份干净输入，必须 rc=0——只红不绿是假红，同样不算通过。
 
