@@ -571,6 +571,7 @@ const DocumentList: React.FC<DocumentListProps> = ({
                             <Button
                               variant='text'
                               size='small'
+                              aria-label={i18n.t('doc.action.download')}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onDownload(item);

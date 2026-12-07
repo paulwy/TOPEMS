@@ -22,9 +22,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const EN_DIR = path.resolve(__dirname, '../../apps/web/src/i18n/locales/en');
-const ZH_DIR = path.resolve(__dirname, '../../apps/web/src/i18n/locales/zh');
-const CSV_PATH = path.resolve(__dirname, '../i18n/glossary.csv');
+// 三个输入路径都可用环境变量覆盖：自证喂夹具、排查某个 locale 目录时不必动真仓库
+const EN_DIR = path.resolve(process.env.GATE_GLOSSARY_EN_DIR || path.join(__dirname, '../../apps/web/src/i18n/locales/en'));
+const ZH_DIR = path.resolve(process.env.GATE_GLOSSARY_ZH_DIR || path.join(__dirname, '../../apps/web/src/i18n/locales/zh'));
+const CSV_PATH = path.resolve(process.env.GATE_GLOSSARY_CSV || path.join(__dirname, '../i18n/glossary.csv'));
 
 const args = process.argv.slice(2);
 const STRICT = args.includes('--strict');
@@ -74,7 +75,51 @@ function flatten(obj, prefix = '', out = new Map()) {
 
 // ───────────────────────── 主逻辑 ─────────────────────────
 
+/**
+ * 自证（--selftest）：夹具里放一条 glossary（待审批 → Pending Approval），
+ * 反证「标准译法放行」与「大小写走样的译法置红」真的会生效。
+ */
+function selftest() {
+  const os = require('os');
+  const { spawnSync } = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'glossary-selftest-'));
+  const en = path.join(dir, 'en');
+  const zh = path.join(dir, 'zh');
+  const csv = path.join(dir, 'glossary.csv');
+  const fails = [];
+  const run = () =>
+    spawnSync(process.execPath, [__filename, '--strict', '--json'], {
+      encoding: 'utf8',
+      env: { ...process.env, GATE_GLOSSARY_EN_DIR: en, GATE_GLOSSARY_ZH_DIR: zh, GATE_GLOSSARY_CSV: csv },
+    });
+  try {
+    fs.mkdirSync(en, { recursive: true });
+    fs.mkdirSync(zh, { recursive: true });
+    fs.writeFileSync(csv, 'zh,en,category,notes,allowed_aliases\n待审批,Pending Approval,status,,\n');
+    fs.writeFileSync(path.join(zh, 'demo.json'), JSON.stringify({ t: { a: '待审批' } }));
+    fs.writeFileSync(path.join(en, 'demo.json'), JSON.stringify({ t: { a: 'Pending Approval' } }));
+    const ok = run();
+    if (ok.status !== 0) fails.push(`标准译法未放行 exit=${ok.status}`);
+
+    fs.writeFileSync(path.join(en, 'demo.json'), JSON.stringify({ t: { a: 'Pending approval' } }));
+    const bad = run();
+    if (bad.status !== 1) fails.push(`非标准译法未置红 exit=${bad.status}`);
+    const bj = JSON.parse(bad.stdout || '{}');
+    if (!(bj.total_violations > 0)) fails.push('违例计数为 0');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[glossary-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[glossary-selftest] SELFTEST PASS：标准译法放行 / 走样译法置红');
+  return 0;
+}
+
 function main() {
+  if (process.argv.includes('--selftest')) process.exit(selftest());
   if (!fs.existsSync(CSV_PATH)) {
     console.error('glossary.csv not found:', CSV_PATH);
     process.exit(2);

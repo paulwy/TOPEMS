@@ -24,7 +24,9 @@ const path = require('path');
 const { execSync } = require('child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '../..');
-const WEB_ROOT = path.resolve(__dirname, '../../apps/web/src');
+const WEB_ROOT = process.env.GATE_WEB_ROOT
+  ? path.resolve(process.env.GATE_WEB_ROOT)
+  : path.resolve(__dirname, '../../apps/web/src');
 const PAGES_DIR = path.join(WEB_ROOT, 'pages');
 const COMPONENTS_DIR = path.join(WEB_ROOT, 'components');
 
@@ -37,6 +39,66 @@ const threshold = thresholdIdx !== -1 && args[thresholdIdx + 1] ? parseInt(args[
 const changedOnly = args.includes('--changed-only');
 const baselineIdx = args.indexOf('--baseline');
 const baselinePath = baselineIdx !== -1 && args[baselineIdx + 1] ? path.resolve(args[baselineIdx + 1]) : null;
+
+/**
+ * 自证（--selftest）：GATE_WEB_ROOT 指向临时夹具，往 pages/components 各放一个
+ * 缺 aria-label 的 IconButton，反证「--strict 置红」「--baseline 允许 1 条后放行」。
+ */
+function selftest() {
+  const os = require('os');
+  const { spawnSync } = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a11y-selftest-'));
+  const pages = path.join(dir, 'pages');
+  fs.mkdirSync(pages, { recursive: true });
+  const baseline = path.join(dir, 'baseline.json');
+  const BAD = [
+    'export const Page = () => (',
+    '  <IconButton onClick={() => go()}>',
+    '    <Icon name="x" />',
+    '  </IconButton>',
+    ');',
+  ].join('\n');
+  const GOOD = [
+    'export const Page = () => (',
+    '  <IconButton aria-label="刷新" onClick={() => go()}>',
+    '    <Icon name="x" />',
+    '  </IconButton>',
+    ');',
+  ].join('\n');
+  const fails = [];
+  const run = () =>
+    spawnSync(process.execPath, [__filename, '--strict', '--json', '--baseline', baseline], {
+      encoding: 'utf8',
+      env: { ...process.env, GATE_WEB_ROOT: dir },
+    });
+  try {
+    fs.writeFileSync(baseline, JSON.stringify({ total: 0, files: {} }, null, 2));
+    fs.writeFileSync(path.join(pages, 'good.tsx'), GOOD + '\n');
+    const clean = run();
+    if (clean.status !== 0) fails.push(`合规页面未放行 exit=${clean.status}`);
+
+    fs.writeFileSync(path.join(pages, 'bad.tsx'), BAD + '\n');
+    const dirty = run();
+    if (dirty.status !== 1) fails.push(`缺 aria-label 未置红 exit=${dirty.status}`);
+    const dj = JSON.parse(dirty.stdout || '{}');
+    if (!(dj.excessViolations >= 1)) fails.push(`未报超出基线条数（${dj.excessViolations}）`);
+
+    // 基线键口径与扫描器一致：相对仓库根目录
+    const badRel = path.relative(ROOT_DIR, path.join(pages, 'bad.tsx')).split(path.sep).join('/');
+    fs.writeFileSync(baseline, JSON.stringify({ total: 1, files: { [badRel]: 1 } }, null, 2));
+    const listed = run();
+    if (listed.status !== 0) fails.push(`基线允许 1 条后未放行 exit=${listed.status}`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[a11y-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[a11y-selftest] SELFTEST PASS：合规放行 / 缺 aria-label 置红并计超出 / 基线放行');
+  return 0;
+}
 
 // 递归收集所有 .tsx 文件
 function collectTsxFiles(dir) {
@@ -106,6 +168,24 @@ function findIconButtonWithoutAriaLabel(content, filePath) {
   return violations;
 }
 
+// 从 from 起找 JSX 开标签真正的 '>'：跳过字符串内字符，并排除箭头函数的 '=>'
+function tagCloseIndex(text, from) {
+  let quote = null;
+  for (let i = from; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === quote && text[i - 1] !== '\\') quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch;
+      continue;
+    }
+    if (ch === '>' && text[i - 1] !== '=') return i;
+  }
+  return -1;
+}
+
 // 检测 Icon-only Button（MUI <Button> 仅含图标子元素，无文本）
 // 策略：匹配 <Button ...> 内部只有 <XxxIcon .../> 或 <Xxx size=.. /> 等图标组件
 function findIconOnlyButtonWithoutAriaLabel(content, filePath) {
@@ -140,10 +220,13 @@ function findIconOnlyButtonWithoutAriaLabel(content, filePath) {
     // 已经有 aria-label 则跳过
     if (/\baria-label\b/.test(fullTag)) continue;
 
-    // 提取 > 和 </Button> 之间的内容
-    const innerMatch = fullTag.match(/>([\s\S]*?)<\/Button>/);
-    if (!innerMatch) continue;
-    const inner = innerMatch[1].trim();
+    // 提取开标签结束的 '>' 与 </Button> 之间的内容。
+    // 不能直接用 />(...)</Button>/：属性里的箭头函数 onClick={() => ...} 会先撞上 '>'，
+    // inner 变成整段开标签，图标判定必然失败——这条规则曾因此对绝大多数真实调用点失效。
+    const openEnd = tagCloseIndex(fullTag, 0);
+    const closeAt = fullTag.indexOf('</Button>');
+    if (openEnd < 0 || closeAt < openEnd) continue;
+    const inner = fullTag.slice(openEnd + 1, closeAt).trim();
 
     // 如果内容为空，跳过（可能是不完整的标签）
     if (!inner) continue;
@@ -189,6 +272,7 @@ function collectStagedTsxFiles() {
 
 // 主流程
 function main() {
+  if (process.argv.includes('--selftest')) process.exit(selftest());
   const files = changedOnly
     ? collectStagedTsxFiles()
     : [...collectTsxFiles(PAGES_DIR), ...collectTsxFiles(COMPONENTS_DIR)];
