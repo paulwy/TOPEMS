@@ -115,7 +115,7 @@ const COLUMNS: &str = "id, delegator_id, attorney_id, workflow_id, scope, start_
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/delegates",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/delegates"), (status = 500, description = "服务内部错误")),
@@ -205,7 +205,7 @@ pub async fn list_delegates(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/delegates/{id}",
     tag = "Auto-Backfill",
     params(
@@ -253,7 +253,7 @@ pub async fn get_delegate(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/delegates",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/core/flow/delegates"), (status = 500, description = "服务内部错误")),
@@ -318,7 +318,7 @@ pub async fn create_delegate(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/delegates/{id}",
     tag = "Auto-Backfill",
     params(
@@ -384,7 +384,7 @@ pub async fn update_delegate(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/delegates/{id}",
     tag = "Auto-Backfill",
     params(
@@ -468,7 +468,7 @@ pub async fn set_delegate_status(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/delegates/{id}/activate",
     tag = "Auto-Backfill",
     params(
@@ -499,7 +499,7 @@ pub async fn activate_delegate(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/delegates/{id}/deactivate",
     tag = "Auto-Backfill",
     params(
@@ -530,7 +530,7 @@ pub async fn deactivate_delegate(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/delegates/my",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/delegates/my"), (status = 500, description = "服务内部错误")),
@@ -559,7 +559,7 @@ pub async fn get_my_delegates(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/delegates/my/attorneys",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/delegates/my/attorneys"), (status = 500, description = "服务内部错误")),
@@ -588,7 +588,7 @@ pub async fn get_my_attorneys(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/delegates/active",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/delegates/active"), (status = 500, description = "服务内部错误")),
@@ -639,7 +639,7 @@ pub async fn get_active_delegate(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/delegates/{id}/workflows",
     tag = "Auto-Backfill",
     params(
@@ -724,7 +724,7 @@ pub async fn get_delegate_workflows(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/delegates/check/{workflowId}",
     tag = "Auto-Backfill",
     params(

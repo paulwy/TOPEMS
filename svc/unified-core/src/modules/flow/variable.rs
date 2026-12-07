@@ -313,7 +313,7 @@ async fn list_variables(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/variables/instance/{instance_id}",
     tag = "Auto-Backfill",
     params(
@@ -376,7 +376,7 @@ pub async fn list_instance_variables(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/variables/instance/{instance_id}/{key}",
     tag = "Auto-Backfill",
     params(
@@ -415,7 +415,7 @@ pub async fn get_instance_variable(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/variables/instance/{instance_id}/{key}",
     tag = "Auto-Backfill",
     params(
@@ -476,7 +476,7 @@ pub async fn set_instance_variable(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/variables/instance/{instance_id}",
     tag = "Auto-Backfill",
     params(
@@ -547,7 +547,7 @@ pub async fn set_instance_variables_batch(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/variables/instance/{instance_id}/{key}",
     tag = "Auto-Backfill",
     params(
@@ -586,7 +586,7 @@ pub async fn delete_instance_variable(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/variables/instance/{instance_id}/scope/{scope}",
     tag = "Auto-Backfill",
     params(
@@ -635,7 +635,7 @@ pub async fn get_variables_by_scope(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/variables/instance/{instance_id}/{key}/history",
     tag = "Auto-Backfill",
     params(
@@ -705,7 +705,7 @@ pub async fn get_variable_history(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/variables/task/{task_id}",
     tag = "Auto-Backfill",
     params(
@@ -768,7 +768,7 @@ pub async fn list_task_variables(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/variables/task/{task_id}/{key}",
     tag = "Auto-Backfill",
     params(
@@ -821,7 +821,7 @@ pub async fn set_task_variable(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/flow/variables/global/{workflow_id}",
     tag = "Core-Flow",
     params(
@@ -884,7 +884,7 @@ pub async fn get_global_variables(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/variables/global/{workflow_id}/{key}",
     tag = "Auto-Backfill",
     params(
