@@ -900,6 +900,7 @@ const LineageAnalyticsPage: React.FC = () => {
                             {!l.rollback_id && (
                               <Tooltip title={t('rollback')}>
                                 <IconButton
+                                  aria-label={i18n.t('common.ui.rollback')}
                                   size='small'
                                   color='warning'
                                   onClick={() => handleRollback(l.id)}

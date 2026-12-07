@@ -605,6 +605,7 @@ const CommercialConsolePage: React.FC = () => {
                           <TableCell>
                             <Tooltip title={t('upgrade')}>
                               <IconButton
+                                aria-label={i18n.t('common.ui.upgrade_plan')}
                                 size='small'
                                 color='primary'
                                 onClick={() => handleUpgradeSub(s.id)}
@@ -614,6 +615,7 @@ const CommercialConsolePage: React.FC = () => {
                             </Tooltip>
                             <Tooltip title={t('cancel')}>
                               <IconButton
+                                aria-label={i18n.t('common.ui.cancel_subscription')}
                                 size='small'
                                 color='error'
                                 onClick={() => handleCancelSub(s.id)}
@@ -757,6 +759,7 @@ const CommercialConsolePage: React.FC = () => {
                             {b.status !== 'paid' && (
                               <Tooltip title={t('mark_paid')}>
                                 <IconButton
+                                  aria-label={i18n.t('common.ui.mark_paid')}
                                   size='small'
                                   color='success'
                                   onClick={() => handleMarkPaid(b.id)}

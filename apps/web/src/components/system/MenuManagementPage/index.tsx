@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import i18n from '@/i18n';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@topems/shared-components';
 import { useConfirmDialog } from '@/hooks/useConfirmDialog';
@@ -354,6 +355,7 @@ const MenuManagementPage: React.FC = () => {
                     <TableCell>{g.sort_order}</TableCell>
                     <TableCell align='right'>
                       <IconButton
+                        aria-label={i18n.t('common.edit')}
                         size='small'
                         onClick={(e) => {
                           e.stopPropagation();
@@ -363,6 +365,7 @@ const MenuManagementPage: React.FC = () => {
                         <Edit size={15} />
                       </IconButton>
                       <IconButton
+                        aria-label={i18n.t('common.delete')}
                         size='small'
                         onClick={(e) => {
                           e.stopPropagation();
@@ -455,12 +458,14 @@ const MenuManagementPage: React.FC = () => {
                     </TableCell>
                     <TableCell align='right'>
                       <IconButton
+                        aria-label={i18n.t('common.edit')}
                         size='small'
                         onClick={() => openMenuEdit(m)}
                       >
                         <Edit size={15} />
                       </IconButton>
                       <IconButton
+                        aria-label={i18n.t('common.delete')}
                         size='small'
                         onClick={() => removeMenu(m)}
                       >

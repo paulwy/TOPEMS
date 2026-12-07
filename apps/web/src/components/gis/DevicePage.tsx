@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import i18n from '@/i18n';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
@@ -213,6 +214,7 @@ const DevicePage: React.FC = () => {
                       ))}
                       <TableCell>
                         <IconButton
+                          aria-label={i18n.t('common.edit')}
                           size='small'
                           data-testid='device-edit-btn'
                           onClick={() => openEdit(row)}
@@ -220,6 +222,7 @@ const DevicePage: React.FC = () => {
                           <Pencil size={16} />
                         </IconButton>
                         <IconButton
+                          aria-label={i18n.t('common.delete')}
                           size='small'
                           color='error'
                           data-testid='device-delete-btn'

@@ -461,6 +461,7 @@ const AiGovernancePage: React.FC = () => {
                     />
                     <Tooltip title={t('apply')}>
                       <IconButton
+                        aria-label={i18n.t('common.ui.apply')}
                         size='small'
                         color='success'
                         onClick={() => handleApply(s.id)}
@@ -470,6 +471,7 @@ const AiGovernancePage: React.FC = () => {
                     </Tooltip>
                     <Tooltip title={t('dismiss')}>
                       <IconButton
+                        aria-label={i18n.t('common.ui.dismiss')}
                         size='small'
                         color='default'
                         onClick={() => handleDismiss(s.id)}
@@ -531,6 +533,7 @@ const AiGovernancePage: React.FC = () => {
                           <TableCell>
                             <Tooltip title={t('train')}>
                               <IconButton
+                                aria-label={i18n.t('common.ui.train')}
                                 size='small'
                                 onClick={() => handleTrain(m.id)}
                               >
@@ -605,6 +608,7 @@ const AiGovernancePage: React.FC = () => {
                   />
                   <Tooltip title={t('confirm')}>
                     <IconButton
+                      aria-label={i18n.t('common.ui.confirm_match')}
                       size='small'
                       color='success'
                       onClick={() => handleMatchReview(matchResult.id, true)}
@@ -614,6 +618,7 @@ const AiGovernancePage: React.FC = () => {
                   </Tooltip>
                   <Tooltip title={t('reject')}>
                     <IconButton
+                      aria-label={i18n.t('common.ui.reject_match')}
                       size='small'
                       color='error'
                       onClick={() => handleMatchReview(matchResult.id, false)}
@@ -717,6 +722,7 @@ const AiGovernancePage: React.FC = () => {
                               <>
                                 <Tooltip title={t('confirm')}>
                                   <IconButton
+                                    aria-label={i18n.t('common.ui.confirm_match')}
                                     size='small'
                                     color='success'
                                     onClick={() => handleMatchReview(r.id, true)}
@@ -726,6 +732,7 @@ const AiGovernancePage: React.FC = () => {
                                 </Tooltip>
                                 <Tooltip title={t('reject')}>
                                   <IconButton
+                                    aria-label={i18n.t('common.ui.reject_match')}
                                     size='small'
                                     color='error'
                                     onClick={() => handleMatchReview(r.id, false)}
@@ -874,6 +881,7 @@ const AiGovernancePage: React.FC = () => {
                   />
                   <Tooltip title={t('approve')}>
                     <IconButton
+                      aria-label={i18n.t('common.ui.confirm_classification')}
                       size='small'
                       color='success'
                       onClick={() => handleClassifyReview(true)}
@@ -883,6 +891,7 @@ const AiGovernancePage: React.FC = () => {
                   </Tooltip>
                   <Tooltip title={t('reject')}>
                     <IconButton
+                      aria-label={i18n.t('common.ui.correct_classification')}
                       size='small'
                       color='error'
                       onClick={() => handleClassifyReview(false)}
