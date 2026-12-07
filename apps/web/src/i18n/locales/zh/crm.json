@@ -324,8 +324,10 @@
       "tab_aging": "账龄分析",
       "error_load_list": "获取账单列表失败",
       "status": "Status",
-      "status_paid": "Status Paid",
-      "status_overdue": "Status Overdue"
+      "status_paid": "已支付",
+      "status_overdue": "已逾期",
+      "status_pending": "待支付",
+      "status_cancelled": "已取消"
     },
     "customerScoring": {
       "title": "客户评分",
