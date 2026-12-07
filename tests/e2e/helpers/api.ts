@@ -8,6 +8,9 @@ const DEFAULT_PASSWORD = process.env.E2E_PASSWORD ?? 'admin123';
 // 默认租户 UUID，可用 E2E_TENANT_ID 覆盖。
 const DEFAULT_TENANT_ID =
   process.env.E2E_TENANT_ID ?? '00000000-0000-0000-0000-000000000001';
+// 多公司租户的财务凭证必须显式声明记账主体，否则后端会以
+// 「存在多个公司主体，凭证缺少公司归属」400 拒绝。
+const E2E_COMPANY_ID = process.env.E2E_COMPANY_ID;
 
 interface ApiEnvelope<T> {
   success: boolean;
@@ -90,6 +93,7 @@ export async function buildApiContext(
     extraHTTPHeaders: {
       Authorization: `Bearer ${token}`,
       'X-Tenant-Id': login.user?.tenant_id ?? DEFAULT_TENANT_ID,
+      ...(E2E_COMPANY_ID ? { 'X-Company-Id': E2E_COMPANY_ID } : {}),
     },
   });
   await ctx.dispose();

@@ -83,7 +83,7 @@ test.describe.serial('QA27 人资与固资 - API', () => {
 
   test.beforeAll(async () => {
     ctx = await buildApiContext();
-    organization = await first<Organization>(ctx, API_PATHS.hrm.organization);
+    organization = await first<Organization>(ctx, '/api/hrm/companies');
     department = await first<Department>(ctx, API_PATHS.hrm.department);
   });
 
