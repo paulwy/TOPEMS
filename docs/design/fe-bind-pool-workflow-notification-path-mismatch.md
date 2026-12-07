@@ -136,3 +136,20 @@ PY
 | 假条目（3） | `plugin-health/{}/api/plugins/health`、`.../info`（前缀是变量，实际命中 ai 的 `/api/plugins/health`、`/api/plugins/info`）；`notifications/...`（注释里的匹配正则） |
 
 下一批：**这 11 条真实缺口**（automation 4、file 2、mf 2、feature-flags 1、mdm 1、reports 1）。
+
+## 四、反向核对归零（v91）
+
+三批实现（#597 `feature-flags/check` + mdm 全量审批历史、#600 file 附件层、#605 注册表与报表、#608 网关别名）之后，
+反向核对从 14 条降到 7 条；剩余 7 条逐条核实全部是**统计口径假 miss**，不是真实缺口。第三轮脚本修缮把三类成因修掉，基线归零。
+
+| 成因 | 条目 | 修法 |
+|---|---|---|
+| 注释里的省略号占位 | `notifications/...`（`client.ts` 匹配正则的注释示例） | `add()` 遇到含 `...` 的路径直接丢弃——省略号不是合法路径段 |
+| 前端尾段是函数调用被截断 | `automation/designer/canvas` GET/POST/PUT、`automation/rules/by-code` | 命中判定额外接受 `key + "/{}"`，只放行「恰好一段占位」，不放行 `/key/{}/validate`（那类前端另有条目）；后端确有 `{rule_id}`/`{code}` 路由 |
+| 网关直挂路由不在后端池 | `plugin-health/{}/api/plugins/{info,health}` | `extract_router_routes` 不再无条件跳过 `svc/server`，只收 `registry.rs`；并用宽松正则补扫内联闭包 handler（`get(\|Path(code)\| ...)` 不满足 `ROUTE_RE` 的函数名组） |
+
+修正后 `--reverse-audit` = **0 条**（v91）；正向主池 to_bind 697，与此前同一量级，未因放宽命中判定而缩水
+（放宽只作用于 `reverse_audit` 内部的 `_hit`，不改主池口径）。
+
+一处实现顺序教训：补扫分支若插在 `text` 读取之前，会复用上一个文件的 `text` 变量、静默扫错文件（v90 仍报 2 条即此因），
+必须放在读取之后。

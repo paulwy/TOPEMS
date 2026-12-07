@@ -352,8 +352,7 @@ def extract_router_routes():
     nest_map = _router_nest_map()
     api_prefixes = _svc_api_prefix()
     for svc_dir in sorted(os.listdir(SVC_DIR)):
-        if svc_dir == "server":
-            continue  # 聚合挂载层，非业务端点
+        is_server = svc_dir == "server"  # 聚合挂载层：只收 registry.rs 里网关直挂的路由
         base = os.path.join(SVC_DIR, svc_dir)
         if not os.path.isdir(base):
             continue
@@ -361,11 +360,27 @@ def extract_router_routes():
             for f in files:
                 if not f.endswith(".rs"):
                     continue
+                if is_server and f != "registry.rs":
+                    continue
                 fp = os.path.join(root, f)
                 rel = os.path.relpath(fp, ROOT)
                 try:
                     text = open(fp, encoding="utf-8", errors="replace").read()
                 except Exception:
+                    continue
+                if is_server:
+                    # 网关直挂路由（registry.rs）的 handler 多为内联闭包
+                    # （`axum::routing::get(|Path(code)| ...)`），ROUTE_RE 的 fn 组
+                    # 要求标识符，会漏掉 /plugin-health/{code}/api/plugins/*。
+                    # 这里只取路径字面量、方法按 GET 记，够反核对用。
+                    for m2 in re.finditer(r'\.route\(\s*"(?P<path>/[^"]+)"', text):
+                        p2 = m2.group("path")
+                        if ("server", p2, "GET") in seen:
+                            continue
+                        seen.add(("server", p2, "GET"))
+                        routes.append(
+                            ("server", "GET", p2, "closure", "closure", False, "", False)
+                        )
                     continue
                 for m in ROUTE_RE.finditer(text):
                     # 排除注释行
@@ -660,6 +675,10 @@ def extract_frontend_refs():
         # 常量表里也没有它，属于工厂函数模板，不是真实调用，直接丢弃。
         if not (path.startswith("/") or path.startswith("${")):
             return
+        # 省略号占位（注释里的 `apiClient.notification.get('/notifications/...')`）
+        # 不是真实端点，直接丢弃。
+        if "..." in path:
+            return
         # 三目模板：`/sales-funnel/stage/${stage}${s ? `?${s}` : ''}`——末段是
         # 「有条件拼查询串」，正则会把 `${s` 截成残片，先整体剥掉再归一。
         path = re.sub(r"\$\{[^}]*\?.*$", "", path)
@@ -887,8 +906,15 @@ def reverse_audit(tag):
             for k in keys_set:
                 if k in pool:
                     return True
+                # 前端尾段是 `encodeURIComponent(x)` 这类函数调用时，正则把
+                # `/designer/canvas/${encode...}` 截成静态前缀（丢掉动态段），
+                # 而后端是 `/.../canvas/{rule_id}`：补一个占位段再比。只放行
+                # 「key + 恰好一段去占位」，不放行 `/key/{}/validate`（那类前端另有条目）。
+                padded = k + "/{}"
+                if padded in pool:
+                    return True
                 for a in pool:
-                    if a.endswith("/" + k):
+                    if a.endswith("/" + k) or a.endswith("/" + padded):
                         return True
             return False
 
