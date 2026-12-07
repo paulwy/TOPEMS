@@ -1,6 +1,0 @@
-feat(scm): 会议待办逾期升级（T196）
-
-- 迁移 20261204540000：scm.po_health_followup_escalations 升级台账（title/owner/due/days_past/tier/escalate_to/status/acked_*），FORCE RLS
-- 后端 po_health_followup_escalation.rs：GET 列表（候选/台账/统计/hint）、POST run（逾期≥2 天且无记录才升级，tier 复用 escalation::tier_of）、POST ack（仅 sent 可确认）
-- 前端 PoHealthFollowupEscalationDialog：四统计卡 + 候选（已升级过标记）+ 台账（确认收到），入口在待办弹窗 footer「逾期升级」
-- manifest / checksums / openapi.json 同步；中英 i18n 扁平键 scm.po_health_followup_escalation.k0~k19

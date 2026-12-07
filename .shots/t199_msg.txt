@@ -1,8 +1,0 @@
-feat(scm): 供应商回执响应并入周报（T199）
-
-- 周报新增 load_receipt_summary（复用回执模块 response_rate 口径）：发起/待响应/超时未回/响应率/平均首次响应小时
-- digest 追加「回执：发起 N 条，待响应 M（超时 K），响应率 R%，平均首次响应 H 小时」，无回执时明确提示
-- WeeklyReport 增 receiptTotal/receiptPending/receiptStale/receiptRate/receiptAvgHours
-- 周报弹窗加两枚结论 Chip：回执响应率/首次响应、超时未回（红色）
-- 单测覆盖回执行有/无两种分支；lib 953
-- 中英 i18n 扁平键 scm.po_health_weekly.k17/k18

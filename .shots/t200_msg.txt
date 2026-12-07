@@ -1,6 +1,0 @@
-feat(scm): 供应商回执超时升级（T200）
-
-- 迁移 20261205050000：scm.po_health_receipt_escalations 回执超时升级台账（receipt_id/po_no/supplier/title/sent_day/days_past/tier/escalate_to/status/acked_*），FORCE RLS
-- 后端 po_health_receipt_escalation.rs：GET 候选/台账/统计、POST run（超时 ≥3 天且未升级才生成，预警级复用 tier_of）、POST ack（仅 sent 可确认）
-- 前端 PoHealthReceiptEscalationDialog：四统计卡 + 候选（已升级过标记）+ 台账（确认收到），入口在回执弹窗 footer「回执超时升级」
-- manifest / checksums / openapi.json 同步；中英 i18n 扁平键 scm.po_health_receipt_escalation.k0~k22
