@@ -754,11 +754,26 @@ def env_case_migration_state(dsn):
     gate = run([sys.executable, script, "--gate", "--dsn", dsn], timeout=300)
     absent = run([sys.executable, script, "--gate",
                   "--dsn", "dbname=topems_mut_absent"], timeout=120)
+    # 注入：临时目录里放「同版本号但内容被改过」的一条迁移 → 未登记 checksum 漂移必红。
+    # （空库注入不可用：rc=2 与「DSN 不存在」同码，构不成独立断言。）
+    tmpdir = tempfile.mkdtemp(prefix="mig-mut-")
+    name = "20261207190000_drop_legacy_erp_repair_tables.sql"
+    try:
+        with open(os.path.join(ROOT, "database", "migrations", name),
+                  encoding="utf-8") as fh:
+            body = fh.read()
+        with open(os.path.join(tmpdir, name), "w", encoding="utf-8") as fh:
+            fh.write(body + "\n-- mutation probe\n")
+        injected = run([sys.executable, script, "--gate", "--dsn", dsn,
+                        "--migrations-dir", tmpdir], timeout=120)
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
     return (
-        "迁移基线：真库一致必绿 / 无库 fail-closed 必红",
-        absent.returncode == 2,
-        gate.returncode == 0,
-        f"gate rc={gate.returncode} / absent rc={absent.returncode}（期望 0 / 2）",
+        "迁移基线：注入未登记漂移必红 / 真库绿 / 无库 fail-closed",
+        injected.returncode == 1 and "checksum_drift=1" in injected.stdout + injected.stderr,
+        gate.returncode == 0 and absent.returncode == 2,
+        f"injected rc={injected.returncode}（漂移 1） / gate rc={gate.returncode}"
+        f" / absent rc={absent.returncode}",
     )
 
 
