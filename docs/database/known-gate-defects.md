@@ -316,10 +316,10 @@
 
 ## K27 Glossary Gate runner 缺 pnpm 可执行文件，job 在脚本执行前失败（环境配置债） —— OPEN（2026-12-07 登记）
 
-- **来源**：PR #363 run `47760757909`，Glossary Gate job `146434408055`：`##[error]Unable to locate executable file: pnpm. Please verify either the file can be found within a directory specified by the PATH environment variable`，job 在 `verify-glossary --strict` 步骤前失败退出。
-- **现状核对**：`glossary-gate` job（ci.yml `glossary-gate`）仅 `checkout` + `actions/setup-node@v5`（未配 `pnpm/action-setup`、未声明 `cache: pnpm`），随后 `node scripts/ci/verify-glossary.cjs --strict`；脚本本身是纯 node CJS，不调用 pnpm。本地复跑同一脚本 `node scripts/ci/verify-glossary.cjs --strict` → **exit 0，非标准译法 0，61 词条 / 67 命名空间全一致**。
-- **定性**：runner 环境/action 链路解析到 pnpm 可执行文件但未安装，属 CI 环境配置债，**非 glossary 内容漂移**；本批未触碰 i18n / glossary.csv / 校验脚本。
-- **修复方向（未实施）**：核对 setup-node 为何在无 pnpm cache 配置下解析 pnpm；必要时在该 job 补 `pnpm/action-setup@v4`，或显式关闭 pnpm 缓存检测。注意该 job 在分支保护中以 `Glossary Gate` 登记为 required，环境未修前会长期红。
+- **来源**：PR #363 run `47760757909`，Glossary Gate job `146434408055`（当时该 job 仍挂在 CI 大工作流里）：`##[error]Unable to locate executable file: pnpm. Please verify either the file can be found within a directory specified by the PATH environment variable`，job 在 `verify-glossary --strict` 步骤前失败退出。
+- **现状核对（2026-12-07 复核，已被 #373 拆分）**：`Glossary Gate` 已从 `ci.yml` 拆到独立工作流 `.github/workflows/glossary-gate.yml`（随 `385724ac3` 合入 main），job 仅 `actions/checkout@v5` + `actions/setup-node@v5`（`node-version: 22`，无 `pnpm/action-setup`、无 `cache: pnpm`），随后 `node scripts/ci/verify-glossary.cjs --strict`；脚本本身是纯 node CJS，不调用 pnpm。独立工作流近 30 次运行：completed 14 / queued 15 / pending 1，completed 全部为 `cancelled`（同 ref 并发取消 + 队列拥塞），**至今零绿**，且没有一次复现 pnpm 报错。本地复跑同一脚本 → **exit 0，非标准译法 0，61 词条 / 67 命名空间全一致**。
+- **定性**：原 pnpm 报错属旧 `ci.yml` job 的 runner/action 解析债；拆分后该触发面已消失，剩下的债是"独立工作流仍排不进 runner、同 ref 并发取消导致拿不到首绿"，与 glossary 内容漂移无关。
+- **修复方向（未实施）**：① 保持现精简步骤，不引入 pnpm 依赖（当前无 `cache: pnpm`，已规避该类报错），必要时补一个 `--selftest` 或依赖自证；② 对独立工作流做节流/提高 runner 配额，避免同 ref 反复取消、required check 永远打不成绿；③ required context 目前已从分支保护摘除（`contexts=[]`），待该工作流拿到首次绿后再回填。
 - **状态**：OPEN，仅登记。
 
 ## K28 迁移台账 WARN / 锁死区护栏（main 基线既存，归属 db 修复面） —— OPEN（2026-12-07 登记，docs PR 不处置）
