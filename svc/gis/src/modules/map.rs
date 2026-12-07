@@ -349,6 +349,19 @@ pub async fn delete_map(
 }
 
 /// 获取地图图层列表
+#[utoipa::path(
+    get,
+    path = "/maps/{id}/layers",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:map:read"]))
+)]
+#[allow(dead_code)]
 pub async fn list_map_layers(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -387,6 +400,19 @@ pub async fn list_map_layers(
 }
 
 /// 添加地图图层
+#[utoipa::path(
+    post,
+    path = "/maps/{id}/layers",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:map:write"]))
+)]
+#[allow(dead_code)]
 pub async fn add_map_layer(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -444,6 +470,19 @@ pub async fn add_map_layer(
 }
 
 /// 删除地图图层
+#[utoipa::path(
+    delete,
+    path = "/maps/{id}/layers/{layer_id}",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:map:write"]))
+)]
+#[allow(dead_code)]
 pub async fn delete_map_layer(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,

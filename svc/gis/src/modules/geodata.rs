@@ -43,6 +43,19 @@ pub struct ConvertRequest {
     clippy::cast_possible_wrap
 )]
 /// 上传地理数据
+#[utoipa::path(
+    post,
+    path = "/geodata/upload",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:write"]))
+)]
+#[allow(dead_code)]
 pub async fn upload_geodata(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -208,6 +221,19 @@ async fn insert_feature(
 }
 
 /// 获取地理数据列表
+#[utoipa::path(
+    get,
+    path = "/geodata",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:read"]))
+)]
+#[allow(dead_code)]
 pub async fn list_geodata(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -246,6 +272,19 @@ pub async fn list_geodata(
 }
 
 /// 获取地理数据详情
+#[utoipa::path(
+    get,
+    path = "/geodata/{id}",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:read"]))
+)]
+#[allow(dead_code)]
 pub async fn get_geodata(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -283,6 +322,19 @@ pub async fn get_geodata(
 }
 
 /// 更新地理数据
+#[utoipa::path(
+    put,
+    path = "/geodata/{id}",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:write"]))
+)]
+#[allow(dead_code)]
 pub async fn update_geodata(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -334,6 +386,19 @@ pub async fn update_geodata(
 }
 
 /// 删除地理数据
+#[utoipa::path(
+    delete,
+    path = "/geodata/{id}",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:write"]))
+)]
+#[allow(dead_code)]
 pub async fn delete_geodata(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -383,6 +448,19 @@ pub async fn delete_geodata(
 }
 
 /// 数据格式转换
+#[utoipa::path(
+    post,
+    path = "/geodata/{id}/convert",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:write"]))
+)]
+#[allow(dead_code)]
 pub async fn convert_geodata(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -491,6 +569,19 @@ fn convert_geojson_to_csv(geojson: &serde_json::Value) -> String {
 }
 
 /// 获取地理要素列表
+#[utoipa::path(
+    get,
+    path = "/geodata/{id}/features",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:read"]))
+)]
+#[allow(dead_code)]
 pub async fn list_geofeatures(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,

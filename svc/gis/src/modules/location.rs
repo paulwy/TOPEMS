@@ -328,6 +328,19 @@ pub async fn delete_location(
 }
 
 /// 位置搜索
+#[utoipa::path(
+    post,
+    path = "/locations/search",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:business:write"]))
+)]
+#[allow(dead_code)]
 pub async fn search_locations(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -381,6 +394,19 @@ pub async fn search_locations(
 
 #[allow(clippy::as_conversions, clippy::cast_sign_loss)]
 /// 附近位置查询
+#[utoipa::path(
+    post,
+    path = "/locations/nearby",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:business:write"]))
+)]
+#[allow(dead_code)]
 pub async fn nearby_locations(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -484,6 +510,19 @@ fn extract_coords(position: &serde_json::Value) -> (f64, f64) {
 }
 
 /// 路径规划
+#[utoipa::path(
+    post,
+    path = "/locations/route",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:business:write"]))
+)]
+#[allow(dead_code)]
 pub async fn plan_route(
     State(_db): State<Db>,
     Json(payload): Json<RouteRequest>,

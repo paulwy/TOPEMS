@@ -70,6 +70,19 @@ pub struct ClusterRequest {
 
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 /// 缓冲区分析
+#[utoipa::path(
+    post,
+    path = "/spatial/buffer",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:write"]))
+)]
+#[allow(dead_code)]
 pub async fn buffer_analysis(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -175,6 +188,19 @@ fn create_circle_buffer(x: f64, y: f64, radius: f64) -> Vec<Vec<f64>> {
 
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 /// 相交分析
+#[utoipa::path(
+    post,
+    path = "/spatial/intersect",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:write"]))
+)]
+#[allow(dead_code)]
 pub async fn intersect_analysis(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -260,6 +286,19 @@ fn check_intersection(geom1: &serde_json::Value, geom2: &serde_json::Value) -> b
 
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 /// 合并分析
+#[utoipa::path(
+    post,
+    path = "/spatial/union",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:write"]))
+)]
+#[allow(dead_code)]
 pub async fn union_analysis(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -332,6 +371,19 @@ pub async fn union_analysis(
 }
 
 /// 差异分析
+#[utoipa::path(
+    post,
+    path = "/spatial/difference",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:write"]))
+)]
+#[allow(dead_code)]
 pub async fn difference_analysis(
     State(db): State<Db>,
     Extension(claims): Extension<Claims>,
@@ -352,6 +404,19 @@ pub async fn difference_analysis(
 }
 
 /// 包含分析
+#[utoipa::path(
+    post,
+    path = "/spatial/within",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:write"]))
+)]
+#[allow(dead_code)]
 pub async fn within_analysis(
     State(db): State<Db>,
     Extension(claims): Extension<Claims>,
@@ -424,6 +489,19 @@ fn point_in_polygon(x: f64, y: f64, polygon: &[serde_json::Value]) -> bool {
 }
 
 /// 距离计算
+#[utoipa::path(
+    post,
+    path = "/spatial/distance",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:write"]))
+)]
+#[allow(dead_code)]
 pub async fn distance_calculation(
     State(db): State<Db>,
     Extension(claims): Extension<Claims>,
@@ -477,6 +555,19 @@ fn calculate_distance(geom1: &serde_json::Value, geom2: &serde_json::Value) -> f
 }
 
 /// 最近邻查询
+#[utoipa::path(
+    post,
+    path = "/spatial/nearest",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:write"]))
+)]
+#[allow(dead_code)]
 pub async fn nearest_query(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -552,6 +643,19 @@ pub async fn nearest_query(
 }
 
 /// 空间聚类分析
+#[utoipa::path(
+    post,
+    path = "/spatial/cluster",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:write"]))
+)]
+#[allow(dead_code)]
 pub async fn cluster_analysis(
     State(db): State<Db>,
     Extension(claims): Extension<Claims>,
