@@ -34,6 +34,8 @@ run "shellcheck 回归防线" bash scripts/ci/check-shellcheck.sh --selftest
 run "gitleaks 全历史守卫" bash scripts/ci/check-gitleaks-full.sh --selftest
 run "业务域运行态探活" bash scripts/dev/domain-probe.sh --selftest
 run "迁移台账结构" python3 scripts/ci/check-manifest-yaml.py --selftest
+run "已应用迁移不可变" python3 scripts/ci/check-migration-immutability.py --selftest
+run "派生资产巡检脚本" bash scripts/ci/regen-derived.sh --selftest
 run "OpenAPI 地板线" node scripts/ci/spec-floor-check.mjs --selftest
 run "swagger-ui 离线包" bash scripts/ci/check-swagger-ui-vendor.sh --selftest
 run "sqlx 离线缓存新鲜度" node scripts/ci/check-sqlx-cache-freshness.cjs --selftest

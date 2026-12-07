@@ -1603,6 +1603,21 @@ pre-push:
           exit 0
         fi
         python3 scripts/ci/check-migration-order.py
+    # [Gate MIG-IMMUTABLE] 已应用迁移内容不可变：磁盘 sha384 必须等于账本 checksum。
+    # sqlx 会把「previously applied but has been modified」当成整库中止；而本仓的前进通道
+    # scripts/db/apply-pending.sh 不看 checksum，改写因此在本地毫无痛感，只会在 prod 重新
+    # 走 sqlx 时炸。2026-12-07 (#394) 实测：为让破坏性 SQL 门禁变绿，给两条已应用迁移补
+    # 纯注释豁免标记 → dev/prod 账本 checksum 双双漂移。豁免标记该进 baseline，不进迁移本体。
+    # 连库才判（无 DSN 自 SKIP，与 migration-order 同口径）。
+    migration-immutability:
+      tags: database
+      glob: '{database/migrations/**,database/checksums.txt,scripts/ci/check-migration-immutability.py,scripts/ci/migration-checksum-drift-allow.json}'
+      run: |
+        if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then
+          printf '\033[33m[Gate MIG-IMMUTABLE] SKIP\033[0m 未配置 DSN，跳过已应用迁移不可变校验\n'
+          exit 0
+        fi
+        python3 scripts/ci/check-migration-immutability.py
     # [Gate MIG-TXN] 迁移文件不得自带 BEGIN/COMMIT/ROLLBACK。
     # 文件内 COMMIT 会提前结束 apply-forward 的 --single-transaction，账本 INSERT 落到
     # 事务外；一旦账本写入被守卫拒绝，就留下「DDL 已提交、账本未写」的半应用态
