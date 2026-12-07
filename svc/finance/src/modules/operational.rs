@@ -67,9 +67,17 @@ fn amount_decimal(req: &Value, key: &str) -> Decimal {
 
 use crate::modules::budget_status::BudgetStatus;
 use crate::modules::expense_status::{normalize_expense, ExpenseStatus};
-use crate::modules::receivable_payable_status::{
-    normalize_receivable_payable, ReceivablePayableStatus,
-};
+use crate::services::finance::erp_ar_ap_status::ErpLedgerStatus;
+
+/// 应收应付页列表的台账状态筛选：active/inactive/archived；空值或 all 视为不过滤。
+fn parse_ledger_filter(raw: Option<&str>) -> Result<Option<String>, ()> {
+    match raw.map(str::trim) {
+        None | Some("") | Some("all") => Ok(None),
+        Some(value) => ErpLedgerStatus::from_db_str(value)
+            .map(|status| Some(status.as_str().to_string()))
+            .ok_or(()),
+    }
+}
 use crate::shared::AppState;
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
@@ -1269,9 +1277,9 @@ pub async fn list_receivables(
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
     let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
-    let status_filter = match ReceivablePayableStatus::parse_filter(params.status.as_deref()) {
-        Ok(v) => v.map(|x| x.as_str().to_string()),
-        Err(_) => return ApiResponse::bad_request("非法的应收状态筛选值"),
+    let status_filter = match parse_ledger_filter(params.status.as_deref()) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("非法的应收状态筛选值（active/inactive/archived）"),
     };
 
     // 复用请求级 RLS 事务：提交由 tenant_middleware 统一收尾，不再单独 commit。
@@ -1291,12 +1299,12 @@ pub async fn list_receivables(
 
     let rows = sqlx::query(only_own_schema_query!(
         "finance",
-        r#"SELECT id, invoice_number, customer_name, project_id, contract_id, project_name,
-                  amount, invoice_date, due_date, status, received_amount, payment_schedule,
-                  created_at, updated_at
-           FROM finance.receivables
+        r#"SELECT id, receivable_no, invoice_no, customer_name, project_id, contract_id, project_name,
+                  amount, invoice_date, due_date, status, received_amount, settlement_status, currency,
+                  payment_schedule, created_at, updated_at
+           FROM finance.erp_receivables
            WHERE deleted_at IS NULL
-             AND ($1::text IS NULL OR invoice_number ILIKE $1 OR customer_name ILIKE $1)
+             AND ($1::text IS NULL OR invoice_no ILIKE $1 OR customer_name ILIKE $1)
              AND ($2::text IS NULL OR status = $2)
            ORDER BY created_at DESC LIMIT $3 OFFSET $4"#
     ))
@@ -1311,8 +1319,8 @@ pub async fn list_receivables(
         Ok(rows) => {
             let items: Vec<Value> = rows.iter().map(row_to_receivable_json).collect();
             let total: i64 = sqlx::query_scalar(
-                only_own_schema_query!("finance", r#"SELECT COUNT(*) FROM finance.receivables
-                   WHERE deleted_at IS NULL AND ($1::text IS NULL OR invoice_number ILIKE $1 OR customer_name ILIKE $1)
+                only_own_schema_query!("finance", r#"SELECT COUNT(*) FROM finance.erp_receivables
+                   WHERE deleted_at IS NULL AND ($1::text IS NULL OR invoice_no ILIKE $1 OR customer_name ILIKE $1)
                      AND ($2::text IS NULL OR status = $2)"#),
             )
             .bind(&search_pattern)
@@ -1352,20 +1360,21 @@ pub async fn create_receivable(
 
     let id = Uuid::new_v4();
     let now = Utc::now();
-    let invoice_number = req
-        .get("invoice_number")
+    let invoice_no = req
+        .get("invoice_no")
+        .or_else(|| req.get("invoice_number"))
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    if invoice_number.is_empty() {
+    if invoice_no.is_empty() {
         return ApiResponse::bad_request("发票编号不能为空");
     }
 
     let status = match req.get("status").and_then(|v| v.as_str()) {
-        None => ReceivablePayableStatus::Draft,
-        Some(raw) => match normalize_receivable_payable(raw) {
+        None => ErpLedgerStatus::Active,
+        Some(raw) => match ErpLedgerStatus::from_db_str(raw) {
             Some(status) => status,
             None => {
-                return ApiResponse::bad_request("status 仅支持 draft/approved/posted/cancelled")
+                return ApiResponse::bad_request("status 仅支持 active/inactive/archived")
             }
         },
     };
@@ -1385,19 +1394,54 @@ pub async fn create_receivable(
         }
     };
 
+    // 应收台账编号：AR + YYYYMM + 4 位月内序列（与 receivable.rs 自动建单同口径）
+    let month_tag = now.format("%Y%m").to_string();
+    let seq: i64 = sqlx::query_scalar(only_own_schema_query!(
+        "finance",
+        "SELECT COALESCE(MAX(NULLIF(SUBSTRING(receivable_no FROM 9), '')::bigint), 0)
+           FROM finance.erp_receivables
+          WHERE tenant_id = $1 AND receivable_no LIKE $2"
+    ))
+    .bind(tenant_id)
+    .bind(format!("AR{}%", month_tag))
+    .fetch_one(&mut scope)
+    .await
+    .unwrap_or(0);
+    let receivable_no = format!("AR{}{:04}", month_tag, seq + 1);
+
     let result = sqlx::query(only_own_schema_query!(
         "finance",
-        r#"INSERT INTO finance.receivables (id, invoice_number, customer_name, project_id, contract_id,
-                                    project_name, amount, invoice_date, due_date, status,
-                                    received_amount, payment_schedule, created_at, updated_at, tenant_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0, NULL, $11, $12, $13)
-           RETURNING id, invoice_number, customer_name, project_id, contract_id, project_name,
-                     amount, invoice_date, due_date, status, received_amount, payment_schedule,
-                     created_at, updated_at"#
+        r#"INSERT INTO finance.erp_receivables (id, tenant_id, receivable_no, customer_id, customer_name,
+                                    invoice_no, invoice_date, due_date, amount, currency,
+                                    received_amount, status, settlement_status, project_id,
+                                    contract_id, project_name, payment_schedule, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'CNY', 0, $10, 'unpaid', $11, $12, $13, $14, $15, $15)
+           RETURNING id, receivable_no, invoice_no, customer_name, project_id, contract_id, project_name,
+                     amount, invoice_date, due_date, status, received_amount, settlement_status, currency,
+                     payment_schedule, created_at, updated_at"#
     ))
     .bind(id)
-    .bind(invoice_number)
+    .bind(tenant_id)
+    .bind(&receivable_no)
+    .bind(
+        req.get("customer_id")
+            .and_then(|v| v.as_str())
+            .and_then(|s| Uuid::parse_str(s).ok()),
+    )
     .bind(req.get("customer_name").and_then(|v| v.as_str()))
+    .bind(invoice_no)
+    .bind(
+        req.get("invoice_date")
+            .and_then(|v| v.as_str())
+            .and_then(parse_business_date),
+    )
+    .bind(
+        req.get("due_date")
+            .and_then(|v| v.as_str())
+            .and_then(parse_business_date),
+    )
+    .bind(amount_decimal(&req, "amount"))
+    .bind(status.as_str())
     .bind(
         req.get("project_id")
             .and_then(|v| v.as_str())
@@ -1409,19 +1453,8 @@ pub async fn create_receivable(
             .and_then(|s| Uuid::parse_str(s).ok()),
     )
     .bind(req.get("project_name").and_then(|v| v.as_str()))
-    .bind(amount_decimal(&req, "amount"))
-    .bind(
-        req.get("invoice_date")
-            .and_then(|v| v.as_str())
-            .and_then(parse_business_date),
-    )
-    .bind(req.get("due_date").and_then(|v| v.as_str()).and_then(|s| {
-        parse_business_date(s)
-    }))
-    .bind(status.as_str())
+    .bind(req.get("payment_schedule").and_then(|v| v.as_str()))
     .bind(now)
-    .bind(now)
-    .bind(tenant_id)
     .fetch_one(&mut scope)
     .await;
 
@@ -1470,10 +1503,10 @@ pub async fn get_receivable(
 
     let result = sqlx::query(only_own_schema_query!(
         "finance",
-        r#"SELECT id, invoice_number, customer_name, project_id, contract_id, project_name,
-                  amount, invoice_date, due_date, status, received_amount, payment_schedule,
-                  created_at, updated_at
-           FROM finance.receivables WHERE id = $1"#
+        r#"SELECT id, receivable_no, invoice_no, customer_name, project_id, contract_id, project_name,
+                  amount, invoice_date, due_date, status, received_amount, settlement_status, currency,
+                  payment_schedule, created_at, updated_at
+           FROM finance.erp_receivables WHERE id = $1 AND deleted_at IS NULL"#
     ))
     .bind(id)
     .fetch_optional(&mut scope)
@@ -1531,7 +1564,7 @@ pub async fn update_receivable(
 
     let current_row = match sqlx::query(only_own_schema_query!(
         "finance",
-        "SELECT status::text AS status FROM finance.receivables
+        "SELECT status::text AS status FROM finance.erp_receivables
          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
     ))
     .bind(id)
@@ -1543,18 +1576,21 @@ pub async fn update_receivable(
         Ok(None) => return ApiResponse::not_found("应收不存在或已删除"),
         Err(e) => return crate::shared::err_resp(e),
     };
-    let current_raw: Option<String> = current_row.get("status");
-    let current_raw = current_raw.unwrap_or_else(|| "pending".to_string());
-    let Some(current_status) = normalize_receivable_payable(&current_raw) else {
+    let current_raw: String = current_row
+        .try_get::<Option<String>, _>("status")
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| ErpLedgerStatus::DEFAULT.as_str().to_string());
+    let Some(current_status) = ErpLedgerStatus::from_db_str(&current_raw) else {
         return ApiResponse::conflict("应收当前状态不在规范集合内，需人工处理");
     };
 
     let status = match req.get("status").and_then(|v| v.as_str()) {
         None => None,
-        Some(raw) => match normalize_receivable_payable(raw) {
+        Some(raw) => match ErpLedgerStatus::from_db_str(raw) {
             Some(status) => Some(status),
             None => {
-                return ApiResponse::bad_request("status 仅支持 draft/approved/posted/cancelled")
+                return ApiResponse::bad_request("status 仅支持 active/inactive/archived")
             }
         },
     };
@@ -1570,16 +1606,19 @@ pub async fn update_receivable(
 
     let result = sqlx::query(only_own_schema_query!(
         "finance",
-        r#"UPDATE finance.receivables SET
+        r#"UPDATE finance.erp_receivables SET
               customer_name = $2, project_name = $3, amount = $4, invoice_date = $5,
-              due_date = $6, status = COALESCE($7, status), received_amount = $8, payment_schedule = $9,
-              updated_at = $10
-           WHERE id = $1 AND tenant_id = $11
-             AND COALESCE(status, 'pending') = $12
+              due_date = $6, status = COALESCE($7, status),
+              received_amount = COALESCE($8::numeric, received_amount),
+              settlement_status = COALESCE($9, settlement_status),
+              payment_schedule = COALESCE($10, payment_schedule),
+              updated_at = $11
+           WHERE id = $1 AND tenant_id = $12
+             AND status = $13
              AND deleted_at IS NULL
-           RETURNING id, invoice_number, customer_name, project_id, contract_id, project_name,
-                     amount, invoice_date, due_date, status, received_amount, payment_schedule,
-                     created_at, updated_at"#
+           RETURNING id, receivable_no, invoice_no, customer_name, project_id, contract_id, project_name,
+                     amount, invoice_date, due_date, status, received_amount, settlement_status, currency,
+                     payment_schedule, created_at, updated_at"#
     ))
     .bind(id)
     .bind(req.get("customer_name").and_then(|v| v.as_str()))
@@ -1590,12 +1629,18 @@ pub async fn update_receivable(
             .and_then(|v| v.as_str())
             .and_then(parse_business_date),
     )
-    .bind(req.get("due_date").and_then(|v| v.as_str()).and_then(|s| {
-        parse_business_date(s)
-    }))
-    .bind(status.map(ReceivablePayableStatus::as_str))
-    .bind(amount_decimal(&req, "received_amount"))
-    .bind(req.get("payment_schedule"))
+    .bind(
+        req.get("due_date")
+            .and_then(|v| v.as_str())
+            .and_then(parse_business_date),
+    )
+    .bind(status.map(ErpLedgerStatus::as_str))
+    .bind(
+        req.get("received_amount")
+            .map(|_| amount_decimal(&req, "received_amount")),
+    )
+    .bind(req.get("settlement_status").and_then(|v| v.as_str()))
+    .bind(req.get("payment_schedule").and_then(|v| v.as_str()))
     .bind(now)
     .bind(tenant_id)
     .bind(&current_raw)
@@ -1649,7 +1694,7 @@ pub async fn delete_receivable(
 
     let current_row = match sqlx::query(only_own_schema_query!(
         "finance",
-        "SELECT status::text AS status FROM finance.receivables
+        "SELECT status::text AS status FROM finance.erp_receivables
          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
     ))
     .bind(id)
@@ -1661,22 +1706,23 @@ pub async fn delete_receivable(
         Ok(None) => return ApiResponse::not_found("应收不存在或已删除"),
         Err(e) => return crate::shared::err_resp(e),
     };
-    let current_raw: Option<String> = current_row.get("status");
-    let current_raw = current_raw.unwrap_or_else(|| "pending".to_string());
-    let Some(current_status) = normalize_receivable_payable(&current_raw) else {
+    let current_raw: String = current_row
+        .try_get::<Option<String>, _>("status")
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| ErpLedgerStatus::DEFAULT.as_str().to_string());
+    let Some(current_status) = ErpLedgerStatus::from_db_str(&current_raw) else {
         return ApiResponse::conflict("应收当前状态不在规范集合内，需人工处理");
     };
     if !current_status.can_delete() {
-        return ApiResponse::conflict(
-            "仅 draft/cancelled 应收可删除；approved 需先取消或过账，posted 保留台账",
-        );
+        return ApiResponse::conflict("仅 inactive/archived 应收可删除；active 台账请先停用");
     }
 
     let result = sqlx::query(only_own_schema_query!(
         "finance",
-        "UPDATE finance.receivables SET deleted_at = NOW()
+        "UPDATE finance.erp_receivables SET deleted_at = NOW()
          WHERE id = $1 AND tenant_id = $2
-           AND COALESCE(status, 'pending') = $3
+           AND status = $3
            AND deleted_at IS NULL"
     ))
     .bind(id)
@@ -1726,9 +1772,9 @@ pub async fn list_payables(
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
     let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
-    let status_filter = match ReceivablePayableStatus::parse_filter(params.status.as_deref()) {
-        Ok(v) => v.map(|x| x.as_str().to_string()),
-        Err(_) => return ApiResponse::bad_request("非法的应付状态筛选值"),
+    let status_filter = match parse_ledger_filter(params.status.as_deref()) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("非法的应付状态筛选值（active/inactive/archived）"),
     };
 
     // 复用请求级 RLS 事务：提交由 tenant_middleware 统一收尾，不再单独 commit。
@@ -1748,12 +1794,12 @@ pub async fn list_payables(
 
     let rows = sqlx::query(only_own_schema_query!(
         "finance",
-        r#"SELECT id, invoice_number, supplier_name, project_id, contract_id, category,
-                  amount, invoice_date, due_date, status, paid_amount, payment_schedule,
-                  created_at, updated_at
-           FROM finance.payables
+        r#"SELECT id, payable_no, invoice_no, supplier_id, supplier_name, project_id, contract_id,
+                  project_name, category, amount, invoice_date, due_date, status, paid_amount,
+                  settlement_status, currency, payment_schedule, created_at, updated_at
+           FROM finance.erp_payables
            WHERE deleted_at IS NULL
-             AND ($1::text IS NULL OR invoice_number ILIKE $1 OR supplier_name ILIKE $1)
+             AND ($1::text IS NULL OR invoice_no ILIKE $1 OR supplier_name ILIKE $1)
              AND ($2::text IS NULL OR status = $2)
            ORDER BY created_at DESC LIMIT $3 OFFSET $4"#
     ))
@@ -1768,8 +1814,8 @@ pub async fn list_payables(
         Ok(rows) => {
             let items: Vec<Value> = rows.iter().map(row_to_payable_json).collect();
             let total: i64 = sqlx::query_scalar(
-                only_own_schema_query!("finance", r#"SELECT COUNT(*) FROM finance.payables
-                   WHERE deleted_at IS NULL AND ($1::text IS NULL OR invoice_number ILIKE $1 OR supplier_name ILIKE $1)
+                only_own_schema_query!("finance", r#"SELECT COUNT(*) FROM finance.erp_payables
+                   WHERE deleted_at IS NULL AND ($1::text IS NULL OR invoice_no ILIKE $1 OR supplier_name ILIKE $1)
                      AND ($2::text IS NULL OR status = $2)"#),
             )
             .bind(&search_pattern)
@@ -1811,20 +1857,21 @@ pub async fn create_payable(
 
     let id = Uuid::new_v4();
     let now = Utc::now();
-    let invoice_number = req
-        .get("invoice_number")
+    let invoice_no = req
+        .get("invoice_no")
+        .or_else(|| req.get("invoice_number"))
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    if invoice_number.is_empty() {
+    if invoice_no.is_empty() {
         return ApiResponse::bad_request("发票编号不能为空");
     }
 
     let status = match req.get("status").and_then(|v| v.as_str()) {
-        None => ReceivablePayableStatus::Draft,
-        Some(raw) => match normalize_receivable_payable(raw) {
+        None => ErpLedgerStatus::Active,
+        Some(raw) => match ErpLedgerStatus::from_db_str(raw) {
             Some(status) => status,
             None => {
-                return ApiResponse::bad_request("status 仅支持 draft/approved/posted/cancelled")
+                return ApiResponse::bad_request("status 仅支持 active/inactive/archived")
             }
         },
     };
@@ -1844,31 +1891,42 @@ pub async fn create_payable(
         }
     };
 
+    // 应付台账编号：AP + YYYYMM + 4 位月内序列（与 payable.rs 自动建单同口径）
+    let month_tag = now.format("%Y%m").to_string();
+    let seq: i64 = sqlx::query_scalar(only_own_schema_query!(
+        "finance",
+        "SELECT COALESCE(MAX(NULLIF(SUBSTRING(payable_no FROM 9), '')::bigint), 0)
+           FROM finance.erp_payables
+          WHERE tenant_id = $1 AND payable_no LIKE $2"
+    ))
+    .bind(tenant_opt)
+    .bind(format!("AP{}%", month_tag))
+    .fetch_one(&mut scope)
+    .await
+    .unwrap_or(0);
+    let payable_no = format!("AP{}{:04}", month_tag, seq + 1);
+
     let result = sqlx::query(only_own_schema_query!(
         "finance",
-        r#"INSERT INTO finance.payables (id, invoice_number, supplier_name, project_id, contract_id,
-                                 category, amount, invoice_date, due_date, status,
-                                 paid_amount, payment_schedule, created_at, updated_at, tenant_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0, NULL, $11, $12, $13)
-           RETURNING id, invoice_number, supplier_name, project_id, contract_id, category,
-                     amount, invoice_date, due_date, status, paid_amount, payment_schedule,
-                     created_at, updated_at"#
+        r#"INSERT INTO finance.erp_payables (id, tenant_id, payable_no, supplier_id, supplier_name,
+                                 invoice_no, invoice_date, due_date, amount, currency,
+                                 paid_amount, status, settlement_status, project_id, contract_id,
+                                 project_name, payment_schedule, category, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'CNY', 0, $10, 'unpaid', $11, $12, $13, $14, $15, $16, $16)
+           RETURNING id, payable_no, invoice_no, supplier_id, supplier_name, project_id, contract_id,
+                     project_name, category, amount, invoice_date, due_date, status, paid_amount,
+                     settlement_status, currency, payment_schedule, created_at, updated_at"#
     ))
     .bind(id)
-    .bind(invoice_number)
+    .bind(tenant_opt)
+    .bind(&payable_no)
+    .bind(
+        req.get("supplier_id")
+            .and_then(|v| v.as_str())
+            .and_then(|s| Uuid::parse_str(s).ok()),
+    )
     .bind(req.get("supplier_name").and_then(|v| v.as_str()))
-    .bind(
-        req.get("project_id")
-            .and_then(|v| v.as_str())
-            .and_then(|s| Uuid::parse_str(s).ok()),
-    )
-    .bind(
-        req.get("contract_id")
-            .and_then(|v| v.as_str())
-            .and_then(|s| Uuid::parse_str(s).ok()),
-    )
-    .bind(req.get("category").and_then(|v| v.as_str()))
-    .bind(amount_decimal(&req, "amount"))
+    .bind(invoice_no)
     .bind(
         req.get("invoice_date")
             .and_then(|v| v.as_str())
@@ -1879,10 +1937,22 @@ pub async fn create_payable(
             .and_then(|v| v.as_str())
             .and_then(parse_business_date),
     )
+    .bind(amount_decimal(&req, "amount"))
     .bind(status.as_str())
+    .bind(
+        req.get("project_id")
+            .and_then(|v| v.as_str())
+            .and_then(|s| Uuid::parse_str(s).ok()),
+    )
+    .bind(
+        req.get("contract_id")
+            .and_then(|v| v.as_str())
+            .and_then(|s| Uuid::parse_str(s).ok()),
+    )
+    .bind(req.get("project_name").and_then(|v| v.as_str()))
+    .bind(req.get("payment_schedule").and_then(|v| v.as_str()))
+    .bind(req.get("category").and_then(|v| v.as_str()))
     .bind(now)
-    .bind(now)
-    .bind(tenant_opt)
     .fetch_one(&mut scope)
     .await;
 
@@ -1931,10 +2001,10 @@ pub async fn get_payable(
 
     let result = sqlx::query(only_own_schema_query!(
         "finance",
-        r#"SELECT id, invoice_number, supplier_name, project_id, contract_id, category,
-                  amount, invoice_date, due_date, status, paid_amount, payment_schedule,
-                  created_at, updated_at
-           FROM finance.payables WHERE id = $1"#
+        r#"SELECT id, payable_no, invoice_no, supplier_id, supplier_name, project_id, contract_id,
+                  project_name, category, amount, invoice_date, due_date, status, paid_amount,
+                  settlement_status, currency, payment_schedule, created_at, updated_at
+           FROM finance.erp_payables WHERE id = $1 AND deleted_at IS NULL"#
     ))
     .bind(id)
     .fetch_optional(&mut scope)
@@ -1992,7 +2062,7 @@ pub async fn update_payable(
 
     let current_row = match sqlx::query(only_own_schema_query!(
         "finance",
-        "SELECT status::text AS status FROM finance.payables
+        "SELECT status::text AS status FROM finance.erp_payables
          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
     ))
     .bind(id)
@@ -2004,18 +2074,21 @@ pub async fn update_payable(
         Ok(None) => return ApiResponse::not_found("应付不存在或已删除"),
         Err(e) => return crate::shared::err_resp(e),
     };
-    let current_raw: Option<String> = current_row.get("status");
-    let current_raw = current_raw.unwrap_or_else(|| "pending".to_string());
-    let Some(current_status) = normalize_receivable_payable(&current_raw) else {
+    let current_raw: String = current_row
+        .try_get::<Option<String>, _>("status")
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| ErpLedgerStatus::DEFAULT.as_str().to_string());
+    let Some(current_status) = ErpLedgerStatus::from_db_str(&current_raw) else {
         return ApiResponse::conflict("应付当前状态不在规范集合内，需人工处理");
     };
 
     let status = match req.get("status").and_then(|v| v.as_str()) {
         None => None,
-        Some(raw) => match normalize_receivable_payable(raw) {
+        Some(raw) => match ErpLedgerStatus::from_db_str(raw) {
             Some(status) => Some(status),
             None => {
-                return ApiResponse::bad_request("status 仅支持 draft/approved/posted/cancelled")
+                return ApiResponse::bad_request("status 仅支持 active/inactive/archived")
             }
         },
     };
@@ -2031,16 +2104,19 @@ pub async fn update_payable(
 
     let result = sqlx::query(only_own_schema_query!(
         "finance",
-        r#"UPDATE finance.payables SET
+        r#"UPDATE finance.erp_payables SET
               supplier_name = $2, category = $3, amount = $4, invoice_date = $5,
-              due_date = $6, status = COALESCE($7, status), paid_amount = $8, payment_schedule = $9,
-              updated_at = $10
-           WHERE id = $1 AND tenant_id = $11
-             AND COALESCE(status, 'pending') = $12
+              due_date = $6, status = COALESCE($7, status),
+              paid_amount = COALESCE($8::numeric, paid_amount),
+              settlement_status = COALESCE($9, settlement_status),
+              payment_schedule = COALESCE($10, payment_schedule),
+              updated_at = $11
+           WHERE id = $1 AND tenant_id = $12
+             AND status = $13
              AND deleted_at IS NULL
-           RETURNING id, invoice_number, supplier_name, project_id, contract_id, category,
-                     amount, invoice_date, due_date, status, paid_amount, payment_schedule,
-                     created_at, updated_at"#
+           RETURNING id, payable_no, invoice_no, supplier_id, supplier_name, project_id, contract_id,
+                     project_name, category, amount, invoice_date, due_date, status, paid_amount,
+                     settlement_status, currency, payment_schedule, created_at, updated_at"#
     ))
     .bind(id)
     .bind(req.get("supplier_name").and_then(|v| v.as_str()))
@@ -2056,9 +2132,13 @@ pub async fn update_payable(
             .and_then(|v| v.as_str())
             .and_then(parse_business_date),
     )
-    .bind(status.map(ReceivablePayableStatus::as_str))
-    .bind(amount_decimal(&req, "paid_amount"))
-    .bind(req.get("payment_schedule"))
+    .bind(status.map(ErpLedgerStatus::as_str))
+    .bind(
+        req.get("paid_amount")
+            .map(|_| amount_decimal(&req, "paid_amount")),
+    )
+    .bind(req.get("settlement_status").and_then(|v| v.as_str()))
+    .bind(req.get("payment_schedule").and_then(|v| v.as_str()))
     .bind(now)
     .bind(tenant_id)
     .bind(&current_raw)
@@ -2112,7 +2192,7 @@ pub async fn delete_payable(
 
     let current_row = match sqlx::query(only_own_schema_query!(
         "finance",
-        "SELECT status::text AS status FROM finance.payables
+        "SELECT status::text AS status FROM finance.erp_payables
          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
     ))
     .bind(id)
@@ -2124,22 +2204,23 @@ pub async fn delete_payable(
         Ok(None) => return ApiResponse::not_found("应付不存在或已删除"),
         Err(e) => return crate::shared::err_resp(e),
     };
-    let current_raw: Option<String> = current_row.get("status");
-    let current_raw = current_raw.unwrap_or_else(|| "pending".to_string());
-    let Some(current_status) = normalize_receivable_payable(&current_raw) else {
+    let current_raw: String = current_row
+        .try_get::<Option<String>, _>("status")
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| ErpLedgerStatus::DEFAULT.as_str().to_string());
+    let Some(current_status) = ErpLedgerStatus::from_db_str(&current_raw) else {
         return ApiResponse::conflict("应付当前状态不在规范集合内，需人工处理");
     };
     if !current_status.can_delete() {
-        return ApiResponse::conflict(
-            "仅 draft/cancelled 应付可删除；approved 需先取消或过账，posted 保留台账",
-        );
+        return ApiResponse::conflict("仅 inactive/archived 应付可删除；active 台账请先停用");
     }
 
     let result = sqlx::query(only_own_schema_query!(
         "finance",
-        "UPDATE finance.payables SET deleted_at = NOW()
+        "UPDATE finance.erp_payables SET deleted_at = NOW()
          WHERE id = $1 AND tenant_id = $2
-           AND COALESCE(status, 'pending') = $3
+           AND status = $3
            AND deleted_at IS NULL"
     ))
     .bind(id)
@@ -2221,24 +2302,17 @@ fn row_to_budget_json(row: &sqlx::postgres::PgRow) -> Value {
 }
 
 fn row_to_receivable_json(row: &sqlx::postgres::PgRow) -> Value {
-    // balance / settlement_status / currency 为响应派生字段：
-    // finance.receivables 没有币种与核销状态列，币种按本币 CNY 记账，
-    // 核销状态由 amount 与 received_amount 的金额关系推导，取消单归 written_off。
+    // 台账表（finance.erp_receivables）口径：币种/核销态为真实列，balance 由金额差派生。
+    // invoice_no 同时以 invoice_number 暴露，兼容旧前端字段名（页面已切 invoice_no）。
     let amount: Decimal = row.try_get("amount").unwrap_or_default();
     let received: Decimal = row.try_get("received_amount").unwrap_or_default();
-    let status = row
-        .try_get::<String, _>("status")
-        .ok()
-        .map(|raw| ReceivablePayableStatus::normalize(&raw));
-    let settlement_status = match status {
-        Some("cancelled") => "written_off",
-        _ if received <= Decimal::ZERO => "unpaid",
-        _ if received >= amount => "paid",
-        _ => "partial",
-    };
+    let invoice_no: Option<String> = row.try_get("invoice_no").ok().flatten();
     json!({
         "id": row.try_get::<Uuid, _>("id").ok(),
-        "invoice_number": row.try_get::<String, _>("invoice_number").ok(),
+        "receivable_no": row.try_get::<Option<String>, _>("receivable_no").ok().flatten(),
+        "invoice_no": invoice_no,
+        "invoice_number": invoice_no,
+        "customer_id": row.try_get::<Option<Uuid>, _>("customer_id").ok().flatten(),
         "customer_name": row.try_get::<Option<String>, _>("customer_name").ok().flatten(),
         "project_id": row.try_get::<Option<Uuid>, _>("project_id").ok().flatten(),
         "contract_id": row.try_get::<Option<Uuid>, _>("contract_id").ok().flatten(),
@@ -2246,47 +2320,42 @@ fn row_to_receivable_json(row: &sqlx::postgres::PgRow) -> Value {
         "amount": amount,
         "invoice_date": row.try_get::<Option<chrono::NaiveDate>, _>("invoice_date").ok().flatten(),
         "due_date": row.try_get::<Option<chrono::NaiveDate>, _>("due_date").ok().flatten(),
-        "status": status,
+        "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
         "received_amount": received,
         "balance": (amount - received).max(Decimal::ZERO),
-        "settlement_status": settlement_status,
-        "currency": "CNY",
-        "payment_schedule": row.try_get::<Option<Value>, _>("payment_schedule").ok().flatten(),
+        "settlement_status": row.try_get::<Option<String>, _>("settlement_status").ok().flatten(),
+        "currency": row.try_get::<Option<String>, _>("currency").ok().flatten(),
+        "payment_schedule": row.try_get::<Option<String>, _>("payment_schedule").ok().flatten(),
         "created_at": row.try_get::<chrono::DateTime<Utc>, _>("created_at").ok(),
         "updated_at": row.try_get::<chrono::DateTime<Utc>, _>("updated_at").ok(),
     })
 }
 
 fn row_to_payable_json(row: &sqlx::postgres::PgRow) -> Value {
-    // 同上：balance / settlement_status / currency 为响应派生字段。
+    // 同上：台账表口径，balance / settlement_status / currency 均为真实列或金额差。
     let amount: Decimal = row.try_get("amount").unwrap_or_default();
     let paid: Decimal = row.try_get("paid_amount").unwrap_or_default();
-    let status = row
-        .try_get::<String, _>("status")
-        .ok()
-        .map(|raw| ReceivablePayableStatus::normalize(&raw));
-    let settlement_status = match status {
-        Some("cancelled") => "written_off",
-        _ if paid <= Decimal::ZERO => "unpaid",
-        _ if paid >= amount => "paid",
-        _ => "partial",
-    };
+    let invoice_no: Option<String> = row.try_get("invoice_no").ok().flatten();
     json!({
         "id": row.try_get::<Uuid, _>("id").ok(),
-        "invoice_number": row.try_get::<String, _>("invoice_number").ok(),
+        "payable_no": row.try_get::<Option<String>, _>("payable_no").ok().flatten(),
+        "invoice_no": invoice_no,
+        "invoice_number": invoice_no,
+        "supplier_id": row.try_get::<Option<Uuid>, _>("supplier_id").ok().flatten(),
         "supplier_name": row.try_get::<Option<String>, _>("supplier_name").ok().flatten(),
         "project_id": row.try_get::<Option<Uuid>, _>("project_id").ok().flatten(),
         "contract_id": row.try_get::<Option<Uuid>, _>("contract_id").ok().flatten(),
+        "project_name": row.try_get::<Option<String>, _>("project_name").ok().flatten(),
         "category": row.try_get::<Option<String>, _>("category").ok().flatten(),
         "amount": amount,
         "invoice_date": row.try_get::<Option<chrono::NaiveDate>, _>("invoice_date").ok().flatten(),
         "due_date": row.try_get::<Option<chrono::NaiveDate>, _>("due_date").ok().flatten(),
-        "status": status,
+        "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
         "paid_amount": paid,
         "balance": (amount - paid).max(Decimal::ZERO),
-        "settlement_status": settlement_status,
-        "currency": "CNY",
-        "payment_schedule": row.try_get::<Option<Value>, _>("payment_schedule").ok().flatten(),
+        "settlement_status": row.try_get::<Option<String>, _>("settlement_status").ok().flatten(),
+        "currency": row.try_get::<Option<String>, _>("currency").ok().flatten(),
+        "payment_schedule": row.try_get::<Option<String>, _>("payment_schedule").ok().flatten(),
         "created_at": row.try_get::<chrono::DateTime<Utc>, _>("created_at").ok(),
         "updated_at": row.try_get::<chrono::DateTime<Utc>, _>("updated_at").ok(),
     })

@@ -216,3 +216,9 @@ WHERE settlement_status IS NULL;
 保留两套表，把「`finance.*` = 财务单据（审批/合同/付款计划）」「`finance.erp_*` = 应收应付台账（回款/核销/账龄）」写进模块文档，`operational.rs` 与 `receivable.rs` 各自维护，只做字段对齐（P1a 已完成）。等于放弃收敛，但零风险。
 
 推荐 B：状态机与回款链是活的部分，财务单据表反而是死的一半；前端字段本来也是按台账口径写的，反转方向的阻力最小。
+
+## 十、方案 B 执行记录（2026-12-08）
+
+按 §九 的 B 方向执行完毕：迁移 `20261208060000_finance_erp_ar_ap_page_align.sql` 已在生产应用；`operational.rs` 7 个 handler、`aging.rs` 的过滤条件、前端 schema 与 i18n 已切到台账口径。执行细节与验证见 `20261207-p1-perf-baseline.md` §十八。
+
+§八/§九 的 A 方向（补审批流）不再执行；`finance.receivables` / `finance.payables` 自此只保留历史数据，写路径清零，待 P2 统一评估是否归档表。
