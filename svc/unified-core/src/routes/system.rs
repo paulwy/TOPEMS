@@ -320,7 +320,10 @@ pub async fn get_cache_config_v1(State(state): State<AppState>) -> Response {
     ),
     security(("BearerAuth" = ["system:write"]))
 )]
-pub async fn update_cache_config_v1(State(state): State<AppState>, Json(data): Json<CacheConfig>) -> Response {
+pub async fn update_cache_config_v1(
+    State(state): State<AppState>,
+    Json(data): Json<CacheConfig>,
+) -> Response {
     update_cache_config(State(state), Json(data)).await
 }
 
@@ -368,7 +371,10 @@ pub async fn get_system_config_v1(State(state): State<AppState>) -> Response {
     ),
     security(("BearerAuth" = ["system:write"]))
 )]
-pub async fn update_system_config_v1(State(state): State<AppState>, Json(data): Json<SystemConfig>) -> Response {
+pub async fn update_system_config_v1(
+    State(state): State<AppState>,
+    Json(data): Json<SystemConfig>,
+) -> Response {
     update_system_config(State(state), Json(data)).await
 }
 
@@ -400,7 +406,10 @@ pub async fn get_log_config_v1(State(state): State<AppState>) -> Response {
     ),
     security(("BearerAuth" = ["system:write"]))
 )]
-pub async fn update_log_config_v1(State(state): State<AppState>, Json(data): Json<LogConfig>) -> Response {
+pub async fn update_log_config_v1(
+    State(state): State<AppState>,
+    Json(data): Json<LogConfig>,
+) -> Response {
     update_log_config(State(state), Json(data)).await
 }
 
@@ -432,7 +441,10 @@ pub async fn get_system_params_v1(State(state): State<AppState>) -> Response {
     ),
     security(("BearerAuth" = ["system:write"]))
 )]
-pub async fn update_system_params_v1(State(state): State<AppState>, Json(data): Json<SystemParams>) -> Response {
+pub async fn update_system_params_v1(
+    State(state): State<AppState>,
+    Json(data): Json<SystemParams>,
+) -> Response {
     update_system_params(State(state), Json(data)).await
 }
 
