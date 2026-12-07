@@ -136,7 +136,7 @@ run "status 生成型判据（mutation 反证）" python3 scripts/ci/selftest-st
 run "status 候选应用器" python3 scripts/apply-status-candidates.py --selftest
 
 # 外部 mutation 抽查：selftest 夹具与实现同源时可能一起绿；这里用独立构造的坏输入再验一遍 red 支
-run "mutation 抽查（15 类外部坏输入）" python3 scripts/ci/mutation-spot-check.py
+run "mutation 抽查（18 类外部坏输入）" python3 scripts/ci/mutation-spot-check.py
 
 if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
