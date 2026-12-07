@@ -43,7 +43,7 @@ ENV_TYPE_PREFIXES = (
     "cargo", "clippy", "gitleaks", "shellcheck", "drill", "domain-probe",
     "fmt-ownership", "migration-drill",
     # 需真实 DB / 活服务：自证成本=造一套假库或起服务，按环境型登记（不许静默转普通缺口）
-    "menu-db-verify", "migration-state-db", "status-dead-columns", "status-legacy-schema",
+    "migration-state-db", "status-dead-columns", "status-legacy-schema",
     "status-default-conflict", "resource-read-gaps", "rls-coverage", "plugin-token-enforce",
 )
 
@@ -233,6 +233,17 @@ def build() -> dict:
     runner_src = read("scripts/ci/run-gate-selftests.sh")
     runner_scripts = set(SCRIPT_RE.findall(runner_src))
     ci_runner_missing = [r["script"] for r in ci_rows if r["script"] not in runner_scripts]
+    # pre-push 域同样要「自证真的被执行」：covered 的门禁，其脚本一个都不在 runner 里即列缺口。
+    prepush_runner_missing = []
+    for r in rows:
+        if not r["covered"]:
+            continue
+        ss = [s["script"] for s in r["scripts"] if s["script"] != "(inline)"]
+        if ss and not any(x in runner_scripts for x in ss):
+            # 代理反证的 gate（脚本写在 selftest-status-generators.py 里）：代理进 runner 即视为已执行
+            proxied = any(x in proxy_src for x in ss) and PROXY in runner_scripts
+            if not proxied:
+                prepush_runner_missing.append(r["gate"])
 
     # 执行点并集：ci.yml 调用 + lefthook 调用 + runner 调用
     executed = set(ci_scripts()) | set(SCRIPT_RE.findall(read("lefthook.yml"))) | runner_scripts
@@ -253,6 +264,7 @@ def build() -> dict:
         "ci_scripts": ci_rows,
         "ci_runner_covered": len(ci_rows) - len(ci_runner_missing),
         "ci_runner_missing": ci_runner_missing,
+        "prepush_runner_missing": prepush_runner_missing,
         "orphan_gates": orphans,
     }
 
@@ -440,7 +452,8 @@ def main() -> int:
         with open(BASELINE, "w", encoding="utf-8") as fh:
             json.dump({k: report[k] for k in (
                 "total", "covered", "ratio", "ci_total", "ci_covered", "ci_ratio",
-                "ci_runner_covered", "uncovered_gates", "env_type_uncovered"
+                "ci_runner_covered", "uncovered_gates", "env_type_uncovered",
+                "prepush_runner_missing"
             )}, fh,
                       ensure_ascii=False, indent=2)
             fh.write("\n")
@@ -497,6 +510,14 @@ def do_check(report: dict) -> int:
         fails.append(
             f"{len(new_env_uncovered)} 个环境型门禁新增未覆盖（只许降不增）："
             + "、".join(new_env_uncovered)
+        )
+
+    base_prun = set(base.get("prepush_runner_missing", []) or [])
+    new_prun = sorted(set(report["prepush_runner_missing"]) - base_prun)
+    if new_prun:
+        fails.append(
+            f"{len(new_prun)} 个 pre-push 门禁有自证但未进 runner（只许降不增）："
+            + "、".join(new_prun)
         )
 
     base_uncovered = set(base.get("uncovered_gates", []) or [])

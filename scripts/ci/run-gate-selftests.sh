@@ -90,9 +90,42 @@ run "账本核销（owner/超期/陈旧键）" node scripts/ci/check-ledger-stal
 run "launchd 明文密钥" bash scripts/ci/check-launchd-secrets.sh --selftest
 run "Props 字段真实性棘轮" node scripts/ci/check-props-alignment.cjs --selftest
 run "本机 pg_hba 认证策略" bash scripts/ci/check-pg-auth-hardening.sh --selftest
+run "菜单前后端对账" python3 scripts/audit_menu_consistency.py --selftest
+run "上游重复依赖" python3 scripts/ci/check-duplicate-upstream.py --selftest
+run "docker 构建上下文" python3 scripts/ci/check-docker-build-context.py --selftest
+run "配置一致性" python3 scripts/dev/check-config-consistency.py --selftest
+run "迁移清单生成" bash scripts/migration/gen-manifest.sh --selftest
+run "账本 DDL 漂移" bash scripts/ci/check-ledger-ddl-drift.sh --selftest
+run "迁移插入形态" bash scripts/ci/check-migration-insert-shape.sh --selftest
+run "cargo 变更执行器" bash scripts/ci/run-cargo-changed.sh --selftest
+run "status 词表" node scripts/audit-status-vocabulary.mjs --selftest
+run "status 前后端一致" python3 scripts/audit-status-fe-be-parity.py --selftest
+run "status 流转闭环" python3 scripts/audit-status-flow-closure.py --selftest
+run "影子副本" node scripts/check-shadow-copies.mjs --selftest
+run "auth cookie 加固" node scripts/check-auth-cookie-hardening.mjs --selftest
+run "RLS grant 上下文" node scripts/ci/check-rls-grant-context.cjs --selftest
+run "复用路由前缀" python3 scripts/ci/check-reused-route-prefix.py --selftest
+run "迁移顺序" python3 scripts/ci/check-migration-order.py --selftest
+run "decode 契约" node scripts/ci/check-decode-contract.mjs --selftest
+run "schema 防御" node scripts/migration/check-schema-defense.mjs --selftest
+run "design tokens 全量" node scripts/check-design-tokens.mjs --selftest
+run "token 分层冲突" node scripts/check-token-layers.mjs --selftest
+run "公共写路由" node scripts/audit-public-write-routes.mjs --selftest
+run "前端权限码" node scripts/audit-fe-permission-codes.mjs --selftest
+run "portal 前端覆盖" node scripts/audit-portal-frontend-coverage.mjs --selftest
+run "portal 内存态存储" python3 scripts/audit-portal-memory-store.py --selftest
+run "portal REST 消费者" python3 scripts/audit-memory-store-endpoints.py --selftest
+run "权限三向对账" python3 scripts/audit_permission_consistency.py --selftest
+run "WMS 锁预算" python3 scripts/audit-wms-lock-budget.py --selftest
+run "WMS 提交后发布（反证）" python3 scripts/audit-wms-post-commit-publish.py --probe
+run "迁移事务块（反证）" python3 scripts/ci/check-migration-txn-blocks.py --probe
+run "shell pipefail+grep -q（反证）" python3 scripts/ci/check-shell-pipefail-grepq.py --probe
+run "status 写入值对齐（反证）" python3 scripts/audit-status-code-vs-check.py --probe
+run "status 生成型判据（mutation 反证）" python3 scripts/ci/selftest-status-generators.py
+run "status 候选应用器" python3 scripts/apply-status-candidates.py --selftest
 
 if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
     exit 1
 fi
-echo "GATE_SELFTEST_OK（63 项自证全部通过）"
+echo "GATE_SELFTEST_OK（96 项自证全部通过）"

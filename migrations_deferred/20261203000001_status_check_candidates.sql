@@ -221,7 +221,7 @@ ALTER TABLE lims.inspection_records
 -- ALTER TABLE lims.inspection_records VALIDATE CONSTRAINT ck_inspection_records_status_sc;
 
 -- ======================================================================
--- S 级 · 继承 / 流转边 / 库内枚举（8 列）
+-- S 级 · 继承 / 流转边 / 库内枚举（9 列）
 -- ======================================================================
 
 -- wms.outbound_order_items.packing_status  ← 同主体词的表 outbound_orders 已确认词表（来源 evidence）  -- ✅ 已落地（20261202000019）
@@ -272,6 +272,13 @@ ALTER TABLE lims.qa_lims_rfid_tags
     ADD CONSTRAINT ck_qa_lims_rfid_tags_status_sc
     CHECK (status IN ('assigned', 'unused')) NOT VALID;
 -- ALTER TABLE lims.qa_lims_rfid_tags VALIDATE CONSTRAINT ck_qa_lims_rfid_tags_status_sc;
+
+-- wms.inbound_order_items.quality_status  ← status-flow-closure（生产写读闭合，wms）  -- ✅ 已落地（20261202000024）
+--   证据类型：写读闭合
+ALTER TABLE wms.inbound_order_items
+    ADD CONSTRAINT ck_inbound_order_items_quality_status_sc
+    CHECK (quality_status IN ('pending', 'qualified')) NOT VALID;
+-- ALTER TABLE wms.inbound_order_items VALIDATE CONSTRAINT ck_inbound_order_items_quality_status_sc;
 
 -- public.approvals.status  ← pg-enum（approval_status）  -- ✅ 已落地（20261202000020）
 --   证据类型：库内枚举
