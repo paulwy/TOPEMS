@@ -16,6 +16,16 @@
 #   ./build-release.sh --check [<sha>] # 只跑前置断言，不构建
 # =====================================================================
 set -euo pipefail
+# 2026-12-08 角色降级：出包已迁至 air（见 docs/deploy/release-role-split-2026-12-08.md）。
+# xingzhai 只保留「安装 + 开发」，不再承担出包。确需在本机构建时显式置
+# TOPEMS_ALLOW_LOCAL_BUILD=1，并在安装前确认包 commit 在 origin/main 上。
+if [ "${TOPEMS_ALLOW_LOCAL_BUILD:-0}" != "1" ]; then
+  echo "ERROR: xingzhai 已降级为「只安装、不构建」。" >&2
+  echo "       出包请在 air 侧构建后 scp 到 ~/topems/releases/ 再安装。" >&2
+  echo "       确需本机构建：TOPEMS_ALLOW_LOCAL_BUILD=1 $0 <sha>" >&2
+  exit 3
+fi
+
 
 DEV_REPO="/Users/xingzhai/topems"
 WORKTREE="/Users/xingzhai/topems-build"

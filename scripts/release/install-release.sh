@@ -74,6 +74,21 @@ tar xzf "$pkg" -C "$RELEASES"
 file "$stage/topems-server" | grep -q arm64 || fail "架构不是 arm64"
 log "[2/6] 解包: $stage"
 log "      $(grep -E '^(commit|toolchain)=' "$stage/VERSION" | tr '\n' ' ')"
+# ---------- 2.5 包来源校验（2026-12-08 新增）----------
+# 目的：拦住「在别的机器/本地分支构建、commit 根本不在 origin/main」的包。
+# 只做提示不阻断：构建端（air）可能在本地 origin/main 尚未 fetch 时出包。
+source_commit="$(grep '^commit=' "$stage/VERSION" 2>/dev/null | cut -d= -f2 || true)"
+if [ -n "$source_commit" ]; then
+  if ! git -C "$REPO" rev-parse --verify -q "${source_commit}^{commit}" >/dev/null 2>&1; then
+    echo "警告：包 commit ${source_commit} 在本机仓库中不存在（构建端本地提交？）" >&2
+  elif git -C "$REPO" rev-parse --verify -q origin/main >/dev/null 2>&1 \
+     && ! git -C "$REPO" merge-base --is-ancestor "${source_commit}" origin/main >/dev/null 2>&1; then
+    echo "警告：包 commit ${source_commit} 不在本机 origin/main 上（ref 可能过期，或来自其它仓）" >&2
+  else
+    echo "      包来源校验通过：commit=${source_commit} 在 origin/main 上"
+  fi
+fi
+
 
 # ---------- 3 备份当前二进制 ----------
 cp -p "$BIN" "$PREV"
