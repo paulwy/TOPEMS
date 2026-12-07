@@ -14,7 +14,8 @@
  * 退出码：0 通过；1 发现硬编码口令。
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { basename, dirname, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -111,9 +112,52 @@ function scanFile(path) {
   return findings;
 }
 
-const changedOnly = process.argv.includes('--changed-only');
-let candidates = gitFiles(['ls-files']);
-if (changedOnly) {
+const args = process.argv.slice(2);
+
+/**
+ * 自证（--selftest）：反证「真口令被拦」与「干净文件放行」。
+ * 扫描器默认只取 git ls-files，故给 --paths 一个显式入口（自证只用它传临时夹具，
+ * 顺带也让排障时能定点复核单个文件）。
+ */
+function selftest() {
+  // 夹具必须落在 ROOT 下（scanFile 按 ROOT 相对解析）
+  const dir = mkdtempSync(resolve(ROOT, 'scripts/ci') + '/.selftest-pw-');
+  const fails = [];
+  const rel = (name) => dir.replace(resolve(ROOT) + '/', '') + '/' + name;
+  const run = (paths) => spawnSync(process.execPath, [SCRIPT_PATH, '--paths', paths], { encoding: 'utf8' });
+  try {
+    writeFileSync(dir + '/clean.sh', '#!/bin/bash\nADMIN_USER=root\necho ok\n');
+    const clean = run(rel('clean.sh'));
+    if (clean.status !== 0) fails.push(`干净夹具未放行 exit=${clean.status}`);
+
+    writeFileSync(dir + '/dirty.sh', '#!/bin/bash\nPASSWORD=admin123\n');
+    const dirty = run(rel('dirty.sh'));
+    if (dirty.status !== 1) fails.push(`weak-admin-default 未置红 exit=${dirty.status}`);
+    if (!/weak-admin-default/.test(dirty.stderr)) fails.push('命中未报规则 id');
+
+    writeFileSync(dir + '/const.sh', '#!/bin/bash\nexport DEFAULT_ADMIN_PASSWORD=whatever\n');
+    const konst = run(rel('const.sh'));
+    if (konst.status !== 1) fails.push(`默认口令常量名未置红 exit=${konst.status}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) { console.error('[hardcoded-passwords-selftest] SELFTEST FAIL'); fails.forEach(f => console.error('  - ' + f)); return 1; }
+  console.log('[hardcoded-passwords-selftest] SELFTEST PASS：干净放行 / 弱口令置红 / 默认口令常量名置红');
+  return 0;
+}
+
+if (args.includes('--selftest')) {
+  process.exit(selftest());
+}
+
+const changedOnly = args.includes('--changed-only');
+const pathsIdx = args.indexOf('--paths');
+let candidates = pathsIdx >= 0 && args[pathsIdx + 1]
+  ? args[pathsIdx + 1].split(',').map((x) => x.trim()).filter(Boolean)
+  : gitFiles(['ls-files']);
+if (pathsIdx >= 0) {
+  // 显式定点扫描：不做 staged 过滤
+} else if (changedOnly) {
   const staged = gitFiles(['diff', '--cached', '--name-only', '--diff-filter=ACM']);
   const unstaged = gitFiles(['diff', '--name-only', '--diff-filter=ACM']);
   candidates = [...new Set([...staged, ...unstaged])];

@@ -30,7 +30,9 @@
  * 退出码：0 通过；1 存在未在基线内的违规。
  */
 
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { join, relative } from 'node:path';
 import { execSync } from 'node:child_process';
 
@@ -39,6 +41,41 @@ const SVCS_DIR = join(ROOT, 'svc');
 const BASELINE_FILE = join(ROOT, 'scripts/ci/search-path-baseline.json');
 
 const args = process.argv.slice(2);
+/**
+ * 自证（--selftest）：ROOT 取 process.cwd()，所以用临时 fixture 目录当 cwd 跑真扫描路径。
+ * 反证「业务代码自设 search_path 会被拦」与「干净代码放行」，避免这条门禁常绿失效。
+ */
+function selftest() {
+  const dir = mkdtempSync(join(tmpdir(), 'search-path-selftest-'));
+  const fails = [];
+  const run = () => spawnSync(process.execPath, [process.argv[1], '--json'], { cwd: dir, encoding: 'utf8' });
+  try {
+    mkdirSync(join(dir, 'svc', 'demo', 'src'), { recursive: true });
+    writeFileSync(join(dir, 'svc', 'demo', 'src', 'clean.rs'), 'pub fn f() {}\n');
+    const clean = run();
+    if (clean.status !== 0) fails.push(`干净 fixture 未放行 exit=${clean.status}`);
+
+    writeFileSync(
+      join(dir, 'svc', 'demo', 'src', 'dirty.rs'),
+      'pub fn f() { let _ = sqlx::query("SET search_path TO public"); }\n'
+    );
+    const dirty = run();
+    if (dirty.status !== 1) fails.push(`自设 search_path 未置红 exit=${dirty.status}`);
+    let parsed = null;
+    try { parsed = JSON.parse(dirty.stdout); } catch { parsed = null; }
+    if (!parsed || parsed.summary.new_violations < 1) fails.push('自设 search_path 未计入 new_violations');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) { console.error('[search-path-selftest] SELFTEST FAIL'); fails.forEach(f => console.error('  - ' + f)); return 1; }
+  console.log('[search-path-selftest] SELFTEST PASS：干净放行 / 自设 search_path 置红');
+  return 0;
+}
+
+if (args.includes('--selftest')) {
+  process.exit(selftest());
+}
+
 const CHANGED_ONLY = args.includes('--changed-only');
 const JSON_MODE = args.includes('--json');
 const REPORT_ONLY = args.includes('--report-only');

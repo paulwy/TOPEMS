@@ -86,8 +86,45 @@ function collectRegisteredIcons() {
   return registered;
 }
 
+/**
+ * 自证（--selftest）：往 module-configs 注入一个未注册图标，反证 --strict 真能置红；
+ * 再确认移除夹具后回到绿。只验「跑得动」没意义——这条门禁曾长期恒绿。
+ */
+function selftest() {
+  const { spawnSync } = require('node:child_process');
+  const probeDir = path.join(MODULES_DIR, '__selftest__');
+  const probe = path.join(probeDir, 'config.ts');
+  const run = () => spawnSync(process.execPath, [__filename, '--strict'], { encoding: 'utf8' });
+  const fails = [];
+  try {
+    fs.mkdirSync(probeDir, { recursive: true });
+    fs.writeFileSync(
+      probe,
+      "export const config = { nav: [{ key: 'demo', icon: 'IconThatDoesNotExistXyz' }] };\n"
+    );
+    const dirty = run();
+    if (dirty.status !== 1) fails.push(`未注册图标未置红 exit=${dirty.status}`);
+    if (!/缺失图标: [1-9]/.test(dirty.stdout)) fails.push('未报缺失图标计数');
+  } finally {
+    try { fs.rmSync(probeDir, { recursive: true, force: true }); } catch { /* ignore */ }
+  }
+  const clean = run();
+  if (clean.status !== 0) fails.push(`移除夹具后未回到绿 exit=${clean.status}`);
+
+  if (fails.length) {
+    console.error('[icons-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[icons-selftest] SELFTEST PASS：未注册图标置红 / 清理后放行');
+  return 0;
+}
+
 function main() {
   const args = process.argv.slice(2);
+  if (args.includes('--selftest')) {
+    process.exit(selftest());
+  }
   const jsonOut = args.includes('--json');
   const strict = args.includes('--strict');
 

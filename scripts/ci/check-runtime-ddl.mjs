@@ -31,7 +31,9 @@
  * 退出码：0 通过（含仅有下降）；1 存在增加/新增。
  */
 
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { join, relative } from 'node:path';
 import { execSync } from 'node:child_process';
 
@@ -40,6 +42,42 @@ const SCAN_DIRS = ['svc', 'lib'];
 const BASELINE_FILE = join(ROOT, 'scripts/ci/runtime-ddl-baseline.json');
 
 const args = process.argv.slice(2);
+/**
+ * 自证（--selftest）：ROOT 取 process.cwd()，用临时 fixture 当 cwd 跑真扫描路径。
+ * 反证「运行期 DDL 会被拦」与「干净代码放行」。
+ */
+function selftest() {
+  const dir = mkdtempSync(join(tmpdir(), 'runtime-ddl-selftest-'));
+  const fails = [];
+  const run = () => spawnSync(process.execPath, [process.argv[1], '--json'], { cwd: dir, encoding: 'utf8' });
+  try {
+    mkdirSync(join(dir, 'svc', 'demo', 'src'), { recursive: true });
+    writeFileSync(join(dir, 'svc', 'demo', 'src', 'clean.rs'), 'pub fn f() -> i32 { 1 }\n');
+    const clean = run();
+    if (clean.status !== 0) fails.push(`干净 fixture 未放行 exit=${clean.status}`);
+
+    writeFileSync(
+      join(dir, 'svc', 'demo', 'src', 'dirty.rs'),
+      'pub async fn f() { sqlx::query("CREATE TABLE t_demo (id int)").execute(&pool).await; }\n'
+    );
+    const dirty = run();
+    if (dirty.status !== 1) fails.push(`运行期 CREATE TABLE 未置红 exit=${dirty.status}`);
+    let parsed = null;
+    try { parsed = JSON.parse(dirty.stdout); } catch { parsed = null; }
+    if (!parsed || !Array.isArray(parsed.increases) || parsed.increases.length < 1)
+      fails.push('运行期 DDL 未计入 increases');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) { console.error('[runtime-ddl-selftest] SELFTEST FAIL'); fails.forEach(f => console.error('  - ' + f)); return 1; }
+  console.log('[runtime-ddl-selftest] SELFTEST PASS：干净放行 / 运行期 DDL 置红');
+  return 0;
+}
+
+if (args.includes('--selftest')) {
+  process.exit(selftest());
+}
+
 const CHANGED_ONLY = args.includes('--changed-only');
 const JSON_MODE = args.includes('--json');
 const REPORT_ONLY = args.includes('--report-only');
