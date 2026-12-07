@@ -211,16 +211,16 @@
 - **与本批关系**：非 finance 批次回归。本批 diff 仅 10 个 finance `.rs` 的 security 注解行 + `ratchet.json`，未触碰 scm；本地复跑 date-type-audit 为绿，远端命中行属 main 既有 scm 类型债。
 - **状态**：OPEN，仅登记，不放宽门禁基线。
 
-## K19 erp `elimination_flow` 测试调用漏传 `db: &Db`（4 处 E0061） —— OPEN（2026-12-07 登记）
+## K19 erp `elimination_flow` 测试调用漏传 `db: &Db`（4 处 E0061） —— RESOLVED（2026-12-07 由 #326 修复合入）
 
 - **来源**：PR #287 run `47698114061`，db-tests（job `146242068305`）编译中断；Rust Tests / Rust Coverage 同因连带。
 - **位置**：[svc/erp/src/modules/consolidation/elimination_flow.rs](../../svc/erp/src/modules/consolidation/elimination_flow.rs)。
   - 生产签名：`reconciliation_core(db: &Db, txn, scope_id, period, period_end)`（674，5 参）；`preview_core(db: &Db, txn, scope_id, period, period_end, ...)`（821，6 参）。
   - 测试 mod 内 4 处调用漏传首个 `db: &Db` 参数：E0061「takes 5 but 4 supplied」调用点 1419:23（定义 674:21）；E0061「takes 6 but 5 supplied」调用点 1428:23 / 1473:23 / 1517:23（定义 821:21）。
 - **现象**：函数签名已加 `db: &Db` 句柄，但测试调用点未跟上，test target 编译失败；db-tests 跑到 erp 即 `set -e` 中断，finance/unified-core 未执行。
-- **修复方向（未实施）**：测试调用点补传测试内构造的 `Db` 句柄（`&state.db` 或对应测试夹具），使实参与签名一致；属测试代码漂移，不改生产事务语义。
+- **修复（已实施）**：测试调用点补传测试内构造的 `Db` 句柄（`&db`），使实参与签名一致；属测试代码漂移，不改生产事务语义。已由 PR #326（merge commit `f2be59ae1`，2026-12-07 03:45Z）合入 main；main 上 4 处调用点（1419 / 1428 / 1473 / 1517）已带 `&db`。
 - **与本批关系**：非 finance 批次回归，本批未触碰 erp。
-- **状态**：OPEN，仅登记。
+- **状态**：RESOLVED，仅留档归因。
 
 ## K20 RLS 策略引用缺失角色 `topems_app`，快照导入即失败 —— OPEN（2026-12-07 登记）
 
