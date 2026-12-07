@@ -514,6 +514,16 @@ pub struct Permission {
         crate::modules::flow::task::high_priority_tasks,
         crate::modules::flow::task::overdue_tasks,
         crate::modules::flow::task::due_soon_tasks,
+        // ===== Flow module - task_contract（评论/附件/变量/历史/时间线/催办） =====
+        crate::modules::flow::task_contract::list_task_comments,
+        crate::modules::flow::task_contract::create_task_comment,
+        crate::modules::flow::task_contract::list_task_attachments,
+        crate::modules::flow::task_contract::create_task_attachment,
+        crate::modules::flow::task_contract::list_task_variables,
+        crate::modules::flow::task_contract::set_task_variables,
+        crate::modules::flow::task_contract::get_task_history,
+        crate::modules::flow::task_contract::get_task_timeline,
+        crate::modules::flow::task_contract::urge_task,
         // ===== Flow module - workflow =====
         crate::modules::flow::workflow::list_workflows,
         crate::modules::flow::workflow::get_workflow,
