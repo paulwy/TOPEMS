@@ -933,6 +933,13 @@
       "kinds": {
         "update_set_no_marker": 1
       }
+    },
+    "database/migrations/20261208050000_finance_ar_ap_align.sql": {
+      "sha256": "9edd53fc953877659479b1dbec2e55989bfdc8671e2d10940b172e1fc269f5ec",
+      "hits": 6,
+      "kinds": {
+        "update_set_no_marker": 6
+      }
     }
   }
 }
