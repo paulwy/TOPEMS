@@ -660,6 +660,10 @@ def extract_frontend_refs():
         # 常量表里也没有它，属于工厂函数模板，不是真实调用，直接丢弃。
         if not (path.startswith("/") or path.startswith("${")):
             return
+        # 三目模板：`/sales-funnel/stage/${stage}${s ? `?${s}` : ''}`——末段是
+        # 「有条件拼查询串」，正则会把 `${s` 截成残片，先整体剥掉再归一。
+        path = re.sub(r"\$\{[^}]*\?.*$", "", path)
+        path = re.sub(r"\$\{\w+$", "", path)
         # 模板字符串还原：`${API_BASE}/tenant/...`，API_BASE='' → /tenant/...（pluginAxios 系列）
         if consts:
             path = re.sub(r"\$\{(\w+)\}",
@@ -667,6 +671,17 @@ def extract_frontend_refs():
         # 常量本身以 / 开头（API_BASE='/tenant'）时，模板前缀会拼出 /api/core//tenant，
         # 压掉重复斜杠，否则键永远匹配不上后端 /api/core/tenant/...
         path = re.sub(r"/{2,}", "/", path)
+        # 逐个解析 `${name}`：常量优先还原；查询串变量（queryString/qs/q/s/search/params）
+        # 直接删除，否则会归一成 `attendance{}` 与后端 `/attendance` 对不上（第 4 类假 miss）。
+        def _sub_tpl(m):
+            name = m.group(1)
+            if consts and name in consts:
+                return consts[name]
+            if re.search(r"query|qs|search|param|suffix", name, re.I) or name in ("q", "s"):
+                return ""
+            return m.group(0)
+
+        path = re.sub(r"\$\{(\w+)\}", _sub_tpl, path)
         # `${endpoint}/${id}` 这类整段由变量拼成的模板（工厂函数内部实现）没有
         # 任何静态段，无法判断归属，丢弃而不是归一成 `{}/{}` 制造假 miss。
         if path.startswith("${") or path.startswith("{}/"):
