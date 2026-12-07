@@ -74,3 +74,53 @@ scp 两个文件 → topems-prod:~/topems/releases/
 - xingzhai 的 `~/topems` 仍停在 `chore/ci-push-subset-20261207`（`8928c60fa`）。不影响生产，但若在那棵树上开发会基于旧代码——按第 4 节开 worktree 即可。
 - `~/topems` 还有一批未跟踪的历史 csv/md 与 `.stash-archive/`，属他人工作产物，未处理。
 - 一个约 2 天 19 小时的孤儿 `(topems-server)` 进程，不占端口，下次重启自然消失。
+
+## 7. 清理与调配记录（2026-12-08 06:30）
+
+按 v3 角色做了一次双向清理，两侧都只动可再生产物与明确废弃的目录，用户数据、stash、`.shots/`、别人有未提交改动的 worktree 一律不动。
+
+### 7.1 air（构建端）
+
+| 动作 | 对象 | 回收 |
+|---|---|---|
+| 删 | `~/cargo-target/topems/debug`（共享 target 的 debug 缓存） | 171G |
+| 删 | `~/cargo-target/topems/llvm-cov-target`（覆盖率产物） | 30G |
+| 删 | `~/topems-t90`（只剩 `target/`、无源码的孤儿目录） | 34G |
+| 删 | `~/TOPEMS/target-web-smoke`（冒烟构建缓存，可再生） | 20G |
+| 删 | `/tmp/rel2`~`/tmp/rel13`（历次发布打包临时目录，包已在生产） | 4.4G |
+
+结果：**可用 10Gi（98% 满）→ 270Gi（38%）**。
+
+保留：`~/cargo-target/topems/release`（7G，出包复用缓存）、`~/TOPEMS/releases/archives`（20 个 `TOPEMS-V453~V45x` 历史归档包，1.6G，不属可再生产物）、本地 `stash@{0..3}`、未跟踪的 `.shots/`。
+
+调配：`~/.cargo/config.toml` 的 `target-dir = /Users/air/cargo-target/topems` 保持不变（12-06 起所有 worktree 共用一份 target，避免 N 份缓存）；`jobs = 4` 保持，兼顾 16GB 内存。
+
+注意：debug 缓存清空后，下一次 `cargo check`/`cargo test` 会全量重编（依赖只需一次），`--release` 侧不受影响（release 缓存保留）。
+
+### 7.2 xingzhai（安装 + 开发）
+
+| 动作 | 对象 | 回收 |
+|---|---|---|
+| 删 | `releases/` 12 个旧包、`build-*.log`、旧的裸 `topems-server` 文件（保留最近 3 包） | 4.8G |
+| 删 | `bin/` 的 3 份旧 `.bak`（保留最近 2 份） | ~1G |
+| 回收 | `git worktree remove /private/tmp/topems-erp-560`（干净）、`/private/tmp/topems-k21-ab2`（干净，10G） | 10.2G |
+| 归档 | `database/migrations/20261208080000_…` → `~/topems/.archive-20261208/` | — |
+| 置 skip-worktree | `ops/release-ledger.jsonl` | — |
+
+结果：**可用 74G → 89G（56%）**。
+
+保留：`target/debug` 4G（开发编译用）、`target/release` 5.3G（`TOPEMS_ALLOW_LOCAL_BUILD=1` 逃生路径仍可用）、`node_modules` 1.7G、`backups` 2.9G、`dist` 904M（前端静态产物，生产在用）。
+
+有未提交改动、故未回收的 worktree：`/private/tmp/topems-k21-d`（2 处）、`~/TOPEMS/.worktrees/ar-ap-drift`（1 处）、`/private/tmp/wtmig`（13 处，air 侧）——均属他人工作现场。
+
+### 7.3 进程与定时任务
+
+- `com.topems.server` pid 21817 正常运行，`bin/topems-server` = `2ca3c6f0c`（sha256 `d2d184ae…`）。
+- 所有 `com.topems.*` 定时任务末次退出码均为 0（backup / disk-guard / tc-mount / patrol-migration-drift / api-metrics-snapshot / log-rotate / restic 等）。
+- 一个 `(topems-server)` 僵尸进程（约 2 天 19 小时，父进程未回收）`kill -9` 无效——僵尸不占资源，随 launchd 下次回收父进程自然消失，不需要处理。
+
+### 7.4 后续维护建议
+
+1. 共享 `cargo-target/topems/debug` 会再次增长到百 G 级（编译器缓存特性）；建议在低水位时按 `du -sh` 排序手工清 debug，不要动 `release`。
+2. `releases/` 保留 3 个包即可（回滚只需 `.prev` + 上两版），超过的手工删。
+3. `bin/` 的 `.bak` 只留 2 份；`install-release.sh` 自己维护的 `.prev` 不要删。
