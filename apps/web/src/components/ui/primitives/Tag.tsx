@@ -1,6 +1,7 @@
 import React from 'react';
 import css from './Tag.module.css';
 import { clsx as cx, clsx } from 'clsx';
+import { useTranslation } from 'react-i18next';
 
 export interface TagProps extends React.HTMLAttributes<HTMLSpanElement> {
   variant?: 'default' | 'amber' | 'cyan' | 'success' | 'warning' | 'error';
@@ -11,6 +12,7 @@ export interface TagProps extends React.HTMLAttributes<HTMLSpanElement> {
 
 export const Tag = React.forwardRef<HTMLSpanElement, TagProps>(
   ({ children, onRemove, className, action: _action, ...rest }, ref) => {
+    const { t } = useTranslation();
     const _styles: Record<string, React.CSSProperties> = {
       default: {
         backgroundColor: 'var(--surface-3)',
@@ -55,7 +57,7 @@ export const Tag = React.forwardRef<HTMLSpanElement, TagProps>(
           <button
             type='button'
             onClick={onRemove}
-            aria-label='Remove tag'
+            aria-label={t('common.ui.remove_tag')}
             className={css.il2}
           >
             ×

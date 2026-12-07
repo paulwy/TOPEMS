@@ -3,6 +3,7 @@ import styles from './Drawer.module.css';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { Button } from '../primitives';
+import { useTranslation } from 'react-i18next';
 
 export interface DrawerProps {
   open: boolean;
@@ -25,6 +26,7 @@ export const Drawer: React.FC<DrawerProps> = ({
   size = 'md',
   position = 'right',
 }) => {
+  const { t } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
 
   const widths: Record<string, string> = {
@@ -138,7 +140,7 @@ export const Drawer: React.FC<DrawerProps> = ({
               variant='ghost'
               size='sm'
               onClick={onClose}
-              aria-label='Close drawer'
+              aria-label={t('common.ui.close_drawer')}
             >
               <X size={18} />
             </Button>

@@ -194,5 +194,14 @@
   "shared.dashboard.type_system": "系统任务",
   "shared.dashboard.type_document": "文档任务",
   "shared.dashboard.type_workflow": "工作流任务",
-  "admin.audit_log.badge": "审计"
+  "admin.audit_log.badge": "审计",
+  "common.ui.select_all_rows": "全选所有行",
+  "common.ui.main_navigation": "主导航",
+  "common.ui.dismiss_alert": "关闭提示",
+  "common.ui.dismiss_notification": "关闭通知",
+  "common.ui.dismiss_error": "关闭错误提示",
+  "common.ui.close_drawer": "关闭抽屉",
+  "common.ui.close_modal": "关闭弹窗",
+  "common.ui.remove_tag": "移除标签",
+  "common.ui.toggle_section": "展开或收起分组"
 }

@@ -53,7 +53,7 @@ export const ModuleSection: React.FC<ModuleSectionProps> = ({
             <IconButton
               size='small'
               onClick={() => setCollapsed((v) => !v)}
-              aria-label='toggle section'
+              aria-label={i18n.t('common.ui.toggle_section')}
             >
               {collapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
             </IconButton>

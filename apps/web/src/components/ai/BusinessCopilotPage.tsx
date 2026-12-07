@@ -437,7 +437,7 @@ const BusinessCopilotPage: React.FC = () => {
             <IconButton
               size='small'
               onClick={clearError}
-              aria-label='Dismiss error'
+              aria-label={t('common.ui.dismiss_error')}
             >
               <ClearIcon fontSize='small' />
             </IconButton>

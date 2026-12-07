@@ -2,6 +2,7 @@ import React from 'react';
 import styles from './Alert.module.css';
 import clsx from 'clsx';
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 export type AlertVariant = 'info' | 'success' | 'warning' | 'error';
 
@@ -29,6 +30,7 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
     },
     ref
   ) => {
+    const { t } = useTranslation();
     const icons: Record<
       AlertVariant,
       React.ComponentType<{ size?: number; color?: string; style?: React.CSSProperties }>
@@ -94,7 +96,7 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
           <button
             type='button'
             onClick={onDismiss}
-            aria-label='Dismiss alert'
+            aria-label={t('common.ui.dismiss_alert')}
             className={styles.il5}
           >
             <X size={16} />
