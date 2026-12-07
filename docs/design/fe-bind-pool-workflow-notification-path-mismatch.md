@@ -172,3 +172,29 @@ PY
 **不打算在 `add()` 阶段盲拼 baseURL**：历史上 `apiClient.workflow.get(endpoint, ...)` 的形参名就被拼成
 `/api/core/flow/endpoint` 假端点。要提升为强绑定，只能在「后端池已知」之后再拼接匹配，且要能区分形参名与
 真实相对路径——这属于下一轮的口径优化，本轮不动，避免重新引入假端点。
+
+## 六、相对路径补登记（v92）：to_bind 697 → 620
+
+**问题**：`apiClient.<svc>.<verb>('preferences', data)` 这类不带前导 `/` 的调用，axios 会用子客户端
+baseURL（`/api/communication/notification`）拼接，静态扫描阶段 `add()` 直接丢弃。后果不只是标签不准：
+`to_bind` 候选会把「前端在用、只是写法不同」的端点算成 `fe=none`，**若按 fe=none 下线就会删掉在用的端点**
+（`preference.ts` 20 处偏好调用全属此类，`global-mute`/`quiet-hours`/`reset` 全被误列）。
+
+**修法**：新增 `augment_refs_with_rel(refs, routes)`，在**后端池构建之后**做拼接补登记：
+
+- 用 `_fe_service_base()` 的真实 baseURL（不是 `svc` 目录名，避免拼成 `/api/communication/preferences`）
+- **只有拼出来的归一化路径确实在池中存在才登记** —— 这是不做 `add()` 阶段盲拼的理由：
+  形参名 `apiClient.workflow.get(endpoint)` 拼出的 `/api/core/flow/endpoint` 不存在，自然被过滤
+- 沿用同一套 `${...}` 与三目模板剥离规则
+
+**效果**（v92）：
+
+| 指标 | v91 | v92 |
+|---|---|---|
+| 相对路径补登记 | — | 187 |
+| to_bind 候选 | 697 | 620 |
+| P0 / P1 / P2 | 1 / 140 / 98→ | 0 / 98 / 9 |
+| communication P1 | 38 | 2 |
+
+communication 只剩两条真无前端调用：`POST /notification/notifications/{id}/unarchive`、
+`POST /im/locations/message`。反向核对不受影响（仍 0，`augment` 只接主池）。
