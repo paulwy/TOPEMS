@@ -243,11 +243,11 @@ dropdb -h 127.0.0.1 -U xingzhai topems_drill_restore
 
 | 组件 | 说明 |
 |---|---|
-| `~/topems/backup-config.sh` | 打包 launchd plist、nginx 配置、`.secrets`/`secret`、config yaml、`_sqlx_migrations` 版本清单、系统/brew 环境信息 → `< 32 KB` tar.gz（600） |
+| `~/topems/backup-config.sh` | 打包 launchd plist、nginx 配置、`.secrets`/`secret`、config yaml、`_sqlx_migrations` 版本清单、系统/brew 环境信息，以及 **`deploy-registry.tsv` 部署台账 + `releases/RELEASES.md` 发布记录**（`meta/`，2026-12-07 起）→ tar.gz（600，现约 56 KB） |
 | `com.topems.backup-config` | 每周日 03:20 生成，保留最近 8 份 |
-| `backup-offsite.sh`（已扩展） | 周任务顺带把最新配置快照推到 `TOPEMS-TM/topems-archive/config/`，保留 8 份 |
+| `backup-offsite.sh`（已扩展） | 周任务顺带把最新配置快照推到 `TOPEMS-TM/topems-archive/config/`，保留 8 份；`restic-backup.sh` 另把整个 `backups/` 打双仓（最近实测 2026-12-07 03:40 双仓 OK） |
 
-实测：2026-11-18 09:38 生成 `config-snapshot-20261118-093845.tar.gz`（28 KB），09:39 已落到 MBP。
+实测：2026-11-18 09:38 生成 `config-snapshot-20261118-093845.tar.gz`（28 KB），09:39 已落到 MBP。2026-12-07 20:05 手跑新版本 `config-snapshot-20261207-200534.tar.gz`（56 KB）：含 `meta/deploy-registry.tsv`、`meta/RELEASES.md`，`db/migrations.csv` 为真实账本数据（迁移清单查询改 socket+peer + `-w`，不再在无 tty 时卡口令）。
 
 ### 7.5 方案 A 执行清单（待采购后执行）
 
