@@ -101,28 +101,12 @@ impl FinanceService {
         let tenant_id = super::require_tenant(tenant_id)?;
         let mut scope = self.read_scope(txn).await?;
 
-        let mut query =
-            "SELECT id, tenant_id, name, code, description, template_type, is_active, created_by, created_at, updated_at FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)"
-                .to_string();
-        let _params: Vec<&(dyn sqlx::Encode<'_, sqlx::Postgres> + Send + Sync)> = Vec::new();
+        let query = "SELECT id, tenant_id, name, code, description, template_type, is_active, created_by, created_at, updated_at FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND ($2::text IS NULL OR voucher_type = $2) AND ($3::text IS NULL OR status = $3) ORDER BY created_at DESC";
 
-        if voucher_type.is_some() {
-            query.push_str(" AND voucher_type = $2");
-        }
-        if status.is_some() {
-            let idx = if voucher_type.is_some() { 3 } else { 2 };
-            query.push_str(&format!(" AND status = ${}", idx));
-        }
-        query.push_str(" ORDER BY created_at DESC");
-
-        let mut query_builder =
-            sqlx::query_as::<_, VoucherTemplate>(sqlx::AssertSqlSafe(query)).bind(tenant_id);
-        if let Some(vt) = &voucher_type {
-            query_builder = query_builder.bind(vt);
-        }
-        if let Some(s) = &status {
-            query_builder = query_builder.bind(s);
-        }
+        let query_builder = sqlx::query_as::<_, VoucherTemplate>(query)
+            .bind(tenant_id)
+            .bind(voucher_type.as_deref())
+            .bind(status.as_deref());
 
         let templates = query_builder.fetch_all(&mut scope).await?;
 

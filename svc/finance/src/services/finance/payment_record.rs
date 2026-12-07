@@ -81,56 +81,19 @@ impl FinanceService {
         let tenant_id = super::require_tenant(tenant_id)?;
         let offset = (page - 1) * page_size;
 
-        let mut sql =
-            "SELECT id, tenant_id, payment_no, supplier_id, supplier_name, invoice_no, invoice_date, payment_date, amount, currency, paid_amount, payment_method, status, description, created_by, created_at, updated_at FROM finance.erp_payment_records WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)"
-                .to_string();
-        let mut count_sql =
-            "SELECT COUNT(*) FROM finance.erp_payment_records WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)"
-                .to_string();
+        let sql = "SELECT id, tenant_id, payment_no, supplier_id, supplier_name, invoice_no, invoice_date, payment_date, amount, currency, paid_amount, payment_method, status, description, created_by, created_at, updated_at FROM finance.erp_payment_records WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND ($2::text IS NULL OR status = $2) AND ($3::uuid IS NULL OR supplier_id = $3) ORDER BY created_at DESC LIMIT $4 OFFSET $5";
+        let count_sql = "SELECT COUNT(*) FROM finance.erp_payment_records WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND ($2::text IS NULL OR status = $2) AND ($3::uuid IS NULL OR supplier_id = $3)";
 
-        let mut cond = Vec::new();
-        if status.is_some() {
-            cond.push("status = $2".to_string());
-        }
-        if supplier_id.is_some() {
-            let idx = if status.is_some() { 3 } else { 2 };
-            cond.push(format!("supplier_id = ${}", idx));
-        }
-
-        if !cond.is_empty() {
-            let cond_str = cond.join(" AND ");
-            sql.push_str(" AND ");
-            sql.push_str(&cond_str);
-            count_sql.push_str(" AND ");
-            count_sql.push_str(&cond_str);
-        }
-
-        sql.push_str(" ORDER BY created_at DESC LIMIT $");
-        let limit_idx = if status.is_some() && supplier_id.is_some() {
-            4
-        } else if status.is_some() || supplier_id.is_some() {
-            3
-        } else {
-            2
-        };
-        sql.push_str(&limit_idx.to_string());
-        sql.push_str(" OFFSET $");
-        sql.push_str(&(limit_idx + 1).to_string());
-
-        let mut query = sqlx::query(sqlx::AssertSqlSafe(sql)).bind(tenant_id);
-        let mut count_query =
-            sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_sql)).bind(tenant_id);
-
-        if let Some(ref s) = status {
-            query = query.bind(s);
-            count_query = count_query.bind(s);
-        }
-        if let Some(sid) = supplier_id {
-            query = query.bind(sid);
-            count_query = count_query.bind(sid);
-        }
-
-        query = query.bind(page_size).bind(offset);
+        let query = sqlx::query(sql)
+            .bind(tenant_id)
+            .bind(status.as_deref())
+            .bind(supplier_id)
+            .bind(page_size)
+            .bind(offset);
+        let count_query = sqlx::query_scalar::<_, i64>(count_sql)
+            .bind(tenant_id)
+            .bind(status.as_deref())
+            .bind(supplier_id);
 
         let mut scope = self.read_scope(txn).await?;
 

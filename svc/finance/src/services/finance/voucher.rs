@@ -553,31 +553,14 @@ impl FinanceService {
         let tenant_id = super::require_tenant(tenant_id)?;
         let mut scope = self.read_scope(txn).await?;
 
-        let mut query =
-            "SELECT id, tenant_id, voucher_no, voucher_date, period, voucher_type, total_debit, total_credit, status, description, created_by, approved_by, posted_by, created_at, updated_at FROM finance.core_finance_vouchers WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)"
-                .to_string();
-        let status_provided = status.is_some();
-        let period_provided = period.is_some();
+        // 枚举参数按文本绑定 + SQL 显式转型：避免 sqlx 在无缓存连接上为未知自定义类型
+        // 额外发一次 pg_type 自省（简单协议会覆盖 unnamed 语句槽，触发 26000）。
+        let query = "SELECT id, tenant_id, voucher_no, voucher_date, period, voucher_type, total_debit, total_credit, status, description, created_by, approved_by, posted_by, created_at, updated_at FROM finance.core_finance_vouchers WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND ($2::text IS NULL OR status = $2::public.voucher_status) AND ($3::text IS NULL OR period = $3) ORDER BY voucher_date DESC";
 
-        if status_provided {
-            // 枚举参数按文本绑定 + SQL 显式转型：避免 sqlx 在无缓存连接上为未知自定义类型
-            // 额外发一次 pg_type 自省（简单协议会覆盖 unnamed 语句槽，触发 26000）
-            query.push_str(" AND status = $2::public.voucher_status");
-        }
-        if period_provided {
-            let param_num = if status_provided { "$3" } else { "$2" };
-            query.push_str(&format!(" AND period = {}", param_num));
-        }
-
-        query.push_str(" ORDER BY voucher_date DESC");
-
-        let mut query_builder = sqlx::query_as(sqlx::AssertSqlSafe(query)).bind(tenant_id);
-        if let Some(s) = status {
-            query_builder = query_builder.bind(s.to_string());
-        }
-        if let Some(p) = period {
-            query_builder = query_builder.bind(p);
-        }
+        let query_builder = sqlx::query_as(query)
+            .bind(tenant_id)
+            .bind(status.as_ref().map(ToString::to_string))
+            .bind(period.as_deref());
 
         let vouchers = query_builder.fetch_all(&mut scope).await?;
 
@@ -721,8 +704,6 @@ impl FinanceService {
         let tenant_id = super::require_tenant(tenant_id)?;
         let mut scope = self.read_scope(txn).await?;
 
-        let mut query = "SELECT v.*, vl.* FROM finance.core_finance_vouchers v JOIN finance.core_finance_voucher_lines vl ON v.id = vl.voucher_id WHERE (v.tenant_id = $1::uuid)".to_string();
-        let mut param_idx = 2i32;
         let status_param = req.status.map(|s| s.to_string());
         let period_param = req.period.clone();
         let ids_param = if req.voucher_ids.is_empty() {
@@ -731,28 +712,13 @@ impl FinanceService {
             Some(req.voucher_ids.clone())
         };
 
-        if status_param.is_some() {
-            query.push_str(&format!(" AND v.status = ${}", param_idx));
-            param_idx += 1;
-        }
-        if period_param.is_some() {
-            query.push_str(&format!(" AND v.period = ${}", param_idx));
-            param_idx += 1;
-        }
-        if ids_param.is_some() {
-            query.push_str(&format!(" AND v.id = ANY(${}::uuid[])", param_idx));
-        }
+        let query = "SELECT v.*, vl.* FROM finance.core_finance_vouchers v JOIN finance.core_finance_voucher_lines vl ON v.id = vl.voucher_id WHERE (v.tenant_id = $1::uuid) AND ($2::text IS NULL OR v.status = $2::public.voucher_status) AND ($3::text IS NULL OR v.period = $3) AND ($4::uuid[] IS NULL OR v.id = ANY($4::uuid[]))";
 
-        let mut qb = sqlx::query(sqlx::AssertSqlSafe(query)).bind(tenant_id);
-        if let Some(s) = status_param {
-            qb = qb.bind(s);
-        }
-        if let Some(p) = period_param {
-            qb = qb.bind(p);
-        }
-        if let Some(ids) = ids_param {
-            qb = qb.bind(ids);
-        }
+        let qb = sqlx::query(query)
+            .bind(tenant_id)
+            .bind(status_param.as_deref())
+            .bind(period_param.as_deref())
+            .bind(ids_param.as_deref());
 
         let rows = qb.fetch_all(&mut scope).await?;
 

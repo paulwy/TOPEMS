@@ -17,42 +17,15 @@ impl FinanceService {
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     ) -> Result<Vec<LedgerEntry>, TopemsError> {
         let tenant_id = super::require_tenant(tenant_id)?;
-        let mut query = "SELECT id, tenant_id, account_id, account_code, account_name, voucher_id, voucher_no, voucher_date, period, description, debit, credit, balance, created_at FROM finance.core_finance_ledger WHERE (tenant_id = $1::uuid)".to_string();
-
-        let account_id_provided = params.account_id.is_some();
-        let account_code_provided = params.account_code.is_some();
-        let period_provided = params.period.is_some();
-
-        if account_id_provided {
-            query.push_str(" AND account_id = $2");
-        }
-        if account_code_provided {
-            let param_num = if account_id_provided { "$3" } else { "$2" };
-            query.push_str(&format!(" AND account_code = {}", param_num));
-        }
-        if period_provided {
-            let param_num = match (account_id_provided, account_code_provided) {
-                (true, true) => "$4",
-                (true, false) | (false, true) => "$3",
-                (false, false) => "$2",
-            };
-            query.push_str(&format!(" AND period = {}", param_num));
-        }
-
-        query.push_str(" ORDER BY voucher_date, id");
+        let query = "SELECT id, tenant_id, account_id, account_code, account_name, voucher_id, voucher_no, voucher_date, period, description, debit, credit, balance, created_at FROM finance.core_finance_ledger WHERE (tenant_id = $1::uuid) AND ($2::uuid IS NULL OR account_id = $2) AND ($3::text IS NULL OR account_code = $3) AND ($4::text IS NULL OR period = $4) ORDER BY voucher_date, id";
 
         let mut scope = self.read_scope(txn).await?;
 
-        let mut query_builder = sqlx::query_as(sqlx::AssertSqlSafe(query)).bind(tenant_id);
-        if let Some(account_id) = params.account_id {
-            query_builder = query_builder.bind(account_id);
-        }
-        if let Some(account_code) = params.account_code {
-            query_builder = query_builder.bind(account_code);
-        }
-        if let Some(period) = params.period {
-            query_builder = query_builder.bind(period);
-        }
+        let query_builder = sqlx::query_as(query)
+            .bind(tenant_id)
+            .bind(params.account_id)
+            .bind(params.account_code.as_deref())
+            .bind(params.period.as_deref());
 
         let entries = query_builder.fetch_all(&mut scope).await?;
 
@@ -131,28 +104,13 @@ impl FinanceService {
         let tenant_id = super::require_tenant(tenant_id)?;
         let type_str = account_type.to_string();
 
-        let amount_expr = match account_type {
-            AccountType::Asset => "COALESCE(SUM(l.debit - l.credit), 0)",
-            AccountType::Liability | AccountType::Equity => "COALESCE(SUM(l.credit - l.debit), 0)",
-            _ => "COALESCE(SUM(l.debit - l.credit), 0)",
-        };
-
-        let query = format!(
-            "SELECT
-                a.code as account_code,
-                a.name as account_name,
-                {} as amount
-             FROM finance.core_finance_accounts a
-             LEFT JOIN finance.core_finance_ledger l ON a.id = l.account_id AND l.period = $3
-             WHERE (a.tenant_id = $1::uuid) AND a.account_type::text = $2
-             GROUP BY a.code, a.name
-             ORDER BY a.code",
-            amount_expr
-        );
+        // 负债/权益余额在贷方，资产/费用/成本在借方；按 $2 的类别文本在 SQL 内分支，
+        // 避免用 format! 把 SUM 表达式拼进 SQL（文本恒定、可复用执行计划）。
+        let query = "SELECT a.code as account_code, a.name as account_name, COALESCE(SUM(CASE WHEN $2::text IN ('liability', 'equity') THEN l.credit - l.debit ELSE l.debit - l.credit END), 0) as amount FROM finance.core_finance_accounts a LEFT JOIN finance.core_finance_ledger l ON a.id = l.account_id AND l.period = $3 WHERE (a.tenant_id = $1::uuid) AND a.account_type::text = $2 GROUP BY a.code, a.name ORDER BY a.code";
 
         let mut scope = self.read_scope(txn).await?;
 
-        let rows = sqlx::query(sqlx::AssertSqlSafe(query))
+        let rows = sqlx::query(query)
             .bind(tenant_id)
             .bind(type_str)
             .bind(period)
@@ -217,25 +175,10 @@ impl FinanceService {
         let type_str = account_type.to_string();
         // 损益类科目不能统一取 debit - credit：收入类余额在贷方，费用类余额在借方。
         // 取数方向与科目类别一致，否则利润表收入会整体为负、净利润符号相反。
-        let amount_expr = match account_type {
-            AccountType::Income => "COALESCE(SUM(l.credit - l.debit), 0)",
-            _ => "COALESCE(SUM(l.debit - l.credit), 0)",
-        };
-        let query = format!(
-            "SELECT 
-                a.code as account_code,
-                a.name as account_name,
-                {} as amount
-             FROM finance.core_finance_accounts a
-             LEFT JOIN finance.core_finance_ledger l ON a.id = l.account_id AND l.period = $3
-             WHERE (a.tenant_id = $1::uuid) AND a.account_type::text = $2
-             GROUP BY a.code, a.name
-             ORDER BY a.code",
-            amount_expr
-        );
+        let query = "SELECT a.code as account_code, a.name as account_name, COALESCE(SUM(CASE WHEN $2::text = 'income' THEN l.credit - l.debit ELSE l.debit - l.credit END), 0) as amount FROM finance.core_finance_accounts a LEFT JOIN finance.core_finance_ledger l ON a.id = l.account_id AND l.period = $3 WHERE (a.tenant_id = $1::uuid) AND a.account_type::text = $2 GROUP BY a.code, a.name ORDER BY a.code";
         let mut scope = self.read_scope(txn).await?;
 
-        let rows = sqlx::query(sqlx::AssertSqlSafe(query))
+        let rows = sqlx::query(query)
             .bind(tenant_id)
             .bind(type_str)
             .bind(period)
