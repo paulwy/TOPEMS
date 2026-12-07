@@ -44,15 +44,38 @@ fi
 
 rc=0
 checked=0
+
+# 并行扫描：201 个脚本逐个起 shellcheck 进程，串行固定 110s+（2026-12-07 实测），
+# 成为 pre-push 最大项。按 CPU 数并行，单文件输出按文件名落文件后统一汇总，
+# 判据不变（-S warning、有输出即失败）。
+JOBS="${SHELLCHECK_JOBS:-$( { nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4; } )}"
+[ "$JOBS" -gt 8 ] && JOBS=8
+TMPD="$(mktemp -d -t topems-shellcheck.XXXXXX)"
+export TMPD
+trap 'rm -rf "$TMPD"' EXIT
+
+printf '%s\0' "${FILES[@]}" | xargs -0 -n 1 -P "$JOBS" bash -c '
+    f="$1"
+    [ -f "$f" ] || exit 0
+    out=$(shellcheck -S warning -f gcc "$f" 2>&1)
+    if [ -n "$out" ]; then
+        printf "%s\n" "$out" > "$TMPD/$(printf %s "$f" | tr "/" "_").out"
+    fi
+' _ 2>/dev/null || true
+
 for f in "${FILES[@]}"; do
     [ -f "$f" ] || continue
     checked=$((checked + 1))
-    out=$(shellcheck -S warning -f gcc "$f" 2>&1)
-    if [ -n "$out" ]; then
-        rc=1
-        echo "$out"
-    fi
 done
+
+found=0
+while IFS= read -r out_file; do
+    [ -s "$out_file" ] || continue
+    found=1
+    cat "$out_file"
+done < <(find "$TMPD" -name '*.out' -type f 2>/dev/null | sort)
+
+[ "$found" -eq 1 ] && rc=1
 
 if [ "$rc" -eq 0 ]; then
     echo "✅ [shellcheck] ${checked} 个脚本 0 告警 0 语法错误"
