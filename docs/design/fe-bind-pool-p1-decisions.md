@@ -1,8 +1,8 @@
-# to_bind P1 待决清单（v76 池，83 条）
+# to_bind P1 待决清单（v76 池，88 条）
 
-> 来源：`scripts/rebuild-to-bind-pool.py --tag v76`（后端 6093 条路由 × 前端 4420 条 api 调用）。
+> 来源：`scripts/rebuild-to-bind-pool.py --tag v76`（后端 5787 条路由 × 前端 7078 条 api 调用，未定位 0）。
 > 口径：P1 = 写端点（非 GET，函数体命中写标记）+ 前端 api 层无任何调用。**已排除**扫描盲区（API 工厂、泛型包装、blob 下载、流式 fetch、子客户端 baseURL 前缀）与「未定位」的 183 条 Router 相对路径——见 `fe-bind-pool-to-bind-332.md` 口径 ⑬–⑯。
-> 结论：这 83 条前端确实没有调用（测试文件里的 mock 断言已不计入，见口径 ⑱）。剩下的问题不是「扫描器能不能看见」，而是「这个功能要不要做」。
+> 结论：这 88 条前端确实没有调用（测试文件里的 mock 断言已不计入，见口径 ⑱）。剩下的问题不是「扫描器能不能看见」，而是「这个功能要不要做」。
 
 ## 建议类型
 
@@ -23,9 +23,9 @@
 | rd | 4 | A（专利/研发费用只有列表详情） |
 | gis | 4 | B（前端 `/factory-maps`，后端 `/maps`） |
 | scm | 4 | A/B（MRP 建议缺改删、配额缺自动均衡） |
-| qms | 3 | B（审计任务/发现走了另一套路径） |
+| qms | 5 | B（审计任务/发现走了另一套路径） |
 | mobile | 3 | B/C（`/offline/sync` 双实现、双路径删除） |
-| lims | 3 | A（打印/绑码/校准记录） |
+| lims | 5 | A（打印/绑码/校准记录） |
 | crm | 2 | A（客户档案标签增删） |
 | communication | 2 | A（通知单条取消归档、IM 位置消息） |
 | ai | 1 | A（FAQ 删除，前端只有列表） |
@@ -70,11 +70,12 @@
 - `POST /supplier-quota/materials/{code}/auto-balance`：前端只有单条配额 PUT。→ A。
 - `POST /dashboard/replenishment-snapshots`：前端无。→ D（补货看板快照是否由前端生成，需产品确认；也可能该由定时任务生成 → C）。
 
-### qms（3）
+### qms（5）
 
 - `POST /audit-plans/{id}/schedule`：前端只有 start/complete。→ A。
 - `POST /audit-plans/{plan_id}/tasks`：前端用 `POST /audit-tasks` 创建。→ B。
 - `POST /audit-tasks/{task_id}/findings`：前端用 `POST /audit-findings`（独立资源）创建。→ B。
+- `POST /api/qms/api/internal/qms/actions/integration`、`POST /api/qms/api/internal/qms/inspections/{inspection_no}/result`：**内部服务间集成端点**（路径自带双前缀 `/api/qms/api/internal`），前端不该直连。→ C，补进非前端豁免清单。
 
 ### mobile（3）
 
@@ -82,9 +83,9 @@
 - `DELETE /api/mobile/mobile-tasks/{id}` 与 `DELETE /task/{id}` 同 handler `delete_task`，双路径但非后缀关系（未被别名规则吸收）。→ C（保留一条）。
 - `DELETE /approvals/delegations/{id}`：前端只实现 GET/POST。→ A。
 
-### lims（3）/ hrm（1）
+### lims（5）/ hrm（1）
 
-`POST /barcodes/{id}/print`（前端只有集合版 `/barcodes/print`）、`POST /rfid-tags/{tag_id}/assign/{sample_id}`（前端 `/rfid-tags/assign` 走请求体）、`POST /lims/calibration-records`（无创建）、`POST /payroll-details`（报表页只弱引用 id）。→ A/B 混合，前三者优先对齐打印与绑码的路径语义。
+`POST /barcodes/{id}/print`（前端只有集合版 `/barcodes/print`）、`POST /rfid-tags/{tag_id}/assign/{sample_id}`（前端 `/rfid-tags/assign` 走请求体）、`POST /lims/calibration-records`（无创建）、`POST /payroll-details`（报表页只弱引用 id）。→ A/B 混合，前三者优先对齐打印与绑码的路径语义。另有 `POST /api/lims/api/internal/lims/samples/integration`、`POST /api/lims/api/internal/lims/tasks/integration` 两条内部集成端点，同样归 C（豁免清单）。
 
 ### 其余
 
