@@ -1,6 +1,6 @@
 # 前端绑定池：to_bind 332 条可执行清单（v73 重建基线）
 
-> ✅ **当前基线 = v76 重建池（2026-12-07）**：候选 **908**（P0 **0** / P1 143 / P2 30 / 下线候选 735），另列占位/别名 163、**别名 6**、契约兜底桩 2、非前端绑定豁免 36，后端路由 6161（utoipa + Router::route，按 svc+method+path 去重）× 前端 api 调用 4040。
+> ✅ **当前基线 = v76 重建池（2026-12-07）**：候选 **863**（P0 **0** / P1 121 / P2 27 / 下线候选 715），另列占位/别名 161、**别名 6**、契约兜底桩 2、非前端绑定豁免 35，后端路由 6093（utoipa + Router::route，按 svc+method+path 去重）× 前端 api 调用 4019。
 > - CSV：`artifacts/audit/orphan-review/v76-rebuild-master.csv`
 > - 摘要：`artifacts/audit/orphan-review/v76-rebuild-summary.md`
 > - 命令：`python3 scripts/rebuild-to-bind-pool.py --tag v76`
@@ -14,7 +14,9 @@
 > ⑥ **mobile 无命名空间 apiClient**：`apps/mobile/src/api/*` 用 `apiClient.get('/task/{id}/complete')`（两段，无 `<svc>`），此前正则只认 `apiClient.<svc>.<verb>` → 移动端写端点全部掉进 P1（12 条假缺口）；现在兼容两段形态。
 > ⑦ **pluginAxios 模板与泛型**：`pluginAxios.post<T>(\`${API_BASE}/tenant/my/plugins/${code}/activate\`)` —— `API_BASE=''` 先按同文件常量还原、`${}` 再归一化；`pluginAxios.<verb>` 也允许 `<T>` 泛型（plugin 10 条 P1 里 9 条是假缺口）。
 > ⑧ **「别名」新分类**：同一 `(svc, method, handler)` 的另一条路径已被前端绑定、且是 ≥2 段后缀（服务内双前缀，如 `/api/bi/lims/sample-timeline` 与 `/lims/sample-timeline`）→ 这条判「别名」，删了会断旧路径、留着不算缺口。判据故意收紧（要求 ≥2 段后缀 + handler 同名），避免把 `/generate` 这类单段误并。
-> 效果：v75 的 P0 5 条（hrm `performance-reviews` / `performance-goals`、lims `pt-plans` / `uncertainty-projects`、pm `project-types`）全部判为已绑定，**P0 清零**；9 条集成/同步端点转豁免；mobile 12→3、plugin-registry 10→0；候选 1030 → 908（P1 162→143、P2 38→30、下线 784→735、别名 6）。
+> ⑨ **`SVC_NAMES` 与 `svc/` 目录对齐**：原表漏了 `analytics` / `pdm` / `ticket`，导致这些服务的路由保留 `pdm/xxx` 段、前端是 `xxx`，永远匹配不上；pdm 17 条 P1 因此全是假缺口。
+> ⑩ **`apiClient.<svc>.<verb>` 的模板常量也要还原**：`apiClient.pdm.put(\`${BASE}/${id}\`)`（`BASE='/drawings'`）此前模板没走 consts 还原，`${BASE}` 被归一成 `{}` 后成了 `{}/{id}`；现在与工厂调用一样先还原常量再把 `${}` 归一为 `{}`。
+> 效果：v75 的 P0 5 条全部判为已绑定，**P0 清零**；9 条集成/同步端点转豁免；mobile 12→3、plugin-registry 10→0、**pdm 17→0**；候选 1030 → 863（P1 143→121、P2 30→27、下线 735→715、别名 6）。
 >
 > ⚠️ **v75 已被 v76 取代（2026-12-07）**：候选 **1030**（P0 5 / P1 160 / P2 49 / 下线候选 816），另列占位/别名 221、契约兜底桩 33、非前端绑定豁免 26，后端路由 6402（utoipa + Router::route，按 svc+method+path 去重后 6351）× 前端 api 调用 3702。
 > - CSV：`artifacts/audit/orphan-review/v75-rebuild-master.csv`
