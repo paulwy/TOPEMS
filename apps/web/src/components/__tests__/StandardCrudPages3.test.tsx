@@ -258,7 +258,7 @@ describe.each(pages)(
       render(
         <MemoryRouter>
           <Page />
-        </MemoryRouter>,
+        </MemoryRouter>
       );
 
       expect(screen.getByTestId('crud-page')).toBeInTheDocument();
@@ -269,7 +269,7 @@ describe.each(pages)(
       render(
         <MemoryRouter>
           <Page />
-        </MemoryRouter>,
+        </MemoryRouter>
       );
       const props = mockCrudPage.mock.calls[0][0];
 
@@ -286,7 +286,7 @@ describe.each(pages)(
       render(
         <MemoryRouter>
           <Page />
-        </MemoryRouter>,
+        </MemoryRouter>
       );
       const props = mockCrudPage.mock.calls[0][0];
 
@@ -314,7 +314,7 @@ describe.each(pages)(
       render(
         <MemoryRouter>
           <Page />
-        </MemoryRouter>,
+        </MemoryRouter>
       );
       const props = mockCrudPage.mock.calls[0][0];
 
