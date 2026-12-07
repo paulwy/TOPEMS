@@ -90,7 +90,7 @@ def parse_method(body: str) -> Optional[str]:
 
 def normalize(p: str) -> str:
     """路径归一化：去 /api 前缀、去服务名前段、去参数占位符，转小写。"""
-    p = p.strip()
+    p = p.split("?")[0].split("#")[0].strip()
     p = re.sub(r"^/api/", "", p)
     p = re.sub(r"\{(?:[^}]*)\}", "{}", p)
     p = re.sub(r"\$\{(?:[^}]*)\}", "{}", p)
@@ -106,7 +106,7 @@ def normalize_nostrip(p: str) -> str:
     （前端 `/consolidation/scopes` vs 后端 `/erp/consolidation/scopes`：
     normalize 把前者的 consolidation 当服务名剥成 `scopes`，后者剥 erp 后是
     `consolidation/scopes`，两边对不上）。"""
-    p = p.strip()
+    p = p.split("?")[0].split("#")[0].strip()
     p = re.sub(r"^/api/", "", p)
     p = re.sub(r"\{(?:[^}]*)\}", "{}", p)
     p = re.sub(r"\$\{(?:[^}]*)\}", "{}", p)
@@ -337,11 +337,16 @@ def _iter_front_files():
             continue
         for root, _, files in os.walk(base):
             for f in files:
-                if f.endswith((".ts", ".tsx")):
-                    fp = os.path.join(root, f)
-                    try:
-                        yield fp, open(fp, encoding="utf-8", errors="replace").read()
-                    except Exception:
+                if not f.endswith((".ts", ".tsx")):
+                    continue
+                # 单测/集成测试里的 mock 调用不是真实前端绑定：算进来会把
+                # 后端端点误判成「已绑」，所以整目录与 *.test.* / *.spec.* 一律跳过。
+                if "__tests__" in root or f.endswith((".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx")):
+                    continue
+                fp = os.path.join(root, f)
+                try:
+                    yield fp, open(fp, encoding="utf-8", errors="replace").read()
+                except Exception:
                         continue
 
 
