@@ -24,6 +24,7 @@ mod models;
 mod notification;
 mod notification_digest;
 mod notification_group;
+mod notification_webhook;
 pub mod openapi;
 mod web_push;
 
@@ -459,6 +460,51 @@ async fn main() -> anyhow::Result<()> {
             post(notification_digest::send_scheduled),
         );
 
+    // 通知中心「Webhook」：前端 apps/web/src/api/notification/webhook.ts 的 11 个调用
+    let notification_webhook_read = Router::new()
+        .route(
+            "/notification/webhooks",
+            get(notification_webhook::list_webhooks),
+        )
+        .route(
+            "/notification/webhooks/{id}",
+            get(notification_webhook::get_webhook),
+        )
+        .route(
+            "/notification/webhooks/{id}/events",
+            get(notification_webhook::list_webhook_events),
+        )
+        .route(
+            "/notification/webhooks/events/{event_id}/deliveries",
+            get(notification_webhook::list_event_deliveries),
+        );
+
+    let notification_webhook_write = Router::new()
+        .route(
+            "/notification/webhooks",
+            post(notification_webhook::create_webhook),
+        )
+        .route(
+            "/notification/webhooks/{id}",
+            put(notification_webhook::update_webhook).delete(notification_webhook::delete_webhook),
+        )
+        .route(
+            "/notification/webhooks/{id}/test",
+            post(notification_webhook::test_webhook),
+        )
+        .route(
+            "/notification/webhooks/{id}/enable",
+            post(notification_webhook::enable_webhook),
+        )
+        .route(
+            "/notification/webhooks/{id}/disable",
+            post(notification_webhook::disable_webhook),
+        )
+        .route(
+            "/notification/webhooks/{id}/rotate-secret",
+            post(notification_webhook::rotate_webhook_secret),
+        );
+
     let protected_routes = Router::new()
         .merge(notification_read)
         .merge(notification_write)
@@ -466,6 +512,8 @@ async fn main() -> anyhow::Result<()> {
         .merge(notification_group_write)
         .merge(notification_digest_read)
         .merge(notification_digest_write)
+        .merge(notification_webhook_read)
+        .merge(notification_webhook_write)
         .merge(im_routes)
         .merge(mail_read)
         .merge(mail_write)

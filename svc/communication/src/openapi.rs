@@ -21,6 +21,17 @@ fn _health() {}
 #[openapi(
     paths(
         // notification groups / topics（2026-12-08 补实现）
+        crate::notification_webhook::list_webhooks,
+        crate::notification_webhook::create_webhook,
+        crate::notification_webhook::get_webhook,
+        crate::notification_webhook::update_webhook,
+        crate::notification_webhook::delete_webhook,
+        crate::notification_webhook::enable_webhook,
+        crate::notification_webhook::disable_webhook,
+        crate::notification_webhook::rotate_webhook_secret,
+        crate::notification_webhook::list_webhook_events,
+        crate::notification_webhook::list_event_deliveries,
+        crate::notification_webhook::test_webhook,
         crate::notification_digest::list_digests,
         crate::notification_digest::summary_digests,
         crate::notification_digest::create_digest,
