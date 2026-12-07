@@ -25,87 +25,8 @@ export const EHS_PATHS = {
   incidentReport: '/ehs/incident-report',
   dashboard: '/ehs/dashboard',
 } as const;
-interface EhsCheckPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
 
-interface EhsHazardPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface EhsHazardDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface EhsAccidentPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface EhsPlanPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface CompliancePageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface EnvironmentPageProps {}
-
-interface TrainingPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface EhsOccupationalDiseasePageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface HealthManagementPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface EhsHazardousMaterialPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface EmergencyPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface EhsDrillPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface EhsIncidentReportPageProps {
-  mode?: 'create' | 'edit' | 'view';
-  initialValues?: Record<string, unknown>;
-}
-
-interface EhsDashboardPageProps {}
-
-const ehsCheckRoute: RouteConfigV2<EhsCheckPageProps> = {
+const ehsCheckRoute: RouteConfigV2 = {
   path: EHS_PATHS.check,
   element: lazyWithRetry(() => import('@/components/ehs/EhsCheckPage'), 'EhsCheckPage'),
   module: 'ehs',
@@ -120,7 +41,7 @@ const ehsCheckRoute: RouteConfigV2<EhsCheckPageProps> = {
   action: 'read',
 };
 
-const ehsHazardRoute: RouteConfigV2<EhsHazardPageProps> = {
+const ehsHazardRoute: RouteConfigV2 = {
   path: EHS_PATHS.hazard,
   element: lazyWithRetry(() => import('@/components/ehs/EhsHazardPage'), 'EhsHazardPage'),
   module: 'ehs',
@@ -135,7 +56,7 @@ const ehsHazardRoute: RouteConfigV2<EhsHazardPageProps> = {
   action: 'read',
 };
 
-const ehsHazardDetailRoute: RouteConfigV2<EhsHazardDetailPageProps> = {
+const ehsHazardDetailRoute: RouteConfigV2 = {
   path: EHS_PATHS.hazardDetail,
   element: lazyWithRetry(
     () => import('@/components/ehs/EhsHazardDetailPage'),
@@ -153,7 +74,7 @@ const ehsHazardDetailRoute: RouteConfigV2<EhsHazardDetailPageProps> = {
   action: 'read',
 };
 
-const ehsAccidentRoute: RouteConfigV2<EhsAccidentPageProps> = {
+const ehsAccidentRoute: RouteConfigV2 = {
   path: EHS_PATHS.accident,
   element: lazyWithRetry(() => import('@/components/ehs/EhsAccidentPage'), 'EhsAccidentPage'),
   module: 'ehs',
@@ -168,7 +89,7 @@ const ehsAccidentRoute: RouteConfigV2<EhsAccidentPageProps> = {
   action: 'read',
 };
 
-const ehsPlanRoute: RouteConfigV2<EhsPlanPageProps> = {
+const ehsPlanRoute: RouteConfigV2 = {
   path: EHS_PATHS.plan,
   element: lazyWithRetry(() => import('@/components/ehs/EhsPlanPage'), 'EhsPlanPage'),
   module: 'ehs',
@@ -183,7 +104,7 @@ const ehsPlanRoute: RouteConfigV2<EhsPlanPageProps> = {
   action: 'read',
 };
 
-const complianceRoute: RouteConfigV2<CompliancePageProps> = {
+const complianceRoute: RouteConfigV2 = {
   path: EHS_PATHS.compliance,
   element: lazyWithRetry(() => import('@/components/ehs/CompliancePage'), 'CompliancePage'),
   module: 'ehs',
@@ -198,7 +119,7 @@ const complianceRoute: RouteConfigV2<CompliancePageProps> = {
   action: 'read',
 };
 
-const environmentRoute: RouteConfigV2<EnvironmentPageProps> = {
+const environmentRoute: RouteConfigV2 = {
   path: EHS_PATHS.environment,
   element: lazyWithRetry(() => import('@/components/ehs/EnvironmentPage'), 'EnvironmentPage'),
   module: 'ehs',
@@ -213,7 +134,7 @@ const environmentRoute: RouteConfigV2<EnvironmentPageProps> = {
   action: 'read',
 };
 
-const trainingRoute: RouteConfigV2<TrainingPageProps> = {
+const trainingRoute: RouteConfigV2 = {
   path: EHS_PATHS.training,
   element: lazyWithRetry(() => import('@/components/ehs/TrainingPage'), 'TrainingPage'),
   module: 'ehs',
@@ -228,7 +149,7 @@ const trainingRoute: RouteConfigV2<TrainingPageProps> = {
   action: 'read',
 };
 
-const ehsOccupationalDiseaseRoute: RouteConfigV2<EhsOccupationalDiseasePageProps> = {
+const ehsOccupationalDiseaseRoute: RouteConfigV2 = {
   path: EHS_PATHS.occupationalDisease,
   element: lazyWithRetry(
     () => import('@/components/ehs/EhsOccupationalDiseasePage'),
@@ -246,7 +167,7 @@ const ehsOccupationalDiseaseRoute: RouteConfigV2<EhsOccupationalDiseasePageProps
   action: 'read',
 };
 
-const healthManagementRoute: RouteConfigV2<HealthManagementPageProps> = {
+const healthManagementRoute: RouteConfigV2 = {
   path: EHS_PATHS.healthManagement,
   element: lazyWithRetry(
     () => import('@/components/ehs/HealthManagementPage'),
@@ -264,7 +185,7 @@ const healthManagementRoute: RouteConfigV2<HealthManagementPageProps> = {
   action: 'read',
 };
 
-const ehsHazardousMaterialRoute: RouteConfigV2<EhsHazardousMaterialPageProps> = {
+const ehsHazardousMaterialRoute: RouteConfigV2 = {
   path: EHS_PATHS.hazardousMaterial,
   element: lazyWithRetry(
     () => import('@/components/ehs/EhsHazardousMaterialPage'),
@@ -295,7 +216,7 @@ const ehsDictRoute: RouteConfigV2 = {
   action: 'read',
 };
 
-const emergencyRoute: RouteConfigV2<EmergencyPageProps> = {
+const emergencyRoute: RouteConfigV2 = {
   path: EHS_PATHS.emergency,
   element: lazyWithRetry(() => import('@/components/ehs/EmergencyPage'), 'EmergencyPage'),
   module: 'ehs',
@@ -310,7 +231,7 @@ const emergencyRoute: RouteConfigV2<EmergencyPageProps> = {
   action: 'read',
 };
 
-const ehsDrillRoute: RouteConfigV2<EhsDrillPageProps> = {
+const ehsDrillRoute: RouteConfigV2 = {
   path: EHS_PATHS.drill,
   element: lazyWithRetry(() => import('@/components/ehs/EhsDrillPage'), 'EhsDrillPage'),
   module: 'ehs',
@@ -325,7 +246,7 @@ const ehsDrillRoute: RouteConfigV2<EhsDrillPageProps> = {
   action: 'read',
 };
 
-const ehsIncidentReportRoute: RouteConfigV2<EhsIncidentReportPageProps> = {
+const ehsIncidentReportRoute: RouteConfigV2 = {
   path: EHS_PATHS.incidentReport,
   element: lazyWithRetry(
     () => import('@/components/ehs/EhsIncidentReportPage'),
@@ -343,7 +264,7 @@ const ehsIncidentReportRoute: RouteConfigV2<EhsIncidentReportPageProps> = {
   action: 'read',
 };
 
-const ehsDashboardRoute: RouteConfigV2<EhsDashboardPageProps> = {
+const ehsDashboardRoute: RouteConfigV2 = {
   path: EHS_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/ehs/EhsDashboardPage'), 'EhsDashboardPage'),
   module: 'ehs',

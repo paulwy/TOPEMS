@@ -14,38 +14,8 @@ const AUTOMATION_PATHS = {
   designer: '/automation/designer',
   variables: '/automation/variables',
 } as const;
-//
-// 自动化模块（V64 新增）= 编排层：
-// 把 workflow（流程运行时）+ integration（数据桥接）+ lowcode（UI/表单）
-// 三大能力串联成统一的「自动化」视图。
-// 后端初期落地 unified-core，路径 /api/core/automation；业务量足够再拆独立服务。
 
-interface AutomationDashboardPageProps {}
-
-interface AutomationRulesPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface AutomationRunsPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface AutomationDesignerPageProps {
-  mode?: 'create' | 'edit' | 'view';
-  initialValues?: Record<string, unknown>;
-}
-
-interface AutomationVariablesPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-const automationDashboardRoute: RouteConfigV2<AutomationDashboardPageProps> = {
+const automationDashboardRoute: RouteConfigV2 = {
   path: AUTOMATION_PATHS.dashboard,
   element: lazyWithRetry(
     () => import('@/components/automation/AutomationDashboardPage'),
@@ -63,7 +33,7 @@ const automationDashboardRoute: RouteConfigV2<AutomationDashboardPageProps> = {
   action: 'read',
 };
 
-const automationRulesRoute: RouteConfigV2<AutomationRulesPageProps> = {
+const automationRulesRoute: RouteConfigV2 = {
   path: AUTOMATION_PATHS.rules,
   element: lazyWithRetry(
     () => import('@/components/automation/AutomationRulesPage'),
@@ -81,7 +51,7 @@ const automationRulesRoute: RouteConfigV2<AutomationRulesPageProps> = {
   action: 'read',
 };
 
-const automationRunsRoute: RouteConfigV2<AutomationRunsPageProps> = {
+const automationRunsRoute: RouteConfigV2 = {
   path: AUTOMATION_PATHS.runs,
   element: lazyWithRetry(
     () => import('@/components/automation/AutomationRunsPage'),
@@ -99,7 +69,7 @@ const automationRunsRoute: RouteConfigV2<AutomationRunsPageProps> = {
   action: 'read',
 };
 
-const automationDesignerRoute: RouteConfigV2<AutomationDesignerPageProps> = {
+const automationDesignerRoute: RouteConfigV2 = {
   path: AUTOMATION_PATHS.designer,
   element: lazyWithRetry(
     () => import('@/components/automation/AutomationDesignerPage'),
@@ -117,7 +87,7 @@ const automationDesignerRoute: RouteConfigV2<AutomationDesignerPageProps> = {
   action: 'write',
 };
 
-const automationVariablesRoute: RouteConfigV2<AutomationVariablesPageProps> = {
+const automationVariablesRoute: RouteConfigV2 = {
   path: AUTOMATION_PATHS.variables,
   element: lazyWithRetry(
     () => import('@/components/automation/AutomationVariablesPage'),

@@ -29,81 +29,8 @@ export const APS_PATHS = {
     oeeDashboard: '/aps/analytics/oee-dashboard',
   },
 } as const;
-interface ApsDashboardPageProps {}
 
-interface ProductionPlanPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface ScheduleManagementPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface CapacityManagementPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface MaterialPlanPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface ForecastManagementPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface ProductionPlanDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface ScheduleDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface CapacityDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface MaterialPlanDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface ForecastDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface PlanComparisonDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface PlanAdherencePageProps {}
-
-interface ScheduleGanttPageProps {}
-
-interface CapacityUtilizationPageProps {}
-
-interface MaterialShortagePageProps {}
-
-interface ForecastAccuracyPageProps {}
-
-interface OeeDashboardPageProps {}
-
-const apsDashboardRoute: RouteConfigV2<ApsDashboardPageProps> = {
+const apsDashboardRoute: RouteConfigV2 = {
   path: APS_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/aps/ApsDashboardPage'), 'ApsDashboardPage'),
   module: 'aps',
@@ -118,7 +45,7 @@ const apsDashboardRoute: RouteConfigV2<ApsDashboardPageProps> = {
   action: 'read',
 };
 
-const productionPlanRoute: RouteConfigV2<ProductionPlanPageProps> = {
+const productionPlanRoute: RouteConfigV2 = {
   path: APS_PATHS.productionPlans,
   element: lazyWithRetry(() => import('@/components/aps/ProductionPlanPage'), 'ProductionPlanPage'),
   module: 'aps',
@@ -133,7 +60,7 @@ const productionPlanRoute: RouteConfigV2<ProductionPlanPageProps> = {
   action: 'read',
 };
 
-const scheduleManagementRoute: RouteConfigV2<ScheduleManagementPageProps> = {
+const scheduleManagementRoute: RouteConfigV2 = {
   path: APS_PATHS.schedules,
   element: lazyWithRetry(
     () => import('@/components/aps/ScheduleManagementPage'),
@@ -151,7 +78,7 @@ const scheduleManagementRoute: RouteConfigV2<ScheduleManagementPageProps> = {
   action: 'read',
 };
 
-const capacityManagementRoute: RouteConfigV2<CapacityManagementPageProps> = {
+const capacityManagementRoute: RouteConfigV2 = {
   path: APS_PATHS.capacities,
   element: lazyWithRetry(
     () => import('@/components/aps/CapacityManagementPage'),
@@ -169,7 +96,7 @@ const capacityManagementRoute: RouteConfigV2<CapacityManagementPageProps> = {
   action: 'read',
 };
 
-const materialPlanRoute: RouteConfigV2<MaterialPlanPageProps> = {
+const materialPlanRoute: RouteConfigV2 = {
   path: APS_PATHS.materialPlans,
   element: lazyWithRetry(() => import('@/components/aps/MaterialPlanPage'), 'MaterialPlanPage'),
   module: 'aps',
@@ -184,7 +111,7 @@ const materialPlanRoute: RouteConfigV2<MaterialPlanPageProps> = {
   action: 'read',
 };
 
-const forecastManagementRoute: RouteConfigV2<ForecastManagementPageProps> = {
+const forecastManagementRoute: RouteConfigV2 = {
   path: APS_PATHS.forecasts,
   element: lazyWithRetry(
     () => import('@/components/aps/ForecastManagementPage'),
@@ -202,7 +129,7 @@ const forecastManagementRoute: RouteConfigV2<ForecastManagementPageProps> = {
   action: 'read',
 };
 
-const productionPlanDetailRoute: RouteConfigV2<ProductionPlanDetailPageProps> = {
+const productionPlanDetailRoute: RouteConfigV2 = {
   path: APS_PATHS.productionPlanDetail,
   element: lazyWithRetry(
     () => import('@/components/aps/ProductionPlanDetailPage'),
@@ -220,7 +147,7 @@ const productionPlanDetailRoute: RouteConfigV2<ProductionPlanDetailPageProps> = 
   action: 'read',
 };
 
-const scheduleDetailRoute: RouteConfigV2<ScheduleDetailPageProps> = {
+const scheduleDetailRoute: RouteConfigV2 = {
   path: APS_PATHS.scheduleDetail,
   element: lazyWithRetry(() => import('@/components/aps/ScheduleDetailPage'), 'ScheduleDetailPage'),
   module: 'aps',
@@ -235,7 +162,7 @@ const scheduleDetailRoute: RouteConfigV2<ScheduleDetailPageProps> = {
   action: 'read',
 };
 
-const capacityDetailRoute: RouteConfigV2<CapacityDetailPageProps> = {
+const capacityDetailRoute: RouteConfigV2 = {
   path: APS_PATHS.capacityDetail,
   element: lazyWithRetry(() => import('@/components/aps/CapacityDetailPage'), 'CapacityDetailPage'),
   module: 'aps',
@@ -250,7 +177,7 @@ const capacityDetailRoute: RouteConfigV2<CapacityDetailPageProps> = {
   action: 'read',
 };
 
-const materialPlanDetailRoute: RouteConfigV2<MaterialPlanDetailPageProps> = {
+const materialPlanDetailRoute: RouteConfigV2 = {
   path: APS_PATHS.materialPlanDetail,
   element: lazyWithRetry(
     () => import('@/components/aps/MaterialPlanDetailPage'),
@@ -268,7 +195,7 @@ const materialPlanDetailRoute: RouteConfigV2<MaterialPlanDetailPageProps> = {
   action: 'read',
 };
 
-const forecastDetailRoute: RouteConfigV2<ForecastDetailPageProps> = {
+const forecastDetailRoute: RouteConfigV2 = {
   path: APS_PATHS.forecastDetail,
   element: lazyWithRetry(() => import('@/components/aps/ForecastDetailPage'), 'ForecastDetailPage'),
   module: 'aps',
@@ -283,7 +210,7 @@ const forecastDetailRoute: RouteConfigV2<ForecastDetailPageProps> = {
   action: 'read',
 };
 
-const planComparisonDetailRoute: RouteConfigV2<PlanComparisonDetailPageProps> = {
+const planComparisonDetailRoute: RouteConfigV2 = {
   path: APS_PATHS.planComparison,
   element: lazyWithRetry(
     () => import('@/components/aps/PlanComparisonDetailPage'),
@@ -301,7 +228,7 @@ const planComparisonDetailRoute: RouteConfigV2<PlanComparisonDetailPageProps> = 
   action: 'read',
 };
 
-const planAdherenceRoute: RouteConfigV2<PlanAdherencePageProps> = {
+const planAdherenceRoute: RouteConfigV2 = {
   path: APS_PATHS.analytics.planAdherence,
   element: lazyWithRetry(
     () => import('@/components/aps/analytics/PlanAdherencePage'),
@@ -319,7 +246,7 @@ const planAdherenceRoute: RouteConfigV2<PlanAdherencePageProps> = {
   action: 'read',
 };
 
-const scheduleGanttRoute: RouteConfigV2<ScheduleGanttPageProps> = {
+const scheduleGanttRoute: RouteConfigV2 = {
   path: APS_PATHS.analytics.scheduleGantt,
   element: lazyWithRetry(
     () => import('@/components/aps/analytics/ScheduleGanttPage'),
@@ -337,7 +264,7 @@ const scheduleGanttRoute: RouteConfigV2<ScheduleGanttPageProps> = {
   action: 'read',
 };
 
-const capacityUtilizationRoute: RouteConfigV2<CapacityUtilizationPageProps> = {
+const capacityUtilizationRoute: RouteConfigV2 = {
   path: APS_PATHS.analytics.capacityUtilization,
   element: lazyWithRetry(
     () => import('@/components/aps/analytics/CapacityUtilizationPage'),
@@ -355,7 +282,7 @@ const capacityUtilizationRoute: RouteConfigV2<CapacityUtilizationPageProps> = {
   action: 'read',
 };
 
-const materialShortageRoute: RouteConfigV2<MaterialShortagePageProps> = {
+const materialShortageRoute: RouteConfigV2 = {
   path: APS_PATHS.analytics.materialShortage,
   element: lazyWithRetry(
     () => import('@/components/aps/analytics/MaterialShortagePage'),
@@ -373,7 +300,7 @@ const materialShortageRoute: RouteConfigV2<MaterialShortagePageProps> = {
   action: 'read',
 };
 
-const forecastAccuracyRoute: RouteConfigV2<ForecastAccuracyPageProps> = {
+const forecastAccuracyRoute: RouteConfigV2 = {
   path: APS_PATHS.analytics.forecastAccuracy,
   element: lazyWithRetry(
     () => import('@/components/aps/analytics/ForecastAccuracyPage'),
@@ -391,7 +318,7 @@ const forecastAccuracyRoute: RouteConfigV2<ForecastAccuracyPageProps> = {
   action: 'read',
 };
 
-const oeeDashboardRoute: RouteConfigV2<OeeDashboardPageProps> = {
+const oeeDashboardRoute: RouteConfigV2 = {
   path: APS_PATHS.analytics.oeeDashboard,
   element: lazyWithRetry(
     () => import('@/components/aps/analytics/OeeDashboardPage'),

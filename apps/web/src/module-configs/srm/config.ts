@@ -3,84 +3,6 @@ import type { RouteConfigV2, RouteModuleConfig, ListPageProps } from '@/routes/v
 import type { ModuleNavConfig } from '@/lib/navigation/types';
 import type { SupplierCategoryQuery, SupplierProductQuery } from '@/api/srm';
 import i18n from '@/i18n';
-
-// ---- 路径常量：唯一真相源 ----
-// 组件中应引用 SRM_PATHS.xxx，而非硬编码字符串
-
-// V259 TypeMap: list 页统一 extends ListPageProps，已对齐后端 DTO 的实体标注查询类型
-// dashboard/stats/detail 模板保留自定义 Props（非 list 模式，字段结构不同）
-/** SrmDashboardPage 路由 Props · 模板=dashboard */
-interface SrmDashboardPageProps {
-  /** 仪表盘视图类型 */
-  variant?: 'overview' | 'executive';
-  /** 看板全局筛选条件 */
-  filters?: Record<string, unknown>;
-}
-
-/** SrmSupplierPage 路由 Props · 模板=list */
-interface SrmSupplierPageProps extends ListPageProps {}
-
-/** SrmSupplierDetailPage 路由 Props · 模板=detail */
-interface SrmSupplierDetailPageProps {
-  /** 主实体 ID（如凭证号、合同编码） */
-  id?: string;
-  /** 实体类型标记（用于 detail 模板多态渲染） */
-  entityType?: string;
-}
-
-/** SrmCategoryPage 路由 Props · 模板=list · filters 对齐 SupplierCategoryQuery */
-interface SrmCategoryPageProps extends ListPageProps<SupplierCategoryQuery> {}
-
-/** SrmSupplierProductPage 路由 Props · 模板=list · filters 对齐 SupplierProductQuery */
-interface SrmSupplierProductPageProps extends ListPageProps<SupplierProductQuery> {}
-
-/** SrmContractPage 路由 Props · 模板=list */
-interface SrmContractPageProps extends ListPageProps {}
-
-/** SrmContractDetailPage 路由 Props · 模板=detail */
-interface SrmContractDetailPageProps {
-  /** 主实体 ID（如凭证号、合同编码） */
-  id?: string;
-  /** 实体类型标记（用于 detail 模板多态渲染） */
-  entityType?: string;
-}
-
-/** SrmOrderPage 路由 Props · 模板=list */
-interface SrmOrderPageProps extends ListPageProps {}
-
-/** SrmEvaluationPage 路由 Props · 模板=list */
-interface SrmEvaluationPageProps extends ListPageProps {}
-
-/** SrmPerformancePage 路由 Props · 模板=stats */
-interface SrmPerformancePageProps {
-  /** 统计面板展示的指标列表 */
-  metrics?: string[];
-  /** 统计起止时间 ISO 字符串 */
-  timeRange?: [string, string];
-}
-
-/** SrmScoringDimensionPage 路由 Props · 模板=list */
-interface SrmScoringDimensionPageProps extends ListPageProps {}
-
-/** InquiryQuotationPage 路由 Props · 模板=list */
-interface InquiryQuotationPageProps extends ListPageProps {}
-
-/** BiddingPage 路由 Props · 模板=list */
-interface BiddingPageProps extends ListPageProps {}
-
-/** SrmFinancePage 路由 Props · 模板=list */
-interface SrmFinancePageProps extends ListPageProps {}
-
-/** SupplierPortalPage 路由 Props · 模板=dashboard */
-interface SupplierPortalPageProps {
-  /** 仪表盘视图类型 */
-  variant?: 'overview' | 'executive';
-  /** 看板全局筛选条件 */
-  filters?: Record<string, unknown>;
-}
-
-/** SrmQuotationPage 路由 Props · 模板=list */
-interface SrmQuotationPageProps extends ListPageProps {}
 export const SRM_PATHS = {
   root: '/srm',
   dashboard: '/srm/dashboard',
@@ -132,7 +54,7 @@ export const srmModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'dashboard',
       group: 'overview',
-    } satisfies RouteConfigV2<SrmDashboardPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SRM_PATHS.supplier,
       element: lazyWithRetry(() => import('@/components/srm/SrmSupplierPage'), 'SrmSupplierPage'),
@@ -146,7 +68,7 @@ export const srmModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'master',
-    } satisfies RouteConfigV2<SrmSupplierPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SRM_PATHS.supplierDetail,
       element: lazyWithRetry(
@@ -163,7 +85,7 @@ export const srmModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'detail',
       group: 'business',
-    } satisfies RouteConfigV2<SrmSupplierDetailPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SRM_PATHS.category,
       element: lazyWithRetry(() => import('@/components/srm/SrmCategoryPage'), 'SrmCategoryPage'),
@@ -177,7 +99,7 @@ export const srmModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'master',
-    } satisfies RouteConfigV2<SrmCategoryPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SRM_PATHS.product,
       element: lazyWithRetry(
@@ -194,7 +116,7 @@ export const srmModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'master',
-    } satisfies RouteConfigV2<SrmSupplierProductPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SRM_PATHS.contract,
       element: lazyWithRetry(() => import('@/components/srm/SrmContractPage'), 'SrmContractPage'),
@@ -208,7 +130,7 @@ export const srmModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'business',
-    } satisfies RouteConfigV2<SrmContractPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SRM_PATHS.contractDetail,
       element: lazyWithRetry(
@@ -225,7 +147,7 @@ export const srmModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'detail',
       group: 'business',
-    } satisfies RouteConfigV2<SrmContractDetailPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SRM_PATHS.order,
       element: lazyWithRetry(() => import('@/components/srm/SrmOrderPage'), 'SrmOrderPage'),
@@ -239,7 +161,7 @@ export const srmModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'business',
-    } satisfies RouteConfigV2<SrmOrderPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SRM_PATHS.evaluation,
       element: lazyWithRetry(
@@ -256,7 +178,7 @@ export const srmModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'analytics',
-    } satisfies RouteConfigV2<SrmEvaluationPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SRM_PATHS.performance,
       element: lazyWithRetry(
@@ -273,7 +195,7 @@ export const srmModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'stats',
       group: 'analytics',
-    } satisfies RouteConfigV2<SrmPerformancePageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SRM_PATHS.scoringDimension,
       element: lazyWithRetry(
@@ -290,7 +212,7 @@ export const srmModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'setting',
-    } satisfies RouteConfigV2<SrmScoringDimensionPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SRM_PATHS.inquiry,
       element: lazyWithRetry(
@@ -307,7 +229,7 @@ export const srmModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'process',
-    } satisfies RouteConfigV2<InquiryQuotationPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SRM_PATHS.bidding,
       element: lazyWithRetry(() => import('@/components/srm/BiddingPage'), 'BiddingPage'),
@@ -321,7 +243,7 @@ export const srmModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'process',
-    } satisfies RouteConfigV2<BiddingPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SRM_PATHS.finance,
       element: lazyWithRetry(() => import('@/components/srm/SrmFinancePage'), 'SrmFinancePage'),
@@ -335,7 +257,7 @@ export const srmModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'business',
-    } satisfies RouteConfigV2<SrmFinancePageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SRM_PATHS.portal,
       element: lazyWithRetry(
@@ -352,7 +274,7 @@ export const srmModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'dashboard',
       group: 'master',
-    } satisfies RouteConfigV2<SupplierPortalPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SRM_PATHS.quotation,
       element: lazyWithRetry(() => import('@/components/srm/SrmQuotationPage'), 'SrmQuotationPage'),
@@ -366,7 +288,7 @@ export const srmModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'list',
       group: 'process',
-    } satisfies RouteConfigV2<SrmQuotationPageProps>,
+    } satisfies RouteConfigV2,
   ],
 };
 

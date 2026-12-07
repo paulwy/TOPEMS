@@ -24,63 +24,8 @@ export const MOBILE_PATHS = {
   settingsApp: '/mobile/settings-app',
   offlineSync: '/mobile/offline-sync',
 } as const;
-interface MobileHomePageProps {}
 
-interface MobileWorkbenchPageProps {}
-
-interface MobileAttendancePageProps {
-  mode?: 'create' | 'edit' | 'view';
-  initialValues?: Record<string, unknown>;
-}
-
-interface MobileTaskListPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface MobileApprovalPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface MobileInventoryPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface MobileQualityPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface MobileProductionPageProps {
-  mode?: 'create' | 'edit' | 'view';
-  initialValues?: Record<string, unknown>;
-}
-
-interface MobileScanPageProps {
-  mode?: 'create' | 'edit' | 'view';
-  initialValues?: Record<string, unknown>;
-}
-
-interface MobileNotificationPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface MobileProfilePageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface MobileSettingsPageProps {}
-
-const mobileHomeRoute: RouteConfigV2<MobileHomePageProps> = {
+const mobileHomeRoute: RouteConfigV2 = {
   path: MOBILE_PATHS.home,
   element: lazyWithRetry(() => import('@/components/mobile/MobileHomePage'), 'MobileHomePage'),
   module: 'mobile',
@@ -95,7 +40,7 @@ const mobileHomeRoute: RouteConfigV2<MobileHomePageProps> = {
   action: 'read',
 };
 
-const mobileWorkbenchRoute: RouteConfigV2<MobileWorkbenchPageProps> = {
+const mobileWorkbenchRoute: RouteConfigV2 = {
   path: MOBILE_PATHS.workbench,
   element: lazyWithRetry(
     () => import('@/components/mobile/MobileWorkbenchPage'),
@@ -113,7 +58,7 @@ const mobileWorkbenchRoute: RouteConfigV2<MobileWorkbenchPageProps> = {
   action: 'read',
 };
 
-const mobileAttendanceRoute: RouteConfigV2<MobileAttendancePageProps> = {
+const mobileAttendanceRoute: RouteConfigV2 = {
   path: MOBILE_PATHS.attendance,
   element: lazyWithRetry(
     () => import('@/components/mobile/MobileAttendancePage'),
@@ -131,7 +76,7 @@ const mobileAttendanceRoute: RouteConfigV2<MobileAttendancePageProps> = {
   action: 'read',
 };
 
-const mobileTaskListRoute: RouteConfigV2<MobileTaskListPageProps> = {
+const mobileTaskListRoute: RouteConfigV2 = {
   path: MOBILE_PATHS.tasks,
   element: lazyWithRetry(
     () => import('@/components/mobile/MobileTaskListPage'),
@@ -149,7 +94,7 @@ const mobileTaskListRoute: RouteConfigV2<MobileTaskListPageProps> = {
   action: 'read',
 };
 
-const mobileApprovalRoute: RouteConfigV2<MobileApprovalPageProps> = {
+const mobileApprovalRoute: RouteConfigV2 = {
   path: MOBILE_PATHS.approvals,
   element: lazyWithRetry(
     () => import('@/components/mobile/MobileApprovalPage'),
@@ -167,7 +112,7 @@ const mobileApprovalRoute: RouteConfigV2<MobileApprovalPageProps> = {
   action: 'read',
 };
 
-const mobileInventoryRoute: RouteConfigV2<MobileInventoryPageProps> = {
+const mobileInventoryRoute: RouteConfigV2 = {
   path: MOBILE_PATHS.inventory,
   element: lazyWithRetry(
     () => import('@/components/mobile/MobileInventoryPage'),
@@ -185,7 +130,7 @@ const mobileInventoryRoute: RouteConfigV2<MobileInventoryPageProps> = {
   action: 'read',
 };
 
-const mobileQualityRoute: RouteConfigV2<MobileQualityPageProps> = {
+const mobileQualityRoute: RouteConfigV2 = {
   path: MOBILE_PATHS.quality,
   element: lazyWithRetry(
     () => import('@/components/mobile/MobileQualityPage'),
@@ -203,7 +148,7 @@ const mobileQualityRoute: RouteConfigV2<MobileQualityPageProps> = {
   action: 'read',
 };
 
-const mobileProductionRoute: RouteConfigV2<MobileProductionPageProps> = {
+const mobileProductionRoute: RouteConfigV2 = {
   path: MOBILE_PATHS.production,
   element: lazyWithRetry(
     () => import('@/components/mobile/MobileProductionPage'),
@@ -221,7 +166,7 @@ const mobileProductionRoute: RouteConfigV2<MobileProductionPageProps> = {
   action: 'read',
 };
 
-const mobileScanRoute: RouteConfigV2<MobileScanPageProps> = {
+const mobileScanRoute: RouteConfigV2 = {
   path: MOBILE_PATHS.scan,
   element: lazyWithRetry(() => import('@/components/mobile/MobileScanPage'), 'MobileScanPage'),
   module: 'mobile',
@@ -237,7 +182,7 @@ const mobileScanRoute: RouteConfigV2<MobileScanPageProps> = {
 };
 
 // 扫码按钮统一跳 /mobile/scan-page（历史常量），该路径此前未注册 → 点击落 404
-const mobileScanPageRoute: RouteConfigV2<MobileScanPageProps> = {
+const mobileScanPageRoute: RouteConfigV2 = {
   path: MOBILE_PATHS.scanPage,
   element: lazyWithRetry(() => import('@/components/mobile/MobileScanPage'), 'MobileScanPage'),
   module: 'mobile',
@@ -250,7 +195,7 @@ const mobileScanPageRoute: RouteConfigV2<MobileScanPageProps> = {
   action: 'read',
 };
 
-const mobileNotificationRoute: RouteConfigV2<MobileNotificationPageProps> = {
+const mobileNotificationRoute: RouteConfigV2 = {
   path: MOBILE_PATHS.notifications,
   element: lazyWithRetry(
     () => import('@/components/mobile/MobileNotificationPage'),
@@ -268,7 +213,7 @@ const mobileNotificationRoute: RouteConfigV2<MobileNotificationPageProps> = {
   action: 'read',
 };
 
-const mobileProfileRoute: RouteConfigV2<MobileProfilePageProps> = {
+const mobileProfileRoute: RouteConfigV2 = {
   path: MOBILE_PATHS.profile,
   element: lazyWithRetry(
     () => import('@/components/mobile/MobileProfilePage'),
@@ -286,7 +231,7 @@ const mobileProfileRoute: RouteConfigV2<MobileProfilePageProps> = {
   action: 'read',
 };
 
-const mobileSettingsRoute: RouteConfigV2<MobileSettingsPageProps> = {
+const mobileSettingsRoute: RouteConfigV2 = {
   path: MOBILE_PATHS.settings,
   element: lazyWithRetry(
     () => import('@/components/mobile/MobileSettingsPage'),
@@ -305,7 +250,7 @@ const mobileSettingsRoute: RouteConfigV2<MobileSettingsPageProps> = {
 };
 
 // 个人中心「应用设置」入口指向 /mobile/settings-app，此前未注册 → 点击落 404
-const mobileSettingsAppRoute: RouteConfigV2<MobileSettingsPageProps> = {
+const mobileSettingsAppRoute: RouteConfigV2 = {
   path: MOBILE_PATHS.settingsApp,
   element: lazyWithRetry(
     () => import('@/components/mobile/MobileSettingsPage'),

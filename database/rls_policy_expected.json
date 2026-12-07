@@ -12479,8 +12479,8 @@
           "roles": [
             "public"
           ],
-          "using": "((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
-          "with_check": ""
+          "using": "((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))",
+          "with_check": "((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))"
         }
       ]
     },
@@ -12497,8 +12497,8 @@
           "roles": [
             "public"
           ],
-          "using": "((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
-          "with_check": ""
+          "using": "((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))",
+          "with_check": "((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))"
         }
       ]
     },
@@ -12515,8 +12515,8 @@
           "roles": [
             "public"
           ],
-          "using": "((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
-          "with_check": ""
+          "using": "((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))",
+          "with_check": "((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))"
         }
       ]
     },

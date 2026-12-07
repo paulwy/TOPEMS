@@ -27,8 +27,12 @@ selftest() {
     local tmp
     tmp="$(mktemp -d -t topems-shellcheck-selftest.XXXXXX)"
 
-    # 1) 缺 shellcheck：PATH 剔掉 homebrew，从非 git 目录跑 --changed-only（避免真扫全仓）
-    if ( cd "$tmp" && PATH="/usr/bin:/bin" bash "$self_dir/check-shellcheck.sh" --changed-only >/dev/null 2>&1 ); then
+    local bash_bin
+    bash_bin="$(command -v bash)"
+    # 1) 缺 shellcheck：PATH 置空后重跑 --changed-only（避免真扫全仓）。
+    #    不能只把 PATH 缩成 /usr/bin:/bin：ubuntu runner 的 shellcheck 恰在 /usr/bin，
+    #    那样仍能找到工具，自证会一直假红。
+    if ( cd "$tmp" && PATH="/nonexistent" "$bash_bin" "$self_dir/check-shellcheck.sh" --changed-only >/dev/null 2>&1 ); then
         echo "[shellcheck-selftest] FAIL 缺 shellcheck 未置红（假绿风险）" >&2
         fails=$((fails + 1))
     fi

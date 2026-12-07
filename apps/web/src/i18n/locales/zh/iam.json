@@ -1,8 +1,4 @@
 {
-  "companystructure": {},
-  "permissionmanagement": {},
-  "rolemanagement": {},
-  "usermanagement": {},
   "company_structure_page": {
     "": "架构视图",
     "confirm_delete": "确认删除",
@@ -142,11 +138,6 @@
       "iam": "身份管理",
       "user_management": "用户管理"
     }
-  },
-  "iam": {
-    "permissionmanagement": {},
-    "rolemanagement": {},
-    "usermanagement": {}
   },
   "companystructurepage": {
     "搜索公司名称或编码...": "搜索公司名称或编码...",

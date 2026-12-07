@@ -17,33 +17,7 @@ export const IAM_PATHS = {
 } as const;
 export interface DashboardPageProps {}
 
-interface UserManagementPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface RoleManagementPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface PermissionManagementPageProps {}
-
-interface ResourceAclPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface CompanyStructurePageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
+const dashboardRoute: RouteConfigV2 = {
   path: IAM_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/iam/DashboardPage'), 'DashboardPage'),
   module: 'iam',
@@ -58,7 +32,7 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   action: 'read',
 };
 
-const userManagementRoute: RouteConfigV2<UserManagementPageProps> = {
+const userManagementRoute: RouteConfigV2 = {
   path: IAM_PATHS.user,
   element: lazyWithRetry(() => import('@/components/iam/UserManagementPage'), 'UserManagementPage'),
   module: 'iam',
@@ -73,7 +47,7 @@ const userManagementRoute: RouteConfigV2<UserManagementPageProps> = {
   group: 'master',
 };
 
-const roleManagementRoute: RouteConfigV2<RoleManagementPageProps> = {
+const roleManagementRoute: RouteConfigV2 = {
   path: IAM_PATHS.role,
   element: lazyWithRetry(() => import('@/components/iam/RoleManagementPage'), 'RoleManagementPage'),
   module: 'iam',
@@ -88,7 +62,7 @@ const roleManagementRoute: RouteConfigV2<RoleManagementPageProps> = {
   group: 'master',
 };
 
-const permissionManagementRoute: RouteConfigV2<PermissionManagementPageProps> = {
+const permissionManagementRoute: RouteConfigV2 = {
   path: IAM_PATHS.permission,
   element: lazyWithRetry(
     () => import('@/components/iam/PermissionManagementPage'),
@@ -106,7 +80,7 @@ const permissionManagementRoute: RouteConfigV2<PermissionManagementPageProps> = 
   group: 'master',
 };
 
-const resourceAclRoute: RouteConfigV2<ResourceAclPageProps> = {
+const resourceAclRoute: RouteConfigV2 = {
   path: IAM_PATHS.resourceAcl,
   element: lazyWithRetry(() => import('@/components/iam/ResourceAclPage'), 'ResourceAclPage'),
   module: 'iam',
@@ -121,7 +95,7 @@ const resourceAclRoute: RouteConfigV2<ResourceAclPageProps> = {
   group: 'master',
 };
 
-const companyStructureRoute: RouteConfigV2<CompanyStructurePageProps> = {
+const companyStructureRoute: RouteConfigV2 = {
   path: IAM_PATHS.companyStructure,
   element: lazyWithRetry(
     () => import('@/components/iam/CompanyStructurePage'),

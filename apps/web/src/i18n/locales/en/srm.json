@@ -134,10 +134,6 @@
     "breadcrumb": "Supplier Management"
   },
   "srm.quotation.inquiry": "Inquiry",
-  "bidding": {},
-  "inquiryquotation": {},
-  "srmcategory": {},
-  "srmcontractdetail": {},
   "srmcontract": {
     "0_if_response_success_response_data_thro": "[0]\n  ); if (!response.success || !response.data) throw new Error('Failed to Create Contract'); return response.data as unknown as Record",
     "1_if_response_success_response_data_thro": "[1]\n  ); if (!response.success || !response.data) throw new Error('Failed to Update Contract'); return response.data as unknown as Record"
@@ -146,9 +142,6 @@
     "0_if_response_success_response_data_thro": "[0]\n  ); if (!response.success || !response.data) throw new Error('Failed to Create Evaluation'); return response.data as unknown as Record",
     "1_if_response_success_response_data_thro": "[1]\n  ); if (!response.success || !response.data) throw new Error('Failed to Update Evaluation'); return response.data as unknown as Record"
   },
-  "srmfinance": {},
-  "srmorder": {},
-  "srmperformance": {},
   "srmquotation": {
     "0_if_response_success_throw_new_error_t_": "[0]\n  ); if (!response.success) throw new Error(t('srmquotation.Failed to Create Quotation')); return response.data as unknown as Record",
     "1_if_response_success_throw_new_error_t_": "[1]\n  ); if (!response.success) throw new Error(t('srmquotation.Failed to Update Quotation')); return response.data as unknown as Record"
@@ -157,10 +150,6 @@
     "0_if_response_success_response_data_thro": "[0]\n  ); if (!response.success || !response.data) throw new Error('Failed to Create Scoring Dimension'); return response.data as unknown as Record",
     "1_if_response_success_response_data_thro": "[1]\n  ); if (!response.success || !response.data) throw new Error('Failed to Update Scoring Dimension'); return response.data as unknown as Record"
   },
-  "srmsupplierdetail": {},
-  "srmsupplier": {},
-  "srmsupplierproduct": {},
-  "supplierportal": {},
   "srm_contract_page": {
     "medium": "Executing",
     "create_fail": "Failed to create contract",

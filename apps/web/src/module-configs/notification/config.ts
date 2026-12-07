@@ -14,36 +14,8 @@ export const NOTIFICATION_PATHS = {
   statistics: '/notification/statistics',
   settings: '/notification/settings',
 } as const;
-// ---- 第一部分：路径常量（唯一真相源） ----
 
-interface NotificationDashboardPageProps {}
-
-interface NotificationListPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface NotificationArchivePageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface NotificationDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface NotificationCenterPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface NotificationStatsPageProps {}
-
-const notificationDashboardRoute: RouteConfigV2<NotificationDashboardPageProps> = {
+const notificationDashboardRoute: RouteConfigV2 = {
   path: NOTIFICATION_PATHS.dashboard,
   element: lazyWithRetry(
     () => import('@/components/notification/NotificationDashboardPage'),
@@ -61,7 +33,7 @@ const notificationDashboardRoute: RouteConfigV2<NotificationDashboardPageProps> 
   action: 'read',
 };
 
-const notificationListRoute: RouteConfigV2<NotificationListPageProps> = {
+const notificationListRoute: RouteConfigV2 = {
   path: NOTIFICATION_PATHS.list,
   element: lazyWithRetry(
     () => import('@/components/notification/NotificationListPage'),
@@ -79,7 +51,7 @@ const notificationListRoute: RouteConfigV2<NotificationListPageProps> = {
   action: 'read',
 };
 
-const notificationArchiveRoute: RouteConfigV2<NotificationArchivePageProps> = {
+const notificationArchiveRoute: RouteConfigV2 = {
   path: NOTIFICATION_PATHS.archive,
   element: lazyWithRetry(
     () => import('@/components/notification/NotificationArchivePage'),
@@ -97,7 +69,7 @@ const notificationArchiveRoute: RouteConfigV2<NotificationArchivePageProps> = {
   action: 'read',
 };
 
-const notificationDetailRoute: RouteConfigV2<NotificationDetailPageProps> = {
+const notificationDetailRoute: RouteConfigV2 = {
   path: NOTIFICATION_PATHS.detail,
   element: lazyWithRetry(
     () => import('@/components/notification/NotificationDetailPage'),
@@ -140,7 +112,7 @@ const notificationTemplatesRoute: RouteConfigV2 = {
   action: 'read',
 };
 
-const notificationCenterRoute: RouteConfigV2<NotificationCenterPageProps> = {
+const notificationCenterRoute: RouteConfigV2 = {
   path: NOTIFICATION_PATHS.center,
   element: lazyWithRetry(
     () => import('@/components/notification/NotificationCenter'),
@@ -158,7 +130,7 @@ const notificationCenterRoute: RouteConfigV2<NotificationCenterPageProps> = {
   action: 'read',
 };
 
-const notificationStatsRoute: RouteConfigV2<NotificationStatsPageProps> = {
+const notificationStatsRoute: RouteConfigV2 = {
   path: NOTIFICATION_PATHS.statistics,
   element: lazyWithRetry(
     () => import('@/components/notification/NotificationStatsPage'),

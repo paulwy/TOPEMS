@@ -3,24 +3,6 @@ import i18n from '@/i18n';
 import type { RouteConfigV2, RouteModuleConfig } from '@/routes/v2/types';
 import type { ModuleNavConfig } from '@/lib/navigation/types';
 
-/**
- * Master Data 模块配置
- *
- * 【2026-09-10 卡2试点】数据资产目录（Data Asset Catalog V66）试点上线。
- * 后端复用 master-data V60 metadata 模块（/mdm-v60/metadata + /mdm-v60/lineage），
- * 前端 API 已改指 V60 路由，高级功能（血缘图谱/标签管理/分类树/数据地图）保留预埋。
- */
-
-/** 数据资产目录页 Props */
-interface DataAssetCatalogPageProps {
-  /** 搜索关键词 */
-  search?: string;
-  /** 资产类型筛选 */
-  type?: string;
-  /** 状态筛选 */
-  status?: string;
-}
-
 // ---- 路径常量 ----
 const MASTER_PATHS = {
   root: '/master',
@@ -40,7 +22,7 @@ const MASTER_PATHS = {
 } as const;
 
 // ---- 路由配置 ----
-const dataAssetCatalogRoute: RouteConfigV2<DataAssetCatalogPageProps> = {
+const dataAssetCatalogRoute: RouteConfigV2 = {
   path: MASTER_PATHS.dataAssetCatalog,
   element: lazyWithRetry(
     () => import('@/components/master/DataAssetCatalogPage'),
@@ -58,7 +40,7 @@ const dataAssetCatalogRoute: RouteConfigV2<DataAssetCatalogPageProps> = {
   action: 'read',
 };
 
-const schemaRegistryRoute: RouteConfigV2<Record<string, never>> = {
+const schemaRegistryRoute: RouteConfigV2 = {
   path: MASTER_PATHS.schemaRegistry,
   element: lazyWithRetry(
     () => import('@/components/master/SchemaRegistryPage'),
@@ -74,7 +56,7 @@ const schemaRegistryRoute: RouteConfigV2<Record<string, never>> = {
   action: 'read',
 };
 
-const lineageAnalyticsRoute: RouteConfigV2<Record<string, never>> = {
+const lineageAnalyticsRoute: RouteConfigV2 = {
   path: MASTER_PATHS.lineageAnalytics,
   element: lazyWithRetry(
     () => import('@/components/master/LineageAnalyticsPage'),
@@ -90,7 +72,7 @@ const lineageAnalyticsRoute: RouteConfigV2<Record<string, never>> = {
   action: 'read',
 };
 
-const aiGovernanceRoute: RouteConfigV2<Record<string, never>> = {
+const aiGovernanceRoute: RouteConfigV2 = {
   path: MASTER_PATHS.aiGovernance,
   element: lazyWithRetry(() => import('@/components/master/AiGovernancePage'), 'AiGovernancePage'),
   module: 'master',
@@ -103,7 +85,7 @@ const aiGovernanceRoute: RouteConfigV2<Record<string, never>> = {
   action: 'read',
 };
 
-const commercialRoute: RouteConfigV2<Record<string, never>> = {
+const commercialRoute: RouteConfigV2 = {
   path: MASTER_PATHS.commercial,
   element: lazyWithRetry(
     () => import('@/components/master/CommercialConsolePage'),
@@ -118,7 +100,7 @@ const commercialRoute: RouteConfigV2<Record<string, never>> = {
   requiredPermissions: ['master-data:commercial:read'],
   action: 'read',
 };
-const publicMasterDataRoute: RouteConfigV2<Record<string, never>> = {
+const publicMasterDataRoute: RouteConfigV2 = {
   path: MASTER_PATHS.publicMasterData,
   element: lazyWithRetry(
     () => import('@/components/master/PublicMasterDataPage'),
@@ -133,7 +115,7 @@ const publicMasterDataRoute: RouteConfigV2<Record<string, never>> = {
   requiredPermissions: ['master-data:data-asset:read'],
   action: 'read',
 };
-const disasterRecoveryRoute: RouteConfigV2<Record<string, never>> = {
+const disasterRecoveryRoute: RouteConfigV2 = {
   path: MASTER_PATHS.disasterRecovery,
   element: lazyWithRetry(
     () => import('@/components/master/MasterDisasterRecoveryPage'),
@@ -148,7 +130,7 @@ const disasterRecoveryRoute: RouteConfigV2<Record<string, never>> = {
   requiredPermissions: ['master-data:disaster:read'],
   action: 'read',
 };
-const semanticSearchRoute: RouteConfigV2<Record<string, never>> = {
+const semanticSearchRoute: RouteConfigV2 = {
   path: MASTER_PATHS.semanticSearch,
   element: lazyWithRetry(
     () => import('@/components/master/MasterSemanticSearchPage'),
@@ -163,7 +145,7 @@ const semanticSearchRoute: RouteConfigV2<Record<string, never>> = {
   requiredPermissions: ['master-data:semantic:read'],
   action: 'read',
 };
-const knowledgeGraphRoute: RouteConfigV2<Record<string, never>> = {
+const knowledgeGraphRoute: RouteConfigV2 = {
   path: MASTER_PATHS.knowledgeGraph,
   element: lazyWithRetry(
     () => import('@/components/master/MasterKnowledgeGraphPage'),
@@ -178,7 +160,7 @@ const knowledgeGraphRoute: RouteConfigV2<Record<string, never>> = {
   requiredPermissions: ['master-data:knowledge:read'],
   action: 'read',
 };
-const qualityRoute: RouteConfigV2<Record<string, never>> = {
+const qualityRoute: RouteConfigV2 = {
   path: MASTER_PATHS.quality,
   element: lazyWithRetry(
     () => import('@/components/master/MasterQualityPage'),
@@ -193,7 +175,7 @@ const qualityRoute: RouteConfigV2<Record<string, never>> = {
   requiredPermissions: ['master-data:quality:read'],
   action: 'read',
 };
-const closedLoopRoute: RouteConfigV2<Record<string, never>> = {
+const closedLoopRoute: RouteConfigV2 = {
   path: MASTER_PATHS.closedLoop,
   element: lazyWithRetry(
     () => import('@/components/master/MdmClosedLoopPage'),
@@ -209,7 +191,7 @@ const closedLoopRoute: RouteConfigV2<Record<string, never>> = {
   action: 'read',
 };
 
-const governanceRoute: RouteConfigV2<Record<string, never>> = {
+const governanceRoute: RouteConfigV2 = {
   path: MASTER_PATHS.governance,
   element: lazyWithRetry(
     () => import('@/components/master/MasterGovernancePage'),
@@ -224,7 +206,7 @@ const governanceRoute: RouteConfigV2<Record<string, never>> = {
   requiredPermissions: ['master-data:governance:read'],
   action: 'read',
 };
-const versioningRoute: RouteConfigV2<Record<string, never>> = {
+const versioningRoute: RouteConfigV2 = {
   path: MASTER_PATHS.versioning,
   element: lazyWithRetry(
     () => import('@/components/master/MasterVersioningPage'),

@@ -16,17 +16,7 @@ export const GIS_PATHS = {
 } as const;
 export interface DashboardPageProps {}
 
-interface GisMapPageProps {}
-
-interface GisTrackingPageProps {}
-
-interface GisFencePageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
+const dashboardRoute: RouteConfigV2 = {
   path: GIS_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/gis/DashboardPage'), 'DashboardPage'),
   module: 'gis',
@@ -41,7 +31,7 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   group: 'overview',
 };
 
-const gisMapRoute: RouteConfigV2<GisMapPageProps> = {
+const gisMapRoute: RouteConfigV2 = {
   path: GIS_PATHS.map,
   element: lazyWithRetry(() => import('@/components/gis/index'), 'GisMapPage'),
   module: 'gis',
@@ -56,7 +46,7 @@ const gisMapRoute: RouteConfigV2<GisMapPageProps> = {
   group: 'process',
 };
 
-const gisTrackingRoute: RouteConfigV2<GisTrackingPageProps> = {
+const gisTrackingRoute: RouteConfigV2 = {
   path: GIS_PATHS.tracking,
   element: lazyWithRetry(() => import('@/components/gis/GisTrackingPage'), 'GisTrackingPage'),
   module: 'gis',
@@ -71,7 +61,7 @@ const gisTrackingRoute: RouteConfigV2<GisTrackingPageProps> = {
   group: 'process',
 };
 
-const gisFenceRoute: RouteConfigV2<GisFencePageProps> = {
+const gisFenceRoute: RouteConfigV2 = {
   path: GIS_PATHS.fence,
   element: lazyWithRetry(() => import('@/components/gis/GisFencePage'), 'GisFencePage'),
   module: 'gis',
@@ -121,7 +111,7 @@ export const gisModuleConfig: RouteModuleConfig = {
       group: 'master',
       requiredPermissions: ['gis:dashboard:read'],
       action: 'read',
-    } as unknown as RouteConfigV2<Record<string, unknown>>,
+    } as unknown as RouteConfigV2,
   ],
 };
 

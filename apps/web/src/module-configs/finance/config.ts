@@ -4,171 +4,6 @@ import type { ModuleNavConfig } from '@/lib/navigation/types';
 import { FINANCE_PATHS } from './paths';
 import i18n from '@/i18n';
 
-// ---- 路由配置（供路由系统使用） ----
-/** FinanceDashboardPage 路由 Props · 模板=dashboard */
-interface FinanceDashboardPageProps {
-  /** 仪表盘视图类型 */
-  variant?: 'overview' | 'executive';
-  /** 看板全局筛选条件 */
-  filters?: Record<string, unknown>;
-}
-
-/** FinanceLedgerPage 路由 Props · 模板=list */
-interface FinanceLedgerPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** FinanceVoucherPage 路由 Props · 模板=list */
-interface FinanceVoucherPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** VoucherCreatePage 路由 Props · 模板=form */
-interface VoucherCreatePageProps {
-  /** 表单三态：新建 / 编辑 / 只读 */
-  mode?: 'create' | 'edit' | 'view';
-  /** 表单回填初始值 */
-  initialValues?: Record<string, unknown>;
-}
-
-/** VoucherDetailPage 路由 Props · 模板=detail */
-interface VoucherDetailPageProps {
-  /** 主实体 ID（如凭证号、合同编码） */
-  id?: string;
-  /** 实体类型标记（用于 detail 模板多态渲染） */
-  entityType?: string;
-}
-
-/** FinanceReceivablePayablePage 路由 Props · 模板=list */
-interface FinanceReceivablePayablePageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** FinanceReceiptPage 路由 Props · 模板=list */
-interface FinanceReceiptPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** FinancePrepaymentPage 路由 Props · 模板=list */
-interface FinancePrepaymentPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** FinanceRefundPage 路由 Props · 模板=list */
-interface FinanceRefundPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** FinancePaymentPage 路由 Props · 模板=list */
-interface FinancePaymentPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** FinanceApprovalConfigPage 路由 Props · 模板=list */
-interface FinanceApprovalConfigPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** FinanceInvoicePage 路由 Props · 模板=list */
-interface FinanceInvoicePageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** FinanceTaxPage 路由 Props · 模板=list */
-interface FinanceTaxPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** FinanceExpensePage 路由 Props · 模板=list */
-interface FinanceExpensePageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** FinanceExpenseApprovalPage 路由 Props · 模板=wizard */
-interface FinanceExpenseApprovalPageProps {
-  /** 当前向导步骤序号（1-based） */
-  step?: number;
-  /** 关联审批/工作流 ID */
-  workflowId?: string;
-  /** 发起人/申请人 ID */
-  applicantId?: string;
-}
-
-/** FinanceCostPage 路由 Props · 模板=list */
-interface FinanceCostPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** FinanceAssetPage 路由 Props · 模板=list */
-interface FinanceAssetPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
 /** BudgetManagementPage 路由 Props · 模板=list */
 interface BudgetManagementPageProps {
   /** 分页页码，默认 1 */
@@ -177,48 +12,6 @@ interface BudgetManagementPageProps {
   pageSize?: number;
   /** 列表筛选条件键值对 */
   filters?: Record<string, unknown>;
-}
-
-/** FinanceBudgetDetailPage 路由 Props · 模板=detail */
-interface FinanceBudgetDetailPageProps {
-  /** 主实体 ID（如凭证号、合同编码） */
-  id?: string;
-  /** 实体类型标记（用于 detail 模板多态渲染） */
-  entityType?: string;
-}
-
-/** OpeningBalancePage 路由 Props · 模板=form */
-interface OpeningBalancePageProps {
-  /** 表单三态：新建 / 编辑 / 只读 */
-  mode?: 'create' | 'edit' | 'view';
-  /** 表单回填初始值 */
-  initialValues?: Record<string, unknown>;
-}
-
-/** ConsolidationScopePage 路由 Props · 模板=list */
-interface ConsolidationScopePageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** ConsolidationReportsPage 路由 Props · 模板=stats */
-interface ConsolidationReportsPageProps {
-  /** 统计面板展示的指标列表 */
-  metrics?: string[];
-  /** 统计起止时间 ISO 字符串 */
-  timeRange?: [string, string];
-}
-
-/** FinanceReportsPage 路由 Props · 模板=stats */
-interface FinanceReportsPageProps {
-  /** 统计面板展示的指标列表 */
-  metrics?: string[];
-  /** 统计起止时间 ISO 字符串 */
-  timeRange?: [string, string];
 }
 export const financeModuleConfig: RouteModuleConfig = {
   code: 'finance',
@@ -253,7 +46,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'overview',
       requiredPermissions: ['finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<FinanceDashboardPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.ledger,
       element: lazyWithRetry(
@@ -270,7 +63,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['finance:ledger:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<FinanceLedgerPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: '/finance/accounts',
       element: lazyWithRetry(
@@ -287,7 +80,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['finance:ledger:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<FinanceLedgerPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.vouchers,
       element: lazyWithRetry(
@@ -304,7 +97,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['finance:voucher:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<FinanceVoucherPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.voucherCreate,
       element: lazyWithRetry(
@@ -323,7 +116,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       // 聚合规则只覆盖 dashboard 资源的 create/update/delete，不是域级写总闸）。
       requiredPermissions: ['finance:voucher:create'],
       action: 'write',
-    } satisfies RouteConfigV2<VoucherCreatePageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.voucherDetail,
       element: lazyWithRetry(
@@ -340,7 +133,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['finance:voucher:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<VoucherDetailPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.receivablePayable,
       element: lazyWithRetry(
@@ -357,7 +150,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['finance:receivable_payable:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<FinanceReceivablePayablePageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.receipts,
       element: lazyWithRetry(
@@ -374,7 +167,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['finance:receipt:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<FinanceReceiptPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.prepayments,
       element: lazyWithRetry(
@@ -391,7 +184,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['finance:receivable:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<FinancePrepaymentPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.bankAccounts,
       element: lazyWithRetry(
@@ -408,7 +201,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['finance:bank_account:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<Record<string, never>>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.refunds,
       element: lazyWithRetry(
@@ -425,7 +218,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['finance:receivable:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<FinanceRefundPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.payments,
       element: lazyWithRetry(
@@ -442,7 +235,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['finance:payment:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<FinancePaymentPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.approvalConfig,
       element: lazyWithRetry(
@@ -459,7 +252,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'setting',
       requiredPermissions: ['finance:dashboard:admin'],
       action: 'admin',
-    } satisfies RouteConfigV2<FinanceApprovalConfigPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.invoices,
       element: lazyWithRetry(
@@ -476,7 +269,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'master',
       requiredPermissions: ['finance:invoice:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<FinanceInvoicePageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.tax,
       element: lazyWithRetry(() => import('@/components/finance/FinanceTaxPage'), 'FinanceTaxPage'),
@@ -490,7 +283,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['finance:tax:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<FinanceTaxPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.currency,
       element: lazyWithRetry(
@@ -541,7 +334,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'master',
       requiredPermissions: ['finance:expense:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<FinanceExpensePageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.expenseApproval,
       element: lazyWithRetry(
@@ -562,7 +355,7 @@ export const financeModuleConfig: RouteModuleConfig = {
         'finance:settlement:approve',
       ],
       action: 'read',
-    } satisfies RouteConfigV2<FinanceExpenseApprovalPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.expenseLimits,
       element: lazyWithRetry(
@@ -613,7 +406,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['finance:cost:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<FinanceCostPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.assets,
       element: lazyWithRetry(
@@ -630,7 +423,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['finance:asset:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<FinanceAssetPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.budget,
       element: lazyWithRetry(
@@ -647,7 +440,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['finance:budget:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<BudgetManagementPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.budgetDetail,
       element: lazyWithRetry(
@@ -664,7 +457,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['finance:budget:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<FinanceBudgetDetailPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.openingBalance,
       element: lazyWithRetry(
@@ -681,7 +474,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['finance:opening_balance:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<OpeningBalancePageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.consolidation,
       element: lazyWithRetry(
@@ -698,7 +491,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['finance:consolidation:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ConsolidationScopePageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.consolidationReports,
       element: lazyWithRetry(
@@ -715,7 +508,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['finance:consolidation:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ConsolidationReportsPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.reports,
       element: lazyWithRetry(
@@ -732,7 +525,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['finance:report:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<FinanceReportsPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.financialAnalysis,
       element: lazyWithRetry(
@@ -749,7 +542,7 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['finance:report:read', 'finance:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<Record<string, never>>,
+    } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.accountBalanceReport,
       element: lazyWithRetry(

@@ -15,23 +15,7 @@ export const PLUGIN_PATHS = {
 } as const;
 export interface DashboardPageProps {}
 
-interface PluginMarketplacePageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface PluginUploadPageProps {
-  mode?: 'create' | 'edit' | 'view';
-  initialValues?: Record<string, unknown>;
-}
-
-interface PluginDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
+const dashboardRoute: RouteConfigV2 = {
   path: PLUGIN_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/plugin/DashboardPage'), 'DashboardPage'),
   module: 'plugin',
@@ -46,7 +30,7 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   group: 'overview',
 };
 
-const pluginMarketplaceRoute: RouteConfigV2<PluginMarketplacePageProps> = {
+const pluginMarketplaceRoute: RouteConfigV2 = {
   path: PLUGIN_PATHS.marketplace,
   element: lazyWithRetry(
     () => import('@/components/plugin/PluginMarketplacePage'),
@@ -65,7 +49,7 @@ const pluginMarketplaceRoute: RouteConfigV2<PluginMarketplacePageProps> = {
   group: 'setting',
 };
 
-const pluginUploadRoute: RouteConfigV2<PluginUploadPageProps> = {
+const pluginUploadRoute: RouteConfigV2 = {
   path: PLUGIN_PATHS.upload,
   element: lazyWithRetry(() => import('@/components/plugin/PluginUploadPage'), 'PluginUploadPage'),
   module: 'plugin',
@@ -81,7 +65,7 @@ const pluginUploadRoute: RouteConfigV2<PluginUploadPageProps> = {
   group: 'setting',
 };
 
-const pluginDetailRoute: RouteConfigV2<PluginDetailPageProps> = {
+const pluginDetailRoute: RouteConfigV2 = {
   path: PLUGIN_PATHS.detail,
   element: lazyWithRetry(() => import('@/components/plugin/PluginDetailPage'), 'PluginDetailPage'),
   module: 'plugin',

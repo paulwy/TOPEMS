@@ -19,7 +19,8 @@ export type PageTemplateType =
 
 export type LayoutType = 'default' | 'full' | 'mobile' | 'none';
 
-export interface RouteConfig<_P = Record<string, unknown>> {
+/** 路由不向页面传 props（同 RouteConfigV2），因此不接受 Props 泛型；全仓无使用点。 */
+export interface RouteConfig {
   path: string;
   // element 不绑定 P：页面组件以无 props 方式渲染，避免 ComponentType<P> 逆变导致的路由配置类型不兼容
   element: ReactElement | LazyExoticComponent<ComponentType<Record<string, unknown>>>;
@@ -28,7 +29,13 @@ export interface RouteConfig<_P = Record<string, unknown>> {
   action?: 'read' | 'write' | 'update' | 'delete' | 'admin';
 }
 
-export interface RouteConfigV2<_P = Record<string, unknown>> {
+/**
+ * 路由不向页面传 props（element 以无 props 方式渲染），因此本接口不接受 Props 泛型参数。
+ * 页面按需通过 useParams/useSearchParams 或自身状态取参；若确需注入，应在 element 处显式包一层。
+ * V257 引入的 `RouteConfigV2` 全是「声明了但永不消费」的死声明，已全部收口，
+ * 本泛型被移除后编译期即可拦住复发。
+ */
+export interface RouteConfigV2 {
   path: string;
   element: ReactElement | LazyExoticComponent<ComponentType<Record<string, unknown>>>;
   module: string;

@@ -360,6 +360,7 @@ function printReport(results) {
  *   ③ 页面改成零解构（劣化）→ 红
  *   ④ 新增路由低于阈值（基线里没有）→ 红
  *   ⑤ 别名路由（as 转型）不参与统计 → 路由数不虚增
+ *   ⑥ 零路由（空账，V259 收口后的主仓形态）→ 稳定放行
  */
 function selftest() {
   const { spawnSync } = require('child_process');
@@ -426,12 +427,16 @@ function selftest() {
     fails += 1;
   }
 
+  // ⑥ 零路由（空账）：V259 收口后主仓即为该形态，必须稳定放行而不是崩/误红
+  fs.writeFileSync(configPath, "export const demoRoute: RouteConfigV2 = {\n  element: null as any,\n};\n");
+  expect('零路由空账 → 放行', ['--threshold=90', `--baseline=${baseline}`], 0, '无路由劣化');
+
   fs.rmSync(tmp, { recursive: true, force: true });
   if (fails) {
     console.error(`[props-selftest] SELFTEST FAIL（${fails} 项）`);
     return 1;
   }
-  console.log('[props-selftest] SELFTEST PASS：无基线红 / 同分放行 / 劣化红 / 新增未达标红 / 别名不计');
+  console.log('[props-selftest] SELFTEST PASS：无基线红 / 同分放行 / 劣化红 / 新增未达标红 / 别名不计 / 零路由空账放行');
   return 0;
 }
 

@@ -1,8 +1,4 @@
 {
-  "bidding": {},
-  "inquiryquotation": {},
-  "srmcategory": {},
-  "srmcontractdetail": {},
   "srmcontract": {
     "0_if_response_success_response_data_thro": "[0]\n    );\n    if (!response.success || !response.data) throw new Error('创建合同失败');\n    return response.data as unknown as Record",
     "1_if_response_success_response_data_thro": "[1]\n    );\n    if (!response.success || !response.data) throw new Error('更新合同失败');\n    return response.data as unknown as Record"
@@ -11,9 +7,6 @@
     "0_if_response_success_response_data_thro": "[0]\n    );\n    if (!response.success || !response.data) throw new Error('创建评估失败');\n    return response.data as unknown as Record",
     "1_if_response_success_response_data_thro": "[1]\n    );\n    if (!response.success || !response.data) throw new Error('更新评估失败');\n    return response.data as unknown as Record"
   },
-  "srmfinance": {},
-  "srmorder": {},
-  "srmperformance": {},
   "srmquotation": {
     "0_if_response_success_throw_new_error_t_": "[0]\n    );\n    if (!response.success) throw new Error(t('srmquotation.创建报价单失败'));\n    return response.data as unknown as Record",
     "1_if_response_success_throw_new_error_t_": "[1]\n    );\n    if (!response.success) throw new Error(t('srmquotation.更新报价单失败'));\n    return response.data as unknown as Record"
@@ -22,10 +15,6 @@
     "0_if_response_success_response_data_thro": "[0]\n    );\n    if (!response.success || !response.data) throw new Error('创建评分维度失败');\n    return response.data as unknown as Record",
     "1_if_response_success_response_data_thro": "[1]\n    );\n    if (!response.success || !response.data) throw new Error('更新评分维度失败');\n    return response.data as unknown as Record"
   },
-  "srmsupplierdetail": {},
-  "srmsupplier": {},
-  "srmsupplierproduct": {},
-  "supplierportal": {},
   "bidding_page.release_success": "发布成功",
   "bidding_page.project_release": "招标项目已发布",
   "bidding_page.release_fail": "发布失败",

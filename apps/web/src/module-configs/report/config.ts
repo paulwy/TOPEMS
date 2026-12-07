@@ -4,19 +4,7 @@ import { lazyWithRetry } from '@/routes/utils';
 import type { RouteConfigV2, RouteModuleConfig } from '@/routes/v2/types';
 import type { ModuleNavConfig } from '@/lib/navigation/types';
 import i18n from '@/i18n';
-
-interface ReportDashboardPageProps {}
-interface ReportListPageProps {}
-interface ReportViewerPageRouteProps {
-  reportId?: string;
-  templateId?: string;
-  parameters?: Record<string, unknown>;
-}
-interface ReportDesignPageProps {}
 interface ReportBuilderPageProps {}
-interface ReportSchedulePageProps {}
-interface ReportSubscriptionPageProps {}
-interface TemplateManagementPageProps {}
 
 // ---- 路径常量：唯一真相源 ----
 // 组件中应引用 REPORT_PATHS.xxx，而非硬编码字符串
@@ -34,7 +22,7 @@ export const REPORT_PATHS = {
 } as const;
 
 // ---- 路由配置（供路由系统使用） ----
-const reportDashboardRoute: RouteConfigV2<ReportDashboardPageProps> = {
+const reportDashboardRoute: RouteConfigV2 = {
   path: REPORT_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/report/ReportPage'), 'ReportPage'),
   module: 'report',
@@ -49,7 +37,7 @@ const reportDashboardRoute: RouteConfigV2<ReportDashboardPageProps> = {
   group: 'overview',
 };
 
-const reportListRoute: RouteConfigV2<ReportListPageProps> = {
+const reportListRoute: RouteConfigV2 = {
   path: REPORT_PATHS.list,
   element: lazyWithRetry(() => import('@/components/report/ReportListPage'), 'ReportListPage'),
   module: 'report',
@@ -77,7 +65,7 @@ const reportViewerRoute = {
   action: 'read',
   template: 'detail',
   group: 'business',
-} as RouteConfigV2<ReportViewerPageRouteProps>;
+} as RouteConfigV2;
 
 const reportRoutes: RouteConfigV2[] = [
   reportDashboardRoute,
@@ -99,7 +87,7 @@ const reportRoutes: RouteConfigV2[] = [
     action: 'write',
     template: 'form',
     group: 'report',
-  } as RouteConfigV2<ReportDesignPageProps>,
+  } as RouteConfigV2,
   {
     path: REPORT_PATHS.builder,
     element: lazyWithRetry(
@@ -116,7 +104,7 @@ const reportRoutes: RouteConfigV2[] = [
     action: 'write',
     template: 'form',
     group: 'report',
-  } as RouteConfigV2<ReportBuilderPageProps>,
+  } as RouteConfigV2,
   {
     path: REPORT_PATHS.schedule,
     element: lazyWithRetry(
@@ -133,7 +121,7 @@ const reportRoutes: RouteConfigV2[] = [
     action: 'read',
     template: 'list',
     group: 'process',
-  } as RouteConfigV2<ReportSchedulePageProps>,
+  } as RouteConfigV2,
   {
     path: REPORT_PATHS.subscription,
     element: lazyWithRetry(
@@ -150,7 +138,7 @@ const reportRoutes: RouteConfigV2[] = [
     action: 'read',
     template: 'list',
     group: 'process',
-  } as RouteConfigV2<ReportSubscriptionPageProps>,
+  } as RouteConfigV2,
   {
     path: REPORT_PATHS.template,
     element: lazyWithRetry(
@@ -167,7 +155,7 @@ const reportRoutes: RouteConfigV2[] = [
     action: 'read',
     template: 'list',
     group: 'setting',
-  } as RouteConfigV2<TemplateManagementPageProps>,
+  } as RouteConfigV2,
   {
     /**
      * 2026-11-27：该路径与 BI 报表中心是同一后端、同一入口（见本文件导航段的

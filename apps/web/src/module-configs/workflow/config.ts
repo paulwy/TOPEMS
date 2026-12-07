@@ -29,34 +29,7 @@ export const WORKFLOW_PATHS = {
   settings: '/workflow/settings',
 } as const;
 
-// V259 TypeMap: list 页 extends ListPageProps，form 页 extends FormPageProps
-// detail/empty 模板保留自定义 Props
-interface WorkflowDashboardPageProps {}
-interface WorkflowDefinitionsPageProps extends ListPageProps {}
-interface WorkflowDesignerPageProps extends FormPageProps {}
-interface WorkflowVersionHistoryPageProps extends ListPageProps {}
-interface WorkflowInstancesPageProps extends ListPageProps {}
-
-interface WorkflowInstanceDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-/** filters 对齐 TaskQueryParams（assignee/candidate/priority/due_date） */
-interface WorkflowApprovalsPageProps extends ListPageProps<TaskQueryParams> {}
-
-interface WorkflowApprovalDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface WorkflowNotificationCenterPageProps extends ListPageProps {}
-interface WorkflowMonitorPageProps {}
-interface WorkflowStatisticsPageProps {}
-interface WorkflowTemplatePageProps extends ListPageProps {}
-interface WorkflowSettingsPageProps {}
-
-const workflowDashboardRoute: RouteConfigV2<WorkflowDashboardPageProps> = {
+const workflowDashboardRoute: RouteConfigV2 = {
   path: WORKFLOW_PATHS.dashboard,
   element: lazyWithRetry(
     () => import('@/components/workflow/WorkflowDashboardPage'),
@@ -74,7 +47,7 @@ const workflowDashboardRoute: RouteConfigV2<WorkflowDashboardPageProps> = {
   action: 'read',
 };
 
-const workflowDefinitionsRoute: RouteConfigV2<WorkflowDefinitionsPageProps> = {
+const workflowDefinitionsRoute: RouteConfigV2 = {
   path: WORKFLOW_PATHS.definitions,
   element: lazyWithRetry(
     () => import('@/components/workflow/WorkflowDefinitionsPage'),
@@ -92,7 +65,7 @@ const workflowDefinitionsRoute: RouteConfigV2<WorkflowDefinitionsPageProps> = {
   action: 'read',
 };
 
-const workflowDesignerRoute: RouteConfigV2<WorkflowDesignerPageProps> = {
+const workflowDesignerRoute: RouteConfigV2 = {
   path: WORKFLOW_PATHS.designer,
   element: lazyWithRetry(
     () => import('@/components/workflow/WorkflowDesignerPage'),
@@ -110,7 +83,7 @@ const workflowDesignerRoute: RouteConfigV2<WorkflowDesignerPageProps> = {
   action: 'write',
 };
 
-const workflowVersionHistoryRoute: RouteConfigV2<WorkflowVersionHistoryPageProps> = {
+const workflowVersionHistoryRoute: RouteConfigV2 = {
   path: WORKFLOW_PATHS.versionHistory,
   element: lazyWithRetry(
     () => import('@/components/workflow/WorkflowVersionHistoryPage'),
@@ -128,7 +101,7 @@ const workflowVersionHistoryRoute: RouteConfigV2<WorkflowVersionHistoryPageProps
   action: 'read',
 };
 
-const workflowInstancesRoute: RouteConfigV2<WorkflowInstancesPageProps> = {
+const workflowInstancesRoute: RouteConfigV2 = {
   path: WORKFLOW_PATHS.instances,
   element: lazyWithRetry(
     () => import('@/components/workflow/WorkflowInstancesPage'),
@@ -146,7 +119,7 @@ const workflowInstancesRoute: RouteConfigV2<WorkflowInstancesPageProps> = {
   action: 'read',
 };
 
-const workflowInstanceDetailRoute: RouteConfigV2<WorkflowInstanceDetailPageProps> = {
+const workflowInstanceDetailRoute: RouteConfigV2 = {
   path: WORKFLOW_PATHS.instanceDetail,
   element: lazyWithRetry(
     () => import('@/components/workflow/WorkflowInstanceDetailPage'),
@@ -164,7 +137,7 @@ const workflowInstanceDetailRoute: RouteConfigV2<WorkflowInstanceDetailPageProps
   action: 'read',
 };
 
-const workflowApprovalsRoute: RouteConfigV2<WorkflowApprovalsPageProps> = {
+const workflowApprovalsRoute: RouteConfigV2 = {
   path: WORKFLOW_PATHS.approvals,
   element: lazyWithRetry(
     () => import('@/components/workflow/WorkflowApprovalsPage'),
@@ -182,7 +155,7 @@ const workflowApprovalsRoute: RouteConfigV2<WorkflowApprovalsPageProps> = {
   action: 'read',
 };
 
-const workflowApprovalDetailRoute: RouteConfigV2<WorkflowApprovalDetailPageProps> = {
+const workflowApprovalDetailRoute: RouteConfigV2 = {
   path: WORKFLOW_PATHS.approvalDetail,
   element: lazyWithRetry(
     () => import('@/components/workflow/WorkflowApprovalDetailPage'),
@@ -200,7 +173,7 @@ const workflowApprovalDetailRoute: RouteConfigV2<WorkflowApprovalDetailPageProps
   action: 'read',
 };
 
-const workflowNotificationCenterRoute: RouteConfigV2<WorkflowNotificationCenterPageProps> = {
+const workflowNotificationCenterRoute: RouteConfigV2 = {
   path: WORKFLOW_PATHS.notificationCenter,
   element: lazyWithRetry(
     () => import('@/components/workflow/WorkflowNotificationCenterPage'),
@@ -218,7 +191,7 @@ const workflowNotificationCenterRoute: RouteConfigV2<WorkflowNotificationCenterP
   action: 'read',
 };
 
-const workflowMonitorRoute: RouteConfigV2<WorkflowMonitorPageProps> = {
+const workflowMonitorRoute: RouteConfigV2 = {
   path: WORKFLOW_PATHS.monitor,
   element: lazyWithRetry(
     () => import('@/components/workflow/WorkflowMonitorPage'),
@@ -236,7 +209,7 @@ const workflowMonitorRoute: RouteConfigV2<WorkflowMonitorPageProps> = {
   action: 'read',
 };
 
-const workflowStatisticsRoute: RouteConfigV2<WorkflowStatisticsPageProps> = {
+const workflowStatisticsRoute: RouteConfigV2 = {
   path: WORKFLOW_PATHS.statistics,
   element: lazyWithRetry(
     () => import('@/components/workflow/WorkflowStatisticsPage'),
@@ -254,7 +227,7 @@ const workflowStatisticsRoute: RouteConfigV2<WorkflowStatisticsPageProps> = {
   action: 'read',
 };
 
-const workflowTemplateRoute: RouteConfigV2<WorkflowTemplatePageProps> = {
+const workflowTemplateRoute: RouteConfigV2 = {
   path: WORKFLOW_PATHS.templates,
   element: lazyWithRetry(
     () => import('@/components/workflow/WorkflowTemplatePage'),
@@ -272,7 +245,7 @@ const workflowTemplateRoute: RouteConfigV2<WorkflowTemplatePageProps> = {
   action: 'read',
 };
 
-const workflowSettingsRoute: RouteConfigV2<WorkflowSettingsPageProps> = {
+const workflowSettingsRoute: RouteConfigV2 = {
   path: WORKFLOW_PATHS.settings,
   element: lazyWithRetry(
     () => import('@/components/workflow/WorkflowSettingsPage'),

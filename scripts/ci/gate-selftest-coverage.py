@@ -124,18 +124,31 @@ def read(path: str) -> str:
 
 # 判自证不能只 grep 字符串：脚本注释里写「以后可以补 --selftest」也会被算成有自证。
 # 必须是「带引号的开关字面量」且源码里出现 argv —— 即真的在读参数。
-PROBE_RE = re.compile(r"""["']--(?:selftest|probe)["']""")
+# 2026-12-07 修正：`--probe` 不再算自证。踩过的坑：audit_migration_state.py 的 `--probe`
+# 是「打印 pending 逐条效应」的业务参数（add_argument('--probe')），账本却把它当自证来源，
+# 导致 12 条 gate 实跑 `--selftest` 直接 unrecognized，账面上却 67/67 全绿。
+# 自证开关只认 `--selftest`；确需以 --probe 自证的脚本进 PROBE_TRUSTED 白名单（带理由）。
+# 少数脚本确实用 `--probe` 做自证（注入违规 → 断言判红），这类列入白名单并写明理由；
+# 其余 `--probe` 一律按业务参数处理（见上方 2026-12-07 的坑）。
+PROBE_TRUSTED = {
+    "scripts/ci/check-shell-pipefail-grepq.py": "注入 pipefail + git|grep -q 违规，断言判红",
+    "scripts/ci/check-migration-txn-blocks.py": "注入未豁免 BEGIN/COMMIT，断言判红",
+    "scripts/audit-status-code-vs-check.py": "离线自证 SET/INSERT 越界双向",
+}
+PROBE_RE = re.compile(r"""["']--selftest["']""")
 # bash 没有 argv，判参数就是 `[ "$1" = "--selftest" ]` / `case "$1" in`。
 # 不认这种形态，wrapper 类门禁（如 check-migration-insert-shape.sh）补了自测也永远算未覆盖。
-SHELL_PROBE_RE = re.compile(r"""\[\[?\s[^\]]*--(?:selftest|probe)[^\]]*\]\]?""")
+SHELL_PROBE_RE = re.compile(r"""\[\[?\s[^\]]*--selftest[^\]]*\]\]?""")
 # bash 另一种常见写法是 case 分支：`--selftest) MODE=... ;;`（无引号，SHELL_PROBE_RE 不认）
-CASE_PROBE_RE = re.compile(r"^\s*--(?:selftest|probe)\)", re.M)
+CASE_PROBE_RE = re.compile(r"^\s*--selftest\)", re.M)
 
 
 def has_probe(script: str, proxy_src: str) -> tuple[bool, str]:
     src = read(script)
     if not src:
         return False, "脚本不存在"
+    if script in PROBE_TRUSTED:
+        return True, f"--probe 白名单（{PROBE_TRUSTED[script]}）"
     # 注释行先剔掉：`# 以后可以补 --selftest` 与 `# [ "$1" = "--selftest" ] 待接` 都不是自证。
     code = "\n".join(l for l in src.splitlines() if not l.lstrip().startswith("#"))
     # 真解析的形态：
@@ -227,6 +240,8 @@ def build() -> dict:
         "ratio": round(covered / total, 4) if total else 0.0,
         "env_type_total": sum(1 for r in rows if r["env_type"]),
         "env_type_uncovered": [r["gate"] for r in rows if r["env_type"] and not r["covered"]],
+        # 账本只许降：无自证的门禁集合（基线冻结，新增一条即红）
+        "uncovered_gates": [r["gate"] for r in rows if not r["covered"]],
         "gates": rows,
         "ci_total": len(ci_rows),
         "ci_covered": ci_covered,
@@ -346,6 +361,9 @@ def selftest() -> int:
         hit_case = os.path.join(d, "hit-case.sh")
         with open(hit_case, "w", encoding="utf-8") as fh:
             fh.write('while [[ $# -gt 0 ]]; do case "$1" in\n  --selftest) exit 0 ;;\nesac; done\n')
+        probe_only = os.path.join(d, "probe-only.py")
+        with open(probe_only, "w", encoding="utf-8") as fh:
+            fh.write("import argparse\nap = argparse.ArgumentParser()\nap.add_argument('--probe', action='store_true')\n")
         miss_sh = os.path.join(d, "miss.sh")
         with open(miss_sh, "w", encoding="utf-8") as fh:
             fh.write('# 待接：以后用 [ "$1" = "--selftest" ] 判参数\necho ok\n')
@@ -366,6 +384,10 @@ def selftest() -> int:
             bad.append("bash case 分支形态（--selftest)）未被识别")
         if has_probe(miss_sh, "")[0]:
             bad.append("bash 注释里提 --selftest 被误判为有自证")
+        if has_probe(probe_only, "")[0]:
+            bad.append("业务参数 --probe（add_argument('--probe')）被误判为自证")
+        if not has_probe("scripts/ci/check-migration-txn-blocks.py", "")[0]:
+            bad.append("PROBE_TRUSTED 白名单（真 --probe 自证）未被识别")
     finally:
         import shutil
 
@@ -378,8 +400,8 @@ def selftest() -> int:
         for b in bad:
             print(f"  - {b}", file=sys.stderr)
         return 1
-    print("[gate-selftest] SELFTEST PASS：真解析识别（python/node/bash）/ 注释不算 / 代理清单识别 /"
-          " 无关脚本不误判 / 新增无自证必红 / 有自证未进 runner 必红 / 比率下降必红")
+    print("[gate-selftest] SELFTEST PASS：真解析识别（python/node/bash）/ 注释不算 / 业务 --probe 不算 /"
+          " 代理清单识别 / 无关脚本不误判 / 新增无自证必红 / 有自证未进 runner 必红 / 比率下降必红")
     return 0
 
 
@@ -414,7 +436,7 @@ def main() -> int:
         with open(BASELINE, "w", encoding="utf-8") as fh:
             json.dump({k: report[k] for k in (
                 "total", "covered", "ratio", "ci_total", "ci_covered", "ci_ratio",
-                "ci_runner_covered"
+                "ci_runner_covered", "uncovered_gates"
             )}, fh,
                       ensure_ascii=False, indent=2)
             fh.write("\n")
@@ -463,6 +485,14 @@ def do_check(report: dict) -> int:
             f"{len(report['ci_runner_missing'])} 个 CI 门禁有 --selftest 但未挂进"
             f" scripts/ci/run-gate-selftests.sh（自证不会执行）："
             + "、".join(report["ci_runner_missing"])
+        )
+
+    base_uncovered = set(base.get("uncovered_gates", []) or [])
+    new_uncovered = sorted(set(report["uncovered_gates"]) - base_uncovered)
+    if new_uncovered:
+        fails.append(
+            f"{len(new_uncovered)} 个 pre-push 门禁新增无自证（账本只许降不增）："
+            + "、".join(new_uncovered)
         )
 
     if report["orphan_gates"]:

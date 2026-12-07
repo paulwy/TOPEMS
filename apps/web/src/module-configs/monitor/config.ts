@@ -2,72 +2,6 @@ import { lazyWithRetry } from '@/routes/utils';
 import type { RouteConfigV2, RouteModuleConfig } from '@/routes/v2/types';
 import type { ModuleNavConfig } from '@/lib/navigation/types';
 import i18n from '@/i18n';
-
-// ---- 路径常量：唯一真相源 ----
-// 组件中应引用 MONITOR_PATHS.xxx，而非硬编码字符串
-/** MonitorDashboardPage 路由 Props · 模板=dashboard */
-interface MonitorDashboardPageProps {
-  /** 仪表盘视图类型 */
-  variant?: 'overview' | 'executive';
-  /** 看板全局筛选条件 */
-  filters?: Record<string, unknown>;
-}
-
-/** MonitorAlertsPage 路由 Props · 模板=list */
-interface MonitorAlertsPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** MonitorAlertHistoryPage 路由 Props · 模板=list */
-interface MonitorAlertHistoryPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** MonitorAlertRulesPage 路由 Props · 模板=list */
-interface MonitorAlertRulesPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** MonitorMetricsPage 路由 Props · 模板=stats */
-interface MonitorMetricsPageProps {
-  /** 统计面板展示的指标列表 */
-  metrics?: string[];
-  /** 统计起止时间 ISO 字符串 */
-  timeRange?: [string, string];
-}
-
-/** MonitorLogsPage 路由 Props · 模板=list */
-interface MonitorLogsPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** MonitorSettingsPage 路由 Props · 模板=settings */
-interface MonitorSettingsPageProps {
-  /** 当前定位的设置分组 key */
-  section?: string;
-  /** 设置面板主题（预留） */
-  theme?: 'light' | 'dark';
-}
 export const MONITOR_PATHS = {
   root: '/monitor',
   dashboard: '/monitor/dashboard',
@@ -114,7 +48,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       group: 'overview',
       requiredPermissions: ['monitor:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<MonitorDashboardPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: MONITOR_PATHS.alerts,
       element: lazyWithRetry(
@@ -131,7 +65,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['monitor:alert:read', 'monitor:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<MonitorAlertsPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: MONITOR_PATHS.alertHistory,
       element: lazyWithRetry(
@@ -148,7 +82,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['monitor:alert:read', 'monitor:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<MonitorAlertHistoryPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: MONITOR_PATHS.rules,
       element: lazyWithRetry(
@@ -165,7 +99,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       group: 'setting',
       requiredPermissions: ['monitor:rule:read', 'monitor:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<MonitorAlertRulesPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: MONITOR_PATHS.thresholds,
       element: lazyWithRetry(
@@ -180,7 +114,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       group: 'setting',
       requiredPermissions: ['monitor:threshold:read'],
       action: 'read',
-    } satisfies RouteConfigV2<MonitorAlertRulesPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: MONITOR_PATHS.metrics,
       element: lazyWithRetry(
@@ -197,7 +131,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['monitor:metric:read', 'monitor:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<MonitorMetricsPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: MONITOR_PATHS.logs,
       element: lazyWithRetry(
@@ -214,7 +148,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['monitor:log:read', 'monitor:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<MonitorLogsPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: MONITOR_PATHS.settings,
       element: lazyWithRetry(
@@ -231,7 +165,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       group: 'setting',
       requiredPermissions: ['monitor:dashboard:admin'],
       action: 'admin',
-    } satisfies RouteConfigV2<MonitorSettingsPageProps>,
+    } satisfies RouteConfigV2,
   ],
 };
 
