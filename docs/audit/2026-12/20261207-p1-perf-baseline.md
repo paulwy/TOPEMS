@@ -93,7 +93,7 @@ EOSSH
 ## 六、结论与下一步
 
 1. P1 的核心目标（深翻页不再随页深线性变慢）在接口层与 DB 层都已达成：DB 层 199× / 25,000× buffers，接口层续页与首页同量级（72 vs 73 ms）。
-2. 接口层剩余成本主要在**每页都跑的 COUNT**（14.5 ms）与整行序列化；要再往下压，只能做契约变更 `with_total=false`（续页不重算 total），预计把续页压到 30 ms 量级，需前端确认"续页 total 不刷新"可接受。
+2. 接口层剩余成本主要在**每页都跑的 COUNT**（14.5 ms）与整行序列化；要再往下压，只能做契约变更 `with_total=false`（续页不重算 total），预计把续页压到 30 ms 量级，需前端确认"续页 total 不刷新"可接受。**已于 #468 落地并实测 28–39 ms，见第八节。**
 3. 这台机器的空载底噪 ~4（DoubaoWork 常驻），正式对外基线应约定「load 1m ≤ 5 且无 cargo/rustbench/pgbench」；本次窗口满足该条件。
 4. 生产 `mes.work_orders` 的 `relallvisible` 曾长期为 0 导致 COUNT 回表（500 ms/68,898 buffers）；`VACUUM (ANALYZE)` 后 Heap Fetches 归零。这是运维动作、不落迁移，新库/造数库必须补做一次。
 
@@ -121,4 +121,37 @@ DSN = os.environ.get('TOPEMS_BENCH_DSN', 'dbname=topems_gate')   # 改后
 - `ensure-bench-db.sh topems_prod` → 拒绝建库。
 - `--selftest` PASS；真实 `--check --txns 200` PASS（p99 78.2→111.2 ms，0.73×）。
 - 台账已登记 `config`（`2026-12-07T18:49:14`）。
+
+## 八、keyset 续页默认跳过 COUNT（#468）
+
+第六节留下的最后一项：续页每页仍要跑一次 COUNT（DB 层 14.5 ms），把续页抬到与首页同量级。本次按已批准的契约变更直接改默认行为：**cursor 续页不再重算 total**，响应里的 `total` 为 `null`；需要精确总数时显式传 `with_total=true`。
+
+后端改动（`svc/mes/src/modules/work_order.rs`，PR #468 → `fe8da2ded`）：
+
+1. `ListWorkOrdersQuery` 新增 `with_total: Option<bool>`，`need_total = cursor_state.is_none() || with_total == Some(true)`。
+2. cursor 解析前置到 COUNT 之前，跳过计数时不再触碰 `COUNT(*)`。
+3. 响应字段从 `total.unwrap_or(0)` 改为 `total`（跳过时序列化为 `null`，不伪装成 0）。
+4. utoipa 注册 `with_total`；顺带修 `rows.len() as i64` 的 `cast_possible_wrap`（push 门禁 clippy 拦截）。
+
+前端改动（`apps/web`）：
+
+- `ListParams` 加 `with_total?: boolean`；`workOrder.list` 的 `total` 改 `number | null`，默认不传 `with_total`。
+- `MesWorkOrderPage` 在 `total` 为 `null` 时保留上一次非空值（`lastTotalRef`）。分页器 `totalPages` 与 `total > 0` 的展示条件都依赖它，退回 0 会把页码塌成 1 页、列表被隐藏。
+
+实测（2026-12-07 19:50–19:51，load 1m 10.7–12.8，无 cargo/pgbench；大租户 10 万行，`planned_from=2026-08-01&planned_to=2026-12-01` 过滤后 total=68,360，游标取 page=500 位置）：
+
+| 请求 | 轮 1 | 轮 2 | total |
+| --- | --- | --- | --- |
+| 首页 offset（page=1） | — | 115.7 ms（单次） | 68,360 |
+| keyset 续页默认 | p50 28.4 ms | p50 39.3 ms | null |
+| keyset 续页 `with_total=true` | p50 60.6 ms | p50 63.0 ms | 68,360 |
+
+对比第二节基线（load 4 时 keyset 续页 72.3 ms）：默认续页降到 28–39 ms（约 0.4–0.55×），每页省 24–32 ms，正好是 COUNT 的份额。机器当天已无 load≤5 的空载窗口（DoubaoWork Browser 常驻把底噪抬到 ~10–12），绝对值与基线不完全同口径，但「默认 vs `with_total=true`」是同窗口对照测得。
+
+部署（2026-12-07 19:40）：
+
+- 后端 `fe8da2ded`：本地 `cargo build --release -p topems-server`（8m15s）打包，`install-release.sh` 安装（sha256 校验 + codesign 重签 + 探针 BFF/nginx 200）。
+- 前端 `topems-keyset-nototal-20261207`（入口 `index-DWW_iaEa.js`），`current` 已切换。
+- 台账两条 `server fe8da2ded`、`web topems-keyset-nototal-20261207`（`2026-12-07T19:44:38`）。
+- 复现脚本 `scripts/perf/keyset-nototal-check.py`（断言首页 total 精确、默认续页 total=null、`with_total=true` 精确）。
 
