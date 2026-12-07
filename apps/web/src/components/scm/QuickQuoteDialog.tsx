@@ -21,6 +21,7 @@ import { FilePlus } from 'lucide-react';
 import { inquiryQuickQuote } from '@/api/scm/inquiryQuickQuote';
 import type { QuickQuoteLine } from '@/api/scm/inquiryQuickQuote';
 import { useNotificationStore } from '@/store';
+import { useTranslation } from 'react-i18next';
 
 interface QuickQuoteDialogProps {
   open: boolean;
@@ -54,6 +55,7 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
   onDone,
 }) => {
   const editing = Boolean(quoteId);
+  const { t } = useTranslation();
   const addNotification = useNotificationStore((state) => state.addNotification);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -71,7 +73,7 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
         quoteId ? inquiryQuickQuote.detail(inquiryId, quoteId) : Promise.resolve(null),
       ]);
       if (!linesRes.success || !linesRes.data) {
-        throw new Error(linesRes.message || '读取询价明细失败');
+        throw new Error(linesRes.message || t('scm.quick_quote.k1'));
       }
       setLines(linesRes.data);
       const init: Record<string, string> = {};
@@ -101,7 +103,7 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
       setPrices(init);
     } catch (err) {
       setLines([]);
-      setError((err as { message?: string })?.message || '读取询价明细失败');
+      setError((err as { message?: string })?.message || t('scm.quick_quote.k1'));
     } finally {
       setLoading(false);
     }
@@ -158,17 +160,22 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
           ? await inquiryQuickQuote.replace(inquiryId, quoteId, payload)
           : await inquiryQuickQuote.create(inquiryId, { ...payload, supplierId, submit: true });
       if (!res.success || !res.data) {
-        throw new Error(res.message || (editing ? '修改报价失败' : '录入报价失败'));
+        throw new Error(res.message || t(editing ? 'scm.quick_quote.k2' : 'scm.quick_quote.k3'));
       }
       addNotification({
-        title: editing ? '报价已更新' : '报价已录入',
-        message: `${supplierName} · ${res.data.quoteNo} · 合计 ${fmt(res.data.totalAmount)}`,
+        title: t(editing ? 'scm.quick_quote.k4' : 'scm.quick_quote.k5'),
+        message: t('scm.quick_quote.k6', {
+          supplier: supplierName,
+          quoteNo: res.data.quoteNo,
+          total: fmt(res.data.totalAmount),
+        }),
         type: 'success',
       });
       onDone();
     } catch (err) {
       setError(
-        (err as { message?: string })?.message || (editing ? '修改报价失败' : '录入报价失败')
+        (err as { message?: string })?.message ||
+          t(editing ? 'scm.quick_quote.k2' : 'scm.quick_quote.k3')
       );
     } finally {
       setSaving(false);
@@ -183,7 +190,7 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
       fullWidth
     >
       <DialogTitle>
-        {editing ? '修改报价' : '录入报价'}
+        {t(editing ? 'scm.quick_quote.k7' : 'scm.quick_quote.k8')}
         {supplierName ? ` · ${supplierName}` : ''}
         {inquiryNo ? `（${inquiryNo}）` : ''}
       </DialogTitle>
@@ -193,28 +200,26 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
             <CircularProgress size={28} />
           </Box>
         ) : lines.length === 0 ? (
-          <Alert severity='info'>这张询价单没有明细行，无法录入报价。</Alert>
+          <Alert severity='info'>{t('scm.quick_quote.k9')}</Alert>
         ) : (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Alert severity='info'>
-              {editing
-                ? '这是该供应商已提交的报价，改完直接保存即覆盖原报价；定标之后不能再改。'
-                : '单价按目标价预填，按实际情况修改后提交。提交后该供应商立即计入「已提交」，可回到比价弹窗定标。'}
+              {editing ? t('scm.quick_quote.k10') : t('scm.quick_quote.k11')}
             </Alert>
             <TableContainer>
               <Table size='small'>
                 <TableHead>
                   <TableRow>
-                    <TableCell>物料</TableCell>
-                    <TableCell align='right'>数量</TableCell>
-                    <TableCell align='right'>目标价</TableCell>
+                    <TableCell>{t('scm.quick_quote.k12')}</TableCell>
+                    <TableCell align='right'>{t('scm.quick_quote.k13')}</TableCell>
+                    <TableCell align='right'>{t('scm.quick_quote.k14')}</TableCell>
                     <TableCell
                       align='right'
                       sx={{ width: 150 }}
                     >
-                      报价单价
+                      {t('scm.quick_quote.k15')}
                     </TableCell>
-                    <TableCell align='right'>小计</TableCell>
+                    <TableCell align='right'>{t('scm.quick_quote.k16')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -266,7 +271,7 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
               <TextField
                 size='small'
                 type='number'
-                label='交期（天）'
+                label={t('scm.quick_quote.k17')}
                 value={deliveryDays}
                 onChange={(e) => setDeliveryDays(e.target.value)}
                 slotProps={{ htmlInput: { min: 0 } }}
@@ -274,7 +279,7 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
               />
               <Box sx={{ flexGrow: 1 }} />
               <Typography variant='body2'>
-                合计：<strong>{fmt(total)}</strong>
+                {t('scm.quick_quote.k18')} <strong>{fmt(total)}</strong>
               </Typography>
             </Box>
             {error && <Alert severity='error'>{error}</Alert>}
@@ -282,14 +287,14 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
         )}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>取消</Button>
+        <Button onClick={onClose}>{t('scm.quick_quote.k19')}</Button>
         <Button
           variant='contained'
           startIcon={<FilePlus size={16} />}
           disabled={saving || loading || lines.length === 0 || invalid}
           onClick={() => void handleSubmit()}
         >
-          {editing ? '保存修改' : '提交报价'}
+          {t(editing ? 'scm.quick_quote.k20' : 'scm.quick_quote.k21')}
         </Button>
       </DialogActions>
     </Dialog>

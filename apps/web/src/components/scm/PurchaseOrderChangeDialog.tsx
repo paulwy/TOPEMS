@@ -21,6 +21,7 @@ import { AlertTriangle, Save } from 'lucide-react';
 import { purchaseOrderChange } from '@/api/scm/purchaseOrderChange';
 import type { PoChangePreview } from '@/api/scm/purchaseOrderChange';
 import { useNotificationStore } from '@/store';
+import { useTranslation } from 'react-i18next';
 
 interface PurchaseOrderChangeDialogProps {
   open: boolean;
@@ -46,6 +47,7 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
   onClose,
   onChanged,
 }) => {
+  const { t } = useTranslation();
   const addNotification = useNotificationStore((state) => state.addNotification);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -62,7 +64,7 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
     try {
       const res = await purchaseOrderChange.preview(orderId);
       if (!res.success || !res.data) {
-        throw new Error(res.message || '读取订单失败');
+        throw new Error(res.message || t('scm.po_change.k1'));
       }
       setPreview(res.data);
       const q: Record<number, string> = {};
@@ -77,7 +79,7 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
       setReason('');
     } catch (err) {
       setPreview(null);
-      setError((err as { message?: string })?.message || '读取订单失败');
+      setError((err as { message?: string })?.message || t('scm.po_change.k1'));
     } finally {
       setLoading(false);
     }
@@ -140,18 +142,21 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
         reason: reason.trim(),
       });
       if (!res.success || !res.data) {
-        throw new Error(res.message || '变更失败');
+        throw new Error(res.message || t('scm.po_change.k4'));
       }
       addNotification({
-        title: '订单已变更',
-        message: `${res.data.poNo} · 第 ${res.data.changeNo} 次变更 · ${fmt(
-          res.data.beforeTotal
-        )} → ${fmt(res.data.afterTotal)}`,
+        title: t('scm.po_change.k2'),
+        message: t('scm.po_change.k3', {
+          poNo: res.data.poNo,
+          no: res.data.changeNo,
+          before: fmt(res.data.beforeTotal),
+          after: fmt(res.data.afterTotal),
+        }),
         type: 'success',
       });
       onChanged();
     } catch (err) {
-      setError((err as { message?: string })?.message || '变更失败');
+      setError((err as { message?: string })?.message || t('scm.po_change.k4'));
     } finally {
       setSaving(false);
     }
@@ -168,12 +173,31 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
         severity={overQuota ? 'error' : 'warning'}
         icon={<AlertTriangle size={18} />}
       >
-        合同 {preview.contractNo}
-        {preview.contractDaysLeft != null && preview.contractDaysLeft >= 0
-          ? `（还有 ${preview.contractDaysLeft} 天到期）`
-          : ''}
-        ：剩余可下单额度 {fmt(preview.contractRemainingAmount)}，变更后订单 {fmt(newTotal)}
-        {overQuota ? `，将超出 ${fmt(over)}，提交会被拦下` : '，额度内可提交'}
+        {preview.contractDaysLeft != null && preview.contractDaysLeft >= 0 && overQuota
+          ? t('scm.po_change.k5', {
+              contractNo: preview.contractNo,
+              days: preview.contractDaysLeft,
+              remaining: fmt(preview.contractRemainingAmount),
+              total: fmt(newTotal),
+              over: fmt(over),
+            })
+          : null}
+        {overQuota && !(preview.contractDaysLeft != null && preview.contractDaysLeft >= 0)
+          ? t('scm.po_change.k5', {
+              contractNo: preview.contractNo,
+              days: '-',
+              remaining: fmt(preview.contractRemainingAmount),
+              total: fmt(newTotal),
+              over: fmt(over),
+            })
+          : null}
+        {!overQuota
+          ? t('scm.po_change.k6', {
+              contractNo: preview.contractNo,
+              remaining: fmt(preview.contractRemainingAmount),
+              total: fmt(newTotal),
+            })
+          : null}
       </Alert>
     );
   })();
@@ -186,8 +210,11 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
       fullWidth
     >
       <DialogTitle>
-        变更订单{orderNo ? ` · ${orderNo}` : ''}
-        {preview && preview.changeCount > 0 ? `（已变更 ${preview.changeCount} 次）` : ''}
+        {t('scm.po_change.k7')}
+        {orderNo ? ` · ${orderNo}` : ''}
+        {preview && preview.changeCount > 0
+          ? t('scm.po_change.k8', { count: preview.changeCount })
+          : ''}
       </DialogTitle>
       <DialogContent dividers>
         {loading ? (
@@ -195,15 +222,12 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
             <CircularProgress size={28} />
           </Box>
         ) : !preview ? (
-          <Alert severity='error'>{error || '读取订单失败'}</Alert>
+          <Alert severity='error'>{error || t('scm.po_change.k1')}</Alert>
         ) : !preview.changeable ? (
-          <Alert severity='warning'>{preview.blockReason || '该订单当前不可变更'}</Alert>
+          <Alert severity='warning'>{preview.blockReason || t('scm.po_change.k9')}</Alert>
         ) : (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Alert severity='info'>
-              已审批订单的变更会留痕：记录第几次变更、逐行前后值、金额差额与原因。
-              已有收货记录的订单不允许变更，请改用「终止剩余」。
-            </Alert>
+            <Alert severity='info'>{t('scm.po_change.k10')}</Alert>
             {quotaNotice}
             <TableContainer sx={{ overflowX: 'auto' }}>
               <Table
@@ -212,30 +236,32 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
               >
                 <TableHead>
                   <TableRow>
-                    <TableCell sx={{ width: '34%', whiteSpace: 'nowrap' }}>物料</TableCell>
+                    <TableCell sx={{ width: '34%', whiteSpace: 'nowrap' }}>
+                      {t('scm.po_change.k11')}
+                    </TableCell>
                     <TableCell
                       align='right'
                       sx={{ width: '18%', whiteSpace: 'nowrap' }}
                     >
-                      原数量 × 单价
+                      {t('scm.po_change.k12')}
                     </TableCell>
                     <TableCell
                       align='right'
                       sx={{ width: '16%', whiteSpace: 'nowrap' }}
                     >
-                      新数量
+                      {t('scm.po_change.k13')}
                     </TableCell>
                     <TableCell
                       align='right'
                       sx={{ width: '16%', whiteSpace: 'nowrap' }}
                     >
-                      新单价
+                      {t('scm.po_change.k14')}
                     </TableCell>
                     <TableCell
                       align='right'
                       sx={{ width: '16%', whiteSpace: 'nowrap' }}
                     >
-                      小计
+                      {t('scm.po_change.k15')}
                     </TableCell>
                   </TableRow>
                 </TableHead>
@@ -304,7 +330,7 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
               <TextField
                 size='small'
                 type='date'
-                label='期望交期'
+                label={t('scm.po_change.k16')}
                 value={expectedDate}
                 onChange={(e) => setExpectedDate(e.target.value)}
                 slotProps={{ inputLabel: { shrink: true } }}
@@ -312,13 +338,14 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
               />
               <Box sx={{ flexGrow: 1 }} />
               <Typography variant='body2'>
-                原合计 {fmt(preview.totalAmount)} → 新合计 <strong>{fmt(newTotal)}</strong>
+                {t('scm.po_change.k17', { before: fmt(preview.totalAmount) })}{' '}
+                <strong>{fmt(newTotal)}</strong>
                 {diff !== 0 ? `（${diff > 0 ? '+' : ''}${fmt(diff)}）` : ''}
               </Typography>
             </Box>
             <TextField
               size='small'
-              label='变更原因（不少于 2 个字，会记入变更记录）'
+              label={t('scm.po_change.k18')}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               multiline
@@ -329,14 +356,15 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
                 variant='caption'
                 color='text.secondary'
               >
-                改动数量、单价或交期后即可提交。
+                {t('scm.po_change.k19')}
               </Typography>
             ) : (
               <Typography
                 variant='caption'
                 color='text.secondary'
               >
-                本次改动 {changedCount} 行{dateChanged ? '、交期' : ''}。
+                {t('scm.po_change.k20', { count: changedCount })}
+                {dateChanged ? t('scm.po_change.k21') : ''}。
               </Typography>
             )}
             {error ? <Alert severity='error'>{error}</Alert> : null}
@@ -348,7 +376,7 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
           onClick={onClose}
           disabled={saving}
         >
-          取消
+          {t('scm.po_change.k22')}
         </Button>
         <Button
           variant='contained'
@@ -358,7 +386,7 @@ const PurchaseOrderChangeDialog: React.FC<PurchaseOrderChangeDialogProps> = ({
           }
           onClick={() => void handleSubmit()}
         >
-          提交变更
+          {t('scm.po_change.k23')}
         </Button>
       </DialogActions>
     </Dialog>

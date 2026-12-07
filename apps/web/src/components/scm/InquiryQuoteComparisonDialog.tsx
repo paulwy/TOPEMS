@@ -171,11 +171,13 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
     try {
       const res = await inquiryQuickQuote.withdraw(inquiryId, withdrawTarget.quoteId);
       if (!res.success) {
-        throw new Error(res.message || '撤回报价失败');
+        throw new Error(res.message || i18n.t('scm.quote_compare.k1'));
       }
       addNotification({
-        title: '报价已撤回',
-        message: `${withdrawTarget.supplierName || withdrawTarget.quoteNo} 的报价已撤回，可修改后重新提交`,
+        title: i18n.t('scm.quote_compare.k2'),
+        message: i18n.t('scm.quote_compare.k3', {
+          who: withdrawTarget.supplierName || withdrawTarget.quoteNo,
+        }),
         type: 'success',
       });
       setWithdrawTarget(null);
@@ -189,8 +191,8 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
       onChanged();
     } catch (err) {
       addNotification({
-        title: '撤回报价失败',
-        message: (err as { message?: string })?.message || '撤回报价失败',
+        title: i18n.t('scm.quote_compare.k1'),
+        message: (err as { message?: string })?.message || i18n.t('scm.quote_compare.k1'),
         type: 'error',
       });
     } finally {
@@ -297,14 +299,16 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                 {data.quoteCount > data.submittedQuoteCount
                   ? `（${i18n.t('scm.purchase_inquiry.c17')} ${data.quoteCount - data.submittedQuoteCount}）`
                   : ''}
-                {minSuppliers != null ? ` · 最低要求 ${minSuppliers} 家` : ''}
+                {minSuppliers != null ? i18n.t('scm.quote_compare.k4', { n: minSuppliers }) : ''}
               </Typography>
             </Box>
 
             {minSuppliers != null && data.submittedQuoteCount < minSuppliers && !award && (
               <Alert severity='warning'>
-                已提交报价的供应商只有 {data.submittedQuoteCount} 家，低于寻源策略的最低要求{' '}
-                {minSuppliers} 家：直接定标会被拒绝，确需破例请在定标确认处填写不少于 4 个字的理由。
+                {i18n.t('scm.quote_compare.k5', {
+                  submitted: data.submittedQuoteCount,
+                  min: minSuppliers,
+                })}
               </Alert>
             )}
 
@@ -315,8 +319,13 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                     variant='body2'
                     sx={{ fontWeight: 600 }}
                   >
-                    受邀供应商 {gap.invited.length} 家 · 已提交 {gap.submittedSuppliers} 家
-                    {gap.missing > 0 ? ` · 还差 ${gap.missing} 家` : ' · 已达标'}
+                    {i18n.t('scm.quote_compare.k6', {
+                      invited: gap.invited.length,
+                      submitted: gap.submittedSuppliers,
+                    })}
+                    {gap.missing > 0
+                      ? i18n.t('scm.quote_compare.k7', { missing: gap.missing })
+                      : i18n.t('scm.quote_compare.k8')}
                   </Typography>
                   {gap.missing > 0 && onInviteMore && (
                     <Button
@@ -324,7 +333,7 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                       variant='outlined'
                       onClick={onInviteMore}
                     >
-                      补邀供应商
+                      {i18n.t('scm.quote_compare.k9')}
                     </Button>
                   )}
                 </Box>
@@ -338,7 +347,11 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                         size='small'
                         color={row.submitted ? 'success' : 'default'}
                         variant={row.submitted ? 'filled' : 'outlined'}
-                        label={`${row.supplierName}${row.submitted ? ' · 已报价' : ' · 未报价'}`}
+                        label={`${row.supplierName}${
+                          row.submitted
+                            ? i18n.t('scm.quote_compare.k10')
+                            : i18n.t('scm.quote_compare.k11')
+                        }`}
                       />
                       {!row.submitted && data.status !== 'cancelled' && (
                         <Button
@@ -346,7 +359,7 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                           sx={{ minWidth: 0, px: 0.75, fontSize: 12 }}
                           onClick={() => setQuoteTarget(row)}
                         >
-                          录入报价
+                          {i18n.t('scm.quote_compare.k12')}
                         </Button>
                       )}
                     </Box>
@@ -440,7 +453,7 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                 <TextField
                   fullWidth
                   size='small'
-                  label='破例理由（报价供应商不足最低要求时必填，不少于 4 个字）'
+                  label={i18n.t('scm.quote_compare.k13')}
                   value={overrideReason}
                   onChange={(e) => setOverrideReason(e.target.value)}
                   sx={{ mb: 1 }}
@@ -521,7 +534,7 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                       sx={{ whiteSpace: 'nowrap' }}
                       onClick={() => setWithdrawTarget(null)}
                     >
-                      取消
+                      {i18n.t('scm.quote_compare.k14')}
                     </Button>
                     <Button
                       size='small'
@@ -531,13 +544,14 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                       disabled={saving}
                       onClick={() => void handleWithdrawQuote()}
                     >
-                      确认撤回
+                      {i18n.t('scm.quote_compare.k15')}
                     </Button>
                   </Box>
                 }
               >
-                撤回报价后，{withdrawTarget.supplierName || withdrawTarget.quoteNo}{' '}
-                将不再计入「已提交」，报价转为草稿，可修改后重新提交。
+                {i18n.t('scm.quote_compare.k16', {
+                  who: withdrawTarget.supplierName || withdrawTarget.quoteNo,
+                })}
               </Alert>
             )}
 
@@ -730,7 +744,7 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                             disabled={saving}
                             onClick={() => setRevisionTarget(quote)}
                           >
-                            改价
+                            {i18n.t('scm.quote_compare.k17')}
                           </Button>
                           <Button
                             size='small'
@@ -738,7 +752,7 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                             disabled={saving}
                             onClick={() => setWithdrawTarget(quote)}
                           >
-                            撤回
+                            {i18n.t('scm.quote_compare.k18')}
                           </Button>
                           <Button
                             size='small'

@@ -25,6 +25,7 @@ import type {
   InspectionConsistencyOverview,
 } from '@/api/scm/incomingInspection';
 import { useNotificationStore } from '@/store';
+import { useTranslation } from 'react-i18next';
 
 interface InspectionConsistencyDialogProps {
   open: boolean;
@@ -45,6 +46,7 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
   onClose,
   onChanged,
 }) => {
+  const { t } = useTranslation();
   const addNotification = useNotificationStore((state) => state.addNotification);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<InspectionConsistencyOverview | null>(null);
@@ -59,10 +61,10 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
       if (response.success && response.data) {
         setData(response.data);
       } else {
-        setError(response.message || '体检失败');
+        setError(response.message || t('scm.inspection_consistency.k1'));
       }
     } catch {
-      setError('体检失败，请稍后重试');
+      setError(t('scm.inspection_consistency.k2'));
     } finally {
       setLoading(false);
     }
@@ -84,18 +86,25 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
         addNotification({
           type: 'success',
           message: detail
-            ? `${item.inspectionNumber}：不合格 ${qty(detail.beforeFailed)} → ${qty(
-                detail.afterFailed
-              )}，状态 ${detail.beforeStatus} → ${detail.afterStatus}`
-            : `${item.inspectionNumber} 已修复`,
+            ? t('scm.inspection_consistency.k3', {
+                no: item.inspectionNumber,
+                before: qty(detail.beforeFailed),
+                after: qty(detail.afterFailed),
+                bstatus: detail.beforeStatus,
+                astatus: detail.afterStatus,
+              })
+            : t('scm.inspection_consistency.k4', { no: item.inspectionNumber }),
         });
         await load();
         onChanged();
       } else {
-        addNotification({ type: 'error', message: response.message || '修复失败' });
+        addNotification({
+          type: 'error',
+          message: response.message || t('scm.inspection_consistency.k5'),
+        });
       }
     } catch {
-      addNotification({ type: 'error', message: '修复失败，请稍后重试' });
+      addNotification({ type: 'error', message: t('scm.inspection_consistency.k6') });
     } finally {
       setBusyId(null);
     }
@@ -113,8 +122,8 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
       sx={{ '& .MuiDialog-paper': { width: '92vw', maxWidth: 1120 } }}
     >
       <DialogTitle>
-        检验单一致性体检
-        {summary && summary.issueCount === 0 ? '（全部正常）' : ''}
+        {t('scm.inspection_consistency.k7')}
+        {summary && summary.issueCount === 0 ? t('scm.inspection_consistency.k8') : ''}
       </DialogTitle>
       <DialogContent dividers>
         {loading && (
@@ -129,12 +138,15 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
               severity={summary.issueCount === 0 ? 'success' : 'warning'}
               icon={<ShieldAlert size={20} />}
             >
-              共 {summary.totalInspections} 张检验单，
               {summary.issueCount === 0
-                ? '未发现数量、状态、处置、入库单互相矛盾的情况。'
-                : `${summary.issueInspections} 张存在问题（${summary.issueCount} 条），其中 ${
-                    summary.highSeverity
-                  } 条影响库存、${summary.fixable} 条可自动修复。`}
+                ? t('scm.inspection_consistency.k9', { total: summary.totalInspections })
+                : t('scm.inspection_consistency.k10', {
+                    total: summary.totalInspections,
+                    issues: summary.issueInspections,
+                    count: summary.issueCount,
+                    high: summary.highSeverity,
+                    fixable: summary.fixable,
+                  })}
             </Alert>
 
             {items.length > 0 && (
@@ -145,12 +157,12 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
                 >
                   <TableHead>
                     <TableRow>
-                      <TableCell>检验单号</TableCell>
-                      <TableCell>物料</TableCell>
-                      <TableCell align='right'>检验 / 合格 / 不合格</TableCell>
-                      <TableCell>问题</TableCell>
-                      <TableCell>处置 / 入库单</TableCell>
-                      <TableCell align='right'>操作</TableCell>
+                      <TableCell>{t('scm.inspection_consistency.k11')}</TableCell>
+                      <TableCell>{t('scm.inspection_consistency.k12')}</TableCell>
+                      <TableCell align='right'>{t('scm.inspection_consistency.k13')}</TableCell>
+                      <TableCell>{t('scm.inspection_consistency.k14')}</TableCell>
+                      <TableCell>{t('scm.inspection_consistency.k15')}</TableCell>
+                      <TableCell align='right'>{t('scm.inspection_consistency.k16')}</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -189,7 +201,11 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
                           >
                             <Chip
                               size='small'
-                              label={item.severity === 'high' ? '影响库存' : '待核对'}
+                              label={
+                                item.severity === 'high'
+                                  ? t('scm.inspection_consistency.k17')
+                                  : t('scm.inspection_consistency.k18')
+                              }
                               color={item.severity === 'high' ? 'error' : 'warning'}
                               variant='outlined'
                             />
@@ -204,7 +220,7 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
                         </TableCell>
                         <TableCell>
                           <Typography variant='body2'>
-                            {item.dispositionType || '未处置'}
+                            {item.dispositionType || t('scm.inspection_consistency.k19')}
                           </Typography>
                           <Typography
                             variant='caption'
@@ -216,7 +232,7 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
                                     ? `（${qty(item.inboundQuantity)}）`
                                     : ''
                                 }`
-                              : '无入库单'}
+                              : t('scm.inspection_consistency.k20')}
                           </Typography>
                         </TableCell>
                         <TableCell align='right'>
@@ -227,14 +243,14 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
                               disabled={busyId === item.id}
                               onClick={() => void handleFix(item)}
                             >
-                              修复
+                              {t('scm.inspection_consistency.k21')}
                             </Button>
                           ) : (
                             <Typography
                               variant='caption'
                               color='text.secondary'
                             >
-                              需人工核对
+                              {t('scm.inspection_consistency.k22')}
                             </Typography>
                           )}
                         </TableCell>
@@ -252,13 +268,13 @@ const InspectionConsistencyDialog: React.FC<InspectionConsistencyDialogProps> = 
           onClick={() => void load()}
           disabled={loading}
         >
-          重新体检
+          {t('scm.inspection_consistency.k23')}
         </Button>
         <Button
           variant='contained'
           onClick={onClose}
         >
-          关闭
+          {t('scm.inspection_consistency.k24')}
         </Button>
       </DialogActions>
     </Dialog>
