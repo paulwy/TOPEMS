@@ -22,16 +22,31 @@ use topems_shared_event::event::{
 };
 use tracing::{info, warn};
 
+/// 服务基址规范化。内部端点注册在服务前缀之下（服务 main.rs 里
+/// `register_routes_with_legacy_alias(..., "/api/lims", ...)`），实际对外路径是
+/// `/api/lims/api/internal/lims/...`。调用方原来拼 `{base}/api/internal/lims/...`
+/// 缺服务前缀，直连 404、走网关也没有 `/api/internal/*` 路由（2026-12 核实）。
+/// `*_SERVICE_URL` 允许带或不带 `/api/<svc>` 两种写法，这里统一补齐。
+fn svc_base(env_key: &str, default_host: &str, svc: &str) -> String {
+    let base = std::env::var(env_key).unwrap_or_else(|_| default_host.to_string());
+    let base = base.trim_end_matches('/').to_string();
+    if base.ends_with(&format!("/api/{svc}")) {
+        base
+    } else {
+        format!("{base}/api/{svc}")
+    }
+}
+
 fn qms_base_url() -> String {
-    std::env::var("QMS_SERVICE_URL").unwrap_or_else(|_| "http://localhost:8050".to_string())
+    svc_base("QMS_SERVICE_URL", "http://localhost:8050", "qms")
 }
 
 fn ehs_base_url() -> String {
-    std::env::var("EHS_SERVICE_URL").unwrap_or_else(|_| "http://localhost:8052".to_string())
+    svc_base("EHS_SERVICE_URL", "http://localhost:8052", "ehs")
 }
 
 fn lims_base_url() -> String {
-    std::env::var("LIMS_SERVICE_URL").unwrap_or_else(|_| "http://localhost:8051".to_string())
+    svc_base("LIMS_SERVICE_URL", "http://localhost:8051", "lims")
 }
 
 fn rand_suffix(n: usize) -> String {

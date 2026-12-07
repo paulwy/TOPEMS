@@ -123,3 +123,19 @@
 | unified-core | PUT | `/iam/users/{user_id}/company-scopes` | 待前端接线；若产品无此计划则业务确认后下线 |
 | wms | POST | `/api/wms/stock-takes/{id}/cancel` | 待前端接线；若产品无此计划则业务确认后下线 |
 
+
+## B 类整改记录（2026-12-08）
+
+整改过程中核实出两个真实问题 —— 这一组不是「前端没接」，而是**这条链路本身不成立**：
+
+1. **认证分支漏判**：`auth_middleware` 用 `path.starts_with("/api/internal/")` 判内部端点，但 LIMS/QMS/EHS 的集成路由注册为
+   `/api/internal/<svc>/...`，又被 `nest("/api/lims")` 包了一层，实际路径是 `/api/lims/api/internal/lims/...`，
+   不匹配 → 掉进 JWT 分支（调用方只带 `X-Internal-Token` 时 401）。
+   修为 `is_internal_path()`：`contains("/api/internal/")` 或 `starts_with("/internal/")`；补 3 条单测，
+   含 `/api/internalized/report` 这种形近但不命中的反例。
+2. **调用路径缺服务前缀**：`svc/integration/src/qms_lims_ehs.rs` 拼 `{base}/api/internal/lims/...`，而服务端实际路径含 `/api/lims`，
+   直连 404；`deploy/docker/traefik/dynamic.yml` 只有 `PathPrefix('/api/lims'|'/api/qms'|'/api/ehs')`，
+   没有 `/api/internal/*` 规则，走网关同样 404。新增 `svc_base()`：`*_SERVICE_URL` 无论带不带 `/api/<svc>` 都规范成带前缀，10 处调用路径随之正确。
+
+**未验证**：没有起 lims/qms/ehs + integration 做端到端（需 4 个服务 + `INTERNAL_API_TOKEN` + 库）。
+剩余待确认项：LIMS 集成 handler 依赖 `RlsTxnCell` 注入，无租户上下文时是否可用未实测，需在有环境时跑一次真实集成调用。
