@@ -202,6 +202,57 @@
   3. 同步排查 `metadata_v60.rs` 等其它 `tenant.unwrap_or_else(nil)` 写入点（同类缺陷面，未登记为独立条目）。
 - **状态**：OPEN，仅登记，不改代码、不阻断当前窗口。
 
+## K18 scm `review_valid_until` 仍以 `Option<String>` 承载日期 —— OPEN（2026-12-07 登记，同日按 main 现状收窄）
+
+- **来源**：PR #287（run `47698114061`）date-type-audit 门禁（job `146242068372`）失败归因。
+- **现状核对（2026-12-07，main）**：`reviewed_on` 已是 `Option<NaiveDate>`（[po_health_supplier_scorecard.rs:138](../../svc/scm/src/modules/po_health_supplier_scorecard.rs#L138)），原登记点已合规，不再作为本条对象；仍残留的是 `review_valid_until: Option<String>`（同文件 140），值来自 202 行 / 278 行 `valid_until::text` 与 306 行 `try_get("valid_until")`。故本条目收窄为「`review_valid_until` 用 String 承载日期」。
+- **现象**：日期以字符串过界，前端只能按文本比较/排序；与服务端 `(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date` 的口径存在格式与时区两处错位面。
+- **修复方向（未实施）**：实体改 `Option<NaiveDate>`，SQL 侧两处 `RETURNING ... valid_until::text` 去掉 `::text`；`review_days_left: Option<i64>` 保持。
+- **与本批关系**：非 finance 批次回归。本批 diff 仅 10 个 finance `.rs` 的 security 注解行 + `ratchet.json`，未触碰 scm；本地复跑 date-type-audit 为绿，远端命中行属 main 既有 scm 类型债。
+- **状态**：OPEN（范围已收窄为 `review_valid_until`），不放宽门禁基线。
+
+## K19 erp `elimination_flow` 测试调用漏传 `db: &Db`（4 处 E0061） —— RESOLVED（2026-12-07 由 #326 修复合入）
+
+- **来源**：PR #287 run `47698114061`，db-tests（job `146242068305`）编译中断；Rust Tests / Rust Coverage 同因连带。
+- **位置**：[svc/erp/src/modules/consolidation/elimination_flow.rs](../../svc/erp/src/modules/consolidation/elimination_flow.rs)。
+  - 生产签名：`reconciliation_core(db: &Db, txn, scope_id, period, period_end)`（674，5 参）；`preview_core(db: &Db, txn, scope_id, period, period_end, ...)`（821，6 参）。
+  - 测试 mod 内 4 处调用漏传首个 `db: &Db` 参数：E0061「takes 5 but 4 supplied」调用点 1419:23（定义 674:21）；E0061「takes 6 but 5 supplied」调用点 1428:23 / 1473:23 / 1517:23（定义 821:21）。
+- **现象**：函数签名已加 `db: &Db` 句柄，但测试调用点未跟上，test target 编译失败；db-tests 跑到 erp 即 `set -e` 中断，finance/unified-core 未执行。
+- **修复（已实施）**：测试调用点补传测试内构造的 `Db` 句柄（`&db`），使实参与签名一致；属测试代码漂移，不改生产事务语义。已由 PR #326（merge commit `f2be59ae1`，2026-12-07 03:45Z）合入 main；main 上 4 处调用点（1419 / 1428 / 1473 / 1517）已带 `&db`。
+- **与本批关系**：非 finance 批次回归，本批未触碰 erp。
+- **状态**：RESOLVED，仅留档归因。
+
+## K20 RLS 策略引用缺失角色 `topems_app` —— 待 CI 复核（2026-12-07 登记，同日按新快照修正锚点）
+
+- **来源**：PR #287 run `47698114061`，runtime SQL contract 门禁（job `146242068414`）exit 3。
+- **原锚点（旧快照）**：`fixtures/full_schema_contract.sql:61820`，策略 `scm_po_health_followup_escalations_tenant_isolation ... TO topems_app`，导入期报 `role "topems_app" does not exist`。
+- **现状核对（2026-12-07，fixture 已由 #315 按生产库重生成）**：
+  - 新快照 45,265 行（旧快照为 2,977,286B / 61,820 行量级），`grep -c topems_app` = **0**；
+  - 同一策略现在在 44,562 行为 `CREATE POLICY scm_po_health_followup_escalations_tenant_isolation ON scm.po_health_followup_escalations USING (...) WITH CHECK (...)`，**无 `TO` 子句**（默认 PUBLIC），不再引用该角色；
+  - 本机新建库实跑 `psql -v ON_ERROR_STOP=1 -f fixtures/full_schema_contract.sql` → **exit=0**，落库 1,120 张表，未出现角色缺失报错。
+  - 结论：原报错形态在当前快照上不可复现，根因里「快照带 `TO topems_app`」这一侧已消失。
+- **修复方向**：若 CI 复跑仍红，优先查该 job 的角色初始化（对照 migration-test job 的 `CREATE ROLE topems_app NOLOGIN`），而不是改快照；转绿后把本条置 RESOLVED。
+- **与本批关系**：非 finance 批次回归，本批未触碰 schema/迁移/快照。
+- **状态**：OPEN（待 CI 复核），不据此放宽任何基线。
+
+## K21 27 条 `/api/core/*` 路由 live 有 / spec 无，新出现覆盖漂移 —— OPEN（2026-12-07 登记）
+
+- **来源**：PR #287 run `47698114061`，OpenAPI Contract Gate W6-C（job `146242068441`）失败归因。
+- **coverage 读数**：live 5881 / openapi paths 5664；missing 217 = 假缺口 0 + 设计豁免 190 + **待办新现 27**；extra 0。
+- **27 条新漂移（全部 `/api/core/*`，无一 finance）**：
+  - `GET /api/core/file/files/stats`
+  - `GET /api/core/monitor/analysis/departments`、`/analysis/trend`、`/analysis/users`
+  - `GET /api/core/monitor/instances/{p}`、`/api/core/monitor/sla-compliance`
+  - `GET /api/core/tasks/my/cc`、`/my/count`、`/my/created`、`/my/involved`
+  - `GET /api/core/tasks/{p}/attachments`、`/comments`、`/history`、`/timeline`、`/variables`
+  - `GET /api/core/v1/rate-limit/config`、`/config/anti-replay`
+  - `POST /api/core/approval-tasks/{p}/approve`、`/reject`
+  - `POST /api/core/monitor/instances/{p}/force-complete`、`/force-terminate`
+  - `POST /api/core/tasks/{p}/attachments`、`/comments`、`/urge`、`/variables`
+  - `PUT /api/core/v1/rate-limit/config`、`/config/anti-replay`
+- **修复方向（未实施）**：逐端点补注并注册到 openapi（真缺口）；若为 AST 假阳性则附线上实测证据登记 `docs/api/route-graph-known-gaps.json`；若属设计豁免则写入 `baseline.classification.design_exemptions` 并写明 reason。不得放宽 coverage 基线。
+- **与本批关系**：非 finance 批次回归。本批未新增/删除任何路由；本地 route-annotation-path strict 自核 [OK]、漂移 0。
+- **状态**：OPEN，仅登记。
 
 ## K22 Rust Tests / Rust Coverage 在列清单阶段守卫 panic（`TEST_DATABASE_URL` 未注入）—— FIXED（2026-12-07 合入 main）
 
