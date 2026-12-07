@@ -664,5 +664,7 @@
   "master.closedLoop.resolvedOk": "Marked as resolved",
   "master.closedLoop.failed": "Operation failed",
   "master.closedLoop.loadFailed": "Load failed",
-  "master.closedLoop.noData": "No data"
+  "master.closedLoop.noData": "No data",
+  "master.ai_governance.categories_placeholder": "e.g. A, B, C",
+  "master.commercial.features_placeholder": "e.g. A, B, C"
 }

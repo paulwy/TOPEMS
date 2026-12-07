@@ -680,7 +680,7 @@ const PerformanceMonitorTab: React.FC = () => {
 
           <Card variant='outlined'>
             <CardHeader
-              title='Core Web Vitals'
+              title={i18n.t('microfrontend.devtools-panel.k44')}
               subheader={i18n.t('microfrontend.devtools-panel.k16')}
             />
             <CardContent>

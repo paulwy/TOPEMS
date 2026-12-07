@@ -137,7 +137,7 @@ const SystemConfigPanel: React.FC<SystemConfigPanelProps> = ({
             >
               <TextField
                 fullWidth
-                label='Logo URL'
+                label={i18n.t('system.system_config_panel.k24')}
                 value={systemConfig.logo_url}
                 onChange={(e) =>
                   setSystemConfig((prev) => ({
@@ -154,7 +154,7 @@ const SystemConfigPanel: React.FC<SystemConfigPanelProps> = ({
             >
               <TextField
                 fullWidth
-                label='Favicon URL'
+                label={i18n.t('system.system_config_panel.k25')}
                 value={systemConfig.favicon_url}
                 onChange={(e) =>
                   setSystemConfig((prev) => ({

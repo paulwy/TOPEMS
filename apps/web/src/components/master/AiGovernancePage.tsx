@@ -1009,7 +1009,7 @@ const AiGovernancePage: React.FC = () => {
                     setClassifierForm({ ...classifierForm, categories: e.target.value })
                   }
                   size='small'
-                  placeholder='a, b, c'
+                  placeholder={t('categories_placeholder')}
                 />
                 <TextField
                   select

@@ -561,7 +561,7 @@ const RedesignDemo: React.FC = () => {
         }}
       >
         <PageHeader
-          title='Industrial OS Dashboard'
+          title={t('demo.page_title')}
           subtitle={t('demo.page_subtitle')}
           breadcrumbs={[{ label: t('demo.breadcrumb.workbench') }, { label: 'Industrial OS' }]}
           secondaryActions={[

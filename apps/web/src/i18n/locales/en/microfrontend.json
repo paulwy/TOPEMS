@@ -1652,5 +1652,6 @@
     "v0v1_4": "Need Version {{v0}}, Module{{v1}}",
     "k5": "Module",
     "v0_6": "{{v0}} Version"
-  }
+  },
+  "microfrontend.devtools-panel.k44": "Core Web Vitals"
 }

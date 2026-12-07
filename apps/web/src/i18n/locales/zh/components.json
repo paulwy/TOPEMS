@@ -1506,5 +1506,6 @@
   "components.dashboard_editor.position": "位置",
   "components.dashboard_editor.cols_unit": "列",
   "components.dashboard_editor.rows_unit": "行",
-  "components.dashboard_editor.no_data": "暂无数据"
+  "components.dashboard_editor.no_data": "暂无数据",
+  "demo.page_title": "工业操作系统看板"
 }

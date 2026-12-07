@@ -2878,5 +2878,6 @@
   "admin.bank_account_management_page.error_load": "银行账户加载失败，请重试",
   "admin.bank_account_management_page.error_create": "创建银行账户失败，请重试",
   "admin.bank_account_management_page.error_update": "更新银行账户失败，请重试",
-  "admin.bank_account_management_page.error_delete": "删除银行账户失败，请重试"
+  "admin.bank_account_management_page.error_delete": "删除银行账户失败，请重试",
+  "admin.rate_limit_config_page.attr_nonce_header": "Nonce 请求头"
 }

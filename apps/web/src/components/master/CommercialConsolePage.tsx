@@ -416,7 +416,7 @@ const CommercialConsolePage: React.FC = () => {
                   value={productForm.features}
                   onChange={(e) => setProductForm({ ...productForm, features: e.target.value })}
                   size='small'
-                  placeholder='a, b, c'
+                  placeholder={t('features_placeholder')}
                 />
                 <Button
                   variant='contained'
