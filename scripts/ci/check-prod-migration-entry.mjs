@@ -16,7 +16,12 @@
  *   node scripts/ci/check-prod-migration-entry.mjs --json
  */
 
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { spawnSync as spawnProcess } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const SELF_PATH = fileURLToPath(import.meta.url);
 import { join, relative } from 'node:path';
 import { execSync } from 'node:child_process';
 
@@ -36,7 +41,52 @@ const MESSAGE_RE = /^\s*(echo|printf|warn|info|error|log_[a-z_]+|log_[A-Z_]+|die
 // 2026-11-05：production-deploy.sh 已切换到 apply-forward.sh，豁免移除；当前无豁免项。
 const ALLOWLIST = new Map();
 
+/**
+ * 自证（--selftest）：临时 git 仓库里放一个「prod 脚本直连 sqlx migrate run」的文件，
+ * 断言置红；再换成只走 apply-forward.sh 的写法（注释里的 sqlx 不算），断言放行。
+ */
+function selftest() {
+  const sh = execSync;
+  const dir = mkdtempSync(join(tmpdir(), 'prod-migration-selftest-'));
+  const fails = [];
+  const run = () => {
+    sh('git init -q && git add -A', { cwd: dir });
+    return spawnProcess(process.execPath, [SELF_PATH, '--json'], { cwd: dir, encoding: 'utf8' });
+  };
+  try {
+    mkdirSync(join(dir, 'scripts/migration'), { recursive: true });
+    writeFileSync(
+      join(dir, 'scripts/migration/prod-deploy.sh'),
+      '#!/usr/bin/env bash\n# 注释里的 sqlx migrate run 不算执行入口\nsqlx migrate run --database-url postgres://topems_prod@192.168.110.115/topems\n'
+    );
+    const dirty = run();
+    if (dirty.status !== 1) fails.push(`硬编码 prod DSN 未置红 exit=${dirty.status}`);
+    else {
+      const dj = JSON.parse(dirty.stdout || '{}');
+      if (!(dj.findings || []).some((f) => f.rule === 'hardcoded-prod-dsn')) fails.push('未判为 hardcoded-prod-dsn');
+    }
+
+    rmSync(join(dir, 'scripts/migration/prod-deploy.sh'));
+    writeFileSync(
+      join(dir, 'scripts/migration/apply-forward.sh'),
+      '#!/usr/bin/env bash\n# 唯一入口：sqlx migrate run 只允许在注释里出现\nbash scripts/migration/apply-forward.sh --prod --forward-only\n'
+    );
+    const clean = run();
+    if (clean.status !== 0) fails.push(`合规入口未放行 exit=${clean.status}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[prod-migration-entry-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[prod-migration-entry-selftest] SELFTEST PASS：prod 直连 sqlx 置红 / apply-forward 入口放行');
+  return 0;
+}
+
 const args = process.argv.slice(2);
+if (args.includes('--selftest')) process.exit(selftest());
 const JSON_MODE = args.includes('--json');
 
 function trackedFiles() {
