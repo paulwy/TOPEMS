@@ -1087,7 +1087,7 @@
       "k8": "Cancel",
       "k9": "Tax Analysis",
       "k10": "Close",
-      "e1": "${pending Count} records",
+      "e1": "{{v1}} records",
       "e2": "Tax Type",
       "e3": "Declaration Period",
       "e5": "Tax Rate",

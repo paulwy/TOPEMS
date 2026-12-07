@@ -589,7 +589,7 @@
   "finance.finance_receivable_payable_page.e1": "应收应付管理",
   "finance.finance_receivable_payable_page.e2": "管理企业应收账款和应付账款",
   "finance.finance_receivable_payable_page.e3": "逾期 {{v1}}",
-  "finance.finance_tax_page.e1": "笔",
+  "finance.finance_tax_page.e1": "{{v1}} 笔",
   "finance.finance_tax_page.e2": "税种",
   "finance.finance_tax_page.e3": "申报期间",
   "finance.finance_tax_page.e4": "应税收入",
