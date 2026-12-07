@@ -239,3 +239,13 @@ WHERE settlement_status IS NULL;
 - **建议**：金额列在台账表上设 `NOT NULL DEFAULT 0` 可从根上消掉这类登记，留待下一次建表类迁移一并做，本轮不动生产表。
 
 两处改动均不在服务运行路径上，不触发重新发布。详见 `20261207-p1-perf-baseline.md` §二十。
+
+## 十三、生产跟版（2026-12-08 06:52）
+
+应收应付收口本身在 §十二 已结束；这里是随后补的一次主干跟版，把并行批次的 flow/file 端点与通知表一起上线。
+
+- 基线 `5b31e3c15`，包 `topems-server-5b31e3c15-20261208-065200.tar.gz`（sha256 `45dfcd0e…`），覆盖 `2ca3c6f0c` 之后 19 个提交。
+- 迁移 9 条 apply 全成功（notification 六条 + flow 表单两条 + `mf_registry_reports`），账本 max `20261208170000`。
+- 探针 BFF=200 / nginx=200 / menu=0，DSN 断言 `topems_prod`；启动日志无 panic/ERROR；`public` 下 19 张 `core_notification_*` / `core_form_*` 表就位。
+- 回滚锚点 `bin/topems-server.prev` = `2ca3c6f0c`。
+- 完整记录（包/校验/留痕/清理）见 `docs/deploy/release-role-split-2026-12-08.md` §9。
