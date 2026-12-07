@@ -36,12 +36,6 @@ interface SwitchSupplierDialogProps {
 
 const pct = (v?: number | null) => `${(v ?? 0).toFixed(1)}%`;
 
-const LEVEL_LABEL: Record<string, string> = {
-  caution: '观察',
-  suspended: '暂停下单',
-  blacklist: '已拉黑',
-};
-
 /**
  * 换供候选推荐（T93）
  *
@@ -55,6 +49,11 @@ export default function SwitchSupplierDialog({
   onClose,
 }: SwitchSupplierDialogProps) {
   const { t } = useTranslation('scm');
+  const levelLabel: Record<string, string> = {
+    caution: t('scm.switch_supplier.k40'),
+    suspended: t('scm.switch_supplier.k41'),
+    blacklist: t('scm.switch_supplier.k42'),
+  };
   const theme = useTheme();
   const [board, setBoard] = useState<SwitchBoard | null>(null);
   const [loading, setLoading] = useState(false);
@@ -330,7 +329,7 @@ export default function SwitchSupplierDialog({
                                 label={
                                   c.freezeLevel
                                     ? t('scm.switch_supplier.k20', {
-                                        level: LEVEL_LABEL[c.freezeLevel] ?? c.freezeLevel,
+                                        level: levelLabel[c.freezeLevel] ?? c.freezeLevel,
                                       })
                                     : t('scm.switch_supplier.k21')
                                 }
