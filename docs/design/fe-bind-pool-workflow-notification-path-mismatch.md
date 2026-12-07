@@ -16,6 +16,12 @@
 
 > 此前一版报 547 条是脚本缺陷：同一次调用在 refs 里以「相对路径」和「baseURL 补全后的完整路径」两种 raw 登记，被当成两条独立调用，各自判定，于是每条调用都多出一条假 miss。按（文件、方法、尾两段）合并后是 229，这才是可信数。
 
+## 一·补、notification 还有一层更基础的错：前端多带一段
+
+`apiClient.notification` 的 baseURL 已经是 `/api/communication/notification`（`apps/web/src/config/runtime.ts:79`），而 `apps/web/src/api/notification/*.ts` 里大量调用又写了 `/notification/xxx`，拼出来是 `/api/communication/notification/notification/xxx`——**双段，必 404**。共 100 处，分布在 `channel.ts`、`delivery.ts`、`digest.ts`、`group.ts`、`preference.ts`、`subscription.ts`、`webhook.ts`。
+
+其中 `channels`、`preferences`、`subscriptions`、`notification-templates`、`push-config` 后端早就实现了（`svc/communication/src/main.rs`），只是前端路径写错，**改前端就能立刻恢复**。这也是反向核对差点漏掉它的原因：归一化会连续剥服务段，`notification/notification/preferences` 剥两次后正好等于后端的 `preferences`，被判成「已绑定」。
+
 ## 二、notification（65 条，全是真缺）
 
 前端 `apps/web/src/api/notification/**` 按文件拆：
