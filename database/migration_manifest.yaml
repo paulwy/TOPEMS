@@ -4742,3 +4742,10 @@ backfilled_legacy_versions:
     effect: "erp 旧库手工遗留表下线（ERP-LEGACY-REPAIR-DROP）：DROP erp.repair_steps / erp.repair_workflows。两表只存在于本地 dev 库（手工建表、仓库无迁移），生产从未存在；代码侧修复流落在内存 OnceLock（svc/erp/src/modules/master_data_quality_loop.rs:981），全仓无 SQL 读写。本地两表各 0 行，唯一依赖 repair_steps.workflow_id -> repair_workflows 外键，先子后父。本地已先以表 owner 身份手工 DROP，本迁移在本地/生产/CI 均为幂等 no-op，作用是把处置落进账本，避免快照检查继续把两表算成 dev 超前迁移。"
     destructive_scan: "含 2 条 DROP TABLE IF EXISTS（erp.repair_steps、erp.repair_workflows），各自带完整 destructive-gate 标记（ticket ERP-LEGACY-REPAIR-DROP、rows-at-review 0、backup 说明），无 CASCADE。本地 0 行、生产不存在，无数据损失；无 DELETE/UPDATE/TRUNCATE。"
     note: "2026-12-07 人工补齐 effect/destructive_scan；生产与本地均已 apply 并记账（version 20261207190000）。"
+  - version: "20261207200000"
+    file: "database/migrations/20261207200000_drop_erp_core_erp_materials.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261207060000）"
+    effect: "erp 骨架空壳表下线（ERP-CORE-ERP-MATERIALS-DROP）：DROP erp.core_erp_materials。该表由 20260725000000 批量建表只建了 id（+deleted_at），此后从未扩列；权威物料表为 erp.materials（material/inventory/searchable_projection/search 与 MES 成本、portal GraphQL 均读它）。实测 2026-12-07：生产与本地均 0 行、仅两列、无入向外键、无视图/物化视图依赖、pg_proc 零引用，运行时代码仅 search.rs 一处注释（已改指 erp.materials）。表上唯一 RLS 策略 erp_allow_all_core_erp_materials 随表删除。IF EXISTS 幂等。"
+    destructive_scan: "含 1 条 DROP TABLE IF EXISTS（erp.core_erp_materials），带完整 destructive-gate 标记（owner=erp、ticket ERP-CORE-ERP-MATERIALS-DROP、expires 2027-05-31、rows-at-review 0、backup 说明），无 CASCADE；无 DELETE/UPDATE/TRUNCATE。生产表存在且 0 行、本地同为 0 行，删除无数据损失；DDL 可回滚（重建两列结构 + 一条 ALL USING(true) 策略，见施工单回滚段）。"
+    note: "regen-assets 自动补登 2026-12-07；effect/destructive_scan 依 air 施工单（#453，docs/database/erp-drop-and-status-enum-handoff-2026-12-07.md）人工补齐。六张 core_erp_* 死表中前 5 张已由 20260908000012 / 20261107000027 删除，本表为最后一张。"
