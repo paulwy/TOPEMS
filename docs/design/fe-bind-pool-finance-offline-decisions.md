@@ -7,7 +7,9 @@
 
 | 端点 | 前端位置 | 后端现状 | 处置 |
 | --- | --- | --- | --- |
-| `GET /api/finance/voucher-templates/export` | `apps/web/src/api/finance/voucherTemplate.ts` | 只有 `/api/finance/voucher-templates/{template_id}/export`（`svc/finance/src/modules/mod.rs:3637`） | **前端漏了 templateId**：改为 `` `/voucher-templates/${templateId}/export` ``，或后端补集合导出 |
+| `GET /api/finance/voucher-templates/export` | `apps/web/src/api/finance/voucherTemplate.ts` | 只有 `/api/finance/voucher-templates/{template_id}/export`（`svc/finance/src/modules/mod.rs:3637`） | ✅ **已修**：改为 `exportTemplate(templateId, params)`，路径带 id；原 `exportTemplates` 是死方法（全仓零调用者），批量导出后端也没有支持 |
+
+修完后 finance 反向核对 6 → 5，剩下的 5 条全属 erp/crm 归属，finance 域内已零 404。`apps/web` typecheck 通过。
 
 其余反向核对差异都不在 finance：`/bank-accounts/{id}` 归属 `svc/erp`（`/api/erp/bank-accounts`，前端文件头注释已写明「底层暂复用 erp 客户端」），`/customers/{id}/finance` 查询走 crm。finance 前端与 finance 后端的契约面基本干净。
 
