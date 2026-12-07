@@ -19,7 +19,8 @@ export type PageTemplateType =
 
 export type LayoutType = 'default' | 'full' | 'mobile' | 'none';
 
-export interface RouteConfig<_P = Record<string, unknown>> {
+/** 路由不向页面传 props（同 RouteConfigV2），因此不接受 Props 泛型；全仓无使用点。 */
+export interface RouteConfig {
   path: string;
   // element 不绑定 P：页面组件以无 props 方式渲染，避免 ComponentType<P> 逆变导致的路由配置类型不兼容
   element: ReactElement | LazyExoticComponent<ComponentType<Record<string, unknown>>>;
