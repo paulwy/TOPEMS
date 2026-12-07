@@ -44,7 +44,8 @@ cp "$HOME"/topems/config/*.yaml "$HOME"/topems/config/*.yml "$STAGE/config/" 2>/
 cp "$HOME"/topems/.env.production* "$STAGE/config/" 2>/dev/null || true
 
 # --- 迁移版本清单（不含数据）---
-if ! psql -h 127.0.0.1 -U xingzhai -d topems_prod -tAF, \
+# 走 Unix socket + peer（与 backup-topems.sh 同口径）；-w 保证无 tty 时绝不等待口令输入。
+if ! psql -w -d topems_prod -tAF, \
      -c "select version, description, installed_on from _sqlx_migrations order by version" \
      > "$STAGE/db/migrations.csv" 2>"$TMP/psql.err"; then
   echo "psql 查询失败：$(cat "$TMP/psql.err")" > "$STAGE/db/migrations.csv"
