@@ -366,6 +366,17 @@
       ],
       "evidence": "dev（dbname=topems user=air）账本：20260831191000=2199c977e617d489…、20261207120000=d71db5eb973b6ac7…；回滚后 shasum -a 384 与账本逐字节一致（漂移 2→0）。prod topems_prod 只读核验（2026-12-07，PGOPTIONS=default_transaction_read_only=on）：20260831191000 存在且 checksum=2199c977e617d489…、installed_on=2026-10-26 14:01:29，20261207120000 无行（未应用）。门禁实测：check-migration-immutability.py → PASS 已应用 1068 条/账本 1092 条、漂移 0；check-destructive-sql.mjs → PASS（基线 132 文件，仅新增这 2 条）；gen-manifest.sh --check → 无漂移；validate.sh Errors 0。",
       "approved": true
+    },
+    {
+      "id": "B20261207160000-destructive-markers",
+      "date": "2026-12-07",
+      "committer": "topmap163",
+      "reason": "20261207160000 随 #423 合入 main 时，两条 UPDATE 只有第一组 destructive-* 标记；check-destructive-sql 的标记窗口是「紧邻语句之前 12 行、同文件同类语句各写一组」，第二条 UPDATE 落在窗口外，被判为该文件新增阻断。该迁移尚未在任何库应用（dev topems 账本 max=20261207150000、无 160000 success 行；夹具库 topems_status_baseline_verify 亦 0 行），属『未应用迁移』例外窗口。修改仅追加第二组 destructive-* 注释块（gate/kind/reason/owner/ticket/expires/max-rows/backup），SQL 语句、WHERE 条件、幂等性与 RLS 系统通道设置一字未改；checksums.txt 仅更新该文件一行。",
+      "files": [
+        "20261207160000_core_menus_path_alignment.sql"
+      ],
+      "evidence": "dev topems：select version,success from public._sqlx_migrations where version=20261207160000 → 0 行（max(version)=20261207150000）；夹具库 topems_status_baseline_verify 同查询 0 行。core_menus 生产两行已是正确值（幂等 no-op），本地 2 行待修，故第二组 max-rows=1（erp-financial-analysis 单行）。核对：该文件 git diff 仅 +8 行注释；check-destructive-sql PASS、gen-manifest.sh --check 无漂移、validate.sh Errors 0。",
+      "approved": true
     }
   ]
 }
