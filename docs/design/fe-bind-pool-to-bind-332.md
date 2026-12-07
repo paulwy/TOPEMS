@@ -1,6 +1,6 @@
 # 前端绑定池：to_bind 332 条可执行清单（v73 重建基线）
 
-> ✅ **当前基线 = v76 重建池（2026-12-07）**：候选 **995**（P0 **0** / P1 171 / P2 38 / 下线候选 786），另列占位/别名 175、契约兜底桩 2、非前端绑定豁免 25，后端路由 6161（utoipa + Router::route，按 svc+method+path 去重）× 前端 api 调用 3712。
+> ✅ **当前基线 = v76 重建池（2026-12-07）**：候选 **984**（P0 **0** / P1 162 / P2 38 / 下线候选 784），另列占位/别名 175、契约兜底桩 2、非前端绑定豁免 36，后端路由 6161（utoipa + Router::route，按 svc+method+path 去重）× 前端 api 调用 3712。
 > - CSV：`artifacts/audit/orphan-review/v76-rebuild-master.csv`
 > - 摘要：`artifacts/audit/orphan-review/v76-rebuild-summary.md`
 > - 命令：`python3 scripts/rebuild-to-bind-pool.py --tag v76`
@@ -10,7 +10,8 @@
 > ② **同文件常量解析**：`const BASE='/project-types'; apiClient.pm.post(BASE, data)` 支持把 BASE 还原为路径。
 > ③ **单段相对路径补前缀**：`apiClient.<svc>.get('/pt-plans')` 同时登记 `/api/<svc>/pt-plans`，否则 1 段路径永远过不了「末 2 段相同」匹配。
 > ④ **`auth` 不再当服务前缀**：`/auth/login` 是常见路径段，此前 normalize 剥掉首段后变成 `login`；另 api 调用 path 不再把 `,` / `>` 吞进来（`post(BASE, data)` 只取 `BASE`）。
-> 效果：v75 的 P0 5 条（hrm `performance-reviews` / `performance-goals`、lims `pt-plans` / `uncertainty-projects`、pm `project-types`）全部判为已绑定，**P0 清零**；候选 1030 → 995。
+> ⑤ **服务间集成/同步入口入豁免**：`/api/internal/{ehs,lims,qms}/*/integration` 6 条（`svc/integration/src/qms_lims_ehs.rs` 主动调用）、`/sync/{inbound-from-scm,suppliers-from-scm,suppliers-from-srm}` 3 条（对端服务同步，`svc/*/src/modules/data_sync.rs`）——消费方是服务不是浏览器，按精确路径入 `fe-bind-pool-non-frontend-exempt.json`（不允许前缀/包含式放宽）。
+> 效果：v75 的 P0 5 条（hrm `performance-reviews` / `performance-goals`、lims `pt-plans` / `uncertainty-projects`、pm `project-types`）全部判为已绑定，**P0 清零**；9 条集成/同步端点转豁免（P1 171→162）；候选 1030 → 984。
 >
 > ⚠️ **v75 已被 v76 取代（2026-12-07）**：候选 **1030**（P0 5 / P1 160 / P2 49 / 下线候选 816），另列占位/别名 221、契约兜底桩 33、非前端绑定豁免 26，后端路由 6402（utoipa + Router::route，按 svc+method+path 去重后 6351）× 前端 api 调用 3702。
 > - CSV：`artifacts/audit/orphan-review/v75-rebuild-master.csv`
