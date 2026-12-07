@@ -17,7 +17,6 @@
     "plugin-token-enforce"
   ],
   "env_type_uncovered": [
-    "menu-db-verify",
     "migration-state-db",
     "status-dead-columns",
     "status-legacy-schema",
@@ -25,5 +24,18 @@
     "resource-read-gaps",
     "rls-coverage",
     "plugin-token-enforce"
+  ],
+  "prepush_runner_missing": [
+    "status-evidence",
+    "status-liveness",
+    "status-candidates",
+    "status-flow",
+    "status-undecided",
+    "status-frozen",
+    "status-sibling",
+    "status-scope",
+    "status-confirm",
+    "status-input",
+    "status-apply"
   ]
 }
