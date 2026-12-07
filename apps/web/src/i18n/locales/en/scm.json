@@ -5177,7 +5177,7 @@
   "scm.po_terminate.k7": "Cancel",
   "scm.po_terminate.k8": "Confirm termination",
   "scm.switch_execute.k41": "Draft",
-  "scm.switch_execute.k42": "Pending approval",
+  "scm.switch_execute.k42": "Pending Approval",
   "scm.switch_execute.k43": "Approved",
   "scm.switch_execute.k44": "Confirmed",
   "scm.incoming_return.k57": "{{no}}: {{status}} (completed)",
