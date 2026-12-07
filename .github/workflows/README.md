@@ -12,7 +12,7 @@
 | 4 | **E2E** | `e2e.yml` | Playwright 端到端测试（含后端启动） |
 | 5 | **Secret Scan** | `secret-scan.yml` | Gitleaks 安全扫描 |
 | 6 | **AI Tests** | `ai-tests.yml` | AI 服务测试：API 功能 + k6 性能（AI 路径变更触发 + 每日 02:00 UTC） |
-| 7 | **Storybook Docs** | `storybook-docs.yml` | 组件文档站自动构建发布（GitHub Pages，apps/web/shared-components/tokens 变更触发） |
+| 7 | **Storybook Docs** | `storybook-docs.yml` | 组件文档站自动构建发布（GitHub Pages，故事文件目录 / 主题 / `.storybook` 配置 / shared-components / tokens 变更触发） |
 
 ### P2-5 合并记录
 
@@ -107,13 +107,16 @@
 
 | 事件类型 | 触发分支 | 说明 |
 |---------|---------|------|
-| `push` | `main`, `develop`, `v*` tags | 自动构建 |
-| `pull_request` | `main` | PR 验证 |
+| `push` | `main`, `v*` tags | 仅当变更落在镜像构建输入面时触发（文档/前端/E2E/脚本/K8s 清单在 `paths-ignore` 内）；tag push 不评估路径过滤 |
 | `workflow_dispatch` | 任意 | 可指定服务列表 |
+
+不在 `pull_request` 上触发：PR 阶段由 CI、Secret Scan、E2E 把关，镜像验证由合入后的 push 承担。
 
 ### 构建矩阵
 
 使用统一模板 `docker/Dockerfile.service` 构建 27+ 个服务镜像，推送到 `ghcr.io`。
+
+矩阵按变更收敛：`changes` job 用 `dorny/paths-filter` 判断受影响服务，`svc/*` 单模块改动只重建该服务 + `monolith` + `unified-core`；`lib/**`、`Cargo.toml/lock`、Dockerfile 等共享面改动才全量。改动 `monolith_only` 目录（`svc/communication`、`svc/master-data`、`svc/monitor`、`svc/search`、`svc/ticket`、`svc/tms` 等）时只重建单体镜像。
 
 ---
 
