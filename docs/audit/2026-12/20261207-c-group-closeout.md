@@ -89,6 +89,8 @@ WHERE wo.deleted_at IS NULL
 
 结论：**这台生产机不适合做性能基线**，任何低于秒级的结论都要先确认 `uptime` 与 `ps aux | sort -nrk 3 | head`。后续性能验收建议单独找空闲窗口，或改用独立测量节点直连。
 
+> 更新（2026-12-07 18:27–18:40）：已在 `cargo build` 与 `pgbench` 都退场、load 稳定 4.2–4.4 的窗口重跑正式基线，接口层 + DB 层双证据见 `20261207-p1-perf-baseline.md`。注意本机空载底噪即 ~4（DoubaoWork 常驻），不存在 load≈0 窗口，低于 100 ms 的结论必须附 load 采样。
+
 ### 3.4 剩余明确优化点
 
 1. **深翻页 172 ms**：`OFFSET 99980` 必须扫 10 万索引项，keyset（`created_at < last` + `id` 决胜）能压到与首页同量级。属 C 组下一项，有契约变更（`cursor` 参数）需前端配合。
@@ -138,6 +140,6 @@ flow 三表 qual：已无 IS NULL) OR 放行段
 
 ## 七、遗留
 
-- 性能基线仍需在无负载窗口重跑一次，作为 P1 的正式 before/after（本机被 DoubaoWork 与 validate.sh 污染的历史结论已作废）。
-- `where_clause` 动态拼 `$1..$n` 导致 sqlx 预编译缓存复用率低，可改固定占位符 + 条件表达式（3.4.2 项，未动）。
-- 生产 `~/topems` 里 `20260918000068_deep_smoke_fixes_pdm_schema.sql` 长期 pending 且被 bootstrap 规则拒绝（自带 `CREATE SCHEMA`），需单独定性，与 C 组无关。
+- 性能基线（原「需在无负载窗口重跑」）**已完成（2026-12-07 18:27–18:40）**：等 `build-release.sh` 与 `pgbench` 退场、load 稳定 4.2–4.4 后重跑。DB 层同位置 OFFSET 55.1 ms / 100,636 buffers vs keyset 0.277 ms / 4 buffers（199× / 25,000×），接口层续页 72.3 ms 与首页 73.4 ms 同量级；其后 #468 让续页默认跳过 COUNT，实测续页 p50 28–39 ms。详见 `20261207-p1-perf-baseline.md`。
+- `where_clause` 动态拼 `$1..$n` 导致 sqlx 预编译缓存复用率低，可改固定占位符 + 条件表达式（3.4.2 项，未动）。影响限于语句缓存复用率与 prepare 次数，不改结果语义，可单独立项。
+- 生产 `20260918000068_deep_smoke_fixes_pdm_schema.sql`：**2026-12-07 复核已 apply**（`_sqlx_migrations` 中 `success=true`，description `deep smoke fixes pdm schema`；账本 1096 行、failed=0）。此前「长期 pending 且被 bootstrap 规则拒绝」的判断作废，无需再单独定性。
