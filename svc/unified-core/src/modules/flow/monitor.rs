@@ -228,7 +228,7 @@ pub struct ForceActionRequest {
 /// GET /monitor/instances — delegate to list_instances
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/instances",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/instances"), (status = 500, description = "服务内部错误")),
@@ -251,7 +251,7 @@ pub async fn list_monitor_instances(
 /// GET /monitor/instances/running
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/instances/running",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/instances/running"), (status = 500, description = "服务内部错误")),
@@ -276,7 +276,7 @@ pub async fn running_instances(
 /// GET /monitor/instances/completed
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/instances/completed",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/instances/completed"), (status = 500, description = "服务内部错误")),
@@ -301,7 +301,7 @@ pub async fn completed_instances(
 /// GET /monitor/instances/rejected
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/instances/rejected",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/instances/rejected"), (status = 500, description = "服务内部错误")),
@@ -326,7 +326,7 @@ pub async fn rejected_instances(
 /// GET /monitor/instances/suspended
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/instances/suspended",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/instances/suspended"), (status = 500, description = "服务内部错误")),
@@ -354,7 +354,7 @@ pub async fn suspended_instances(
 /// GET /monitor/statistics
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/statistics",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/statistics"), (status = 500, description = "服务内部错误")),
@@ -497,7 +497,7 @@ pub async fn get_monitor_statistics(
 /// GET /monitor/analysis/{workflow_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/analysis/{id}",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/analysis"), (status = 500, description = "服务内部错误")),
@@ -630,7 +630,7 @@ pub async fn get_workflow_analysis(
 /// GET /monitor/analysis/{workflow_id}/nodes
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/analysis/{id}/nodes",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/analysis/nodes"), (status = 500, description = "服务内部错误")),
@@ -673,7 +673,7 @@ pub async fn get_node_statistics(
 /// GET /monitor/analysis/{workflow_id}/bottlenecks
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/analysis/{id}/bottlenecks",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/analysis/bottleneck"), (status = 500, description = "服务内部错误")),
@@ -733,7 +733,7 @@ pub async fn get_bottleneck_analysis(
 /// GET /monitor/analysis/efficiency
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/analysis/efficiency",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/analysis/efficiency"), (status = 500, description = "服务内部错误")),
@@ -833,7 +833,7 @@ pub async fn get_efficiency_analysis(
 /// GET /monitor/analysis/trend
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/trends",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/trends"), (status = 500, description = "服务内部错误")),
@@ -887,7 +887,7 @@ pub async fn get_trend_data(
 /// GET /monitor/analysis/users
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/users",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/users"), (status = 500, description = "服务内部错误")),
@@ -928,7 +928,7 @@ pub async fn get_user_stats(
 /// GET /monitor/analysis/departments
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/departments",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/departments"), (status = 500, description = "服务内部错误")),
@@ -978,7 +978,7 @@ pub async fn get_department_stats(
 /// GET /monitor/logs — query from public.core_workflow_tasks as process log proxy
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/logs",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/logs"), (status = 500, description = "服务内部错误")),
@@ -1062,7 +1062,7 @@ pub async fn list_logs(
 /// GET /monitor/logs/{id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/logs/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1134,7 +1134,7 @@ pub async fn get_log(
 /// GET /monitor/logs/instance/{instance_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/logs/instance/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1224,7 +1224,7 @@ pub async fn get_logs_by_instance(
 /// GET /monitor/logs/workflow/{workflow_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/logs/workflow/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1316,7 +1316,7 @@ pub async fn get_logs_by_workflow(
 /// GET /monitor/logs/node/{workflow_id}/{node_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/logs/node/{workflow_id}/{node_id}",
     tag = "Auto-Backfill",
     params(
@@ -1411,7 +1411,7 @@ pub async fn get_logs_by_node(
 /// GET /monitor/logs/user/{user_id}
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/logs/user/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1503,7 +1503,7 @@ pub async fn get_logs_by_user(
 /// GET /monitor/realtime
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/realtime",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/realtime"), (status = 500, description = "服务内部错误")),
@@ -1601,7 +1601,7 @@ pub async fn get_realtime_stats(
 /// GET /monitor/dashboard
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/dashboard",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/dashboard"), (status = 500, description = "服务内部错误")),
@@ -1829,7 +1829,7 @@ pub async fn get_dashboard_data(
 /// GET /monitor/performance
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/performance",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/performance"), (status = 500, description = "服务内部错误")),
@@ -1958,7 +1958,7 @@ pub async fn get_performance_metrics(
 /// GET /monitor/sla-compliance
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/sla",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/core/flow/monitor/sla"), (status = 500, description = "服务内部错误")),
@@ -2131,7 +2131,7 @@ async fn insert_force_audit(
 /// POST /monitor/instances/{id}/skip
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/monitor/instances/{id}/skip",
     tag = "Auto-Backfill",
     params(
@@ -2218,7 +2218,7 @@ pub async fn skip_node(
 /// POST /monitor/instances/{id}/force-complete
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/monitor/instances/{id}/complete",
     tag = "Auto-Backfill",
     params(
@@ -2304,7 +2304,7 @@ pub async fn force_complete(
 /// POST /monitor/instances/{id}/force-terminate
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/monitor/instances/{id}/terminate",
     tag = "Auto-Backfill",
     params(
