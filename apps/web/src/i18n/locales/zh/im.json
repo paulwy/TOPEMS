@@ -23,7 +23,8 @@
     "send": "发送",
     "reply": "回复",
     "forward": "转发",
-    "invite": "邀请"
+    "invite": "邀请",
+    "back": "返回"
   },
   "field": {
     "conversation_name": "会话名称",

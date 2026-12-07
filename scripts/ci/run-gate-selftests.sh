@@ -55,9 +55,15 @@ run "租户数据一致性" node scripts/ci/check-tenant-integrity.mjs --selftes
 run "scope 调用面" node scripts/ci/check-scope-api.mjs --selftest
 run "导航↔路由" node scripts/ci/check-nav-route.cjs --selftest
 run "seed 质量" node scripts/ci/check-seed-quality.mjs --selftest
+run "aria-label 覆盖" node scripts/ci/check-a11y.cjs --selftest
+run "设计令牌" node scripts/ci/check-design-tokens.cjs --selftest
+run "glossary 术语" node scripts/ci/verify-glossary.cjs --selftest
+run "schema 前缀" node scripts/ci/check-schema-prefix.mjs --selftest
+run "配置真相源" node scripts/ci/check-config-sources.cjs --selftest
+run "可空×非Option" node scripts/ci/check-nullable-mapping.mjs --selftest
 
 if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
     exit 1
 fi
-echo "GATE_SELFTEST_OK（28 项自证全部通过）"
+echo "GATE_SELFTEST_OK（34 项自证全部通过）"

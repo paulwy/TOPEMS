@@ -523,6 +523,7 @@ const DocumentsPage: React.FC = () => {
           >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
               <Button
+                aria-label={i18n.t('doc.action.back')}
                 variant='text'
                 onClick={() => navigate(DASHBOARD_PATHS.dashboard)}
               >
@@ -565,6 +566,7 @@ const DocumentsPage: React.FC = () => {
               <Tooltip title={i18n.t('pages.index.k27')}>
                 <span>
                   <Button
+                    aria-label={i18n.t('pages.index.k27')}
                     variant={showFilters ? 'contained' : 'text'}
                     size='small'
                     onClick={() => setShowFilters(!showFilters)}

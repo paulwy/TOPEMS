@@ -25,7 +25,8 @@
     "download": "Download",
     "approve": "Approval",
     "reject": "Reject",
-    "share": "Share"
+    "share": "Share",
+    "back": "Back"
   },
   "field": {
     "document_name": "Document Name",
