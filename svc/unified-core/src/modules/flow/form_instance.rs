@@ -806,7 +806,10 @@ pub async fn instance_history(
         .bind(tenant)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "统计表单实例归属失败，按不存在处理");
+            0
+        });
         if owned == 0 {
             return fail(404, "表单实例不存在");
         }

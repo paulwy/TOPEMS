@@ -465,7 +465,10 @@ pub async fn get_instance_logs(
         .bind(iid)
         .fetch_all(&mut scope)
         .await
-        .unwrap_or_default();
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "查询流程任务失败，降级为空列表");
+            Vec::new()
+        });
         let events = task_events(&rows);
         let total = events.len() as i64;
         let items: Vec<Value> = events
@@ -527,7 +530,11 @@ pub async fn get_instance_diagram(
         ok(json!({
             "instance_id": iid,
             "workflow_id": row.try_get::<Option<Uuid>, _>("workflow_id").ok().flatten(),
-            "status": row.get::<String, _>("instance_status"),
+            "status": row
+                .try_get::<Option<String>, _>("instance_status")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
             "current_node_id": row.try_get::<Option<String>, _>("current_node_id").ok().flatten(),
             "definition": definition,
         }))

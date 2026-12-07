@@ -1279,7 +1279,9 @@ pub async fn list_receivables(
     let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
     let status_filter = match parse_ledger_filter(params.status.as_deref()) {
         Ok(v) => v,
-        Err(_) => return ApiResponse::bad_request("非法的应收状态筛选值（active/inactive/archived）"),
+        Err(_) => {
+            return ApiResponse::bad_request("非法的应收状态筛选值（active/inactive/archived）")
+        }
     };
 
     // 复用请求级 RLS 事务：提交由 tenant_middleware 统一收尾，不再单独 commit。
@@ -1373,9 +1375,7 @@ pub async fn create_receivable(
         None => ErpLedgerStatus::Active,
         Some(raw) => match ErpLedgerStatus::from_db_str(raw) {
             Some(status) => status,
-            None => {
-                return ApiResponse::bad_request("status 仅支持 active/inactive/archived")
-            }
+            None => return ApiResponse::bad_request("status 仅支持 active/inactive/archived"),
         },
     };
 
@@ -1589,9 +1589,7 @@ pub async fn update_receivable(
         None => None,
         Some(raw) => match ErpLedgerStatus::from_db_str(raw) {
             Some(status) => Some(status),
-            None => {
-                return ApiResponse::bad_request("status 仅支持 active/inactive/archived")
-            }
+            None => return ApiResponse::bad_request("status 仅支持 active/inactive/archived"),
         },
     };
     if let Some(target) = status {
@@ -1774,7 +1772,9 @@ pub async fn list_payables(
     let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
     let status_filter = match parse_ledger_filter(params.status.as_deref()) {
         Ok(v) => v,
-        Err(_) => return ApiResponse::bad_request("非法的应付状态筛选值（active/inactive/archived）"),
+        Err(_) => {
+            return ApiResponse::bad_request("非法的应付状态筛选值（active/inactive/archived）")
+        }
     };
 
     // 复用请求级 RLS 事务：提交由 tenant_middleware 统一收尾，不再单独 commit。
@@ -1870,9 +1870,7 @@ pub async fn create_payable(
         None => ErpLedgerStatus::Active,
         Some(raw) => match ErpLedgerStatus::from_db_str(raw) {
             Some(status) => status,
-            None => {
-                return ApiResponse::bad_request("status 仅支持 active/inactive/archived")
-            }
+            None => return ApiResponse::bad_request("status 仅支持 active/inactive/archived"),
         },
     };
 
@@ -2087,9 +2085,7 @@ pub async fn update_payable(
         None => None,
         Some(raw) => match ErpLedgerStatus::from_db_str(raw) {
             Some(status) => Some(status),
-            None => {
-                return ApiResponse::bad_request("status 仅支持 active/inactive/archived")
-            }
+            None => return ApiResponse::bad_request("status 仅支持 active/inactive/archived"),
         },
     };
     if let Some(target) = status {

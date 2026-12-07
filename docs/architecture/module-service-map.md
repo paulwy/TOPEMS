@@ -47,36 +47,36 @@
 
 | 服务 | 组 | 端口 | 目录 | API 前缀 | schema（含 search_path/allow） | 表数（迁移声明） |
 |---|---|---|---|---|---|---|
-| ai | erp | 8013 | ai | `/api/ai` | ai, ai_service, public, shared | 241 |
-| bi | analytics | 8060 | analytics | `/api/bi` | bi, public, iam | 275 |
-| communication | extension | 8084 | communication | `/api/communication/im` `/api/communication/mail` `/api/communication/notification` | communication, public, iam | 268 |
-| crm | collaboration | 8029 | crm | `/api/crm` | crm, public, shared | 253 |
-| ehs | quality-rd | 8052 | ehs | `/api/ehs` | public, ehs | 290 |
-| erp | erp | 8010 | erp | `/api/erp` | erp, public, crm, finance, hrm, master_data | 525 |
-| finance | erp | 8011 | finance | `/api/finance` | finance, public, erp, hrm | 408 |
-| gis | infrastructure | 8071 | gis | `/api/gis` | gis, public | 250 |
-| hrm | collaboration | 8020 | hrm | `/api/hrm` | hrm, public, shared, mobile, iam | 316 |
-| iam | core | 8000 | unified-core | `/api/core/iam` | public, hrm | 257 |
-| integration | infrastructure | 8072 | integration | `/api/integration` | integration, public | 243 |
-| lims | quality-rd | 8051 | lims | `/api/lims` | lims, public | 276 |
-| master-data | master-data | 8090 | master-data | `/api/master-data` | master_data, public, scm, srm | 418 |
-| mes | manufacturing | 8030 | mes | `/api/mes` | mes, public, erp | 336 |
-| mobile | infrastructure | 8070 | mobile | `/api/mobile` | mobile, public, iam | 288 |
-| monitor | infrastructure | 8095 | monitor | `/api/monitor` | public | 230 |
-| pdm | manufacturing | 8031 | pdm | `/api/pdm` | pdm, public | 251 |
-| plugin-registry | infrastructure | 8096 | plugin-registry | `/api/plugin` | core, public, iam | 271 |
-| pm | collaboration | 8023 | pm | `/api/pm` | pm, public, shared | 253 |
-| portal | analytics | 8063 | portal | `/api/portal` | portal, public | 344 |
-| qms | quality-rd | 8050 | qms | `/api/qms` | qms, public | 264 |
-| rd | quality-rd | 8053 | rd | `/api/rd` | rs, public | 250 |
-| scm | supply-chain | 8040 | scm | `/api/scm` | scm, public, shared, master_data, wms, erp | 484 |
-| search | extension | 8082 | search | `/api/search` | public, iam | 255 |
+| ai | erp | 8013 | ai | `/api/ai` | ai, ai_service, public, shared | 258 |
+| bi | analytics | 8060 | analytics | `/api/bi` | bi, public, iam | 292 |
+| communication | extension | 8084 | communication | `/api/communication/im` `/api/communication/mail` `/api/communication/notification` | communication, public, iam | 285 |
+| crm | collaboration | 8029 | crm | `/api/crm` | crm, public, shared | 270 |
+| ehs | quality-rd | 8052 | ehs | `/api/ehs` | public, ehs | 307 |
+| erp | erp | 8010 | erp | `/api/erp` | erp, public, crm, finance, hrm, master_data | 542 |
+| finance | erp | 8011 | finance | `/api/finance` | finance, public, erp, hrm | 425 |
+| gis | infrastructure | 8071 | gis | `/api/gis` | gis, public | 267 |
+| hrm | collaboration | 8020 | hrm | `/api/hrm` | hrm, public, shared, mobile, iam | 333 |
+| iam | core | 8000 | unified-core | `/api/core/iam` | public, hrm | 274 |
+| integration | infrastructure | 8072 | integration | `/api/integration` | integration, public | 260 |
+| lims | quality-rd | 8051 | lims | `/api/lims` | lims, public | 293 |
+| master-data | master-data | 8090 | master-data | `/api/master-data` | master_data, public, scm, srm | 435 |
+| mes | manufacturing | 8030 | mes | `/api/mes` | mes, public, erp | 353 |
+| mobile | infrastructure | 8070 | mobile | `/api/mobile` | mobile, public, iam | 305 |
+| monitor | infrastructure | 8095 | monitor | `/api/monitor` | public | 247 |
+| pdm | manufacturing | 8031 | pdm | `/api/pdm` | pdm, public | 268 |
+| plugin-registry | infrastructure | 8096 | plugin-registry | `/api/plugin` | core, public, iam | 288 |
+| pm | collaboration | 8023 | pm | `/api/pm` | pm, public, shared | 270 |
+| portal | analytics | 8063 | portal | `/api/portal` | portal, public | 361 |
+| qms | quality-rd | 8050 | qms | `/api/qms` | qms, public | 281 |
+| rd | quality-rd | 8053 | rd | `/api/rd` | rs, public | 267 |
+| scm | supply-chain | 8040 | scm | `/api/scm` | scm, public, shared, master_data, wms, erp | 501 |
+| search | extension | 8082 | search | `/api/search` | public, iam | 272 |
 | server | extension | 8099 | server | — | — | 0 |
-| srm | supply-chain | 8042 | srm | `/api/srm` | srm, public, shared, master_data | 347 |
-| ticket | extension | 8086 | ticket | `/api/ticket` | ticket, public | 238 |
-| tms | logistics | 8073 | tms | `/api/tms` | tms, public, shared | 238 |
-| unified-core | core | 8000 | unified-core | `/api/core` | public, hrm | 257 |
-| wms | supply-chain | 8041 | wms | `/api/wms` | wms, public, shared | 265 |
+| srm | supply-chain | 8042 | srm | `/api/srm` | srm, public, shared, master_data | 364 |
+| ticket | extension | 8086 | ticket | `/api/ticket` | ticket, public | 255 |
+| tms | logistics | 8073 | tms | `/api/tms` | tms, public, shared | 255 |
+| unified-core | core | 8000 | unified-core | `/api/core` | public, hrm | 274 |
+| wms | supply-chain | 8041 | wms | `/api/wms` | wms, public, shared | 282 |
 
 ## 3. 非 1:1 的地方（这就是"改一处要看三处"的来源）
 
