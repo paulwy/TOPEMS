@@ -207,6 +207,46 @@ def fake_runner_selftests(runner_src: str, covered_by_script: dict) -> list:
     return out
 
 
+# 「能外部注入坏输入」的门禁 = 源码里读 GATE_* / *_ROOT 环境钩子的门禁脚本。
+# 这类门禁才能做 mutation 抽查（外部坏输入必须判红），所以构成抽查的分母。
+# 判据只降不增：新增一条带钩子的门禁却没进抽查，mutation_missing 就多一条 → 红。
+# 2026-12-07 起 mutation-spot-check.py 增 8 类；池内 19 条，覆盖 8 条，其余 11 条如实入账。
+INJECT_RE = re.compile(
+    r"process\.env\.(GATE_[A-Z0-9_]+)"
+    r"|os\.environ\.get\(\s*['\"](GATE_[A-Z0-9_]+|[A-Z0-9_]*ROOT)"
+)
+
+
+def injectable_gates() -> list[str]:
+    """扫门禁脚本池（scripts/ci/check-* 与 scripts/audit_*.py），返回带外部注入钩子的。"""
+    import glob
+    out: list[str] = []
+    for pat in ("scripts/ci/check-*", "scripts/audit_*.py"):
+        for full in sorted(glob.glob(os.path.join(ROOT, pat))):
+            if not full.endswith((".cjs", ".mjs", ".js", ".py")):
+                continue
+            rel = os.path.relpath(full, ROOT)
+            if INJECT_RE.search(read(rel)):
+                out.append(rel)
+    return out
+
+
+def mutation_covered() -> list[str]:
+    """抽查覆盖了哪些门禁——唯一真相在 mutation-spot-check.py 的 CASE_GATES，不另维护副本。"""
+    import subprocess
+    script = os.path.join(ROOT, "scripts/ci/mutation-spot-check.py")
+    if not os.path.exists(script):
+        return []
+    proc = subprocess.run([sys.executable, script, "--covers-json"],
+                          capture_output=True, text=True, timeout=120)
+    if proc.returncode != 0:
+        return []
+    try:
+        return sorted(json.loads(proc.stdout).get("gates", []))
+    except ValueError:
+        return []
+
+
 def build() -> dict:
     commands = load_commands()
     proxy_src = read(PROXY)
@@ -277,6 +317,13 @@ def build() -> dict:
     executed = set(ci_scripts()) | set(SCRIPT_RE.findall(read("lefthook.yml"))) | runner_scripts
     orphans = orphan_gates(executed)
 
+    # mutation 抽查覆盖面：分母 = 带外部注入钩子的门禁
+    mut_cov = set(mutation_covered())
+    # 分母 = env 钩子门禁 ∪ 已被抽查的脚本：后者含「参数注入型」（--check-file/--paths），
+    # 它们同样可外部喂坏输入，正则认不出来，但一旦进了抽查就必须留在分母里（否则删 case 不降反升）。
+    injectable = sorted(set(injectable_gates()) | mut_cov)
+    mut_covered = [g for g in injectable if g in mut_cov]
+
     return {
         "total": total,
         "covered": covered,
@@ -295,6 +342,10 @@ def build() -> dict:
         "prepush_runner_missing": prepush_runner_missing,
         "runner_fake_selftest": runner_fake_selftest,
         "orphan_gates": orphans,
+        "mutation_injectable_total": len(injectable),
+        "mutation_covered": len(mut_covered),
+        "mutation_missing": sorted(set(injectable) - mut_cov),
+        "mutation_covered_gates": mut_covered,
     }
 
 
@@ -316,7 +367,8 @@ def _check_e2e() -> list[str]:
             "ci_total": 1, "ci_covered": 1, "ci_ratio": 1.0, "ci_runner_covered": 1}
     bad: list[str] = []
 
-    def mk(root: str, ci: dict, runner: list, lefthook: dict, extra: tuple = ()) -> None:
+    def mk(root: str, ci: dict, runner: list, lefthook: dict, extra: tuple = (),
+           raw: dict | None = None) -> None:
         ci_dir = os.path.join(root, "scripts", "ci")
         os.makedirs(ci_dir, exist_ok=True)
         for name, has in ci.items():
@@ -326,6 +378,10 @@ def _check_e2e() -> list[str]:
         for name in extra:
             with open(os.path.join(ci_dir, name), "w", encoding="utf-8") as fh:
                 fh.write(probe_src)
+        # raw：按真实源码落盘（用来造「带 GATE_* 钩子」的门禁，测 mutation 覆盖缺口）
+        for name, src in (raw or {}).items():
+            with open(os.path.join(ci_dir, name), "w", encoding="utf-8") as fh:
+                fh.write(src)
         wf_dir = os.path.join(root, ".github", "workflows")
         os.makedirs(wf_dir, exist_ok=True)
         with open(os.path.join(wf_dir, "ci.yml"), "w",
@@ -350,7 +406,7 @@ def _check_e2e() -> list[str]:
          {"a.mjs": True}, ["a.mjs"], {"one": "a.mjs"}, None),
         ("新增门禁且带自证并进 runner → 放行", 0,
          {"a.mjs": True, "b.mjs": True}, ["a.mjs", "b.mjs"], {"one": "a.mjs"}, None),
-        ("新增门禁无 --selftest → 比率下降必红", 1,
+        ("新增门禁无 --selftest → 比率下降必红 / mutation 覆盖缺口必红", 1,
          {"a.mjs": True, "b.mjs": False}, ["a.mjs"], {"one": "a.mjs"}, "比率下降"),
         ("有自证但未挂进 runner → 必红", 1,
          {"a.mjs": True, "b.mjs": True}, ["a.mjs"], {"one": "a.mjs"}, "未挂进"),
@@ -360,15 +416,19 @@ def _check_e2e() -> list[str]:
          {"a.mjs": False}, ["a.mjs"], {"one": "a.mjs"}, "自证覆盖 0 < 基线"),
         ("check-* 写了却没有执行点 → 必红", 1,
          {"a.mjs": True}, ["a.mjs"], {"one": "a.mjs"}, "没有任何执行点", ("check-orphan.mjs",)),
+        ("带注入钩子的门禁未进 mutation 抽查 → 必红", 1,
+         {"a.mjs": True}, ["a.mjs"], {"one": "a.mjs"}, "未被 mutation 抽查覆盖", (),
+         {"check-hook.cjs": "const r = process.env.GATE_WEB_ROOT || '';\n"}),
     ]
 
     for case in cases:
         desc, want = case[0], case[1]
         ci, runner, lefthook, must = case[2], case[3], case[4], case[5]
         extra = case[6] if len(case) > 6 else ()
+        raw = case[7] if len(case) > 7 else None
         root = tempfile.mkdtemp(prefix="gate-cov-e2e-")
         try:
-            mk(root, ci, runner, lefthook, extra)
+            mk(root, ci, runner, lefthook, extra, raw)
             env = dict(os.environ, GATE_COV_ROOT=root)
             proc = subprocess.run(
                 [sys.executable, os.path.abspath(__file__), "--check"],
@@ -467,6 +527,8 @@ def main() -> int:
 
     print(f"[gate-selftest] pre-push 门禁 {report['total']} 条；有自证 {report['covered']} 条"
           f"（{report['ratio'] * 100:.0f}%）；环境型未覆盖 {len(report['env_type_uncovered'])} 条")
+    print(f"[gate-selftest] mutation 抽查：可注入门禁 {report['mutation_injectable_total']} 条，"
+          f"已覆盖 {report['mutation_covered']} 条，未覆盖 {len(report['mutation_missing'])} 条（入账）")
 
     print(f"[gate-selftest] CI-only 门禁脚本 {report['ci_total']} 个；有自证 {report['ci_covered']} 个"
           f"（{report['ci_ratio'] * 100:.0f}%）；缺 {report['ci_total'] - report['ci_covered']} 个")
@@ -487,7 +549,9 @@ def main() -> int:
             json.dump({k: report[k] for k in (
                 "total", "covered", "ratio", "ci_total", "ci_covered", "ci_ratio",
                 "ci_runner_covered", "uncovered_gates", "env_type_uncovered",
-                "prepush_runner_missing", "runner_fake_selftest"
+                "prepush_runner_missing", "runner_fake_selftest",
+                "mutation_covered", "mutation_injectable_total", "mutation_missing",
+                "mutation_covered_gates",
             )}, fh,
                       ensure_ascii=False, indent=2)
             fh.write("\n")
@@ -570,6 +634,20 @@ def do_check(report: dict) -> int:
             + "、".join(new_uncovered)
         )
 
+    base_mis = set(base.get("mutation_missing", []) or [])
+    new_mis = sorted(set(report["mutation_missing"]) - base_mis)
+    if new_mis:
+        fails.append(
+            f"{len(new_mis)} 个可外部注入门禁未被 mutation 抽查覆盖（只许降不增）："
+            + "、".join(new_mis)
+        )
+    bmc = base.get("mutation_covered", 0)
+    bmt = base.get("mutation_injectable_total", 0)
+    mc = report["mutation_covered"]
+    mt = report["mutation_injectable_total"]
+    if bmt and mt and mc * bmt < bmc * mt:
+        fails.append(f"mutation 抽查覆盖率下降：{mc}/{mt} < 基线 {bmc}/{bmt}")
+
     if report["orphan_gates"]:
         fails.append(
             f"{len(report['orphan_gates'])} 个 check-* 门禁没有任何执行点（ci.yml / pre-push /"
@@ -588,7 +666,9 @@ def do_check(report: dict) -> int:
               f"（不提也不阻断）")
     print(f"[gate-selftest] PASS 自证覆盖 pre-push {report['covered']}/{report['total']}"
           f"；CI 脚本 {report['ci_covered']}/{report['ci_total']}"
-          f"；runner 已执行 {report['ci_runner_covered']}/{report['ci_total']}")
+          f"；runner 已执行 {report['ci_runner_covered']}/{report['ci_total']}"
+          f"；mutation 抽查 {report['mutation_covered']}/{report['mutation_injectable_total']}"
+          f"（缺口 {len(report['mutation_missing'])} 条入账）")
     return 0
 
 

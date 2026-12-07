@@ -250,6 +250,19 @@ def case_migration_txn_blocks():
         shutil.rmtree(d, ignore_errors=True)
 
 
+# case → 被测门禁脚本。账本（gate-selftest-coverage.py）读这张表判断
+# "哪些带外部注入钩子的门禁已被 mutation 抽查覆盖"，所以新增 case 必须同步登记。
+CASE_GATES = {
+    "destructive-sql": "scripts/ci/check-destructive-sql.mjs",
+    "hardcoded-passwords": "scripts/ci/check-hardcoded-passwords.mjs",
+    "menu-consistency": "scripts/audit_menu_consistency.py",
+    "design-tokens": "scripts/ci/check-design-tokens.cjs",
+    "props-alignment": "scripts/ci/check-props-alignment.cjs",
+    "nav-route": "scripts/ci/check-nav-route.cjs",
+    "icons": "scripts/ci/check-icons.cjs",
+    "migration-txn-blocks": "scripts/ci/check-migration-txn-blocks.py",
+}
+
 CASES = {
     "destructive-sql": case_destructive_sql,
     "hardcoded-passwords": case_hardcoded_passwords,
@@ -266,7 +279,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="", help="逗号分隔的 case 名")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--covers-json", action="store_true",
+                    help="只打印 case→门禁映射（供账本判定覆盖面）")
     a = ap.parse_args()
+    if a.covers_json:
+        print(json.dumps({"cases": CASE_GATES,
+                          "gates": sorted(set(CASE_GATES.values()))},
+                         ensure_ascii=False, indent=2))
+        return 0
+    if set(CASE_GATES) != set(CASES):
+        print(f"[mut] 自检失败：CASE_GATES 与 CASES 不同步（"
+              f"缺 {sorted(set(CASES) - set(CASE_GATES))} / 多 {sorted(set(CASE_GATES) - set(CASES))}）",
+              file=sys.stderr)
+        return 1
     names = [x for x in a.only.split(",") if x] or list(CASES)
 
     results = []

@@ -32,18 +32,29 @@ python3 scripts/ci/mutation-spot-check.py --only=design-tokens
 python3 scripts/ci/mutation-spot-check.py --json
 ```
 
-已挂进 `scripts/ci/run-gate-selftests.sh`（第 97 项，约 4s，全量 97 项约 87s）。
+已挂进 `scripts/ci/run-gate-selftests.sh`（第 97 项，约 8s，全量 97 项约 90s）。
+
+## 覆盖面入账（第 5 道守卫，2026-12-07 追加）
+
+抽查本身也要有账本，否则"覆盖了 8 类"只是文档里的一句话：
+
+- `mutation-spot-check.py --covers-json` 是唯一真相，输出 `CASE_GATES`（case → 被测门禁脚本）。改抽查只改这张表，账本不另存副本。
+- 账本 `gate-selftest-coverage.py` 自动把「带外部注入钩子的门禁」——源码里读 `GATE_*` / `*_ROOT` 的 `scripts/ci/check-*` 与 `scripts/audit_*.py`，再加已进抽查的「参数注入型」（`--check-file` / `--paths`）——作为分母，算出 `mutation_covered` / `mutation_missing` 写进基线。
+- 两条判据都只降不增：`mutation_missing` 出现新条目即红；`mutation_covered / mutation_injectable_total` 比率下降即红（分子分母交叉乘法，避免浮点误差）。
+- 现状：可注入 **21** 条、已覆盖 **8** 条、缺口 **13** 条如实入账（那 13 条要在后续批次逐条补 case，或确认其钩子不可外部注入后收窄口径）。
+
+效果：新增一条带 `GATE_*` 钩子的门禁却没写 case，`--check` 直接报「未被 mutation 抽查覆盖」并 FAIL——"覆盖面"从文档挪进了判据。
 
 ## 如何补下一批 case
 
 1. 选一个「有独立可注入入口」的门禁：`--check-file` / `--paths` / `GATE_*_ROOT` / `*_ROOT` 等环境钩子优先。
 2. 写一个 `case_*()`：坏输入 → 跑门禁 → 断言 rc≠0 **且**命中具体规则 id（不是只判 rc）；再跑干净输入 → 断言 rc=0。
-3. 注册进 `CASES`。禁止改真实仓文件，禁止改门禁脚本本身。
+3. 注册进 `CASES`，**并在 `CASE_GATES` 里登记被测门禁脚本**（账本靠它算覆盖面，漏登即红）。两者不同步时脚本自身会以 rc=1 拒绝运行。禁止改真实仓文件（加钩子除外），禁止改门禁判据本身。
 4. 若门禁没有外部注入入口，先给它加 `GATE_*_ROOT`/`--check-file` 钩子（参考 `check-props-alignment.cjs` 的 `GATE_WEB_SRC`）。
 
 ## 边界与注意
 
 - 夹具一律 `tempfile`；`hardcoded-passwords` 的 `--paths` 按 ROOT 解析，夹具落在 `scripts/ci/.mutation-probe/`，`finally` 必删，跑完 `git status` 必须干净。
 - 不改门禁脚本，避免工作树污染与「mutation 打到测试自身」的假阳性。
-- 本层是**抽样**，不是全量：96 项逐项定制注入成本过高，按季度轮换、每批 4 项，重点覆盖「可注入 + 高价值」的门禁（安全 / 迁移 / 前端约束 / 菜单一致性）。
+- 本层是**抽样**，不是全量：96 项逐项定制注入成本过高，按季度轮换、每批 2–4 项，重点覆盖「可注入 + 高价值」的门禁（安全 / 迁移 / 前端约束 / 菜单一致性）。
 - 抽查失败意味着：门禁在真实坏输入下不红 → 先修门禁判据，再把 case 改为期望红；若 input 本身不构成违规，调 case 而不是调期望。
