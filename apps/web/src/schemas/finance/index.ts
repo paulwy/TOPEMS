@@ -4,6 +4,7 @@ export { assetSchema } from './asset';
 export type { DashboardSchema } from '@/schema-dsl';
 export { expenseSchema } from './expense';
 export { expenseApprovalSchema } from './expenseApproval';
+export { expenseLimitSchema } from './expenseLimit';
 export { paymentSchema } from './payment';
 export { receiptSchema } from './receipt';
 export { prepaymentSchema } from './prepayment';

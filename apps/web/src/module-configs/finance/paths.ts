@@ -30,4 +30,5 @@ export const FINANCE_PATHS = {
   balanceSheetReport: '/finance/balance-sheet',
   incomeStatementReport: '/finance/income-statement',
   expenseApproval: '/finance/expense-approval',
+  expenseLimits: '/finance/expense-limits',
 } as const;

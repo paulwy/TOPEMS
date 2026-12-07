@@ -11,6 +11,7 @@ pub mod cqrs_routes;
 pub mod currencies;
 pub mod decision_v60;
 pub mod event_routes;
+pub mod expense_limits;
 pub mod expense_status;
 pub mod finance_snapshot_status;
 pub mod financial_report_status;
@@ -10383,26 +10384,11 @@ pub async fn reject_expense_approval(
 /// 返回 `Ok(Some(note))` 表示发生限额覆盖，note 写入 approval_note 留痕。
 /// 限额覆盖仅允许具备审批职责的角色使用；普通报销人只能调整明细。
 fn can_override_expense_limit(claims: &Claims) -> bool {
-    if claims.is_superuser
-        || claims.role.eq_ignore_ascii_case("admin")
+    claims.is_superuser
         || claims
             .permissions
             .iter()
             .any(|p| p == "finance:expense_approval:approve")
-    {
-        return true;
-    }
-    claims.roles.iter().any(|role| {
-        matches!(
-            role.to_ascii_lowercase().as_str(),
-            "admin"
-                | "tenant_admin"
-                | "finance_admin"
-                | "finance_manager"
-                | "finance_approver"
-                | "approver"
-        )
-    })
 }
 
 async fn validate_expense_submission(
@@ -11483,6 +11469,10 @@ pub fn create_routes() -> Router<AppState> {
             "/expense-approvals/{id}",
             axum::routing::get(get_expense_approval),
         )
+        .route(
+            "/expense-limits",
+            axum::routing::get(expense_limits::list_expense_limits),
+        )
         .layer(axum::middleware::from_fn(require_permission(
             "finance:expense_approval:read",
         )));
@@ -11495,6 +11485,10 @@ pub fn create_routes() -> Router<AppState> {
         .route("/approvals/approve", axum::routing::post(approve_approval))
         .route("/approvals/reject", axum::routing::post(reject_approval))
         .route("/approvals/cancel", axum::routing::post(cancel_approval))
+        .route(
+            "/expense-limits",
+            axum::routing::post(expense_limits::create_expense_limit),
+        )
         .layer(axum::middleware::from_fn(require_permission(
             "finance:expense_approval:create",
         )));
@@ -11519,6 +11513,10 @@ pub fn create_routes() -> Router<AppState> {
             "/expense-approvals/{id}/reject",
             axum::routing::post(reject_expense_approval),
         )
+        .route(
+            "/expense-limits/{id}",
+            axum::routing::put(expense_limits::update_expense_limit),
+        )
         .layer(axum::middleware::from_fn(require_permission(
             "finance:expense_approval:update",
         )));
@@ -11526,6 +11524,10 @@ pub fn create_routes() -> Router<AppState> {
         .route(
             "/expense-approvals/{id}",
             axum::routing::delete(delete_expense_approval),
+        )
+        .route(
+            "/expense-limits/{id}",
+            axum::routing::delete(expense_limits::delete_expense_limit),
         )
         .layer(axum::middleware::from_fn(require_permission(
             "finance:expense_approval:delete",
