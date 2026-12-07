@@ -39,7 +39,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.resolve(__dirname, '../..');
+// GATE_REPO_ROOT 覆盖仓库根：自证把六个输入复制到临时目录后再做扰动
+const ROOT = path.resolve(process.env.GATE_REPO_ROOT || path.join(__dirname, '../..'));
 const CHECK_ONLY = process.argv.includes('--check');
 const QUIET = process.argv.includes('--quiet');
 
@@ -273,7 +274,63 @@ function resolveName(name, servicesYaml) {
 // ----------------------------------------------------------------------------
 // 主流程
 // ----------------------------------------------------------------------------
+/**
+ * 自证（--selftest）：把真实仓库的六个输入复制到临时根，先断言「现状一致」，
+ * 再把 ports.env 里一个端口改错，断言 --check 会红且报出 A 类差异。
+ * 反证「真相源一致时放行 / 下游漂移时阻断」两向都生效。
+ */
+function selftest() {
+  const os = require('os');
+  const { spawnSync } = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'config-sources-selftest-'));
+  const files = [
+    'config/services.yaml',
+    'config/ports.env',
+    'Cargo.toml',
+    'apps/web/src/config/ports.ts',
+    'apps/web/vite.config.ts',
+    'apps/web/nginx.conf',
+  ];
+  const realRoot = path.resolve(__dirname, '../..');
+  const fails = [];
+  const run = () =>
+    spawnSync(process.execPath, [__filename, '--check', '--quiet'], {
+      encoding: 'utf8',
+      env: { ...process.env, GATE_REPO_ROOT: dir },
+    });
+  try {
+    for (const rel of files) {
+      const dst = path.join(dir, rel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(path.join(realRoot, rel), dst);
+    }
+    const clean = run();
+    if (clean.status !== 0) fails.push(`现状一致却未放行 exit=${clean.status}：${clean.stdout.trim().split('\n')[0] || ''}`);
+
+    const portsEnv = path.join(dir, 'config/ports.env');
+    const raw = fs.readFileSync(portsEnv, 'utf8');
+    const m = raw.match(/([A-Z0-9_]+_PORT)=([0-9]+)/);
+    if (!m) fails.push('夹具里找不到 *_PORT 条目');
+    else {
+      fs.writeFileSync(portsEnv, raw.replace(m[0], `${m[1]}=${Number(m[2]) + 7}`));
+      const dirty = run();
+      if (dirty.status !== 1) fails.push(`端口漂移未置红 exit=${dirty.status}`);
+      else if (!/A:/.test(dirty.stdout)) fails.push('未报 A 类（services.yaml↔ports.env）差异');
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[config-sources-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[config-sources-selftest] SELFTEST PASS：六向一致放行 / ports.env 端口漂移置红');
+  return 0;
+}
+
 function main() {
+  if (process.argv.includes('--selftest')) process.exit(selftest());
   const problems = [];
 
   const servicesYaml = parseServicesYaml(fs.readFileSync(SERVICES_YAML, 'utf-8'));

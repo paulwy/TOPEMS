@@ -31,13 +31,15 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
-const SCANNER = path.join(HERE, 'check-decode-contract.mjs');
-const CATALOG = path.join(HERE, 'data/prod_cols.psv');
+// 扫描器/列目录可覆盖：自证用假扫描器喂判据，避免整仓重扫
+const SCANNER = path.resolve(process.env.GATE_NULLABLE_SCANNER || path.join(HERE, 'check-decode-contract.mjs'));
+const CATALOG = path.resolve(process.env.GATE_NULLABLE_CATALOG || path.join(HERE, 'data/prod_cols.psv'));
 const BASELINE_FILE = path.join(HERE, 'nullable-nonoption-baseline.json');
 
 const argv = process.argv.slice(2);
@@ -118,6 +120,66 @@ function loadBaseline() {
     process.exit(2);
   }
 }
+
+/**
+ * 自证（--selftest）：用假扫描器喂「medium|可空…非 Option」判据行，反证这条棘轮
+ * 的三件事真的生效：新增命中置红、进基线后放行、测试代码路径天然豁免。
+ */
+function selftest() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nullable-mapping-selftest-'));
+  const fakeScanner = path.join(dir, 'fake-scanner.mjs');
+  const catalog = path.join(dir, 'prod_cols.psv');
+  const baseline = path.join(HERE, 'nullable-nonoption-baseline.json');
+  const backup = fs.existsSync(baseline) ? fs.readFileSync(baseline, 'utf8') : null;
+  const fails = [];
+  const run = (flag) =>
+    spawnSync(process.execPath, [fileURLToPath(import.meta.url), flag], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GATE_NULLABLE_SCANNER: fakeScanner,
+        GATE_NULLABLE_CATALOG: catalog,
+        GATE_REPO_ROOT: dir,
+      },
+    });
+  const writeFake = (loc) =>
+    fs.writeFileSync(
+      fakeScanner,
+      `console.log(${JSON.stringify(`medium|${loc}|DemoRow:order_date|demo.t.order_date|DB 列可空 × Rust 字段非 Option`)}) ;\n`,
+    );
+  try {
+    fs.writeFileSync(catalog, 'demo|t|order_date|date|t|r\n');
+    fs.writeFileSync(baseline, JSON.stringify({ entries: [] }, null, 2));
+
+    // 1) 新增命中 → --gate 置红
+    writeFake('svc/demo/src/a.rs:42');
+    const dirty = run('--gate');
+    if (dirty.status !== 1) fails.push(`新增命中未置红 exit=${dirty.status}`);
+    else if (!/new\|svc\/demo\/src\/a\.rs:42/.test(dirty.stdout)) fails.push('未打印新增命中指纹');
+
+    // 2) 写入基线后放行
+    if (run('--write-baseline').status !== 0) fails.push('--write-baseline 未成功');
+    if (run('--gate').status !== 0) fails.push('基线内命中未放行');
+
+    // 3) 测试代码路径天然豁免
+    writeFake('svc/demo/tests/a.rs:42');
+    fs.writeFileSync(baseline, JSON.stringify({ entries: [] }, null, 2));
+    if (run('--gate').status !== 0) fails.push('测试代码路径未豁免');
+  } finally {
+    if (backup === null) fs.rmSync(baseline, { force: true });
+    else fs.writeFileSync(baseline, backup);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[nullable-mapping-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[nullable-mapping-selftest] SELFTEST PASS：新增置红 / 基线内放行 / 测试代码豁免');
+  return 0;
+}
+
+if (hasFlag('--selftest')) process.exit(selftest());
 
 let hits = scan();
 if (CHANGED_ONLY) {
