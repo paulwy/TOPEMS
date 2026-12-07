@@ -93,7 +93,10 @@ pub async fn list_material_boms(
         };
     }
 
-    let count_sql = concat!("SELECT COUNT(*) as total FROM mes.material_boms", bom_where!());
+    let count_sql = concat!(
+        "SELECT COUNT(*) as total FROM mes.material_boms",
+        bom_where!()
+    );
 
     let count_query = sqlx::query_scalar::<_, i64>(count_sql)
         .bind(status.as_deref())

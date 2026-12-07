@@ -2157,7 +2157,7 @@ mod prepayment_voucher_db_tests {
         let tenant = uuid::Uuid::new_v4();
         {
             // tenant-system: 测试内核独租户的播种/清理需系统通道跨 RLS
-        let mut sys = db.scope_system().await.expect("系统作用域开启");
+            let mut sys = db.scope_system().await.expect("系统作用域开启");
             sqlx::query("INSERT INTO public.core_tenants (id, name, code) VALUES ($1, $2, $3)")
                 .bind(tenant)
                 .bind("F-L1 Bare Tenant")
@@ -2328,7 +2328,7 @@ mod prepayment_voucher_db_tests {
         let tenant = uuid::Uuid::new_v4();
         {
             // tenant-system: 测试内核独租户的播种/清理需系统通道跨 RLS
-        let mut sys = db.scope_system().await.expect("系统作用域开启");
+            let mut sys = db.scope_system().await.expect("系统作用域开启");
             sqlx::query("INSERT INTO public.core_tenants (id, name, code) VALUES ($1, $2, $3)")
                 .bind(tenant)
                 .bind("F-R Bare Tenant")
