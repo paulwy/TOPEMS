@@ -182,7 +182,7 @@ pub async fn get_effective_permissions(
 /// POST /users/batch-delete — 批量删除用户
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:delete"])),
     path = "/iam/users/batch-delete",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /iam/users/batch-delete"), (status = 500, description = "服务内部错误")),
@@ -322,7 +322,7 @@ pub async fn batch_delete_users(
 /// PUT /users/batch-update — 批量更新用户
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["iam:write"])),
     path = "/iam/users/batch-update",
     tag = "Auto-Backfill",
     responses((status = 200, description = "put /iam/users/batch-update"), (status = 500, description = "服务内部错误")),
