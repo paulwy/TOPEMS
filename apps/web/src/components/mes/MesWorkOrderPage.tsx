@@ -148,6 +148,9 @@ const MesWorkOrderPage: React.FC = () => {
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  // keyset 游标栈：cursorStack[i] 表示第 i+2 页的起点（cursorStack[0] 恒为 null）
+  // 已走过的页用游标续页（不随页深变慢）；跳转到未走过的页仍回落 offset，保证页码可用
+  const [cursorStack, setCursorStack] = useState<Array<string | null>>([null]);
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<WorkOrder | null>(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -182,6 +185,8 @@ const MesWorkOrderPage: React.FC = () => {
   });
   const stationOptions = stationData ?? [];
 
+  const pageCursor = cursorStack[currentPage - 1] ?? null;
+
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: [
       ...QUERY_KEY,
@@ -192,10 +197,13 @@ const MesWorkOrderPage: React.FC = () => {
       dateRange?.end ?? '',
       currentPage,
       pageSize,
+      pageCursor,
     ],
     queryFn: async () => {
       const response = await mesApi.workOrders.list({
-        page: currentPage,
+        // 已走过的页走 keyset（后端忽略 page，从游标续扫）；未走过/首页回落 offset
+        page: pageCursor ? undefined : currentPage,
+        cursor: pageCursor ?? undefined,
         page_size: pageSize,
         status: activeTab === 'all' ? undefined : activeTab,
         search: debouncedSearch || undefined,
@@ -227,6 +235,7 @@ const MesWorkOrderPage: React.FC = () => {
           remark: o.remark,
         })),
         total: response.data.total ?? apiOrders.length,
+        nextCursor: response.data.next_cursor ?? null,
       };
     },
     // 翻页/改每页条数时保留上一屏数据，避免闪成空白
@@ -249,6 +258,22 @@ const MesWorkOrderPage: React.FC = () => {
     },
   });
 
+  // 记录每页起点游标：满页且后端给了 next_cursor，才把下一页起点写入栈；末页截断后续缓存
+  useEffect(() => {
+    if (!data) return;
+    setCursorStack((prev) => {
+      const next = [...prev];
+      while (next.length < currentPage) next.push(null);
+      next[currentPage - 1] = pageCursor;
+      if (data.nextCursor) {
+        next[currentPage] = data.nextCursor;
+      } else {
+        next.length = currentPage;
+      }
+      return next;
+    });
+  }, [data, currentPage, pageCursor]);
+
   const orders = data?.orders ?? [];
   const total = data?.total ?? 0;
 
@@ -259,6 +284,7 @@ const MesWorkOrderPage: React.FC = () => {
   // 筛选变化时重置页码
   useEffect(() => {
     setCurrentPage(1);
+    setCursorStack([null]);
   }, [activeTab, workshopFilter, dateRange, debouncedSearch]);
 
   // 统计
@@ -588,6 +614,7 @@ const MesWorkOrderPage: React.FC = () => {
             onPageSizeChange={(size) => {
               setPageSize(size);
               setCurrentPage(1);
+              setCursorStack([null]);
             }}
           />
         </div>

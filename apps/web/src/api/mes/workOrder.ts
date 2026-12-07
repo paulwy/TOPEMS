@@ -14,6 +14,8 @@ export const workOrderApi = {
       total: number;
       page: number;
       page_size: number;
+      /** keyset 下一页游标；满页才有，末页为 null */
+      next_cursor?: string | null;
     }>
   > {
     const searchParams = new URLSearchParams();
@@ -24,6 +26,7 @@ export const workOrderApi = {
     if (params?.work_station) searchParams.set('work_station', params.work_station);
     if (params?.planned_from) searchParams.set('planned_from', params.planned_from);
     if (params?.planned_to) searchParams.set('planned_to', params.planned_to);
+    if (params?.cursor) searchParams.set('cursor', params.cursor);
 
     const queryString = searchParams.toString();
     return apiClient.mes.get(`/work-orders${queryString ? `?${queryString}` : ''}`);
