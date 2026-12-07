@@ -7,6 +7,7 @@ import { MessageSquare, Phone } from 'lucide-react';
 import { useAuth } from '@/hooks';
 import { getUserDisplayName } from '@topems/shared-types';
 import { DASHBOARD_PATHS } from '@/routes/dashboard';
+import { HRM_PATHS } from '@/module-configs/hrm/config';
 import { designTokens } from '@topems/tokens';
 import i18n from '@/i18n';
 import { taskApi } from '@/api/workflow/task';
@@ -427,7 +428,9 @@ const FrequentContacts: React.FC<{ items: ContactItem[]; isLoading: boolean }> =
         </Typography>
         <Typography
           sx={{ fontSize: 13, color: 'primary.main', cursor: 'pointer' }}
-          onClick={() => navigate(DASHBOARD_PATHS.addressbook)}
+          // ERP 通讯录前端未建设（/addressbook 无路由，点了是死链），
+          // 这里跳员工花名册，数据本身也来自 HRM 员工库
+          onClick={() => navigate(HRM_PATHS.employees)}
         >
           {i18n.t('components.hybrid_dashboard.k9')}
         </Typography>
