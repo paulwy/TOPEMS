@@ -109,8 +109,11 @@ export const voucherTemplateApi = {
     return apiClient.finance.post('/voucher-templates/import', data);
   },
 
-  exportTemplates: async (params?: Record<string, unknown>): Promise<Blob> => {
-    return downloadBlob('finance', '/voucher-templates/export', { params });
+  exportTemplate: async (
+    templateId: string,
+    params?: Record<string, unknown>
+  ): Promise<Blob> => {
+    return downloadBlob('finance', `/voucher-templates/${templateId}/export`, { params });
   },
 
   getTemplateEntries: (templateId: string): Promise<ApiResponse<VoucherTemplateEntry[]>> => {
