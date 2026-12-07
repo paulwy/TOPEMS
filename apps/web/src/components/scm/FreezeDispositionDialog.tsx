@@ -29,6 +29,7 @@ import type { DispositionBoard, DispositionItem } from '@/api/scm/freezeDisposit
 import { loadScmSupplierOptions } from '@/schemas/dynamicLoaders';
 import type { SelectOption } from '@/schemas/dynamicLoaders';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/hooks/useAuth';
 
 interface FreezeDispositionDialogProps {
   open: boolean;
@@ -59,6 +60,8 @@ export default function FreezeDispositionDialog({
   onChanged,
 }: FreezeDispositionDialogProps) {
   const { t } = useTranslation('scm');
+  const { user } = useAuth();
+  const currentOwner = user?.name || user?.username || '';
   const [board, setBoard] = useState<DispositionBoard | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -67,7 +70,7 @@ export default function FreezeDispositionDialog({
   const [target, setTarget] = useState<DispositionItem | null>(null);
   const [mode, setMode] = useState<'keep' | 'transfer' | 'cancel'>('keep');
   const [remark, setRemark] = useState('');
-  const [owner, setOwner] = useState('李采购');
+  const [owner, setOwner] = useState(currentOwner);
   const [options, setOptions] = useState<SelectOption[]>([]);
   const [targetSupplier, setTargetSupplier] = useState<SelectOption | null>(null);
 

@@ -26,6 +26,7 @@ import { switchSupplierApi } from '@/api/scm/switchSupplier';
 import type { SwitchBoard, SwitchCandidate, SwitchShortlist } from '@/api/scm/switchSupplier';
 import SwitchExecuteDialog from './SwitchExecuteDialog';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/hooks/useAuth';
 
 interface SwitchSupplierDialogProps {
   open: boolean;
@@ -49,6 +50,8 @@ export default function SwitchSupplierDialog({
   onClose,
 }: SwitchSupplierDialogProps) {
   const { t } = useTranslation('scm');
+  const { user } = useAuth();
+  const currentOwner = user?.name || user?.username || '';
   const levelLabel: Record<string, string> = {
     caution: t('scm.switch_supplier.k41'),
     suspended: t('scm.switch_supplier.k42'),
@@ -63,7 +66,7 @@ export default function SwitchSupplierDialog({
   const [pick, setPick] = useState<SwitchCandidate | null>(null);
   const [execTarget, setExecTarget] = useState<SwitchShortlist | null>(null);
   const [note, setNote] = useState('');
-  const [owner, setOwner] = useState('李采购');
+  const [owner, setOwner] = useState(currentOwner);
 
   const load = async () => {
     if (!supplierId) return;
@@ -329,7 +332,8 @@ export default function SwitchSupplierDialog({
                                 label={
                                   c.freezeLevel
                                     ? t('scm.switch_supplier.k20', {
-                                        level: levelLabel[c.freezeLevel] ?? t('scm.switch_supplier.k44'),
+                                        level:
+                                          levelLabel[c.freezeLevel] ?? t('scm.switch_supplier.k44'),
                                       })
                                     : t('scm.switch_supplier.k21')
                                 }

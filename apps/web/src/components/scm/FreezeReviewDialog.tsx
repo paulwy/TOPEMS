@@ -26,6 +26,7 @@ import { BarChart3, RefreshCw } from 'lucide-react';
 import { freezeReviewApi } from '@/api/scm/freezeReview';
 import type { ReviewBoard, ReviewSegment } from '@/api/scm/freezeReview';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/hooks/useAuth';
 
 interface FreezeReviewDialogProps {
   open: boolean;
@@ -56,6 +57,8 @@ export default function FreezeReviewDialog({
   onClose,
 }: FreezeReviewDialogProps) {
   const { t } = useTranslation('scm');
+  const { user } = useAuth();
+  const currentOwner = user?.name || user?.username || '';
   const [board, setBoard] = useState<ReviewBoard | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -63,7 +66,7 @@ export default function FreezeReviewDialog({
   const [errorText, setErrorText] = useState<string | null>(null);
   const [decision, setDecision] = useState<'release' | 'continue' | 'replace'>('continue');
   const [note, setNote] = useState('');
-  const [owner, setOwner] = useState('李采购');
+  const [owner, setOwner] = useState(currentOwner);
 
   const load = async () => {
     setLoading(true);
