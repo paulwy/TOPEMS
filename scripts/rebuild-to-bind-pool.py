@@ -535,10 +535,20 @@ def main():
 
     print(f"后端路由（utoipa+Router::route）: {len(routes)}（去重移除 {dup_removed}） | 前端 api 调用路径: {len(refs)} | 弱引用片段: {len(weak)} | 豁免规则: 前缀{len(prefixes)}/后缀{len(suffixes)}/包含{len(contains)}/精确{len(extras)}")
 
-    def _bound(raw):
+    # 前端 apiClient 子客户端的 baseURL 来自运行时配置，静态扫不到，会吃掉
+    # 固定前缀：后端 /api/core/flow/monitor/instances/{id} 对应前端只写
+    # /monitor/instances/${id}（apps/web/src/api/workflow/*）。这里只登记
+    # 已核实的前缀，不做通用剥段——通用剥段会把 /login-log/logs/{id} 撞到
+    # /monitor/logs/${id}、finance schedule/task/{id} 撞到 mobile /task/${id}。
+    KNOWN_FE_BASEURLS = ("/api/core/flow",)
+
+    def _bound(raw, method):
         norm = normalize(raw)
         if norm in refs:
             return True
+        for pre in KNOWN_FE_BASEURLS:
+            if raw.startswith(pre + "/") and normalize(raw[len(pre):]) in refs:
+                return True
         for rp in refs:
             n = min(len(tail_segments(rp)), len(tail_segments(norm)), 3)
             if n >= 2 and tail_segments(rp)[-n:] == tail_segments(norm)[-n:]:
@@ -561,7 +571,7 @@ def main():
             if np == norm:
                 continue
             sa, sb = tail_segments(np), tail_segments(norm)
-            if len(sa) >= 2 and len(sa) <= len(sb) and sb[-len(sa):] == sa and _bound(p):
+            if len(sa) >= 2 and len(sa) <= len(sb) and sb[-len(sa):] == sa and _bound(p, method):
                 return True
         return False
 
@@ -574,7 +584,7 @@ def main():
     exempt_hits = defaultdict(int)
     for svc, method, raw, opid, fn, is_write, _ in routes:
         norm = normalize(raw)
-        is_bound = _bound(raw)
+        is_bound = _bound(raw, method)
         if is_bound:
             continue  # 已绑定，移出池
 

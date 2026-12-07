@@ -1,6 +1,6 @@
 # 前端绑定池：to_bind 332 条可执行清单（v73 重建基线）
 
-> ✅ **当前基线 = v76 重建池（2026-12-07）**：候选 **809**（P0 **0** / P1 101 / P2 27 / 下线候选 681），另列占位/别名 159、**别名 6**、契约兜底桩 2、非前端绑定豁免 35，后端路由 6093（utoipa + Router::route，按 svc+method+path 去重）× 前端 api 调用 4380。
+> ✅ **当前基线 = v76 重建池（2026-12-08）**：候选 **800**（P0 **0** / P1 98 / P2 27 / 下线候选 675），另列占位/别名 159、**别名 6**、契约兜底桩 2、非前端绑定豁免 35，后端路由 6093（utoipa + Router::route，按 svc+method+path 去重）× 前端 api 调用 4380。
 > - CSV：`artifacts/audit/orphan-review/v76-rebuild-master.csv`
 > - 摘要：`artifacts/audit/orphan-review/v76-rebuild-summary.md`
 > - 命令：`python3 scripts/rebuild-to-bind-pool.py --tag v76`
@@ -19,6 +19,8 @@
 > ⑪ **保留首段的不剥变体**：`normalize` 会把首段当服务名剥掉，但首段本身可能就是路径段——前端 `/consolidation/scopes` 被剥成 `scopes`，后端 `/erp/consolidation/scopes` 剥 erp 后是 `consolidation/scopes`，两边对不上。现在每个前端引用额外登记「不剥首段」变体（要求 ≥2 段），erp 的 consolidation 系列因此绑定。
 > ⑫ **GET 一律按读**：此前 `is_write` 只靠函数体关键词（含 `update`/`delete`），`GET /erp/audit-logs/stats` 这类查询函数体内有 update 字样就被判成写、误进 P1；现在 `method == "GET"` 强制 read（POST 侧保持原口径，避免 `POST /iam/auth/login` 这类「读+副作用」误进 P0）。
 > 效果：v75 的 P0 5 条全部判为已绑定，**P0 清零**；9 条集成/同步端点转豁免；mobile 12→3、plugin-registry 10→0、pdm 17→0、erp 32→26；候选 1030 → 809（P1 121→101、P2 27、下线 715→681、别名 6）。
+> ⑬ **子客户端 baseURL 前缀表（只认已核实前缀）**：前端 `apiClient.workflow` 的 baseURL 是运行时配置（`/api/core/flow`），静态扫不到，调用只写 `/monitor/instances/${id}` 这类相对片段，与后端 `/api/core/flow/monitor/instances/{id}` 对不上。曾试「双向通用剥段变体（剥 0~2 段）」，候选骤降到 704，但抽查 431 条变体命中发现系统性误绑（`DELETE /login-log/logs/{id}` 撞上 `GET /monitor/logs/${id}`、finance `schedule/task/{id}` 撞上 mobile `/task/${id}`、`{}/copy` 这类丢了首段名的变体），已整体回退。改为显式表 `KNOWN_FE_BASEURLS = ("/api/core/flow",)`：只有 raw 路径命中该前缀时，才把剥掉前缀后的结果与前端引用精确比对，零泛化。workflow 域因此绑定 9 条（`/flow/templates`、`/flow/workflows`、`/workflows/{id}/deploy`、`/flow/delegates/check/{id}` 等），候选 809 → 800（P1 101→98、下线 681→675）。
+> **unified-core 剩余 25 条是真实缺口**（走完前缀表后仍无前端调用）：`/tenant/onboard` 与 tenant 模块启停 3 条、`/internal/usage/collect`、`/iam/users/{id}/company-scopes` PUT、`/login-log/logs` POST 与 batch-delete、`/automation/variables/{key}` PUT/DELETE 与 designer canvas 3 条；flow 域 `delegates/{id}` PUT/DELETE、`monitor/instances/{id}/complete`（前端有 `force-complete`，路径名不一致）、`instances/{id}/approve|reject`、`categories/{id}` PUT/DELETE、`workflows/{id}/publish|unpublish`（前端只有 deploy/activate/deactivate）；`business-tools/permissions` bulk/import/batch、`audit-logs/retention/policy` PUT。这批同样要业务拍板补前端或下线。
 > **erp 剩余 26 条是真实缺口（不是扫描盲区）**：addressbook 分组/收藏/标签/批量/导入校验 21 条——前端只有 export/batch-delete/import-execute 三条绑定，通讯录页面未实现；company-settings 的 PUT/DELETE 3 条——前端只有 GET；consolidation 内部往来 confirm/dispute 2 条——前端只有列表/详情 GET。这批要业务决定是补前端还是下线。
 >
 > ⚠️ **v75 已被 v76 取代（2026-12-07）**：候选 **1030**（P0 5 / P1 160 / P2 49 / 下线候选 816），另列占位/别名 221、契约兜底桩 33、非前端绑定豁免 26，后端路由 6402（utoipa + Router::route，按 svc+method+path 去重后 6351）× 前端 api 调用 3702。
