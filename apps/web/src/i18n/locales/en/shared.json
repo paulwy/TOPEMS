@@ -3501,5 +3501,6 @@
   "shared.favorites_page.columns.searched_at": "Searched At",
   "shared.favorites_page.columns.title": "Title",
   "shared.favorites_page.columns.type": "Type",
-  "shared.favorites_page.columns.source": "Source"
+  "shared.favorites_page.columns.source": "Source",
+  "shared.logs.k39": "Trace ID"
 }

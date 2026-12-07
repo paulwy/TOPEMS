@@ -18,13 +18,43 @@ set -uo pipefail
 quiet=0
 [ "${1:-}" = "--quiet" ] && quiet=1
 
+# ── 自证（--selftest）───────────────────────────────────────────────────────
+# 反证三条判据：缺包必须红、半包/篡改（sha 不符）必须红、真包必须绿。
+# 「包还在所以一直是绿的」这种门禁最容易在包被删后静默失效，故第一条最关键。
+if [ "${1:-}" = "--selftest" ]; then
+    self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    tmp="$(mktemp -d -t topems-swagger-selftest.XXXXXX)"
+    fails=0
+
+    SWAGGER_UI_ARCHIVE="$tmp/nope.zip" bash "$self_dir/check-swagger-ui-vendor.sh" --quiet >/dev/null 2>&1 \
+        && { echo "[swagger-selftest] FAIL 缺包未置红" >&2; fails=$((fails + 1)); }
+
+    printf 'not-a-real-zip' > "$tmp/fake.zip"
+    SWAGGER_UI_ARCHIVE="$tmp/fake.zip" bash "$self_dir/check-swagger-ui-vendor.sh" --quiet >/dev/null 2>&1 \
+        && { echo "[swagger-selftest] FAIL sha 不符未置红" >&2; fails=$((fails + 1)); }
+
+    if ! bash "$self_dir/check-swagger-ui-vendor.sh" --quiet >/dev/null 2>&1; then
+        echo "[swagger-selftest] FAIL 真归档未通过（检查 vendor 包是否被误删）" >&2
+        fails=$((fails + 1))
+    fi
+
+    rm -rf "$tmp"
+    if [ "$fails" -ne 0 ]; then
+        echo "[swagger-selftest] SELFTEST FAIL（$fails 项）" >&2
+        exit 1
+    fi
+    echo "[swagger-selftest] SELFTEST PASS：缺包置红 / sha 不符置红 / 真归档放行"
+    exit 0
+fi
+
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$here/../.." && pwd)"
 
 # shellcheck source=../lib/swagger-ui.sh
 . "$repo_root/scripts/lib/swagger-ui.sh"
 
-archive="$repo_root/vendor/swagger-ui-v5.32.6.zip"
+# 自证/异位部署可用 SWAGGER_UI_ARCHIVE 指向别处；默认仍是入库路径。
+archive="${SWAGGER_UI_ARCHIVE:-$repo_root/vendor/swagger-ui-v5.32.6.zip}"
 expected="$TOPEMS_SWAGGER_UI_SHA256_DEFAULT"
 
 fail() {
@@ -40,7 +70,7 @@ EOF
     exit 1
 }
 
-[ -f "$archive" ] || fail "离线包缺失: vendor/swagger-ui-v5.32.6.zip"
+[ -f "$archive" ] || fail "离线包缺失: ${archive#"$repo_root"/}"
 
 actual="$(_topems_swagger_ui_sha256 "$archive")" || fail "无法计算 sha256（缺 shasum/sha256sum）"
 [ -n "$actual" ] || fail "sha256 计算为空: $archive"

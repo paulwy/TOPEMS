@@ -187,6 +187,48 @@ function runChecks() {
   }
 }
 
+/* ---------- Selftest ---------- */
+/**
+ * 自证（--selftest）：这条门禁默认 DRY-RUN 恒 exit 0，最容易「一直在绿」。
+ * 所以必须反证 --fail-fast 下真能红：
+ *   1) cache 目录不存在 → FAIL → exit 1
+ *   2) 目录存在但文件数低于 --min-files → FAIL → exit 1
+ *   3) 真实 .sqlx（已跟踪、干净）→ PASS/WARN → exit 0
+ */
+function selftest() {
+  const { mkdtempSync, writeFileSync, rmSync } = require('node:fs');
+  const { tmpdir } = require('node:os');
+  const { spawnSync } = require('node:child_process');
+  const self = process.argv[1];
+  const run = (extra) => spawnSync(process.execPath, [self, '--fail-fast', ...extra], { encoding: 'utf8' });
+  const dir = mkdtempSync(path.join(tmpdir(), 'sqlx-selftest-'));
+  const fails = [];
+  try {
+    const missing = run(['--sqlx-dir', path.join(dir, 'nope')]);
+    if (missing.status !== 1) fails.push(`缺目录未置红 exit=${missing.status}`);
+    if (!/C1/i.test(missing.stdout)) fails.push('缺目录未报 C1');
+
+    const empty = path.join(dir, 'empty');
+    require('node:fs').mkdirSync(empty, { recursive: true });
+    writeFileSync(path.join(empty, 'query-a.json'), '{}');
+    const few = run(['--sqlx-dir', empty, '--min-files', '5']);
+    if (few.status !== 1) fails.push(`文件数低于下限未置红 exit=${few.status}`);
+
+    const real = run(['--sqlx-dir', '.sqlx']);
+    if (real.status !== 0) fails.push(`真实 .sqlx 未放行 exit=${real.status}`);
+    if (!/SQLX_CACHE_STATUS: (PASS|WARN)/.test(real.stdout)) fails.push('真实 .sqlx 状态非 PASS/WARN');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[sqlx-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[sqlx-selftest] SELFTEST PASS：缺目录红 / 文件数不足红 / 真实缓存放行');
+  return 0;
+}
+
 /* ---------- Run ---------- */
 function runGate() {
   runChecks();
@@ -200,6 +242,10 @@ function runGate() {
 }
 
 /* ---------- CLI Exit Handler ---------- */
+if (require.main === module && HAS_ARG('--selftest')) {
+  process.exit(selftest());
+}
+
 if (require.main === module) {
   (async () => {
     const report = runGate();

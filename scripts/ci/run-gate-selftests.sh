@@ -1,0 +1,60 @@
+#!/bin/bash
+# ──────────────────────────────────────────────────────────────────────────
+# 门禁自证统一入口（Gate ST）
+#
+# 「门禁自己静默失效」是这个仓库踩过最多的一类坑（恒 SKIP、假红、空转）。
+# 每条门禁补 --selftest 只解决一半：没人跑就等于没有。本脚本把 6 条自证
+# 串成一条命令，CI 与本地共用：
+#
+#   bash scripts/ci/run-gate-selftests.sh
+#
+# 退出码：0 = 全部自证通过；1 = 任一自证失败
+# ──────────────────────────────────────────────────────────────────────────
+set -uo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
+
+fails=0
+run() {
+    local label="$1"
+    shift
+    echo "── ${label}"
+    if "$@"; then
+        :
+    else
+        echo "❌ ${label} 自证失败：$*" >&2
+        fails=$((fails + 1))
+    fi
+}
+
+run "自证覆盖率基线（不得回退）" python3 scripts/ci/gate-selftest-coverage.py --check
+run "i18n 硬编码中文扫描器" node scripts/ci/check-i18n.cjs --selftest
+run "allow 名单防腐化" node scripts/ci/check-allowlist-integrity.mjs --selftest
+run "shellcheck 回归防线" bash scripts/ci/check-shellcheck.sh --selftest
+run "gitleaks 全历史守卫" bash scripts/ci/check-gitleaks-full.sh --selftest
+run "业务域运行态探活" bash scripts/dev/domain-probe.sh --selftest
+run "迁移台账结构" python3 scripts/ci/check-manifest-yaml.py --selftest
+run "OpenAPI 地板线" node scripts/ci/spec-floor-check.mjs --selftest
+run "swagger-ui 离线包" bash scripts/ci/check-swagger-ui-vendor.sh --selftest
+run "sqlx 离线缓存新鲜度" node scripts/ci/check-sqlx-cache-freshness.cjs --selftest
+run "业务代码 search_path" node scripts/ci/check-search-path.mjs --selftest
+run "运行期 DDL" node scripts/ci/check-runtime-ddl.mjs --selftest
+run "硬编码口令" node scripts/ci/check-hardcoded-passwords.mjs --selftest
+run "图标完整性" node scripts/ci/check-icons.cjs --selftest
+run "破坏性 SQL 守卫" node scripts/ci/check-destructive-sql.mjs --selftest
+run "请求事务复用" node scripts/ci/check-request-txn.mjs --selftest
+run "运行期权限自举" node scripts/ci/check-no-runtime-permission-insert.mjs --selftest
+run "迁移归档/判读表" node scripts/ci/check-migration-archive.mjs --selftest
+run "池连接取用" node scripts/ci/check-pool-acquire.mjs --selftest
+run "定向迁移命名" node scripts/ci/check-directed-migrations.mjs --selftest
+run "schema 边界" node scripts/ci/check-schema-boundary.cjs --selftest
+run "API 边界" node scripts/ci/check-api-boundary.cjs --selftest
+run "真实模块租户中间件" node scripts/ci/check-real-module-tenant-middleware.mjs --selftest
+run "错误出口" node scripts/ci/check-error-handling.cjs --selftest
+run "租户数据一致性" node scripts/ci/check-tenant-integrity.mjs --selftest
+
+if [[ $fails -ne 0 ]]; then
+    echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
+    exit 1
+fi
+echo "GATE_SELFTEST_OK（25 项自证全部通过）"

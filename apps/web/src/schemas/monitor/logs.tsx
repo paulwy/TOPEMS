@@ -203,7 +203,7 @@ const getLogFields = (): SchemaField[] => [
   },
   {
     name: 'trace_id',
-    label: 'Trace ID',
+    label: i18n.t('shared.logs.k39'),
     type: 'text',
     listWidth: 160,
     renderCell: (row: Record<string, unknown>, _index: number) => (
@@ -474,7 +474,7 @@ export const getLogSchema = (): EntitySchema => {
                       variant='body2'
                       color='text.secondary'
                     >
-                      Trace ID
+                      {i18n.t('shared.logs.k39')}
                     </Typography>
                     <Typography
                       variant='body2'

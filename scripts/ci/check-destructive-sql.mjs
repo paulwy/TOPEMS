@@ -71,7 +71,9 @@
  *   node scripts/ci/check-destructive-sql.mjs --json          # 机器可读输出
  */
 
-import { readdirSync, readFileSync, writeFileSync, statSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, statSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { join, relative, basename } from 'node:path';
 import { createHash } from 'node:crypto';
 
@@ -84,6 +86,63 @@ const MARKER_WINDOW_LINES = 12; // 豁免标记必须紧邻语句之前
 const SAMPLE_LIMIT = 20;       // 默认输出样例条数上限
 
 const args = process.argv.slice(2);
+
+/**
+ * 自证（--selftest）：反证「TRUNCATE / 无 WHERE 的 DELETE 真会被阻断」以及
+ * 「--check-file 在带完整豁免标记时仍要求 --allow-destructive」。
+ * 用 --dir 指向临时目录（脚本原生支持的入口），不碰 database/migrations。
+ */
+function selftest() {
+  const dir = mkdtempSync(join(ROOT, 'scripts', 'ci', '.selftest-dsql-'));
+  const fails = [];
+  const run = (...a) =>
+    spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...a], { encoding: 'utf8' });
+  try {
+    writeFileSync(join(dir, 'clean.sql'), 'SELECT 1;\n');
+    const clean = run('--dir', dir);
+    if (clean.status !== 0) fails.push(`干净迁移未放行 exit=${clean.status}`);
+
+    writeFileSync(join(dir, 'truncate.sql'), 'TRUNCATE TABLE public.t_demo;\n');
+    const trunc = run('--dir', dir);
+    if (trunc.status !== 1) fails.push(`TRUNCATE 未置红 exit=${trunc.status}`);
+    if (!/TRUNCATE/.test(trunc.stdout)) fails.push('未报 TRUNCATE 类别');
+
+    writeFileSync(join(dir, 'delete.sql'), 'DELETE FROM public.t_demo;\n');
+    const del = run('--dir', dir);
+    if (del.status !== 1) fails.push(`无 WHERE 的 DELETE 未置红 exit=${del.status}`);
+
+    const marker = [
+      '-- destructive-gate: allow',
+      '-- destructive-kind: DELETE',
+      '-- destructive-reason: 自证夹具：验证带标记仍须审批',
+      '-- destructive-owner: ci-selftest',
+      '-- destructive-ticket: SELFTEST-1',
+      `-- destructive-expires: ${new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)}`,
+      '-- destructive-max-rows: 0',
+      '-- destructive-backup: none',
+      'DELETE FROM public.t_demo WHERE id = 1;',
+    ].join('\n');
+    const marked = join(dir, 'marked.sql');
+    writeFileSync(marked, marker + '\n');
+    const approve = run('--check-file', marked, '--strict');
+    if (approve.status === 0) fails.push('带完整标记的文件未经审批即放行');
+    if (!/allow-destructive/.test(approve.stdout + approve.stderr)) fails.push('未提示需要 --allow-destructive');
+  } finally {
+    try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+  }
+  if (fails.length) {
+    console.error('[destructive-sql-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[destructive-sql-selftest] SELFTEST PASS：干净放行 / TRUNCATE+无 WHERE DELETE 置红 / 有标记仍须审批');
+  return 0;
+}
+
+if (args.includes('--selftest')) {
+  process.exit(selftest());
+}
+
 const REPORT_MODE = args.includes('--report');
 const WRITE_BASELINE = args.includes('--write-baseline');
 const JSON_MODE = args.includes('--json');

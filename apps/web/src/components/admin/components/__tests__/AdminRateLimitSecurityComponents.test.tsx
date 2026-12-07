@@ -292,7 +292,7 @@ describe('AntiReplayConfigPanel', () => {
     fireEvent.change(screen.getByLabelText('时间戳请求头'), {
       target: { value: 'X-Timestamp' },
     });
-    fireEvent.change(screen.getByLabelText('nonce Header'), {
+    fireEvent.change(screen.getByLabelText('Nonce 请求头'), {
       target: { value: 'X-Nonce' },
     });
     fireEvent.change(screen.getByPlaceholderText('/api/core/finance'), {

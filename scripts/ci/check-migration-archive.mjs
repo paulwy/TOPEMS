@@ -27,7 +27,14 @@
  *   ARCHIVE_PATH=/tmp/x.tsv node scripts/ci/check-migration-archive.mjs   # 自测用
  */
 
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+const fsExtra = { mkdtempSync, mkdirSync, writeFileSync, rmSync };
+const childProcess = { spawnSync };
+const tmpdirExtra = tmpdir;
+const fileURLToPathExtra = fileURLToPath;
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
@@ -56,6 +63,71 @@ const CATEGORIES = new Set([
 const FROZEN_CUTOFF = 20261201000000;
 
 const args = process.argv.slice(2);
+
+/**
+ * 自证（--selftest）：ARCHIVE_PATH / TRIAGE_PATH 可被 env 覆盖，承载整跑依赖
+ * database/migrations；故在临时目录里 cwd + 自建 migrations 与归档/判读表，
+ * 反证「非法 status / 越过冻结线 / 找不到文件 / 归档与判读重复」都会置红。
+ */
+function selftest() {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = fsExtra;
+  const { spawnSync } = childProcess;
+  const dir = mkdtempSync(join(tmpdirExtra(), 'migration-archive-selftest-'));
+  const mig = join(dir, 'database', 'migrations');
+  mkdirSync(mig, { recursive: true });
+  const archive = join(dir, 'archive.tsv');
+  const triage = join(dir, 'triage.tsv');
+  const HEAD = 'version\tdescription\tstatus\treason_category\treason\tevidence\tdecided_on';
+  const TRI = 'version\tdescription\tclass\treason\tevidence\tdecided_on';
+  const fails = [];
+  const run = (arch, tri = triage) => {
+    if (!existsSync(tri)) writeFileSync(tri, TRI + '\n');
+    return spawnSync(process.execPath, [fileURLToPathExtra(import.meta.url), '--json'], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { ...process.env, ARCHIVE_PATH: arch, TRIAGE_PATH: tri },
+    });
+  };
+  const row = (v, status, cat, reason, date) => `${v}\tfixture\t${status}\t${cat}\t${reason}\tevidence\t${date}`;
+  try {
+    writeFileSync(join(mig, '20260101000000_fixture_ok.sql'), 'SELECT 1;\n');
+    writeFileSync(archive, HEAD + '\n' + row('20260101000000', 'archived', 'legacy-hole', '历史空档，效果已在库中', '2026-11-20') + '\n');
+    const ok = run(archive);
+    if (ok.status !== 0) fails.push(`合法归档表未放行：${(ok.stderr || '').split('\n')[0]}`);
+
+    writeFileSync(archive, HEAD + '\n' + row('20260101000000', 'bogus', 'legacy-hole', '历史空档，效果已在库中', '2026-11-20') + '\n');
+    const badStatus = run(archive);
+    if (badStatus.status !== 1) fails.push(`非法 status 未置红 exit=${badStatus.status}`);
+
+    writeFileSync(archive, HEAD + '\n' + row('20261202000000', 'archived', 'legacy-hole', '历史空档，效果已在库中', '2026-11-20') + '\n');
+    writeFileSync(join(mig, '20261202000000_fixture_new.sql'), 'SELECT 1;\n');
+    const frozen = run(archive);
+    if (frozen.status !== 1) fails.push(`越过冻结线未置红 exit=${frozen.status}`);
+
+    writeFileSync(archive, HEAD + '\n' + row('20260103000000', 'archived', 'legacy-hole', '历史空档，效果已在库中', '2026-11-20') + '\n');
+    const missing = run(archive);
+    if (missing.status !== 1) fails.push(`迁移文件缺失未置红 exit=${missing.status}`);
+
+    writeFileSync(archive, HEAD + '\n' + row('20260101000000', 'archived', 'legacy-hole', '历史空档，效果已在库中', '2026-11-20') + '\n');
+    writeFileSync(triage, TRI + '\n' + '20260101000000\tfixture\tgated-cleanup\tprod 定向清理\tevidence\t2026-11-20' + '\n');
+    const dup = run(archive);
+    if (dup.status !== 1) fails.push(`归档与判读版本重复未置红 exit=${dup.status}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[migration-archive-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[migration-archive-selftest] SELFTEST PASS：合法放行 / status 非法·越冻结线·文件缺失·归档判读重复 均置红');
+  return 0;
+}
+
+if (args.includes('--selftest')) {
+  process.exit(selftest());
+}
+
 const JSON_MODE = args.includes('--json');
 const WITH_DB = args.includes('--db');
 

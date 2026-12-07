@@ -17,7 +17,10 @@
  *   node scripts/ci/check-no-runtime-permission-insert.mjs
  *   node scripts/ci/check-no-runtime-permission-insert.mjs --json
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync as _spawnSync } from 'node:child_process';
+import { tmpdir as _tmpdir } from 'node:os';
+import { fileURLToPath as _fileURLToPath } from 'node:url';
 import { join, relative } from 'node:path';
 
 const ROOT = process.cwd();
@@ -25,7 +28,51 @@ const SCAN_ROOT = join(ROOT, 'svc');
 const SKIP_DIRS = new Set(['target', 'node_modules', '.git', 'dist']);
 const PATTERN = /INSERT\s+INTO\s+.*core_permissions/i;
 
-const JSON_MODE = process.argv.slice(2).includes('--json');
+const ARGS = process.argv.slice(2);
+
+/**
+ * 自证（--selftest）：ROOT 取 process.cwd()，故在临时目录里建 svc/demo/src ，
+ * 反证「运行期 INSERT INTO core_permissions 必被拦」。注释行不应误报。
+ */
+function selftest() {
+  const spawnSync = _spawnSync;
+  const dir = mkdtempSync(join(_tmpdir(), 'perm-insert-selftest-'));
+  const src = join(dir, 'svc', 'demo', 'src');
+  mkdirSync(src, { recursive: true });
+  const run = () =>
+    spawnSync(process.execPath, [_fileURLToPath(import.meta.url), '--json'], { cwd: dir, encoding: 'utf8' });
+  const fails = [];
+  try {
+    writeFileSync(join(src, 'clean.rs'), 'pub fn f() { let _ = 1; }\n');
+    writeFileSync(join(src, 'comment.rs'), '// INSERT INTO core_permissions ... 注释不算\n');
+    const clean = run();
+    if (clean.status !== 0) fails.push(`干净/注释夹具未放行 exit=${clean.status}`);
+
+    writeFileSync(
+      join(src, 'dirty.rs'),
+      'pub async fn seed(p: &PgPool) {\n    sqlx::query("INSERT INTO core_permissions (code) VALUES ($1)")\n        .execute(p).await;\n}\n'
+    );
+    const dirty = run();
+    if (dirty.status !== 1) fails.push(`运行期权限 INSERT 未置红 exit=${dirty.status}`);
+    const j = JSON.parse(dirty.stdout || '{}');
+    if (!(j.violations || []).length) fails.push('未报违规明细');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[no-runtime-permission-insert-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[no-runtime-permission-insert-selftest] SELFTEST PASS：干净+注释放行 / 运行期 INSERT 置红');
+  return 0;
+}
+
+if (ARGS.includes('--selftest')) {
+  process.exit(selftest());
+}
+
+const JSON_MODE = ARGS.includes('--json');
 const hits = [];
 let scanned = 0;
 

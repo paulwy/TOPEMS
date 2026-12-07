@@ -4252,6 +4252,13 @@ pending_forward_patches:
     effect: "将 core_menus.code='finance-loans' 的 icon 从 HandCoins 收敛为 Wallet，与前端 lucide-react 可用图标对齐；仅全局菜单一行"
     destructive_scan: "仅 1 条按 code 限定的 UPDATE，无 DELETE/TRUNCATE/DROP；重复执行无副作用"
     note: "BUG-032 菜单图标修正；回滚 database/rollback/20261207120000_finance_loan_menu_icon.rollback.sql"
+  - version: "20261207130000"
+    file: "database/migrations/20261207130000_finance_loan_menu_icon_system_scope.sql"
+    status: applied
+    ledger_evidence: "2026-12-07 15:10 生产 sqlx migrate run --ignore-missing success（版本 20261207130000 已登记，icon 回读 Wallet）"
+    effect: "以系统上下文重放借款菜单图标修正，解决 20261207120000 在 core_menus RLS/FORCE RLS 下 UPDATE 命中 0 行、实际仍为 HandCoins 的问题"
+    destructive_scan: "仅 1 条按 code+tenant_id IS NULL 限定的 UPDATE，无 DELETE/TRUNCATE/DROP"
+    note: "BUG-032 菜单图标收口；回滚 database/rollback/20261207130000_finance_loan_menu_icon_system_scope.rollback.sql"
   - version: "20261206092000"
     file: "database/migrations/20261206092000_erp_announcement_category.sql"
     status: applied

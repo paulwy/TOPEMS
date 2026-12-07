@@ -264,5 +264,7 @@
   "system.menu_management.delete_group_title": "Delete Group",
   "system.menu_management.delete_menu_title": "Delete Menu Item",
   "system.menu_management.delete_group_msg": "Delete group \"{{name}}\"? Its menu items will be affected.",
-  "system.menu_management.delete_menu_msg": "Delete menu item \"{{name}}\"?"
+  "system.menu_management.delete_menu_msg": "Delete menu item \"{{name}}\"?",
+  "system.system_config_panel.k24": "Logo URL",
+  "system.system_config_panel.k25": "Favicon URL"
 }

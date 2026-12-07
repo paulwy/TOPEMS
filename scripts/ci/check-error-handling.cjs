@@ -26,9 +26,14 @@ const path = require('path');
 const { execSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const SVC_DIR = path.join(ROOT, 'svc');
-const LIB_DIR = path.join(ROOT, 'lib');
-const BASELINE_FILE = path.join(__dirname, 'error-handling-baseline.json');
+// 目录与基线均可 env 覆盖：自证喂夹具；排障时可只扫一个服务
+const SVC_DIR = process.env.GATE_SVC_DIR ? path.resolve(process.env.GATE_SVC_DIR) : path.join(ROOT, 'svc');
+const LIB_DIR = process.env.GATE_LIB_DIR ? path.resolve(process.env.GATE_LIB_DIR) : path.join(ROOT, 'lib');
+// 相对路径基准（判 isSvc/落基线键都靠它）；夹具在仓库外时用 GATE_REPO_ROOT 对齐
+const REL_ROOT = process.env.GATE_REPO_ROOT ? path.resolve(process.env.GATE_REPO_ROOT) : ROOT;
+const BASELINE_FILE = process.env.GATE_ERROR_BASELINE
+  ? path.resolve(process.env.GATE_ERROR_BASELINE)
+  : path.join(__dirname, 'error-handling-baseline.json');
 
 const SKIP_DIRS = new Set(['target', 'node_modules', '.git', '_archive', '.sqlx', 'dist']);
 // 业务层：svc/<svc>/src/{modules,services,handlers,repositories} + svc/<svc>/src 根文件 + lib/<lib>/src（共享库）
@@ -200,7 +205,7 @@ function scan() {
   // 按服务的泄露分布（leak + raw），用于排定迁移顺序
   const byService = {};
   const bump = (relPath, n = 1) => {
-    const svc = path.relative(SVC_DIR, path.join(ROOT, relPath)).split(path.sep)[0];
+    const svc = path.relative(SVC_DIR, path.join(REL_ROOT, relPath)).split(path.sep)[0];
     byService[svc] = (byService[svc] || 0) + n;
   };
 
@@ -211,7 +216,7 @@ function scan() {
     } catch {
       continue;
     }
-    const relPath = path.relative(ROOT, file);
+    const relPath = path.relative(REL_ROOT, file);
     const isSvc = relPath.startsWith('svc/');
 
     if (isSvc) totals.apiResponseError += (content.match(/ApiResponse::(?:(?:<[^>]*>)?::)?error\(/g) || []).length;
@@ -297,7 +302,61 @@ function loadBaseline() {
   }
 }
 
+/**
+ * 自证（--selftest）：反证「format! 把原始错误拼进客户端响应必被 --strict 拦」，
+ * 以及「用 TopemsError::internal 的业务写法放行」。只扫 GATE_SVC_DIR/GATE_LIB_DIR
+ * 指向的临时夹具，不碰真实服务目录。
+ */
+function selftest() {
+  const os = require('node:os');
+  const { spawnSync } = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'error-handling-selftest-'));
+  const mods = path.join(dir, 'svc', 'demo', 'src', 'modules');
+  fs.mkdirSync(mods, { recursive: true });
+  fs.mkdirSync(path.join(dir, 'lib'), { recursive: true });
+  const baseline = path.join(dir, 'baseline.json');
+  fs.writeFileSync(baseline, JSON.stringify({}, null, 2));
+  const fails = [];
+  const run = () =>
+    spawnSync(process.execPath, [__filename, '--strict'], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GATE_SVC_DIR: path.join(dir, 'svc'),
+        GATE_LIB_DIR: path.join(dir, 'lib'),
+        GATE_ERROR_BASELINE: baseline,
+        GATE_REPO_ROOT: dir,
+      },
+    });
+  try {
+    fs.writeFileSync(
+      path.join(mods, 'clean.rs'),
+      'pub async fn h(e: Error) -> Response { ApiResponse::from(TopemsError::internal("查询失败", e)) }\n',
+    );
+    const clean = run();
+    if (clean.status !== 0) fails.push(`合规写法未放行 exit=${clean.status}`);
+
+    fs.writeFileSync(
+      path.join(mods, 'leak.rs'),
+      'pub async fn h(e: Error) -> Response { ApiResponse::error(format!("查询失败: {}", e)) }\n',
+    );
+    const leak = run();
+    if (leak.status !== 1) fails.push(`format! 拼原始错误未置红 exit=${leak.status}`);
+    if (!/leak-internal-error/.test(leak.stdout)) fails.push('未标注 leak-internal-error 规则');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[error-handling-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[error-handling-selftest] SELFTEST PASS：TopemsError::internal 放行 / format! 拼原始错误置红');
+  return 0;
+}
+
 function main() {
+  if (process.argv.includes('--selftest')) process.exit(selftest());
   const { violations, totals, byService } = scan();
   const baseline = loadBaseline();
 

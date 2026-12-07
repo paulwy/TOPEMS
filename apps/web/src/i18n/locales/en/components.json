@@ -1760,5 +1760,6 @@
   "components.dashboard_editor.position": "Position",
   "components.dashboard_editor.cols_unit": "cols",
   "components.dashboard_editor.rows_unit": "rows",
-  "components.dashboard_editor.no_data": "No data"
+  "components.dashboard_editor.no_data": "No data",
+  "demo.page_title": "Industrial OS Dashboard"
 }

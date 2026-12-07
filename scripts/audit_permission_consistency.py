@@ -42,6 +42,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # 但写错会误导联调。462 条历史漂移里绝大多数是"库里只有粗码、注解用了细粒度资源名"，
 # 机械替换会造出语义错误的合法码，所以登记基线、只挡新增，而不是假装修好。
 ANNOTATION_BASELINE = os.path.join(ROOT, 'scripts', 'ci', 'openapi-annotation-baseline.json')
+MIGRATIONS_DIR = os.path.join(ROOT, 'database', 'migrations')
 
 FE_PERMISSIONS_TS = os.path.join(ROOT, 'apps', 'web', 'src', 'config', 'permissions.ts')
 
@@ -233,6 +234,35 @@ def load_menu_permissions(dsn: str) -> tuple[set, str | None]:
     if out.returncode != 0:
         return set(), out.stderr.strip()[:400]
     return {line.strip() for line in out.stdout.splitlines() if line.strip()}, None
+
+
+def pending_migration_versions(dsn: str | None) -> list[str]:
+    """库里没有、但仓库里已入库的迁移版本。
+
+    存在时说明「BE 用了但库里没有」很可能是本地库没跟上团队合并，而不是代码写错。
+    只读 public._sqlx_migrations 与本目录文件名，不连库也不改库。
+    """
+    if not dsn:
+        return []
+    try:
+        out = subprocess.run(
+            ['psql', dsn, '-Atc', 'select coalesce(max(version), 0) from public._sqlx_migrations'],
+            capture_output=True, text=True, timeout=30,
+        )
+    except Exception:  # noqa: BLE001
+        return []
+    if out.returncode != 0:
+        return []
+    applied = out.stdout.strip()
+    if not applied.isdigit():
+        return []
+    applied_max = int(applied)
+    try:
+        names = sorted(os.listdir(MIGRATIONS_DIR))
+    except OSError:
+        return []
+    return [m.group(1) for m in (re.match(r'^(\d{14})_.+\.sql$', n) for n in names)
+            if m and int(m.group(1)) > applied_max]
 
 
 def audit(dsn: str | None) -> dict:
@@ -525,6 +555,13 @@ def main() -> int:
             blocking.append(f'{key}={len(vals)}')
     if blocking:
         print('\n[GATE] FAIL: ' + '/'.join(blocking), file=sys.stderr)
+        # 本地库落后 ≠ 代码写错。否则只能靠人去比对「库里没有」到底是漏播种还是没跑迁移。
+        pending = pending_migration_versions(dsn) if r['gaps'].get('be_missing_in_authority') else []
+        if pending:
+            print(f'  疑似本地库落后：{len(pending)} 个迁移未应用（最新 {pending[-1]}），'
+                  '库里自然缺这些码。', file=sys.stderr)
+            print('  先 `bash scripts/migrate.sh run` 再重跑；不要为此改代码或放宽门禁。',
+                  file=sys.stderr)
         return 1
     new_drift = r['gaps'].get('annotations_new_drift') or []
     if new_drift:

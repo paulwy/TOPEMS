@@ -3185,5 +3185,6 @@
   "shared.nav_group.report": "报表",
   "shared.nav_group.setting": "系统配置",
   "shared.nav_group.other": "其他",
-  "shared.contract.k41": "已驳回"
+  "shared.contract.k41": "已驳回",
+  "shared.logs.k39": "追踪 ID"
 }

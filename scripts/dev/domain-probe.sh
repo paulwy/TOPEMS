@@ -12,6 +12,46 @@
 # ==============================================================================
 set -uo pipefail
 
+# ── 自证（--selftest）───────────────────────────────────────────────────────
+# 探活门禁最危险的两个失效模式：
+#   1) 参数写错却当成正常输入（应 exit 2，而不是静默按默认口径跑）
+#   2) BFF 不可达时不是 SKIP_WARN 而是崩掉/误判红（会把「没起服务」当运行态缺陷）
+selftest() {
+    local fails=0
+    local self_path
+    self_path="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+
+    bash "$self_path" --selftest-nonsense >/dev/null 2>&1
+    if [[ $? -ne 2 ]]; then
+        echo "[domain-probe-selftest] FAIL 未知参数未按 2 退出" >&2
+        fails=$((fails + 1))
+    fi
+
+    local out rc
+    out="$(bash "$self_path" --base "http://127.0.0.1:9" --timeout 1 2>&1)"
+    rc=$?
+    if [[ $rc -ne 0 ]]; then
+        echo "[domain-probe-selftest] FAIL BFF 不可达未按 0 退出（rc=${rc}）" >&2
+        fails=$((fails + 1))
+    fi
+    if [[ "$out" != *DOMAIN_PROBE_SKIP_WARN* ]]; then
+        echo "[domain-probe-selftest] FAIL BFF 不可达未输出 SKIP_WARN" >&2
+        fails=$((fails + 1))
+    fi
+
+    if [[ $fails -ne 0 ]]; then
+        echo "[domain-probe-selftest] SELFTEST FAIL（${fails} 项）" >&2
+        return 1
+    fi
+    echo "[domain-probe-selftest] SELFTEST PASS：未知参数 exit 2 / BFF 离线 SKIP_WARN 不阻断"
+    return 0
+}
+
+if [[ "${1:-}" == "--selftest" ]]; then
+  selftest
+  exit $?
+fi
+
 BASE="${BASE:-http://localhost:8098}"
 TOKEN_FILE="${TOKEN_FILE:-/tmp/smoke_token.txt}"
 DOMAIN=""

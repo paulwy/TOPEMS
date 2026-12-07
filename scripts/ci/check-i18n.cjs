@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { spawnSync } = require('child_process');
 
 const PROJECT_ROOT = path.resolve(__dirname, '../..');
@@ -1217,7 +1218,80 @@ function renderReport(opts, hardcodeResult, qualityResult) {
   }
 }
 
+/**
+ * 自证（--selftest）：反证硬编码中文扫描器本身。
+ *
+ * 只证明「脚本能跑」没有意义——历史上它就是恒 0（假绿）。所以：
+ *   1) 干净仓库跑出来必须 totalCount=0 且 exit 0；
+ *   2) 往 pages 下注入一个含硬编码中文的临时页面，必须 totalCount>0、
+ *      --strict-zero 命中 ZERO_EXCEEDED 且 exit 1；
+ *   3) 清理后必须回到 0（证明 2) 的命中来自注入文件而不是别处）。
+ */
+function selftest() {
+    const failures = [];
+    const probeDir = path.join(PAGES_DIR, '__selftest__');
+    const probeFile = path.join(probeDir, 'probe.tsx');
+    const reportPath = path.join(os.tmpdir(), `topems-i18n-selftest-${process.pid}.json`);
+    const run = (extra) => {
+        const r = spawnSync(
+            process.execPath,
+            [__filename, '--mode', 'hardcode', '--json', '--report-json', reportPath, ...extra],
+            { encoding: 'utf8' }
+        );
+        let report = null;
+        try {
+            report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+        } catch {
+            report = null;
+        }
+        return { status: r.status, report };
+    };
+
+    try {
+        const clean = run([]);
+        if (clean.status !== 0) failures.push(`干净仓库 exit=${clean.status}（应为 0）`);
+        if (!clean.report || clean.report.hardcode.totalCount !== 0) {
+            failures.push(`干净仓库 totalCount=${clean.report ? clean.report.hardcode.totalCount : 'null'}（应为 0）`);
+        }
+
+        fs.mkdirSync(probeDir, { recursive: true });
+        fs.writeFileSync(
+            probeFile,
+            "export default function Probe() {\n  return <div title='中文硬编码' />;\n}\n"
+        );
+        const dirty = run(['--strict-zero', '__selftest__']);
+        if (dirty.status !== 1) failures.push(`注入硬编码未置红 exit=${dirty.status}（应为 1）`);
+        const exceeded = dirty.report
+            ? (dirty.report.hardcode.gateFailures || []).some((f) => f.type === 'ZERO_EXCEEDED')
+            : false;
+        if (!exceeded) failures.push('注入硬编码未产生 ZERO_EXCEEDED 门禁失败');
+        if (!dirty.report || !(dirty.report.hardcode && dirty.report.hardcode.totalCount > 0)) {
+            failures.push('注入硬编码未被计入 totalCount');
+        }
+    } finally {
+        try { fs.rmSync(probeDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    }
+
+    const restored = run([]);
+    if (restored.status !== 0 || !restored.report || restored.report.hardcode.totalCount !== 0) {
+        failures.push('清理注入文件后未回到 0（残留：' + (restored.report ? restored.report.hardcode.totalCount : 'null') + '）');
+    }
+    try { fs.rmSync(reportPath, { force: true }); } catch { /* ignore */ }
+
+    if (failures.length) {
+        console.error('[i18n-selftest] SELFTEST FAIL');
+        for (const f of failures) console.error('  - ' + f);
+        return 1;
+    }
+    console.log('[i18n-selftest] SELFTEST PASS：干净 0 / 注入即红（ZERO_EXCEEDED）/ 清理归零');
+    return 0;
+}
+
 function main() {
+    if (process.argv.slice(2).includes('--selftest')) {
+        process.exitCode = selftest();
+        return;
+    }
   const opts = parseArgs(process.argv);
   if (opts.fixMode) fixI18nDuplicates();
   let hardcodeResult = null;

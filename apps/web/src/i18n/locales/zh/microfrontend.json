@@ -1572,5 +1572,6 @@
   "dependency_governance.k5": "\n            模块 ",
   "dependency_governance.v0_6": "\n              {{v0}} 版本冲突\n            ",
   "microfrontend.cross-framework.lili_1": "示例",
-  "microfrontend.cross-framework.k2": "跨框架"
+  "microfrontend.cross-framework.k2": "跨框架",
+  "microfrontend.devtools-panel.k44": "核心网页指标"
 }
