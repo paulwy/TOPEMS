@@ -15,14 +15,25 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 
 fails=0
+# 自证标记：自证输出必须自己声明是自证，否则「静默忽略 --selftest、rc=0」的空转项
+# 会被当成通过（2026-12-07 实测 audit_menu_consistency.py 就是这么空转的）。
+SELFTEST_MARK_RE='selftest|自证|probe|探针|判红|双向'
 run() {
     local label="$1"
     shift
     echo "── ${label}"
-    if "$@"; then
-        :
-    else
+    local out rc
+    out=$("$@" 2>&1)
+    rc=$?
+    if [ $rc -ne 0 ]; then
+        printf '%s\n' "$out" | tail -60
         echo "❌ ${label} 自证失败：$*" >&2
+        fails=$((fails + 1))
+        return
+    fi
+    if ! printf '%s' "$out" | grep -qiE "$SELFTEST_MARK_RE"; then
+        printf '%s\n' "$out" | tail -20
+        echo "❌ ${label} 自证无标记（疑似空转：rc=0 但没跑断言）：$*" >&2
         fails=$((fails + 1))
     fi
 }
