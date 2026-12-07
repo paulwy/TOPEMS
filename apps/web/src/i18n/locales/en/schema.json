@@ -2122,13 +2122,7 @@
         "label": "Short Name"
       },
       "category": {
-        "label": "Supplier Category",
-        "option": {
-          "原材料供应商": "Raw Material Supplier",
-          "服务供应商": "Service Supplier",
-          "设备供应商": "Equipment Supplier",
-          "配件供应商": "Parts Supplier"
-        }
+        "label": "Supplier Category"
       },
       "credit_rating": {
         "label": "Credit Rating",
@@ -2378,13 +2372,7 @@
         "label": "Accounting Period"
       },
       "voucher_type": {
-        "label": "Voucher Type",
-        "option": {
-          "付": "Payment",
-          "收": "Receipt",
-          "记": "Journal",
-          "转": "Transfer"
-        }
+        "label": "Voucher Type"
       },
       "summary": {
         "label": "Summary"
@@ -2415,14 +2403,7 @@
           }
         },
         "voucher_type": {
-          "label": "Voucher Type",
-          "option": {
-            "all": "All Types",
-            "付": "Payment",
-            "收": "Receipt",
-            "记": "Journal",
-            "转": "Transfer"
-          }
+          "label": "Voucher Type"
         }
       },
       "section": {
