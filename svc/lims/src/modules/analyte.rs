@@ -110,34 +110,26 @@ pub(crate) async fn list_analytes(
     let filter = resolve_tenant(&ctx, &claims);
     let page = query.page.unwrap_or(1).max(1);
     let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
-    let mut where_sql = String::from("WHERE deleted_at IS NULL");
-    let mut params: Vec<String> = Vec::new();
-    let mut idx = 1usize;
-    if let Some(t) = filter {
-        where_sql.push_str(&format!(" AND tenant_id = ${idx}"));
-        params.push(t.to_string());
-        idx += 1;
-    }
-    if let Some(status) = &query.status {
-        if !status.is_empty() {
-            where_sql.push_str(&format!(" AND status = ${idx}"));
-            params.push(status.clone());
-            idx += 1;
-        }
-    }
-    if let Some(search) = &query.search {
-        if !search.is_empty() {
-            where_sql.push_str(&format!(
-                " AND (analyte_name ILIKE ${idx} OR analyte_code ILIKE ${idx})"
-            ));
-            params.push(format!("%{search}%"));
-        }
-    }
-    let count_sql = format!("SELECT COUNT(*) FROM lims.qa_lims_analytes {where_sql}");
-    let mut count_query = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_sql));
-    for p in &params {
-        count_query = count_query.bind(p);
-    }
+    // 固定占位符：$1 tenant / $2 status / $3 search / $4 limit / $5 offset。
+    // 此前按条件动态拼 $n，且把 LIMIT/OFFSET 内插成常量，SQL 文本随请求变化、缓存复用不上。
+    // 未启用的条件传 NULL，由 `$n IS NULL OR …` 短路。
+    const WHERE_SQL: &str = "WHERE deleted_at IS NULL \
+        AND ($1::uuid IS NULL OR tenant_id = $1::uuid) \
+        AND ($2::text IS NULL OR status = $2::text) \
+        AND ($3::text IS NULL OR (analyte_name ILIKE $3 OR analyte_code ILIKE $3))";
+
+    let status_param: Option<&str> = query.status.as_deref().filter(|s| !s.is_empty());
+    let search_param: Option<String> = query
+        .search
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{s}%"));
+
+    let count_sql = format!("SELECT COUNT(*) FROM lims.qa_lims_analytes {WHERE_SQL}");
+    let count_query = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_sql))
+        .bind(filter)
+        .bind(status_param)
+        .bind(search_param.as_deref());
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -160,13 +152,14 @@ pub(crate) async fn list_analytes(
     };
     let fetch_sql = format!(
         "SELECT id, analyte_code, analyte_name, category, unit, method_reference, limit_value, accuracy, status, description \
-         FROM lims.qa_lims_analytes {where_sql} ORDER BY created_at DESC LIMIT {page_size} OFFSET {}",
-        (page - 1) * page_size
+         FROM lims.qa_lims_analytes {WHERE_SQL} ORDER BY created_at DESC LIMIT $4 OFFSET $5"
     );
-    let mut fetch_query = sqlx::query(sqlx::AssertSqlSafe(fetch_sql));
-    for p in &params {
-        fetch_query = fetch_query.bind(p);
-    }
+    let fetch_query = sqlx::query(sqlx::AssertSqlSafe(fetch_sql))
+        .bind(filter)
+        .bind(status_param)
+        .bind(search_param.as_deref())
+        .bind(page_size)
+        .bind((page - 1) * page_size);
     let rows = match fetch_query.fetch_all(&mut scope).await {
         Ok(r) => r,
         Err(e) => {

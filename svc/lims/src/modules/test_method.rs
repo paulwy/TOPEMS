@@ -222,33 +222,20 @@ pub async fn list_methods(
     let page_size = query.page_size.unwrap_or(10);
     let offset = (page - 1) * page_size;
 
-    let mut where_clauses: Vec<String> = vec!["m.deleted_at IS NULL".to_string()];
-    let mut param_idx = 1usize;
-    if query.status.is_some() {
-        where_clauses.push(format!("m.status = ${}", param_idx));
-        param_idx += 1;
-    }
-    if query.category_id.is_some() {
-        where_clauses.push(format!("m.category_id = ${}", param_idx));
-        param_idx += 1;
-    }
-    if query.method_name.is_some() {
-        where_clauses.push(format!("m.method_name LIKE ${}", param_idx));
-        param_idx += 1;
-    }
-    if query.method_code.is_some() {
-        where_clauses.push(format!("m.method_code LIKE ${}", param_idx));
-        param_idx += 1;
-    }
-    let limit_idx = param_idx;
-    let offset_idx = param_idx + 1;
+    // 过滤条件改为固定占位符 + 条件表达式，SQL 文本不随条件组合变化：
+    // 4 个可选条件此前最多 16 种 WHERE 文本，每种都要单独 prepare，语句缓存复用不上。
+    // 未启用的条件传 NULL，由 `$n IS NULL OR …` 短路。
+    const LIST_WHERE: &str = "m.deleted_at IS NULL \
+        AND ($1::text IS NULL OR m.status = $1::text) \
+        AND ($2::uuid IS NULL OR m.category_id = $2::uuid) \
+        AND ($3::text IS NULL OR m.method_name LIKE $3::text) \
+        AND ($4::text IS NULL OR m.method_code LIKE $4::text)";
 
     let sql = format!(
-        "SELECT {} FROM qa_lims_test_methods m LEFT JOIN qa_lims_method_categories c ON m.category_id = c.id WHERE {} ORDER BY m.created_at DESC LIMIT ${} OFFSET ${}",
-        METHOD_SELECT_COLS,
-        where_clauses.join(" AND "),
-        limit_idx,
-        offset_idx
+        "SELECT {} FROM qa_lims_test_methods m \
+         LEFT JOIN qa_lims_method_categories c ON m.category_id = c.id \
+         WHERE {} ORDER BY m.created_at DESC LIMIT $5 OFFSET $6",
+        METHOD_SELECT_COLS, LIST_WHERE
     );
 
     let mut guard = txn_arc.lock().await;
@@ -265,21 +252,24 @@ pub async fn list_methods(
         }
     };
 
-    let mut query_builder = sqlx::query(sqlx::AssertSqlSafe(sql));
-    if let Some(st) = query.status.as_ref() {
-        query_builder = query_builder.bind(st);
-    }
-    if let Some(cid) = query.category_id.as_ref() {
-        let cid_uuid = Uuid::parse_str(cid).unwrap_or(Uuid::nil());
-        query_builder = query_builder.bind(cid_uuid);
-    }
-    if let Some(mn) = query.method_name.as_ref() {
-        query_builder = query_builder.bind(format!("%{}%", mn));
-    }
-    if let Some(mc) = query.method_code.as_ref() {
-        query_builder = query_builder.bind(format!("%{}%", mc));
-    }
-    query_builder = query_builder.bind(page_size).bind(offset);
+    // category_id 非法时返回 400：此前 unwrap_or(nil) 会把非法值静默变成「空结果」
+    let category_param: Option<Uuid> = match query.category_id.as_deref() {
+        Some(cid) => match Uuid::parse_str(cid) {
+            Ok(v) => Some(v),
+            Err(_) => return ApiResponse::bad_request("category_id 需为 UUID"),
+        },
+        None => None,
+    };
+    let name_param: Option<String> = query.method_name.as_ref().map(|mn| format!("%{mn}%"));
+    let code_param: Option<String> = query.method_code.as_ref().map(|mc| format!("%{mc}%"));
+
+    let query_builder = sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(query.status.as_deref())
+        .bind(category_param)
+        .bind(name_param.as_deref())
+        .bind(code_param.as_deref())
+        .bind(page_size)
+        .bind(offset);
 
     let methods = query_builder.fetch_all(&mut scope).await.map(|rows| {
         rows.into_iter()
