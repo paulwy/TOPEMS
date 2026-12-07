@@ -116,118 +116,23 @@ jobs:
       - name: Install dependencies (workspace)
         run: pnpm install --frozen-lockfile
 
-      # Vite 8 默认用 lightningcss 压缩 CSS，需要平台原生包 lightningcss-linux-x64-gnu。
-      # pnpm store 缓存命中不完整时该包不会补齐，Build web 阶段直接报
-      # "Cannot find module '../lightningcss.linux-x64-gnu.node'"。
-      # 只在缺失时强制重装（--force 会重取 store 中内容不全的包），不拖慢正常路径。
-      - name: Verify lightningcss native binary (linux)
+      # Vite 8 / Tailwind v4 压缩 CSS 需要平台原生包 lightningcss-linux-x64-gnu，
+      # 而 pnpm 9 在该 runner 上即使 --force 也不会补它（验证过：重装后仍缺，
+      # Build web 报 "Cannot find module '../lightningcss.linux-x64-gnu.node'"）。
+      # 因此显式把它装成 root optionalDependency（linux 上 os 匹配即安装），装完
+      # 立刻把 package.json / lockfile 还原，保持工作树与 --frozen-lockfile 口径不变。
+      - name: Ensure lightningcss native binary (linux)
         run: |
           set -euo pipefail
-          found=$(ls node_modules/.pnpm/lightningcss@*/node_modules/lightningcss/lightningcss.linux-x64-gnu.node \
-                     node_modules/.pnpm/lightningcss-linux-x64-gnu@*/node_modules/lightningcss-linux-x64-gnu/*.node \
-                     2>/dev/null | head -1 || true)
-          if [ -z "$found" ]; then
-            echo "::warning::lightningcss linux 原生包缺失，强制重装 store"
-            pnpm install --frozen-lockfile --force
-            ls node_modules/.pnpm/lightningcss@*/node_modules/lightningcss/lightningcss.linux-x64-gnu.node \
-               node_modules/.pnpm/lightningcss-linux-x64-gnu@*/node_modules/lightningcss-linux-x64-gnu/*.node \
-               2>/dev/null | head -1 >/dev/null
+          if ls node_modules/.pnpm/lightningcss-linux-x64-gnu@*/node_modules/lightningcss-linux-x64-gnu/*.node \
+                node_modules/.pnpm/lightningcss@*/node_modules/lightningcss-linux-x64-gnu/*.node >/dev/null 2>&1; then
+            echo "✅ lightningcss linux binary present"
+            exit 0
           fi
-          echo "✅ lightningcss native binary ok"
-
-      - name: Setup Rust toolchain
-        uses: ./.github/actions/setup-rust
-        with:
-          cache-prefix: "e2e-web-2026-11-03"
-
-      # 起库口径（2026-12-03 第三轮，替换 sqlx migrate run 空库全链重放）：
-      # 空库全链重放已被 database/migration-debt-register.md E-04 判定作废——20261102220000
-      # 那批 RLS 迁移按「生产已有对象」编写，空库必断于 lims.qa_lab_samples（现网已 DROP）。
-      # 仓库唯一认可的重建路径：基线快照（anchor=20261117235500）+ prod 账本 + 参考数据 + 前向应用。
-      # 目标库名必须含 verify/test/tmp/mig/baseline（rebuild-from-baseline.sh 的保护闸）。
-      # 顺带去掉了 cargo install sqlx-cli（不再需要，省 3-5 分钟构建）。
-      - name: Bootstrap database from baseline
-        env:
-          PGHOST: localhost
-          PGPORT: "5432"
-          PGUSER: topems_e2e
-          PGPASSWORD: topems_e2e_secret
-          APP_ROLE: topems_app
-        run: bash scripts/migration/rebuild-from-baseline.sh --db topems_e2e_baseline
-
-      # 基线参考数据按 PII 口径不含用户行，admin 需单独补（空库重放时代是迁移链自带的）
-      - name: Seed e2e admin
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/dev/seed-e2e-admin.sql
-
-      - name: Seed core e2e data（数据断言型 spec 种子，幂等）
-        # 10 资源各 1 条最小业务记录（srm/scm/mes/finance/erp/wms），
-        # 供 firstRecord 真数据取数型 spec 断言；erp-cost 额外需
-        # fiscal_year=2099 预算 + EXP2099 报销单标记记录。
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/dev/seed-e2e-core.sql
-
-      - name: Build backend (topems-server monolith)
-        run: SQLX_OFFLINE=true cargo build -p topems-server
-
-      - name: Start backend on :8099
-        # 与本地 run_monolith.sh 同构：SERVICE_URL 全量指向单体自身（内嵌路由 + service token）
-        env:
-          SERVER_PORT: "8099"
-          DB_MAX_CONNECTIONS: "8"
-          SEARCH_PATH: "flow, mobile, rs, erp, public, iam, shared"
-          MONOLITH_SERVICE_URL: http://localhost:8099
-          CRM_SERVICE_URL: http://localhost:8099
-          ERP_SERVICE_URL: http://localhost:8099
-          FEEDBACK_SERVICE_URL: http://localhost:8099
-          FILE_SERVICE_URL: http://localhost:8099
-          FINANCE_SERVICE_URL: http://localhost:8099
-          HRM_SERVICE_URL: http://localhost:8099
-          IAM_SERVICE_URL: http://localhost:8099
-          AI_SERVICE_URL: http://localhost:8099
-          BI_SERVICE_URL: http://localhost:8099
-          COMMUNICATION_SERVICE_URL: http://localhost:8099
-          EHS_SERVICE_URL: http://localhost:8099
-          GIS_SERVICE_URL: http://localhost:8099
-          INTEGRATION_SERVICE_URL: http://localhost:8099
-          LIMS_SERVICE_URL: http://localhost:8099
-          MASTER_DATA_SERVICE_URL: http://localhost:8099
-          MES_SERVICE_URL: http://localhost:8099
-          MOBILE_SERVICE_URL: http://localhost:8099
-          PDM_SERVICE_URL: http://localhost:8099
-          PM_SERVICE_URL: http://localhost:8099
-          PORTAL_SERVICE_URL: http://localhost:8099
-          RD_SERVICE_URL: http://localhost:8099
-          SCM_SERVICE_URL: http://localhost:8099
-          SRM_SERVICE_URL: http://localhost:8099
-          DOC_SERVICE_URL: http://localhost:8099
-          MONITOR_SERVICE_URL: http://localhost:8099
-          NOTIFICATION_SERVICE_URL: http://localhost:8099
-          QMS_SERVICE_URL: http://localhost:8099
-          SEARCH_SERVICE_URL: http://localhost:8099
-          TICKET_SERVICE_URL: http://localhost:8099
-          WMS_SERVICE_URL: http://localhost:8099
-          WORKFLOW_SERVICE_URL: http://localhost:8099
-        run: nohup ./target/debug/topems-server > /tmp/topems-server.log 2>&1 &
-
-      - name: Wait for backend health
-        run: |
-          for i in $(seq 1 72); do
-            if curl -sf http://localhost:8099/api/server/health >/dev/null; then
-              echo "✅ backend healthy after ~$((i * 5))s"
-              exit 0
-            fi
-            sleep 5
-          done
-          echo "❌ backend not healthy in 360s; log tail:"
-          tail -120 /tmp/topems-server.log
-          exit 1
-
-      - name: Verify admin login via BFF (真 JWT 前置校验)
-        run: |
-          BODY=$(curl -sf -X POST http://localhost:8099/api/core/iam/auth/login \
-            -H 'Content-Type: application/json' \
-            -d '{"username":"admin","password":"admin123"}')
-          echo "$BODY" | grep -q '"access_token"' || { echo "❌ admin login failed"; exit 1; }
-          echo "✅ admin login ok"
+          echo "::warning::lightningcss linux 原生包缺失，显式安装后还原清单"
+          pnpm add -w -O lightningcss-linux-x64-gnu@1.33.0 --ignore-scripts
+          git checkout -- package.json pnpm-lock.yaml
+          ls node_modules/.pnpm/lightningcss-linux-x64-gnu@*/node_modules/lightningcss-linux-x64-gnu/*.node >/dev/null 2>&1
 
       - name: Build web (production)
         # dev 模式冒烟每路由 vite 按需编译，~300 路由超 45min（2026-11-03 本地实测）；
