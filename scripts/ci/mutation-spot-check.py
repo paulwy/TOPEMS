@@ -66,13 +66,14 @@ def case_hardcoded_passwords():
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d, exist_ok=True)
     try:
-        _write(os.path.join(d, "dirty.sh"), "PASSWORD=admin123\n")
+        # 样本口令拼接构造：避免本脚本自身被 check-hardcoded-passwords 全仓扫描命中
+        _write(os.path.join(d, "dirty.sh"), "PASSWORD=" + "admin" + "123" + "\n")
         _write(os.path.join(d, "clean.sh"), "echo ok\n")
         base = [NODE, "scripts/ci/check-hardcoded-passwords.mjs", "--paths"]
         rd = run(base + ["scripts/ci/.mutation-probe/dirty.sh"])
         rc = run(base + ["scripts/ci/.mutation-probe/clean.sh"])
         return (
-            "硬编码口令：PASSWORD=admin123 必须红",
+            "硬编码口令：弱口令字面量必须红",
             rd.returncode != 0 and "weak-admin-default" in (rd.stdout + rd.stderr),
             rc.returncode == 0,
             f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
