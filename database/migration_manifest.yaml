@@ -4247,6 +4247,7 @@ pending_forward_patches:
   - version: "20261207120000"
     file: "database/migrations/20261207120000_finance_loan_menu_icon.sql"
     status: applied
+    disposition: applied
     ledger_evidence: "2026-12-07 13:56 生产 sqlx migrate run --ignore-missing success（版本 20261207120000 已登记）"
     effect: "将 core_menus.code='finance-loans' 的 icon 从 HandCoins 收敛为 Wallet，与前端 lucide-react 可用图标对齐；仅全局菜单一行"
     destructive_scan: "仅 1 条按 code 限定的 UPDATE，无 DELETE/TRUNCATE/DROP；重复执行无副作用"

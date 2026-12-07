@@ -642,7 +642,20 @@ function readManifest() {
     out.entryVersions.add(m[1]);
     out.dispositions.set(m[1], m[2]);
   }
-  for (const m of pendingText.matchAll(/- version:\s*"(\d{14})"/g)) out.pendingVersions.add(m[1]);
+  // pending_forward_patches 段混收了历史「已应用补丁」（status: applied），
+  // 这类条目不应被当作待应用，否则其文件永久无法进入仅报告基线（#368 带出的
+  // 20261207120000 即此情形）。按条目切片逐个判定 status。
+  for (const item of pendingText.split(/\n\s{2}- version:/).slice(1)) {
+    const vm = item.match(/^\s*"(\d{14})"/);
+    if (!vm) continue;
+    const v = vm[1];
+    if (/^\s{4}status:\s*applied\s*$/m.test(item)) {
+      out.entryVersions.add(v);
+      if (!out.dispositions.has(v)) out.dispositions.set(v, 'applied');
+    } else {
+      out.pendingVersions.add(v);
+    }
+  }
   const anchorMatch = text.match(/current_prod:[\s\S]*?anchor:\s*"(\d{14})"/);
   if (anchorMatch) out.prodAnchor = Number(anchorMatch[1]);
   return out;
