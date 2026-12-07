@@ -46,7 +46,40 @@ RLS_SHAPE_REMEDIATED="database/migrations/20261119190000_finance_u8_import_recor
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT="${GATE_REPO_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+
+# 自证（--selftest）：临时仓库里摆两种迁移，反证「ENABLE 未配 FORCE 置红」
+# 与「ENABLE+FORCE 成对放行」，并确认 fail-open 空串豁免形态同样被挡。
+if [[ "${1:-}" == "--selftest" ]]; then
+  TMP="$(mktemp -d)"
+  mkdir -p "$TMP/database/migrations"
+  run_case() {
+    GATE_REPO_ROOT="$TMP" bash "$0" >/dev/null 2>&1
+  }
+  fails=""
+  cat > "$TMP/database/migrations/20270101000000_selftest_no_force.sql" <<'SQL'
+ALTER TABLE demo.t ENABLE ROW LEVEL SECURITY;
+CREATE POLICY t_tenant ON demo.t USING (tenant_id = current_setting('app.tenant_id', true)::uuid);
+SQL
+  if run_case; then fails="$fails 缺 FORCE 未置红;"; fi
+  cat > "$TMP/database/migrations/20270101000000_selftest_no_force.sql" <<'SQL'
+ALTER TABLE demo.t ENABLE ROW LEVEL SECURITY;
+ALTER TABLE demo.t FORCE ROW LEVEL SECURITY;
+CREATE POLICY t_tenant ON demo.t USING (tenant_id = current_setting('app.tenant_id', true)::uuid);
+SQL
+  if ! run_case; then fails="$fails ENABLE+FORCE 未放行;"; fi
+  cat > "$TMP/database/migrations/20270101000000_selftest_no_force.sql" <<'SQL'
+CREATE POLICY t_tenant ON demo.t USING (current_setting('app.tenant_id', true) = '');
+SQL
+  if run_case; then fails="$fails fail-open 空串未置红;"; fi
+  rm -rf "$TMP"
+  if [[ -n "$fails" ]]; then
+    echo "[rls-policy-shape-selftest] SELFTEST FAIL:$fails" >&2
+    exit 1
+  fi
+  echo "[rls-policy-shape-selftest] SELFTEST PASS：缺 FORCE 置红 / ENABLE+FORCE 放行 / fail-open 空串置红"
+  exit 0
+fi
 FAIL=0
 HITS=()
 LEGACY=0

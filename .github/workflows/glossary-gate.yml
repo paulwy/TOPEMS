@@ -39,9 +39,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # package-manager-cache: false 必须显式关闭：
+      # 仓库 package.json 声明了 "packageManager": "pnpm@9.15.9"，setup-node v5
+      # 默认 package-manager-cache=true 会据此去找 pnpm 可执行文件，runner 上没有
+      # 就 "Unable to locate executable file: pnpm" 直接失败（本工作流是纯 node 脚本，
+      # 本就不需要任何包管理器缓存）。
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
 
       - name: verify-glossary --strict
         run: node scripts/ci/verify-glossary.cjs --strict

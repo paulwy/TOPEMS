@@ -34,12 +34,13 @@
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(os.environ.get("GATE_REPO_ROOT") or Path(__file__).resolve().parents[2])
 
 SYSTEM_MARKERS = ("TenantScope::system(", "SystemChannel")
 POOL_EXEC_RE = re.compile(
@@ -115,7 +116,61 @@ def check_file(path: Path) -> list[str]:
     return violations
 
 
+def selftest() -> int:
+    """临时 svc 里喂两种写法：系统身份谓词 + 池直连（置红）/ 走 scope_with（放行）。"""
+    import subprocess
+    import tempfile
+
+    fails = []
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp, "svc/demo/src")
+        src.mkdir(parents=True)
+        rs = src / "q.rs"
+
+        def write(body: str):
+            rs.write_text(body, encoding="utf-8")
+
+        def run():
+            env = dict(os.environ, GATE_REPO_ROOT=tmp)
+            return subprocess.run(
+                [sys.executable, os.path.abspath(__file__)], cwd=tmp, capture_output=True, text=True, env=env
+            )
+
+        write(
+            "async fn q(state: AppState) -> Result<(), sqlx::Error> {\n"
+            "    let s = TenantScope::system();\n"
+            "    sqlx::query(\"SELECT 1\").fetch_all(&state.pool).await?;\n"
+            "    Ok(())\n"
+            "}\n"
+        )
+        r = run()
+        if r.returncode != 1:
+            fails.append("池直连+系统身份未置红 exit=%d" % r.returncode)
+        elif "POOL-SYSTEM" not in r.stdout:
+            fails.append("未报 POOL-SYSTEM")
+
+        write(
+            "async fn q(state: AppState) -> Result<(), sqlx::Error> {\n"
+            "    let mut scope = state.db.scope_system();\n"
+            "    sqlx::query(\"SELECT 1\").fetch_all(&mut scope).await?;\n"
+            "    Ok(())\n"
+            "}\n"
+        )
+        if run().returncode != 0:
+            fails.append("scope_system 合规写法未放行")
+
+    if fails:
+        print("[pool-direct-system-scope-selftest] SELFTEST FAIL")
+        for f in fails:
+            print("  - " + f)
+        return 1
+    print("[pool-direct-system-scope-selftest] SELFTEST PASS：池直连+系统身份置红 / scope_system 放行")
+    return 0
+
+
 def main() -> int:
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
     changed_only = "--changed-only" in sys.argv
     violations: list[str] = []
     for path in rust_files(changed_only):

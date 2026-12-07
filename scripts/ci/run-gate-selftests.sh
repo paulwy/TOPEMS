@@ -67,9 +67,18 @@ run "注解路径↔挂载" python3 scripts/ci/check-route-annotation-paths.py -
 run "legacy 清单差额" node scripts/ci/spec-legacy-check.mjs --selftest
 run "_doc_ 占位清单" node scripts/ci/spec-doc-placeholder-check.mjs --selftest
 run "axum 层序" node scripts/ci/check-axum-layer-order.cjs --selftest
+run "基线完整性" node scripts/ci/check-baseline-integrity.mjs --selftest
+run "聚合 OpenAPI 棘轮" node scripts/ci/check-openapi-aggregated.cjs --selftest
+run "GROUP2 三向端口" node scripts/ci/check-group2-services.cjs --selftest
+run "零租户写入源" node scripts/ci/check-tenant-write-sources.cjs --selftest
+run "池直连+系统身份" python3 scripts/ci/check-pool-direct-system-scope.py --selftest
+run "依赖审计" node scripts/ci/check-dependency-audit.cjs --selftest
+run "OpenAPI 覆盖率" node scripts/ci/check-openapi-coverage.cjs --selftest
+run "RLS 策略形态" bash scripts/ci/check-rls-policy-shape.sh --selftest
+run "菜单权限码" node scripts/ci/check-menu-permission-codes.mjs --selftest
 
 if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
     exit 1
 fi
-echo "GATE_SELFTEST_OK（40 项自证全部通过）"
+echo "GATE_SELFTEST_OK（49 项自证全部通过）"

@@ -874,7 +874,7 @@ pub struct ErpApiDoc;
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["erp:addressbook:update"]))
 )]
 #[allow(dead_code)]
 fn _doc_addressbook_batch_update_post() {}
@@ -890,7 +890,7 @@ fn _doc_addressbook_batch_update_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["erp:addressbook:update"]))
 )]
 #[allow(dead_code)]
 fn _doc_addressbook_contacts_merge_post() {}
@@ -906,7 +906,7 @@ fn _doc_addressbook_contacts_merge_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["erp:addressbook:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_addressbook_contacts_id_shared_with_get() {}
@@ -922,7 +922,7 @@ fn _doc_addressbook_contacts_id_shared_with_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["erp:addressbook:update"]))
 )]
 #[allow(dead_code)]
 fn _doc_addressbook_groups_id_share_post() {}
@@ -938,7 +938,7 @@ fn _doc_addressbook_groups_id_share_post() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["erp:addressbook:delete"]))
 )]
 #[allow(dead_code)]
 fn _doc_addressbook_groups_id_share_sid_delete() {}
@@ -954,7 +954,7 @@ fn _doc_addressbook_groups_id_share_sid_delete() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["erp:addressbook:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_addressbook_groups_id_sharees_get() {}
@@ -970,7 +970,7 @@ fn _doc_addressbook_groups_id_sharees_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["erp:addressbook:read"]))
 )]
 #[allow(dead_code)]
 fn _doc_addressbook_shared_id_get() {}
@@ -986,7 +986,7 @@ fn _doc_addressbook_shared_id_get() {}
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["erp:addressbook:delete"]))
 )]
 #[allow(dead_code)]
 fn _doc_addressbook_shared_id_delete() {}

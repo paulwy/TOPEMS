@@ -144,4 +144,4 @@ draft → pending → approved → disbursed → repaying → closed
 - 前端：`FinanceLoanPage.tsx`、`schemas/finance/loan.ts`、`api/finance/loan.ts`，路由 `/finance/loans`，侧边栏“借款管理”。
 - 验收证据：API 全链路 `LN-202612-87E52641`（1200.50 → 200.50 + 1000 → closed）；UI 全链路 `LN-202612-EF42F501`（500 → 200 + 300 → closed），详情抽屉逐笔展示两笔还款的日期/金额/方式/凭证号/备注；驳回/撤回/超还 422 均通过。详见 `docs/testing/qa-playbook/records/QA-2026-12-A.md` 12.12。
 - 菜单图标：`20261207120000` 在 RLS 下为空更新，`20261207130000` 以系统上下文修正，生产回读 `finance-loans` 的 `icon=Wallet`。
-- 遗留：财务模块现有 `finance:admin` 模块级写入门仍在细码之前，仅持 `finance:loan:*` 的角色写入会被前置 403，需单独收敛。
+- 写门收敛：`/loans` 已映射到 `loan` 子域，`finance:loan:*` 细码先于模块回退门生效；`disburse` / `repay` 已纳入子域写动作集，仅持放款或还款权限的角色不再被前置 403。

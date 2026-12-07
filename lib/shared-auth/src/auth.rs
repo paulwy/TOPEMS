@@ -157,6 +157,8 @@ impl Claims {
     /// 各认自己的写码，不再是「模块内任一写码即可写全部」。
     /// 写动作集与 [`Self::has_module_write_permission`] 一致，但不含 `admin`
     /// （`<module>:admin` 单独按伞码判，避免把 `<module>:<scope>:admin` 也当写码）。
+    /// 另含业务自定义写动作 `disburse` / `repay`（借款放款、还款），
+    /// 否则仅持 `finance:loan:disburse` / `finance:loan:repay` 的角色会被子域写门前置 403。
     pub fn has_scope_write_permission(&self, module: &str, scope: &str) -> bool {
         if self.is_superuser {
             return true;
@@ -168,9 +170,10 @@ impl Claims {
                 return true;
             }
             match p.strip_prefix(prefix.as_str()) {
-                Some(action) => {
-                    matches!(action, "write" | "create" | "update" | "delete" | "approve")
-                }
+                Some(action) => matches!(
+                    action,
+                    "write" | "create" | "update" | "delete" | "approve" | "disburse" | "repay"
+                ),
                 None => false,
             }
         })
@@ -1247,6 +1250,35 @@ mod tests {
         };
         assert!(claims.has_permission("iam:users_read"));
         assert!(!claims.has_permission("iam:users_create"));
+    }
+
+    /// 借款自定义写动作回归：`finance:loan:disburse/repay` 必须通过 `/loans` 子域写门，
+    /// 同时不得被模块级回退门误当成「任一 finance 写权限」。
+    #[test]
+    fn test_loan_disburse_and_repay_are_scope_writes_only() {
+        let claims = Claims {
+            sub: "1".to_string(),
+            username: "loan-operator".to_string(),
+            role: "finance".to_string(),
+            roles: vec!["finance".to_string()],
+            permissions: vec![
+                "finance:loan:disburse".to_string(),
+                "finance:loan:repay".to_string(),
+            ],
+            is_superuser: false,
+            exp: 0,
+            iat: 0,
+            email: None,
+            department: None,
+            tenant_id: None,
+            department_id: None,
+            position_id: None,
+            position_code: None,
+            must_change_password: false,
+        };
+        assert!(claims.has_scope_write_permission("finance", "loan"));
+        assert!(!claims.has_scope_write_permission("finance", "payment"));
+        assert!(!claims.has_module_write_permission("finance"));
     }
 
     /// 伞码展开回归：服务身份只带 `<svc>:admin`，细粒度端点必须放行；

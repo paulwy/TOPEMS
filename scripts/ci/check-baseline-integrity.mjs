@@ -22,23 +22,88 @@
  * 退出码：0 通过；1 违规。
  */
 
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
-import { join, basename } from 'node:path';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
+import { join, basename, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 
-const ROOT = process.cwd();
+// GATE_REPO_ROOT 覆盖仓库根：自证在临时仓库里复制基线后做扰动
+const ROOT = process.env.GATE_REPO_ROOT || process.cwd();
 const BASELINE_DIR = join(ROOT, 'database/baseline');
 const MIG_DIR = join(ROOT, 'database/migrations');
 const ANCHORS_FILE = join(BASELINE_DIR, 'anchors.json');
 
 const args = process.argv.slice(2);
+if (args.includes('--selftest')) process.exit(selftest());
 const CHANGED_ONLY = args.includes('--changed-only');
 const JSON_MODE = args.includes('--json');
 const WRITE_MANIFEST = args.includes('--write-manifest');
 
 const violations = [];
 const warnings = [];
+
+/**
+ * 自证（--selftest）：把真实基线目录与迁移文件名复制到临时 git 仓库，三态断言：
+ * 现状一致放行 / 新增迁移版本 ≤ 锚点置红 / 基线资产被篡改（sha256 不匹配）置红。
+ */
+function selftest() {
+  const dir = mkdtempSync(join(tmpdir(), 'baseline-integrity-selftest-'));
+  const realRoot = join(dirname(dirname(dirname(fileURLToPath(import.meta.url)))), '');
+  const fails = [];
+  const run = () =>
+    spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--json'], {
+      encoding: 'utf8',
+      env: { ...process.env, GATE_REPO_ROOT: dir },
+    });
+  try {
+    mkdirSync(join(dir, 'database/baseline'), { recursive: true });
+    mkdirSync(join(dir, 'database/migrations'), { recursive: true });
+    for (const f of readdirSync(join(realRoot, 'database/baseline'))) {
+      copyFileSync(join(realRoot, 'database/baseline', f), join(dir, 'database/baseline', f));
+    }
+    // 迁移只认文件名（内容不读），用空文件占位即可
+    for (const f of readdirSync(join(realRoot, 'database/migrations')).filter((x) => x.endsWith('.sql'))) {
+      writeFileSync(join(dir, 'database/migrations', f), '');
+    }
+    const git = (cmd) => execSync(cmd, { cwd: dir, stdio: 'ignore' });
+    git('git init -q && git add -A');
+
+    // 1) 现状 → 放行
+    if (run().status !== 0) fails.push('复制现状后未放行（基线或清单口径变了？）');
+
+    // 2) 新增一条版本号 ≤ 锚点的迁移 → 置红
+    writeFileSync(join(dir, 'database/migrations/20250101000000_selftest_backdate.sql'), '');
+    git('git add -A');
+    const back = run();
+    if (back.status !== 1) fails.push(`回填版本号迁移未置红 exit=${back.status}`);
+    else if (!/新增迁移版本必须 > 锚点/.test(back.stdout)) fails.push('未报版本号 ≤ 锚点');
+    rmSync(join(dir, 'database/migrations/20250101000000_selftest_backdate.sql'), { force: true });
+
+    // 3) 篡改基线资产 → sha256 不匹配置红
+    const meta = readdirSync(join(dir, 'database/baseline'))
+      .filter((f) => /^baseline_[0-9]{14}\.json$/.test(f))
+      .sort()
+      .pop();
+    const m = JSON.parse(readFileSync(join(dir, 'database/baseline', meta), 'utf8'));
+    const asset = join(dir, 'database/baseline', m.schema_file);
+    writeFileSync(asset, readFileSync(asset, 'utf8') + '-- tampered\n');
+    const tampered = run();
+    if (tampered.status !== 1) fails.push(`基线资产篡改未置红 exit=${tampered.status}`);
+    else if (!/sha256 不匹配/.test(tampered.stdout)) fails.push('未报 sha256 不匹配');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[baseline-integrity-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[baseline-integrity-selftest] SELFTEST PASS：现状放行 / 回填迁移置红 / 资产篡改置红');
+  return 0;
+}
 
 function rel(p) {
   return p.replace(`${ROOT}/`, '');

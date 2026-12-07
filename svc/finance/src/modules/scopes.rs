@@ -50,11 +50,13 @@ pub const WRITE_SCOPES: &[(&str, &str)] = &[
     ("/aging", "receivable"),
     ("/payables", "receivable_payable"),
     ("/prepayments", "receivable_payable"),
+    ("/loans", "loan"),
     ("/currencies", "currency"),
     // ── 费用 / 预算 / 审批 ──────────────────────────────────────
     ("/approvals", "approval"),
     ("/approval-configs", "approval_config"),
     ("/expense-approvals", "expense_approval"),
+    ("/expense-limits", "expense_approval"),
     ("/expenses", "expense"),
     ("/budgets", "budget"),
     ("/forecast-v53", "budget"),
@@ -194,6 +196,8 @@ mod tests {
         assert_eq!(pick("/payment-records/1"), Some("payment"));
         assert_eq!(pick("/refunds"), Some("refund"));
         assert_eq!(pick("/refunds/{refund_id}/approve"), Some("refund"));
+        assert_eq!(pick("/loans"), Some("loan"));
+        assert_eq!(pick("/loans/{loan_id}/repay"), Some("loan"));
         assert_eq!(pick("/accountsx"), None);
         assert_eq!(pick("/unknown"), None);
     }
