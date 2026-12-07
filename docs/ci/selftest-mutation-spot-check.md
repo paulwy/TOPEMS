@@ -9,7 +9,7 @@
 3. runner 标记断言（`run-gate-selftests.sh` 的 `run()`）：证明自证**真的执行了**（rc=0 且输出带自证标记），堵「静默忽略 --selftest」的空转。
 4. **mutation 抽查（本层）**：selftest 的夹具与实现同源、同时写错时，第 1 层仍然全绿。这里用**外部独立构造**的坏输入再验一遍 red 支——门禁必须红，干净输入必须放行。
 
-## 当前覆盖（18 类，按季度继续轮换补齐 96 项 runner 项）
+## 当前覆盖（21 类，已覆盖全部「可外部注入」门禁）
 
 | case | 坏输入 | 门禁命令 | 期望 |
 |---|---|---|---|
@@ -31,6 +31,9 @@
 | `baseline-integrity` | 临时 git 仓里回填 `20250101000000_*.sql`（版本 ≤ 锚点） | `check-baseline-integrity.mjs --json` | rc≠0 且含 `新增迁移版本必须 > 锚点` |
 | `repo-tenant-nil-bind` | `sqlx::query(...).bind(Uuid::nil())` | `check-repo-tenant-nil-bind.cjs`（`GATE_REPO_ROOT`） | rc≠0 且含 `nil 租户绑定` |
 | `pool-direct-system-scope` | `TenantScope::system()` + `fetch_all(&state.pool)` | `check-pool-direct-system-scope.py`（`GATE_REPO_ROOT`） | rc≠0 且含 `POOL-SYSTEM` |
+| `a11y` | `IconButton` 缺 `aria-label`（`GATE_WEB_ROOT` 临时 web 根） | `check-a11y.cjs --strict --json` | rc≠0 且命中文件名 |
+| `dependency-audit` | 假审计 JSON 里新增 `critical`（`GATE_AUDIT_JSON`/`GATE_AUDIT_ALLOWLIST`） | `check-dependency-audit.cjs` | rc≠0 且含 `BLOCKS` |
+| `group2-services` | `plugin.yaml` 端口 9102 vs 常量 9101（`GATE_REPO_ROOT` 临时仓） | `check-group2-services.cjs` | rc≠0 且含 `不一致` |
 
 每个 case 同时跑一份干净输入，必须 rc=0——只红不绿是假红，同样不算通过。
 
@@ -42,7 +45,7 @@ python3 scripts/ci/mutation-spot-check.py --only=design-tokens
 python3 scripts/ci/mutation-spot-check.py --json
 ```
 
-已挂进 `scripts/ci/run-gate-selftests.sh`（第 97 项，约 20s，全量 97 项约 105s）。
+已挂进 `scripts/ci/run-gate-selftests.sh`（第 97 项，约 23s，全量 97 项约 108s）。
 
 ## 覆盖面入账（第 5 道守卫，2026-12-07 追加）
 
@@ -51,7 +54,7 @@ python3 scripts/ci/mutation-spot-check.py --json
 - `mutation-spot-check.py --covers-json` 是唯一真相，输出 `CASE_GATES`（case → 被测门禁脚本）。改抽查只改这张表，账本不另存副本。
 - 账本 `gate-selftest-coverage.py` 自动把「带外部注入钩子的门禁」——源码里读 `GATE_*` / `*_ROOT` 的 `scripts/ci/check-*` 与 `scripts/audit_*.py`，再加已进抽查的「参数注入型」（`--check-file` / `--paths`）——作为分母，算出 `mutation_covered` / `mutation_missing` 写进基线。
 - 两条判据都只降不增：`mutation_missing` 出现新条目即红；`mutation_covered / mutation_injectable_total` 比率下降即红（分子分母交叉乘法，避免浮点误差）。
-- 现状：可注入 **21** 条、已覆盖 **18** 条、缺口 **3** 条如实入账（`check-a11y` / `check-dependency-audit` / `check-group2-services` 依赖外部渲染或审计数据，单独处理）。
+- 现状：可注入 **21** 条、已覆盖 **21** 条、缺口 **0**。基线里 `mutation_missing` 为空，因此**任何新增带注入钩子的门禁只要没写 case，`--check` 立刻红**——覆盖面成为只升不降的硬约束，而不再是存量债账本。
 
 效果：新增一条带 `GATE_*` 钩子的门禁却没写 case，`--check` 直接报「未被 mutation 抽查覆盖」并 FAIL——"覆盖面"从文档挪进了判据。
 
