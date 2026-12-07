@@ -1,14 +1,21 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Ban, Banknote, CheckCircle2, Send, Wallet, XCircle } from 'lucide-react';
+import { Ban, Banknote, CheckCircle2, Eye, Send, Wallet, XCircle } from 'lucide-react';
 import {
+  Box,
   Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  Divider,
   MenuItem,
   Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
   TextField,
   Typography,
 } from '@mui/material';
@@ -16,11 +23,40 @@ import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { loanSchema } from '@/schemas/finance/loan';
-import { loanApi } from '@/api/finance/loan';
+import { loanApi, type Loan } from '@/api/finance/loan';
+import { formatMoney as formatMoneyText } from '@/utils/format';
 import { useNotificationStore } from '@/store';
 import i18n from '@/i18n';
 
 const apiAdapter = createCrudPageAdapter(loanApi);
+
+const STATUS_KEYS: Record<string, string> = {
+  draft: 'finance.loan.k0',
+  pending: 'finance.loan.k1',
+  approved: 'finance.loan.k2',
+  disbursed: 'finance.loan.k3',
+  repaying: 'finance.loan.k4',
+  closed: 'finance.loan.k5',
+  rejected: 'finance.loan.k6',
+  cancelled: 'finance.loan.k7',
+};
+
+const statusLabel = (status: string) => {
+  const key = STATUS_KEYS[status];
+  return key ? i18n.t(key) : status;
+};
+
+const METHOD_KEYS: Record<string, string> = {
+  bank: 'finance.loan_page.k27',
+  cash: 'finance.loan_page.k28',
+  payroll: 'finance.loan_page.k29',
+  other: 'finance.loan_page.k30',
+};
+
+const methodLabel = (method: string) => {
+  const key = METHOD_KEYS[method];
+  return key ? i18n.t(key) : method;
+};
 
 type DialogKind = 'reject' | 'disburse' | 'repay';
 
@@ -55,6 +91,7 @@ export default function FinanceLoanPage() {
   const [voucherNo, setVoucherNo] = useState('');
   const [method, setMethod] = useState('bank');
   const [repayNote, setRepayNote] = useState('');
+  const [detail, setDetail] = useState<Loan | null>(null);
 
   const refresh = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['financeLoan'], exact: false });
@@ -97,6 +134,32 @@ export default function FinanceLoanPage() {
       }
     },
     [addNotification, notifyError, refresh]
+  );
+
+  const openDetail = useCallback(
+    async (row: Record<string, unknown>) => {
+      const id = String(row.id ?? '');
+      if (!id) return;
+      try {
+        const res = await loanApi.get(id);
+        if (!res.success || !res.data) {
+          addNotification({
+            type: 'error',
+            title: i18n.t('finance.loan_page.k40'),
+            message: res.message || i18n.t('finance.loan_page.k41'),
+          });
+          return;
+        }
+        setDetail(res.data);
+      } catch (err) {
+        addNotification({
+          type: 'error',
+          title: i18n.t('finance.loan_page.k40'),
+          message: extractErrorMessage(err),
+        });
+      }
+    },
+    [addNotification]
   );
 
   const openDialog = useCallback((kind: DialogKind, row: Record<string, unknown>) => {
@@ -199,6 +262,13 @@ export default function FinanceLoanPage() {
   const customRowActions = useMemo<RowAction[]>(
     () => [
       {
+        key: 'loan-detail',
+        label: i18n.t('finance.loan_page.k39'),
+        icon: <Eye size={16} />,
+        show: () => true,
+        onClick: (row) => void openDetail(row),
+      },
+      {
         key: 'loan-submit',
         label: i18n.t('finance.loan_page.k13'),
         icon: <Send size={16} />,
@@ -251,7 +321,7 @@ export default function FinanceLoanPage() {
         onClick: (row) => openDialog('repay', row),
       },
     ],
-    [openDialog, runSimple]
+    [openDetail, openDialog, runSimple]
   );
 
   const dialogTitle =
@@ -389,6 +459,163 @@ export default function FinanceLoanPage() {
           >
             {i18n.t('finance.loan_page.k35')}
           </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        maxWidth='md'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('finance.loan.k29')}</DialogTitle>
+        <DialogContent dividers>
+          {detail ? (
+            <Stack spacing={2}>
+              <Stack
+                direction='row'
+                spacing={2}
+                sx={{ flexWrap: 'wrap', rowGap: 2 }}
+              >
+                <Box>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
+                    {i18n.t('finance.loan.k10')}
+                  </Typography>
+                  <Typography sx={{ fontWeight: 600 }}>{detail.loan_no || '-'}</Typography>
+                </Box>
+                <Box>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
+                    {i18n.t('finance.loan.k11')}
+                  </Typography>
+                  <Typography>{detail.employee_name || detail.employee_id}</Typography>
+                </Box>
+                <Box>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
+                    {i18n.t('finance.loan.k13')}
+                  </Typography>
+                  <Typography>{detail.department || '-'}</Typography>
+                </Box>
+                <Box>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
+                    {i18n.t('finance.loan.k19')}
+                  </Typography>
+                  <Typography>{statusLabel(detail.status)}</Typography>
+                </Box>
+              </Stack>
+              <Stack
+                direction='row'
+                spacing={2}
+                sx={{ flexWrap: 'wrap', rowGap: 2 }}
+              >
+                <Box>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
+                    {i18n.t('finance.loan.k14')}
+                  </Typography>
+                  <Typography>{formatMoneyText(detail.amount)}</Typography>
+                </Box>
+                <Box>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
+                    {i18n.t('finance.loan.k15')}
+                  </Typography>
+                  <Typography>{formatMoneyText(detail.repaid_amount)}</Typography>
+                </Box>
+                <Box>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
+                    {i18n.t('finance.loan.k16')}
+                  </Typography>
+                  <Typography sx={{ fontWeight: 600 }}>
+                    {formatMoneyText(detail.outstanding_amount)}
+                  </Typography>
+                </Box>
+                <Box>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
+                    {i18n.t('finance.loan.k21')}
+                  </Typography>
+                  <Typography>{detail.voucher_no || '-'}</Typography>
+                </Box>
+              </Stack>
+              <Box>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
+                  {i18n.t('finance.loan.k17')}
+                </Typography>
+                <Typography>{detail.purpose || '-'}</Typography>
+              </Box>
+              {detail.reject_reason ? (
+                <Box>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
+                    {i18n.t('finance.loan.k22')}
+                  </Typography>
+                  <Typography color='error'>{detail.reject_reason}</Typography>
+                </Box>
+              ) : null}
+              <Divider />
+              <Typography variant='subtitle2'>{i18n.t('finance.loan_page.k42')}</Typography>
+              {detail.repayments && detail.repayments.length > 0 ? (
+                <Table size='small'>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>{i18n.t('finance.loan_page.k23')}</TableCell>
+                      <TableCell align='right'>{i18n.t('finance.loan_page.k43')}</TableCell>
+                      <TableCell>{i18n.t('finance.loan_page.k26')}</TableCell>
+                      <TableCell>{i18n.t('finance.loan_page.k44')}</TableCell>
+                      <TableCell>{i18n.t('finance.loan.k23')}</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {detail.repayments.map((item, idx) => (
+                      <TableRow key={item.id || `${item.repayment_date}-${idx}`}>
+                        <TableCell>{item.repayment_date}</TableCell>
+                        <TableCell align='right'>{formatMoneyText(item.amount)}</TableCell>
+                        <TableCell>{methodLabel(item.method)}</TableCell>
+                        <TableCell>{item.voucher_no || '-'}</TableCell>
+                        <TableCell>{item.note || '-'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <Typography
+                  variant='body2'
+                  color='text.secondary'
+                >
+                  {i18n.t('finance.loan_page.k45')}
+                </Typography>
+              )}
+            </Stack>
+          ) : null}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDetail(null)}>{i18n.t('finance.loan_page.k46')}</Button>
         </DialogActions>
       </Dialog>
     </>

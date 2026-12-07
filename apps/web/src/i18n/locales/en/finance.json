@@ -2196,6 +2196,14 @@
   "finance.expense_limit.k27": "Finance",
   "finance.nav.finance-expense-limits": "Expense Limits",
   "finance.nav.finance-expense-limits_desc": "Maintain expense limits by employee, category and month",
+  "finance.loan_page.k39": "View",
+  "finance.loan_page.k40": "Query failed",
+  "finance.loan_page.k41": "Failed to load loan details",
+  "finance.loan_page.k42": "Repayment records",
+  "finance.loan_page.k43": "Amount",
+  "finance.loan_page.k44": "Voucher no.",
+  "finance.loan_page.k45": "No repayment records",
+  "finance.loan_page.k46": "Close",
   "nav": {
     "finance-loans": "Loans",
     "finance-loans_desc": "Employee loan requests, approval, disbursement and repayment"
