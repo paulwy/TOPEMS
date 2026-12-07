@@ -4707,3 +4707,10 @@ backfilled_legacy_versions:
     effect: "BUG-032 收尾：把 core_menus 里 code='finance-loans' 的菜单图标全域对齐为 Wallet（覆盖租户级与历史行）。20261207120000 只动了 tenant_id IS NULL 的全局行，已应用它的库不会重跑，故另起一条幂等补丁；生产侧同一目的由手工迁移 20261207130000 兜住。"
     destructive_scan: "1 条 UPDATE ... SET icon, updated_at WHERE code='finance-loans' AND deleted_at IS NULL AND icon IS DISTINCT FROM 'Wallet'；无 DELETE/TRUNCATE/DROP TABLE。WHERE 精确命中单行（本地实测 1 行），带 destructive-gate 完整豁免标记（owner=finance / max-rows=1 / expires 2027-05-31）；SET LOCAL app.rls_system='on' 仅为让 RLS 下的全局行可更新。"
     note: "regen-assets 自动补登 2026-12-07，effect/destructive_scan 已人工按 SQL 补齐；纯配置表图标字段，幂等 no-op。"
+  - version: "20261207150000"
+    file: "database/migrations/20261207150000_mes_work_orders_tenant_plan_start_index.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261207060000）"
+    effect: "P1 列表性能：给 mes.work_orders 建覆盖索引 idx_work_orders_tenant_plan_start（tenant_id, plan_start_date, created_at DESC）INCLUDE (status) WHERE deleted_at IS NULL，让「租户 + 计划开始日期区间 + 状态」的列表 COUNT 走 index-only scan；随后 ANALYZE 刷新统计。实测（生产 2026-12-07，10 万行工单）：带区间 COUNT 冷态 483ms / 热态 8.4ms，原计划为 Parallel Seq Scan + 48056 行被过滤，因为已有索引只有 (tenant_id, created_at DESC)。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE INDEX IF NOT EXISTS（幂等）与 ANALYZE，不改表结构、不动数据。"
+    note: "regen-assets 自动补登 2026-12-07；effect/destructive_scan 需人工补齐后再 apply-forward"

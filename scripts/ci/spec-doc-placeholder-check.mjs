@@ -23,9 +23,17 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import os from 'node:os';
+
+const SELF_PATH = fileURLToPath(import.meta.url);
 import { execSync } from 'node:child_process';
 
-const REPO_ROOT = path.resolve(new URL('.', import.meta.url).pathname, '../..');
+// GATE_SPEC_REPO 覆盖仓库根：自证在临时仓库里喂「占位/清单/spec」三份输入
+const REPO_ROOT = path.resolve(
+  process.env.GATE_SPEC_REPO || path.resolve(new URL('.', import.meta.url).pathname, '../..'),
+);
 const SPEC = path.join(REPO_ROOT, 'docs/api/openapi.json');
 const MANIFEST = path.join(REPO_ROOT, 'docs/api/doc-placeholders.json');
 const KNOWN_GAPS = path.join(REPO_ROOT, 'docs/api/route-graph-known-gaps.json');
@@ -122,7 +130,64 @@ function keyOf(x) {
   return `${x.symbol} ${x.method} ${x.path}`;
 }
 
+/**
+ * 自证（--selftest）：临时仓库里放一个 _doc_ 占位 + 匹配的 spec 与清单。
+ * 反证三件事：三者一致放行 / spec 查不到（死占位）置红 / 清单缺条目（未登记新增）置红。
+ */
+function selftest() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-doc-placeholder-selftest-'));
+  const svc = path.join(dir, 'svc/demo/src');
+  const api = path.join(dir, 'docs/api');
+  const fails = [];
+  const run = () =>
+    spawnSync(process.execPath, [SELF_PATH], {
+      encoding: 'utf8',
+      env: { ...process.env, GATE_SPEC_REPO: dir },
+    });
+  const placeholder = "\n#[utoipa::path(get, path = \"/demo/orders\", responses((status = 200)))]\nfn _doc_demo_orders() {}\n";
+  const manifestOf = (withEntry) =>
+    JSON.stringify({
+      note: 'x',
+      count: withEntry ? 1 : 0,
+      by_crate: withEntry ? { demo: 1 } : {},
+      placeholders: withEntry
+        ? [{ symbol: '_doc_demo_orders', method: 'GET', path: '/demo/orders', domain: 'demo', file: 'svc/demo/src/doc.rs' }]
+        : [],
+    });
+  try {
+    fs.mkdirSync(svc, { recursive: true });
+    fs.mkdirSync(api, { recursive: true });
+    fs.writeFileSync(path.join(svc, 'doc.rs'), placeholder);
+    fs.writeFileSync(path.join(api, 'openapi.json'), JSON.stringify({ paths: { '/api/demo/orders': { get: {} } } }));
+    fs.writeFileSync(path.join(api, 'doc-placeholders.json'), manifestOf(true));
+    if (run().status !== 0) fails.push('三者一致未放行');
+
+    // 死占位：spec 里没有该 method+path
+    fs.writeFileSync(path.join(api, 'openapi.json'), JSON.stringify({ paths: {} }));
+    const dead = run();
+    if (dead.status !== 1) fails.push(`死占位未置红 exit=${dead.status}`);
+    else if (!/死占位/.test(dead.stdout)) fails.push('未报死占位');
+
+    // 未登记新增：源码有占位、清单没有（spec 恢复一致，排除死占位干扰）
+    fs.writeFileSync(path.join(api, 'openapi.json'), JSON.stringify({ paths: { '/api/demo/orders': { get: {} } } }));
+    fs.writeFileSync(path.join(api, 'doc-placeholders.json'), manifestOf(false));
+    const added = run();
+    if (added.status !== 1) fails.push(`未登记新增未置红 exit=${added.status}`);
+    else if (!/未登记/.test(added.stdout)) fails.push('未报未登记新增');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[spec-doc-placeholder-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[spec-doc-placeholder-selftest] SELFTEST PASS：三者一致放行 / 死占位置红 / 未登记新增置红');
+  return 0;
+}
+
 function main() {
+  if (args.includes('--selftest')) return selftest();
   const placeholders = collectPlaceholders();
   const ops = specOps();
   const byCrate = {};
