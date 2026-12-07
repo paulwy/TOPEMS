@@ -15,6 +15,7 @@ import {
 } from '@mui/material';
 import { scmApi } from '@/api/scm';
 import type { EvalOverview, EvalRunResult } from '@/api/scm';
+import { useTranslation } from 'react-i18next';
 
 const TIER_COLOR: Record<string, 'success' | 'info' | 'warning' | 'error' | 'default'> = {
   A: 'success',
@@ -32,6 +33,7 @@ const TIER_COLOR: Record<string, 'success' | 'info' | 'warning' | 'error' | 'def
  * 服务 10 打分入库，跑完分级结果立即刷新。
  */
 export default function SupplierEvalPanel() {
+  const { t } = useTranslation();
   const [overview, setOverview] = useState<EvalOverview | null>(null);
   const [result, setResult] = useState<EvalRunResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,7 +47,7 @@ export default function SupplierEvalPanel() {
       if (res?.success && res.data) {
         setOverview(res.data);
       } else {
-        setError(res?.message || '读取评估概况失败');
+        setError(res?.message || t('scm.supplier_eval.k1'));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -67,7 +69,7 @@ export default function SupplierEvalPanel() {
         setResult(res.data);
         await load();
       } else {
-        setError(res?.message || '执行评估失败');
+        setError(res?.message || t('scm.supplier_eval.k2'));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -83,7 +85,7 @@ export default function SupplierEvalPanel() {
       </Box>
     );
   }
-  if (!overview) return <Alert severity='error'>{error || '读取评估概况失败'}</Alert>;
+  if (!overview) return <Alert severity='error'>{error || t('scm.supplier_eval.k1')}</Alert>;
 
   return (
     <Box>
@@ -93,25 +95,25 @@ export default function SupplierEvalPanel() {
         sx={{ mb: 2, flexWrap: 'wrap' }}
       >
         <Cell
-          label='评估周期'
-          value={`${overview.evaluationPeriodDays} 天`}
+          label={t('scm.supplier_eval.k3')}
+          value={t('scm.supplier_eval.k4', { days: overview.evaluationPeriodDays })}
         />
         <Cell
-          label='待评估'
+          label={t('scm.supplier_eval.k5')}
           value={overview.dueTotal}
           tone={overview.dueTotal > 0 ? 'warning.main' : 'success.main'}
         />
         <Cell
-          label='已评估'
+          label={t('scm.supplier_eval.k6')}
           value={overview.evaluatedTotal}
         />
         <Cell
-          label='从未评估'
+          label={t('scm.supplier_eval.k7')}
           value={overview.neverEvaluated}
           tone={overview.neverEvaluated > 0 ? 'warning.main' : 'text.primary'}
         />
         <Cell
-          label='平均分'
+          label={t('scm.supplier_eval.k8')}
           value={
             overview.avgScore === null || overview.avgScore === undefined
               ? '-'
@@ -128,15 +130,15 @@ export default function SupplierEvalPanel() {
         <Chip
           size='small'
           variant='outlined'
-          label={overview.autoEvaluate ? '自动评估：开启' : '自动评估：关闭'}
+          label={overview.autoEvaluate ? t('scm.supplier_eval.k9') : t('scm.supplier_eval.k10')}
           color={overview.autoEvaluate ? 'success' : 'default'}
         />
         <Typography
           variant='body2'
           color='text.secondary'
         >
-          A {overview.tierA} · B {overview.tierB} · C {overview.tierC} · D {overview.tierD} · 未评级{' '}
-          {overview.tierUnrated}
+          A {overview.tierA} · B {overview.tierB} · C {overview.tierC} · D {overview.tierD} ·{' '}
+          {t('scm.supplier_eval.k11')} {overview.tierUnrated}
         </Typography>
         <Box sx={{ flex: 1 }} />
         <Button
@@ -145,7 +147,7 @@ export default function SupplierEvalPanel() {
           onClick={() => run(true)}
           disabled={running}
         >
-          强制执行
+          {t('scm.supplier_eval.k12')}
         </Button>
         <Button
           size='small'
@@ -153,7 +155,7 @@ export default function SupplierEvalPanel() {
           onClick={() => run(false)}
           disabled={running || !overview.autoEvaluate}
         >
-          评估到期供应商
+          {t('scm.supplier_eval.k13')}
         </Button>
       </Stack>
 
@@ -172,7 +174,7 @@ export default function SupplierEvalPanel() {
           severity='info'
           sx={{ mb: 2 }}
         >
-          自动评估已在「供应商分层」里关闭；要按周期评估请先打开开关，或使用「强制执行」跑一轮。
+          {t('scm.supplier_eval.k14')}
         </Alert>
       )}
 
@@ -182,22 +184,25 @@ export default function SupplierEvalPanel() {
             severity={result.evaluated > 0 ? 'success' : 'info'}
             sx={{ mb: 2 }}
           >
-            本轮评估 {result.evaluated} 家，跳过 {result.skipped} 家
+            {t('scm.supplier_eval.k15', {
+              done: result.evaluated,
+              skipped: result.skipped,
+            })}
             {result.avgScore === null || result.avgScore === undefined
               ? ''
-              : `，平均分 ${result.avgScore.toFixed(1)}`}
+              : t('scm.supplier_eval.k16', { avg: result.avgScore.toFixed(1) })}
           </Alert>
           <Table size='small'>
             <TableHead>
               <TableRow>
-                <TableCell>供应商</TableCell>
-                <TableCell align='right'>总分</TableCell>
-                <TableCell align='right'>质量</TableCell>
-                <TableCell align='right'>交付</TableCell>
-                <TableCell align='right'>价格</TableCell>
-                <TableCell align='right'>服务</TableCell>
-                <TableCell>档位</TableCell>
-                <TableCell>评分依据</TableCell>
+                <TableCell>{t('scm.supplier_eval.k17')}</TableCell>
+                <TableCell align='right'>{t('scm.supplier_eval.k18')}</TableCell>
+                <TableCell align='right'>{t('scm.supplier_eval.k19')}</TableCell>
+                <TableCell align='right'>{t('scm.supplier_eval.k20')}</TableCell>
+                <TableCell align='right'>{t('scm.supplier_eval.k21')}</TableCell>
+                <TableCell align='right'>{t('scm.supplier_eval.k22')}</TableCell>
+                <TableCell>{t('scm.supplier_eval.k23')}</TableCell>
+                <TableCell>{t('scm.supplier_eval.k24')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -234,8 +239,7 @@ export default function SupplierEvalPanel() {
             color='text.secondary'
             sx={{ display: 'block', mt: 1 }}
           >
-            评分口径：质量 40%（来料检验合格率）· 交付 30%（准时到货率）· 价格
-            20%（对比同物料均价）· 服务 10%（近周期订单数）；无样本的维度按中性分 70 计。
+            {t('scm.supplier_eval.k25')}
           </Typography>
         </>
       )}

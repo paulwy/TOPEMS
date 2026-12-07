@@ -17,6 +17,7 @@ import {
 } from '@mui/material';
 import { scmApi } from '@/api/scm';
 import type { MaterialQuota, QuotaOverview } from '@/api/scm';
+import { useTranslation } from 'react-i18next';
 
 /**
  * 物料配额（T63）。
@@ -26,6 +27,7 @@ import type { MaterialQuota, QuotaOverview } from '@/api/scm';
  * 里的「最低配额比例」「自动平衡」校验，并能一键按单价与优先级平衡。
  */
 export default function SupplierQuotaPanel() {
+  const { t } = useTranslation();
   const [overview, setOverview] = useState<QuotaOverview | null>(null);
   const [materialCode, setMaterialCode] = useState<string>('');
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -40,7 +42,7 @@ export default function SupplierQuotaPanel() {
     try {
       const res = await scmApi.supplierQuota.materials(true);
       if (!res?.success || !res.data) {
-        setError(res?.message || '读取物料配额失败');
+        setError(res?.message || t('scm.supplier_quota.k1'));
         return;
       }
       setOverview(res.data);
@@ -117,10 +119,10 @@ export default function SupplierQuotaPanel() {
       }));
       const res = await scmApi.supplierQuota.save(current.materialCode, allocations);
       if (res?.success) {
-        setNotice(res.message || '配额已保存');
+        setNotice(res.message || t('scm.supplier_quota.k2'));
         await load(current.materialCode);
       } else {
-        setError(res?.message || '保存配额失败');
+        setError(res?.message || t('scm.supplier_quota.k3'));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -137,10 +139,10 @@ export default function SupplierQuotaPanel() {
     try {
       const res = await scmApi.supplierQuota.autoBalance(current.materialCode);
       if (res?.success) {
-        setNotice(res.message || '已自动平衡');
+        setNotice(res.message || t('scm.supplier_quota.k4'));
         await load(current.materialCode);
       } else {
-        setError(res?.message || '自动平衡失败');
+        setError(res?.message || t('scm.supplier_quota.k5'));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -158,11 +160,7 @@ export default function SupplierQuotaPanel() {
   }
   if (error && !overview) return <Alert severity='error'>{error}</Alert>;
   if (!overview || overview.materials.length === 0) {
-    return (
-      <Alert severity='info'>
-        暂无可分配配额的物料：只有同一物料存在多家供应商报价时才需要分配配额。
-      </Alert>
-    );
+    return <Alert severity='info'>{t('scm.supplier_quota.k6')}</Alert>;
   }
 
   return (
@@ -173,25 +171,25 @@ export default function SupplierQuotaPanel() {
         sx={{ mb: 2, flexWrap: 'wrap' }}
       >
         <SummaryCell
-          label='参与分配物料'
+          label={t('scm.supplier_quota.k7')}
           value={overview.summary.materialsTotal}
         />
         <SummaryCell
-          label='多家供应商'
+          label={t('scm.supplier_quota.k8')}
           value={overview.summary.multiSupplier}
         />
         <SummaryCell
-          label='已分配满 100%'
+          label={t('scm.supplier_quota.k9')}
           value={overview.summary.balanced}
           tone={overview.summary.balanced > 0 ? 'success.main' : 'text.primary'}
         />
         <SummaryCell
-          label='未分配'
+          label={t('scm.supplier_quota.k10')}
           value={overview.summary.unallocated}
           tone={overview.summary.unallocated > 0 ? 'warning.main' : 'text.primary'}
         />
         <SummaryCell
-          label='低于最低比例'
+          label={t('scm.supplier_quota.k11')}
           value={overview.summary.belowMin}
           tone={overview.summary.belowMin > 0 ? 'error.main' : 'text.primary'}
         />
@@ -205,7 +203,7 @@ export default function SupplierQuotaPanel() {
         <TextField
           select
           size='small'
-          label='物料'
+          label={t('scm.supplier_quota.k12')}
           value={materialCode}
           onChange={(e) => handleSelect(e.target.value)}
           sx={{ minWidth: 280 }}
@@ -215,21 +213,21 @@ export default function SupplierQuotaPanel() {
               key={m.materialCode}
               value={m.materialCode}
             >
-              {m.materialCode} · {m.supplierCount} 家供应商
-              {m.unallocated ? ' · 未分配' : ''}
+              {t('scm.supplier_quota.k13', { code: m.materialCode, count: m.supplierCount })}
+              {m.unallocated ? t('scm.supplier_quota.k14') : ''}
             </MenuItem>
           ))}
         </TextField>
         <Chip
           size='small'
           variant='outlined'
-          label={`最低配额 ${minPct}%`}
+          label={t('scm.supplier_quota.k15', { pct: minPct })}
           color={belowMin ? 'error' : 'default'}
         />
         <Chip
           size='small'
           variant='outlined'
-          label={autoBalanceOn ? '自动平衡：开启' : '自动平衡：关闭'}
+          label={autoBalanceOn ? t('scm.supplier_quota.k16') : t('scm.supplier_quota.k17')}
           color={autoBalanceOn ? 'success' : 'default'}
         />
         <Box sx={{ flex: 1 }} />
@@ -239,7 +237,7 @@ export default function SupplierQuotaPanel() {
           onClick={handleAutoBalance}
           disabled={saving || !autoBalanceOn}
         >
-          按单价/优先级平衡
+          {t('scm.supplier_quota.k18')}
         </Button>
         <Button
           size='small'
@@ -247,7 +245,7 @@ export default function SupplierQuotaPanel() {
           onClick={handleSave}
           disabled={saving}
         >
-          保存配额
+          {t('scm.supplier_quota.k19')}
         </Button>
       </Stack>
 
@@ -274,23 +272,23 @@ export default function SupplierQuotaPanel() {
           severity='warning'
           sx={{ mb: 2 }}
         >
-          存在低于最低配额比例（{minPct}%）的供应商；合计≠100% 时
-          {autoBalanceOn ? '保存会按比例自动补齐。' : '请手工调整到 100% 再保存。'}
+          {t('scm.supplier_quota.k20', { pct: minPct })}
+          {autoBalanceOn ? t('scm.supplier_quota.k21') : t('scm.supplier_quota.k22')}
         </Alert>
       )}
 
       <Table size='small'>
         <TableHead>
           <TableRow>
-            <TableCell>供应商</TableCell>
-            <TableCell>编码</TableCell>
-            <TableCell align='right'>单价</TableCell>
-            <TableCell align='right'>优先级</TableCell>
+            <TableCell>{t('scm.supplier_quota.k23')}</TableCell>
+            <TableCell>{t('scm.supplier_quota.k24')}</TableCell>
+            <TableCell align='right'>{t('scm.supplier_quota.k25')}</TableCell>
+            <TableCell align='right'>{t('scm.supplier_quota.k26')}</TableCell>
             <TableCell
               align='right'
               sx={{ width: 140 }}
             >
-              配额（%）
+              {t('scm.supplier_quota.k27')}
             </TableCell>
           </TableRow>
         </TableHead>
@@ -319,7 +317,7 @@ export default function SupplierQuotaPanel() {
               colSpan={4}
               align='right'
             >
-              合计
+              {t('scm.supplier_quota.k28')}
             </TableCell>
             <TableCell align='right'>
               <Typography
@@ -340,7 +338,7 @@ export default function SupplierQuotaPanel() {
         color='text.secondary'
         sx={{ display: 'block', mt: 1 }}
       >
-        同一物料的多家供应商配额合计需为 100%；给 0 表示本物料不向该供应商采购。
+        {t('scm.supplier_quota.k29')}
       </Typography>
     </Box>
   );

@@ -2,6 +2,7 @@ import React from 'react';
 import { Alert, Box, Paper, Stack, Typography } from '@mui/material';
 import type { PolicyImpact, PolicyScope } from '@/api/scm';
 import { fmtMoney, fmtNum } from './usePolicyForm';
+import { useTranslation } from 'react-i18next';
 
 interface PolicyImpactPanelProps {
   scope: PolicyScope;
@@ -22,8 +23,9 @@ const num = (v: string | undefined, fallback = 0) => {
  * 不必先保存就能估算——保存后由后端返回的 impact 复核。
  */
 export default function PolicyImpactPanel({ scope, impact, values }: PolicyImpactPanelProps) {
+  const { t } = useTranslation();
   if (!impact) {
-    return <Alert severity='info'>影响面统计加载中…</Alert>;
+    return <Alert severity='info'>{t('scm.policy_impact.k1')}</Alert>;
   }
 
   const cards: { label: string; value: string; sub: string; color?: string }[] = [];
@@ -33,101 +35,107 @@ export default function PolicyImpactPanel({ scope, impact, values }: PolicyImpac
     const auto = num(values.auto_approve_below, 5000);
     cards.push(
       {
-        label: '需先审批的订单',
+        label: t('scm.policy_impact.k2'),
         value: fmtNum(impact.ordersAboveApproval),
-        sub: `金额 ≥ ${fmtMoney(need)}，共 ${fmtMoney(impact.ordersAboveAmount)}`,
+        sub: t('scm.policy_impact.k3', {
+          need: fmtMoney(need),
+          total: fmtMoney(impact.ordersAboveAmount),
+        }),
         color: impact.ordersAboveApproval > 0 ? 'warning.main' : 'success.main',
       },
       {
-        label: '可直接确认',
+        label: t('scm.policy_impact.k4'),
         value: fmtNum(impact.ordersAutoConfirmable),
-        sub: `金额 ≤ ${fmtMoney(auto)}，无需审批`,
+        sub: t('scm.policy_impact.k5', { auto: fmtMoney(auto) }),
         color: 'success.main',
       },
       {
-        label: '待审批且超阈值',
+        label: t('scm.policy_impact.k6'),
         value: fmtNum(impact.ordersPendingAboveApproval),
-        sub: '这些订单现在点「确认」会被拦下',
+        sub: t('scm.policy_impact.k7'),
         color: impact.ordersPendingAboveApproval > 0 ? 'error.main' : 'text.secondary',
       },
       {
-        label: '订单总数',
+        label: t('scm.policy_impact.k8'),
         value: fmtNum(impact.ordersTotal),
-        sub: '当前租户采购订单',
+        sub: t('scm.policy_impact.k9'),
       }
     );
   } else if (scope === 'supplier_tier') {
     cards.push(
       {
-        label: 'A 级供应商',
+        label: t('scm.policy_impact.k10'),
         value: fmtNum(impact.tierA),
-        sub: `综合分 ≥ ${values.tier_a_score_min ?? '-'}`,
+        sub: t('scm.policy_impact.k11', { score: values.tier_a_score_min ?? '-' }),
         color: 'success.main',
       },
       {
-        label: 'B 级供应商',
+        label: t('scm.policy_impact.k12'),
         value: fmtNum(impact.tierB),
-        sub: `综合分 ≥ ${values.tier_b_score_min ?? '-'}`,
+        sub: t('scm.policy_impact.k11', { score: values.tier_b_score_min ?? '-' }),
         color: 'info.main',
       },
       {
-        label: 'C 级 / D 级',
+        label: t('scm.policy_impact.k13'),
         value: `${fmtNum(impact.tierC)} / ${fmtNum(impact.tierD)}`,
-        sub: `C 线 ${values.tier_c_score_min ?? '-'}，低于 C 线为 D`,
+        sub: t('scm.policy_impact.k14', { score: values.tier_c_score_min ?? '-' }),
         color: 'warning.main',
       },
       {
-        label: '未评级',
+        label: t('scm.policy_impact.k15'),
         value: fmtNum(impact.tierUnrated),
-        sub: `供应商共 ${fmtNum(impact.suppliersTotal)} 家`,
+        sub: t('scm.policy_impact.k16', { total: fmtNum(impact.suppliersTotal) }),
       }
     );
   } else if (scope === 'sourcing_strategy') {
     const min = num(values.min_suppliers_for_rfq, 3);
     cards.push(
       {
-        label: '询价单',
+        label: t('scm.policy_impact.k17'),
         value: fmtNum(impact.inquiriesTotal),
-        sub: `默认寻源方式 ${values.default_sourcing_method ?? '-'}`,
+        sub: t('scm.policy_impact.k18', { method: values.default_sourcing_method ?? '-' }),
       },
       {
-        label: '报价不足的询价单',
+        label: t('scm.policy_impact.k19'),
         value: fmtNum(impact.inquiriesBelowMinSuppliers),
-        sub: `报价供应商 < ${min} 家`,
+        sub: t('scm.policy_impact.k20', { min }),
         color: impact.inquiriesBelowMinSuppliers > 0 ? 'warning.main' : 'success.main',
       },
       {
-        label: '最少供应商数',
+        label: t('scm.policy_impact.k21'),
         value: String(min),
-        sub: '低于此数的询价单会被标出',
+        sub: t('scm.policy_impact.k22'),
       },
       {
-        label: '报价默认有效期',
-        value: `${values.default_quote_validity_days ?? '-'} 天`,
-        sub: '新建报价时按此预填',
+        label: t('scm.policy_impact.k23'),
+        value: t('scm.policy_impact.k24', { days: values.default_quote_validity_days ?? '-' }),
+        sub: t('scm.policy_impact.k25'),
       }
     );
   } else {
     cards.push(
       {
-        label: '供应商物料关系',
+        label: t('scm.policy_impact.k26'),
         value: fmtNum(impact.supplierProductsTotal),
-        sub: '配额模板作用的范围',
+        sub: t('scm.policy_impact.k27'),
       },
       {
-        label: '默认分配方式',
+        label: t('scm.policy_impact.k28'),
         value: values.default_allocation_method ?? '-',
-        sub: '比例 / 固定 / 手工 / 按产能',
+        sub: t('scm.policy_impact.k29'),
       },
       {
-        label: '最低配额比例',
+        label: t('scm.policy_impact.k30'),
         value: `${values.min_quota_percentage ?? '-'}%`,
-        sub: '单家供应商保底份额',
+        sub: t('scm.policy_impact.k31'),
       },
       {
-        label: '自动平衡配额',
-        value: values.auto_balance_quota === 'true' ? '开启' : '关闭',
-        sub: '超出 100% 时自动摊平',
+        label: t('scm.policy_impact.k32'),
+        value:
+          values.auto_balance_quota === 'true'
+            ? t('scm.policy_impact.k33')
+            : t('scm.policy_impact.k34'),
+        sub: t('scm.policy_impact.k35'),
         color: values.auto_balance_quota === 'true' ? 'success.main' : 'text.secondary',
       }
     );
@@ -140,7 +148,7 @@ export default function PolicyImpactPanel({ scope, impact, values }: PolicyImpac
         color='text.secondary'
         sx={{ mb: 1.5 }}
       >
-        影响面（按当前填写值估算）
+        {t('scm.policy_impact.k36')}
       </Typography>
       <Stack
         direction='row'
