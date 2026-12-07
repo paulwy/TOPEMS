@@ -373,3 +373,49 @@ lims 表一旦有真实数据，这套语句即按固定 2–3 条缓存，不�
 数据边界：9 张表里 8 张生产 **0 行**，只有 `finance.core_finance_currencies` 有 24 行（NULL 租户 8 / platform 8 / 零租户 8），因此仍是**预防性收口**：可证的是「行为不变 + 文本恒定 + 两个参数错位隐患被消除」，没有可量化收益。
 
 剩余 `finance` 61 处按模块分下一批：`sales_invoice`(4)、`mod.rs`(4)、`settlement_v55`(3)、`forecast_v53`(3)、`services/finance/{report,reconciliation,voucher,voucher_generation,refund,receivable,prepayment,payment_record,payable,collection,aging}`(各 1–3)、`risk_v54/risk_v59`、`reports_v57`、`decision_v60`、`compliance_v51`、`pg_materialized_views`；其中 `rule.condition["sql"]` 配置驱动 SQL 与 `update_rule` 动态 SET 属保留项，不按「清零」处理。
+
+## 十五、finance 第二批：销售发票 / 结算 / 预测 / 风险 / 合规 / 报告 / 决策列表收口（8 文件 18 处 + 3 处坏 SQL 修复）
+
+范围与处置：
+
+| 函数 | 表 | 原写法 | 收口后 |
+| --- | --- | --- | --- |
+| `sales_invoice::list_sales_invoices` | `finance.sales_invoices` | WHERE 已是 `$1..$5` 的 `IS NULL` 常量 `where_sql`，但外层套 `AssertSqlSafe(format!(...))` | 删 `where_sql`，子句直接内联进字面量；`ORDER BY created_at DESC LIMIT $6/$7` |
+| `sales_invoice::list_collection_records` | `erp_collection_records erc` | 同上（含相关子查询取 `si.id`） | 同上，`$5/$6`（原样保留子查询） |
+| `settlement_v55::get_results` | `finance_v55_reconciliation_results` | 单条件 `match_status = $1` 拼接 | `WHERE 1=1 AND ($1::text IS NULL OR match_status = $1)` |
+| `settlement_v55::list_invoices` | `finance_v55_invoices` | `status = $1` | 同上（`status`） |
+| `settlement_v55::list_payments` | `finance_v55_payment_requests` | `id IN (SELECT request_id … WHERE status = $1)` | `($1::text IS NULL OR id IN (…))` |
+| `forecast_v53::get_predictions` | `finance_cash_flow_predictions_v53` | 三条件拼接 + `$LIMIT/$OFFSET` **字符串 replace 内插** | `$1::uuid` entity_id、`$2` period、`$3` scenario，`is_synthetic = false` 常量前缀，分页改绑 `$4/$5`（COUNT 只到 `$3`，文本各自恒定） |
+| `forecast_v53::get_variance` | `finance_budget_variances_v53` | 三条件拼接 | `$1::uuid` budget_item_id、`$2` period、`$3` classification |
+| `risk_v54::evaluate_risk` | `finance_v54_risk_*` | **坏 SQL**：`conditions = vec!["$1"]` 从不 bind；category 用 `format!("'{}'")` 字符串内插（注入面）；`FROM table` 后直接 `AND category = $2`，无 WHERE 无 bind | `WHERE ($1::text IS NULL OR category = $1)`，绑 `req.category.as_deref()` |
+| `risk_v54::get_review_results` | `finance_v54_review_results` | 两条件拼接 | `$1` entity_type、`$2` entity_id，`LIMIT 500` |
+| `risk_v59::get_signals` | `finance_v59_fraud_signals` | **坏 SQL**：写 `AND signal_type = $2` 却只 bind 一次，带条件必报 `no parameter $1` | `$1` 单占位符 + `IS NULL` 短路 |
+| `compliance_v51::ControlPoint::list` | `finance.finance_control_points` | 三条件，占位序号由 `match (is_some, is_some)` 算 | `$1` category、`$2::bool` is_active、`$3` risk_level，`ORDER BY code, created_at DESC` |
+| `compliance_v51::RiskAssessment::list` | `finance.finance_risk_assessments` | control_point_id / risk_level 二维切换 | `$1::uuid`、`$2` risk_level |
+| `reports_v57::list_reports` | `finance_v57_generated_reports` | `deleted_at IS NULL` + status 拼接 | `$1` status，`LIMIT 500` |
+| `reports_v57::get_insights` | `finance_v57_insights` | insight_type 拼接 | `$1` insight_type，`LIMIT 200` |
+| `decision_v60::get_active_alerts` | `finance_v60_alerts` | severity / metric_name 二维，`placeholder` 变量决定 `$1/$2` | `$1` severity、`$2` metric_name，`WHERE status = 'active'` 常量前缀，`LIMIT 200` |
+| `decision_v60::list_executions` | `finance_v60_schedule_executions` | task_id 拼接 | `$1::uuid` task_id，`LIMIT 200` |
+
+保留不动的 4 处：`mod.rs` 的 `count_rows` / `count_by_status` / `sum_amount` / `sum_overdue`，表名是运行时传入的标识符，`format!` 拼接属 `AssertSqlSafe` 的合法用途（标识符无法参数化）。
+
+三个修掉的既存缺陷：
+
+1. **`evaluate_risk` 带 category 时语句非法**。原代码把 category 值直接字符串化进 SQL，SQL 里又没有 `WHERE`，实际执行必然是「`FROM finance_v54_risk_assessments AND category = …`」这种语法错误——这个分支此前只要传 category 就 500。同时它是明确的 SQL 注入面（值来自请求体，未转义引号）。改为参数绑定后两个问题一并消除。
+2. **`get_signals` 缺 `$1`**。原 SQL 在有 signal_type 时是 `… FROM t AND signal_type = $2`，既没有 WHERE 又只有 `$2`，Postgres 报 `there is no parameter $1`。改为单占位符后恢复正常。
+3. **`get_predictions` uuid 列绑 text**。`finance_cash_flow_predictions_v53.entity_id` 在 `information_schema` 里是 `uuid`，原代码 `.bind(eid: &String)` 落到 uuid 列（`uuid = text` 无运算符），带 entity_id 必失败。改为函数入口 `Uuid::parse_str` 成 `Option<Uuid>`，失败返回 `sqlx::Error::Protocol`；`get_variance` 的 `budget_item_id` 同为 uuid，一并按此处理。
+
+这三处都是**只在带条件时才炸**，所以此前一直没在无条件列表上暴露——这也说明「固定占位符」顺带把隐藏的分支 bug 翻了出来，是本轮除缓存复用之外的实质收益。
+
+数据边界：本批涉及 15 张表，其中 12 张生产 **0 行**；有真实数据的三张是 `finance.sales_invoices`(2)、`finance.erp_collection_records`(2)、`finance_v57_insights`(39)。所以发票列表、回款列表、洞察列表三个端点可以给出真实行返回，其余仍属预防性收口。
+
+生产预校验（`SET ROLE topems_app` + `app.tenant_id`，`PREPARE` + `EXPLAIN (ANALYZE, BUFFERS) EXECUTE` 全 NULL）：6 条代表语句（发票 COUNT/FETCH、预测 COUNT/FETCH、活跃告警、控制点）全部可准备可执行，执行时间 0.16–0.34 ms；计划里 Filter 只剩 RLS 条件，说明 `$n IS NULL` 已被优化器常量折叠掉，短路不产生运行期开销。
+
+验证（生产 `91d960ac8`，2026-12-08 03:56 CST，包 `topems-server-91d960ac8-20261208-035618.tar.gz`，sha256 `83f153fb…`）：
+
+- 编译/静态：`cargo check -p topems-finance` 干净；`cargo clippy -p topems-finance --no-deps --all-targets` 0 warning；`cargo test -p topems-finance --lib`（`--skip _db_tests`）**1237 passed / 4 failed / 1 ignored**，4 个失败仍全是 `b3_collection_tests` 的 DB 凭据问题，与本批无关。
+- 接口：15 个列表端点无条件**全 200**；带条件 23 次调用**全 200**。两处非 200 都在参数层：`finance-v55/invoices?status=validated` 400（该接口枚举只收 pending/recognized/verified，换 `verified` 后 200）；`forecast-v53/cash-flow/predictions?entity_id=not-a-uuid` 在首版部署里是 500（`sqlx::Error::Protocol` 透传），补了 handler 侧预校验后返回 400 并带明确提示——这条是本批唯一一次「部署后回改再重发」，包因此从 `f383c98ae` 换成 `91d960ac8`。
+- 真实行返回：`sales-invoices` 无条件 `total=2`、`?status=issued` `total=1`、`?status=issued&invoice_type=standard` `total=0`；`sales-collections` 无条件 `total=1`（`erp_collection_records` 与 `sales_invoices` 各 2 行）；`finance_v57/insights` 表里 39 行但本租户 RLS 下可见 0 行。
+- `pg_stat_statements`：15 张表共 **18 条 queryid**，与「3 种发票形态 × 3 次 + 其余各 2–4 次」逐一对齐。`sales_invoices` COUNT/FETCH calls 各 9，`erp_collection_records` 各 4，`predictions` FETCH 5；`predictions` 的 COUNT 在 pgss 里显示为 `PREPARE fc_c(uuid,text,text)`（calls 5），是生产预校验的 `PREPARE` 先入表、接口调用按 queryid 合并进去，与 mes 那轮 `o_cnt`、第一批 `p_a1/p_c1` 是同一现象，统计时已合并计数。其余各表 1 条 FETCH、calls 3–4。
+  - 注意 `finance_v55_invoices` 的 FETCH 在 pgss 里被归一化成 `WHERE $2=$3`（原文本是 `$1::text IS NULL OR status = $1`），是 pgss 的常量/参数归一化，不是语法问题。
+  - 列表里那条 `SELECT $1, count(*) FROM finance.sales_invoices UNION ALL …`（calls 1）是表水位统计脚本，属干扰项。
