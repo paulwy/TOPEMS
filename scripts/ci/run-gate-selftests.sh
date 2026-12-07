@@ -37,9 +37,13 @@ run "迁移台账结构" python3 scripts/ci/check-manifest-yaml.py --selftest
 run "OpenAPI 地板线" node scripts/ci/spec-floor-check.mjs --selftest
 run "swagger-ui 离线包" bash scripts/ci/check-swagger-ui-vendor.sh --selftest
 run "sqlx 离线缓存新鲜度" node scripts/ci/check-sqlx-cache-freshness.cjs --selftest
+run "业务代码 search_path" node scripts/ci/check-search-path.mjs --selftest
+run "运行期 DDL" node scripts/ci/check-runtime-ddl.mjs --selftest
+run "硬编码口令" node scripts/ci/check-hardcoded-passwords.mjs --selftest
+run "图标完整性" node scripts/ci/check-icons.cjs --selftest
 
 if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
     exit 1
 fi
-echo "GATE_SELFTEST_OK（10 项自证全部通过）"
+echo "GATE_SELFTEST_OK（14 项自证全部通过）"
