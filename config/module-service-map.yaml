@@ -12,168 +12,168 @@ services:
     service_dir: ai
     schemas: [ai, ai_service, public, shared]
     api_prefixes: [/api/ai]
-    table_count: 241
+    table_count: 261
   - name: bi
     group: analytics
     port: 8060
     service_dir: analytics
     schemas: [bi, public, iam]
     api_prefixes: [/api/bi]
-    table_count: 275
+    table_count: 295
   - name: communication
     group: extension
     port: 8084
     service_dir: communication
     schemas: [communication, public, iam]
     api_prefixes: [/api/communication/im, /api/communication/mail, /api/communication/notification]
-    table_count: 268
+    table_count: 288
   - name: crm
     group: collaboration
     port: 8029
     service_dir: crm
     schemas: [crm, public, shared]
     api_prefixes: [/api/crm]
-    table_count: 253
+    table_count: 273
   - name: ehs
     group: quality-rd
     port: 8052
     service_dir: ehs
     schemas: [public, ehs]
     api_prefixes: [/api/ehs]
-    table_count: 290
+    table_count: 310
   - name: erp
     group: erp
     port: 8010
     service_dir: erp
     schemas: [erp, public, crm, finance, hrm, master_data]
     api_prefixes: [/api/erp]
-    table_count: 525
+    table_count: 545
   - name: finance
     group: erp
     port: 8011
     service_dir: finance
     schemas: [finance, public, erp, hrm]
     api_prefixes: [/api/finance]
-    table_count: 408
+    table_count: 428
   - name: gis
     group: infrastructure
     port: 8071
     service_dir: gis
     schemas: [gis, public]
     api_prefixes: [/api/gis]
-    table_count: 250
+    table_count: 270
   - name: hrm
     group: collaboration
     port: 8020
     service_dir: hrm
     schemas: [hrm, public, shared, mobile, iam]
     api_prefixes: [/api/hrm]
-    table_count: 316
+    table_count: 336
   - name: iam
     group: core
     port: 8000
     service_dir: unified-core
     schemas: [public, hrm]
     api_prefixes: [/api/core/iam]
-    table_count: 257
+    table_count: 277
   - name: integration
     group: infrastructure
     port: 8072
     service_dir: integration
     schemas: [integration, public]
     api_prefixes: [/api/integration]
-    table_count: 243
+    table_count: 263
   - name: lims
     group: quality-rd
     port: 8051
     service_dir: lims
     schemas: [lims, public]
     api_prefixes: [/api/lims]
-    table_count: 276
+    table_count: 296
   - name: master-data
     group: master-data
     port: 8090
     service_dir: master-data
     schemas: [master_data, public, scm, srm]
     api_prefixes: [/api/master-data]
-    table_count: 418
+    table_count: 438
   - name: mes
     group: manufacturing
     port: 8030
     service_dir: mes
     schemas: [mes, public, erp]
     api_prefixes: [/api/mes]
-    table_count: 336
+    table_count: 356
   - name: mobile
     group: infrastructure
     port: 8070
     service_dir: mobile
     schemas: [mobile, public, iam]
     api_prefixes: [/api/mobile]
-    table_count: 288
+    table_count: 308
   - name: monitor
     group: infrastructure
     port: 8095
     service_dir: monitor
     schemas: [public]
     api_prefixes: [/api/monitor]
-    table_count: 230
+    table_count: 250
   - name: pdm
     group: manufacturing
     port: 8031
     service_dir: pdm
     schemas: [pdm, public]
     api_prefixes: [/api/pdm]
-    table_count: 251
+    table_count: 271
   - name: plugin-registry
     group: infrastructure
     port: 8096
     service_dir: plugin-registry
     schemas: [core, public, iam]
     api_prefixes: [/api/plugin]
-    table_count: 271
+    table_count: 291
   - name: pm
     group: collaboration
     port: 8023
     service_dir: pm
     schemas: [pm, public, shared]
     api_prefixes: [/api/pm]
-    table_count: 253
+    table_count: 273
   - name: portal
     group: analytics
     port: 8063
     service_dir: portal
     schemas: [portal, public]
     api_prefixes: [/api/portal]
-    table_count: 344
+    table_count: 364
   - name: qms
     group: quality-rd
     port: 8050
     service_dir: qms
     schemas: [qms, public]
     api_prefixes: [/api/qms]
-    table_count: 264
+    table_count: 284
   - name: rd
     group: quality-rd
     port: 8053
     service_dir: rd
     schemas: [rs, public]
     api_prefixes: [/api/rd]
-    table_count: 250
+    table_count: 270
   - name: scm
     group: supply-chain
     port: 8040
     service_dir: scm
     schemas: [scm, public, shared, master_data, wms, erp]
     api_prefixes: [/api/scm]
-    table_count: 484
+    table_count: 504
   - name: search
     group: extension
     port: 8082
     service_dir: search
     schemas: [public, iam]
     api_prefixes: [/api/search]
-    table_count: 255
+    table_count: 275
   - name: server
     group: extension
     port: 8099
@@ -187,35 +187,35 @@ services:
     service_dir: srm
     schemas: [srm, public, shared, master_data]
     api_prefixes: [/api/srm]
-    table_count: 347
+    table_count: 367
   - name: ticket
     group: extension
     port: 8086
     service_dir: ticket
     schemas: [ticket, public]
     api_prefixes: [/api/ticket]
-    table_count: 238
+    table_count: 258
   - name: tms
     group: logistics
     port: 8073
     service_dir: tms
     schemas: [tms, public, shared]
     api_prefixes: [/api/tms]
-    table_count: 238
+    table_count: 258
   - name: unified-core
     group: core
     port: 8000
     service_dir: unified-core
     schemas: [public, hrm]
     api_prefixes: [/api/core]
-    table_count: 257
+    table_count: 277
   - name: wms
     group: supply-chain
     port: 8041
     service_dir: wms
     schemas: [wms, public, shared]
     api_prefixes: [/api/wms]
-    table_count: 265
+    table_count: 285
 
 modules:
   - name: admin

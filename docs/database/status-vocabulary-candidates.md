@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-07T06:36:48.197Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-07T22:56:48.765Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -9,8 +9,8 @@
 ## 汇总
 
 - 前端：41 个域、511 个不同值
-- 后端：28 个服务、688 个不同值
-- 代码用到但库内无任何约束覆盖的值：855 个（前端+后端合计）
+- 后端：28 个服务、690 个不同值
+- 代码用到但库内无任何约束覆盖的值：857 个（前端+后端合计）
 
 ## 前端词表
 
@@ -28,7 +28,7 @@
 | doc | 1 | 1 | 1（该 schema 无任何 status 约束） |
 | ehs | 19 | 31 | 14 |
 | erp | 29 | 64 | 22 |
-| finance | 25 | 74 | 12 |
+| finance | 25 | 75 | 12 |
 | gis | 1 | 8 | 0 |
 | hrm | 19 | 52 | 9 |
 | iam | 1 | 2 | 0 |
@@ -110,7 +110,7 @@ active(5)、completed(4)、**valid**(2)、**in_progress**(2)、**planned**(2)、
 
 ### finance
 
-pending(13)、active(10)、approved(6)、draft(5)、confirmed(5)、**all**(3)、completed(3)、open(3)、**posted**(3)、**disabled**(2)、unpaid(2)、partial(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、**disbursed**(1)、**repaying**(1)、**closed**(1)、**closing**(1)、settled(1)、paid(1)、**partial_received**(1)
+pending(14)、active(10)、approved(6)、draft(5)、confirmed(5)、**all**(3)、completed(3)、open(3)、**posted**(3)、**disabled**(2)、unpaid(2)、partial(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、**disbursed**(1)、**repaying**(1)、**closed**(1)、**closing**(1)、settled(1)、paid(1)、**partial_received**(1)
 
 ### gis
 
@@ -232,11 +232,11 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 |---|---|---|---|
 | ai | 17 | 39 | 16 |
 | analytics | 8 | 16 | 4 |
-| communication | 10 | 23 | 6 |
+| communication | 12 | 27 | 8 |
 | crm | 29 | 109 | 17 |
 | ehs | 33 | 82 | 25 |
 | erp | 62 | 239 | 48 |
-| finance | 51 | 258 | 19 |
+| finance | 51 | 253 | 19 |
 | gis | 7 | 17 | 5 |
 | hrm | 30 | 130 | 16 |
 | integration | 12 | 76 | 5 |
@@ -256,7 +256,7 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 | srm | 21 | 91 | 7 |
 | ticket | 6 | 17 | 0 |
 | tms | 11 | 22 | 5 |
-| unified-core | 26 | 149 | 26（该 schema 无任何 status 约束） |
+| unified-core | 26 | 166 | 26（该 schema 无任何 status 约束） |
 | wms | 41 | 197 | 30 |
 
 <details><summary>展开明细</summary>
@@ -271,7 +271,7 @@ active(5)、failed(2)、completed(2)、**success**(2)、**published**(2)、runni
 
 ### communication
 
-pending(6)、failed(5)、active(4)、**synced**(2)、**offline**(1)、**sending**(1)、**sent**(1)、paused(1)、**delivered**(1)、**expired**(1)
+pending(7)、failed(5)、active(4)、**synced**(2)、**sent**(2)、**offline**(1)、**sending**(1)、paused(1)、**delivered**(1)、**expired**(1)、**error**(1)、**cancelled**(1)
 
 ### crm
 
@@ -287,7 +287,7 @@ active(49)、pending(26)、draft(13)、approved(11)、inactive(8)、confirmed(7)
 
 ### finance
 
-approved(26)、draft(25)、pending(25)、unpaid(18)、active(17)、rejected(11)、cancelled(10)、completed(9)、submitted(8)、matched(8)、diff(8)、open(7)、**posted**(7)、written_off(6)、**x**(6)、inactive(5)、confirmed(5)、unmatched(4)、resolved(3)、archived(3)、paid(3)、locked(3)、**linked**(3)、**closed**(3)、**sent**(2)、**success**(2)、processing(2)、acknowledged(2)、**disputed**(2)、issued(2)、**verified**(2)、**recognized**(2)、failed(1)、frozen(1)、exhausted(1)、partial(1)、**reimbursed**(1)、**suppressed**(1)、**disbursed**(1)、**running**(1)、**suspended**(1)、**error**(1)、**in_progress**(1)、overdue(1)、manual(1)、**accepted**(1)、**calculated**(1)、settled(1)、refunded(1)、rolled_back(1)、**closing**(1)
+approved(26)、draft(25)、pending(25)、active(17)、unpaid(13)、rejected(11)、cancelled(10)、completed(9)、submitted(8)、matched(8)、diff(8)、open(7)、**posted**(7)、written_off(6)、**x**(6)、inactive(5)、confirmed(5)、unmatched(4)、resolved(3)、archived(3)、paid(3)、locked(3)、**linked**(3)、**closed**(3)、**sent**(2)、**success**(2)、processing(2)、acknowledged(2)、**disputed**(2)、issued(2)、**verified**(2)、**recognized**(2)、failed(1)、frozen(1)、exhausted(1)、partial(1)、**reimbursed**(1)、**suppressed**(1)、**disbursed**(1)、**running**(1)、**suspended**(1)、**error**(1)、**in_progress**(1)、overdue(1)、manual(1)、**accepted**(1)、**calculated**(1)、settled(1)、refunded(1)、rolled_back(1)、**closing**(1)
 
 ### gis
 
@@ -367,7 +367,7 @@ active(5)、**delivered**(4)、**cancelled**(2)、**in_transit**(2)、**pending*
 
 ### unified-core
 
-**active**(39)、**pending**(16)、**completed**(16)、**success**(13)、**error**(11)、**running**(10)、**rejected**(7)、**offline**(5)、**failed**(4)、**suspended**(4)、**cancelled**(3)、**inactive**(3)、**archived**(2)、**claimed**(2)、**draft**(2)、**approved**(2)、**deprecated**(1)、**sunset**(1)、**enabled**(1)、**submitted**(1)、**terminated**(1)、**published**(1)、**deployed**(1)、**delegated**(1)、**invited**(1)、**trial**(1)
+**active**(39)、**pending**(19)、**completed**(18)、**running**(13)、**success**(13)、**error**(11)、**rejected**(10)、**offline**(5)、**failed**(4)、**draft**(4)、**suspended**(4)、**cancelled**(3)、**terminated**(3)、**inactive**(3)、**archived**(2)、**claimed**(2)、**published**(2)、**submitted**(2)、**approved**(2)、**deprecated**(1)、**sunset**(1)、**enabled**(1)、**deployed**(1)、**delegated**(1)、**invited**(1)、**trial**(1)
 
 ### wms
 

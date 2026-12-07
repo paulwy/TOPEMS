@@ -4832,3 +4832,17 @@ backfilled_legacy_versions:
     effect: "应收应付页收敛到台账表（方案 B）：给 finance.erp_receivables 补 project_id/contract_id/project_name/payment_schedule，给 finance.erp_payables 同补 4 列并加 settlement_status（NOT NULL DEFAULT 'unpaid'）；把 finance.payables 现有单据行 INSERT…SELECT 迁入 erp_payables（NOT EXISTS 去重，保留销售发票自动建单）；补两条 (tenant_id, invoice_no) 索引。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE、无 UPDATE；含 2 条 INSERT…SELECT 数据搬移（只增不覆盖、按票号去重），另有 9 条 ADD COLUMN IF NOT EXISTS 与 2 条 CREATE INDEX IF NOT EXISTS。文件自带 BEGIN;/COMMIT; 且已应用，按「禁止改历史迁移」登记 legacy-transaction-block-allowlist.txt 放行，字节未改。"
     note: "2026-12-08 人工补登（#563 合入后门禁收口）。账本 checksum 已固化，故不回改文件，只补台账与白名单。"
+  - version: "20261208170000"
+    file: "database/migrations/20261208170000_mf_registry_reports.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    effect: "微前端注册表与报表服务端（#605）：新建 public.core_mf_registry_modules（module_id 主键 + payload jsonb + 时间戳，承载 /api/mf/registry 的整体拉取/推送）与 public.core_reports（name/description/type/category/last_generated_at/owner_id/tenant_id/deleted_at，承载 /reports 列表与 /reports/{id}/refresh）；给 core_reports 建 category(部分索引)/tenant_id 两条索引并启用 RLS + FORCE RLS + rls_tenant_isolation 策略。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；2 条 CREATE TABLE IF NOT EXISTS、2 条 CREATE INDEX IF NOT EXISTS、1 条 DROP POLICY IF EXISTS + CREATE POLICY（策略重建，非数据删除）。"
+    note: "2026-12-08 人工补登（#605 合入后 manifest-drift 收口）。注意：core_mf_registry_modules 未启用 RLS（注册表按设计为全局只读集合），若后续要按租户隔离需另开迁移。"
+  - version: "20261208180000"
+    file: "database/migrations/20261208180000_file_attachments.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）；原文件名 20261208160000_file_attachments.sql 与 20261208160000_finance_ar_ap_table_comments.sql 撞号，本批改号至 180000，字节未改。"
+    effect: "业务附件关联层（#600）：新建 public.core_file_attachments（file_id 外键指向 core_files ON DELETE CASCADE、entity_type/entity_id 多态关联、tenant_id/uploader_id、deleted_at 软删），把 core_files 里的文件挂到业务实体；建 entity(部分索引)/tenant 两条普通索引与 (file_id, entity_type, entity_id) 部分唯一索引，启用 RLS + FORCE RLS + rls_tenant_isolation 策略，支撑 /api/core/file/attachments 列表/详情/绑定/解绑/下载。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；1 条 CREATE TABLE IF NOT EXISTS（含 1 个 ON DELETE CASCADE 外键，属父表删除级联清理）、3 条 CREATE INDEX IF NOT EXISTS、1 条 DROP POLICY IF EXISTS + CREATE POLICY。"
+    note: "2026-12-08 人工补登并改号（#600 合入后与本批 160000 撞号）。文件本身未应用，改号后 checksums 同步重写。"
