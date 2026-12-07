@@ -145,7 +145,7 @@ def write_marker(fn_src: str) -> bool:
 # Router::route 注册（非 utoipa，如 unified-core file/download）
 # 严格：必须 axum 风格 .route("/path", get(handler))——method 包装器必填
 ROUTE_RE = re.compile(
-    r"\.route\(\s*[\`'\"]?(?P<path>/[^\`'\")\s]+)[\`'\"]?\s*,\s*(?P<wrap>get|post|put|delete|patch|any)\s*\(\s*(?P<fn>[a-zA-Z0-9_:]+)",
+    r"\.route\(\s*[\`'\"]?(?P<path>/[^\`'\")\s]+)[\`'\"]?\s*,\s*(?:axum::routing::|routing::)?(?P<wrap>get|post|put|delete|patch|any)\s*\(\s*(?P<fn>[a-zA-Z0-9_:]+)",
     re.I,
 )
 
