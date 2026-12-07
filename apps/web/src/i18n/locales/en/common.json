@@ -8,8 +8,6 @@
   "common.tenant_switcher.label": "Tenant",
   "sw.notification.k0": "System Notification",
   "common.loading": "Loading",
-  "common.${baseConfig.labelKey}": "Label",
-  "common.${base.labelKey}": "Label",
   "common.view": "View",
   "common.edit": "Edit",
   "common.delete": "Delete",

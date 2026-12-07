@@ -333,15 +333,9 @@
       "tab_aging": "Aging Analysis",
       "error_load_list": "Failed to get invoice list",
       "section_status_pie": "Section status pie",
-      "status_${s": {
-        "status}": "Status}"
-      },
       "unit_invoice": "Invoice",
       "section_aging": "Aging Analysis",
       "section_top10": "TOP10 Customer",
-      "status_${item": {
-        "status}": "Label"
-      },
       "status": "Status",
       "status_paid": "Status Paid",
       "status_overdue": "Status Overdue"
