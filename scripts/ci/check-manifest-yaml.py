@@ -73,10 +73,72 @@ class DuplicateKeyError(Exception):
         super().__init__(f"duplicated key {key!r} at line {line} (first defined at line {first_line})")
 
 
-def main() -> int:
+def selftest() -> int:
+    """反证台账结构门禁：合规放行 / 状态越界红 / 同名 key 红 / 文件不存在红。
+
+    fixture 必须落在仓库内（--path 按 ROOT 相对解析），用完即删。
+    """
+    import tempfile
+    from pathlib import Path as _Path
+
+    ok_yaml = (
+        "ledger_evidence:\n"
+        "  current_prod:\n"
+        "    anchor: '20261117235500'\n"
+        "    ledger_rows: 5\n"
+        "pending_forward_patches:\n"
+        "  - version: '20261201000001'\n"
+        "    status: hold\n"
+        "    file: (待补)\n"
+        "backfilled_legacy_versions:\n"
+        "  - version: '20260101000001'\n"
+    )
+    bad_status = ok_yaml.replace("status: hold", "status: whatever")
+    dup_key = ok_yaml + "pending_forward_patches:\n  - version: '20261202000001'\n    status: hold\n    file: (待补)\n"
+    bad_anchor = ok_yaml.replace("anchor: '20261117235500'", "anchor: '2026-11-17'")
+
+    cases = [
+        ("合规台账应放行", ok_yaml, 0, ""),
+        ("status 越界应置红", bad_status, 1, "不在允许集合"),
+        ("anchor 非 14 位应置红", bad_anchor, 1, "14 位版本号"),
+        ("同名 key 应置红", dup_key, 1, "同名 key"),
+    ]
+
+    fails = 0
+    d = tempfile.mkdtemp(dir=ROOT, prefix="manifest-selftest-")
+    try:
+        for label, body, want_rc, want_msg in cases:
+            f = _Path(d) / "manifest.yaml"
+            f.write_text(body, encoding="utf-8")
+            argv = ["--path", str(f.relative_to(ROOT))]
+            rc = main(argv=argv, _from_selftest=True)
+            if rc != want_rc:
+                print(f"[manifest-selftest] FAIL {label}：exit={rc}（应 {want_rc}）", file=sys.stderr)
+                fails += 1
+        rc = main(argv=["--path", str(_Path(d) / 'nope.yaml').replace(str(ROOT) + '/', '')], _from_selftest=True)
+        if rc != 1:
+            print("[manifest-selftest] FAIL 文件不存在未置红", file=sys.stderr)
+            fails += 1
+    finally:
+        import shutil
+
+        shutil.rmtree(d, ignore_errors=True)
+
+    if fails:
+        print(f"[manifest-selftest] SELFTEST FAIL（{fails} 项）", file=sys.stderr)
+        return 1
+    print("[manifest-selftest] SELFTEST PASS：合规放行 / status 越界红 / anchor 格式红 / 同名 key 红 / 缺文件红")
+    return 0
+
+
+def main(argv: list[str] | None = None, _from_selftest: bool = False) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--path", default="database/migration_manifest.yaml")
-    args = ap.parse_args()
+    ap.add_argument("--selftest", action="store_true")
+    args = ap.parse_args(argv)
+
+    if getattr(args, "selftest", False) and not _from_selftest:
+        return selftest()
 
     try:
         import yaml
