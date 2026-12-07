@@ -21,6 +21,22 @@ fn _health() {}
 #[openapi(
     paths(
         // notification groups / topics（2026-12-08 补实现）
+        crate::notification_digest::list_digests,
+        crate::notification_digest::summary_digests,
+        crate::notification_digest::create_digest,
+        crate::notification_digest::get_digest,
+        crate::notification_digest::update_digest,
+        crate::notification_digest::delete_digest,
+        crate::notification_digest::digest_history,
+        crate::notification_digest::send_digest,
+        crate::notification_digest::list_scheduled,
+        crate::notification_digest::my_scheduled,
+        crate::notification_digest::create_scheduled,
+        crate::notification_digest::get_scheduled,
+        crate::notification_digest::update_scheduled,
+        crate::notification_digest::delete_scheduled,
+        crate::notification_digest::cancel_scheduled,
+        crate::notification_digest::send_scheduled,
         crate::notification_group::list_groups,
         crate::notification_group::create_group,
         crate::notification_group::get_group,
