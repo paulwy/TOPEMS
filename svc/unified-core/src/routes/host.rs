@@ -10,7 +10,7 @@
 //! （`/api/core/mf/registry`、`/api/core/reports`），网关别名由 server 侧转发。
 
 use axum::{
-    extract::{Path, Query, State},
+    extract::{Path, Query},
     routing::{get, post},
     Extension, Json, Router,
 };
@@ -21,6 +21,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::{api_success, ApiResponse};
 use topems_shared_core::TopemsError;
+use topems_shared_db::scope::Db;
 use uuid::Uuid;
 
 use crate::AppState;
@@ -43,7 +44,7 @@ use axum::response::IntoResponse;
     responses((status = 200, description = "模块清单数组"))
 )]
 pub async fn get_registry(
-    State(state): State<AppState>,
+    Extension(db): Extension<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
 ) -> impl IntoResponse {
@@ -55,7 +56,7 @@ pub async fn get_registry(
         )
             .into_response();
     };
-    let mut scope = match state.db.scope_with(txn).await {
+    let mut scope = match db.scope_with(txn).await {
         Ok(s) => s,
         Err(_) => {
             return (
@@ -99,7 +100,7 @@ pub async fn get_registry(
     responses((status = 200, description = "推送结果"), (status = 400, description = "请求体必须是数组"))
 )]
 pub async fn push_registry(
-    State(state): State<AppState>,
+    Extension(db): Extension<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
     Json(body): Json<Value>,
@@ -141,7 +142,7 @@ pub async fn push_registry(
         )
             .into_response();
     };
-    let mut scope = match state.db.scope_with(txn).await {
+    let mut scope = match db.scope_with(txn).await {
         Ok(s) => s,
         Err(_) => {
             return (
@@ -231,7 +232,7 @@ fn report_json(r: &sqlx::postgres::PgRow) -> Value {
     responses((status = 200, description = "报表列表"))
 )]
 pub async fn list_reports(
-    State(state): State<AppState>,
+    Extension(db): Extension<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
     Query(q): Query<ReportQuery>,
@@ -241,7 +242,7 @@ pub async fn list_reports(
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
     };
-    let mut scope = match state.db.scope_with(txn).await {
+    let mut scope = match db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => return internal("打开报表作用域", e),
     };
@@ -276,7 +277,7 @@ pub async fn list_reports(
     responses((status = 200, description = "报表详情"), (status = 404, description = "不存在"))
 )]
 pub async fn get_report(
-    State(state): State<AppState>,
+    Extension(db): Extension<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
@@ -291,7 +292,7 @@ pub async fn get_report(
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
     };
-    let mut scope = match state.db.scope_with(txn).await {
+    let mut scope = match db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => return internal("打开报表作用域", e),
     };
@@ -322,7 +323,7 @@ pub async fn get_report(
     responses((status = 200, description = "刷新后的报表"), (status = 404, description = "不存在"))
 )]
 pub async fn refresh_report(
-    State(state): State<AppState>,
+    Extension(db): Extension<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
@@ -337,7 +338,7 @@ pub async fn refresh_report(
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
     };
-    let mut scope = match state.db.scope_with(txn).await {
+    let mut scope = match db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => return internal("打开报表作用域", e),
     };
@@ -356,10 +357,24 @@ pub async fn refresh_report(
     }
 }
 
-pub fn host_routes(_state: &AppState) -> Router<AppState> {
+/// MF 模块注册表路由（`/registry`）。挂载方负责前缀：core 挂 `/mf`，网关挂 `/api/mf`。
+pub fn mf_routes<S>(db: Db) -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
     Router::new()
-        .route("/mf/registry", get(get_registry).post(push_registry))
-        .route("/reports", get(list_reports))
-        .route("/reports/{id}", get(get_report))
-        .route("/reports/{id}/refresh", post(refresh_report))
+        .route("/registry", get(get_registry).post(push_registry))
+        .layer(Extension(db))
+}
+
+/// 报表路由（`/`、`/{id}`、`/{id}/refresh`）。挂载方负责前缀：core 挂 `/reports`，网关挂 `/api/reports`。
+pub fn reports_routes<S>(db: Db) -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    Router::new()
+        .route("/", get(list_reports))
+        .route("/{id}", get(get_report))
+        .route("/{id}/refresh", post(refresh_report))
+        .layer(Extension(db))
 }

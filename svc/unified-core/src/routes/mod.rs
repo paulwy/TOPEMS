@@ -11,7 +11,7 @@ mod doc;
 pub mod feature_flag;
 mod file;
 mod flow;
-mod host;
+pub mod host;
 // V68.1 A2.4.2: help 路由已迁移至 svc/portal（/api/portal/help/*），Portal BFF 统一承载用户服务域
 mod iam;
 pub mod master;
@@ -238,7 +238,8 @@ pub fn create_routes(
         .merge(system::system_routes(state))
         // P36-5: SMTP 配置 + API Key 保险库 CRUD（此前 settings_routes 已实现但未挂载，
         // 导致 GET/PUT /system/settings/smtp、GET/POST/DELETE /system/api-keys 404）。
-        .merge(host::host_routes(state))
+        .nest("/mf", host::mf_routes(state.db.clone()))
+        .nest("/reports", host::reports_routes(state.db.clone()))
         .merge(settings::settings_routes(state))
         // 2026-10-24: web 契约兜底 contract_stubs 已清零删除（copilot 末 2 条随 svc/ai 实现改指）。
         // A4: MDM 主数据死信队列管理 API（list=system:read / replay=system:write）
