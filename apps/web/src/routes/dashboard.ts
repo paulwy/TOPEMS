@@ -8,7 +8,6 @@ export const DASHBOARD_PATHS = {
   favorites: '/favorites',
   comments: '/comments',
   attachments: '/attachments',
-  addressbook: '/addressbook',
   help: '/help',
   helpCenter: '/help/center',
   helpFaq: '/help/faq',

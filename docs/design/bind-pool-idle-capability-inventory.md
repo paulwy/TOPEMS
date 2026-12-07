@@ -42,6 +42,15 @@
 
 ## D 通讯录批量能力（18 条）
 
+**诊断修正（2026-12-08，核实后）**：这 18 条并非「前端改用单项接口」，而是 **ERP 通讯录前端整体未建设**：
+`apps/web/src/routes/dashboard.ts` 只有 `addressbook: '/addressbook'` 路径常量，**没有对应路由与页面组件**；
+`api/erp/addressbook.ts` 的 `addressBookApi`（export / batch-delete）和 `api/erp/writeOps2.ts` 的 `import/execute` **零引用**；
+`erp:addressbook:{read,create,update,delete}` 四个权限码没有任何页面使用；
+仪表盘「常用联系人 · 查看全部」原本直接 `navigate('/addressbook')`，实际是**死链**（本次改为跳 `/hrm/employees`，该卡片数据本来也取自 HRM 员工库）。
+后端 40 个 `/addressbook` 端点（含这 18 条）目前**没有 UI 消费方**。
+
+**处置**：整体按「模块未建设」挂账，不逐条接线，也**不塞进非前端绑定豁免** —— 那类的定义是「有消费方但不在前端」（管理端/运维/WS），这类是纯粹的功能缺口，混进去会污染口径。需产品决策：① 建设前端通讯录页面（届时 18 条一并接线）；② 确认无需求后下线后端 40 个端点。
+
 | 域 | 方法 | 路径 | 处理建议 |
 |---|---|---|---|
 | erp | DELETE | `/erp/addressbook/contacts/{id}/tags` | 前端仅用单项接口：待接线，或确认不需要批量操作 |
