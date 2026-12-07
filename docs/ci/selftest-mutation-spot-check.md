@@ -100,6 +100,17 @@ python3 scripts/ci/mutation-spot-check.py --env --dsn "dbname=topems_prod"
 3. 账本 `--selftest` 断言 `env_only_gates` 必须等于 `ENV_DB_GATES` 全集——新增一条 env 型门禁却没接 env 抽查，账本自证直接失败。
 4. **case 强度**（2026-12-07 追加）：账本 `--selftest` 用 AST 逐个体检 **两类 case** 函数（`case_*` 21 条与 `env_case_*` 7 条），要求每个函数体至少 2 处 `returncode` 比较、有真实 `run(...)` 调用，且函数数量与登记表（`CASES`/`CASE_GATES`、`ENV_DB_GATES`）对齐——挡住把 case 写成 `return (..., True, True, "")`、让覆盖面变成空壳的退化。实测反证：分别把 `case_a11y` 与 `env_case_plugin_token_enforce` 改成恒真返回，账本自证都在当场 FAIL 并点名该函数。
 
+### 批次收尾一键验证
+
+这四层分散在四个入口，单跑一个都会漏（最常见的漏法就是只跑 runner，把 env 通道和账本自证落下）：
+
+```bash
+bash scripts/ci/local-batch-verify.sh                 # 迁移基线 → 账本 check/selftest → env 抽查 → 97 项 runner
+bash scripts/ci/local-batch-verify.sh --skip-runner   # 只跑需要库的前三层（约 30s）
+```
+
+任一步失败即 `rc=1`，`[local-batch] FAIL` 会点名哪一层没过。它**不挂** pre-push / CI（需要真实库），因此也不进覆盖率分母。
+
 ## 如何补下一批 case
 
 1. 选一个「有独立可注入入口」的门禁：`--check-file` / `--paths` / `GATE_*_ROOT` / `*_ROOT` 等环境钩子优先。
