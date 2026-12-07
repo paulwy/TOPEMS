@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import css from './MesWorkOrderPage.module.css';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -151,6 +151,8 @@ const MesWorkOrderPage: React.FC = () => {
   // keyset 游标栈：cursorStack[i] 表示第 i+2 页的起点（cursorStack[0] 恒为 null）
   // 已走过的页用游标续页（不随页深变慢）；跳转到未走过的页仍回落 offset，保证页码可用
   const [cursorStack, setCursorStack] = useState<Array<string | null>>([null]);
+  // 续页默认不重算 total（后端返回 null），这里保留首页/上次已知的总数，避免页码塌成 1 页
+  const lastTotalRef = useRef(0);
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<WorkOrder | null>(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -234,7 +236,10 @@ const MesWorkOrderPage: React.FC = () => {
           actual_end: o.actual_end_time,
           remark: o.remark,
         })),
-        total: response.data.total ?? apiOrders.length,
+        total:
+          typeof response.data.total === 'number'
+            ? (lastTotalRef.current = response.data.total)
+            : lastTotalRef.current,
         nextCursor: response.data.next_cursor ?? null,
       };
     },
