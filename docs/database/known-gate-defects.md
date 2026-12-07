@@ -312,14 +312,15 @@
 - **修复方向 B（未实施）**：根因排查（run 收敛事件链路：聚合门禁 job 是否被 `if` 跳过 / webhook 回写丢失）；必要时再加定时清理僵尸 run 的脚本兜底。
 - **状态**：OPEN；收敛锚点已落地（`ci-converge`），需观察后续已合并 PR 的 run 是否仍出现不收敛；根因与定时兜底脚本仍未实施。
 
-## K26 finance `/api/finance/expense-limits/*` 4 条路由 OpenAPI 覆盖漂移 —— OPEN（2026-12-07 登记）
+## K26 finance `/api/finance/expense-limits/*` 4 条路由 OpenAPI 覆盖漂移 —— RESOLVED（2026-12-08 复核：spec 已覆盖、coverage 无新漂移）
 
 - **来源**：PR #363 run `47760757909`，OpenAPI Contract Gate W6-C job `146449562811`：`实测 missing 221 = 假缺口 0 + 设计豁免 190 + 待办 31；待办拆分 已登记 27 + 新出现 4`，新现 4 条全为 finance expense-limits：
   - `GET /api/finance/expense-limits`、`POST /api/finance/expense-limits`、`PUT /api/finance/expense-limits/{p}`、`DELETE /api/finance/expense-limits/{p}`。
 - **现状核对**：4 条路由在 `origin/main` 源码已存在（`svc/finance/src/modules/expense_limits.rs:155/280/352/434`，`svc/finance/src/modules/mod.rs:11474/11490`），但未补 OpenAPI 注解、也未登记 `docs/api/route-graph-known-gaps.json` 或 baseline 设计豁免。
+- **复核结论（2026-12-08，RESOLVED）**：上条“未补 OpenAPI 注解”系误判——4 条路由的 `#[utoipa::path]`（含 security/params/request_body/responses）自 #328（`b30e3fd3d`）起即存在，位于 `expense_limits.rs:152/277/349/431`（handler 函数在 `169/290/364/443`）。`docs/api/openapi.json` 已含 `/api/finance/expense-limits`（GET/POST）与 `/api/finance/expense-limits/{id}`（PUT/DELETE），POST/PUT 带 `ExpenseLimitUpsert` 请求体、200 响应与 Bearer 权限；`docs/api/openapi-baseline-gaps.json` 已无该 4 条。本地 `check-openapi-coverage.cjs`（route-graph AST）实测 missing 204、新出现 0、`✅ PASS`；#524（run `47847901112`）OpenAPI Contract Gate W6-C pass。12-07 #363 当时的“新出现 4 条”是注解已在但聚合 spec 未重生成的瞬时缺口，后续 #493/#524 等重生成 spec 后消除；无需再改代码或放宽 coverage 基线。
 - **与本批关系**：非 #363 回归；#363 diff 不含 finance 路由/注解。与 K21（27 条 `/api/core/*`）同属 OpenAPI 覆盖漂移谱系，前缀与模块不同，独立登记。
-- **修复方向（未实施）**：逐端点补注并注册到 openapi（真缺口）；若为 AST 假阳性附线上实测证据登记 known-gaps；若属设计豁免写入 `baseline.classification.design_exemptions` 写明 reason。不得放宽 coverage 基线。
-- **状态**：OPEN，仅登记。
+- **修复方向（未实施，已由后续 spec 重生成完成）**：逐端点补注并注册到 openapi（真缺口）；若为 AST 假阳性附线上实测证据登记 known-gaps；若属设计豁免写入 `baseline.classification.design_exemptions` 写明 reason。不得放宽 coverage 基线。
+- **状态**：RESOLVED（2026-12-08 复核）。注解、聚合 spec、coverage 基线与 CI gate 均已覆盖，无遗留动作。
 
 ## K27 Glossary Gate runner 缺 pnpm 可执行文件，job 在脚本执行前失败（环境配置债） —— RESOLVED（2026-12-07 首绿验证通过）
 
