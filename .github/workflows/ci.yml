@@ -1460,6 +1460,26 @@ jobs:
         run: node scripts/i18n/scan-hardcoded-precise.cjs --strict --details 50
 
   # ──────────────────────────────────────────────────────────────────────────
+  # Glossary 一致性门禁（必过 · required status check）
+  #
+  # 为什么不复用 i18n-quality-gate：该 job 要装 pnpm/前端依赖且 needs: changes，
+  # 作为必过项太重；本 job 只跑一个纯 node 脚本（无依赖安装），冷启动约 40s。
+  # 分支保护里以 contexts: ["Glossary Gate"] 登记为 required。
+  # ──────────────────────────────────────────────────────────────────────────
+  glossary-gate:
+    name: Glossary Gate
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: verify-glossary --strict
+        run: node scripts/ci/verify-glossary.cjs --strict
+
+
+  # ──────────────────────────────────────────────────────────────────────────
   # 权限矩阵三向验证（Perm-Gate）— 后端路由 × 前端导航 × 权限常量
   #
   # 6 rules:
