@@ -424,7 +424,7 @@ const BarcodePage: React.FC = () => {
   return (
     <PageContainer
       title={i18n.t('lims.barcode_page.k32')}
-      subtitle='Barcode Management'
+      subtitle={i18n.t('lims.barcode_page.k32')}
       headerProps={{
         pageIcon: <BarcodeIcon className={styles.il1} />,
         pageGradient: `linear-gradient(135deg, ${theme.palette.teal[400]} 0%, ${theme.palette.teal[600]} 100%)`,

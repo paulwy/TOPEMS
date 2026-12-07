@@ -203,7 +203,7 @@ const UserManagementPage: React.FC = () => {
               variant='ghost'
               size='sm'
               onClick={() => handleEdit(row)}
-              aria-label='Edit user'
+              aria-label={i18n.t('iam.user_management_page.k33')}
             >
               <Edit2 size={14} />
             </Button>
@@ -211,7 +211,7 @@ const UserManagementPage: React.FC = () => {
               variant='ghost'
               size='sm'
               onClick={() => setDeleteTarget(row)}
-              aria-label='Delete user'
+              aria-label={i18n.t('iam.user_management_page.k34')}
             >
               <Trash2 size={14} />
             </Button>

@@ -428,5 +428,10 @@
   "iam.dashboard_page.action_roles": "Role Management",
   "iam.dashboard_page.action_permissions": "Permissions",
   "iam.dashboard_page.action_acl": "Resource ACL",
-  "iam.dashboard_page.quick_actions_title": "Quick Actions"
+  "iam.dashboard_page.quick_actions_title": "Quick Actions",
+  "iam.role_management_page.k49": "Manage permissions",
+  "iam.role_management_page.k50": "Edit role",
+  "iam.role_management_page.k51": "Delete role",
+  "iam.user_management_page.k33": "Edit user",
+  "iam.user_management_page.k34": "Delete user"
 }

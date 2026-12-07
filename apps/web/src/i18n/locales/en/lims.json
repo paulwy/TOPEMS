@@ -1709,5 +1709,8 @@
   "lims.analytes.deleteSuccess": "Deleted successfully",
   "lims.analytes.deleteFailed": "Delete failed",
   "lims.analytes.empty": "No analytes yet",
-  "lims.methodCategories.empty": "No method categories yet"
+  "lims.methodCategories.empty": "No method categories yet",
+  "lims.inspection_task_page.k43": "Inspection Task Management",
+  "lims.lims_instrument_maintenance_page.k14": "Instrument Maintenance",
+  "lims.sample_receive_page.k27": "Sample Receive Management"
 }

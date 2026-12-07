@@ -304,7 +304,7 @@ const LimsInstrumentMaintenancePage: React.FC = () => {
   return (
     <PageContainer
       title={i18n.t('lims.lims_instrument_maintenance_page.k13')}
-      subtitle='Instrument Maintenance'
+      subtitle={i18n.t('lims.lims_instrument_maintenance_page.k14')}
       headerProps={{
         pageIcon: <Wrench className={styles.il1} />,
         pageGradient: `linear-gradient(135deg, ${theme.palette.teal[400]}, ${theme.palette.teal[600]})`,

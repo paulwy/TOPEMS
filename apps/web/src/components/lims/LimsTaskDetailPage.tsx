@@ -443,7 +443,7 @@ const LimsTaskDetailPage: React.FC = () => {
   return (
     <PageContainer
       title={i18n.t('pages.lims_task_detail_page.k25')}
-      subtitle='Inspection Task Detail'
+      subtitle={i18n.t('pages.lims_task_detail_page.k25')}
     >
       <DetailPageTemplate
         title=''

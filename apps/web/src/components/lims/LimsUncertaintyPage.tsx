@@ -205,7 +205,7 @@ const LimsUncertaintyPage: React.FC = () => {
   return (
     <PageContainer
       title={i18n.t('lims.lims_uncertainty_page.k10')}
-      subtitle='Uncertainty Evaluation'
+      subtitle={i18n.t('lims.lims_uncertainty_page.k10')}
       headerProps={{
         pageIcon: <Calculator className={styles.il1} />,
         pageGradient: `linear-gradient(135deg, ${theme.palette.orange.main} 0%, ${theme.palette.orange.dark} 100%)`,
