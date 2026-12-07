@@ -235,7 +235,7 @@
 - **与本批关系**：非 finance 批次回归，本批未触碰 schema/迁移/快照。
 - **状态**：OPEN（待 CI 复核），不据此放宽任何基线。
 
-## K21 27 条 `/api/core/*` 路由 live 有 / spec 无，覆盖漂移 —— PARTIAL（根因①5 条已收口，余 22 条；2026-12-07）
+## K21 27 条 `/api/core/*` 路由 live 有 / spec 无，覆盖漂移 —— RESOLVED（2026-12-08 全量收口）
 
 - **来源**：PR #287 run `47698114061`，OpenAPI Contract Gate W6-C（job `146242068441`）失败归因。
 - **coverage 读数**：live 5881 / openapi paths 5664；missing 217 = 假缺口 0 + 设计豁免 190 + **待办新现 27**；extra 0。
@@ -257,7 +257,13 @@
   - rate-limit `GET/PUT /iam/v1/rate-limit/config`、`/config/anti-replay` 4 条：原 0 注解，补 `#[utoipa::path]` 并登记进 unified-core 聚合 `openapi.rs`；后端门 `system:rate-limit:read/write` 为种子 ILLEGAL 漂移码（另案治理），注解先对齐合法粗码 `system:read/write`。
   - `GET /api/core/file/files/stats`：注解 path 段由 `/file/stats` 修正为 `/file/files/stats`；同源兼容别名 `GET /api/core/file/stats`（`/stats` 静态别名）归 `legacy-alias` 设计豁免，不重复登记文档。
   - 实测复核：待办 27 → **22**，新出现 0，extra 0，coverage ✅ PASS；棘轮空占位持平、占位守卫 ✅。
-- **状态**：PARTIAL，余 22 条根因②③待办；根因①已落地待 PR 复核。
+- **2026-12-08 全量收口（A/C/D 类 + 基线清理）**：
+  - **A 类 9 条 task_contract**（comments/attachments/variables/history/timeline/urge 的 GET/POST）：补 `openapi.rs` 聚合注册并重生快照，#524 已合并（merge `0db19b52a`）。
+  - **gaps 陈旧登记清理**：#551 删除 #524 已覆盖但残留在 `missing_in_openapi` 的 9 条历史待办（merge `c2113f6cf`）。
+  - **C 类 13 条双路由复用别名**：同一 handler 被 A/B 两套路由复用、utoipa 单注解只能覆盖 A 套；为 B 套新增纯委托薄 wrapper（独立注解，security/params/responses 沿用原 handler），路由改指 wrapper，A 套与原注解不动。覆盖 tasks/my 4、approval-tasks approve/reject 2、monitor analysis/sla/force/实例详情 7；#572 已合并（merge `80c40edd9`），openapi.json +13 path；K21 目标路径（tasks/approval/monitor/instance）coverage 待办归零，棘轮 79/79、占位守卫 PASS。
+  - **D 类 `GET /api/integration/external-erp`（基线独立误登记，非原始 27 条）**：经最新 route-graph 导出与后端源码核实，裸根路径为前端 SPA 菜单路由（`apps/web/src/module-configs/integration/config.ts` 的 `externalErp`），后端仅挂载 `/external-erp/connections/*`、`/sync*`、`/export/*` 等子路径（均已补文档），当前 AST 已不抽出该裸路径；属 `missing_in_openapi` 陈旧误登记，直接清空。不登记 `design_exemptions`——豁免面向“线上存在但不进契约”的真实端点，裸根后端不存在。
+  - 最终 `gaps.missing_in_openapi` 中 K21 相关条目全部清零。注：2026-12-08 用最新 route-graph 全量 AST 复跑时，全仓另有 `/api/communication/notification/*` 约 52 条新漂移（notification 收口并行批次，见 #580），以及 #581/#583 新增 form 端点的 spec 同步，均不属 K21（`/api/core/*`）范围，由对应批次处理；K21 子集无新增。
+- **状态**：RESOLVED（2026-12-08）。原始 27 条 = 根因①5 + A 类 9 + C 类 13，全部收口；另清理基线中独立的 D 类前端误登记。K21（`/api/core/*`）范围内无遗留真缺口；全仓其他模块漂移另案。
 
 ## K22 Rust Tests / Rust Coverage 在列清单阶段守卫 panic（`TEST_DATABASE_URL` 未注入）—— FIXED（2026-12-07 合入 main）
 

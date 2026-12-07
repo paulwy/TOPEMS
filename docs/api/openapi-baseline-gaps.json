@@ -4,9 +4,7 @@
   "live_routes_count": 5897,
   "openapi_paths_count": 5684,
   "gaps": {
-    "missing_in_openapi": [
-      "GET /api/integration/external-erp"
-    ],
+    "missing_in_openapi": [],
     "extra_in_openapi": [
       "GET /api/core/form-definitions/workflow/{p}",
       "GET /api/core/form-definitions/{p}/export",
