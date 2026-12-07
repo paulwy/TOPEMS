@@ -431,6 +431,11 @@ def extract_frontend_refs():
                     continue
                 for v in verbs:
                     add(fp, path, v, consts)
+                    # 工厂的 update/delete 是 `${endpoint}/${id}`，集合路径本身
+                    # 不含动态段，必须补登记一条 `<path>/{id}` 才能对上后端
+                    # PUT/DELETE /api/<svc>/<path>/{id}（lims 的 createCrudApi）。
+                    if v in ("put", "patch", "delete"):
+                        add(fp, path.rstrip("/") + "/{}", v, consts)
     return refs
 
 
