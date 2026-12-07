@@ -65,6 +65,13 @@ pub struct TriggerCleanupResponse {
 // ===== Route Handlers =====
 
 /// `GET /api/business-tools/audit-logs/retention/policy` — Get retention policy.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:audit-log:read"])),
+    path = "/api/core/business-tools/audit-logs/retention/policy",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_retention_policy(
     State(state): State<AppState>,
 ) -> Result<Json<RetentionPolicyResponse>, (StatusCode, Json<ErrorResponse>)> {
@@ -75,6 +82,13 @@ pub async fn get_retention_policy(
 }
 
 /// `PUT /api/business-tools/audit-logs/retention/policy` — Update retention policy.
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["system:audit-log:write"])),
+    path = "/api/core/business-tools/audit-logs/retention/policy",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_retention_policy(
     State(state): State<AppState>,
     Json(request): Json<UpdateRetentionPolicyRequest>,
@@ -156,6 +170,13 @@ pub async fn update_retention_policy(
 }
 
 /// `POST /api/business-tools/audit-logs/retention/cleanup` — Trigger manual cleanup.
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["system:audit-log:write"])),
+    path = "/api/core/business-tools/audit-logs/retention/cleanup",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn trigger_cleanup(
     State(state): State<AppState>,
     Json(_request): Json<TriggerCleanupRequest>,
@@ -170,6 +191,13 @@ pub async fn trigger_cleanup(
 }
 
 /// `GET /api/business-tools/audit-logs/retention/stats` — Get retention statistics.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:audit-log:read"])),
+    path = "/api/core/business-tools/audit-logs/retention/stats",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_retention_stats(
     State(state): State<AppState>,
 ) -> Result<Json<RetentionStats>, (StatusCode, Json<ErrorResponse>)> {

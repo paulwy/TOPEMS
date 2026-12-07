@@ -523,6 +523,16 @@ pub async fn list_versions(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["doc:read"])),
+    path = "/api/core/versions/{version}",
+    tag = "Core",
+    params(
+        ("version" = String, Path, description = "version"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_version(
     State(state): State<AppState>,
     Path(version): Path<String>,
@@ -654,6 +664,16 @@ pub async fn create_version(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["doc:write"])),
+    path = "/api/core/versions/{version}",
+    tag = "Core",
+    params(
+        ("version" = String, Path, description = "version"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_version_status(
     State(state): State<AppState>,
     Path(version): Path<String>,
@@ -712,6 +732,16 @@ pub async fn update_version_status(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["doc:admin"])),
+    path = "/api/core/versions/{version}",
+    tag = "Core",
+    params(
+        ("version" = String, Path, description = "version"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_version(
     State(state): State<AppState>,
     Path(version): Path<String>,
@@ -762,6 +792,13 @@ pub async fn delete_version(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:read"])),
+    path = "/api/core/versions/statistics",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_version_statistics(
     State(state): State<AppState>,
 ) -> Json<crate::CoreResponse<VersionStatistics>> {

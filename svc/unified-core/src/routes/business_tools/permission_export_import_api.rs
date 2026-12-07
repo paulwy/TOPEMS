@@ -276,6 +276,13 @@ impl TryFrom<&PermissionExportItem> for TenantPermission {
 // ===== Route Handlers =====
 
 /// `GET /api/business-tools/permissions/export` — Export permissions.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:permission:read"])),
+    path = "/api/core/business-tools/permissions/export",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn export_permissions(
     State(state): State<AppState>,
     Query(query): Query<ExportQuery>,
@@ -377,6 +384,13 @@ pub async fn export_permissions(
 }
 
 /// `POST /api/business-tools/permissions/import` — Import permissions.
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["system:permission:write"])),
+    path = "/api/core/business-tools/permissions/import",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn import_permissions(
     State(state): State<AppState>,
     Json(request): Json<ImportRequest>,

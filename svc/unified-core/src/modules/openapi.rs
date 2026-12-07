@@ -86,6 +86,52 @@ pub struct Permission {
         ),
     ),
     paths(
+        crate::routes::business_tools::audit_export_api::export_audit_logs,
+        crate::routes::business_tools::audit_api::get_audit_log,
+        crate::routes::business_tools::permission_api::check_permission,
+        crate::routes::business_tools::permission_api::list_user_permissions,
+        crate::modules::audit::login_log_handlers::get_login_log,
+        crate::routes::mdm_dlq::list_mdm_dlq,
+        crate::routes::mdm_dlq::get_mdm_dlq,
+        crate::routes::mdm_dlq::replay_mdm_dlq,
+        crate::middleware::versioning::get_version_statistics,
+        crate::middleware::versioning::get_version,
+        crate::middleware::versioning::update_version_status,
+        crate::middleware::versioning::delete_version,
+        crate::modules::flow::task_contract::delete_task_attachment,
+        crate::modules::iam::auth::reset_password,
+        crate::routes::business_tools::audit_archive_api::delete_archive,
+        crate::routes::business_tools::permission_batch_api::batch_delete_permissions,
+        crate::routes::business_tools::permission_api::bulk_delete_permissions,
+        crate::routes::business_tools::permission_api::delete_permission,
+        crate::routes::business_tools::list_tools,
+        crate::routes::business_tools::audit_archive_api::list_archives,
+        crate::routes::business_tools::audit_restore_api::list_restorable_files,
+        crate::routes::business_tools::audit_archive_api::get_archive_stats,
+        crate::routes::business_tools::audit_archive_api::download_archive,
+        crate::routes::business_tools::audit_retention_api::get_retention_policy,
+        crate::routes::business_tools::audit_retention_api::get_retention_stats,
+        crate::routes::business_tools::all_tools_health,
+        crate::routes::business_tools::audit_api::list_audit_logs,
+        crate::routes::business_tools::audit_api::count_audit_logs,
+        crate::routes::business_tools::permission_api::count_permissions,
+        crate::routes::business_tools::permission_export_import_api::export_permissions,
+        crate::routes::business_tools::permission_api::list_tenant_permissions,
+        crate::routes::business_tools::permission_api::get_permission,
+        crate::routes::business_tools::get_tool,
+        crate::routes::business_tools::tool_health,
+        crate::routes::business_tools::audit_archive_api::cleanup_archives,
+        crate::routes::business_tools::audit_restore_api::restore_archives,
+        crate::routes::business_tools::audit_retention_api::trigger_cleanup,
+        crate::routes::business_tools::permission_api::create_permission,
+        crate::routes::business_tools::permission_batch_api::batch_create_permissions,
+        crate::routes::business_tools::permission_api::bulk_create_permissions,
+        crate::routes::business_tools::permission_export_import_api::import_permissions,
+        crate::routes::business_tools::execute_tool,
+        crate::routes::business_tools::audit_retention_api::update_retention_policy,
+        crate::routes::business_tools::permission_batch_api::batch_update_permissions,
+        crate::routes::business_tools::permission_api::bulk_update_permissions,
+        crate::routes::business_tools::permission_api::update_permission,
         crate::modules::iam::auth::forgot_password,
         crate::modules::iam::auth::logout,
         crate::modules::iam::auth::refresh_token,
@@ -649,11 +695,6 @@ pub struct Permission {
         crate::modules::doc::handlers::delete_template_version_stub,
         crate::modules::doc::handlers::get_version_history_stub,
         crate::modules::doc::handlers::get_changelog_stub,
-        crate::modules::openapi::_doc_business_tools_permissions_audit_logs_export_get,
-        crate::modules::openapi::_doc_business_tools_permissions_audit_logs_id_get,
-        crate::modules::openapi::_doc_business_tools_permissions_check_post,
-        crate::modules::openapi::_doc_business_tools_permissions_user_user_id_get,
-        crate::modules::openapi::_doc_login_log_logs_id_get,
         crate::modules::openapi::_doc_system_cache_clear_post,
         crate::modules::openapi::_doc_system_cache_config_get,
         crate::modules::openapi::_doc_system_cache_config_put,
@@ -662,9 +703,6 @@ pub struct Permission {
         crate::modules::openapi::_doc_system_config_put,
         crate::modules::openapi::_doc_system_log_config_get,
         crate::modules::openapi::_doc_system_log_config_put,
-        crate::modules::openapi::_doc_system_mdm_dlq_get,
-        crate::modules::openapi::_doc_system_mdm_dlq_events_event_id_get,
-        crate::modules::openapi::_doc_system_mdm_dlq_events_event_id_replay_post,
         crate::modules::openapi::_doc_system_params_get,
         crate::modules::openapi::_doc_system_params_put,
         crate::modules::openapi::_doc_system_v1_cache_clear_post,
@@ -677,52 +715,14 @@ pub struct Permission {
         crate::modules::openapi::_doc_system_v1_log_config_put,
         crate::modules::openapi::_doc_system_v1_params_get,
         crate::modules::openapi::_doc_system_v1_params_put,
-        crate::modules::openapi::_doc_versions_statistics_get,
-        crate::modules::openapi::_doc_versions_version_get,
-        crate::modules::openapi::_doc_versions_version_put,
-        crate::modules::openapi::_doc_versions_version_delete,
-        _doc_core_flow_tasks_id_attachments_sub_delete,
         crate::modules::migration::handlers::apply_migration,
         crate::modules::migration::handlers::list_services,
         crate::modules::migration::handlers::rollback_migration,
-        crate::modules::openapi::_doc_api_core_iam_auth_reset_password_post,
         _doc_gap_t215_5b288f4dd0,
-        _doc_gap_t215_826b9ab68e,
-        _doc_gap_t215_0e62fd42a7,
-        _doc_gap_t215_80281afa7f,
-        _doc_gap_t215_4587448697,
         _doc_gap_t215_e555c368b0,
-        _doc_gap_t215_be055d24b5,
-        _doc_gap_t215_55e5a41ec6,
-        _doc_gap_t215_87a121538c,
-        _doc_gap_t215_d16b69b588,
-        _doc_gap_t215_b9bf52c617,
-        _doc_gap_t215_07ef88e99f,
-        _doc_gap_t215_9c9405e1d2,
-        _doc_gap_t215_b6f98d84cb,
-        _doc_gap_t215_b50fc87b55,
-        _doc_gap_t215_23e1862262,
-        _doc_gap_t215_8719bf1cfc,
-        _doc_gap_t215_a6545efc90,
-        _doc_gap_t215_db81012cb5,
-        _doc_gap_t215_d8d5e1c6f1,
-        _doc_gap_t215_7d11cce7cd,
-        _doc_gap_t215_da3e6eb4ea,
         _doc_gap_t215_6dd0adb4f6,
         _doc_gap_t215_8b4ffe8a1b,
-        _doc_gap_t215_1afda8a14a,
-        _doc_gap_t215_369cb55ca8,
-        _doc_gap_t215_0c4d9e139f,
-        _doc_gap_t215_f828943707,
-        _doc_gap_t215_49a08d7bd5,
-        _doc_gap_t215_5069d66fd0,
-        _doc_gap_t215_b465bb7b77,
-        _doc_gap_t215_9a51b952bb,
         _doc_gap_t215_531d20ac57,
-        _doc_gap_t215_b4e28b5a13,
-        _doc_gap_t215_4575f0adba,
-        _doc_gap_t215_915311706a,
-        _doc_gap_t215_a10c30c85e,
     ),
     tags(
         (name = "IAM", description = "身份与访问管理 - 用户、角色、权限管理"),
@@ -752,81 +752,6 @@ pub struct Permission {
 )]
 pub struct IamApiDoc;
 
-/// 文档用：/api/core/business-tools/permissions/audit-logs/export（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/business-tools/permissions/audit-logs/export",
-    tag = "Core-BusinessTools",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_business_tools_permissions_audit_logs_export_get() {}
-/// 文档用：/api/core/business-tools/permissions/audit-logs/{id}（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/business-tools/permissions/audit-logs/{id}",
-    tag = "Core-BusinessTools",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_business_tools_permissions_audit_logs_id_get() {}
-/// 文档用：/api/core/business-tools/permissions/check（POST）
-#[utoipa::path(
-    post,
-    path = "/api/core/business-tools/permissions/check",
-    tag = "Core-BusinessTools",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = []))
-)]
-#[allow(dead_code)]
-fn _doc_business_tools_permissions_check_post() {}
-/// 文档用：/api/core/business-tools/permissions/user/{user_id}（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/business-tools/permissions/user/{user_id}",
-    tag = "Core-BusinessTools",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["iam:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_business_tools_permissions_user_user_id_get() {}
-/// 文档用：/api/core/login-log/logs/{id}（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/login-log/logs/{id}",
-    tag = "Core-LoginLog",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["workflow:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_login_log_logs_id_get() {}
 /// 文档用：/api/core/system/cache/clear（POST）
 #[utoipa::path(
     post,
@@ -947,51 +872,6 @@ fn _doc_system_log_config_get() {}
 )]
 #[allow(dead_code)]
 fn _doc_system_log_config_put() {}
-/// 文档用：/api/core/system/mdm-dlq（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/system/mdm-dlq",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_mdm_dlq_get() {}
-/// 文档用：/api/core/system/mdm-dlq/events/{event_id}（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/system/mdm-dlq/events/{event_id}",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_mdm_dlq_events_event_id_get() {}
-/// 文档用：/api/core/system/mdm-dlq/events/{event_id}/replay（POST）
-#[utoipa::path(
-    post,
-    path = "/api/core/system/mdm-dlq/events/{event_id}/replay",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:write"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_mdm_dlq_events_event_id_replay_post() {}
 /// 文档用：/api/core/system/params（GET）
 #[utoipa::path(
     get,
@@ -1172,77 +1052,6 @@ fn _doc_system_v1_params_get() {}
 )]
 #[allow(dead_code)]
 fn _doc_system_v1_params_put() {}
-/// 文档用：/api/core/versions/statistics（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/versions/statistics",
-    tag = "Core-Versions",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_versions_statistics_get() {}
-/// 文档用：/api/core/versions/{version}（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/versions/{version}",
-    tag = "Core-Versions",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["doc:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_versions_version_get() {}
-/// 文档用：/api/core/versions/{version}（PUT）
-#[utoipa::path(
-    put,
-    path = "/api/core/versions/{version}",
-    tag = "Core-Versions",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["doc:write"]))
-)]
-#[allow(dead_code)]
-fn _doc_versions_version_put() {}
-/// 文档用：/api/core/versions/{version}（DELETE）
-#[utoipa::path(
-    delete,
-    path = "/api/core/versions/{version}",
-    tag = "Core-Versions",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["doc:admin"]))
-)]
-#[allow(dead_code)]
-fn _doc_versions_version_delete() {}
-
-/// 文档用：DELETE /api/core/flow/tasks/{id}/attachments/{sub}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["workflow:write"])),
-    path = "/api/core/flow/tasks/{id}/attachments/{sub}",
-    tag = "Flow-Task",
-    responses((status = 200, description = "delete /api/core/flow/tasks/{id}/attachments/{sub}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_core_flow_tasks_id_attachments_sub_delete() {}
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 mod tests {
@@ -1258,16 +1067,6 @@ mod tests {
     }
 }
 
-/// 文档用：POST /api/core/iam/auth/reset-password（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/iam/auth/reset-password",
-    tag = "core",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_iam_auth_reset_password_post() {}
-
 /// 文档用：DELETE /api/core/iam/auth/verify（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     delete,
@@ -1279,50 +1078,6 @@ fn _doc_api_core_iam_auth_reset_password_post() {}
 )]
 fn _doc_gap_t215_5b288f4dd0() {}
 
-/// 文档用：DELETE /api/core/business-tools/audit-logs/archives/{filename}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["system:audit-log:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/audit-logs/archives/{filename}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_826b9ab68e() {}
-
-/// 文档用：DELETE /api/core/business-tools/permissions/batch（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["system:permission:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/permissions/batch",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_0e62fd42a7() {}
-
-/// 文档用：DELETE /api/core/business-tools/permissions/bulk（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["system:permission:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/permissions/bulk",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_80281afa7f() {}
-
-/// 文档用：DELETE /api/core/business-tools/permissions/{tenant_id}/{user_id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["system:permission:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/permissions/{tenant_id}/{user_id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_4587448697() {}
-
 /// 文档用：GET /api/core/iam/auth/verify（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     get,
@@ -1333,182 +1088,6 @@ fn _doc_gap_t215_4587448697() {}
     responses((status = 200, description = "OK"))
 )]
 fn _doc_gap_t215_e555c368b0() {}
-
-/// 文档用：GET /api/core/business-tools（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:business-tool:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_be055d24b5() {}
-
-/// 文档用：GET /api/core/business-tools/audit-logs/archives（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:audit-log:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/audit-logs/archives",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_55e5a41ec6() {}
-
-/// 文档用：GET /api/core/business-tools/audit-logs/archives/restorable（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:audit-log:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/audit-logs/archives/restorable",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_87a121538c() {}
-
-/// 文档用：GET /api/core/business-tools/audit-logs/archives/stats（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:audit-log:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/audit-logs/archives/stats",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_d16b69b588() {}
-
-/// 文档用：GET /api/core/business-tools/audit-logs/archives/{filename}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:audit-log:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/audit-logs/archives/{filename}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_b9bf52c617() {}
-
-/// 文档用：GET /api/core/business-tools/audit-logs/retention/policy（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:audit-log:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/audit-logs/retention/policy",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_07ef88e99f() {}
-
-/// 文档用：GET /api/core/business-tools/audit-logs/retention/stats（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:audit-log:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/audit-logs/retention/stats",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_9c9405e1d2() {}
-
-/// 文档用：GET /api/core/business-tools/health/all（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:business-tool:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/health/all",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_b6f98d84cb() {}
-
-/// 文档用：GET /api/core/business-tools/permissions/audit-logs（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:permission:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/permissions/audit-logs",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_b50fc87b55() {}
-
-/// 文档用：GET /api/core/business-tools/permissions/audit-logs/count（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:permission:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/permissions/audit-logs/count",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_23e1862262() {}
-
-/// 文档用：GET /api/core/business-tools/permissions/count（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:permission:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/permissions/count",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_8719bf1cfc() {}
-
-/// 文档用：GET /api/core/business-tools/permissions/export（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:permission:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/permissions/export",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_a6545efc90() {}
-
-/// 文档用：GET /api/core/business-tools/permissions/tenant/{tenant_id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:permission:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/permissions/tenant/{tenant_id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_db81012cb5() {}
-
-/// 文档用：GET /api/core/business-tools/permissions/{tenant_id}/{user_id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:permission:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/permissions/{tenant_id}/{user_id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_d8d5e1c6f1() {}
-
-/// 文档用：GET /api/core/business-tools/{tool}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:business-tool:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/{tool}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_7d11cce7cd() {}
-
-/// 文档用：GET /api/core/business-tools/{tool}/health（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:business-tool:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/{tool}/health",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_da3e6eb4ea() {}
 
 /// 文档用：PATCH /api/core/iam/auth/verify（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
@@ -1532,94 +1111,6 @@ fn _doc_gap_t215_6dd0adb4f6() {}
 )]
 fn _doc_gap_t215_8b4ffe8a1b() {}
 
-/// 文档用：POST /api/core/business-tools/audit-logs/archives/cleanup（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["system:audit-log:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/audit-logs/archives/cleanup",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_1afda8a14a() {}
-
-/// 文档用：POST /api/core/business-tools/audit-logs/archives/restore（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["system:audit-log:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/audit-logs/archives/restore",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_369cb55ca8() {}
-
-/// 文档用：POST /api/core/business-tools/audit-logs/retention/cleanup（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["system:audit-log:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/audit-logs/retention/cleanup",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_0c4d9e139f() {}
-
-/// 文档用：POST /api/core/business-tools/permissions（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["system:permission:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/permissions",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_f828943707() {}
-
-/// 文档用：POST /api/core/business-tools/permissions/batch（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["system:permission:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/permissions/batch",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_49a08d7bd5() {}
-
-/// 文档用：POST /api/core/business-tools/permissions/bulk（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["system:permission:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/permissions/bulk",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_5069d66fd0() {}
-
-/// 文档用：POST /api/core/business-tools/permissions/import（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["system:permission:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/permissions/import",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_b465bb7b77() {}
-
-/// 文档用：POST /api/core/business-tools/{tool}/execute（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["system:business-tool:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/{tool}/execute",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_9a51b952bb() {}
-
 /// 文档用：PUT /api/core/iam/auth/verify（handler 已实现但缺 utoipa 注解，T215 补登记）
 #[utoipa::path(
     put,
@@ -1630,47 +1121,3 @@ fn _doc_gap_t215_9a51b952bb() {}
     responses((status = 200, description = "OK"))
 )]
 fn _doc_gap_t215_531d20ac57() {}
-
-/// 文档用：PUT /api/core/business-tools/audit-logs/retention/policy（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = ["system:audit-log:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/audit-logs/retention/policy",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_b4e28b5a13() {}
-
-/// 文档用：PUT /api/core/business-tools/permissions/batch（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = ["system:permission:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/permissions/batch",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_4575f0adba() {}
-
-/// 文档用：PUT /api/core/business-tools/permissions/bulk（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = ["system:permission:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/permissions/bulk",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_915311706a() {}
-
-/// 文档用：PUT /api/core/business-tools/permissions/{tenant_id}/{user_id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = ["system:permission:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/business-tools/permissions/{tenant_id}/{user_id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_a10c30c85e() {}

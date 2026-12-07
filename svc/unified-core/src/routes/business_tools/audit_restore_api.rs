@@ -61,6 +61,13 @@ pub struct ListRestorableResponse {
 // ===== Route Handlers =====
 
 /// `GET /api/business-tools/audit-logs/archives/restorable` — List restorable archive files.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:audit-log:read"])),
+    path = "/api/core/business-tools/audit-logs/archives/restorable",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_restorable_files(
     State(_state): State<AppState>,
 ) -> Result<Json<ListRestorableResponse>, (StatusCode, Json<ErrorResponse>)> {
@@ -82,6 +89,13 @@ pub async fn list_restorable_files(
 }
 
 /// `POST /api/business-tools/audit-logs/archives/restore` — Trigger archive restore.
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["system:audit-log:write"])),
+    path = "/api/core/business-tools/audit-logs/archives/restore",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn restore_archives(
     State(state): State<AppState>,
     Json(request): Json<RestoreRequest>,

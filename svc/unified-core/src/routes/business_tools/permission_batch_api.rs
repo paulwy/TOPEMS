@@ -254,6 +254,13 @@ async fn execute_batch_delete(
 /// 响应结构破坏性变更：批量结果已改为标准 `ApiResponse` 外层包裹。
 /// `total` / `succeeded` / `failed` / `created` / `errors` 现在位于 `data` 内
 /// （即 `res.data.total`），不再位于顶层；顶层新增 `success` 与 `code`。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["system:permission:write"])),
+    path = "/api/core/business-tools/permissions/batch",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn batch_create_permissions(
     State(state): State<AppState>,
     Json(request): Json<BatchCreateRequest>,
@@ -268,6 +275,13 @@ pub async fn batch_create_permissions(
 /// 响应结构破坏性变更：批量结果已改为标准 `ApiResponse` 外层包裹。
 /// `total` / `succeeded` / `failed` / `updated` / `errors` 现在位于 `data` 内
 /// （即 `res.data.total`），不再位于顶层；顶层新增 `success` 与 `code`。
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["system:permission:write"])),
+    path = "/api/core/business-tools/permissions/batch",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn batch_update_permissions(
     State(state): State<AppState>,
     Json(request): Json<BatchUpdateRequest>,
@@ -282,6 +296,13 @@ pub async fn batch_update_permissions(
 /// 响应结构破坏性变更：批量结果已改为标准 `ApiResponse` 外层包裹。
 /// `total` / `succeeded` / `failed` / `errors` 现在位于 `data` 内
 /// （即 `res.data.total`），不再位于顶层；顶层新增 `success` 与 `code`。
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["system:permission:write"])),
+    path = "/api/core/business-tools/permissions/batch",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn batch_delete_permissions(
     State(state): State<AppState>,
     Json(request): Json<BatchDeleteRequest>,
