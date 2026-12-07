@@ -2221,6 +2221,21 @@ fn row_to_budget_json(row: &sqlx::postgres::PgRow) -> Value {
 }
 
 fn row_to_receivable_json(row: &sqlx::postgres::PgRow) -> Value {
+    // balance / settlement_status / currency 为响应派生字段：
+    // finance.receivables 没有币种与核销状态列，币种按本币 CNY 记账，
+    // 核销状态由 amount 与 received_amount 的金额关系推导，取消单归 written_off。
+    let amount: Decimal = row.try_get("amount").unwrap_or_default();
+    let received: Decimal = row.try_get("received_amount").unwrap_or_default();
+    let status = row
+        .try_get::<String, _>("status")
+        .ok()
+        .map(|raw| ReceivablePayableStatus::normalize(&raw));
+    let settlement_status = match status {
+        Some("cancelled") => "written_off",
+        _ if received <= Decimal::ZERO => "unpaid",
+        _ if received >= amount => "paid",
+        _ => "partial",
+    };
     json!({
         "id": row.try_get::<Uuid, _>("id").ok(),
         "invoice_number": row.try_get::<String, _>("invoice_number").ok(),
@@ -2228,14 +2243,14 @@ fn row_to_receivable_json(row: &sqlx::postgres::PgRow) -> Value {
         "project_id": row.try_get::<Option<Uuid>, _>("project_id").ok().flatten(),
         "contract_id": row.try_get::<Option<Uuid>, _>("contract_id").ok().flatten(),
         "project_name": row.try_get::<Option<String>, _>("project_name").ok().flatten(),
-        "amount": row.try_get::<Decimal, _>("amount").ok(),
+        "amount": amount,
         "invoice_date": row.try_get::<Option<chrono::NaiveDate>, _>("invoice_date").ok().flatten(),
         "due_date": row.try_get::<Option<chrono::NaiveDate>, _>("due_date").ok().flatten(),
-        "status": row
-            .try_get::<String, _>("status")
-            .ok()
-            .map(|raw| ReceivablePayableStatus::normalize(&raw)),
-        "received_amount": row.try_get::<Decimal, _>("received_amount").ok(),
+        "status": status,
+        "received_amount": received,
+        "balance": (amount - received).max(Decimal::ZERO),
+        "settlement_status": settlement_status,
+        "currency": "CNY",
         "payment_schedule": row.try_get::<Option<Value>, _>("payment_schedule").ok().flatten(),
         "created_at": row.try_get::<chrono::DateTime<Utc>, _>("created_at").ok(),
         "updated_at": row.try_get::<chrono::DateTime<Utc>, _>("updated_at").ok(),
@@ -2243,6 +2258,19 @@ fn row_to_receivable_json(row: &sqlx::postgres::PgRow) -> Value {
 }
 
 fn row_to_payable_json(row: &sqlx::postgres::PgRow) -> Value {
+    // 同上：balance / settlement_status / currency 为响应派生字段。
+    let amount: Decimal = row.try_get("amount").unwrap_or_default();
+    let paid: Decimal = row.try_get("paid_amount").unwrap_or_default();
+    let status = row
+        .try_get::<String, _>("status")
+        .ok()
+        .map(|raw| ReceivablePayableStatus::normalize(&raw));
+    let settlement_status = match status {
+        Some("cancelled") => "written_off",
+        _ if paid <= Decimal::ZERO => "unpaid",
+        _ if paid >= amount => "paid",
+        _ => "partial",
+    };
     json!({
         "id": row.try_get::<Uuid, _>("id").ok(),
         "invoice_number": row.try_get::<String, _>("invoice_number").ok(),
@@ -2250,14 +2278,14 @@ fn row_to_payable_json(row: &sqlx::postgres::PgRow) -> Value {
         "project_id": row.try_get::<Option<Uuid>, _>("project_id").ok().flatten(),
         "contract_id": row.try_get::<Option<Uuid>, _>("contract_id").ok().flatten(),
         "category": row.try_get::<Option<String>, _>("category").ok().flatten(),
-        "amount": row.try_get::<Decimal, _>("amount").ok(),
+        "amount": amount,
         "invoice_date": row.try_get::<Option<chrono::NaiveDate>, _>("invoice_date").ok().flatten(),
         "due_date": row.try_get::<Option<chrono::NaiveDate>, _>("due_date").ok().flatten(),
-        "status": row
-            .try_get::<String, _>("status")
-            .ok()
-            .map(|raw| ReceivablePayableStatus::normalize(&raw)),
-        "paid_amount": row.try_get::<Decimal, _>("paid_amount").ok(),
+        "status": status,
+        "paid_amount": paid,
+        "balance": (amount - paid).max(Decimal::ZERO),
+        "settlement_status": settlement_status,
+        "currency": "CNY",
         "payment_schedule": row.try_get::<Option<Value>, _>("payment_schedule").ok().flatten(),
         "created_at": row.try_get::<chrono::DateTime<Utc>, _>("created_at").ok(),
         "updated_at": row.try_get::<chrono::DateTime<Utc>, _>("updated_at").ok(),
