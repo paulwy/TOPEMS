@@ -516,3 +516,15 @@ lims 表一旦有真实数据，这套语句即按固定 2–3 条缓存，不�
 **验证**：`cargo check -p topems-finance` 干净；单测 `1237 passed / 4 failed`，四个失败仍是 `b3_collection_tests` 的 TCP 凭据问题，与基线一致；`tsc --noEmit` 与 eslint 干净；迁移后生产台账 5/1 行，应付迁入行 `active/unpaid/CNY`。
 
 **部署**：commit `0ae45a0a8`，包 `topems-server-0ae45a0a8-20261208-051953.tar.gz`（sha256 `3722909c…`），05:19 安装，探针全绿。接口复验：应收列表 5 行、应付 1 行，字段为 `receivable_no/payable_no + invoice_no + settlement_status + currency + active`；账龄由空转为 `0-30天 504.00 / 4 条`；创建 `QA26-B-TEST-001` 生成 `AR2026120006`（`active/unpaid/CNY`，项目名落库），停用后删除成功；对已收 135600 的行做更新，`received_amount` 保持不清零。测试行已物理删除，台账回到 5 行。
+
+## 十九、finance 应收应付 P2 死码与表边界清理
+
+方案 B 之后 `finance.receivables / payables` 的写路径清零。P2 做三件事，全部零行为变更：
+
+**删掉 8 个未挂路由的 handler**。`modules/mod.rs` 里应收、应付各有 `get / create / update / delete` 四个 `*_handler`，定义完整（含 JWT 与租户解析）却从未出现在任何 Router；路由只注册了 `operational.rs` 的实现和 `aging / batch / settle`。这四对是「看着能用、挂上就绕过 P1a 契约」的隐患入口，本次整体删除，连带删掉只为它们服务的 `ReceivableQueryParams` / `PayableQueryParams`。`cargo check` 无新增警告。
+
+**表注释**（迁移 `20261208070000`，生产已应用）：四张表写清边界——`finance.receivables / payables` 标为历史单据表、写路径停用；`finance.erp_receivables / erp_payables` 标为应收应付台账真源，并注明 `status`（`active/inactive/archived`）与 `settlement_status`（`unpaid/partial/paid/written_off`）两套状态的含义。只写注释、不改结构，可回滚。
+
+**保留项与残留**：service 层 `get/update/delete_receivable(_payable)` 仍有单测覆盖、暂无生产调用，作为内部 API 保留（`create_*`、`batch_*`、`settle`、`ensure_*`、`aging` 均为活跃）。`list_receivables` / `list_payables` 依旧无调用，与 handler 一起标注待后续清理，不在本批扩大范围。
+
+**验证**：单测 `1237 passed / 4 failed`（与基线相同，四个仍是 `b3_collection_tests` 的 TCP 凭据）；`cargo check` 干净；发布后 `/api/finance/receivables`、`/payables` 列表与 CRUD 复验通过。
