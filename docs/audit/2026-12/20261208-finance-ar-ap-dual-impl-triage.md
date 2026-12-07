@@ -270,3 +270,11 @@ WHERE settlement_status IS NULL;
 - `node scripts/ci/check-nullable-mapping.mjs --gate` → `hits=440 baselined=440 new=0 stale=0`（基线未新增、无 stale，无需 `--write-baseline`）。
 - `cargo check -p topems-unified-core -p topems-communication -p topems-scm` 通过。
 - 无迁移、无发版；生产侧零改动。
+
+## 十五、破坏性 SQL 门禁回绿（2026-12-08）
+
+巡检发现 `check-destructive-sql.mjs` 在主干为红：`20261208190000_finance_erp_ar_ap_amount_notnull.sql` 的 4 条回填 `UPDATE … WHERE col IS NULL` 没有豁免标记（上一批 #616 只验证了 nullable 与资产，未跑这条门禁）。
+
+该迁移已应用于生产（账本 `20261208190000`）、且回填条件本身是幂等的 NULL→0，不宜回改已应用脚本的正文。按门禁设计口径走「人工确认后登记存量」：`--write-baseline` 重生成 `scripts/ci/destructive-sql-baseline.json`，新增该文件一条（4 hits），其余 133 条 sha256 与命中数不变。
+
+复核：`check-destructive-sql.mjs` → PASS（134 文件 / 既存 1119 条仅报告 / 阻断 0）。后续新写的批量 `UPDATE`/`DELETE` 迁移仍需按脚本头部的 `destructive-gate` 标记块逐条声明（max-rows + backup），不要靠重生成基线放行。
