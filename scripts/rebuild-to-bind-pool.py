@@ -366,8 +366,10 @@ def _crud_factories():
             nxt = re.search(r"\nfunction\s+\w+", body)
             if nxt:
                 body = body[: nxt.start()]
+            # 泛型调用 `.get<T, Envelope<T>>(path)` 夹在 verb 与 '(' 之间，
+            # 不能用 `.{v}(`（crm analytics 的 getAnalytics 就是这么被漏掉的）
             found = {v for v in ("get", "post", "put", "patch", "delete")
-                     if f".{v}(" in body and ep in body}
+                     if re.search(r"\.%s\b[^(]{0,60}\(" % v, body) and ep in body}
             if found:
                 verbs[d.group("name")] |= found
     return verbs
@@ -420,6 +422,14 @@ def extract_frontend_refs():
             add(fp, m.group("path"), "fetch", consts)
         for m in inst_re.finditer(text):
             add(fp, m.group("path"), m.group("verb").lower(), consts)
+        # downloadBlob('<svc>', '<path>')：client.ts 里是 serviceClient.get(url)，
+        # verb 固定 GET，路径走 blob 不经过 apiClient.xxx.<verb>，正则扫不到。
+        for m in re.finditer(
+            r"downloadBlob\s*\(\s*[`'\"](?P<svc>\w+)[`'\"]\s*,\s*[`'\"](?P<path>/[^`'\"]+)[`'\"]",
+            text,
+        ):
+            add(fp, m.group("path"), "get", consts)
+            add(fp, f"/api/{m.group('svc')}{m.group('path')}", "get", consts)
         for name, verbs in factories.items():
             for m in re.finditer(
                 r"\b%s\s*(?:<[^>]*>)?\s*\(\s*(?:[`'\"](?P<path>/[^`'\"]+)[`'\"]|(?P<ref>\w+))"
