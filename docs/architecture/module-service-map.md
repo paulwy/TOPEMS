@@ -1,6 +1,6 @@
 # 模块 ↔ 服务 ↔ API 前缀 ↔ 主表
 
-> 自动生成：`node scripts/generate-module-service-map.mjs --write`（2026-12-06）。
+> 自动生成：`node scripts/generate-module-service-map.mjs --write`（2026-12-07）。
 > 校验：`node scripts/generate-module-service-map.mjs --check`（模块/服务/前缀/schema 任一新增未登记即失败）。
 
 ## 1. 模块 → 服务 → schema
@@ -52,8 +52,8 @@
 | communication | extension | 8084 | communication | `/api/communication/im` `/api/communication/mail` `/api/communication/notification` | communication, public, iam | 268 |
 | crm | collaboration | 8029 | crm | `/api/crm` | crm, public, shared | 253 |
 | ehs | quality-rd | 8052 | ehs | `/api/ehs` | public, ehs | 290 |
-| erp | erp | 8010 | erp | `/api/erp` | erp, public, crm, finance, hrm, master_data | 523 |
-| finance | erp | 8011 | finance | `/api/finance` | finance, public, erp, hrm | 406 |
+| erp | erp | 8010 | erp | `/api/erp` | erp, public, crm, finance, hrm, master_data | 525 |
+| finance | erp | 8011 | finance | `/api/finance` | finance, public, erp, hrm | 408 |
 | gis | infrastructure | 8071 | gis | `/api/gis` | gis, public | 250 |
 | hrm | collaboration | 8020 | hrm | `/api/hrm` | hrm, public, shared, mobile, iam | 316 |
 | iam | core | 8000 | unified-core | `/api/core/iam` | public, hrm | 257 |
