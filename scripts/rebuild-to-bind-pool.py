@@ -101,6 +101,18 @@ def normalize(p: str) -> str:
     return "/".join(segs)
 
 
+def normalize_nostrip(p: str) -> str:
+    """同 normalize 但不剥服务首段。用于首段本身就是路径段的情形
+    （前端 `/consolidation/scopes` vs 后端 `/erp/consolidation/scopes`：
+    normalize 把前者的 consolidation 当服务名剥成 `scopes`，后者剥 erp 后是
+    `consolidation/scopes`，两边对不上）。"""
+    p = p.strip()
+    p = re.sub(r"^/api/", "", p)
+    p = re.sub(r"\{(?:[^}]*)\}", "{}", p)
+    p = re.sub(r"\$\{(?:[^}]*)\}", "{}", p)
+    return p.lower().strip("/")
+
+
 def tail_segments(p: str) -> list:
     """取路径段序列（归一化后）。"""
     return [s for s in p.split("/") if s]
@@ -158,7 +170,7 @@ def extract_router_routes():
                         continue
                     seen.add(key)
                     fn_src = text[m.end(): m.end() + 2500]
-                    is_write = write_marker(fn_src)
+                    is_write = method != "GET" and write_marker(fn_src)  # GET 一律按读：函数体里的 update/delete 关键词不该把读端点算成写
                     routes.append((svc_dir, method, path, fn, fn, is_write, fn_src))
     return routes
 
@@ -190,7 +202,7 @@ def extract_backend_routes():
                     fn_src = text[m.end(): m.end() + 2500]
                     # 写库判定沿用 v74 口径（函数体启发），method 只用于列展示与去重：
                     # 若按 method 判写，POST /iam/auth/login 这类「读+副作用」会误进 P0。
-                    is_write = write_marker(fn_src)
+                    is_write = method != "GET" and write_marker(fn_src)  # GET 一律按读：函数体里的 update/delete 关键词不该把读端点算成写
                     routes.append((svc_dir, method, raw, opid, fn, is_write, fn_src))
     return routes
 
@@ -386,6 +398,9 @@ def extract_frontend_refs():
         p = normalize(path)
         entry = (verb, path, os.path.relpath(fp, ROOT))
         refs[p].append(entry)
+        ns = normalize_nostrip(path)
+        if ns != p and len([x for x in ns.split("/") if x]) >= 2:
+            refs[ns].append(entry)
         # apiClient/工厂里的路径是「服务内相对路径」，后端是全路径 /api/<svc>/...；
         # 单段相对路径（如 /pt-plans）补前缀后再登记，否则永远匹配不上。
         svc = _svc_ctx(fp)
