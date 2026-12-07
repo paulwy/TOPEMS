@@ -181,6 +181,10 @@ const TaxHeader: React.FC = () => {
         .reduce((sum, item) => sum + item.owed_amount, 0),
     [taxData]
   );
+  const pendingCount = useMemo(
+    () => taxData.filter((item) => item.status === 'pending').length,
+    [taxData]
+  );
 
   const statCards: StatCard[] = [
     {
@@ -207,7 +211,7 @@ const TaxHeader: React.FC = () => {
     {
       id: 'pending',
       title: t('finance.finance_tax_page.stat_pending_declaration'),
-      value: t('finance.finance_tax_page.e1'),
+      value: t('finance.finance_tax_page.e1', { v1: pendingCount }),
       color: 'warning',
       icon: <Clock size={24} />,
     },

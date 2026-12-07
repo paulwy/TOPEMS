@@ -15,6 +15,20 @@ import { PageContainer } from '@/components/common';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
 
+// 按入职日期计算完整工龄年数（满周年）；日期缺失/非法时返回 null
+const calcTenureYears = (hireDate?: string | null): number | null => {
+  if (!hireDate) return null;
+  const start = new Date(hireDate);
+  if (Number.isNaN(start.getTime())) return null;
+  const now = new Date();
+  let years = now.getFullYear() - start.getFullYear();
+  const monthDiff = now.getMonth() - start.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < start.getDate())) {
+    years -= 1;
+  }
+  return Math.max(years, 0);
+};
+
 const HrmEmployeeDetailPage: React.FC = () => {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -43,6 +57,14 @@ const HrmEmployeeDetailPage: React.FC = () => {
   const employee = employeeQuery.data ?? null;
   const loading = employeeQuery.isLoading;
   const errorMessage = employeeQuery.error ? t('hrm.hrm_employee_detail_page.detail_1') : undefined;
+
+  const tenureYears = calcTenureYears(employee?.hire_date);
+  const tenureLabel =
+    tenureYears === null
+      ? null
+      : tenureYears === 0
+        ? t('hrm.hrm_employee_detail_page.tenure_less_than_year')
+        : t('hrm.hrm_employee_detail_page.tenure_years', { v1: tenureYears });
 
   const handleTransfer = () => {
     navigate(HRM_PATHS.employeeDetail.replace(':id', id!));
@@ -131,12 +153,14 @@ const HrmEmployeeDetailPage: React.FC = () => {
                 color='default'
                 variant='outlined'
               />
-              <StatusBadge
-                status={t('hrm.hrm_employee_detail_page.e1')}
-                label={t('hrm.hrm_employee_detail_page.e1')}
-                color='default'
-                variant='outlined'
-              />
+              {tenureLabel && (
+                <StatusBadge
+                  status={tenureLabel}
+                  label={tenureLabel}
+                  color='default'
+                  variant='outlined'
+                />
+              )}
             </Box>
           </Box>
         </Box>
@@ -413,7 +437,7 @@ const HrmEmployeeDetailPage: React.FC = () => {
         }}
       >
         <Typography variant='body1'>
-          {t('hrm.hrm_employee_detail_page.e1', { v1: employee?.name })}
+          {t('hrm.hrm_employee_detail_page.transfer_confirm_body', { v1: employee?.name })}
         </Typography>
         <Box sx={{ mt: 2 }}>
           <Typography

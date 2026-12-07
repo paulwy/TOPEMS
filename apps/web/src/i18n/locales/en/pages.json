@@ -2922,11 +2922,8 @@
       "ql_1": "SQL Query Statement"
     },
     "crm_billing_page": {
-      "k1": "Status Points",
-      "k2": "Pen",
       "k3": "Analysis",
-      "top10_4": "TOP10 Customer Accounts Receivable",
-      "k0": "Pen ·"
+      "top10_4": "TOP10 Customer Accounts Receivable"
     },
     "crm_customer_segmentation_page": {
       "k1": "Customer Value×Activity Four Points",

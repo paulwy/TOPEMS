@@ -261,7 +261,7 @@ const CRMBillingPage: React.FC = () => {
                       variant='subtitle2'
                       sx={{ fontWeight: 600, mb: 2 }}
                     >
-                      {t('crm.billing.section_status_pie') || i18n.t('pages.crm_billing_page.k1')}
+                      {t('crm.billing.section_status_pie')}
                     </Typography>
                     <Stack spacing={2}>
                       {statusPie.map((s) => {
@@ -301,8 +301,7 @@ const CRMBillingPage: React.FC = () => {
                               color='text.secondary'
                               sx={{ mt: 0.5, display: 'block' }}
                             >
-                              {s.count}{' '}
-                              {t('crm.billing.unit_invoice') || i18n.t('pages.crm_billing_page.k2')}
+                              {s.count} {t('crm.billing.unit_count')}
                             </Typography>
                           </Box>
                         );
@@ -334,8 +333,7 @@ const CRMBillingPage: React.FC = () => {
                               variant='caption'
                               color='text.secondary'
                             >
-                              {b.count} {i18n.t('pages.crm_billing_page.k0')} ¥
-                              {b.amount.toLocaleString()}
+                              {b.count} {t('crm.billing.unit_count')} ¥{b.amount.toLocaleString()}
                             </Typography>
                           </Box>
                           <LinearProgress
@@ -443,7 +441,7 @@ const CRMBillingPage: React.FC = () => {
                         variant='body1'
                         color='text.secondary'
                       >
-                        {b.count} {i18n.t('pages.crm_billing_page.k1')} ¥{b.amount.toLocaleString()}
+                        {b.count} {t('crm.billing.unit_count')} ¥{b.amount.toLocaleString()}
                       </Typography>
                     </Box>
                     <LinearProgress
