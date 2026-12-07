@@ -1819,7 +1819,6 @@
   "ehs.ehs_hazard_detail_page.total_measures": "总计measures",
   "ehs.ehshazarddetailpage.no_control_measures": "暂无控制措施",
   "ehs.ehs_hazard_detail_page.hazard_name_required": "hazard名称必填",
-  "ehs.ehs_hazard_detail_page.level_risk": "{{arg0}}级风险",
   "ehs.nav.module_name": "安全环保",
   "ehs.nav.module_name_desc": "安全环保",
   "ehs.nav.ehs-dashboard": "安全概览",
