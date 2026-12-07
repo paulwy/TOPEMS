@@ -204,6 +204,24 @@ keyset 断言脚本复测：默认续页 p50 **23.7 ms**（改造前 33.7）、`
 
 **收益的正面证据**在 `pg_stat_statements`：改造后恒定 **2 条 queryid**——COUNT（calls=17, mean 46.08 ms）与 FETCH（calls=26, mean 6.43 ms）；六种不同过滤组合各打一轮后条数不增长，而改造前是 3 条且组合继续新增还会分裂。COUNT 的 mean 偏高是区间/无筛选两类重查询混在一起，不代表单条退化。
 
-残留：其余模块同样有动态拼占位符（lims/crm/quality_management 等几十处），本次只收工单列表这条 P1 主路径，同模式可分批推进。
+残留：其余模块同样有动态拼占位符（crm/quality_management 等几十处），本次只收工单列表这条 P1 主路径，lims 已单独收口（见第十节），其余可分批推进。
+
+## 十、lims 收口（预防性）
+
+同一模式在 lims 有两处，一并收掉（PR #499 → `84ea53523`）：
+
+1. `test_method::list_methods`：`$1` status / `$2` category_id / `$3` method_name / `$4` method_code 固定，LIMIT/OFFSET 固定 `$5`/`$6`。此前 4 个可选条件最多 16 种 WHERE 文本。
+2. `analyte::list_analytes`：tenant/status/search 固定 `$1..$3`；原实现把 `LIMIT {page_size} OFFSET {offset}` **内插成常量**，`page_size` 1..100 × 任意 offset 等于无穷多文本，这次一并改 `$4`/`$5`。
+
+顺带修掉一个静默 bug：`test_method` 的非法 `category_id` 原为 `unwrap_or(Uuid::nil())`，会静默返回空列表 200；现返回 400「category_id 需为 UUID」。
+
+**证据边界要说清**：生产 `lims.qa_lims_test_methods`、`lims.qa_lims_analytes` 都是 **0 行**，`pg_stat_statements` 里也没有这两条列表查询的历史调用——所以 lims 这次**没有收益证据**，是预防性收口。可验证的只是「文本恒定 + 行为正确」：
+
+- 部署（21:19–21:20，`install-release.sh`）：sha256、codesign、DSN 断言、探针 BFF/nginx 200、menu gate 0；台账 `server topems-server-84ea53523-20261207-211956`（`21:20:31`）。
+- 接口：`GET /api/lims/test-methods` 200（52.2 ms，首请求冷）、`category_id=not-a-uuid` 400、`GET /api/lims/analytes` 无条件 26.1 ms / 带 status+search 25.8 ms 均 200。
+- 再补 4 种不同组合（status / method_name+method_code / 翻页+category_id / analytes 翻页）各打一轮后，`pg_stat_statements` 里接口真实语句仍是：test_method **1 条**（calls=4）、analyte **COUNT + FETCH 各 1 条**（calls=3），不随组合增长。注意库里同时混有本次手工验证用的 `PREPARE tm/an(...)` 条目，那不是接口语句，统计时应排除。
+
+lims 表一旦有真实数据，这套语句即按固定 2–3 条缓存，不会再分裂。
+
 
 
