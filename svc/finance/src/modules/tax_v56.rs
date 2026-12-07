@@ -596,31 +596,16 @@ impl AutoTaxFiler {
         form_type: Option<String>,
         status: Option<String>,
     ) -> Result<Vec<TaxForm>, sqlx::Error> {
-        let mut query = String::from(
-            "SELECT id, form_type, jurisdiction, period_start, period_end, status, total_tax_amount, filed_at, accepted_at FROM finance.finance_v56_tax_forms WHERE 1=1",
-        );
-        if form_type.is_some() {
-            query.push_str(" AND form_type = $1");
-        }
-        if status.is_some() {
-            if form_type.is_some() {
-                query.push_str(" AND status = $2");
-            } else {
-                query.push_str(" AND status = $1");
-            }
-        }
-        query.push_str(" ORDER BY period_end DESC LIMIT 500");
+        // 固定占位符：form_type $1、status $2（LIMIT 500 为常量）
+        let query = "SELECT id, form_type, jurisdiction, period_start, period_end, status, total_tax_amount, filed_at, accepted_at FROM finance.finance_v56_tax_forms WHERE 1=1 AND ($1::text IS NULL OR form_type = $1) AND ($2::text IS NULL OR status = $2) ORDER BY period_end DESC LIMIT 500";
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let mut q = sqlx::query_as::<_, TaxForm>(sqlx::AssertSqlSafe(query));
-        if let Some(ref ft) = form_type {
-            q = q.bind(ft);
-        }
-        if let Some(ref s) = status {
-            q = q.bind(s);
-        }
-        let forms = q.fetch_all(&mut scope).await?;
+        let forms = sqlx::query_as::<_, TaxForm>(query)
+            .bind(form_type.as_deref())
+            .bind(status.as_deref())
+            .fetch_all(&mut scope)
+            .await?;
         scope.commit().await?;
         Ok(forms)
     }
@@ -789,7 +774,7 @@ impl AutoTaxFiler {
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let rows: Vec<(String, f64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        let rows: Vec<(String, f64, i64)> = sqlx::query_as(sql)
             .bind(year)
             .fetch_all(&mut scope)
             .await?;
@@ -986,31 +971,16 @@ impl TaxRateCalculator {
         tax_type: Option<String>,
         jurisdiction: Option<String>,
     ) -> Result<Vec<TaxRate>, sqlx::Error> {
-        let mut query = String::from(
-            "SELECT id, jurisdiction, rate_type, rate, effective_from, effective_to, description FROM finance.finance_v56_tax_rates",
-        );
-        if tax_type.is_some() {
-            query.push_str(" AND rate_type = $1");
-        }
-        if jurisdiction.is_some() {
-            if tax_type.is_some() {
-                query.push_str(" AND jurisdiction = $2");
-            } else {
-                query.push_str(" AND jurisdiction = $1");
-            }
-        }
-        query.push_str(" ORDER BY effective_from DESC LIMIT 200");
+        // 固定占位符：rate_type $1、jurisdiction $2（LIMIT 200 为常量）
+        let query = "SELECT id, jurisdiction, rate_type, rate, effective_from, effective_to, description FROM finance.finance_v56_tax_rates WHERE 1=1 AND ($1::text IS NULL OR rate_type = $1) AND ($2::text IS NULL OR jurisdiction = $2) ORDER BY effective_from DESC LIMIT 200";
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let mut q = sqlx::query_as::<_, TaxRate>(sqlx::AssertSqlSafe(query));
-        if let Some(ref tt) = tax_type {
-            q = q.bind(tt);
-        }
-        if let Some(ref jur) = jurisdiction {
-            q = q.bind(jur);
-        }
-        let rates = q.fetch_all(&mut scope).await?;
+        let rates = sqlx::query_as::<_, TaxRate>(query)
+            .bind(tax_type.as_deref())
+            .bind(jurisdiction.as_deref())
+            .fetch_all(&mut scope)
+            .await?;
         scope.commit().await?;
         Ok(rates)
     }
@@ -1425,21 +1395,15 @@ impl TaxPlanner {
         _tenant_id: Option<Uuid>,
         status: Option<String>,
     ) -> Result<Vec<TaxPlan>, sqlx::Error> {
-        let mut query = String::from(
-            "SELECT id, entity, period, strategy, projected_savings, risk_level, status, approved_at FROM finance.finance_v56_tax_plans WHERE 1=1",
-        );
-        if status.is_some() {
-            query.push_str(" AND status = $1");
-        }
-        query.push_str(" ORDER BY created_at DESC LIMIT 200");
+        // 固定占位符：status $1（LIMIT 200 为常量）
+        let query = "SELECT id, entity, period, strategy, projected_savings, risk_level, status, approved_at FROM finance.finance_v56_tax_plans WHERE 1=1 AND ($1::text IS NULL OR status = $1) ORDER BY created_at DESC LIMIT 200";
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let mut q = sqlx::query_as::<_, TaxPlan>(sqlx::AssertSqlSafe(query));
-        if let Some(ref s) = status {
-            q = q.bind(s);
-        }
-        let plans = q.fetch_all(&mut scope).await?;
+        let plans = sqlx::query_as::<_, TaxPlan>(query)
+            .bind(status.as_deref())
+            .fetch_all(&mut scope)
+            .await?;
         scope.commit().await?;
         Ok(plans)
     }
@@ -1485,7 +1449,7 @@ impl TaxPlanner {
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let draft_forms: Vec<(Uuid, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(query))
+        let draft_forms: Vec<(Uuid, String, String)> = sqlx::query_as(query)
             .bind(entity.as_deref())
             .fetch_all(&mut scope)
             .await?;

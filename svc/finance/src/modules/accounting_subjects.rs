@@ -155,28 +155,14 @@ pub async fn list_accounting_subjects(
     let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
 
-    let mut conditions = vec!["deleted_at IS NULL".to_string()];
-    let mut params: Vec<String> = vec![];
-
-    if let Some(search) = &query.search {
-        conditions.push(format!(
-            "(code ILIKE ${} OR name ILIKE ${})",
-            params.len() + 1,
-            params.len() + 2
-        ));
-        params.push(format!("%{}%", search));
-        params.push(format!("%{}%", search));
-    }
-    if let Some(category) = &query.category {
-        conditions.push(format!("category = ${}", params.len() + 1));
-        params.push(category.clone());
-    }
-    if let Some(status) = &query.status {
-        conditions.push(format!("status = ${}", params.len() + 1));
-        params.push(status.clone());
-    }
-
-    let where_clause = conditions.join(" AND ");
+    // 固定占位符：search 共用 $1，category $2，status $3
+    let search = query
+        .search
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{s}%"));
+    let category = query.category.as_deref().filter(|s| !s.is_empty());
+    let status = query.status.as_deref().filter(|s| !s.is_empty());
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -195,12 +181,15 @@ pub async fn list_accounting_subjects(
     };
 
     // 总数查询
-    let count_sql = format!("SELECT COUNT(*) FROM {} WHERE {}", TABLE, where_clause);
-    let total: i64 = match sqlx::query_scalar(sqlx::AssertSqlSafe(count_sql))
-        .fetch_all(&mut scope)
+    let count_sql = "SELECT COUNT(*) FROM finance.accounting_subjects WHERE deleted_at IS NULL AND ($1::text IS NULL OR code ILIKE $1 OR name ILIKE $1) AND ($2::text IS NULL OR category = $2) AND ($3::text IS NULL OR status = $3)";
+    let total: i64 = match sqlx::query_scalar::<_, i64>(count_sql)
+        .bind(search.as_deref())
+        .bind(category)
+        .bind(status)
+        .fetch_one(&mut scope)
         .await
     {
-        Ok(rows) => rows.first().copied().unwrap_or(0),
+        Ok(v) => v,
         Err(e) => {
             tracing::error!("查询会计科目总数失败: {}", e);
             return Json(ApiResponse::server_error("查询失败"));
@@ -208,21 +197,17 @@ pub async fn list_accounting_subjects(
     };
 
     // 分页查询
-    let data_sql = format!(
-        "SELECT * FROM {} WHERE {} ORDER BY code ASC LIMIT ${} OFFSET ${}",
-        TABLE,
-        where_clause,
-        params.len() + 1,
-        params.len() + 2
-    );
+    let data_sql = "SELECT * FROM finance.accounting_subjects WHERE deleted_at IS NULL AND ($1::text IS NULL OR code ILIKE $1 OR name ILIKE $1) AND ($2::text IS NULL OR category = $2) AND ($3::text IS NULL OR status = $3) ORDER BY code ASC LIMIT $4 OFFSET $5";
 
-    let mut query_builder = sqlx::query_as::<_, AccountingSubject>(sqlx::AssertSqlSafe(data_sql));
-    for p in &params {
-        query_builder = query_builder.bind(p);
-    }
-    query_builder = query_builder.bind(page_size).bind(offset);
-
-    let items = match query_builder.fetch_all(&mut scope).await {
+    let items = match sqlx::query_as::<_, AccountingSubject>(data_sql)
+        .bind(search.as_deref())
+        .bind(category)
+        .bind(status)
+        .bind(page_size)
+        .bind(offset)
+        .fetch_all(&mut scope)
+        .await
+    {
         Ok(items) => items,
         Err(e) => {
             tracing::error!("查询会计科目列表失败: {}", e);
