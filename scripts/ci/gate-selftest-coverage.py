@@ -44,11 +44,17 @@ ENV_TYPE_PREFIXES = (
     "fmt-ownership", "migration-drill",
 )
 
-SCRIPT_RE = re.compile(r"(?:scripts|svc|apps|lib)/[A-Za-z0-9_./-]+\.(?:py|mjs|cjs|js|sh)")
+# 末尾加 (?![A-Za-z0-9])：否则 `--baseline=…/a-baseline.json` 里的 ".json"
+# 会被 `.js` 分支吃掉后缀，把一个数据文件当门禁脚本算进分母。
+SCRIPT_RE = re.compile(
+    r"(?:scripts|svc|apps|lib)/[A-Za-z0-9_./-]+\.(?:py|mjs|cjs|js|sh)(?![A-Za-z0-9])"
+)
 
 # CI 侧（非 pre-push）同样有大量门禁脚本，它们是 PR 的必经关卡。
 # 但这里不能把「工具/生成器」算进门禁分母，否则数字永远追不上：
 # 生成器（一次产生产物）、审计工具（人工触发）、自证 runner（本机制自身）都不属于门禁。
+# *.json 基线数据文件不会再进分母（SCRIPT_RE 末尾的 (?![A-Za-z0-9]) 已挡住），
+# 所以历史上为 a11y / design-tokens 基线加的两条豁免键已删除——它们本来就是在给正则 bug 打补丁。
 CI_SCOPE_EXCLUDE = {
     "scripts/ci/run-gate-selftests.sh": "自证 runner 自身（编排已覆盖的门禁）",
     "scripts/ci/gen-permissions.mjs": "权限码生成器（产物由门禁校验）",
@@ -56,8 +62,6 @@ CI_SCOPE_EXCLUDE = {
     "scripts/ci/page-audit.cjs": "人工页面审计工具",
     "scripts/ci/perm-matrix-toolkit.cjs": "人工权限矩阵工具",
     "scripts/ci/run-cargo-check.sh": "cargo wrapper（判据在 cargo 自身）",
-    "scripts/ci/a11y-baseline.js": "a11y 基线数据文件（不是门禁，由 check-a11y.cjs 读取）",
-    "scripts/ci/design-tokens-baseline.js": "design-token 基线数据文件（不是门禁，由 check-design-tokens.cjs 读取）",
     "scripts/ci/check-i18n-quality.cjs": "薄包装（判据在 check-i18n.cjs，已自证）",
     "scripts/ci/check-api-audit.cjs": "薄包装（判据在 check-api.cjs，已自证）",
     "scripts/ci/check-api-coverage.cjs": "薄包装（判据在 check-api.cjs，已自证）",
@@ -68,14 +72,10 @@ CI_SCOPE_EXCLUDE = {
 # 它们不是「没自证」，是「根本不会跑」——比没自证更隐蔽：数字里看不见，事故时才想起它。
 # 存量逐条评估后，能接的接（带 selftest），不能接的必须在这里写清楚原因。
 ORPHAN_EXCLUDE = {
-    "scripts/ci/check-props-alignment.cjs":
-        "存量 252 条路由 realness < 90%（--threshold=90 实测红），需先收口才能当阻断门禁",
     "scripts/ci/check-dead-table-references.mjs":
         "迁移投放前闸门，需 --check-file <迁移文件> 显式入口，不适合常规 CI",
     "scripts/ci/check-openapi-routes-runtime.cjs":
         "运行时校验，需起服务 + 活 DSN（语义 404 / 405 才能被发现），不进静态门禁",
-    "scripts/ci/check-pg-auth-hardening.sh":
-        "本机 pg_hba 环境门禁（CI 无 psql 恒跳过）；当前本机实测红，待 pg_hba 收紧后接入",
 }
 
 
@@ -350,6 +350,8 @@ def selftest() -> int:
         with open(miss_sh, "w", encoding="utf-8") as fh:
             fh.write('# 待接：以后用 [ "$1" = "--selftest" ] 判参数\necho ok\n')
 
+        if has_probe("scripts/ci/x-baseline.json", "")[0]:
+            bad.append("数据文件（*.json）被误判成门禁脚本")
         if not has_probe(hit, "")[0]:
             bad.append("真读 argv 的 --selftest 未被识别")
         if has_probe(miss, "")[0]:

@@ -60,6 +60,9 @@ pub struct ListWorkOrdersQuery {
     planned_from: Option<String>,
     /// 计划开始日期上界（YYYY-MM-DD，含当天，即 `< 次日 00:00`）
     planned_to: Option<String>,
+    /// keyset 分页游标，形如 `<created_at 微秒时间戳>:<uuid>`，取自上一页响应的 next_cursor。
+    /// 传入后忽略 page，按 (created_at DESC, id DESC) 续页，避免深翻页 OFFSET 全量跳过。
+    cursor: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, ToSchema)]
@@ -339,6 +342,7 @@ pub async fn list_work_stations(
         ("work_station" = Option<String>, Query, description = "工位名精确匹配"),
         ("planned_from" = Option<String>, Query, description = "计划开始日期下界 YYYY-MM-DD"),
         ("planned_to" = Option<String>, Query, description = "计划开始日期上界 YYYY-MM-DD"),
+        ("cursor" = Option<String>, Query, description = "keyset 游标（上一页 next_cursor：时间戳:uuid），传入后忽略 page"),
     ),
     responses(
         (status = 200, description = "工单列表", body = ApiResponse<serde_json::Value>),
@@ -488,6 +492,45 @@ pub async fn list_work_orders(
         }
     };
 
+    // keyset 分页：cursor = "<created_at 微秒时间戳>:<uuid>"。
+    // 有 cursor 时忽略 page/offset，按 (created_at, id) 行比较续页，避免深翻页 OFFSET 全量跳过。
+    let cursor_state: Option<(i64, Uuid)> = match query
+        .cursor
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(raw) => match raw
+            .split_once(':')
+            .and_then(|(ts, id)| Some((ts.parse::<i64>().ok()?, Uuid::parse_str(id).ok()?)))
+        {
+            Some(v) => Some(v),
+            None => return ApiResponse::bad_request("cursor 格式非法（应为 时间戳:uuid）"),
+        },
+        None => None,
+    };
+
+    let mut fetch_where = where_clause.clone();
+    let mut tail = String::new();
+    match cursor_state {
+        Some(_) => {
+            let ts_idx = params.len() + 2;
+            let id_idx = params.len() + 3;
+            let limit_idx = params.len() + 4;
+            fetch_where.push_str(&format!(
+                " AND (wo.created_at, wo.id) < (to_timestamp((${ts_idx}::bigint)::double precision / 1000000.0), ${id_idx}::uuid)"
+            ));
+            tail.push_str(&format!("LIMIT ${limit_idx}"));
+        }
+        None => {
+            tail.push_str(&format!(
+                "LIMIT ${} OFFSET ${}",
+                params.len() + 2,
+                params.len() + 3
+            ));
+        }
+    }
+
     let fetch_sql = format!(
         r#"
         SELECT 
@@ -504,13 +547,10 @@ pub async fn list_work_orders(
         FROM mes.work_orders wo
         LEFT JOIN mes.production_processes pp ON pp.id = wo.process_id
         LEFT JOIN mes.teams tm ON tm.id = wo.team_id
-        {}
-        ORDER BY wo.created_at DESC
-        LIMIT ${} OFFSET ${}
-        "#,
-        where_clause,
-        params.len() + 2,
-        params.len() + 3
+        {fetch_where}
+        ORDER BY wo.created_at DESC, wo.id DESC
+        {tail}
+        "#
     );
 
     let mut fetch_query = sqlx::query(sqlx::AssertSqlSafe(fetch_sql));
@@ -518,7 +558,15 @@ pub async fn list_work_orders(
         // params 仅由本函数 push 的 String 变体组成，as_str 恒有值；兜底空串仅为消除 unwrap（杜绝 panic），正常路径行为不变
         fetch_query = fetch_query.bind(p.as_str().unwrap_or(""));
     }
-    fetch_query = fetch_query.bind(tenant_id).bind(page_size).bind(offset);
+    fetch_query = fetch_query.bind(tenant_id);
+    match cursor_state {
+        Some((ts_micros, cursor_id)) => {
+            fetch_query = fetch_query.bind(ts_micros).bind(cursor_id).bind(page_size);
+        }
+        None => {
+            fetch_query = fetch_query.bind(page_size).bind(offset);
+        }
+    }
 
     let rows = match fetch_query.fetch_all(&mut scope).await {
         Ok(r) => r,
@@ -526,6 +574,22 @@ pub async fn list_work_orders(
             tracing::error!("Failed to fetch work orders: {}", e);
             return ApiResponse::server_error("获取工单列表失败");
         }
+    };
+
+    // 满页才下发 next_cursor；不满页即末页，避免前端多发一次空请求
+    let next_cursor = if rows.len() as i64 == page_size {
+        rows.last().map(|r| {
+            let ts = r
+                .try_get::<Option<DateTime<Utc>>, _>("created_at")
+                .ok()
+                .flatten()
+                .map(|d| d.timestamp_micros())
+                .unwrap_or(0);
+            let id = r.try_get::<Uuid, _>("id").unwrap_or_default();
+            format!("{ts}:{id}")
+        })
+    } else {
+        None
     };
 
     let orders: Vec<WorkOrderResponse> = rows
@@ -622,6 +686,7 @@ pub async fn list_work_orders(
             "total": total.unwrap_or(0),
             "page": page,
             "page_size": page_size,
+            "next_cursor": next_cursor,
         }),
         "获取工单列表成功",
     )
