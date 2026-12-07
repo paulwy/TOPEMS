@@ -2079,6 +2079,14 @@ pub async fn get_resource_permissions(
 }
 
 /// 扁平契约 `GET /permissions/resource/{id}`：单条资源权限查询，不存在返回业务 404。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:versioning:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/master-data/permissions/resource/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn get_resource_permission(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
