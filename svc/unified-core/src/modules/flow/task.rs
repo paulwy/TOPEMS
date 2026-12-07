@@ -872,6 +872,78 @@ pub async fn batch_delegate(
     )
 }
 
+/// GET /tasks/my/involved（B 套别名，复用 [`my_tasks`]；A 套 `/tasks/my` 见 `my_tasks`）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    path = "/api/core/flow/tasks/my/involved",
+    tag = "Flow-Task",
+    params(
+        ("page" = Option<i64>, Query, description = "页码，默认1"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，默认20"),
+        ("status" = Option<String>, Query, description = "任务状态筛选"),
+        ("assignee_id" = Option<String>, Query, description = "处理人ID"),
+    ),
+    responses(
+        (status = 200, description = "查询成功", body = ApiResponse<PaginatedResponse<WorkflowTask>>),
+    ),
+)]
+pub async fn my_involved_tasks(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<TaskQueryParams>,
+) -> ApiResponse<PaginatedResponse<WorkflowTask>> {
+    my_tasks(State(state), Extension(txn_arc), Query(params)).await
+}
+
+/// GET /tasks/my/created（B 套别名，复用 [`my_tasks`]）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    path = "/api/core/flow/tasks/my/created",
+    tag = "Flow-Task",
+    params(
+        ("page" = Option<i64>, Query, description = "页码，默认1"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，默认20"),
+        ("status" = Option<String>, Query, description = "任务状态筛选"),
+        ("assignee_id" = Option<String>, Query, description = "处理人ID"),
+    ),
+    responses(
+        (status = 200, description = "查询成功", body = ApiResponse<PaginatedResponse<WorkflowTask>>),
+    ),
+)]
+pub async fn my_created_tasks(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<TaskQueryParams>,
+) -> ApiResponse<PaginatedResponse<WorkflowTask>> {
+    my_tasks(State(state), Extension(txn_arc), Query(params)).await
+}
+
+/// GET /tasks/my/cc（B 套别名，复用 [`my_tasks`]）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    path = "/api/core/flow/tasks/my/cc",
+    tag = "Flow-Task",
+    params(
+        ("page" = Option<i64>, Query, description = "页码，默认1"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，默认20"),
+        ("status" = Option<String>, Query, description = "任务状态筛选"),
+        ("assignee_id" = Option<String>, Query, description = "处理人ID"),
+    ),
+    responses(
+        (status = 200, description = "查询成功", body = ApiResponse<PaginatedResponse<WorkflowTask>>),
+    ),
+)]
+pub async fn my_cc_tasks(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<TaskQueryParams>,
+) -> ApiResponse<PaginatedResponse<WorkflowTask>> {
+    my_tasks(State(state), Extension(txn_arc), Query(params)).await
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["unified-core:flow:task:read"])),
@@ -961,6 +1033,29 @@ pub async fn candidate_tasks(
     Query(params): Query<TaskQueryParams>,
 ) -> ApiResponse<PaginatedResponse<WorkflowTask>> {
     list_tasks(State(state), Extension(txn_arc), Query(params)).await
+}
+
+/// GET /tasks/my/count（B 套别名，复用 [`get_task_count`]；A 套 `/tasks/count` 见 `get_task_count`）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["unified_core:read"])),
+    path = "/api/core/flow/tasks/my/count",
+    tag = "Flow-Task",
+    params(
+        ("status" = Option<String>, Query, description = "任务状态筛选"),
+        ("assignee_id" = Option<String>, Query, description = "处理人ID"),
+    ),
+    responses(
+        (status = 200, description = "查询成功", body = ApiResponse<i64>),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn my_task_count(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<TaskQueryParams>,
+) -> ApiResponse<i64> {
+    get_task_count(State(state), Extension(txn_arc), Query(params)).await
 }
 
 #[utoipa::path(

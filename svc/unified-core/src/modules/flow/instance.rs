@@ -265,6 +265,29 @@ pub async fn list_instances(
     )
 }
 
+/// GET /monitor/instances/{id}（B 套路径，复用 [`get_instance`]；A 套 `/instances/{id}`）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    path = "/api/core/flow/monitor/instances/{id}",
+    tag = "Flow-Instance",
+    params(
+        ("id" = Uuid, Path, description = "实例ID"),
+    ),
+    responses(
+        (status = 200, description = "查询成功", body = ApiResponse<WorkflowInstance>),
+        (status = 404, description = "实例不存在"),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn get_monitor_instance(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+) -> ApiResponse<WorkflowInstance> {
+    get_instance(State(state), Extension(txn_arc), Path(id)).await
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["unified-core:flow:instance:read"])),
