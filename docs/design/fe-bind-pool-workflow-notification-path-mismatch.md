@@ -198,3 +198,23 @@ baseURL（`/api/communication/notification`）拼接，静态扫描阶段 `add()
 
 communication 只剩两条真无前端调用：`POST /notification/notifications/{id}/unarchive`、
 `POST /im/locations/message`。反向核对不受影响（仍 0，`augment` 只接主池）。
+
+## 七、模板函数调用与泛型写法（v95）：to_bind 620 → 606
+
+v92 之后仍有前端调用统计不到，原因不在 URL 上，而在**调用表达式语法**上：
+
+1. `` apiClient.automation.put(`/designer/canvas/${encodeURIComponent(ruleId)}`, data) ``：模板里含 `)`，
+   而路径正则 `[^`'\"),>\s]+` 排除 `)`，在 `encodeURIComponent(ruleId` 处截断，只剩 `/designer/canvas`，
+   `/validate`、`/sync-to-rule` 这些尾段全丢。
+   修法：扫描前把 `${f(args)}` 压成 `${args}` —— 归一化后都是 `{}`，结果等价但不再截断。
+2. `` apiClient.automation.post<{ valid: boolean; errors: Array<{ severity: 'error' | 'warning' }> }>(...) ``：
+   泛型参数里含单引号，而「verb 与 `(` 之间」的间隙正则 `[^`'\"(]*` 排除单引号，整条调用匹配不上。
+   修法：间隙只排除 `` ` ``、`"`、`(`（字符串实参照样拒绝，因为 `'a'` 后面跟的是 `)` 不是 `(`）。
+
+**效果**：v92 620 → v93 607（模板压平）→ v95 606（泛型），P1 98 → 92，
+前端调用路径 6817 → 6856（多识别 39 条被截断/漏掉的调用）；
+automation 设计器 `PUT canvas`、`validate`、`sync-to-rule` 三组调用全部由 `fe=none` 变已绑定
+（`sync-from-rule` 本就对不上后端，后端无该路由，保持为缺口候选）。
+
+**失败的尝试（已回退）**：把间隙放宽为 `[^(`]{0,120}?` 强行跨过 `(`，非贪婪跨调用导致丢 8 条调用、
+to_bind 反而回升到 612，已还原。反核对仍 0。

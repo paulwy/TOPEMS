@@ -616,6 +616,14 @@ def _crud_factories():
     """收集 CRUD 工厂定义（可跨文件 import，如 lims/utils.ts 的 createCrudApi）：name → {verbs}"""
     verbs = defaultdict(set)
     for fp, text in _iter_front_files():
+        # 模板里的函数调用（`${encodeURIComponent(ruleId)}`）带 ")"，会让路径正则
+        # 在 ")" 处提前截断（/designer/canvas/${encodeURIComponent(ruleId 只剩前缀），
+        # 先把这类调用压成 `${ruleId}`：归一化后都是 {}，结果一致但不再截断。
+        text = re.sub(
+            r"\${([A-Za-z_$][\w$]*)\(([^()]*)\)\}",
+            lambda m: "${" + m.group(2) + "}",
+            text,
+        )
         for d in re.finditer(
             r"function\s+(?P<name>\w+)\s*(?:<[^>]*>)?\s*\(\s*"
             r"(?P<ep>endpoint|base|basePath|path)\b",
@@ -659,7 +667,7 @@ def extract_frontend_refs():
     api_re = re.compile(
         # apiClient.<svc>.<verb>(...) 与 mobile 专用 apiClient.<verb>(...)（无命名空间）
         r"apiClient(?:\.(?P<svc>[a-zA-Z0-9_]+))?\.(?P<verb>get|post|put|patch|delete)"
-        r"[^`'\"(]*\(\s*"
+        r"[^`\"(]*\(\s*"
         r"[`'\"]?(?P<path>[^`'\"),>\s]+)",  # 排除 , > ：post(BASE, data) 只取 BASE
         re.I,
     )
@@ -730,6 +738,14 @@ def extract_frontend_refs():
             refs[normalize(f"/api/{svc}{p}")].append(entry)
 
     for fp, text in _iter_front_files():
+        # 模板里的函数调用（`${encodeURIComponent(ruleId)}`）带 ")"，会让路径正则
+        # 在 ")" 处提前截断（/designer/canvas/${encodeURIComponent(ruleId 只剩前缀），
+        # 先把这类调用压成 `${ruleId}`：归一化后都是 {}，结果一致但不再截断。
+        text = re.sub(
+            r"\${([A-Za-z_$][\w$]*)\(([^()]*)\)\}",
+            lambda m: "${" + m.group(2) + "}",
+            text,
+        )
         # 同文件字符串常量（含空串）：BASE='/x'、API_BASE=''——用于模板与变量还原
         consts = {cm.group(1): cm.group(3) for cm in re.finditer(
             r"const\s+(\w+)\s*=\s*([`'\"])([^`'\"]*)\2", text)}
@@ -880,7 +896,7 @@ def augment_refs_with_rel(refs, routes):
     pool = {normalize(r[2]) for r in routes}
     api_re = re.compile(
         r"apiClient(?:\.(?P<svc>[a-zA-Z0-9_]+))?\.(?P<verb>get|post|put|patch|delete)"
-        r"[^`'\"(]*\(\s*[`'\"]?(?P<path>[^`'\"),>\s]+)",
+        r"[^`\"(]*\(\s*[`'\"]?(?P<path>[^`'\"),>\s]+)",
         re.I,
     )
     added = 0
