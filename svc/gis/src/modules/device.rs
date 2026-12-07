@@ -410,6 +410,19 @@ pub async fn delete_device(
 }
 
 /// 更新设备位置
+#[utoipa::path(
+    post,
+    path = "/devices/{id}/location",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:device:write"]))
+)]
+#[allow(dead_code)]
 pub async fn update_device_location(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -481,6 +494,19 @@ pub async fn update_device_location(
 }
 
 /// 获取设备轨迹
+#[utoipa::path(
+    get,
+    path = "/devices/{id}/tracking",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:read"]))
+)]
+#[allow(dead_code)]
 pub async fn get_device_tracking(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -590,6 +616,19 @@ pub async fn get_device_tracking(
     }
 }
 
+#[utoipa::path(
+    get,
+    path = "/devices/{id}/history",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:read"]))
+)]
+#[allow(dead_code)]
 #[allow(
     clippy::as_conversions,
     clippy::cast_possible_truncation,
@@ -946,6 +985,19 @@ fn sha256_token_hex(plain: &str) -> String {
 /// 两通道共同校验：设备存在、状态 `active`。
 /// 两通道均缺失/无效 → 401；设备存在但凭证错误（token 通道）→ 401；
 /// JWT 通道下设备不存在 → 404（与原行为一致，避免枚举设备存在性）。
+#[utoipa::path(
+    post,
+    path = "/devices/{device_code}/report",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
 pub async fn report_device_location(
     State(db): State<Db>,
     State(ws_manager): State<SharedWebSocketManager>,

@@ -127,6 +127,19 @@ pub struct OfflineDataResponse {
 
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 /// 批量上报设备位置（支持离线同步）- 优化版本
+#[utoipa::path(
+    post,
+    path = "/sync/positions/batch",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:write"]))
+)]
+#[allow(dead_code)]
 pub async fn batch_upload_positions(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -185,6 +198,19 @@ pub async fn batch_upload_positions(
 // ==================== 批量取证上传 ====================
 
 /// 批量上传取证记录（支持离线同步）
+#[utoipa::path(
+    post,
+    path = "/sync/evidence/batch",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:write"]))
+)]
+#[allow(dead_code)]
 pub async fn batch_upload_evidence(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -286,6 +312,19 @@ pub async fn batch_upload_evidence(
 // ==================== 离线数据下载 ====================
 
 /// 下载离线业务数据
+#[utoipa::path(
+    post,
+    path = "/sync/offline-data",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:geodata:write"]))
+)]
+#[allow(dead_code)]
 pub async fn download_offline_data(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,

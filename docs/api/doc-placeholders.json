@@ -1,7 +1,7 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-07",
-  "count": 305,
+  "count": 277,
   "by_crate": {
     "analytics": 13,
     "communication": 12,
@@ -9,7 +9,7 @@
     "ehs": 26,
     "erp": 23,
     "finance": 22,
-    "gis": 29,
+    "gis": 1,
     "hrm": 5,
     "integration": 8,
     "lims": 6,
@@ -714,202 +714,6 @@
       "symbol": "_doc_devices_register_post",
       "method": "POST",
       "path": "/devices/register",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_devices_id_history_get",
-      "method": "GET",
-      "path": "/devices/{id}/history",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_devices_id_location_post",
-      "method": "POST",
-      "path": "/devices/{id}/location",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_devices_device_code_report_post",
-      "method": "POST",
-      "path": "/devices/{device_code}/report",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_devices_id_tracking_get",
-      "method": "GET",
-      "path": "/devices/{id}/tracking",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_geodata_get",
-      "method": "GET",
-      "path": "/geodata",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_geodata_upload_post",
-      "method": "POST",
-      "path": "/geodata/upload",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_geodata_id_get",
-      "method": "GET",
-      "path": "/geodata/{id}",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_geodata_id_put",
-      "method": "PUT",
-      "path": "/geodata/{id}",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_geodata_id_delete",
-      "method": "DELETE",
-      "path": "/geodata/{id}",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_geodata_id_convert_post",
-      "method": "POST",
-      "path": "/geodata/{id}/convert",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_geodata_id_features_get",
-      "method": "GET",
-      "path": "/geodata/{id}/features",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_locations_nearby_post",
-      "method": "POST",
-      "path": "/locations/nearby",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_locations_route_post",
-      "method": "POST",
-      "path": "/locations/route",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_locations_search_post",
-      "method": "POST",
-      "path": "/locations/search",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_maps_id_layers_get",
-      "method": "GET",
-      "path": "/maps/{id}/layers",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_maps_id_layers_post",
-      "method": "POST",
-      "path": "/maps/{id}/layers",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_maps_id_layers_layer_id_delete",
-      "method": "DELETE",
-      "path": "/maps/{id}/layers/{layer_id}",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_spatial_buffer_post",
-      "method": "POST",
-      "path": "/spatial/buffer",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_spatial_cluster_post",
-      "method": "POST",
-      "path": "/spatial/cluster",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_spatial_difference_post",
-      "method": "POST",
-      "path": "/spatial/difference",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_spatial_distance_post",
-      "method": "POST",
-      "path": "/spatial/distance",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_spatial_intersect_post",
-      "method": "POST",
-      "path": "/spatial/intersect",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_spatial_nearest_post",
-      "method": "POST",
-      "path": "/spatial/nearest",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_spatial_union_post",
-      "method": "POST",
-      "path": "/spatial/union",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_spatial_within_post",
-      "method": "POST",
-      "path": "/spatial/within",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_sync_evidence_batch_post",
-      "method": "POST",
-      "path": "/sync/evidence/batch",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_sync_offline_data_post",
-      "method": "POST",
-      "path": "/sync/offline-data",
-      "domain": "gis",
-      "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_sync_positions_batch_post",
-      "method": "POST",
-      "path": "/sync/positions/batch",
       "domain": "gis",
       "file": "svc/gis/src/modules/openapi.rs"
     },
