@@ -84,7 +84,7 @@ pub struct CheckFeatureFlagContext {
     responses(
         (status = 200, description = "开关求值结果（扁平 {enabled}）")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 pub(crate) async fn check_feature_flag(
     State(state): State<AppState>,
