@@ -11,11 +11,8 @@ selftest 依然绿（「自证自洽但门禁失灵」）。本脚本从外部�
   python3 scripts/ci/mutation-spot-check.py --only=design-tokens
   python3 scripts/ci/mutation-spot-check.py --json
 
-当前覆盖 4 类（每批补 4 项，按季度轮换，目标覆盖 96 项 runner 项）：
-  1. destructive-sql      破坏性 SQL：未标记 DROP TABLE → --check-file --strict 红
-  2. hardcoded-passwords  硬编码口令：PASSWORD=admin123 → --paths 红
-  3. menu-consistency     菜单对账：重复 navItems code + 基线缺条目 → --gate 红
-  4. design-tokens        设计令牌：硬编码色值 → GATE_SCAN_ROOTS 红
+当前覆盖见下方 CASE_GATES（case → 被测门禁）；覆盖面由
+scripts/ci/gate-selftest-coverage.py 入账（mutation_covered / mutation_missing 只降不增）。
 """
 
 import argparse
@@ -261,7 +258,108 @@ CASE_GATES = {
     "nav-route": "scripts/ci/check-nav-route.cjs",
     "icons": "scripts/ci/check-icons.cjs",
     "migration-txn-blocks": "scripts/ci/check-migration-txn-blocks.py",
+    "route-annotation-paths": "scripts/ci/check-route-annotation-paths.py",
+    "api-boundary": "scripts/ci/check-api-boundary.cjs",
+    "schema-boundary": "scripts/ci/check-schema-boundary.cjs",
 }
+
+def case_route_annotation_paths():
+    """路由注解↔真实挂载：注解写成别的路径 → 必须红（[FIX]/[DRIFT]）。"""
+    d = tempfile.mkdtemp(prefix="mut-routeann-")
+    try:
+        svc = os.path.join(d, "svc", "demo", "src")
+        os.makedirs(svc, exist_ok=True)
+        rs = os.path.join(svc, "routes.rs")
+        live = os.path.join(d, "live.csv")
+        _write(live, "method,full_path,handler\nGET,/api/demo/orders,list_orders\n")
+        cmd = [sys.executable, "scripts/ci/check-route-annotation-paths.py",
+               "--live-csv", live,
+               "--allowlist", os.path.join(d, "none-allow.json"),
+               "--placeholders", os.path.join(d, "none-ph.json")]
+        env = {"GATE_ROUTE_REPO": d}
+
+        def ann(path_expr):
+            _write(rs, '#[utoipa::path(\n    path = "%s",\n    get,\n'
+                       '    responses((status = 200))\n)]\n'
+                       'pub async fn list_orders() {}\n' % path_expr)
+
+        ann("/wrong/orders")
+        rd = run(cmd, env)
+        ann("/demo/orders")
+        rc = run(cmd, env)
+        return (
+            "路由注解↔真实挂载：注解路径写错必须红",
+            rd.returncode != 0 and "[FIX]" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_api_boundary():
+    """API 边界：前端调用路径在后端无路由 → 必须红；后端有路由 → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-apib-")
+    try:
+        web = os.path.join(d, "apps", "web", "src")
+        api = os.path.join(web, "api")
+        pages = os.path.join(web, "pages")
+        mes = os.path.join(d, "svc", "mes", "src")
+        for x in (api, pages, mes):
+            os.makedirs(x, exist_ok=True)
+        allow = os.path.join(d, "allowlist.json")
+        _write(allow, json.dumps({"entries": []}))
+        _write(os.path.join(api, "mes.ts"),
+               "export const getWidgets = () => apiClient.mes.get('/widgets');\n")
+        _write(os.path.join(pages, "useWidgets.ts"),
+               "import { getWidgets } from '../api/mes';\n")
+        main_rs = os.path.join(mes, "main.rs")
+        cmd = [NODE, "scripts/ci/check-api-boundary.cjs"]
+        env = {"GATE_WEB_SRC": web, "GATE_SVC_DIR": os.path.join(d, "svc"),
+               "GATE_API_BOUNDARY_ALLOWLIST": allow}
+
+        _write(main_rs, 'let app = Router::new().route("/other", get(list));\n'
+                        'let cfg = Config { api_prefix: "/api/mes" };\n')
+        rd = run(cmd, env)
+        _write(main_rs, 'let app = Router::new().route("/widgets", get(list));\n'
+                        'let cfg = Config { api_prefix: "/api/mes" };\n')
+        rc = run(cmd, env)
+        return (
+            "API 边界：悬空前端调用必须红",
+            rd.returncode != 0 and "widgets" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_schema_boundary():
+    """schema 边界：裸 sqlx 引用别的 schema → 必须红；自有 schema → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-schemab-")
+    try:
+        src = os.path.join(d, "svc", "demo", "src")
+        os.makedirs(src, exist_ok=True)
+        allow = os.path.join(d, "allowlist.json")
+        _write(allow, json.dumps({"entries": {}}))
+        f = os.path.join(src, "demo.rs")
+        cmd = [NODE, "scripts/ci/check-schema-boundary.cjs"]
+        env = {"GATE_SVC_DIR": os.path.join(d, "svc"),
+               "GATE_SCHEMA_BOUNDARY_ALLOWLIST": allow}
+
+        _write(f, 'pub fn f() { sqlx::query("SELECT id FROM other_schema.t_demo").execute(); }\n')
+        rd = run(cmd, env)
+        _write(f, 'pub fn f() { sqlx::query("SELECT id FROM demo.t_demo").execute(); }\n')
+        rc = run(cmd, env)
+        return (
+            "schema 边界：跨 schema 裸引用必须红",
+            rd.returncode != 0 and "other_schema" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
 
 CASES = {
     "destructive-sql": case_destructive_sql,
@@ -272,6 +370,9 @@ CASES = {
     "nav-route": case_nav_route,
     "icons": case_icons,
     "migration-txn-blocks": case_migration_txn_blocks,
+    "route-annotation-paths": case_route_annotation_paths,
+    "api-boundary": case_api_boundary,
+    "schema-boundary": case_schema_boundary,
 }
 
 

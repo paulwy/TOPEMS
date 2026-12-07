@@ -26,11 +26,10 @@
   ],
   "prepush_runner_missing": [],
   "runner_fake_selftest": [],
-  "mutation_covered": 8,
+  "mutation_covered": 11,
   "mutation_injectable_total": 21,
   "mutation_missing": [
     "scripts/ci/check-a11y.cjs",
-    "scripts/ci/check-api-boundary.cjs",
     "scripts/ci/check-axum-layer-order.cjs",
     "scripts/ci/check-baseline-integrity.mjs",
     "scripts/ci/check-config-sources.cjs",
@@ -39,18 +38,19 @@
     "scripts/ci/check-group2-services.cjs",
     "scripts/ci/check-nullable-mapping.mjs",
     "scripts/ci/check-pool-direct-system-scope.py",
-    "scripts/ci/check-repo-tenant-nil-bind.cjs",
-    "scripts/ci/check-route-annotation-paths.py",
-    "scripts/ci/check-schema-boundary.cjs"
+    "scripts/ci/check-repo-tenant-nil-bind.cjs"
   ],
   "mutation_covered_gates": [
     "scripts/audit_menu_consistency.py",
+    "scripts/ci/check-api-boundary.cjs",
     "scripts/ci/check-design-tokens.cjs",
     "scripts/ci/check-destructive-sql.mjs",
     "scripts/ci/check-hardcoded-passwords.mjs",
     "scripts/ci/check-icons.cjs",
     "scripts/ci/check-migration-txn-blocks.py",
     "scripts/ci/check-nav-route.cjs",
-    "scripts/ci/check-props-alignment.cjs"
+    "scripts/ci/check-props-alignment.cjs",
+    "scripts/ci/check-route-annotation-paths.py",
+    "scripts/ci/check-schema-boundary.cjs"
   ]
 }
