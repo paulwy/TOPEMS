@@ -413,3 +413,6 @@ target-web-smoke/
 
 # QA 浏览器/审计截图产物（生成物，不入库）
 .screenshots/
+
+# 生产部署台账（运行时文件，落在部署树根，不入库）
+deploy-registry.tsv
