@@ -158,10 +158,16 @@ pre-commit:
     openapi-gate:
       tags: contract api openapi
       run: |
-        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^svc/.*\.rs$|^lib/.*\.rs$|^docs/api/openapi|^scripts/openapi/|^scripts/ci/check-openapi|^scripts/dev/extract-live-routes\.py$' || true)
+        # 2026-12-07 两处修正：
+        # 1) 原写法把两个脚本串在一个 run 里，最后一条的退出码才是 hook 的退出码——
+        #    `check-openapi-coverage.cjs` 报 ❌ FAIL 也会被 `check-openapi-aggregated`
+        #    的 exit 0 吞掉，等于每次白跑 5 分钟却从不阻断。现在显式 `|| exit 1`。
+        # 2) 触发面从「任意 svc/*.rs」收紧到「路由挂载/注解/spec/工具」：live 路由只随
+        #    挂载点变化，普通 handler 改动不再每次都付 route-graph AST 的 5 分钟。
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E           '^svc/.*/src/(openapi|routes)\.rs$|^svc/.*/src/(main|embedded)\.rs$|^svc/.*/src/bin/.*\.rs$|^svc/.*/src/(modules/)?mod\.rs$|^svc/.*/src/.*/mod\.rs$|^docs/api/openapi|^scripts/openapi/|^scripts/ci/check-openapi|^scripts/dev/extract-live-routes\.py$|^tools/route-graph/' || true)
         [ -z "$STAGED" ] && exit 0
-        node scripts/ci/check-openapi-coverage.cjs
-        node scripts/ci/check-openapi-aggregated.cjs --allow-missing
+        node scripts/ci/check-openapi-coverage.cjs || exit 1
+        node scripts/ci/check-openapi-aggregated.cjs --allow-missing || exit 1
 
     # [Gate RNA] utoipa 注解 path vs 真实挂载路径（2026-12-04 接线）
     # 背景：openapi-gen 的规范化是「注解带 /api/ 前缀就原样保留」，注解写错前缀
