@@ -109,6 +109,7 @@ pub async fn list_documents(
             ));
         }
     };
+    // tenant-system: 业务读走已开启的 ScopedTxn，pool 仅供服务内部审计通道
     let service = DocumentService::new(state.pool.clone());
     match service.list_documents(&mut scope).await {
         Ok(documents) => ApiResponse::success(documents, "查询成功"),
@@ -297,6 +298,7 @@ pub async fn get_document(
             ));
         }
     };
+    // tenant-system: 业务读走已开启的 ScopedTxn，pool 仅供服务内部审计通道
     let service = DocumentService::new(state.pool.clone());
     match service.get_document(&mut scope, document_id).await {
         Ok(document) => ApiResponse::success(document, "查询成功"),

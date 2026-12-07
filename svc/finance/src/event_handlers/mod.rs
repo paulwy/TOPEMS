@@ -1871,6 +1871,7 @@ mod prepayment_voucher_db_tests {
     /// 系统通道播种：测试租户 + 唯一公司主体 + 默认科目（bootstrap 含 1002 / 1122 / 2203）。
     async fn seed_tenant_with_accounts(db: &Db) -> uuid::Uuid {
         let tenant = uuid::Uuid::new_v4();
+        // tenant-system: 测试内核独租户的播种/清理需系统通道跨 RLS
         let mut sys = db.scope_system().await.expect("系统作用域开启");
         sqlx::query("INSERT INTO public.core_tenants (id, name, code) VALUES ($1, $2, $3)")
             .bind(tenant)
@@ -1896,6 +1897,7 @@ mod prepayment_voucher_db_tests {
     }
 
     async fn cleanup_tenant(db: &Db, tid: uuid::Uuid) {
+        // tenant-system: 测试内核独租户的播种/清理需系统通道跨 RLS
         let mut sys = db.scope_system().await.expect("系统作用域开启");
         sqlx::query("DELETE FROM finance.core_finance_voucher_lines WHERE tenant_id = $1")
             .bind(tid)
@@ -2154,7 +2156,8 @@ mod prepayment_voucher_db_tests {
         // 裸租户：有唯一公司主体，但不播种任何科目，失败点必须是「缺科目」而非「无公司」
         let tenant = uuid::Uuid::new_v4();
         {
-            let mut sys = db.scope_system().await.expect("系统作用域开启");
+            // tenant-system: 测试内核独租户的播种/清理需系统通道跨 RLS
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
             sqlx::query("INSERT INTO public.core_tenants (id, name, code) VALUES ($1, $2, $3)")
                 .bind(tenant)
                 .bind("F-L1 Bare Tenant")
@@ -2324,7 +2327,8 @@ mod prepayment_voucher_db_tests {
         // 裸租户：有唯一公司主体，但不播种任何科目
         let tenant = uuid::Uuid::new_v4();
         {
-            let mut sys = db.scope_system().await.expect("系统作用域开启");
+            // tenant-system: 测试内核独租户的播种/清理需系统通道跨 RLS
+        let mut sys = db.scope_system().await.expect("系统作用域开启");
             sqlx::query("INSERT INTO public.core_tenants (id, name, code) VALUES ($1, $2, $3)")
                 .bind(tenant)
                 .bind("F-R Bare Tenant")
