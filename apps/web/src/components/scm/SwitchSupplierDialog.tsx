@@ -50,9 +50,9 @@ export default function SwitchSupplierDialog({
 }: SwitchSupplierDialogProps) {
   const { t } = useTranslation('scm');
   const levelLabel: Record<string, string> = {
-    caution: t('scm.switch_supplier.k40'),
-    suspended: t('scm.switch_supplier.k41'),
-    blacklist: t('scm.switch_supplier.k42'),
+    caution: t('scm.switch_supplier.k41'),
+    suspended: t('scm.switch_supplier.k42'),
+    blacklist: t('scm.switch_supplier.k43'),
   };
   const theme = useTheme();
   const [board, setBoard] = useState<SwitchBoard | null>(null);
@@ -349,7 +349,9 @@ export default function SwitchSupplierDialog({
                             {c.priceEdgePct.toFixed(1)}%
                           </TableCell>
                           <TableCell align='right'>
-                            {c.avgLeadDays ? `${t('scm.switch_supplier.k40', { n: c.avgLeadDays.toFixed(0) })}` : '-'}
+                            {c.avgLeadDays
+                              ? `${t('scm.switch_supplier.k40', { n: c.avgLeadDays.toFixed(0) })}`
+                              : '-'}
                           </TableCell>
                           <TableCell
                             align='right'
