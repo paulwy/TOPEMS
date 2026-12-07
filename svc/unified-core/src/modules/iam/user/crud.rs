@@ -687,10 +687,10 @@ pub async fn get_user(
 
             // 对称查真实权限码（关联表规范化授权），替代非超管硬编码占位方言码。
             let real_permissions: Vec<String> = sqlx::query_scalar::<_, String>(
-                "SELECT DISTINCT p.code FROM public.core_user_roles ur
-                 JOIN public.core_role_permissions rp ON rp.role_id = ur.role_id
-                 JOIN public.core_permissions p ON p.id = rp.permission_id
-                 WHERE ur.user_id = $1 ORDER BY p.code",
+                "SELECT DISTINCT p.code FROM public.core_permissions p
+                 WHERE p.id = ANY (SELECT rp.permission_id FROM public.core_role_permissions rp
+                                   JOIN public.core_user_roles ur ON ur.role_id = rp.role_id
+                                   WHERE ur.user_id = $1) ORDER BY p.code",
             )
             .bind(u.id)
             .fetch_all(&mut rls_scope)

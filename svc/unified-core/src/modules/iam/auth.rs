@@ -272,9 +272,10 @@ pub async fn login(
           (u.status = 'active') AS is_active, u.is_superuser,
           COALESCE((SELECT ARRAY_AGG(DISTINCT r.name) FROM public.core_user_roles ur
                     JOIN public.core_roles r ON r.id = ur.role_id WHERE ur.user_id = u.id), '{}') AS roles,
-          COALESCE((SELECT ARRAY_AGG(DISTINCT p.code) FROM public.core_user_roles ur
-                    JOIN public.core_role_permissions rp ON rp.role_id = ur.role_id
-                    JOIN public.core_permissions p ON p.id = rp.permission_id WHERE ur.user_id = u.id), '{}') AS permissions,
+          COALESCE((SELECT ARRAY_AGG(DISTINCT p.code) FROM public.core_permissions p
+                    WHERE p.id = ANY (SELECT rp.permission_id FROM public.core_role_permissions rp
+                                      JOIN public.core_user_roles ur ON ur.role_id = rp.role_id
+                                      WHERE ur.user_id = u.id)), '{}') AS permissions,
           u.created_at AS created_at,
           COALESCE(u.must_change_password, false) AS must_change_password
         FROM iam.users u
@@ -874,9 +875,10 @@ pub async fn refresh_token(
                COALESCE(u.must_change_password, false) AS must_change_password,
                COALESCE((SELECT ARRAY_AGG(DISTINCT r.name) FROM public.core_user_roles ur
                          JOIN public.core_roles r ON r.id = ur.role_id WHERE ur.user_id = u.id), '{}') AS roles,
-               COALESCE((SELECT ARRAY_AGG(DISTINCT p.code) FROM public.core_user_roles ur
-                         JOIN public.core_role_permissions rp ON rp.role_id = ur.role_id
-                         JOIN public.core_permissions p ON p.id = rp.permission_id WHERE ur.user_id = u.id), '{}') AS permissions,
+               COALESCE((SELECT ARRAY_AGG(DISTINCT p.code) FROM public.core_permissions p
+                         WHERE p.id = ANY (SELECT rp.permission_id FROM public.core_role_permissions rp
+                                           JOIN public.core_user_roles ur ON ur.role_id = rp.role_id
+                                           WHERE ur.user_id = u.id)), '{}') AS permissions,
                rt.id as refresh_token_id, rt.session_id as refresh_session_id
              FROM public.core_refresh_tokens rt
              JOIN iam.users u ON rt.user_id = u.id
@@ -1482,9 +1484,10 @@ pub async fn forgot_password(
           (u.status = 'active') AS is_active, u.is_superuser,
           COALESCE((SELECT ARRAY_AGG(DISTINCT r.name) FROM public.core_user_roles ur
                     JOIN public.core_roles r ON r.id = ur.role_id WHERE ur.user_id = u.id), '{}') AS roles,
-          COALESCE((SELECT ARRAY_AGG(DISTINCT p.code) FROM public.core_user_roles ur
-                    JOIN public.core_role_permissions rp ON rp.role_id = ur.role_id
-                    JOIN public.core_permissions p ON p.id = rp.permission_id WHERE ur.user_id = u.id), '{}') AS permissions,
+          COALESCE((SELECT ARRAY_AGG(DISTINCT p.code) FROM public.core_permissions p
+                    WHERE p.id = ANY (SELECT rp.permission_id FROM public.core_role_permissions rp
+                                      JOIN public.core_user_roles ur ON ur.role_id = rp.role_id
+                                      WHERE ur.user_id = u.id)), '{}') AS permissions,
           u.created_at AS created_at,
           COALESCE(u.must_change_password, false) AS must_change_password
         FROM iam.users u
