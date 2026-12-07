@@ -42,19 +42,9 @@
       "voucher_data_exported": "凭证数据已导出",
       "close_period_success": "结账成功",
       "period_closed": "本期已结账",
-      "no_voucher_data": "暂无凭证数据",
-      "click_to_add_items": "点击「添加分录」添加凭证明细",
-      "confirm_delete": "确认删除",
-      "confirm_delete_message": "确定要删除该凭证吗？此操作不可撤销。"
+      "no_voucher_data": "暂无凭证数据"
     },
     "label": {
-      "page_title": "会计凭证管理",
-      "page_subtitle": "凭证列表、创建凭证、审核凭证、记账、结账",
-      "import_voucher": "导入凭证",
-      "export": "导出",
-      "close_period": "期末结账",
-      "add_voucher": "新增凭证",
-      "total_vouchers": "凭证总数",
       "search_placeholder": "搜索凭证编号或摘要...",
       "voucher_type": "凭证类型",
       "all_types": "全部类型",
@@ -76,28 +66,10 @@
       "post": "记账",
       "delete": "删除",
       "rows_per_page": "每页行数",
-      "add_accounting_voucher": "新增会计凭证",
-      "voucher_prefix": "凭证字",
-      "receipt_short_label": "收 - 收款凭证",
-      "payment_short_label": "付 - 付款凭证",
-      "transfer_short_label": "转 - 转账凭证",
-      "accounting_short_label": "记 - 记账凭证",
-      "voucher_number_required": "凭证编号 *",
-      "voucher_number_placeholder": "如: 001",
-      "voucher_date_required": "凭证日期 *",
-      "period_required": "期间 *",
-      "period_placeholder": "如: 2024-06",
-      "attachment_count": "附件数量",
       "voucher_items": "凭证明细",
-      "add_entry": "添加分录",
       "line_number": "行号",
-      "subject": "科目",
       "debit_total": "借方合计",
       "credit_total": "贷方合计",
-      "balance_status": "平衡状态",
-      "balanced": "平衡",
-      "unbalanced": "不平衡",
-      "save_voucher": "保存凭证",
       "voucher_detail": "凭证详情",
       "voucher_date": "凭证日期",
       "checker": "审核人",
@@ -105,10 +77,7 @@
       "subject_name": "科目名称",
       "debit": "借方",
       "credit": "贷方",
-      "cancel": "取消",
-      "close": "关闭",
-      "select_subject": "选择科目",
-      "voucher_summary": "凭证摘要"
+      "close": "关闭"
     },
     "period": {
       "2024_01": "2024年01月",
@@ -119,627 +88,11 @@
       "2024_06": "2024年06月"
     }
   },
-  "database": {
-    "mock": {
-      "backup_daily_full": "每日定时全量备份",
-      "backup_incremental": "增量备份",
-      "backup_monthly_full": "月初全量备份",
-      "admin": "管理员",
-      "manual_backup_failed": "手动备份失败",
-      "current_user": "当前用户",
-      "manual_backup": "手动备份"
-    },
-    "message": {
-      "error": "错误",
-      "load_tables_failed": "加载数据表失败",
-      "load_table_structure_failed": "获取表结构失败",
-      "backup_success": "备份成功",
-      "backup_completed": "数据库备份已完成",
-      "restoring": "恢复中",
-      "restore_started": "数据库恢复任务已开始，请耐心等待",
-      "success": "成功",
-      "backup_deleted": "备份文件已删除",
-      "operation_failed": "操作失败"
-    },
-    "status": {
-      "success": "成功",
-      "failed": "失败",
-      "running": "进行中"
-    },
-    "label": {
-      "page_title": "数据库管理",
-      "page_subtitle": "数据表列表、表结构查看、数据备份与恢复",
-      "refresh": "刷新",
-      "data_backup": "数据备份",
-      "backing_up": "正在备份数据库...",
-      "table_count": "数据表数量",
-      "available_backups": "可用备份",
-      "tables": "数据表",
-      "backup_management": "备份管理",
-      "search_table": "搜索表名...",
-      "sort": "排序",
-      "default_sort": "默认排序",
-      "sort_by_name": "按表名",
-      "sort_by_time": "按更新时间",
-      "table_name": "表名",
-      "type": "类型",
-      "operation": "操作",
-      "no_tables": "暂无数据表",
-      "view_structure": "查看结构",
-      "rows_per_page": "每页行数",
-      "upload_backup": "上传备份",
-      "backup_now": "立即备份",
-      "backup_name": "备份名称",
-      "file_size": "文件大小",
-      "status": "状态",
-      "created_by": "创建人",
-      "created_at": "创建时间",
-      "remark": "备注",
-      "no_backups": "暂无备份记录",
-      "full_backup": "全量备份",
-      "incremental_backup": "增量备份",
-      "download": "下载",
-      "restore": "恢复",
-      "delete": "删除",
-      "table_structure": "表结构 - {{name}}",
-      "record_count": "记录数",
-      "field_list": "字段列表",
-      "field_name": "字段名",
-      "length": "长度",
-      "nullable": "可空",
-      "default_value": "默认值",
-      "description": "说明",
-      "yes": "是",
-      "no": "否",
-      "close": "关闭",
-      "create_backup": "创建数据备份",
-      "backup_warning": "将对当前数据库进行全量备份，包括所有表结构和数据。备份过程可能需要几分钟，请耐心等待。",
-      "backup_type": "备份类型",
-      "backup_remark": "备份备注",
-      "backup_remark_placeholder": "可选，填写备份说明",
-      "cancel": "取消",
-      "start_backup": "开始备份",
-      "restore_confirm_title": "数据恢复确认",
-      "restore_warning": "警告：数据恢复操作将覆盖当前数据库！",
-      "restore_warning_desc": "此操作不可撤销，建议先对当前数据进行备份后再执行恢复操作。",
-      "backup_to_restore": "要恢复的备份",
-      "confirm_restore": "确认恢复",
-      "confirm_delete": "确认删除",
-      "confirm_delete_message": "确定要删除该备份文件吗？此操作不可撤销。"
-    }
-  },
-  "dict": {
-    "category": {
-      "system_dict": "系统字典",
-      "iam_dict": "IAM字典",
-      "workflow_dict": "审批字典",
-      "hrm_dict": "HRM字典",
-      "crm_dict": "CRM字典",
-      "erp_dict": "ERP字典",
-      "wms_dict": "WMS字典",
-      "mes_dict": "MES字典",
-      "common_dict": "通用字典",
-      "notification_dict": "通知字典",
-      "audit_dict": "审计字典",
-      "business_dict": "业务字典",
-      "basic_data": "基础数据",
-      "custom_dict": "自定义字典"
-    },
-    "message": {
-      "success": "成功",
-      "error": "错误",
-      "tip": "提示",
-      "type_created": "字典类型创建成功",
-      "create_failed": "创建失败",
-      "type_updated": "字典类型更新成功",
-      "update_failed": "更新失败",
-      "delete_success": "删除成功",
-      "delete_failed": "删除失败",
-      "fill_code_and_name": "请填写编码和名称",
-      "select_type_first": "请先选择字典类型"
-    },
-    "label": {
-      "page_title": "字典管理",
-      "page_subtitle": "管理系统字典类型与字典项",
-      "refresh": "刷新",
-      "dict_type": "字典类型",
-      "add_dict_type": "新增字典类型",
-      "no_dict_types": "暂无字典类型",
-      "edit": "编辑",
-      "delete": "删除",
-      "manage_items": "管理「{{name}}」的字典项",
-      "select_type_prompt": "请从左侧选择一个字典类型",
-      "edit_dict_type": "编辑字典类型",
-      "code": "编码",
-      "code_readonly": "编码不可修改",
-      "code_helper": "唯一标识，创建后不可修改",
-      "name": "名称",
-      "category": "分类",
-      "description": "描述",
-      "cancel": "取消",
-      "save": "保存",
-      "confirm_delete": "确认删除",
-      "confirm_delete_message": "确定要删除字典类型「{{name}}」吗？所有关联的字典项也将被删除，此操作不可撤销。"
-    }
-  },
   "financial_report": {
     "label": {
-      "page_title": "财务报表中心",
-      "page_subtitle": "资产负债表、利润表、现金流量表、所有者权益变动表",
-      "refresh": "刷新",
-      "export_report": "导出报表",
-      "balance_sheet": "资产负债表",
-      "income_statement": "利润表",
-      "cash_flow_statement": "现金流量表",
-      "equity_change_statement": "所有者权益变动表",
-      "total_assets": "总资产",
-      "total_liabilities": "总负债",
-      "total_equity": "所有者权益",
-      "total_revenue": "营业总收入",
-      "total_cost": "营业总成本",
-      "operating_profit": "营业利润",
-      "net_profit": "净利润",
-      "operating_cash_flow": "经营活动现金流",
-      "investing_cash_flow": "投资活动现金流",
-      "financing_cash_flow": "筹资活动现金流",
-      "net_cash_flow": "现金净流量",
-      "item_code": "项目代码",
-      "item": "项目",
-      "amount": "金额",
-      "percentage": "占比(%)",
-      "assets": "资产",
-      "liabilities": "负债",
-      "equity": "所有者权益",
-      "revenue": "营业收入",
-      "operating_cost_and_expenses": "营业成本及费用",
-      "gross_profit": "利润总额",
-      "operating_activities": "经营活动产生的现金流量",
-      "investing_activities": "投资活动产生的现金流量",
-      "financing_activities": "筹资活动产生的现金流量",
-      "net_increase_in_cash": "现金及现金等价物净增加额",
       "total_inflow": "现金流入合计",
       "total_outflow": "现金流出合计",
-      "total_expense": "费用合计",
-      "opening_balance": "期初现金余额",
-      "closing_balance": "期末现金余额",
-      "period_type": "期间类型",
-      "year": "年度",
-      "quarter": "季度",
-      "month": "月度",
-      "select_period": "选择期间",
-      "equity_change_loading": "所有者权益变动表数据加载中..."
-    },
-    "period": {
-      "year_2024": "2024年度",
-      "year_2023": "2023年度",
-      "year_2022": "2022年度",
-      "year_2021": "2021年度",
-      "quarter_2024_q1": "2024年第一季度",
-      "quarter_2024_q2": "2024年第二季度",
-      "quarter_2024_q3": "2024年第三季度",
-      "quarter_2024_q4": "2024年第四季度",
-      "month_2024_01": "2024年01月",
-      "month_2024_02": "2024年02月",
-      "month_2024_03": "2024年03月",
-      "month_2024_04": "2024年04月",
-      "month_2024_05": "2024年05月",
-      "month_2024_06": "2024年06月"
-    },
-    "message": {
-      "error": "错误",
-      "load_report_failed_retry": "加载报表数据失败，请稍后重试",
-      "load_report_failed": "加载报表数据失败",
-      "export_success": "导出成功",
-      "exported_excel": "报表已导出为 Excel 格式"
-    }
-  },
-  "audit_log": {
-    "label": {
-      "page_title": "审计日志",
-      "page_subtitle": "操作日志列表、按用户/时间/模块筛选",
-      "export_log": "导出日志",
-      "refresh": "刷新",
-      "total_operations": "总操作数",
-      "success": "成功",
-      "failed": "失败",
-      "warning": "警告",
-      "search_placeholder": "搜索操作人、内容或IP...",
-      "operator": "操作人",
-      "all": "全部",
-      "module": "模块",
-      "all_modules": "全部模块",
-      "operation_type": "操作类型",
-      "all_types": "全部类型",
-      "status": "状态",
-      "all_status": "全部状态",
-      "start_date": "开始日期",
-      "end_date": "结束日期",
-      "action": "操作",
-      "operation_content": "操作内容",
-      "ip_address": "IP地址",
-      "operation_time": "操作时间",
-      "no_audit_logs": "暂无审计日志",
-      "view_detail": "查看详情",
-      "rows_per_page": "每页行数",
-      "log_detail": "日志详情",
-      "operation_module": "操作模块",
-      "browser_system": "浏览器/系统",
-      "close": "关闭",
-      "create": "创建",
-      "update": "修改",
-      "delete": "删除",
-      "query": "查询",
-      "login": "登录",
-      "audit": "审核",
-      "export": "导出",
-      "backup": "备份"
-    },
-    "message": {
-      "error": "错误",
-      "load_audit_log_failed": "加载审计日志失败",
-      "export_success": "导出成功",
-      "audit_log_exported": "审计日志已导出"
-    }
-  },
-  "financial_analysis": {
-    "label": {
-      "total_assets": "总资产",
-      "total_liabilities": "总负债",
-      "net_assets": "净资产",
-      "revenue": "营业收入",
-      "operating_cost": "营业成本",
-      "operating_profit": "营业利润",
-      "net_profit": "净利润",
-      "operating_activities": "经营活动",
-      "investing_activities": "投资活动",
-      "financing_activities": "筹资活动",
-      "net_cash_flow": "净现金流",
-      "aging_0_30": "0-30天",
-      "aging_31_60": "31-60天",
-      "aging_61_90": "61-90天",
-      "aging_90_plus": "90天以上",
-      "budget_amount": "预算金额",
-      "actual_expenditure": "实际支出",
-      "difference": "差异",
-      "current_period": "当前期间",
-      "operating_cash_flow": "经营现金流",
-      "investing_cash_flow": "投资现金流",
-      "overdue_total": "逾期总额",
-      "budget_execution_rate": "预算执行率",
-      "balance_sheet": "资产负债表",
-      "income_statement": "利润表",
-      "cash_flow_statement": "现金流量表",
-      "aging_analysis": "账龄分析",
-      "budget_analysis": "预算分析",
-      "period": "期间",
-      "refresh_data": "刷新数据",
-      "export_report": "导出报表",
-      "indicator": "指标",
-      "amount_yuan": "金额(元)",
-      "total": "总计"
-    },
-    "message": {
-      "refresh_success": "刷新成功",
-      "report_data_updated": "报表数据已更新",
-      "export_failed": "导出失败",
-      "no_data_to_export": "没有可导出的数据",
-      "export_success": "导出成功",
-      "exported_csv": "报表已导出为 CSV 文件",
-      "cannot_export": "无法导出报表"
-    },
-    "format": {
-      "amount_wan": "¥{{v0}}万",
-      "chart_title": "{{v0}} - 可视化图表",
-      "detail_title": "{{v0}} - 明细数据"
-    }
-  },
-  "accounting": {
-    "label": {
-      "accounting_subject": "会计科目",
-      "opening_balance": "期初余额",
-      "carry_forward_opening_balance": "结转期初余额",
-      "carrying_forward": "结转中..."
-    },
-    "message": {
-      "create_failed": "创建失败",
-      "update_failed": "更新失败",
-      "delete_failed": "删除失败",
-      "carry_forward_success": "结转成功",
-      "opening_balance_carried": "期初余额已结转",
-      "carry_forward_failed": "结转失败",
-      "cannot_carry_forward": "无法结转期初余额"
-    }
-  },
-  "dashboard": {
-    "label": {
-      "good_morning": "上午好",
-      "good_afternoon": "下午好",
-      "good_evening": "晚上好",
-      "total_assets": "总资产",
-      "active_assets": "在用资产",
-      "total_inventory": "库存总量",
-      "pending_orders": "待处理订单",
-      "total_customers": "客户总数",
-      "total_suppliers": "供应商总数",
-      "total_vouchers": "凭证总数",
-      "pending_vouchers": "待审批凭证",
-      "total_orders": "总订单",
-      "pending": "待处理",
-      "suppliers": "供应商",
-      "customers": "客户",
-      "assets": "资产",
-      "vouchers": "凭证",
-      "in_use": "在用",
-      "inventory": "库存",
-      "low_stock": "低库存",
-      "pending_approval": "待审批",
-      "data_overview": "数据概览",
-      "trend_analysis": "趋势分析",
-      "create_voucher": "新增凭证",
-      "create_budget": "新增预算",
-      "purchase_order": "采购订单",
-      "asset_management": "资产管理",
-      "customer_management": "客户管理",
-      "supplier_management": "供应商管理",
-      "erp_management": "企业资源管理",
-      "quick_actions": "快捷操作"
-    },
-    "format": {
-      "vs_last_month_pct": "% vs 上月",
-      "vs_last_week": "vs 上周",
-      "vs_last_week_pct": "% vs 上周",
-      "greeting_subtitle": "{{v0}}，财务管理与库存概览"
-    }
-  },
-  "voucher": {
-    "label": {
-      "voucher_total": "凭证总数",
-      "draft": "草稿",
-      "pending_review": "待审核",
-      "approved": "已审核",
-      "posted": "已过账",
-      "finance_management": "财务管理",
-      "voucher_management": "凭证管理"
-    },
-    "message": {
-      "load_voucher_stats_failed": "加载凭证统计失败"
-    }
-  },
-  "material": {
-    "label": {
-      "material_total": "物料总数",
-      "active": "启用中",
-      "inactive": "已停用",
-      "obsolete": "已淘汰",
-      "home": "首页",
-      "material_management": "物料管理"
-    },
-    "message": {
-      "load_material_stats_failed": "加载物料统计失败",
-      "load_material_failed": "加载物料失败",
-      "create_material_failed": "创建物料失败",
-      "update_material_failed": "更新物料失败",
-      "delete_material_failed": "删除物料失败"
-    }
-  },
-  "customer": {
-    "label": {
-      "home": "首页",
-      "customer_management": "客户管理"
-    },
-    "message": {
-      "load_customer_failed": "加载客户失败",
-      "create_customer_failed": "创建客户失败",
-      "update_customer_failed": "更新客户失败",
-      "delete_customer_failed": "删除客户失败"
-    }
-  },
-  "supplier": {
-    "label": {
-      "home": "首页",
-      "supplier_management": "供应商管理"
-    },
-    "message": {
-      "load_supplier_failed": "加载供应商失败",
-      "create_supplier_failed": "创建供应商失败",
-      "update_supplier_failed": "更新供应商失败",
-      "delete_supplier_failed": "删除供应商失败"
-    }
-  },
-  "bank_account_page": {
-    "label": {
-      "home": "首页",
-      "bank_account_management": "银行账户管理"
-    },
-    "stats": {
-      "total_accounts": "账户总数",
-      "total_balance": "账户总余额",
-      "active_accounts": "正常账户",
-      "frozen_closed": "冻结/注销"
-    },
-    "message": {
-      "load_stats_failed": "加载银行账户统计失败",
-      "load_failed": "加载银行账户失败",
-      "create_failed": "创建银行账户失败",
-      "update_failed": "更新银行账户失败",
-      "delete_failed": "删除银行账户失败"
-    }
-  },
-  "budget_management_page": {
-    "tab": {
-      "budget_management": "预算管理",
-      "expense_reimbursement": "费用报销"
-    },
-    "stats": {
-      "budget_total": "预算总数",
-      "total_budget": "总预算",
-      "used": "已使用",
-      "exceeded_budget": "超支预算",
-      "expense_total": "费用总数",
-      "total_expense": "总费用",
-      "pending": "待审批",
-      "completed": "已完成"
-    },
-    "message": {
-      "create_budget_failed": "创建预算失败",
-      "update_budget_failed": "更新预算失败",
-      "delete_budget_failed": "删除预算失败",
-      "create_expense_failed": "创建费用报销失败",
-      "update_expense_failed": "更新费用报销失败",
-      "delete_expense_failed": "删除费用报销失败"
-    }
-  },
-  "office_supplies_page": {
-    "label": {
-      "home": "首页",
-      "office_supplies_management": "办公用品管理"
-    },
-    "stats": {
-      "total_supplies": "物品总数",
-      "in_stock": "在库",
-      "low_stock": "库存不足",
-      "out_of_stock": "缺货"
-    },
-    "message": {
-      "load_stats_failed": "加载办公用品统计失败",
-      "load_failed": "加载办公用品失败",
-      "create_failed": "创建办公用品失败",
-      "update_failed": "更新办公用品失败",
-      "delete_failed": "删除办公用品失败"
-    }
-  },
-  "asset_management_page": {
-    "label": {
-      "home": "首页",
-      "asset_management": "资产管理"
-    },
-    "stats": {
-      "total_assets": "资产总数",
-      "total_value": "资产总值",
-      "active_assets": "在用资产",
-      "retired_transferred": "报废/转移"
-    },
-    "message": {
-      "load_stats_failed": "加载资产统计失败",
-      "load_failed": "加载资产失败",
-      "create_failed": "创建资产失败",
-      "update_failed": "更新资产失败",
-      "delete_failed": "删除资产失败"
-    }
-  },
-  "inventory_management_page": {
-    "label": {
-      "inventory_management": "库存管理",
-      "subtitle": "管理库存信息，包括物料、数量、仓库、库位等"
-    },
-    "stats": {
-      "total_materials": "物料总数",
-      "total_value": "库存总金额",
-      "below_safety_stock": "低于安全库存",
-      "in_stock_materials": "有库存物料"
-    },
-    "message": {
-      "create_failed": "创建库存失败",
-      "update_failed": "更新库存失败",
-      "delete_failed": "删除库存失败"
-    }
-  },
-  "announcement_page": {
-    "label": {
-      "home": "首页",
-      "announcement_management": "公告管理"
-    },
-    "stats": {
-      "total_announcements": "公告总数",
-      "published": "已发布",
-      "drafts": "草稿",
-      "urgent": "紧急公告"
-    },
-    "message": {
-      "load_stats_failed": "加载公告统计失败"
-    }
-  },
-  "vehicle_page": {
-    "label": {
-      "home": "首页",
-      "vehicle_management": "车辆管理"
-    },
-    "stats": {
-      "total_vehicles": "车辆总数",
-      "available": "可用",
-      "in_use": "使用中",
-      "maintenance": "维护中"
-    },
-    "message": {
-      "load_stats_failed": "加载车辆统计失败",
-      "load_failed": "加载车辆失败",
-      "create_failed": "创建车辆失败",
-      "update_failed": "更新车辆失败",
-      "delete_failed": "删除车辆失败"
-    }
-  },
-  "meeting_room_page": {
-    "label": {
-      "home": "首页",
-      "meeting_room_management": "会议室管理"
-    },
-    "message": {
-      "load_failed": "加载会议室列表失败",
-      "create_failed": "创建会议室失败",
-      "update_failed": "更新会议室失败",
-      "delete_failed": "删除会议室失败"
-    }
-  },
-  "purchase_order_page": {
-    "label": {
-      "home": "首页",
-      "purchase_order_management": "采购订单管理"
-    },
-    "message": {
-      "load_failed": "加载采购订单列表失败",
-      "create_failed": "创建采购订单失败",
-      "update_failed": "更新采购订单失败",
-      "delete_failed": "删除采购订单失败"
-    }
-  },
-  "sales_order_page": {
-    "label": {
-      "home": "首页",
-      "sales_order_management": "销售订单管理"
-    },
-    "message": {
-      "load_failed": "加载销售订单列表失败",
-      "create_failed": "创建销售订单失败",
-      "update_failed": "更新销售订单失败",
-      "delete_failed": "删除销售订单失败"
-    }
-  },
-  "vehicle_request_page": {
-    "label": {
-      "home": "首页",
-      "vehicle_request": "车辆申请"
-    },
-    "message": {
-      "load_failed": "加载车辆申请列表失败",
-      "create_failed": "创建车辆申请失败",
-      "update_failed": "更新车辆申请失败",
-      "delete_failed": "删除车辆申请失败"
-    }
-  },
-  "receivable_payable_page": {
-    "tab": {
-      "receivable": "应收账款",
-      "payable": "应付账款"
-    },
-    "stats": {
-      "total_records": "记录总数",
-      "total_amount": "总金额",
-      "pending_amount": "待处理金额",
-      "overdue_count": "逾期数量"
-    },
-    "message": {
-      "create_failed": "创建失败",
-      "update_failed": "更新失败"
+      "total_expense": "费用合计"
     }
   },
   "erp.accounting_management_page.k0": "创建失败",
@@ -934,9 +287,6 @@
   "erp.financial_report_page.k19": "财务报表中心",
   "erp.financial_report_page.k20": "资产负债表、利润表、现金流量表、所有者权益变动表",
   "erp.financial_report_page.k23": "期间类型",
-  "erp.financial_report_page.k24": "期间类型",
-  "erp.financial_report_page.k25": "年度",
-  "erp.financial_report_page.k26": "季度",
   "erp.financial_report_page.k27": "月度",
   "erp.financial_report_page.k28": "选择期间",
   "erp.financial_report_page.k29": "选择期间",
@@ -986,39 +336,13 @@
   "erp.vehicle_page.k10": "车辆管理",
   "erp.vehicle_request_page.k4": "首页",
   "erp.vehicle_request_page.k5": "车辆申请",
-  "erp.voucher_page.k0": "加载凭证统计失败",
-  "erp.voucher_page.k1": "凭证总数",
-  "erp.voucher_page.k2": "草稿",
-  "erp.voucher_page.k3": "待审核",
-  "erp.voucher_page.k4": "已审核",
-  "erp.voucher_page.k5": "已过账",
-  "erp.voucher_page.k6": "凭证管理",
-  "erp.voucher_page.k7": "财务管理",
   "erp.voucher_table.k0": "查看",
   "erp.voucher_table.k1": "编辑",
   "erp.voucher_table.k2": "确认",
   "erp.voucher_table.k3": "打开文档",
   "erp.voucher_table.k4": "删除",
-  "financial_analysis_page.v0_0": "\n            {{v0}} - 明细数据\n          ",
-  "financial_analysis_page.v0_1": "\n            {{v0}} - 可视化图表\n          ",
-  "financial_analysis_page.v0_2": "\n              ¥{{v0}}万\n            ",
-  "financial_analysis_page.v0_3": "\n              ¥{{v0}}万\n            ",
-  "financial_analysis_page.v0_4": "\n              ¥{{v0}}万\n            ",
-  "financial_analysis_page.v0_5": "\n              ¥{{v0}}万\n            ",
   "financial_analysis_page.3160_6": "31-60天",
-  "financial_analysis_page.v0_7": "\n              ¥{{v0}}万\n            ",
   "financial_analysis_page.030_8": "0-30天",
-  "financial_analysis_page.v0_9": "\n              ¥{{v0}}万\n            ",
-  "financial_analysis_page.v0_10": "\n              ¥{{v0}}万\n            ",
-  "financial_analysis_page.v0_11": "\n              ¥{{v0}}万\n            ",
-  "financial_analysis_page.v0_12": "\n              ¥{{v0}}万\n            ",
-  "financial_analysis_page.v0_13": "\n              ¥{{v0}}万\n            ",
-  "financial_analysis_page.v0_14": "\n              ¥{{v0}}万\n            ",
-  "financial_analysis_page.v0_15": "\n              ¥{{v0}}万\n            ",
-  "financial_analysis_page.v0_16": "\n              ¥{{v0}}万\n            ",
-  "financial_analysis_page.v0_17": "\n              ¥{{v0}}万\n            ",
-  "financial_analysis_page.v0_18": "\n            ¥{{v0}}万\n          ",
-  "financial_analysis_page.v0_19": "\n              ¥{{v0}}万\n            ",
   "erp.auditLog.k0": "IP地址",
   "erp.voucher_mgmt.label.voucher_detail": "凭证详情",
   "erp.voucher_mgmt.label.voucher_number": "凭证号",
@@ -1056,7 +380,6 @@
   "erp.voucher_mgmt.period.2024_05": "2024年5月",
   "erp.voucher_mgmt.period.2024_06": "2024年6月",
   "erp.voucher_mgmt.label.refresh": "刷新",
-  "erp.voucher_mgmt.label.subject": "科目",
   "erp.voucher_mgmt.label.debit_amount": "debit金额",
   "erp.voucher_mgmt.label.credit_amount": "编辑",
   "erp.voucher_mgmt.label.type": "类型",
@@ -1097,61 +420,6 @@
   "erp.voucher_mgmt.message.close_period_success": "结账成功",
   "erp.voucher_mgmt.message.period_closed": "期间已结账",
   "erp": {
-    "voucher": {
-      "batchAction": {
-        "batchSubmit": {
-          "success": "Success",
-          "fail": "Fail",
-          "error": "Error"
-        },
-        "batchApprove": {
-          "success": "Success",
-          "fail": "Fail",
-          "error": "Error"
-        }
-      }
-    },
-    "asset": {
-      "responsible_id": {
-        "label": "ID"
-      },
-      "rated_power": {
-        "label": "(kW)"
-      },
-      "rated_voltage": {
-        "label": "(V)"
-      },
-      "rated_current": {
-        "label": "(A)"
-      }
-    },
-    "inventory": {
-      "material_id": {
-        "label": "ID"
-      },
-      "warehouse_id": {
-        "label": "ID"
-      },
-      "location_id": {
-        "label": "ID"
-      }
-    },
-    "material": {
-      "supplier_id": {
-        "label": "ID"
-      },
-      "weight": {
-        "label": "(kg)"
-      },
-      "volume": {
-        "label": "(m³)"
-      }
-    },
-    "vehicle": {
-      "mileage": {
-        "label": "(km)"
-      }
-    },
     "nav": {
       "erp-dictionaries": "数据字典",
       "erp-dictionaries_desc": "ERP 业务数据字典管理"
@@ -1173,11 +441,8 @@
   "erp.nav.erp-material-management_desc": "物料管理",
   "erp.nav.erp-purchase-order": "采购订单",
   "erp.nav.erp-purchase-order_desc": "采购订单",
-  "erp.nav.erp-sales-order": "销售订单",
   "erp.nav.erp-sales-orders": "销售订单",
   "erp.nav.erp-inventory": "库存管理",
-  "erp.nav.erp-financial-statements": "财务报表",
-  "erp.nav.erp-financial-statements_desc": "财务报表",
   "erp.nav.erp-database-management": "数据库管理",
   "erp.nav.erp-database-management_desc": "数据库管理",
   "erp.nav.erp-audit-log": "审计日志",
@@ -1237,7 +502,6 @@
   "erp.erp_sales_order_redesign.action.detail": "详情",
   "erp.erp_sales_order_redesign.action.edit": "编辑",
   "erp.erp_sales_order_redesign.action.delete": "删除",
-  "erp.erp_sales_order_redesign.demo_banner": "⚠️ 当前为演示模式，数据可能不是最新。API 连接失败，正在使用本地演示数据。",
   "erp.erp_sales_order_redesign.title": "销售订单",
   "erp.erp_sales_order_redesign.subtitle": "管理销售订单，跟踪订单状态和交付进度",
   "erp.erp_sales_order_redesign.breadcrumb.home": "首页",
@@ -1438,25 +702,6 @@
   "erp.demo.company_c_name": "深圳电子股份",
   "erp.demo.company_d_name": "广州制造有限公司",
   "erp.demo.company_e_name": "成都设备公司",
-  "erp.demo.product_servo": "伺服电机 SM-750W",
-  "erp.demo.product_plc": "PLC 控制器 CX-200",
-  "erp.demo.product_camera": "工业相机 MV-200",
-  "erp.demo.product_inverter": "变频器 VF-5.5KW",
-  "erp.demo.product_hmi": "触摸屏 HMI-7寸",
-  "erp.demo.owner_zhang": "张三",
-  "erp.demo.owner_li": "李四",
-  "erp.demo.owner_wang": "王五",
-  "erp.demo.supplier_precision": "上海精密机械有限公司",
-  "erp.demo.supplier_jiangsu": "江苏电子科技股份有限公司",
-  "erp.demo.supplier_zhejiang": "浙江五金制品厂",
-  "erp.demo.supplier_guangdong": "广东化工原料有限公司",
-  "erp.demo.supplier_beijing": "北京办公用品批发中心",
-  "erp.demo.supplier_shandong": "山东包装材料有限公司",
-  "erp.demo.buyer_zhao": "赵六",
-  "erp.demo.buyer_sun": "孙七",
-  "erp.demo.buyer_zhou": "周八",
-  "erp.demo.remark_urgent": "紧急采购，需尽快审批",
-  "erp.demo.remark_overbudget": "预算超标，已驳回",
   "erp.purchase_order.department.unassigned": "未分配",
   "erp.nav.erp-sales-orders_desc": "销售订单",
   "erp.purchase_order.toast.delete_failed": "删除采购订单失败，请重试",
