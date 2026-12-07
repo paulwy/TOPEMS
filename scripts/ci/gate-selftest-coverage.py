@@ -223,15 +223,28 @@ INJECT_RE = re.compile(
 )
 
 
+# 自证机制自身：它会读 GATE_COV_ROOT（e2e 反证要用），但抽查它等于自指——它的严谨性
+# 由自己的 --selftest 反证，不进 mutation 分母。
+INJECT_EXCLUDE = {
+    "scripts/ci/gate-selftest-coverage.py": "自证机制自身（读数钩子只为 e2e 反证，抽查它等于自指）",
+}
+
+
 def injectable_gates() -> list[str]:
-    """扫门禁脚本池（scripts/ci/check-* 与 scripts/audit_*.py），返回带外部注入钩子的。"""
+    """扫门禁脚本池（scripts/ 下全部 py/cjs/mjs/js），返回带外部注入钩子的。
+
+    2026-12-07 起扫描范围从「scripts/ci/check-* + scripts/audit_*.py」放宽到 scripts/ 全量：
+    盘点显示现存钩子脚本无一遗漏，放宽的价值是兜住「未来把门禁放到 scripts/foo.py 这类
+    非 check-* 路径」的情形——否则它会静默逃过抽查。
+    """
     import glob
     out: list[str] = []
-    for pat in ("scripts/ci/check-*", "scripts/audit_*.py"):
-        for full in sorted(glob.glob(os.path.join(ROOT, pat))):
-            if not full.endswith((".cjs", ".mjs", ".js", ".py")):
-                continue
+    for pat in ("scripts/**/*.py", "scripts/**/*.cjs",
+                "scripts/**/*.mjs", "scripts/**/*.js"):
+        for full in sorted(glob.glob(os.path.join(ROOT, pat), recursive=True)):
             rel = os.path.relpath(full, ROOT)
+            if rel in INJECT_EXCLUDE:
+                continue
             if INJECT_RE.search(read(rel)):
                 out.append(rel)
     return out

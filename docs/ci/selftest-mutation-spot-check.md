@@ -9,7 +9,7 @@
 3. runner 标记断言（`run-gate-selftests.sh` 的 `run()`）：证明自证**真的执行了**（rc=0 且输出带自证标记），堵「静默忽略 --selftest」的空转。
 4. **mutation 抽查（本层）**：selftest 的夹具与实现同源、同时写错时，第 1 层仍然全绿。这里用**外部独立构造**的坏输入再验一遍 red 支——门禁必须红，干净输入必须放行。
 
-## 当前覆盖（21 类，已覆盖全部「可外部注入」门禁）
+## 当前覆盖（23 类，已覆盖全部「可外部注入」门禁）
 
 | case | 坏输入 | 门禁命令 | 期望 |
 |---|---|---|---|
@@ -34,6 +34,8 @@
 | `a11y` | `IconButton` 缺 `aria-label`（`GATE_WEB_ROOT` 临时 web 根） | `check-a11y.cjs --strict --json` | rc≠0 且命中文件名 |
 | `dependency-audit` | 假审计 JSON 里新增 `critical`（`GATE_AUDIT_JSON`/`GATE_AUDIT_ALLOWLIST`） | `check-dependency-audit.cjs` | rc≠0 且含 `BLOCKS` |
 | `group2-services` | `plugin.yaml` 端口 9102 vs 常量 9101（`GATE_REPO_ROOT` 临时仓） | `check-group2-services.cjs` | rc≠0 且含 `不一致` |
+| `glossary` | en 侧译法走样为 `Pending approval`（非白名单别名，`GATE_GLOSSARY_*` 临时目录） | `verify-glossary.cjs --strict` | rc=1 且含 `total_violations` |
+| `spec-doc-placeholder` | 临时仓里删掉占位声明的 spec path（`GATE_SPEC_REPO`） | `spec-doc-placeholder-check.mjs` | rc=1 且含 `死占位` |
 
 每个 case 同时跑一份干净输入，必须 rc=0——只红不绿是假红，同样不算通过。
 
@@ -98,7 +100,7 @@ python3 scripts/ci/mutation-spot-check.py --env --dsn "dbname=topems_prod"
 1. `uncovered_gates` 基线已清空——新增一条没有自证的门禁即红；
 2. `env_only_gates` 基线冻结且「只许不丢」——某条 env case 被删或改名、或脚本移出 `ENV_DB_GATES`，该 gate 的自证消失即红；
 3. 账本 `--selftest` 断言 `env_only_gates` 必须等于 `ENV_DB_GATES` 全集——新增一条 env 型门禁却没接 env 抽查，账本自证直接失败。
-4. **case 强度**（2026-12-07 追加）：账本 `--selftest` 用 AST 逐个体检 **两类 case** 函数（`case_*` 21 条与 `env_case_*` 7 条），要求每个函数体至少 2 处 `returncode` 比较、有真实 `run(...)` 调用，且函数数量与登记表（`CASES`/`CASE_GATES`、`ENV_DB_GATES`）对齐——挡住把 case 写成 `return (..., True, True, "")`、让覆盖面变成空壳的退化。实测反证：分别把 `case_a11y` 与 `env_case_plugin_token_enforce` 改成恒真返回，账本自证都在当场 FAIL 并点名该函数。
+4. **case 强度**（2026-12-07 追加）：账本 `--selftest` 用 AST 逐个体检 **两类 case** 函数（`case_*` 23 条与 `env_case_*` 7 条），要求每个函数体至少 2 处 `returncode` 比较、有真实 `run(...)` 调用，且函数数量与登记表（`CASES`/`CASE_GATES`、`ENV_DB_GATES`）对齐——挡住把 case 写成 `return (..., True, True, "")`、让覆盖面变成空壳的退化。实测反证：分别把 `case_a11y` 与 `env_case_plugin_token_enforce` 改成恒真返回，账本自证都在当场 FAIL 并点名该函数。
 
 ### 批次收尾一键验证
 
