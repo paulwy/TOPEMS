@@ -170,33 +170,67 @@ const MesWorkOrderPage: React.FC = () => {
     }, 4000);
   };
 
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: [...QUERY_KEY, activeTab, debouncedSearch, workshopFilter],
+  // B4 修复：分页、搜索、状态全部下推后端；queryKey 含页码/每页条数，变化即重发。
+  // 工位下拉值域与列表展示同源（pp.work_station_name），避免 i18n 文案与真实值域错配
+  const { data: stationData } = useQuery({
+    queryKey: ['mes', 'work-orders', 'work-stations'],
     queryFn: async () => {
-      const response = await mesApi.workOrders.list({ page: 1, pageSize: 50 });
+      const response = await mesApi.workOrders.workStations();
+      return response.data?.work_stations ?? [];
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+  const stationOptions = stationData ?? [];
+
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: [
+      ...QUERY_KEY,
+      activeTab,
+      debouncedSearch,
+      workshopFilter,
+      dateRange?.start ?? '',
+      dateRange?.end ?? '',
+      currentPage,
+      pageSize,
+    ],
+    queryFn: async () => {
+      const response = await mesApi.workOrders.list({
+        page: currentPage,
+        page_size: pageSize,
+        status: activeTab === 'all' ? undefined : activeTab,
+        search: debouncedSearch || undefined,
+        work_station: workshopFilter === 'all' ? undefined : workshopFilter,
+        planned_from: dateRange?.start || undefined,
+        planned_to: dateRange?.end || undefined,
+      });
       if (!response.success || !response.data) {
         throw new Error(response.message || t('mes.work_order_page.error_load'));
       }
       const apiOrders: ApiWorkOrder[] = response.data.work_orders || [];
-      return apiOrders.map((o): WorkOrder => ({
-        id: o.id,
-        order_no: o.work_order_no,
-        product_name: o.product_name || o.process_name || '—',
-        product_code: o.product_code || '—',
-        quantity: o.quantity ?? 0,
-        completed_quantity: o.completed_quantity || 0,
-        status: normalizeStatus(o.status) as WorkOrder['status'],
-        priority: normalizePriority(o.priority),
-        workshop: o.work_station_name || '—',
-        production_line: o.process_name || '—',
-        operator: o.operator || o.team_name || '—',
-        planned_start: o.planned_start_time || '',
-        planned_end: o.planned_end_time || '',
-        actual_start: o.actual_start_time,
-        actual_end: o.actual_end_time,
-        remark: o.remark,
-      }));
+      return {
+        orders: apiOrders.map((o): WorkOrder => ({
+          id: o.id,
+          order_no: o.work_order_no,
+          product_name: o.product_name || o.process_name || '—',
+          product_code: o.product_code || '—',
+          quantity: o.quantity ?? 0,
+          completed_quantity: o.completed_quantity || 0,
+          status: normalizeStatus(o.status) as WorkOrder['status'],
+          priority: normalizePriority(o.priority),
+          workshop: o.work_station_name || '—',
+          production_line: o.process_name || '—',
+          operator: o.operator || o.team_name || '—',
+          planned_start: o.planned_start_time || '',
+          planned_end: o.planned_end_time || '',
+          actual_start: o.actual_start_time,
+          actual_end: o.actual_end_time,
+          remark: o.remark,
+        })),
+        total: response.data.total ?? apiOrders.length,
+      };
     },
+    // 翻页/改每页条数时保留上一屏数据，避免闪成空白
+    placeholderData: (prev) => prev,
   });
 
   const deleteMutation = useMutation({
@@ -215,39 +249,12 @@ const MesWorkOrderPage: React.FC = () => {
     },
   });
 
-  const orders = data ?? [];
+  const orders = data?.orders ?? [];
+  const total = data?.total ?? 0;
 
-  // 筛选
-  const filteredOrders = useMemo(() => {
-    let result = orders;
-    if (activeTab !== 'all') {
-      result = result.filter((o) => o.status === activeTab);
-    }
-    if (workshopFilter !== 'all') {
-      result = result.filter((o) => o.workshop === workshopFilter);
-    }
-    if (dateRange?.start) {
-      result = result.filter((o) => o.planned_start >= dateRange.start);
-    }
-    if (dateRange?.end) {
-      result = result.filter((o) => o.planned_start <= dateRange.end);
-    }
-    if (debouncedSearch) {
-      const query = debouncedSearch.toLowerCase();
-      result = result.filter(
-        (o) =>
-          o.order_no.toLowerCase().includes(query) ||
-          o.product_name.toLowerCase().includes(query) ||
-          o.product_code.toLowerCase().includes(query) ||
-          o.operator.toLowerCase().includes(query)
-      );
-    }
-    return result;
-  }, [orders, activeTab, workshopFilter, dateRange, debouncedSearch]);
-
-  // 分页数据计算
-  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / pageSize));
-  const pagedOrders = filteredOrders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  // 状态/搜索/工位/计划日期全部下推后端，前端零过滤零切片；分页器用后端 total 计页
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const pagedOrders = orders;
 
   // 筛选变化时重置页码
   useEffect(() => {
@@ -257,12 +264,12 @@ const MesWorkOrderPage: React.FC = () => {
   // 统计
   const stats = useMemo(() => {
     return {
-      total: orders.length,
+      total,
       inProgress: orders.filter((o) => o.status === 'in_progress').length,
       completed: orders.filter((o) => o.status === 'completed').length,
       pending: orders.filter((o) => o.status === 'pending').length,
     };
-  }, [orders]);
+  }, [orders, total]);
 
   const tabsConfig = [
     { id: 'all', label: t('mes.work_order_page.tab_all') },
@@ -459,6 +466,17 @@ const MesWorkOrderPage: React.FC = () => {
         writePermission='mes:write'
         toolbar={
           <>
+            {/* B4 修复：Tabs 原作为 children 传给 ListPageTemplate，但模板不支持 children，
+                导致状态筛选入口在页面上根本不存在；移入 toolbar 首行。 */}
+            <div style={{ marginBottom: 'var(--space-3)' }}>
+              <Tabs
+                tabs={tabsConfig}
+                activeTab={activeTab}
+                onChange={(id) =>
+                  setActiveTab(id as 'all' | 'pending' | 'in_progress' | 'completed')
+                }
+              />
+            </div>
             <div className={css.il17}>
               <Input
                 placeholder={t('mes.work_order_page.search_placeholder')}
@@ -472,18 +490,7 @@ const MesWorkOrderPage: React.FC = () => {
                 onChange={(e) => setWorkshopFilter(e.target.value)}
                 options={[
                   { value: 'all', label: t('mes.work_order_page.workshop_all') },
-                  {
-                    value: t('mes.work_order_page.workshop_1'),
-                    label: t('mes.work_order_page.workshop_1'),
-                  },
-                  {
-                    value: t('mes.work_order_page.workshop_2'),
-                    label: t('mes.work_order_page.workshop_2'),
-                  },
-                  {
-                    value: t('mes.work_order_page.workshop_3'),
-                    label: t('mes.work_order_page.workshop_3'),
-                  },
+                  ...stationOptions.map((name) => ({ value: name, label: name })),
                 ]}
                 className={css.il19}
               />
@@ -565,21 +572,15 @@ const MesWorkOrderPage: React.FC = () => {
             />
           </div>
         }
-      >
-        <Tabs
-          tabs={tabsConfig}
-          activeTab={activeTab}
-          onChange={(id) => setActiveTab(id as 'all' | 'pending' | 'in_progress' | 'completed')}
-        />
-      </ListPageTemplate>
+      />
 
-      {filteredOrders.length > 0 && (
+      {total > 0 && (
         <div className={css.il22}>
           <Pagination
             current={currentPage}
             total={totalPages}
             pageSize={pageSize}
-            totalItems={filteredOrders.length}
+            totalItems={total}
             onChange={setCurrentPage}
             showSizeChanger
             pageSizeOptions={[10, 20, 50]}

@@ -59,6 +59,12 @@ export interface ListParams {
   process_id?: string;
   start_date?: string;
   end_date?: string;
+  /** 工位名精确匹配（值域取 mes.production_processes.work_station_name） */
+  work_station?: string;
+  /** 计划开始日期下界 YYYY-MM-DD（后端含当天 00:00） */
+  planned_from?: string;
+  /** 计划开始日期上界 YYYY-MM-DD（后端含当天，< 次日） */
+  planned_to?: string;
   [key: string]: unknown;
 }
 

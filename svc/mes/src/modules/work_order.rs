@@ -7,7 +7,7 @@ use axum::{
     routing::{get, put},
     Json, Router,
 };
-use chrono::{DateTime, NaiveDateTime, Utc};
+use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::types::BigDecimal;
 use sqlx::{types::Uuid, Row};
@@ -31,6 +31,8 @@ pub fn create_routes() -> Router<AppState> {
             "/work-orders",
             get(list_work_orders).post(create_work_order),
         )
+        // 静态段必须排在 {id} 之前，否则会被动态段当成 id 匹配
+        .route("/work-orders/work-stations", get(list_work_stations))
         .route(
             "/work-orders/{id}",
             get(get_work_order)
@@ -52,6 +54,12 @@ pub struct ListWorkOrdersQuery {
     page_size: Option<i32>,
     search: Option<String>,
     status: Option<String>,
+    /// 工位名精确匹配（值域与 mes.production_processes.work_station_name 同源）
+    work_station: Option<String>,
+    /// 计划开始日期下界（YYYY-MM-DD，含当天 00:00，会话时区 Asia/Shanghai）
+    planned_from: Option<String>,
+    /// 计划开始日期上界（YYYY-MM-DD，含当天，即 `< 次日 00:00`）
+    planned_to: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, ToSchema)]
@@ -268,6 +276,59 @@ fn parse_opt_big_decimal(v: &Option<f64>) -> Option<BigDecimal> {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["mes:work_order:read"])),
+    path = "/api/mes/work-orders/work-stations",
+    tag = "WorkOrder",
+    responses(
+        (status = 200, description = "工位值域（列表筛选下拉）", body = ApiResponse<serde_json::Value>),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
+pub async fn list_work_stations(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
+    {
+        return e;
+    }
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("建立只读作用域失败: {}", e);
+            return ApiResponse::server_error("获取工位列表失败");
+        }
+    };
+    let tenant_id = get_tenant_id(&claims);
+    let names = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(
+        "SELECT DISTINCT pp.work_station_name FROM mes.production_processes pp \
+         WHERE pp.work_station_name IS NOT NULL AND pp.work_station_name <> '' \
+           AND pp.tenant_id = $1::uuid ORDER BY 1"
+            .to_string(),
+    ))
+    .bind(tenant_id)
+    .fetch_all(&mut scope)
+    .await;
+    match names {
+        Ok(names) => ApiResponse::success(
+            serde_json::json!({ "work_stations": names }),
+            "获取工位列表成功",
+        ),
+        Err(e) => {
+            tracing::error!("Failed to list work stations: {}", e);
+            ApiResponse::server_error("获取工位列表失败")
+        }
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:work_order:read"])),
     path = "/api/mes/work-orders",
     tag = "WorkOrder",
     params(
@@ -275,6 +336,9 @@ fn parse_opt_big_decimal(v: &Option<f64>) -> Option<BigDecimal> {
         ("page_size" = Option<i32>, Query, description = "每页数量"),
         ("search" = Option<String>, Query, description = "搜索关键词"),
         ("status" = Option<String>, Query, description = "状态过滤"),
+        ("work_station" = Option<String>, Query, description = "工位名精确匹配"),
+        ("planned_from" = Option<String>, Query, description = "计划开始日期下界 YYYY-MM-DD"),
+        ("planned_to" = Option<String>, Query, description = "计划开始日期上界 YYYY-MM-DD"),
     ),
     responses(
         (status = 200, description = "工单列表", body = ApiResponse<serde_json::Value>),
@@ -338,6 +402,58 @@ pub async fn list_work_orders(
         params.push(serde_json::Value::String(pattern));
     }
 
+    if let Some(raw) = query
+        .work_station
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let idx = params.len() + 1;
+        where_clause.push_str(&format!(" AND pp.work_station_name = ${idx}"));
+        params.push(serde_json::Value::String(raw.to_string()));
+    }
+
+    // 计划开始日期区间：先解析校验，避免非法值落到 PG cast 变成 500
+    let planned_from = match query
+        .planned_from
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(raw) => match NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
+            Ok(d) => Some(d),
+            Err(_) => return ApiResponse::bad_request("planned_from 需为 YYYY-MM-DD"),
+        },
+        None => None,
+    };
+    let planned_to = match query
+        .planned_to
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(raw) => match NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
+            Ok(d) => Some(d),
+            Err(_) => return ApiResponse::bad_request("planned_to 需为 YYYY-MM-DD"),
+        },
+        None => None,
+    };
+
+    if let Some(from) = planned_from {
+        let idx = params.len() + 1;
+        where_clause.push_str(&format!(" AND wo.plan_start_date >= (${idx}::date)"));
+        params.push(serde_json::Value::String(
+            from.format("%Y-%m-%d").to_string(),
+        ));
+    }
+    if let Some(to) = planned_to {
+        let idx = params.len() + 1;
+        where_clause.push_str(&format!(
+            " AND wo.plan_start_date < ((${idx}::date) + INTERVAL '1 day')"
+        ));
+        params.push(serde_json::Value::String(to.format("%Y-%m-%d").to_string()));
+    }
+
     let tenant_id = get_tenant_id(&claims);
     let tenant_idx = params.len() + 1;
     if where_clause.is_empty() {
@@ -347,7 +463,8 @@ pub async fn list_work_orders(
     }
 
     let count_sql = format!(
-        "SELECT COUNT(*) as total FROM mes.work_orders wo{}",
+        "SELECT COUNT(*) as total FROM mes.work_orders wo \
+         LEFT JOIN mes.production_processes pp ON pp.id = wo.process_id{}",
         where_clause
     );
 

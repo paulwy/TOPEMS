@@ -14,7 +14,7 @@
  * 「System Notification」），由 src/__tests__/service-worker-push.test.ts 逐字对拍。
  */
 
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 const CACHE_NAME = `topems-cache-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `topems-runtime-${CACHE_VERSION}`;
 const API_CACHE = `topems-api-${CACHE_VERSION}`;

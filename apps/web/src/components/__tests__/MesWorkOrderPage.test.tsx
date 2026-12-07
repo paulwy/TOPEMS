@@ -193,6 +193,7 @@ vi.mock('@/api/mes', () => ({
       create: vi.fn().mockResolvedValue({ success: true }),
       update: vi.fn().mockResolvedValue({ success: true }),
       delete: vi.fn().mockResolvedValue({ success: true }),
+      workStations: vi.fn().mockResolvedValue({ success: true, data: { work_stations: [] } }),
     },
   },
 }));
@@ -201,14 +202,24 @@ vi.mock('@/store', () => ({
   useNotificationStore: () => ({ addNotification: vi.fn() }),
 }));
 
-// 全 mock react-query：useQuery 直返 data 数组；useMutation 执行 mutationFn+onSuccess
+// 全 mock react-query：useQuery 直返 { orders, total }（服务端分页形态），并记录最近一次选项供 B4 断言
+const mockQueryOptions = vi.hoisted(() => ({
+  current: null as { queryKey?: unknown[]; queryFn?: () => Promise<unknown> } | null,
+}));
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({
-    data: mockOrders,
+  useQuery: (opts: { queryKey?: unknown[]; queryFn?: () => Promise<unknown> }) => {
+    // 工位值域请求（页面第二个 useQuery）返回空列表，不覆盖主列表断言
+    if ((opts.queryKey ?? []).includes('work-stations')) {
+      return { data: [], isLoading: false, error: null, refetch: vi.fn() };
+    }
+    mockQueryOptions.current = opts;
+    return {
+    data: { orders: mockOrders, total: mockOrders.length },
     isLoading: false,
     error: null,
     refetch: vi.fn(),
-  }),
+    };
+  },
   useMutation: (opts: {
     mutationFn: (arg: unknown) => Promise<unknown>;
     onSuccess?: (r: unknown) => void;
@@ -270,14 +281,16 @@ describe('MesWorkOrderPage（redesign 形态：ListPageTemplate + 4 StatTile + T
     expect(actions.props.children).toHaveLength(3);
   });
 
-  it('Tabs 渲染（all/pending/in_progress/completed + badges）', async () => {
+  it('Tabs 渲染（all/pending/in_progress/completed + badges，位于 toolbar）', async () => {
     render(<MesWorkOrderPage />);
     await screen.findByTestId('list-page-template');
 
-    expect(screen.getByText(/mes.work_order_page.tab_all/)).toBeInTheDocument();
-    expect(screen.getByText('mes.work_order.k25(1)')).toBeInTheDocument();
-    expect(screen.getByText('mes.work_order.k26(1)')).toBeInTheDocument();
-    expect(screen.getByText(/mes.work_order.k28/)).toBeInTheDocument();
+    const props = mockListPage.mock.calls.at(-1)[0];
+    const { getByText } = render(<>{props.toolbar}</>);
+    expect(getByText(/mes.work_order_page.tab_all/)).toBeInTheDocument();
+    expect(getByText('mes.work_order.k25(1)')).toBeInTheDocument();
+    expect(getByText('mes.work_order.k26(1)')).toBeInTheDocument();
+    expect(getByText(/mes.work_order.k28/)).toBeInTheDocument();
   });
 
   it('删除闭环：actions delete → mesApi.workOrders.delete + invalidate + toast', async () => {
@@ -320,15 +333,39 @@ describe('MesWorkOrderPage（redesign 形态：ListPageTemplate + 4 StatTile + T
     expect(getByText('mes.work_order_page.btn_new')).toBeInTheDocument();
   });
 
-  it('Tabs 切换：点击 pending → ListPageTemplate data 过滤为 1', async () => {
+  it('B4：tab/搜索/页码/每页条数都进 queryKey（服务端过滤），数据不在客户端二次过滤', async () => {
     render(<MesWorkOrderPage />);
     await screen.findByTestId('list-page-template');
 
-    fireEvent.click(screen.getByText(/mes.work_order.k25/));
+    expect(mockQueryOptions.current?.queryKey).toEqual([
+      'mes',
+      'work-orders',
+      'all',
+      '',
+      'all',
+      '',
+      '',
+      1,
+      10,
+    ]);
+
+    const toolbar = render(<>{mockListPage.mock.calls.at(-1)[0].toolbar}</>);
+    fireEvent.click(toolbar.getByText(/mes.work_order.k25/));
     await waitFor(() => {
-      const last = mockListPage.mock.calls.at(-1)[0];
-      expect(last.data).toHaveLength(1);
-      expect(last.data[0].status).toBe('pending');
+      expect(mockQueryOptions.current?.queryKey).toEqual([
+        'mes',
+        'work-orders',
+        'pending',
+        '',
+        'all',
+        '',
+        '',
+        1,
+        10,
+      ]);
     });
+    // 状态交给后端后，前端不再裁剪数据（旧实现这里会只剩 1 条）
+    const last = mockListPage.mock.calls.at(-1)[0];
+    expect(last.data).toHaveLength(3);
   });
 });
