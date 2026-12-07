@@ -1608,6 +1608,13 @@ pub async fn forgot_password(
 }
 
 /// 重置密码
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/iam/auth/reset-password",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn reset_password(
     State(state): State<crate::AppState>,
     Json(payload): Json<serde_json::Value>,

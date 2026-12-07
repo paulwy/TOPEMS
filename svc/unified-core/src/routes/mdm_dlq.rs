@@ -39,7 +39,14 @@ fn err_message(e: &impl std::fmt::Debug) -> String {
 }
 
 /// GET /system/mdm-dlq —— 分页列出 MDM 死信（system:read）
-async fn list_mdm_dlq(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:read"])),
+    path = "/api/core/system/mdm-dlq",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn list_mdm_dlq(
     State(_state): State<AppState>,
     Query(q): Query<ListMdmDlqQuery>,
 ) -> Json<ApiResponse<MdmDeadLetterList>> {
@@ -64,7 +71,17 @@ async fn list_mdm_dlq(
 /// POST /system/mdm-dlq/events/{event_id}/replay —— 重投单条 MDM 死信（system:write）
 ///
 /// 重投成功返回被重投的条目；未找到对应条目返回 404。
-async fn replay_mdm_dlq(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["system:write"])),
+    path = "/api/core/system/mdm-dlq/events/{event_id}/replay",
+    tag = "Core",
+    params(
+        ("event_id" = String, Path, description = "event_id"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn replay_mdm_dlq(
     State(_state): State<AppState>,
     Path(event_id): Path<Uuid>,
 ) -> Json<ApiResponse<serde_json::Value>> {
@@ -96,7 +113,17 @@ async fn replay_mdm_dlq(
 /// GET /system/mdm-dlq/events/{event_id} —— 单条 MDM 死信（system:read）
 ///
 /// 按 event_id 跨全部 MDM DLQ keyspace 查找；未找到返回 404。
-async fn get_mdm_dlq(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:read"])),
+    path = "/api/core/system/mdm-dlq/events/{event_id}",
+    tag = "Core",
+    params(
+        ("event_id" = String, Path, description = "event_id"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn get_mdm_dlq(
     State(_state): State<AppState>,
     Path(event_id): Path<Uuid>,
 ) -> Json<ApiResponse<MdmDeadLetter>> {

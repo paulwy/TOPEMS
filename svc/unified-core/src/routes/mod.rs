@@ -20,7 +20,7 @@ pub(crate) mod rate_limit_config;
 // V68.1 A2.2: routes/plugin.rs 适配层依赖 modules::plugin（已拆到 svc/plugin-registry 8096），这里不再载入
 // 2026-10-24: contract_stubs 末 2 条 copilot 501 stub（DELETE sessions/{id} + GET modules/{id}/faq）
 // 已随 svc/ai 实现、前端改指 apiClient.ai 后清零删除，模块整体移除。
-mod mdm_dlq;
+pub mod mdm_dlq;
 mod settings;
 pub(crate) mod subscription;
 mod system;

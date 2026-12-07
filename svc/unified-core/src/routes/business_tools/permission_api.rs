@@ -248,6 +248,13 @@ fn map_store_error(err: PermissionStoreError) -> (StatusCode, Json<ErrorResponse
 // ===== Route Handlers =====
 
 /// `POST /api/business-tools/permissions` — Create a new permission configuration.
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["system:permission:write"])),
+    path = "/api/core/business-tools/permissions",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_permission(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -291,6 +298,17 @@ pub async fn create_permission(
 }
 
 /// `GET /api/business-tools/permissions/{tenant_id}/{user_id}` — Get a permission configuration.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:permission:read"])),
+    path = "/api/core/business-tools/permissions/{tenant_id}/{user_id}",
+    tag = "Core",
+    params(
+        ("tenant_id" = String, Path, description = "tenant_id"),
+        ("user_id" = String, Path, description = "user_id"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_permission(
     State(state): State<AppState>,
     Path((tenant_id, user_id)): Path<(String, String)>,
@@ -317,6 +335,17 @@ pub async fn get_permission(
 }
 
 /// `PUT /api/business-tools/permissions/{tenant_id}/{user_id}` — Update a permission configuration.
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["system:permission:write"])),
+    path = "/api/core/business-tools/permissions/{tenant_id}/{user_id}",
+    tag = "Core",
+    params(
+        ("tenant_id" = String, Path, description = "tenant_id"),
+        ("user_id" = String, Path, description = "user_id"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_permission(
     State(state): State<AppState>,
     Path((tenant_id, user_id)): Path<(String, String)>,
@@ -380,6 +409,17 @@ pub async fn update_permission(
 }
 
 /// `DELETE /api/business-tools/permissions/{tenant_id}/{user_id}` — Delete a permission configuration.
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["system:permission:write"])),
+    path = "/api/core/business-tools/permissions/{tenant_id}/{user_id}",
+    tag = "Core",
+    params(
+        ("tenant_id" = String, Path, description = "tenant_id"),
+        ("user_id" = String, Path, description = "user_id"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_permission(
     State(state): State<AppState>,
     Path((tenant_id, user_id)): Path<(String, String)>,
@@ -420,6 +460,16 @@ pub async fn delete_permission(
 }
 
 /// `GET /api/business-tools/permissions/tenant/{tenant_id}` — List all permissions for a tenant.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:permission:read"])),
+    path = "/api/core/business-tools/permissions/tenant/{tenant_id}",
+    tag = "Core",
+    params(
+        ("tenant_id" = String, Path, description = "tenant_id"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_tenant_permissions(
     State(state): State<AppState>,
     Path(tenant_id): Path<String>,
@@ -440,6 +490,16 @@ pub async fn list_tenant_permissions(
 }
 
 /// `GET /api/business-tools/permissions/user/{user_id}` — List all permissions for a user.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["iam:read"])),
+    path = "/api/core/business-tools/permissions/user/{user_id}",
+    tag = "Core",
+    params(
+        ("user_id" = String, Path, description = "user_id"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_user_permissions(
     State(state): State<AppState>,
     Path(user_id): Path<String>,
@@ -460,6 +520,13 @@ pub async fn list_user_permissions(
 }
 
 /// `POST /api/business-tools/permissions/check` — Check if a user can perform an operation.
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/business-tools/permissions/check",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn check_permission(
     State(state): State<AppState>,
     Json(request): Json<PermissionCheckRequest>,
@@ -492,6 +559,13 @@ pub async fn check_permission(
 }
 
 /// `GET /api/business-tools/permissions/count` — Get the total number of stored permissions.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:permission:read"])),
+    path = "/api/core/business-tools/permissions/count",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn count_permissions(
     State(state): State<AppState>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<ErrorResponse>)> {
@@ -576,6 +650,13 @@ fn publish_events(state: &AppState, actions: &[PermissionChangeAction], keys: &[
 }
 
 /// `POST /api/business-tools/permissions/bulk` — Bulk create permissions.
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["system:permission:write"])),
+    path = "/api/core/business-tools/permissions/bulk",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn bulk_create_permissions(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -627,6 +708,13 @@ pub async fn bulk_create_permissions(
 }
 
 /// `PUT /api/business-tools/permissions/bulk` — Bulk update permissions.
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["system:permission:write"])),
+    path = "/api/core/business-tools/permissions/bulk",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn bulk_update_permissions(
     State(state): State<AppState>,
     Json(request): Json<BulkPermissionRequest>,
@@ -673,6 +761,13 @@ pub async fn bulk_update_permissions(
 }
 
 /// `DELETE /api/business-tools/permissions/bulk` — Bulk delete permissions.
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["system:permission:write"])),
+    path = "/api/core/business-tools/permissions/bulk",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn bulk_delete_permissions(
     State(state): State<AppState>,
     Json(request): Json<BulkDeleteRequest>,

@@ -228,6 +228,16 @@ pub async fn list_login_logs(
     })
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["workflow:read"])),
+    path = "/api/core/login-log/logs/{id}",
+    tag = "Core",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_login_log(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,

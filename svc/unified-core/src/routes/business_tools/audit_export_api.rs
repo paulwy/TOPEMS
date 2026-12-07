@@ -188,6 +188,13 @@ fn entries_to_json(entries: &[AuditLogEntry]) -> String {
 // ===== Route Handlers =====
 
 /// `GET /api/business-tools/permissions/audit-logs/export` — Export audit logs.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:read"])),
+    path = "/api/core/business-tools/permissions/audit-logs/export",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn export_audit_logs(
     State(state): State<AppState>,
     Query(query): Query<ExportQuery>,

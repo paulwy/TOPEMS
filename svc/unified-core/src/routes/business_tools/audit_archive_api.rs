@@ -61,6 +61,13 @@ pub struct CleanupArchivesResponse {
 // ===== Route Handlers =====
 
 /// `GET /api/business-tools/audit-logs/archives` — List archive files.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:audit-log:read"])),
+    path = "/api/core/business-tools/audit-logs/archives",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_archives(
     State(state): State<AppState>,
     Query(query): Query<ListArchivesQuery>,
@@ -93,6 +100,16 @@ pub async fn list_archives(
 }
 
 /// `GET /api/business-tools/audit-logs/archives/{filename}` — Download an archive file.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:audit-log:read"])),
+    path = "/api/core/business-tools/audit-logs/archives/{filename}",
+    tag = "Core",
+    params(
+        ("filename" = String, Path, description = "filename"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn download_archive(
     State(state): State<AppState>,
     Path(filename): Path<String>,
@@ -155,6 +172,16 @@ pub async fn download_archive(
 }
 
 /// `DELETE /api/business-tools/audit-logs/archives/{filename}` — Delete an archive file.
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["system:audit-log:write"])),
+    path = "/api/core/business-tools/audit-logs/archives/{filename}",
+    tag = "Core",
+    params(
+        ("filename" = String, Path, description = "filename"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_archive(
     State(state): State<AppState>,
     Path(filename): Path<String>,
@@ -199,6 +226,13 @@ pub async fn delete_archive(
 }
 
 /// `POST /api/business-tools/audit-logs/archives/cleanup` — Clean up old archives.
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["system:audit-log:write"])),
+    path = "/api/core/business-tools/audit-logs/archives/cleanup",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn cleanup_archives(
     State(state): State<AppState>,
     Query(query): Query<CleanupArchivesQuery>,
@@ -221,6 +255,13 @@ pub async fn cleanup_archives(
 }
 
 /// `GET /api/business-tools/audit-logs/archives/stats` — Get archive statistics.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:audit-log:read"])),
+    path = "/api/core/business-tools/audit-logs/archives/stats",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_archive_stats(
     State(state): State<AppState>,
 ) -> Result<Json<ArchiveStatsResponse>, (StatusCode, Json<ErrorResponse>)> {

@@ -13,6 +13,13 @@ use crate::shared::AppState;
 // ===== Route Handlers =====
 
 /// `GET /api/business-tools/permissions/audit-logs` — Query audit logs.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:permission:read"])),
+    path = "/api/core/business-tools/permissions/audit-logs",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_audit_logs(
     State(state): State<AppState>,
     Query(query): Query<AuditLogQuery>,
@@ -31,6 +38,16 @@ pub async fn list_audit_logs(
 }
 
 /// `GET /api/business-tools/permissions/audit-logs/{id}` — Get a single audit log entry.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:read"])),
+    path = "/api/core/business-tools/permissions/audit-logs/{id}",
+    tag = "Core",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_audit_log(
     State(state): State<AppState>,
     Path(id): Path<String>,
@@ -57,6 +74,13 @@ pub async fn get_audit_log(
 }
 
 /// `GET /api/business-tools/permissions/audit-logs/count` — Get total audit log count.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:permission:read"])),
+    path = "/api/core/business-tools/permissions/audit-logs/count",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn count_audit_logs(
     State(state): State<AppState>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {

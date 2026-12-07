@@ -598,6 +598,13 @@ pub struct ToolHealthResponse {
 // ===== Route Handlers =====
 
 /// `GET /api/business-tools` — List all business tools.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:business-tool:read"])),
+    path = "/api/core/business-tools",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_tools(State(state): State<AppState>) -> Json<ToolListResponse> {
     let registry = &state.business_tool_registry;
     let tool_names = registry.list();
@@ -623,6 +630,16 @@ pub async fn list_tools(State(state): State<AppState>) -> Json<ToolListResponse>
 }
 
 /// `GET /api/business-tools/{tool}` — Get details of a specific tool.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:business-tool:read"])),
+    path = "/api/core/business-tools/{tool}",
+    tag = "Core",
+    params(
+        ("tool" = String, Path, description = "tool"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_tool(
     State(state): State<AppState>,
     Path(tool_name): Path<String>,
@@ -648,6 +665,16 @@ pub async fn get_tool(
 }
 
 /// `POST /api/business-tools/{tool}/execute` — Execute a tool operation.
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["system:business-tool:write"])),
+    path = "/api/core/business-tools/{tool}/execute",
+    tag = "Core",
+    params(
+        ("tool" = String, Path, description = "tool"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn execute_tool(
     State(state): State<AppState>,
     Path(tool_name): Path<String>,
@@ -757,6 +784,16 @@ pub async fn execute_tool(
 }
 
 /// `GET /api/business-tools/{tool}/health` — Check health of a specific tool.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:business-tool:read"])),
+    path = "/api/core/business-tools/{tool}/health",
+    tag = "Core",
+    params(
+        ("tool" = String, Path, description = "tool"),
+    ),
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn tool_health(
     State(state): State<AppState>,
     Path(tool_name): Path<String>,
@@ -787,6 +824,13 @@ pub async fn tool_health(
 }
 
 /// `GET /api/business-tools/health/all` — Check health of all tools.
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:business-tool:read"])),
+    path = "/api/core/business-tools/health/all",
+    tag = "Core",
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn all_tools_health(State(state): State<AppState>) -> Json<serde_json::Value> {
     let registry = &state.business_tool_registry;
     let health_results = registry.health_check_all().await;
