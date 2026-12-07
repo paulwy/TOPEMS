@@ -266,7 +266,7 @@
 - **验证**：`Rust Tests` / `Rust Coverage` 两个 job 的 `env` 与 `services.postgres` 的 `POSTGRES_USER/PASSWORD/DB` 逐项对齐；守卫口径由 `svc/lims/tests/integration_tests.rs:12`、`svc/unified-core/tests/tenant_admin_scope_test.rs:317` 的 `[test-dsn]` expect 文本确认（无 `DATABASE_URL` 回退分支）。
 - **状态**：FIXED，随 CI 配置入库；后续新增含 `#[sqlx::test]` 的 crate 不需要再补注入。
 
-## K23 erp `elimination_flow` 4 例 DB 集成测试缺 RLS 请求租户上下文（运行期 `RLS context missing`）—— RESOLVED（2026-12-07 本地回归，待 CI db-tests 复核）
+## K23 erp `elimination_flow` 4 例 DB 集成测试缺 RLS 请求租户上下文（运行期 `RLS context missing`）—— RESOLVED（2026-12-07 本地回归 + CI erp 段复核转绿，随 PR #363 合并 main）
 
 - **来源**：PR #326（run `47742064680`，DB integration job `146376104850`）；门禁 Gate L / Rust Lint / Rust Smoke 均绿，E0061 编译债已由 K19/#326 消除；启用 RLS fail-closed 断言后 DB integration 949 passed / **4 failed**。
 - **位置**：[svc/erp/src/modules/consolidation/elimination_flow.rs](../../svc/erp/src/modules/consolidation/elimination_flow.rs) 测试 mod 4 例：
@@ -278,5 +278,57 @@
 - **根因**：4 例各自裸 `pool.begin()` + `Db::new(pool.clone(), "erp, public, shared")` 直调 `scan_core` / `reconciliation_core` / `preview_core`；core 内 `db.scope_with(txn)` → `apply_request_tenant()` 读取 task-local `current_request_tenant()`。测试绕过请求中间件、未注入上下文，被 M-1 fail-closed 断言拦下。**非编译债**（all-targets 编译绿）、**非生产业务缺陷**（生产由 `tenant_middleware` 注入上下文）；属旧测试夹具未适配 RLS fail-closed 断言的残留债——#326 编译修复把原先被编译错误挡住的用例暴露到运行期。
 - **修复（已实施）**：测试体用 `scope_request_tenant(RlsRequestTenant { tenant, system: false }, async { … })` 包裹 core 调用及同事务内的二次 `fetch_all` 查询，注入 task-local 租户；对齐 `svc/unified-core/tests/documents_e2e.rs` 现成范式；不改生产事务语义，不改 core 签名。测试专用导入下沉到 `mod tests`（`#[cfg(feature = "db-tests")]` 守卫）。
 - **验证**：本地 `topems_test_runner` 库（7 张夹具依赖表齐备）`cargo test -p topems-erp --lib --features db-tests -- elimination_flow` → **10 passed / 0 failed**，含原 4 例；`cargo fmt --check`、`cargo clippy --lib --features db-tests` 均绿。
+- **CI 复核（2026-12-07，PR #363 run `47760757909`，DB integration job `146449562946`）**：erp 段 `test result: ok. 953 passed; 0 failed`，原 4 例 `scan_only_produces_candidates_for_eligible_company_pair` / `reconciliation_marks_difference_and_preview_blocks` / `preview_equal_confirmed_pair_is_not_blocked` / `disputed_pair_is_blocked_and_not_eliminable` 均 **ok**，`RLS context missing` 已消除。该 job 整体红由 finance/crm 共享库缺表（42P01）的既存债导致，见 **K24**，与本条 erp 用例无关。
 - **与本批关系**：仅测试代码适配 RLS 上下文，未触碰生产链路、schema、迁移或快照。
-- **状态**：RESOLVED（本地回归），待 CI db-tests job 复核转绿后归档。
+- **状态**：RESOLVED（本地回归 + CI erp 段复核转绿）。
+
+## K24 CI db-tests 共享库未初始化业务 schema，finance/crm 连共享库用例批量 42P01 缺表失败 —— OPEN（2026-12-07 登记）
+
+- **来源**：PR #363 run `47760757909`，DB integration job `146449562946`：`test result: FAILED. 1309 passed; 95 failed; 1 ignored`。失败全部落在 `topems-finance` 段（voucher / report / reconciliation / voucher_generation / voucher_template 等 `b3_*_db_tests`），erp 段 `953 passed / 0 failed`。
+- **现象**：panic 均为 `PgDatabaseError 42P01: relation "…" does not exist`，缺表归集：
+  - `public.core_tenants`(32)、`public.core_user_roles`(1)；
+  - `erp_receivables`(21)、`erp_collection_records`(5)、`erp.erp_master_data_refs`(1)；
+  - `finance.core_finance_payment_approval_config`(6)、`finance.core_finance_aux_accounts`(6)、`finance.core_finance_accounts`(4)、`finance.core_finance_reconciliation_sessions`(3)、`finance.finance_voucher_templates`(2)、`finance.finance_voucher_generation_rules`(2)、`finance.core_finance_voucher_lines`(2)、`finance.core_finance_reconciliation_items`(2)、`finance.core_finance_ledger`(2)、`finance.finance_voucher_template_lines`(1)；
+  - `crm.billing_records`(2)。
+- **根因**：ci.yml `db-tests` job 仅建测试角色 `topems_db_test` 与**空库** `topems_db_test`，步骤内**没有**跑迁移、也没有导入 `fixtures/full_schema_contract.sql` 快照或业务夹具；而 finance/crm 这批用例是 `#[tokio::test]` + `PgPool::connect(TEST_DATABASE_URL)` 直连共享库，`seed_tenant_with_company_accounts` 等夹具只 `INSERT` 种子（假定 `public.core_tenants` / `hrm.companies` / `finance.*` 等表与 `finance.bootstrap_defaults()` 已存在），不在用例内 `CREATE TABLE`。空库下首条 INSERT 即 42P01。
+- **与本批关系**：非 #363 回归。#363 diff 仅 `svc/erp/.../elimination_flow.rs` 测试体 + 本台账；未触碰 finance/crm 源码、迁移、快照。该债在 main 基线同型存在（共享库空 schema 是 CI 配置现状）。
+- **修复方向（未实施）**：在 db-tests job 跑测试前，对 `topems_db_test` 初始化业务 schema（对齐本地 `topems_test_runner` 库：跑迁移链或导入全量 schema 快照 + 播种必要基础数据/角色）；与 `#[sqlx::test]` 自建临时库的范式区分清楚，不要让连共享库的用例依赖隐式已迁移环境。
+- **状态**：OPEN，仅登记；不据此回退 K23 erp 段结论。
+
+## K25 已合并 PR 的 CI workflow run 不收敛为 completed（僵尸 run 占并发槽） —— OPEN（2026-12-07 登记）
+
+- **现象**：一批已 MERGED PR 的 CI run，其全部 job 已 `completed`（success 或个别 failure），但 run 整体状态仍 `in_progress`、`conclusion=null`、未完成 job 数 = 0；仍被计入活跃并发槽，阻塞后续 PR 的 Rust/DB 重 job 调度（长期 queued 不分配 runner）。
+- **判定法**：`GET /actions/runs/{id}/jobs` 中 `completed` 数 = job 总数、`in_progress=0`、`queued=0`，而 run `status=in_progress` / `conclusion=null`，即僵尸；再 `gh pr list --head <branch>` 确认 PR 已 MERGED 后按口径 `gh run cancel` 释放槽位。
+- **已处置（2026-12-07）**：累计手动 cancel 17 个僵尸 run，对应 PR 均已合并。第一批 14 个：#322 / #328 / #330 / #333 / #338 / #345 / #348 / #349 / #350 / #352 / #354 / #355 / #359 / #361；第二批（#414 推送后复核）3 个：#362（fix/gitleaks-incremental，run `47759809376`）/ #363（fix/erp-elimination-test-context，run `47760757909`）/ #372（fix/erp-announcement-e2e-category，run `47764069572`），三者 job 均 30/30 completed、running=0、queued=0，PR 状态 MERGED。另有 3 个同型残留 run（feat/i18n-scm-setting-pages / chore/i18n-hardcoded-batch3 / batch2）head_sha 未并入 main、远端分支已删，判为未合并废弃分支，按保守口径未取消。
+- **根因（未定位）**：workflow 各门禁 job 仅 `needs: changes`，无最终聚合/汇总 job 串联；初步指向平台侧 run 完成回调/状态回写丢失（run 聚合门禁 job 未触发，或 GitHub 回写异常）。workflow 配置层面尚未发现缺聚合 job 的硬缺陷。
+- **风险**：僵尸持续占用 GitHub-hosted 并发槽，新 PR 重 job 排队积压；手动 cancel 只是缓解，不收敛根因。
+- **修复方向（未实施）**：排查 run 收敛事件链路（聚合门禁 job 是否被 `if` 跳过 / webhook 回写）；必要时在 workflow 末尾补一个 `needs: <全部门禁>` 的汇总 job 作为 run 收敛锚点，或加定时清理僵尸 run 的脚本。
+- **状态**：OPEN，CI 基础设施债；本轮仅手动清槽 + 登记。
+
+## K26 finance `/api/finance/expense-limits/*` 4 条路由 OpenAPI 覆盖漂移 —— OPEN（2026-12-07 登记）
+
+- **来源**：PR #363 run `47760757909`，OpenAPI Contract Gate W6-C job `146449562811`：`实测 missing 221 = 假缺口 0 + 设计豁免 190 + 待办 31；待办拆分 已登记 27 + 新出现 4`，新现 4 条全为 finance expense-limits：
+  - `GET /api/finance/expense-limits`、`POST /api/finance/expense-limits`、`PUT /api/finance/expense-limits/{p}`、`DELETE /api/finance/expense-limits/{p}`。
+- **现状核对**：4 条路由在 `origin/main` 源码已存在（`svc/finance/src/modules/expense_limits.rs:155/280/352/434`，`svc/finance/src/modules/mod.rs:11474/11490`），但未补 OpenAPI 注解、也未登记 `docs/api/route-graph-known-gaps.json` 或 baseline 设计豁免。
+- **与本批关系**：非 #363 回归；#363 diff 不含 finance 路由/注解。与 K21（27 条 `/api/core/*`）同属 OpenAPI 覆盖漂移谱系，前缀与模块不同，独立登记。
+- **修复方向（未实施）**：逐端点补注并注册到 openapi（真缺口）；若为 AST 假阳性附线上实测证据登记 known-gaps；若属设计豁免写入 `baseline.classification.design_exemptions` 写明 reason。不得放宽 coverage 基线。
+- **状态**：OPEN，仅登记。
+
+## K27 Glossary Gate runner 缺 pnpm 可执行文件，job 在脚本执行前失败（环境配置债） —— OPEN（2026-12-07 登记）
+
+- **来源**：PR #363 run `47760757909`，Glossary Gate job `146434408055`（当时该 job 仍挂在 CI 大工作流里）：`##[error]Unable to locate executable file: pnpm. Please verify either the file can be found within a directory specified by the PATH environment variable`，job 在 `verify-glossary --strict` 步骤前失败退出。
+- **现状核对（2026-12-07 复核，已被 #373 拆分）**：`Glossary Gate` 已从 `ci.yml` 拆到独立工作流 `.github/workflows/glossary-gate.yml`（随 `385724ac3` 合入 main），job 仅 `actions/checkout@v5` + `actions/setup-node@v5`（`node-version: 22`，无 `pnpm/action-setup`、无 `cache: pnpm`），随后 `node scripts/ci/verify-glossary.cjs --strict`；脚本本身是纯 node CJS，不调用 pnpm。独立工作流近 30 次运行：completed 14 / queued 15 / pending 1，completed 全部为 `cancelled`（同 ref 并发取消 + 队列拥塞），**至今零绿**，且没有一次复现 pnpm 报错。本地复跑同一脚本 → **exit 0，非标准译法 0，61 词条 / 67 命名空间全一致**。
+- **定性**：原 pnpm 报错属旧 `ci.yml` job 的 runner/action 解析债；拆分后该触发面已消失，剩下的债是"独立工作流仍排不进 runner、同 ref 并发取消导致拿不到首绿"，与 glossary 内容漂移无关。
+- **修复方向（未实施）**：① 保持现精简步骤，不引入 pnpm 依赖（当前无 `cache: pnpm`，已规避该类报错），必要时补一个 `--selftest` 或依赖自证；② 对独立工作流做节流/提高 runner 配额，避免同 ref 反复取消、required check 永远打不成绿；③ required context 目前已从分支保护摘除（`contexts=[]`），待该工作流拿到首次绿后再回填。
+- **状态**：OPEN，仅登记。
+
+## K28 迁移台账 WARN / 锁死区护栏（main 基线既存，归属 db 修复面） —— OPEN（2026-12-07 登记，docs PR 不处置）
+
+- **背景**：anchor `20261207060000`；`<= anchor` 已应用迁移内容被 `checksums.txt` 锁死不得改，`> anchor` 前向补丁可改内容但须同步 checksum 与 manifest 登记。在对齐 `origin/main`（含 `1324505d8`）的干净工作区复跑 `gen-manifest.sh --check` / `validate.sh --check`：manifest 登记、磁盘文件、checksums 三者一致（`unregistered_pending=0`、`checksum_mismatch=0`、`Errors: 0`），仅剩非阻断 WARN 与锁死区观察项，均非本 docs 台账提交引入（提交面仅台账 `.md`）：
+  1. **【RESOLVED·登记面】`20261207150000_mes_work_orders_tenant_plan_start_index.sql` 漏登已收口**：本批排查时该迁移 `pending_forward_patches` 无 manifest 条目、checksums 无行（`unregistered_pending=1`）；main 提交 `1324505d8`（chore(db) 补登 150000）已补 to_apply 条目（effect/destructive_scan/note 齐全）+ checksum 行，ERR 消除。SQL 为 `CREATE INDEX IF NOT EXISTS idx_work_orders_tenant_plan_start ON mes.work_orders(tenant_id, plan_start_date, created_at DESC) INCLUDE(status) WHERE deleted_at IS NULL` + `ANALYZE`：纯覆盖索引、幂等、无 DML。
+  2. **【WARN，非阻断】缺 down migration**：`20261207140000_finance_loan_menu_icon_align.sql`、`20261207150000_…index.sql` 无对应 `.rollback.sql`。
+  3. **【WARN，非阻断】幂等性提示**：`20261207070000_finance_expense_limit_admin.sql`、`20261207120000_finance_loan_menu_icon.sql`、`20261207130000_finance_loan_menu_icon_system_scope.sql`、`20261207140000_…align.sql` 被 `validate` 列为 may not be idempotent（复核：120000/140000 为 `icon IS DISTINCT FROM` 条件 UPDATE，实际幂等，属静态启发式告警）。
+  4. **【观察项，锁死区护栏】`20260831191000_drop_erp_accounting_subjects.sql`（< anchor）**：当前 main 基线 checksum 校验通过、validate 未报错；#402（OPEN）撤回 #394 补入的注释改动、恢复锁死区旧 blob 以防注释漂移入 checksum 链。本 docs PR 不回写该迁移/checksums，避免与 #402 在锁死区反向覆盖。
+- **勘误（相对初判）**：`20261207140000_…align.sql` 在 main manifest 已登记为 `to_apply`（非漏登）；`20261207120000_…menu_icon.sql` 当前非 checksum mismatch，仅幂等 WARN。初判的两条 checksum mismatch 来自工作区被回退的脏状态（已 stash 隔离，见 `stash@{0}`），不计入基线债。
+- **边界**：本条仅台账登记，不在 docs PR 内回写 manifest/checksums、不改迁移 SQL；后续改动已应用（`<= anchor`）迁移注释前必须先评估锁死约束。
+- **状态**：OPEN（WARN 与护栏）。两条 down migration 补齐、#402 锁死区护栏分别由 db 修复面收口；150000 登记面已随 main `1324505d8` 收口。
