@@ -58,6 +58,25 @@ python3 scripts/ci/mutation-spot-check.py --json
 
 效果：新增一条带 `GATE_*` 钩子的门禁却没写 case，`--check` 直接报「未被 mutation 抽查覆盖」并 FAIL——"覆盖面"从文档挪进了判据。
 
+## env 抽查（本地通道，2026-12-07 追加）
+
+账本里 7 条环境型门禁（`ENV_DB_GATES`）需要真实 DB，CI runner 起不了库，所以另开一条只在本地跑的通道：
+
+```bash
+python3 scripts/ci/mutation-spot-check.py --env            # DSN 默认 dbname=topems_prod
+python3 scripts/ci/mutation-spot-check.py --env --dsn "dbname=topems_prod"
+```
+
+每条 env case 三个断言缺一不可：
+
+1. **注入必红**：造一张裸奔表（`public._probe_rls_bare`）→ gate 必须 FAIL 且命中该表名；
+2. **干净库必绿**：真实库 gate 必须 PASS；
+3. **fail-closed**：显式给一个不存在的 DSN → gate 必须红（rc=2），不许「库挂了还绿」。
+
+第 3 条是顺手修出来的真 bug：`audit-rls-coverage.py --gate --dsn` 连库失败时此前打 `SKIP` 并 `return 0`，等于库挂了门禁照样通过。现在改成 `ERROR` + `return 2`。
+
+账本新增 `env_mutation_covered / env_mutation_injectable_total / env_mutation_missing`，分母 = `ENV_DB_GATES` 对应的审计脚本，同样只降不增；`--env` 不进 runner（无库环境会误红），当前 **1/7**，缺口 6 条入账。
+
 ## 如何补下一批 case
 
 1. 选一个「有独立可注入入口」的门禁：`--check-file` / `--paths` / `GATE_*_ROOT` / `*_ROOT` 等环境钩子优先。
@@ -69,5 +88,5 @@ python3 scripts/ci/mutation-spot-check.py --json
 
 - 夹具一律 `tempfile`；`hardcoded-passwords` 的 `--paths` 按 ROOT 解析，夹具落在 `scripts/ci/.mutation-probe/`，`finally` 必删，跑完 `git status` 必须干净。
 - 不改门禁脚本，避免工作树污染与「mutation 打到测试自身」的假阳性。
-- 本层是**抽样**，不是全量：96 项逐项定制注入成本过高，按季度轮换、每批 2–4 项，重点覆盖「可注入 + 高价值」的门禁（安全 / 迁移 / 前端约束 / 菜单一致性）。
+- 本层是**抽样**，不是全量：96 项逐项定制注入成本过高，按季度轮换、每批 2–4 项（env 通道单独计账），重点覆盖「可注入 + 高价值」的门禁（安全 / 迁移 / 前端约束 / 菜单一致性）。
 - 抽查失败意味着：门禁在真实坏输入下不红 → 先修门禁判据，再把 case 改为期望红；若 input 本身不构成违规，调 case 而不是调期望。

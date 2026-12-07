@@ -51,5 +51,18 @@
     "scripts/ci/check-repo-tenant-nil-bind.cjs",
     "scripts/ci/check-route-annotation-paths.py",
     "scripts/ci/check-schema-boundary.cjs"
+  ],
+  "env_mutation_covered": 1,
+  "env_mutation_injectable_total": 7,
+  "env_mutation_missing": [
+    "scripts/audit-legacy-schema.py",
+    "scripts/audit-plugin-token-enforce.py",
+    "scripts/audit-resource-read-gaps.py",
+    "scripts/audit-status-default-conflict.py",
+    "scripts/audit_migration_state.py",
+    "scripts/gen-status-dead-column-report.py"
+  ],
+  "env_mutation_covered_gates": [
+    "scripts/audit-rls-coverage.py"
   ]
 }

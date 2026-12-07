@@ -47,6 +47,12 @@ ENV_TYPE_PREFIXES = (
     "status-default-conflict", "resource-read-gaps", "rls-coverage", "plugin-token-enforce",
 )
 
+# 需真实 DB / 活服务的审计型环境门禁（env 抽查的对象）；工具型（cargo/clippy/…）不在其列
+ENV_DB_GATES = (
+    "migration-state-db", "status-dead-columns", "status-legacy-schema",
+    "status-default-conflict", "resource-read-gaps", "rls-coverage", "plugin-token-enforce",
+)
+
 # 末尾加 (?![A-Za-z0-9])：否则 `--baseline=…/a-baseline.json` 里的 ".json"
 # 会被 `.js` 分支吃掉后缀，把一个数据文件当门禁脚本算进分母。
 SCRIPT_RE = re.compile(
@@ -247,6 +253,22 @@ def mutation_covered() -> list[str]:
         return []
 
 
+def env_mutation_covered() -> list[str]:
+    """env 抽查覆盖了哪些环境型门禁（需真实 DB，只在本地跑）。"""
+    import subprocess
+    script = os.path.join(ROOT, "scripts/ci/mutation-spot-check.py")
+    if not os.path.exists(script):
+        return []
+    proc = subprocess.run([sys.executable, script, "--env-covers-json"],
+                          capture_output=True, text=True, timeout=120)
+    if proc.returncode != 0:
+        return []
+    try:
+        return sorted(json.loads(proc.stdout).get("gates", []))
+    except ValueError:
+        return []
+
+
 def build() -> dict:
     commands = load_commands()
     proxy_src = read(PROXY)
@@ -322,6 +344,13 @@ def build() -> dict:
     # 分母 = env 钩子门禁 ∪ 已被抽查的脚本：后者含「参数注入型」（--check-file/--paths），
     # 它们同样可外部喂坏输入，正则认不出来，但一旦进了抽查就必须留在分母里（否则删 case 不降反升）。
     injectable = sorted(set(injectable_gates()) | mut_cov)
+
+    # env 抽查：分母 = 环境型门禁的脚本（需真实 DB，只能本机跑，不进 CI runner）
+    env_cov = set(env_mutation_covered())
+    # 只算「需真实 DB」的审计门禁：cargo/clippy/gitleaks 这类工具型不属于可注入调查对象
+    env_scripts = sorted({s["script"] for r in rows if r["gate"] in ENV_DB_GATES
+                          for s in r["scripts"] if s["script"] != "(inline)"})
+    env_covered = [g for g in env_scripts if g in env_cov]
     mut_covered = [g for g in injectable if g in mut_cov]
 
     return {
@@ -346,6 +375,10 @@ def build() -> dict:
         "mutation_covered": len(mut_covered),
         "mutation_missing": sorted(set(injectable) - mut_cov),
         "mutation_covered_gates": mut_covered,
+        "env_mutation_injectable_total": len(env_scripts),
+        "env_mutation_covered": len(env_covered),
+        "env_mutation_missing": sorted(set(env_scripts) - env_cov),
+        "env_mutation_covered_gates": env_covered,
     }
 
 
@@ -552,6 +585,8 @@ def main() -> int:
                 "prepush_runner_missing", "runner_fake_selftest",
                 "mutation_covered", "mutation_injectable_total", "mutation_missing",
                 "mutation_covered_gates",
+                "env_mutation_covered", "env_mutation_injectable_total",
+                "env_mutation_missing", "env_mutation_covered_gates",
             )}, fh,
                       ensure_ascii=False, indent=2)
             fh.write("\n")
@@ -648,6 +683,20 @@ def do_check(report: dict) -> int:
     if bmt and mt and mc * bmt < bmc * mt:
         fails.append(f"mutation 抽查覆盖率下降：{mc}/{mt} < 基线 {bmc}/{bmt}")
 
+    base_emis = set(base.get("env_mutation_missing", []) or [])
+    new_emis = sorted(set(report["env_mutation_missing"]) - base_emis)
+    if new_emis:
+        fails.append(
+            f"{len(new_emis)} 个环境型门禁未被本机 env 抽查覆盖（只许降不增）："
+            + "、".join(new_emis)
+        )
+    be_c = base.get("env_mutation_covered", 0)
+    be_t = base.get("env_mutation_injectable_total", 0)
+    e_c = report["env_mutation_covered"]
+    e_t = report["env_mutation_injectable_total"]
+    if be_t and e_t and e_c * be_t < be_c * e_t:
+        fails.append(f"env 抽查覆盖率下降：{e_c}/{e_t} < 基线 {be_c}/{be_t}")
+
     if report["orphan_gates"]:
         fails.append(
             f"{len(report['orphan_gates'])} 个 check-* 门禁没有任何执行点（ci.yml / pre-push /"
@@ -668,7 +717,9 @@ def do_check(report: dict) -> int:
           f"；CI 脚本 {report['ci_covered']}/{report['ci_total']}"
           f"；runner 已执行 {report['ci_runner_covered']}/{report['ci_total']}"
           f"；mutation 抽查 {report['mutation_covered']}/{report['mutation_injectable_total']}"
-          f"（缺口 {len(report['mutation_missing'])} 条入账）")
+          f"（缺口 {len(report['mutation_missing'])} 条入账）；env 抽查 "
+          f"{report['env_mutation_covered']}/{report['env_mutation_injectable_total']}"
+          f"（缺口 {len(report['env_mutation_missing'])} 条入账）")
     return 0
 
 
