@@ -136,3 +136,11 @@ draft → pending → approved → disbursed → repaying → closed
 1. 审批链：单级财务审批即可，还是需要部门负责人 + 财务两级？默认单级 `finance:loan:approve`。
 2. 放款与凭证：一期只登记凭证号，还是必须生成付款单/总账凭证？默认只登记，凭证联动另立项。
 3. 同一员工是否允许并存多笔未结清借款？默认允许，按单管理余额。
+
+## 11. 一期实施记录（2026-12-07）
+
+- 迁移：`database/migrations/20261207110000_finance_loan_module.sql`、`20261207120000_finance_loan_menu_icon.sql`；回滚脚本同名置于 `database/rollback/`。
+- 后端：`svc/finance/src/modules/loans.rs`，路由与 OpenAPI 已注册；端点与第 6 节一致。
+- 前端：`FinanceLoanPage.tsx`、`schemas/finance/loan.ts`、`api/finance/loan.ts`，路由 `/finance/loans`，侧边栏“借款管理”。
+- 验收证据：API 全链路 `LN-202612-87E52641`（1200.50 → 200.50 + 1000 → closed）；UI 全链路 `LN-202612-EF42F501`（500 → 200 + 300 → closed）；驳回/撤回/超还 422 均通过。详见 `docs/testing/qa-playbook/records/QA-2026-12-A.md` 12.12。
+- 遗留：财务模块现有 `finance:admin` 模块级写入门仍在细码之前，仅持 `finance:loan:*` 的角色写入会被前置 403，需单独收敛。

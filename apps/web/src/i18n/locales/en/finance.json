@@ -2195,5 +2195,9 @@
   "finance.expense_limit.k25": "Expense Limit Detail",
   "finance.expense_limit.k27": "Finance",
   "finance.nav.finance-expense-limits": "Expense Limits",
-  "finance.nav.finance-expense-limits_desc": "Maintain expense limits by employee, category and month"
+  "finance.nav.finance-expense-limits_desc": "Maintain expense limits by employee, category and month",
+  "nav": {
+    "finance-loans": "Loans",
+    "finance-loans_desc": "Employee loan requests, approval, disbursement and repayment"
+  }
 }

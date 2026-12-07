@@ -502,7 +502,9 @@
       "finance-opening-balance_desc": "Opening Balances",
       "finance-consolidation_desc": "Consolidation",
       "finance-consolidation-reports_desc": "Consolidation Reports",
-      "finance-budget-detail_desc": "Budget Details"
+      "finance-budget-detail_desc": "Budget Details",
+      "finance-loans": "Loans",
+      "finance-loans_desc": "Employee loan requests, approval, disbursement and repayment"
     }
   },
   "gis": {
