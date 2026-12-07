@@ -1,18 +1,39 @@
 name: Deploy Storybook Docs
 
 # 组件文档站自动构建发布（GitHub Pages）
-# 触发：main 分支上 apps/web / shared-components / tokens 相关变更；也可手动触发
-
+# 触发：main 分支上会改变文档站产物的变更；也可手动触发
+#
+# 触发面收口（2026-12-07 · 方向 B）
+#   原规则是 'apps/web/src/**' 全目录，等于任何前端改动（api、hooks、pages、
+#   i18n、样式、测试）都在 main 上重建一次文档站：pnpm 全量安装 + storybook
+#   build + Pages 发布，单次数分钟，且大多数时候产物没有任何变化。
+#   现收窄到"文档站真实内容源"：故事文件所在目录（components/docs）、主题、
+#   .storybook 配置、共享组件与 token 包、依赖锁。测试目录用 ! 反向排除，
+#   因为 GitHub 的 paths 列表按顺序匹配、最后命中的规则生效。
 on:
   push:
     branches: [main]
     paths:
-      - 'apps/web/src/**'
+      # 故事文件实际分布：apps/web/src/components/**（75 个）、src/docs/**（7 个）
+      - 'apps/web/src/components/**'
+      - 'apps/web/src/docs/**'
+      # 新增在其它目录的故事文件也要能触发
+      - 'apps/web/src/**/*.stories.tsx'
+      # 文档站外观与配置
+      - 'apps/web/src/theme/**'
       - 'apps/web/.storybook/**'
       - 'apps/web/package.json'
+      # 被故事直接引用的共享包
       - 'packages/shared-components/**'
       - 'packages/tokens/**'
       - 'pnpm-lock.yaml'
+      - '.github/workflows/storybook-docs.yml'
+      # 排除项必须放在正向规则之后：最后命中的规则生效
+      - '!apps/web/src/components/**/__tests__/**'
+      - '!apps/web/src/docs/**/__tests__/**'
+      - '!apps/web/src/**/*.test.tsx'
+      - '!packages/shared-components/**/__tests__/**'
+      - '!packages/shared-components/**/*.test.tsx'
   workflow_dispatch:
 
 permissions:
