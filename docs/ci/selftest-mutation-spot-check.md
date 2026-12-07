@@ -89,6 +89,16 @@ python3 scripts/ci/mutation-spot-check.py --env --dsn "dbname=topems_prod"
 
 前置条件：本机开发库必须与迁移账本一致（`audit_migration_state.py --gate --dsn "dbname=topems_prod"` rc=0），否则 `migration-state` 这条会真红。库不干净时先按 `docs/database/local-db-alignment-2026-12-07.md` 对齐。
 
+### env-only 自证入账
+
+这 7 条门禁在账本里**不是「无自证」**，而是 **env-only 自证**：`gate ∈ ENV_DB_GATES` 且它的脚本已被 `ENV_CASES` 覆盖 → `covered=True` + `env_only=True`，执行点是本机 `--env` 通道而不是 runner。所以 pre-push 覆盖从 60/67 走到 **67/67**，runner 仍是 97 项（CI 无库，不跑 env 项）。
+
+守卫三条，缺一不可：
+
+1. `uncovered_gates` 基线已清空——新增一条没有自证的门禁即红；
+2. `env_only_gates` 基线冻结且「只许不丢」——某条 env case 被删或改名、或脚本移出 `ENV_DB_GATES`，该 gate 的自证消失即红；
+3. 账本 `--selftest` 断言 `env_only_gates` 必须等于 `ENV_DB_GATES` 全集——新增一条 env 型门禁却没接 env 抽查，账本自证直接失败。
+
 ## 如何补下一批 case
 
 1. 选一个「有独立可注入入口」的门禁：`--check-file` / `--paths` / `GATE_*_ROOT` / `*_ROOT` 等环境钩子优先。

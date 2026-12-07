@@ -1,29 +1,13 @@
 {
   "total": 67,
-  "covered": 60,
-  "ratio": 0.8955,
+  "covered": 67,
+  "ratio": 1.0,
   "ci_total": 55,
   "ci_covered": 55,
   "ci_ratio": 1.0,
   "ci_runner_covered": 55,
-  "uncovered_gates": [
-    "migration-state-db",
-    "status-dead-columns",
-    "status-legacy-schema",
-    "status-default-conflict",
-    "resource-read-gaps",
-    "rls-coverage",
-    "plugin-token-enforce"
-  ],
-  "env_type_uncovered": [
-    "migration-state-db",
-    "status-dead-columns",
-    "status-legacy-schema",
-    "status-default-conflict",
-    "resource-read-gaps",
-    "rls-coverage",
-    "plugin-token-enforce"
-  ],
+  "uncovered_gates": [],
+  "env_type_uncovered": [],
   "prepush_runner_missing": [],
   "runner_fake_selftest": [],
   "mutation_covered": 21,
@@ -63,5 +47,14 @@
     "scripts/audit-status-default-conflict.py",
     "scripts/audit_migration_state.py",
     "scripts/gen-status-dead-column-report.py"
+  ],
+  "env_only_gates": [
+    "migration-state-db",
+    "status-dead-columns",
+    "status-legacy-schema",
+    "status-default-conflict",
+    "resource-read-gaps",
+    "rls-coverage",
+    "plugin-token-enforce"
   ]
 }
