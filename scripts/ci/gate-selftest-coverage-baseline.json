@@ -25,17 +25,5 @@
     "rls-coverage",
     "plugin-token-enforce"
   ],
-  "prepush_runner_missing": [
-    "status-evidence",
-    "status-liveness",
-    "status-candidates",
-    "status-flow",
-    "status-undecided",
-    "status-frozen",
-    "status-sibling",
-    "status-scope",
-    "status-confirm",
-    "status-input",
-    "status-apply"
-  ]
+  "prepush_runner_missing": []
 }

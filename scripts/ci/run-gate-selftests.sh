@@ -121,9 +121,11 @@ run "WMS 提交后发布（反证）" python3 scripts/audit-wms-post-commit-publ
 run "迁移事务块（反证）" python3 scripts/ci/check-migration-txn-blocks.py --probe
 run "shell pipefail+grep -q（反证）" python3 scripts/ci/check-shell-pipefail-grepq.py --probe
 run "status 写入值对齐（反证）" python3 scripts/audit-status-code-vs-check.py --probe
+run "status 生成型判据（mutation 反证）" python3 scripts/ci/selftest-status-generators.py
+run "status 候选应用器" python3 scripts/apply-status-candidates.py --selftest
 
 if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
     exit 1
 fi
-echo "GATE_SELFTEST_OK（94 项自证全部通过）"
+echo "GATE_SELFTEST_OK（96 项自证全部通过）"
