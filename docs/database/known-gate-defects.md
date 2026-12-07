@@ -203,3 +203,14 @@
 - **状态**：OPEN，仅登记，不改代码、不阻断当前窗口。
 
 
+## K22 Rust Tests / Rust Coverage 在列清单阶段守卫 panic（`TEST_DATABASE_URL` 未注入）—— FIXED（2026-12-07 合入 main）
+
+- **位置**：`.github/workflows/ci.yml` 的 `rust-test` 与 `rust-coverage` 两个 job（job 级 `env` 缺 `TEST_DATABASE_URL` / `TOPEMS_TEST_DSN`）。
+- **现象**：含 `#[sqlx::test]` 的 crate 二进制在**启动 / nextest 列清单（`--no-run`）阶段**就 panic（SIGABRT / exit 101、104），`Rust Tests`、`Rust Coverage` 红，`Quality Gate` 连带红。
+- **根因**：
+  1. 测试侧 `[test-dsn]` 守卫**只认 `TEST_DATABASE_URL`，且明确不回退 `DATABASE_URL`**（各 crate 测试内 `std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 … 禁止回退到 DATABASE_URL 或硬编码开发库")`，如 `svc/lims/tests/integration_tests.rs`、`svc/unified-core/tests/tenant_admin_scope_test.rs`）；两个 job 此前只在个别 step 内设 `DATABASE_URL`，job 级没有 `TEST_DATABASE_URL` → 列清单阶段（尚未进入 step 的 `env` 覆盖范围）即被守卫拦住；
+  2. `portal` 的 `retired_routes` 自读 `TOPEMS_TEST_DSN`，同样从未注入。
+- **修法（已实施）**：两个 job 的 job 级 `env` 注入 `TEST_DATABASE_URL` 与 `TOPEMS_TEST_DSN`，均指向 service 已建的 `topems_test`（`postgres://topems_test:topems_test_secret@localhost:5432/topems_test`），覆盖 `--no-run` 列清单阶段；不动守卫、不回退 `DATABASE_URL`、不改 service / 角色。
+- **守卫生产特征校验**：库名 `topems_test`、用户 `topems_test`、主机 `localhost` 均不命中生产指纹白名单，注入不会触发「疑似生产」拒绝。
+- **验证**：`Rust Tests` / `Rust Coverage` 两个 job 的 `env` 与 `services.postgres` 的 `POSTGRES_USER/PASSWORD/DB` 逐项对齐；守卫口径由 `svc/lims/tests/integration_tests.rs:12`、`svc/unified-core/tests/tenant_admin_scope_test.rs:317` 的 `[test-dsn]` expect 文本确认（无 `DATABASE_URL` 回退分支）。
+- **状态**：FIXED，随 CI 配置入库；后续新增含 `#[sqlx::test]` 的 crate 不需要再补注入。
