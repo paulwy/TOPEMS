@@ -559,10 +559,13 @@ impl PermissionResolver {
         let permissions = sqlx::query(
             r#"
             SELECT COALESCE(ARRAY_AGG(DISTINCT p.code), '{}') AS permissions
-            FROM public.core_user_roles ur
-            JOIN public.core_role_permissions rp ON rp.role_id = ur.role_id
-            JOIN public.core_permissions p ON p.id = rp.permission_id
-            WHERE ur.user_id = $1
+            FROM public.core_permissions p
+            WHERE p.id = ANY (
+                SELECT rp.permission_id
+                FROM public.core_role_permissions rp
+                JOIN public.core_user_roles ur ON ur.role_id = rp.role_id
+                WHERE ur.user_id = $1
+            )
             "#,
         )
         .bind(user_id)

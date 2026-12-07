@@ -1416,7 +1416,7 @@ mod tests {
         let mut txn = pool.begin().await.unwrap();
         let db = topems_shared_db::scope::Db::new(pool.clone(), "erp, public, shared");
         let period_end = chrono::NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
-        let summary = reconciliation_core(&mut txn, scope, "202611", period_end)
+        let summary = reconciliation_core(&db, &mut txn, scope, "202611", period_end)
             .await
             .unwrap();
         assert_eq!(summary.pairs.len(), 1);
@@ -1425,7 +1425,7 @@ mod tests {
         // a/b 在聚合内按 UUID 排序，差额方向随随机 UUID 变化，此处校验绝对值
         assert_eq!(pair.difference.abs(), Decimal::new(2000, 2));
 
-        let preview = preview_core(&mut txn, scope, "202611", period_end, None)
+        let preview = preview_core(&db, &mut txn, scope, "202611", period_end, None)
             .await
             .unwrap();
         assert!(preview.blocked, "差额未清必须阻断合并");
@@ -1470,7 +1470,7 @@ mod tests {
         let mut txn = pool.begin().await.unwrap();
         let db = topems_shared_db::scope::Db::new(pool.clone(), "erp, public, shared");
         let period_end = chrono::NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
-        let preview = preview_core(&mut txn, scope, "202611", period_end, None)
+        let preview = preview_core(&db, &mut txn, scope, "202611", period_end, None)
             .await
             .unwrap();
         assert!(!preview.blocked);
@@ -1514,7 +1514,7 @@ mod tests {
         let mut txn = pool.begin().await.unwrap();
         let db = topems_shared_db::scope::Db::new(pool.clone(), "erp, public, shared");
         let period_end = chrono::NaiveDate::from_ymd_opt(2026, 11, 30).unwrap();
-        let preview = preview_core(&mut txn, scope, "202611", period_end, None)
+        let preview = preview_core(&db, &mut txn, scope, "202611", period_end, None)
             .await
             .unwrap();
         assert!(preview.blocked);

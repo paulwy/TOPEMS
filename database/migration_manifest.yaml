@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 1083
-    ledger_rows_14digit: 1069
+    ledger_rows: 1085
+    ledger_rows_14digit: 1071
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261206093000"
+    anchor: "20261207060000"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -89,6 +89,15 @@ ledger_evidence:
       core_flow_task_events（均 relrowsecurity+relforcerowsecurity=t、各 1 条 rls_tenant_isolation、
       任务维度索引齐；topems_app 实际权限三表均 SELECT/INSERT/UPDATE/DELETE，事件流比迁移声明多授 DELETE，
       由全局授权流程覆盖）
+      2026-12-07 10:46:44 账本外应用补登记（无 DDL 重放，仅写账本两行 success=true、checksum=SHA-384 文件字节）：
+      1085 行 / max 20261207060000 / failed 0 / 14 位 1071 / 旧 3 位 14；
+      20261207050000（BUG-033 费用明细与限额）与 20261207060000（历史类别归一）先前由并行会话在
+      topems_prod 就地建表/改数据、未落账，致账本水位停在 20261206093000 而库内已有对象
+      （finance.expense_approval_items 6 行 / expense_limits 2 行；两表 relrowsecurity+relforcerowsecurity=t、
+      各 1 条 rls_tenant_isolation、topems_app SELECT/INSERT/UPDATE/DELETE 四授权齐；
+      索引 expense_approval_items_pkey/idx_expense_approval_items_active/idx_expense_approval_items_category_date、
+      expense_limits_pkey/uq_expense_limits_scope/idx_expense_limits_lookup）；
+      类别实测已全为英文（transport 4 / meal 2），与归一脚本终态一致，故只补账本不重放 SQL
   baseline_snapshot:
     file: "database/baseline/prod_ledger_20261105235700.sql"
     ledger_rows: 576
@@ -1239,6 +1248,36 @@ entries:
     evidence:
       - { kind: ledger, ref: "topems_prod._sqlx_migrations version=20261114160000", detail: "success=true / installed_on=2026-11-14" }
     precondition: "无；已入账，禁止 in-place 重放"
+  - version: "20261207050000"
+    file: "database/migrations/20261207050000_finance_expense_items_limits.sql"
+    class: structure
+    why_deferred: "BUG-033 合入后由并行会话在 topems_prod 就地建表，未走 apply-forward 落账，账本水位停在 20261206093000"
+    declared_objects:
+      - "finance.expense_approval_items（明细行；11 列；RLS+FORCE；1 条 rls_tenant_isolation；topems_app 四授权；3 索引）"
+      - "finance.expense_limits（员工+类别+月度限额；13 列；RLS+FORCE；1 条 rls_tenant_isolation；topems_app 四授权；3 索引）"
+      - "历史主单按 total_amount 回填一条补录明细（表内 6 行现状）"
+    prod_presence: { status: "present", detail: "两表均存在，列/索引/策略/授权与迁移声明逐项核对一致；expense_approval_items 6 行、expense_limits 2 行" }
+    disposition: applied
+    basis: "2026-12-07 10:46 生产只读核对 + 账本补登记（无 DDL 重放；checksum=SHA-384 文件字节，与 apply-forward 口径一致）"
+    evidence:
+      - { kind: schema, ref: "topems_prod.finance.expense_approval_items / expense_limits", detail: "列 11/13 全中；relrowsecurity+relforcerowsecurity=t；各 1 条策略；topems_app 四 privileges" }
+      - { kind: ledger, ref: "topems_prod._sqlx_migrations version=20261207050000", detail: "success=true / installed_on=2026-12-07 10:46:44 / checksum 48 字节 SHA-384" }
+    precondition: "无；已补入账，禁止 in-place 重放（文件为 IF NOT EXISTS 幂等，重放为 no-op）"
+
+  - version: "20261207060000"
+    file: "database/migrations/20261207060000_finance_expense_items_category_normalize.sql"
+    class: data
+    why_deferred: "同上：就地执行未落账，账本水位停留在 20261206093000"
+    declared_objects:
+      - "finance.expense_approval_items.category 中文枚举→英文枚举映射（交通/差旅→transport、住宿→accommodation、餐饮→meal、办公→office、通讯→communication、其他/招待/娱乐→other）"
+    prod_presence: { status: "present", detail: "类别实测全为英文（transport 4 / meal 2），与归一终态一致；无中文残留" }
+    disposition: applied
+    basis: "2026-12-07 10:46 类别分布只读核对 + 账本补登记（不重放 UPDATE）"
+    evidence:
+      - { kind: data, ref: "SELECT category,count(*) FROM finance.expense_approval_items", detail: "transport=4 / meal=2，无中文值" }
+      - { kind: ledger, ref: "topems_prod._sqlx_migrations version=20261207060000", detail: "success=true / installed_on=2026-12-07 10:46:44 / checksum 48 字节 SHA-384" }
+    precondition: "无；已补入账，禁止 in-place 重放"
+
 # ===== 前向补丁清单（2026-11-18 台账对齐） =====
 # 说明：本清单承接 43 条旧文件的 forwarded 效果，不参与 43 条计数。
 # 2026-11-18 对齐：85 条 version <= 账本 max 20261118150000，已按方案 C 记为 applied
@@ -4214,13 +4253,13 @@ pending_forward_patches:
     effect: "scm.po_health_supplier_reviews 追加 valid_days / valid_until / expired_at 三列（valid_days 默认 90 天），并按 verdict（downgrade 30 / backup 180 / 维持 90）回填存量行的有效期；不改列名/RLS/权限，阈值可由接口覆盖"
     destructive_scan: "含 1 条带豁免标记的 UPDATE（T211 有效期回填）：WHERE valid_until IS NULL + destructive-max-rows: 0 fail-closed；ticket CHG-2026-1206-T211-VALIDITY；应用时需 --allow-destructive=20261206080000 + PROD_CHANGE_TICKET"
     note: "2026-12-06 T211 新增（#183）；回滚按文件头部注释 DROP COLUMN expired_at / valid_until / valid_days；到期后回到复评中并生成复评待办"
-  - version: "20261206100000"
-    file: "database/migrations/20261206100000_finance_business_date_to_date.sql"
+  - version: "20261207100000"
+    file: "database/migrations/20261207100000_finance_business_date_to_date.sql"
     status: to_apply
     ledger_evidence: "未应用；生产账本无 success 行（M2 类1 漂移收口，2026-12-06 dev 库 topems 演练：7 表均 0 行，timestamptz→date 两遍幂等 + 后置 14 列 date 断言 + 回滚退回 timestamptz 已核；2026-12-07 复核：生产 7 表共 9 行、非空业务日期 5 个值均 08:00+08（=UTC 00:00），topems_test 实跑两遍幂等 + 回滚后重跑均通过；生产按正常窗口 apply-forward，先迁移后发版）"
     effect: "7 张活跃台账表 14 个业务日期列由 timestamp with time zone 归一为 date：core_finance_payments(payment_date, actual_payment_date)、core_finance_payment_items(write_off_date)、erp_payment_records(invoice_date, payment_date, due_date)、erp_payables(invoice_date, due_date)、erp_receivables(invoice_date, due_date)、payables(invoice_date, due_date)、receivables(invoice_date, due_date)；USING (col AT TIME ZONE 'Asia/Shanghai')::date（业务时区取日历日，与 session TimeZone 无关），不改列名/可空性/RLS/权限；配套 Rust 侧结构体/row map 改 NaiveDate、账龄谓词对齐 date 区间、删 NaiveDate→DateTime 往返"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ALTER COLUMN TYPE（timestamptz→date），前置 7 表存在断言 + 后置 14 列 date 类型断言；仅当列当前为 timestamptz 才转换，已是 date 跳过，幂等可重放；生产实测共 9 行、5 个非空业务日期均为 08:00+08，按 CST 截断不改变日历日，无跨日风险"
-    note: "2026-12-06 M2 新增：回滚 database/rollback/20261206100000_finance_business_date_to_date.rollback.sql；拍板方案 docs/audit/2026-12/2026-12-06-b1-finance-六类后端漂移拍板方案.md §类1；v55_invoices.invoice_date、settlement_snapshots.settlement_date、erp_collection_records.invoice_date 留 M3 随表归档处理"
+    note: "2026-12-07 改号：原 20261206100000 在 2026-12-07 10:46 补登记 20261207050000/20261207060000 后落到新锚点 20261207060000 之下，成 R2 版本插队（apply-forward 正常模式永不扫描），遂整体改号为 20261207100000（文件与回滚脚本同步改名，内容仅换版本号）；2026-12-06 M2 新增：回滚 database/rollback/20261207100000_finance_business_date_to_date.rollback.sql；拍板方案 docs/audit/2026-12/2026-12-06-b1-finance-六类后端漂移拍板方案.md §类1；v55_invoices.invoice_date、settlement_snapshots.settlement_date、erp_collection_records.invoice_date 留 M3 随表归档处理"
 
   - version: "20261206090000"
     file: "database/migrations/20261206090000_scm_po_health_supplier_review_warn.sql"

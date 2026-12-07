@@ -4762,5 +4762,18 @@
   "scm.po_health_supplier_scorecard.k57": "到期最紧急",
   "scm.po_health_common.refresh": "刷新",
   "scm.po_health_recurrence.k23": "{{n}} 家定级已到期未复评（最久已逾期 {{days}} 天）",
-  "scm.po_health_recurrence.k24": "去考核榜复评并重新定级后，这一项会自动消失"
+  "scm.po_health_recurrence.k24": "点供应商名字可直接复评并重新定级，定级后这一项会自动消失",
+  "scm.supplier_onboarding.k44": "草稿",
+  "scm.supplier_onboarding.k45": "待审批",
+  "scm.supplier_onboarding.k46": "已审批",
+  "scm.supplier_onboarding.k47": "已驳回",
+  "scm.supplier_onboarding.k48": "已激活",
+  "scm.supplier_onboarding.k49": "同名",
+  "scm.supplier_onboarding.k50": "同税号",
+  "scm.supplier_risk_profile.k27": "未挂合同",
+  "scm.supplier_risk_profile.k28": "合同失效",
+  "scm.supplier_risk_profile.k29": "高于合同价",
+  "scm.supplier_risk_profile.k30": "无请购来源",
+  "scm.supplier_risk_profile.k31": "主数据未登记",
+  "scm.po_health_supplier_scorecard.k58": "搜索供应商名称"
 }

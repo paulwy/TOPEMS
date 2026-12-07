@@ -25,7 +25,7 @@
 --   erp_collection_records.invoice_date 属旧链路/快照/冗余日，留 M3 随表归档处理，本批不动。
 --   Rust 侧结构体/row map 改 NaiveDate、账龄谓词对齐 date 区间、删除 NaiveDate→DateTime 往返，随本批服务层改动。
 --
--- 回滚：database/rollback/20261206100000_finance_business_date_to_date.rollback.sql
+-- 回滚：database/rollback/20261207100000_finance_business_date_to_date.rollback.sql
 
 -- 1. 前置断言：7 张表均存在
 DO $$

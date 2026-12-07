@@ -39,19 +39,6 @@ interface SupplierOnboardingDialogProps {
 const text = (v?: string | number | null) =>
   v === null || v === undefined || v === '' ? '-' : String(v);
 
-const STATUS_LABEL: Record<string, string> = {
-  draft: '草稿',
-  pending: '待审批',
-  approved: '已审批',
-  rejected: '已驳回',
-  active: '已激活',
-};
-
-const CONFLICT_LABEL: Record<string, string> = {
-  same_name: '同名',
-  same_tax_id: '同税号',
-};
-
 /**
  * 供应商建档弹窗（T61）。
  *
@@ -72,6 +59,19 @@ export default function SupplierOnboardingDialog({
 
   const t = (k: string, opts?: Record<string, unknown>) =>
     i18n.t(`scm.supplier_onboarding.${k}`, opts) as string;
+
+  const STATUS_LABEL: Record<string, string> = {
+    draft: t('k44'),
+    pending: t('k45'),
+    approved: t('k46'),
+    rejected: t('k47'),
+    active: t('k48'),
+  };
+
+  const CONFLICT_LABEL: Record<string, string> = {
+    same_name: t('k49'),
+    same_tax_id: t('k50'),
+  };
 
   const profileQuery = useQuery<OnboardingProfile | null>({
     queryKey: ['scm', 'supplier-admissions', 'onboard-profile', admissionId],
