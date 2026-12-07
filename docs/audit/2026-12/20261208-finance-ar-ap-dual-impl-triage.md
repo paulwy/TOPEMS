@@ -13,6 +13,9 @@
 | A | 前端应收应付管理页 | `finance.receivables` / `finance.payables` | `operational.rs`：`/api/finance/{receivables,payables}` 全套 CRUD + 审批 | 仅 `operational.rs` | 各 1 行（QA 造） |
 | B | ERP 应收台账 | `finance.erp_receivables` | 无独立列表端点（`list_receivables` 未接线） | `collection.rs`（回款登记、核销）、`prepayment.rs`、`aging.rs` | 5 行（QA 造） |
 | C | ERP 应付台账 | `finance.erp_payables` | 无路由 | `payable.rs` 的 CRUD（无调用点）、`aging.rs` | 0 行 |
+| D | **ERP 服务自有台账** | `erp.receivables` / `erp.payables`（erp schema，14 列） | `svc/erp` 事件消费者，无前端 | `SalesOrderApproved` / `PurchaseOrderApproved` INSERT；`PaymentReceived` / `PaymentMade` 置 paid | 0 / 0 |
+
+D 是本文初稿漏掉的一层，也是「erp 与财务模块如何区分」的关键，见 §五。
 
 A 偏「项目/合同维度的应收应付单 + 审批流」，B/C 偏「ERP 台账（编号、结算状态、回款核销）」。列结构差异大，不是改名级别的重复：
 
@@ -75,22 +78,40 @@ A 偏「项目/合同维度的应收应付单 + 审批流」，B/C 偏「ERP 台
 - 后端不返回的 `currency` / `balance` / `settlement_status` / `collection_progress`：先删列，或后端补齐（补 `balance = amount - paid_amount`、`currency` 常量默认）。倾向**后端补派生字段**，因为这几列是业务上真正要看的。
 - `payable_no` / `receivable_no`：后端无此列。若保留展示，需在 `operational.rs` 的创建路径生成编号（`PY`/`AR` + 日期序列），属于功能开发，需单独确认。
 
-**P1b 应收应付收敛到单表（建议口径，1–2 天）**
+**P1b 应收应付收敛（修正口径：以 finance 单据为真源）**
 
-把 `operational.rs` 的 `/payables`、`/receivables` handler 从 `finance.payables` / `finance.receivables` 切到 `finance.erp_payables` / `finance.erp_receivables`，补齐页面需要的 `project_id` / `contract_id` / `payment_schedule` 列（给 erp 表加列，或做视图），同时删/弃用非 erp 两张表。这样回款、账龄、核销、页面全部落在同一套表，链路 2、3 的缺陷自然消失。
+`finance.receivables` / `finance.payables` 保留为财务唯一单据表（人工录单、合同、审批、收款计划）。`finance.erp_receivables` / `finance.erp_payables` 是 finance 服务内对 ERP 台账的私有复刻，不在 ERP 事件契约内，应废弃：回款、预付、核销、账龄的 SQL 全部改读写 `finance.receivables` / `finance.payables`（账龄的应收分支同理）。ERP 侧 `erp.receivables` / `erp.payables` 继续由事件消费者维护，finance 只通过发布 `PaymentReceived` / `PaymentMade` 驱动，**不跨 schema 直写**（`schema_boundary.json` 的 `cross_write_schemas` 只有 `master_data`，finance 写 erp 属违规）。
 
-理由：erp 表已有回款登记、核销、账龄的完整读写链；非 erp 表只有一层 CRUD 和审批，没有任何下游消费。
+## 五、模块边界复核（erp 与 finance 的区分）
 
-**P2 死代码清理（随 P1b）**
+初稿的推论「finance 里有 `erp_*` 表，所以应收应付应该统一到 `erp_*`」是错的，漏查了 `svc/erp` 自有 schema。补齐后是**三套并存**，且各有明确的归属：
 
-`payable.rs` / `receivable.rs` 未被路由的 CRUD 方法删除或 `#[deprecated]` 标注，`erp_payables` 测试造数逻辑随同处理。
+| # | 表 | schema 所有者 | 列数 | 行数 | 写入方 | 前端入口 |
+|---|---|---|---|---|---|---|
+| D | `erp.receivables` / `erp.payables` | `svc/erp` | 14 | 0 / 0 | 事件消费者：订单审批 INSERT；收付款事件置 `paid` 并累加 | 无 |
+| A | `finance.receivables` / `finance.payables` | `svc/finance` | 20 / 21 | 1 / 1 | `operational.rs` CRUD + 审批 | `FinanceReceivablePayablePage` |
+| B/C | `finance.erp_receivables` / `finance.erp_payables` | `svc/finance` | 18 / 19 | 5 / 0 | `collection` / `prepayment` / `aging` / `payable`（私有，绕过事件） | 无 |
 
-## 五、不做的事
+边界规则（`scripts/schema_boundary.json`）：`finance.allow: ["erp","hrm"]`、`erp.allow: [...,"finance",...]` 都是**只读**授予；`cross_write_schemas` 只有 `master_data`。实际代码里两侧互读都是 0 处——登记的权限在空转，说明这两个模块目前没走跨域读，只靠事件。
 
-- 不迁移数据：两套表各 ≤5 行且为 QA 造，没有真实业务数据，迁移收益为零。
-- 不重命名表：`erp_*` 命名保留，改动面控制在 handler + 前端 schema。
+已有的跨模块契约只有事件：
+
+- `svc/erp/src/event_handlers/mod.rs:404,506`：`SalesOrderApproved` → `INSERT erp.receivables`，`PurchaseOrderApproved` → `INSERT erp.payables`
+- 同文件 `:1106,1254`：`PaymentReceived` → `UPDATE erp.receivables` 置 `paid` 并累加 `received_amount`；`PaymentMade` → `erp.payables` 同理
+- 发布方是 finance：`svc/finance/src/modules/mod.rs:5012` 注释写明「收款创建 → PaymentReceived 事件（激活 erp 应收核销 / crm 账单核销 / finance 收款记录）」，2026-09-08 补齐发布
+- `svc/erp/src/modules/receivable_status.rs` 明确 `erp.receivables.status` 只有 `pending` / `paid` 两态，「写入方只有事件消费者」
+
+所以正确分层是：**ERP 台账（`erp.*`，订单/收付款事件的投影）← 财务单据与收付款（`finance.*`，事件源）**。`finance.erp_*` 是夹在中间、绕过事件契约的私有复刻，名字带 erp 但两边零引用，它才是该废弃的一套；上一版「把 handler 切到 `finance.erp_*`」的建议因此推翻。
+
+## 六、不做的事
+
+- 不迁移数据：三套表各 ≤5 行且为 QA 造，没有真实业务数据，迁移收益为零。
+- 不重命名表：`erp_*` 保留原名直到废弃完成，改动面控制在 finance 内部 SQL + 前端 schema。
 - 不动 `aging.rs` 的白名单式表名拼接（第三批已判保留）。
+- 不让 finance 直写 `erp.*`：跨 schema 写入不在白名单内，也不该为省一次事件而破例。
 
-## 六、待拍板
+## 七、待拍板
 
-应收应付是否收敛到 `finance.erp_*` 单表。若同意，按 P1a → P1b → P2 顺序一次做完、走「改代码 → check/clippy → 打包部署 → 接口实测 → 文档 → PR」既有流程；若不同意（例如认为前端页应独立于 ERP 台账），则只做 P1a 字段对齐 + 在回款链路补 `finance.receivables` 的兼容分支。
+1. 是否按「`finance.receivables` / `payables` 为财务唯一单据表，废弃 `finance.erp_*`，核销回写走 `PaymentReceived` / `PaymentMade` 事件，ERP 台账仅由 `svc/erp` 事件消费者维护」执行。若同意，按 P1a → P1b → P2 一次做完，走「改代码 → check/clippy → 打包部署 → 接口实测 → 文档 → PR」流程。
+2. 若不同意废弃 `finance.erp_*`（例如希望 finance 侧保留独立的应收台账口径），则退化为最小修复：只做 P1a 字段对齐，`finance.erp_*` 与 `erp.*` 的分工写进模块文档，不再动 handler。
+
