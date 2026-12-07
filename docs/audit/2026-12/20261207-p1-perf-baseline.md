@@ -528,3 +528,15 @@ lims 表一旦有真实数据，这套语句即按固定 2–3 条缓存，不�
 **保留项与残留**：service 层 `get/update/delete_receivable(_payable)` 仍有单测覆盖、暂无生产调用，作为内部 API 保留（`create_*`、`batch_*`、`settle`、`ensure_*`、`aging` 均为活跃）。`list_receivables` / `list_payables` 依旧无调用，与 handler 一起标注待后续清理，不在本批扩大范围。
 
 **验证**：单测 `1237 passed / 4 failed`（与基线相同，四个仍是 `b3_collection_tests` 的 TCP 凭据）；`cargo check` 干净；发布后 `/api/finance/receivables`、`/payables` 列表与 CRUD 复验通过。
+
+## 二十、应收应付收尾：死方法与演示种子
+
+P2 留下的两处尾巴一并清掉，均不涉及运行面。
+
+**删 `list_receivables` / `list_payables`**（`services/finance/receivable.rs`、`payable.rs`）：全仓无调用，页面列表早已由 `operational.rs` 的 SQL 承担。方法体连同 `derive_settlement` 相关分支一起移除，`cargo check` 无未用警告。
+
+**演示种子切台账**（`database/seeds/seed_demo_finance_sales_data.sql`）：原 seed 把 3 条应收、3 条应付写进 `finance.receivables/payables`，而页面已读台账表——新环境初始化后页面会是空的。现改为写 `finance.erp_receivables/erp_payables`：编号 `AR/AP-2026-000x`，`status` 映射 `posted/approved → active`、`draft → inactive`，`settlement_status` 按已收/已付比例设 `unpaid/partial/paid`，币种 `CNY`；幂等键从 `invoice_number` 改为 `receivable_no/payable_no`；校验块同步改表、改状态集合（`active/inactive/archived` + `unpaid/partial/paid/written_off`）。
+
+**为什么不重新发布**：两处改动都不在服务运行路径上（一个是无调用方法，一个是只在初始化时执行的 seed），`693e93def` 之后没有新的路由/行为变化；下一次有功能变更时一并带上即可。
+
+**验证**：`cargo check` 干净；单测仍为 `1237 passed / 4 failed`（基线同）。

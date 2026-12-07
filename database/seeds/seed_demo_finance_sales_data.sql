@@ -10,8 +10,8 @@
 --   · erp.customers        3 家客户
 --   · erp.sales_orders    3 张销售订单（挂客户）
 --   · finance.sales_invoices 3 张销售发票（挂客户）
---   · finance.receivables 3 条应收（按客户名）
---   · finance.payables     3 条应付（挂既有演示供应商 SUP-2026-01/02/03）
+--   · finance.erp_receivables 3 条应收（台账口径，按客户名）
+--   · finance.erp_payables     3 条应付（台账口径，挂既有演示供应商 SUP-2026-01/02/03）
 --
 -- 状态口径（对齐前端权威字典，避免落 raw key）：
 --   · 销售订单 status : draft / confirmed / shipped / delivered / cancelled
@@ -160,81 +160,81 @@ WHERE NOT EXISTS (
     WHERE invoice_number = 'INV-2026-0003' AND tenant_id = '00000000-0000-0000-0000-000000000001'
 );
 
--- 3) 应收（3 条；按客户名，状态 ∈ draft/approved/posted/cancelled）
-INSERT INTO finance.receivables
-    (invoice_number, customer_name, project_name, invoice_date, due_date,
-     amount, amount_received, received_amount, paid_amount, remaining_amount, status, tenant_id)
-SELECT 'AR-2026-0001', '北京华创机电设备有限公司', '机电设备销售',
+-- 3) 应收（3 条，写台账表 finance.erp_receivables；status ∈ active/inactive/archived）
+INSERT INTO finance.erp_receivables
+    (receivable_no, invoice_no, customer_name, project_name, invoice_date, due_date,
+     amount, currency, received_amount, status, settlement_status, tenant_id)
+SELECT 'AR-2026-0001', 'AR-2026-0001', '北京华创机电设备有限公司', '机电设备销售',
        CURRENT_DATE - interval '40 days', CURRENT_DATE + interval '20 days',
-       144640.00, 0.00, 0.00, 0.00, 144640.00, 'posted',
+       144640.00, 'CNY', 0.00, 'active', 'unpaid',
        '00000000-0000-0000-0000-000000000001'
 WHERE NOT EXISTS (
-    SELECT 1 FROM finance.receivables
-    WHERE invoice_number = 'AR-2026-0001' AND tenant_id = '00000000-0000-0000-0000-000000000001'
+    SELECT 1 FROM finance.erp_receivables
+    WHERE receivable_no = 'AR-2026-0001' AND tenant_id = '00000000-0000-0000-0000-000000000001'
 );
 
-INSERT INTO finance.receivables
-    (invoice_number, customer_name, project_name, invoice_date, due_date,
-     amount, amount_received, received_amount, paid_amount, remaining_amount, status, tenant_id)
-SELECT 'AR-2026-0002', '天津恒通金属制品有限公司', '金属制品销售',
+INSERT INTO finance.erp_receivables
+    (receivable_no, invoice_no, customer_name, project_name, invoice_date, due_date,
+     amount, currency, received_amount, status, settlement_status, tenant_id)
+SELECT 'AR-2026-0002', 'AR-2026-0002', '天津恒通金属制品有限公司', '金属制品销售',
        CURRENT_DATE - interval '25 days', CURRENT_DATE + interval '10 days',
-       63280.00, 30000.00, 30000.00, 30000.00, 33280.00, 'approved',
+       63280.00, 'CNY', 30000.00, 'active', 'partial',
        '00000000-0000-0000-0000-000000000001'
 WHERE NOT EXISTS (
-    SELECT 1 FROM finance.receivables
-    WHERE invoice_number = 'AR-2026-0002' AND tenant_id = '00000000-0000-0000-0000-000000000001'
+    SELECT 1 FROM finance.erp_receivables
+    WHERE receivable_no = 'AR-2026-0002' AND tenant_id = '00000000-0000-0000-0000-000000000001'
 );
 
-INSERT INTO finance.receivables
-    (invoice_number, customer_name, project_name, invoice_date, due_date,
-     amount, amount_received, received_amount, paid_amount, remaining_amount, status, tenant_id)
-SELECT 'AR-2026-0003', '石家庄信达贸易有限公司', '贸易补货',
+INSERT INTO finance.erp_receivables
+    (receivable_no, invoice_no, customer_name, project_name, invoice_date, due_date,
+     amount, currency, received_amount, status, settlement_status, tenant_id)
+SELECT 'AR-2026-0003', 'AR-2026-0003', '石家庄信达贸易有限公司', '贸易补货',
        CURRENT_DATE - interval '8 days', CURRENT_DATE + interval '22 days',
-       36160.00, 0.00, 0.00, 0.00, 36160.00, 'draft',
+       36160.00, 'CNY', 0.00, 'inactive', 'unpaid',
        '00000000-0000-0000-0000-000000000001'
 WHERE NOT EXISTS (
-    SELECT 1 FROM finance.receivables
-    WHERE invoice_number = 'AR-2026-0003' AND tenant_id = '00000000-0000-0000-0000-000000000001'
+    SELECT 1 FROM finance.erp_receivables
+    WHERE receivable_no = 'AR-2026-0003' AND tenant_id = '00000000-0000-0000-0000-000000000001'
 );
 
--- 4) 应付（3 条；挂既有演示供应商，状态 ∈ draft/approved/posted/cancelled）
-INSERT INTO finance.payables
-    (invoice_number, supplier_name, invoice_date, due_date,
-     amount, amount_paid, paid_amount, remaining_amount, status, tenant_id)
-SELECT 'AP-2026-0001', '华东精密零部件有限公司',
+-- 4) 应付（3 条，写台账表 finance.erp_payables；status ∈ active/inactive/archived）
+INSERT INTO finance.erp_payables
+    (payable_no, invoice_no, supplier_name, invoice_date, due_date,
+     amount, currency, paid_amount, status, settlement_status, tenant_id)
+SELECT 'AP-2026-0001', 'AP-2026-0001', '华东精密零部件有限公司',
        CURRENT_DATE - interval '35 days', CURRENT_DATE + interval '15 days',
-       88000.00, 0.00, 0.00, 88000.00, 'approved',
+       88000.00, 'CNY', 0.00, 'active', 'unpaid',
        '00000000-0000-0000-0000-000000000001'
 WHERE NOT EXISTS (
-    SELECT 1 FROM finance.payables
-    WHERE invoice_number = 'AP-2026-0001' AND tenant_id = '00000000-0000-0000-0000-000000000001'
+    SELECT 1 FROM finance.erp_payables
+    WHERE payable_no = 'AP-2026-0001' AND tenant_id = '00000000-0000-0000-0000-000000000001'
 );
 
-INSERT INTO finance.payables
-    (invoice_number, supplier_name, invoice_date, due_date,
-     amount, amount_paid, paid_amount, remaining_amount, status, tenant_id)
-SELECT 'AP-2026-0002', '苏州钣金加工厂',
+INSERT INTO finance.erp_payables
+    (payable_no, invoice_no, supplier_name, invoice_date, due_date,
+     amount, currency, paid_amount, status, settlement_status, tenant_id)
+SELECT 'AP-2026-0002', 'AP-2026-0002', '苏州钣金加工厂',
        CURRENT_DATE - interval '20 days', CURRENT_DATE - interval '2 days',
-       45000.00, 45000.00, 45000.00, 0.00, 'posted',
+       45000.00, 'CNY', 45000.00, 'active', 'paid',
        '00000000-0000-0000-0000-000000000001'
 WHERE NOT EXISTS (
-    SELECT 1 FROM finance.payables
-    WHERE invoice_number = 'AP-2026-0002' AND tenant_id = '00000000-0000-0000-0000-000000000001'
+    SELECT 1 FROM finance.erp_payables
+    WHERE payable_no = 'AP-2026-0002' AND tenant_id = '00000000-0000-0000-0000-000000000001'
 );
 
-INSERT INTO finance.payables
-    (invoice_number, supplier_name, invoice_date, due_date,
-     amount, amount_paid, paid_amount, remaining_amount, status, tenant_id)
-SELECT 'AP-2026-0003', '东莞线缆供应有限公司',
+INSERT INTO finance.erp_payables
+    (payable_no, invoice_no, supplier_name, invoice_date, due_date,
+     amount, currency, paid_amount, status, settlement_status, tenant_id)
+SELECT 'AP-2026-0003', 'AP-2026-0003', '东莞线缆供应有限公司',
        CURRENT_DATE - interval '12 days', CURRENT_DATE + interval '18 days',
-       22000.00, 0.00, 0.00, 22000.00, 'draft',
+       22000.00, 'CNY', 0.00, 'inactive', 'unpaid',
        '00000000-0000-0000-0000-000000000001'
 WHERE NOT EXISTS (
-    SELECT 1 FROM finance.payables
-    WHERE invoice_number = 'AP-2026-0003' AND tenant_id = '00000000-0000-0000-0000-000000000001'
+    SELECT 1 FROM finance.erp_payables
+    WHERE payable_no = 'AP-2026-0003' AND tenant_id = '00000000-0000-0000-0000-000000000001'
 );
 
--- 校验：3 客户 / 3 销售单 / 3 发票 / 3 应收 / 3 应付；状态值必须在合法集合内
+-- 校验：3 客户 / 3 销售单 / 3 发票 / 3 应收 / 3 应付；台账状态与核销态必须在合法集合内
 DO $$
 DECLARE
     cus_cnt   INTEGER;
@@ -252,10 +252,10 @@ BEGIN
      WHERE tenant_id = '00000000-0000-0000-0000-000000000001' AND order_no LIKE 'SO-2026-%';
     SELECT count(*) INTO inv_cnt FROM finance.sales_invoices
      WHERE tenant_id = '00000000-0000-0000-0000-000000000001' AND invoice_number LIKE 'INV-2026-%';
-    SELECT count(*) INTO ar_cnt FROM finance.receivables
-     WHERE tenant_id = '00000000-0000-0000-0000-000000000001' AND invoice_number LIKE 'AR-2026-%';
-    SELECT count(*) INTO ap_cnt FROM finance.payables
-     WHERE tenant_id = '00000000-0000-0000-0000-000000000001' AND invoice_number LIKE 'AP-2026-%';
+    SELECT count(*) INTO ar_cnt FROM finance.erp_receivables
+     WHERE tenant_id = '00000000-0000-0000-0000-000000000001' AND receivable_no LIKE 'AR-2026-%';
+    SELECT count(*) INTO ap_cnt FROM finance.erp_payables
+     WHERE tenant_id = '00000000-0000-0000-0000-000000000001' AND payable_no LIKE 'AP-2026-%';
 
     IF cus_cnt < 3 OR so_cnt < 3 OR inv_cnt < 3 OR ar_cnt < 3 OR ap_cnt < 3 THEN
         RAISE EXCEPTION '财务销售演示数据不完整（客户=% 销售单=% 发票=% 应收=% 应付=%）',
@@ -269,12 +269,13 @@ BEGIN
      WHERE tenant_id = '00000000-0000-0000-0000-000000000001' AND invoice_number LIKE 'INV-2026-%'
        AND status NOT IN ('draft','issued','cancelled','red');
     SELECT count(*) INTO bad_arap FROM (
-        SELECT status FROM finance.receivables
-         WHERE tenant_id = '00000000-0000-0000-0000-000000000001' AND invoice_number LIKE 'AR-2026-%'
+        SELECT status, settlement_status FROM finance.erp_receivables
+         WHERE tenant_id = '00000000-0000-0000-0000-000000000001' AND receivable_no LIKE 'AR-2026-%'
         UNION ALL
-        SELECT status FROM finance.payables
-         WHERE tenant_id = '00000000-0000-0000-0000-000000000001' AND invoice_number LIKE 'AP-2026-%'
-    ) t WHERE status NOT IN ('draft','approved','posted','cancelled');
+        SELECT status, settlement_status FROM finance.erp_payables
+         WHERE tenant_id = '00000000-0000-0000-0000-000000000001' AND payable_no LIKE 'AP-2026-%'
+    ) t WHERE status NOT IN ('active','inactive','archived')
+         OR settlement_status NOT IN ('unpaid','partial','paid','written_off');
 
     IF bad_so > 0 OR bad_inv > 0 OR bad_arap > 0 THEN
         RAISE EXCEPTION '演示单据存在非法状态值（销售单=% 发票=% 应收应付=%）', bad_so, bad_inv, bad_arap;
