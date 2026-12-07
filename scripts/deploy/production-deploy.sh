@@ -24,6 +24,20 @@
 
 set -e
 
+# ==================== 平台守卫（2026-12-08） ====================
+# 本脚本是 Linux/systemd 版，只适用于把整机当生产节点的老拓扑。
+# 现行生产是 macOS（xingzhai，launchd + ~/topems/bin/topems-server）：
+#   出包：air 侧 `cargo build --release -p topems-server` 后打包 scp
+#   安装：xingzhai 侧 `scripts/release/install-release.sh <pkg.tar.gz>`
+# 详见 docs/deploy/release-role-split-2026-12-08.md §5。在非 Linux 上误跑会
+# 走到 systemctl 分支、静默失败，因此这里直接拒绝并给出正确入口。
+if [ "$(uname -s)" != "Linux" ]; then
+  echo "ERROR: production-deploy.sh 只适用于 Linux/systemd 生产机。" >&2
+  echo "       当前 macOS 生产请走: scripts/release/install-release.sh <pkg.tar.gz>" >&2
+  echo "       流程见 docs/deploy/release-role-split-2026-12-08.md §5" >&2
+  exit 2
+fi
+
 # ==================== 配置 ====================
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"

@@ -188,3 +188,14 @@ scp 两个文件 → topems-prod:~/topems/releases/
 留痕：`ops/release-ledger.jsonl` 追加（via install-release.sh，06:52:35）、`releases/RELEASES.md` 追加、`deploy-registry.tsv` 手工补一行。
 
 收尾：releases 只留 3 包（`5b31e3c15` / `2ca3c6f0c` / `693e93def`），旧解包目录已删；本机 `/tmp/rel-5b31e3c15` 已清。
+
+## 10. 低优先技术债处置（2026-12-08 07:20）
+
+| 项 | 结论 | 动作 |
+|---|---|---|
+| `scripts/deploy/production-deploy.sh`（Linux/systemd 版） | 只适用于老拓扑；macOS 误跑时会走到 `systemctl` 分支静默失败 | 顶部加平台守卫：`uname -s != Linux` 直接 `exit 2`，并打印正确入口（`install-release.sh` + §5）。`bash -n` 通过，实跑已验证拒绝 |
+| `MesWorkOrderPage.test.tsx` 本机跑不起来 | 不是缺 vitest 依赖：对照测试 `a11y-layout.test.tsx` 3.17s / 2 用例全过，说明环境正常 | 该文件在 collect 阶段就撑满 8G 堆，加到 12G 仍持续增长（8 分钟 CPU 30%+，人工中止），属该文件依赖图/内存问题。不改测试语义，建议后续拆分文件或给该测试单独放开 `execArgv` |
+| 台账表金额列 `NOT NULL DEFAULT 0` | 需要改生产表结构 | 留待下一次建表类迁移一并做（见 triage §十二 建议） |
+| `ci/green-main-20261203` 长期分叉 | 远端分支已不存在 | 自动消解 |
+
+说明：`production-deploy.sh` 的守卫只是防御性提示，不改其 Linux 行为；生产机上的旧副本仍在原地，下次 `git pull` 后自动带上新守卫。
