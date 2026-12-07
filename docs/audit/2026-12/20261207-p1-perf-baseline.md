@@ -223,5 +223,32 @@ keyset 断言脚本复测：默认续页 p50 **23.7 ms**（改造前 33.7）、`
 
 lims 表一旦有真实数据，这套语句即按固定 2–3 条缓存，不会再分裂。
 
+## 十一、crm 客户分群收口（预防性 + 修一处参数错位）
+
+`crm/src/modules/customer_segmentation.rs` 有 `count_matching_customers`、`fetch_segment_customers` 两个同构函数，都在按「启用了哪些条件」拼 `$1..$n`，而且 **IN 列表按元素个数展开占位符**——条件组合 × 列表长度，语句文本完全不可复用（PR #504 → `20e75b090`）。
+
+改为固定占位符：
+
+| 占位符 | 条件 | 类型 / 写法 |
+| --- | --- | --- |
+| `$1..$4` | score_level / industry / company_size / status | `text[]`，`= ANY($n)`，空列表传 NULL |
+| `$5` / `$6` | revenue min / max | numeric |
+| `$7` / `$8` | score min / max | int |
+| `$9` / `$10` | interaction_min / opportunity_min（相关子查询） | int |
+| `$11` / `$12` | LIMIT / OFFSET（仅 fetch） | bigint |
+
+参数抽成 `SegmentParams`（`from_criteria` 里把空列表折成 NULL），两个查询共用 `bind_segment_params!` 宏，避免两处 bind 顺序漂移；文件净减 131 行。
+
+**顺带修掉一个会报错的 bug**：原 `score_max` 分支漏了 `param_idx += 1`，与紧随其后的 `interaction_min` 共用同一占位符；两者同时出现时 bind 数量多于占位符数，PG 报「bind message supplies N parameters, but prepared statement requires M」。现在各占 `$8`/`$9`。
+
+验证（生产 psql，app 角色 + RLS）：
+
+- COUNT 与 FETCH 两个形态各跑无条件、`score_levels=[A,B]`、`revenue_min+status`、以及原来必然出错的 `score_max+interaction_min+opportunity_min` 组合，均正常（无条件形态返回本租户可见的 3 行）。
+- 部署后接口：`GET /api/crm/segments/auto` 200（52.9 ms，内建 8 个分群各跑一次 COUNT）、`GET /api/crm/segments` 200、`GET /api/crm/customers` 200。
+- `pg_stat_statements`：接口分群 COUNT 只有 **1 条 queryid、calls=8** —— 8 个条件各不相同的内建分群共用同一条语句，这是本次最直接的证据。FETCH 形态 0 条（库里还没有已存分群，`GET /segments` 返回 0 条，fetch 路径未被调用，已用 psql 手工验证其正确性）。
+
+数据边界：`crm.customers` 生产仅 8 行（本租户可见 3 行）、`customer_scores` 0 行，所以仍属小规模验证，绝对耗时无参考意义；收益体现在「语句不再随组合/列表长度分裂」。
+
+
 
 
