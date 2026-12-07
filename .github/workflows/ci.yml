@@ -559,7 +559,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18
+        # baseline 快照含 vector 扩展；与 migration-test job 保持同一镜像。
+        image: pgvector/pgvector:pg18
         env:
           POSTGRES_DB: postgres
           POSTGRES_USER: postgres
@@ -599,6 +600,66 @@ jobs:
           if ! psql "$TEST_DATABASE_URL" -tAc "SELECT 1 FROM pg_database WHERE datname='topems_db_test'" | grep -q 1; then
             psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE DATABASE topems_db_test OWNER topems_db_test"
           fi
+      - name: Initialize shared test schema (baseline + forward + grants)
+        # K24：直连共享库的用例（#[tokio::test] + PgPool）假定业务 schema、函数
+        # （如 finance.bootstrap_defaults）与权限/菜单/币种等参考数据已存在；空库首条
+        # INSERT 即 42P01。复用 migration-test 已验证的 baseline+forward 路径（历史全量
+        # 迁移链不闭合，见该 job 注释），再把对象授权给 NOSUPERUSER 测试角色
+        # topems_db_test（保留 FORCE RLS 语义；测试经 Db::scope_system() 走系统通道）。
+        run: |
+          set -euo pipefail
+          ADMIN_DSN="postgres://postgres:${DB_TEST_PASSWORD}@localhost:5432/topems_db_test"
+          ANCHOR="$(python3 -c "import json; d=json.load(open('database/baseline/anchors.json')); print(max(a['anchor_version'] for a in d['anchors']))")"
+          echo "baseline anchor=${ANCHOR}"
+          SCHEMA="database/baseline/prod_schema_${ANCHOR}.sql.gz"
+          LEDGER="database/baseline/prod_ledger_${ANCHOR}.sql"
+          DATA="database/baseline/baseline_${ANCHOR}_data.sql.gz"
+          for f in "$SCHEMA" "$LEDGER" "$DATA"; do
+            test -f "$f" || { echo "FAIL: 缺基线资产 $f" >&2; exit 1; }
+          done
+          # 迁移 GRANT/OWNER 依赖的 NOLOGIN 角色（幂等）。
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_app'" | grep -q 1 \
+            || psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_app NOLOGIN;"
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_owner'" | grep -q 1 \
+            || psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_owner NOLOGIN;"
+          # schema 唯一创建入口；基线 dump 重复 CREATE SCHEMA 会在 ON_ERROR_STOP 下中止。
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -f database/scripts/bootstrap_schemas.sql
+          gzip -dc "$SCHEMA" | grep -v -E '^(COMMENT ON EXTENSION |SET transaction_timeout|CREATE SCHEMA )' | psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -f "$LEDGER"
+          gzip -dc "$DATA" | grep -v '^SET transaction_timeout' | psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q
+          LEDGER_MAX="$(psql "$ADMIN_DSN" -Atc "SELECT max(version) FROM _sqlx_migrations WHERE success")"
+          test "$LEDGER_MAX" = "$ANCHOR" || { echo "FAIL: 账本 max=${LEDGER_MAX} 与锚点 ${ANCHOR} 不一致" >&2; exit 1; }
+          # 前向迁移到最新（隔离演练库自动注入闸门 GUC）。
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -f database/scripts/bootstrap_schemas.sql
+          bash scripts/migration/apply-forward.sh --dsn "$ADMIN_DSN" --drill-gate-guc-auto
+          # 授权给非超管测试角色：动态遍历 schema/表/序列 + 5 自愈 schema CREATE + 默认权限。
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -v runtime_role=topems_db_test -f scripts/db/grant-topems-app.sql
+          # 测试库专用补充：TRUNCATE 与函数 EXECUTE（生产运行角色口径不含 TRUNCATE；仅 CI 测试角色）。
+          psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q <<'SQL'
+          DO $$
+          DECLARE r RECORD;
+          BEGIN
+            FOR r IN
+              SELECT table_schema, table_name FROM information_schema.tables
+              WHERE table_type = 'BASE TABLE'
+                AND table_schema NOT IN ('pg_catalog','information_schema')
+                AND table_schema NOT LIKE 'pg_toast%'
+            LOOP
+              EXECUTE format('GRANT TRUNCATE ON %I.%I TO topems_db_test', r.table_schema, r.table_name);
+            END LOOP;
+            FOR r IN
+              SELECT n.nspname AS s, p.proname AS f,
+                     pg_get_function_identity_arguments(p.oid) AS a
+              FROM pg_proc p
+              JOIN pg_namespace n ON n.oid = p.pronamespace
+              WHERE n.nspname NOT IN ('pg_catalog','information_schema')
+            LOOP
+              EXECUTE format('GRANT EXECUTE ON FUNCTION %I.%I(%s) TO topems_db_test', r.s, r.f, r.a);
+            END LOOP;
+          END
+          $$;
+          SQL
+          echo "✅ shared test schema initialized (anchor=${ANCHOR}, role=topems_db_test)"
       - name: Run db-tests crates
         run: |
           set -euo pipefail
