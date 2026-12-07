@@ -269,6 +269,9 @@ CASE_GATES = {
     "baseline-integrity": "scripts/ci/check-baseline-integrity.mjs",
     "repo-tenant-nil-bind": "scripts/ci/check-repo-tenant-nil-bind.cjs",
     "pool-direct-system-scope": "scripts/ci/check-pool-direct-system-scope.py",
+    "a11y": "scripts/ci/check-a11y.cjs",
+    "dependency-audit": "scripts/ci/check-dependency-audit.cjs",
+    "group2-services": "scripts/ci/check-group2-services.cjs",
 }
 
 def case_route_annotation_paths():
@@ -569,6 +572,90 @@ def case_pool_direct_system_scope():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def case_a11y():
+    """无障碍：IconButton 缺 aria-label → --strict 必须红；带 aria-label → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-a11y-")
+    try:
+        pages = os.path.join(d, "pages")
+        os.makedirs(pages, exist_ok=True)
+        baseline = os.path.join(d, "baseline.json")
+        _write(baseline, json.dumps({"total": 0, "files": {}}))
+        cmd = [NODE, "scripts/ci/check-a11y.cjs", "--strict", "--json", "--baseline", baseline]
+        env = {"GATE_WEB_ROOT": d}
+        page = os.path.join(pages, "page.tsx")
+
+        _write(page, "export const Page = () => (\n  <IconButton onClick={() => go()}>\n"
+                     "    <Icon name=\"x\" />\n  </IconButton>\n);\n")
+        rd = run(cmd, env)
+        _write(page, "export const Page = () => (\n  <IconButton aria-label=\"刷新\" onClick={() => go()}>\n"
+                     "    <Icon name=\"x\" />\n  </IconButton>\n);\n")
+        rc = run(cmd, env)
+        return (
+            "无障碍：IconButton 缺 aria-label 必须红",
+            rd.returncode != 0 and "page.tsx" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode} / out={(rd.stdout + rd.stderr)[:80].strip()}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_dependency_audit():
+    """依赖审计：新 critical 不在 allowlist → 必须红；仅 high → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-depaudit-")
+    try:
+        audit = os.path.join(d, "audit.json")
+        allow = os.path.join(d, "allow.json")
+        _write(allow, json.dumps({"advisories": []}))
+        cmd = [NODE, "scripts/ci/check-dependency-audit.cjs"]
+        env = {"GATE_AUDIT_JSON": audit, "GATE_AUDIT_ALLOWLIST": allow}
+
+        _write(audit, json.dumps({"advisories": {"2222": {"severity": "critical",
+                                                          "module_name": "decompress"}},
+                                  "metadata": {"vulnerabilities": {"critical": 1, "total": 1}}}))
+        rd = run(cmd, env)
+        _write(audit, json.dumps({"advisories": {"3333": {"severity": "high", "module_name": "x"}},
+                                  "metadata": {"vulnerabilities": {"high": 1, "total": 1}}}))
+        rc = run(cmd, env)
+        return (
+            "依赖审计：新 critical 必须红",
+            rd.returncode != 0 and "BLOCKS" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_group2_services():
+    """group2 服务：plugin.yaml 端口与 service_port.rs 常量漂移 → 必须红；三等一致 → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-g2-")
+    try:
+        lib = os.path.join(d, "lib", "shared-core", "src")
+        svc = os.path.join(d, "svc", "demo")
+        os.makedirs(lib, exist_ok=True)
+        os.makedirs(svc, exist_ok=True)
+        rs = os.path.join(lib, "service_port.rs")
+        _write(rs, "pub const DEMO_PORT: u16 = 9101;\n"
+                   "pub const GROUP2_SERVICES: &[(&str, u16)] = &[\n    (\"demo\", DEMO_PORT),\n];\n")
+        yaml = os.path.join(svc, "plugin.yaml")
+        cmd = [NODE, "scripts/ci/check-group2-services.cjs"]
+        env = {"GATE_REPO_ROOT": d}
+
+        _write(yaml, "code: demo\nname: 示例\nport: 9102\n")
+        rd = run(cmd, env)
+        _write(yaml, "code: demo\nname: 示例\nport: 9101\n")
+        rc = run(cmd, env)
+        return (
+            "group2 服务：端口漂移必须红",
+            rd.returncode != 0 and "不一致" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 CASES = {
     "destructive-sql": case_destructive_sql,
     "hardcoded-passwords": case_hardcoded_passwords,
@@ -588,6 +675,9 @@ CASES = {
     "baseline-integrity": case_baseline_integrity,
     "repo-tenant-nil-bind": case_repo_tenant_nil_bind,
     "pool-direct-system-scope": case_pool_direct_system_scope,
+    "a11y": case_a11y,
+    "dependency-audit": case_dependency_audit,
+    "group2-services": case_group2_services,
 }
 
 
