@@ -50,7 +50,7 @@ export const QuotaTemplatePage: React.FC = () => {
     },
     {
       id: 'impact',
-      title: '影响面',
+      title: t('scm.quota_template_page.k11'),
       content: (
         <PolicyImpactPanel
           scope={CATEGORY}
@@ -61,8 +61,8 @@ export const QuotaTemplatePage: React.FC = () => {
     },
     {
       id: 'material_quota',
-      title: '物料配额',
-      description: '同一物料的多家供应商按配额分配采购份额，合计需为 100%。',
+      title: t('scm.quota_template_page.k12'),
+      description: t('scm.quota_template_page.k13'),
       content: <SupplierQuotaPanel />,
     },
   ];

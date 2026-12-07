@@ -51,7 +51,7 @@ export const PurchaseThresholdPage: React.FC = () => {
     },
     {
       id: 'impact',
-      title: '影响面',
+      title: t('scm.purchase_threshold_page.k9'),
       content: (
         <PolicyImpactPanel
           scope={CATEGORY}

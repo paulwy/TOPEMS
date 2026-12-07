@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import i18n from '@/i18n';
 import { scmApi } from '@/api/scm';
 import { formatNumber } from '@/utils/format';
 import type { PolicyBundle, PolicyImpact, PolicyScope } from '@/api/scm';
@@ -77,7 +78,7 @@ export function usePolicyForm(scope: PolicyScope): UsePolicyFormResult {
         setImpact(res.data.impact ?? null);
         setPersisted(Array.isArray(res.data.persisted) && res.data.persisted.includes(scope));
       } else {
-        setError(res?.message || '读取配置失败');
+        setError(res?.message || i18n.t('scm.setting_policy_form.k1'));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -104,11 +105,11 @@ export function usePolicyForm(scope: PolicyScope): UsePolicyFormResult {
     try {
       const res = await scmApi.settingsPolicy.update(scope, values);
       if (res?.success) {
-        setSuccess(res.message || '已保存并生效');
+        setSuccess(res.message || i18n.t('scm.setting_policy_form.k2'));
         await reload();
         return true;
       }
-      setError(res?.message || '保存失败');
+      setError(res?.message || i18n.t('scm.setting_policy_form.k3'));
       return false;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
