@@ -514,7 +514,6 @@
     "uncertainty_evaluation": "Uncertainty Evaluation",
     "home": "Home"
   },
-  "barcode": {},
   "barcode_page": {
     "": "Error",
     "barcode_fail": "Failed to update barcode",
@@ -555,8 +554,6 @@
     "success": "Success",
     "task_total": "Total Tasks"
   },
-  "inspectionresultpage": {},
-  "inspectiontaskpage": {},
   "instrument_page": {
     "": "Maintenance Record",
     "create_fail": "Failed to create instrument",
@@ -568,7 +565,6 @@
     "medium": "Under Repair",
     "normal": "Normal"
   },
-  "instrumentpage": {},
   "lims_instrument_detail_page": {
     "": "Days Used",
     "basic_info": "Basic Info",
@@ -679,28 +675,9 @@
     "medium": "Calculating",
     "project_total": "Total Projects"
   },
-  "limsinstrument": {},
-  "limsinstrumentdetail": {},
-  "limsinstrumentmaintenance": {},
-  "limsinstrumentmaintenancepage": {},
-  "limsinstrumentpage": {},
-  "limsprocess": {},
-  "limsproficiencytesting": {},
-  "limsproficiencytestingpage": {},
-  "limssample": {},
-  "limssampledetail": {},
-  "limssamplepage": {},
-  "limstask": {},
-  "limstaskdetail": {},
-  "limstaskpage": {},
-  "limstestmethod": {},
-  "limstestmethodpage": {},
-  "limsuncertainty": {},
-  "limsuncertaintypage": {},
   "reagent_page": {
     "manage": "Reagent Management"
   },
-  "reagentpage": {},
   "sample_receive_page": {
     "": "Completed",
     "confirm": "Confirmed",
@@ -713,7 +690,6 @@
     "register": "Pending Registration",
     "register_fail": "Registration failed"
   },
-  "samplereceive": {},
   "lims": {
     "barcode": {
       "k3": "Disabled",
@@ -766,12 +742,6 @@
       "k47": "Edit Barcode",
       "k48": "Barcode Detail"
     },
-    "collectiontasktable": {},
-    "datadetaildialog": {},
-    "dataformdialog": {},
-    "instrumentdatatable": {},
-    "parseruletable": {},
-    "taskformdialog": {},
     "index": {
       "k11": "Update task failed",
       "k14": "Delete task failed",
@@ -807,8 +777,6 @@
       "k31": "Collection Task",
       "k32": "Parsing Rule"
     },
-    "utils": {},
-    "instrumentmaintenance": {},
     "process": {
       "k6": "Enabled",
       "k9": "Created At",
@@ -887,9 +855,6 @@
       "k50": "Edit Uncertainty Project",
       "k51": "Uncertainty Project Detail"
     },
-    "inspectionresult": {},
-    "statisticscards": {},
-    "proficiencytesting": {},
     "sample": {
       "k37": "All Statuses",
       "k0": "Sample Receipt",
@@ -1002,7 +967,6 @@
       "k48": "Edit Test Task",
       "k49": "Test Task Detail"
     },
-    "testmethod": {},
     "reagent": {
       "k32": "Disabled",
       "k33": "Disabled",
@@ -1617,7 +1581,6 @@
       "lims-method-categories_desc": "Test method categories"
     }
   },
-  "report": {},
   "lims.nav.module_name": "LIMS",
   "lims.nav.lims-dashboard": "LIMS Overview",
   "lims.nav.lims-sample": "Samples",

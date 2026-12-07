@@ -1,5 +1,4 @@
 {
-  "barcode": {},
   "barcode_page": {
     "": "错误",
     "barcode_fail": "更新条码失败",
@@ -137,7 +136,6 @@
     "test_result": "检测结果",
     "test_result_feature_is_under_development": "检测结果功能开发中"
   },
-  "inspectionresultpage": {},
   "inspectiontask": {
     "unassigned": "待分配",
     "assigned": "已分配",
@@ -171,7 +169,6 @@
     "cancel": "取消",
     "complete_step": "完成步骤"
   },
-  "inspectiontaskpage": {},
   "instrument": {
     "failed_to_load_instrument_list": "加载仪器列表失败",
     "failed_to_create_instrument": "创建仪器失败",
@@ -211,7 +208,6 @@
     "re_parse": "重新解析",
     "delete": "删除"
   },
-  "instrumentpage": {},
   "lims_instrument_detail_page": {
     "": "使用天数",
     "basic_info": "基本信息",
@@ -322,8 +318,6 @@
     "medium": "计算中",
     "project_total": "项目总数"
   },
-  "limsinstrument": {},
-  "limsinstrumentdetail": {},
   "limsinstrumentdetailpage": {
     "instrument_name": "仪器名称",
     "instrument_no": "仪器编号",
@@ -379,14 +373,6 @@
     "in_progress": "进行中",
     "description": "描述"
   },
-  "limsinstrumentmaintenance": {},
-  "limsinstrumentmaintenancepage": {},
-  "limsinstrumentpage": {},
-  "limsprocess": {},
-  "limsproficiencytesting": {},
-  "limsproficiencytestingpage": {},
-  "limssample": {},
-  "limssampledetail": {},
   "limssampledetailpage": {
     "sample_not_found": "样品不存在",
     "update_failed_please_try_again_later": "更新失败，请稍后重试",
@@ -435,9 +421,6 @@
     "cancel": "取消",
     "saving": "保存中..."
   },
-  "limssamplepage": {},
-  "limstask": {},
-  "limstaskdetail": {},
   "limstaskdetailpage": {
     "operation_failed_please_try_again_later": "操作失败，请稍后重试",
     "failed_to_complete_step": "完成步骤失败:",
@@ -485,11 +468,6 @@
     "text_step_unit": "步骤",
     "text_confirm_complete": "确定要完成此检验任务吗？这将标记所有未完成的步骤为已完成状态。"
   },
-  "limstaskpage": {},
-  "limstestmethod": {},
-  "limstestmethodpage": {},
-  "limsuncertainty": {},
-  "limsuncertaintypage": {},
   "parseruletable": {
     "rule_no": "规则编号",
     "rule_name": "规则名称",
@@ -526,7 +504,6 @@
   "reagent_page": {
     "manage": "试剂管理"
   },
-  "reagentpage": {},
   "ruleformdialog": {
     "new_parse_rule": "新建解析规则",
     "rule_name": "规则名称",
@@ -552,7 +529,6 @@
     "register": "待登记",
     "register_fail": "登记失败"
   },
-  "samplereceive": {},
   "samplereceivepage": {
     "pending_registration": "待登记",
     "pending_receipt": "待接收",
@@ -636,22 +612,9 @@
     "interval": "间隔采集"
   },
   "lims": {
-    "collectiontasktable": {},
-    "datadetaildialog": {},
-    "dataformdialog": {},
-    "instrumentdatatable": {},
-    "parseruletable": {},
-    "taskformdialog": {},
-    "toolbar": {},
     "index": {},
-    "utils": {},
-    "instrumentmaintenance": {},
-    "inspectionresult": {},
-    "statisticscards": {},
-    "proficiencytesting": {},
     "sample": {},
     "task": {},
-    "testmethod": {},
     "reagent": {},
     "methodCategories": {
       "title": "方法分类",
@@ -1552,7 +1515,6 @@
   "lims.sample_receive_page.k25": "首页",
   "lims.sample_receive_page.k26": "样本接收",
   "lims.dashboard.title": "实验室信息管理",
-  "report": {},
   "lims.nav.module_name": "实验室管理",
   "lims.nav.module_name_desc": "实验室管理",
   "lims.nav.lims-dashboard": "实验室概览",

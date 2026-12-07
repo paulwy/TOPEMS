@@ -397,12 +397,6 @@
     }
   },
   "qms.standard.specification": "Specification",
-  "auditmanagement": {},
-  "eightd": {},
-  "qualitycontrol": {},
-  "qualitycost": {},
-  "standarddetail": {},
-  "standardlist": {},
   "qmsinspectionpage": {
     "分配中": {
       "": {
