@@ -249,6 +249,29 @@ lims 表一旦有真实数据，这套语句即按固定 2–3 条缓存，不�
 
 数据边界：`crm.customers` 生产仅 8 行（本租户可见 3 行）、`customer_scores` 0 行，所以仍属小规模验证，绝对耗时无参考意义；收益体现在「语句不再随组合/列表长度分裂」。
 
+## 十二、quality_management 三张列表收口（预防性，三表 0 行）
+
+`mes/src/modules/quality_management/` 下三处列表函数同模式：`standard::list_standards`、`inspection::list_inspections`、`patrol::list_patrols`（PR #510 → `8826698e6`）。原来是「按启用条件拼 `$1..$n`」，search 用三个 ILIKE 塞同一个 idx，tenant 只在非超管时拼进去（导致语句个数还会随「超管/普通」二分裂）。
+
+| 接口 | 占位符映射 | 备注 |
+| --- | --- | --- |
+| `GET /api/mes/quality/standards` | `$1` status、`$2` inspection_type、`$3` search（code/name/product_code 三 ILIKE 共用）、`$4/$5` LIMIT/OFFSET | |
+| `GET /api/mes/quality/inspections` | `$1` tenant（NULL 即全量，超管用）、`$2` status、`$3` inspection_type、`$4` search（inspection_no/product_code/product_name）、`$5/$6` LIMIT/OFFSET | |
+| `GET /api/mes/quality/patrols` | `$1` tenant、`$2` status、`$3` search（patrol_no/inspector/production_line）、`$4/$5` LIMIT/OFFSET | |
+
+三处都用 `macro_rules!`（`qs_where!` / `qi_where!` / `qp_where!`）生成同一个 WHERE 片段，`concat!` 拼 COUNT/FETCH 常量语句，删除 `AssertSqlSafe`；`status` 枚举校验（非法值 400）保留在参数解析阶段，不进入 SQL。
+
+生产预校验（psql `PREPARE` 固定文本）：无条件、全条件、超管无 tenant 三种形态 `EXPLAIN ANALYZE` 均正常，planner 对 `$n IS NULL` 短路有效。
+
+部署后实测（`8826698e6`，22:01 CST）：
+
+- standards 无条件 ×3 + status / inspection_type / search / 全条件，7 次调用全 200、total=0；inspections 无条件、`status=all`（应折叠为无条件）、inspection_type、search、`status=passed`、`status=failed`、全条件，7 次 200；`status=qualified` 这类非法值 400（旧版本同样 400，枚举值集是 pending/inspecting/passed/failed/rework/scrapped/concession_received）；patrols 5 次全 200。
+- `pg_stat_statements`：三张表 COUNT 与 FETCH **各恰好 1 条 queryid**，共 6 条，calls 分别 7/7、7/7、5/5，与上述调用次数逐一对齐 —— search、status、类型条件完全不同的请求仍共用同一语句。
+- 重启后首个请求出现一次 502（约 15 s），随后连续 3 次 200；与旧版重启后的首请求冷启动同类，非本次改动引入。
+
+数据边界：`mes.quality_standards` / `quality_inspections` / `quality_patrols` 生产均为 0 行，索引只有主键；本次属**预防性收口，无收益数字**。可验证的是行为不变（200/400、total）与「语句不随组合分裂」（pgss 恒定 6 条）。
+
+
 
 
 
