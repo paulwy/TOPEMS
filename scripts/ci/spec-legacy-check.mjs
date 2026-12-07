@@ -17,8 +17,11 @@
  *                                        [--legacy docs/api/spec-legacy-paths.json]
  */
 
-import { readFileSync, renameSync, existsSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { readFileSync, renameSync, existsSync, mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
+import { execFileSync, spawnSync as spawnProcess } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const SELF_PATH = fileURLToPath(import.meta.url);
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -52,6 +55,66 @@ function resolveGen() {
   }
   console.log('[info] 用 cargo run 现编 openapi-gen（增量构建；要复用二进制请显式设 OPENAPI_GEN_BIN）');
   return { cmd: 'cargo', args: ['run', '-q', '-p', 'topems-server', '--bin', 'openapi-gen', '--'] };
+}
+
+/**
+ * 自证（--selftest）：用假 openapi-gen（OPENAPI_GEN_BIN，产出固定注解集）喂临时 spec/legacy，
+ * 反证「差额一致放行」「spec 多出未登记路径置红」「legacy 条目已被注解认领置红」。
+ */
+function selftest() {
+  const dir = mkdtempSync(join(tmpdir(), 'spec-legacy-selftest-'));
+  const spec = join(dir, 'openapi.json');
+  const legacy = join(dir, 'legacy.json');
+  const fakeGen = join(dir, 'fake-openapi-gen.mjs');
+  const fails = [];
+  const run = (args) =>
+    spawnProcess(process.execPath, [SELF_PATH, ...args], {
+      encoding: 'utf8',
+      env: { ...process.env, OPENAPI_GEN_BIN: fakeGen },
+    });
+  const writeSpec = (paths) => writeFileSync(spec, JSON.stringify({ paths: Object.fromEntries(paths.map((p) => [p, { get: {} }])) }));
+  const writeLegacy = (paths) => writeFileSync(legacy, JSON.stringify({ count: paths.length, paths }));
+  try {
+    // 假生成器：注解集固定为 /api/a，把 --out 指向的文件写出来
+    writeFileSync(
+      fakeGen,
+      '#!/usr/bin/env node\n' +
+        "import { writeFileSync } from 'node:fs';\n" +
+        "const i = process.argv.indexOf('--out');\n" +
+        "writeFileSync(process.argv[i + 1], JSON.stringify({ paths: { '/api/a': { get: {} } } }));\n",
+    );
+    chmodSync(fakeGen, 0o755);
+
+    // 1) spec = 注解集 + legacy 清单 → 放行
+    writeSpec(['/api/a', '/api/legacy']);
+    writeLegacy(['/api/legacy']);
+    if (run(['--spec', spec, '--legacy', legacy]).status !== 0) fails.push('差额一致未放行');
+
+    // 2) spec 多出一条既无注解也没登记的路径 → 置红
+    writeSpec(['/api/a', '/api/legacy', '/api/ghost']);
+    const ghost = run(['--spec', spec, '--legacy', legacy]);
+    if (ghost.status !== 1) fails.push(`未登记路径未置红 exit=${ghost.status}`);
+    else if (!/既无注解来源、也没登记进 legacy/.test(ghost.stderr)) fails.push('未报未登记路径');
+
+    // 3) legacy 条目其实已有注解 → 清单腐化，置红
+    writeSpec(['/api/a']);
+    writeLegacy(['/api/a']);
+    const phantom = run(['--spec', spec, '--legacy', legacy]);
+    if (phantom.status !== 1) fails.push(`已认领条目未置红 exit=${phantom.status}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[spec-legacy-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[spec-legacy-selftest] SELFTEST PASS：差额一致放行 / 未登记路径置红 / 已认领条目置红');
+  return 0;
+}
+
+if (process.argv.includes('--selftest')) {
+  process.exit(selftest());
 }
 
 const specPath = arg('--spec', 'docs/api/openapi.json');
