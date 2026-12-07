@@ -98,6 +98,7 @@ python3 scripts/ci/mutation-spot-check.py --env --dsn "dbname=topems_prod"
 1. `uncovered_gates` 基线已清空——新增一条没有自证的门禁即红；
 2. `env_only_gates` 基线冻结且「只许不丢」——某条 env case 被删或改名、或脚本移出 `ENV_DB_GATES`，该 gate 的自证消失即红；
 3. 账本 `--selftest` 断言 `env_only_gates` 必须等于 `ENV_DB_GATES` 全集——新增一条 env 型门禁却没接 env 抽查，账本自证直接失败。
+4. **case 强度**（2026-12-07 追加）：账本 `--selftest` 用 AST 逐个体检 `env_case_*` 函数体，要求至少 2 处 `returncode` 比较且有真实的 `run(...)` 调用——挡住把 case 写成 `return (..., True, True, "")`、让 7/7 变成空壳的退化。实测反证：把 `env_case_plugin_token_enforce` 改成恒真返回，账本自证立即 FAIL 并点名该函数。
 
 ## 如何补下一批 case
 
