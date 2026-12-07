@@ -265,3 +265,18 @@
 - **守卫生产特征校验**：库名 `topems_test`、用户 `topems_test`、主机 `localhost` 均不命中生产指纹白名单，注入不会触发「疑似生产」拒绝。
 - **验证**：`Rust Tests` / `Rust Coverage` 两个 job 的 `env` 与 `services.postgres` 的 `POSTGRES_USER/PASSWORD/DB` 逐项对齐；守卫口径由 `svc/lims/tests/integration_tests.rs:12`、`svc/unified-core/tests/tenant_admin_scope_test.rs:317` 的 `[test-dsn]` expect 文本确认（无 `DATABASE_URL` 回退分支）。
 - **状态**：FIXED，随 CI 配置入库；后续新增含 `#[sqlx::test]` 的 crate 不需要再补注入。
+
+## K23 erp `elimination_flow` 4 例 DB 集成测试缺 RLS 请求租户上下文（运行期 `RLS context missing`）—— RESOLVED（2026-12-07 本地回归，待 CI db-tests 复核）
+
+- **来源**：PR #326（run `47742064680`，DB integration job `146376104850`）；门禁 Gate L / Rust Lint / Rust Smoke 均绿，E0061 编译债已由 K19/#326 消除；启用 RLS fail-closed 断言后 DB integration 949 passed / **4 failed**。
+- **位置**：[svc/erp/src/modules/consolidation/elimination_flow.rs](../../svc/erp/src/modules/consolidation/elimination_flow.rs) 测试 mod 4 例：
+  - `scan_only_produces_candidates_for_eligible_company_pair`
+  - `reconciliation_marks_difference_and_preview_blocks`
+  - `preview_equal_confirmed_pair_is_not_blocked`
+  - `disputed_pair_is_blocked_and_not_eliminable`
+- **现象**：`Result::unwrap()` on `Err: Db(Protocol("RLS context missing: 无租户上下文，禁止执行租户数据查询；后台任务/脚本请改用 Db::scope_system()/scope_read_system() 或按租户遍历"))`。
+- **根因**：4 例各自裸 `pool.begin()` + `Db::new(pool.clone(), "erp, public, shared")` 直调 `scan_core` / `reconciliation_core` / `preview_core`；core 内 `db.scope_with(txn)` → `apply_request_tenant()` 读取 task-local `current_request_tenant()`。测试绕过请求中间件、未注入上下文，被 M-1 fail-closed 断言拦下。**非编译债**（all-targets 编译绿）、**非生产业务缺陷**（生产由 `tenant_middleware` 注入上下文）；属旧测试夹具未适配 RLS fail-closed 断言的残留债——#326 编译修复把原先被编译错误挡住的用例暴露到运行期。
+- **修复（已实施）**：测试体用 `scope_request_tenant(RlsRequestTenant { tenant, system: false }, async { … })` 包裹 core 调用及同事务内的二次 `fetch_all` 查询，注入 task-local 租户；对齐 `svc/unified-core/tests/documents_e2e.rs` 现成范式；不改生产事务语义，不改 core 签名。测试专用导入下沉到 `mod tests`（`#[cfg(feature = "db-tests")]` 守卫）。
+- **验证**：本地 `topems_test_runner` 库（7 张夹具依赖表齐备）`cargo test -p topems-erp --lib --features db-tests -- elimination_flow` → **10 passed / 0 failed**，含原 4 例；`cargo fmt --check`、`cargo clippy --lib --features db-tests` 均绿。
+- **与本批关系**：仅测试代码适配 RLS 上下文，未触碰生产链路、schema、迁移或快照。
+- **状态**：RESOLVED（本地回归），待 CI db-tests job 复核转绿后归档。
