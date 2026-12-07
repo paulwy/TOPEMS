@@ -61,7 +61,7 @@ SVC_NAMES = {
     "aps", "bi", "admin", "consolidation", "unified-core", "integration", "bff",
     "master-data", "master-data-refs",
     "monitor", "communication", "notification", "plugin-registry", "plugin",
-    "scheduler", "workflow", "auth", "iam", "rbac",
+    "scheduler", "workflow", "iam", "rbac",  # auth 不算 svc 前缀：/auth/login 这类路径段极常见
 }
 
 
@@ -314,43 +314,96 @@ def handler_internal_ref(svc, handler):
     return "referenced"
 
 
-def extract_frontend_refs():
-    """扫描前端提取 api 调用路径。返回 {norm_path: [(verb, raw, file)]}"""
-    refs = defaultdict(list)
-    # apiClient.<svc>.<verb>[<泛型嵌套>]('<path>' | `path`)——泛型可嵌套、路径可跨行
-    api_re = re.compile(
-        r"apiClient\.(?P<svc>[a-zA-Z0-9_]+)\.(?P<verb>get|post|put|patch|delete)"
-        r"[^`'\"(]*\(\s*"
-        r"[`'\"]?(?P<path>[^`'\")\s]+)",
-        re.I,
-    )
-    fetch_re = re.compile(r"\b(fetch|axios)\s*\(\s*[`'\"]?(?P<path>/api/[^`'\")\s]+)")
-    # 独立 axios 实例调用（pluginAxios.post('/api/...')、axios.get(...) 等）——非 apiClient 形态
-    inst_re = re.compile(
-        r"\b(?:\w*[Aa]xios|\baxios)\.(?P<verb>get|post|put|patch|delete)\s*\(\s*[`'\"]?(?P<path>/[^`'\")\s]+)",
-    )
+def _iter_front_files():
     for app in APPS:
         base = os.path.join(ROOT, app)
         if not os.path.isdir(base):
             continue
         for root, _, files in os.walk(base):
             for f in files:
-                if not (f.endswith(".ts") or f.endswith(".tsx")):
+                if f.endswith((".ts", ".tsx")):
+                    fp = os.path.join(root, f)
+                    try:
+                        yield fp, open(fp, encoding="utf-8", errors="replace").read()
+                    except Exception:
+                        continue
+
+
+def _svc_ctx(fp):
+    """apps/web/src/api/<svc>/... → svc；后端全路径是 /api/<svc>/..."""
+    rel = os.path.relpath(fp, ROOT).replace(os.sep, "/").split("/")
+    return rel[rel.index("api") + 1] if "api" in rel else ""
+
+
+def _crud_factories():
+    """收集 CRUD 工厂定义（可跨文件 import，如 lims/utils.ts 的 createCrudApi）：name → {verbs}"""
+    verbs = defaultdict(set)
+    for fp, text in _iter_front_files():
+        for d in re.finditer(
+            r"function\s+(?P<name>\w+)\s*(?:<[^>]*>)?\s*\(\s*"
+            r"(?P<ep>endpoint|base|basePath|path)\b",
+            text,
+        ):
+            ep = d.group("ep")
+            body = text[d.end():]
+            nxt = re.search(r"\nfunction\s+\w+", body)
+            if nxt:
+                body = body[: nxt.start()]
+            found = {v for v in ("get", "post", "put", "patch", "delete")
+                     if f".{v}(" in body and ep in body}
+            if found:
+                verbs[d.group("name")] |= found
+    return verbs
+
+
+def extract_frontend_refs():
+    """扫描前端提取 api 调用路径。返回 {norm_path: [(verb, raw, file)]}"""
+    refs = defaultdict(list)
+    api_re = re.compile(
+        r"apiClient\.(?P<svc>[a-zA-Z0-9_]+)\.(?P<verb>get|post|put|patch|delete)"
+        r"[^`'\"(]*\(\s*"
+        r"[`'\"]?(?P<path>[^`'\"),>\s]+)",  # 排除 , > ：post(BASE, data) 只取 BASE
+        re.I,
+    )
+    fetch_re = re.compile(r"\b(fetch|axios)\s*\(\s*[`'\"]?(?P<path>/api/[^`'\")\s]+)")
+    inst_re = re.compile(
+        r"\b(?:\w*[Aa]xios|\baxios)\.(?P<verb>get|post|put|patch|delete)\s*\(\s*[`'\"]?(?P<path>/[^`'\")\s]+)",
+    )
+    factories = _crud_factories()
+
+    def add(fp, path, verb):
+        p = normalize(path)
+        entry = (verb, path, os.path.relpath(fp, ROOT))
+        refs[p].append(entry)
+        # apiClient/工厂里的路径是「服务内相对路径」，后端是全路径 /api/<svc>/...；
+        # 单段相对路径（如 /pt-plans）补前缀后再登记，否则永远匹配不上。
+        svc = _svc_ctx(fp)
+        if svc and p.startswith("/") and "/" not in p[1:] and not p.startswith("/api/"):
+            refs[normalize(f"/api/{svc}{p}")].append(entry)
+
+    for fp, text in _iter_front_files():
+        consts = {cm.group(1): cm.group(2) for cm in re.finditer(
+            r"const\s+(\w+)\s*=\s*[`'\"](/[^`'\"]+)[`'\"]", text)}
+        for m in api_re.finditer(text):
+            path = m.group("path")
+            if not path.startswith("/"):  # `apiClient.pm.post(BASE, data)`：常量解析
+                path = consts.get(path, path)
+            add(fp, path, m.group("verb").lower())
+        for m in fetch_re.finditer(text):
+            add(fp, m.group("path"), "fetch")
+        for m in inst_re.finditer(text):
+            add(fp, m.group("path"), m.group("verb").lower())
+        for name, verbs in factories.items():
+            for m in re.finditer(
+                r"\b%s\s*(?:<[^>]*>)?\s*\(\s*(?:[`'\"](?P<path>/[^`'\"]+)[`'\"]|(?P<ref>\w+))"
+                % re.escape(name),
+                text,
+            ):
+                path = m.group("path") or consts.get(m.group("ref") or "")
+                if not path:
                     continue
-                fp = os.path.join(root, f)
-                try:
-                    text = open(fp, encoding="utf-8", errors="replace").read()
-                except Exception:
-                    continue
-                for m in api_re.finditer(text):
-                    p = normalize(m.group("path"))
-                    refs[p].append((m.group("verb").lower(), m.group("path"), os.path.relpath(fp, ROOT)))
-                for m in fetch_re.finditer(text):
-                    p = normalize(m.group("path"))
-                    refs[p].append(("fetch", m.group("path"), os.path.relpath(fp, ROOT)))
-                for m in inst_re.finditer(text):
-                    p = normalize(m.group("path"))
-                    refs[p].append((m.group("verb").lower(), m.group("path"), os.path.relpath(fp, ROOT)))
+                for v in verbs:
+                    add(fp, path, v)
     return refs
 
 
