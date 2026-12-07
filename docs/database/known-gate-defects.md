@@ -308,8 +308,9 @@
 - **2026-12-08 第三批（复核更正）**：当日 `gh run cancel` 处置的 2 条 run 对应 PR 均已 MERGED（#525 `style/fmt-finance-mes-20261207`，run `47852461545`；#514 `ci/injectable-full-scan`，run `47838291011`），API 均返回 submitted，两 run 于 04:33:38 / 04:34:12 CST 收敛为 `completed/cancelled`，并发槽已释放。但**初始"僵尸"判定不成立**：当时依据的是 `jobs` 默认首屏 30 条（`47852461545` 21 success / 7 skipped / 2 failure、`47838291011` 25 success / 1 skipped / 4 failure），而两条 run 实际各 **49 个 job**；补 `?per_page=100` 后可见 `Rust Tests`（`47852461545` 19:15:46Z 起、`47838291011` 18:07:44Z 起）与 `Rust Coverage` 仍在 `in_progress` 60+ 分钟，属长跑重作业被并发槽挤压，不是 run 聚合失联。cancel 终止了这两条仍在跑的 Rust 作业（对应 PR 均已合入，无代码影响）；终态 `47852461545` = 21 success / 20 skipped / 3 failure / 5 cancelled，`47838291011` = 31 success / 8 skipped / 6 failure / 4 cancelled。
 - **根因（未定位）**：workflow 各门禁 job 仅 `needs: changes`，无最终聚合/汇总 job 串联；初步指向平台侧 run 完成回调/状态回写丢失（run 聚合门禁 job 未触发，或 GitHub 回写异常）。workflow 配置层面尚未发现缺聚合 job 的硬缺陷。
 - **风险**：僵尸持续占用 GitHub-hosted 并发槽，新 PR 重 job 排队积压；手动 cancel 只是缓解，不收敛根因。
-- **修复方向（未实施）**：排查 run 收敛事件链路（聚合门禁 job 是否被 `if` 跳过 / webhook 回写）；必要时在 workflow 末尾补一个 `needs: <全部门禁>` 的汇总 job 作为 run 收敛锚点，或加定时清理僵尸 run 的脚本。
-- **状态**：OPEN，CI 基础设施债；本轮仅手动清槽 + 登记。
+- **修复方向 A（已实施 · 2026-12-08）**：`ci.yml` 末尾新增 `ci-converge` 收敛锚点 —— `needs` 覆盖其余全部 49 个 job、`if: always()`、不 checkout / 不起服务 / 不判门禁，恒绿退出；它给 run 一个必然最后执行并结束的终态节点，使 run 收敛为 `completed` 而不再悬空占槽。配套漂移防线：`environment-check` 解析 `ci.yml`，锚点缺失 / `if` 非 `always()` / `needs` 漏覆盖任何 job / 引用不存在 job，任一即红。
+- **修复方向 B（未实施）**：根因排查（run 收敛事件链路：聚合门禁 job 是否被 `if` 跳过 / webhook 回写丢失）；必要时再加定时清理僵尸 run 的脚本兜底。
+- **状态**：OPEN；收敛锚点已落地（`ci-converge`），需观察后续已合并 PR 的 run 是否仍出现不收敛；根因与定时兜底脚本仍未实施。
 
 ## K26 finance `/api/finance/expense-limits/*` 4 条路由 OpenAPI 覆盖漂移 —— OPEN（2026-12-07 登记）
 

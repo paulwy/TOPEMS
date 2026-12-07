@@ -3161,6 +3161,24 @@ jobs:
                     'scripts/ci/check-shellcheck.sh', 'scripts/sync_base.sh']:
               if not (root / s).exists():
                   errs.append(f'门禁脚本缺失: {s}')
+          # 5. [K25] run 收敛锚点必须覆盖 ci.yml 全部其它 job：
+          #    新增 job 漏加 needs 时锚点会静默失效（run 再次悬空），必须在此拦漂移。
+          wf = yaml.safe_load((root / '.github/workflows/ci.yml').read_text())
+          jobs = (wf or {}).get('jobs') or {}
+          anchor = jobs.get('ci-converge')
+          if not anchor:
+              errs.append('K25 收敛锚点缺失: ci.yml 无 ci-converge job')
+          else:
+              if str(anchor.get('if', '')).strip() != 'always()':
+                  errs.append(f"K25 收敛锚点 if 非 always(): {anchor.get('if')}")
+              covered = set(anchor.get('needs') or [])
+              missing = sorted(set(jobs) - {'ci-converge'} - covered)
+              if missing:
+                  errs.append('K25 收敛锚点漏覆盖 job: ' + ', '.join(missing))
+              stray = sorted(covered - set(jobs))
+              if stray:
+                  errs.append('K25 收敛锚点引用不存在的 job: ' + ', '.join(stray))
+
           if errs:
               print('❌ 环境一致性检查失败:')
               for e in errs:
@@ -3168,3 +3186,81 @@ jobs:
               sys.exit(1)
           print('✅ 环境一致性检查通过（YAML / 工具链 / target-dir / 门禁脚本）')
           PYEOF
+
+  # ==========================================================================
+  # [K25 · run 收敛锚点] 已合并 PR 的 CI run 长期不收敛为 completed 会占并发槽，
+  # 挤压后续 Rust/DB 重作业调度（见 docs/database/known-gate-defects.md K25）。
+  # 本 job `needs` 覆盖本 workflow 全部其它 job + `if: always()`：
+  #   - 无论上游 success / skipped / failure 都会最后执行并结束，
+  #     给 run 一个"必然最后完成"的终态节点，run 不再悬在 in_progress；
+  #   - 不做任何门禁判定、不做 checkout、不起服务，恒绿退出（纯锚点，零成本）；
+  #   - 新增 job 必须同步加入本 needs —— environment-check 内置校验会拦漂移
+  #     （`python3` 解析 ci.yml，缺一个即红）。
+  # 本地校验：见 environment-check 的 "K25 收敛锚点覆盖" 检查项。
+  # ==========================================================================
+  ci-converge:
+    name: CI Converge · run 收敛锚点（K25）
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: always()
+    needs:
+      - changes
+      - rust-smoke
+      - rust-lint
+      - connection-governance
+      - shellcheck
+      - config-registry-gate
+      - openapi-security-ratchet
+      - changelog-gate
+      - cargo-check
+      - mes-online-check
+      - db-tests
+      - runtime-sql-contract-gate
+      - date-type-audit
+      - schema-defense-drift
+      - nullable-nonoption-gate
+      - seed-quality
+      - cargo-test
+      - rust-test
+      - rust-coverage
+      - rust-audit
+      - cargo-deny
+      - frontend-lint
+      - design-system-check
+      - frontend-audit
+      - openapi-gate
+      - i18n-quality-gate
+      - permission-matrix-gate
+      - menu-health-gate
+      - axum-layer-gate
+      - api-audit-gate
+      - frontend-typecheck
+      - frontend-test
+      - frontend-coverage
+      - frontend-build
+      - lighthouse
+      - security-scan
+      - code-quality
+      - migration-test
+      - hrm-setup-smoke
+      - desktop-build
+      - error-handling-gate
+      - silent-fallback-gate
+      - gate-selftest
+      - quality-gate
+      - schema-boundary-gate
+      - schema-defense-gate
+      - slow-db-startup-test
+      - nightly-failure-notify
+      - environment-check
+    steps:
+      - name: Report convergence (non-blocking)
+        run: |
+          {
+            echo '## CI Converge · run 收敛锚点（K25）'
+            echo ''
+            echo '本 job 覆盖 ci.yml 全部其它 job，`if: always()` 保证上游 success / skipped / failure'
+            echo '任一情况下都会最后执行并正常结束，使 run 必然收敛为 `completed`，不再长期占并发槽。'
+            echo ''
+            echo '**恒绿不等于门禁通过**：门禁判定仍在 `Quality Gate` 与各命令自身。'
+          } >> "$GITHUB_STEP_SUMMARY"
