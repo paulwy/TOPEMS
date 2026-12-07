@@ -54,6 +54,8 @@ CI_SCOPE_EXCLUDE = {
     "scripts/ci/page-audit.cjs": "人工页面审计工具",
     "scripts/ci/perm-matrix-toolkit.cjs": "人工权限矩阵工具",
     "scripts/ci/run-cargo-check.sh": "cargo wrapper（判据在 cargo 自身）",
+    "scripts/ci/a11y-baseline.js": "a11y 基线数据文件（不是门禁，由 check-a11y.cjs 读取）",
+    "scripts/ci/design-tokens-baseline.js": "design-token 基线数据文件（不是门禁，由 check-design-tokens.cjs 读取）",
 }
 
 

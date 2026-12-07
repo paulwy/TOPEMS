@@ -21,7 +21,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const WEB_ROOT = path.resolve(__dirname, '../../apps/web/src');
+const WEB_ROOT = process.env.GATE_WEB_ROOT
+  ? path.resolve(process.env.GATE_WEB_ROOT)
+  : path.resolve(__dirname, '../../apps/web/src');
 
 function readFile(filePath) {
   try {
@@ -67,8 +69,65 @@ function extractModuleMappingKeys(content) {
   return keys;
 }
 
+/**
+ * 自证（--selftest）：GATE_WEB_ROOT 指向临时夹具，反证
+ * 「导航注册了但路由/映射没注册 → --strict 置红」与「三处一致 → 放行」。
+ */
+function selftest() {
+  const os = require('os');
+  const { spawnSync } = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nav-route-selftest-'));
+  const navDir = path.join(dir, 'lib', 'navigation', 'modules');
+  const routesDir = path.join(dir, 'routes', 'v2');
+  fs.mkdirSync(navDir, { recursive: true });
+  fs.mkdirSync(routesDir, { recursive: true });
+  const mapping = path.join(dir, 'lib', 'navigation', 'moduleMapping.ts');
+  const fails = [];
+  const run = () =>
+    spawnSync(process.execPath, [__filename, '--strict', '--json'], {
+      encoding: 'utf8',
+      env: { ...process.env, GATE_WEB_ROOT: dir },
+    });
+  const write = (navCodes, routeCodes, mappingKeys) => {
+    fs.writeFileSync(
+      path.join(navDir, 'index.ts'),
+      navCodes.map((c) => `import { ${c}NavConfig } from '@/module-configs/${c}/config';`).join('\n') + '\n',
+    );
+    fs.writeFileSync(
+      path.join(routesDir, 'index.ts'),
+      routeCodes.map((c) => `  ${c}: () => import('./${c}'),`).join('\n') + '\n',
+    );
+    fs.writeFileSync(mapping, mappingKeys.map((k) => `  ${k}: {\n    icon: 'x',\n  },`).join('\n') + '\n');
+  };
+  try {
+    write(['ai', 'finance'], ['ai', 'finance'], ['ai', 'finance']);
+    const clean = run();
+    if (clean.status !== 0) fails.push(`三处一致未放行 exit=${clean.status}`);
+
+    write(['ai', 'finance', 'billing'], ['ai', 'finance'], ['ai', 'finance']);
+    const dirty = run();
+    if (dirty.status !== 1) fails.push(`导航多出模块未置红 exit=${dirty.status}`);
+    const dj = JSON.parse(dirty.stdout || '{}');
+    if (!(dj.nav_not_in_routes || []).includes('billing')) fails.push('未报 nav_not_in_routes=billing');
+
+    write(['ai', 'finance'], ['ai', 'finance', 'ghost'], ['ai', 'finance']);
+    const extraRoute = run();
+    if (extraRoute.status !== 1) fails.push(`路由多出模块未置红 exit=${extraRoute.status}`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[nav-route-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[nav-route-selftest] SELFTEST PASS：三处一致放行 / 导航多出·路由多出 均置红');
+  return 0;
+}
+
 function main() {
   const args = process.argv.slice(2);
+  if (args.includes('--selftest')) process.exit(selftest());
   const jsonOut = args.includes('--json');
   const strict = args.includes('--strict');
 
@@ -101,6 +160,9 @@ function main() {
 
   if (jsonOut) {
     console.log(JSON.stringify(report, null, 2));
+    // 原来 strict 的退出码只写在 else 分支里：--strict --json 组合会「报失败却退出 0」，
+    // 任何带 --json 的 CI 调用都会被这条盲区放过。
+    if (strict && !report.passed) process.exit(1);
   } else {
     console.log('========================================');
     console.log('  导航 ↔ 路由一致性检查 (V64)');

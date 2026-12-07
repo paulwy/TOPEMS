@@ -22,11 +22,65 @@
  *   node scripts/ci/check-seed-quality.mjs --staged   # 仅暂存文件（lefthook 用）
  */
 import { execSync } from 'node:child_process';
+import { spawnSync as spawnSyncExtra } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir as tmpdirExtra } from 'node:os';
+import { fileURLToPath as fileURLToPathExtra } from 'node:url';
+const fsExtra = { mkdtempSync, mkdirSync, writeFileSync, rmSync };
 import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
 const STAGED_ONLY = process.argv.includes('--staged');
+
+/**
+ * 自证（--selftest）：ROOT=process.cwd()，故在临时目录里建 database/seeds +
+ * database/migrations，逐条反证 E1（缺 COMMIT）、E3（无 ON CONFLICT）会置红，
+ * 以及合规种子放行。
+ */
+function selftest() {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = fsExtra;
+  const dir = mkdtempSync(path.join(tmpdirExtra(), 'seed-quality-selftest-'));
+  const seeds = path.join(dir, 'database', 'seeds');
+  const migs = path.join(dir, 'database', 'migrations');
+  mkdirSync(seeds, { recursive: true });
+  mkdirSync(migs, { recursive: true });
+  const fails = [];
+  const run = () => spawnSyncExtra(process.execPath, [fileURLToPathExtra(import.meta.url)], { cwd: dir, encoding: 'utf8' });
+  const GOOD = [
+    'BEGIN;',
+    "insert into core.iam_roles (id, code, name) select gen_random_uuid(), 'tester', '测试角色' where not exists (select 1 from core.iam_roles where code = 'tester');",
+    'COMMIT;',
+  ].join('\n');
+  try {
+    writeFileSync(path.join(seeds, 'good.sql'), GOOD + '\n');
+    const clean = run();
+    if (clean.status !== 0) fails.push(`合规种子未放行 exit=${clean.status}`);
+
+    writeFileSync(path.join(seeds, 'no_commit.sql'), 'BEGIN;\ninsert into core.iam_roles (code) values (\'x\');\n');
+    const noCommit = run();
+    if (noCommit.status !== 1) fails.push(`E1（缺 COMMIT）未置红 exit=${noCommit.status}`);
+    if (!/E1/.test(noCommit.stderr)) fails.push('未标注 E1');
+
+    writeFileSync(path.join(seeds, 'no_conflict.sql'), 'BEGIN;\ninsert into core.iam_roles (code) values (\'y\');\nCOMMIT;\n');
+    const noConflict = run();
+    if (noConflict.status !== 1) fails.push(`E3（无幂等）未置红 exit=${noConflict.status}`);
+    if (!/E3/.test(noConflict.stderr)) fails.push('未标注 E3');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[seed-quality-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[seed-quality-selftest] SELFTEST PASS：合规种子放行 / 缺 COMMIT 置红 / 无幂等置红');
+  return 0;
+}
+
+if (process.argv.includes('--selftest')) {
+  process.exit(selftest());
+}
 
 const errors = [];
 const warnings = [];
