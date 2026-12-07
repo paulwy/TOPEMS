@@ -4713,4 +4713,4 @@ backfilled_legacy_versions:
     ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261207060000）"
     effect: "P1 列表性能：给 mes.work_orders 建覆盖索引 idx_work_orders_tenant_plan_start（tenant_id, plan_start_date, created_at DESC）INCLUDE (status) WHERE deleted_at IS NULL，让「租户 + 计划开始日期区间 + 状态」的列表 COUNT 走 index-only scan；随后 ANALYZE 刷新统计。实测（生产 2026-12-07，10 万行工单）：带区间 COUNT 冷态 483ms / 热态 8.4ms，原计划为 Parallel Seq Scan + 48056 行被过滤，因为已有索引只有 (tenant_id, created_at DESC)。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE INDEX IF NOT EXISTS（幂等）与 ANALYZE，不改表结构、不动数据。"
-    note: "regen-assets 自动补登 2026-12-07；effect/destructive_scan 需人工补齐后再 apply-forward"
+    note: "regen-assets 自动补登 2026-12-07；effect/destructive_scan 已人工复核补齐（#417）"
