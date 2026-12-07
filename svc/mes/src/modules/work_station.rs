@@ -216,58 +216,39 @@ pub async fn list_work_stations(
         }
     };
 
-    let mut params: Vec<serde_json::Value> = Vec::new();
-    let mut where_clause = String::from(
-        " WHERE ws.deleted_at IS NULL AND ws.status IN ('available','active','inactive')",
-    );
-
-    if let Some(status) = query.status.as_deref() {
-        let parsed = match WorkStationStatus::from_db_str(status) {
-            Some(v) => v,
-            None => return ApiResponse::bad_request("无效的工位状态"),
-        };
-        where_clause.push_str(" AND ws.status = $1");
-        params.push(serde_json::Value::String(parsed.as_db_str().to_string()));
-    }
-
-    if let Some(search) = query.search {
-        let pattern = format!("%{}%", search);
-        if where_clause.is_empty() {
-            where_clause.push_str(" AND (ws.station_no ILIKE $1 OR ws.station_name ILIKE $1)");
-        } else {
-            where_clause.push_str(&format!(
-                " AND (ws.station_no ILIKE ${} OR ws.station_name ILIKE ${})",
-                params.len() + 1,
-                params.len() + 1
-            ));
-        }
-        params.push(serde_json::Value::String(pattern));
-    }
-
-    // tenant 隔离（读路径 Claims bind，nil=全见）
-    let tenant_ph = params.len() + 1;
-    let tenant_filter = format!("ws.tenant_id = ${}::uuid", tenant_ph);
-    if where_clause.is_empty() {
-        where_clause.push_str(&format!(" WHERE {}", tenant_filter));
-    } else {
-        where_clause.push_str(&format!(" AND {}", tenant_filter));
-    }
+    // 固定占位符：$1 tenant、$2 status、$3 search（多列共用）、$4/$5 LIMIT/OFFSET。
     let tenant_uuid = get_tenant_id(&claims);
+    let status: Option<String> = match query.status.as_deref() {
+        Some(raw) => match WorkStationStatus::from_db_str(raw) {
+            Some(v) => Some(v.as_db_str().to_string()),
+            None => return ApiResponse::bad_request("无效的工位状态"),
+        },
+        None => None,
+    };
+    let search: Option<String> = query.search.map(|s| format!("%{}%", s));
 
-    let count_sql = format!(
-        "SELECT COUNT(*) as total FROM mes.work_stations ws{}",
-        where_clause
+    macro_rules! ws_where {
+        () => {
+            " WHERE ws.deleted_at IS NULL \
+             AND ws.status IN ('available','active','inactive') \
+             AND ws.tenant_id = $1::uuid \
+             AND ($2::text IS NULL OR ws.status = $2::text) \
+             AND ($3::text IS NULL OR ws.station_no ILIKE $3::text OR ws.station_name ILIKE $3::text)"
+        };
+    }
+
+    let count_sql = concat!(
+        "SELECT COUNT(*) as total FROM mes.work_stations ws",
+        ws_where!()
     );
 
-    let mut count_query = sqlx::query_scalar(sqlx::AssertSqlSafe(count_sql));
-    for p in &params {
-        // params 仅由本函数 push 的 String 变体组成，as_str 恒有值；兜底空串仅为消除 unwrap（杜绝 panic），正常路径行为不变
-        count_query = count_query.bind(p.as_str().unwrap_or(""));
-    }
-    count_query = count_query.bind(tenant_uuid);
-
-    let count_result = count_query.fetch_one(&mut scope).await;
-    let total: Option<i64> = match count_result {
+    let count_result = sqlx::query_scalar::<_, i64>(count_sql)
+        .bind(tenant_uuid)
+        .bind(status.as_deref())
+        .bind(search.as_deref())
+        .fetch_one(&mut scope)
+        .await;
+    let total: i64 = match count_result {
         Ok(c) => c,
         Err(e) => {
             tracing::error!("Failed to count work stations: {}", e);
@@ -275,7 +256,7 @@ pub async fn list_work_stations(
         }
     };
 
-    let fetch_sql = format!(
+    let fetch_sql = concat!(
         r#"
         SELECT 
             ws.id,
@@ -289,23 +270,20 @@ pub async fn list_work_stations(
             '' as workshop_name
         FROM mes.work_stations ws
         LEFT JOIN mes.equipment e ON ws.equipment_id = e.id
-        LEFT JOIN mes.production_processes pp ON ws.process_id = pp.id
-        {}
+        LEFT JOIN mes.production_processes pp ON ws.process_id = pp.id"#,
+        ws_where!(),
+        r#"
         ORDER BY ws.created_at DESC
-        LIMIT ${} OFFSET ${}
-        "#,
-        where_clause,
-        // tenant 隔离占 1 位，LIMIT/OFFSET 顺延 N+1/N+2（无筛选时 LIMIT $1 会复用 tenant_uuid → uuid 类型错误 → 500）
-        params.len() + 2,
-        params.len() + 3
+        LIMIT $4 OFFSET $5
+        "#
     );
 
-    let mut fetch_query = sqlx::query(sqlx::AssertSqlSafe(fetch_sql));
-    for p in &params {
-        // params 仅由本函数 push 的 String 变体组成，as_str 恒有值；兜底空串仅为消除 unwrap（杜绝 panic），正常路径行为不变
-        fetch_query = fetch_query.bind(p.as_str().unwrap_or(""));
-    }
-    fetch_query = fetch_query.bind(tenant_uuid).bind(page_size).bind(offset);
+    let fetch_query = sqlx::query(fetch_sql)
+        .bind(tenant_uuid)
+        .bind(status.as_deref())
+        .bind(search.as_deref())
+        .bind(page_size)
+        .bind(offset);
 
     let workstations = match fetch_query.fetch_all(&mut scope).await {
         Ok(w) => w,
@@ -323,7 +301,7 @@ pub async fn list_work_stations(
     ApiResponse::success(
         ListWorkStationsResponse {
             workstations: workstation_list,
-            total: total.unwrap_or(0),
+            total,
             page: page as i32,
             page_size: page_size as i32,
         },

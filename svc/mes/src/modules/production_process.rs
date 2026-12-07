@@ -178,38 +178,31 @@ pub async fn list_processes(
         }
     };
 
-    let mut params: Vec<String> = Vec::new();
-    let mut where_clause = String::from(" WHERE tenant_id = $1");
+    // 固定占位符：$1 tenant、$2 status、$3 search（三列共用）、$4/$5 LIMIT/OFFSET。
+    let status: Option<String> = query.status;
+    let search: Option<String> = query.search.map(|s| format!("%{}%", s));
 
-    if let Some(status) = query.status {
-        let idx = params.len() + 2;
-        where_clause.push_str(&format!(" AND status = ${}", idx));
-        params.push(status);
+    macro_rules! pproc_where {
+        () => {
+            " WHERE tenant_id = $1::uuid \
+             AND ($2::text IS NULL OR status = $2::text) \
+             AND ($3::text IS NULL OR process_code ILIKE $3::text \
+                             OR process_name ILIKE $3::text \
+                             OR description ILIKE $3::text)"
+        };
     }
 
-    if let Some(search) = query.search {
-        let pattern = format!("%{}%", search);
-        let idx = params.len() + 2;
-        where_clause.push_str(&format!(
-            " AND (process_code ILIKE ${} OR process_name ILIKE ${} OR description ILIKE ${})",
-            idx, idx, idx
-        ));
-        params.push(pattern);
-    }
-
-    let count_sql = format!(
-        "SELECT COUNT(*) as total FROM mes.production_processes{}",
-        where_clause
+    let count_sql = concat!(
+        "SELECT COUNT(*) as total FROM mes.production_processes",
+        pproc_where!()
     );
 
-    let mut count_query = sqlx::query_scalar(sqlx::AssertSqlSafe(count_sql));
-    count_query = count_query.bind(tenant_id);
-    for p in &params {
-        count_query = count_query.bind(p.clone());
-    }
+    let count_query = sqlx::query_scalar::<_, i64>(count_sql)
+        .bind(tenant_id)
+        .bind(status.as_deref())
+        .bind(search.as_deref());
 
-    let count_result = count_query.fetch_one(&mut scope).await;
-    let total: Option<i64> = match count_result {
+    let total: i64 = match count_query.fetch_one(&mut scope).await {
         Ok(c) => c,
         Err(e) => {
             tracing::error!("Failed to count processes: {}", e);
@@ -217,28 +210,26 @@ pub async fn list_processes(
         }
     };
 
-    let fetch_sql = format!(
+    let fetch_sql = concat!(
         r#"
         SELECT
             id, process_code AS process_no, process_name AS name, description, version,
             status, sequence, equipment_required, CAST(standard_time_minutes AS INTEGER) AS estimated_duration,
             created_at, updated_at
-        FROM mes.production_processes
-        {}
+        FROM mes.production_processes"#,
+        pproc_where!(),
+        r#"
         ORDER BY sequence ASC, created_at DESC
-        LIMIT ${} OFFSET ${}
-        "#,
-        where_clause,
-        params.len() + 2,
-        params.len() + 3
+        LIMIT $4 OFFSET $5
+        "#
     );
 
-    let mut fetch_query = sqlx::query(sqlx::AssertSqlSafe(fetch_sql));
-    fetch_query = fetch_query.bind(tenant_id);
-    for p in &params {
-        fetch_query = fetch_query.bind(p.clone());
-    }
-    fetch_query = fetch_query.bind(page_size).bind(offset);
+    let fetch_query = sqlx::query(fetch_sql)
+        .bind(tenant_id)
+        .bind(status.as_deref())
+        .bind(search.as_deref())
+        .bind(page_size)
+        .bind(offset);
 
     let processes = match fetch_query.fetch_all(&mut scope).await {
         Ok(p) => p,
@@ -296,7 +287,7 @@ pub async fn list_processes(
     ApiResponse::success(
         ListProcessesResponse {
             processes: processes_list,
-            total: total.unwrap_or(0),
+            total,
             page,
             page_size,
         },

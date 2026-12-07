@@ -311,12 +311,11 @@ pub async fn list_work_stations(
         }
     };
     let tenant_id = get_tenant_id(&claims);
-    let names = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(
+    let names = sqlx::query_scalar::<_, String>(
         "SELECT DISTINCT pp.work_station_name FROM mes.production_processes pp \
          WHERE pp.work_station_name IS NOT NULL AND pp.work_station_name <> '' \
-           AND pp.tenant_id = $1::uuid ORDER BY 1"
-            .to_string(),
-    ))
+           AND pp.tenant_id = $1::uuid ORDER BY 1",
+    )
     .bind(tenant_id)
     .fetch_all(&mut scope)
     .await;

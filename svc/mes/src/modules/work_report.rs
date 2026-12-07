@@ -305,59 +305,42 @@ pub async fn list_work_reports(
         }
     };
 
-    let mut params: Vec<serde_json::Value> = Vec::new();
-    let mut where_clause = String::new();
-
-    if let Some(raw_status) = query.status.as_deref() {
-        let raw_status = raw_status.trim();
-        if !raw_status.is_empty() && !raw_status.eq_ignore_ascii_case("all") {
-            let Some(status) = WorkReportStatus::from_db_str(raw_status) else {
+    // 固定占位符：$1 tenant、$2 status、$3 search（四列共用）、$4/$5 LIMIT/OFFSET。
+    let tenant_uuid = get_tenant_id(&claims);
+    let status: Option<String> = match query.status.as_deref().map(str::trim) {
+        Some(raw) if !raw.is_empty() && !raw.eq_ignore_ascii_case("all") => {
+            let Some(status) = WorkReportStatus::from_db_str(raw) else {
                 return ApiResponse::bad_request("无效的报工状态");
             };
-            where_clause.push_str(" WHERE wr.status = $1");
-            params.push(serde_json::Value::String(status.as_db_str().to_string()));
+            Some(status.as_db_str().to_string())
         }
+        _ => None,
+    };
+    let search: Option<String> = query.search.map(|s| format!("%{}%", s));
+
+    macro_rules! wr_where {
+        () => {
+            " WHERE wr.tenant_id = $1::uuid \
+             AND ($2::text IS NULL OR wr.status = $2::text) \
+             AND ($3::text IS NULL OR wr.report_no ILIKE $3::text \
+                             OR wr.reporter_name ILIKE $3::text \
+                             OR wr.work_order_no ILIKE $3::text \
+                             OR wr.order_no ILIKE $3::text)"
+        };
     }
 
-    if let Some(search) = query.search {
-        let pattern = format!("%{}%", search);
-        if where_clause.is_empty() {
-            where_clause.push_str(
-                " WHERE (wr.report_no ILIKE $1 OR wr.reporter_name ILIKE $1 OR wr.work_order_no ILIKE $1 OR wr.order_no ILIKE $1)",
-            );
-        } else {
-            let idx = params.len() + 1;
-            where_clause.push_str(&format!(
-                " AND (wr.report_no ILIKE ${idx} OR wr.reporter_name ILIKE ${idx} OR wr.work_order_no ILIKE ${idx} OR wr.order_no ILIKE ${idx})",
-            ));
-        }
-        params.push(serde_json::Value::String(pattern));
-    }
-
-    // tenant 隔离（读路径 Claims bind，nil=全见）
-    let tenant_ph = params.len() + 1;
-    let tenant_filter = format!("wr.tenant_id = ${}::uuid", tenant_ph);
-    if where_clause.is_empty() {
-        where_clause.push_str(&format!(" WHERE {}", tenant_filter));
-    } else {
-        where_clause.push_str(&format!(" AND {}", tenant_filter));
-    }
-    let tenant_uuid = get_tenant_id(&claims);
-
-    let count_sql = format!(
-        "SELECT COUNT(*) as total FROM mes.work_reports wr{}",
-        where_clause
+    let count_sql = concat!(
+        "SELECT COUNT(*) as total FROM mes.work_reports wr",
+        wr_where!()
     );
 
-    let mut count_query = sqlx::query_scalar(sqlx::AssertSqlSafe(count_sql));
-    for p in &params {
-        // params 仅由本函数 push 的 String 变体组成，as_str 恒有值；兜底空串仅为消除 unwrap（杜绝 panic），正常路径行为不变
-        count_query = count_query.bind(p.as_str().unwrap_or(""));
-    }
-    count_query = count_query.bind(tenant_uuid);
-
-    let count_result = count_query.fetch_one(&mut scope).await;
-    let total: Option<i64> = match count_result {
+    let count_result = sqlx::query_scalar::<_, i64>(count_sql)
+        .bind(tenant_uuid)
+        .bind(status.as_deref())
+        .bind(search.as_deref())
+        .fetch_one(&mut scope)
+        .await;
+    let total: i64 = match count_result {
         Ok(c) => c,
         Err(e) => {
             tracing::error!("Failed to count work reports: {}", e);
@@ -365,7 +348,7 @@ pub async fn list_work_reports(
         }
     };
 
-    let fetch_sql = format!(
+    let fetch_sql = concat!(
         r#"
         SELECT
             wr.id, wr.report_no, wr.work_order_id, wr.work_order_no,
@@ -374,24 +357,20 @@ pub async fn list_work_reports(
             wr.output_quantity, wr.defect_quantity, wr.labor_hours, wr.remark,
             wr.status, wr.approved_by, wr.approved_at, wr.approval_remark,
             wr.created_at, wr.updated_at
-        FROM mes.work_reports wr
-        {}
+        FROM mes.work_reports wr"#,
+        wr_where!(),
+        r#"
         ORDER BY wr.created_at DESC
-        LIMIT ${} OFFSET ${}
-        "#,
-        where_clause,
-        // tenant 隔离占 1 位（where_clause 内 $N），LIMIT/OFFSET 必须顺延到 N+1/N+2，
-        // 否则无筛选时 LIMIT $1 复用 tenant_uuid → uuid 类型错误 → 500
-        params.len() + 2,
-        params.len() + 3
+        LIMIT $4 OFFSET $5
+        "#
     );
 
-    let mut fetch_query = sqlx::query(sqlx::AssertSqlSafe(fetch_sql));
-    for p in &params {
-        // params 仅由本函数 push 的 String 变体组成，as_str 恒有值；兜底空串仅为消除 unwrap（杜绝 panic），正常路径行为不变
-        fetch_query = fetch_query.bind(p.as_str().unwrap_or(""));
-    }
-    fetch_query = fetch_query.bind(tenant_uuid).bind(page_size).bind(offset);
+    let fetch_query = sqlx::query(fetch_sql)
+        .bind(tenant_uuid)
+        .bind(status.as_deref())
+        .bind(search.as_deref())
+        .bind(page_size)
+        .bind(offset);
 
     let rows = match fetch_query.fetch_all(&mut scope).await {
         Ok(r) => r,
@@ -485,7 +464,7 @@ pub async fn list_work_reports(
     ApiResponse::success(
         serde_json::json!({
             "reports": reports,
-            "total": total.unwrap_or(0),
+            "total": total,
             "page": page,
             "page_size": page_size,
         }),
