@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import CrudPage from '@/components/templates/CrudPage';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
-import { expenseLimitSchema } from '@/schemas/finance';
-import { expenseLimitApi } from '@/api/finance';
+import { expenseLimitSchema } from '@/schemas/finance/expenseLimit';
+import { expenseLimitApi } from '@/api/finance/expenseLimit';
 
 const apiAdapter = createCrudPageAdapter(expenseLimitApi);
 

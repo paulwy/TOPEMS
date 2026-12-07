@@ -38,7 +38,7 @@ export const expenseLimitSchema: EntitySchema = {
       type: 'select',
       placeholder: i18n.t('finance.expense_limit.k3'),
       listWidth: 180,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const id = row.employee_id;
         return id ? String(id) : i18n.t('finance.expense_limit.k4');
       },
@@ -94,7 +94,7 @@ export const expenseLimitSchema: EntitySchema = {
       required: true,
       defaultValue: 0,
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => formatMoney(row.limit_amount as number),
+      renderCell: (row: Record<string, unknown>, _index: number) => formatMoney(row.limit_amount as number),
     },
     {
       name: 'currency',
@@ -107,17 +107,10 @@ export const expenseLimitSchema: EntitySchema = {
     {
       name: 'enabled',
       label: i18n.t('finance.expense_limit.k18'),
-      type: 'select',
+      type: 'switch',
       defaultValue: true,
       listWidth: 80,
-      options: {
-        type: 'static',
-        options: [
-          { value: true, label: i18n.t('finance.expense_limit.k19') },
-          { value: false, label: i18n.t('finance.expense_limit.k20') },
-        ],
-      },
-      renderCell: (row: Record<string, unknown>) =>
+      renderCell: (row: Record<string, unknown>, _index: number) =>
         row.enabled === false
           ? i18n.t('finance.expense_limit.k20')
           : i18n.t('finance.expense_limit.k19'),
