@@ -12,190 +12,6 @@ interface DashboardPageProps {
   /** 看板全局筛选条件 */
   filters?: Record<string, unknown>;
 }
-
-/** ScmPurchaseOrderPage 路由 Props · 模板=list */
-interface ScmPurchaseOrderPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** PurchaseRequisitionPage 路由 Props · 模板=list */
-interface PurchaseRequisitionPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** ScmPurchaseItemPage 路由 Props · 模板=list */
-interface ScmPurchaseItemPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** ScmSupplierPage 路由 Props · 模板=list */
-interface ScmSupplierPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** ScmSupplierProductPage 路由 Props · 模板=list */
-interface ScmSupplierProductPageProps {
-  /** 预留 */
-  section?: string;
-}
-
-/** SupplierAdmissionPage 路由 Props · 模板=list */
-interface SupplierAdmissionPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** ScmEvaluationPage 路由 Props · 模板=list */
-interface ScmEvaluationPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** ScmDeliveryAppointmentPage 路由 Props · 模板=list */
-interface ScmDeliveryAppointmentPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** MrpPlanPage 路由 Props · 模板=list */
-interface MrpPlanPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** MrpSuggestionPage 路由 Props · 模板=list */
-interface MrpSuggestionPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** ScmOverviewPage 路由 Props · 模板=dashboard */
-interface ScmOverviewPageProps {
-  /** 仪表盘视图类型 */
-  variant?: 'overview' | 'executive';
-  /** 看板全局筛选条件 */
-  filters?: Record<string, unknown>;
-}
-
-/** ScmPurchaseAnomaliesPage 路由 Props · 模板=dashboard */
-interface ScmPurchaseAnomaliesPageProps {
-  /** 总览视图类型 */
-  variant?: 'overview' | 'executive';
-  /** 全局筛选条件（天数等） */
-  filters?: Record<string, unknown>;
-}
-
-/** ScmInventoryTurnoverPage 路由 Props · 模板=stats */
-interface ScmInventoryTurnoverPageProps {
-  /** 统计面板展示的指标列表 */
-  metrics?: string[];
-  /** 统计起止时间 ISO 字符串 */
-  timeRange?: [string, string];
-}
-
-/** ScmInventoryLedgerPage 路由 Props · 模板=stats */
-interface ScmInventoryLedgerPageProps {
-  /** 默认展示的页签：0=库存快照 1=流水 */
-  defaultTab?: number;
-}
-
-/** ScmPriceComparisonPage 路由 Props · 模板=stats */
-interface ScmPriceComparisonPageProps {
-  /** 统计面板展示的指标列表 */
-  metrics?: string[];
-  /** 统计起止时间 ISO 字符串 */
-  timeRange?: [string, string];
-}
-
-/** ScmPurchaseContractPage 路由 Props · 模板=list */
-interface ScmPurchaseContractPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** SourcingStrategyPage 路由 Props · 模板=settings */
-interface SourcingStrategyPageProps {
-  /** 当前定位的设置分组 key */
-  section?: string;
-  /** 设置面板主题（预留） */
-  theme?: 'light' | 'dark';
-}
-
-/** QuotaTemplatePage 路由 Props · 模板=settings */
-interface QuotaTemplatePageProps {
-  /** 当前定位的设置分组 key */
-  section?: string;
-  /** 设置面板主题（预留） */
-  theme?: 'light' | 'dark';
-}
-
-/** PurchaseThresholdPage 路由 Props · 模板=settings */
-interface PurchaseThresholdPageProps {
-  /** 当前定位的设置分组 key */
-  section?: string;
-  /** 设置面板主题（预留） */
-  theme?: 'light' | 'dark';
-}
-
-/** SupplierTierPage 路由 Props · 模板=settings */
-interface ScmPurchaseInquiryPageProps {
-  /** 预留：询价单页暂无外部入参 */
-  section?: string;
-}
-interface ScmSupplierQuotePageProps {
-  /** 预留：报价页暂无外部入参 */
-  section?: string;
-}
-interface SupplierTierPageProps {
-  /** 当前定位的设置分组 key */
-  section?: string;
-  /** 设置面板主题（预留） */
-  theme?: 'light' | 'dark';
-}
 export const SCM_PATHS = {
   root: '/scm',
   dashboard: '/scm/dashboard',
@@ -259,7 +75,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'overview',
       requiredPermissions: ['scm:dashboard:read'],
       action: 'read',
-    } satisfies RouteConfigV2<DashboardPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.purchaseAnomalies,
       element: lazyWithRetry(
@@ -274,7 +90,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['scm:purchase_order:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmPurchaseAnomaliesPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.purchaseOrders,
       element: lazyWithRetry(
@@ -291,7 +107,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['scm:purchase_order:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmPurchaseOrderPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.purchaseRequisition,
       element: lazyWithRetry(
@@ -308,7 +124,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['scm:purchase_requisition:read'],
       action: 'read',
-    } satisfies RouteConfigV2<PurchaseRequisitionPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.purchaseInquiry,
       element: lazyWithRetry(
@@ -323,7 +139,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['scm:purchase_order:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmPurchaseInquiryPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.supplierQuote,
       element: lazyWithRetry(
@@ -338,7 +154,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['scm:price_comparison:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmSupplierQuotePageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.purchaseItems,
       element: lazyWithRetry(
@@ -355,7 +171,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['scm:purchase_item:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmPurchaseItemPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.suppliers,
       element: lazyWithRetry(() => import('@/components/scm/ScmSupplierPage'), 'ScmSupplierPage'),
@@ -369,7 +185,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'master',
       requiredPermissions: ['scm:supplier:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmSupplierPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.supplierProducts,
       element: lazyWithRetry(
@@ -384,7 +200,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'master',
       requiredPermissions: ['scm:supplier:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmSupplierProductPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.supplierAdmission,
       element: lazyWithRetry(
@@ -401,7 +217,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'master',
       requiredPermissions: ['scm:supplier_admission:read'],
       action: 'read',
-    } satisfies RouteConfigV2<SupplierAdmissionPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.supplierEvaluation,
       element: lazyWithRetry(
@@ -418,7 +234,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['scm:supplier_evaluation:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmEvaluationPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.deliveryAppointment,
       element: lazyWithRetry(
@@ -435,7 +251,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['scm:delivery_appointment:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmDeliveryAppointmentPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.mrpPlan,
       element: lazyWithRetry(() => import('@/components/scm/MrpPlanPage'), 'MrpPlanPage'),
@@ -449,7 +265,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['scm:mrp_plan:read'],
       action: 'read',
-    } satisfies RouteConfigV2<MrpPlanPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.mrpSuggestion,
       element: lazyWithRetry(
@@ -466,7 +282,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['scm:mrp_suggestion:read'],
       action: 'read',
-    } satisfies RouteConfigV2<MrpSuggestionPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.overview,
       element: lazyWithRetry(() => import('@/components/scm/ScmOverviewPage'), 'ScmOverviewPage'),
@@ -480,7 +296,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['scm:overview:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmOverviewPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.inventoryTurnover,
       element: lazyWithRetry(
@@ -497,7 +313,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['scm:inventory_turnover:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmInventoryTurnoverPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.inventoryLedger,
       element: lazyWithRetry(
@@ -512,7 +328,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['scm:purchase_order:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmInventoryLedgerPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.priceComparison,
       element: lazyWithRetry(
@@ -529,7 +345,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['scm:price_comparison:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmPriceComparisonPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.purchaseContract,
       element: lazyWithRetry(
@@ -546,7 +362,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['scm:contract:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmPurchaseContractPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.incomingNotices,
       element: lazyWithRetry(
@@ -563,7 +379,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['scm:purchase_order:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmPurchaseContractPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.incomingInspections,
       element: lazyWithRetry(
@@ -580,7 +396,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['scm:purchase_order:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmPurchaseContractPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.incomingReturns,
       element: lazyWithRetry(
@@ -595,7 +411,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['scm:purchase_order:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmPurchaseContractPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.qualityLoss,
       element: lazyWithRetry(
@@ -610,7 +426,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['scm:purchase_order:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmPurchaseContractPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.supplierQualityAlerts,
       element: lazyWithRetry(
@@ -625,7 +441,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['scm:purchase_order:read'],
       action: 'read',
-    } satisfies RouteConfigV2<ScmPurchaseContractPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.settingSourcingStrategy,
       element: lazyWithRetry(
@@ -642,7 +458,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'setting',
       requiredPermissions: ['scm:sourcing_strategy:read'],
       action: 'read',
-    } satisfies RouteConfigV2<SourcingStrategyPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.settingQuotaTemplate,
       element: lazyWithRetry(
@@ -659,7 +475,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'setting',
       requiredPermissions: ['scm:quota_template:read'],
       action: 'read',
-    } satisfies RouteConfigV2<QuotaTemplatePageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.settingPurchaseThreshold,
       element: lazyWithRetry(
@@ -676,7 +492,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'setting',
       requiredPermissions: ['scm:purchase_threshold:read'],
       action: 'read',
-    } satisfies RouteConfigV2<PurchaseThresholdPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: SCM_PATHS.settingSupplierTier,
       element: lazyWithRetry(
@@ -693,7 +509,7 @@ export const scmModuleConfig: RouteModuleConfig = {
       group: 'setting',
       requiredPermissions: ['scm:supplier_tier:read'],
       action: 'read',
-    } satisfies RouteConfigV2<SupplierTierPageProps>,
+    } satisfies RouteConfigV2,
   ],
 };
 

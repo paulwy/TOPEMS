@@ -19,49 +19,8 @@ export const INTEGRATION_PATHS = {
   wmsScm: '/integration/wms-scm',
   settings: '/integration/settings',
 } as const;
-interface IntegrationDashboardPageProps {}
 
-interface IntegrationConnectionsPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface IntegrationMappingsPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface IntegrationEventsPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface IntegrationErpOverviewPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface IntegrationLimsQmsPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface IntegrationMesErpPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface IntegrationWmsScmPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface IntegrationSettingsPageProps {}
-
-const integrationDashboardRoute: RouteConfigV2<IntegrationDashboardPageProps> = {
+const integrationDashboardRoute: RouteConfigV2 = {
   path: INTEGRATION_PATHS.dashboard,
   element: lazyWithRetry(
     () => import('@/components/integration/IntegrationDashboardPage'),
@@ -79,7 +38,7 @@ const integrationDashboardRoute: RouteConfigV2<IntegrationDashboardPageProps> = 
   action: 'read',
 };
 
-const integrationConnectionsRoute: RouteConfigV2<IntegrationConnectionsPageProps> = {
+const integrationConnectionsRoute: RouteConfigV2 = {
   path: INTEGRATION_PATHS.connections,
   element: lazyWithRetry(
     () => import('@/components/integration/IntegrationConnectionsPage'),
@@ -97,7 +56,7 @@ const integrationConnectionsRoute: RouteConfigV2<IntegrationConnectionsPageProps
   action: 'read',
 };
 
-const integrationMappingsRoute: RouteConfigV2<IntegrationMappingsPageProps> = {
+const integrationMappingsRoute: RouteConfigV2 = {
   path: INTEGRATION_PATHS.mappings,
   element: lazyWithRetry(
     () => import('@/components/integration/IntegrationMappingsPage'),
@@ -115,7 +74,7 @@ const integrationMappingsRoute: RouteConfigV2<IntegrationMappingsPageProps> = {
   action: 'read',
 };
 
-const integrationEventsRoute: RouteConfigV2<IntegrationEventsPageProps> = {
+const integrationEventsRoute: RouteConfigV2 = {
   path: INTEGRATION_PATHS.events,
   element: lazyWithRetry(
     () => import('@/components/integration/IntegrationEventsPage'),
@@ -133,7 +92,7 @@ const integrationEventsRoute: RouteConfigV2<IntegrationEventsPageProps> = {
   action: 'read',
 };
 
-const integrationErpOverviewRoute: RouteConfigV2<IntegrationErpOverviewPageProps> = {
+const integrationErpOverviewRoute: RouteConfigV2 = {
   path: INTEGRATION_PATHS.erpOverview,
   element: lazyWithRetry(
     () => import('@/components/integration/IntegrationErpOverviewPage'),
@@ -151,7 +110,7 @@ const integrationErpOverviewRoute: RouteConfigV2<IntegrationErpOverviewPageProps
   action: 'read',
 };
 
-const integrationLimsQmsRoute: RouteConfigV2<IntegrationLimsQmsPageProps> = {
+const integrationLimsQmsRoute: RouteConfigV2 = {
   path: INTEGRATION_PATHS.limsQms,
   element: lazyWithRetry(
     () => import('@/components/integration/IntegrationLimsQmsPage'),
@@ -169,7 +128,7 @@ const integrationLimsQmsRoute: RouteConfigV2<IntegrationLimsQmsPageProps> = {
   action: 'read',
 };
 
-const integrationMesErpRoute: RouteConfigV2<IntegrationMesErpPageProps> = {
+const integrationMesErpRoute: RouteConfigV2 = {
   path: INTEGRATION_PATHS.mesErp,
   element: lazyWithRetry(
     () => import('@/components/integration/IntegrationMesErpPage'),
@@ -187,7 +146,7 @@ const integrationMesErpRoute: RouteConfigV2<IntegrationMesErpPageProps> = {
   action: 'read',
 };
 
-const integrationWmsScmRoute: RouteConfigV2<IntegrationWmsScmPageProps> = {
+const integrationWmsScmRoute: RouteConfigV2 = {
   path: INTEGRATION_PATHS.wmsScm,
   element: lazyWithRetry(
     () => import('@/components/integration/IntegrationWmsScmPage'),
@@ -205,7 +164,7 @@ const integrationWmsScmRoute: RouteConfigV2<IntegrationWmsScmPageProps> = {
   action: 'read',
 };
 
-const integrationSettingsRoute: RouteConfigV2<IntegrationSettingsPageProps> = {
+const integrationSettingsRoute: RouteConfigV2 = {
   path: INTEGRATION_PATHS.settings,
   element: lazyWithRetry(
     () => import('@/components/integration/IntegrationSettingsPage'),

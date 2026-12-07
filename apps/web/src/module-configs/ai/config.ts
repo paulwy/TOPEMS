@@ -22,60 +22,8 @@ export const AI_PATHS = {
   dshKnowledge: '/ai/dsh-knowledge',
   dshRag: '/ai/dsh-rag',
 } as const;
-interface AiDashboardPageProps {}
 
-interface AiChatPageProps {
-  mode?: 'create' | 'edit' | 'view';
-  initialValues?: Record<string, unknown>;
-}
-
-interface AiCodeAssistantPageProps {
-  mode?: 'create' | 'edit' | 'view';
-  initialValues?: Record<string, unknown>;
-}
-
-interface AiDocumentAnalysisPageProps {
-  mode?: 'create' | 'edit' | 'view';
-  initialValues?: Record<string, unknown>;
-}
-
-interface AiKnowledgeBasePageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface AiPromptLibraryPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface AiModelSettingsPageProps {}
-
-interface AiAssistantPageProps {
-  mode?: 'create' | 'edit' | 'view';
-  initialValues?: Record<string, unknown>;
-}
-
-interface DifyChatPageProps {
-  mode?: 'create' | 'edit' | 'view';
-  initialValues?: Record<string, unknown>;
-}
-
-interface BusinessCopilotPageProps {
-  module?: string;
-}
-
-interface GovernanceDashboardPageProps {
-  timeRange?: string;
-}
-
-interface DshKnowledgePageProps {}
-
-interface DshRagPageProps {}
-
-const aiDashboardRoute: RouteConfigV2<AiDashboardPageProps> = {
+const aiDashboardRoute: RouteConfigV2 = {
   path: AI_PATHS.dashboard,
   element: lazyWithRetry(
     () => import('@/components/ai/AiDashboardPage'),
@@ -93,7 +41,7 @@ const aiDashboardRoute: RouteConfigV2<AiDashboardPageProps> = {
   action: 'read',
 };
 
-const aiChatRoute: RouteConfigV2<AiChatPageProps> = {
+const aiChatRoute: RouteConfigV2 = {
   path: AI_PATHS.chat,
   element: lazyWithRetry(() => import('@/components/ai/AiChatPage'), '@/components/ai/AiChatPage'),
   module: 'ai',
@@ -108,7 +56,7 @@ const aiChatRoute: RouteConfigV2<AiChatPageProps> = {
   action: 'read',
 };
 
-const aiCodeAssistantRoute: RouteConfigV2<AiCodeAssistantPageProps> = {
+const aiCodeAssistantRoute: RouteConfigV2 = {
   path: AI_PATHS.code,
   element: lazyWithRetry(
     () => import('@/components/ai/AiCodeAssistantPage'),
@@ -126,7 +74,7 @@ const aiCodeAssistantRoute: RouteConfigV2<AiCodeAssistantPageProps> = {
   action: 'read',
 };
 
-const aiDocumentAnalysisRoute: RouteConfigV2<AiDocumentAnalysisPageProps> = {
+const aiDocumentAnalysisRoute: RouteConfigV2 = {
   path: AI_PATHS.document,
   element: lazyWithRetry(
     () => import('@/components/ai/AiDocumentAnalysisPage'),
@@ -144,7 +92,7 @@ const aiDocumentAnalysisRoute: RouteConfigV2<AiDocumentAnalysisPageProps> = {
   action: 'read',
 };
 
-const aiKnowledgeBaseRoute: RouteConfigV2<AiKnowledgeBasePageProps> = {
+const aiKnowledgeBaseRoute: RouteConfigV2 = {
   path: AI_PATHS.knowledge,
   element: lazyWithRetry(
     () => import('@/components/ai/AiKnowledgeBasePage'),
@@ -162,7 +110,7 @@ const aiKnowledgeBaseRoute: RouteConfigV2<AiKnowledgeBasePageProps> = {
   action: 'read',
 };
 
-const aiPromptLibraryRoute: RouteConfigV2<AiPromptLibraryPageProps> = {
+const aiPromptLibraryRoute: RouteConfigV2 = {
   path: AI_PATHS.prompts,
   element: lazyWithRetry(
     () => import('@/components/ai/AiPromptLibraryPage'),
@@ -180,7 +128,7 @@ const aiPromptLibraryRoute: RouteConfigV2<AiPromptLibraryPageProps> = {
   action: 'read',
 };
 
-const aiModelSettingsRoute: RouteConfigV2<AiModelSettingsPageProps> = {
+const aiModelSettingsRoute: RouteConfigV2 = {
   path: AI_PATHS.settings,
   element: lazyWithRetry(
     () => import('@/components/ai/AiModelSettingsPage'),
@@ -198,7 +146,7 @@ const aiModelSettingsRoute: RouteConfigV2<AiModelSettingsPageProps> = {
   action: 'admin',
 };
 
-const aiAssistantRoute: RouteConfigV2<AiAssistantPageProps> = {
+const aiAssistantRoute: RouteConfigV2 = {
   path: AI_PATHS.assistant,
   element: lazyWithRetry(
     () => import('@/components/ai/AiAssistantPage'),
@@ -216,7 +164,7 @@ const aiAssistantRoute: RouteConfigV2<AiAssistantPageProps> = {
   action: 'read',
 };
 
-const difyChatRoute: RouteConfigV2<DifyChatPageProps> = {
+const difyChatRoute: RouteConfigV2 = {
   path: AI_PATHS.difyChat,
   element: lazyWithRetry(
     () => import('@/components/ai/DifyChatPage'),
@@ -234,7 +182,7 @@ const difyChatRoute: RouteConfigV2<DifyChatPageProps> = {
   action: 'read',
 };
 
-const businessCopilotRoute: RouteConfigV2<BusinessCopilotPageProps> = {
+const businessCopilotRoute: RouteConfigV2 = {
   path: AI_PATHS.businessCopilot,
   element: lazyWithRetry(
     () => import('@/components/ai/BusinessCopilotPage'),
@@ -252,7 +200,7 @@ const businessCopilotRoute: RouteConfigV2<BusinessCopilotPageProps> = {
   action: 'read',
 };
 
-const dshRagRoute: RouteConfigV2<DshRagPageProps> = {
+const dshRagRoute: RouteConfigV2 = {
   path: AI_PATHS.dshRag,
   element: lazyWithRetry(() => import('@/components/ai/DshRagPage'), '@/components/ai/DshRagPage'),
   module: 'ai',
@@ -267,7 +215,7 @@ const dshRagRoute: RouteConfigV2<DshRagPageProps> = {
   action: 'read',
 };
 
-const dshKnowledgeRoute: RouteConfigV2<DshKnowledgePageProps> = {
+const dshKnowledgeRoute: RouteConfigV2 = {
   path: AI_PATHS.dshKnowledge,
   element: lazyWithRetry(
     () => import('@/components/ai/DshKnowledgePage'),
@@ -285,7 +233,7 @@ const dshKnowledgeRoute: RouteConfigV2<DshKnowledgePageProps> = {
   action: 'read',
 };
 
-const governanceDashboardRoute: RouteConfigV2<GovernanceDashboardPageProps> = {
+const governanceDashboardRoute: RouteConfigV2 = {
   path: AI_PATHS.governanceDashboard,
   element: lazyWithRetry(
     () => import('@/components/ai/GovernanceDashboardPage'),

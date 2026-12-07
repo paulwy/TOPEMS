@@ -23,55 +23,13 @@ export const BI_PATHS = {
   dataAnalysis: '/bi/data-analysis',
   gis: '/bi/gis',
 } as const;
-interface BIDashboardPageProps {}
-
-interface BIAnalyticsPageProps {}
-
-interface BIComparisonPageProps {}
-
-interface BIDataSourcePageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface DatasetPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface BIReportPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface BIVisualizationPageProps {}
 
 interface ReportBuilderPageProps {
   mode?: 'create' | 'edit' | 'view';
   initialValues?: Record<string, unknown>;
 }
 
-interface BiPermissionPageProps {}
-
-interface BiIndexPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface BIModuleDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface DataAnalysisPageProps {}
-
-interface GisPageProps {}
-
-const bIDashboardRoute: RouteConfigV2<BIDashboardPageProps> = {
+const bIDashboardRoute: RouteConfigV2 = {
   path: BI_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/bi/BIDashboardPage'), 'BIDashboardPage'),
   module: 'bi',
@@ -86,7 +44,7 @@ const bIDashboardRoute: RouteConfigV2<BIDashboardPageProps> = {
   group: 'overview',
 };
 
-const bIAnalyticsRoute: RouteConfigV2<BIAnalyticsPageProps> = {
+const bIAnalyticsRoute: RouteConfigV2 = {
   path: BI_PATHS.analytics,
   element: lazyWithRetry(() => import('@/components/bi/BIAnalyticsPage'), 'BIAnalyticsPage'),
   module: 'bi',
@@ -101,7 +59,7 @@ const bIAnalyticsRoute: RouteConfigV2<BIAnalyticsPageProps> = {
   group: 'analytics',
 };
 
-const bIComparisonRoute: RouteConfigV2<BIComparisonPageProps> = {
+const bIComparisonRoute: RouteConfigV2 = {
   path: BI_PATHS.comparison,
   element: lazyWithRetry(() => import('@/components/bi/BIComparisonPage'), 'BIComparisonPage'),
   module: 'bi',
@@ -116,7 +74,7 @@ const bIComparisonRoute: RouteConfigV2<BIComparisonPageProps> = {
   group: 'analytics',
 };
 
-const bIDataSourceRoute: RouteConfigV2<BIDataSourcePageProps> = {
+const bIDataSourceRoute: RouteConfigV2 = {
   path: BI_PATHS.dataSource,
   element: lazyWithRetry(() => import('@/components/bi/BIDataSourcePage'), 'BIDataSourcePage'),
   module: 'bi',
@@ -131,7 +89,7 @@ const bIDataSourceRoute: RouteConfigV2<BIDataSourcePageProps> = {
   group: 'setting',
 };
 
-const datasetRoute: RouteConfigV2<DatasetPageProps> = {
+const datasetRoute: RouteConfigV2 = {
   path: BI_PATHS.dataset,
   element: lazyWithRetry(() => import('@/components/bi/DatasetPage'), 'DatasetPage'),
   module: 'bi',
@@ -146,7 +104,7 @@ const datasetRoute: RouteConfigV2<DatasetPageProps> = {
   group: 'setting',
 };
 
-const bIReportRoute: RouteConfigV2<BIReportPageProps> = {
+const bIReportRoute: RouteConfigV2 = {
   path: BI_PATHS.report,
   element: lazyWithRetry(() => import('@/components/bi/BIReportPage'), 'BIReportPage'),
   module: 'bi',
@@ -161,7 +119,7 @@ const bIReportRoute: RouteConfigV2<BIReportPageProps> = {
   group: 'analytics',
 };
 
-const bIVisualizationRoute: RouteConfigV2<BIVisualizationPageProps> = {
+const bIVisualizationRoute: RouteConfigV2 = {
   path: BI_PATHS.visualization,
   element: lazyWithRetry(
     () => import('@/components/bi/BIVisualizationPage'),
@@ -179,7 +137,7 @@ const bIVisualizationRoute: RouteConfigV2<BIVisualizationPageProps> = {
   group: 'analytics',
 };
 
-const reportBuilderRoute: RouteConfigV2<ReportBuilderPageProps> = {
+const reportBuilderRoute: RouteConfigV2 = {
   path: BI_PATHS.reportBuilder,
   element: lazyWithRetry(() => import('@/components/bi/ReportBuilderPage'), 'ReportBuilderPage'),
   module: 'bi',
@@ -194,7 +152,7 @@ const reportBuilderRoute: RouteConfigV2<ReportBuilderPageProps> = {
   group: 'analytics',
 };
 
-const biPermissionRoute: RouteConfigV2<BiPermissionPageProps> = {
+const biPermissionRoute: RouteConfigV2 = {
   path: BI_PATHS.permission,
   element: lazyWithRetry(() => import('@/components/bi/BiPermissionPage'), 'BiPermissionPage'),
   module: 'bi',
@@ -209,7 +167,7 @@ const biPermissionRoute: RouteConfigV2<BiPermissionPageProps> = {
   group: 'setting',
 };
 
-const biIndexRoute: RouteConfigV2<BiIndexPageProps> = {
+const biIndexRoute: RouteConfigV2 = {
   path: BI_PATHS.index,
   element: lazyWithRetry(() => import('@/components/bi/BiIndexPage'), 'BiIndexPage'),
   module: 'bi',
@@ -224,7 +182,7 @@ const biIndexRoute: RouteConfigV2<BiIndexPageProps> = {
   group: 'setting',
 };
 
-const bIModuleDetailRoute: RouteConfigV2<BIModuleDetailPageProps> = {
+const bIModuleDetailRoute: RouteConfigV2 = {
   path: BI_PATHS.moduleDetail,
   element: lazyWithRetry(() => import('@/components/bi/BIModuleDetailPage'), 'BIModuleDetailPage'),
   module: 'bi',
@@ -239,7 +197,7 @@ const bIModuleDetailRoute: RouteConfigV2<BIModuleDetailPageProps> = {
   group: 'analytics',
 };
 
-const dataAnalysisRoute: RouteConfigV2<DataAnalysisPageProps> = {
+const dataAnalysisRoute: RouteConfigV2 = {
   path: BI_PATHS.dataAnalysis,
   element: lazyWithRetry(() => import('@/components/bi/DataAnalysisPage'), 'DataAnalysisPage'),
   module: 'bi',
@@ -254,7 +212,7 @@ const dataAnalysisRoute: RouteConfigV2<DataAnalysisPageProps> = {
   group: 'analytics',
 };
 
-const gisRoute: RouteConfigV2<GisPageProps> = {
+const gisRoute: RouteConfigV2 = {
   path: BI_PATHS.gis,
   element: lazyWithRetry(() => import('@/components/bi/GisPage'), 'GisPage'),
   module: 'bi',

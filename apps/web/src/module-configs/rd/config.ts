@@ -31,121 +31,7 @@ export const RD_PATHS = {
 } as const;
 export interface DashboardPageProps {}
 
-interface RsOverviewPageProps {}
-
-interface RsProjectListPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface RsProjectCreatePageProps {
-  mode?: 'create' | 'edit' | 'view';
-  initialValues?: Record<string, unknown>;
-}
-
-interface RsProjectDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface RsExperimentListPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface RsExperimentCreatePageProps {
-  mode?: 'create' | 'edit' | 'view';
-  initialValues?: Record<string, unknown>;
-}
-
-interface RsExperimentDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface RsFormulaListPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface RsFormulaCreatePageProps {
-  mode?: 'create' | 'edit' | 'view';
-  initialValues?: Record<string, unknown>;
-}
-
-interface RsFormulaDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-interface RsMaterialListPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface RsCodePageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface RsBuildPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface RsTestPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface RsBugPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface RsReviewPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface RsDeployPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface RsReleasePageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface RsMilestonePageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface RsDocPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface RsReportPageProps {}
-
-interface RsSettingsPageProps {}
-
-const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
+const dashboardRoute: RouteConfigV2 = {
   path: RD_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/rd/DashboardPage'), 'DashboardPage'),
   module: 'rd',
@@ -160,7 +46,7 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   group: 'overview',
 };
 
-const rsOverviewRoute: RouteConfigV2<RsOverviewPageProps> = {
+const rsOverviewRoute: RouteConfigV2 = {
   path: RD_PATHS.overview,
   element: lazyWithRetry(() => import('@/components/rd/RsOverviewPage'), 'RsOverviewPage'),
   module: 'rd',
@@ -175,7 +61,7 @@ const rsOverviewRoute: RouteConfigV2<RsOverviewPageProps> = {
   group: 'overview',
 };
 
-const rsProjectListRoute: RouteConfigV2<RsProjectListPageProps> = {
+const rsProjectListRoute: RouteConfigV2 = {
   path: RD_PATHS.project,
   element: lazyWithRetry(() => import('@/components/rd/RsProjectListPage'), 'RsProjectListPage'),
   module: 'rd',
@@ -190,7 +76,7 @@ const rsProjectListRoute: RouteConfigV2<RsProjectListPageProps> = {
   group: 'business',
 };
 
-const rsProjectCreateRoute: RouteConfigV2<RsProjectCreatePageProps> = {
+const rsProjectCreateRoute: RouteConfigV2 = {
   path: RD_PATHS.projectCreate,
   element: lazyWithRetry(
     () => import('@/components/rd/RsProjectCreatePage'),
@@ -208,7 +94,7 @@ const rsProjectCreateRoute: RouteConfigV2<RsProjectCreatePageProps> = {
   group: 'business',
 };
 
-const rsProjectDetailRoute: RouteConfigV2<RsProjectDetailPageProps> = {
+const rsProjectDetailRoute: RouteConfigV2 = {
   path: `${RD_PATHS.project}/:id`,
   element: lazyWithRetry(
     () => import('@/components/rd/RsProjectDetailPage'),
@@ -226,7 +112,7 @@ const rsProjectDetailRoute: RouteConfigV2<RsProjectDetailPageProps> = {
   group: 'business',
 };
 
-const rsExperimentListRoute: RouteConfigV2<RsExperimentListPageProps> = {
+const rsExperimentListRoute: RouteConfigV2 = {
   path: RD_PATHS.experiment,
   element: lazyWithRetry(
     () => import('@/components/rd/RsExperimentListPage'),
@@ -244,7 +130,7 @@ const rsExperimentListRoute: RouteConfigV2<RsExperimentListPageProps> = {
   group: 'business',
 };
 
-const rsExperimentCreateRoute: RouteConfigV2<RsExperimentCreatePageProps> = {
+const rsExperimentCreateRoute: RouteConfigV2 = {
   path: RD_PATHS.experimentCreate,
   element: lazyWithRetry(
     () => import('@/components/rd/RsExperimentCreatePage'),
@@ -262,7 +148,7 @@ const rsExperimentCreateRoute: RouteConfigV2<RsExperimentCreatePageProps> = {
   group: 'business',
 };
 
-const rsExperimentDetailRoute: RouteConfigV2<RsExperimentDetailPageProps> = {
+const rsExperimentDetailRoute: RouteConfigV2 = {
   path: `${RD_PATHS.experiment}/:id`,
   element: lazyWithRetry(
     () => import('@/components/rd/RsExperimentDetailPage'),
@@ -280,7 +166,7 @@ const rsExperimentDetailRoute: RouteConfigV2<RsExperimentDetailPageProps> = {
   group: 'business',
 };
 
-const rsFormulaListRoute: RouteConfigV2<RsFormulaListPageProps> = {
+const rsFormulaListRoute: RouteConfigV2 = {
   path: RD_PATHS.formula,
   element: lazyWithRetry(() => import('@/components/rd/RsFormulaListPage'), 'RsFormulaListPage'),
   module: 'rd',
@@ -295,7 +181,7 @@ const rsFormulaListRoute: RouteConfigV2<RsFormulaListPageProps> = {
   group: 'master',
 };
 
-const rsFormulaCreateRoute: RouteConfigV2<RsFormulaCreatePageProps> = {
+const rsFormulaCreateRoute: RouteConfigV2 = {
   path: RD_PATHS.formulaCreate,
   element: lazyWithRetry(
     () => import('@/components/rd/RsFormulaCreatePage'),
@@ -313,7 +199,7 @@ const rsFormulaCreateRoute: RouteConfigV2<RsFormulaCreatePageProps> = {
   group: 'business',
 };
 
-const rsFormulaDetailRoute: RouteConfigV2<RsFormulaDetailPageProps> = {
+const rsFormulaDetailRoute: RouteConfigV2 = {
   path: `${RD_PATHS.formula}/:id`,
   element: lazyWithRetry(
     () => import('@/components/rd/RsFormulaDetailPage'),
@@ -331,7 +217,7 @@ const rsFormulaDetailRoute: RouteConfigV2<RsFormulaDetailPageProps> = {
   group: 'business',
 };
 
-const rsMaterialListRoute: RouteConfigV2<RsMaterialListPageProps> = {
+const rsMaterialListRoute: RouteConfigV2 = {
   path: RD_PATHS.material,
   element: lazyWithRetry(() => import('@/components/rd/RsMaterialListPage'), 'RsMaterialListPage'),
   module: 'rd',
@@ -346,7 +232,7 @@ const rsMaterialListRoute: RouteConfigV2<RsMaterialListPageProps> = {
   group: 'master',
 };
 
-const rsCodeRoute: RouteConfigV2<RsCodePageProps> = {
+const rsCodeRoute: RouteConfigV2 = {
   path: RD_PATHS.code,
   element: lazyWithRetry(() => import('@/components/rd/RsCodePage'), 'RsCodePage'),
   module: 'rd',
@@ -361,7 +247,7 @@ const rsCodeRoute: RouteConfigV2<RsCodePageProps> = {
   group: 'business',
 };
 
-const rsBuildRoute: RouteConfigV2<RsBuildPageProps> = {
+const rsBuildRoute: RouteConfigV2 = {
   path: RD_PATHS.build,
   element: lazyWithRetry(() => import('@/components/rd/RsBuildPage'), 'RsBuildPage'),
   module: 'rd',
@@ -376,7 +262,7 @@ const rsBuildRoute: RouteConfigV2<RsBuildPageProps> = {
   group: 'process',
 };
 
-const rsTestRoute: RouteConfigV2<RsTestPageProps> = {
+const rsTestRoute: RouteConfigV2 = {
   path: RD_PATHS.test,
   element: lazyWithRetry(() => import('@/components/rd/RsTestPage'), 'RsTestPage'),
   module: 'rd',
@@ -391,7 +277,7 @@ const rsTestRoute: RouteConfigV2<RsTestPageProps> = {
   group: 'process',
 };
 
-const rsBugRoute: RouteConfigV2<RsBugPageProps> = {
+const rsBugRoute: RouteConfigV2 = {
   path: RD_PATHS.bug,
   element: lazyWithRetry(() => import('@/components/rd/RsBugPage'), 'RsBugPage'),
   module: 'rd',
@@ -406,7 +292,7 @@ const rsBugRoute: RouteConfigV2<RsBugPageProps> = {
   group: 'process',
 };
 
-const rsReviewRoute: RouteConfigV2<RsReviewPageProps> = {
+const rsReviewRoute: RouteConfigV2 = {
   path: RD_PATHS.review,
   element: lazyWithRetry(() => import('@/components/rd/RsReviewPage'), 'RsReviewPage'),
   module: 'rd',
@@ -421,7 +307,7 @@ const rsReviewRoute: RouteConfigV2<RsReviewPageProps> = {
   group: 'process',
 };
 
-const rsDeployRoute: RouteConfigV2<RsDeployPageProps> = {
+const rsDeployRoute: RouteConfigV2 = {
   path: RD_PATHS.deploy,
   element: lazyWithRetry(() => import('@/components/rd/RsDeployPage'), 'RsDeployPage'),
   module: 'rd',
@@ -436,7 +322,7 @@ const rsDeployRoute: RouteConfigV2<RsDeployPageProps> = {
   group: 'process',
 };
 
-const rsReleaseRoute: RouteConfigV2<RsReleasePageProps> = {
+const rsReleaseRoute: RouteConfigV2 = {
   path: RD_PATHS.release,
   element: lazyWithRetry(() => import('@/components/rd/RsReleasePage'), 'RsReleasePage'),
   module: 'rd',
@@ -451,7 +337,7 @@ const rsReleaseRoute: RouteConfigV2<RsReleasePageProps> = {
   group: 'process',
 };
 
-const rsMilestoneRoute: RouteConfigV2<RsMilestonePageProps> = {
+const rsMilestoneRoute: RouteConfigV2 = {
   path: RD_PATHS.milestone,
   element: lazyWithRetry(() => import('@/components/rd/RsMilestonePage'), 'RsMilestonePage'),
   module: 'rd',
@@ -466,7 +352,7 @@ const rsMilestoneRoute: RouteConfigV2<RsMilestonePageProps> = {
   group: 'process',
 };
 
-const rsDocRoute: RouteConfigV2<RsDocPageProps> = {
+const rsDocRoute: RouteConfigV2 = {
   path: RD_PATHS.doc,
   element: lazyWithRetry(() => import('@/components/rd/RsDocPage'), 'RsDocPage'),
   module: 'rd',
@@ -481,7 +367,7 @@ const rsDocRoute: RouteConfigV2<RsDocPageProps> = {
   group: 'business',
 };
 
-const rsReportRoute: RouteConfigV2<RsReportPageProps> = {
+const rsReportRoute: RouteConfigV2 = {
   path: RD_PATHS.report,
   element: lazyWithRetry(() => import('@/components/rd/RsReportPage'), 'RsReportPage'),
   module: 'rd',
@@ -496,7 +382,7 @@ const rsReportRoute: RouteConfigV2<RsReportPageProps> = {
   group: 'analytics',
 };
 
-const rsSettingsRoute: RouteConfigV2<RsSettingsPageProps> = {
+const rsSettingsRoute: RouteConfigV2 = {
   path: RD_PATHS.settings,
   element: lazyWithRetry(() => import('@/components/rd/RsSettingsPage'), 'RsSettingsPage'),
   module: 'rd',

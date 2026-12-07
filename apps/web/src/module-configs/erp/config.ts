@@ -34,12 +34,6 @@ export const ERP_PATHS = {
 } as const;
 export interface DashboardPageProps {}
 
-interface VoucherPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
 export interface CustomerManagementPageProps {
   page?: number;
   pageSize?: number;
@@ -52,57 +46,7 @@ interface SupplierManagementPageProps {
   filters?: Record<string, unknown>;
 }
 
-interface InventoryManagementPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface MaterialManagementPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface PurchaseOrderPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface DictManagementPageProps {}
-
-interface DatabaseManagementPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
 export interface AuditLogPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface OfficeSuppliesPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface VehiclePageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface ReceivablePayablePageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface AssetManagementPageProps {
   page?: number;
   pageSize?: number;
   filters?: Record<string, unknown>;
@@ -114,37 +58,13 @@ interface BudgetManagementPageProps {
   filters?: Record<string, unknown>;
 }
 
-interface BankAccountPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface AccountingManagementPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface MeetingRoomPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
 interface AnnouncementPageProps {
   page?: number;
   pageSize?: number;
   filters?: Record<string, unknown>;
 }
 
-interface VehicleRequestPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
+const dashboardRoute: RouteConfigV2 = {
   path: ERP_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/erp/DashboardPage'), 'DashboardPage'),
   module: 'erp',
@@ -159,7 +79,7 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   action: 'read',
 };
 
-const voucherRoute: RouteConfigV2<VoucherPageProps> = {
+const voucherRoute: RouteConfigV2 = {
   path: ERP_PATHS.voucherManagement,
   // 批 21：凭证收敛至 finance 域权威页（原 erp/VoucherPage 为 finance 版子集，已删除）。
   // ERP 入口路径与权限要求保持不变，落点切到 FinanceVoucherPage，用户入口不丢。
@@ -183,7 +103,7 @@ const voucherRoute: RouteConfigV2<VoucherPageProps> = {
   action: 'read',
 };
 
-const customerManagementRoute: RouteConfigV2<CustomerManagementPageProps> = {
+const customerManagementRoute: RouteConfigV2 = {
   path: ERP_PATHS.customerManagement,
   element: lazyWithRetry(
     () => import('@/components/erp/CustomerManagementPage'),
@@ -201,7 +121,7 @@ const customerManagementRoute: RouteConfigV2<CustomerManagementPageProps> = {
   action: 'read',
 };
 
-const supplierManagementRoute: RouteConfigV2<SupplierManagementPageProps> = {
+const supplierManagementRoute: RouteConfigV2 = {
   path: ERP_PATHS.supplierManagement,
   element: lazyWithRetry(
     () => import('@/components/erp/SupplierManagementPage'),
@@ -219,7 +139,7 @@ const supplierManagementRoute: RouteConfigV2<SupplierManagementPageProps> = {
   action: 'read',
 };
 
-const inventoryManagementRoute: RouteConfigV2<InventoryManagementPageProps> = {
+const inventoryManagementRoute: RouteConfigV2 = {
   path: ERP_PATHS.inventoryManagement,
   element: lazyWithRetry(
     () => import('@/components/erp/InventoryManagementPage'),
@@ -237,7 +157,7 @@ const inventoryManagementRoute: RouteConfigV2<InventoryManagementPageProps> = {
   action: 'read',
 };
 
-const materialManagementRoute: RouteConfigV2<MaterialManagementPageProps> = {
+const materialManagementRoute: RouteConfigV2 = {
   path: ERP_PATHS.materialManagement,
   element: lazyWithRetry(
     () => import('@/components/erp/MaterialManagementPage'),
@@ -255,7 +175,7 @@ const materialManagementRoute: RouteConfigV2<MaterialManagementPageProps> = {
   action: 'read',
 };
 
-const purchaseOrderRoute: RouteConfigV2<PurchaseOrderPageProps> = {
+const purchaseOrderRoute: RouteConfigV2 = {
   path: ERP_PATHS.purchaseOrder,
   element: lazyWithRetry(() => import('@/components/erp/PurchaseOrderPage'), 'PurchaseOrderPage'),
   module: 'erp',
@@ -270,7 +190,7 @@ const purchaseOrderRoute: RouteConfigV2<PurchaseOrderPageProps> = {
   action: 'read',
 };
 
-const dictManagementRoute: RouteConfigV2<DictManagementPageProps> = {
+const dictManagementRoute: RouteConfigV2 = {
   path: ERP_PATHS.dictManagement,
   element: lazyWithRetry(() => import('@/components/erp/DictManagementPage'), 'DictManagementPage'),
   module: 'erp',
@@ -285,7 +205,7 @@ const dictManagementRoute: RouteConfigV2<DictManagementPageProps> = {
   action: 'read',
 };
 
-const databaseManagementRoute: RouteConfigV2<DatabaseManagementPageProps> = {
+const databaseManagementRoute: RouteConfigV2 = {
   path: ERP_PATHS.databaseManagement,
   element: lazyWithRetry(
     () => import('@/components/erp/DatabaseManagementPage'),
@@ -303,7 +223,7 @@ const databaseManagementRoute: RouteConfigV2<DatabaseManagementPageProps> = {
   action: 'read',
 };
 
-const auditLogRoute: RouteConfigV2<AuditLogPageProps> = {
+const auditLogRoute: RouteConfigV2 = {
   path: ERP_PATHS.auditLog,
   element: lazyWithRetry(() => import('@/components/erp/AuditLogPage'), 'AuditLogPage'),
   module: 'erp',
@@ -318,7 +238,7 @@ const auditLogRoute: RouteConfigV2<AuditLogPageProps> = {
   action: 'read',
 };
 
-const officeSuppliesRoute: RouteConfigV2<OfficeSuppliesPageProps> = {
+const officeSuppliesRoute: RouteConfigV2 = {
   path: ERP_PATHS.officeSupplies,
   element: lazyWithRetry(() => import('@/components/erp/OfficeSuppliesPage'), 'OfficeSuppliesPage'),
   module: 'erp',
@@ -333,7 +253,7 @@ const officeSuppliesRoute: RouteConfigV2<OfficeSuppliesPageProps> = {
   action: 'read',
 };
 
-const vehicleRoute: RouteConfigV2<VehiclePageProps> = {
+const vehicleRoute: RouteConfigV2 = {
   path: ERP_PATHS.vehicleManagement,
   element: lazyWithRetry(() => import('@/components/erp/VehiclePage'), 'VehiclePage'),
   module: 'erp',
@@ -348,7 +268,7 @@ const vehicleRoute: RouteConfigV2<VehiclePageProps> = {
   action: 'read',
 };
 
-const receivablePayableRoute: RouteConfigV2<ReceivablePayablePageProps> = {
+const receivablePayableRoute: RouteConfigV2 = {
   path: ERP_PATHS.receivablePayable,
   element: lazyWithRetry(
     () => import('@/components/erp/ReceivablePayablePage'),
@@ -366,7 +286,7 @@ const receivablePayableRoute: RouteConfigV2<ReceivablePayablePageProps> = {
   action: 'read',
 };
 
-const assetManagementRoute: RouteConfigV2<AssetManagementPageProps> = {
+const assetManagementRoute: RouteConfigV2 = {
   path: ERP_PATHS.assetManagement,
   element: lazyWithRetry(
     () => import('@/components/erp/AssetManagementPage'),
@@ -384,7 +304,7 @@ const assetManagementRoute: RouteConfigV2<AssetManagementPageProps> = {
   action: 'read',
 };
 
-const budgetManagementRoute: RouteConfigV2<BudgetManagementPageProps> = {
+const budgetManagementRoute: RouteConfigV2 = {
   path: ERP_PATHS.budgetManagement,
   element: lazyWithRetry(
     () => import('@/components/erp/BudgetManagementPage'),
@@ -402,7 +322,7 @@ const budgetManagementRoute: RouteConfigV2<BudgetManagementPageProps> = {
   action: 'read',
 };
 
-const bankAccountRoute: RouteConfigV2<BankAccountPageProps> = {
+const bankAccountRoute: RouteConfigV2 = {
   path: ERP_PATHS.bankAccount,
   element: lazyWithRetry(() => import('@/components/erp/BankAccountPage'), 'BankAccountPage'),
   module: 'erp',
@@ -417,7 +337,7 @@ const bankAccountRoute: RouteConfigV2<BankAccountPageProps> = {
   action: 'read',
 };
 
-const accountingManagementRoute: RouteConfigV2<AccountingManagementPageProps> = {
+const accountingManagementRoute: RouteConfigV2 = {
   path: ERP_PATHS.accountingManagement,
   element: lazyWithRetry(
     () => import('@/components/erp/AccountingManagementPage'),
@@ -435,7 +355,7 @@ const accountingManagementRoute: RouteConfigV2<AccountingManagementPageProps> = 
   action: 'read',
 };
 
-const meetingRoomRoute: RouteConfigV2<MeetingRoomPageProps> = {
+const meetingRoomRoute: RouteConfigV2 = {
   path: ERP_PATHS.meetingRoom,
   element: lazyWithRetry(() => import('@/components/erp/MeetingRoomPage'), 'MeetingRoomPage'),
   module: 'erp',
@@ -450,7 +370,7 @@ const meetingRoomRoute: RouteConfigV2<MeetingRoomPageProps> = {
   action: 'read',
 };
 
-const announcementRoute: RouteConfigV2<AnnouncementPageProps> = {
+const announcementRoute: RouteConfigV2 = {
   path: ERP_PATHS.announcement,
   element: lazyWithRetry(() => import('@/components/erp/AnnouncementPage'), 'AnnouncementPage'),
   module: 'erp',
@@ -465,7 +385,7 @@ const announcementRoute: RouteConfigV2<AnnouncementPageProps> = {
   action: 'read',
 };
 
-const vehicleRequestRoute: RouteConfigV2<VehicleRequestPageProps> = {
+const vehicleRequestRoute: RouteConfigV2 = {
   path: ERP_PATHS.vehicleRequest,
   element: lazyWithRetry(() => import('@/components/erp/VehicleRequestPage'), 'VehicleRequestPage'),
   module: 'erp',
@@ -480,7 +400,7 @@ const vehicleRequestRoute: RouteConfigV2<VehicleRequestPageProps> = {
   action: 'read',
 };
 
-const erpSalesOrdersRoute: RouteConfigV2<Record<string, never>> = {
+const erpSalesOrdersRoute: RouteConfigV2 = {
   path: ERP_PATHS.salesOrders,
   element: lazyWithRetry(
     () => import('@/components/erp/ErpSalesOrderRedesignPage'),
@@ -498,7 +418,7 @@ const erpSalesOrdersRoute: RouteConfigV2<Record<string, never>> = {
   action: 'read',
 };
 
-const erpInventoryRoute: RouteConfigV2<Record<string, never>> = {
+const erpInventoryRoute: RouteConfigV2 = {
   path: ERP_PATHS.inventory,
   element: lazyWithRetry(
     () => import('@/components/erp/ErpInventoryRedesignPage'),

@@ -2,32 +2,11 @@ import { lazyWithRetry } from '@/routes/utils';
 import type { RouteConfigV2, RouteModuleConfig } from '@/routes/v2/types';
 import type { ModuleNavConfig } from '@/lib/navigation/types';
 import i18n from '@/i18n';
-
-interface CrmDashboardPageProps {}
 interface CustomerManagementPageProps {
   page?: number;
   pageSize?: number;
   searchKeyword?: string;
 }
-interface CustomerDetailProps {
-  id?: string;
-  customerId?: string;
-  tab?: string;
-}
-interface CustomerCreatePageProps {}
-interface CustomerEditPageProps {
-  id?: string;
-}
-interface ContactManagementPageProps {}
-interface ContactDetailPageProps {
-  id?: string;
-}
-interface OpportunityManagementPageProps {}
-interface OpportunityDetailPageProps {
-  id?: string;
-}
-interface CRMSalesFunnelPageProps {}
-interface CRMBillingPageProps {}
 
 // ---- 路径常量：唯一真相源 ----
 // 组件中应引用 CRM_PATHS.xxx，而非硬编码字符串
@@ -58,7 +37,7 @@ export const CRM_PATHS = {
 } as const;
 
 // ---- 路由配置（供路由系统使用） ----
-const crmDashboardRoute: RouteConfigV2<CrmDashboardPageProps> = {
+const crmDashboardRoute: RouteConfigV2 = {
   path: CRM_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/crm/CrmDashboardPage'), 'CrmDashboardPage'),
   module: 'crm',
@@ -73,7 +52,7 @@ const crmDashboardRoute: RouteConfigV2<CrmDashboardPageProps> = {
   action: 'read',
 };
 
-const customerManagementRoute: RouteConfigV2<CustomerManagementPageProps> = {
+const customerManagementRoute: RouteConfigV2 = {
   path: CRM_PATHS.customers,
   element: lazyWithRetry(
     () => import('@/components/crm/CrmCustomerRedesignPage'),
@@ -91,7 +70,7 @@ const customerManagementRoute: RouteConfigV2<CustomerManagementPageProps> = {
   action: 'read',
 };
 
-const customerDetailRoute: RouteConfigV2<CustomerDetailProps> = {
+const customerDetailRoute: RouteConfigV2 = {
   path: CRM_PATHS.customerDetail,
   element: lazyWithRetry(() => import('@/components/crm/CustomerDetailPage'), 'CustomerDetailPage'),
   module: 'crm',
@@ -106,7 +85,7 @@ const customerDetailRoute: RouteConfigV2<CustomerDetailProps> = {
   action: 'read',
 };
 
-const contactManagementRoute: RouteConfigV2<ContactManagementPageProps> = {
+const contactManagementRoute: RouteConfigV2 = {
   path: CRM_PATHS.contacts,
   element: lazyWithRetry(
     () => import('@/components/crm/ContactManagementPage'),
@@ -124,7 +103,7 @@ const contactManagementRoute: RouteConfigV2<ContactManagementPageProps> = {
   action: 'read',
 };
 
-const contactDetailRoute: RouteConfigV2<ContactDetailPageProps> = {
+const contactDetailRoute: RouteConfigV2 = {
   path: CRM_PATHS.contactDetail,
   element: lazyWithRetry(() => import('@/components/crm/ContactDetailPage'), 'ContactDetailPage'),
   module: 'crm',
@@ -139,7 +118,7 @@ const contactDetailRoute: RouteConfigV2<ContactDetailPageProps> = {
   action: 'read',
 };
 
-const opportunityManagementRoute: RouteConfigV2<OpportunityManagementPageProps> = {
+const opportunityManagementRoute: RouteConfigV2 = {
   path: CRM_PATHS.opportunities,
   element: lazyWithRetry(
     () => import('@/components/crm/CrmOpportunityRedesignPage'),
@@ -157,7 +136,7 @@ const opportunityManagementRoute: RouteConfigV2<OpportunityManagementPageProps> 
   action: 'read',
 };
 
-const opportunityDetailRoute: RouteConfigV2<OpportunityDetailPageProps> = {
+const opportunityDetailRoute: RouteConfigV2 = {
   path: CRM_PATHS.opportunityDetail,
   element: lazyWithRetry(
     () => import('@/components/crm/OpportunityDetailPage'),
@@ -175,7 +154,7 @@ const opportunityDetailRoute: RouteConfigV2<OpportunityDetailPageProps> = {
   action: 'read',
 };
 
-const salesFunnelRoute: RouteConfigV2<CRMSalesFunnelPageProps> = {
+const salesFunnelRoute: RouteConfigV2 = {
   path: CRM_PATHS.salesFunnel,
   element: lazyWithRetry(() => import('@/components/crm/CRMSalesFunnelPage'), 'CRMSalesFunnelPage'),
   module: 'crm',
@@ -190,7 +169,7 @@ const salesFunnelRoute: RouteConfigV2<CRMSalesFunnelPageProps> = {
   action: 'read',
 };
 
-const crmContractsRoute: RouteConfigV2<Record<string, never>> = {
+const crmContractsRoute: RouteConfigV2 = {
   path: CRM_PATHS.contracts,
   element: lazyWithRetry(
     () => import('@/components/crm/CrmContractRedesignPage'),
@@ -208,7 +187,7 @@ const crmContractsRoute: RouteConfigV2<Record<string, never>> = {
   action: 'read',
 };
 
-const billingRoute: RouteConfigV2<CRMBillingPageProps> = {
+const billingRoute: RouteConfigV2 = {
   path: CRM_PATHS.billing,
   element: lazyWithRetry(() => import('@/components/crm/CRMBillingPage'), 'CRMBillingPage'),
   module: 'crm',
@@ -242,7 +221,7 @@ const crmRoutes: RouteConfigV2[] = [
     group: 'business',
     requiredPermissions: ['crm:customer:create'],
     action: 'write',
-  } as RouteConfigV2<CustomerCreatePageProps>,
+  } as RouteConfigV2,
   customerDetailRoute,
   {
     path: CRM_PATHS.customerEdit,
@@ -257,7 +236,7 @@ const crmRoutes: RouteConfigV2[] = [
     group: 'business',
     requiredPermissions: ['crm:customer:update', 'crm:dashboard:update'],
     action: 'update',
-  } as RouteConfigV2<CustomerEditPageProps>,
+  } as RouteConfigV2,
   contactManagementRoute,
   contactDetailRoute,
   opportunityManagementRoute,
@@ -420,7 +399,7 @@ const crmRoutes: RouteConfigV2[] = [
     group: 'master',
     requiredPermissions: ['crm:customer:read'],
     action: 'read',
-  } as unknown as RouteConfigV2<Record<string, unknown>>,
+  } as unknown as RouteConfigV2,
   crmContractsRoute,
 ];
 

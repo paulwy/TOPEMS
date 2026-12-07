@@ -10,42 +10,6 @@ interface DashboardPageProps {
   /** 看板全局筛选条件 */
   filters?: Record<string, unknown>;
 }
-
-/** AssetListPage 路由 Props · 模板=list */
-interface AssetListPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** CategoryManagementPage 路由 Props · 模板=list */
-interface CategoryManagementPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
-
-/** DepreciationPage 路由 Props · 模板=form */
-interface DepreciationPageProps {
-  /** 表单三态：新建 / 编辑 / 只读 */
-  mode?: 'create' | 'edit' | 'view';
-  /** 表单回填初始值 */
-  initialValues?: Record<string, unknown>;
-}
-
-/** TransferPage 路由 Props · 模板=form */
-interface TransferPageProps {
-  /** 表单三态：新建 / 编辑 / 只读 */
-  mode?: 'create' | 'edit' | 'view';
-  /** 表单回填初始值 */
-  initialValues?: Record<string, unknown>;
-}
 export const ASSET_PATHS = {
   root: '/asset',
   dashboard: '/asset/dashboard',
@@ -85,7 +49,7 @@ export const assetModuleConfig: RouteModuleConfig = {
       action: 'read',
       template: 'dashboard',
       group: 'overview',
-    } satisfies RouteConfigV2<DashboardPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: ASSET_PATHS.list,
       element: lazyWithRetry(() => import('@/components/asset/AssetListPage'), 'AssetListPage'),
@@ -99,7 +63,7 @@ export const assetModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['asset:list:read'],
       action: 'read',
-    } satisfies RouteConfigV2<AssetListPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: ASSET_PATHS.categories,
       element: lazyWithRetry(
@@ -116,7 +80,7 @@ export const assetModuleConfig: RouteModuleConfig = {
       group: 'master',
       requiredPermissions: ['asset:category:read'],
       action: 'read',
-    } satisfies RouteConfigV2<CategoryManagementPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: ASSET_PATHS.depreciation,
       element: lazyWithRetry(
@@ -133,7 +97,7 @@ export const assetModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['asset:depreciation:read'],
       action: 'read',
-    } satisfies RouteConfigV2<DepreciationPageProps>,
+    } satisfies RouteConfigV2,
     {
       path: ASSET_PATHS.transfers,
       element: lazyWithRetry(() => import('@/components/asset/TransferPage'), 'TransferPage'),
@@ -147,7 +111,7 @@ export const assetModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['asset:transfer:read'],
       action: 'read',
-    } satisfies RouteConfigV2<TransferPageProps>,
+    } satisfies RouteConfigV2,
   ],
 };
 

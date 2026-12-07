@@ -38,530 +38,6 @@ export const QMS_PATHS = {
   eightD: '/qms/eight-d',
   audit: '/qms/audit',
 } as const;
-
-// ---- V257 P0-1：页面级 Props interface（Frontend 泛型收紧 · 3/15 核心模块首批）----
-// 命名规则：<DisplayName> + 'Props'，严格 1:1 对应 lazyWithRetry 第 2 参数 DisplayName
-// 字段策略：template 通用字段（list/pageSize/filters · form/mode/initialValues · detail/id · etc.）+ PATH 动态段参数（:id → id?）
-// 深层字段（filters/initialValues）先宽松 Record<string, unknown>，V257 P1-1 tsc 后细化
-
-interface InspectionStandardPageProps {
-  /** 激活 Tab：items | plans | samplingPlans */
-  activeTab?: string;
-}
-
-interface QmsDashboardPageProps {
-  /** 统计指标列表（可选）*/
-
-  metrics?: string[];
-
-  /** 时间范围 */
-
-  period?: '7d' | '30d' | '90d' | 'custom';
-
-  /** 时间范围自定义起点（period='custom' 时）*/
-
-  periodStart?: string;
-
-  /** 时间范围自定义终点 */
-
-  periodEnd?: string;
-
-  /** 自动刷新间隔（秒）*/
-
-  refreshIntervalSec?: number;
-}
-
-interface QmsInspectionPageProps {
-  /** 分页：当前页码 */
-
-  page?: number;
-
-  /** 分页：每页大小 */
-
-  pageSize?: number;
-
-  /** 过滤器：前端宽松 Record<string, unknown>（V257 P1-1 深度细化时升级为 schema）*/
-
-  filters?: Record<string, unknown>;
-
-  /** 关键字搜索（顶部搜索框）*/
-
-  searchKeyword?: string;
-
-  /** 排序字段 */
-
-  sortBy?: string;
-
-  /** 排序方向 */
-
-  sortOrder?: 'asc' | 'desc';
-}
-
-interface QmsQualityControlPageProps {
-  /** 分页：当前页码 */
-
-  page?: number;
-
-  /** 分页：每页大小 */
-
-  pageSize?: number;
-
-  /** 过滤器：前端宽松 Record<string, unknown>（V257 P1-1 深度细化时升级为 schema）*/
-
-  filters?: Record<string, unknown>;
-
-  /** 关键字搜索（顶部搜索框）*/
-
-  searchKeyword?: string;
-
-  /** 排序字段 */
-
-  sortBy?: string;
-
-  /** 排序方向 */
-
-  sortOrder?: 'asc' | 'desc';
-}
-
-interface QmsNonconformancePageProps {
-  /** 分页：当前页码 */
-
-  page?: number;
-
-  /** 分页：每页大小 */
-
-  pageSize?: number;
-
-  /** 过滤器：前端宽松 Record<string, unknown>（V257 P1-1 深度细化时升级为 schema）*/
-
-  filters?: Record<string, unknown>;
-
-  /** 关键字搜索（顶部搜索框）*/
-
-  searchKeyword?: string;
-
-  /** 排序字段 */
-
-  sortBy?: string;
-
-  /** 排序方向 */
-
-  sortOrder?: 'asc' | 'desc';
-}
-
-interface QmsCorrectiveActionPageProps {
-  /** 分页：当前页码 */
-  page?: number;
-
-  /** 分页：每页大小 */
-  pageSize?: number;
-
-  /** 过滤器：前端宽松 Record<string, unknown> */
-  filters?: Record<string, unknown>;
-
-  /** 关键字搜索（顶部搜索框） */
-  searchKeyword?: string;
-}
-
-interface QmsAuditManagementPageProps {
-  /** 分页：当前页码 */
-
-  page?: number;
-
-  /** 分页：每页大小 */
-
-  pageSize?: number;
-
-  /** 过滤器：前端宽松 Record<string, unknown>（V257 P1-1 深度细化时升级为 schema）*/
-
-  filters?: Record<string, unknown>;
-
-  /** 关键字搜索（顶部搜索框）*/
-
-  searchKeyword?: string;
-
-  /** 排序字段 */
-
-  sortBy?: string;
-
-  /** 排序方向 */
-
-  sortOrder?: 'asc' | 'desc';
-}
-
-interface QmsStandardListPageProps {
-  /** 分页：当前页码 */
-
-  page?: number;
-
-  /** 分页：每页大小 */
-
-  pageSize?: number;
-
-  /** 过滤器：前端宽松 Record<string, unknown>（V257 P1-1 深度细化时升级为 schema）*/
-
-  filters?: Record<string, unknown>;
-
-  /** 关键字搜索（顶部搜索框）*/
-
-  searchKeyword?: string;
-
-  /** 排序字段 */
-
-  sortBy?: string;
-
-  /** 排序方向 */
-
-  sortOrder?: 'asc' | 'desc';
-}
-
-interface QmsStandardDetailPageProps {
-  /** 实体主键 ID（匹配 PATHS.:id）*/
-
-  id?: string;
-
-  /** 实体类型（多态详情页：区分 inspection/issue/audit-plan 等）*/
-
-  entityType?: string;
-
-  /** 是否预览模式（部分详情页只读预览）*/
-
-  previewMode?: boolean;
-
-  /** 版本号（带版本控制的实体）*/
-
-  version?: string | number;
-}
-
-interface QmsApqpPageProps {
-  /** 分页：当前页码 */
-
-  page?: number;
-
-  /** 分页：每页大小 */
-
-  pageSize?: number;
-
-  /** 过滤器：前端宽松 Record<string, unknown>（V257 P1-1 深度细化时升级为 schema）*/
-
-  filters?: Record<string, unknown>;
-
-  /** 关键字搜索（顶部搜索框）*/
-
-  searchKeyword?: string;
-
-  /** 排序字段 */
-
-  sortBy?: string;
-
-  /** 排序方向 */
-
-  sortOrder?: 'asc' | 'desc';
-}
-
-interface QmsFmeaPageProps {
-  /** 分页：当前页码 */
-
-  page?: number;
-
-  /** 分页：每页大小 */
-
-  pageSize?: number;
-
-  /** 过滤器：前端宽松 Record<string, unknown>（V257 P1-1 深度细化时升级为 schema）*/
-
-  filters?: Record<string, unknown>;
-
-  /** 关键字搜索（顶部搜索框）*/
-
-  searchKeyword?: string;
-
-  /** 排序字段 */
-
-  sortBy?: string;
-
-  /** 排序方向 */
-
-  sortOrder?: 'asc' | 'desc';
-}
-
-interface QmsSpcPageProps {
-  /** 统计维度 */
-
-  dimensions?: string[];
-
-  /** 统计指标 */
-
-  metrics?: string[];
-
-  /** 时间范围 */
-
-  period?: '7d' | '30d' | '90d' | 'custom';
-
-  /** 过滤器 */
-
-  filters?: Record<string, unknown>;
-}
-
-interface QmsEightDPageProps {
-  /** 分页：当前页码 */
-
-  page?: number;
-
-  /** 分页：每页大小 */
-
-  pageSize?: number;
-
-  /** 过滤器：前端宽松 Record<string, unknown>（V257 P1-1 深度细化时升级为 schema）*/
-
-  filters?: Record<string, unknown>;
-
-  /** 关键字搜索（顶部搜索框）*/
-
-  searchKeyword?: string;
-
-  /** 排序字段 */
-
-  sortBy?: string;
-
-  /** 排序方向 */
-
-  sortOrder?: 'asc' | 'desc';
-}
-
-interface QmsQualityCostPageProps {
-  /** 统计维度 */
-
-  dimensions?: string[];
-
-  /** 统计指标 */
-
-  metrics?: string[];
-
-  /** 时间范围 */
-
-  period?: '7d' | '30d' | '90d' | 'custom';
-
-  /** 过滤器 */
-
-  filters?: Record<string, unknown>;
-}
-
-interface QmsQualityTrendPageProps {
-  /** 统计维度 */
-
-  dimensions?: string[];
-
-  /** 统计指标 */
-
-  metrics?: string[];
-
-  /** 时间范围 */
-
-  period?: '7d' | '30d' | '90d' | 'custom';
-
-  /** 过滤器 */
-
-  filters?: Record<string, unknown>;
-}
-
-interface QmsDefectParetoPageProps {
-  /** 统计维度 */
-
-  dimensions?: string[];
-
-  /** 统计指标 */
-
-  metrics?: string[];
-
-  /** 时间范围 */
-
-  period?: '7d' | '30d' | '90d' | 'custom';
-
-  /** 过滤器 */
-
-  filters?: Record<string, unknown>;
-}
-
-interface QmsCostAnalysisPageProps {
-  /** 统计维度 */
-
-  dimensions?: string[];
-
-  /** 统计指标 */
-
-  metrics?: string[];
-
-  /** 时间范围 */
-
-  period?: '7d' | '30d' | '90d' | 'custom';
-
-  /** 过滤器 */
-
-  filters?: Record<string, unknown>;
-}
-
-interface QmsSpcControlChartPageProps {
-  /** 统计维度 */
-
-  dimensions?: string[];
-
-  /** 统计指标 */
-
-  metrics?: string[];
-
-  /** 时间范围 */
-
-  period?: '7d' | '30d' | '90d' | 'custom';
-
-  /** 过滤器 */
-
-  filters?: Record<string, unknown>;
-}
-
-interface QmsFmeaRiskMatrixPageProps {
-  /** 统计维度 */
-
-  dimensions?: string[];
-
-  /** 统计指标 */
-
-  metrics?: string[];
-
-  /** 时间范围 */
-
-  period?: '7d' | '30d' | '90d' | 'custom';
-
-  /** 过滤器 */
-
-  filters?: Record<string, unknown>;
-}
-
-interface QmsAuditCompliancePageProps {
-  /** 统计维度 */
-
-  dimensions?: string[];
-
-  /** 统计指标 */
-
-  metrics?: string[];
-
-  /** 时间范围 */
-
-  period?: '7d' | '30d' | '90d' | 'custom';
-
-  /** 过滤器 */
-
-  filters?: Record<string, unknown>;
-}
-
-interface QmsInspectionDetailPageProps {
-  /** 实体主键 ID（匹配 PATHS.:id）*/
-
-  id?: string;
-
-  /** 实体类型（多态详情页：区分 inspection/issue/audit-plan 等）*/
-
-  entityType?: string;
-
-  /** 是否预览模式（部分详情页只读预览）*/
-
-  previewMode?: boolean;
-
-  /** 版本号（带版本控制的实体）*/
-
-  version?: string | number;
-}
-
-interface QmsIssueDetailPageProps {
-  /** 实体主键 ID（匹配 PATHS.:id）*/
-
-  id?: string;
-
-  /** 实体类型（多态详情页：区分 inspection/issue/audit-plan 等）*/
-
-  entityType?: string;
-
-  /** 是否预览模式（部分详情页只读预览）*/
-
-  previewMode?: boolean;
-
-  /** 版本号（带版本控制的实体）*/
-
-  version?: string | number;
-}
-
-interface QmsAuditPlanDetailPageProps {
-  /** 实体主键 ID（匹配 PATHS.:id）*/
-
-  id?: string;
-
-  /** 实体类型（多态详情页：区分 inspection/issue/audit-plan 等）*/
-
-  entityType?: string;
-
-  /** 是否预览模式（部分详情页只读预览）*/
-
-  previewMode?: boolean;
-
-  /** 版本号（带版本控制的实体）*/
-
-  version?: string | number;
-}
-
-interface QmsEightDDetailPageProps {
-  /** 实体主键 ID（匹配 PATHS.:id）*/
-
-  id?: string;
-
-  /** 实体类型（多态详情页：区分 inspection/issue/audit-plan 等）*/
-
-  entityType?: string;
-
-  /** 是否预览模式（部分详情页只读预览）*/
-
-  previewMode?: boolean;
-
-  /** 版本号（带版本控制的实体）*/
-
-  version?: string | number;
-}
-
-interface QmsApqpProjectDetailPageProps {
-  /** 实体主键 ID（匹配 PATHS.:id）*/
-
-  id?: string;
-
-  /** 实体类型（多态详情页：区分 inspection/issue/audit-plan 等）*/
-
-  entityType?: string;
-
-  /** 是否预览模式（部分详情页只读预览）*/
-
-  previewMode?: boolean;
-
-  /** 版本号（带版本控制的实体）*/
-
-  version?: string | number;
-}
-
-interface QmsFmeaDetailPageProps {
-  /** 实体主键 ID（匹配 PATHS.:id）*/
-
-  id?: string;
-
-  /** 实体类型（多态详情页：区分 inspection/issue/audit-plan 等）*/
-
-  entityType?: string;
-
-  /** 是否预览模式（部分详情页只读预览）*/
-
-  previewMode?: boolean;
-
-  /** 版本号（带版本控制的实体）*/
-
-  version?: string | number;
-}
 // ---- 路由配置（供路由系统使用） ----
 export const qmsModuleConfig: RouteModuleConfig = {
   code: 'qms',
@@ -596,7 +72,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'master',
       requiredPermissions: ['qms:standard:read'],
       action: 'read',
-    } as unknown as RouteConfigV2<InspectionStandardPageProps>,
+    } as unknown as RouteConfigV2,
     {
       path: QMS_PATHS.dashboard,
       element: lazyWithRetry(() => import('@/components/qms/QmsDashboardPage'), 'QmsDashboardPage'),
@@ -610,7 +86,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'overview',
       requiredPermissions: ['qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsDashboardPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.inspection,
       element: lazyWithRetry(
@@ -627,7 +103,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['qms:inspection:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsInspectionPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.qualityControl,
       element: lazyWithRetry(
@@ -644,7 +120,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['qms:quality_control:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsQualityControlPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.nonconformance,
       element: lazyWithRetry(
@@ -661,7 +137,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['qms:nonconformance:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsNonconformancePageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.correctiveActions,
       element: lazyWithRetry(
@@ -678,7 +154,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['qms:action:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsCorrectiveActionPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.auditManagement,
       element: lazyWithRetry(
@@ -695,7 +171,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['qms:audit:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsAuditManagementPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.eightD,
       element: lazyWithRetry(
@@ -712,7 +188,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['qms:read'],
       action: 'read',
-    } as RouteConfigV2<Record<string, never>>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.audit,
       element: lazyWithRetry(
@@ -729,7 +205,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['qms:audit:read'],
       action: 'read',
-    } as RouteConfigV2<Record<string, never>>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.standards,
       element: lazyWithRetry(
@@ -746,7 +222,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'master',
       requiredPermissions: ['qms:standard:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsStandardListPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.standardDetail,
       element: lazyWithRetry(
@@ -763,7 +239,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['qms:standard:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsStandardDetailPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.apqp,
       element: lazyWithRetry(() => import('@/components/qms/QmsApqpPage'), 'QmsApqpPage'),
@@ -777,7 +253,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['qms:apqp:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsApqpPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.fmea,
       element: lazyWithRetry(() => import('@/components/qms/QmsFmeaPage'), 'QmsFmeaPage'),
@@ -791,7 +267,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['qms:fmea:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsFmeaPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.spc,
       element: lazyWithRetry(() => import('@/components/qms/QmsSpcPage'), 'QmsSpcPage'),
@@ -805,7 +281,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['qms:spc:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsSpcPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.eightd,
       element: lazyWithRetry(() => import('@/components/qms/QmsEightDPage'), 'QmsEightDPage'),
@@ -819,7 +295,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['qms:eightd:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsEightDPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.qualityCost,
       element: lazyWithRetry(
@@ -836,7 +312,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['qms:quality_cost:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsQualityCostPageProps>,
+    } as RouteConfigV2,
     // ---- BI 分析页（6 个） ----
     {
       path: QMS_PATHS.qualityTrend,
@@ -854,7 +330,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['qms:analytics:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsQualityTrendPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.defectPareto,
       element: lazyWithRetry(
@@ -871,7 +347,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['qms:analytics:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsDefectParetoPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.costAnalysis,
       element: lazyWithRetry(
@@ -888,7 +364,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['qms:analytics:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsCostAnalysisPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.spcControlChart,
       element: lazyWithRetry(
@@ -905,7 +381,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['qms:analytics:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsSpcControlChartPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.fmeaRiskMatrix,
       element: lazyWithRetry(
@@ -922,7 +398,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['qms:analytics:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsFmeaRiskMatrixPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.auditCompliance,
       element: lazyWithRetry(
@@ -939,7 +415,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['qms:analytics:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsAuditCompliancePageProps>,
+    } as RouteConfigV2,
     // ---- 详情页（6 个） ----
     {
       path: QMS_PATHS.inspectionDetail,
@@ -957,7 +433,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['qms:inspection:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsInspectionDetailPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.issueDetail,
       element: lazyWithRetry(
@@ -974,7 +450,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['qms:nonconformance:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsIssueDetailPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.auditPlanDetail,
       element: lazyWithRetry(
@@ -991,7 +467,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['qms:audit:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsAuditPlanDetailPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.eightDDetail,
       element: lazyWithRetry(
@@ -1008,7 +484,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['qms:eightd:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsEightDDetailPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.apqpDetail,
       element: lazyWithRetry(
@@ -1025,7 +501,7 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['qms:apqp:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsApqpProjectDetailPageProps>,
+    } as RouteConfigV2,
     {
       path: QMS_PATHS.fmeaDetail,
       element: lazyWithRetry(
@@ -1042,8 +518,8 @@ export const qmsModuleConfig: RouteModuleConfig = {
       group: 'business',
       requiredPermissions: ['qms:fmea:read', 'qms:dashboard:read'],
       action: 'read',
-    } as RouteConfigV2<QmsFmeaDetailPageProps>,
-  ] as RouteConfigV2<Record<string, unknown>>[],
+    } as RouteConfigV2,
+  ] as RouteConfigV2[],
 };
 
 // ---- 导航配置（供导航注册表使用） ----

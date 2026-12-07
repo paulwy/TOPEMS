@@ -40,34 +40,9 @@ const PDM_PATHS = {
 // 已对齐后端 DTO: Product ← ProductQuery, Material ← MaterialQuery, ProductConfig ← CreateProductRequest
 // 其余实体暂用 ListPageProps 默认（Record<string, unknown>），待后端 DTO 联动后逐一收紧
 interface ProductPageProps extends ListPageProps<ProductQuery> {}
-interface MaterialPageProps extends ListPageProps<MaterialQuery> {}
-interface BomPageProps extends ListPageProps {}
-interface PdmBomPageProps extends ListPageProps {}
-interface DocumentPageProps extends ListPageProps {}
-interface PdmVersionPageProps extends ListPageProps {}
-interface ChangePageProps extends ListPageProps {}
-interface PdmProjectPageProps extends ListPageProps {}
 interface PdmProductConfigPageProps extends FormPageProps<CreateProductRequest> {}
-interface PdmFormulaPageProps extends ListPageProps {}
-interface PdmProcessPageProps extends ListPageProps {}
-interface PdmBatchPageProps extends ListPageProps {}
-interface PdmStepPageProps extends ListPageProps {}
 
-interface PdmStatsPageProps {}
-
-interface PdmDashboardPageProps {}
-
-interface PdmProductCategoryPageProps {}
-
-interface BomTemplatePageProps {}
-
-interface CategoryRulePageProps {}
-
-interface DocApprovalFlowPageProps {}
-
-interface ChangeTemplatePageProps {}
-
-const productRoute: RouteConfigV2<ProductPageProps> = {
+const productRoute: RouteConfigV2 = {
   path: PDM_PATHS.product,
   element: lazyWithRetry(() => import('@/components/pdm/ProductPage'), 'ProductPage'),
   module: 'pdm',
@@ -82,7 +57,7 @@ const productRoute: RouteConfigV2<ProductPageProps> = {
   group: 'master',
 };
 
-const materialRoute: RouteConfigV2<MaterialPageProps> = {
+const materialRoute: RouteConfigV2 = {
   path: PDM_PATHS.material,
   element: lazyWithRetry(() => import('@/components/pdm/MaterialPage'), 'MaterialPage'),
   module: 'pdm',
@@ -97,7 +72,7 @@ const materialRoute: RouteConfigV2<MaterialPageProps> = {
   group: 'master',
 };
 
-const bomRoute: RouteConfigV2<BomPageProps> = {
+const bomRoute: RouteConfigV2 = {
   path: PDM_PATHS.bom,
   element: lazyWithRetry(() => import('@/components/pdm/BomPage'), 'BomPage'),
   module: 'pdm',
@@ -112,7 +87,7 @@ const bomRoute: RouteConfigV2<BomPageProps> = {
   group: 'master',
 };
 
-const pdmBomRoute: RouteConfigV2<PdmBomPageProps> = {
+const pdmBomRoute: RouteConfigV2 = {
   path: PDM_PATHS.pdmBom,
   element: lazyWithRetry(() => import('@/components/pdm/PdmBomPage'), 'PdmBomPage'),
   module: 'pdm',
@@ -127,7 +102,7 @@ const pdmBomRoute: RouteConfigV2<PdmBomPageProps> = {
   group: 'master',
 };
 
-const documentRoute: RouteConfigV2<DocumentPageProps> = {
+const documentRoute: RouteConfigV2 = {
   path: PDM_PATHS.document,
   element: lazyWithRetry(() => import('@/components/pdm/DocumentPage'), 'DocumentPage'),
   module: 'pdm',
@@ -142,7 +117,7 @@ const documentRoute: RouteConfigV2<DocumentPageProps> = {
   group: 'master',
 };
 
-const pdmVersionRoute: RouteConfigV2<PdmVersionPageProps> = {
+const pdmVersionRoute: RouteConfigV2 = {
   path: PDM_PATHS.version,
   element: lazyWithRetry(() => import('@/components/pdm/PdmVersionPage'), 'PdmVersionPage'),
   module: 'pdm',
@@ -157,7 +132,7 @@ const pdmVersionRoute: RouteConfigV2<PdmVersionPageProps> = {
   group: 'process',
 };
 
-const changeRoute: RouteConfigV2<ChangePageProps> = {
+const changeRoute: RouteConfigV2 = {
   path: PDM_PATHS.change,
   element: lazyWithRetry(() => import('@/components/pdm/ChangePage'), 'ChangePage'),
   module: 'pdm',
@@ -172,7 +147,7 @@ const changeRoute: RouteConfigV2<ChangePageProps> = {
   group: 'process',
 };
 
-const pdmProjectRoute: RouteConfigV2<PdmProjectPageProps> = {
+const pdmProjectRoute: RouteConfigV2 = {
   path: PDM_PATHS.project,
   element: lazyWithRetry(() => import('@/components/pdm/PdmProjectPage'), 'PdmProjectPage'),
   module: 'pdm',
@@ -187,7 +162,7 @@ const pdmProjectRoute: RouteConfigV2<PdmProjectPageProps> = {
   group: 'master',
 };
 
-const pdmProductConfigRoute: RouteConfigV2<PdmProductConfigPageProps> = {
+const pdmProductConfigRoute: RouteConfigV2 = {
   path: PDM_PATHS.productConfig,
   element: lazyWithRetry(
     () => import('@/components/pdm/PdmProductConfigPage'),
@@ -205,7 +180,7 @@ const pdmProductConfigRoute: RouteConfigV2<PdmProductConfigPageProps> = {
   group: 'master',
 };
 
-const pdmFormulaRoute: RouteConfigV2<PdmFormulaPageProps> = {
+const pdmFormulaRoute: RouteConfigV2 = {
   path: PDM_PATHS.formula,
   element: lazyWithRetry(() => import('@/components/pdm/PdmFormulaPage'), 'PdmFormulaPage'),
   module: 'pdm',
@@ -220,7 +195,7 @@ const pdmFormulaRoute: RouteConfigV2<PdmFormulaPageProps> = {
   group: 'master',
 };
 
-const pdmProcessRoute: RouteConfigV2<PdmProcessPageProps> = {
+const pdmProcessRoute: RouteConfigV2 = {
   path: PDM_PATHS.process,
   element: lazyWithRetry(() => import('@/components/pdm/PdmProcessPage'), 'PdmProcessPage'),
   module: 'pdm',
@@ -235,7 +210,7 @@ const pdmProcessRoute: RouteConfigV2<PdmProcessPageProps> = {
   group: 'master',
 };
 
-const pdmBatchRoute: RouteConfigV2<PdmBatchPageProps> = {
+const pdmBatchRoute: RouteConfigV2 = {
   path: PDM_PATHS.batch,
   element: lazyWithRetry(() => import('@/components/pdm/PdmBatchPage'), 'PdmBatchPage'),
   module: 'pdm',
@@ -250,7 +225,7 @@ const pdmBatchRoute: RouteConfigV2<PdmBatchPageProps> = {
   group: 'master',
 };
 
-const pdmStepRoute: RouteConfigV2<PdmStepPageProps> = {
+const pdmStepRoute: RouteConfigV2 = {
   path: PDM_PATHS.step,
   element: lazyWithRetry(() => import('@/components/pdm/PdmStepPage'), 'PdmStepPage'),
   module: 'pdm',
@@ -265,7 +240,7 @@ const pdmStepRoute: RouteConfigV2<PdmStepPageProps> = {
   group: 'master',
 };
 
-const pdmStatsRoute: RouteConfigV2<PdmStatsPageProps> = {
+const pdmStatsRoute: RouteConfigV2 = {
   path: PDM_PATHS.stats,
   element: lazyWithRetry(() => import('@/components/pdm/PdmStatsPage'), 'PdmStatsPage'),
   module: 'pdm',
@@ -280,7 +255,7 @@ const pdmStatsRoute: RouteConfigV2<PdmStatsPageProps> = {
   group: 'analytics',
 };
 
-const pdmDashboardRoute: RouteConfigV2<PdmDashboardPageProps> = {
+const pdmDashboardRoute: RouteConfigV2 = {
   path: PDM_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/pdm/PdmDashboardPage'), 'PdmDashboardPage'),
   module: 'pdm',
@@ -295,7 +270,7 @@ const pdmDashboardRoute: RouteConfigV2<PdmDashboardPageProps> = {
   group: 'overview',
 };
 
-const pdmProductCategoryRoute: RouteConfigV2<PdmProductCategoryPageProps> = {
+const pdmProductCategoryRoute: RouteConfigV2 = {
   path: PDM_PATHS.productCategory,
   element: lazyWithRetry(
     () => import('@/components/pdm/PdmProductCategoryPage'),
@@ -313,7 +288,7 @@ const pdmProductCategoryRoute: RouteConfigV2<PdmProductCategoryPageProps> = {
   group: 'master',
 };
 
-const bomTemplateRoute: RouteConfigV2<BomTemplatePageProps> = {
+const bomTemplateRoute: RouteConfigV2 = {
   path: PDM_PATHS.settingBomTemplate,
   element: lazyWithRetry(
     () => import('@/components/pdm/setting/BomTemplatePage'),
@@ -331,7 +306,7 @@ const bomTemplateRoute: RouteConfigV2<BomTemplatePageProps> = {
   action: 'read',
 };
 
-const categoryRuleRoute: RouteConfigV2<CategoryRulePageProps> = {
+const categoryRuleRoute: RouteConfigV2 = {
   path: PDM_PATHS.settingCategoryRule,
   element: lazyWithRetry(
     () => import('@/components/pdm/setting/CategoryRulePage'),
@@ -349,7 +324,7 @@ const categoryRuleRoute: RouteConfigV2<CategoryRulePageProps> = {
   action: 'read',
 };
 
-const docApprovalFlowRoute: RouteConfigV2<DocApprovalFlowPageProps> = {
+const docApprovalFlowRoute: RouteConfigV2 = {
   path: PDM_PATHS.settingDocApprovalFlow,
   element: lazyWithRetry(
     () => import('@/components/pdm/setting/DocApprovalFlowPage'),
@@ -367,7 +342,7 @@ const docApprovalFlowRoute: RouteConfigV2<DocApprovalFlowPageProps> = {
   action: 'read',
 };
 
-const changeTemplateRoute: RouteConfigV2<ChangeTemplatePageProps> = {
+const changeTemplateRoute: RouteConfigV2 = {
   path: PDM_PATHS.settingChangeTemplate,
   element: lazyWithRetry(
     () => import('@/components/pdm/setting/ChangeTemplatePage'),
@@ -384,7 +359,7 @@ const changeTemplateRoute: RouteConfigV2<ChangeTemplatePageProps> = {
   requiredPermissions: ['pdm:change_template:read'],
   action: 'read',
 };
-const pdmDrawingRoute: RouteConfigV2<Record<string, never>> = {
+const pdmDrawingRoute: RouteConfigV2 = {
   path: PDM_PATHS.drawing,
   element: lazyWithRetry(() => import('@/components/pdm/PdmDrawingPage'), 'PdmDrawingPage'),
   module: 'pdm',

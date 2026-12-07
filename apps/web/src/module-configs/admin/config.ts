@@ -2,28 +2,11 @@ import { lazyWithRetry } from '@/routes/utils';
 import type { RouteConfigV2, RouteModuleConfig } from '@/routes/v2/types';
 import type { ModuleNavConfig } from '@/lib/navigation/types';
 import i18n from '@/i18n';
-
-interface AdminDashboardPageProps {}
-interface TenantManagementPageProps {
-  tenantId?: string;
-}
-interface TenantDetailPageProps {
-  tenantId?: string;
-}
-interface AccountManagementPageProps {
-  userId?: string;
-}
-interface AdminUserListProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
 interface DictionaryManagementPageProps {}
 interface AuditLogPageProps {
   entityType?: string;
   entityId?: string;
 }
-interface MonitorPageProps {}
 export interface PermissionAuditPageProps {}
 
 // ---- 第一部分：路径常量（唯一真相源） ----
@@ -54,7 +37,7 @@ export const ADMIN_PATHS = {
 } as const;
 
 // ---- 第二部分：路由配置（供路由系统使用） ----
-const adminDashboardRoute: RouteConfigV2<AdminDashboardPageProps> = {
+const adminDashboardRoute: RouteConfigV2 = {
   path: ADMIN_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/admin/DashboardPage'), 'DashboardPage'),
   module: 'admin',
@@ -69,7 +52,7 @@ const adminDashboardRoute: RouteConfigV2<AdminDashboardPageProps> = {
   action: 'read',
 };
 
-const tenantManagementRoute: RouteConfigV2<TenantManagementPageProps> = {
+const tenantManagementRoute: RouteConfigV2 = {
   path: ADMIN_PATHS.tenant,
   element: lazyWithRetry(
     () => import('@/components/admin/TenantManagementPage'),
@@ -87,7 +70,7 @@ const tenantManagementRoute: RouteConfigV2<TenantManagementPageProps> = {
   group: 'master',
 };
 
-const tenantDetailRoute: RouteConfigV2<TenantDetailPageProps> = {
+const tenantDetailRoute: RouteConfigV2 = {
   path: ADMIN_PATHS.tenantDetail,
   element: lazyWithRetry(() => import('@/components/admin/TenantDetailPage'), 'TenantDetailPage'),
   module: 'admin',
@@ -102,7 +85,7 @@ const tenantDetailRoute: RouteConfigV2<TenantDetailPageProps> = {
   group: 'setting',
 };
 
-const accountManagementRoute: RouteConfigV2<AccountManagementPageProps> = {
+const accountManagementRoute: RouteConfigV2 = {
   path: ADMIN_PATHS.account,
   // BUG-QA26-003：/admin/account 是「账号管理」，原先误挂会计科目页
   // （components/admin/AccountManagementPage 实际实现为会计科目 CRUD），
@@ -120,10 +103,10 @@ const accountManagementRoute: RouteConfigV2<AccountManagementPageProps> = {
   group: 'master',
 };
 
-const adminUserListRoute: RouteConfigV2<AdminUserListProps> =
-  accountManagementRoute as RouteConfigV2<AdminUserListProps>;
+const adminUserListRoute: RouteConfigV2 =
+  accountManagementRoute as RouteConfigV2;
 
-const auditLogRoute: RouteConfigV2<AuditLogPageProps> = {
+const auditLogRoute: RouteConfigV2 = {
   path: ADMIN_PATHS.auditLog,
   element: lazyWithRetry(() => import('@/components/admin/AuditLogPage'), 'AuditLogPage'),
   module: 'admin',
@@ -138,7 +121,7 @@ const auditLogRoute: RouteConfigV2<AuditLogPageProps> = {
   group: 'analytics',
 };
 
-const monitorRoute: RouteConfigV2<MonitorPageProps> = {
+const monitorRoute: RouteConfigV2 = {
   path: ADMIN_PATHS.monitor,
   element: lazyWithRetry(() => import('@/components/admin/MonitorPage'), 'MonitorPage'),
   module: 'admin',
@@ -153,7 +136,7 @@ const monitorRoute: RouteConfigV2<MonitorPageProps> = {
   group: 'analytics',
 };
 
-const permissionAuditRoute: RouteConfigV2<PermissionAuditPageProps> = {
+const permissionAuditRoute: RouteConfigV2 = {
   path: ADMIN_PATHS.permissionAudit,
   element: lazyWithRetry(
     () => import('@/components/admin/PermissionAuditPage'),
@@ -233,7 +216,7 @@ const adminRoutes: RouteConfigV2[] = [
     action: 'read',
     template: 'tree',
     group: 'setting',
-  } as RouteConfigV2<DictionaryManagementPageProps>,
+  } as RouteConfigV2,
   {
     path: ADMIN_PATHS.system,
     element: lazyWithRetry(

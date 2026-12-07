@@ -17,32 +17,7 @@ export const DOC_PATHS = {
 } as const;
 export interface DashboardPageProps {}
 
-interface DocumentListPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface DocumentsPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface DocumentCenterPageProps {
-  page?: number;
-  pageSize?: number;
-  filters?: Record<string, unknown>;
-}
-
-interface KnowledgeBasePageProps {}
-
-interface FileDetailPageProps {
-  id?: string;
-  entityType?: string;
-}
-
-const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
+const dashboardRoute: RouteConfigV2 = {
   path: DOC_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/doc/DashboardPage'), 'DashboardPage'),
   module: 'doc',
@@ -57,7 +32,7 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   action: 'read',
 };
 
-const documentListRoute: RouteConfigV2<DocumentListPageProps> = {
+const documentListRoute: RouteConfigV2 = {
   path: DOC_PATHS.list,
   element: lazyWithRetry(() => import('@/components/doc/DocumentListPage'), 'DocumentListPage'),
   module: 'doc',
@@ -72,7 +47,7 @@ const documentListRoute: RouteConfigV2<DocumentListPageProps> = {
   action: 'read',
 };
 
-const documentsRoute: RouteConfigV2<DocumentsPageProps> = {
+const documentsRoute: RouteConfigV2 = {
   path: DOC_PATHS.documents,
   element: lazyWithRetry(() => import('@/components/doc/DocumentsPage'), 'DocumentsPage'),
   module: 'doc',
@@ -87,7 +62,7 @@ const documentsRoute: RouteConfigV2<DocumentsPageProps> = {
   action: 'read',
 };
 
-const documentCenterRoute: RouteConfigV2<DocumentCenterPageProps> = {
+const documentCenterRoute: RouteConfigV2 = {
   path: DOC_PATHS.documentCenter,
   element: lazyWithRetry(() => import('@/components/doc/DocumentCenterPage'), 'DocumentCenterPage'),
   module: 'doc',
@@ -102,7 +77,7 @@ const documentCenterRoute: RouteConfigV2<DocumentCenterPageProps> = {
   action: 'read',
 };
 
-const knowledgeBaseRoute: RouteConfigV2<KnowledgeBasePageProps> = {
+const knowledgeBaseRoute: RouteConfigV2 = {
   path: DOC_PATHS.knowledgeBase,
   element: lazyWithRetry(() => import('@/components/doc/KnowledgeBasePage'), 'KnowledgeBasePage'),
   module: 'doc',
@@ -117,7 +92,7 @@ const knowledgeBaseRoute: RouteConfigV2<KnowledgeBasePageProps> = {
   action: 'read',
 };
 
-const fileDetailRoute: RouteConfigV2<FileDetailPageProps> = {
+const fileDetailRoute: RouteConfigV2 = {
   path: DOC_PATHS.documentDetail,
   element: lazyWithRetry(() => import('@/components/doc/FileDetailPage'), 'FileDetailPage'),
   module: 'doc',
