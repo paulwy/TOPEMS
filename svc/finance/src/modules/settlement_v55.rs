@@ -1164,21 +1164,14 @@ impl AutoReconciler {
         _tenant_id: Option<Uuid>,
         status: Option<String>,
     ) -> Result<Vec<ReconciliationResult>, sqlx::Error> {
-        let mut query = String::from(
-            "SELECT id, bank_transaction_id, system_record_id, match_status, confidence, difference_amount, notes FROM finance.finance_v55_reconciliation_results WHERE 1=1",
-        );
-        if status.is_some() {
-            query.push_str(" AND match_status = $1");
-        }
-        query.push_str(" ORDER BY created_at DESC LIMIT 500");
+        let query = "SELECT id, bank_transaction_id, system_record_id, match_status, confidence, difference_amount, notes FROM finance.finance_v55_reconciliation_results WHERE 1=1 AND ($1::text IS NULL OR match_status = $1) ORDER BY created_at DESC LIMIT 500";
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let mut q = sqlx::query_as::<_, ReconciliationResult>(sqlx::AssertSqlSafe(query));
-        if let Some(ref s) = status {
-            q = q.bind(s);
-        }
-        let items = q.fetch_all(&mut scope).await?;
+        let items = sqlx::query_as::<_, ReconciliationResult>(query)
+            .bind(status.as_deref())
+            .fetch_all(&mut scope)
+            .await?;
         scope.commit().await?;
         Ok(items)
     }
@@ -1555,21 +1548,14 @@ impl InvoiceRecognizer {
         _tenant_id: Option<Uuid>,
         status: Option<String>,
     ) -> Result<Vec<Invoice>, sqlx::Error> {
-        let mut query = String::from(
-            "SELECT id, number, vendor, invoice_date, total_amount, tax_amount, status FROM finance.finance_v55_invoices WHERE 1=1",
-        );
-        if status.is_some() {
-            query.push_str(" AND status = $1");
-        }
-        query.push_str(" ORDER BY created_at DESC LIMIT 500");
+        let query = "SELECT id, number, vendor, invoice_date, total_amount, tax_amount, status FROM finance.finance_v55_invoices WHERE 1=1 AND ($1::text IS NULL OR status = $1) ORDER BY created_at DESC LIMIT 500";
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let mut q = sqlx::query_as::<_, Invoice>(sqlx::AssertSqlSafe(query));
-        if let Some(ref s) = status {
-            q = q.bind(s);
-        }
-        let items = q.fetch_all(&mut scope).await?;
+        let items = sqlx::query_as::<_, Invoice>(query)
+            .bind(status.as_deref())
+            .fetch_all(&mut scope)
+            .await?;
         scope.commit().await?;
         Ok(items)
     }
@@ -1889,23 +1875,14 @@ impl ElectronicPaymentProcessor {
         _tenant_id: Option<Uuid>,
         status: Option<String>,
     ) -> Result<Vec<PaymentRequest>, sqlx::Error> {
-        let mut query = String::from(
-            "SELECT id, amount, currency, from_account, to_account, method, reference, scheduled_at FROM finance.finance_v55_payment_requests WHERE 1=1",
-        );
-        if status.is_some() {
-            query.push_str(
-                " AND id IN (SELECT request_id FROM finance.finance_v55_payment_results WHERE status = $1)",
-            );
-        }
-        query.push_str(" ORDER BY created_at DESC LIMIT 500");
+        let query = "SELECT id, amount, currency, from_account, to_account, method, reference, scheduled_at FROM finance.finance_v55_payment_requests WHERE 1=1 AND ($1::text IS NULL OR id IN (SELECT request_id FROM finance.finance_v55_payment_results WHERE status = $1)) ORDER BY created_at DESC LIMIT 500";
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let mut q = sqlx::query_as::<_, PaymentRequest>(sqlx::AssertSqlSafe(query));
-        if let Some(ref s) = status {
-            q = q.bind(s);
-        }
-        let items = q.fetch_all(&mut scope).await?;
+        let items = sqlx::query_as::<_, PaymentRequest>(query)
+            .bind(status.as_deref())
+            .fetch_all(&mut scope)
+            .await?;
         scope.commit().await?;
         Ok(items)
     }

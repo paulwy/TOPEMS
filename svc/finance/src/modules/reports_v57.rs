@@ -459,21 +459,14 @@ impl AutomatedReportEngine {
         _tenant_id: Option<Uuid>,
         status: Option<String>,
     ) -> Result<Vec<GeneratedReport>, sqlx::Error> {
-        let mut query = String::from(
-            "SELECT id, template_id, period_start, period_end, data, generated_at, status, format FROM finance.finance_v57_generated_reports WHERE deleted_at IS NULL",
-        );
-        if status.is_some() {
-            query.push_str(" AND status = $1");
-        }
-        query.push_str(" ORDER BY generated_at DESC LIMIT 500");
+        let query = "SELECT id, template_id, period_start, period_end, data, generated_at, status, format FROM finance.finance_v57_generated_reports WHERE deleted_at IS NULL AND ($1::text IS NULL OR status = $1) ORDER BY generated_at DESC LIMIT 500";
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let mut q = sqlx::query_as::<_, GeneratedReport>(sqlx::AssertSqlSafe(query));
-        if let Some(ref s) = status {
-            q = q.bind(s);
-        }
-        let reports = q.fetch_all(&mut scope).await?;
+        let reports = sqlx::query_as::<_, GeneratedReport>(query)
+            .bind(status.as_deref())
+            .fetch_all(&mut scope)
+            .await?;
         scope.commit().await?;
         Ok(reports)
     }
@@ -1105,21 +1098,14 @@ impl PredictiveInsightEngine {
         _tenant_id: Option<Uuid>,
         insight_type: Option<String>,
     ) -> Result<Vec<Insight>, sqlx::Error> {
-        let mut query = String::from(
-            "SELECT id, insight_type, description, confidence, data, created_at FROM finance.finance_v57_insights",
-        );
-        if insight_type.is_some() {
-            query.push_str(" AND insight_type = $1");
-        }
-        query.push_str(" ORDER BY created_at DESC LIMIT 200");
+        let query = "SELECT id, insight_type, description, confidence, data, created_at FROM finance.finance_v57_insights WHERE ($1::text IS NULL OR insight_type = $1) ORDER BY created_at DESC LIMIT 200";
 
         // 系统通道例外（冻结文档 §2.1）：超管跨租户只读汇总
         let mut scope = db.scope_with(txn).await?;
-        let mut q = sqlx::query_as::<_, Insight>(sqlx::AssertSqlSafe(query));
-        if let Some(ref t) = insight_type {
-            q = q.bind(t);
-        }
-        let insights = q.fetch_all(&mut scope).await?;
+        let insights = sqlx::query_as::<_, Insight>(query)
+            .bind(insight_type.as_deref())
+            .fetch_all(&mut scope)
+            .await?;
         scope.commit().await?;
         Ok(insights)
     }
