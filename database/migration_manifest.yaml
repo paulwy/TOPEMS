@@ -4728,3 +4728,10 @@ backfilled_legacy_versions:
     effect: "RLS fail-open 收敛（RLS-FAILCLOSED）：把 5 张表的策略由「租户上下文为空/空串/零值即全量放行」改成 fail-closed —— 无租户上下文即拒绝，仅 app.rls_system=on 的系统通道或本租户可见。范围：public.core_flow_task_attachments/_comments/_events（覆盖 20261206093000 的 fail-open 模板，按『已应用迁移不得改字节』另起新迁移）与 erp.repair_steps/repair_workflows（旧库手工遗留、生产不存在，DO$$ 内 to_regclass 判空跳过）。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE。语句为 ALTER TABLE ENABLE/FORCE ROW LEVEL SECURITY、DROP POLICY IF EXISTS、CREATE POLICY（策略重建，不删数据）；五表本地 0 行、生产 flow 三表 0 行，收敛无数据损失。SET LOCAL app.rls_system='on' 仅为在新策略生效前完成 DDL。"
     note: "regen-assets 自动补登 2026-12-07；effect/destructive_scan 已人工按 SQL 补齐（#424）"
+  - version: "20261207180000"
+    file: "database/migrations/20261207180000_mes_work_orders_created_id_index.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261207060000）"
+    effect: "C 组续：为 mes.work_orders 建 keyset 深翻页配套索引 idx_work_orders_tenant_created_id（tenant_id, created_at DESC, id DESC）WHERE deleted_at IS NULL，与「ORDER BY created_at DESC, id DESC + 租户」完全一致，使行比较 (created_at, id) 可续扫。背景：生产 10 万行租户 OFFSET 99980 深翻页 172–313ms、Buffers ≈ 100k。保留 idx_work_orders_tenant_created 供纯时间查询使用，新索引为其超集；末尾 ANALYZE 刷新统计。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE INDEX IF NOT EXISTS（幂等）与 ANALYZE，不改表结构、不动数据。迁移事务内不能 CONCURRENTLY，10 万行实测建索引 1s 内。"
+    note: "regen-assets 自动补登 2026-12-07；effect/destructive_scan 已人工按 SQL 补齐（#434）"
