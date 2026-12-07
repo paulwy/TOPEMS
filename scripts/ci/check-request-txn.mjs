@@ -33,7 +33,10 @@
  * 退出码：0 通过；1 存在计数上升。
  */
 
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { join, relative } from 'node:path';
 import { execSync } from 'node:child_process';
 
@@ -42,6 +45,62 @@ const SVCS_DIR = join(ROOT, 'svc');
 const BASELINE_FILE = join(ROOT, 'scripts/ci/request-txn-baseline.json');
 
 const args = process.argv.slice(2);
+
+/**
+ * 自证（--selftest）：反证「裸 &mut **txn 与 .scope() 都会让服务级计数上升并阻断」。
+ * 脚本 ROOT=process.cwd()，故整跑在临时目录里（自建 svc/demo/src），基线缺省为空，
+ * 任何命中都算 increase。
+ */
+function selftest() {
+  const dir = mkdtempSync(join(tmpdir(), 'request-txn-selftest-'));
+  const src = join(dir, 'svc', 'demo', 'src');
+  mkdirSync(src, { recursive: true });
+  const fails = [];
+  const run = () =>
+    spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--json'], { cwd: dir, encoding: 'utf8' });
+  try {
+    writeFileSync(
+      join(src, 'clean.rs'),
+      'pub async fn handler(txn: &mut Transaction<\'_, Postgres>) -> Result<()> {\n    Db::scope_with(&mut *txn).await?;\n    Ok(())\n}\n'
+    );
+    const clean = run();
+    if (clean.status !== 0) fails.push(`干净 handler 未放行 exit=${clean.status}`);
+
+    writeFileSync(
+      join(src, 'bare.rs'),
+      'pub async fn handler(txn: &mut Transaction<\'_, Postgres>) -> Result<()> {\n    sqlx::query("select 1").execute(&mut **txn).await?;\n    Ok(())\n}\n'
+    );
+    const bare = run();
+    if (bare.status !== 1) fails.push(`裸 &mut **txn 未置红 exit=${bare.status}`);
+    const bareJson = JSON.parse(bare.stdout || '{}');
+    if (!(bareJson.increases || []).some((i) => i.key === 'demo::bare_txn'))
+      fails.push('裸 txn 未计入 demo::bare_txn');
+
+    writeFileSync(
+      join(src, 'own.rs'),
+      'pub async fn handler(db: &Db) -> Result<()> {\n    let mut t = db.scope().await?;\n    Ok(())\n}\n'
+    );
+    const own = run();
+    if (own.status !== 1) fails.push(`请求内 .scope() 未置红 exit=${own.status}`);
+    const ownJson = JSON.parse(own.stdout || '{}');
+    if (!(ownJson.increases || []).some((i) => i.key === 'demo::own_txn'))
+      fails.push('.scope() 未计入 demo::own_txn');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[request-txn-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[request-txn-selftest] SELFTEST PASS：干净放行 / 裸 txn 置红 / 自开事务置红');
+  return 0;
+}
+
+if (args.includes('--selftest')) {
+  process.exit(selftest());
+}
+
 const CHANGED_ONLY = args.includes('--changed-only');
 const JSON_MODE = args.includes('--json');
 const REPORT_ONLY = args.includes('--report-only');
