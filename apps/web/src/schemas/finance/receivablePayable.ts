@@ -14,10 +14,9 @@ const formatMoney = (amount?: number | string | null) => {
 
 // 台账态（active/inactive/archived）徽标字典，与收款进度态徽章分属两个维度
 const ledgerColorMap: Record<string, 'success' | 'default'> = {
-  draft: 'default',
-  approved: 'success',
-  posted: 'success',
-  cancelled: 'default',
+  active: 'success',
+  inactive: 'default',
+  archived: 'default',
 };
 
 const renderLedgerChip = (row: Record<string, unknown>) => {
@@ -25,15 +24,13 @@ const renderLedgerChip = (row: Record<string, unknown>) => {
   const color = ledgerColorMap[value] || 'default';
   const label = i18n.t(
     `finance.receivable_payable.${
-      value === 'draft'
+      value === 'active'
         ? 'k105'
-        : value === 'approved'
+        : value === 'inactive'
           ? 'k106'
-          : value === 'posted'
+          : value === 'archived'
             ? 'k107'
-            : value === 'cancelled'
-              ? 'k108'
-              : value
+            : value
     }`
   );
   return React.createElement(Chip, {
@@ -168,7 +165,15 @@ export const receivableSchema: EntitySchema & SchemaExtensions = {
 
   fields: [
     {
-      name: 'invoice_number',
+      name: 'receivable_no',
+      label: i18n.t('finance.receivable_payable.k109'),
+      type: 'text',
+      readonly: true,
+      hideInForm: true,
+      listWidth: 140,
+    },
+    {
+      name: 'invoice_no',
       label: i18n.t('finance.receivable_payable.k12'),
       type: 'text',
       required: true,
@@ -253,10 +258,9 @@ export const receivableSchema: EntitySchema & SchemaExtensions = {
       options: {
         type: 'static',
         options: [
-          { value: 'draft', label: i18n.t('finance.receivable_payable.k105') },
-          { value: 'approved', label: i18n.t('finance.receivable_payable.k106') },
-          { value: 'posted', label: i18n.t('finance.receivable_payable.k107') },
-          { value: 'cancelled', label: i18n.t('finance.receivable_payable.k108') },
+          { value: 'active', label: i18n.t('finance.receivable_payable.k105') },
+          { value: 'inactive', label: i18n.t('finance.receivable_payable.k106') },
+          { value: 'archived', label: i18n.t('finance.receivable_payable.k107') },
         ],
       },
       listWidth: 110,
@@ -277,7 +281,8 @@ export const receivableSchema: EntitySchema & SchemaExtensions = {
 
   list: {
     columns: [
-      'invoice_number',
+      'receivable_no',
+      'invoice_no',
       'customer_name',
       'amount',
       'received_amount',
@@ -287,7 +292,7 @@ export const receivableSchema: EntitySchema & SchemaExtensions = {
       'status',
       'due_date',
     ],
-    searchFields: ['invoice_number', 'customer_name'],
+    searchFields: ['invoice_no', 'receivable_no', 'customer_name'],
     pageSize: 10,
     statusBadge: {
       field: 'settlement_status',
@@ -311,10 +316,9 @@ export const receivableSchema: EntitySchema & SchemaExtensions = {
         type: 'select',
         options: [
           { label: i18n.t('finance.receivable_payable.k35'), value: 'all' },
-          { label: i18n.t('finance.receivable_payable.k105'), value: 'draft' },
-          { label: i18n.t('finance.receivable_payable.k106'), value: 'approved' },
-          { label: i18n.t('finance.receivable_payable.k107'), value: 'posted' },
-          { label: i18n.t('finance.receivable_payable.k108'), value: 'cancelled' },
+          { label: i18n.t('finance.receivable_payable.k105'), value: 'active' },
+          { label: i18n.t('finance.receivable_payable.k106'), value: 'inactive' },
+          { label: i18n.t('finance.receivable_payable.k107'), value: 'archived' },
         ],
       },
     ],
@@ -325,7 +329,7 @@ export const receivableSchema: EntitySchema & SchemaExtensions = {
   formSections: [
     {
       title: i18n.t('finance.receivable_payable.k40'),
-      fields: ['invoice_number', 'customer_name'],
+      fields: ['invoice_no', 'customer_name'],
     },
     {
       title: i18n.t('finance.receivable_payable.k41'),
@@ -356,7 +360,15 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
 
   fields: [
     {
-      name: 'invoice_number',
+      name: 'payable_no',
+      label: i18n.t('finance.receivable_payable.k110'),
+      type: 'text',
+      readonly: true,
+      hideInForm: true,
+      listWidth: 140,
+    },
+    {
+      name: 'invoice_no',
       label: i18n.t('finance.receivable_payable.k12'),
       type: 'text',
       required: true,
@@ -429,10 +441,9 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
       options: {
         type: 'static',
         options: [
-          { value: 'draft', label: i18n.t('finance.receivable_payable.k105') },
-          { value: 'approved', label: i18n.t('finance.receivable_payable.k106') },
-          { value: 'posted', label: i18n.t('finance.receivable_payable.k107') },
-          { value: 'cancelled', label: i18n.t('finance.receivable_payable.k108') },
+          { value: 'active', label: i18n.t('finance.receivable_payable.k105') },
+          { value: 'inactive', label: i18n.t('finance.receivable_payable.k106') },
+          { value: 'archived', label: i18n.t('finance.receivable_payable.k107') },
         ],
       },
       listWidth: 100,
@@ -453,7 +464,8 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
 
   list: {
     columns: [
-      'invoice_number',
+      'payable_no',
+      'invoice_no',
       'supplier_name',
       'amount',
       'paid_amount',
@@ -463,21 +475,19 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
       'invoice_date',
       'due_date',
     ],
-    searchFields: ['invoice_number', 'supplier_name'],
+    searchFields: ['invoice_no', 'payable_no', 'supplier_name'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
       colorMap: {
-        draft: 'default',
-        approved: 'success',
-        posted: 'success',
-        cancelled: 'default',
+        active: 'success',
+        inactive: 'default',
+        archived: 'default',
       },
       labelMap: {
-        draft: i18n.t('finance.receivable_payable.k105'),
-        approved: i18n.t('finance.receivable_payable.k106'),
-        posted: i18n.t('finance.receivable_payable.k107'),
-        cancelled: i18n.t('finance.receivable_payable.k108'),
+        active: i18n.t('finance.receivable_payable.k105'),
+        inactive: i18n.t('finance.receivable_payable.k106'),
+        archived: i18n.t('finance.receivable_payable.k107'),
       },
     },
     filters: [
@@ -487,10 +497,9 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
         type: 'select',
         options: [
           { label: i18n.t('finance.receivable_payable.k70'), value: 'all' },
-          { label: i18n.t('finance.receivable_payable.k105'), value: 'draft' },
-          { label: i18n.t('finance.receivable_payable.k106'), value: 'approved' },
-          { label: i18n.t('finance.receivable_payable.k107'), value: 'posted' },
-          { label: i18n.t('finance.receivable_payable.k108'), value: 'cancelled' },
+          { label: i18n.t('finance.receivable_payable.k105'), value: 'active' },
+          { label: i18n.t('finance.receivable_payable.k106'), value: 'inactive' },
+          { label: i18n.t('finance.receivable_payable.k107'), value: 'archived' },
         ],
       },
     ],
@@ -501,7 +510,7 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
   formSections: [
     {
       title: i18n.t('finance.receivable_payable.k75'),
-      fields: ['invoice_number', 'supplier_name'],
+      fields: ['invoice_no', 'supplier_name'],
     },
     {
       title: i18n.t('finance.receivable_payable.k76'),

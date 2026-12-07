@@ -492,3 +492,25 @@ lims 表一旦有真实数据，这套语句即按固定 2–3 条缓存，不�
 - 台账：`2026-12-08T04:49:00+0800 … topems-server-abf1dd830-…tar.gz finance 应收应付页字段对齐(P1a)`。
 
 未做（P1b，见 §十六 收尾与本文件同目录的 `20261208-finance-ar-ap-dual-impl-triage.md`）：回款、预付、核销、账龄仍读写 `finance.erp_receivables` / `finance.erp_payables`，与页面所示 `finance.receivables` / `payables` 是两套表。按模块边界（`erp.*` 由 `svc/erp` 事件消费者维护，finance 不跨写），正确方向是废弃 `finance.erp_*`、核销回写走 `PaymentReceived` / `PaymentMade` 事件。该项涉及约 160 处 SQL 与列语义映射，未在本批动。
+
+## 十八、finance 应收应付页收敛到台账表（方案 B）
+
+第十三至十七节之后，应收应付页与台账分属两套表的两条链路。方案 B 把页面整体切到台账表，是唯一不破坏状态机与回款链的做法。
+
+**迁移** `20261208060000_finance_erp_ar_ap_page_align.sql`（生产已应用）：`finance.erp_receivables` 补 `project_id / contract_id / project_name / payment_schedule`；`finance.erp_payables` 补同 4 列 + `settlement_status`（`NOT NULL DEFAULT 'unpaid'`）；按「同租户同票号不存在」条件迁入 `finance.receivables` / `finance.payables` 的单据行；建 `(tenant_id, invoice_no)` 部分索引。应收侧现有 1 行单据与台账同票号（`QA26-SINV-2612-001`），按条件跳过——台账那行 135600 来自销售发票自动建单，是真源，不能用 120000 的手测单覆盖。应付侧迁入 1 行（`QA26-PINV-2612-001`，48000，`active/unpaid/CNY`）。
+
+**后端** `operational.rs` 的应收应付 7 个 handler 全部改读写 `finance.erp_receivables` / `finance.erp_payables`：
+
+| 点 | 变化 |
+|---|---|
+| 列表/详情 | 列名 `invoice_no`；补 `receivable_no / payable_no / settlement_status / currency`；搜索命中票号或编号 |
+| 状态筛选 | `ReceivablePayableStatus` → `ErpLedgerStatus`（`active/inactive/archived`） |
+| 创建 | 接受 `invoice_no`（兼容 `invoice_number`）；默认 `active`；生成 `AR/AP + YYYYMM + 4 位` 编号；写 `settlement_status='unpaid'`、`currency='CNY'` |
+| 更新 | 状态流转走 `ErpLedgerStatus::can_transition_to`（`archived` 终态）；`received_amount / paid_amount / settlement_status / payment_schedule` 改 `COALESCE`，只在显式传值时覆盖 |
+| 删除 | `can_delete` 只放 `inactive/archived`；并发条件由 `COALESCE(status,'pending')` 改为 `status = 当前值` |
+
+同批修两个真实缺陷：更新接口原来无条件写 `received_amount`/`paid_amount`，前端不传就归零，会把已收/已付金额清空；`aging.rs` 的账龄明细与趋势按 `status = 'unpaid'` 过滤，而台账 `status` 只有 `active/inactive/archived`，条件恒不成立、账龄永远为空——改为 `settlement_status IN ('unpaid','partial')`（应付侧随本次补列后同样成立）。
+
+**前端** `receivablePayable.ts`：字段 `invoice_number` → `invoice_no`；状态选项与筛选改三态；新增 `receivable_no` / `payable_no` 只读列；`settlement_status` 直接展示台账列。i18n 中 `k105/k106/k107` 改为「启用/停用/已归档」，新增 `k109/k110`；同时补齐 en 侧 `k82–k110` 缺失项（P1a 只落了 zh，英文页面此前显示原始 key）。
+
+**验证**：`cargo check -p topems-finance` 干净；单测 `1237 passed / 4 failed`，四个失败仍是 `b3_collection_tests` 的 TCP 凭据问题，与基线一致；`tsc --noEmit` 与 eslint 干净；迁移后生产台账 5/1 行，应付迁入行 `active/unpaid/CNY`。

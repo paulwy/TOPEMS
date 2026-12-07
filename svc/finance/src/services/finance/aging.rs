@@ -83,7 +83,7 @@ impl FinanceService {
             "supplier_name"
         };
         let mut sql = format!(
-            "SELECT id, tenant_id, amount, due_date, {} AS party_name, status, deleted_at FROM {} WHERE (tenant_id = $1::uuid) AND status = 'unpaid' AND deleted_at IS NULL",
+            "SELECT id, tenant_id, amount, due_date, {} AS party_name, status, deleted_at FROM {} WHERE (tenant_id = $1::uuid) AND settlement_status IN ('unpaid', 'partial') AND deleted_at IS NULL",
             party_col, table
         );
 
@@ -160,10 +160,10 @@ impl FinanceService {
 
             let sql = format!(
                 "SELECT
-                    COALESCE(SUM(CASE WHEN due_date >= {} - INTERVAL '30 days' AND status = 'unpaid' THEN amount ELSE 0 END), 0) as bucket_0_30,
-                    COALESCE(SUM(CASE WHEN due_date < {} - INTERVAL '30 days' AND due_date >= {} - INTERVAL '60 days' AND status = 'unpaid' THEN amount ELSE 0 END), 0) as bucket_31_60,
-                    COALESCE(SUM(CASE WHEN due_date < {} - INTERVAL '60 days' AND due_date >= {} - INTERVAL '90 days' AND status = 'unpaid' THEN amount ELSE 0 END), 0) as bucket_61_90,
-                    COALESCE(SUM(CASE WHEN due_date < {} - INTERVAL '90 days' AND status = 'unpaid' THEN amount ELSE 0 END), 0) as bucket_90_plus
+                    COALESCE(SUM(CASE WHEN due_date >= {} - INTERVAL '30 days' AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0) as bucket_0_30,
+                    COALESCE(SUM(CASE WHEN due_date < {} - INTERVAL '30 days' AND due_date >= {} - INTERVAL '60 days' AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0) as bucket_31_60,
+                    COALESCE(SUM(CASE WHEN due_date < {} - INTERVAL '60 days' AND due_date >= {} - INTERVAL '90 days' AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0) as bucket_61_90,
+                    COALESCE(SUM(CASE WHEN due_date < {} - INTERVAL '90 days' AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0) as bucket_90_plus
                  FROM {} WHERE (tenant_id = $1::uuid) AND created_at <= {}",
                 month_end, month_end, month_end,
                 month_end, month_end,
