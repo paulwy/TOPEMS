@@ -116,6 +116,25 @@ jobs:
       - name: Install dependencies (workspace)
         run: pnpm install --frozen-lockfile
 
+      # Vite 8 默认用 lightningcss 压缩 CSS，需要平台原生包 lightningcss-linux-x64-gnu。
+      # pnpm store 缓存命中不完整时该包不会补齐，Build web 阶段直接报
+      # "Cannot find module '../lightningcss.linux-x64-gnu.node'"。
+      # 只在缺失时强制重装（--force 会重取 store 中内容不全的包），不拖慢正常路径。
+      - name: Verify lightningcss native binary (linux)
+        run: |
+          set -euo pipefail
+          found=$(ls node_modules/.pnpm/lightningcss@*/node_modules/lightningcss/lightningcss.linux-x64-gnu.node \
+                     node_modules/.pnpm/lightningcss-linux-x64-gnu@*/node_modules/lightningcss-linux-x64-gnu/*.node \
+                     2>/dev/null | head -1 || true)
+          if [ -z "$found" ]; then
+            echo "::warning::lightningcss linux 原生包缺失，强制重装 store"
+            pnpm install --frozen-lockfile --force
+            ls node_modules/.pnpm/lightningcss@*/node_modules/lightningcss/lightningcss.linux-x64-gnu.node \
+               node_modules/.pnpm/lightningcss-linux-x64-gnu@*/node_modules/lightningcss-linux-x64-gnu/*.node \
+               2>/dev/null | head -1 >/dev/null
+          fi
+          echo "✅ lightningcss native binary ok"
+
       - name: Setup Rust toolchain
         uses: ./.github/actions/setup-rust
         with:
