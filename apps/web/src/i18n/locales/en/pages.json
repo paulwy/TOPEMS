@@ -1459,12 +1459,12 @@
       "k16": "Please Enter Sample Name",
       "k17": "Error",
       "k18": "Qualified",
-      "k20": "TBD",
+      "k20": "Pending",
       "k21": "Completed",
       "k22": "Qualified",
       "k23": "Qualified",
-      "k26": "TBD",
-      "k27": "TBD",
+      "k26": "Pending",
+      "k27": "Pending",
       "k28": "Inspection Step",
       "k29": "Inspector",
       "k30": "Inspection Result",
@@ -1515,8 +1515,8 @@
       "k75": "Conclusion",
       "k76": "Qualified",
       "k77": "Qualified",
-      "k80": "TBD",
-      "k81": "TBD"
+      "k80": "Pending",
+      "k81": "Pending"
     },
     "lims_task_detail_page": {
       "k41": "Non-Conforming",
@@ -1556,8 +1556,8 @@
       "k38": "Please Select Conclusion",
       "k39": "Qualified",
       "k40": "Qualified",
-      "k43": "TBD",
-      "k44": "TBD",
+      "k43": "Pending",
+      "k44": "Pending",
       "k45": "Complete Inspection Task"
     },
     "qms_fmea_detail_page": {

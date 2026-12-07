@@ -337,8 +337,10 @@
       "section_aging": "Aging Analysis",
       "section_top10": "TOP10 Customer",
       "status": "Status",
-      "status_paid": "Status Paid",
-      "status_overdue": "Status Overdue"
+      "status_paid": "Paid",
+      "status_overdue": "Overdue",
+      "status_pending": "Pending Payment",
+      "status_cancelled": "Cancelled"
     },
     "customerScoring": {
       "title": "Customer Scoring",
