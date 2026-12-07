@@ -15,7 +15,7 @@ mod flow;
 mod iam;
 pub mod master;
 mod migration;
-mod rate_limit_config;
+pub(crate) mod rate_limit_config;
 // V68.1 A2.1: routes/monitor.rs 旧适配层依赖 modules::monitor（已拆到 svc/monitor），这里不再载入
 // V68.1 A2.2: routes/plugin.rs 适配层依赖 modules::plugin（已拆到 svc/plugin-registry 8096），这里不再载入
 // 2026-10-24: contract_stubs 末 2 条 copilot 501 stub（DELETE sessions/{id} + GET modules/{id}/faq）

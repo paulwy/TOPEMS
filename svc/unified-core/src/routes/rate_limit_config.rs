@@ -37,6 +37,16 @@ pub fn rate_limit_config_routes(state: &AppState) -> Router<AppState> {
         .with_state(state.clone())
 }
 
+#[utoipa::path(
+    get,
+    path = "/iam/v1/rate-limit/config",
+    tag = "Core-System",
+    security(("BearerAuth" = ["system:read"])),
+    responses(
+        (status = 200, description = "查询多维度限流配置"),
+        (status = 500, description = "服务内部错误")
+    ),
+)]
 pub async fn get_rate_limit_config(
     State(state): State<AppState>,
 ) -> Json<ApiResponse<RateLimitConfig>> {
@@ -44,6 +54,16 @@ pub async fn get_rate_limit_config(
     Json(ApiResponse::success(cfg, "查询成功"))
 }
 
+#[utoipa::path(
+    put,
+    path = "/iam/v1/rate-limit/config",
+    tag = "Core-System",
+    security(("BearerAuth" = ["system:write"])),
+    responses(
+        (status = 200, description = "更新多维度限流配置"),
+        (status = 500, description = "服务内部错误")
+    ),
+)]
 pub async fn update_rate_limit_config(
     State(state): State<AppState>,
     Json(mut next): Json<RateLimitConfig>,
@@ -59,6 +79,16 @@ pub async fn update_rate_limit_config(
     Json(ApiResponse::success(cfg, "更新成功"))
 }
 
+#[utoipa::path(
+    get,
+    path = "/iam/v1/rate-limit/config/anti-replay",
+    tag = "Core-System",
+    security(("BearerAuth" = ["system:read"])),
+    responses(
+        (status = 200, description = "查询非重放配置"),
+        (status = 500, description = "服务内部错误")
+    ),
+)]
 pub async fn get_anti_replay_config(
     State(state): State<AppState>,
 ) -> Json<ApiResponse<AntiReplayConfig>> {
@@ -66,6 +96,16 @@ pub async fn get_anti_replay_config(
     Json(ApiResponse::success(cfg, "查询成功"))
 }
 
+#[utoipa::path(
+    put,
+    path = "/iam/v1/rate-limit/config/anti-replay",
+    tag = "Core-System",
+    security(("BearerAuth" = ["system:write"])),
+    responses(
+        (status = 200, description = "更新非重放配置"),
+        (status = 500, description = "服务内部错误")
+    ),
+)]
 pub async fn update_anti_replay_config(
     State(state): State<AppState>,
     Json(next): Json<AntiReplayConfig>,

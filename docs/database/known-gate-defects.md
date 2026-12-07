@@ -235,7 +235,7 @@
 - **与本批关系**：非 finance 批次回归，本批未触碰 schema/迁移/快照。
 - **状态**：OPEN（待 CI 复核），不据此放宽任何基线。
 
-## K21 27 条 `/api/core/*` 路由 live 有 / spec 无，新出现覆盖漂移 —— OPEN（2026-12-07 登记）
+## K21 27 条 `/api/core/*` 路由 live 有 / spec 无，覆盖漂移 —— PARTIAL（根因①5 条已收口，余 22 条；2026-12-07）
 
 - **来源**：PR #287 run `47698114061`，OpenAPI Contract Gate W6-C（job `146242068441`）失败归因。
 - **coverage 读数**：live 5881 / openapi paths 5664；missing 217 = 假缺口 0 + 设计豁免 190 + **待办新现 27**；extra 0。
@@ -252,7 +252,12 @@
   - `PUT /api/core/v1/rate-limit/config`、`/config/anti-replay`
 - **修复方向（未实施）**：逐端点补注并注册到 openapi（真缺口）；若为 AST 假阳性则附线上实测证据登记 `docs/api/route-graph-known-gaps.json`；若属设计豁免则写入 `baseline.classification.design_exemptions` 并写明 reason。不得放宽 coverage 基线。
 - **与本批关系**：非 finance 批次回归。本批未新增/删除任何路由；本地 route-annotation-path strict 自核 [OK]、漂移 0。
-- **状态**：OPEN，仅登记。
+- **2026-12-07 根因①收口（5 条）**：
+  - 根因细分三类：①注解缺失 / 路径段错误（本批修）；②handler 多路径复用，单注解覆盖不全（tasks/my/* 4 条，待办）；③注解前缀含 flow/iam 段、coverage 归一不含（tasks/{p}/*、approval-tasks 共 18 条，待办）。
+  - rate-limit `GET/PUT /iam/v1/rate-limit/config`、`/config/anti-replay` 4 条：原 0 注解，补 `#[utoipa::path]` 并登记进 unified-core 聚合 `openapi.rs`；后端门 `system:rate-limit:read/write` 为种子 ILLEGAL 漂移码（另案治理），注解先对齐合法粗码 `system:read/write`。
+  - `GET /api/core/file/files/stats`：注解 path 段由 `/file/stats` 修正为 `/file/files/stats`；同源兼容别名 `GET /api/core/file/stats`（`/stats` 静态别名）归 `legacy-alias` 设计豁免，不重复登记文档。
+  - 实测复核：待办 27 → **22**，新出现 0，extra 0，coverage ✅ PASS；棘轮空占位持平、占位守卫 ✅。
+- **状态**：PARTIAL，余 22 条根因②③待办；根因①已落地待 PR 复核。
 
 ## K22 Rust Tests / Rust Coverage 在列清单阶段守卫 panic（`TEST_DATABASE_URL` 未注入）—— FIXED（2026-12-07 合入 main）
 
@@ -335,3 +340,17 @@
 - **勘误（相对初判）**：`20261207140000_…align.sql` 在 main manifest 已登记为 `to_apply`（非漏登）；`20261207120000_…menu_icon.sql` 当前非 checksum mismatch，仅幂等 WARN。初判的两条 checksum mismatch 来自工作区被回退的脏状态（已 stash 隔离，见 `stash@{0}`），不计入基线债。
 - **边界**：本条仅台账登记，不在 docs PR 内回写 manifest/checksums、不改迁移 SQL；后续改动已应用（`<= anchor`）迁移注释前必须先评估锁死约束。
 - **状态**：OPEN（仅剩非阻断 WARN）。两条 down migration 补齐由 db 修复面收口；180000 随 #435（`298de5b0a`）、160000/170000 随 #431（`d9f133b16`）、191000 checksum 随 #417（`d02180770`）、150000 登记面随 main `1324505d8` 收口。
+
+## K29 Gate ST 在无前端依赖 runner 上 Props 棘轮 / mutation 自证恒红（顶层 `require('typescript')` 缺依赖即 exit 2） —— OPEN（2026-12-07 登记，承接 #475）
+
+- **来源**：#466 `chore/db-drop-erp-core-erp-materials-20261207`（head `0c8c09a1a`）run `47810031794` / Gate ST job `146597739647`（completed failure，2m29s）。同支红灯在 #469 自身 ST job `146589003504`（run `47807466659`）即已存在，合并时未阻断。
+- **现象**：
+  1. `check-props-alignment.cjs --selftest` 四条双分支反证全部 `rc=2`（期望 0 或 1）：无基线低于阈值、基线内同分放行、页面零解构劣化、新增路由低于阈值；末尾 `--json` 子进程 stdout 为空，父进程 `JSON.parse(json.stdout)`（cjs selftest 段）抛 `SyntaxError: Unexpected end of JSON input`，整步退出非零。
+  2. `mutation-spot-check.py` 六类外部坏输入中五类 ✓，`✗ Props 棘轮：声明了 Props 但页面零解构必须红 —— dirty rc=2 / clean rc=2`（应 dirty=1 / clean=0），双分支不成立，整步 FAIL。汇总 `GATE_SELFTEST_FAIL（2 项）`。
+- **根因**：`scripts/ci/check-props-alignment.cjs` 在模块顶层 `ts = require('typescript')`，缺依赖走 catch `process.exit(2)`。Gate ST job `gate-selftest`（`.github/workflows/ci.yml`）只 `actions/setup-node`，未安装任何前端/根 JS 依赖；selftest `spawnSync` 出的子进程一加载模块即命中缺依赖分支 exit(2)、stdout 空，父进程再 parse 空输入崩。#469（`fix/gate-st-runner-selftests`，merge `2d9f81e09`）已对该文件上移注释，但顶层 require 与 exit(2) 原样保留，注释意图「自证用临时 web 树不需要 TypeScript，只有真扫主仓才要求」与代码不符——require 在模块顶层，selftest 子进程同样被拦。
+- **与本批关系**：非 #466 回归。#466 diff 仅 `database/checksums.txt`、`database/migration_manifest.yaml`、`database/migrations/20261207200000_drop_erp_core_erp_materials.sql`、`database/rls_policy_expected.json` 四个 DB 迁移/清单文件，与 cjs、扫描脚本、前端依赖、CI workflow 零交集。本地装有 `node_modules/typescript`，复跑 `node scripts/ci/check-props-alignment.cjs --selftest` 六条全 ok、EXIT=0；closure / flow-design / candidates 本地亦绿。差异纯来自 runner 缺根 JS 依赖。
+- **#469 已收口的相邻三支**：旧 run（#469 合并前 head `e1468df51`，run `47806782518`）另有三类假红，已随 #469 收口：`audit-status-flow-closure.py` / `selftest-status-generators.py` 在无 Postgres 时显式 SKIP（不再把「没库」误报自证失败）；`gen-status-flow-design.py` 与 `status-flow-design-2026-11-30.json/.md` 快照对齐。本条目仅记录遗留的 Props 支。
+- **承接修复**：#475 `fix/gate-st-js-deps-20261207`（head `f8628a16e`；已合入，merge `302d5cd7d`，2026-12-07T12:09:16Z），仅改 `.github/workflows/ci.yml`：ST job 补 `pnpm/action-setup@v4` + `pnpm install --frozen-lockfile --ignore-scripts --filter .`（只装根 typescript，不装 web workspace）。合并后 main `302d5cd7d` 的 CI run `47817124230` 在勘查时仍 pending 排队，待其 Gate ST 转绿复核。另有未推送本地分支 `fix/gate-st-install-deps`（`1fc7eb549`，#469 后续同方向 WIP）。
+- **修复方向（未在本 docs PR 实施）**：首选随 #475 在 ST job 装根 JS 依赖；备选把 `typescript` require 懒加载到主仓扫描分支，selftest / 临时树 / `--json` 路径不强制 require，或父进程对子进程空 stdout / exit(2) 识别为环境缺依赖并 SKIP，而非 parse 崩。
+- **边界**：本条仅台账登记，不在 docs PR 内改 cjs / ci.yml、不改迁移 SQL / manifest / checksums；不代行 approve / merge。
+- **状态**：OPEN；#475 已合入（`302d5cd7d`），待 main 侧 ST job 复跑 Props 支转绿后转 RESOLVED。合入后本地复跑 `node scripts/ci/check-props-alignment.cjs --selftest` 六条全 ok、EXIT=0。

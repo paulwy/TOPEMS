@@ -1,12 +1,10 @@
 {
   "_comment": "OpenAPI 覆盖漂移基线白名单。missing_in_openapi / extra_in_openapi 只登记「真待办缺口」；AST 抽多的走 gaps[]、AST 抽不到的走 missed_by_ast[]（docs/api/route-graph-known-gaps.json），设计豁免在 classification.design_exemptions。新增漂移若不属任何一类 → CI 失败。",
   "generated_at": "2026-12-03T22:20:56.683Z",
-  "live_routes_count": 6015,
-  "openapi_paths_count": 5758,
+  "live_routes_count": 5897,
+  "openapi_paths_count": 5684,
   "gaps": {
     "missing_in_openapi": [
-      "GET /api/integration/external-erp",
-      "GET /api/core/file/files/stats",
       "GET /api/core/monitor/analysis/departments",
       "GET /api/core/monitor/analysis/trend",
       "GET /api/core/monitor/analysis/users",
@@ -21,8 +19,7 @@
       "GET /api/core/tasks/{p}/history",
       "GET /api/core/tasks/{p}/timeline",
       "GET /api/core/tasks/{p}/variables",
-      "GET /api/core/v1/rate-limit/config",
-      "GET /api/core/v1/rate-limit/config/anti-replay",
+      "GET /api/integration/external-erp",
       "POST /api/core/approval-tasks/{p}/approve",
       "POST /api/core/approval-tasks/{p}/reject",
       "POST /api/core/monitor/instances/{p}/force-complete",
@@ -30,9 +27,7 @@
       "POST /api/core/tasks/{p}/attachments",
       "POST /api/core/tasks/{p}/comments",
       "POST /api/core/tasks/{p}/urge",
-      "POST /api/core/tasks/{p}/variables",
-      "PUT /api/core/v1/rate-limit/config",
-      "PUT /api/core/v1/rate-limit/config/anti-replay"
+      "POST /api/core/tasks/{p}/variables"
     ],
     "extra_in_openapi": [
       "GET /api/core/form-definitions/workflow/{p}",
@@ -54,7 +49,7 @@
     ]
   },
   "classification": {
-    "raw_missing_count": 257,
+    "raw_missing_count": 213,
     "raw_extra_count": 0,
     "known_false_gaps": {
       "source": "docs/api/route-graph-known-gaps.json",
@@ -1546,10 +1541,16 @@
         "path": "/api/search/mcp",
         "class": "ops-surface",
         "reason": "运维/传输面端点（ws/mcp/健康探针/路由伪参数），不属业务契约，按设计豁免登记（T203 批次实测）"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core/file/stats",
+        "class": "legacy-alias",
+        "reason": "与 /api/core/file/files/stats 同源（get_file_stats）的历史兼容别名；前端契约以 /files/stats 为准，别名不属独立对外契约，不重复登记文档"
       }
     ]
   },
   "_note_20261204": "upstream batches (T155+/finance prepayment) added live routes without openapi registration; registered as pending gaps, to be closed by B4-1 re-export. finance/ar/collections was retired in live but still in spec. 2026-12-04: /api/<svc> 服务信息端点（15 条）归 framework-info 设计豁免；integration external-erp 4 条登记待办。",
   "_note_20261206": "T215：_doc_ 占位回收补齐后，#211 下线 81 条 flow/file 桩路由，spec 中相应 14 条 _doc 占位成为 spec-only（live 无），登记为 extra 待办，由 flow 契约正式落地后清理。",
-  "_note_20261207": "2026-12-07: 主干并行批次带入 unified-core tasks/monitor/rate-limit/file 27 条路由尚未补 utoipa 注解，登记为待办（非豁免）；对应模块补注解后移除。"
+  "_note_20261207": "2026-12-07: 主干并行批次带入 unified-core tasks/monitor/rate-limit/file 27 条路由尚未补 utoipa 注解，登记为待办（非豁免）；对应模块补注解后移除。同日收口根因①5 条：rate-limit config/anti-replay GET/PUT 4 条补注并注册聚合、file/files/stats 修正注解路径段；/file/stats 同源兼容别名归 legacy-alias 豁免。"
 }

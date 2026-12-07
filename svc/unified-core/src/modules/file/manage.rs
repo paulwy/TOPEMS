@@ -1296,9 +1296,9 @@ pub async fn get_shared_files(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["file:read"])),
-    path = "/file/stats",
+    path = "/file/files/stats",
     tag = "Core-File",
-    responses((status = 200, description = "get /file/stats"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /file/files/stats"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_file_stats(
     State(_state): State<AppState>,
