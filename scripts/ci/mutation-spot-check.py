@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""mutation 抽查：用**外部独立构造**的坏输入，验证门禁的 red 支真的会红。
+
+为什么还需要这一层：`--selftest` 验的是脚本自带夹具；夹具与实现同源、同时写错时，
+selftest 依然绿（「自证自洽但门禁失灵」）。本脚本从外部再造一遍坏输入——不改真实仓、
+不改门禁脚本——gate 必须变红，干净输入必须放行。
+
+用法：
+  python3 scripts/ci/mutation-spot-check.py                 # 跑全部 case
+  python3 scripts/ci/mutation-spot-check.py --only=design-tokens
+  python3 scripts/ci/mutation-spot-check.py --json
+
+当前覆盖 4 类（每批补 4 项，按季度轮换，目标覆盖 96 项 runner 项）：
+  1. destructive-sql      破坏性 SQL：未标记 DROP TABLE → --check-file --strict 红
+  2. hardcoded-passwords  硬编码口令：PASSWORD=admin123 → --paths 红
+  3. menu-consistency     菜单对账：重复 navItems code + 基线缺条目 → --gate 红
+  4. design-tokens        设计令牌：硬编码色值 → GATE_SCAN_ROOTS 红
+"""
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+NODE = shutil.which("node") or "node"
+
+
+def run(cmd, env_extra=None, timeout=120):
+    env = dict(os.environ)
+    if env_extra:
+        env.update(env_extra)
+    return subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout)
+
+
+def _write(path, text):
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+
+
+def case_destructive_sql():
+    d = tempfile.mkdtemp(prefix="mut-sql-")
+    try:
+        dirty = os.path.join(d, "dirty.sql")
+        clean = os.path.join(d, "clean.sql")
+        _write(dirty, "DROP TABLE public.core_menus;\n")
+        _write(clean, "SELECT 1;\n")
+        base = [NODE, "scripts/ci/check-destructive-sql.mjs", "--check-file"]
+        rd = run(base + [dirty, "--strict"])
+        rc = run(base + [clean, "--strict"])
+        return (
+            "破坏性 SQL：未标记 DROP TABLE 必须红",
+            rd.returncode != 0 and "drop_table" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_hardcoded_passwords():
+    # --paths 按 ROOT 相对解析，夹具必须落在 ROOT 下；跑完即删（不留 untracked）
+    d = os.path.join(ROOT, "scripts", "ci", ".mutation-probe")
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d, exist_ok=True)
+    try:
+        _write(os.path.join(d, "dirty.sh"), "PASSWORD=admin123\n")
+        _write(os.path.join(d, "clean.sh"), "echo ok\n")
+        base = [NODE, "scripts/ci/check-hardcoded-passwords.mjs", "--paths"]
+        rd = run(base + ["scripts/ci/.mutation-probe/dirty.sh"])
+        rc = run(base + ["scripts/ci/.mutation-probe/clean.sh"])
+        return (
+            "硬编码口令：PASSWORD=admin123 必须红",
+            rd.returncode != 0 and "weak-admin-default" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_menu_consistency():
+    d = tempfile.mkdtemp(prefix="mut-menu-")
+    try:
+        mods = os.path.join(d, "apps", "web", "src", "module-configs", "demo")
+        mig = os.path.join(d, "database", "migrations")
+        os.makedirs(mods, exist_ok=True)
+        os.makedirs(mig, exist_ok=True)
+        cfg = os.path.join(mods, "config.ts")
+        seed = os.path.join(mig, "20260724000005_seed_module_menus.sql")
+        hdr = ("INSERT INTO public.core_menus (code,name,icon,sort,path,permission,group_code) VALUES\n")
+        _write(cfg,
+               "export const demoConfig = {\n  navItems: [\n"
+               "    { code: 'demo_a', path: '/demo/a', labelKey: 'a' },\n"
+               "    { code: 'demo_a', path: '/demo/a2', labelKey: 'b' },\n  ],\n};\n")
+        _write(seed, hdr + "('demo_b','B','i',1,'/demo/b','d:read','demo_main');\n")
+        cmd = [sys.executable, "scripts/audit_menu_consistency.py", "--gate"]
+        rd = run(cmd, {"MENU_AUDIT_ROOT": d})
+        _write(cfg,
+               "export const demoConfig = {\n  navItems: [\n"
+               "    { code: 'demo_a', path: '/demo/a', labelKey: 'a' },\n  ],\n};\n")
+        _write(seed, hdr + "('demo_a','A','i',1,'/demo/a','d:read','demo_main');\n")
+        rc = run(cmd, {"MENU_AUDIT_ROOT": d})
+        return (
+            "菜单对账：重复 code + 基线缺条目必须红",
+            rd.returncode != 0 and "orphan_FE" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_design_tokens():
+    d = tempfile.mkdtemp(prefix="mut-token-")
+    e = tempfile.mkdtemp(prefix="mut-token-clean-")
+    try:
+        _write(os.path.join(d, "X.tsx"),
+               "export default function X() { return <div style={{color: '#ff0000'}} />; }\n")
+        cmd = [NODE, "scripts/ci/check-design-tokens.cjs", "--strict"]
+        rd = run(cmd, {"GATE_SCAN_ROOTS": d})
+        rc = run(cmd, {"GATE_SCAN_ROOTS": e})
+        return (
+            "设计令牌：硬编码色值必须红",
+            rd.returncode != 0,
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+        shutil.rmtree(e, ignore_errors=True)
+
+
+CASES = {
+    "destructive-sql": case_destructive_sql,
+    "hardcoded-passwords": case_hardcoded_passwords,
+    "menu-consistency": case_menu_consistency,
+    "design-tokens": case_design_tokens,
+}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", default="", help="逗号分隔的 case 名")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+    names = [x for x in a.only.split(",") if x] or list(CASES)
+
+    results = []
+    for n in names:
+        fn = CASES.get(n)
+        if not fn:
+            print(f"[mut] 未知 case：{n}", file=sys.stderr)
+            return 2
+        try:
+            name, red_ok, green_ok, detail = fn()
+        except Exception as exc:  # noqa: BLE001 - 抽查要报原文
+            name, red_ok, green_ok, detail = n, False, False, f"ERROR: {exc}"
+        results.append({"case": n, "name": name, "red_ok": red_ok,
+                        "green_ok": green_ok, "detail": detail})
+
+    if a.json:
+        print(json.dumps(results, ensure_ascii=False, indent=2))
+    else:
+        for r in results:
+            print(f'  {"✓" if r["red_ok"] and r["green_ok"] else "✗"} {r["name"]} —— {r["detail"]}')
+
+    bad = [r for r in results if not (r["red_ok"] and r["green_ok"])]
+    if bad:
+        print(f"[mut] SPOT-CHECK FAIL：{len(bad)}/{len(results)} 条未双分支成立", file=sys.stderr)
+        return 1
+    print(f"[mut] SPOT-CHECK PASS：{len(results)} 条外部坏输入均被判红、干净输入放行")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
