@@ -8,6 +8,7 @@ pub mod models;
 pub mod notification;
 pub mod notification_digest;
 pub mod notification_group;
+pub mod notification_provider;
 pub mod notification_webhook;
 pub mod openapi;
 pub mod web_push;

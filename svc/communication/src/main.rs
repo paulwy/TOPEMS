@@ -24,6 +24,7 @@ mod models;
 mod notification;
 mod notification_digest;
 mod notification_group;
+mod notification_provider;
 mod notification_webhook;
 pub mod openapi;
 mod web_push;
@@ -505,6 +506,32 @@ async fn main() -> anyhow::Result<()> {
             post(notification_webhook::rotate_webhook_secret),
         );
 
+    // 通知中心「Provider（渠道服务商）」：前端 channel.ts 的 providers/provider-types 6 个调用
+    let notification_provider_read = Router::new()
+        .route(
+            "/notification/provider-types",
+            get(notification_provider::provider_types),
+        )
+        .route(
+            "/notification/providers",
+            get(notification_provider::list_providers),
+        )
+        .route(
+            "/notification/providers/{id}",
+            get(notification_provider::get_provider),
+        );
+
+    let notification_provider_write = Router::new()
+        .route(
+            "/notification/providers",
+            post(notification_provider::create_provider),
+        )
+        .route(
+            "/notification/providers/{id}",
+            put(notification_provider::update_provider)
+                .delete(notification_provider::delete_provider),
+        );
+
     let protected_routes = Router::new()
         .merge(notification_read)
         .merge(notification_write)
@@ -514,6 +541,8 @@ async fn main() -> anyhow::Result<()> {
         .merge(notification_digest_write)
         .merge(notification_webhook_read)
         .merge(notification_webhook_write)
+        .merge(notification_provider_read)
+        .merge(notification_provider_write)
         .merge(im_routes)
         .merge(mail_read)
         .merge(mail_write)
