@@ -1,7 +1,7 @@
 {
   "total": 67,
-  "covered": 55,
-  "ratio": 0.8209,
+  "covered": 58,
+  "ratio": 0.8657,
   "ci_total": 55,
   "ci_covered": 55,
   "ci_ratio": 1.0,
@@ -15,9 +15,6 @@
     "resource-read-gaps",
     "rls-coverage",
     "wms-post-commit-publish",
-    "plugin-token-enforce",
-    "migration-txn-blocks",
-    "shell-pipefail-grepq",
-    "status-code-write-align"
+    "plugin-token-enforce"
   ]
 }

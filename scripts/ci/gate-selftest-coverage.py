@@ -128,6 +128,13 @@ def read(path: str) -> str:
 # 是「打印 pending 逐条效应」的业务参数（add_argument('--probe')），账本却把它当自证来源，
 # 导致 12 条 gate 实跑 `--selftest` 直接 unrecognized，账面上却 67/67 全绿。
 # 自证开关只认 `--selftest`；确需以 --probe 自证的脚本进 PROBE_TRUSTED 白名单（带理由）。
+# 少数脚本确实用 `--probe` 做自证（注入违规 → 断言判红），这类列入白名单并写明理由；
+# 其余 `--probe` 一律按业务参数处理（见上方 2026-12-07 的坑）。
+PROBE_TRUSTED = {
+    "scripts/ci/check-shell-pipefail-grepq.py": "注入 pipefail + git|grep -q 违规，断言判红",
+    "scripts/ci/check-migration-txn-blocks.py": "注入未豁免 BEGIN/COMMIT，断言判红",
+    "scripts/audit-status-code-vs-check.py": "离线自证 SET/INSERT 越界双向",
+}
 PROBE_RE = re.compile(r"""["']--selftest["']""")
 # bash 没有 argv，判参数就是 `[ "$1" = "--selftest" ]` / `case "$1" in`。
 # 不认这种形态，wrapper 类门禁（如 check-migration-insert-shape.sh）补了自测也永远算未覆盖。
@@ -140,6 +147,8 @@ def has_probe(script: str, proxy_src: str) -> tuple[bool, str]:
     src = read(script)
     if not src:
         return False, "脚本不存在"
+    if script in PROBE_TRUSTED:
+        return True, f"--probe 白名单（{PROBE_TRUSTED[script]}）"
     # 注释行先剔掉：`# 以后可以补 --selftest` 与 `# [ "$1" = "--selftest" ] 待接` 都不是自证。
     code = "\n".join(l for l in src.splitlines() if not l.lstrip().startswith("#"))
     # 真解析的形态：
@@ -377,6 +386,8 @@ def selftest() -> int:
             bad.append("bash 注释里提 --selftest 被误判为有自证")
         if has_probe(probe_only, "")[0]:
             bad.append("业务参数 --probe（add_argument('--probe')）被误判为自证")
+        if not has_probe("scripts/ci/check-migration-txn-blocks.py", "")[0]:
+            bad.append("PROBE_TRUSTED 白名单（真 --probe 自证）未被识别")
     finally:
         import shutil
 
