@@ -2,7 +2,7 @@
 
 ## 工作流概述
 
-本项目使用 GitHub Actions 实现自动化 CI/CD 流程，包含 7 个工作流（P2-5 合并从 12 精简到 5，后新增 AI Tests 与 Storybook Docs）：
+本项目使用 GitHub Actions 实现自动化 CI/CD 流程，包含 8 个工作流（P2-5 合并从 12 精简到 5，后新增 AI Tests 与 Storybook Docs，再拆出独立 Glossary Gate）：
 
 | # | 工作流 | 文件 | 职责 |
 |---|--------|------|------|
@@ -13,6 +13,7 @@
 | 5 | **Secret Scan** | `secret-scan.yml` | Gitleaks 安全扫描 |
 | 6 | **AI Tests** | `ai-tests.yml` | AI 服务测试：API 功能 + k6 性能（AI 路径变更触发 + 每日 02:00 UTC） |
 | 7 | **Storybook Docs** | `storybook-docs.yml` | 组件文档站自动构建发布（GitHub Pages，故事文件目录 / 主题 / `.storybook` 配置 / shared-components / tokens 变更触发） |
+| 8 | **Glossary Gate** | `glossary-gate.yml` | Glossary 术语一致性门禁（纯 node 脚本，无依赖安装）；分支保护登记为 required 检查，独立于 CI 大队列，**刻意不做路径过滤**，保证每个 PR 都产出结论 |
 
 ### P2-5 合并记录
 
