@@ -65,6 +65,8 @@ export interface ListParams {
   planned_from?: string;
   /** 计划开始日期上界 YYYY-MM-DD（后端含当天，< 次日） */
   planned_to?: string;
+  /** keyset 游标（上一页响应 next_cursor：时间戳:uuid），传入后后端忽略 page */
+  cursor?: string;
   [key: string]: unknown;
 }
 

@@ -45,6 +45,21 @@ keyset 每页仍执行 `COUNT(*)` 拿 total（约 14–37 ms），所以接口�
 - `cursor` 只做格式解析（`ts:uuid`），非法即 400，不做签名；因为游标只决定「从哪开始扫」，不放大可见范围（租户条件仍由 SQL 与 RLS 双重约束）。
 - 新增索引增加写入成本（每个 INSERT 多维护一个 btree），10 万行实测建索引 < 1 s。
 
+## 前端接入（2026-12-07）
+
+`MesWorkOrderPage` 用「游标栈 + offset 回落」双轨，页码跳转保留：
+
+- `cursorStack[i]` 记录第 `i+2` 页的起点游标（`cursorStack[0]` 恒为 `null`）。
+- 当前页在栈里有游标 → 请求带 `cursor`（不传 `page`）；没有（首页或未走过的跳页）→ 传 `page` 走 offset。
+- 响应有 `next_cursor`（满页才给）→ 写入 `cursorStack[currentPage]`；没有 → 截断后面的栈。
+- 筛选条件、每页条数变化 → `cursorStack` 重置为 `[null]`。
+
+效果：顺序前进/后退不随页深变慢；直接跳到未访问的页仍可用（走 offset，慢一次），跳过去之后的下一页又能继续走游标。代价是「点上一页」会重发首页请求（无缓存），这是 React Query per-page 查询的正常行为。
+
+改动文件：`apps/web/src/api/mes/types.ts`（`cursor` 参数）、`apps/web/src/api/mes/workOrder.ts`（参数透传 + `next_cursor` 类型）、`apps/web/src/components/mes/MesWorkOrderPage.tsx`（游标栈与请求分支）。
+
+验证：`npm run typecheck` 通过；`npm run build` 通过。`MesWorkOrderPage.test.tsx` 在本机 vitest 进程 OOM（DoubaoWork 沙箱 Node 内存限制，非断言失败），未能在本机跑通，需 CI 或本地正常 Node 环境复跑。
+
 ## 部署记录
 
 - 迁移 `20261207180000` 已在本地与生产执行；生产账本 1094 → **1095**。
