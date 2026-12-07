@@ -275,3 +275,65 @@ lims 表一旦有真实数据，这套语句即按固定 2–3 条缓存，不�
 
 
 
+## 十三、svc/mes 全模块批量收口（预防性，21 张表 0 行）
+
+前面四批是「单模块试点」，本节是**整服务扫尾**：`svc/mes` 剩下的 19 个模块、24 处动态拼 SQL 一次收完，把 `AssertSqlSafe` 从代码里清零（PR #516 → `a7c508e1f`，22:24 部署）。
+
+盘点口径：`grep -rc AssertSqlSafe svc/mes/src` 得 20 个文件、44 处；`basics.rs` 最多（8 处），其余多为每文件 2 处。收口后 `grep -rn AssertSqlSafe svc/mes/src | wc -l` = **0**。共 20 文件、+775/−1142（净减 367 行）。
+
+### 13.1 统一写法
+
+每个 `list_*` 函数按同一套模板改写，不做花样：
+
+1. **条件一律写成 `$n IS NULL` 短路表达式**：`($2::text IS NULL OR status = $2::text)`，布尔组合用 `AND` 串联，全部条件常驻 WHERE，不删分支。
+2. **占位符次序固定**：tenant `$1` → 业务过滤 → search → `LIMIT`/`OFFSET` 固定占末两位。tenant 写成 `$1::uuid`，NULL 表示全量（超管），不再「非超管才拼 tenant」。
+3. **search 多列共用同一占位符**：`(col_a ILIKE $3 OR col_b ILIKE $3 OR ...)`，参数侧 `filter(!empty).map(|s| format!("%{s}%"))`。
+4. **`macro_rules!` 生成 WHERE 片段 + `concat!` 拼常量 SQL**：COUNT 与 FETCH 共用同一宏，杜绝两处漂移；`total: Option<i64>` 改 `i64`，去掉末尾 `unwrap_or(0)`。
+5. **枚举/白名单校验留在参数层**：非法状态值直接 400，不进 SQL；原 `status IN ('available','active',...)` 这类**常量**白名单保留在 SQL 里（它们不随请求变化，不需要参数化）。
+
+### 13.2 逐表占位符映射
+
+| 接口 | 表 | 占位符 |
+| --- | --- | --- |
+| `GET /api/mes/teams` | `mes.teams` | `$1` tenant、`$2` status、`$3` search(team_code/team_name)、`$4/$5` |
+| `GET /api/mes/workstations` | `mes.work_stations` | `$1` tenant、`$2` status、`$3` search(station_no/station_name)、`$4/$5` |
+| `GET /api/mes/work-reports` | `mes.work_reports` | `$1` tenant、`$2` status、`$3` search(4 列)、`$4/$5` |
+| `GET /api/mes/wips` | `mes.wips` | 无 tenant 谓词；`$1` status、`$2` search(4 列)、`$3/$4` |
+| `GET /api/mes/traceability/quality-records` | `mes.quality_records` | `$1` status、`$2` record_type、`$3` order_id `::uuid`、`$4` batch_no、`$5` search(5 列)、`$6/$7` |
+| `GET /api/mes/schedules` | `mes.production_schedules` | `$1` tenant、`$2` status、`$3` search(4 列)、`$4/$5` |
+| `GET /api/mes/records` | `mes.production_records` | `$1` tenant、`$2` status、`$3` search(notes/operator_id::text)、`$4/$5` |
+| `GET /api/mes/processes` | `mes.production_processes` | `$1` tenant、`$2` status、`$3` search(3 列)、`$4/$5` |
+| `GET /api/mes/orders` | `mes.production_orders` | `$1` tenant、`$2` status、`$3` search(3 列)、`$4/$5` |
+| `GET /api/mes/process-routes` | `mes.process_routes` | `$1` tenant、`$2` status、`$3` search(route_code/route_name)、`$4/$5` |
+| `GET /api/mes/process-flows` | `mes.process_flows` | `$1` tenant、`$2` status、`$3` search(code/name)、`$4/$5` |
+| `GET /api/mes/material-requirements` | `mes.material_requirements` | 无 tenant；`$1` status、`$2` search(4 列)、`$3/$4` |
+| `GET /api/mes/boms` | `mes.material_boms` | 无 tenant；`$1` status、`$2` search、`$3/$4` |
+| `GET /api/mes/material-issues` | `mes.material_issues` | 无 tenant；`$1` status、`$2` search、`$3/$4` |
+| `GET /api/mes/material-returns` | `mes.material_returns` | 无 tenant；`$1` status、`$2` search、`$3/$4` |
+| `GET /api/mes/equipment` | `mes.equipment` | `$1` tenant、`$2` status、`$3` search(3 列)、`$4/$5` |
+| `GET /api/mes/equipment-oee` | `mes.equipment_oee` | `$1` tenant、`$2` shift、`$3` search（`LEFT JOIN mes.equipment` 取 equipment_name/equipment_code + oee.operator）、`$4/$5`；COUNT 与 FETCH 同带 join |
+| `GET /api/mes/workshops` | `mes.workshops` | `$1` tenant、`$2` status、`$3` search(name/code)、`$4/$5` |
+| `GET /api/mes/production-lines` | `mes.production_lines` | `$1` tenant、`$2` status、`$3` search、`$4/$5` |
+| `GET /api/mes/shifts` | `mes.shifts` | `$1` tenant、`$2` status、`$3` search、`$4/$5` |
+| `GET /api/mes/work-calendars` | `mes.work_calendars` | `$1` tenant、`$2` calendar_type、`$3` search(name/code)、`$4/$5` |
+
+两处结构性问题单独处理：
+
+- **`basics.rs` 四张表**（workshops / production_lines / shifts / work_calendars）原来是「空串 = 不过滤」+ `LIMIT {page_size} OFFSET {offset}` 直接把常量内插进 SQL，**分支数无上界**（任意页大小都产生一条新语句）。现在统一为 `Option` 参数 + `$4/$5`，四套宏 `ws_l_where!` / `pl_where!` / `sh_where!` / `wc_where!`。
+- **`aps_scheduling::fetch_pending_orders`** 原按 `id IN ($1..$n)` 逐元素展开，批量大小直接决定语句文本；改为 `($1::uuid[] IS NULL OR id = ANY($1::uuid[]))` + `$2` tenant，`Some(vec![])` 仍在参数层 early-return 空结果。
+- `work_order.rs` 仅剩一处**静态字符串**上多余的 `AssertSqlSafe` + `.to_string()`，直接删掉（该模块的 WHERE 已在第九节收口）。
+
+### 13.3 验证
+
+- 编译/静态：`cargo check -p topems-mes` 干净；`cargo clippy -p topems-mes --no-deps --all-targets` 0 warning；`cargo test -p topems-mes --lib` 458 passed。
+- 生产预校验：本轮涉及的 21 张表**全部 0 行**（`mes.work_orders` 10 万行不属本轮任何表），故 SQL 正确性靠 `PREPARE` + `EXPLAIN ANALYZE` 手工验：teams 全条件、equipment_oee 带 join 的 COUNT、basics workshops 模板三代表均 0.16–0.26 ms、计划正常，`$n IS NULL` 短路生效。
+- 部署（22:22–22:24，`install-release.sh`）：`cargo build --release -p topems-server` 8m01s（1 个既有 warning）；包 `topems-server-a7c508e1f-20261207-222239`，sha256 `3a0a7cfc44d5896bb10cb4f7a7988b7300635b42adaa7ff415f9d45dfdf207ce`；六步全过（sha256 → 解包验 arm64 → 备份 `.prev` → adhoc 重签 + DSN 断言 `topems_prod` → 重启 `gui/501/com.topems.server` → 探针 BFF/nginx 200、menu gate 0），回滚锚点 `bin/topems-server.prev` 指向 `8826698e6`。
+- 接口：21 个列表端点 × 2 种形态（无条件、带 status/search 组合）全部 200、`total=0`，无 400/500。
+- `pg_stat_statements`：21 张表 **COUNT 与 FETCH 各恰好 1 条 queryid**，合计 42 条，calls 均为 2（每端点打 2 次），不随条件组合增长。口径上有两个容易误判的干扰项，需排除：
+  - 每张表还有一条历史遗留 `SELECT count(*) FROM mes.X WHERE tenant_id = $1`（calls=2，旧代码/其它路径产生），**不是本轮 SQL**；
+  - 一条 `SELECT $1 t, count(*) FROM mes.teams UNION ALL ...`（calls=1）是多表行数统计，会把 `%count(*)%` 命中到多张表，按表统计时会重复计数。
+  - `equipment_oee` 的 COUNT 形状是 `SELECT COUNT(*) as total FROM mes.equipment_oee oee LEFT JOIN mes.equipment ...`，在 pgss 里查 `%COUNT(*) as total%equipment_oee%` 会返回 0 行 —— 原因是 `pg_stat_statements` 按 queryid 合并同一归一化语句，本轮预校验时手工 `PREPARE o_cnt(...) AS SELECT COUNT(*) FROM mes.equipment_oee oee LEFT JOIN ...`（不带 `as total`）先入表，接口请求（2 次）+ 复测（3 次）+ 该次 EXPLAIN（1 次）共 6 次全部记在 `PREPARE o_cnt` 这一条上（`calls` 5+1=6），FETCH 侧仍是独立 1 条。把 `PREPARE%` 条目一起统计后，OEE 也是 COUNT/FETCH 各 1。
+
+**证据边界**：21 张表生产数据 0 行、机上 `work_orders` 之外的 mes 表没有真实负载，本次属**预防性收口，没有可量化收益**；能证明的只有「语句文本恒定、行为不变（200/total=0）、AssertSqlSafe 归零」。真正收益（sqlx 预编译缓存复用率、prepare 次数）要等这些表进量后，用 `pg_stat_statements` 的前后 calls/条数对比来体现。
+
+`where_clause` 类动态拼 SQL 的**剩余影响面**只有「sqlx 语句缓存复用率与 prepare 次数」，不改结果语义；至此 `svc/mes` 已清零，其他服务（`svc/lims` 之外）按同一模板单独立项、单独 PR 推进。
