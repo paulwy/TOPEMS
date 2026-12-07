@@ -36,12 +36,33 @@
   ],
   "extra_paths": [
     {
-      "paths": ["/mcp", "/mcp/sse", "POST /mcp"],
+      "paths": [
+        "/mcp",
+        "/mcp/sse",
+        "POST /mcp"
+      ],
       "reason": "MCP（Model Context Protocol）端点，给 AI 代理接入，不是业务前端"
     },
     {
-      "paths": ["/api/sse/connect", "POST /api/sse/session/{session_id}"],
+      "paths": [
+        "/api/sse/connect",
+        "POST /api/sse/session/{session_id}"
+      ],
       "reason": "unified-core 独立进程内的 SSE 端点（定义在 svc/unified-core/src/routes/mod.rs，未进入 svc/server 的 UnifiedCoreRealModule 镜像路由，生产 404）；前端只有 lib/sseClient.ts 客户端库与其单测、无业务调用。属模块内遗留端点，非前端契约面"
+    },
+    {
+      "paths": [
+        "POST /api/internal/ehs/hazards/integration",
+        "POST /api/internal/ehs/alerts/integration",
+        "POST /api/internal/lims/samples/integration",
+        "POST /api/internal/lims/tasks/integration",
+        "POST /api/internal/qms/actions/integration",
+        "POST /api/internal/qms/inspections/{inspection_no}/result",
+        "POST /sync/inbound-from-scm",
+        "POST /sync/suppliers-from-scm",
+        "POST /sync/suppliers-from-srm"
+      ],
+      "reason": "服务间集成/数据同步入口，消费方是另一个服务而不是浏览器：integration 服务在 svc/integration/src/qms_lims_ehs.rs 主动调用 ehs/lims/qms 的 /api/internal/*/integration；wms/srm/scm 的 /sync/* 由对端服务同步数据（svc/*/src/modules/data_sync.rs）。前端 api 扫描天然抓不到，不是业务缺口。"
     }
   ]
 }
