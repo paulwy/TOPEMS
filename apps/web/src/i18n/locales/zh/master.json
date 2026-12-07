@@ -664,5 +664,7 @@
   "master.closedLoop.resolvedOk": "已标记解决",
   "master.closedLoop.failed": "操作失败",
   "master.closedLoop.loadFailed": "加载失败",
-  "master.closedLoop.noData": "暂无数据"
+  "master.closedLoop.noData": "暂无数据",
+  "master.ai_governance.categories_placeholder": "如：A, B, C",
+  "master.commercial.features_placeholder": "如：A, B, C"
 }

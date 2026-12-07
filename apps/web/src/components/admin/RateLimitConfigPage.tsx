@@ -803,7 +803,7 @@ const RateLimitConfigPage: React.FC = () => {
             </Grid>
             <Grid size={{ xs: 6 }}>
               <TextField
-                label='nonce Header'
+                label={t('admin.rate_limit_config_page.attr_nonce_header')}
                 fullWidth
                 size='small'
                 value={antiReplay.nonce_header}

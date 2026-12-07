@@ -2986,5 +2986,6 @@
   "admin.bank_account_management_page.error_load": "Failed to load bank accounts, please retry",
   "admin.bank_account_management_page.error_create": "Failed to create bank account, please retry",
   "admin.bank_account_management_page.error_update": "Failed to update bank account, please retry",
-  "admin.bank_account_management_page.error_delete": "Failed to delete bank account, please retry"
+  "admin.bank_account_management_page.error_delete": "Failed to delete bank account, please retry",
+  "admin.rate_limit_config_page.attr_nonce_header": "nonce Header"
 }
