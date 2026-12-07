@@ -56,7 +56,7 @@ pub struct ListWorkOrdersQuery {
     status: Option<String>,
     /// 工位名精确匹配（值域与 mes.production_processes.work_station_name 同源）
     work_station: Option<String>,
-    /// 计划开始日期下界（YYYY-MM-DD，含当天 00:00，会话时区 Asia/Shanghai）
+    /// 计划开始日期下界（YYYY-MM-DD，含当天 00:00，业务时区 Asia/Shanghai，显式 AT TIME ZONE 不依赖会话时区）
     planned_from: Option<String>,
     /// 计划开始日期上界（YYYY-MM-DD，含当天，即 `< 次日 00:00`）
     planned_to: Option<String>,
@@ -275,7 +275,7 @@ fn parse_opt_big_decimal(v: &Option<f64>) -> Option<BigDecimal> {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mes:work_order:read"])),
+    security(("BearerAuth" = ["mes:work_station:read"])),
     path = "/api/mes/work-orders/work-stations",
     tag = "WorkOrder",
     responses(
@@ -441,7 +441,11 @@ pub async fn list_work_orders(
 
     if let Some(from) = planned_from {
         let idx = params.len() + 1;
-        where_clause.push_str(&format!(" AND wo.plan_start_date >= (${idx}::date)"));
+        // plan_start_date 是 timestamptz：必须显式按业务时区取日历日边界，
+        // 否则 ($n::date) 会按 PG 会话时区（UTC）解释，整天窗口偏移 8 小时
+        where_clause.push_str(&format!(
+            " AND wo.plan_start_date >= (((${idx}::date)::timestamp) AT TIME ZONE 'Asia/Shanghai')"
+        ));
         params.push(serde_json::Value::String(
             from.format("%Y-%m-%d").to_string(),
         ));
@@ -449,7 +453,7 @@ pub async fn list_work_orders(
     if let Some(to) = planned_to {
         let idx = params.len() + 1;
         where_clause.push_str(&format!(
-            " AND wo.plan_start_date < ((${idx}::date) + INTERVAL '1 day')"
+            " AND wo.plan_start_date < ((((${idx}::date) + 1)::timestamp) AT TIME ZONE 'Asia/Shanghai')"
         ));
         params.push(serde_json::Value::String(to.format("%Y-%m-%d").to_string()));
     }
