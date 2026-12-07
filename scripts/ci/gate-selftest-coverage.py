@@ -272,6 +272,11 @@ def env_mutation_covered() -> list[str]:
 def build() -> dict:
     commands = load_commands()
     proxy_src = read(PROXY)
+    # env 抽查的覆盖面（唯一真相仍是 mutation-spot-check.py 的 ENV_CASES）。
+    # 需真实 DB 的门禁进不了 CI runner，它的自证入口是本地 `--env` 通道。这里按
+    # 「gate ∈ ENV_DB_GATES 且其脚本已被 env 抽查覆盖」记 **env-only 自证**：
+    # 与 runner 型的 --selftest 等价入账，但允许不出现在 run-gate-selftests.sh。
+    env_cov = set(env_mutation_covered())
     rows = []
     covered = 0
     for name, cfg in commands.items():
@@ -284,6 +289,10 @@ def build() -> dict:
             hit, how = has_probe(s, proxy_src)
             verdicts.append({"script": s, "probe": hit, "how": how})
             ok = ok or hit
+        env_only = name in ENV_DB_GATES and any(
+            v["script"] in env_cov for v in verdicts if v["script"] != "(inline)")
+        if env_only:
+            ok = True
         if not scripts:
             # 纯内联命令（git diff / grep 之类）：无脚本可反证，单列一类
             verdicts.append({"script": "(inline)", "probe": False, "how": "内联命令，无脚本载体"})
@@ -292,6 +301,7 @@ def build() -> dict:
         rows.append({
             "gate": name,
             "env_type": env_type,
+            "env_only": env_only,
             "covered": ok,
             "scripts": verdicts,
         })
@@ -314,7 +324,8 @@ def build() -> dict:
     # pre-push 域同样要「自证真的被执行」：covered 的门禁，其脚本一个都不在 runner 里即列缺口。
     prepush_runner_missing = []
     for r in rows:
-        if not r["covered"]:
+        if not r["covered"] or r["env_only"]:
+            # env-only 自证不要求进 runner（runner 无库），执行点在 --env 通道
             continue
         ss = [s["script"] for s in r["scripts"] if s["script"] != "(inline)"]
         if ss and not any(x in runner_scripts for x in ss):
@@ -346,12 +357,13 @@ def build() -> dict:
     injectable = sorted(set(injectable_gates()) | mut_cov)
 
     # env 抽查：分母 = 环境型门禁的脚本（需真实 DB，只能本机跑，不进 CI runner）
-    env_cov = set(env_mutation_covered())
+    # env_cov 已在函数开头取过一次（env-only 自证要用），这里复用，避免重复起子进程。
     # 只算「需真实 DB」的审计门禁：cargo/clippy/gitleaks 这类工具型不属于可注入调查对象
     env_scripts = sorted({s["script"] for r in rows if r["gate"] in ENV_DB_GATES
                           for s in r["scripts"] if s["script"] != "(inline)"})
     env_covered = [g for g in env_scripts if g in env_cov]
     mut_covered = [g for g in injectable if g in mut_cov]
+    env_only_gates = [r["gate"] for r in rows if r["env_only"]]
 
     return {
         "total": total,
@@ -379,6 +391,9 @@ def build() -> dict:
         "env_mutation_covered": len(env_covered),
         "env_mutation_missing": sorted(set(env_scripts) - env_cov),
         "env_mutation_covered_gates": env_covered,
+        # env-only 自证：需真实 DB 的门禁在 --env 通道成立即计入 covered，
+        # 但执行点不在 runner。集合只许降不增（新增 env 门禁必须先接 env 抽查）。
+        "env_only_gates": env_only_gates,
     }
 
 
@@ -531,6 +546,17 @@ def selftest() -> int:
             bad.append("runner 跑 --selftest 但脚本无自证（空转）未被识别")
         if fake_runner_selftests(runner_line, {"scripts/ci/fake.py": True}) != []:
             bad.append("runner 项有自证却被误判为空转")
+        # env-only 自证：需真实 DB 的门禁由 --env 通道入账。这里断言真实仓里
+        # 7 条 ENV_DB_GATES 全部成立——新增一条 env 门禁却没接 env 抽查，selftest 就红。
+        rep = build()
+        env_db = set(ENV_DB_GATES)
+        if set(rep["env_only_gates"]) != env_db:
+            bad.append("env-only 自证未覆盖全部 ENV_DB_GATES：缺 "
+                       + "、".join(sorted(env_db - set(rep["env_only_gates"]))))
+        for g in rep["env_only_gates"]:
+            row = next((r for r in rep["gates"] if r["gate"] == g), None)
+            if row is None or not row["covered"] or not row["env_only"]:
+                bad.append(f"env-only 判定不一致：{g}")
     finally:
         import shutil
 
@@ -544,7 +570,8 @@ def selftest() -> int:
             print(f"  - {b}", file=sys.stderr)
         return 1
     print("[gate-selftest] SELFTEST PASS：真解析识别（python/node/bash）/ 注释不算 / 业务 --probe 不算 /"
-          " 代理清单识别 / 无关脚本不误判 / 新增无自证必红 / 有自证未进 runner 必红 / 比率下降必红")
+          " 代理清单识别 / 无关脚本不误判 / 新增无自证必红 / 有自证未进 runner 必红 / 比率下降必红 /"
+          " env-only 自证覆盖全部 ENV_DB_GATES")
     return 0
 
 
@@ -559,7 +586,8 @@ def main() -> int:
         return 0
 
     print(f"[gate-selftest] pre-push 门禁 {report['total']} 条；有自证 {report['covered']} 条"
-          f"（{report['ratio'] * 100:.0f}%）；环境型未覆盖 {len(report['env_type_uncovered'])} 条")
+          f"（{report['ratio'] * 100:.0f}%）；环境型未覆盖 {len(report['env_type_uncovered'])} 条"
+          f"；其中 env-only 自证 {len(report['env_only_gates'])} 条（本机 --env 通道）")
     print(f"[gate-selftest] mutation 抽查：可注入门禁 {report['mutation_injectable_total']} 条，"
           f"已覆盖 {report['mutation_covered']} 条，未覆盖 {len(report['mutation_missing'])} 条（入账）")
 
@@ -587,6 +615,7 @@ def main() -> int:
                 "mutation_covered_gates",
                 "env_mutation_covered", "env_mutation_injectable_total",
                 "env_mutation_missing", "env_mutation_covered_gates",
+                "env_only_gates",
             )}, fh,
                       ensure_ascii=False, indent=2)
             fh.write("\n")
@@ -696,6 +725,16 @@ def do_check(report: dict) -> int:
     e_t = report["env_mutation_injectable_total"]
     if be_t and e_t and e_c * be_t < be_c * e_t:
         fails.append(f"env 抽查覆盖率下降：{e_c}/{e_t} < 基线 {be_c}/{be_t}")
+
+    # env-only 自证一旦成立就不许丢：丢了说明 --env 抽查不再覆盖该 gate（case 被删或改名），
+    # 而它又没有 --selftest，等于自证彻底消失。
+    gone_env_only = sorted(set(base.get("env_only_gates", []) or [])
+                           - set(report["env_only_gates"]))
+    if gone_env_only:
+        fails.append(
+            f"{len(gone_env_only)} 个 env-only 自证丢失（--env 抽查不再覆盖，且无 --selftest）："
+            + "、".join(gone_env_only)
+        )
 
     if report["orphan_gates"]:
         fails.append(
