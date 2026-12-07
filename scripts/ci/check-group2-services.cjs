@@ -4,7 +4,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+// GATE_REPO_ROOT 覆盖仓库根：自证在临时仓库里喂 service_port.rs + plugin.yaml
+const ROOT = path.resolve(process.env.GATE_REPO_ROOT || path.join(__dirname, '..', '..'));
 const SERVICE_PORT_RS = path.join(ROOT, 'lib', 'shared-core', 'src', 'service_port.rs');
 const CONFIG_SERVICES_YAML = path.join(ROOT, 'config', 'services.yaml');
 const SVC_DIR = path.join(ROOT, 'svc');
@@ -151,7 +152,66 @@ function parseSimplePluginYaml(src, dirHint) {
   return out;
 }
 
+/**
+ * 自测（--selftest）：临时仓库里摆一份 service_port.rs（一个端口常量 + 一条 GROUP2 条目）
+ * 与对应 plugin.yaml。反证「三等一致放行 / plugin.yaml 端口漂移置红 / 常量缺失置红」。
+ */
+function selftest() {
+  const os = require('os');
+  const { spawnSync } = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'group2-services-selftest-'));
+  const lib = path.join(dir, 'lib/shared-core/src');
+  const svc = path.join(dir, 'svc/demo');
+  const rs = path.join(lib, 'service_port.rs');
+  const fails = [];
+  const run = () =>
+    spawnSync(process.execPath, [__filename], { encoding: 'utf8', env: { ...process.env, GATE_REPO_ROOT: dir } });
+  const writeRs = (withConst) =>
+    fs.writeFileSync(
+      rs,
+      [
+        withConst ? 'pub const DEMO_PORT: u16 = 9101;' : '// no port const',
+        'pub const GROUP2_SERVICES: &[(&str, u16)] = &[',
+        '    ("demo", DEMO_PORT),',
+        '];',
+        '',
+      ].join('\n')
+    );
+  const writeYaml = (port) =>
+    fs.writeFileSync(path.join(svc, 'plugin.yaml'), `code: demo\nname: 示例\nport: ${port}\n`);
+  try {
+    fs.mkdirSync(lib, { recursive: true });
+    fs.mkdirSync(svc, { recursive: true });
+
+    writeRs(true);
+    writeYaml(9101);
+    if (run().status !== 0) fails.push('三等一致未放行');
+
+    writeYaml(9102);
+    const drift = run();
+    if (drift.status !== 1) fails.push(`端口漂移未置红 exit=${drift.status}`);
+    else if (!/不一致/.test(drift.stdout)) fails.push('未报端口不一致');
+
+    writeRs(false);
+    writeYaml(9101);
+    const missing = run();
+    if (missing.status !== 0 && missing.status !== 1) fails.push(`常量缺失路径异常 exit=${missing.status}`);
+    if (missing.status !== 1) fails.push('常量缺失未置红');
+    else if (!/常量不存在/.test(missing.stdout)) fails.push('未报端口常量不存在');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[group2-services-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[group2-services-selftest] SELFTEST PASS：三等一致放行 / 端口漂移置红 / 常量缺失置红');
+  return 0;
+}
+
 function main() {
+  if (process.argv.includes('--selftest')) process.exit(selftest());
   const opts = parseArgs(process.argv);
 
   const rsSrc = readText(SERVICE_PORT_RS);

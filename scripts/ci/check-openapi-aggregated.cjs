@@ -163,7 +163,57 @@ function loadAggregatedPaths() {
   return set;
 }
 
+/**
+ * 自证（--selftest）：临时 live CSV + 聚合产物 + 基线三份输入，反证棘轮四件事：
+ * 持平放行 / live 多出路由（missing 上升）置红 / 空骨架产物不装作可用（不给
+ * --allow-missing 就置红）/ 显式 --allow-missing 才跳过。
+ */
+function selftest() {
+  const os = require('os');
+  const { spawnSync } = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openapi-aggregated-selftest-'));
+  const live = path.join(dir, 'live.csv');
+  const agg = path.join(dir, 'agg.json');
+  const base = path.join(dir, 'baseline.json');
+  const fails = [];
+  const run = (extra = []) =>
+    spawnSync(process.execPath, [__filename, '--live-csv', live, '--aggregated-path', agg, '--baseline-path', base, ...extra], {
+      encoding: 'utf8',
+    });
+  try {
+    fs.writeFileSync(live, 'method,full_path\nGET,/api/a\n');
+    fs.writeFileSync(agg, JSON.stringify({ paths: { '/a': { get: {} } } }));
+    fs.writeFileSync(base, JSON.stringify({ missing_in_openapi: 0, extra_in_openapi: 0 }));
+
+    // 1) 持平 → 放行
+    if (run().status !== 0) fails.push('持平未放行');
+
+    // 2) live 多出一条 → missing 上升 → 置红
+    fs.writeFileSync(live, 'method,full_path\nGET,/api/a\nGET,/api/b\n');
+    const drifted = run();
+    if (drifted.status !== 1) fails.push(`missing 上升未置红 exit=${drifted.status}`);
+    else if (!/棘轮基线被突破/.test(drifted.stderr)) fails.push('未报棘轮突破');
+
+    // 3) 空骨架产物：不给 --allow-missing → 置红
+    fs.writeFileSync(agg, JSON.stringify({ paths: {} }));
+    if (run().status !== 1) fails.push('空骨架产物未置红');
+
+    // 4) 显式 --allow-missing → 跳过并放行
+    if (run(['--allow-missing']).status !== 0) fails.push('--allow-missing 未跳过');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[openapi-aggregated-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[openapi-aggregated-selftest] SELFTEST PASS：持平放行 / missing 上升置红 / 空骨架置红 / allow-missing 跳过');
+  return 0;
+}
+
 function main() {
+  if (process.argv.includes('--selftest')) return selftest();
   // 2026-12-04：产物自 2026-11-19 起移出仓库（95446dba8），仓库内仅留空骨架（paths={}）。
   // 骨架存在不等于产物可用，否则 --allow-missing 会被绕过、本地每次提交都误报棘轮突破。
   let artifactUsable = fs.existsSync(aggregatedPath);
