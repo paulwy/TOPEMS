@@ -78,9 +78,19 @@ run "依赖审计" node scripts/ci/check-dependency-audit.cjs --selftest
 run "OpenAPI 覆盖率" node scripts/ci/check-openapi-coverage.cjs --selftest
 run "RLS 策略形态" bash scripts/ci/check-rls-policy-shape.sh --selftest
 run "菜单权限码" node scripts/ci/check-menu-permission-codes.mjs --selftest
+run "test-ignore 必须写原因" node scripts/ci/check-test-ignore-reason.mjs --selftest
+run "search_path 必须带 env" node scripts/ci/check-search-path-env.mjs --selftest
+run "模块写入对等" node scripts/ci/check-module-write-parity.mjs --selftest
+run "rust 审计不变量" python3 scripts/ci/check-rust-audit-invariants.py --selftest
+run "前端 mock 兜底" node scripts/ci/check-frontend-mock-fallback.mjs --selftest
+run "静默兜底" node scripts/ci/check-silent-fallback.mjs --selftest
+run "stale base" bash scripts/ci/check-stale-base.sh --selftest < /dev/null
+run "仓库层 nil 租户绑定" node scripts/ci/check-repo-tenant-nil-bind.cjs --selftest
+run "账本核销（owner/超期/陈旧键）" node scripts/ci/check-ledger-staleness.mjs --selftest
+run "launchd 明文密钥" bash scripts/ci/check-launchd-secrets.sh --selftest
 
 if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
     exit 1
 fi
-echo "GATE_SELFTEST_OK（49 项自证全部通过）"
+echo "GATE_SELFTEST_OK（61 项自证全部通过）"

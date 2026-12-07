@@ -13,7 +13,66 @@
 
 set -uo pipefail
 
-DIR="${HOME}/Library/LaunchAgents"
+# 自证：三种盘面——明文密钥拦截 / Keychain 引用放行 / 空目录跳过。
+selftest() {
+  local tmp fails=0
+  tmp="$(mktemp -d)"
+  mkdir -p "$tmp/plist"
+  # 夹具里的连接串必须拼接生成：源码里出现完整 `postgres://user:pass@` 字面量
+  # 会被 .gitleaks.toml 的 topems-database-url 规则命中，自证反而把仓库扫红。
+  local scheme="postgres://" dbuser="topems" dbpw="secretpass123" dbhost="127.0.0.1/topems"
+  cat >"$tmp/plist/com.topems.server.plist" <<EOP
+<key>EnvironmentVariables</key>
+<dict>
+  <key>DATABASE_URL</key>
+  <string>${scheme}${dbuser}:${dbpw}@${dbhost}</string>
+</dict>
+EOP
+  if GATE_LAUNCHD_DIR="$tmp/plist" bash "$0" >/dev/null 2>&1; then
+    echo "  FAIL 明文 DSN 未被拦截（rc=0）"
+    fails=$((fails + 1))
+  else
+    echo "  ok   明文 DSN → 拦截"
+  fi
+
+  cat >"$tmp/plist/com.topems.server.plist" <<'EOP'
+<key>EnvironmentVariables</key>
+<dict>
+  <key>TOPEMS_KEYCHAIN_KEYS</key>
+  <string>DATABASE_URL,JWT_SECRET</string>
+</dict>
+EOP
+  if GATE_LAUNCHD_DIR="$tmp/plist" bash "$0" >/dev/null 2>&1; then
+    echo "  ok   Keychain 引用 → 放行"
+  else
+    echo "  FAIL Keychain 引用被误拦"
+    fails=$((fails + 1))
+  fi
+
+  rm -rf "$tmp/plist"
+  mkdir -p "$tmp/plist"
+  if GATE_LAUNCHD_DIR="$tmp/plist" bash "$0" >/dev/null 2>&1; then
+    echo "  ok   无 topems 单元 → 跳过（非阻断）"
+  else
+    echo "  FAIL 空目录被误拦"
+    fails=$((fails + 1))
+  fi
+
+  rm -rf "$tmp"
+  if [ "$fails" -ne 0 ]; then
+    echo "SELFTEST FAIL（$fails 项）" >&2
+    return 1
+  fi
+  echo "SELFTEST PASS（明文拦截 / Keychain 放行 / 空目录跳过）"
+  return 0
+}
+
+if [ "${1:-}" = "--selftest" ]; then
+  selftest
+  exit $?
+fi
+
+DIR="${GATE_LAUNCHD_DIR:-${HOME}/Library/LaunchAgents}"
 if [ ! -d "$DIR" ]; then
   echo "⚠️ [launchd-secrets] 无 ${DIR}，跳过（非阻断）"
   exit 0
