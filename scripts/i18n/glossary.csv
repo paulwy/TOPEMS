@@ -31,7 +31,7 @@ zh_term,standard_en,category,notes,allowed_aliases
 操作失败,Operation failed,ACTION_RESULT,与 Create/Update/Delete failed 句式保持一致；ActionFailed 旧驼峰不保留,
 首页,Home,UI_COMMON,导航项；不写 Home Page,
 操作,Actions,UI_COMMON,表格列头统一用 Actions（复数，因为含多种操作）；Action 作动词或单一操作语境,
-关闭,Close,UI_COMMON,Close 动词（关窗口/关弹窗）；Disabled 是状态不混用,
+关闭,Close,UI_COMMON,Close 动词（关窗口/关弹窗）；Off 只用于「开启/关闭」成对的开关状态；Disabled 是状态不混用,Off
 待审批,Pending Approval,UI_COMMON,审批模块状态统一；Pending Review 仅走已审核的 review 流程,
 严重,Critical,SEVERITY,告警/事件级别统一；Severe/Major 降级不保留,
 描述,Description,UI_COMMON,表单字段,
