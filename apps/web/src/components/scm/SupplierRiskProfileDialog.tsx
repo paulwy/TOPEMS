@@ -33,14 +33,6 @@ interface SupplierRiskProfileDialogProps {
   onClose: () => void;
 }
 
-const FLAG_LABEL: Record<string, string> = {
-  no_contract: '未挂合同',
-  contract_invalid: '合同失效',
-  price_above_contract: '高于合同价',
-  no_requisition: '无请购来源',
-  supplier_missing: '主数据未登记',
-};
-
 const riskColor = (risk: string): 'error' | 'warning' | 'success' => {
   if (risk === 'high') return 'error';
   if (risk === 'medium') return 'warning';
@@ -58,6 +50,13 @@ export default function SupplierRiskProfileDialog({
   onClose,
 }: SupplierRiskProfileDialogProps) {
   const { t } = useTranslation('scm');
+  const FLAG_LABEL: Record<string, string> = {
+    no_contract: t('scm.supplier_risk_profile.k27'),
+    contract_invalid: t('scm.supplier_risk_profile.k28'),
+    price_above_contract: t('scm.supplier_risk_profile.k29'),
+    no_requisition: t('scm.supplier_risk_profile.k30'),
+    supplier_missing: t('scm.supplier_risk_profile.k31'),
+  };
   const { addNotification } = useNotificationStore();
   const [data, setData] = useState<SupplierRiskBoard | null>(null);
   const [loading, setLoading] = useState(false);
