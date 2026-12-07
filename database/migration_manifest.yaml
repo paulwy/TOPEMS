@@ -4707,3 +4707,10 @@ backfilled_legacy_versions:
     effect: "BUG-032 收尾：把 core_menus 里 code='finance-loans' 的菜单图标全域对齐为 Wallet（覆盖租户级与历史行）。20261207120000 只动了 tenant_id IS NULL 的全局行，已应用它的库不会重跑，故另起一条幂等补丁；生产侧同一目的由手工迁移 20261207130000 兜住。"
     destructive_scan: "1 条 UPDATE ... SET icon, updated_at WHERE code='finance-loans' AND deleted_at IS NULL AND icon IS DISTINCT FROM 'Wallet'；无 DELETE/TRUNCATE/DROP TABLE。WHERE 精确命中单行（本地实测 1 行），带 destructive-gate 完整豁免标记（owner=finance / max-rows=1 / expires 2027-05-31）；SET LOCAL app.rls_system='on' 仅为让 RLS 下的全局行可更新。"
     note: "regen-assets 自动补登 2026-12-07，effect/destructive_scan 已人工按 SQL 补齐；纯配置表图标字段，幂等 no-op。"
+  - version: "20261207150000"
+    file: "database/migrations/20261207150000_mes_work_orders_tenant_plan_start_index.sql"
+    status: to_apply
+    ledger_evidence: "手工补登：账本无 success 行（version > 锚点 20261207060000）"
+    effect: "P1 列表性能（#405）：为 mes.work_orders 建 (tenant_id, plan_start_date, created_at DESC) INCLUDE(status) WHERE deleted_at IS NULL 的部分索引，供工单列表「租户 + 计划开始日期区间」做区间扫描、COUNT 走 index-only，随后 ANALYZE 刷新统计；纯增量索引，不改任何数据。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/ALTER；仅 CREATE INDEX IF NOT EXISTS 与 ANALYZE，幂等可重跑。"
+    note: "2026-12-07 手工补登（#405 合入时漏登记），effect/destructive_scan 已按 SQL 实际内容补齐；本地开发库已于 2026-12-07 16:11 应用。"
