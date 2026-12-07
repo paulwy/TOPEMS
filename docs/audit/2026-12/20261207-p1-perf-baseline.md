@@ -540,3 +540,9 @@ P2 留下的两处尾巴一并清掉，均不涉及运行面。
 **为什么不重新发布**：两处改动都不在服务运行路径上（一个是无调用方法，一个是只在初始化时执行的 seed），`693e93def` 之后没有新的路由/行为变化；下一次有功能变更时一并带上即可。
 
 **验证**：`cargo check` 干净；单测仍为 `1237 passed / 4 failed`（基线同）。
+
+### 部署（2ca3c6f0c）
+
+本批与后续并行批次的变更一起上线：包 `topems-server-2ca3c6f0c-20261208-060503.tar.gz`（sha256 `4ee3617241c8ff967f869d520da8fbf453640860a419ff02442f62d4aaafaef5`，87MB），2026-12-08 06:05 安装，探针 BFF=200 / nginx=200 / menu=0，回滚锚点 `.prev` = `693e93def`。`release-ledger.jsonl` 记 commit `2ca3c6f0c`，`bin/topems-server.sha256` = `d2d184ae524c450ea842e3c193f2b357f3769cb729e7ca1480cc3d641df6b991`。
+
+发布基线说明：构建起点是 `db1a2dfc4`（本批收尾），构建开始前主干已推进到 `2ca3c6f0c`（含 communication 端点批次 #570/#574~#579），故按 `2ca3c6f0c` 出包；安装时主干又前进到 `80c40edd9`（#572/#575/#580 的 openapi/i18n/flow 变更），这两个 commit 未纳入本包，下一次发布补齐。生产接口复验：health 31 模块、`degraded_count=0`，应收列表 200（`AR2026120005/4/3`），账龄 `0-30天 504.00 / 4 条`。
