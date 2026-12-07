@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import ForecastManagementPage from '../aps/ForecastManagementPage';
 import ProductionPlanPage from '../aps/ProductionPlanPage';
 import QmsApqpPage from '../qms/QmsApqpPage';
@@ -254,14 +255,22 @@ describe.each(pages)(
     });
 
     it(`${name} 经 CrudPage 渲染（schema + breadcrumbs）`, () => {
-      render(<Page />);
+      render(
+        <MemoryRouter>
+          <Page />
+        </MemoryRouter>,
+      );
 
       expect(screen.getByTestId('crud-page')).toBeInTheDocument();
       expect(mockCrudPage).toHaveBeenCalledWith(expect.objectContaining({ schema, breadcrumbs }));
     });
 
     it(`${name} list 参数归一化 + 响应解包`, async () => {
-      render(<Page />);
+      render(
+        <MemoryRouter>
+          <Page />
+        </MemoryRouter>,
+      );
       const props = mockCrudPage.mock.calls[0][0];
 
       const result = await props.apiAdapter.list({ page: 2, pageSize: 20, search: '甲' });
@@ -274,7 +283,11 @@ describe.each(pages)(
     });
 
     it(`${name} create/update/delete 委托 payload`, async () => {
-      render(<Page />);
+      render(
+        <MemoryRouter>
+          <Page />
+        </MemoryRouter>,
+      );
       const props = mockCrudPage.mock.calls[0][0];
 
       await expect(props.apiAdapter.create({ name: '新记录' })).resolves.toEqual({
@@ -298,7 +311,11 @@ describe.each(pages)(
       api.update.mockResolvedValueOnce({ success: false, data: null });
       api.delete.mockResolvedValueOnce({ success: false, data: null });
 
-      render(<Page />);
+      render(
+        <MemoryRouter>
+          <Page />
+        </MemoryRouter>,
+      );
       const props = mockCrudPage.mock.calls[0][0];
 
       await expect(props.apiAdapter.list({ page: 1, pageSize: 10 })).rejects.toThrow(
