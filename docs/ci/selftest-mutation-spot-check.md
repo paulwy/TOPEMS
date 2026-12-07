@@ -76,7 +76,7 @@ python3 scripts/ci/mutation-spot-check.py --env --dsn "dbname=topems_prod"
 | case | 门禁脚本 | 注入方式 | 断言口径 |
 |---|---|---|---|
 | `rls-coverage` | `audit-rls-coverage.py` | 临时建裸奔表 `public._probe_rls_bare` | probe 双分支 + gate 绿 + 假 DSN 红（rc=2） |
-| `migration-state` | `audit_migration_state.py` | 无注入口（`--probe` 是业务参数） | gate 绿 + 假 DSN 红（rc=2） |
+| `migration-state` | `audit_migration_state.py` | 临时目录里放同版本、内容被改过的一条迁移（`--migrations-dir`） | 注入后 `checksum_drift=1` rc=1 + gate 绿 + 假 DSN rc=2 |
 | `status-dead-columns` | `gen-status-dead-column-report.py` | 改临时副本里的判定 | probe 判红 + check 绿 + 去掉 `psql` 后 rc=2（DSN 固定 topems_prod） |
 | `status-legacy-schema` | `audit-legacy-schema.py` | 临时建废弃表 `_deprecated_probe` | probe 判红 + check 绿 + 假 DSN 红 |
 | `status-default-conflict` | `audit-status-default-conflict.py` | 临时建 `status DEFAULT 'zzz'` 表 | probe 判红 + check 绿 + 假 DSN 红 |

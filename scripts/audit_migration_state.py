@@ -104,10 +104,11 @@ def _psql_json(target, sql):
 
 # ------------------------------------------------------------------ 文件侧
 
-def load_files():
-    """{version: [paths]}，版本号取文件名下划线前段。"""
+def load_files(mig_dir=None):
+    """{version: [paths]}，版本号取文件名下划线前段。mig_dir 供注入/演练指向别的目录。"""
     files = {}
-    for p in sorted(glob.glob(os.path.join(MIG_DIR, '*.sql'))):
+    d = mig_dir or MIG_DIR
+    for p in sorted(glob.glob(os.path.join(d, '*.sql'))):
         base = os.path.basename(p)
         head = base.split('_', 1)[0]
         if not head.isdigit():
@@ -263,8 +264,8 @@ def probe(sql, cat):
 
 # --------------------------------------------------------------------- 主流程
 
-def audit(dsn=None):
-    files = load_files()
+def audit(dsn=None, mig_dir=None):
+    files = load_files(mig_dir)
     report = {
         'migration_files': len(files),
         'duplicate_versions': [],
@@ -410,9 +411,11 @@ def main():
     ap.add_argument('--json', action='store_true')
     ap.add_argument('--gate', action='store_true')
     ap.add_argument('--probe', action='store_true', help='打印 pending 逐条效应')
+    ap.add_argument('--migrations-dir',
+                    help='迁移目录（默认 database/migrations；供注入演练指向临时副本）')
     args = ap.parse_args()
 
-    r = audit(args.dsn)
+    r = audit(args.dsn, args.migrations_dir)
 
     if args.json:
         print(json.dumps(r, ensure_ascii=False, indent=2))
