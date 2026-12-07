@@ -67,15 +67,27 @@ python3 scripts/ci/mutation-spot-check.py --env            # DSN 默认 dbname=t
 python3 scripts/ci/mutation-spot-check.py --env --dsn "dbname=topems_prod"
 ```
 
-每条 env case 三个断言缺一不可：
+每条 env case 至少两个断言，能接假 DSN 的再加第三个：
 
-1. **注入必红**：造一张裸奔表（`public._probe_rls_bare`）→ gate 必须 FAIL 且命中该表名；
-2. **干净库必绿**：真实库 gate 必须 PASS；
-3. **fail-closed**：显式给一个不存在的 DSN → gate 必须红（rc=2），不许「库挂了还绿」。
+1. **注入必红**：`--probe` 在真实库临时造违规对象（跑完自删）→ 门禁必须红且命中规则；
+2. **干净库必绿**：真实库 `--check` / `--gate` 必须 rc=0；
+3. **fail-closed**（仅支持 `--dsn` 的脚本）：给一个不存在的 DSN → 必须红，不许「库挂了还绿」。
 
-第 3 条是顺手修出来的真 bug：`audit-rls-coverage.py --gate --dsn` 连库失败时此前打 `SKIP` 并 `return 0`，等于库挂了门禁照样通过。现在改成 `ERROR` + `return 2`。
+| case | 门禁脚本 | 注入方式 | 断言口径 |
+|---|---|---|---|
+| `rls-coverage` | `audit-rls-coverage.py` | 临时建裸奔表 `public._probe_rls_bare` | probe 双分支 + gate 绿 + 假 DSN 红（rc=2） |
+| `migration-state` | `audit_migration_state.py` | 无注入口（`--probe` 是业务参数） | gate 绿 + 假 DSN 红（rc=2） |
+| `status-dead-columns` | `gen-status-dead-column-report.py` | 改临时副本里的判定 | probe 判红 + `--check` 绿（DSN 固定 topems_prod） |
+| `status-legacy-schema` | `audit-legacy-schema.py` | 临时建废弃表 `_deprecated_probe` | probe 判红 + check 绿 + 假 DSN 红 |
+| `status-default-conflict` | `audit-status-default-conflict.py` | 临时建 `status DEFAULT 'zzz'` 表 | probe 判红 + check 绿（脚本内固定 `-d topems_prod`） |
+| `resource-read-gaps` | `audit-resource-read-gaps.py` | 临时建缺 create 权限的资源 | probe 双分支 + gate 绿 + 假 DSN 红 |
+| `plugin-token-enforce` | `audit-plugin-token-enforce.py` | 离线结构检查，`--probe` 自带注入 | probe 有效 + `--readiness` 绿 |
 
-账本新增 `env_mutation_covered / env_mutation_injectable_total / env_mutation_missing`，分母 = `ENV_DB_GATES` 对应的审计脚本，同样只降不增；`--env` 不进 runner（无库环境会误红），当前 **1/7**，缺口 6 条入账。
+第 3 条的来历是顺手修出来的真 bug：`audit-rls-coverage.py --gate --dsn` 连库失败时此前打 `SKIP` 并 `return 0`，等于库挂了门禁照样通过，现在改成 `ERROR` + `return 2`。
+
+账本新增 `env_mutation_covered / env_mutation_injectable_total / env_mutation_missing`，分母 = `ENV_DB_GATES` 对应的审计脚本，同样只降不增；`--env` 不进 runner（无库环境会误红），当前 **7/7**，缺口 0。
+
+前置条件：本机开发库必须与迁移账本一致（`audit_migration_state.py --gate --dsn "dbname=topems_prod"` rc=0），否则 `migration-state` 这条会真红。库不干净时先按 `docs/database/local-db-alignment-2026-12-07.md` 对齐。
 
 ## 如何补下一批 case
 
