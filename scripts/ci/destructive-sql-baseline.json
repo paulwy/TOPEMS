@@ -68,6 +68,13 @@
         "drop_table_no_marker": 1
       }
     },
+    "database/migrations/20260831191000_drop_erp_accounting_subjects.sql": {
+      "sha256": "881d4e3b626565fc3f0bde004646363006f852976ed57e457eb59136b3982e01",
+      "hits": 1,
+      "kinds": {
+        "drop_table_no_marker": 1
+      }
+    },
     "database/migrations/20260901000000_drop_public_shadow_tables.sql": {
       "sha256": "dabe01249b27356bf5f98950a1a533b8d08a3243388d5664cdf4589fa3a28fb3",
       "hits": 46,
