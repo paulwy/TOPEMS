@@ -451,9 +451,7 @@ pub async fn list_work_orders(
         where_clause.push_str(&format!(
             " AND wo.plan_start_date < ((${idx}::date) + INTERVAL '1 day')"
         ));
-        params.push(serde_json::Value::String(
-            to.format("%Y-%m-%d").to_string(),
-        ));
+        params.push(serde_json::Value::String(to.format("%Y-%m-%d").to_string()));
     }
 
     let tenant_id = get_tenant_id(&claims);
