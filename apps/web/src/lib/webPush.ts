@@ -22,7 +22,8 @@ export interface WebPushResult {
   reason?: string;
 }
 
-const SW_PATH = '/service-worker.js';
+
+import { SW_PATH } from './swPath';
 
 export function isWebPushSupported(): boolean {
   return (
