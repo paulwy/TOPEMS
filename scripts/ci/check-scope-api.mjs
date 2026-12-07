@@ -37,7 +37,11 @@
  * 退出码：0 通过（含仅有下降）；1 存在未标记新增或 Db::new 新增。
  */
 
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { spawnSync as childProcessExtra } from 'node:child_process';
+import { tmpdir as tmpdirExtra } from 'node:os';
+import { fileURLToPath as fileURLToPathExtra } from 'node:url';
+const fsExtra = { mkdtempSync, mkdirSync, writeFileSync, rmSync };
 import { join, relative } from 'node:path';
 import { execSync } from 'node:child_process';
 
@@ -46,6 +50,63 @@ const SCAN_DIRS = ['svc', 'lib'];
 const BASELINE_FILE = join(ROOT, 'scripts/ci/scope-api-baseline.json');
 
 const args = process.argv.slice(2);
+/**
+ * 自证（--selftest）：ROOT=process.cwd()、基线在该 cwd 之下，故整跑在临时目录里。
+ * 反证：未标记的 scope_for_tenant 计入 unmarked 并置红；带 scope-exempt 标记豁免；
+ * 基线登记后放行。
+ */
+function selftest() {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = fsExtra;
+  const dir = mkdtempSync(join(tmpdirExtra(), 'scope-api-selftest-'));
+  const src = join(dir, 'svc', 'demo', 'src');
+  const ciDir = join(dir, 'scripts', 'ci');
+  mkdirSync(src, { recursive: true });
+  mkdirSync(ciDir, { recursive: true });
+  const baselineFile = join(ciDir, 'scope-api-baseline.json');
+  const fails = [];
+  const run = () =>
+    childProcessExtra(process.execPath, [fileURLToPathExtra(import.meta.url), '--json'], { cwd: dir, encoding: 'utf8' });
+  const setBaseline = (files) =>
+    writeFileSync(baselineFile, JSON.stringify({ scope_calls: { files }, db_new: { files: {} } }, null, 2) + '\n');
+  try {
+    writeFileSync(join(src, 'clean.rs'), 'pub async fn f(db: &Db) { let _ = db.scope().await; }\n');
+    setBaseline({});
+    const clean = run();
+    if (clean.status !== 0) fails.push(`改走 scope() 未放行 exit=${clean.status}`);
+
+    writeFileSync(join(src, 'tenant.rs'), 'pub async fn f(db: &Db) { let _ = db.scope_for_tenant(t).await; }\n');
+    const tenure = run();
+    if (tenure.status !== 1) fails.push(`未标记 scope_for_tenant 未置红 exit=${tenure.status}`);
+    const tj = JSON.parse(tenure.stdout || '{}');
+    if (!(tj.violations || []).some((v) => v.kind === 'scope_for_tenant')) fails.push('未报 scope_for_tenant 违规');
+
+    writeFileSync(
+      join(src, 'tenant.rs'),
+      '// scope-exempt: bg-event —— 后台事件补齐租户范围\npub async fn f(db: &Db) { let _ = db.scope_for_tenant(t).await; }\n',
+    );
+    const exempt = run();
+    if (exempt.status !== 0) fails.push(`带豁免标记未放行 exit=${exempt.status}`);
+
+    writeFileSync(join(src, 'tenant.rs'), 'pub async fn f(db: &Db) { let _ = db.scope_for_tenant(t).await; }\n');
+    setBaseline({ 'svc/demo/src/tenant.rs': { unmarked: 1, for_tenant: 1 } });
+    const listed = run();
+    if (listed.status !== 0) fails.push(`基线登记后未放行 exit=${listed.status}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[scope-api-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[scope-api-selftest] SELFTEST PASS：scope() 放行 / 未标记 scope_for_tenant 置红 / scope-exempt 放行 / 基线登记放行');
+  return 0;
+}
+
+if (args.includes('--selftest')) {
+  process.exit(selftest());
+}
+
 const CHANGED_ONLY = args.includes('--changed-only');
 const JSON_MODE = args.includes('--json');
 const UPDATE_BASELINE = args.includes('--update-baseline');

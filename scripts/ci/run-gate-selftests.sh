@@ -52,9 +52,12 @@ run "API 边界" node scripts/ci/check-api-boundary.cjs --selftest
 run "真实模块租户中间件" node scripts/ci/check-real-module-tenant-middleware.mjs --selftest
 run "错误出口" node scripts/ci/check-error-handling.cjs --selftest
 run "租户数据一致性" node scripts/ci/check-tenant-integrity.mjs --selftest
+run "scope 调用面" node scripts/ci/check-scope-api.mjs --selftest
+run "导航↔路由" node scripts/ci/check-nav-route.cjs --selftest
+run "seed 质量" node scripts/ci/check-seed-quality.mjs --selftest
 
 if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
     exit 1
 fi
-echo "GATE_SELFTEST_OK（25 项自证全部通过）"
+echo "GATE_SELFTEST_OK（28 项自证全部通过）"
