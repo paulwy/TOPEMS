@@ -7,7 +7,6 @@
 -- 幂等：CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS，可重跑。
 -- RLS：与其它 public.core_* 表一致，policy 名称沿用 tenant_isolation。
 
-BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.core_notification_groups (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -59,9 +58,7 @@ CREATE TABLE IF NOT EXISTS public.core_notification_topic_subscriptions (
     PRIMARY KEY (topic_id, user_id)
 );
 
-COMMIT;
 
-BEGIN;
 
 ALTER TABLE public.core_notification_groups ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.core_notification_topics ENABLE ROW LEVEL SECURITY;
@@ -90,4 +87,3 @@ CREATE POLICY tenant_isolation ON public.core_notification_topics
         OR (tenant_id IS NOT NULL AND tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)
     );
 
-COMMIT;

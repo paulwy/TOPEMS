@@ -6,7 +6,6 @@
 --
 -- 字段风格与 public.core_workflows 保持一致：tenant_id 允许 NULL（超管/共享定义）。
 
-BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.core_form_definitions (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -49,4 +48,3 @@ CREATE TABLE IF NOT EXISTS public.core_form_definition_versions (
 CREATE INDEX IF NOT EXISTS idx_core_form_definition_versions_form
     ON public.core_form_definition_versions (form_id, created_at DESC);
 
-COMMIT;

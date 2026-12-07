@@ -4,7 +4,6 @@
 -- （webhooks 增删改查、test、events、deliveries、enable/disable、rotate-secret）
 -- 后端一直没有实现。handler 见 svc/communication/src/notification_webhook.rs。
 
-BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.core_notification_webhooks (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -59,9 +58,7 @@ CREATE TABLE IF NOT EXISTS public.core_notification_webhook_deliveries (
 CREATE INDEX IF NOT EXISTS idx_core_notification_webhook_deliveries_event
     ON public.core_notification_webhook_deliveries (event_id);
 
-COMMIT;
 
-BEGIN;
 
 ALTER TABLE public.core_notification_webhooks ENABLE ROW LEVEL SECURITY;
 
@@ -77,4 +74,3 @@ CREATE POLICY tenant_isolation ON public.core_notification_webhooks
         OR (tenant_id IS NOT NULL AND tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)
     );
 
-COMMIT;

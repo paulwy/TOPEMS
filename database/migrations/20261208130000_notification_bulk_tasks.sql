@@ -4,7 +4,6 @@
 -- POST /notify/broadcast-with-template 与 GET /notifications/bulk-progress/{id}
 -- 后端缺失，需要一个批量任务记录表承载进度。
 
-BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.core_notification_bulk_tasks (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -24,9 +23,7 @@ CREATE TABLE IF NOT EXISTS public.core_notification_bulk_tasks (
 CREATE INDEX IF NOT EXISTS idx_core_notification_bulk_tasks_tenant
     ON public.core_notification_bulk_tasks (tenant_id, created_at DESC);
 
-COMMIT;
 
-BEGIN;
 
 ALTER TABLE public.core_notification_bulk_tasks ENABLE ROW LEVEL SECURITY;
 
@@ -42,4 +39,3 @@ CREATE POLICY tenant_isolation ON public.core_notification_bulk_tasks
         OR (tenant_id IS NOT NULL AND tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)
     );
 
-COMMIT;

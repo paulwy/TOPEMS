@@ -4,7 +4,6 @@
 -- 且 `createCrudApi<FormInstance>('/form-instances')` 的 list/get/update/delete 也在其中。
 -- handler 见 `svc/unified-core/src/modules/flow/form_instance.rs`。
 
-BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.core_form_instances (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -49,4 +48,3 @@ CREATE TABLE IF NOT EXISTS public.core_form_instance_history (
 CREATE INDEX IF NOT EXISTS idx_core_form_instance_history_inst
     ON public.core_form_instance_history (instance_id, created_at DESC);
 
-COMMIT;
