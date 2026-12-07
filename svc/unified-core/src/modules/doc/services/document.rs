@@ -803,7 +803,7 @@ impl DocumentService {
             r#"
         UPDATE public.core_doc_document_versions
            SET published_at = NOW(), published_by = $3
-         WHERE document_id = $1 AND version = $2 AND deleted_at IS NULL
+         WHERE document_id = $1 AND version = $2
         RETURNING version, published_at, published_by
         "#,
         )
@@ -845,7 +845,7 @@ impl DocumentService {
             r#"
         UPDATE public.core_doc_document_versions
            SET published_at = NULL, published_by = NULL
-         WHERE document_id = $1 AND version = $2 AND deleted_at IS NULL
+         WHERE document_id = $1 AND version = $2
         RETURNING version
         "#,
         )
@@ -895,7 +895,7 @@ impl DocumentService {
         }
         let rows: Vec<(i32, String)> = sqlx::query_as(
             "SELECT version, COALESCE(content, '') FROM public.core_doc_document_versions \
-         WHERE document_id = $1 AND version = ANY($2) AND deleted_at IS NULL",
+         WHERE document_id = $1 AND version = ANY($2)",
         )
         .bind(document_id)
         .bind(vec![version_a, version_b])
