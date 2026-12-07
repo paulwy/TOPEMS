@@ -115,3 +115,61 @@ A 偏「项目/合同维度的应收应付单 + 审批流」，B/C 偏「ERP 台
 1. 是否按「`finance.receivables` / `payables` 为财务唯一单据表，废弃 `finance.erp_*`，核销回写走 `PaymentReceived` / `PaymentMade` 事件，ERP 台账仅由 `svc/erp` 事件消费者维护」执行。若同意，按 P1a → P1b → P2 一次做完，走「改代码 → check/clippy → 打包部署 → 接口实测 → 文档 → PR」流程。
 2. 若不同意废弃 `finance.erp_*`（例如希望 finance 侧保留独立的应收台账口径），则退化为最小修复：只做 P1a 字段对齐，`finance.erp_*` 与 `erp.*` 的分工写进模块文档，不再动 handler。
 
+
+## 八、P1b 实施方案（待执行）
+
+试改一行即可验证：`collection.rs:335` 选应收是 `SELECT id, customer_id FROM finance.erp_receivables WHERE invoice_no = $2 … AND settlement_status <> 'written_off'`，`collection.rs:890` 锁行读 `customer_id / status / settlement_status`，`collection.rs:3034` 读 `received_amount` 回写。`finance.receivables` 现有列里没有 `customer_id`、`settlement_status`、`receivable_no`、`currency`，`status` 是 `draft/approved/posted/cancelled` 枚举而非 `active/inactive/archived` 文本。所以 P1b **不是改表名**，必须先给财务两张表补列，再切 SQL。
+
+### 8.1 迁移（幂等，可回滚）
+
+```sql
+-- 应收
+ALTER TABLE finance.receivables
+  ADD COLUMN IF NOT EXISTS receivable_no text,
+  ADD COLUMN IF NOT EXISTS customer_id   uuid,
+  ADD COLUMN IF NOT EXISTS currency      text DEFAULT 'CNY',
+  ADD COLUMN IF NOT EXISTS settlement_status text;
+UPDATE finance.receivables SET receivable_no = invoice_number WHERE receivable_no IS NULL;
+UPDATE finance.receivables SET settlement_status =
+  CASE WHEN received_amount <= 0 THEN 'unpaid'
+       WHEN received_amount >= amount THEN 'paid'
+       ELSE 'partial' END
+WHERE settlement_status IS NULL;
+
+-- 应付：payable_no / supplier_id / currency / settlement_status，回填规则同理（paid_amount）
+```
+
+回滚：`ALTER TABLE … DROP COLUMN`（新增列全部可由 `invoice_number` 与金额重建，无源数据丢失）。
+
+### 8.2 列映射
+
+| `finance.erp_receivables` | `finance.receivables` | 处置 |
+|---|---|---|
+| `id` / `tenant_id` / `customer_name` / `amount` / `received_amount` / `due_date` / `created_at` / `updated_at` / `deleted_at` | 同名 | 直接沿用 |
+| `invoice_no` | `invoice_number` | SQL 改列名 |
+| `receivable_no` | 新增列 | 迁移回填 `= invoice_number` |
+| `customer_id` | 新增列 | 迁移留空；collection 的「客户强校」在双方都有 id 时才比较，空值走名称兜底（现逻辑已支持 `None`） |
+| `currency` | 新增列 | 默认 `CNY` |
+| `settlement_status` | 新增列 | 迁移按金额回填，后续由回款/核销写 |
+| `status`（text：active/inactive/archived） | `status`（enum：draft/approved/posted/cancelled） | 判断点改：`archived` → `cancelled`，其余按枚举比较；写路径维持枚举 |
+| `description` / `created_by` | 无 | 不迁；collection 链未使用 |
+
+应付侧：`payable_no`、`supplier_id`、`currency` 新增；`invoice_no → invoice_number`；`paid_at` 无对应，核销时间用 `updated_at`。
+
+### 8.3 改动清单（按批）
+
+- **P1b-1 应收**：`services/finance/collection.rs`（111 处）、`prepayment.rs`（29）、`aging.rs` 应收分支（12）、`modules/collection_status.rs`（1）、`services/finance/erp_ar_ap_status.rs`（1）；前端 `FinancePrepaymentPage.tsx` / `FinanceReceiptPage.tsx` 的 `receivable_no` / `invoice_no` 字段类型。
+- **P1b-2 应付**：`payable.rs`（29）、`payment_record.rs`（32）、`refund.rs`（23）、`aging.rs` 应付分支（8）。
+- **P1b-3 清死代码**：删 `payable.rs` / `receivable.rs` 中未被路由的 CRUD（`list_*` / `get_*` / `create` / `update` / `delete`）；`erp_ar_ap_status.rs` 若仅服务这两处一并收敛。
+
+### 8.4 验证（每批必做）
+
+1. 本地 `cargo check` + `clippy --no-deps --all-targets` + `cargo test -p topems-finance --lib -- --skip _db_tests`。
+2. 生产预校验：`PREPARE` + `EXPLAIN ANALYZE` 回款选单、锁行、回写、核销、账龄五条语句。
+3. 接口实测：创建应收 → 创建收款（`invoice_no` 匹配）→ 核销 → 复查应收 `received_amount` / `settlement_status` → 账龄桶金额同步；预付转应收同理。
+4. 回滚锚点：安装前 `.prev` 保留旧包；migration 的 `DROP COLUMN` 脚本随发布包附带。
+
+### 8.5 风险
+
+- 回款选单的「0 命中 / 多命中落待认领」依赖票号唯一；`finance.receivables` 无 `(tenant_id, invoice_number)` 唯一约束，切换后歧义命中面可能变大。建议同批加唯一索引（`WHERE deleted_at IS NULL` 的部分唯一索引），否则保持「多命中不挂接」的现状行为不变。
+- `settlement_status` 由代码维护而非触发器，任何绕过回款链的直改（例如 `operational.rs` 的 PUT）都可能让它过期。P1a 的响应派生逻辑可保留作为兜底显示，但写路径必须只认回款/核销。
