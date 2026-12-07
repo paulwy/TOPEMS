@@ -68,3 +68,13 @@ done
 实测结论：本机 `topems_prod` 至此与仓库账本完全一致——**已应用 1095 条、pending 0、checksum 漂移 0、gate rc=0**，env 抽查 7 条全部成立。
 
 `database/migration-exemptions.json` 的用途是「仓库里的已提交迁移确实被有意修改」，登记需附验证证据；它不用于掩盖本机库历史上被旧稿应用过的偏差——那种情况要走上面重建 + 重放。
+
+## 后续演进（2026-12-07 晚，同一天）
+
+本文开头的实测数字是当天下午的快照，之后账本与抽查层又推进了几步，以这里的数字为准：
+
+- 自证覆盖 `59/67` → **67/67**：7 条需真实 DB 的门禁按 env-only 自证入账（执行点是本机 `--env`，不进 CI runner）。
+- `run-gate-selftests.sh` `96` → **97 项**：末项为 21 类外部坏输入的 mutation 抽查。
+- env 抽查 `0/7` → **7/7**（缺口 0）：每条都具备注入必红 + 干净库必绿 + fail-closed，`migration-state` 用 `--migrations-dir` 指向临时副本注入未登记漂移。
+- 本机库：已应用 1095、pending 0、checksum 漂移 0，`--gate` rc=0。
+- 批次收尾统一用 `bash scripts/ci/local-batch-verify.sh`（迁移基线 → 账本 check/selftest → env 抽查 → runner），`--skip-runner` 只跑需库的前三层。
