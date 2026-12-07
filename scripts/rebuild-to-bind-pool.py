@@ -46,7 +46,10 @@ APPS = ["apps/web/src", "apps/mobile/src", "apps/desktop/src", "packages/api-cli
 #   pub async fn handler(...)
 UTOPIA_RE = re.compile(
     r"#\[utoipa::path\((?P<body>(?:[^\[\]]|\[[^\[\]]*\])*?)\)\]"
-    r"\s*(?:\n\s*pub\s+)?(?:async\s+)?fn\s+(?P<fn>\w+)",
+    # 注解与 fn 之间常夹着 #[allow(clippy::...)]、doc 注释、空行；此前要求「紧贴 fn」，
+    # 这类注解整条漏抓，端点在池里就变成「后端不存在」，反向核对时误判前端 404
+    r"(?:\s|//[^\n]*|#\[(?:[^\[\]]|\[[^\[\]]*\])*\])*"
+    r"(?:pub\s+)?(?:async\s+)?fn\s+(?P<fn>\w+)",
     re.M,
 )
 PATH_RE = re.compile(r'path\s*=\s*"([^"]+)"')
@@ -100,8 +103,14 @@ def normalize(p: str) -> str:
     p = re.sub(r"\$\{(?:[^}]*)\}", "{}", p)
     p = p.lower().strip("/")
     segs = p.split("/")
-    if segs and segs[0] in SVC_NAMES:
-        segs = segs[1:]
+    # 二次剥离：后端有些 utoipa 路径自己写成了双前缀（
+    # `/api/finance/api/core/settlement-center/...`，见 svc/finance/.../settlement_center/handlers.rs），
+    # 只剥一层会残留 `api/core`，前端 `/api/core/settlement-center/...` 永远对不上。
+    for _ in range(3):
+        if segs and (segs[0] in SVC_NAMES or segs[0] == "api"):
+            segs = segs[1:]
+        else:
+            break
     return "/".join(segs)
 
 
@@ -628,15 +637,21 @@ def extract_frontend_refs():
         if consts:
             path = re.sub(r"\$\{(\w+)\}",
                           lambda m: consts.get(m.group(1), m.group(0)), path)
-            # 常量本身以 / 开头（API_BASE='/tenant'）时，模板前缀会拼出 /api/core//tenant，
-            # 压掉重复斜杠，否则键永远匹配不上后端 /api/core/tenant/...
-            path = re.sub(r"/{2,}", "/", path)
-            # `${encodeId(x)}` 这类函数调用模板会被截断成 `${encodeId(x` 残片：
-            # 在 `${` 处截断保留前段（前端确实调了这个端点，整条丢弃会虚增缺口）
-            if "${" in path:
-                path = path.split("${")[0].rstrip("/")
-                if not path:
-                    return
+        # 常量本身以 / 开头（API_BASE='/tenant'）时，模板前缀会拼出 /api/core//tenant，
+        # 压掉重复斜杠，否则键永远匹配不上后端 /api/core/tenant/...
+        path = re.sub(r"/{2,}", "/", path)
+        # `${encodeId(x)}` 这类函数调用模板会被正则截成残片（`${` 后没有 `}`）：
+        # 有静态前缀时在 `${` 处截断保留前段，整段以变量开头时归一成 `{}`。
+        # 闭合的 `${...}` 不在这里动，交给 normalize 统一归一为 `{}`，否则
+        # `/x/${id}/y` 会被误截成 `/x`，丢掉后面的静态段。
+        if "${" in path and "}" not in path[path.find("${"):]:
+            head = path.split("${")[0].rstrip("/")
+            if head.strip("/"):
+                path = head
+            else:
+                path = re.sub(r"\$\{[^/]*", "{}", path)
+            if not path.strip("/"):
+                return
         p = normalize(path)
         entry = (verb, path, os.path.relpath(fp, ROOT))
         refs[p].append(entry)
