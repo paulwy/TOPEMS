@@ -40,7 +40,10 @@ import re
 import subprocess
 import sys
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+REPO = os.path.abspath(
+    os.environ.get("GATE_ROUTE_REPO")
+    or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+)
 
 # crate → openapi 域（与 svc/server/src/bin/openapi_gen.rs::collect_docs 一致）
 DOMAIN = {
@@ -218,6 +221,67 @@ def load_system_mounts(csv_path: str) -> set[tuple[str, str]]:
     return out
 
 
+def selftest() -> int:
+    """临时仓库：注解与 live 一致 → PASS；注解路径写错（挂载在别处）→ FIX/DRIFT 置红。"""
+    import tempfile
+
+    fails = []
+    with tempfile.TemporaryDirectory() as tmp:
+        svc = os.path.join(tmp, "svc", "demo", "src")
+        os.makedirs(svc, exist_ok=True)
+        rs = os.path.join(svc, "routes.rs")
+        csv_path = os.path.join(tmp, "live.csv")
+        open(csv_path, "w", encoding="utf-8").write(
+            "method,full_path,handler\nGET,/api/demo/orders,list_orders\n"
+        )
+
+        def write_annotation(path_expr: str):
+            open(rs, "w", encoding="utf-8").write(
+                "#[utoipa::path(\n"
+                "    path = \"%s\",\n"
+                "    get,\n"
+                "    responses((status = 200))\n"
+                ")]\n"
+                "pub async fn list_orders() {}\n" % path_expr
+            )
+
+        def run(extra=None):
+            cmd = [
+                sys.executable,
+                os.path.abspath(__file__),
+                "--live-csv",
+                csv_path,
+                "--allowlist",
+                os.path.join(tmp, "none-allowlist.json"),
+                "--placeholders",
+                os.path.join(tmp, "none-placeholders.json"),
+            ] + (extra or [])
+            env = dict(os.environ, GATE_ROUTE_REPO=tmp)
+            return subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, env=env)
+
+        # 1) 一致 → PASS（/demo/orders 按 demo 域规范化成 /api/demo/orders）
+        write_annotation("/demo/orders")
+        r = run()
+        if r.returncode != 0:
+            fails.append("一致注解未放行 exit=%d\n%s" % (r.returncode, r.stdout))
+
+        # 2) 注解路径写错、handler 挂在别处 → 可机械修正 → 置红
+        write_annotation("/wrong/orders")
+        r = run()
+        if r.returncode != 1:
+            fails.append("幻影契约未置红 exit=%d" % r.returncode)
+        elif "[FIX]" not in r.stdout:
+            fails.append("未给出 [FIX] 修正建议")
+
+    if fails:
+        print("[route-annotation-paths-selftest] SELFTEST FAIL")
+        for f in fails:
+            print("  - " + f)
+        return 1
+    print("[route-annotation-paths-selftest] SELFTEST PASS：一致放行 / 幻影路径置红并给修正")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--live-csv")
@@ -225,7 +289,11 @@ def main() -> int:
     ap.add_argument("--placeholders", default=os.path.join(REPO, "docs/api/doc-placeholders.json"))
     ap.add_argument("--fix", action="store_true")
     ap.add_argument("--strict", action="store_true")
+    ap.add_argument("--selftest", action="store_true", help="自证：反证幻影契约会被挡下")
     args = ap.parse_args()
+
+    if args.selftest:
+        return selftest()
 
     loaded = load_live(args.live_csv, args.strict)
     if not loaded:

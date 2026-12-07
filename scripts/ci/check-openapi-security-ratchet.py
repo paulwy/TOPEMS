@@ -37,11 +37,70 @@ def count_placeholders():
     return total, per
 
 
+def selftest():
+    """临时仓库里造「空 security 占位」端点：基线 1 条时放行，2 条即 FAIL。"""
+    import subprocess
+    import tempfile
+
+    fails = []
+    with tempfile.TemporaryDirectory() as tmp:
+        svc = os.path.join(tmp, "svc", "demo", "src")
+        os.makedirs(svc, exist_ok=True)
+        os.makedirs(os.path.join(tmp, "config"), exist_ok=True)
+        doc = os.path.join(svc, "routes.rs")
+        base = os.path.join(tmp, "config", "openapi-security-ratchet.json")
+
+        def write(n):
+            body = "\n".join('    %s' % NEEDLE for _ in range(n))
+            open(doc, "w", encoding="utf-8").write("fn routes() {\n%s\n}\n" % body)
+
+        def json_baseline(n):
+            json.dump({"baseline": n, "per_module": {}}, open(base, "w", encoding="utf-8"))
+
+        def run():
+            return subprocess.run(
+                [sys.executable, os.path.abspath(__file__), "--check"],
+                cwd=tmp,
+                capture_output=True,
+                text=True,
+            )
+
+        # 1) 持平 → PASS
+        write(1); json_baseline(1)
+        r = run()
+        if r.returncode != 0:
+            fails.append("基线内占位未放行 exit=%d" % r.returncode)
+        # 2) 超基线 → FAIL
+        write(2)
+        r = run()
+        if r.returncode != 1:
+            fails.append("超基线未置红 exit=%d" % r.returncode)
+        # 3) 下降 → 仍 PASS（并提示可下调）
+        write(0); json_baseline(1)
+        r = run()
+        if r.returncode != 0:
+            fails.append("计数下降未放行 exit=%d" % r.returncode)
+        elif "可下调" not in r.stdout:
+            fails.append("下降未提示可下调")
+
+    if fails:
+        print("[openapi-security-ratchet-selftest] SELFTEST FAIL")
+        for f in fails:
+            print("  - " + f)
+        return 1
+    print("[openapi-security-ratchet-selftest] SELFTEST PASS：持平/下降放行，超基线置红")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--update", action="store_true", help="把基线下调/更新为当前计数")
+    ap.add_argument("--selftest", action="store_true", help="自证：反证棘轮两向生效")
     args = ap.parse_args()
+
+    if args.selftest:
+        sys.exit(selftest())
 
     total, per = count_placeholders()
     if not os.path.exists(BASELINE):
