@@ -60,4 +60,4 @@ print(len(rows))
 PY
 ```
 
-反向核对（前端调了、后端没有）用同一份归一化函数：取 `apps/web/src/api/finance/**` 与 `components/finance/**` 的调用，`normalize` 后与 `svc=finance` 的后端键集比对。本轮 29 → 6 条，逐条落到第一节。
+全仓反向核对走独立入口（不影响主池）：`python3 scripts/rebuild-to-bind-pool.py --tag v76 --reverse-audit`，输出 `artifacts/audit/orphan-review/v76-reverse-audit.csv`。finance 的范围核对仍用同一份归一化函数：取 `apps/web/src/api/finance/**` 与 `components/finance/**` 的调用，`normalize` 后与 `svc=finance` 的后端键集比对。本轮 29 → 6 条，逐条落到第一节。

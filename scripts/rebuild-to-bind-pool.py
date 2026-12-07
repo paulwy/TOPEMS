@@ -27,7 +27,7 @@ import os
 import re
 import sys
 import csv
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Optional
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -792,10 +792,68 @@ def load_prev(tag):
         return set()
 
 
+def _front_svc_from_file(rel):
+    """从 apps/web/src/api/<svc>/... 推断前端调用归属的服务名。"""
+    m = re.search(r"/api/([\w-]+)/", rel)
+    return m.group(1) if m else ""
+
+
+def reverse_audit(tag):
+    """反向核对：前端调了、后端没有。独立入口，不改变主池口径与基线。
+
+    关键点：一条前端调用会登记多个归一化变体（含 baseURL 补全后的完整路径），
+    只要任一变体在后端键集里存在就算已绑定——否则 baseURL 子模块段
+    （`/api/communication/notification`、`/api/core/file`）会制造大量假 miss。
+    """
+    routes = extract_backend_routes() + extract_router_routes()
+    by_svc = defaultdict(set)
+    for r in routes:
+        by_svc[r[0]].add(normalize(r[2]))
+    allbk = set().union(*by_svc.values()) if by_svc else set()
+    refs = extract_frontend_refs()
+    inv = defaultdict(set)
+    for k, ents in refs.items():
+        for e in ents:
+            if len([s for s in e[1].split("/") if s]) >= 2:
+                inv[(e[2], e[0], e[1])].add(k)
+    rows = []
+    for (file, verb, raw), keys, in inv.items():
+        svc = _front_svc_from_file(file)
+        own = by_svc.get(svc, set())
+        hit_own = bool(keys & own)
+        hit_any = bool(keys & allbk)
+        # 判据用全仓联合：前端目录名与服务名并不一一对应（workflow→unified-core、
+        # bi→analytics、notification→communication），按 svc 精确判定会造出大量假 miss。
+        if hit_any:
+            continue
+        rows.append({
+            "svc": svc or "-",
+            "method": verb.upper(),
+            "path": normalize(raw),
+            "file": file,
+            "note": "本服务内对上" if hit_own else "全仓零定义",
+            "variants": " ".join(sorted(keys)),
+        })
+    out = os.path.join(ROOT, f"artifacts/audit/orphan-review/{tag}-reverse-audit.csv")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["svc", "method", "path", "file", "note", "variants"])
+        w.writeheader()
+        for r in sorted(rows, key=lambda x: (x["svc"], x["path"], x["method"])):
+            w.writerow(r)
+    print(f"反向 miss（全仓零定义）: {len(rows)}")
+    for svc, n in sorted(Counter(r["svc"] for r in rows).items(), key=lambda x: -x[1])[:15]:
+        print(f"  {svc}: {n}")
+    print(f"CSV: {os.path.relpath(out, ROOT)}")
+
+
 def main():
     tag = "v75"
     if "--tag" in sys.argv:
         tag = sys.argv[sys.argv.index("--tag") + 1]
+    if "--reverse-audit" in sys.argv:
+        reverse_audit(tag)
+        return
 
     routes = extract_backend_routes()
     router_routes = extract_router_routes()
