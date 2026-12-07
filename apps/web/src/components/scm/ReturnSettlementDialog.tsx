@@ -224,7 +224,7 @@ export default function ReturnSettlementDialog({
                     key={s.supplierId ?? s.supplierName}
                     size='small'
                     variant='outlined'
-                    label={`${s.supplierName} 待结 ${s.returns} 单 / ${s.quantity}`}
+                    label={`${s.supplierName}${t('scm.return_settlement.k29', { r: s.returns, q: s.quantity })}`}
                     sx={{ width: 'fit-content' }}
                   />
                 ))}

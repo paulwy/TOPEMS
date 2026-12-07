@@ -4775,5 +4775,14 @@
   "scm.supplier_risk_profile.k29": "高于合同价",
   "scm.supplier_risk_profile.k30": "无请购来源",
   "scm.supplier_risk_profile.k31": "主数据未登记",
-  "scm.po_health_supplier_scorecard.k58": "搜索供应商名称"
+  "scm.po_health_supplier_scorecard.k58": "搜索供应商名称",
+  "scm.award_readiness.k30": "{{q}} / {{s}} 家",
+  "scm.inbound_transfer.k31": "{{n}} 件",
+  "scm.receipt_board.k31": "{{n}} 件",
+  "scm.return_settlement.k29": " 待结 {{r}} 单 / {{q}}",
+  "scm.po_price.k36": "{{n}} 天",
+  "scm.switch_supplier.k40": "{{n}} 天",
+  "scm.po_health_recurrence.k25": "{{n}} 分",
+  "scm.po_health_weekly.k25": "{{n}} 分",
+  "scm.po_health_audit.k44": "采购订单闭环复核批次_{{stamp}}.csv"
 }

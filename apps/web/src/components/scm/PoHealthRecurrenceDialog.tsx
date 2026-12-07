@@ -325,7 +325,7 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
                           size='small'
                           color='error'
                           variant='outlined'
-                          label={`${r.score} 分`}
+                          label={`${t('scm.po_health_recurrence.k25', { n: r.score })}`}
                         />
                         <Typography
                           variant='caption'

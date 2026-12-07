@@ -4859,5 +4859,14 @@
   "scm.supplier_risk_profile.k29": "Above contract price",
   "scm.supplier_risk_profile.k30": "No requisition source",
   "scm.supplier_risk_profile.k31": "Master data not registered",
-  "scm.po_health_supplier_scorecard.k58": "Search supplier name"
+  "scm.po_health_supplier_scorecard.k58": "Search supplier name",
+  "scm.award_readiness.k30": "{{q}} / {{s}} suppliers",
+  "scm.inbound_transfer.k31": "{{n}} pcs",
+  "scm.receipt_board.k31": "{{n}} pcs",
+  "scm.return_settlement.k29": " · {{r}} return(s) / {{q}}",
+  "scm.po_price.k36": "{{n}} days",
+  "scm.switch_supplier.k40": "{{n}} days",
+  "scm.po_health_recurrence.k25": "{{n}} pts",
+  "scm.po_health_weekly.k25": "{{n}} pts",
+  "scm.po_health_audit.k44": "purchase-order-closure-audit_{{stamp}}.csv"
 }

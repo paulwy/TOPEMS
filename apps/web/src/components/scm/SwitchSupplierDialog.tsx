@@ -350,7 +350,7 @@ export default function SwitchSupplierDialog({
                             {c.priceEdgePct.toFixed(1)}%
                           </TableCell>
                           <TableCell align='right'>
-                            {c.avgLeadDays ? `${c.avgLeadDays.toFixed(0)} 天` : '-'}
+                            {c.avgLeadDays ? `${t('scm.switch_supplier.k40', { n: c.avgLeadDays.toFixed(0) })}` : '-'}
                           </TableCell>
                           <TableCell
                             align='right'

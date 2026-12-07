@@ -344,7 +344,7 @@ export default function InboundTransferDialog({
                   color='text.secondary'
                 >
                   {r.poNo} · {r.ok ? r.reason : `${t('scm.inbound_transfer.k15')}：${r.reason}`}
-                  {r.ok && r.quantity > 0 ? ` · ${r.quantity} 件` : ''}
+                  {r.ok && r.quantity > 0 ? ` · ${t('scm.inbound_transfer.k31', { n: r.quantity })}` : ''}
                   {r.ok && r.inboundOrderNumber ? ` · ${r.inboundOrderNumber}` : ''}
                 </Typography>
               ))}

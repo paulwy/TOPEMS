@@ -4,7 +4,7 @@
  *
  * 豁免 / allow 名单防腐化门禁（B4-2，预研 `20261203-ci-gate-治理批次预研.md` §1）。
  *
- * 只扫描注册表内 13 个 allow/allowlist 型名单；规则映射 / 别名 / 幻影路由 /
+ * 只扫描注册表内 14 个 allow/allowlist 型名单；规则映射 / 别名 / 幻影路由 /
  * 下限 / 分类 / 冲突 / 观察等规则型 JSON，以及纯基线快照（*-baseline.json）
  * 不在本器范围，避免把正常规则配置误当豁免。
  *
@@ -58,6 +58,9 @@ const REASON_FIELDS = ['reason', 'note', 'justification', 'basis', 'comment', 'd
  */
 const ALLOWLISTS = [
   { file: 'api-boundary-allowlist.json', kind: 'object-array', container: 'entries' },
+  // 2026-12-07：硬编码中文扫描的非 UI 白名单（接口枚举值 / 表单默认值），
+  // 缺 reason 或把 UI 文案混进来会让棘轮失真，故纳入防腐化。
+  { file: 'i18n-hardcoded-allowlist.json', kind: 'object-array', container: 'entries' },
   { file: 'spec-prune-allowlist.json', kind: 'object-array', container: 'allow' },
   { file: 'txn-write-non2xx-allowlist.json', kind: 'object-array', container: 'allow' },
   { file: 'migration-ledger-only-allow.json', kind: 'object-map', container: 'versions' },

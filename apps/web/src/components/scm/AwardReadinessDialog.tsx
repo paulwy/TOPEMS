@@ -434,7 +434,7 @@ export default function AwardReadinessDialog({
                       align='right'
                       sx={{ whiteSpace: 'nowrap' }}
                     >
-                      {r.submittedQuotes} / {r.submittedSuppliers} 家
+                      {t('scm.award_readiness.k30', { q: r.submittedQuotes, s: r.submittedSuppliers })}
                       <Typography
                         variant='caption'
                         color='text.secondary'
