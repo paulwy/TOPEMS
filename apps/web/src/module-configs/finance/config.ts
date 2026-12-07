@@ -1001,7 +1001,7 @@ export const financeNavConfig: ModuleNavConfig = {
       permission: 'finance:expense_approval:read',
       order: 8,
       group: 'setting',
-      showInSidebar: false,
+      showInSidebar: true,
       get description() {
         return i18n.t('finance.nav.finance-expense-approval_desc');
       },
@@ -1017,7 +1017,7 @@ export const financeNavConfig: ModuleNavConfig = {
       permission: 'finance:expense_approval:read',
       order: 9,
       group: 'setting',
-      showInSidebar: false,
+      showInSidebar: true,
       get description() {
         return i18n.t('finance.nav.finance-expense-limits_desc');
       },
