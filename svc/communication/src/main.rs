@@ -22,6 +22,7 @@ mod im_service;
 mod mail;
 mod models;
 mod notification;
+mod notification_group;
 pub mod openapi;
 mod web_push;
 
@@ -333,9 +334,73 @@ async fn main() -> anyhow::Result<()> {
         .route("/mail/emails/{id}", delete(mail::delete_email));
 
     // 合并所有路由（Db 作为 state；租户中间件仍使用原生池），build_application 自动加 auth/rate_limit/CORS/Prometheus/telemetry
+    // 通知中心「分组 / 话题」：前端 apps/web/src/api/notification/group.ts 的 19 个调用
+    // 此前后端没有实现（页面点了 404）。读写分开挂载，保持与既有 notification_* 一致的
+    // 个人路由/管理路由划分。
+    let notification_group_read = Router::new()
+        .route("/notification/groups", get(notification_group::list_groups))
+        .route(
+            "/notification/groups/{id}",
+            get(notification_group::get_group),
+        )
+        .route(
+            "/notification/groups/{id}/members",
+            get(notification_group::list_group_members),
+        )
+        .route(
+            "/notification/groups/{id}/topics",
+            get(notification_group::list_group_topics),
+        )
+        .route("/notification/topics", get(notification_group::list_topics))
+        .route(
+            "/notification/topics/{id}",
+            get(notification_group::get_topic),
+        )
+        .route(
+            "/notification/my-topics",
+            get(notification_group::list_my_topics),
+        );
+
+    let notification_group_write = Router::new()
+        .route(
+            "/notification/groups",
+            post(notification_group::create_group),
+        )
+        .route(
+            "/notification/groups/{id}",
+            put(notification_group::update_group).delete(notification_group::delete_group),
+        )
+        .route(
+            "/notification/groups/{id}/members",
+            post(notification_group::add_group_members),
+        )
+        .route(
+            "/notification/groups/{id}/members/{user_id}",
+            put(notification_group::set_group_member_role)
+                .delete(notification_group::remove_group_member),
+        )
+        .route(
+            "/notification/groups/{id}/broadcast",
+            post(notification_group::broadcast_to_group),
+        )
+        .route(
+            "/notification/topics",
+            post(notification_group::create_topic),
+        )
+        .route(
+            "/notification/topics/{id}",
+            put(notification_group::update_topic).delete(notification_group::delete_topic),
+        )
+        .route(
+            "/notification/topics/{id}/subscribe",
+            post(notification_group::subscribe_topic).delete(notification_group::unsubscribe_topic),
+        );
+
     let protected_routes = Router::new()
         .merge(notification_read)
         .merge(notification_write)
+        .merge(notification_group_read)
+        .merge(notification_group_write)
         .merge(im_routes)
         .merge(mail_read)
         .merge(mail_write)

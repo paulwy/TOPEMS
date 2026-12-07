@@ -20,6 +20,26 @@ fn _health() {}
 #[derive(OpenApi)]
 #[openapi(
     paths(
+        // notification groups / topics（2026-12-08 补实现）
+        crate::notification_group::list_groups,
+        crate::notification_group::create_group,
+        crate::notification_group::get_group,
+        crate::notification_group::update_group,
+        crate::notification_group::delete_group,
+        crate::notification_group::list_group_members,
+        crate::notification_group::add_group_members,
+        crate::notification_group::remove_group_member,
+        crate::notification_group::set_group_member_role,
+        crate::notification_group::broadcast_to_group,
+        crate::notification_group::list_topics,
+        crate::notification_group::get_topic,
+        crate::notification_group::create_topic,
+        crate::notification_group::update_topic,
+        crate::notification_group::delete_topic,
+        crate::notification_group::subscribe_topic,
+        crate::notification_group::unsubscribe_topic,
+        crate::notification_group::list_my_topics,
+        crate::notification_group::list_group_topics,
         // backfill: 路由已挂、此前未登记
         crate::im::create_project_group,
         crate::im::delete_message,
