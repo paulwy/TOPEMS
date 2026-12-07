@@ -222,3 +222,9 @@ WHERE settlement_status IS NULL;
 按 §九 的 B 方向执行完毕：迁移 `20261208060000_finance_erp_ar_ap_page_align.sql` 已在生产应用；`operational.rs` 7 个 handler、`aging.rs` 的过滤条件、前端 schema 与 i18n 已切到台账口径。执行细节与验证见 `20261207-p1-perf-baseline.md` §十八。
 
 §八/§九 的 A 方向（补审批流）不再执行；`finance.receivables` / `finance.payables` 自此只保留历史数据，写路径清零，待 P2 统一评估是否归档表。
+
+## 十一、P2 执行记录（2026-12-08）
+
+- 删除 `modules/mod.rs` 中应收/应付各 4 个未挂任何 Router 的 `*_handler` 与两个 QueryParams；路由仅保留 `operational.rs` 的页面实现及 `aging / batch / settle`。
+- 迁移 `20261208070000` 给四张表写注释：`finance.receivables/payables` 标记为历史单据表、写路径停用；`erp_receivables/erp_payables` 标记为台账真源，并写明两套状态取值。
+- 保留 service 层 `get/update/delete`（有单测、无生产调用）与 `list_*`（无调用），待后续评估；`create/batch/settle/ensure/aging` 活跃。
