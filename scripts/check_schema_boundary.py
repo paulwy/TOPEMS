@@ -13,6 +13,11 @@ TOPEMS 编译时 Schema 边界门禁检查（CI 用）。
     `allow_files` 可按仓库相对路径把跨 schema 放行收紧到具体文件与表（schema.table）。
   - scripts/ci/check-schema-boundary.cjs（NODE 门禁）：按【文件 → 裸 sqlx::query* 调用点】判定，
     事实源 = scripts/ci/schema-boundary-allowlist.json（per-file 基线）。只查未被宏包裹的裸调用。
+  - 额外一条「唯一写入口」判据（2026-12-07）：cross_write_schemas（默认 master_data）里
+    的 schema，除拥有它的服务外，任何服务对其表的 INSERT/UPDATE/DELETE/MERGE/TRUNCATE
+    都必须在 schema_boundary.json 的 cross_write_allow 按文件登记（附 ticket），否则阻断。
+    原因：schema 白名单只回答「能不能碰」，不分读写方向，SRM/SCM 直写 master_data 就是
+    被白名单放行、却绕过 MDM 写入口的那类；改造收口见审计 §8.86。
   - 两者语义互补、不可互相替代；临时跨 schema 条目须在两处同时标注（schema_boundary.json 的
     allow_temporary 字段 + allowlist.json 的 _meta.temporary_entries），阶段 2 下架后一并撤销。
 
@@ -198,8 +203,12 @@ def strip_test_code(content):
     return "\n".join(out)
 
 
-def service_schema_refs(service_dir, known_schemas):
-    """扫描单个服务的所有 SQL，收集 schema 引用（只保留 x 属于 DB 真实 schema 的）。"""
+def service_schema_refs(service_dir, known_schemas, writes=None):
+    """扫描单个服务的所有 SQL，收集 schema 引用（只保留 x 属于 DB 真实 schema 的）。
+
+    writes：可选列表，顺带收集写语句（schema, table, rel, op）——同一次读取里做完，
+    不再为「唯一写入口」判据重复扫一遍源码。
+    """
     refs = []
     for path in glob.glob(os.path.join(service_dir, "src", "**", "*.rs"), recursive=True):
         try:
@@ -212,11 +221,21 @@ def service_schema_refs(service_dir, known_schemas):
         for sql in extract_sql_strings(content):
             if not re.search(r'\b(from|into|update|join)\s+', sql, re.IGNORECASE):
                 continue  # 非 SQL 字符串
+            rel = os.path.relpath(path, ROOT)
             for x, y in extract_schema_refs(sql):
                 if x in known_schemas:  # 只把 DB 真实 schema 名视为 schema 引用
-                    rel = os.path.relpath(path, ROOT)
                     refs.append((x, y, rel))
+            if writes is not None:
+                for m in WRITE_OP_RE.finditer(sql):
+                    writes.append((m.group(1).lower(), m.group(2).lower(),
+                                   rel.replace(os.sep, "/"),
+                                   m.group(0).split()[0].lower()))
     return refs
+
+
+WRITE_OP_RE = re.compile(
+    r'\b(?:insert\s+into|update|delete\s+from|merge\s+into|truncate\s+table)\s+'
+    r'([a-z_][a-z0-9_]*)\.([a-z_][a-z0-9_]*)', re.IGNORECASE)
 
 
 def cte_names(sql):
@@ -304,7 +323,18 @@ def main():
     violations = []
     bare_new = []
     bare_known = []
+    cross_new = []
     summary = {}
+
+    # 「唯一写入口」判据：cross_write_schemas 里列的 schema（默认 master_data），
+    # 除拥有它的服务外，任何服务对其表的写语句都要显式登记在 cross_write_allow，
+    # 否则判违规。登记项形如 "svc/srm/src/modules/supplier.rs": ["master_data.mdm_suppliers"]。
+    cross_schemas = set(cfg.get("cross_write_schemas", ["master_data"]))
+    owner_service = {info["schema"]: name for name, info in services.items()}
+    cross_allow = {
+        k.replace(os.sep, "/"): set(v)
+        for k, v in cfg.get("cross_write_allow", {}).items()
+    }
 
     for svc in sorted(services):
         if args.svc and svc != args.svc:
@@ -322,7 +352,21 @@ def main():
         if not os.path.isdir(service_dir):
             summary[svc] = {"status": "SKIP", "refs": 0, "bare_violations": 0, "bare_known": 0}
             continue
-        refs = service_schema_refs(service_dir, known_schemas)
+        service_writes = []
+        refs = service_schema_refs(service_dir, known_schemas, service_writes)
+
+        # 跨写主数据：非主人服务的写语句，且未在 cross_write_allow 里登记
+        cross_bad = []
+        for schema, table, rel, op in service_writes:
+            if schema not in cross_schemas:
+                continue
+            if owner_service.get(schema) == svc:
+                continue
+            if f"{schema}.{table}" in cross_allow.get(rel, set()):
+                continue
+            cross_bad.append((f"{schema}.{table}", op, rel))
+        if cross_bad:
+            cross_new.append((svc, cross_bad))
         bad = []
         for x, y, rel in refs:
             if x in allowed:
@@ -357,13 +401,14 @@ def main():
             bare_known.append((svc, bknown))
 
         summary[svc] = {
-            "status": "FAIL" if (bad or bnew) else "PASS",
+            "status": "FAIL" if (bad or bnew or cross_bad) else "PASS",
             "schema": own,
             "allowed": sorted(allowed),
             "refs": len(refs),
             "violations": [f"{x}.{y} in {rel}" for x, y, rel in bad],
             "bare_violations": [f"{t}->{o}" for t, o in bnew],
             "bare_known": [f"{t}->{o}" for t, o in bknown],
+            "cross_writes": [f"{t} {op} in {rel}" for t, op, rel in cross_bad],
         }
 
     if args.json:
@@ -384,7 +429,15 @@ def main():
                 print(f"  [{svc}] 无前缀直读非本服务 schema:")
                 for t, o in b:
                     print(f"      {t} -> {o}.{t}")
-        if not violations and not bare_new:
+        if cross_new:
+            print("✗ Schema 边界门禁失败：非主人服务直写主数据（唯一写入口被绕过）\n")
+            for svc, items in cross_new:
+                print(f"  [{svc}] 直写主数据表:")
+                for t, op, rel in items:
+                    print(f"      {op} {t}  <-  {rel}")
+            print("  处置：改走对应服务 API（主数据写入口见 lib/shared-service-client）；"
+                  "确需保留的旧路径登记 scripts/schema_boundary.json 的 cross_write_allow 并注明 ticket。")
+        if not violations and not bare_new and not cross_new:
             print("✓ Schema 边界门禁通过：所有服务 SQL 引用均在白名单内（含无前缀引用解析）")
         for svc, s in summary.items():
             extra = ""
@@ -392,9 +445,11 @@ def main():
                 extra += f" 新增裸引用={len(s['bare_violations'])}"
             if s.get("bare_known"):
                 extra += f" 已知基线={len(s['bare_known'])}"
+            if s.get("cross_writes"):
+                extra += f" 跨写主数据={len(s['cross_writes'])}"
             print(f"  {svc:15s} {s['status']:4s} schema={s['schema']:12s} 引用={s['refs']}{extra}")
 
-    sys.exit(1 if (violations or bare_new) else 0)
+    sys.exit(1 if (violations or bare_new or cross_new) else 0)
 
 
 if __name__ == "__main__":

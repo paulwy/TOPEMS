@@ -256,5 +256,19 @@
       "note": "SQL 模板（监控规则配置，占位符 ?，执行时用目标服务连接串），非 monitor 自身跨域直读"
     }
   ],
+  "cross_write_schemas": [
+    "master_data"
+  ],
+  "cross_write_allow": {
+    "svc/srm/src/modules/supplier.rs": [
+      "master_data.mdm_suppliers",
+      "master_data.mdm_sync_dead_letter"
+    ],
+    "svc/scm/src/modules/supplier.rs": [
+      "master_data.mdm_suppliers",
+      "master_data.mdm_sync_dead_letter"
+    ]
+  },
+  "cross_write_ticket": "B-SRM-SCM-SUPPLIER-DIRECTWRITE-20261207：SRM/SCM 供应商创建/更新后直写 master_data（含死信表）是既有绕过路径，收口方案（改走 MDM 服务 API）见审计 §8.86；改造期间按文件登记在此，新增任何直写一律阻断。",
   "bare_ref_allow": {}
 }
