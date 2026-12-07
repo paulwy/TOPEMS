@@ -433,6 +433,20 @@ def extract_frontend_refs():
         ):
             add(fp, m.group("path"), "get", consts)
             add(fp, f"/api/{m.group('svc')}{m.group('path')}", "get", consts)
+        # 流式/SSE：先 `const url = '/api/...'` 或 `` `${baseUrl}/dify/chat/stream` ``，
+        # 再 fetch(url, {method:'POST'})。路径是变量，字面量 fetch 正则扫不到。
+        const_url = {m.group("v"): m.group("p") for m in re.finditer(
+            r"const\s+(?P<v>\w+)\s*=\s*`[^`]*?(?:\$\{[^}]*\})?(?P<p>/[^`$]*?)`", text)}
+        const_url.update({m.group("v"): m.group("p") for m in re.finditer(
+            r"const\s+(?P<v>\w+)\s*=\s*['\"](?P<p>/[^'\"]+)['\"]", text)})
+        for m in re.finditer(
+            r"fetch\s*\(\s*(?P<v>\w+)\s*(?:,\s*\{(?P<o>[^}]*)\})?", text
+        ):
+            path = const_url.get(m.group("v"))
+            if not path:
+                continue
+            verb = "post" if re.search(r"method\s*:\s*['\"]POST", m.group("o") or "", re.I) else "get"
+            add(fp, path, verb, consts)
         for name, verbs in factories.items():
             for m in re.finditer(
                 r"\b%s\s*(?:<[^>]*>)?\s*\(\s*(?:[`'\"](?P<path>/[^`'\"]+)[`'\"]|(?P<ref>\w+))"
