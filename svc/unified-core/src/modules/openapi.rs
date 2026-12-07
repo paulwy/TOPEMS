@@ -86,6 +86,31 @@ pub struct Permission {
         ),
     ),
     paths(
+        crate::routes::system::clear_cache,
+        crate::routes::system::clear_cache_v1,
+        crate::routes::system::get_cache_config,
+        crate::routes::system::get_cache_config_v1,
+        crate::routes::system::update_cache_config,
+        crate::routes::system::update_cache_config_v1,
+        crate::routes::system::get_cache_stats,
+        crate::routes::system::get_cache_stats_v1,
+        crate::routes::system::get_system_config,
+        crate::routes::system::get_system_config_v1,
+        crate::routes::system::update_system_config,
+        crate::routes::system::update_system_config_v1,
+        crate::routes::system::get_log_config,
+        crate::routes::system::get_log_config_v1,
+        crate::routes::system::update_log_config,
+        crate::routes::system::update_log_config_v1,
+        crate::routes::system::get_system_params,
+        crate::routes::system::get_system_params_v1,
+        crate::routes::system::update_system_params,
+        crate::routes::system::update_system_params_v1,
+        crate::modules::iam::auth::verify_token_get,
+        crate::modules::iam::auth::verify_token_post,
+        crate::modules::iam::auth::verify_token_put,
+        crate::modules::iam::auth::verify_token_patch,
+        crate::modules::iam::auth::verify_token_delete,
         crate::routes::business_tools::audit_export_api::export_audit_logs,
         crate::routes::business_tools::audit_api::get_audit_log,
         crate::routes::business_tools::permission_api::check_permission,
@@ -709,34 +734,9 @@ pub struct Permission {
         crate::modules::doc::handlers::delete_template_version_stub,
         crate::modules::doc::handlers::get_version_history_stub,
         crate::modules::doc::handlers::get_changelog_stub,
-        crate::modules::openapi::_doc_system_cache_clear_post,
-        crate::modules::openapi::_doc_system_cache_config_get,
-        crate::modules::openapi::_doc_system_cache_config_put,
-        crate::modules::openapi::_doc_system_cache_stats_get,
-        crate::modules::openapi::_doc_system_config_get,
-        crate::modules::openapi::_doc_system_config_put,
-        crate::modules::openapi::_doc_system_log_config_get,
-        crate::modules::openapi::_doc_system_log_config_put,
-        crate::modules::openapi::_doc_system_params_get,
-        crate::modules::openapi::_doc_system_params_put,
-        crate::modules::openapi::_doc_system_v1_cache_clear_post,
-        crate::modules::openapi::_doc_system_v1_cache_config_get,
-        crate::modules::openapi::_doc_system_v1_cache_config_put,
-        crate::modules::openapi::_doc_system_v1_cache_stats_get,
-        crate::modules::openapi::_doc_system_v1_config_get,
-        crate::modules::openapi::_doc_system_v1_config_put,
-        crate::modules::openapi::_doc_system_v1_log_config_get,
-        crate::modules::openapi::_doc_system_v1_log_config_put,
-        crate::modules::openapi::_doc_system_v1_params_get,
-        crate::modules::openapi::_doc_system_v1_params_put,
         crate::modules::migration::handlers::apply_migration,
         crate::modules::migration::handlers::list_services,
         crate::modules::migration::handlers::rollback_migration,
-        _doc_gap_t215_5b288f4dd0,
-        _doc_gap_t215_e555c368b0,
-        _doc_gap_t215_6dd0adb4f6,
-        _doc_gap_t215_8b4ffe8a1b,
-        _doc_gap_t215_531d20ac57,
     ),
     tags(
         (name = "IAM", description = "身份与访问管理 - 用户、角色、权限管理"),
@@ -766,306 +766,6 @@ pub struct Permission {
 )]
 pub struct IamApiDoc;
 
-/// 文档用：/api/core/system/cache/clear（POST）
-#[utoipa::path(
-    post,
-    path = "/api/core/system/cache/clear",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:write"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_cache_clear_post() {}
-/// 文档用：/api/core/system/cache/config（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/system/cache/config",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_cache_config_get() {}
-/// 文档用：/api/core/system/cache/config（PUT）
-#[utoipa::path(
-    put,
-    path = "/api/core/system/cache/config",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:write"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_cache_config_put() {}
-/// 文档用：/api/core/system/cache/stats（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/system/cache/stats",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_cache_stats_get() {}
-/// 文档用：/api/core/system/config（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/system/config",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_config_get() {}
-/// 文档用：/api/core/system/config（PUT）
-#[utoipa::path(
-    put,
-    path = "/api/core/system/config",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:write"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_config_put() {}
-/// 文档用：/api/core/system/log/config（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/system/log/config",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_log_config_get() {}
-/// 文档用：/api/core/system/log/config（PUT）
-#[utoipa::path(
-    put,
-    path = "/api/core/system/log/config",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:write"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_log_config_put() {}
-/// 文档用：/api/core/system/params（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/system/params",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_params_get() {}
-/// 文档用：/api/core/system/params（PUT）
-#[utoipa::path(
-    put,
-    path = "/api/core/system/params",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:write"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_params_put() {}
-/// 文档用：/api/core/system/v1/cache/clear（POST）
-#[utoipa::path(
-    post,
-    path = "/api/core/system/v1/cache/clear",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:write"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_v1_cache_clear_post() {}
-/// 文档用：/api/core/system/v1/cache/config（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/system/v1/cache/config",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_v1_cache_config_get() {}
-/// 文档用：/api/core/system/v1/cache/config（PUT）
-#[utoipa::path(
-    put,
-    path = "/api/core/system/v1/cache/config",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:write"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_v1_cache_config_put() {}
-/// 文档用：/api/core/system/v1/cache/stats（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/system/v1/cache/stats",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_v1_cache_stats_get() {}
-/// 文档用：/api/core/system/v1/config（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/system/v1/config",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_v1_config_get() {}
-/// 文档用：/api/core/system/v1/config（PUT）
-#[utoipa::path(
-    put,
-    path = "/api/core/system/v1/config",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:write"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_v1_config_put() {}
-/// 文档用：/api/core/system/v1/log/config（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/system/v1/log/config",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_v1_log_config_get() {}
-/// 文档用：/api/core/system/v1/log/config（PUT）
-#[utoipa::path(
-    put,
-    path = "/api/core/system/v1/log/config",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:write"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_v1_log_config_put() {}
-/// 文档用：/api/core/system/v1/params（GET）
-#[utoipa::path(
-    get,
-    path = "/api/core/system/v1/params",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_v1_params_get() {}
-/// 文档用：/api/core/system/v1/params（PUT）
-#[utoipa::path(
-    put,
-    path = "/api/core/system/v1/params",
-    tag = "Core-System",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["system:write"]))
-)]
-#[allow(dead_code)]
-fn _doc_system_v1_params_put() {}
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 mod tests {
@@ -1080,58 +780,3 @@ mod tests {
         tracing::info!("OpenAPI spec written to {:?}", out_path);
     }
 }
-
-/// 文档用：DELETE /api/core/iam/auth/verify（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = [])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/iam/auth/verify",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_5b288f4dd0() {}
-
-/// 文档用：GET /api/core/iam/auth/verify（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/iam/auth/verify",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_e555c368b0() {}
-
-/// 文档用：PATCH /api/core/iam/auth/verify（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    patch,
-    security(("BearerAuth" = [])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/iam/auth/verify",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_6dd0adb4f6() {}
-
-/// 文档用：POST /api/core/iam/auth/verify（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/iam/auth/verify",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_8b4ffe8a1b() {}
-
-/// 文档用：PUT /api/core/iam/auth/verify（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = [])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/core/iam/auth/verify",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_531d20ac57() {}

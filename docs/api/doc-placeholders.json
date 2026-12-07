@@ -1,7 +1,7 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-07",
-  "count": 385,
+  "count": 360,
   "by_crate": {
     "analytics": 13,
     "communication": 12,
@@ -21,7 +21,6 @@
     "scm": 78,
     "search": 1,
     "server": 11,
-    "unified-core": 25,
     "wms": 4
   },
   "placeholders": [
@@ -2516,181 +2515,6 @@
       "path": "/api/subscriptions/{id}/cancel",
       "domain": "server",
       "file": "svc/server/src/bin/openapi_gen.rs"
-    },
-    {
-      "symbol": "_doc_system_cache_clear_post",
-      "method": "POST",
-      "path": "/api/core/system/cache/clear",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_cache_config_get",
-      "method": "GET",
-      "path": "/api/core/system/cache/config",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_cache_config_put",
-      "method": "PUT",
-      "path": "/api/core/system/cache/config",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_cache_stats_get",
-      "method": "GET",
-      "path": "/api/core/system/cache/stats",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_config_get",
-      "method": "GET",
-      "path": "/api/core/system/config",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_config_put",
-      "method": "PUT",
-      "path": "/api/core/system/config",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_log_config_get",
-      "method": "GET",
-      "path": "/api/core/system/log/config",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_log_config_put",
-      "method": "PUT",
-      "path": "/api/core/system/log/config",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_params_get",
-      "method": "GET",
-      "path": "/api/core/system/params",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_params_put",
-      "method": "PUT",
-      "path": "/api/core/system/params",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_v1_cache_clear_post",
-      "method": "POST",
-      "path": "/api/core/system/v1/cache/clear",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_v1_cache_config_get",
-      "method": "GET",
-      "path": "/api/core/system/v1/cache/config",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_v1_cache_config_put",
-      "method": "PUT",
-      "path": "/api/core/system/v1/cache/config",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_v1_cache_stats_get",
-      "method": "GET",
-      "path": "/api/core/system/v1/cache/stats",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_v1_config_get",
-      "method": "GET",
-      "path": "/api/core/system/v1/config",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_v1_config_put",
-      "method": "PUT",
-      "path": "/api/core/system/v1/config",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_v1_log_config_get",
-      "method": "GET",
-      "path": "/api/core/system/v1/log/config",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_v1_log_config_put",
-      "method": "PUT",
-      "path": "/api/core/system/v1/log/config",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_v1_params_get",
-      "method": "GET",
-      "path": "/api/core/system/v1/params",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_system_v1_params_put",
-      "method": "PUT",
-      "path": "/api/core/system/v1/params",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_5b288f4dd0",
-      "method": "DELETE",
-      "path": "/api/core/iam/auth/verify",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_e555c368b0",
-      "method": "GET",
-      "path": "/api/core/iam/auth/verify",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_6dd0adb4f6",
-      "method": "PATCH",
-      "path": "/api/core/iam/auth/verify",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_8b4ffe8a1b",
-      "method": "POST",
-      "path": "/api/core/iam/auth/verify",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_531d20ac57",
-      "method": "PUT",
-      "path": "/api/core/iam/auth/verify",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
     },
     {
       "symbol": "_doc_api_wms_alerts_get",

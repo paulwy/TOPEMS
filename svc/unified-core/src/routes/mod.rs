@@ -23,7 +23,7 @@ pub(crate) mod rate_limit_config;
 pub mod mdm_dlq;
 mod settings;
 pub(crate) mod subscription;
-mod system;
+pub mod system;
 // V430: SSE (Server-Sent Events) 端点 - 公共路由, 支持实时通信
 pub(crate) mod sse;
 // V436: Business Tools 路由 - 统一业务工具API接口
@@ -47,7 +47,7 @@ mod openapi;
 // 如有需要未来 dashboard:read 权限请改在 plugin.yaml 或 iam/mod.rs init_permissions vec 中
 // 直接声明，不要走 "挂空壳路由触发 require_permission 中间件运行时注册" 模式。
 
-use axum::routing::{any, get, post, put};
+use axum::routing::{get, post, put};
 use axum::Router;
 
 use topems_shared_auth::auth::auth_middleware;
@@ -173,7 +173,14 @@ pub fn create_routes(
     // ===== Core API protected routes (dual-rail: /api/core/ + /api/v1/core/) =====
     let core_protected_routes = iam::iam_routes(state)
         // VXX: JWT 校验端点（API 网关 Traefik jwt-auth forwardAuth 目标，任意方法）
-        .route("/iam/auth/verify", any(modules::iam::auth::verify_token))
+        .route(
+            "/iam/auth/verify",
+            get(modules::iam::auth::verify_token_get)
+                .post(modules::iam::auth::verify_token_post)
+                .put(modules::iam::auth::verify_token_put)
+                .patch(modules::iam::auth::verify_token_patch)
+                .delete(modules::iam::auth::verify_token_delete),
+        )
         .nest("/flow", flow::flow_routes(state))
         // V-file-contract：file 模块此前 .merge() 挂在 core 根（/api/core/upload、/api/core/files/*），
         // 与前端契约（services.file=/api/core/file）及内部调用方（shared-ai/file_client、
