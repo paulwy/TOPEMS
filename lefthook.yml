@@ -1659,10 +1659,18 @@ pre-push:
     # 但覆盖率靠人工数必漂移。这条把覆盖率本身变成判据：掉下来就红。
     # 环境型（cargo / clippy / gitleaks / shellcheck / drill / domain-probe）不靠
     # --selftest 证明，反证成本等于跑全集，单独在报告里列明，不计入覆盖分母之外。
+    # glob 故意放到整个 scripts/ci/**：新增一条门禁脚本本身不会碰那三个文件，
+    # 旧 glob 让「新增门禁没带 --selftest」在 pre-push 完全不触发——守卫链断在这里。
     selftest-coverage:
       tags: ci gates
-      glob: '{lefthook.yml,scripts/ci/gate-selftest-coverage.py,scripts/ci/gate-selftest-coverage-baseline.json}'
+      glob: '{lefthook.yml,.github/workflows/ci.yml,scripts/ci/**}'
       run: python3 scripts/ci/gate-selftest-coverage.py --check
+
+    # [Gate LAUNCHD-SECRETS] 本机 launchd 单元里不得出现明文密钥。
+    # 无 glob：风险来自手改 ~/Library/LaunchAgents，不来自仓库变更，必须每次 push 都扫。
+    launchd-secrets:
+      tags: ci gates
+      run: bash scripts/ci/check-launchd-secrets.sh
 
     # 模块路由多形态复用：被别的 crate merge 的路由必须写成相对路径（前缀由装配方补）。
     # 起因：plugin-registry 的 create_routes 同时被 build_application(nest /api) 与 BFF(裸 merge)

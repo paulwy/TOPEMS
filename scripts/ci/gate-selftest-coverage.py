@@ -29,7 +29,9 @@ import os
 import re
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.environ.get("GATE_COV_ROOT") or os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+)
 LEFTHOOK = os.path.join(ROOT, "lefthook.yml")
 CI_YML = os.path.join(ROOT, ".github/workflows/ci.yml")
 BASELINE = os.path.join(ROOT, "scripts/ci/gate-selftest-coverage-baseline.json")
@@ -60,6 +62,39 @@ CI_SCOPE_EXCLUDE = {
     "scripts/ci/check-api-audit.cjs": "薄包装（判据在 check-api.cjs，已自证）",
     "scripts/ci/check-api-coverage.cjs": "薄包装（判据在 check-api.cjs，已自证）",
 }
+
+
+# 孤儿门禁：scripts/ci/check-* 写了却没有任何执行点（不在 ci.yml / lefthook / runner）。
+# 它们不是「没自证」，是「根本不会跑」——比没自证更隐蔽：数字里看不见，事故时才想起它。
+# 存量逐条评估后，能接的接（带 selftest），不能接的必须在这里写清楚原因。
+ORPHAN_EXCLUDE = {
+    "scripts/ci/check-props-alignment.cjs":
+        "存量 252 条路由 realness < 90%（--threshold=90 实测红），需先收口才能当阻断门禁",
+    "scripts/ci/check-dead-table-references.mjs":
+        "迁移投放前闸门，需 --check-file <迁移文件> 显式入口，不适合常规 CI",
+    "scripts/ci/check-openapi-routes-runtime.cjs":
+        "运行时校验，需起服务 + 活 DSN（语义 404 / 405 才能被发现），不进静态门禁",
+    "scripts/ci/check-pg-auth-hardening.sh":
+        "本机 pg_hba 环境门禁（CI 无 psql 恒跳过）；当前本机实测红，待 pg_hba 收紧后接入",
+}
+
+
+def orphan_gates(included: set[str]) -> list[str]:
+    """check-* 里既没有执行点、也没登记豁免的脚本。"""
+    d = os.path.join(ROOT, "scripts", "ci")
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return []
+    out = []
+    for name in sorted(names):
+        if not name.startswith("check-"):
+            continue
+        rel = f"scripts/ci/{name}"
+        if rel in included or rel in ORPHAN_EXCLUDE or rel in CI_SCOPE_EXCLUDE:
+            continue
+        out.append(rel)
+    return out
 
 
 def load_commands() -> dict:
@@ -176,6 +211,16 @@ def build() -> dict:
             ci_covered += 1
         ci_rows.append({"script": script, "probe": hit, "how": how})
 
+    # 「有自证」不等于「自证会跑」：没挂进 run-gate-selftests.sh 的 --selftest 是死代码。
+    # 这一域不设基线：目标恒为「分母里的每条都必须出现在 runner」。
+    runner_src = read("scripts/ci/run-gate-selftests.sh")
+    runner_scripts = set(SCRIPT_RE.findall(runner_src))
+    ci_runner_missing = [r["script"] for r in ci_rows if r["script"] not in runner_scripts]
+
+    # 执行点并集：ci.yml 调用 + lefthook 调用 + runner 调用
+    executed = set(ci_scripts()) | set(SCRIPT_RE.findall(read("lefthook.yml"))) | runner_scripts
+    orphans = orphan_gates(executed)
+
     return {
         "total": total,
         "covered": covered,
@@ -187,7 +232,96 @@ def build() -> dict:
         "ci_covered": ci_covered,
         "ci_ratio": round(ci_covered / len(ci_rows), 4) if ci_rows else 0.0,
         "ci_scripts": ci_rows,
+        "ci_runner_covered": len(ci_rows) - len(ci_runner_missing),
+        "ci_runner_missing": ci_runner_missing,
+        "orphan_gates": orphans,
     }
+
+
+def _check_e2e() -> list[str]:
+    """端到端反证 --check 本身：新增门禁无自证 / 有自证但未进 runner / 比率下降，都必须红。
+
+    只在函数层断言不够——旧 `--check` 的漏洞正是「只看分子」，函数层测试若照抄同一
+    思路也会一起错。这里用 GATE_COV_ROOT 搭一个最小仓（lefthook + ci.yml + runner +
+    基线），子进程重入 `--check`，按真实退出码判定。
+    """
+    import json as _json
+    import shutil
+    import subprocess
+    import tempfile
+
+    probe_src = "const on = process.argv.includes('--selftest');\n"
+    plain_src = "console.log('gate only');\n"
+    base = {"total": 1, "covered": 1, "ratio": 1.0,
+            "ci_total": 1, "ci_covered": 1, "ci_ratio": 1.0, "ci_runner_covered": 1}
+    bad: list[str] = []
+
+    def mk(root: str, ci: dict, runner: list, lefthook: dict, extra: tuple = ()) -> None:
+        ci_dir = os.path.join(root, "scripts", "ci")
+        os.makedirs(ci_dir, exist_ok=True)
+        for name, has in ci.items():
+            with open(os.path.join(ci_dir, name), "w", encoding="utf-8") as fh:
+                fh.write(probe_src if has else plain_src)
+        # 只落盘、不被任何执行点引用 —— 用来造「孤儿门禁」
+        for name in extra:
+            with open(os.path.join(ci_dir, name), "w", encoding="utf-8") as fh:
+                fh.write(probe_src)
+        wf_dir = os.path.join(root, ".github", "workflows")
+        os.makedirs(wf_dir, exist_ok=True)
+        with open(os.path.join(wf_dir, "ci.yml"), "w",
+                  encoding="utf-8") as fh:
+            fh.write("jobs:\n  gate:\n    steps:\n")
+            for name in ci:
+                fh.write(f"      - run: node scripts/ci/{name}\n")
+        with open(os.path.join(root, "lefthook.yml"), "w", encoding="utf-8") as fh:
+            fh.write("pre-push:\n  commands:\n")
+            for key, name in lefthook.items():
+                fh.write(f"    {key}:\n      run: node scripts/ci/{name}\n")
+        with open(os.path.join(ci_dir, "run-gate-selftests.sh"), "w",
+                  encoding="utf-8") as fh:
+            for name in runner:
+                fh.write(f'run "{name}" node scripts/ci/{name} --selftest\n')
+        with open(os.path.join(ci_dir, "gate-selftest-coverage-baseline.json"), "w",
+                  encoding="utf-8") as fh:
+            _json.dump(base, fh)
+
+    cases = [
+        ("基线一致 → 放行", 0,
+         {"a.mjs": True}, ["a.mjs"], {"one": "a.mjs"}, None),
+        ("新增门禁且带自证并进 runner → 放行", 0,
+         {"a.mjs": True, "b.mjs": True}, ["a.mjs", "b.mjs"], {"one": "a.mjs"}, None),
+        ("新增门禁无 --selftest → 比率下降必红", 1,
+         {"a.mjs": True, "b.mjs": False}, ["a.mjs"], {"one": "a.mjs"}, "比率下降"),
+        ("有自证但未挂进 runner → 必红", 1,
+         {"a.mjs": True, "b.mjs": True}, ["a.mjs"], {"one": "a.mjs"}, "未挂进"),
+        ("pre-push 新增无自证门禁 → 必红", 1,
+         {"a.mjs": True}, ["a.mjs"], {"one": "a.mjs", "two": "c.mjs"}, "比率下降"),
+        ("已覆盖门禁的自证被删 → 必红", 1,
+         {"a.mjs": False}, ["a.mjs"], {"one": "a.mjs"}, "自证覆盖 0 < 基线"),
+        ("check-* 写了却没有执行点 → 必红", 1,
+         {"a.mjs": True}, ["a.mjs"], {"one": "a.mjs"}, "没有任何执行点", ("check-orphan.mjs",)),
+    ]
+
+    for case in cases:
+        desc, want = case[0], case[1]
+        ci, runner, lefthook, must = case[2], case[3], case[4], case[5]
+        extra = case[6] if len(case) > 6 else ()
+        root = tempfile.mkdtemp(prefix="gate-cov-e2e-")
+        try:
+            mk(root, ci, runner, lefthook, extra)
+            env = dict(os.environ, GATE_COV_ROOT=root)
+            proc = subprocess.run(
+                [sys.executable, os.path.abspath(__file__), "--check"],
+                capture_output=True, text=True, env=env, timeout=120,
+            )
+            out = proc.stdout + proc.stderr
+            if proc.returncode != want:
+                bad.append(f"{desc}：期望 rc={want}，实际 rc={proc.returncode}")
+            elif must and must not in out:
+                bad.append(f"{desc}：输出未包含「{must}」")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+    return bad
 
 
 def selftest() -> int:
@@ -235,12 +369,15 @@ def selftest() -> int:
 
         shutil.rmtree(d, ignore_errors=True)
 
+    bad.extend(_check_e2e())
+
     if bad:
         print("[gate-selftest] SELFTEST FAIL", file=sys.stderr)
         for b in bad:
             print(f"  - {b}", file=sys.stderr)
         return 1
-    print("[gate-selftest] SELFTEST PASS：真解析识别（python/node/bash）/ 注释不算 / 代理清单识别 / 无关脚本不误判")
+    print("[gate-selftest] SELFTEST PASS：真解析识别（python/node/bash）/ 注释不算 / 代理清单识别 /"
+          " 无关脚本不误判 / 新增无自证必红 / 有自证未进 runner 必红 / 比率下降必红")
     return 0
 
 
@@ -262,6 +399,8 @@ def main() -> int:
     for r in report["ci_scripts"]:
         if not r["probe"]:
             print(f"  CI ✗ {r['script']}")
+    for o in report["orphan_gates"]:
+        print(f"  孤儿 ✗ {o}（无执行点）")
 
     missing = [r for r in report["gates"] if not r["covered"]]
     for r in missing:
@@ -272,7 +411,8 @@ def main() -> int:
     if "--write-baseline" in argv:
         with open(BASELINE, "w", encoding="utf-8") as fh:
             json.dump({k: report[k] for k in (
-                "total", "covered", "ratio", "ci_total", "ci_covered", "ci_ratio"
+                "total", "covered", "ratio", "ci_total", "ci_covered", "ci_ratio",
+                "ci_runner_covered"
             )}, fh,
                       ensure_ascii=False, indent=2)
             fh.write("\n")
@@ -280,26 +420,68 @@ def main() -> int:
         return 0
 
     if "--check" in argv:
-        if not os.path.exists(BASELINE):
-            print("[gate-selftest] FAIL 缺基线，先跑 --write-baseline", file=sys.stderr)
-            return 1
-        with open(BASELINE, encoding="utf-8") as fh:
-            base = json.load(fh)
-        if report["covered"] < base.get("covered", 0):
-            print(f"[gate-selftest] FAIL 自证覆盖 {report['covered']} < 基线 {base.get('covered')}"
-                  f"（门禁新增了却没有反证，或被改坏了）", file=sys.stderr)
-            return 1
-        if report["ci_covered"] < base.get("ci_covered", 0):
-            print(f"[gate-selftest] FAIL CI 门禁自证覆盖 {report['ci_covered']} < 基线 {base.get('ci_covered')}"
-                  f"（CI 新增/改坏了门禁脚本却没有反证）", file=sys.stderr)
-            return 1
-        if report["covered"] > base.get("covered", 0):
-            print(f"[gate-selftest] 提示：覆盖已升到 {report['covered']}，可 --write-baseline 提基线"
-                  f"（不提也不阻断）")
-        print(f"[gate-selftest] PASS 自证覆盖 pre-push {report['covered']}/{report['total']}"
-              f"；CI 脚本 {report['ci_covered']}/{report['ci_total']}")
-        return 0
+        return do_check(report)
 
+    return 0
+
+
+def do_check(report: dict) -> int:
+    """覆盖率守卫：比率不得下降 + 自证必须真的被执行。
+
+    只比分子是漏洞：新增一个无 --selftest 的门禁时分子不动（52 < 52 为假），
+    分母却从 52 涨到 53，实际上覆盖率从 100% 掉到 98%——旧判据放行。
+    改成比率比较（交叉乘法，避免浮点误差），新增门禁无自证必红。
+    """
+    if not os.path.exists(BASELINE):
+        print("[gate-selftest] FAIL 缺基线，先跑 --write-baseline", file=sys.stderr)
+        return 1
+    with open(BASELINE, encoding="utf-8") as fh:
+        base = json.load(fh)
+
+    fails: list[str] = []
+    if report["covered"] < base.get("covered", 0):
+        fails.append(f"pre-push 自证覆盖 {report['covered']} < 基线 {base.get('covered')}")
+    if report["ci_covered"] < base.get("ci_covered", 0):
+        fails.append(f"CI 门禁自证覆盖 {report['ci_covered']} < 基线 {base.get('ci_covered')}")
+
+    def ratio_drop(label: str, covered: int, total: int, bcovered: int, btotal: int) -> None:
+        if btotal and total and covered * btotal < bcovered * total:
+            fails.append(
+                f"{label}自证比率下降：{covered}/{total} < 基线 {bcovered}/{btotal}"
+                f"（新增门禁没有 --selftest，或被改坏了）"
+            )
+
+    ratio_drop("pre-push ", report["covered"], report["total"],
+               base.get("covered", 0), base.get("total", 0))
+    ratio_drop("CI 门禁 ", report["ci_covered"], report["ci_total"],
+               base.get("ci_covered", 0), base.get("ci_total", 0))
+
+    if report["ci_runner_missing"]:
+        fails.append(
+            f"{len(report['ci_runner_missing'])} 个 CI 门禁有 --selftest 但未挂进"
+            f" scripts/ci/run-gate-selftests.sh（自证不会执行）："
+            + "、".join(report["ci_runner_missing"])
+        )
+
+    if report["orphan_gates"]:
+        fails.append(
+            f"{len(report['orphan_gates'])} 个 check-* 门禁没有任何执行点（ci.yml / pre-push /"
+            f" runner 都没有），接入或登记 ORPHAN_EXCLUDE："
+            + "、".join(report["orphan_gates"])
+        )
+
+    if fails:
+        print("[gate-selftest] FAIL", file=sys.stderr)
+        for f in fails:
+            print(f"  - {f}", file=sys.stderr)
+        return 1
+
+    if report["covered"] > base.get("covered", 0):
+        print(f"[gate-selftest] 提示：覆盖已升到 {report['covered']}，可 --write-baseline 提基线"
+              f"（不提也不阻断）")
+    print(f"[gate-selftest] PASS 自证覆盖 pre-push {report['covered']}/{report['total']}"
+          f"；CI 脚本 {report['ci_covered']}/{report['ci_total']}"
+          f"；runner 已执行 {report['ci_runner_covered']}/{report['ci_total']}")
     return 0
 
 
