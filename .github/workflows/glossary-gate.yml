@@ -1,0 +1,47 @@
+name: Glossary Gate
+
+# ────────────────────────────────────────────────────────────────────────────
+# Glossary 一致性门禁 — 独立轻量工作流
+#
+# 背景：本门禁在分支保护里以 contexts: ["Glossary Gate"] 登记为 required。
+# 原先它挂在 CI 大工作流（30 个 job）里，受整条队列与并发取消影响：队列拥塞
+# 时 check-run 迟迟不出现，PR 长期 mergeable_state=blocked，只能靠 --admin
+# 绕过排队合入。这里把它拆成独立工作流，只做一件事：跑一个纯 node 脚本
+# （无 pnpm、无依赖安装），冷启动约 40s，与 CI 队列彻底解耦。
+#
+# 注意：刻意不加 paths-ignore / paths 过滤 —— required 检查必须在每个 PR 上
+# 都产出结论，被路径过滤跳过就会出现"永远 pending"的死锁。
+# ────────────────────────────────────────────────────────────────────────────
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+# 同一 ref 上新的推送取消旧的一次（门禁只关心最新提交）
+concurrency:
+  group: glossary-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  glossary-gate:
+    name: Glossary Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: verify-glossary --strict
+        run: node scripts/ci/verify-glossary.cjs --strict

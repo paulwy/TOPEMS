@@ -1460,23 +1460,13 @@ jobs:
         run: node scripts/i18n/scan-hardcoded-precise.cjs --strict --details 50
 
   # ──────────────────────────────────────────────────────────────────────────
-  # Glossary 一致性门禁（必过 · required status check）
+  # Glossary 一致性门禁已迁出本工作流
   #
-  # 为什么不复用 i18n-quality-gate：该 job 要装 pnpm/前端依赖且 needs: changes，
-  # 作为必过项太重；本 job 只跑一个纯 node 脚本（无依赖安装），冷启动约 40s。
-  # 分支保护里以 contexts: ["Glossary Gate"] 登记为 required。
+  # 原 glossary-gate job 挂在 30 job 的大队列里，队列拥塞时 required check-run
+  # 迟迟不出现，PR 长期 blocked。现改为独立轻量工作流
+  # .github/workflows/glossary-gate.yml（同名 context "Glossary Gate"），
+  # 分支保护登记不受影响。此处不再重复执行。
   # ──────────────────────────────────────────────────────────────────────────
-  glossary-gate:
-    name: Glossary Gate
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      - name: verify-glossary --strict
-        run: node scripts/ci/verify-glossary.cjs --strict
 
 
   # ──────────────────────────────────────────────────────────────────────────
