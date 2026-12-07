@@ -329,7 +329,7 @@ export default function SwitchSupplierDialog({
                                 label={
                                   c.freezeLevel
                                     ? t('scm.switch_supplier.k20', {
-                                        level: levelLabel[c.freezeLevel] ?? c.freezeLevel,
+                                        level: levelLabel[c.freezeLevel] ?? t('scm.switch_supplier.k44'),
                                       })
                                     : t('scm.switch_supplier.k21')
                                 }

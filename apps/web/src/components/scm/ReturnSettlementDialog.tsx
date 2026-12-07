@@ -224,7 +224,11 @@ export default function ReturnSettlementDialog({
                     key={s.supplierId ?? s.supplierName}
                     size='small'
                     variant='outlined'
-                    label={`${s.supplierName}${t('scm.return_settlement.k29', { r: s.returns, q: s.quantity })}`}
+                    label={t('scm.return_settlement.k29', {
+                      name: s.supplierName,
+                      r: s.returns,
+                      q: s.quantity,
+                    })}
                     sx={{ width: 'fit-content' }}
                   />
                 ))}

@@ -4791,7 +4791,7 @@
   "scm.award_readiness.k30": "{{q}} / {{s}} 家",
   "scm.inbound_transfer.k31": "{{n}} 件",
   "scm.receipt_board.k31": "{{n}} 件",
-  "scm.return_settlement.k29": " 待结 {{r}} 单 / {{q}}",
+  "scm.return_settlement.k29": "{{name}} · 待结 {{r}} 单 / {{q}}",
   "scm.po_price.k36": "{{n}} 天",
   "scm.switch_supplier.k40": "{{n}} 天",
   "scm.po_health_recurrence.k25": "{{n}} 分",
@@ -5108,5 +5108,6 @@
   "scm.freeze_review.k26": "复盘数据加载失败",
   "scm.freeze_review.k27": "解冻或换供要写明依据",
   "scm.freeze_review.k28": "复盘结论已记录",
-  "scm.freeze_review.k29": "{{n}} 天"
+  "scm.freeze_review.k29": "{{n}} 天",
+  "scm.switch_supplier.k44": "未识别等级"
 }
