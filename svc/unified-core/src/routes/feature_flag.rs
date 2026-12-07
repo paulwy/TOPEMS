@@ -21,7 +21,7 @@ pub struct UpdateFeatureFlagRequest {
     responses(
         (status = 200, description = "列出所有 Feature Flags")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 pub(crate) async fn list_feature_flags(
     State(state): State<AppState>,
@@ -41,7 +41,7 @@ pub(crate) async fn list_feature_flags(
         (status = 200, description = "获取单个 Feature Flag"),
         (status = 404, description = "Flag 不存在")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:read"]))
 )]
 pub(crate) async fn get_feature_flag(
     State(state): State<AppState>,
@@ -68,7 +68,7 @@ pub(crate) async fn get_feature_flag(
         (status = 200, description = "更新 Feature Flag 状态"),
         (status = 404, description = "Flag 不存在")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:write"]))
 )]
 pub(crate) async fn update_feature_flag(
     State(state): State<AppState>,
@@ -107,7 +107,7 @@ pub(crate) async fn update_feature_flag(
     responses(
         (status = 200, description = "刷新 Feature Flag")
     ),
-    security(("BearerAuth" = []))
+    security(("BearerAuth" = ["system:write"]))
 )]
 pub(crate) async fn refresh_feature_flag(
     State(state): State<AppState>,
