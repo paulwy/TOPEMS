@@ -1,0 +1,23 @@
+feat(scm): 整改通知订阅与未读标记（T188）
+
+采购订单整改链路此前有信息但没有入口：超期未闭环、升级没人认领、催办没人回执、改期待审批
+都要一个个弹窗翻。这里新增一张按事件类型订阅的通知台，打开只看自己关心的几类。
+
+- 迁移 20261204510000_scm_po_health_alert_prefs.sql：scm.po_health_alert_prefs
+  以 (tenant_id, user_id) 为主键，kinds text[] 存订阅的事件，last_ack_at 记上次已读时间；
+  已 GRANT topems_app 并 FORCE RLS。
+- 新模块 po_health_alerts.rs:
+  * GET  /purchase-orders/health-alerts：UNION ALL 实时汇总四类事件
+    （处置超期 / 升级待确认 / 催办超 24h 未回执 / 改期待审批），按订阅过滤，
+    事件时间晚于 last_ack_at 记为未读，按时间倒序，附 unread 与提示语；
+  * GET  /purchase-orders/health-alerts/subscription：返回可用类型与当前订阅（默认全订）；
+  * PUT  /purchase-orders/health-alerts/subscription：保存订阅类型，空数组按全订兜底；
+  * POST /purchase-orders/health-alerts/ack：upsert 写入 last_ack_at。
+  KINDS / kind_label / normalize_kinds 抽为纯函数并补单测（scm lib 929 通过）。
+- 前端 poHealthAlert.ts + PoHealthAlertDialog.tsx：顶部四个开关（切换即保存并刷新列表），
+  列表带未读圆点、类型 Chip、明细与时间，底部「全部标记已读」。
+- 入口挂在整改健康度弹窗底部「通知订阅」。
+- 中英 scm.json 补 scm.po_health_alert.k0~k12 与四类事件名。
+
+门禁：design-tokens 0 超基线、fmt --check 通过、tsc 通过、vitest scm 75 用例通过、
+cargo test -p topems-scm --lib 929 通过。

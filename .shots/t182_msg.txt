@@ -1,0 +1,33 @@
+feat(scm): 催办回执台账——催了没人认的批次标出来 (T182)
+
+催办能发出去了，但发出去之后就没人管：记录里只有「发了什么」，没有「对方认没认」。
+催三次没人回一句，台账上看和催一次一样，主管没法判断是不是该再升一级。
+
+这一批给催办补回执：
+
+- 迁移 `20261204480000_scm_po_health_reminder_receipts.sql`：
+  新表 `scm.po_health_reminder_receipts`（tenant_id + batch_no 唯一、level、
+  po_count、owner_text、sent_at、acked_at/by/name、note），GRANT topems_app，
+  FORCE RLS；同一批只有一条，重复回执不覆盖首次时间。
+- 新模块 `svc/scm/src/modules/po_health_reminder_receipt.rs`：
+  `GET /purchase-orders/health-actions/reminders/receipts` 按 `batch_no` 聚合
+  `scm.po_health_reminders`（档位取最高级：overdue > high_risk > watch，
+  覆盖单数、接收人、催办时间），左连回执表得状态；
+  `POST .../reminders/receipts/ack` 写回执（`ON CONFLICT` 只补空字段，
+  已回执的不改时间），快照 level/po_count/owner_text 便于回溯。
+  - 状态：`CHASE_AFTER_HOURS = 24`，未回执且 ≥24 小时 → 超时未回执；
+  - 看板：批次数、待回执、已回执、超时批次数、最久未回执小时数，拼一句 hint。
+- 前端 `apps/web/src/api/scm/poHealthReminderReceipt.ts` +
+  `PoHealthReminderReceiptDialog.tsx`：4 张卡（催办批次 / 待回执 / 已回执 /
+  最久未回执），「只看待回执」切换，行内「已收到」一键回执，超 24 小时标红；
+  入口挂在整改催办 footer「回执台账」（`scm.po_health_reminder_receipt.k0`），
+  文案 `scm.po_health_reminder_receipt.k0~k27`。
+- `components/icons/index.ts` 补导出 `MailCheck`（否则懒加载页面直接挂）。
+
+实测（真库 3 批催办）：1 批已回执（李娜/王强）、2 批待回执，其中 1 批已过 36 小时
+标「超时未回执」；hint「3 批催办，1 批已回执、2 批待回执，其中 1 批超过 24 小时
+没人认；最久一条已过 36 小时」。踩坑修正：请求体加 `rename_all = "camelCase"`
+（原先只传 snake 导致 422）；回执时间按 Asia/Shanghai 输出（原先显示 UTC）。
+
+门禁：design-tokens strict 0 偏差、cargo fmt --check、tsc --noEmit、
+vitest src/components/scm 27 文件 75 用例、cargo test -p topems-scm --lib 920 全过。

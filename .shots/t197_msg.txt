@@ -1,0 +1,8 @@
+feat(scm): 整改复盘知识库（T197）
+
+- 新模块 po_health_playbook.rs：GET /purchase-orders/health-playbooks，按命中项沉淀复盘卡（闭环/在办次数、平均闭环天数、最近闭环、处置备注样例 ≤2 条）
+- 每类问题给标准规避动作（playbook_tip），未收录命中项走兜底提示，不静默
+- 汇总闭环复盘率与严重度，复发且复盘不足直接 alert
+- 纯函数 close_days/trim_note/playbook_tip + 3 单测（lib 949）
+- 前端 PoHealthPlaybookDialog：五统计卡 + 复盘卡列表（复发红框、备注样例），入口挂健康度 footer「复盘知识库」
+- openapi.json 同步；中英 i18n 扁平键 scm.po_health_playbook.k0~k13

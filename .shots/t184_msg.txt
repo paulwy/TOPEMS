@@ -1,0 +1,25 @@
+feat(scm): 整改健康度趋势——把每天的分数排成一条线 (T184)
+
+T183 的总览只回答「现在多少分」，答不了主管的下一句「上周多少、是在变好
+还是变差」。这一批把分数按天留痕，趋势才说得清。
+
+- 新迁移 `database/migrations/20261204490000_scm_po_health_snapshots.sql`：
+  `scm.po_health_snapshots`（tenant + 日期唯一，存分数、分档与四个关键
+  扣分项），GRANT topems_app、FORCE RLS，已在库上执行；
+- 新模块 `svc/scm/src/modules/po_health_trend.rs`：
+  - `POST /purchase-orders/health-trend/snapshot`：实时取三条链路计数、
+    算分后 upsert 当天快照（重复记录只覆盖当天，不新增）；
+  - `GET /purchase-orders/health-trend?days=14`：按日期升序返回点位，
+    每点带与上一点的 delta、分档与扣分项明细；返回方向（up/down/flat）
+    与一句 hint；
+  - 复用 T183 的计数与打分：把三条 SQL 抽成 `po_health_overview::counts_of`
+    + `HealthCounts::score()`，总览与快照共用同一口径，避免两处算分漂移。
+- 前端 `poHealthTrend.ts` + `PoHealthTrendDialog.tsx`：大号最新分 + 分档
+  Chip + 方向 Chip + 每日一行（日期、分数条、delta Chip、扣分项摘要），
+  「记今天」按钮立即留一条；入口挂在健康度弹窗 footer「趋势」。
+
+实测（真库，补了 5 天快照）：28 → 32 → 39 → 43 → 46，窗口内 5 条，
+最近一条比上次 +3；46 分为预警，超期 4、待确认 2、回执超时 1、掉队 2。
+
+门禁：design-tokens strict 0 偏差、cargo fmt --check、tsc --noEmit、
+vitest src/components/scm 27 文件 75 用例、cargo test -p topems-scm --lib 922 全过。

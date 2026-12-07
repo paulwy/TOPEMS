@@ -1,0 +1,27 @@
+feat(scm): 整改健康度总览——一个分数收口整条整改链路 (T183)
+
+T171–T182 把整改链路拆成一串功能：登记处置、催办、闭环复核、逾期分级、
+升级、兜底、供应商汇总、SLA、催办回执。每个都能单独打开，但主管想知道
+「现在到底有多糟」时，得一个个点开数——这一步把这些数收成一张卡。
+
+- 新模块 `svc/scm/src/modules/po_health_overview.rs`：
+  `GET /purchase-orders/health-overview`，一次调用汇总三条链路：
+  - 处置（`po_health_actions`）：总数、未闭环、超承诺日未闭环、掉队责任人数；
+  - 升级（`po_health_escalation_notices`）：总数、待确认、系统自动升级；
+  - 催办（`po_health_reminders` 按批次 + 回执表）：批次数、待回执、超 24 小时未回执。
+  纯函数 `score_of`：100 分起扣（超期处置 -6/张、待确认升级 -3/次、自动升级 -2/次、
+  超时未回执 -8/批、待回执 -2/批、掉队责任人 -5/人），下限 0；
+  `grade_of`：≥85 健康、≥60 亚健康、其余预警。
+  返回 5 条明细（label/count/severity/hint）与一句汇总 hint。
+- 前端 `apps/web/src/api/scm/poHealthOverview.ts` +
+  `PoHealthOverviewDialog.tsx`：大号分数 + 分档 Chip + 进度条 + 明细列表
+  （需处理 / 关注 / 正常 三档），入口挂在整改跟踪 footer「健康度」；
+- SCM 首页 `ScmOverviewPage` 新增「整改健康度」stat 卡：显示分数、
+  分档与待处理项数，颜色随分档变化（预警红 / 亚健康黄 / 健康绿），点卡片进采购订单页。
+
+实测（真库）：46 分（预警）——超期未闭环 4 张（6 张未闭环里）、升级待确认 2 次、
+系统兜底 1 次、催办超时未回执 1 批（3 批里 2 批没回执）、掉队责任人 2 位；
+首页卡片显示「46 · 预警 · 7 项待处理」。
+
+门禁：design-tokens strict 0 偏差、cargo fmt --check、tsc --noEmit、
+vitest src/components/scm 27 文件 75 用例、cargo test -p topems-scm --lib 921 全过。
