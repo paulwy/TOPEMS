@@ -22,6 +22,7 @@ mod im_service;
 mod mail;
 mod models;
 mod notification;
+mod notification_batch;
 mod notification_digest;
 mod notification_group;
 mod notification_provider;
@@ -584,6 +585,22 @@ async fn main() -> anyhow::Result<()> {
             put(notification_push_config::disable_push_channel),
         );
 
+    // 批量模板群发 / 批量进度 / 详细健康检查
+    let notification_batch_read = Router::new()
+        .route(
+            "/notification/notifications/bulk-progress/{id}",
+            get(notification_batch::bulk_progress),
+        )
+        .route(
+            "/notification/notifications/health/detailed",
+            get(notification_batch::health_detailed),
+        );
+
+    let notification_batch_write = Router::new().route(
+        "/notification/notify/broadcast-with-template",
+        post(notification_batch::broadcast_with_template),
+    );
+
     let protected_routes = Router::new()
         .merge(notification_read)
         .merge(notification_write)
@@ -599,6 +616,8 @@ async fn main() -> anyhow::Result<()> {
         .merge(notification_template_write)
         .merge(notification_push_read)
         .merge(notification_push_write)
+        .merge(notification_batch_read)
+        .merge(notification_batch_write)
         .merge(im_routes)
         .merge(mail_read)
         .merge(mail_write)
