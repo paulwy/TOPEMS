@@ -316,11 +316,13 @@ pre-commit:
       run: |
         STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(ts|tsx)$' || true)
         [ -z "$STAGED" ] && exit 0
+        # 2026-12-07：两个脚本串在一个 run 里，退出码只取最后一条——check-icons 报错会被
+        # page-audit 的 0 吞掉（与 openapi-gate 同一个病）。各自显式传播。
         if [ -f "scripts/ci/check-icons.cjs" ]; then
-          node scripts/ci/check-icons.cjs --strict
+          node scripts/ci/check-icons.cjs --strict || exit 1
         fi
         if [ -f "scripts/ci/page-audit.cjs" ]; then
-          node scripts/ci/page-audit.cjs --diff --strict
+          node scripts/ci/page-audit.cjs --diff --strict || exit 1
         fi
 
     # [Gate T] 统一错误出口（V517）— 报告模式，不阻断提交
@@ -1531,7 +1533,13 @@ pre-push:
           printf '  修复：安装 Node.js（brew install node）或确认 PATH 包含 node。\n'
           exit 1
         fi
-        node scripts/ci/check-decode-contract.mjs "$CATALOG"
+        # report-only 指的是「命中 findings 不阻断」，不是「脚本崩了也算过」：
+        # 原先脚本退出码被紧随其后的 printf 覆盖，扫描器崩掉（缺文件/解析异常 exit 2）是静默的。
+        if ! node scripts/ci/check-decode-contract.mjs "$CATALOG"; then
+          printf '\033[31m[Gate DC] FAILED\033[0m 扫描脚本异常退出（report-only 只放行 findings，不放行崩溃）。\n'
+          printf '  排查：手动跑 node scripts/ci/check-decode-contract.mjs %s 看真实报错；必要时 bash scripts/ci/refresh-prod-cols.sh 重导快照。\n' "$CATALOG"
+          exit 1
+        fi
         printf '\033[32m[Gate DC] OK\033[0m 已用 %s 完成解码契约扫描（report-only；high 命中需人工复核）。\n' "$CATALOG"
 
     # [Gate FM] 前端 mock 兜底门禁：生产路径禁止 API 失败回退假数据
