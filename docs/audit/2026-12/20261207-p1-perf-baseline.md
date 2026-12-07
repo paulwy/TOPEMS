@@ -419,3 +419,45 @@ lims 表一旦有真实数据，这套语句即按固定 2–3 条缓存，不�
 - `pg_stat_statements`：15 张表共 **18 条 queryid**，与「3 种发票形态 × 3 次 + 其余各 2–4 次」逐一对齐。`sales_invoices` COUNT/FETCH calls 各 9，`erp_collection_records` 各 4，`predictions` FETCH 5；`predictions` 的 COUNT 在 pgss 里显示为 `PREPARE fc_c(uuid,text,text)`（calls 5），是生产预校验的 `PREPARE` 先入表、接口调用按 queryid 合并进去，与 mes 那轮 `o_cnt`、第一批 `p_a1/p_c1` 是同一现象，统计时已合并计数。其余各表 1 条 FETCH、calls 3–4。
   - 注意 `finance_v55_invoices` 的 FETCH 在 pgss 里被归一化成 `WHERE $2=$3`（原文本是 `$1::text IS NULL OR status = $1`），是 pgss 的常量/参数归一化，不是语法问题。
   - 列表里那条 `SELECT $1, count(*) FROM finance.sales_invoices UNION ALL …`（calls 1）是表水位统计脚本，属干扰项。
+
+## 十六、finance 第三批：services 层列表与报表查询收口（12 文件 24 处）
+
+| 函数 | 表 | 原写法 | 收口后 |
+| --- | --- | --- | --- |
+| `collection::list_collections` | `erp_collection_records` | `sql`+`count_sql` 两串拼接，`limit_idx` 三元判断 | `$1` tenant、`$2` status（`COALESCE(status,'pending')`）、`$3` customer_id、`$4/$5` 分页 |
+| `payable::list_payables` | `erp_payables` | 同上（supplier_id） | `$2/$3` 短路 + `$4/$5` |
+| `receivable::list_receivables` | `erp_receivables` | 同上（customer_id） | 同上 |
+| `prepayment::list_prepayments` | `erp_customer_prepayments` | 同上 | 同上 |
+| `payment_record::list_payment_records` | `erp_payment_records` | 同上（supplier_id） | 同上 |
+| `refund::list_refunds` | `erp_refund_records` | 三条件 + `2 + cond.len()` 算序号 | `$2` status、`$3` source_type、`$4` customer_id、`$5/$6` 分页 |
+| `reconciliation::list_sessions` | `core_finance_reconciliation_sessions` | `data_param_idx`/`count_param_idx` 双游标 | `reco_type::text = $2`、`status::text = $3`、`$4/$5` |
+| `reconciliation::get_items` | `core_finance_reconciliation_items` | `param_idx` 从 3 递增 | `source_type::text = $3`、`match_status::text = $4` |
+| `report::get_ledger` | `core_finance_ledger` | 三条件各自按前序有无切换 `$2/$3/$4` | `$2::uuid` account_id、`$3` account_code、`$4` period |
+| `report::get_balance_items` | `accounts`+`ledger` | `format!` 把 `SUM(debit-credit)` / `SUM(credit-debit)` 三分支拼进 SQL | SQL 内 `CASE WHEN $2::text IN ('liability','equity')`，文本恒定 |
+| `report::get_income_items` | 同上 | `format!` 两分支 | SQL 内 `CASE WHEN $2::text = 'income'` |
+| `voucher::list_vouchers` | `core_finance_vouchers` | status/period 二维切换 | `$2::text IS NULL OR status = $2::public.voucher_status`、`$3` period |
+| `voucher::export_vouchers` | `core_finance_vouchers`+`lines` | status/period/ids 三条件递增 | `$2` status（同上转型）、`$3` period、`$4::uuid[]` + `ANY()` |
+| `voucher_generation::list_generation_rules` | `finance_voucher_generation_rules` | 两条件 | `$2/$3` |
+| `voucher_generation::generate`（payment 源） | `core_finance_payments` | `id = ANY($2)` 只在 ids 非空时拼；空/非空两种文本 | `$2::uuid[] IS NULL OR id = ANY($2::uuid[])` |
+| `voucher_template::list_templates` | `finance_voucher_templates` | 两条件 | `$2/$3` |
+| `u8_import::list_import_records` | `finance_u8_import_records` | `param_idx` 递增 | `$2/$3` |
+
+四个枚举列（`reconciliation_type` / `reconciliation_status` / `item_source` / `match_status`）都是 `information_schema` 里的 `USER-DEFINED` 类型，SQL 侧必须 `列::text = $n` 才能与 text 参数比较；Rust 侧 `Option<Enum>` 先 `to_string()` 再绑 text。`voucher_status` 走的是原代码已有的「文本绑定 + `$n::public.voucher_status` 显式转型」，这个写法是为了规避 sqlx 在无缓存连接上自省未知自定义类型、覆盖 unnamed 语句槽触发 26000，原样保留。
+
+报表那三处是本批唯一改变**表达式结构**的地方：原来 `amount_expr` 是三个常量字符串之一，由 `AccountType` 决定，再 `format!` 拼进 SELECT。改为 SQL 内 `CASE` 后，`$2` 既是筛选条件（`account_type::text = $2`）又是分支判据，一条语句覆盖全部类别。语义等价（income→贷方、liability/equity→贷方、其余→借方），代价是 `CASE` 每行多一次文本比较，在几十行科目规模下不可测。
+
+**一个必须记下来的发现**：`payable::list_payables` 与 `receivable::list_receivables` 目前**没有任何路由调用**（`grep '\.list_payables('` / `\.list_receivables('` 只命中定义自身）。线上 `/api/finance/payables`、`/api/finance/receivables` 走的是 `modules/operational.rs` 里的 handler，查的是 `finance.payables` / `finance.receivables`——和 service 层的 `erp_payables` / `erp_receivables` 是**两套表、两套 SQL**。所以这两个方法的收口是纯预防，没有接口证据可给；同时这也暴露了 finance 列表的重复实现，值得单独立项收敛（不在本轮范围）。
+
+保留 18 处（均为不可参数化标识符或配置驱动 SQL）：`aging`(2：`direction` 白名单选 `erp_receivables/erp_payables` 与 `customer_name/supplier_name` 列)、`pg_materialized_views`(1：bucket 列名白名单)、`modules/mod.rs`(4：表名运行时参数)、`audit_v52`(2：`rule.condition["sql"]` 配置驱动 + 动态 SET)、`accounting_subjects`(6)、`currencies`(3：写路径动态 SET)。
+
+验证（生产 `3cb11c7c8`，2026-12-08 04:21 CST，包 `topems-server-3cb11c7c8-20261208-042144.tar.gz`，sha256 `bb4b0b75…`）：
+
+- 编译/静态：`cargo check` 干净；`clippy --no-deps --all-targets` 0 warning；单测 1237 passed / 4 failed（仍为 `b3_collection_tests` 库凭据）。
+- 生产预校验：7 条代表语句（payables、refunds、对账会话、对账明细、报表 `CASE`、凭证导出、源付款单）`PREPARE + EXPLAIN ANALYZE` 全部通过，0.08–0.26 ms；枚举 `::text`、`uuid[]` 短路、`voucher_status` 转型都实测可用。
+- 接口：14 个 GET 端点无条件全 200；13 条带条件全 200；`POST /vouchers/export` 用 `format=csv/excel/pdf` 各一次全 200（`total_count=14` 行凭证行）。`/api/finance/payables`、`/receivables` 的 `total=1` 来自 `finance.payables`/`finance.receivables`，与本批改的 `erp_*` 表无关。
+- `pg_stat_statements`：本批实际产生 queryid 的表 11 张 / 约 17 条（collection、payment_records、prepayments、refunds、对账两表、ledger、vouchers 列表+导出、生成规则、模板、u8 导入、报表两处 `CASE`），calls 2–3；`erp_payables`、`erp_receivables` 无 queryid（未接线）。
+  - 报表两条在 pgss 里归一化成 `IN ($2 /*, ... */)` 与 `= $4`，是参数化列表/常量折叠后的显示，不是文本分裂。
+  - `PREPARE p1..p7` 各 1 次是预校验语句，与接口调用分属不同 queryid，未合并计数。
+  - 干扰项：`SELECT $1,count(*) FROM finance.erp_payables UNION ALL …` 是表水位脚本。
+
+数据边界：`core_finance_vouchers` 9 行（接口 `items=7`，差 2 行是软删/租户过滤）、`core_finance_voucher_lines` 18、`core_finance_accounts` 56、`core_finance_ledger` 8、`core_finance_payments` 2 有真实数据；`erp_payables`、`erp_refund_records`、对账两表、生成规则、模板、u8 导入、预付款、付款记录均 0 行。因此列表类多数仍属预防性，可证的是行为不变、文本恒定、枚举类型比较正确。
