@@ -2794,6 +2794,16 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
+      # 自证里有三条需要 JS 依赖：props-alignment（typescript AST）、
+      # mutation-spot-check（调 props 门禁的外部坏输入）、nav-route。
+      # 缺 node_modules 时 check-props-alignment.cjs 退出码 2，三项自证恒红。
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Install root JS deps（typescript only，不装 web workspace）
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter .
+
       - name: Run gate selftests
         run: bash scripts/ci/run-gate-selftests.sh
 
