@@ -71,7 +71,7 @@ scp 两个文件 → topems-prod:~/topems/releases/
 
 ## 6. 遗留与待办
 
-- xingzhai 的 `~/topems` 仍停在 `chore/ci-push-subset-20261207`（`8928c60fa`）。不影响生产，但若在那棵树上开发会基于旧代码——按第 4 节开 worktree 即可。
+- ~~xingzhai 的 `~/topems` 仍停在 `chore/ci-push-subset-20261207`~~ → 06:45 已切到 `main` 并跟到主干，新包也已装上（见 §8、§9）。
 - `~/topems` 还有一批未跟踪的历史 csv/md 与 `.stash-archive/`，属他人工作产物，未处理。
 - 一个约 2 天 19 小时的孤儿 `(topems-server)` 进程，不占端口，下次重启自然消失。
 
@@ -155,8 +155,8 @@ scp 两个文件 → topems-prod:~/topems/releases/
 
 ### 8.4 治理后的边界
 
-- 代码与主干一致，但**运行二进制仍是 `2ca3c6f0c`**，与工作树代码存在代差。安装目录与代码仓分离是设计如此，下次发版时对齐。
-- 主干上 8 条 notification/flow 迁移仍未 apply（等发版由 `apply-pending.sh` 统一推进），不要手工单独跑。
+- 治理当时代码与主干一致而二进制仍是 `2ca3c6f0c`，存在代差；**06:52 已按 §9 发布 `5b31e3c15` 对齐**。
+- 治理当时主干上 8 条 notification/flow 迁移未 apply；**发版时连同 `mf_registry` 共 9 条已统一 apply 成功**。
 - 主工作树保留的未跟踪物：`.archive-20261208/`（归档的撞号迁移）、`.stash-archive/`、`docs/audit/*.csv` 等分析产物。
 - 仍在推进的远端分支：`fix/main-gates-assets-20261208`、`fix/migration-drift-20261208070000`、`main`、`main-20261207`。
 
@@ -165,3 +165,26 @@ scp 两个文件 → topems-prod:~/topems/releases/
 1. 已合并 PR 的分支：合并后 24 小时内删本地与远端，不留 `--no-merged` 噪音。
 2. ahead 0 但 worktree 里有 staged 改动的：先判断内容是否有价值，有就提交成 PR，无就 `git restore --staged` 后再回收。
 3. 一次性的验证 worktree（`k*` 命名）：用完即 `git worktree remove`；确需保留现场的在任务文档里写明路径和原因。
+
+## 9. 主干跟版发布（2026-12-08 06:52）
+
+基线 `5b31e3c15`（#602），上一版 `2ca3c6f0c`，跨 19 个提交。
+
+| 项 | 值 |
+|---|---|
+| 包 | `topems-server-5b31e3c15-20261208-065200.tar.gz`（91.6MB） |
+| 包 sha256 | `45dfcd0eb30bd74aac3269a38c750939f5ebbdbb76b91f70ba2b2f0dbc047e45` |
+| 二进制 sha256 | `2c8976d0518661c12f703f582d7aaef4276ca0899ce39eddea1650eb51d53417` |
+| 构建 | air，`cargo build --release -p topems-server`，8m41s，1 个既有 linker warning |
+| 回滚锚点 | `bin/topems-server.prev` = `2ca3c6f0c`（该版 tar 保留在 releases） |
+| 迁移 | 9 条全部成功，账本 max `20261208170000` |
+
+覆盖范围：flow 端点五批（表单定义 19 / 表单实例 14 / 任务 9 / 实例扩展 12 / 定义对比导出 7）、file 附件 5 端点（#600）、i18n 死键清理（#575/#587）、审计模板假 miss 修复（#591/#593）、迁移门禁收口（#592）、v3 角色与清理文档（#585/#590/#602）、K26 gate（#589）、K28 回滚脚本（#599）。
+
+迁移明细：notification 六条（groups/topics、digest、webhooks、providers、template_versions、bulk_tasks）+ flow 两条（form_definitions、form_instances）+ `mf_registry_reports` 一条。
+
+探针全过：sha256 校验、arm64、包来源校验（commit 在 origin/main）、adhoc 重签、DSN 断言 `topems_prod`、BFF=200 nginx=200 menu=0。启动日志（server.out）无 panic、无 ERROR；`public` 下 19 张 `core_notification_*` / `core_form_*` 表就位。
+
+留痕：`ops/release-ledger.jsonl` 追加（via install-release.sh，06:52:35）、`releases/RELEASES.md` 追加、`deploy-registry.tsv` 手工补一行。
+
+收尾：releases 只留 3 包（`5b31e3c15` / `2ca3c6f0c` / `693e93def`），旧解包目录已删；本机 `/tmp/rel-5b31e3c15` 已清。
