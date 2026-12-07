@@ -58,7 +58,7 @@ export const SourcingStrategyPage: React.FC = () => {
     },
     {
       id: 'impact',
-      title: '影响面',
+      title: t('scm.sourcing_strategy_page.k12'),
       content: (
         <PolicyImpactPanel
           scope={CATEGORY}
@@ -69,12 +69,12 @@ export const SourcingStrategyPage: React.FC = () => {
     },
     {
       id: 'quote-coverage',
-      title: '询价报价达标',
+      title: t('scm.sourcing_strategy_page.k13'),
       content: <InquiryQuotePanel />,
     },
     {
       id: 'auto-convert',
-      title: '自动转单预检',
+      title: t('scm.sourcing_strategy_page.k14'),
       content: <RequisitionAutoConvertPanel />,
     },
   ];

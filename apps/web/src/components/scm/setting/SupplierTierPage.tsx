@@ -60,7 +60,7 @@ export const SupplierTierPage: React.FC = () => {
     },
     {
       id: 'impact',
-      title: '影响面',
+      title: t('scm.supplier_tier_page.k10'),
       content: (
         <PolicyImpactPanel
           scope={CATEGORY}
@@ -71,14 +71,14 @@ export const SupplierTierPage: React.FC = () => {
     },
     {
       id: 'auto_eval',
-      title: '自动评估',
-      description: '按评估周期对到期供应商打分，结果直接决定档位。',
+      title: t('scm.supplier_tier_page.k11'),
+      description: t('scm.supplier_tier_page.k12'),
       content: <SupplierEvalPanel />,
     },
     {
       id: 'tiers_result',
-      title: '分级结果',
-      description: '按当前分数线对供应商归档，改分数线保存后立即重算。',
+      title: t('scm.supplier_tier_page.k13'),
+      description: t('scm.supplier_tier_page.k14'),
       content: <SupplierTierTable />,
     },
   ];
