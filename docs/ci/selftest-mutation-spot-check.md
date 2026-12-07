@@ -71,13 +71,13 @@ python3 scripts/ci/mutation-spot-check.py --env --dsn "dbname=topems_prod"
 
 1. **注入必红**：`--probe` 在真实库临时造违规对象（跑完自删）→ 门禁必须红且命中规则；
 2. **干净库必绿**：真实库 `--check` / `--gate` 必须 rc=0；
-3. **fail-closed**（仅支持 `--dsn` 的脚本）：给一个不存在的 DSN → 必须红，不许「库挂了还绿」。
+3. **fail-closed**：给一个不存在的 DSN（或从 `PATH` 里去掉 `psql`）→ 必须红，不许「库挂了还绿」。
 
 | case | 门禁脚本 | 注入方式 | 断言口径 |
 |---|---|---|---|
 | `rls-coverage` | `audit-rls-coverage.py` | 临时建裸奔表 `public._probe_rls_bare` | probe 双分支 + gate 绿 + 假 DSN 红（rc=2） |
 | `migration-state` | `audit_migration_state.py` | 无注入口（`--probe` 是业务参数） | gate 绿 + 假 DSN 红（rc=2） |
-| `status-dead-columns` | `gen-status-dead-column-report.py` | 改临时副本里的判定 | probe 判红 + `--check` 绿（DSN 固定 topems_prod） |
+| `status-dead-columns` | `gen-status-dead-column-report.py` | 改临时副本里的判定 | probe 判红 + check 绿 + 去掉 `psql` 后 rc=2（DSN 固定 topems_prod） |
 | `status-legacy-schema` | `audit-legacy-schema.py` | 临时建废弃表 `_deprecated_probe` | probe 判红 + check 绿 + 假 DSN 红 |
 | `status-default-conflict` | `audit-status-default-conflict.py` | 临时建 `status DEFAULT 'zzz'` 表 | probe 判红 + check 绿（脚本内固定 `-d topems_prod`） |
 | `resource-read-gaps` | `audit-resource-read-gaps.py` | 临时建缺 create 权限的资源 | probe 双分支 + gate 绿 + 假 DSN 红 |

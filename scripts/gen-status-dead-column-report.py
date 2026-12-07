@@ -515,7 +515,13 @@ def main() -> int:
             print('[dead-columns] FAIL 缺报告，先跑 --write', file=sys.stderr)
             return 1
         old_rows = json.loads(report.read_text(encoding='utf-8'))['rows']
-    rows = collect({r['key']: r for r in old_rows} if a.check else None)
+    try:
+        rows = collect({r['key']: r for r in old_rows} if a.check else None)
+    except (RuntimeError, OSError, ValueError) as exc:
+        # fail-closed：psql 缺失 / 库不可达 / 证据文件坏 → 明确报错并 rc=2，
+        # 绝不产出空报告让 --check 或 --write 在“没有库”的情况下假装通过。
+        print(f'[dead-columns] ERROR 无法取数（psql 缺失或库不可达）：{exc}', file=sys.stderr)
+        return 2
     md = render(rows)
     payload = json.dumps({'generated': '2026-11-30', 'rows': rows}, ensure_ascii=False, indent=2) + '\n'
 
