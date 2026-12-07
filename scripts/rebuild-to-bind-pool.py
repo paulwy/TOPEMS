@@ -150,6 +150,12 @@ ROUTE_RE = re.compile(
 )
 
 
+# .route 表达式内部的链式方法包装：put(h1).delete(h2)
+ROUTE_TAG_RE = re.compile(
+    r"\.(get|post|put|patch|delete|any)\s*\(\s*(?:axum::routing::|routing::)?[\w:]*?(\w+)\s*\)",
+    re.I,
+)
+
 _RS_FN_RE = re.compile(r"\bfn\s+(\w+)")
 _RS_LET_RE = re.compile(r"let\s+(?:mut\s+)?(\w+)(?:\s*:[^=;]+)?\s*=")
 
@@ -376,19 +382,36 @@ def extract_router_routes():
                         path = ap + rel_path  # 直挂路由：只差服务 api_prefix
                     else:
                         path = rel_path
-                    wrap = m.group("wrap")
-                    fn = m.group("fn").split("::")[-1]  # 取模块路径最后段
-                    method = wrap.upper()
-                    key = (svc_dir, path)
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    fn_src = text[m.end(): m.end() + 2500]
-                    is_write = method != "GET" and write_marker(fn_src)  # GET 一律按读：函数体里的 update/delete 关键词不该把读端点算成写
-                    # 连 api_prefix 都提取不到（无 main.rs 或写法异常）才留相对片段，
-                    # 这种才进「未定位」单列，不按裸片段猜缺口。
-                    relative = not ap and full is None and not path.startswith("/api")
-                    routes.append((svc_dir, method, path, fn, fn, is_write, fn_src, relative))
+                    # 一个 .route("p", a).route(...) 之外，axum 也允许
+                    # .route("p", put(h1).delete(h2)) 这种链式写法：ROUTE_RE 只抓首个
+                    # 方法，链上其余方法必须在这里补齐，否则 PUT/DELETE 成对注册会被
+                    # 判成「后端零定义」。见 2026-12 反向核对 13 条假 miss。
+                    expr_start = text.find("(", m.start())
+                    expr = (
+                        text[expr_start:_match_paren(text, expr_start)]
+                        if expr_start >= 0
+                        else ""
+                    )
+                    pairs = [(m.group("wrap").upper(), m.group("fn").split("::")[-1])]
+                    for cm in ROUTE_TAG_RE.finditer(expr):
+                        v = cm.group(1).upper()
+                        f2 = cm.group(2).split("::")[-1]
+                        if (v, f2) not in pairs:
+                            pairs.append((v, f2))
+                    for method, fn in pairs:
+                        key = (svc_dir, path, method)
+                        if key in seen:
+                            continue
+                        seen.add(key)
+                        fn_src = text[m.end(): m.end() + 2500]
+                        # GET 一律按读：函数体里的 update/delete 关键词不该把读端点算成写
+                        is_write = method != "GET" and write_marker(fn_src)
+                        # 连 api_prefix 都提取不到（无 main.rs 或写法异常）才留相对片段，
+                        # 这种才进「未定位」单列，不按裸片段猜缺口。
+                        relative = not ap and full is None and not path.startswith("/api")
+                        routes.append(
+                            (svc_dir, method, path, fn, fn, is_write, fn_src, relative)
+                        )
     return routes
 
 
@@ -633,6 +656,10 @@ def extract_frontend_refs():
     factories = _crud_factories()
 
     def add(fp, path, verb, consts=None):
+        # `apiClient.workflow.get(endpoint, ...)`：path 是变量名而不是路径，
+        # 常量表里也没有它，属于工厂函数模板，不是真实调用，直接丢弃。
+        if not (path.startswith("/") or path.startswith("${")):
+            return
         # 模板字符串还原：`${API_BASE}/tenant/...`，API_BASE='' → /tenant/...（pluginAxios 系列）
         if consts:
             path = re.sub(r"\$\{(\w+)\}",
@@ -640,6 +667,10 @@ def extract_frontend_refs():
         # 常量本身以 / 开头（API_BASE='/tenant'）时，模板前缀会拼出 /api/core//tenant，
         # 压掉重复斜杠，否则键永远匹配不上后端 /api/core/tenant/...
         path = re.sub(r"/{2,}", "/", path)
+        # `${endpoint}/${id}` 这类整段由变量拼成的模板（工厂函数内部实现）没有
+        # 任何静态段，无法判断归属，丢弃而不是归一成 `{}/{}` 制造假 miss。
+        if path.startswith("${") or path.startswith("{}/"):
+            return
         # `${encodeId(x)}` 这类函数调用模板会被正则截成残片（`${` 后没有 `}`）：
         # 有静态前缀时在 `${` 处截断保留前段，整段以变量开头时归一成 `{}`。
         # 闭合的 `${...}` 不在这里动，交给 normalize 统一归一为 `{}`，否则
@@ -675,7 +706,13 @@ def extract_frontend_refs():
             verb = m.group("verb").lower()
             add(fp, path, verb, consts)
             base = fe_base.get(m.group("svc") or "")
-            if base and not path.startswith(base):
+            # path 为变量名（`get(endpoint, ...)`）时不做 base 补全，否则会把
+            # 形参名拼成 `/api/core/flow/endpoint` 这种不存在的端点。
+            if (
+                base
+                and path.startswith("/")
+                and not path.startswith(base)
+            ):
                 add(fp, base + "/" + path.lstrip("/"), verb, consts)
         for m in fetch_re.finditer(text):
             add(fp, m.group("path"), "fetch", consts)
@@ -828,8 +865,20 @@ def reverse_audit(tag):
         keys = slot["keys"]
         svc = _front_svc_from_file(file)
         own = by_svc.get(svc, set())
-        hit_own = bool(keys & own)
-        hit_any = bool(keys & allbk)
+        def _hit(keys_set, pool):
+            # 归一化会把长路径剥到只剩 N 段（N 随段数变化），前后端剥出来的段数
+            # 往往不等（flow/categories/{} vs categories/{}），所以按「后缀整段
+            # 匹配」判命中：key == path 或 path 以 /key 结尾。
+            for k in keys_set:
+                if k in pool:
+                    return True
+                for a in pool:
+                    if a.endswith("/" + k):
+                        return True
+            return False
+
+        hit_own = _hit(keys, own)
+        hit_any = _hit(keys, allbk)
         # 判据用全仓联合：前端目录名与服务名并不一一对应（workflow→unified-core、
         # bi→analytics、notification→communication），按 svc 精确判定会造出大量假 miss。
         if hit_any:

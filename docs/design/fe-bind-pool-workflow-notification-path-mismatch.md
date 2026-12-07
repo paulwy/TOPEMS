@@ -89,3 +89,33 @@ for r in rows:
     if r['svc'] in ('workflow','notification'): print(r['method'], r['path'], r['file'])
 PY
 ```
+
+## 三、workflow 域收口与反向核对口径修正（2026-12-08）
+
+### 3.1 workflow 域剩余全部补齐（5 个实现 PR）
+
+| PR | 内容 | 端点数 |
+| --- | --- | --- |
+| #581 | form-definitions（表单定义 + 版本 + 发布/复制/回滚/校验/导入导出） | 19 |
+| #583 | form-instances（实例 CRUD + 数据读写 + 草稿/提交 + 历史） | 14 |
+| #584 | tasks 扩展动作（加签/会签/转派/转交/撤回/退回/跳转/任务表单） | 9 |
+| #586 | instances 扩展（激活/终止/变量/任务/轨迹/日志/流程图）+ monitor 4 条复用 | 12 |
+| #588 | definition compare/copy/export + runtime health/performance/reset + rules test | 7 |
+
+设计取舍（已写进各 PR 描述）：加签/会签/退回/跳转只生成同实例的任务行，不伪造流程引擎的节点流转；轨迹与日志由 `core_workflow_instances` + `core_workflow_tasks` 派生，响应体显式标注数据来源，不新造审计表；`withdraw` 复用 `rejected` 状态并在备注里记「撤回 by uid」；`performance` 全部实时聚合，`reset` 因此只返回新的统计基准时间。
+
+### 3.2 反向核对口径的三类假 miss（这次修到脚本里）
+
+1. **链式路由未解析**：`axum` 允许 `.route("/x/{id}", put(h1).delete(h2))`，`ROUTE_RE` 只抓首个方法包装，PUT/DELETE 成对注册被记成「全仓零定义」。修法：新增 `ROUTE_TAG_RE`，在 route 表达式内补齐链上其余方法；`seen` 键从 `(svc, path)` 改为 `(svc, path, method)`，让同一路径的多方法共存。
+2. **变量名被当成路径**：`apiClient.workflow.get(endpoint, …)` 与 `${endpoint}/${id}` 是工厂函数内部实现，没有静态段。原逻辑一是把形参名拼成 `/api/core/flow/endpoint`，二是归一成 `{}/{}`。修法：`add()` 丢弃非 `/`、非 `${` 开头的 path；常量还原后仍以 `${` 开头的整段变量模板也丢弃；`base` 补全只对 `/` 开头的真实相对路径生效。
+3. **归一化剥段两侧不等**：`normalize()` 会把长路径剥到只剩固定段数，前端 `/categories/${id}` → `categories/{}`，后端 `/api/core/flow/categories/{id}` → `flow/categories/{}`，字面不相等。修法：命中判定改为「后缀整段匹配」（`key == path` 或 `path.endswith("/" + key)`），既消除假 miss，又不会因为同尾两段跨模块而误判命中。
+
+### 3.3 修正后的真实基线
+
+- 修正前（v80）：112 条，其中 workflow 13 条**全部**是假条目（链式路由 8 条 + 变量模板 5 条）。
+- 修正后（v82）：**66 条真实缺口，workflow 归零**。
+- 分布：hrm 18、scm 12、master-data 9、`-`（无归属）5、ai 5、automation 5、erp 2、mes 2、plugin 2、unified-core 2、crm 1、file 1、iam 1、pdm 1。
+
+结论：之前「164 → 131 → 112」的下降里混着假条目，口径修正后当前真实缺口是 66；后续按域推进时以 v82 为基线，不再拿包含假条目的数字对外。
+
+下一批：**hrm 18 条**。
