@@ -173,3 +173,46 @@ WHERE settlement_status IS NULL;
 
 - 回款选单的「0 命中 / 多命中落待认领」依赖票号唯一；`finance.receivables` 无 `(tenant_id, invoice_number)` 唯一约束，切换后歧义命中面可能变大。建议同批加唯一索引（`WHERE deleted_at IS NULL` 的部分唯一索引），否则保持「多命中不挂接」的现状行为不变。
 - `settlement_status` 由代码维护而非触发器，任何绕过回款链的直改（例如 `operational.rs` 的 PUT）都可能让它过期。P1a 的响应派生逻辑可保留作为兜底显示，但写路径必须只认回款/核销。
+
+## 九、P1b 执行受阻（2026-12-08 实测）
+
+按 §八 执行到「切 SQL」这一步时，`grep` 接线核对推翻了一个前提：`receivable.rs` 不是死代码。
+
+| 方法 | 接线点 | 状态 |
+|---|---|---|
+| `get_receivable` | `modules/mod.rs:4469` | 活跃 |
+| `create_receivable` | `modules/mod.rs:4497` | 活跃 |
+| `update_receivable` | `modules/mod.rs:4527` | 活跃 |
+| `delete_receivable` | `modules/mod.rs:4556` | 活跃 |
+| `settle_receivable` | `modules/mod.rs:6215` | 活跃 |
+| `get_receivable_aging` | `modules/mod.rs:4596` + `aging.rs:21,37` | 活跃 |
+| `ensure_receivable_from_invoice` | `modules/sales_invoice.rs:788` | 活跃 |
+| `list_receivables` | 无 | 未接线 |
+
+这些方法的状态机是 `ErpLedgerStatus`（`active/inactive/archived`，带 `can_transition_to` / `can_delete` 校验），而 `finance.receivables.status` 是 `ReceivablePayableStatus`（`draft/approved/posted/cancelled`）。两者不是同一套语义：
+
+- `active` ≠ `approved`：前者是台账启用，后者是单据审批通过；`inactive` 在财务枚举里没有对应（`draft` 是「未提交」，不是「停用」）。
+- `operational.rs` 的应收应付 handler **没有任何审批端点**（`approve` 只出现在 expenses 分支），新建应收落 `draft`（DB 默认）。切表后若沿用 `receivable.rs` 的「非 archived 才可回款」，`draft` 会被放行——等于绕过审批；若严格只放 `approved`，页面新建的应收永远回不了款，功能死锁。
+
+所以「废弃 `finance.erp_*`、以财务单据为真源」在现有代码下**不能无损执行**，需要先做状态模型决策，不能硬切。
+
+已执行且保留的部分（无害、幂等、可回滚）：迁移 `20261208050000_finance_ar_ap_align.sql` 已在生产应用——`finance.receivables` 加 `receivable_no / customer_id / currency / settlement_status`，`finance.payables` 加 `payable_no / supplier_id / currency / settlement_status`，按 `invoice_number` 与金额回填，并建 `(tenant_id, invoice_number) WHERE deleted_at IS NULL` 部分唯一索引；两表现有 1 行，回填结果 `unpaid / CNY`。这批列对任何方向都有用（B 方案也要用），故不撤回。
+
+以下三个方向需要拍板，代码改动尚未开始：
+
+**A. 先补审批流，再切表（方案 1 原意）**
+
+在 `operational.rs` 给应收应付加 `submit/approve` 端点与状态流转（`draft → approved → posted`，`cancelled` 终态），`receivable.rs` 的状态机改映射到 `ReceivablePayableStatus`：`active → approved`、`archived → cancelled`、`inactive → draft`；回款选单只放 `approved/posted`。新增端点 + 改状态机 + 回款链切换，约 +1 天，且审批流一旦引入，页面录入习惯会变。
+
+**B. 反向收敛：页面切台账表（推荐）**
+
+`operational.rs` 的 `/receivables`、`/payables` handler 改查 `finance.erp_receivables` / `finance.erp_payables`，给台账两表补页面需要的 `project_id`、`contract_id`、`payment_schedule`、`project_name`（4 列，与 §8.1 同为幂等 ADD COLUMN），迁移现有 1 行单据数据（`finance.receivables` 的 1 行 → `erp_receivables`，带 project/contract 空值）。这样做的好处：
+- 前端 schema 原本就是台账口径（`receivable_no / invoice_no / currency / settlement_status`），P1a 的字段改名可大部分回退，不再需要派生字段；
+- `receivable.rs` 的状态机、回款、核销、账龄全部原样保留，零语义变更；
+- 只有 1 行数据迁移，风险低于反向。
+
+**C. 停在 P1a**
+
+保留两套表，把「`finance.*` = 财务单据（审批/合同/付款计划）」「`finance.erp_*` = 应收应付台账（回款/核销/账龄）」写进模块文档，`operational.rs` 与 `receivable.rs` 各自维护，只做字段对齐（P1a 已完成）。等于放弃收敛，但零风险。
+
+推荐 B：状态机与回款链是活的部分，财务单据表反而是死的一半；前端字段本来也是按台账口径写的，反转方向的阻力最小。
