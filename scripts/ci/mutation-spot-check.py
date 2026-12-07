@@ -681,13 +681,69 @@ CASES = {
 }
 
 
+# ---------------------------------------------------------------- env 抽查
+# 需要真实 DB 的门禁（账本里的 ENV 型）没法进 CI runner：runner 起不了库。
+# 这里给一条「只在本地跑」的通道：python3 scripts/ci/mutation-spot-check.py --env
+# 三个断言缺一不可：
+#   1) 注入违规后 gate 必红（probe 双分支）
+#   2) 干净库 gate 必绿
+#   3) 显式给了不存在的 DSN，gate 必红（fail-closed：库挂了不许静默绿）
+
+def env_case_rls_coverage(dsn):
+    script = "scripts/audit-rls-coverage.py"
+    probe = run([sys.executable, script, "--probe", "--dsn", dsn], timeout=240)
+    gate = run([sys.executable, script, "--gate", "--no-report", "--dsn", dsn], timeout=240)
+    absent = run([sys.executable, script, "--gate", "--no-report",
+                  "--dsn", "dbname=topems_mut_absent"], timeout=120)
+    return (
+        "RLS 覆盖：注入裸奔表必红 / 干净库绿 / 无库 fail-closed",
+        probe.returncode == 0 and "双分支正确" in (probe.stdout + probe.stderr),
+        gate.returncode == 0 and absent.returncode != 0,
+        f"probe rc={probe.returncode} / gate rc={gate.returncode} / absent rc={absent.returncode}",
+    )
+
+
+ENV_CASES = {
+    "rls-coverage": (env_case_rls_coverage, "scripts/audit-rls-coverage.py"),
+}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="", help="逗号分隔的 case 名")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--env", action="store_true",
+                    help="跑需要真实 DB 的 env 抽查（默认 DSN=dbname=topems_prod）")
+    ap.add_argument("--dsn", default=os.environ.get("TOPEMS_DSN", "dbname=topems_prod"))
+    ap.add_argument("--env-covers-json", action="store_true",
+                    help="只打印 env 抽查覆盖的门禁（供账本判定）")
     ap.add_argument("--covers-json", action="store_true",
                     help="只打印 case→门禁映射（供账本判定覆盖面）")
     a = ap.parse_args()
+    if a.env_covers_json:
+        print(json.dumps({"cases": sorted(ENV_CASES),
+                          "gates": sorted(v[1] for v in ENV_CASES.values())},
+                         ensure_ascii=False, indent=2))
+        return 0
+    if a.env:
+        if not a.dsn:
+            print("[mut] SKIP：--env 需要 --dsn 或 TOPEMS_DSN")
+            return 0
+        results = []
+        for n, (fn, _gate) in ENV_CASES.items():
+            try:
+                name, red_ok, green_ok, detail = fn(a.dsn)
+            except Exception as exc:  # noqa: BLE001
+                name, red_ok, green_ok, detail = n, False, False, f"ERROR: {exc}"
+            results.append({"case": n, "name": name, "red_ok": red_ok,
+                            "green_ok": green_ok, "detail": detail})
+            print(f'  {"✓" if red_ok and green_ok else "✗"} {name} —— {detail}')
+        bad = [r for r in results if not (r["red_ok"] and r["green_ok"])]
+        if bad:
+            print(f"[mut] ENV SPOT-CHECK FAIL：{len(bad)}/{len(results)} 条未成立", file=sys.stderr)
+            return 1
+        print(f"[mut] ENV SPOT-CHECK PASS：{len(results)} 条 env 抽查均成立（DSN={a.dsn}）")
+        return 0
     if a.covers_json:
         print(json.dumps({"cases": CASE_GATES,
                           "gates": sorted(set(CASE_GATES.values()))},

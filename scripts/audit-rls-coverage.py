@@ -302,8 +302,10 @@ def main() -> int:
         rows = collect(args.dsn)
     except Exception as exc:  # noqa: BLE001
         if args.gate:
-            print(f"[Gate RLS-COVERAGE] SKIP：连库失败 {exc}")
-            return 0
+            # 显式给了 DSN 却连不上，绝不能算通过：无库=无法判定，必须 red（rc=2）。
+            # 2026-12-07 修：此前这里打 SKIP 并 return 0，等于「库挂了门禁还绿」。
+            print(f"[Gate RLS-COVERAGE] ERROR：连库失败 {exc}", file=sys.stderr)
+            return 2
         raise
 
     uncovered, disposable, no_tenant = classify(rows)
