@@ -515,7 +515,6 @@
     "home": "Home"
   },
   "barcode_page": {
-    "": "Error",
     "barcode_fail": "Failed to update barcode",
     "barcode_manage": "Barcode Management",
     "barcode_scan_fail": "Barcode scan failed",
@@ -538,7 +537,6 @@
     "detection": "Test Result"
   },
   "inspection_task_page": {
-    "": "Conclusion",
     "create_inspection_task_fail": "Failed to create inspection task",
     "delete_inspection_task_fail": "Failed to delete inspection task",
     "fail": "Operation failed",
@@ -555,7 +553,6 @@
     "task_total": "Total Tasks"
   },
   "instrument_page": {
-    "": "Maintenance Record",
     "create_fail": "Failed to create instrument",
     "delete_fail": "Failed to delete instrument",
     "fail": "Failed to update instrument",
@@ -566,7 +563,6 @@
     "normal": "Normal"
   },
   "lims_instrument_detail_page": {
-    "": "Days Used",
     "basic_info": "Basic Info",
     "date": "Maintenance Date",
     "delete": "Instrument does not exist or has been deleted",
@@ -581,7 +577,6 @@
     "type": "Maintenance Type"
   },
   "lims_instrument_maintenance_page": {
-    "": "Instrument Maintenance Record",
     "create_fail": "Create failed",
     "delete_fail": "Delete failed",
     "disabled": "Disabled",
@@ -602,7 +597,6 @@
     "sample_total": "Total Samples"
   },
   "lims_proficiency_testing_page": {
-    "": "Unsatisfactory",
     "create_plan_fail": "Failed to create proficiency test plan",
     "delete_plan_fail": "Failed to delete proficiency test plan",
     "in_progress_medium": "In Progress",
@@ -610,7 +604,6 @@
     "plan_total": "Total Plans"
   },
   "lims_sample_detail_page": {
-    "": "Pending",
     "delete_fail": "Delete failed, please retry later",
     "delete_sample_fail": "Failed to delete sample:",
     "desc": "Description",
@@ -639,7 +632,6 @@
     "sample_manage": "Sample Management"
   },
   "lims_task_detail_page": {
-    "": "Pending",
     "desc_inspection": "Please describe inspection result in detail...",
     "fail": "Failed to complete step:",
     "home": "Home",
@@ -667,7 +659,6 @@
     "loading_detection_method_list_fail": "Failed to load test method list"
   },
   "lims_uncertainty_page": {
-    "": "Uncertainty Evaluation",
     "create_fail": "Create failed, please retry later",
     "delete_fail": "Delete failed",
     "fail": "Update failed, please retry later",
@@ -679,7 +670,6 @@
     "manage": "Reagent Management"
   },
   "sample_receive_page": {
-    "": "Completed",
     "confirm": "Confirmed",
     "delete_fail": "Delete failed",
     "detection_medium": "Testing",
@@ -916,59 +906,13 @@
       "k57": "Sample Detail"
     },
     "task": {
-      "k38": "All Statuses",
       "k1": "Manage test task basic info, including Task Code, Sample, method, Executed By, Priority, Status, Due Date etc.",
       "k0": "Test Task",
-      "k2": "Task Code",
-      "k3": "Task Name",
-      "k4": "Sample Code",
-      "k5": "Sample Name",
-      "k6": "Method Code",
-      "k7": "Method Name",
-      "k8": "Executed By",
-      "k9": "Priority",
-      "k10": "High",
-      "k11": "Medium",
-      "k12": "Low",
-      "k13": "Urgent",
-      "k14": "High",
-      "k15": "Medium",
-      "k16": "Low",
-      "k17": "Urgent",
-      "k18": "Status",
-      "k19": "Pending",
-      "k20": "In Progress",
-      "k21": "Paused",
-      "k22": "Completed",
-      "k23": "Cancelled",
-      "k24": "Due Date",
-      "k25": "Description",
-      "k26": "Pending",
-      "k27": "In Progress",
-      "k28": "Paused",
-      "k29": "Completed",
-      "k30": "Cancelled",
-      "k31": "Priority",
-      "k32": "All Priorities",
-      "k33": "High",
-      "k34": "Medium",
-      "k35": "Low",
-      "k36": "Urgent",
-      "k37": "Status",
-      "k39": "Pending",
-      "k40": "In Progress",
-      "k41": "Paused",
-      "k42": "Completed",
-      "k43": "Cancelled",
-      "k44": "Basic Info",
-      "k45": "Assignand Time",
-      "k46": "Status & Description",
       "k47": "Add Test Task",
       "k48": "Edit Test Task",
       "k49": "Test Task Detail"
     },
     "reagent": {
-      "k32": "Disabled",
       "k33": "Disabled",
       "k34": "Remarks",
       "k35": "Created At",
@@ -1000,12 +944,8 @@
       "k22": "Storage Conditions",
       "k23": "Storage Location",
       "k24": "Status",
-      "k25": "Normal",
-      "k26": "Normal",
       "k27": "Normal",
-      "k28": "Low Stock",
       "k29": "Low Stock",
-      "k30": "Expired",
       "k31": "Expired",
       "k36": "Normal",
       "k37": "Low Stock",
@@ -1055,22 +995,13 @@
       "k9": "Terminated",
       "k12": "Task Code",
       "k13": "Sample",
-      "k14": "Inspection Workflow",
-      "k15": "Current Step",
       "k16": "Status",
-      "k17": "Pending Assignment",
-      "k18": "Pending Assignment",
       "k19": "Pending Assignment",
-      "k20": "Assigned",
       "k21": "Assigned",
-      "k22": "In Progress",
       "k23": "In Progress",
-      "k24": "Completed",
       "k25": "Completed",
-      "k26": "Terminated",
       "k27": "Terminated",
       "k28": "Inspector",
-      "k30": "Completion Time",
       "k32": "Status",
       "k34": "Pending Assignment",
       "k35": "Pending Assignment",
@@ -1202,7 +1133,6 @@
       "k39": "All Statuses",
       "k5": "Select Category...",
       "k1": "Manage test method basic info, including Method Code, Name, Category, standard, Status etc.",
-      "k22": "Archived",
       "k23": "Archived",
       "k27": "Archived",
       "k44": "Archived",
@@ -1222,10 +1152,7 @@
       "k14": "Reference Standard",
       "k15": "Version",
       "k16": "Status",
-      "k17": "Draft",
-      "k18": "Draft",
       "k19": "Draft",
-      "k20": "released",
       "k21": "released",
       "k24": "Description",
       "k25": "Draft",
@@ -1471,7 +1398,6 @@
       "k3": "Parsing Rule"
     },
     "task_form_dialog": {
-      "k1": "Edit Collection Task",
       "k8": "Scheduled Collection",
       "k10": "Interval Time(min)"
     },
