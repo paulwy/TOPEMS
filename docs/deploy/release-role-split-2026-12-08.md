@@ -111,7 +111,7 @@ scp 两个文件 → topems-prod:~/topems/releases/
 
 保留：`target/debug` 4G（开发编译用）、`target/release` 5.3G（`TOPEMS_ALLOW_LOCAL_BUILD=1` 逃生路径仍可用）、`node_modules` 1.7G、`backups` 2.9G、`dist` 904M（前端静态产物，生产在用）。
 
-有未提交改动、故未回收的 worktree：`/private/tmp/topems-k21-d`（2 处）、`~/TOPEMS/.worktrees/ar-ap-drift`（1 处）、`/private/tmp/wtmig`（13 处，air 侧）——均属他人工作现场。
+当时因有未提交改动、未回收的 worktree：`/private/tmp/topems-k21-d`（2 处）、`~/TOPEMS/.worktrees/ar-ap-drift`（1 处）、`/private/tmp/wtmig`（13 处，air 侧）——均属他人工作现场。这三处在 06:45 前的仓库治理中已被各自会话清理，现不再占用（见 §8）。
 
 ### 7.3 进程与定时任务
 
@@ -124,3 +124,44 @@ scp 两个文件 → topems-prod:~/topems/releases/
 1. 共享 `cargo-target/topems/debug` 会再次增长到百 G 级（编译器缓存特性）；建议在低水位时按 `du -sh` 排序手工清 debug，不要动 `release`。
 2. `releases/` 保留 3 个包即可（回滚只需 `.prev` + 上两版），超过的手工删。
 3. `bin/` 的 `.bak` 只留 2 份；`install-release.sh` 自己维护的 `.prev` 不要删。
+
+## 8. xingzhai 仓库治理（2026-12-08 06:45）
+
+### 8.1 工作树回到主干
+
+主工作树原停在 `chore/ci-push-subset-20261207`（`8928c60fa`，#565），落后 `origin/main` 22 个提交。治理后切到 `main` 并 `--ff-only` 跟随主干（本次到 `ae1ff4d89`，主干仍在推进）。
+
+切换前丢弃的本地修改：`scripts/release/build-release.sh`、`scripts/release/install-release.sh` 两处。核对 md5 与 `origin/main` 版本完全一致（`5a4904d5…` / `e4138dc7…`），属旧树上重复打的 v3 补丁，丢弃无损失。
+
+### 8.2 分支处置
+
+| 分支 | 原状态 | 处置 |
+|---|---|---|
+| `chore/openapi-k21-ab-20261207` | PR #524 已合并 | 删（本地 + 远端） |
+| `docs/k25-zombie-cleanup-20261208` | PR #544 已合并 | 删（本地 + 远端） |
+| `docs/k26-expense-limits-resolved-20261208` | PR #589 未合并（4 行 gate 文档） | 合并后删 |
+| `chore/openapi-md-shadow-closeout-20261208` | 无 PR，HEAD 即 #586 合并提交，无独有提交 | 删（本地 + 远端） |
+| `fix/db-debt-k24-k26-k28-20261208` | ahead 0（指向 #548） | 删 |
+| `fix/k28-missing-rollbacks-20261208` | ahead 0，但 worktree 里 staged 两个回滚 SQL 未提交 | 提交 `f5f46ee3c` → PR #599 → 合并 → 删 |
+| `fix/finance-rp-i18n-gate-20261208` | 干净，ahead 0 | 删（含 worktree） |
+
+其中 `fix/k28-missing-rollbacks` 是唯一有实质未交付内容的：`20261207140000_finance_loan_menu_icon_align` 与 `20261207150000_mes_work_orders_tenant_plan_start_index` 两条迁移缺回滚脚本（K28 门禁要求），已补齐并收进主干。
+
+### 8.3 worktree 回收
+
+回收 6 个：`.worktrees/k24-k26-k28`、`.worktrees/k25-zombie`、`.worktrees/k26-resolved`、`.worktrees/k28-rollbacks`、`.worktrees/fin-rp-gate`、`/private/tmp/topems-md34`。治理后 `git worktree list` 只剩主树一条。
+
+回收前逐个核对：干净的直接删；有 staged 改动的（k28-rollbacks）先提交成 PR 再删；不确认内容的（md34）先刷新 status 排除「stat 陈旧」再删。
+
+### 8.4 治理后的边界
+
+- 代码与主干一致，但**运行二进制仍是 `2ca3c6f0c`**，与工作树代码存在代差。安装目录与代码仓分离是设计如此，下次发版时对齐。
+- 主干上 8 条 notification/flow 迁移仍未 apply（等发版由 `apply-pending.sh` 统一推进），不要手工单独跑。
+- 主工作树保留的未跟踪物：`.archive-20261208/`（归档的撞号迁移）、`.stash-archive/`、`docs/audit/*.csv` 等分析产物。
+- 仍在推进的远端分支：`fix/main-gates-assets-20261208`、`fix/migration-drift-20261208070000`、`main`、`main-20261207`。
+
+### 8.5 分支处置规则（后续照做）
+
+1. 已合并 PR 的分支：合并后 24 小时内删本地与远端，不留 `--no-merged` 噪音。
+2. ahead 0 但 worktree 里有 staged 改动的：先判断内容是否有价值，有就提交成 PR，无就 `git restore --staged` 后再回收。
+3. 一次性的验证 worktree（`k*` 命名）：用完即 `git worktree remove`；确需保留现场的在任务文档里写明路径和原因。
