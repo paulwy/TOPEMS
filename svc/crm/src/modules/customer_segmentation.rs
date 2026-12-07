@@ -74,6 +74,66 @@ pub struct SegmentCriteria {
     pub tags: Option<Vec<String>>,
 }
 
+/// 分群条件 → 固定占位符（$1..$10）：SQL 文本不随「启用哪些条件」和「IN 列表长度」变化。
+/// 原实现按条件动态拼 $n、IN 列表按元素个数展开占位符，条件组合与列表长度都会分裂语句文本。
+const SEGMENT_WHERE: &str = "WHERE ($1::text[] IS NULL OR cs.score_level = ANY($1::text[])) \
+    AND ($2::text[] IS NULL OR c.industry = ANY($2::text[])) \
+    AND ($3::text[] IS NULL OR c.company_size = ANY($3::text[])) \
+    AND ($4::text[] IS NULL OR c.status = ANY($4::text[])) \
+    AND ($5::numeric IS NULL OR c.revenue >= $5::numeric) \
+    AND ($6::numeric IS NULL OR c.revenue <= $6::numeric) \
+    AND ($7::int IS NULL OR cs.score >= $7::int) \
+    AND ($8::int IS NULL OR cs.score <= $8::int) \
+    AND ($9::int IS NULL OR (SELECT COUNT(*) FROM crm.interactions i WHERE i.customer_id = c.id) >= $9::int) \
+    AND ($10::int IS NULL OR (SELECT COUNT(*) FROM crm.opportunities o WHERE o.customer_id = c.id) >= $10::int)";
+
+#[derive(Clone)]
+struct SegmentParams {
+    score_levels: Option<Vec<String>>,
+    industries: Option<Vec<String>>,
+    company_sizes: Option<Vec<String>>,
+    statuses: Option<Vec<String>>,
+    revenue_min: Option<f64>,
+    revenue_max: Option<f64>,
+    score_min: Option<i32>,
+    score_max: Option<i32>,
+    interaction_min: Option<i32>,
+    opportunity_min: Option<i32>,
+}
+
+impl SegmentParams {
+    fn from_criteria(c: &SegmentCriteria) -> Self {
+        Self {
+            score_levels: c.score_levels.clone().filter(|v| !v.is_empty()),
+            industries: c.industries.clone().filter(|v| !v.is_empty()),
+            company_sizes: c.company_sizes.clone().filter(|v| !v.is_empty()),
+            statuses: c.statuses.clone().filter(|v| !v.is_empty()),
+            revenue_min: c.revenue_min,
+            revenue_max: c.revenue_max,
+            score_min: c.score_min,
+            score_max: c.score_max,
+            interaction_min: c.interaction_min,
+            opportunity_min: c.opportunity_min,
+        }
+    }
+}
+
+/// 按 $1..$10 顺序绑定分群参数（两个查询共用，避免两处 bind 顺序漂移）
+macro_rules! bind_segment_params {
+    ($q:expr, $p:expr) => {
+        $q.bind($p.score_levels.clone())
+            .bind($p.industries.clone())
+            .bind($p.company_sizes.clone())
+            .bind($p.statuses.clone())
+            .bind($p.revenue_min)
+            .bind($p.revenue_max)
+            .bind($p.score_min)
+            .bind($p.score_max)
+            .bind($p.interaction_min)
+            .bind($p.opportunity_min)
+    };
+}
+
 #[derive(Debug, Deserialize)]
 pub struct SegmentQueryParams {
     pub page: Option<i64>,
@@ -530,112 +590,14 @@ async fn count_matching_customers(
         tracing::error!("统计分群客户建立作用域失败");
         return 0;
     };
-    let mut conditions = Vec::new();
-    let mut params = Vec::new();
-    let mut param_idx = 1;
-
-    if let Some(levels) = &criteria.score_levels {
-        if !levels.is_empty() {
-            let placeholders: Vec<String> =
-                levels.iter().map(|_| format!("${}", param_idx)).collect();
-            conditions.push(format!("cs.score_level IN ({})", placeholders.join(", ")));
-            params.extend(levels.iter().cloned());
-            param_idx += levels.len();
-        }
-    }
-
-    if let Some(industries) = &criteria.industries {
-        if !industries.is_empty() {
-            let placeholders: Vec<String> = industries
-                .iter()
-                .map(|_| format!("${}", param_idx))
-                .collect();
-            conditions.push(format!("c.industry IN ({})", placeholders.join(", ")));
-            params.extend(industries.iter().cloned());
-            param_idx += industries.len();
-        }
-    }
-
-    if let Some(sizes) = &criteria.company_sizes {
-        if !sizes.is_empty() {
-            let placeholders: Vec<String> =
-                sizes.iter().map(|_| format!("${}", param_idx)).collect();
-            conditions.push(format!("c.company_size IN ({})", placeholders.join(", ")));
-            params.extend(sizes.iter().cloned());
-            param_idx += sizes.len();
-        }
-    }
-
-    if let Some(statuses) = &criteria.statuses {
-        if !statuses.is_empty() {
-            let placeholders: Vec<String> =
-                statuses.iter().map(|_| format!("${}", param_idx)).collect();
-            conditions.push(format!("c.status IN ({})", placeholders.join(", ")));
-            params.extend(statuses.iter().cloned());
-            param_idx += statuses.len();
-        }
-    }
-
-    if let Some(min) = criteria.revenue_min {
-        conditions.push(format!("c.revenue >= ${}::numeric", param_idx));
-        params.push(min.to_string());
-        param_idx += 1;
-    }
-
-    if let Some(max) = criteria.revenue_max {
-        conditions.push(format!("c.revenue <= ${}::numeric", param_idx));
-        params.push(max.to_string());
-        param_idx += 1;
-    }
-
-    if let Some(min) = criteria.score_min {
-        conditions.push(format!("cs.score >= ${}::int", param_idx));
-        params.push(min.to_string());
-        param_idx += 1;
-    }
-
-    if let Some(max) = criteria.score_max {
-        conditions.push(format!("cs.score <= ${}::int", param_idx));
-        params.push(max.to_string());
-    }
-
-    if let Some(min) = criteria.interaction_min {
-        conditions.push(format!(
-            "(SELECT COUNT(*) FROM crm.interactions i WHERE i.customer_id = c.id) >= ${}::int",
-            param_idx
-        ));
-        params.push(min.to_string());
-        param_idx += 1;
-    }
-
-    if let Some(min) = criteria.opportunity_min {
-        conditions.push(format!(
-            "(SELECT COUNT(*) FROM crm.opportunities o WHERE o.customer_id = c.id) >= ${}::int",
-            param_idx
-        ));
-        params.push(min.to_string());
-    }
-
-    let where_clause = if conditions.is_empty() {
-        "".to_string()
-    } else {
-        format!("WHERE {}", conditions.join(" AND "))
-    };
-
+    let p = SegmentParams::from_criteria(criteria);
     let query = format!(
-        r#"
-        SELECT COUNT(DISTINCT c.id)
-        FROM crm.customers c
-        LEFT JOIN crm.customer_scores cs ON c.id = cs.customer_id
-        {}
-        "#,
-        where_clause
+        "SELECT COUNT(DISTINCT c.id) FROM crm.customers c \
+         LEFT JOIN crm.customer_scores cs ON c.id = cs.customer_id {}",
+        SEGMENT_WHERE
     );
 
-    let mut sqlx_query = sqlx::query(sqlx::AssertSqlSafe(query));
-    for param in params {
-        sqlx_query = sqlx_query.bind(param);
-    }
+    let sqlx_query = bind_segment_params!(sqlx::query(sqlx::AssertSqlSafe(query)), &p);
 
     match sqlx_query.fetch_one(&mut scope).await {
         Ok(row) => row.get_unchecked(0),
@@ -657,99 +619,7 @@ async fn fetch_segment_customers(
         tracing::error!("获取分群客户建立作用域失败");
         return vec![];
     };
-    let mut conditions = Vec::new();
-    let mut params = Vec::new();
-    let mut param_idx = 1;
-
-    if let Some(levels) = &criteria.score_levels {
-        if !levels.is_empty() {
-            let placeholders: Vec<String> =
-                levels.iter().map(|_| format!("${}", param_idx)).collect();
-            conditions.push(format!("cs.score_level IN ({})", placeholders.join(", ")));
-            params.extend(levels.iter().cloned());
-            param_idx += levels.len();
-        }
-    }
-
-    if let Some(industries) = &criteria.industries {
-        if !industries.is_empty() {
-            let placeholders: Vec<String> = industries
-                .iter()
-                .map(|_| format!("${}", param_idx))
-                .collect();
-            conditions.push(format!("c.industry IN ({})", placeholders.join(", ")));
-            params.extend(industries.iter().cloned());
-            param_idx += industries.len();
-        }
-    }
-
-    if let Some(sizes) = &criteria.company_sizes {
-        if !sizes.is_empty() {
-            let placeholders: Vec<String> =
-                sizes.iter().map(|_| format!("${}", param_idx)).collect();
-            conditions.push(format!("c.company_size IN ({})", placeholders.join(", ")));
-            params.extend(sizes.iter().cloned());
-            param_idx += sizes.len();
-        }
-    }
-
-    if let Some(statuses) = &criteria.statuses {
-        if !statuses.is_empty() {
-            let placeholders: Vec<String> =
-                statuses.iter().map(|_| format!("${}", param_idx)).collect();
-            conditions.push(format!("c.status IN ({})", placeholders.join(", ")));
-            params.extend(statuses.iter().cloned());
-            param_idx += statuses.len();
-        }
-    }
-
-    if let Some(min) = criteria.revenue_min {
-        conditions.push(format!("c.revenue >= ${}::numeric", param_idx));
-        params.push(min.to_string());
-        param_idx += 1;
-    }
-
-    if let Some(max) = criteria.revenue_max {
-        conditions.push(format!("c.revenue <= ${}::numeric", param_idx));
-        params.push(max.to_string());
-        param_idx += 1;
-    }
-
-    if let Some(min) = criteria.score_min {
-        conditions.push(format!("cs.score >= ${}::int", param_idx));
-        params.push(min.to_string());
-        param_idx += 1;
-    }
-
-    if let Some(max) = criteria.score_max {
-        conditions.push(format!("cs.score <= ${}::int", param_idx));
-        params.push(max.to_string());
-    }
-
-    if let Some(min) = criteria.interaction_min {
-        conditions.push(format!(
-            "(SELECT COUNT(*) FROM crm.interactions i WHERE i.customer_id = c.id) >= ${}::int",
-            param_idx
-        ));
-        params.push(min.to_string());
-        param_idx += 1;
-    }
-
-    if let Some(min) = criteria.opportunity_min {
-        conditions.push(format!(
-            "(SELECT COUNT(*) FROM crm.opportunities o WHERE o.customer_id = c.id) >= ${}::int",
-            param_idx
-        ));
-        params.push(min.to_string());
-        param_idx += 1;
-    }
-
-    let where_clause = if conditions.is_empty() {
-        "".to_string()
-    } else {
-        format!("WHERE {}", conditions.join(" AND "))
-    };
-
+    let p = SegmentParams::from_criteria(criteria);
     let query = format!(
         r#"
         SELECT c.id, c.name, c.code, c.industry, c.status, c.revenue,
@@ -764,18 +634,17 @@ async fn fetch_segment_customers(
         ) cs ON true
         {}
         ORDER BY c.created_at DESC
-        LIMIT ${} OFFSET ${}
+        LIMIT $11 OFFSET $12
         "#,
-        where_clause,
-        param_idx,
-        param_idx + 1
+        SEGMENT_WHERE
     );
 
-    let mut sqlx_query = sqlx::query_as::<_, SegmentedCustomer>(sqlx::AssertSqlSafe(query));
-    for param in params {
-        sqlx_query = sqlx_query.bind(param);
-    }
-    sqlx_query = sqlx_query.bind(limit).bind(offset);
+    let sqlx_query = bind_segment_params!(
+        sqlx::query_as::<_, SegmentedCustomer>(sqlx::AssertSqlSafe(query)),
+        &p
+    )
+    .bind(limit)
+    .bind(offset);
 
     match sqlx_query.fetch_all(&mut scope).await {
         Ok(mut customers) => {
