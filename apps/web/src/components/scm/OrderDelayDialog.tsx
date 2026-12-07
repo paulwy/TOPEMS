@@ -30,6 +30,7 @@ import { formatNumber } from '@/utils/format';
 import type { DelayFollowup, DelayLedger, DelayRow } from '@/api/scm/orderDelay';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/hooks/useAuth';
 
 interface OrderDelayDialogProps {
   open: boolean;
@@ -61,6 +62,8 @@ const todayPlus = (days: number) => {
  */
 export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDelayDialogProps) {
   const { t } = useTranslation('scm');
+  const { user } = useAuth();
+  const currentOwner = user?.name || user?.username || '';
   const { addNotification } = useNotificationStore();
   const [ledger, setLedger] = useState<DelayLedger | null>(null);
   const [loading, setLoading] = useState(false);
@@ -69,7 +72,7 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
   const [target, setTarget] = useState<DelayRow | null>(null);
   const [mode, setMode] = useState<'urge' | 'promise' | 'history'>('urge');
   const [channel, setChannel] = useState('phone');
-  const [owner, setOwner] = useState('李催办');
+  const [owner, setOwner] = useState(currentOwner);
   const [remark, setRemark] = useState('');
   const [promiseDate, setPromiseDate] = useState(todayPlus(7));
   const [history, setHistory] = useState<DelayFollowup[]>([]);

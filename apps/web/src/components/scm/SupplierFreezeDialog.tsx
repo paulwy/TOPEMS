@@ -32,6 +32,7 @@ import { loadScmSupplierOptions } from '@/schemas/dynamicLoaders';
 import type { SelectOption } from '@/schemas/dynamicLoaders';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/hooks/useAuth';
 import FreezeDispositionDialog from './FreezeDispositionDialog';
 import FreezeReviewDialog from './FreezeReviewDialog';
 import SwitchSupplierDialog from './SwitchSupplierDialog';
@@ -79,6 +80,8 @@ export default function SupplierFreezeDialog({
   autoBlockAudit,
 }: SupplierFreezeDialogProps) {
   const { t } = useTranslation('scm');
+  const { user } = useAuth();
+  const currentOwner = user?.name || user?.username || '';
   const { addNotification } = useNotificationStore();
   const [board, setBoard] = useState<FreezeBoard | null>(null);
   const [loading, setLoading] = useState(false);
@@ -90,7 +93,7 @@ export default function SupplierFreezeDialog({
   const [supplier, setSupplier] = useState<SelectOption | null>(null);
   const [level, setLevel] = useState('suspended');
   const [reason, setReason] = useState('');
-  const [owner, setOwner] = useState('李采购');
+  const [owner, setOwner] = useState(currentOwner);
   const [expectedRelease, setExpectedRelease] = useState(todayPlus(30));
   const [history, setHistory] = useState<FreezeRecord[]>([]);
   const [busy, setBusy] = useState(false);
@@ -202,7 +205,7 @@ export default function SupplierFreezeDialog({
     setSupplier(null);
     setLevel('suspended');
     setReason('');
-    setOwner('李采购');
+    setOwner(currentOwner);
     setExpectedRelease(todayPlus(30));
     setErrorText(null);
     setMode('freeze');
@@ -211,7 +214,7 @@ export default function SupplierFreezeDialog({
   const openUnfreeze = (row: FreezeRow) => {
     setTarget(row);
     setReason('');
-    setOwner(row.owner ?? '李采购');
+    setOwner(row.owner ?? '');
     setErrorText(null);
     setCheck(null);
     setCheckLoading(true);

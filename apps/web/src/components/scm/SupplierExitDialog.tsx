@@ -30,6 +30,7 @@ import type { ExitReview } from '@/api/scm/supplierExit';
 import { masterDataSuppliersApi } from '@/api/master-data/suppliers';
 import type { MasterDataSupplier } from '@/api/master-data/suppliers';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/hooks/useAuth';
 
 interface SupplierExitDialogProps {
   open: boolean;
@@ -43,6 +44,8 @@ interface SupplierExitDialogProps {
  */
 export default function SupplierExitDialog({ open, onClose }: SupplierExitDialogProps) {
   const { t } = useTranslation('scm');
+  const { user } = useAuth();
+  const currentOwner = user?.name || user?.username || '';
   const [options, setOptions] = useState<MasterDataSupplier[]>([]);
   const [supplier, setSupplier] = useState<MasterDataSupplier | null>(null);
   const [review, setReview] = useState<ExitReview | null>(null);
@@ -50,7 +53,7 @@ export default function SupplierExitDialog({ open, onClose }: SupplierExitDialog
   const [busy, setBusy] = useState(false);
   const [action, setAction] = useState<'archive' | 'deactivate'>('archive');
   const [note, setNote] = useState('');
-  const [owner, setOwner] = useState('李采购');
+  const [owner, setOwner] = useState(currentOwner);
   const [message, setMessage] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
 

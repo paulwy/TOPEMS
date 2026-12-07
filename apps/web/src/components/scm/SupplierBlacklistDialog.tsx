@@ -33,6 +33,7 @@ import type {
 import { masterDataSuppliersApi } from '@/api/master-data/suppliers';
 import type { MasterDataSupplier } from '@/api/master-data/suppliers';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/hooks/useAuth';
 
 interface SupplierBlacklistDialogProps {
   open: boolean;
@@ -60,6 +61,8 @@ export default function SupplierBlacklistDialog({
   focusName,
 }: SupplierBlacklistDialogProps) {
   const { t } = useTranslation('scm');
+  const { user } = useAuth();
+  const currentOwner = user?.name || user?.username || '';
   const [board, setBoard] = useState<BlacklistBoard | null>(null);
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -71,10 +74,10 @@ export default function SupplierBlacklistDialog({
   const [category, setCategory] = useState('other');
   const [reason, setReason] = useState('');
   const [effectiveTo, setEffectiveTo] = useState('');
-  const [owner, setOwner] = useState('李采购');
+  const [owner, setOwner] = useState(currentOwner);
 
   const [releaseTarget, setReleaseTarget] = useState<BlacklistEntry | null>(null);
-  const [releaseOwner, setReleaseOwner] = useState('李采购');
+  const [releaseOwner, setReleaseOwner] = useState(currentOwner);
   const [releaseReason, setReleaseReason] = useState('');
 
   const [loading, setLoading] = useState(false);

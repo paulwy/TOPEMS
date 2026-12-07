@@ -27,6 +27,7 @@ import type { CertBoard, CertRow } from '@/api/scm/supplierCertificate';
 import { supplierCertificateRequestApi } from '@/api/scm/supplierCertificateRequest';
 import type { CertRequest, CertRequestBoard } from '@/api/scm/supplierCertificateRequest';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/hooks/useAuth';
 
 interface SupplierCertificateDialogProps {
   open: boolean;
@@ -51,6 +52,8 @@ export default function SupplierCertificateDialog({
   focusCert,
 }: SupplierCertificateDialogProps) {
   const { t } = useTranslation('scm');
+  const { user } = useAuth();
+  const currentOwner = user?.name || user?.username || '';
   const [board, setBoard] = useState<CertBoard | null>(null);
   const [loading, setLoading] = useState(false);
   const [focus, setFocus] = useState('');
@@ -75,7 +78,7 @@ export default function SupplierCertificateDialog({
     certType: string;
   } | null>(null);
   const [requestForm, setRequestForm] = useState({
-    owner: '李采购',
+    owner: currentOwner,
     dueDate: '',
     note: '',
   });
@@ -88,7 +91,7 @@ export default function SupplierCertificateDialog({
     certNo: '',
     validTo: '',
     issuer: '',
-    owner: '李采购',
+    owner: currentOwner,
     note: '',
   });
 
@@ -156,7 +159,7 @@ export default function SupplierCertificateDialog({
       certNo: '',
       validTo: '',
       issuer: row.issuer ?? '',
-      owner: row.owner ?? '李采购',
+      owner: row.owner ?? '',
       note: '',
     });
   };
@@ -223,7 +226,7 @@ export default function SupplierCertificateDialog({
       certNo: '',
       validTo: '',
       issuer: '',
-      owner: '李采购',
+      owner: currentOwner,
       note: '',
     });
   };
@@ -703,7 +706,11 @@ export default function SupplierCertificateDialog({
                                         certName: '营业执照',
                                         certType: 'business_license',
                                       });
-                                      setRequestForm({ owner: '李采购', dueDate: '', note: '' });
+                                      setRequestForm({
+                                        owner: currentOwner,
+                                        dueDate: '',
+                                        note: '',
+                                      });
                                     }}
                                   >
                                     {t('scm.supplier_cert_request.k12')}

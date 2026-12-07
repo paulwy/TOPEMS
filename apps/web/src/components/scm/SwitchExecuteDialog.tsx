@@ -27,6 +27,7 @@ import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { switchExecuteApi } from '@/api/scm/switchExecute';
 import type { SwitchCheck, SwitchPlan } from '@/api/scm/switchExecute';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/hooks/useAuth';
 
 interface SwitchExecuteDialogProps {
   open: boolean;
@@ -60,6 +61,8 @@ export default function SwitchExecuteDialog({
   onDone,
 }: SwitchExecuteDialogProps) {
   const { t } = useTranslation('scm');
+  const { user } = useAuth();
+  const currentOwner = user?.name || user?.username || '';
   const [plan, setPlan] = useState<SwitchPlan | null>(null);
   // T113：执行前置体检，阻断项没清掉就不给执行
   const [check, setCheck] = useState<SwitchCheck | null>(null);
@@ -68,7 +71,7 @@ export default function SwitchExecuteDialog({
   const [picked, setPicked] = useState<string[]>([]);
   const [handoverQuota, setHandoverQuota] = useState(true);
   const [note, setNote] = useState('');
-  const [owner, setOwner] = useState('李采购');
+  const [owner, setOwner] = useState(currentOwner);
   const [message, setMessage] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
 
