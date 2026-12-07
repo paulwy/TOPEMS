@@ -337,3 +337,39 @@ lims 表一旦有真实数据，这套语句即按固定 2–3 条缓存，不�
 **证据边界**：21 张表生产数据 0 行、机上 `work_orders` 之外的 mes 表没有真实负载，本次属**预防性收口，没有可量化收益**；能证明的只有「语句文本恒定、行为不变（200/total=0）、AssertSqlSafe 归零」。真正收益（sqlx 预编译缓存复用率、prepare 次数）要等这些表进量后，用 `pg_stat_statements` 的前后 calls/条数对比来体现。
 
 `where_clause` 类动态拼 SQL 的**剩余影响面**只有「sqlx 语句缓存复用率与 prepare 次数」，不改结果语义；至此 `svc/mes` 已清零，其他服务（`svc/lims` 之外）按同一模板单独立项、单独 PR 推进。
+## 十四、finance 第一批：科目 / 币种 / 审计 / 税务列表收口（8 表 0 行 + 币种 24 行）
+
+`svc/mes` 清零后按同一模板转向 `svc/finance`（全服务 27 文件 / 77 处，是剩余最大的一个）。本批先做**列表特征最明确、SQL 拼接最直白**的四个模块（PR #522，squash `3d59d90f7`；生产包由分支 HEAD `97042bdc3` 构建，22:48 部署）：4 文件、+123/−274、`AssertSqlSafe` 77 → 61（16 处归零）。
+
+| 函数 | 表 | 原写法 | 收口后 |
+| --- | --- | --- | --- |
+| `currencies::list_currencies` | `core_finance_currencies` | `conditions` + `params: Vec<String>` 拼接，search 占 2 符，`is_active` 以 **String 绑定 bool 列** | `$1` search(共用 code/name)、`$2::bool` is_active、`$3/$4` LIMIT/OFFSET |
+| `accounting_subjects::list_accounting_subjects` | `accounting_subjects` | 同上三条件各自占位，`deleted_at IS NULL` 前缀 | `$1` search、`$2` category、`$3` status、`$4/$5` |
+| `audit_v52::list_rules` | `finance_audit_rules_v52` | category / is_active 二维分支 | `$1` category、`$2::bool` is_active |
+| `audit_v52::get_findings` | `finance_audit_findings_v52` | 三条件 + `$LIMIT/$OFFSET` **字符串替换内插** | `$1` status、`$2` severity、`$3` entity_type、`$4/$5` |
+| `audit_v52::get_alerts` | `finance_anomaly_alerts_v52` | 同上，含 `is_resolved` 布尔 | `$1` detection_type、`$2` severity、`$3::bool` is_resolved、`$4/$5` |
+| `audit_v52::get_alert_history` | `finance_alert_history_v52` | 同上，两个布尔 | `$1` channel、`$2::bool` is_delivered、`$3::bool` is_acknowledged、`$4/$5` |
+| `tax_v56::get_forms` | `finance_v56_tax_forms` | status 的占位序号随 form_type 有无在 `$1/$2` 间切换 | `$1` form_type、`$2` status（`LIMIT 500` 常量） |
+| `tax_v56::get_rate_schedule` | `finance_v56_tax_rates` | 同上 | `$1` rate_type（入参名 tax_type）、`$2` jurisdiction（`LIMIT 200`） |
+| `tax_v56::get_tax_plans` | `finance_v56_tax_plans` | 单条件 | `$1` status（`LIMIT 200`） |
+
+顺带清掉 `tax_v56` 里两处**静态字符串**上多余的 `AssertSqlSafe`（`get_summary` 的 `GROUP BY form_type`、`get_draft_forms` 的 `status='draft'` 常量查询）——它们不含任何插值，包装只是噪声。
+
+三个值得记的点：
+
+1. `currencies` 原代码把 `is_active`（`Option<bool>`）`to_string()` 后绑到 `is_active = $n` 的参数上；sqlx 对 bool 参数会按列类型推断，String 绑定要么运行期报类型错、要么走隐式转换。改为 `$2::bool` 直接绑 `Option<bool>`，语义不变且消除了这个隐患。
+2. `get_forms` / `get_rate_schedule` 原来的「有无前一个条件决定本条件是 `$1` 还是 `$2`」逻辑，在 `params` 绑定侧是隐式对齐的（None 时少 bind 一次，恰好对上序号）；这类写法一旦有人调整 bind 顺序就会错位（crm `score_max` 那次就是这么坏的）。固定占位符后两个 `Option` 都显式 bind，不再依赖「跳过一个 bind」的巧合。
+3. `audit_v52` 的 `execute_rules` 用 `rule.condition["sql"]` 里**配置驱动的 SQL**，这是业务上的动态 SQL，必须保留 `AssertSqlSafe`；`update_rule` 的动态 SET 片段同理，属另一类（写入路径），不在本轮列表范围。
+
+验证（生产 `97042bdc3`，22:48 CST）：
+
+- 编译/静态：`cargo check -p topems-finance` 干净；`cargo clippy -p topems-finance --no-deps --all-targets` 0 warning；`cargo test -p topems-finance --lib` 非 DB 用例 **1237 passed / 4 failed / 1 ignored**，4 个失败全部是 `b3_collection_tests` 等需要 `TEST_DATABASE_URL` 的用例（本机 `topems_test_runner` 角色走 TCP 报 `28P01 password authentication failed`、走 socket 报 peer auth，属环境凭据问题，与本次改动无关，未计入回归）。
+- 生产预校验（`SET ROLE topems_app` + `app.tenant_id` + RLS）：currencies 模板两形态 `EXPLAIN ANALYZE` 0.435 ms / 0.095 ms（16 行 / 2 行）；tax_forms 0.486 ms、findings COUNT 0.351 ms，`$n IS NULL` 短路正常。
+- 接口：9 个列表端点 × 2 形态（无条件、带条件组合）**全 200**。`tax/forms?form_type=VAT&status=filed` 首次 400 是**参数层枚举校验**（`TaxFormStatus` 只收 draft/calculated/submitted/accepted/rejected），换 `status=draft` 后 200 —— 与本次 SQL 改动无关，旧版同样 400。`currencies?search=C&is_active=true` 返回 `total=1`（本租户可见 8 行中命中 1），是唯一有真实行返回的端点。
+- `pg_stat_statements`：9 张表**共 13 条新 queryid**（currencies / accounting_subjects / findings / anomaly_alerts / alert_history 各 COUNT+FETCH 一对，audit_rules / tax_forms / tax_rates / tax_plans 只有 FETCH，本就无分页 COUNT），calls 2–4，与「base + combo + 首轮重试」次数对齐；条件组合完全不同的请求仍共用同一文本。
+  - 其中 currencies 的 FETCH、findings 的 COUNT、tax_forms 的 FETCH 在 pgss 里显示为 `PREPARE p_c1 / p_a1 / p_t1` 开头，是本次预校验手工 `PREPARE` 先入表、接口调用按 queryid 合并进去（calls 3 而非 2），与前一轮 `o_cnt` 是同一现象。
+  - 另注意 pgss 把 `WHERE TRUE` 归一化成 `WHERE $4`（常量 -> 参数），看文本时不要误判成语法错误。
+
+数据边界：9 张表里 8 张生产 **0 行**，只有 `finance.core_finance_currencies` 有 24 行（NULL 租户 8 / platform 8 / 零租户 8），因此仍是**预防性收口**：可证的是「行为不变 + 文本恒定 + 两个参数错位隐患被消除」，没有可量化收益。
+
+剩余 `finance` 61 处按模块分下一批：`sales_invoice`(4)、`mod.rs`(4)、`settlement_v55`(3)、`forecast_v53`(3)、`services/finance/{report,reconciliation,voucher,voucher_generation,refund,receivable,prepayment,payment_record,payable,collection,aging}`(各 1–3)、`risk_v54/risk_v59`、`reports_v57`、`decision_v60`、`compliance_v51`、`pg_materialized_views`；其中 `rule.condition["sql"]` 配置驱动 SQL 与 `update_rule` 动态 SET 属保留项，不按「清零」处理。
