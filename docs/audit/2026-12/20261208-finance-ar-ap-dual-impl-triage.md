@@ -236,7 +236,7 @@ WHERE settlement_status IS NULL;
 - **删死方法**：`FinanceService::list_receivables` / `list_payables` 全仓零调用，已删；`get/update/delete` 保留（有单测）。
 - **演示种子切台账**：`seed_demo_finance_sales_data.sql` 的 3 应收 + 3 应付改写 `finance.erp_receivables/erp_payables`，编号 `AR/AP-2026-000x`，状态 `active/inactive`，核销态 `unpaid/partial/paid`，校验块同步。
 - **nullable 棘轮基线**：切表让 `check-nullable-mapping --gate` 出现 4 条 new（`row_to_*` 读 `erp_*.amount/received_amount/paid_amount`）与 8 条 stale（旧 `finance.receivables/payables` 列）。这批是同一形态的平移，代码侧本就有 `try_get(...).unwrap_or(Decimal::ZERO)` 兜底，跑 `--write-baseline` 收缩登记，门禁回到 `new=0 stale=0`。
-- **建议**：金额列在台账表上设 `NOT NULL DEFAULT 0` 可从根上消掉这类登记，留待下一次建表类迁移一并做，本轮不动生产表。
+- **建议**：金额列在台账表上设 `NOT NULL DEFAULT 0` 可从根上消掉这类登记。~~留待下一次建表类迁移~~ → 2026-12-08 07:36 已落地（迁移 `20261208190000`，基线 4 条已删），见 `docs/deploy/release-role-split-2026-12-08.md` §11。
 
 两处改动均不在服务运行路径上，不触发重新发布。详见 `20261207-p1-perf-baseline.md` §二十。
 

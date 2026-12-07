@@ -1,0 +1,22 @@
+feat(scm): 看板结论一键转待办（T194）
+
+T190 有了待办，T191/T192 有了结论，但两头没接上：看一眼「3 类复发、3 张过承诺日」，
+周会后还是靠人记。这一步把结论直接折成待办。
+
+- po_health_followup.rs 新增 POST /purchase-orders/health-followups/generate：
+  * source=commitment：按责任人聚合在办已过承诺日的单，每人一条
+    「清理 N 张过承诺日的单」，3 天内清账，备注带最近逾期天数与单号；
+  * source=recurrence：按复发命中项一条「复盘「X」复发（在办 N 张、已销号过）」，
+    责任人取该命中项在办单最多的那个人，7 天内复盘，备注带在办样本；
+  * 同名未完成待办跳过，重复点不会灌重复条目；未知 source 返回 400 且不落库。
+- 前端：poHealthFollowupApi.generate；承诺兑现弹窗底部「转成待办」
+  （无在办逾期时禁用）、复发雷达弹窗底部「生成复盘待办」（无复发时禁用），
+  生成后自动弹出待办清单并刷新本页数据；中英各补相应文案。
+- 重新生成 docs/api/openapi.json（新增 1 个 path / 33 行）。
+
+实测：commitment 生成 2 条（李娜「清理 2 张」、王强「清理 1 张」，承诺 12-08）；
+recurrence 生成 3 条（无请购 6 张→王强、无合同 3 张→王强、高于合同价 1 张→张伟，
+承诺 12-12）；再次调用全部跳过，待办合计 8 条未完成。
+
+门禁：design-tokens 0 超基线、fmt --check、tsc、vitest scm 75 用例、
+cargo test -p topems-scm --lib 944、openapi_route_parity、覆盖/注解path/地板/legacy 全 PASS。

@@ -4846,3 +4846,10 @@ backfilled_legacy_versions:
     effect: "业务附件关联层（#600）：新建 public.core_file_attachments（file_id 外键指向 core_files ON DELETE CASCADE、entity_type/entity_id 多态关联、tenant_id/uploader_id、deleted_at 软删），把 core_files 里的文件挂到业务实体；建 entity(部分索引)/tenant 两条普通索引与 (file_id, entity_type, entity_id) 部分唯一索引，启用 RLS + FORCE RLS + rls_tenant_isolation 策略，支撑 /api/core/file/attachments 列表/详情/绑定/解绑/下载。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；1 条 CREATE TABLE IF NOT EXISTS（含 1 个 ON DELETE CASCADE 外键，属父表删除级联清理）、3 条 CREATE INDEX IF NOT EXISTS、1 条 DROP POLICY IF EXISTS + CREATE POLICY。"
     note: "2026-12-08 人工补登并改号（#600 合入后与本批 160000 撞号）。文件本身未应用，改号后 checksums 同步重写。"
+  - version: "20261208190000"
+    file: "database/migrations/20261208190000_finance_erp_ar_ap_amount_notnull.sql"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 07:36 应用并记账（version=20261208190000, success=t）。首次以 20261208180000 应用后发现该号已被 file_attachments（#609）占用，账本行删除、文件改号为 190000 后重新 apply，180000 由 file_attachments 重新记账。"
+    effect: "把 finance.erp_receivables / finance.erp_payables 的 amount、received_amount、paid_amount 四列从「可空 + DEFAULT 0」收紧为「NOT NULL + DEFAULT 0」；先把历史 NULL 回填 0（生产实测 0 行，仅新环境兜底），再 SET NOT NULL。对应 nullable 棘轮基线删掉 4 条 finance.erp_* 登记。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；含 4 条 UPDATE 回填（erp_receivables.amount/received_amount、erp_payables.amount/paid_amount，均 WHERE <col> IS NULL）。列 DEFAULT 0 原本已存在，本次 ALTER 只重申默认值并加 NOT NULL。"
+    note: "2026-12-08 人工补登。改号原因：与 #609 合入的 20261208180000_file_attachments 撞号，按「已应用版本不可改字节」口径，改的是尚未合入主干的这一条；生产账本先后记录 180000=file attachments、190000=本迁移。"

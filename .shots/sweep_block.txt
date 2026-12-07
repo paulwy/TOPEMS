@@ -1,0 +1,119 @@
+/// 兜底扫描：每条单只看最新一条升级记录，超过 48 小时仍「待确认」就自动再升一级。
+///
+/// 为什么只看最新一条：如果 48 小时内已经有人手动再升级过，最新记录就是新的，
+/// 不需要系统再插一脚；只看最新也能天然避免同一条记录被反复升级。
+pub async fn sweep(txn: &mut PgConnection, tenant: Uuid) -> Result<i64, sqlx::Error> {
+    let latest = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT DISTINCT ON (po_no)
+               id::text AS id,
+               po_no,
+               tier,
+               days_past::bigint AS days_past,
+               owner_name,
+               escalate_to,
+               status,
+               channel,
+               (EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - created_at) / 3600))::bigint AS hours
+        FROM scm.po_health_escalation_notices
+        WHERE tenant_id = $1::uuid
+        ORDER BY po_no, created_at DESC
+        "#
+    ))
+    .bind(tenant)
+    .fetch_all(&mut *txn)
+    .await?;
+
+    let mut created = 0_i64;
+    for r in &latest {
+        let status: String = r.try_get("status").unwrap_or_else(|_| "sent".to_string());
+        let hours: i64 = r.try_get("hours").unwrap_or(0);
+        let escalate_to: String = r.try_get("escalate_to").unwrap_or_default();
+        if !needs_auto(&status, hours, &escalate_to) {
+            continue;
+        }
+        let po_no: String = r.try_get("po_no").unwrap_or_default();
+        let tier: String = r.try_get("tier").unwrap_or_else(|_| "red".to_string());
+        let days_past: Option<i64> = r.try_get("days_past").ok();
+        let owner_name: Option<String> = r.try_get("owner_name").ok();
+        let channel: String = r.try_get("channel").unwrap_or_else(|_| "in_app".to_string());
+        let from_id: Option<String> = r.try_get("id").ok();
+
+        let insert = sqlx::query(only_own_schema_query!(
+            "scm",
+            r#"
+            INSERT INTO scm.po_health_escalation_notices
+                (tenant_id, po_no, tier, days_past, owner_name, escalate_to, channel, note,
+                 operator_name, auto, auto_from)
+            VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, true, $10::uuid)
+            "#
+        ))
+        .bind(tenant)
+        .bind(&po_no)
+        .bind(&tier)
+        .bind(days_past.and_then(|v| i32::try_from(v).ok()))
+        .bind(owner_name.as_deref().map(str::trim).filter(|v| !v.is_empty()))
+        .bind(AUTO_TARGET)
+        .bind(&channel)
+        .bind(format!("升级 {hours} 小时仍未确认，系统自动上报{AUTO_TARGET}"))
+        .bind("system")
+        .bind(from_id)
+        .execute(&mut *txn)
+        .await;
+        match insert {
+            Ok(_) => created += 1,
+            Err(e) => tracing::warn!("自动升级失败({}): {}", po_no, e),
+        }
+    }
+    Ok(created)
+}
+
+/// 手动触发一次兜底扫描：给前端「立即跑一遍」用，也让联调不必等 48 小时。
+pub async fn sweep_now(
+    State(_state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<RaiseResult> {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
+        return e.0;
+    }
+    let tenant = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+    let result = sweep(txn, tenant).await;
+    let auto_created = match result {
+        Ok(n) => n,
+        Err(e) => {
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            tracing::error!("升级超时兜底扫描失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("升级超时兜底扫描失败", e));
+        }
+    };
+    if let Some(t) = guard.take() {
+        let _ = t.commit().await;
+    }
+
+    ApiResponse::success(
+        RaiseResult {
+            created: auto_created,
+            skipped: 0,
+            skipped_detail: Vec::new(),
+            hint: if auto_created > 0 {
+                format!("自动升级 {auto_created} 张到{AUTO_TARGET}")
+            } else {
+                "没有超时未确认的升级记录".to_string()
+            },
+        },
+        "ok",
+    )
+}
+

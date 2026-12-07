@@ -1,0 +1,25 @@
+feat(scm): 待办完成率并入兑现口径（T195）
+
+T190 的待办只能勾，勾完不留任何指标；T191 的兑现只看整改动作，不看会上定的动作。
+结果是「做完也没人看见」。这一步把待办执行补进兑现口径，链路从提醒→待办→兑现闭环。
+
+- po_health_followup.rs：load_board 增统计——
+  * 完成率 = 完成 /（完成 + 未完成），一位小数；
+  * 按 done_at 的东八区日期与承诺日比，拆出按期完成/超期完成与按期率；
+  * 平均完成用时 = 登记日→完成日，天；
+  * FollowupBoard 增 completionRate / doneOnTime / doneLate / doneOnTimeRate /
+    avgDoneDays，列表、一键生成、完成动作三处返回统一带上。
+- po_health_weekly_report.rs：新增 load_followup_summary（未完成/逾期/累计完成/
+  按期/超期），digest 追加一行「待办：未完成 N 条（逾期 K），累计完成 M 条，
+  按期完成 R%」，无待办时给「暂无会议待办」；WeeklyReport 增 followupOpen /
+  followupOverdue / followupDone / followupOnTimeRate；补 2 处断言（scm lib 944）。
+- 前端：待办弹窗标题右侧挂「完成率 X%（M 完成 / N 在办）」，表单上方加
+  「按期完成 x / 超期 y，按期率 z」「平均完成用时 d 天」两枚 Chip；
+  中英各补 k25~k27。
+
+实测：8 条未完成、2 条完成 → 完成率 20.0%；按期 1 / 超期 1 → 按期率 50.0%，
+平均用时 0.0 天（两条都是当天登记当天完成）；周报纪要多出「待办：未完成 8 条，
+累计完成 2 条，按期完成 50.0%」。
+
+门禁：design-tokens 0 超基线、fmt --check、tsc、vitest scm 75 用例、
+cargo test -p topems-scm --lib 944、openapi_route_parity、覆盖/注解path/地板/legacy 全 PASS。

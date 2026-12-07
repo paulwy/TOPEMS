@@ -1,0 +1,31 @@
+feat(scm): 整改处置 SLA 看板——按责任人看响应、闭环与超期率 (T181)
+
+T171–T180 把「逾期 → 催办 → 升级 → 兜底 → 供应商视角」补完了，但指标都在数
+「发生了几次」，没人回答「处理得够不够快」：登记之后多久才有人动、闭环平均
+几天、超承诺日的单压在谁手上。
+
+这一批补时间口径：
+
+- 新模块 `svc/scm/src/modules/po_health_sla.rs`：
+  `GET /purchase-orders/health-actions/sla`，按 `owner_name` 聚合
+  `scm.po_health_actions`，给出每人的单数、未闭环、已闭环、超期未闭环、
+  平均响应小时（`updated_at - created_at`，过滤掉 60 秒内的自动回写）、
+  平均闭环天（只算 closed）。
+  - 达标线：响应 ≤ 24 小时（`RESPOND_SLA_HOURS`）、闭环 ≤ 3 天（`CLOSE_SLA_DAYS`）；
+  - 掉队判定 `is_behind`：响应或闭环任一项超期，或超期率 > 50%；
+  - 结论文案：达标 / 响应超期 / 闭环超期 / 双项超期；
+  - 看板汇总：责任人数、单数、未闭环、超期未闭环、整体平均响应/闭环、掉队人数。
+- 前端 `apps/web/src/api/scm/poHealthSla.ts` + `PoHealthSlaDialog.tsx`：
+  4 张卡（责任人数 / 平均响应 / 平均闭环 / 超期未闭环，超阈值显示红色）、
+  「全部责任人 / 只看掉队」切换、超期率进度条 + 百分比、结论 Chip；
+  入口挂在整改跟踪 footer「SLA 看板」（`scm.po_health_sla.k0`），
+  文案 `scm.po_health_sla.k0~k24`。
+
+实测（真库，7 条处置记录）：
+- 张伟 3 张 / 未闭环 2 / 超期 0 / 平均响应 144h / 平均闭环 6 天 → 双项超期；
+- 李娜 2 张全未闭环、超期率 100%、响应 6.2h → 闭环超期；
+- 王强 2 张全未闭环、超期率 100%、响应 6.2h → 闭环超期；
+- 汇总「3 位责任人共 7 张单，其中 6 张未闭环、4 张已超承诺日；3 位响应或闭环不达标」。
+
+门禁：design-tokens strict 0 偏差、cargo fmt --check、tsc --noEmit、
+vitest src/components/scm 27 文件 75 用例、cargo test -p topems-scm --lib 919 全过。

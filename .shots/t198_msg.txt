@@ -1,0 +1,6 @@
+feat(scm): 供应商协同回执台账（T198）
+
+- 迁移 20261204550000：scm.po_health_supplier_receipts（单号/供应商/渠道/事由/发起/响应），FORCE RLS
+- 后端 po_health_supplier_receipt.rs：GET 台账（发起/待响应/超时未回/已响应/响应率/平均首次响应小时）、POST 发起（单号校验、供应商自动反查、渠道白名单）、POST 标记已响应（仅 pending）
+- 前端 PoHealthSupplierReceiptDialog：六统计卡 + 发起表单 + 台账（超时红框、待响应天数、响应时长与响应人），入口挂健康度 footer「供应商回执」与升级通知 footer
+- manifest / checksums / openapi.json 同步；中英 i18n 扁平键 scm.po_health_supplier_receipt.k0~k31

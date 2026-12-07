@@ -1,0 +1,6 @@
+feat(scm): 回执升级催办与超时再升级（T202）
+
+- 迁移 20261205060000：升级台账增 remind_count/last_reminded_at/escalated_to_lead/lead_at
+- 后端：新增 POST escalations/remind（仅 sent 可再催，计数+1、记最近提醒时间）与 POST escalations/lead-escalate（sent 且满 48 小时未确认→escalated_to_lead=true、lead_at=now()、escalate_to 改写采购负责人）；看板增 pendingLead/leadEscalated 与对应 hint，纯函数 should_lead_escalate 带单测
+- 前端：统计卡 6 格、台账「再次提醒」按钮 + 已再催 N 次 / 已上报 red chip，footer「上报负责人（n）」
+- 实测：两条超时回执升级→DEMO1 再催 1 次→压 49 小时→上报负责人 1 条（待上报 1→0，已上报负责人 0→1），escalate_to 变采购负责人

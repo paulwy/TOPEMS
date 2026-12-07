@@ -1,0 +1,26 @@
+feat(scm): 问题复发雷达（T192）
+
+整改最容易糊弄自己的地方是「闭环了」：同一类问题换个单号又冒出来，台账上看不出。
+每次登记整改都留了命中项快照（flags），这一步按命中项反查，把复发摆到台面上。
+
+- 新模块 po_health_recurrence.rs（只读聚合，无新表）：
+  * GET /purchase-orders/health-recurrence；
+  * 命中项归一（小写/去空/去重），已闭环计「已销号」，在办计「在办」，
+    两边都 >0 判复发；
+  * 输出命中项清单（按复发→在办数排序，最多 20 类）、最近闭环单与在办样本、
+    以及「闭环了但没留复盘备注」的清单；
+  * normalize_flags / is_recurring / flag_label 抽纯函数并补 4 条单测
+    （scm lib 943 通过），未知命中项按原码展示不静默吞掉。
+- 前端 poHealthRecurrence.ts + PoHealthRecurrenceDialog.tsx：四张统计卡
+  （整改记录/命中项/复发/闭环未留复盘）、只看复发开关、命中项卡片
+  （销号数、在办数、复发红标、最近闭环、在办样本）、未留复盘清单。
+- 入口挂在健康度弹窗底部「复发雷达」。
+- 中英 scm.json 补 scm.po_health_recurrence.k0~k15。
+- 重新生成 docs/api/openapi.json（新增 1 个 path / 28 行）。
+
+实测（现库 7 条整改、5 类命中项）：3 类复发——无请购（销号 1/在办 6）、
+无合同（1/3）、高于合同价（1/1），最近闭环单均为 PO-T169-DEMO3；超配额、
+合同失效只出现在在办单，不算复发。判为高风险。
+
+门禁：design-tokens 0 超基线、fmt --check、tsc、vitest scm 75 用例、
+cargo test -p topems-scm --lib 943、openapi_route_parity、覆盖/注解path/地板/legacy 全 PASS。

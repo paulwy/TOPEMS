@@ -1,0 +1,21 @@
+feat(scm): 整改责任人对账——按人摊开未闭环、超期与耗时 (T186)
+
+周报看总量、趋势看方向，落到动作上还得按人过账：谁名下压着几张、几张已经
+过承诺日、平均几天闭环、被催过几次。这一批把责任人摊开成一页。
+
+- 新模块 `svc/scm/src/modules/po_health_owner_ledger.rs`：
+  `GET /purchase-orders/health-owner-ledger`，一条 CTE 按 owner_name 汇总
+  未闭环、超期（未闭环且承诺日已过）、已闭环、已闭环平均耗时（天，排除
+  60 秒内自动回写）、最近在办承诺日，并左连催办表取被催批次数；返回
+  3 档 severity（超期 alert / 有在办 watch / 全闭环 ok）与一句 hint。
+  `severity_of` 纯函数固定优先级。
+- 前端 `poHealthOwnerLedger.ts` + `PoHealthOwnerLedgerDialog.tsx`：每人一行
+  （未闭环/超期 Chip、已闭环与平均耗时、被催批次、最近承诺日、一句结论），
+  顶部「只看有超期」开关；入口挂在健康度弹窗 footer「责任人对账」。
+
+实测（真库）：3 位责任人、6 张未闭环、4 张超期。李娜、王强各 2 张全部超期、
+被催 3 批、最近承诺日 11-20/11-25；张伟 2 张在办未超期、已闭环 1 张平均 6.0 天、
+被催 1 批。
+
+门禁：design-tokens strict 0 偏差、cargo fmt --check、tsc --noEmit、
+vitest src/components/scm 27 文件 75 用例、cargo test -p topems-scm --lib 925 全过。

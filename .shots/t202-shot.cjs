@@ -1,0 +1,27 @@
+const { chromium } = require('playwright');
+(async () => {
+  const browser = await chromium.launch({ headless: true, channel: 'chrome' });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1050 } });
+  const page = await ctx.newPage();
+  await page.goto('http://127.0.0.1:3103/login');
+  await page.locator('input').nth(0).fill('admin');
+  await page.locator('input').nth(1).fill('Topems@2026');
+  await page.getByRole('button', { name: /登录|Sign in/i }).click();
+  await page.waitForTimeout(3000);
+  await page.goto('http://127.0.0.1:3103/scm/purchase-orders');
+  await page.waitForTimeout(2500);
+  await page.getByRole('button', { name: /整改跟踪/ }).first().click({ force: true });
+  await page.waitForTimeout(1200);
+  await page.getByRole('button', { name: /健康度/ }).first().click({ force: true });
+  await page.waitForTimeout(1200);
+  await page.getByRole('button', { name: /供应商回执/ }).first().click({ force: true });
+  await page.waitForTimeout(2200);
+  await page.locator('.MuiDialog-root').last().getByRole('button', { name: /回执超时升级/ }).click({ force: true });
+  await page.waitForTimeout(2200);
+  await page.screenshot({ path: '/Users/air/tp-t149/.shots/t202-remind.png' });
+  await page.locator('.MuiDialog-root').last().getByRole('button', { name: /上报负责人/ }).first().click({ force: true });
+  await page.waitForTimeout(2000);
+  await page.screenshot({ path: '/Users/air/tp-t149/.shots/t202-lead.png' });
+  console.log('shots done');
+  await browser.close();
+})().catch((e) => { console.error('FAIL', e); process.exit(1); });

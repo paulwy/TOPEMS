@@ -1,0 +1,30 @@
+feat(scm): 整改承诺日改期申请——把偷偷改 due_date 变成可审的流程 (T187)
+
+整条整改链路走到 T186 已经能闭环，只剩一个口子：承诺日只能靠改库。责任人
+遇到确实做不完的单，要么硬扛成超期，要么线下打招呼偷偷改，两头都不留痕。
+这一批把改期做成申请单：填新日期和原因，主管批了才回写 due_date。
+
+- 新迁移 `database/migrations/20261204500000_scm_po_health_due_requests.sql`：
+  `scm.po_health_due_requests`（po_no、原/新承诺日、延后天数、原因、
+  pending/approved/rejected、审批人/时间/意见），tenant+po_no 的 pending
+  唯一索引挡住重复申请，GRANT topems_app、FORCE RLS，已在库上执行；
+- 新模块 `svc/scm/src/modules/po_health_due_request.rs`：
+  - `GET /purchase-orders/health-due-requests`：待审批优先排序，返回
+    待审/批准/驳回计数与 hint；
+  - `POST /purchase-orders/health-due-requests`：校验单存在、未闭环、
+    新日期晚于原承诺日、无重复待审，快照 owner/原承诺日与延后天数；
+  - `POST .../decide`：批准时在同一事务里把 `po_health_actions.due_date`
+    回写为新日期并记 updated_by，申请置 approved；驳回只记意见；
+  - `days_between` / `status_label` 纯函数固定口径。
+
+- 前端 `poHealthDueRequest.ts` + `PoHealthDueRequestDialog.tsx`：上半屏发起
+  改期（未闭环单选单、新承诺日、必填原因），下半屏申请台账（状态 Chip、
+  原→新日期、延后天数、原因、审批留痕，待审行直接批/驳）；入口挂在整改
+  跟踪 footer「改期申请」。
+
+实测（真库）：PO-REN-DEMO1（李娜，11-20 → 12-20，延后 30 天）待审批；
+PO-T169-DEMO5（王强，11-25 → 12-08，延后 13 天）批准后
+`po_health_actions.due_date` 已回写为 2026-12-08，申请留痕 admin/11:59。
+
+门禁：design-tokens strict 0 偏差、cargo fmt --check、tsc --noEmit、
+vitest src/components/scm 27 文件 75 用例、cargo test -p topems-scm --lib 927 全过。

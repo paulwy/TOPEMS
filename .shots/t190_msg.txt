@@ -1,0 +1,24 @@
+feat(scm): 整改会议待办（T190）
+
+T185 的周报能一键生成纪要，但纪要是文本——发到群里就散了，谁答应哪天做什么
+没人跟。这一步把「会上定的动作」落成可勾的待办，整改闭环从提醒走到承诺动作。
+
+- 迁移 20261204530000_scm_po_health_followups.sql：scm.po_health_followups
+  （title/owner_name/po_no 可选/due_date/note/status=open/done、done_at/by/name/note），
+  带状态索引与责任人索引；已 GRANT topems_app 并 FORCE RLS。
+- 新模块 po_health_followup.rs：
+  * GET  /purchase-orders/health-followups：未完成优先、期限升序，返回待完成/逾期/已完成计数；
+  * POST /purchase-orders/health-followups：登记待办，校验标题长度、责任人、日期格式；
+  * POST /purchase-orders/health-followups/done：勾完成，回写完成人与备注。
+  is_overdue / days_left / status_label 抽纯函数并补 3 条单测（scm lib 935 通过）。
+- 前端 poHealthFollowup.ts + PoHealthFollowupDialog.tsx：一条登记表单（内容/责任人/
+  关联单号/完成日期/备注）+ 待办列表（逾期红 Chip、剩余天数、完成按钮、完成人留痕）。
+- 入口挂在整改周报弹窗底部「待办」，纪要抄完就能顺手拆动作。
+- 中英 scm.json 补 scm.po_health_followup.k0~k24。
+- 重新生成 docs/api/openapi.json（新增 2 个 path / 91 行）。
+
+实测：登记 4 条（李娜 2、王强 1、张伟 1），其中「复盘 PO-REN-DEMO1 升级无人认领原因」
+承诺 12-04 标红「已逾期 · 逾期 1 天」；勾完张伟那条后提示变「3 条待完成，暂无逾期；已完成 2 条」。
+
+门禁：design-tokens 0 超基线、fmt --check、tsc、vitest scm 75 用例、
+cargo test -p topems-scm --lib 935、openapi_route_parity 通过。

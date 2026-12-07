@@ -1,0 +1,23 @@
+feat(scm): 周报纪要并入兑现与复发结论（T193）
+
+周报原来只讲条数：新挂几张、闭环几张、升级几次。抄到周会上，领导追问的却是
+「答应的做到没有、同一问题是不是又犯了」——这两句话以前不在纪要里。
+
+- po_health_weekly_report.rs：
+  * 新增现势汇总 load_commitment_summary：按承诺日/闭环日算按期、超期、
+    在办过期与平均延误；按 flags 快照算「销号过且又在办」的复发命中项；
+  * 口径直接复用 T191/T192 的纯函数（on_time_rate / late_days / normalize_flags /
+    flag_label），周报与两个看板不会打架；
+  * digest 末尾追加两行：兑现（承诺/按期/超期/按期率/平均延误/在办过期）与
+    复发（几类、哪几类）；无承诺或未复发时给对应话术；
+  * WeeklyReport 增字段 commitmentRate / commitmentOnTime / commitmentLate /
+    commitmentOpenOverdue / avgLateDays / recurringCount / recurringLabels；
+  * 补 2 条单测（969→944 中新增 2 用例，scm lib 944 通过）。
+- 前端：WeeklyReport 类型补齐；周报弹窗在「可复制纪要」上方加两枚结论 Chip
+  （按期率·超期、复发类别），中英各补 k15/k16。
+
+实测 4 周周报：兑现行「承诺 7 条，按期 0 / 超期 1，按期率 0.0%，平均延误 4.0 天；
+在办已过承诺日 3 条」，复发行「3 类问题销号后又在办——无合同、无请购、高于合同价」。
+
+门禁：design-tokens 0 超基线、fmt --check、tsc、vitest scm 75 用例、
+cargo test -p topems-scm --lib 944、openapi_route_parity、覆盖/注解path/地板/legacy 全 PASS。

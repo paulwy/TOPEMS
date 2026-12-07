@@ -1,0 +1,25 @@
+feat(scm): 整改提醒定向到人（T189）
+
+T188 的通知台解决「打开能看全」，但通知还躺着等自投罗网：主管知道谁超期，
+责任人自己不开弹窗就永远不知道。这一步把提醒落到具体责任人身上。
+
+- 迁移 20261204520000_scm_po_health_owner_pings.sql：scm.po_health_owner_pings
+  记一次定向提醒（owner_name、po_count、po_nos 发送时快照、message、status、
+  acked_at/by/name/note），带责任人索引与状态索引；已 GRANT topems_app 并 FORCE RLS。
+- 新模块 po_health_owner_ping.rs:
+  * GET  /purchase-orders/health-owner-pings：历史提醒（按时间倒序）+ 待确认/已确认计数，
+    同时返回候选人（各自名下未闭环单数、最近承诺日、话术预览）；
+  * POST /purchase-orders/health-owner-pings：按责任人发提醒，跳过已无未闭环单的人，
+    逐条落库并回传新列表；
+  * POST /purchase-orders/health-owner-pings/ack：责任人确认收到，回写 acked 与确认人；
+  build_message / status_label 抽纯函数并补 3 条单测。
+- 前端 poHealthOwnerPing.ts + PoHealthOwnerPingDialog.tsx：勾选责任人（全选/清空）、
+  实时话术预览、发送；下方历史列表带状态 Chip、单号快照与「确认收到」。
+- 入口挂在责任人对账弹窗底部「定向提醒」。
+- 中英 scm.json 补 scm.po_health_ping.k0~k23。
+
+顺带修 T188：po_health_alerts 四个 handler 补 utoipa 注解并注册进 openapi paths，
+路由注解棘轮由漏注变 PASS。
+
+门禁：design-tokens 0 超基线、fmt --check 通过、tsc 通过、vitest scm 75 用例通过、
+cargo test -p topems-scm --lib 932 通过、openapi_route_parity 通过。

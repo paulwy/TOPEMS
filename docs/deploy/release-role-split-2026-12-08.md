@@ -199,3 +199,15 @@ scp 两个文件 → topems-prod:~/topems/releases/
 | `ci/green-main-20261203` 长期分叉 | 远端分支已不存在 | 自动消解 |
 
 说明：`production-deploy.sh` 的守卫只是防御性提示，不改其 Linux 行为；生产机上的旧副本仍在原地，下次 `git pull` 后自动带上新守卫。
+
+## 11. 台账金额列 NOT NULL 落地（2026-12-08 07:36）
+
+- 迁移 `20261208190000_finance_erp_ar_ap_amount_notnull.sql`：`finance.erp_receivables` 的 `amount/received_amount`、`finance.erp_payables` 的 `amount/paid_amount` 由「可空 + DEFAULT 0」收紧为「NOT NULL + DEFAULT 0」。先回填历史 NULL→0（生产实测 0 行，仅新环境兜底），再 `SET NOT NULL`。回滚脚本同号 `.rollback.sql` 只 `DROP NOT NULL`。
+- 生产已应用：账本 `20261208190000 = finance erp ar ap amount notnull`，四列 `is_nullable=NO`、`default=0`。
+- nullable 棘轮基线删掉 4 条 `finance.erp_*` 登记，`--gate` 的 `stale=0`。
+
+**改号插曲（值得记）**：首次用 `20261208180000`，与 #609 合入的 `20261208180000_file_attachments` 撞号，且该号已在 manifest/checksums 登记。处置：删生产账本 180000 行、文件改号 190000、重放并记账；180000 由 file_attachments 重新 apply。教训：新建迁移前先 `ls database/migrations | grep <版本号>` **并且**查 `migration_manifest.yaml`，只看本地目录不够——并行批次抢号是常态。
+
+**顺带暴露的既有欠账**：刷新列快照（19363 行，`ledger_max=190000`）后 `check-nullable-mapping --gate` 报 20 条 new，其中旧快照下就已红 8+ 条，全部来自并行批次：communication 1 条（`core_notification_templates.notification_type`）、scm po_health 10 条（`po_health_actions.owner_name/flags`、`po_health_closure_audits.batch_no/flags_*`、`po_health_followup_escalations.owner_name`）、flow/unified-core 9 条（`core_form_definition(_versions).name/category`、`core_workflow_instances.variables/status`、`core_workflow_tasks.status`）。这批属各自模块的收口项（COALESCE / `Option<T>` / 补 NOT NULL），本次**没有**写进基线（棘轮不放水），需模块负责人跟进。
+
+资产同步：`database/checksums.txt` +1、`migration_manifest.yaml` 人工补 `effect/destructive_scan`、`prod_cols.psv` 与 `.meta.json` 刷新。`regen-assets.sh` 复核 PASS。
