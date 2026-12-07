@@ -266,6 +266,9 @@ CASE_GATES = {
     "nullable-mapping": "scripts/ci/check-nullable-mapping.mjs",
     "axum-layer-order": "scripts/ci/check-axum-layer-order.cjs",
     "config-sources": "scripts/ci/check-config-sources.cjs",
+    "baseline-integrity": "scripts/ci/check-baseline-integrity.mjs",
+    "repo-tenant-nil-bind": "scripts/ci/check-repo-tenant-nil-bind.cjs",
+    "pool-direct-system-scope": "scripts/ci/check-pool-direct-system-scope.py",
 }
 
 def case_route_annotation_paths():
@@ -481,6 +484,91 @@ def case_config_sources():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def case_baseline_integrity():
+    """基线完整性：回填版本号 ≤ 锚点的迁移 → 必须红；现状 → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-baseline-")
+    try:
+        bdir = os.path.join(d, "database", "baseline")
+        mdir = os.path.join(d, "database", "migrations")
+        os.makedirs(bdir, exist_ok=True)
+        os.makedirs(mdir, exist_ok=True)
+        for name in os.listdir(os.path.join(ROOT, "database", "baseline")):
+            shutil.copyfile(os.path.join(ROOT, "database", "baseline", name),
+                            os.path.join(bdir, name))
+        for name in os.listdir(os.path.join(ROOT, "database", "migrations")):
+            if name.endswith(".sql"):
+                _write(os.path.join(mdir, name), "")
+        run(["git", "-C", d, "init", "-q"])
+        run(["git", "-C", d, "add", "-A"])
+        cmd = [NODE, "scripts/ci/check-baseline-integrity.mjs", "--json"]
+        env = {"GATE_REPO_ROOT": d}
+        rc = run(cmd, env)
+
+        _write(os.path.join(mdir, "20250101000000_mut_backdate.sql"), "")
+        run(["git", "-C", d, "add", "-A"])
+        rd = run(cmd, env)
+        return (
+            "基线完整性：回填版本号迁移必须红",
+            rd.returncode != 0 and "新增迁移版本必须 > 锚点" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_repo_tenant_nil_bind():
+    """仓库层 nil 租户绑定：bind(Uuid::nil()) → 必须红；bind(tenant_id) → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-nilbind-")
+    try:
+        repo = os.path.join(d, "svc", "rd", "src", "repositories")
+        os.makedirs(repo, exist_ok=True)
+        f = os.path.join(repo, "project_repository.rs")
+        cmd = [NODE, "scripts/ci/check-repo-tenant-nil-bind.cjs"]
+        env = {"GATE_REPO_ROOT": d}
+        _write(f, 'let q = sqlx::query("INSERT INTO x").bind(Uuid::nil());\n')
+        rd = run(cmd, env)
+        _write(f, 'let q = sqlx::query("INSERT INTO x").bind(tenant_id);\n')
+        rc = run(cmd, env)
+        return (
+            "仓库层 nil 租户绑定必须红",
+            rd.returncode != 0 and "nil 租户绑定" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_pool_direct_system_scope():
+    """池直连 + 系统身份：sqlx 直打 state.pool 且 TenantScope::system() → 必须红；scope_system → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-pool-")
+    try:
+        src = os.path.join(d, "svc", "demo", "src")
+        os.makedirs(src, exist_ok=True)
+        f = os.path.join(src, "q.rs")
+        cmd = [sys.executable, "scripts/ci/check-pool-direct-system-scope.py"]
+        env = {"GATE_REPO_ROOT": d}
+        _write(f, 'async fn q(state: AppState) -> Result<(), sqlx::Error> {\n'
+                 '    let s = TenantScope::system();\n'
+                 '    sqlx::query("SELECT 1").fetch_all(&state.pool).await?;\n'
+                 '    Ok(())\n}\n')
+        rd = run(cmd, env)
+        _write(f, 'async fn q(state: AppState) -> Result<(), sqlx::Error> {\n'
+                 '    let mut scope = state.db.scope_system();\n'
+                 '    sqlx::query("SELECT 1").fetch_all(&mut scope).await?;\n'
+                 '    Ok(())\n}\n')
+        rc = run(cmd, env)
+        return (
+            "池直连 + 系统身份必须红",
+            rd.returncode != 0 and "POOL-SYSTEM" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 CASES = {
     "destructive-sql": case_destructive_sql,
     "hardcoded-passwords": case_hardcoded_passwords,
@@ -497,6 +585,9 @@ CASES = {
     "nullable-mapping": case_nullable_mapping,
     "axum-layer-order": case_axum_layer_order,
     "config-sources": case_config_sources,
+    "baseline-integrity": case_baseline_integrity,
+    "repo-tenant-nil-bind": case_repo_tenant_nil_bind,
+    "pool-direct-system-scope": case_pool_direct_system_scope,
 }
 
 
