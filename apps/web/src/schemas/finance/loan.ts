@@ -197,7 +197,7 @@ export const loanSchema: EntitySchema = {
     ],
   },
 
-  actions: ['create', 'edit', 'detail', 'delete'],
+  actions: ['create', 'edit', 'delete'],
 
   formSections: [
     {
