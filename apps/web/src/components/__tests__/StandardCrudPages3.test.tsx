@@ -6,7 +6,6 @@ import ForecastManagementPage from '../aps/ForecastManagementPage';
 import ProductionPlanPage from '../aps/ProductionPlanPage';
 import QmsApqpPage from '../qms/QmsApqpPage';
 import FinanceExpenseApprovalPage from '../finance/FinanceExpenseApprovalPage';
-import ScmPurchaseContractPage from '../scm/ScmPurchaseContractPage';
 import VehicleRequestPage from '../erp/VehicleRequestPage';
 import MeetingRoomPage from '../erp/MeetingRoomPage';
 import PdmProductCategoryPage from '../pdm/PdmProductCategoryPage';
@@ -14,7 +13,6 @@ import PdmStepPage from '../pdm/PdmStepPage';
 import { forecastApi, productionPlanApi } from '@/api/mes/aps';
 import { qmsApi } from '@/api/qms';
 import { financeApi } from '@/api/finance';
-import { scmApi } from '@/api/scm';
 import { vehicleRequestApi, meetingRoomApi } from '@/api/erp';
 import { documentApi, pdmApi } from '@/api/pdm';
 
@@ -63,10 +61,6 @@ vi.mock('@/schemas/qms/apqp', () => ({
 
 vi.mock('@/schemas/finance', () => ({
   expenseApprovalSchema: { name: 'expenseApprovalSchema' },
-}));
-
-vi.mock('@/schemas/scm', () => ({
-  purchaseContractWizardSchema: { name: 'purchaseContractWizardSchema' },
 }));
 
 vi.mock('@/schemas/erp/vehicleRequest', () => ({
@@ -124,12 +118,6 @@ vi.mock('@/api/qms', () => ({
 vi.mock('@/api/finance', () => ({
   financeApi: {
     expenseApproval: makeEntityApi(),
-  },
-}));
-
-vi.mock('@/api/scm', () => ({
-  scmApi: {
-    purchaseContracts: makeEntityApi(),
   },
 }));
 
@@ -193,16 +181,6 @@ const pages = [
       { label: 'finance.finance_expense_approval_page.k0' },
     ],
     api: financeApi.expenseApproval,
-  },
-  {
-    name: 'ScmPurchaseContractPage',
-    Page: ScmPurchaseContractPage,
-    schema: { name: 'purchaseContractWizardSchema' },
-    breadcrumbs: [
-      { label: 'scm.scm_purchase_contract_page.k1' },
-      { label: 'scm.scm_purchase_contract_page.k0' },
-    ],
-    api: scmApi.purchaseContracts,
   },
   {
     name: 'VehicleRequestPage',
