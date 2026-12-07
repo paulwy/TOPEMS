@@ -47,9 +47,14 @@ run "运行期权限自举" node scripts/ci/check-no-runtime-permission-insert.m
 run "迁移归档/判读表" node scripts/ci/check-migration-archive.mjs --selftest
 run "池连接取用" node scripts/ci/check-pool-acquire.mjs --selftest
 run "定向迁移命名" node scripts/ci/check-directed-migrations.mjs --selftest
+run "schema 边界" node scripts/ci/check-schema-boundary.cjs --selftest
+run "API 边界" node scripts/ci/check-api-boundary.cjs --selftest
+run "真实模块租户中间件" node scripts/ci/check-real-module-tenant-middleware.mjs --selftest
+run "错误出口" node scripts/ci/check-error-handling.cjs --selftest
+run "租户数据一致性" node scripts/ci/check-tenant-integrity.mjs --selftest
 
 if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
     exit 1
 fi
-echo "GATE_SELFTEST_OK（20 项自证全部通过）"
+echo "GATE_SELFTEST_OK（25 项自证全部通过）"

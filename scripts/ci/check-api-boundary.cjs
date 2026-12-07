@@ -28,10 +28,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const REPO_ROOT = path.join(__dirname, '..', '..');
-const WEB_SRC = path.join(REPO_ROOT, 'apps', 'web', 'src');
+// 三处输入均可用 env 覆盖（自证喂夹具；排障时可只扫单个前端目录/服务）
+const WEB_SRC = process.env.GATE_WEB_SRC
+  ? path.resolve(process.env.GATE_WEB_SRC)
+  : path.join(REPO_ROOT, 'apps', 'web', 'src');
 const WEB_API = path.join(WEB_SRC, 'api');
-const SVC_DIR = path.join(REPO_ROOT, 'svc');
-const ALLOWLIST_PATH = path.join(__dirname, 'api-boundary-allowlist.json');
+const SVC_DIR = process.env.GATE_SVC_DIR
+  ? path.resolve(process.env.GATE_SVC_DIR)
+  : path.join(REPO_ROOT, 'svc');
+const ALLOWLIST_PATH = process.env.GATE_API_BOUNDARY_ALLOWLIST
+  ? path.resolve(process.env.GATE_API_BOUNDARY_ALLOWLIST)
+  : path.join(__dirname, 'api-boundary-allowlist.json');
 
 // frontend svc -> baseURL path (runtime.ts services block, 2026-09-09)
 const SERVICES = {
@@ -181,7 +188,75 @@ function backendSegs() {
   return out;
 }
 
+/**
+ * 自证（--selftest）：反证「前端 apiClient 调用的路径在后端没有对应 route 时必红」，
+ * 以及「路由存在 → 放行」「allowlist 登记 → 放行」两条放行路径。
+ * 夹具：apps/web/src/api/mes.ts 里调 apiClient.mes.get('/widgets')，
+ * 由 pages/useWidgets.ts 真实 import（否则按死封装整文件豁免）；后端 svc/mes/src/main.rs。
+ */
+function selftest() {
+  const os = require('node:os');
+  const { spawnSync } = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'api-boundary-selftest-'));
+  const webSrc = path.join(dir, 'apps', 'web', 'src');
+  const apiDir = path.join(webSrc, 'api');
+  const pages = path.join(webSrc, 'pages');
+  const mesSrc = path.join(dir, 'svc', 'mes', 'src');
+  for (const d of [apiDir, pages, mesSrc]) fs.mkdirSync(d, { recursive: true });
+  const allow = path.join(dir, 'allowlist.json');
+  const writeBackend = (route) =>
+    fs.writeFileSync(
+      path.join(mesSrc, 'main.rs'),
+      `let app = Router::new().route("${route}", get(list));\nlet cfg = Config { api_prefix: "/api/mes" };\n`,
+    );
+  const fails = [];
+  const run = () =>
+    spawnSync(process.execPath, [__filename], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GATE_WEB_SRC: webSrc,
+        GATE_SVC_DIR: path.join(dir, 'svc'),
+        GATE_API_BOUNDARY_ALLOWLIST: allow,
+      },
+    });
+  try {
+    fs.writeFileSync(allow, JSON.stringify({ entries: [] }));
+    fs.writeFileSync(
+      path.join(apiDir, 'mes.ts'),
+      "export const getWidgets = () => apiClient.mes.get('/widgets');\n",
+    );
+    fs.writeFileSync(path.join(pages, 'useWidgets.ts'), "import { getWidgets } from '../api/mes';\n");
+
+    writeBackend('/widgets');
+    const matched = run();
+    if (matched.status !== 0) fails.push(`后端有路由未放行 exit=${matched.status}`);
+
+    writeBackend('/other');
+    const dangling = run();
+    if (dangling.status !== 1) fails.push(`悬空 API 路径未置红 exit=${dangling.status}`);
+    if (!/\/api\/mes\/widgets|widgets/.test(dangling.stdout)) fails.push('未报出悬空路径');
+
+    fs.writeFileSync(
+      allow,
+      JSON.stringify({ entries: [{ svc: 'mes', verb: 'GET', path: '/widgets', type: 'prebuilt', reason: 'selftest' }] }),
+    );
+    const listed = run();
+    if (listed.status !== 0) fails.push(`allowlist 登记后未放行 exit=${listed.status}`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fails.length) {
+    console.error('[api-boundary-selftest] SELFTEST FAIL');
+    for (const f of fails) console.error('  - ' + f);
+    return 1;
+  }
+  console.log('[api-boundary-selftest] SELFTEST PASS：后端有路由放行 / 悬空路径置红 / allowlist 放行');
+  return 0;
+}
+
 function main() {
+  if (process.argv.includes('--selftest')) process.exit(selftest());
   const allowlistRaw = JSON.parse(fs.readFileSync(ALLOWLIST_PATH, 'utf8'));
   const allow = new Map(); // key -> type
   for (const e of allowlistRaw.entries) allow.set(`${e.svc}|${e.verb}|${e.path}`, e.type || 'prebuilt');
