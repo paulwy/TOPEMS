@@ -418,5 +418,10 @@
   "iam.dashboard_page.action_roles": "角色管理",
   "iam.dashboard_page.action_permissions": "权限管理",
   "iam.dashboard_page.action_acl": "资源授权",
-  "iam.dashboard_page.quick_actions_title": "快捷操作"
+  "iam.dashboard_page.quick_actions_title": "快捷操作",
+  "iam.role_management_page.k49": "管理权限",
+  "iam.role_management_page.k50": "编辑角色",
+  "iam.role_management_page.k51": "删除角色",
+  "iam.user_management_page.k33": "编辑用户",
+  "iam.user_management_page.k34": "删除用户"
 }

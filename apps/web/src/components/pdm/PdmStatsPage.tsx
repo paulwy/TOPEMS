@@ -325,7 +325,7 @@ const PdmStatsPage: React.FC = () => {
     >
       <StatsPageTemplate
         title={t('pdm.pdm_stats_page.k40')}
-        subtitle='Production Statistics'
+        subtitle={t('pdm.pdm_stats_page.k40')}
         statCards={statCards}
         statColumns={6}
         charts={charts}

@@ -73,12 +73,6 @@ const ReportHeader: React.FC<ReportHeaderProps> = ({ onShowBuilder }) => {
                 >
                   {i18n.t('pages.report_header.k0')}
                 </Typography>
-                <Typography
-                  variant='caption'
-                  sx={{ color: 'text.secondary' }}
-                >
-                  Report Center
-                </Typography>
               </Box>
             </Box>
           </Box>

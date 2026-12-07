@@ -312,7 +312,7 @@ const InspectionTaskPage: React.FC = () => {
   return (
     <PageContainer
       title={i18n.t('lims.inspection_task_page.k33')}
-      subtitle='Inspection Task Management'
+      subtitle={i18n.t('lims.inspection_task_page.k43')}
       headerProps={{
         pageIcon: <ClipboardList className={styles.il1} />,
         pageGradient: `linear-gradient(135deg, ${theme.palette.secondary[400]} 0%, ${theme.palette.secondary[600]} 100%)`,

@@ -177,7 +177,7 @@ const QmsStandardListPage: React.FC = () => {
   return (
     <PageContainer
       title={i18n.t('qms.qms_standard_list_page.k10')}
-      subtitle='Quality Standards'
+      subtitle={i18n.t('qms.qms_standard_list_page.k10')}
       headerProps={{
         pageIcon: <ClipboardCheck className={styles.il1} />,
         pageGradient: `linear-gradient(135deg, ${theme.palette.secondary[400]} 0%, ${theme.palette.secondary.main} 100%)`,

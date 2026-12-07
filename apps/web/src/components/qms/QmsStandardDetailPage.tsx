@@ -303,7 +303,7 @@ const QmsStandardDetailPage: React.FC = () => {
   return (
     <PageContainer
       title={i18n.t('pages.qms_standard_detail_page.k16')}
-      subtitle='Quality Standard Detail'
+      subtitle={i18n.t('pages.qms_standard_detail_page.k16')}
     >
       <DetailPageTemplate
         title=''

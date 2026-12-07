@@ -444,7 +444,7 @@ const SampleReceivePage: React.FC = () => {
   return (
     <PageContainer
       title={i18n.t('lims.sample_receive_page.k24')}
-      subtitle='Sample Receive Management'
+      subtitle={i18n.t('lims.sample_receive_page.k27')}
       headerProps={{
         pageIcon: <TestTube className={styles.il1} />,
         pageGradient: `linear-gradient(135deg, ${theme.palette.teal[400]} 0%, ${theme.palette.teal[600]} 100%)`,

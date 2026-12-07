@@ -307,7 +307,6 @@ describe('Report page shell components', () => {
     fireEvent.click(screen.getByRole('button', { name: '生成报表' }));
 
     expect(screen.getByText('报表中心')).toBeInTheDocument();
-    expect(screen.getByText('Report Center')).toBeInTheDocument();
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
     expect(onShowBuilder).toHaveBeenCalledTimes(1);
   });

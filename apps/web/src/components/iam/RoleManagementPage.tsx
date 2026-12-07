@@ -288,7 +288,7 @@ const RoleManagementPage: React.FC = () => {
               variant='ghost'
               size='sm'
               onClick={() => handleOpenPermissions(row)}
-              aria-label='Manage permissions'
+              aria-label={i18n.t('iam.role_management_page.k49')}
             >
               <Key size={14} />
             </Button>
@@ -296,7 +296,7 @@ const RoleManagementPage: React.FC = () => {
               variant='ghost'
               size='sm'
               onClick={() => handleEdit(row)}
-              aria-label='Edit role'
+              aria-label={i18n.t('iam.role_management_page.k50')}
             >
               <Edit2 size={14} />
             </Button>
@@ -304,7 +304,7 @@ const RoleManagementPage: React.FC = () => {
               variant='ghost'
               size='sm'
               onClick={() => setDeleteTarget(row)}
-              aria-label='Delete role'
+              aria-label={i18n.t('iam.role_management_page.k51')}
             >
               <Trash2 size={14} />
             </Button>
