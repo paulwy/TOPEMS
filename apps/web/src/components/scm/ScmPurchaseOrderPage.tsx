@@ -306,7 +306,7 @@ export default function ScmPurchaseOrderPage() {
       },
       {
         key: 'change',
-        label: '变更',
+        label: t('scm.purchase_order.k106'),
         icon: <Pencil size={16} />,
         color: 'primary',
         // 与后端守卫一致：只有已审批/已确认的订单可变更（已收货会在弹窗里说明原因）
@@ -318,7 +318,7 @@ export default function ScmPurchaseOrderPage() {
       },
       {
         key: 'terminate',
-        label: '终止剩余',
+        label: t('scm.purchase_order.k107'),
         icon: <Ban size={16} />,
         color: 'warning',
         show: (row) => {
@@ -362,9 +362,10 @@ export default function ScmPurchaseOrderPage() {
                 onClick={() => setIntegrityOpen(true)}
                 sx={{ mb: 2, cursor: 'pointer', alignItems: 'center' }}
               >
-                订单明细体检：{integrity.summary.shellOrders} 张没有明细行、
-                {integrity.summary.mismatchOrders}{' '}
-                张金额对不上。空壳订单转入库单会被拦下，点击查看并补齐。
+                {t('scm.purchase_order.k108', {
+                  shell: integrity.summary.shellOrders,
+                  mismatch: integrity.summary.mismatchOrders,
+                })}
               </Alert>
             ) : null}
             <InboundStatsCards onOpenReceipt={() => setReceiptOpen(true)} />

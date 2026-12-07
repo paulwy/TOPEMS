@@ -15,6 +15,61 @@
       "file": "schemas/finance/invoice.ts",
       "contains": "'普通发票'",
       "reason": "表单默认值即接口枚举值"
+    },
+    {
+      "file": "components/scm/FreezeDispositionDialog.tsx",
+      "contains": "'李采购'",
+      "reason": "demo 默认经办人（数据值，不是 UI 文案；翻译会写入错误的负责人姓名）"
+    },
+    {
+      "file": "components/scm/FreezeReviewDialog.tsx",
+      "contains": "'李采购'",
+      "reason": "demo 默认经办人（数据值，不是 UI 文案；翻译会写入错误的负责人姓名）"
+    },
+    {
+      "file": "components/scm/SupplierBlacklistDialog.tsx",
+      "contains": "'李采购'",
+      "reason": "demo 默认经办人（数据值，不是 UI 文案；翻译会写入错误的负责人姓名）"
+    },
+    {
+      "file": "components/scm/SupplierExitDialog.tsx",
+      "contains": "'李采购'",
+      "reason": "demo 默认经办人（数据值，不是 UI 文案；翻译会写入错误的负责人姓名）"
+    },
+    {
+      "file": "components/scm/SupplierFreezeDialog.tsx",
+      "contains": "'李采购'",
+      "reason": "demo 默认经办人（数据值，不是 UI 文案；翻译会写入错误的负责人姓名）"
+    },
+    {
+      "file": "components/scm/SwitchExecuteDialog.tsx",
+      "contains": "'李采购'",
+      "reason": "demo 默认经办人（数据值，不是 UI 文案；翻译会写入错误的负责人姓名）"
+    },
+    {
+      "file": "components/scm/SwitchSupplierDialog.tsx",
+      "contains": "'李采购'",
+      "reason": "demo 默认经办人（数据值，不是 UI 文案；翻译会写入错误的负责人姓名）"
+    },
+    {
+      "file": "components/scm/SupplierCertificateDialog.tsx",
+      "contains": "'李采购'",
+      "reason": "demo 默认经办人（数据值，不是 UI 文案；翻译会写入错误的负责人姓名）"
+    },
+    {
+      "file": "components/scm/SupplierCertificateDialog.tsx",
+      "contains": "'营业执照'",
+      "reason": "证照名称默认值（数据值，需与后端证照类型一致）"
+    },
+    {
+      "file": "components/scm/OrderDelayDialog.tsx",
+      "contains": "'李催办'",
+      "reason": "demo 默认催办人（数据值）"
+    },
+    {
+      "file": "components/scm/PoHealthOwnerClosureDialog.tsx",
+      "contains": "=== '未指派'",
+      "reason": "与后端返回值比较用的字面量，翻译会破坏判断逻辑"
     }
   ]
 }

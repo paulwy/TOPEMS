@@ -284,9 +284,11 @@ const ScmIncomingInspectionPage: React.FC = () => {
               onClick={() => setConsistencyOpen(true)}
               sx={{ mb: 2, cursor: 'pointer', alignItems: 'center' }}
             >
-              检验单一致性体检：{consistency.summary.issueInspections} 张数量与状态对不上（
-              {consistency.summary.highSeverity} 条影响库存、{consistency.summary.fixable}{' '}
-              条可自动修复）。 已入库的单据改数量会被拦下，点击查看并修复。
+              {t('scm.incoming_inspection.k34', {
+                issues: consistency.summary.issueInspections,
+                high: consistency.summary.highSeverity,
+                fixable: consistency.summary.fixable,
+              })}
             </Alert>
           ) : null
         }

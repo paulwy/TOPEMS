@@ -287,9 +287,15 @@ const ScmIncomingReturnPage: React.FC = () => {
       if (response.success && response.data) {
         addNotification({
           type: 'success',
-          message: `${order.return_number}：${response.data.changed ? '已' : '已是'}${
-            response.data.status_label
-          }`,
+          message: response.data.changed
+            ? t('scm.incoming_return.k57', {
+                no: order.return_number,
+                status: response.data.status_label,
+              })
+            : t('scm.incoming_return.k58', {
+                no: order.return_number,
+                status: response.data.status_label,
+              }),
         });
         setActionTarget(null);
         setRemark('');
@@ -348,10 +354,12 @@ const ScmIncomingReturnPage: React.FC = () => {
         remark: followupRemark.trim() || undefined,
       });
       if (res.success && res.data) {
-        const suffix = res.data.noticeNumber ? `，已生成到货通知 ${res.data.noticeNumber}` : '';
+        const suffix = res.data.noticeNumber
+          ? t('scm.incoming_return.k61', { no: res.data.noticeNumber })
+          : '';
         addNotification({
           type: 'success',
-          message: `${followupTarget.return_number}：${res.data.created ? '已登记' : '已有'}${
+          message: `${res.data.created ? t('scm.incoming_return.k59', { no: followupTarget.return_number }) : t('scm.incoming_return.k60', { no: followupTarget.return_number })}${
             followupType === 'replacement'
               ? t('scm.incoming_return.k32')
               : t('scm.incoming_return.k33')
