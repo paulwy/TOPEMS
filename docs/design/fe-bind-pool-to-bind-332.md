@@ -1,6 +1,6 @@
 # 前端绑定池：to_bind 332 条可执行清单（v73 重建基线）
 
-> ✅ **当前基线 = v76 重建池（2026-12-07）**：候选 **984**（P0 **0** / P1 162 / P2 38 / 下线候选 784），另列占位/别名 175、契约兜底桩 2、非前端绑定豁免 36，后端路由 6161（utoipa + Router::route，按 svc+method+path 去重）× 前端 api 调用 3712。
+> ✅ **当前基线 = v76 重建池（2026-12-07）**：候选 **908**（P0 **0** / P1 143 / P2 30 / 下线候选 735），另列占位/别名 163、**别名 6**、契约兜底桩 2、非前端绑定豁免 36，后端路由 6161（utoipa + Router::route，按 svc+method+path 去重）× 前端 api 调用 4040。
 > - CSV：`artifacts/audit/orphan-review/v76-rebuild-master.csv`
 > - 摘要：`artifacts/audit/orphan-review/v76-rebuild-summary.md`
 > - 命令：`python3 scripts/rebuild-to-bind-pool.py --tag v76`
@@ -11,7 +11,10 @@
 > ③ **单段相对路径补前缀**：`apiClient.<svc>.get('/pt-plans')` 同时登记 `/api/<svc>/pt-plans`，否则 1 段路径永远过不了「末 2 段相同」匹配。
 > ④ **`auth` 不再当服务前缀**：`/auth/login` 是常见路径段，此前 normalize 剥掉首段后变成 `login`；另 api 调用 path 不再把 `,` / `>` 吞进来（`post(BASE, data)` 只取 `BASE`）。
 > ⑤ **服务间集成/同步入口入豁免**：`/api/internal/{ehs,lims,qms}/*/integration` 6 条（`svc/integration/src/qms_lims_ehs.rs` 主动调用）、`/sync/{inbound-from-scm,suppliers-from-scm,suppliers-from-srm}` 3 条（对端服务同步，`svc/*/src/modules/data_sync.rs`）——消费方是服务不是浏览器，按精确路径入 `fe-bind-pool-non-frontend-exempt.json`（不允许前缀/包含式放宽）。
-> 效果：v75 的 P0 5 条（hrm `performance-reviews` / `performance-goals`、lims `pt-plans` / `uncertainty-projects`、pm `project-types`）全部判为已绑定，**P0 清零**；9 条集成/同步端点转豁免（P1 171→162）；候选 1030 → 984。
+> ⑥ **mobile 无命名空间 apiClient**：`apps/mobile/src/api/*` 用 `apiClient.get('/task/{id}/complete')`（两段，无 `<svc>`），此前正则只认 `apiClient.<svc>.<verb>` → 移动端写端点全部掉进 P1（12 条假缺口）；现在兼容两段形态。
+> ⑦ **pluginAxios 模板与泛型**：`pluginAxios.post<T>(\`${API_BASE}/tenant/my/plugins/${code}/activate\`)` —— `API_BASE=''` 先按同文件常量还原、`${}` 再归一化；`pluginAxios.<verb>` 也允许 `<T>` 泛型（plugin 10 条 P1 里 9 条是假缺口）。
+> ⑧ **「别名」新分类**：同一 `(svc, method, handler)` 的另一条路径已被前端绑定、且是 ≥2 段后缀（服务内双前缀，如 `/api/bi/lims/sample-timeline` 与 `/lims/sample-timeline`）→ 这条判「别名」，删了会断旧路径、留着不算缺口。判据故意收紧（要求 ≥2 段后缀 + handler 同名），避免把 `/generate` 这类单段误并。
+> 效果：v75 的 P0 5 条（hrm `performance-reviews` / `performance-goals`、lims `pt-plans` / `uncertainty-projects`、pm `project-types`）全部判为已绑定，**P0 清零**；9 条集成/同步端点转豁免；mobile 12→3、plugin-registry 10→0；候选 1030 → 908（P1 162→143、P2 38→30、下线 784→735、别名 6）。
 >
 > ⚠️ **v75 已被 v76 取代（2026-12-07）**：候选 **1030**（P0 5 / P1 160 / P2 49 / 下线候选 816），另列占位/别名 221、契约兜底桩 33、非前端绑定豁免 26，后端路由 6402（utoipa + Router::route，按 svc+method+path 去重后 6351）× 前端 api 调用 3702。
 > - CSV：`artifacts/audit/orphan-review/v75-rebuild-master.csv`
