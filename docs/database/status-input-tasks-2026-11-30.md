@@ -18,36 +18,36 @@
 
 | 列 | 类型 | 写入点 | 动作 |
 | --- | --- | --- | --- |
-| `bi.analytics_comparison_results.status` | insert_only | `svc/analytics/src/modules/bi/comparison_analysis.rs:819` `run_comparison` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `bi.analytics_comparison_results.status` | insert_only | `svc/analytics/src/modules/bi/comparison_analysis.rs` `run_comparison` | 插入时校验；值集确定后可加 NOT VALID 约束 |
 
 ### GIS 空间（7 列）
 
 | 列 | 类型 | 写入点 | 动作 |
 | --- | --- | --- | --- |
-| `gis.business_locations.status` | handler | `svc/gis/src/modules/business.rs:266` `update_business_location`<br>`svc/gis/src/modules/business.rs:148` `create_business_location` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
-| `gis.device_locations.status` | handler | `svc/gis/src/embedded.rs:622` `update_device_location`<br>`svc/gis/src/embedded.rs:557` `create_device_location` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
-| `gis.geodata.status` | handler | `svc/gis/src/modules/geodata.rs:309` `update_geodata` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
-| `gis.geofences.status` | handler | `svc/gis/src/modules/geofence.rs:369` `update_geofence`<br>`svc/gis/src/modules/geofence.rs:255` `create_geofence` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
-| `gis.maps.status` | handler | `svc/gis/src/modules/map.rs:264` `update_map` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
-| `gis.pipelines.status` | insert_only | `svc/gis/src/modules/import_export.rs:198` `insert_pipeline` | 插入时校验；值集确定后可加 NOT VALID 约束 |
-| `gis.warehouse_locations.status` | insert_only | `svc/gis/src/modules/import_export.rs:237` `insert_warehouse_location` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `gis.business_locations.status` | handler | `svc/gis/src/modules/business.rs` `update_business_location`<br>`svc/gis/src/modules/business.rs` `create_business_location` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
+| `gis.device_locations.status` | handler | `svc/gis/src/embedded.rs` `update_device_location`<br>`svc/gis/src/embedded.rs` `create_device_location` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
+| `gis.geodata.status` | handler | `svc/gis/src/modules/geodata.rs` `update_geodata` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
+| `gis.geofences.status` | handler | `svc/gis/src/modules/geofence.rs` `update_geofence`<br>`svc/gis/src/modules/geofence.rs` `create_geofence` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
+| `gis.maps.status` | handler | `svc/gis/src/modules/map.rs` `update_map` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
+| `gis.pipelines.status` | insert_only | `svc/gis/src/modules/import_export.rs` `insert_pipeline` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `gis.warehouse_locations.status` | insert_only | `svc/gis/src/modules/import_export.rs` `insert_warehouse_location` | 插入时校验；值集确定后可加 NOT VALID 约束 |
 
 ### 实验室 LIMS（12 列）
 
 | 列 | 类型 | 写入点 | 动作 |
 | --- | --- | --- | --- |
 | `lims.inspection_processes.status` | none | — | 无写语句，插入即 DB 默认值；先确认是否还有人要用，否则考虑删除 |
-| `lims.lims_inspection_records.status` | insert_only | `svc/lims/src/event_handlers/mod.rs:70` `handle_qms_inspection_completed` | 插入时校验；值集确定后可加 NOT VALID 约束 |
-| `lims.qa_lab_inspection_reports.status` | handler | `svc/lims/src/modules/report.rs:444` `approve_report`<br>`svc/lims/src/modules/report.rs:303` `generate_report` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
-| `lims.qa_lims_collection_tasks.status` | insert_only | `svc/lims/src/modules/instrument_data/collection_tasks.rs:451` `create_collection_task` | 插入时校验；值集确定后可加 NOT VALID 约束 |
-| `lims.qa_lims_instrument_data.status` | insert_only | `svc/lims/src/modules/instrument_data/collection_tasks.rs:119` `trigger_collection` | 插入时校验；值集确定后可加 NOT VALID 约束 |
-| `lims.qa_lims_method_validations.status` | insert_only | `svc/lims/src/modules/test_method.rs:1259` `create_validation` | 插入时校验；值集确定后可加 NOT VALID 约束 |
-| `lims.qa_lims_parse_rules.status` | insert_only | `svc/lims/src/modules/instrument_data/parse_rules.rs:250` `create_parse_rule` | 插入时校验；值集确定后可加 NOT VALID 约束 |
-| `lims.qa_lims_pt_corrective_actions.status` | insert_only | `svc/lims/src/modules/proficiency_testing.rs:1610` `create_corrective_action` | 插入时校验；值集确定后可加 NOT VALID 约束 |
-| `lims.qa_lims_pt_samples.sample_status` | insert_only | `svc/lims/src/modules/proficiency_testing.rs:896` `receive_sample` | 插入时校验；值集确定后可加 NOT VALID 约束 |
-| `lims.qa_lims_sample_barcodes.status` | insert_only | `svc/lims/src/modules/sample_barcode.rs:366` `generate_barcode` | 插入时校验；值集确定后可加 NOT VALID 约束 |
-| `lims.qa_lims_sync_records.status` | handler | `svc/lims/src/modules/data_sync.rs:323` `retry_sync` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
-| `lims.qa_lims_uncertainty_projects.status` | insert_only | `svc/lims/src/modules/uncertainty.rs:403` `create_project` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `lims.lims_inspection_records.status` | insert_only | `svc/lims/src/event_handlers/mod.rs` `handle_qms_inspection_completed` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `lims.qa_lab_inspection_reports.status` | handler | `svc/lims/src/modules/report.rs` `approve_report`<br>`svc/lims/src/modules/report.rs` `generate_report` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
+| `lims.qa_lims_collection_tasks.status` | insert_only | `svc/lims/src/modules/instrument_data/collection_tasks.rs` `create_collection_task` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `lims.qa_lims_instrument_data.status` | insert_only | `svc/lims/src/modules/instrument_data/collection_tasks.rs` `trigger_collection` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `lims.qa_lims_method_validations.status` | insert_only | `svc/lims/src/modules/test_method.rs` `create_validation` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `lims.qa_lims_parse_rules.status` | insert_only | `svc/lims/src/modules/instrument_data/parse_rules.rs` `create_parse_rule` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `lims.qa_lims_pt_corrective_actions.status` | insert_only | `svc/lims/src/modules/proficiency_testing.rs` `create_corrective_action` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `lims.qa_lims_pt_samples.sample_status` | insert_only | `svc/lims/src/modules/proficiency_testing.rs` `receive_sample` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `lims.qa_lims_sample_barcodes.status` | insert_only | `svc/lims/src/modules/sample_barcode.rs` `generate_barcode` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `lims.qa_lims_sync_records.status` | handler | `svc/lims/src/modules/data_sync.rs` `retry_sync` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
+| `lims.qa_lims_uncertainty_projects.status` | insert_only | `svc/lims/src/modules/uncertainty.rs` `create_project` | 插入时校验；值集确定后可加 NOT VALID 约束 |
 
 ### 仓储 WMS（1 列）
 
@@ -83,13 +83,13 @@
 
 | 列 | 类型 | 写入点 | 动作 |
 | --- | --- | --- | --- |
-| `mobile.offline_operations.sync_status` | handler | `svc/mobile/src/db/repository.rs:500` `db_update_offline_operation_status`<br>`svc/mobile/src/db/repository.rs:447` `db_create_offline_operation` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
+| `mobile.offline_operations.sync_status` | handler | `svc/mobile/src/db/repository.rs` `db_update_offline_operation_status`<br>`svc/mobile/src/db/repository.rs` `db_create_offline_operation` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
 
 ### 平台核心（1 列）
 
 | 列 | 类型 | 写入点 | 动作 |
 | --- | --- | --- | --- |
-| `unified_core.inter_module_sync.status` | insert_only | `svc/wms/src/modules/data_sync.rs:604` `record_sync_log` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `unified_core.inter_module_sync.status` | insert_only | `svc/wms/src/modules/data_sync.rs` `record_sync_log` | 插入时校验；值集确定后可加 NOT VALID 约束 |
 
 ### 平台公共（2 列）
 
@@ -102,7 +102,7 @@
 
 | 列 | 类型 | 写入点 | 动作 |
 | --- | --- | --- | --- |
-| `ehs.qa_ehs_disease_cases.compensation_status` | insert_only | `svc/ehs/src/modules/occupational_disease.rs:1332` `create_disease_case` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `ehs.qa_ehs_disease_cases.compensation_status` | insert_only | `svc/ehs/src/modules/occupational_disease.rs` `create_disease_case` | 插入时校验；值集确定后可加 NOT VALID 约束 |
 
 ## 口径
 

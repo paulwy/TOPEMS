@@ -106,8 +106,10 @@ def find_writers(schema: str, table: str, col: str, owner: str | None) -> list[d
             fn = '?'
             for fm in FN_RE.finditer(text, 0, start):
                 fn = fm.group(1)
-            hits.append({'kind': kind, 'fn': fn,
-                         'at': f'{rel}:{text.count(chr(10), 0, start) + 1}'})
+            # 稳定标识 = 文件 + 函数；行号只留作参考，不参与判据。
+            # 2026-12-07：`data_sync.rs` 上方加几行就被判「写入点漂移」，语义其实没变。
+            hits.append({'kind': kind, 'fn': fn, 'file': rel,
+                         'line': text.count(chr(10), 0, start) + 1})
         if hits:
             return hits[:2]
     return hits
@@ -162,7 +164,7 @@ def render(rows: list[dict]) -> str:
         L += [f'### {dom}（{len(groups[dom])} 列）', '',
               '| 列 | 类型 | 写入点 | 动作 |', '| --- | --- | --- | --- |']
         for r in sorted(groups[dom], key=lambda x: x['key']):
-            at = '<br>'.join(f"`{w['at']}` `{w['fn']}`" for w in r['writers']) or '—'
+            at = '<br>'.join(f"`{w['file']}` `{w['fn']}`" for w in r['writers']) or '—'
             L.append(f"| `{r['key']}` | {r['kind']} | {at} | {r['action']} |")
         L += ['']
 
@@ -202,8 +204,9 @@ def main() -> int:
         for old, new in zip(saved['rows'], rows):
             if old['kind'] != new['kind']:
                 fails.append(f"{old['key']}: 写入类型从 {old['kind']} 变成 {new['kind']}")
-            elif [w['at'] for w in old['writers']] != [w['at'] for w in new['writers']]:
-                fails.append(f"{old['key']}: 写入点漂移")
+            elif [(w['file'], w['fn']) for w in old['writers']] != [
+                    (w['file'], w['fn']) for w in new['writers']]:
+                fails.append(f"{old['key']}: 写入点漂移（文件或函数变了）")
         if fails:
             print(f'[input] FAIL {len(fails)} 处：', file=sys.stderr)
             for f in fails:
