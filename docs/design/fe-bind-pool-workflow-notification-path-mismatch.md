@@ -119,3 +119,20 @@ PY
 结论：之前「164 → 131 → 112」的下降里混着假条目，口径修正后当前真实缺口是 66；后续按域推进时以 v82 为基线，不再拿包含假条目的数字对外。
 
 下一批：**hrm 18 条**。
+
+### 3.4 第二轮口径修正：模板拼接与三目（66 → 14）
+
+修完前三类后基线落到 66，hrm 18 条核对下来全是「列表 + 查询串」的模板拼接，又补了三类：
+
+1. **尾部拼查询串**：`` `\`/attendance${queryString}\`` ``、`` `${suffix}` ``、`` `${qs}` `` 归一成 `attendance{}`，与后端 `/attendance` 对不上。修法：逐个解析 `${name}` —— 常量表命中就还原，变量名含 query/qs/search/param/suffix 或就是 `q`/`s` 时直接删除。
+2. **三目模板**：`` `${stage}${s ? \`?${s}\` : ''}` ``，`${` 后不闭合被正则截成残片 `${s`。修法：`${...?....}` 从首个 `${` 起剥到行尾，再补一条剥离截断的 `${name`。
+3. **注释/正则字面量**：`client.ts` 里 `/notifications/...` 是匹配模式字符串，不是调用。这类目前仍会进清单（1 条），属已知噪声。
+
+第二轮后基线：**14 条**。逐条核实判读：
+
+| 判定 | 条目 |
+| --- | --- |
+| 真实缺口（11） | `POST feature-flags/check`；`GET/POST mf/registry`；`GET/POST/PUT automation/designer/canvas`（后端只有带 `{rule_id}` 版本）；`GET automation/rules/by-code`；`GET file/attachments`（unified-core 与 file 同源）；`GET mdm/approvals/history`（后端只有带 id 版本）；`POST reports/{}/refresh` |
+| 假条目（3） | `plugin-health/{}/api/plugins/health`、`.../info`（前缀是变量，实际命中 ai 的 `/api/plugins/health`、`/api/plugins/info`）；`notifications/...`（注释里的匹配正则） |
+
+下一批：**这 11 条真实缺口**（automation 4、file 2、mf 2、feature-flags 1、mdm 1、reports 1）。
