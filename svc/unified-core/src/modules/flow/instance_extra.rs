@@ -75,7 +75,7 @@ async fn instance_status(
     id: Uuid,
 ) -> Result<String, Json<Value>> {
     match sqlx::query(
-        "SELECT status FROM public.core_workflow_instances WHERE id = $1 AND deleted_at IS NULL",
+        "SELECT COALESCE(status, '') AS status FROM public.core_workflow_instances WHERE id = $1 AND deleted_at IS NULL",
     )
     .bind(id)
     .fetch_optional(&mut *scope)
@@ -164,7 +164,7 @@ pub async fn terminate_instance(
         let reason = body.reason.clone().unwrap_or_default();
         let res = sqlx::query(
             "UPDATE public.core_workflow_instances SET status = 'terminated', completed_at = now(), \
-                    variables = COALESCE(variables, '{}'::jsonb) || jsonb_build_object('_terminate', \
+                    variables = COALESCE(variables, '{}') || jsonb_build_object('_terminate', \
                         jsonb_build_object('reason', $2, 'at', to_jsonb(now()))), \
                     updated_at = now() WHERE id = $1",
         )
@@ -201,7 +201,7 @@ pub async fn get_instance_variables(
         Err(e) => return e,
     };
     with_scope!(state, txn_arc, |scope| {
-        let row = sqlx::query("SELECT variables FROM public.core_workflow_instances WHERE id = $1 AND deleted_at IS NULL")
+        let row = sqlx::query("SELECT COALESCE(variables, '{}') AS variables FROM public.core_workflow_instances WHERE id = $1 AND deleted_at IS NULL")
             .bind(iid)
             .fetch_optional(&mut scope)
             .await;
@@ -244,8 +244,8 @@ pub async fn set_instance_variables(
             Err(e) => return e,
         }
         match sqlx::query(
-            "UPDATE public.core_workflow_instances SET variables = COALESCE(variables, '{}'::jsonb) || $2, \
-                    updated_at = now() WHERE id = $1 RETURNING variables",
+            "UPDATE public.core_workflow_instances SET variables = COALESCE(variables, '{}') || $2, \
+                    updated_at = now() WHERE id = $1 RETURNING COALESCE(variables, '{}') AS variables",
         )
         .bind(iid)
         .bind(&body)
@@ -291,7 +291,7 @@ pub async fn get_instance_tasks(
         .map(|r| r.get(0))
         .unwrap_or(0);
         match sqlx::query(
-            "SELECT id, node_id, assignee_id, status, priority, comment, due_time, claimed_at, \
+            "SELECT id, node_id, assignee_id, COALESCE(status, '') AS status, priority, comment, due_time, claimed_at, \
                     created_at, completed_at FROM public.core_workflow_tasks \
              WHERE instance_id = $1 AND deleted_at IS NULL \
              ORDER BY created_at ASC LIMIT $2 OFFSET $3",
@@ -310,7 +310,7 @@ pub async fn get_instance_tasks(
                             "id": r.get::<Uuid, _>("id"),
                             "node_id": r.try_get::<Option<Uuid>, _>("node_id").ok().flatten(),
                             "assignee_id": r.try_get::<Option<Uuid>, _>("assignee_id").ok().flatten(),
-                            "status": r.get::<String, _>("status"),
+                            "status": r.try_get::<String, _>("status").ok().unwrap_or_default(),
                             "priority": r.try_get::<Option<i32>, _>("priority").ok().flatten(),
                             "comment": r.try_get::<Option<String>, _>("comment").ok().flatten(),
                             "due_time": r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("due_time").ok().flatten(),
@@ -339,7 +339,7 @@ fn task_events(rows: &[sqlx::postgres::PgRow]) -> Vec<Value> {
         let created: Option<chrono::DateTime<chrono::Utc>> = r.try_get("created_at").ok().flatten();
         let completed: Option<chrono::DateTime<chrono::Utc>> =
             r.try_get("completed_at").ok().flatten();
-        let status: String = r.get("status");
+        let status: String = r.try_get("status").unwrap_or_default();
         let comment: Option<String> = r.try_get("comment").ok().flatten();
         out.push(json!({
             "at": created, "event": "task_created", "task_id": id,
@@ -377,7 +377,7 @@ pub async fn get_instance_history(
     };
     with_scope!(state, txn_arc, |scope| {
         let head = sqlx::query(
-            "SELECT status, started_at, completed_at, created_at, current_node_id \
+            "SELECT COALESCE(status, '') AS status, started_at, completed_at, created_at, current_node_id \
              FROM public.core_workflow_instances WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(iid)
@@ -392,7 +392,7 @@ pub async fn get_instance_history(
             }
         };
         let rows = sqlx::query(
-            "SELECT id, node_id, assignee_id, status, created_at, completed_at, comment \
+            "SELECT id, node_id, assignee_id, COALESCE(status, '') AS status, created_at, completed_at, comment \
              FROM public.core_workflow_tasks WHERE instance_id = $1 AND deleted_at IS NULL",
         )
         .bind(iid)
@@ -459,7 +459,7 @@ pub async fn get_instance_logs(
             Err(e) => return e,
         }
         let rows = sqlx::query(
-            "SELECT id, node_id, assignee_id, status, created_at, completed_at, comment \
+            "SELECT id, node_id, assignee_id, COALESCE(status, '') AS status, created_at, completed_at, comment \
              FROM public.core_workflow_tasks WHERE instance_id = $1 AND deleted_at IS NULL",
         )
         .bind(iid)
@@ -500,7 +500,7 @@ pub async fn get_instance_diagram(
     };
     with_scope!(state, txn_arc, |scope| {
         let row = sqlx::query(
-            "SELECT i.workflow_id, i.current_node_id, i.status AS instance_status, w.definition \
+            "SELECT i.workflow_id, i.current_node_id, COALESCE(i.status, '') AS instance_status, w.definition \
              FROM public.core_workflow_instances i \
              LEFT JOIN public.core_workflows w ON w.id = i.workflow_id \
              WHERE i.id = $1 AND i.deleted_at IS NULL",
@@ -527,7 +527,7 @@ pub async fn get_instance_diagram(
         ok(json!({
             "instance_id": iid,
             "workflow_id": row.try_get::<Option<Uuid>, _>("workflow_id").ok().flatten(),
-            "status": row.get::<String, _>("instance_status"),
+            "status": row.try_get::<String, _>("instance_status").ok().unwrap_or_default(),
             "current_node_id": row.try_get::<Option<String>, _>("current_node_id").ok().flatten(),
             "definition": definition,
         }))

@@ -145,7 +145,7 @@ async fn load_board(txn: &mut sqlx::PgConnection, tenant: Uuid) -> Result<PingBo
     let rows = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT id, owner_name, po_count, po_nos, message, status,
+        SELECT id, COALESCE(owner_name, '') AS owner_name, po_count, po_nos, message, status,
                acked_name, acked_note,
                to_char(acked_at AT TIME ZONE 'Asia/Shanghai', 'MM-DD HH24:MI') AS acked_at,
                to_char(created_at AT TIME ZONE 'Asia/Shanghai', 'MM-DD HH24:MI') AS created_at
@@ -186,7 +186,7 @@ async fn load_candidates(
     let rows = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT owner_name,
+        SELECT COALESCE(owner_name, '') AS owner_name,
                COUNT(*)::integer AS open_count,
                MIN(due_date)::text AS nearest_due,
                array_agg(po_no ORDER BY po_no) AS po_nos

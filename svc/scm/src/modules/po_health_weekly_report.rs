@@ -219,7 +219,7 @@ pub(crate) async fn report(
         r#"
         SELECT to_char(date_trunc('week', updated_at AT TIME ZONE 'Asia/Shanghai')::date,
                        'YYYY-MM-DD') AS wk,
-               owner_name,
+               COALESCE(owner_name, '') AS owner_name,
                COUNT(*)::bigint AS cnt
         FROM scm.po_health_actions
         WHERE tenant_id = $1::uuid

@@ -157,7 +157,7 @@ pub async fn board(
         SELECT po_no,
                supplier_name,
                risk_score,
-               flags,
+               COALESCE(flags, '') AS flags,
                to_char(updated_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') AS closed_at
         FROM scm.po_health_actions
         WHERE tenant_id = $1::uuid AND deleted_at IS NULL AND status = 'closed'
@@ -413,7 +413,7 @@ pub async fn run(
     let action_rows = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT po_no, flags
+        SELECT po_no, COALESCE(flags, '') AS flags
         FROM scm.po_health_actions
         WHERE tenant_id = $1::uuid AND deleted_at IS NULL AND status = 'closed'
         LIMIT 2000
@@ -645,7 +645,7 @@ pub async fn batches(
     let result = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT batch_no,
+        SELECT COALESCE(batch_no, '') AS batch_no,
                to_char(MIN(created_at) AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') AS at,
                COALESCE(MAX(operator_name), '') AS op,
                COUNT(*) AS n,
@@ -783,13 +783,13 @@ pub async fn batches_export(
     let result = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT batch_no,
+        SELECT COALESCE(batch_no, '') AS batch_no,
                to_char(created_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') AS at,
                operator_name,
                po_no,
                verdict,
-               flags_before,
-               flags_now,
+               COALESCE(flags_before, '') AS flags_before,
+               COALESCE(flags_now, '') AS flags_now,
                note
         FROM scm.po_health_closure_audits
         WHERE tenant_id = $1::uuid AND batch_no IS NOT NULL
