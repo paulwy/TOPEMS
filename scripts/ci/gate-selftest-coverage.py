@@ -492,28 +492,56 @@ def _check_e2e() -> list[str]:
     return bad
 
 
-def _env_case_strength() -> list[str]:
-    """ENV_CASES 的每个 case 函数都必须真的判 rc，且数量与 ENV_DB_GATES 对齐。"""
+def _case_strength() -> list[str]:
+    """抽查 case 的强度体检：覆盖面只证明「有 case」，这里证明 case 还在断言。
+
+    两类 case 的判据相同：函数体至少 2 处 `returncode` 比较、必须有真实 `run(...)`
+    调用；数量与登记表对齐（env ↔ ENV_DB_GATES，普通 ↔ CASES/CASE_GATES 键集合）。
+    这样 `return ("x", True, True, "")` 这类空壳化会在账本自证里当场红。
+    """
     import ast
 
     src = read("scripts/ci/mutation-spot-check.py")
     if not src:
-        return ["mutation-spot-check.py 不存在，env case 强度无法校验"]
+        return ["mutation-spot-check.py 不存在，抽查 case 强度无法校验"]
     try:
         tree = ast.parse(src)
     except SyntaxError as exc:
         return [f"mutation-spot-check.py 语法错误：{exc}"]
-    funcs = [n for n in tree.body
-             if isinstance(n, ast.FunctionDef) and n.name.startswith("env_case_")]
+
+    def dict_keys(name: str) -> list[str] | None:
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and node.targets and \
+                    isinstance(node.targets[0], ast.Name) and node.targets[0].id == name:
+                if isinstance(node.value, ast.Dict):
+                    return [k.value for k in node.value.keys
+                            if isinstance(k, ast.Constant)]
+        return None
+
     out: list[str] = []
-    if len(funcs) != len(ENV_DB_GATES):
-        out.append(f"env case 函数 {len(funcs)} 个，与 ENV_DB_GATES {len(ENV_DB_GATES)} 条不一致")
-    for node in funcs:
-        body = ast.get_source_segment(src, node) or ""
-        if body.count("returncode") < 2:
-            out.append(f"{node.name} 断言强度不足：rc 比较少于 2 处（可能被写成恒真空壳）")
-        if "run(" not in body:
-            out.append(f"{node.name} 没有实际执行被测门禁（缺 run(...) 调用）")
+    cases_keys = dict_keys("CASES")
+    gates_keys = dict_keys("CASE_GATES")
+    if cases_keys is None or gates_keys is None:
+        out.append("mutation-spot-check.py 缺少 CASES / CASE_GATES 字典")
+        cases_keys, gates_keys = cases_keys or [], gates_keys or []
+    elif sorted(cases_keys) != sorted(gates_keys):
+        out.append("CASES 与 CASE_GATES 键集合不同步（漏登门禁）")
+
+    groups = (
+        ("env_case_", len(ENV_DB_GATES), "ENV_DB_GATES"),
+        ("case_", len(cases_keys), "CASES"),
+    )
+    for prefix, want, label in groups:
+        funcs = [n for n in tree.body
+                 if isinstance(n, ast.FunctionDef) and n.name.startswith(prefix)]
+        if len(funcs) != want:
+            out.append(f"{prefix}* 函数 {len(funcs)} 个，与 {label} {want} 条不一致")
+        for node in funcs:
+            body = ast.get_source_segment(src, node) or ""
+            if body.count("returncode") < 2:
+                out.append(f"{node.name} 断言强度不足：rc 比较少于 2 处（可能被写成恒真空壳）")
+            if "run(" not in body:
+                out.append(f"{node.name} 没有实际执行被测门禁（缺 run(...) 调用）")
     return out
 
 
@@ -582,10 +610,9 @@ def selftest() -> int:
             row = next((r for r in rep["gates"] if r["gate"] == g), None)
             if row is None or not row["covered"] or not row["env_only"]:
                 bad.append(f"env-only 判定不一致：{g}")
-        # env case 强度：覆盖面只证明「有 case」，不证明 case 真的在断言。
-        # 每个 env_case_* 函数体里必须至少两处 rc 比较（红分支 / 绿分支）——
-        # 挡住 `return (...,, True, True, "")` 这类把 7/7 空壳化的写法。
-        bad.extend(_env_case_strength())
+        # 抽查 case 强度：覆盖面只证明「有 case」，不证明 case 真的在断言。
+        # env 与普通两类都体检（≥2 处 rc 比较 + 真跑门禁 + 数量对齐）。
+        bad.extend(_case_strength())
     finally:
         import shutil
 
@@ -600,7 +627,7 @@ def selftest() -> int:
         return 1
     print("[gate-selftest] SELFTEST PASS：真解析识别（python/node/bash）/ 注释不算 / 业务 --probe 不算 /"
           " 代理清单识别 / 无关脚本不误判 / 新增无自证必红 / 有自证未进 runner 必红 / 比率下降必红 /"
-          " env-only 自证覆盖全部 ENV_DB_GATES / env case 强度（每个 case ≥2 处 rc 比较 + 真跑门禁）")
+          " env-only 自证覆盖全部 ENV_DB_GATES / 抽查 case 强度（env+普通，每个 case ≥2 处 rc 比较 + 真跑门禁）")
     return 0
 
 
