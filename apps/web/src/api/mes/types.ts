@@ -67,6 +67,8 @@ export interface ListParams {
   planned_to?: string;
   /** keyset 游标（上一页响应 next_cursor：时间戳:uuid），传入后后端忽略 page */
   cursor?: string;
+  /** 是否重算 total；缺省时续页（带 cursor）不计数，响应 total 为 null */
+  with_total?: boolean;
   [key: string]: unknown;
 }
 

@@ -11,7 +11,8 @@ export const workOrderApi = {
   async list(params?: PaginationParams): Promise<
     ApiResponse<{
       work_orders: WorkOrder[];
-      total: number;
+      /** 总数；cursor 续页默认不算（后端返回 null），由调用方沿用上一页已知值 */
+      total: number | null;
       page: number;
       page_size: number;
       /** keyset 下一页游标；满页才有，末页为 null */
@@ -27,6 +28,7 @@ export const workOrderApi = {
     if (params?.planned_from) searchParams.set('planned_from', params.planned_from);
     if (params?.planned_to) searchParams.set('planned_to', params.planned_to);
     if (params?.cursor) searchParams.set('cursor', params.cursor);
+    if (params?.with_total) searchParams.set('with_total', 'true');
 
     const queryString = searchParams.toString();
     return apiClient.mes.get(`/work-orders${queryString ? `?${queryString}` : ''}`);

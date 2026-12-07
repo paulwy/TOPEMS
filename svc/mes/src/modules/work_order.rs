@@ -63,6 +63,9 @@ pub struct ListWorkOrdersQuery {
     /// keyset 分页游标，形如 `<created_at 微秒时间戳>:<uuid>`，取自上一页响应的 next_cursor。
     /// 传入后忽略 page，按 (created_at DESC, id DESC) 续页，避免深翻页 OFFSET 全量跳过。
     cursor: Option<String>,
+    /// 是否重算总数。缺省时：首页/offset 分页为 true，cursor 续页为 false（跳过 COUNT，
+    /// 响应里的 total 为 null，前端沿用上一页已知值）。显式 true 可强制续页也精确计数。
+    with_total: Option<bool>,
 }
 
 #[derive(Debug, Clone, Deserialize, ToSchema)]
@@ -343,6 +346,7 @@ pub async fn list_work_stations(
         ("planned_from" = Option<String>, Query, description = "计划开始日期下界 YYYY-MM-DD"),
         ("planned_to" = Option<String>, Query, description = "计划开始日期上界 YYYY-MM-DD"),
         ("cursor" = Option<String>, Query, description = "keyset 游标（上一页 next_cursor：时间戳:uuid），传入后忽略 page"),
+        ("with_total" = Option<bool>, Query, description = "是否重算总数；缺省时续页不计数，total 为 null"),
     ),
     responses(
         (status = 200, description = "工单列表", body = ApiResponse<serde_json::Value>),
@@ -470,28 +474,6 @@ pub async fn list_work_orders(
         where_clause.push_str(&format!(" AND wo.tenant_id = ${tenant_idx}::uuid"));
     }
 
-    let count_sql = format!(
-        "SELECT COUNT(*) as total FROM mes.work_orders wo \
-         LEFT JOIN mes.production_processes pp ON pp.id = wo.process_id{}",
-        where_clause
-    );
-
-    let mut count_query = sqlx::query_scalar(sqlx::AssertSqlSafe(count_sql));
-    for p in &params {
-        // params 仅由本函数 push 的 String 变体组成，as_str 恒有值；兜底空串仅为消除 unwrap（杜绝 panic），正常路径行为不变
-        count_query = count_query.bind(p.as_str().unwrap_or(""));
-    }
-    count_query = count_query.bind(tenant_id);
-
-    let count_result = count_query.fetch_one(&mut scope).await;
-    let total: Option<i64> = match count_result {
-        Ok(c) => c,
-        Err(e) => {
-            tracing::error!("Failed to count work orders: {}", e);
-            return ApiResponse::server_error("获取工单列表失败");
-        }
-    };
-
     // keyset 分页：cursor = "<created_at 微秒时间戳>:<uuid>"。
     // 有 cursor 时忽略 page/offset，按 (created_at, id) 行比较续页，避免深翻页 OFFSET 全量跳过。
     let cursor_state: Option<(i64, Uuid)> = match query
@@ -508,6 +490,35 @@ pub async fn list_work_orders(
             None => return ApiResponse::bad_request("cursor 格式非法（应为 时间戳:uuid）"),
         },
         None => None,
+    };
+
+    // 续页默认不重算 total：COUNT 是每页固定成本（10 万行租户实测 14–37ms），而顺序翻页时
+    // 总数只会因新工单插入而微变，前端也不需要每页刷新它。首页与 offset 分页照旧算全量；
+    // 需要精确总数时显式传 with_total=true。
+    let need_total = cursor_state.is_none() || query.with_total.unwrap_or(false);
+    let total: Option<i64> = if need_total {
+        let count_sql = format!(
+            "SELECT COUNT(*) as total FROM mes.work_orders wo \
+             LEFT JOIN mes.production_processes pp ON pp.id = wo.process_id{}",
+            where_clause
+        );
+
+        let mut count_query = sqlx::query_scalar(sqlx::AssertSqlSafe(count_sql));
+        for p in &params {
+            // params 仅由本函数 push 的 String 变体组成，as_str 恒有值；兜底空串仅为消除 unwrap（杜绝 panic），正常路径行为不变
+            count_query = count_query.bind(p.as_str().unwrap_or(""));
+        }
+        count_query = count_query.bind(tenant_id);
+
+        match count_query.fetch_one(&mut scope).await {
+            Ok(c) => c,
+            Err(e) => {
+                tracing::error!("Failed to count work orders: {}", e);
+                return ApiResponse::server_error("获取工单列表失败");
+            }
+        }
+    } else {
+        None
     };
 
     let mut fetch_where = where_clause.clone();
@@ -577,7 +588,7 @@ pub async fn list_work_orders(
     };
 
     // 满页才下发 next_cursor；不满页即末页，避免前端多发一次空请求
-    let next_cursor = if rows.len() as i64 == page_size {
+    let next_cursor = if rows.len() == usize::try_from(page_size).unwrap_or(0) {
         rows.last().map(|r| {
             let ts = r
                 .try_get::<Option<DateTime<Utc>>, _>("created_at")
@@ -683,7 +694,7 @@ pub async fn list_work_orders(
     ApiResponse::success(
         serde_json::json!({
             "work_orders": orders,
-            "total": total.unwrap_or(0),
+            "total": total,
             "page": page,
             "page_size": page_size,
             "next_cursor": next_cursor,
