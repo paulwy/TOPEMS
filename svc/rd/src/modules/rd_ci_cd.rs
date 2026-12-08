@@ -831,6 +831,28 @@ pub async fn create_deploy(
 /// `rd.test_cases.status` 唯一值源（迁移 20261208470000 放开 frozen 后立的码表）。
 pub const TEST_CASE_STATUS_CODES: [&'static str; 3] = ["pending", "passed", "failed"];
 
+/// `rd.test_cases.case_type` 唯一值源，与迁移 20261208470000 的 CHECK 一致。
+pub const TEST_CASE_TYPE_CODES: [&'static str; 5] =
+    ["function", "performance", "stress", "ui", "security"];
+
+fn normalize_case_type(raw: Option<&str>) -> Result<String, String> {
+    match raw.map(str::trim) {
+        None | Some("") => Ok("function".to_string()),
+        Some(s) => {
+            let lower = s.to_ascii_lowercase();
+            if TEST_CASE_TYPE_CODES.contains(&lower.as_str()) {
+                Ok(lower)
+            } else {
+                Err(format!(
+                    "无效的测试用例类型 \"{}\", 允许: {}",
+                    s,
+                    TEST_CASE_TYPE_CODES.join("/")
+                ))
+            }
+        }
+    }
+}
+
 fn invalid_test_status(raw: &str) -> String {
     format!(
         "无效的测试用例状态 \"{}\", 允许: {}",
@@ -978,7 +1000,10 @@ pub async fn create_test(
         Some(txn) => txn,
         None => return Err(internal_error("rls transaction unavailable")),
     };
-    let case_type = req.case_type.unwrap_or_else(|| "function".to_string());
+    let case_type = match normalize_case_type(req.case_type.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return Err((StatusCode::BAD_REQUEST, ApiResponse::error(400, &msg))),
+    };
     let priority = req.priority.unwrap_or_else(|| "medium".to_string());
     let status = match normalize_test_status(req.status.as_deref()) {
         Ok(v) => v.unwrap_or_else(|| "pending".to_string()),
@@ -1041,6 +1066,13 @@ pub async fn update_test(
         Some(txn) => txn,
         None => return Err(internal_error("rls transaction unavailable")),
     };
+    let case_type = match req.case_type.as_deref() {
+        Some(raw) => match normalize_case_type(Some(raw)) {
+            Ok(v) => Some(v),
+            Err(msg) => return Err((StatusCode::BAD_REQUEST, ApiResponse::error(400, &msg))),
+        },
+        None => None,
+    };
     let status = match normalize_test_status(req.status.as_deref()) {
         Ok(v) => v,
         Err(msg) => return Err((StatusCode::BAD_REQUEST, ApiResponse::error(400, &msg))),
@@ -1057,7 +1089,7 @@ pub async fn update_test(
     )
     .bind(id)
     .bind(&req.case_name)
-    .bind(&req.case_type)
+    .bind(&case_type)
     .bind(&req.priority)
     .bind(&status)
     .bind(&req.related_requirement)
