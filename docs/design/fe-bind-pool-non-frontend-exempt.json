@@ -32,6 +32,10 @@
     {
       "contains": "/ws/",
       "reason": "WebSocket 推送通道：前端由 ws 客户端而非 apiClient 建立连接，api 调用扫描天然抓不到"
+    },
+    {
+      "contains": "/api/internal/",
+      "reason": "服务间内部契约端点：路由注册为 /api/internal/<svc>/...，且因 nest 到 /api/<svc> 形成 /api/<svc>/api/internal/... 双重前缀（2026-12-08 已核实 lims/qms 四条即此形态）。消费方是另一个服务（svc/integration/src/qms_lims_ehs.rs 等），apps/web/src 对 api/internal 零引用，不属于前端该绑的业务缺口。不加这条时这四条会被算成 P1，是纯口径失真"
     }
   ],
   "extra_paths": [
@@ -63,6 +67,13 @@
         "POST /sync/suppliers-from-srm"
       ],
       "reason": "服务间集成/数据同步入口，消费方是另一个服务而不是浏览器：integration 服务在 svc/integration/src/qms_lims_ehs.rs 主动调用 ehs/lims/qms 的 /api/internal/*/integration；wms/srm/scm 的 /sync/* 由对端服务同步数据（svc/*/src/modules/data_sync.rs）。前端 api 扫描天然抓不到，不是业务缺口。"
+    },
+    {
+      "paths": [
+        "POST /internal/usage/collect",
+        "/internal/usage/collect"
+      ],
+      "reason": "unified-core 租户用量聚合采集（core_tenant_usage 当前月快照，svc/unified-core/src/modules/tenant/handlers.rs:4821）。消费方是运维脚本 scripts/dev/collect-usage-daily.sh（每日定时）与 domain-probe.sh，非业务前端"
     },
     {
       "paths": [
