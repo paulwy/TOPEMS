@@ -5,7 +5,7 @@
 | 指标 | 数量 |
 | --- | --- |
 | 列 | 56 |
-| 有初始值（INSERT 里写死） | 20 |
+| 有初始值（INSERT 里写死） | 19 |
 | 有迁移边（UPDATE 带前置状态） | 13 |
 | 迁移边总数 | 25 |
 | 含「只读不写」值的列 | 0 |
@@ -62,7 +62,7 @@
 | `hrm.salary_adjustments.approval_status` | E1 | — | — | — | — |
 | `lims.lims_inspection_records.status` | E2 | `completed` | — | `completed` | — |
 | `lims.maintenance_records.status` | E2 | — | — | — | — |
-| `lims.qa_lab_instruments.status` | E1 | `normal`, `calibrated` | *→calibrated | `normal` | — |
+| `lims.qa_lab_instruments.status` | E1 | `calibrated` | *→calibrated | — | — |
 | `lims.qa_lab_processes.status` | E1 | — | — | — | — |
 | `lims.qa_lab_reagents.status` | E1 | `normal` | — | `normal` | — |
 | `lims.qa_lims_analytes.status` | E1 | — | — | — | — |
@@ -181,8 +181,8 @@
 - 任意 → `stopped` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:390` · `unregister_plugin()`
 - running → `offline` ← `svc/unified-core/src/embedded.rs:400` · `evaluate_stale_plugin_heartbeats()`
 - running → `offline` ← `svc/unified-core/src/embedded.rs:413` · `evaluate_stale_plugin_heartbeats()`
-- running → `offline` ← `svc/unified-core/src/main.rs:632` · `main()`
-- running → `offline` ← `svc/unified-core/src/main.rs:653` · `main()`
+- running → `offline` ← `svc/unified-core/src/main.rs:633` · `main()`
+- running → `offline` ← `svc/unified-core/src/main.rs:654` · `main()`
 
 ### `core.knowledge_bases.status`
 
@@ -270,13 +270,10 @@
 
 ### `lims.qa_lab_instruments.status`
 
-值集：`normal`、`calibrated`
-
-初始值：
-- `normal` ← `svc/lims/src/modules/instrument.rs:242` · `create_instrument()`
+值集：`calibrated`
 
 迁移边：
-- 任意 → `calibrated` ← `svc/lims/src/modules/instrument.rs:499` · `calibrate()`
+- 任意 → `calibrated` ← `svc/lims/src/modules/instrument.rs:531` · `calibrate()`
 
 ### `lims.qa_lab_processes.status`
 
