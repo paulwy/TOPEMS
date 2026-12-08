@@ -1,176 +1,14 @@
 {
-  "srmcontract": {
-    "0_if_response_success_response_data_thro": "[0]\n    );\n    if (!response.success || !response.data) throw new Error('创建合同失败');\n    return response.data as unknown as Record",
-    "1_if_response_success_response_data_thro": "[1]\n    );\n    if (!response.success || !response.data) throw new Error('更新合同失败');\n    return response.data as unknown as Record"
-  },
-  "srmevaluation": {
-    "0_if_response_success_response_data_thro": "[0]\n    );\n    if (!response.success || !response.data) throw new Error('创建评估失败');\n    return response.data as unknown as Record",
-    "1_if_response_success_response_data_thro": "[1]\n    );\n    if (!response.success || !response.data) throw new Error('更新评估失败');\n    return response.data as unknown as Record"
-  },
-  "srmquotation": {
-    "0_if_response_success_throw_new_error_t_": "[0]\n    );\n    if (!response.success) throw new Error(t('srmquotation.创建报价单失败'));\n    return response.data as unknown as Record",
-    "1_if_response_success_throw_new_error_t_": "[1]\n    );\n    if (!response.success) throw new Error(t('srmquotation.更新报价单失败'));\n    return response.data as unknown as Record"
-  },
-  "srmscoringdimension": {
-    "0_if_response_success_response_data_thro": "[0]\n    );\n    if (!response.success || !response.data) throw new Error('创建评分维度失败');\n    return response.data as unknown as Record",
-    "1_if_response_success_response_data_thro": "[1]\n    );\n    if (!response.success || !response.data) throw new Error('更新评分维度失败');\n    return response.data as unknown as Record"
-  },
-  "bidding_page.release_success": "发布成功",
-  "bidding_page.project_release": "招标项目已发布",
-  "bidding_page.release_fail": "发布失败",
-  "bidding_page.release_project_fail": "发布招标项目失败",
-  "bidding_page.success": "定标成功",
-  "bidding_page.project": "招标项目已开标",
-  "bidding_page.fail": "定标操作失败",
-  "bidding_page.": "已投标",
-  "bidding_page.release": "已发布",
-  "bidding_page.project_total": "招标项目总数",
-  "bidding_page.medium": "投标中",
-  "bidding_page.budget": "预算总额",
-  "bidding_page.manage": "招投标管理",
-  "inquiry_quotation_page.release_success": "发布成功",
-  "inquiry_quotation_page.release": "已发布",
-  "inquiry_quotation_page.release_fail": "发布询价单失败",
-  "inquiry_quotation_page.success": "授标成功",
-  "inquiry_quotation_page.": "拒绝",
-  "inquiry_quotation_page.fail": "拒绝报价失败",
-  "inquiry_quotation_page.total": "询价单总数",
-  "inquiry_quotation_page.medium": "报价中",
-  "inquiry_quotation_page.manage": "询报价管理",
-  "srm_category_page.": "供应商分类",
-  "srm_category_page.detection": "提供检测设备的供应商",
-  "srm_category_page.total": "供应商总数",
-  "srm_contract_detail_page.id": "合同ID为空",
-  "srm_contract_detail_page.loading_info_fail": "加载合同信息失败",
-  "srm_contract_detail_page.": "合同不存在",
-  "srm_contract_detail_page.medium": "履行中",
-  "srm_contract_detail_page.time_info": "时间信息",
-  "srm_contract_detail_page.info": "合同信息",
-  "srm_contract_detail_page.detail": "合同详情",
-  "srm_contract_page.create_fail": "创建合同失败",
-  "srm_contract_page.fail": "更新合同失败",
-  "srm_contract_page.delete_fail": "删除合同失败",
-  "srm_contract_page.total": "合同总数",
-  "srm_contract_page.medium": "执行中",
-  "srm_contract_page.": "合同总额",
-  "srm_contract_page.detail": "查看详情",
-  "srm_contract_page.manage": "合同管理",
-  "srm_evaluation_page.create_fail": "创建评估失败",
-  "srm_evaluation_page.fail": "更新评估失败",
-  "srm_evaluation_page.delete_fail": "删除评估失败",
-  "srm_evaluation_page.in_progress_medium": "进行中",
-  "srm_evaluation_page.": "供应商评估",
-  "srm_evaluation_page.audit": "待审核",
-  "srm_evaluation_page.total": "评估总数",
-  "srm_evaluation_page.detail": "查看详情",
-  "srm_finance_page.": "已完成/已交付",
-  "srm_finance_page.medium": "待处理/处理中/有效",
-  "srm_finance_page.cancel": "已取消",
-  "srm_finance_page.total": "单据总数",
-  "srm_finance_page.finance_manage": "财务管理",
-  "srm_order_page.loading_stats_fail": "加载订单统计失败",
-  "srm_order_page.total": "订单总数",
-  "srm_order_page.": "订单总额",
-  "srm_order_page.medium": "处理中",
-  "srm_order_page.loading_fail": "加载订单失败",
-  "srm_order_page.create_fail": "创建订单失败",
-  "srm_order_page.fail": "更新订单失败",
-  "srm_order_page.delete_fail": "删除订单失败",
-  "srm_order_page.home": "首页",
-  "srm_order_page.purchase": "采购订单",
-  "srm_performance_page.create": "绩效数据不可创建",
-  "srm_performance_page.": "供应商绩效",
-  "srm_performance_page.delete": "绩效数据不可删除",
-  "srm_performance_page.quality": "质量评分",
-  "srm_performance_page.total": "供应商总数",
-  "srm_quotation_page.loading_fail": "加载报价单失败",
-  "srm_quotation_page.create_fail": "创建报价单失败",
-  "srm_quotation_page.fail": "驳回操作失败",
-  "srm_quotation_page.success": "成功",
-  "srm_quotation_page.medium": "中标",
-  "srm_quotation_page.medium_fail": "中标操作失败",
-  "srm_quotation_page.": "驳回",
-  "srm_quotation_page.manage": "报价单管理",
-  "srm_scoring_dimension_page.create_fail": "创建评分维度失败",
-  "srm_scoring_dimension_page.fail": "更新评分维度失败",
-  "srm_scoring_dimension_page.delete_fail": "删除评分维度失败",
-  "srm_scoring_dimension_page.total": "维度总数",
-  "srm_scoring_dimension_page.": "已禁用",
-  "srm_scoring_dimension_page.config": "评分维度配置",
-  "srm_supplier_detail_page.id": "供应商ID为空",
-  "srm_supplier_detail_page.loading_info_fail": "加载供应商信息失败",
-  "srm_supplier_detail_page.": "供应商不存在",
-  "srm_supplier_detail_page.disabled": "停用",
-  "srm_supplier_detail_page.audit": "待审核",
-  "srm_supplier_detail_page.info": "联系信息",
-  "srm_supplier_detail_page.basic_info": "基本信息",
-  "srm_supplier_detail_page.low": "低",
-  "srm_supplier_detail_page.medium": "中",
-  "srm_supplier_detail_page.high": "高",
-  "srm_supplier_detail_page.detail": "供应商详情",
-  "srm_supplier_page.": "已启用",
-  "srm_supplier_page.total": "供应商总数",
-  "srm_supplier_page.low": "低风险",
-  "srm_supplier_page.high": "高风险",
-  "srm_supplier_page.manage": "供应商管理",
-  "srm_supplier_product_page.304": "不锈钢板材 304",
-  "srm_supplier_product_page.": "总价值",
-  "srm_supplier_product_page.6061": "铝合金型材 6061",
-  "srm_supplier_product_page.medium": "中铝集团",
-  "srm_supplier_product_page.nbr": "密封圈 NBR",
-  "srm_supplier_product_page.y2_7_5kw": "电机 Y2-7.5kW",
-  "srm_supplier_product_page.hm46": "液压油 HM46",
-  "srm_supplier_product_page.pt100": "传感器 PT100",
-  "srm_supplier_product_page.skf6205": "轴承 SKF6205",
-  "srm_supplier_product_page.skf": "瑞典SKF",
-  "srm_supplier_product_page.product": "供应商产品",
-  "srm_supplier_product_page.product_total": "产品总数",
-  "srm_supplier_product_page.audit": "待审核",
-  "supplier_portal_page.": "消息通知",
-  "supplier_portal_page.2024_quality": "2024年第一季度质量考核结果",
-  "supplier_portal_page.loading_fail": "加载失败",
-  "supplier_portal_page.loading": "无法加载供应商门户数据",
-  "supplier_portal_page.medium": "中",
-  "supplier_portal_page.cancel": "已取消",
-  "supplier_portal_page.total": "订单总数",
-  "supplier_portal_page.manage": "发货管理",
-  "supplier_portal_page.confirm_po_2024_001": "确认订单 PO-2024-001",
-  "supplier_portal_page.po_2024_002": "发货提醒 PO-2024-002",
-  "supplier_portal_page.inv_2024_005": "发票对账 INV-2024-005",
-  "supplier_portal_page.high": "高",
-  "supplier_portal_page.low": "低",
   "performance": {
     "message": {
-      "create_fail": "绩效数据不可创建",
-      "update_fail": "绩效数据不可更新",
       "delete_fail": "绩效数据不可删除"
     },
     "column": {
-      "amount": "订单金额",
-      "amount_value": "{{value}}万",
-      "overall_score": "综合评分",
-      "quality_score": "质量评分",
-      "delivery_score": "交付评分",
-      "on_time_rate": "准时交付率",
-      "defect_rate": "缺陷率"
-    },
-    "stat": {
-      "total_suppliers": "供应商总数",
-      "evaluated": "已评估供应商",
-      "coverage_rate": "评估覆盖率",
-      "avg_overall": "平均综合评分"
-    },
-    "title": {
-      "overview": "绩效概览",
-      "best_supplier": "最佳供应商",
-      "score_value": "{{value}}分"
-    },
-    "breadcrumb": "供应商绩效"
+      "amount": "订单金额"
+    }
   },
   "evaluation": {
     "message": {
-      "create_fail": "创建评估失败",
-      "update_fail": "更新评估失败",
       "delete_fail": "删除评估失败"
     },
     "status": {
@@ -180,86 +18,53 @@
       "rejected": "已驳回"
     },
     "column": {
-      "overall_score": "综合评分",
       "status": "状态"
     },
     "stat": {
-      "total": "评估总数",
-      "in_progress": "进行中",
-      "completed": "已完成",
-      "pending": "待审核"
+      "total": "评估总数"
     },
     "action": {
       "view_detail": "查看详情"
-    },
-    "breadcrumb": "供应商评估"
+    }
   },
   "quotation": {
-    "message": {
-      "load_fail": "加载报价单失败",
-      "create_fail": "创建报价单失败",
-      "update_fail": "更新报价单失败",
-      "award_success": "报价单已中标",
-      "award_fail": "中标操作失败",
-      "reject_success": "报价单已驳回",
-      "reject_fail": "驳回操作失败"
-    },
     "action": {
-      "award": "中标",
       "reject": "驳回"
-    },
-    "breadcrumb": "报价单管理"
+    }
   },
   "order": {
     "message": {
-      "load_stats_fail": "加载订单统计失败",
-      "load_fail": "加载订单失败",
-      "create_fail": "创建订单失败",
-      "update_fail": "更新订单失败",
       "delete_fail": "删除订单失败"
     },
     "stat": {
       "total": "订单总数",
-      "pending": "待处理",
-      "processing": "处理中",
-      "completed": "已完成",
       "total_amount": "订单总额"
     },
     "breadcrumb": {
-      "home": "首页",
-      "purchase_order": "采购订单"
+      "home": "首页"
     }
   },
   "contract": {
     "message": {
-      "create_fail": "创建合同失败",
-      "update_fail": "更新合同失败",
       "delete_fail": "删除合同失败"
     },
     "stat": {
       "total": "合同总数",
       "active": "执行中",
-      "completed": "已完成",
       "total_amount": "合同总额"
     },
     "action": {
       "view_detail": "查看详情"
-    },
-    "breadcrumb": "合同管理"
+    }
   },
   "scoring": {
     "message": {
-      "create_fail": "创建评分维度失败",
-      "update_fail": "更新评分维度失败",
       "delete_fail": "删除评分维度失败"
     },
     "stat": {
       "total": "维度总数",
-      "active": "已启用",
-      "total_weight": "权重合计",
-      "inactive": "已禁用"
-    },
-    "breadcrumb": "评分维度配置"
+      "active": "已启用"
+    }
   },
   "supplier": {
     "status": {
@@ -267,11 +72,8 @@
     },
     "stat": {
       "total": "供应商总数",
-      "active": "已启用",
-      "low_risk": "低风险",
-      "high_risk": "高风险"
-    },
-    "breadcrumb": "供应商管理"
+      "active": "已启用"
+    }
   },
   "srm.bidding.k0": "草稿",
   "srm.bidding.k1": "已发布",
@@ -444,27 +246,13 @@
   "srm.finance.k5": "供应商",
   "srm.finance.k6": "金额",
   "srm.finance.k7": "状态",
-  "srm.finance.k8": "待处理",
-  "srm.finance.k9": "处理中",
-  "srm.finance.k10": "已交付",
-  "srm.finance.k11": "已完成",
   "srm.finance.k12": "有效",
-  "srm.finance.k13": "已取消",
   "srm.finance.k14": "已过期",
   "srm.finance.k15": "草稿",
   "srm.finance.k16": "已终止",
   "srm.finance.k17": "日期",
   "srm.finance.k18": "备注",
   "srm.finance.id_19": "供应商ID",
-  "srm.finance.k20": "待处理",
-  "srm.finance.k21": "处理中",
-  "srm.finance.k22": "已交付",
-  "srm.finance.k23": "已完成",
-  "srm.finance.k24": "已取消",
-  "srm.finance.k25": "有效",
-  "srm.finance.k26": "已过期",
-  "srm.finance.k27": "草稿",
-  "srm.finance.k28": "已终止",
   "srm.finance.k29": "基本信息",
   "srm.finance.k30": "金额与日期",
   "srm.finance.k31": "备注",

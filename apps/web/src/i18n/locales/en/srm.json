@@ -1,36 +1,14 @@
 {
   "performance": {
     "message": {
-      "create_fail": "Performance data cannot be created",
-      "update_fail": "Performance data cannot be updated",
       "delete_fail": "Performance data cannot be deleted"
     },
     "column": {
-      "amount": "Order Amount",
-      "amount_value": "{{value}}0k",
-      "overall_score": "Overall Score",
-      "quality_score": "Quality Score",
-      "delivery_score": "Delivery Score",
-      "on_time_rate": "On-time Delivery Rate",
-      "defect_rate": "Defect Rate"
-    },
-    "stat": {
-      "total_suppliers": "Total Suppliers",
-      "evaluated": "Evaluated Suppliers",
-      "coverage_rate": "Evaluation Coverage",
-      "avg_overall": "Avg Overall Score"
-    },
-    "title": {
-      "overview": "Performance Overview",
-      "best_supplier": "Best Supplier",
-      "score_value": "{{value}} pts"
-    },
-    "breadcrumb": "Supplier Performance"
+      "amount": "Order Amount"
+    }
   },
   "evaluation": {
     "message": {
-      "create_fail": "Failed to create evaluation",
-      "update_fail": "Failed to update evaluation",
       "delete_fail": "Failed to delete evaluation"
     },
     "status": {
@@ -40,86 +18,53 @@
       "rejected": "Rejected"
     },
     "column": {
-      "overall_score": "Overall Score",
       "status": "Status"
     },
     "stat": {
-      "total": "Total Evaluations",
-      "in_progress": "In Progress",
-      "completed": "Completed",
-      "pending": "Pending Review"
+      "total": "Total Evaluations"
     },
     "action": {
       "view_detail": "View Details"
-    },
-    "breadcrumb": "Supplier Evaluation"
+    }
   },
   "quotation": {
-    "message": {
-      "load_fail": "Failed to load quotations",
-      "create_fail": "Failed to create quotation",
-      "update_fail": "Failed to update quotation",
-      "award_success": "Quotation awarded",
-      "award_fail": "Award operation failed",
-      "reject_success": "Quotation rejected",
-      "reject_fail": "Reject operation failed"
-    },
     "action": {
-      "award": "Award",
       "reject": "Reject"
-    },
-    "breadcrumb": "Quotation Management"
+    }
   },
   "order": {
     "message": {
-      "load_stats_fail": "Failed to load order statistics",
-      "load_fail": "Failed to load orders",
-      "create_fail": "Failed to create order",
-      "update_fail": "Failed to update order",
       "delete_fail": "Failed to delete order"
     },
     "stat": {
       "total": "Total Orders",
-      "pending": "Pending",
-      "processing": "Processing",
-      "completed": "Completed",
       "total_amount": "Total Order Amount"
     },
     "breadcrumb": {
-      "home": "Home",
-      "purchase_order": "Purchase Order"
+      "home": "Home"
     }
   },
   "contract": {
     "message": {
-      "create_fail": "Failed to create contract",
-      "update_fail": "Failed to update contract",
       "delete_fail": "Failed to delete contract"
     },
     "stat": {
       "total": "Total Contracts",
       "active": "Executing",
-      "completed": "Completed",
       "total_amount": "Total Contract Amount"
     },
     "action": {
       "view_detail": "View Details"
-    },
-    "breadcrumb": "Contract Management"
+    }
   },
   "scoring": {
     "message": {
-      "create_fail": "Failed to create scoring dimension",
-      "update_fail": "Failed to update scoring dimension",
       "delete_fail": "Failed to delete scoring dimension"
     },
     "stat": {
       "total": "Total Dimensions",
-      "active": "Enabled",
-      "total_weight": "Total Weight",
-      "inactive": "Disabled"
-    },
-    "breadcrumb": "Scoring Dimension Configuration"
+      "active": "Enabled"
+    }
   },
   "supplier": {
     "status": {
@@ -127,54 +72,10 @@
     },
     "stat": {
       "total": "Total Suppliers",
-      "active": "Enabled",
-      "low_risk": "Low Risk",
-      "high_risk": "High Risk"
-    },
-    "breadcrumb": "Supplier Management"
+      "active": "Enabled"
+    }
   },
   "srm.quotation.inquiry": "Inquiry",
-  "srmcontract": {
-    "0_if_response_success_response_data_thro": "[0]\n  ); if (!response.success || !response.data) throw new Error('Failed to Create Contract'); return response.data as unknown as Record",
-    "1_if_response_success_response_data_thro": "[1]\n  ); if (!response.success || !response.data) throw new Error('Failed to Update Contract'); return response.data as unknown as Record"
-  },
-  "srmevaluation": {
-    "0_if_response_success_response_data_thro": "[0]\n  ); if (!response.success || !response.data) throw new Error('Failed to Create Evaluation'); return response.data as unknown as Record",
-    "1_if_response_success_response_data_thro": "[1]\n  ); if (!response.success || !response.data) throw new Error('Failed to Update Evaluation'); return response.data as unknown as Record"
-  },
-  "srmquotation": {
-    "0_if_response_success_throw_new_error_t_": "[0]\n  ); if (!response.success) throw new Error(t('srmquotation.Failed to Create Quotation')); return response.data as unknown as Record",
-    "1_if_response_success_throw_new_error_t_": "[1]\n  ); if (!response.success) throw new Error(t('srmquotation.Failed to Update Quotation')); return response.data as unknown as Record"
-  },
-  "srmscoringdimension": {
-    "0_if_response_success_response_data_thro": "[0]\n  ); if (!response.success || !response.data) throw new Error('Failed to Create Scoring Dimension'); return response.data as unknown as Record",
-    "1_if_response_success_response_data_thro": "[1]\n  ); if (!response.success || !response.data) throw new Error('Failed to Update Scoring Dimension'); return response.data as unknown as Record"
-  },
-  "srm_contract_page": {
-    "medium": "Executing",
-    "create_fail": "Failed to create contract",
-    "fail": "Failed to update contract",
-    "delete_fail": "Failed to delete contract",
-    "total": "Total Contracts",
-    "": "Total Contract Amount",
-    "detail": "View Details",
-    "manage": "Contract Management"
-  },
-  "supplier_portal_page": {
-    "loading_fail": "Load failed",
-    "": "Notifications",
-    "2024_quality": "2024 Q1 Quality Assessment Results",
-    "loading": "Unable to load supplier portal data",
-    "medium": "Medium",
-    "cancel": "Cancelled",
-    "total": "Total Orders",
-    "manage": "Shipping Management",
-    "confirm_po_2024_001": "Confirm Order PO-2024-001",
-    "po_2024_002": "Shipping Notice PO-2024-002",
-    "inv_2024_005": "Invoice Reconciliation INV-2024-005",
-    "high": "High",
-    "low": "Low"
-  },
   "biddingpage": {
     "投标人列表 - {viewingBidding?": {}
   },
@@ -373,26 +274,12 @@
       "k5": "Supplier",
       "k6": "Amount",
       "k7": "Status",
-      "k8": "Pending",
-      "k9": "Processing",
-      "k10": "Delivered",
-      "k11": "Completed",
       "k12": "Valid",
-      "k13": "Cancelled",
       "k14": "Expired",
       "k15": "Draft",
       "k16": "Terminated",
       "k17": "Date",
       "id_19": "Supplier ID",
-      "k20": "Pending",
-      "k21": "Processing",
-      "k22": "Delivered",
-      "k23": "Completed",
-      "k24": "Cancelled",
-      "k25": "Valid",
-      "k26": "Expired",
-      "k27": "Draft",
-      "k28": "Terminated",
       "k29": "Basic Information",
       "k30": "Amount & Date",
       "k32": "Add Financial Document",
@@ -716,135 +603,6 @@
       "award": "Award",
       "reject": "Reject"
     }
-  },
-  "bidding_page": {
-    "project_release": "Bidding project published",
-    "release_project_fail": "Failed to publish bidding project",
-    "success": "Award Successful",
-    "project": "Bidding project opened",
-    "fail": "Award operation failed",
-    "": "Bid Submitted",
-    "release": "Published",
-    "project_total": "Total Bidding Projects",
-    "medium": "Bidding",
-    "budget": "Total Budget",
-    "manage": "Bidding Management",
-    "release_success": "Published Successfully",
-    "release_fail": "Publish Failed"
-  },
-  "inquiry_quotation_page": {
-    "release": "Published",
-    "release_fail": "Failed to publish RFQ",
-    "success": "Award Successful",
-    "": "Reject",
-    "fail": "Failed to reject quotation",
-    "total": "Total RFQs",
-    "medium": "Quoting",
-    "manage": "RFQ & Quotation Management",
-    "release_success": "Published Successfully"
-  },
-  "srm_category_page": {
-    "": "Supplier Category",
-    "detection": "Suppliers providing testing equipment",
-    "total": "Total Suppliers"
-  },
-  "srm_contract_detail_page": {
-    "id": "Contract ID is empty",
-    "": "Contract does not exist",
-    "medium": "In Performance",
-    "info": "Contract Information",
-    "detail": "Contract Details",
-    "loading_info_fail": "Failed to Load Contract Information",
-    "time_info": "Time Information"
-  },
-  "srm_evaluation_page": {
-    "create_fail": "Failed to create evaluation",
-    "fail": "Failed to update evaluation",
-    "delete_fail": "Failed to delete evaluation",
-    "in_progress_medium": "In Progress",
-    "": "Supplier Evaluation",
-    "audit": "Pending Review",
-    "total": "Total Evaluations",
-    "detail": "View Details"
-  },
-  "srm_finance_page": {
-    "": "Completed/Delivered",
-    "medium": "Pending/ Processing/ Valid",
-    "cancel": "Cancelled",
-    "finance_manage": "Financial Management",
-    "total": "Total Documents"
-  },
-  "srm_order_page": {
-    "loading_stats_fail": "Failed to load order statistics",
-    "total": "Total Orders",
-    "": "Total Order Amount",
-    "medium": "Processing",
-    "loading_fail": "Failed to load order",
-    "create_fail": "Failed to create order",
-    "fail": "Failed to update order",
-    "delete_fail": "Failed to delete order",
-    "home": "Home",
-    "purchase": "Purchase Order"
-  },
-  "srm_performance_page": {
-    "create": "Performance data cannot be created",
-    "": "Supplier Performance",
-    "delete": "Performance data cannot be deleted",
-    "quality": "Quality Score",
-    "total": "Total Suppliers"
-  },
-  "srm_quotation_page": {
-    "loading_fail": "Failed to load quotation",
-    "create_fail": "Failed to create quotation",
-    "fail": "Reject operation failed",
-    "success": "Success",
-    "medium": "Award",
-    "medium_fail": "Award operation failed",
-    "": "Reject",
-    "manage": "Quotation Management"
-  },
-  "srm_scoring_dimension_page": {
-    "create_fail": "Failed to create scoring dimension",
-    "fail": "Failed to update scoring dimension",
-    "delete_fail": "Failed to delete scoring dimension",
-    "total": "Total Dimensions",
-    "": "Disabled",
-    "config": "Scoring Dimension Configuration"
-  },
-  "srm_supplier_detail_page": {
-    "id": "Supplier ID is empty",
-    "loading_info_fail": "Failed to load supplier information",
-    "": "Supplier does not exist",
-    "disabled": "Disabled",
-    "audit": "Pending Review",
-    "info": "Contact Information",
-    "basic_info": "Basic Information",
-    "low": "Low",
-    "medium": "Medium",
-    "high": "High",
-    "detail": "Supplier Details"
-  },
-  "srm_supplier_page": {
-    "": "Enabled",
-    "total": "Total Suppliers",
-    "low": "Low Risk",
-    "high": "High Risk",
-    "manage": "Supplier Management"
-  },
-  "srm_supplier_product_page": {
-    "304": "Stainless Steel Sheet 304",
-    "6061": "Aluminum Alloy Profile 6061",
-    "": "Total Value",
-    "medium": "Chinalco",
-    "nbr": "Seal Ring NBR",
-    "y2_7_5kw": "Motor Y2-7.5kW",
-    "hm46": "Hydraulic Oil HM46",
-    "pt100": "Sensor PT100",
-    "skf6205": "Bearing SKF6205",
-    "skf": "SKF Sweden",
-    "product": "Supplier Product",
-    "product_total": "Total Products",
-    "audit": "Pending Review"
   },
   "srmcategorypage": {},
   "srmevaluationpage": {},
