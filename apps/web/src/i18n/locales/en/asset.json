@@ -202,5 +202,7 @@
   "asset.fixed_asset.k51": "Fixed Asset Details",
   "asset.fixed_asset.k52": "Batch Depreciation",
   "asset.fixed_asset.k53": "Calculate depreciation for selected assets",
-  "asset.nav.asset-dashboard_desc": "Asset Overview"
+  "asset.nav.asset-dashboard_desc": "Asset Overview",
+  "asset.fixed_asset.depreciate_success": "Depreciation posted",
+  "asset.fixed_asset.depreciate_failed": "Failed to post depreciation"
 }

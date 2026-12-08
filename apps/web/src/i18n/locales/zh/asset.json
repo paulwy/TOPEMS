@@ -192,5 +192,7 @@
   "asset.fixed_asset.k50": "编辑固定资产",
   "asset.fixed_asset.k51": "固定资产详情",
   "asset.fixed_asset.k52": "批量折旧",
-  "asset.fixed_asset.k53": "对所选资产批量计提折旧"
+  "asset.fixed_asset.k53": "对所选资产批量计提折旧",
+  "asset.fixed_asset.depreciate_success": "已计提折旧",
+  "asset.fixed_asset.depreciate_failed": "计提折旧失败"
 }

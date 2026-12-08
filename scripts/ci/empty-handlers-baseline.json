@@ -1,7 +1,7 @@
 {
   "$comment": "前端空实现处理器棘轮基线（check-empty-handlers.mjs）。只允许下降：新增命中必须修掉或说明后显式更新本文件。",
   "generated_at": "2026-12-08",
-  "total": 23,
+  "total": 17,
   "entries": [
     {
       "fp": "26287444955096fa",
@@ -100,44 +100,8 @@
       "hit": "const handleTaskClick = (_task: Task) => {}"
     },
     {
-      "fp": "54a74d5a9b640193",
-      "file": "apps/web/src/components/qms/QmsIssueDetailPage.tsx",
-      "rule": "void-param-stub",
-      "hit": "=> { void targetStatus; void requiresApproval; }"
-    },
-    {
       "fp": "8d79f27a5864d0f2",
       "file": "apps/web/src/components/srm/SrmEvaluationPage.tsx",
-      "rule": "empty-handler-item",
-      "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "231b775a88478d37",
-      "file": "apps/web/src/schemas/admin/tenantUser.ts",
-      "rule": "empty-handler-item",
-      "hit": "onChange: () => {},"
-    },
-    {
-      "fp": "a8c4f57ad6977625",
-      "file": "apps/web/src/schemas/finance/fixedAsset.ts",
-      "rule": "empty-handler-item",
-      "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "cd4e77784a9ace40",
-      "file": "apps/web/src/schemas/monitor/alert.tsx",
-      "rule": "empty-handler-item",
-      "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "f2e6c5670e741809",
-      "file": "apps/web/src/schemas/monitor/alert.tsx",
-      "rule": "empty-handler-item",
-      "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "6ec52a7b29e86809",
-      "file": "apps/web/src/schemas/monitor/logs.tsx",
       "rule": "empty-handler-item",
       "hit": "onClick: () => {},"
     }
