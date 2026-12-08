@@ -314,7 +314,7 @@ describe('EhsCrudPages', () => {
     });
 
     it('delegates health record create, update and delete operations', async () => {
-      // createHealthRecord 后端 /health 无写路由（API 层对齐为 GET + params），如实断言
+      // createHealthRecord 走后端 POST /health-monitor（handler 一直在，此前 API 层误写成 GET）
       vi.mocked(ehsApi.createHealthRecord).mockResolvedValue({
         success: true,
         data: { id: 'hr-2', employee_id: 'emp-2' },
