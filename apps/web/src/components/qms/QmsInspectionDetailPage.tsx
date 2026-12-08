@@ -5,7 +5,7 @@
  * 使用 StatusBadge + FSMActionButtons 组件。
  * 数据来自真实 API。
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -20,6 +20,13 @@ import {
   TableCell,
   TableBody,
   Alert,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  Stack,
+  Snackbar,
   useTheme,
 } from '@mui/material';
 import { inspectionApi } from '@/api/qms/inspection';
@@ -41,6 +48,23 @@ export default function QmsInspectionDetailPage() {
   const [checkResults, setCheckResults] = useState<InspectionResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [defectDialogOpen, setDefectDialogOpen] = useState(false);
+  const [defectSubmitting, setDefectSubmitting] = useState(false);
+  const [defectForm, setDefectForm] = useState({
+    item_name: '',
+    standard_value: '',
+    measured_value: '',
+    remark: '',
+  });
+  const [feedback, setFeedback] = useState<{
+    severity: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  const reloadResults = useCallback(async (checkId: string) => {
+    const res = await inspectionApi.getCheckResults(checkId);
+    setCheckResults(res.data ?? []);
+  }, []);
 
   useEffect(() => {
     if (!id) {
@@ -77,6 +101,40 @@ export default function QmsInspectionDetailPage() {
     // 实际项目应调用审批 API；此处仅占位
     void targetStatus;
     void requiresApproval;
+  };
+  const handleSubmitDefect = async () => {
+    if (!id) {
+      return;
+    }
+    if (!defectForm.item_name.trim()) {
+      setFeedback({
+        severity: 'error',
+        message: i18n.t('qms.qms_inspection_detail_page.k43'),
+      });
+      return;
+    }
+    setDefectSubmitting(true);
+    const response = await inspectionApi.reportDefect({
+      inspection_id: id,
+      item_name: defectForm.item_name.trim(),
+      standard_value: defectForm.standard_value.trim() || undefined,
+      measured_value: defectForm.measured_value.trim() || undefined,
+      remark: defectForm.remark.trim() || undefined,
+    });
+    setDefectSubmitting(false);
+    if (response.success) {
+      setDefectDialogOpen(false);
+      setFeedback({
+        severity: 'success',
+        message: i18n.t('qms.qms_inspection_detail_page.k41'),
+      });
+      await reloadResults(id);
+    } else {
+      setFeedback({
+        severity: 'error',
+        message: i18n.t('qms.qms_inspection_detail_page.k42'),
+      });
+    }
   };
 
   if (loading) {
@@ -198,65 +256,167 @@ export default function QmsInspectionDetailPage() {
       id: 'results',
       label: i18n.t('qms.qms_inspection_detail_page.k1'),
       content: (
-        <Paper
-          variant='outlined'
-          sx={{ p: 2, borderRadius: 2 }}
-        >
-          <Typography
-            variant='subtitle2'
-            sx={{ mb: 2, fontWeight: 600 }}
+        <>
+          <Paper
+            variant='outlined'
+            sx={{ p: 2, borderRadius: 2 }}
           >
-            {i18n.t('qms.qms_inspection_detail_page.k17')}
-          </Typography>
-          {checkResults.length === 0 ? (
-            <Typography
-              variant='body2'
-              color='text.secondary'
+            <Stack
+              sx={{
+                mb: 2,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
             >
-              {i18n.t('qms.qms_inspection_detail_page.k31')}
-            </Typography>
-          ) : (
-            <Table size='small'>
-              <TableHead>
-                <TableRow>
-                  <TableCell>{i18n.t('qms.qms_inspection_detail_page.k18')}</TableCell>
-                  <TableCell>{i18n.t('qms.qms_inspection_detail_page.k19')}</TableCell>
-                  <TableCell>{i18n.t('qms.qms_inspection_detail_page.k20')}</TableCell>
-                  <TableCell>{i18n.t('qms.qms_inspection_detail_page.k21')}</TableCell>
-                  <TableCell>{i18n.t('qms.qms_inspection_detail_page.k22')}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {checkResults.map((result) => (
-                  <TableRow key={result.id}>
-                    <TableCell>{result.item_name}</TableCell>
-                    <TableCell>{result.standard_value ?? '-'}</TableCell>
-                    <TableCell>{result.measured_value ?? '-'}</TableCell>
-                    <TableCell>
-                      <Chip
-                        size='small'
-                        label={
-                          result.is_qualified
-                            ? i18n.t('qms.qms_inspection_detail_page.k28')
-                            : i18n.t('qms.qms_inspection_detail_page.k27')
-                        }
-                        sx={{
-                          bgcolor: result.is_qualified
-                            ? theme.palette.success[100]
-                            : theme.palette.error[100],
-                          color: result.is_qualified
-                            ? theme.palette.success[700]
-                            : theme.palette.error[700],
-                        }}
-                      />
-                    </TableCell>
-                    <TableCell>{result.remark ?? '-'}</TableCell>
+              <Typography
+                variant='subtitle2'
+                sx={{ fontWeight: 600 }}
+              >
+                {i18n.t('qms.qms_inspection_detail_page.k17')}
+              </Typography>
+              {inspection.status !== 'completed' && (
+                <Button
+                  size='small'
+                  variant='outlined'
+                  color='error'
+                  onClick={() => {
+                    setDefectForm({
+                      item_name: '',
+                      standard_value: '',
+                      measured_value: '',
+                      remark: '',
+                    });
+                    setDefectDialogOpen(true);
+                  }}
+                >
+                  {i18n.t('qms.qms_inspection_detail_page.k34')}
+                </Button>
+              )}
+            </Stack>
+            {checkResults.length === 0 ? (
+              <Typography
+                variant='body2'
+                color='text.secondary'
+              >
+                {i18n.t('qms.qms_inspection_detail_page.k31')}
+              </Typography>
+            ) : (
+              <Table size='small'>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{i18n.t('qms.qms_inspection_detail_page.k18')}</TableCell>
+                    <TableCell>{i18n.t('qms.qms_inspection_detail_page.k19')}</TableCell>
+                    <TableCell>{i18n.t('qms.qms_inspection_detail_page.k20')}</TableCell>
+                    <TableCell>{i18n.t('qms.qms_inspection_detail_page.k21')}</TableCell>
+                    <TableCell>{i18n.t('qms.qms_inspection_detail_page.k22')}</TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </Paper>
+                </TableHead>
+                <TableBody>
+                  {checkResults.map((result) => (
+                    <TableRow key={result.id}>
+                      <TableCell>{result.item_name}</TableCell>
+                      <TableCell>{result.standard_value ?? '-'}</TableCell>
+                      <TableCell>{result.measured_value ?? '-'}</TableCell>
+                      <TableCell>
+                        <Chip
+                          size='small'
+                          label={
+                            result.is_qualified
+                              ? i18n.t('qms.qms_inspection_detail_page.k28')
+                              : i18n.t('qms.qms_inspection_detail_page.k27')
+                          }
+                          sx={{
+                            bgcolor: result.is_qualified
+                              ? theme.palette.success[100]
+                              : theme.palette.error[100],
+                            color: result.is_qualified
+                              ? theme.palette.success[700]
+                              : theme.palette.error[700],
+                          }}
+                        />
+                      </TableCell>
+                      <TableCell>{result.remark ?? '-'}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Paper>
+          <Dialog
+            open={defectDialogOpen}
+            onClose={() => setDefectDialogOpen(false)}
+            maxWidth='sm'
+            fullWidth
+          >
+            <DialogTitle>{i18n.t('qms.qms_inspection_detail_page.k35')}</DialogTitle>
+            <DialogContent>
+              <Stack
+                spacing={2}
+                sx={{ mt: 1 }}
+              >
+                <TextField
+                  label={i18n.t('qms.qms_inspection_detail_page.k36')}
+                  value={defectForm.item_name}
+                  onChange={(e) => setDefectForm({ ...defectForm, item_name: e.target.value })}
+                  required
+                  fullWidth
+                  size='small'
+                />
+                <TextField
+                  label={i18n.t('qms.qms_inspection_detail_page.k37')}
+                  value={defectForm.standard_value}
+                  onChange={(e) => setDefectForm({ ...defectForm, standard_value: e.target.value })}
+                  fullWidth
+                  size='small'
+                />
+                <TextField
+                  label={i18n.t('qms.qms_inspection_detail_page.k38')}
+                  value={defectForm.measured_value}
+                  onChange={(e) => setDefectForm({ ...defectForm, measured_value: e.target.value })}
+                  fullWidth
+                  size='small'
+                />
+                <TextField
+                  label={i18n.t('qms.qms_inspection_detail_page.k39')}
+                  value={defectForm.remark}
+                  onChange={(e) => setDefectForm({ ...defectForm, remark: e.target.value })}
+                  fullWidth
+                  multiline
+                  minRows={2}
+                  size='small'
+                />
+              </Stack>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setDefectDialogOpen(false)}>{i18n.t('common.cancel')}</Button>
+              <Button
+                variant='contained'
+                color='error'
+                disabled={defectSubmitting}
+                onClick={() => {
+                  void handleSubmitDefect();
+                }}
+              >
+                {i18n.t('qms.qms_inspection_detail_page.k40')}
+              </Button>
+            </DialogActions>
+          </Dialog>
+          <Snackbar
+            open={!!feedback}
+            autoHideDuration={3000}
+            onClose={() => setFeedback(null)}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+          >
+            <Alert
+              severity={feedback?.severity ?? 'success'}
+              onClose={() => setFeedback(null)}
+              variant='filled'
+            >
+              {feedback?.message}
+            </Alert>
+          </Snackbar>
+        </>
       ),
     },
     {

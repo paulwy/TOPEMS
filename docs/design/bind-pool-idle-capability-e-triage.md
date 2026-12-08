@@ -118,7 +118,7 @@ v103 池里 gis 有 **14 条 P1**（本报告原始 55 条清单只覆盖其中 
 
 | 域 | 方法 | 路径 | handler | 结论 |
 |---|---|---|---|---|
-| qms | POST | `/defect-records` | `create_defect_record` | 缺陷记录只有列表调用，无创建入口 —— 与 qms 审核那批同型，**下一批可接**（页面已有列表与筛选） |
+| qms | POST | `/defect-records` | `report_defect` | 缺陷记录只有列表调用，无创建入口 —— **2026-12-08 已接线**：检验单详情页结果 tab 加「上报缺陷」按钮 + 对话框（项目名称必填、标准值/实测值/备注），提交后重拉结果列表；不推动检验单状态（与 `/checks/{id}/submit` 的"一次性提交全部结果并转 pending_audit"语义区分开） |
 | rd | POST | `/patents` | `create_patent` | 专利只有 `readOps2` 占位 list，建/改/删全缺 → 建页面 |
 | rd | POST | `/material-tests` | `create_material_test` | 材料试验无页面 |
 | rd | POST | `/change-requests` | `create_change_request` | 变更申请无页面 |

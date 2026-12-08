@@ -786,7 +786,17 @@
       "k30": "Audit Log",
       "pending_31": "Create inspection order, status: pending",
       "k32": "Submit inspection result, status: pending_audit",
-      "completed_33": "Audit passed, status: completed"
+      "completed_33": "Audit passed, status: completed",
+      "k34": "Report Defect",
+      "k35": "Report Defect Record",
+      "k36": "Defect Item Name",
+      "k37": "Standard Value",
+      "k38": "Measured Value",
+      "k39": "Remarks",
+      "k40": "Submit",
+      "k41": "Defect record reported",
+      "k42": "Failed to report defect, please retry",
+      "k43": "Defect item name is required"
     },
     "standard": {
       "k3": "Archived",

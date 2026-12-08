@@ -195,6 +195,13 @@ v103 池 P1 64 → 61。P2 9→11 是口径归真：去掉两条 GET 假写后�
 - **`POST /health-monitor` 假写修复**（真 bug）：`api/ehs/healthMonitoring.ts` 的 `createHealthRecord` 原写成 `GET /health-monitor` + `params: data`，注释还写着"后端支持 POST，写语义恢复前保持 GET 兼容"，但 `svc/ehs/src/modules/health.rs:39` 的 `get(list_records).post(create_record)` 一直在，页面上"新增体检记录"点了不会落库。已改回 POST（入参 `CreateHealthRecordRequest` 与后端逐字段一致），并同步两条测试断言。
 - **池口径归真（重要）**：`_bound()` 原来只看归一化路径、不看方法 —— 一条 `DELETE mobile-tasks/${id}` 会把同路径的 GET/PUT 一起判成已绑；rd `/patents` 这类"前端只有 GET 列表、没有 POST 创建"的写端点同样被掩盖。现要求 **verb 一致**（refs 里本来就记了 verb）。归真后 v106：**P1 65**（v105 的 60 + 新暴露 5 条：qms `POST /defect-records`、rd `POST /patents|/material-tests|/change-requests|/research-costs`）、P2 18、下线候选 554、候选 637、P0 0（ehs 那条修复后即时消化）。这不是新增缺口，是原先被"方法无关绑定"少报的缺口。
 
+**qms 缺陷记录上报接线（2026-12-08）**：`POST /defect-records`（`report_defect`）接进检验单详情页。
+- 该端点与 `/checks/{id}/submit`（`submit_result`）语义不同：submit 是一次性提交数量 + 全部结果项并把状态推到 `pending_audit`；`report_defect` 是检验过程中追加单条不合格项、**不改状态**（SQL 直接把 `is_qualified` 置 false）。前端此前只读 `/checks/{id}/results`，没有逐条上报入口。
+- 实现：`api/qms/inspection.ts` 加 `reportDefect`（入参 `ReportDefectRequestBackend{inspection_id 必填, item_name, standard_value?, measured_value?, remark?}`）；详情页结果 tab 加「上报缺陷」按钮（终态 `completed` 隐藏）+ 对话框（项目名称必填）+ Snackbar，提交后重拉结果列表。
+- 已知遗留：同页 `handleAction` 仍是空函数（`// 实际项目应调用审批 API；此处仅占位`），FSM 六个按钮点了无反应；`api/qms/inspection.ts` 的 `approveInspection`/`rejectInspection` 还调 POST 不带 body，而后端 `ApprovalRequest` 要求 `operator`（签名是必填）—— 这两处要一起改，列为下一批的 qms 检验单 FSM 接线。
+
+v107 池 P1 65 → 64。
+
 **口径修正（同一批）**：#636 在 ehs 引入 `*_alias` 后缀的「别名挂载包装」，池脚本原先只认 `_doc_`/`_alias_` 前缀，导致 10 条真挂载别名被误判成「下线候选」（删了前端/契约路径立刻 404）。已把 `*_alias` 纳入占位/别名判定，占位/别名回到 100、下线候选回到 511。
 
 **本轮未做**：没删任何端点；cash-flow/generate 的方法层已接，独立页面（法定现金流量表）尚未建。
