@@ -157,3 +157,13 @@
 | `mobile/MobileTaskListPage` | `handleTaskClick` 空实现 → 打开任务详情 Dialog（列表内数据，不新增请求） |
 
 基线 `total` 5 → **2**（均为 empty-handler-item）：`admin/TenantBillingPage`（发票下载，后端无端点）、`admin/components/MonitoringAlertTable`（分页契约回调，维护项）。
+## 12. 收口完成：2 → 0
+
+| 条目 | 处置 |
+| --- | --- |
+| `admin/TenantBillingPage` | 「下载发票」空 onClick；后端无发票表（`GET /tenant/{id}/invoices` 恒空、详情回「发票不存在」、无下载端点）→ 删除行操作 |
+| `admin/components/MonitoringAlertTable` | 无生产引用的组件，`onPageSizeChange: () => {}` 删除（模板该字段可选，由默认行为接管） |
+
+基线 `total` 2 → **0**，`node scripts/ci/check-empty-handlers.mjs --gate` → hits 0，PASS。
+
+**空实现存量债收口完成：40 → 0。** 全部批次：#764（tms 6）、#768（rd 8）、#775（pm 3）、#781（qms+schema 6）、#786（finance/iam 4）、#790（asset/crm 2）、#795（bi/gis 4）、#798（help/srm 2）、#801（mobile 3）、本批（admin 2）。其中 3 条属"重复 UI 删除"、1 条属"无端点诚实下线"、其余为接真实后端或真实前端状态。

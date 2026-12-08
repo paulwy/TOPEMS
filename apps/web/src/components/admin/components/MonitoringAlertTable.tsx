@@ -233,7 +233,6 @@ export const MonitoringAlertTable: React.FC<MonitoringAlertTableProps> = ({
         total,
         pageBase: 1,
         onPageChange,
-        onPageSizeChange: () => {},
       }}
       headerContent={headerContent}
       filterContent={filterContent}

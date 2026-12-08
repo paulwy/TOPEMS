@@ -24,7 +24,6 @@ import {
   CreditCard,
   Check,
   X,
-  Download,
   ArrowUpRight,
   Users,
   HardDrive,
@@ -35,7 +34,7 @@ import {
 } from 'lucide-react';
 import { PageContainer, Grid } from '@/components/common';
 import CrudPage from '@/components/templates/CrudPage';
-import type { CrudApiAdapter, RowAction } from '@/components/templates/CrudPage';
+import type { CrudApiAdapter } from '@/components/templates/CrudPage';
 import { tenantApi } from '@/api/tenant';
 import type { TenantInvoice } from '@/api/tenant/types';
 import { tenantInvoiceSchema } from '@/schemas/admin';
@@ -202,16 +201,6 @@ const TenantBillingPage: React.FC = () => {
       },
     };
   }, [tenantId]);
-  const invoiceRowActions = useMemo<RowAction[]>(
-    () => [
-      {
-        label: i18n.t('admin.tenant_billing_page.k42'),
-        icon: <Download size={16} />,
-        onClick: () => {},
-      },
-    ],
-    []
-  );
   if (contextQuery.isError || (!contextQuery.isLoading && !tenantId)) {
     return (
       <PageContainer>
@@ -549,7 +538,6 @@ const TenantBillingPage: React.FC = () => {
           <CrudPage
             schema={tenantInvoiceSchema}
             apiAdapter={invoiceApiAdapter}
-            customRowActions={invoiceRowActions}
           />
         </Box>
       )}
