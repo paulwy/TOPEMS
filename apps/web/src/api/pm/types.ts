@@ -739,3 +739,46 @@ export interface StatisticsQuery {
   status?: string;
   limit?: number;
 }
+
+export interface Defect {
+  id: string;
+  project_id: string;
+  check_id?: string;
+  defect_code?: string;
+  defect_name: string;
+  defect_description?: string;
+  severity: string;
+  priority: string;
+  status: string;
+  assignee?: string;
+  due_date?: string;
+  resolution?: string;
+  resolved_at?: string;
+  created_by?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateDefectInput {
+  defect_code?: string;
+  defect_name: string;
+  defect_description?: string;
+  severity: string;
+  priority: string;
+  check_id?: string;
+  assignee?: string;
+  due_date?: string;
+  created_by?: string;
+}
+
+/** 状态机（后端 defect_status 校验）：open→in_progress/resolved/closed；in_progress→resolved/closed；resolved→closed；closed 终态。 */
+export interface UpdateDefectInput {
+  defect_name?: string;
+  defect_description?: string;
+  severity?: string;
+  priority?: string;
+  status?: 'open' | 'in_progress' | 'resolved' | 'closed';
+  assignee?: string;
+  due_date?: string;
+  resolution?: string;
+}

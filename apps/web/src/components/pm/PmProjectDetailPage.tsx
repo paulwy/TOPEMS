@@ -24,6 +24,7 @@ import { DetailPageTemplate, type TabConfig, type SectionConfig } from '@/compon
 import { ActionButton, StatusBadge, PageContainer } from '@/components/common';
 import PmSettlementPanel from './PmSettlementPanel';
 import PmAcceptancePanel from './PmAcceptancePanel';
+import PmDefectPanel from './PmDefectPanel';
 import { designTokens } from '@/theme/tokens';
 import { PM_PATHS } from '@/module-configs/pm/config';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1183,6 +1184,11 @@ const PmProjectDetailPage: React.FC = () => {
         id: 'acceptance',
         label: t('pm.acceptance_page.k0'),
         content: <PmAcceptancePanel projectId={id || ''} />,
+      },
+      {
+        id: 'defects',
+        label: t('pm.defect_page.k0'),
+        content: <PmDefectPanel projectId={id || ''} />,
       },
     ],
     [
