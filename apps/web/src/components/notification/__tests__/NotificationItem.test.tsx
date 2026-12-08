@@ -4,7 +4,7 @@ import '@testing-library/jest-dom';
 import React from 'react';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
-import NotificationItem from '../NotificationItem';
+import NotificationItem, { getLink } from '../NotificationItem';
 import { markAsRead, deleteNotification } from '@/api/notification';
 import type { Notification } from '@/api/notification';
 
@@ -216,5 +216,25 @@ describe('NotificationItem', () => {
       />
     );
     expect(screen.getByText('高')).toBeInTheDocument();
+  });
+
+  it('resolves link from data.link and falls back to data.link_url', () => {
+    expect(getLink(createMockNotification({ data: { link: '/im/contacts?tab=requests' } }))).toBe(
+      '/im/contacts?tab=requests'
+    );
+    expect(
+      getLink(createMockNotification({ data: { link_url: '/im/contacts?tab=friends' } }))
+    ).toBe('/im/contacts?tab=friends');
+    // link 优先于 link_url
+    expect(
+      getLink(
+        createMockNotification({
+          data: { link: '/a', link_url: '/b' },
+        })
+      )
+    ).toBe('/a');
+    // 两者皆无 / 空串时返回 undefined
+    expect(getLink(createMockNotification())).toBeUndefined();
+    expect(getLink(createMockNotification({ data: { link: '' } }))).toBeUndefined();
   });
 });

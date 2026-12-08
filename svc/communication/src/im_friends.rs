@@ -11,6 +11,7 @@
 //! 端点，避免越权扩展）。接受时在同一事务内把申请置为 accepted 并写入双向好友行。
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::{
@@ -27,6 +28,7 @@ use uuid::Uuid;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_db::scope::Db;
+use topems_shared_event::event::EventPublisher;
 use topems_shared_service_client::service_client::api::hrm_api::{HrmApi, HrmDirectoryEntry};
 use topems_shared_service_client::service_client::trait_api::TypedServiceClient;
 
@@ -581,7 +583,7 @@ pub async fn count_pending_incoming(
 }
 
 /// 构造“收到新的好友申请”通知的标题/正文/跳转数据（纯函数，便于单测）。
-fn friend_request_notification(
+pub(crate) fn friend_request_notification(
     request_id: Uuid,
     from_user_id: Uuid,
     message: Option<&str>,
@@ -602,7 +604,10 @@ fn friend_request_notification(
 }
 
 /// 构造“好友申请已通过”通知的标题/正文/跳转数据（纯函数，便于单测）。
-fn friend_accepted_notification(request_id: Uuid, friend_user_id: Uuid) -> (String, String, Value) {
+pub(crate) fn friend_accepted_notification(
+    request_id: Uuid,
+    friend_user_id: Uuid,
+) -> (String, String, Value) {
     let title = "好友申请已通过".to_string();
     let content = "对方已接受你的好友申请".to_string();
     let data = json!({
@@ -612,6 +617,88 @@ fn friend_accepted_notification(request_id: Uuid, friend_user_id: Uuid) -> (Stri
         "link": "/im/contacts?tab=friends",
     });
     (title, content, data)
+}
+
+/// 构造 `PortalNotificationPublished` 事件 payload（纯函数，便于单测）。
+///
+/// unified-core WS 事件桥读取顶层 `tenant_id` + `target_users` 做租户内定向推送，
+/// 并仅把 `notification_id` / `link_url` 透传到 WS 帧 `data`。`notification_id`
+/// 复用好友申请 ID：它只作为实时帧的临时标识，权威通知仍以 `core_notifications`
+/// 主键为准（前端打开通知面板时会用 REST 全量覆盖本地乐观条目）。
+pub(crate) fn friend_notification_event(
+    tenant_id: Uuid,
+    target_user_id: Uuid,
+    request_id: Uuid,
+    title: &str,
+    message: &str,
+    link_url: &str,
+) -> Value {
+    json!({
+        "tenant_id": tenant_id,
+        "notification_id": request_id,
+        "title": title,
+        "message": message,
+        "target_users": [target_user_id],
+        "link_url": link_url,
+    })
+}
+
+/// 从通知 `data` 中取跳转链接（B4a 写入的是 `link`），缺失或为空白时回退默认页。
+pub(crate) fn notification_link(data: &Value, default_link: &str) -> String {
+    data.get("link")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| default_link.to_string())
+}
+
+/// 发送好友申请成功后，按返回状态在事务提交后发布实时通知事件。
+///
+/// - 新建 pending（`duplicated=false`）：通知被申请人；
+/// - 反向 pending 自动接受（`status=accepted`）：通知原申请人；
+/// - 已是好友 / 同向重复 pending / 其它状态：不发实时事件。
+pub(crate) fn publish_send_request_event(
+    publisher: &Option<Arc<EventPublisher>>,
+    tenant_id: Uuid,
+    me: Uuid,
+    target: Uuid,
+    result: &Value,
+    message: Option<&str>,
+) {
+    let status = result.get("status").and_then(Value::as_str).unwrap_or("");
+    let Some(rid) = result
+        .get("request_id")
+        .and_then(Value::as_str)
+        .and_then(|s| Uuid::parse_str(s).ok())
+    else {
+        return;
+    };
+
+    match status {
+        "pending" => {
+            // 同向已有 pending（幂等重复提交）不重复推送。
+            if result
+                .get("duplicated")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+            {
+                return;
+            }
+            let (title, content, data) = friend_request_notification(rid, me, message);
+            let link = notification_link(&data, "/im/contacts?tab=requests");
+            let event = friend_notification_event(tenant_id, target, rid, &title, &content, &link);
+            crate::im_event::publish_notification_published(publisher, event);
+        }
+        "accepted" => {
+            // 反向 pending 自动接受：target 是原申请人，通知其申请已通过。
+            let (title, content, data) = friend_accepted_notification(rid, me);
+            let link = notification_link(&data, "/im/contacts?tab=friends");
+            let event = friend_notification_event(tenant_id, target, rid, &title, &content, &link);
+            crate::im_event::publish_notification_published(publisher, event);
+        }
+        _ => {}
+    }
 }
 
 /// 写入一条 IM 好友相关站内通知（`public.core_notifications`）。
@@ -998,6 +1085,7 @@ pub async fn accept_friend_request(
     State(_db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    Extension(publisher): Extension<Option<Arc<EventPublisher>>>,
     Path(id): Path<String>,
 ) -> Json<Value> {
     let ctx = match im_ctx(&claims) {
@@ -1014,7 +1102,36 @@ pub async fn accept_friend_request(
     };
     let conn: &mut PgConnection = &mut **txn;
     match accept_request(conn, ctx.tenant_id, ctx.user_id, request_id).await {
-        Ok(v) => ok(v, "已接受好友申请"),
+        Ok(v) => {
+            // 仅本次真正接受（非幂等重复）时实时通知申请人；幂等重放不重复推送。
+            let idempotent = v
+                .get("idempotent")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            if !idempotent {
+                if let (Some(rid), Some(from_user_id)) = (
+                    v.get("request_id")
+                        .and_then(Value::as_str)
+                        .and_then(|s| Uuid::parse_str(s).ok()),
+                    v.get("friend_user_id")
+                        .and_then(Value::as_str)
+                        .and_then(|s| Uuid::parse_str(s).ok()),
+                ) {
+                    let (title, content, data) = friend_accepted_notification(rid, ctx.user_id);
+                    let link = notification_link(&data, "/im/contacts?tab=friends");
+                    let event = friend_notification_event(
+                        ctx.tenant_id,
+                        from_user_id,
+                        rid,
+                        &title,
+                        &content,
+                        &link,
+                    );
+                    crate::im_event::publish_notification_published(&publisher, event);
+                }
+            }
+            ok(v, "已接受好友申请")
+        }
         Err(e) => fail(e),
     }
 }
@@ -1164,5 +1281,48 @@ mod tests {
         assert_eq!(data["request_id"], rid.to_string());
         assert_eq!(data["friend_user_id"], friend.to_string());
         assert_eq!(data["link"], "/im/contacts?tab=friends");
+    }
+
+    #[test]
+    fn friend_notification_event_payload() {
+        let tenant = Uuid::parse_str("11111111-1111-4111-8111-111111111111").unwrap();
+        let target = Uuid::parse_str("22222222-2222-4222-8222-222222222222").unwrap();
+        let rid = Uuid::parse_str("33333333-3333-4333-8333-333333333333").unwrap();
+
+        let event = friend_notification_event(
+            tenant,
+            target,
+            rid,
+            "新的好友申请",
+            "你好",
+            "/im/contacts?tab=requests",
+        );
+        assert_eq!(event["tenant_id"], tenant.to_string());
+        assert_eq!(event["notification_id"], rid.to_string());
+        assert_eq!(event["title"], "新的好友申请");
+        assert_eq!(event["message"], "你好");
+        assert_eq!(event["target_users"][0], target.to_string());
+        assert_eq!(event["link_url"], "/im/contacts?tab=requests");
+    }
+
+    #[test]
+    fn notification_link_prefers_data_link_and_falls_back() {
+        let with_link = json!({ "link": "/im/contacts?tab=friends" });
+        assert_eq!(
+            notification_link(&with_link, "/im/contacts?tab=requests"),
+            "/im/contacts?tab=friends"
+        );
+
+        let without_link = json!({ "source": "im_friend_request" });
+        assert_eq!(
+            notification_link(&without_link, "/im/contacts?tab=requests"),
+            "/im/contacts?tab=requests"
+        );
+
+        let empty_link = json!({ "link": "" });
+        assert_eq!(
+            notification_link(&empty_link, "/im/contacts?tab=requests"),
+            "/im/contacts?tab=requests"
+        );
     }
 }

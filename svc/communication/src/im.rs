@@ -545,6 +545,7 @@ pub async fn add_contact(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Extension(hrm): Extension<Option<TypedServiceClient<HrmApi>>>,
+    Extension(publisher): Extension<Option<Arc<EventPublisher>>>,
     headers: HeaderMap,
     Json(payload): Json<serde_json::Value>,
 ) -> Json<serde_json::Value> {
@@ -573,6 +574,8 @@ pub async fn add_contact(
 
     let message =
         crate::im_friends::normalize_message(payload.get("message").and_then(|v| v.as_str()));
+    // send_request 会按值消费 message；实时事件需要留言内容，先克隆一份。
+    let message_for_event = message.clone();
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -580,7 +583,17 @@ pub async fn add_contact(
     };
     let conn: &mut sqlx::PgConnection = &mut **txn;
     match crate::im_friends::send_request(conn, ctx.tenant_id, ctx.user_id, target, message).await {
-        Ok(v) => ok(v, "好友申请已处理"),
+        Ok(v) => {
+            crate::im_friends::publish_send_request_event(
+                &publisher,
+                ctx.tenant_id,
+                ctx.user_id,
+                target,
+                &v,
+                message_for_event.as_deref(),
+            );
+            ok(v, "好友申请已处理")
+        }
         Err(e) => fail(e),
     }
 }
