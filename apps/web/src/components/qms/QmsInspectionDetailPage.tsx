@@ -31,6 +31,7 @@ import {
 } from '@mui/material';
 import { inspectionApi } from '@/api/qms/inspection';
 import type { QualityCheck, InspectionResult } from '@/api/qms/types';
+import { useAuth } from '@/hooks/useAuth';
 import { StatusBadge } from '@/components/qms/StatusBadge';
 import { FSMActionButtons } from '@/components/qms/FSMActionButtons';
 import { DetailPageTemplate } from '@/components/templates';
@@ -60,10 +61,31 @@ export default function QmsInspectionDetailPage() {
     severity: 'success' | 'error';
     message: string;
   } | null>(null);
+  const { user } = useAuth();
+  const operator = user?.username ?? '';
+  type InspectionAction = 'assign' | 'submit' | 'approve' | 'reject' | 'rework';
+  const [actionKind, setActionKind] = useState<InspectionAction | null>(null);
+  const [actionSubmitting, setActionSubmitting] = useState(false);
+  const [actionForm, setActionForm] = useState({
+    assignee: '',
+    inspector: '',
+    qualified: '',
+    unqualified: '',
+    comment: '',
+  });
 
   const reloadResults = useCallback(async (checkId: string) => {
     const res = await inspectionApi.getCheckResults(checkId);
     setCheckResults(res.data ?? []);
+  }, []);
+
+  const reloadInspection = useCallback(async (checkId: string) => {
+    const [inspectionRes, resultsRes] = await Promise.all([
+      inspectionApi.getCheck(checkId),
+      inspectionApi.getCheckResults(checkId),
+    ]);
+    setInspection(inspectionRes.data ?? null);
+    setCheckResults(resultsRes.data ?? []);
   }, []);
 
   useEffect(() => {
@@ -98,9 +120,100 @@ export default function QmsInspectionDetailPage() {
   }, [id]);
 
   const handleAction = (targetStatus: string, requiresApproval: boolean) => {
-    // 实际项目应调用审批 API；此处仅占位
-    void targetStatus;
-    void requiresApproval;
+    let kind: InspectionAction | null = null;
+    if (requiresApproval) {
+      kind = targetStatus === 'completed' ? 'approve' : 'reject';
+    } else if (targetStatus === 'in_progress') {
+      kind = inspection?.status === 'rejected' ? 'rework' : 'assign';
+    } else if (targetStatus === 'pending_audit') {
+      kind = 'submit';
+    }
+    if (!kind) {
+      return;
+    }
+    setActionForm({
+      assignee: '',
+      inspector: operator,
+      qualified: '',
+      unqualified: '',
+      comment: '',
+    });
+    setActionKind(kind);
+  };
+
+  const handleSubmitAction = async () => {
+    if (!id || !actionKind) {
+      return;
+    }
+    if (actionKind === 'assign' && !actionForm.assignee.trim()) {
+      setFeedback({
+        severity: 'error',
+        message: i18n.t('qms.qms_inspection_detail_page.k54'),
+      });
+      return;
+    }
+    if (actionKind === 'submit') {
+      const qualified = Number(actionForm.qualified) || 0;
+      const unqualified = Number(actionForm.unqualified) || 0;
+      const total = Number(inspection?.quantity ?? 0);
+      if (total > 0 && qualified + unqualified > total) {
+        setFeedback({
+          severity: 'error',
+          message: i18n.t('qms.qms_inspection_detail_page.k53'),
+        });
+        return;
+      }
+    }
+    setActionSubmitting(true);
+    let response: { success?: boolean } | undefined;
+    switch (actionKind) {
+      case 'assign':
+        response = await inspectionApi.assignCheck(id, {
+          assignee: actionForm.assignee.trim(),
+          operator,
+        });
+        break;
+      case 'submit':
+        response = await inspectionApi.submitCheckResult(id, {
+          qualified_quantity: Number(actionForm.qualified) || 0,
+          unqualified_quantity: Number(actionForm.unqualified) || 0,
+          inspector: actionForm.inspector.trim() || operator,
+        });
+        break;
+      case 'approve':
+        response = await inspectionApi.approveInspection(id, {
+          operator,
+          comment: actionForm.comment.trim() || undefined,
+        });
+        break;
+      case 'reject':
+        response = await inspectionApi.rejectInspection(id, {
+          operator,
+          comment: actionForm.comment.trim() || undefined,
+        });
+        break;
+      case 'rework':
+        response = await inspectionApi.reworkCheck(id, {
+          action: 'rework',
+          operator,
+          comment: actionForm.comment.trim() || undefined,
+        });
+        break;
+    }
+    setActionSubmitting(false);
+    if (response?.success) {
+      setActionKind(null);
+      setFeedback({
+        severity: 'success',
+        message: i18n.t('qms.qms_inspection_detail_page.k55'),
+      });
+      await reloadInspection(id);
+    } else {
+      setFeedback({
+        severity: 'error',
+        message: i18n.t('qms.qms_inspection_detail_page.k56'),
+      });
+    }
   };
   const handleSubmitDefect = async () => {
     if (!id) {
@@ -396,6 +509,91 @@ export default function QmsInspectionDetailPage() {
                 disabled={defectSubmitting}
                 onClick={() => {
                   void handleSubmitDefect();
+                }}
+              >
+                {i18n.t('qms.qms_inspection_detail_page.k40')}
+              </Button>
+            </DialogActions>
+          </Dialog>
+          <Dialog
+            open={actionKind !== null}
+            onClose={() => setActionKind(null)}
+            maxWidth='sm'
+            fullWidth
+          >
+            <DialogTitle>
+              {actionKind === 'assign' && i18n.t('qms.qms_inspection_detail_page.k44')}
+              {actionKind === 'submit' && i18n.t('qms.qms_inspection_detail_page.k46')}
+              {actionKind === 'approve' && i18n.t('qms.qms_inspection_detail_page.k49')}
+              {actionKind === 'reject' && i18n.t('qms.qms_inspection_detail_page.k50')}
+              {actionKind === 'rework' && i18n.t('qms.qms_inspection_detail_page.k51')}
+            </DialogTitle>
+            <DialogContent>
+              <Stack
+                spacing={2}
+                sx={{ mt: 1 }}
+              >
+                {actionKind === 'assign' && (
+                  <TextField
+                    label={i18n.t('qms.qms_inspection_detail_page.k45')}
+                    value={actionForm.assignee}
+                    onChange={(e) => setActionForm({ ...actionForm, assignee: e.target.value })}
+                    required
+                    fullWidth
+                    size='small'
+                  />
+                )}
+                {actionKind === 'submit' && (
+                  <>
+                    <TextField
+                      label={i18n.t('qms.qms_inspection_detail_page.k47')}
+                      value={actionForm.qualified}
+                      onChange={(e) => setActionForm({ ...actionForm, qualified: e.target.value })}
+                      type='number'
+                      fullWidth
+                      size='small'
+                    />
+                    <TextField
+                      label={i18n.t('qms.qms_inspection_detail_page.k48')}
+                      value={actionForm.unqualified}
+                      onChange={(e) =>
+                        setActionForm({ ...actionForm, unqualified: e.target.value })
+                      }
+                      type='number'
+                      fullWidth
+                      size='small'
+                    />
+                    <TextField
+                      label={i18n.t('qms.qms_inspection_detail_page.k45')}
+                      value={actionForm.inspector}
+                      onChange={(e) => setActionForm({ ...actionForm, inspector: e.target.value })}
+                      fullWidth
+                      size='small'
+                    />
+                  </>
+                )}
+                {(actionKind === 'approve' ||
+                  actionKind === 'reject' ||
+                  actionKind === 'rework') && (
+                  <TextField
+                    label={i18n.t('qms.qms_inspection_detail_page.k52')}
+                    value={actionForm.comment}
+                    onChange={(e) => setActionForm({ ...actionForm, comment: e.target.value })}
+                    fullWidth
+                    multiline
+                    minRows={2}
+                    size='small'
+                  />
+                )}
+              </Stack>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setActionKind(null)}>{i18n.t('common.cancel')}</Button>
+              <Button
+                variant='contained'
+                disabled={actionSubmitting}
+                onClick={() => {
+                  void handleSubmitAction();
                 }}
               >
                 {i18n.t('qms.qms_inspection_detail_page.k40')}

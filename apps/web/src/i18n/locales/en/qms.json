@@ -796,7 +796,20 @@
       "k40": "Submit",
       "k41": "Defect record reported",
       "k42": "Failed to report defect, please retry",
-      "k43": "Defect item name is required"
+      "k43": "Defect item name is required",
+      "k44": "Assign Inspector",
+      "k45": "Inspector",
+      "k46": "Submit Inspection Result",
+      "k47": "Qualified Quantity",
+      "k48": "Unqualified Quantity",
+      "k49": "Approve",
+      "k50": "Reject",
+      "k51": "Rework",
+      "k52": "Approval Comment",
+      "k53": "Qualified plus unqualified quantity cannot exceed the inspected quantity",
+      "k54": "Inspector name is required",
+      "k55": "Action submitted",
+      "k56": "Action failed, please retry"
     },
     "standard": {
       "k3": "Archived",
