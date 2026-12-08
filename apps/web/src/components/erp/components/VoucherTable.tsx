@@ -142,10 +142,7 @@ const VoucherTable: React.FC<VoucherTableProps> = (vm) => {
                     </Typography>
                   </TableCell>
                   <TableCell>
-                    {renderVoucherTypeBadge(
-                      voucher.voucher_number?.split('-')[0] ||
-                        i18n.t('erp.voucher_mgmt.voucher_type_short.accounting')
-                    )}
+                    {renderVoucherTypeBadge(voucher.voucher_type)}
                   </TableCell>
                   <TableCell>{voucher.voucher_date?.split('T')[0] || '-'}</TableCell>
                   <TableCell>{voucher.period}</TableCell>
