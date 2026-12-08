@@ -48,6 +48,8 @@ pub struct UpdateQualityCheckRequest {
     pub check_type: Option<String>,
     pub check_criteria: Option<String>,
     pub acceptance_standard: Option<String>,
+    /// 检查结果（pending/passed/failed）：create 固定 pending，之后只能经 update 写入。
+    pub result: Option<String>,
     pub status: Option<String>,
     pub check_date: Option<String>,
     pub checked_by: Option<String>,
