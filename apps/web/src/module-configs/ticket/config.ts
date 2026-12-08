@@ -7,6 +7,7 @@ export const TICKET_PATHS = {
   root: '/ticket',
   dashboard: '/ticket/dashboard',
   center: '/ticket/center',
+  feedbacks: '/ticket/feedbacks',
 } as const;
 
 interface DashboardPageProps {}
@@ -41,6 +42,21 @@ const ticketCenterRoute: RouteConfigV2 = {
   action: 'read',
 };
 
+const feedbackRoute: RouteConfigV2 = {
+  path: TICKET_PATHS.feedbacks,
+  element: lazyWithRetry(() => import('@/components/ticket/FeedbackPage'), 'FeedbackPage'),
+  module: 'ticket',
+  code: 'ticket-feedbacks',
+  get title() {
+    return i18n.t('ticket.nav.ticket-feedbacks');
+  },
+  titleKey: 'ticket.nav.ticket-feedbacks',
+  template: 'list',
+  group: 'business',
+  requiredPermissions: ['ticket:read'],
+  action: 'read',
+};
+
 export const ticketModuleConfig: RouteModuleConfig = {
   code: 'ticket',
   get name() {
@@ -57,7 +73,7 @@ export const ticketModuleConfig: RouteModuleConfig = {
     return i18n.t('ticket.nav.module_name_desc');
   },
   permission: 'ticket:dashboard:read',
-  routes: [dashboardRoute, ticketCenterRoute],
+  routes: [dashboardRoute, ticketCenterRoute, feedbackRoute],
 };
 
 export const ticketNavConfig: ModuleNavConfig = {
@@ -107,6 +123,22 @@ export const ticketNavConfig: ModuleNavConfig = {
       showInTabs: true,
       get description() {
         return i18n.t('ticket.nav.ticket-center_desc');
+      },
+    },
+    {
+      code: 'ticket-feedbacks',
+      get label() {
+        return i18n.t('ticket.nav.ticket-feedbacks');
+      },
+      labelKey: 'ticket.nav.ticket-feedbacks',
+      icon: 'MessageSquare',
+      path: TICKET_PATHS.feedbacks,
+      permission: 'ticket:read',
+      order: 2,
+      group: 'business',
+      showInTabs: true,
+      get description() {
+        return i18n.t('ticket.nav.ticket-feedbacks_desc');
       },
     },
   ],
