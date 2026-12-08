@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T05:42:22.063Z",
+  "generated_at": "2026-12-08T05:52:17.870Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1529,15 +1529,15 @@
     },
     "gis": {
       "value_count": 1,
-      "occurrences": 10,
+      "occurrences": 11,
       "values": [
         {
           "value": "active",
-          "count": 10,
+          "count": 11,
           "covered": true,
           "samples": [
             "apps/web/src/components/gis/BaseMapPage.tsx:79",
-            "apps/web/src/components/gis/DevicePage.tsx:207",
+            "apps/web/src/components/gis/DevicePage.tsx:249",
             "apps/web/src/components/gis/GeoDataPage.tsx:68"
           ]
         }
@@ -2512,25 +2512,6 @@
             "apps/web/src/components/mobile/MobileQualityPage.tsx:520",
             "svc/mobile/src/modules/offline_sync.rs:370",
             "svc/mobile/src/modules/offline_sync.rs:861"
-          ]
-        },
-        {
-          "value": "active",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/mobile/MobileDelegationPage.tsx:226",
-            "svc/mobile/src/modules/approval.rs:842",
-            "svc/mobile/src/modules/approval_enhanced.rs:796"
-          ]
-        },
-        {
-          "value": "revoked",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/mobile/MobileDelegationPage.tsx:123",
-            "svc/mobile/src/modules/approval_enhanced.rs:1223"
           ]
         }
       ],
@@ -7145,7 +7126,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/gis/BaseMapPage.tsx:79",
-            "apps/web/src/components/gis/DevicePage.tsx:207",
+            "apps/web/src/components/gis/DevicePage.tsx:249",
             "apps/web/src/components/gis/GeoDataPage.tsx:68"
           ]
         },
@@ -10642,7 +10623,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/server/src/modules/subscription_module.rs:242"
+            "svc/server/src/modules/subscription_module.rs:245"
           ]
         },
         {
@@ -10650,7 +10631,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/server/src/modules/subscription_module.rs:132"
+            "svc/server/src/modules/subscription_module.rs:133"
           ]
         }
       ],
