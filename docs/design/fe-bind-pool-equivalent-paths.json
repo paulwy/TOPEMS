@@ -1,5 +1,5 @@
 {
-  "$comment": "to_bind 池的「等价形态」登记表（2026-12-08 起生效）。口径：后端某条端点的能力已被前端用**形态不同**的端点覆盖（按 id 打印 vs 批量打印、任务级审批 vs 实例级审批、逐记录同步 vs 整批同步），既不是「前端该接的缺口」，也不是「非前端消费方」，所以单列。与 fe-bind-pool-non-frontend-exempt.json 分开，避免污染那类「有消费方但不在前端」的定义。每条必须写清 frontend 实际调的路径，判定时要求该路径确实出现在前端调用集合里；匹配只在本表显式条目上做参数折叠，不做通用放宽。",
+  "$comment": "to_bind 池的「等价形态」登记表（2026-12-08 起生效）。口径：后端某条端点的能力已被前端用**形态不同**的端点覆盖（按 id 打印 vs 批量打印、任务级审批 vs 实例级审批、逐记录同步 vs 整批同步），既不是「前端该接的缺口」，也不是「非前端消费方」，所以单列。与 fe-bind-pool-non-frontend-exempt.json 分开，避免污染那类「有消费方但不在前端」的定义。每条必须写清 frontend 实际调的路径，判定时要求该路径确实出现在前端调用集合里；匹配只在本表显式条目上做参数折叠与 entries 显式声明的段折叠（segments），不做通用放宽。",
   "updated_at": "2026-12-08",
   "entries": [
     {
@@ -36,6 +36,26 @@
       "svc": "unified-core",
       "frontend": "/approval-tasks/reject",
       "reason": "同上，前端用 /approval-tasks/{id}/reject"
+    },
+    {
+      "method": "POST",
+      "path": "/customers/{id}/profile/tags",
+      "svc": "crm",
+      "frontend": "/customers/{id}/tags",
+      "segments": [
+        "profile"
+      ],
+      "reason": "前端在客户详情用 POST /customers/{id}/tags（body 传 tag），后端 profile/tags 是同能力的旧形态路径"
+    },
+    {
+      "method": "DELETE",
+      "path": "/customers/{id}/profile/tags",
+      "svc": "crm",
+      "frontend": "/customers/{id}/tags/{tagId}",
+      "segments": [
+        "profile"
+      ],
+      "reason": "前端用 DELETE /customers/{id}/tags/{tagId}（tag 走路径），后端把 tag 放 body 且路径多一段 profile"
     }
   ]
 }
