@@ -72,6 +72,7 @@ describe('ContactGroupsPanel', () => {
     apiMocks.createContactGroup.mockResolvedValue(
       ok({ ...group1, id: 'g2', name: '项目组', member_user_ids: [], member_count: 0 })
     );
+    apiMocks.updateContactGroup.mockResolvedValue(ok({ ...group1, name: '同事组2', sort: 5 }));
     apiMocks.addGroupMembers.mockResolvedValue(
       ok({ group_id: 'g1', requested: 1, added: ['u3'], added_count: 1, skipped: [] })
     );
@@ -94,7 +95,32 @@ describe('ContactGroupsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'im.contacts_page.save' }));
 
     await waitFor(() =>
-      expect(apiMocks.createContactGroup).toHaveBeenCalledWith({ name: '项目组' })
+      expect(apiMocks.createContactGroup).toHaveBeenCalledWith({
+        name: '项目组',
+        sort: 0,
+      })
+    );
+  });
+
+  it('重命名并修改排序值时调用更新接口（含 sort）', async () => {
+    renderWithProviders(<ContactGroupsPanel notify={() => undefined} />);
+
+    expect(await screen.findByText('同事组')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'im.contacts_page.group_rename' }));
+    const nameInput = await screen.findByLabelText('im.contacts_page.group_name_label');
+    fireEvent.change(nameInput, { target: { value: '同事组2' } });
+
+    const sortInput = await screen.findByLabelText('im.contacts_page.group_sort_label');
+    fireEvent.change(sortInput, { target: { value: '5' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'im.contacts_page.save' }));
+
+    await waitFor(() =>
+      expect(apiMocks.updateContactGroup).toHaveBeenCalledWith('g1', {
+        name: '同事组2',
+        sort: 5,
+      })
     );
   });
 

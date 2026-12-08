@@ -261,5 +261,9 @@
   "im.contacts_page.group_delete": "删除分组",
   "im.contacts_page.group_delete_confirm": "确定删除分组「{{name}}」吗？将同时移除 {{count}} 位成员的分组关联，不会删除好友关系。",
   "im.contacts_page.group_rename": "重命名",
-  "im.contacts_page.group_member_empty": "该分组还没有成员"
+  "im.contacts_page.group_member_empty": "该分组还没有成员",
+  "im.contacts_page.group_sort_label": "排序值",
+  "im.contacts_page.group_sort_placeholder": "例如：10",
+  "im.contacts_page.group_sort_hint": "数字越小越靠前，默认 0",
+  "im.contacts_page.group_sort_invalid": "请输入 -2147483648 至 2147483647 之间的整数"
 }

@@ -30,6 +30,17 @@ const FRIEND_PAGE_SIZE = 200;
 // 个人好友量级远低于此；仅作异常 total 下的安全上限，避免无限翻页。
 const MAX_FRIEND_PAGES = 50;
 const GROUP_NAME_MAX = 50;
+const SORT_MIN = -2147483648;
+const SORT_MAX = 2147483647;
+
+/** 排序值：空串按 0；仅接受整数且落在 i32 范围，非法返回 null。 */
+function parseGroupSort(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (trimmed === '') return 0;
+  if (!/^-?\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return Number.isInteger(value) && value >= SORT_MIN && value <= SORT_MAX ? value : null;
+}
 
 /** 一次性聚合当前用户的全部好友，用于把分组里的 friend_user_id 解析为姓名/头像。 */
 async function fetchAllFriends(): Promise<Friend[]> {
@@ -69,21 +80,25 @@ const GroupNameDialog: React.FC<GroupNameDialogProps> = ({
   const { t } = useTranslation('im');
   const [name, setName] = useState('');
   const [error, setError] = useState('');
+  const [sortText, setSortText] = useState('0');
+  const [sortError, setSortError] = useState('');
 
   useEffect(() => {
     if (open) {
       setName(group?.name ?? '');
       setError('');
+      setSortText(String(group?.sort ?? 0));
+      setSortError('');
     }
   }, [open, group]);
 
   const mutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (sort: number) => {
       const trimmed = name.trim();
       if (group) {
-        return imApi.updateContactGroup(group.id, { name: trimmed });
+        return imApi.updateContactGroup(group.id, { name: trimmed, sort });
       }
-      return imApi.createContactGroup({ name: trimmed });
+      return imApi.createContactGroup({ name: trimmed, sort });
     },
     onSuccess: () => {
       notify(
@@ -109,8 +124,14 @@ const GroupNameDialog: React.FC<GroupNameDialogProps> = ({
       setError(t('im.contacts_page.group_name_too_long'));
       return;
     }
+    const sort = parseGroupSort(sortText);
+    if (sort === null) {
+      setSortError(t('im.contacts_page.group_sort_invalid'));
+      return;
+    }
     setError('');
-    mutation.mutate();
+    setSortError('');
+    mutation.mutate(sort);
   };
 
   return (
@@ -140,6 +161,21 @@ const GroupNameDialog: React.FC<GroupNameDialogProps> = ({
           helperText={error}
           slotProps={{ htmlInput: { maxLength: GROUP_NAME_MAX } }}
           sx={{ mt: 1 }}
+        />
+        <TextField
+          fullWidth
+          type='number'
+          label={t('im.contacts_page.group_sort_label')}
+          placeholder={t('im.contacts_page.group_sort_placeholder')}
+          value={sortText}
+          onChange={(e) => {
+            setSortText(e.target.value);
+            if (sortError) setSortError('');
+          }}
+          error={Boolean(sortError)}
+          helperText={sortError || t('im.contacts_page.group_sort_hint')}
+          slotProps={{ htmlInput: { step: 1 } }}
+          sx={{ mt: 1.5 }}
         />
       </DialogContent>
       <DialogActions>
