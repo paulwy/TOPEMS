@@ -67,9 +67,9 @@ export const batchSchema: EntitySchema = {
         type: 'static',
         options: [
           { value: 'kg', label: 'kg' },
-          { value: i18n.t('pdm.batch.k6'), label: i18n.t('pdm.batch.k7') },
-          { value: i18n.t('pdm.batch.k8'), label: i18n.t('pdm.batch.k9') },
-          { value: i18n.t('pdm.batch.k10'), label: i18n.t('pdm.batch.k11') },
+          { value: 'pcs', label: i18n.t('pdm.batch.k7') },
+          { value: 'box', label: i18n.t('pdm.batch.k9') },
+          { value: 'bottle', label: i18n.t('pdm.batch.k11') },
         ],
       },
       listWidth: 80,
