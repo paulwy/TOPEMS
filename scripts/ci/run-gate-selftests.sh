@@ -79,6 +79,7 @@ run "OpenAPI 空 security 棘轮" python3 scripts/ci/check-openapi-security-ratc
 run "注解路径↔挂载" python3 scripts/ci/check-route-annotation-paths.py --selftest
 run "legacy 清单差额" node scripts/ci/spec-legacy-check.mjs --selftest
 run "_doc_ 占位清单" node scripts/ci/spec-doc-placeholder-check.mjs --selftest
+run "operationId 唯一性" node scripts/ci/spec-operation-id-check.mjs --selftest
 run "axum 层序" node scripts/ci/check-axum-layer-order.cjs --selftest
 run "基线完整性" node scripts/ci/check-baseline-integrity.mjs --selftest
 run "聚合 OpenAPI 棘轮" node scripts/ci/check-openapi-aggregated.cjs --selftest

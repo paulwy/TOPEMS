@@ -60,6 +60,119 @@ fn is_shadow_summary(s: &str) -> bool {
     s.trim().is_empty() || s.starts_with("文档用：")
 }
 
+/// operationId 去重：OpenAPI 要求全局唯一，但同一 service 内不同模块常有同名 handler
+/// （`classify`/`generate`/`history` 等）。重名项统一改为 `<原 id>__<path 派生后缀>`，
+/// 仅在重名集合内生效，唯一 id 保持原样，避免无谓 churn。
+fn dedupe_operation_ids(paths: &mut Map<String, Value>) -> (usize, usize) {
+    use std::collections::{HashMap, HashSet};
+    let methods = [
+        "get", "post", "put", "delete", "patch", "head", "options", "trace",
+    ];
+    let mut owners: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    for (path, ops) in paths.iter() {
+        if let Some(obj) = ops.as_object() {
+            for m in methods {
+                if let Some(op) = obj.get(m) {
+                    if let Some(id) = op.get("operationId").and_then(|v| v.as_str()) {
+                        owners
+                            .entry(id.to_string())
+                            .or_default()
+                            .push((path.clone(), m.to_string()));
+                    }
+                }
+            }
+        }
+    }
+    let dups: HashMap<String, Vec<(String, String)>> =
+        owners.into_iter().filter(|(_, v)| v.len() > 1).collect();
+    if dups.is_empty() {
+        return (0, 0);
+    }
+    // 固定顺序，保证多次生成结果稳定
+    let mut groups: Vec<(String, Vec<(String, String)>)> = dups.into_iter().collect();
+    groups.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut used: HashSet<String> = {
+        let mut h = HashSet::new();
+        for (path, ops) in paths.iter() {
+            if let Some(obj) = ops.as_object() {
+                for m in methods {
+                    if let Some(id) = obj
+                        .get(m)
+                        .and_then(|o| o.get("operationId"))
+                        .and_then(|v| v.as_str())
+                    {
+                        if !id.is_empty() {
+                            h.insert(id.to_string());
+                        }
+                    }
+                }
+            }
+        }
+        h
+    };
+    let group_count = groups.len();
+    let mut renamed = 0usize;
+    for (orig, members) in groups {
+        let mut members = members;
+        members.sort();
+        for (path, method) in members {
+            let base_id = format!("{orig}__{}", path_slug(&path));
+            let mut candidate = base_id.clone();
+            let mut n = 2;
+            while used.contains(&candidate) {
+                candidate = format!("{base_id}_{n}");
+                n += 1;
+            }
+            used.insert(candidate.clone());
+            if let Some(op) = paths
+                .get_mut(&path)
+                .and_then(|v| v.as_object_mut())
+                .and_then(|o| o.get_mut(&method))
+            {
+                op["operationId"] = Value::String(candidate);
+                renamed += 1;
+            }
+        }
+    }
+    (group_count, renamed)
+}
+
+/// 路径派生后缀：/api/ai/documents/{id}/classify → ai_documents_by_id_classify
+fn path_slug(path: &str) -> String {
+    let mut s = path.trim_start_matches('/').to_string();
+    if let Some(rest) = s.strip_prefix("api/") {
+        s = rest.to_string();
+    }
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '{' => {
+                out.push_str("by_");
+                while let Some(&n) = chars.peek() {
+                    if n == '}' {
+                        chars.next();
+                        break;
+                    }
+                    let n = chars.next().unwrap();
+                    if n.is_ascii_alphanumeric() {
+                        out.push(n);
+                    }
+                }
+            }
+            '/' | '-' | '.' => out.push('_'),
+            _ if c.is_ascii_alphanumeric() => out.push(c),
+            _ => out.push('_'),
+        }
+    }
+    let trimmed = out.trim_matches('_').to_string();
+    if trimmed.is_empty() {
+        "root".to_string()
+    } else {
+        trimmed
+    }
+}
+
 fn merge_paths(
     base: &mut Map<String, Value>,
     doc_paths: Option<&Map<String, Value>>,
@@ -338,6 +451,8 @@ fn main() {
     let prune = !args.iter().any(|a| a == "--no-prune");
     // --refresh-meta：base 已有 method 的 operationId 用注解覆盖；summary 仅在
     // base 为空或仍是「文档用：」影子模板时替换，保留人工精选描述。
+    // --no-dedupe-operation-ids：关闭 operationId 去重（默认开启，OpenAPI 要求全局唯一）
+    let dedupe = !args.iter().any(|a| a == "--no-dedupe-operation-ids");
     REFRESH_META.store(
         args.iter().any(|a| a == "--refresh-meta"),
         std::sync::atomic::Ordering::Relaxed,
@@ -624,6 +739,12 @@ fn main() {
         }
     }
 
+    if dedupe {
+        let (groups, renamed) = dedupe_operation_ids(&mut merged_paths);
+        if renamed > 0 {
+            println!("operationId 去重：{groups} 组同名、{renamed} 个端点已改为路径派生 id");
+        }
+    }
     merged["paths"] = Value::Object(merged_paths);
     merged["components"] = Value::Object(merged_components);
 

@@ -1378,6 +1378,12 @@ jobs:
         # 死占位、未登记新增、已删未清理都会 FAIL，必须重跑 --update 显式确认。
         run: node scripts/ci/spec-doc-placeholder-check.mjs
 
+      - name: Run OpenAPI operationId uniqueness gate（operationId 全局唯一）
+        # OpenAPI 要求 operationId 全局唯一，但同一 service 内同名 handler（classify/generate/history）
+        # 会挂多条路径。openapi-gen 已默认做「重名项 → <id>__<path 派生后缀>」去重，
+        # 本步兜底断言，防止手改 spec 或绕过生成器把重名 id 提回来。
+        run: node scripts/ci/spec-operation-id-check.mjs
+
       - name: Run aggregated OpenAPI ratchet gate
         # 聚合产物自 2026-11-19 起不再入库，由 openapi-aggregated.yml 生成并校验；
         # 主 CI 无产物时跳过，避免每次 rust/docs 变更必红。
