@@ -1790,5 +1790,5 @@ pub async fn list_accidents_alias(
     _headers: HeaderMap,
     Query(q): Query<AccidentQuery>,
 ) -> ApiResponse<Vec<Accident>> {
-        list_accidents(State(state), Extension(claims), _headers, Query(q)).await
+    list_accidents(State(state), Extension(claims), _headers, Query(q)).await
 }

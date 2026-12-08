@@ -681,5 +681,11 @@ pub async fn get_record_alias(
     _headers: HeaderMap,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> ApiResponse<EnvironmentMonitor> {
-        get_record(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+    get_record(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Path(id),
+    )
+    .await
 }

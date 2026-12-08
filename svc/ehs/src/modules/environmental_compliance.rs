@@ -3106,7 +3106,13 @@ pub async fn delete_evaluation_alias(
     _headers: HeaderMap,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> ApiResponse<()> {
-        delete_evaluation(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+    delete_evaluation(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Path(id),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -3123,7 +3129,13 @@ pub async fn get_evaluation_alias(
     _headers: HeaderMap,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> ApiResponse<ComplianceAssessment> {
-        get_evaluation(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+    get_evaluation(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Path(id),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -3141,5 +3153,12 @@ pub async fn update_evaluation_alias(
     axum::extract::Path(id): axum::extract::Path<String>,
     Json(req): Json<UpdateEvaluationRequest>,
 ) -> ApiResponse<ComplianceAssessment> {
-        update_evaluation(State(state), Extension(claims), _headers, axum::extract::Path(id), Json(req)).await
+    update_evaluation(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Path(id),
+        Json(req),
+    )
+    .await
 }

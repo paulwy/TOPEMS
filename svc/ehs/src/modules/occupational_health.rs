@@ -2506,7 +2506,13 @@ pub async fn delete_exam_plan_alias(
     _headers: HeaderMap,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> ApiResponse<()> {
-        delete_exam_plan(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+    delete_exam_plan(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Path(id),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -2524,7 +2530,13 @@ pub async fn delete_exam_record_alias(
     _headers: HeaderMap,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> ApiResponse<()> {
-        delete_exam_record(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+    delete_exam_record(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Path(id),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -2542,7 +2554,13 @@ pub async fn list_exam_plans_alias(
     _headers: HeaderMap,
     axum::extract::Query(q): axum::extract::Query<ExamPlanQuery>,
 ) -> ApiResponse<Vec<HealthExamPlan>> {
-        list_exam_plans(State(state), Extension(claims), _headers, axum::extract::Query(q)).await
+    list_exam_plans(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Query(q),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -2560,7 +2578,13 @@ pub async fn get_exam_plan_alias(
     _headers: HeaderMap,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> ApiResponse<HealthExamPlan> {
-        get_exam_plan(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+    get_exam_plan(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Path(id),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -2578,7 +2602,13 @@ pub async fn list_exam_records_alias(
     _headers: HeaderMap,
     axum::extract::Query(q): axum::extract::Query<ExamRecordQuery>,
 ) -> ApiResponse<Vec<HealthExamRecord>> {
-        list_exam_records(State(state), Extension(claims), _headers, axum::extract::Query(q)).await
+    list_exam_records(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Query(q),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -2596,7 +2626,13 @@ pub async fn get_exam_record_alias(
     _headers: HeaderMap,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> ApiResponse<HealthExamRecord> {
-        get_exam_record(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+    get_exam_record(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Path(id),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -2614,7 +2650,7 @@ pub async fn create_exam_plan_alias(
     _headers: HeaderMap,
     Json(req): Json<CreateExamPlanRequest>,
 ) -> ApiResponse<HealthExamPlan> {
-        create_exam_plan(State(state), Extension(claims), _headers, Json(req)).await
+    create_exam_plan(State(state), Extension(claims), _headers, Json(req)).await
 }
 
 #[utoipa::path(
@@ -2632,7 +2668,7 @@ pub async fn create_exam_record_alias(
     _headers: HeaderMap,
     Json(req): Json<CreateExamRecordRequest>,
 ) -> ApiResponse<HealthExamRecord> {
-        create_exam_record(State(state), Extension(claims), _headers, Json(req)).await
+    create_exam_record(State(state), Extension(claims), _headers, Json(req)).await
 }
 
 #[utoipa::path(
@@ -2651,7 +2687,14 @@ pub async fn update_exam_plan_alias(
     axum::extract::Path(id): axum::extract::Path<String>,
     Json(req): Json<UpdateExamPlanRequest>,
 ) -> ApiResponse<HealthExamPlan> {
-        update_exam_plan(State(state), Extension(claims), _headers, axum::extract::Path(id), Json(req)).await
+    update_exam_plan(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Path(id),
+        Json(req),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -2670,5 +2713,12 @@ pub async fn update_exam_record_alias(
     axum::extract::Path(id): axum::extract::Path<String>,
     Json(req): Json<UpdateExamRecordRequest>,
 ) -> ApiResponse<HealthExamRecord> {
-        update_exam_record(State(state), Extension(claims), _headers, axum::extract::Path(id), Json(req)).await
+    update_exam_record(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Path(id),
+        Json(req),
+    )
+    .await
 }
