@@ -5,7 +5,6 @@
 -- 传中文会被拒（400），筛选实际不可用；状态徽章也直接渲染码值。
 -- 生产该表 0 行，无需回填；后端 ExperimentStatus 已是唯一值源。
 
-BEGIN;
 
 DO $$
 BEGIN
@@ -29,5 +28,3 @@ BEGIN
       NOT VALID;
   END IF;
 END $$;
-
-COMMIT;
