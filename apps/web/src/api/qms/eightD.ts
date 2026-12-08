@@ -104,6 +104,11 @@ const MOCK_EIGHTD_REPORTS = [
   created_date: r.createdAt,
 })) as unknown as EightDReport[];
 
+export interface EightDApprovalPayload {
+  operator: string;
+  comment?: string;
+}
+
 export const eightDApi = {
   listEightDReports: async (): Promise<ApiResponse<EightDReport[]>> => {
     try {
@@ -280,15 +285,26 @@ export const eightDApi = {
   },
 
   // ── v74 to_bind 补绑（2026-10-29）──
-  approveEightd: async (id: string): Promise<ApiResponse<EightDReport>> => {
-    return apiClient.qms.post<EightDReport>(`/eightd/${id}/approve`);
+  // 2026-12-08 修：后端三个审批端点都要求 EightDApprovalRequest{operator, comment?}，
+  // operator 是必填字段；此前这里发空 body，serde 反序列化直接 400（点了没反应）。
+  approveEightd: async (
+    id: string,
+    data: EightDApprovalPayload
+  ): Promise<ApiResponse<EightDReport>> => {
+    return apiClient.qms.post<EightDReport>(`/eightd/${id}/approve`, data);
   },
 
-  closeEightdApproval: async (id: string): Promise<ApiResponse<EightDReport>> => {
-    return apiClient.qms.post<EightDReport>(`/eightd/${id}/close-approval`);
+  closeEightdApproval: async (
+    id: string,
+    data: EightDApprovalPayload
+  ): Promise<ApiResponse<EightDReport>> => {
+    return apiClient.qms.post<EightDReport>(`/eightd/${id}/close-approval`, data);
   },
 
-  cancelEightd: async (id: string): Promise<ApiResponse<EightDReport>> => {
-    return apiClient.qms.post<EightDReport>(`/eightd/${id}/cancel`);
+  cancelEightd: async (
+    id: string,
+    data: EightDApprovalPayload
+  ): Promise<ApiResponse<EightDReport>> => {
+    return apiClient.qms.post<EightDReport>(`/eightd/${id}/cancel`, data);
   },
 };

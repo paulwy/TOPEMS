@@ -114,10 +114,9 @@ const FSM_TRANSITIONS: Record<QmsFsmType, Record<string, FSMTransition[]>> = {
     ],
   },
   eight_d: {
-    initiated: [
-      { targetStatus: 'in_progress', label: i18n.t('components.fsm_action_buttons.k30') },
-      { targetStatus: 'cancelled', label: i18n.t('components.fsm_action_buttons.k31') },
-    ],
+    // 2026-12-08：initiated → in_progress 后端没有对应端点（d1-team 要求当前已是 in_progress），
+    // 收敛掉这个永远点不动的按钮，initiated 阶段只留「取消」。
+    initiated: [{ targetStatus: 'cancelled', label: i18n.t('components.fsm_action_buttons.k31') }],
     in_progress: [
       { targetStatus: 'containment', label: i18n.t('components.fsm_action_buttons.k32') },
       { targetStatus: 'cancelled', label: i18n.t('components.fsm_action_buttons.k33') },
