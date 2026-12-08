@@ -14,7 +14,7 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Power, RefreshCw, TestTube, Plug, Cloud } from 'lucide-react';
+import { Power, RefreshCw, TestTube, Plug, Cloud, Link } from 'lucide-react';
 import {
   Box,
   Typography,
@@ -38,6 +38,7 @@ import { INTEGRATION_PATHS } from '@/module-configs/integration/config';
 import { integrationConnectionSchema } from '@/schemas/integration';
 import i18n from '@/i18n';
 import { connectionApi } from '@/api/integration/connection';
+import { IntegrationErpMappingsDialog } from './IntegrationErpMappingsDialog';
 import type {
   CreateErpConnectionRequest,
   ErpConnection,
@@ -141,6 +142,7 @@ export const IntegrationConnectionsPage: React.FC = () => {
   const [syncTarget, setSyncTarget] = useState<ErpConnection | null>(null);
   const [syncEntity, setSyncEntity] = useState('customers');
   const [syncSubmitting, setSyncSubmitting] = useState(false);
+  const [mappingTarget, setMappingTarget] = useState<ErpConnection | null>(null);
 
   const invalidate = useCallback(() => {
     void queryClient.invalidateQueries({
@@ -300,6 +302,14 @@ export const IntegrationConnectionsPage: React.FC = () => {
           setSyncTarget(row as unknown as ErpConnection);
         },
       },
+      {
+        key: 'mappings',
+        label: i18n.t('integration.integration_connections_page.k26'),
+        icon: <Link size={16} />,
+        onClick: (row) => {
+          setMappingTarget(row as unknown as ErpConnection);
+        },
+      },
     ],
     [handleTest, handleToggle]
   );
@@ -367,6 +377,13 @@ export const IntegrationConnectionsPage: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <IntegrationErpMappingsDialog
+        open={!!mappingTarget}
+        connectionId={mappingTarget?.id ?? null}
+        connectionName={mappingTarget?.name}
+        onClose={() => setMappingTarget(null)}
+      />
 
       <Snackbar
         open={!!feedback}

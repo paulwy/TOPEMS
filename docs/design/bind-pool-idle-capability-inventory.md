@@ -286,3 +286,10 @@ v107 池 P1 65 → 64。
 - `schemas/integration/connection.tsx` 全量重写字段：`name / type / api_url / api_version / app_key / app_secret / secret_masked / sync_direction / sync_mode / sync_interval / status / isactive / last_sync_at`，表单分成「基本信息 / 认证信息 / 同步配置 / 状态与开关」四段；`app_secret` 只写不读（编辑留空表示不改），列表只显示掩码。
 - `IntegrationConnectionsPage` 删掉假 adapter（原来 `list` 返回 `{data:[], total:0}`、`create` 生成 `conn-${Date.now()}`、`update/delete` 只弹通知），改为真调 api 并在写操作后 invalidate 查询；行操作补「启停」（toggle）与「立即同步」（Dialog 选实体 customers/suppliers/orders/inventory/employees）。
 - 池：P1 59 → **57**（`toggle` 与 `sync/{entity}` 转为已绑）；`POST /connections` 从占位转为绑定（占位/别名 63 → 62）；候选 628 → 625，下线候选 551 → 550。external-erp 剩余 6 条 P1 全是映射 CRUD（company-mappings 增删改、entity mappings 改删、batch），需要一个映射管理表格区块，下一批做。
+
+**处置结果续（2026-12-08，v113）—— 映射 CRUD 全部接完，external-erp P1 归零**：
+
+- 新增 `api/integration/externalErpMappings.ts`：company-mappings 的 list/create/update/delete + `mappings/{entity}` 的 list/create/update/delete + `mappings/{entity}/batch`（body `{items: [...]}`）。刻意与 `api/integration/mapping.ts`（走 `/erp/mappings` 的通用字段映射、由 `IntegrationMappingsPage` 使用）分开，两套映射语义不同。
+- 新增 `IntegrationErpMappingsDialog`：从连接列表行操作「映射」打开，Company Mappings / Entity Mappings 两个 Tab；实体 Tab 带 customers/suppliers/orders/inventory/employees 选择器；表格 + 内联新增/编辑表单（本地编码/名称 ↔ 外部编码/名称），行内删除带确认。读写全走真 api，保存后重载。
+- 池 v113：P1 57 → **51**（integration 6 条 P1 清零）、候选 618、下线候选 549、占位/别名 62、P0 0。external-erp 现在的残余全是「下线候选」的 GET/导出/日志/auto-match/cancel 类端点（无前端入口，按需再议）。
+- P1 分布（v113）：unified-core 16、gis 14、rd 8、erp 5、communication 2、ai/analytics/hrm/mes/mobile/scm 各 1。
