@@ -307,6 +307,17 @@ export interface FormPageTemplateProps extends Omit<BoxProps, 'onSubmit'> {
     canDelete?: boolean;
     canViewHistory?: boolean;
   };
+  /**
+   * 查看态点击「编辑」的回调。
+   * 不传则不渲染编辑按钮——mode 是受控 prop，模板自己无法切态，
+   * 之前这里挂的是空 onClick，点了没有任何反应。
+   */
+  onEdit?: () => void;
+  /**
+   * 关闭错误/成功提示的回调。
+   * 不传则不渲染关闭按钮（提示状态由使用方持有，模板无法自行清空）。
+   */
+  onDismissAlert?: () => void;
 
   /** 返回兜底路由 */
   backHref?: string;
@@ -412,6 +423,8 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
   showProgress = false,
   mode = 'edit',
   permissions = { canEdit: true, canDelete: false, canViewHistory: false },
+  onEdit,
+  onDismissAlert,
   backHref,
   onBack,
   detailItemName,
@@ -1293,10 +1306,10 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
         {renderDraftButton()}
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        {mode === 'view' && permissions.canEdit && (
+        {mode === 'view' && permissions.canEdit && onEdit && (
           <Button
             variant='outlined'
-            onClick={() => {}}
+            onClick={onEdit}
             startIcon={<Unlock style={iconSm} />}
           >
             {i18n.t('components.form_page_template.k2')}
@@ -1382,13 +1395,15 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
             sx={{ mb: 3 }}
             icon={<AlertCircle style={iconLg} />}
             action={
-              <IconButton
-                size='small'
-                onClick={() => {}}
-                aria-label={i18n.t('templates.form_page_template.k11')}
-              >
-                <X style={iconSm} />
-              </IconButton>
+              onDismissAlert ? (
+                <IconButton
+                  size='small'
+                  onClick={onDismissAlert}
+                  aria-label={i18n.t('templates.form_page_template.k11')}
+                >
+                  <X style={iconSm} />
+                </IconButton>
+              ) : undefined
             }
           >
             {error}
@@ -1402,13 +1417,15 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
             sx={{ mb: 3 }}
             icon={<CheckCircle style={iconLg} />}
             action={
-              <IconButton
-                size='small'
-                onClick={() => {}}
-                aria-label={i18n.t('templates.form_page_template.k12')}
-              >
-                <X style={iconSm} />
-              </IconButton>
+              onDismissAlert ? (
+                <IconButton
+                  size='small'
+                  onClick={onDismissAlert}
+                  aria-label={i18n.t('templates.form_page_template.k12')}
+                >
+                  <X style={iconSm} />
+                </IconButton>
+              ) : undefined
             }
           >
             {success}

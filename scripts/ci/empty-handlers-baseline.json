@@ -1,0 +1,259 @@
+{
+  "$comment": "前端空实现处理器棘轮基线（check-empty-handlers.mjs）。只允许下降：新增命中必须修掉或说明后显式更新本文件。",
+  "generated_at": "2026-12-08",
+  "total": 42,
+  "entries": [
+    {
+      "fp": "26f9ed0d0e81d47d",
+      "file": "apps/web/src/components/admin/components/MonitoringAlertTable.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onPageSizeChange: () => {},"
+    },
+    {
+      "fp": "52de079b4269def3",
+      "file": "apps/web/src/components/admin/TenantBillingPage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "975edfdb1cad7c04",
+      "file": "apps/web/src/components/asset/DepreciationPage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "58c72ef60ca6578d",
+      "file": "apps/web/src/components/bi/ReportBuilderPage.tsx",
+      "rule": "empty-handler-prop",
+      "hit": "onChange={() => {}}"
+    },
+    {
+      "fp": "662e64eb142defe9",
+      "file": "apps/web/src/components/bi/ReportBuilderPage.tsx",
+      "rule": "empty-handler-prop",
+      "hit": "onChange={() => {}}"
+    },
+    {
+      "fp": "c0644a61af8fece3",
+      "file": "apps/web/src/components/crm/CustomerDetailPage.tsx",
+      "rule": "empty-handler-prop",
+      "hit": "onEdit={() => {}}"
+    },
+    {
+      "fp": "1c7e7ecf9dec6414",
+      "file": "apps/web/src/components/finance/OpeningBalancePage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "4d44117369909417",
+      "file": "apps/web/src/components/finance/OpeningBalancePage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "61fbe9cee5f6e660",
+      "file": "apps/web/src/components/gis/MapView/components/LayerPanel.tsx",
+      "rule": "empty-handler-prop",
+      "hit": "onChange={() => {}}"
+    },
+    {
+      "fp": "263b91f4b84c5f41",
+      "file": "apps/web/src/components/gis/modules/MapModule/LayerManager.tsx",
+      "rule": "empty-handler-prop",
+      "hit": "onChange={() => {}}"
+    },
+    {
+      "fp": "d78e1787fb148a51",
+      "file": "apps/web/src/components/help/HelpCenterPage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "1352b7391b8bbc99",
+      "file": "apps/web/src/components/iam/ResourceAclPage.tsx",
+      "rule": "empty-handler-prop",
+      "hit": "onClick={() => {}}"
+    },
+    {
+      "fp": "c3c08abf45751912",
+      "file": "apps/web/src/components/iam/RoleManagementPage.tsx",
+      "rule": "empty-handler-prop",
+      "hit": "onClick={() => {}}"
+    },
+    {
+      "fp": "2f621f5da26ebdc3",
+      "file": "apps/web/src/components/mobile/MobileApprovalPage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "530c925d212e704b",
+      "file": "apps/web/src/components/mobile/MobileApprovalPage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "dbf5771a3e6f8640",
+      "file": "apps/web/src/components/mobile/MobileTaskListPage.tsx",
+      "rule": "empty-handler-const",
+      "hit": "const handleTaskClick = (_task: Task) => {}"
+    },
+    {
+      "fp": "9e97fecfc7847484",
+      "file": "apps/web/src/components/pm/ProjectMasterDetailPage.tsx",
+      "rule": "empty-handler-prop",
+      "hit": "onAdd={() => {}}"
+    },
+    {
+      "fp": "17bcb65f46db6ddf",
+      "file": "apps/web/src/components/pm/ProjectTaskKanbanPage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "66d87b6cc617ebd7",
+      "file": "apps/web/src/components/pm/ProjectTimelinePage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "0e87d04db0c9f68f",
+      "file": "apps/web/src/components/qms/QmsApqpProjectDetailPage.tsx",
+      "rule": "void-param-stub",
+      "hit": "=> { void targetStatus; void requiresApproval; }"
+    },
+    {
+      "fp": "f31acea4b0b65bb2",
+      "file": "apps/web/src/components/qms/QmsEightDDetailPage.tsx",
+      "rule": "void-param-stub",
+      "hit": "=> { void targetStatus; void requiresApproval; }"
+    },
+    {
+      "fp": "54a74d5a9b640193",
+      "file": "apps/web/src/components/qms/QmsIssueDetailPage.tsx",
+      "rule": "void-param-stub",
+      "hit": "=> { void targetStatus; void requiresApproval; }"
+    },
+    {
+      "fp": "d2e96d37d3ff2be5",
+      "file": "apps/web/src/components/rd/RsDocPage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "b9f3f687154c27db",
+      "file": "apps/web/src/components/rd/RsFormulaDetailPage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "0c05e7453b6c3b84",
+      "file": "apps/web/src/components/rd/RsFormulaListPage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "0e874a3092f491e0",
+      "file": "apps/web/src/components/rd/RsMaterialListPage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "9613c20b0bda684b",
+      "file": "apps/web/src/components/rd/RsProjectDetailPage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "1660020fdc32c574",
+      "file": "apps/web/src/components/rd/RsReleasePage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "2bab32fa7c624334",
+      "file": "apps/web/src/components/rd/RsReviewPage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "117233f17a20bd3d",
+      "file": "apps/web/src/components/rd/RsSettingsPage.tsx",
+      "rule": "empty-handler-prop",
+      "hit": "onClick={() => {}}"
+    },
+    {
+      "fp": "8d79f27a5864d0f2",
+      "file": "apps/web/src/components/srm/SrmEvaluationPage.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "d48bb3ca55f124da",
+      "file": "apps/web/src/components/tms/CarrierDetailPage.tsx",
+      "rule": "void-param-stub",
+      "hit": "=> { void targetStatus; void requiresApproval; }"
+    },
+    {
+      "fp": "beef16bb4755bb79",
+      "file": "apps/web/src/components/tms/DriverDetailPage.tsx",
+      "rule": "void-param-stub",
+      "hit": "=> { void targetStatus; void requiresApproval; }"
+    },
+    {
+      "fp": "5d9751e877fd3a5d",
+      "file": "apps/web/src/components/tms/RouteDetailPage.tsx",
+      "rule": "void-param-stub",
+      "hit": "=> { void targetStatus; void requiresApproval; }"
+    },
+    {
+      "fp": "a0ce9e6dcf60a6a4",
+      "file": "apps/web/src/components/tms/ShipmentDetailPage.tsx",
+      "rule": "void-param-stub",
+      "hit": "=> { void targetStatus; void requiresApproval; }"
+    },
+    {
+      "fp": "9707c08f0a891a85",
+      "file": "apps/web/src/components/tms/TransportPlanDetailPage.tsx",
+      "rule": "void-param-stub",
+      "hit": "=> { void targetStatus; void requiresApproval; }"
+    },
+    {
+      "fp": "d5ec3e281068cef7",
+      "file": "apps/web/src/components/tms/VehicleDetailPage.tsx",
+      "rule": "void-param-stub",
+      "hit": "=> { void targetStatus; void requiresApproval; }"
+    },
+    {
+      "fp": "231b775a88478d37",
+      "file": "apps/web/src/schemas/admin/tenantUser.ts",
+      "rule": "empty-handler-item",
+      "hit": "onChange: () => {},"
+    },
+    {
+      "fp": "a8c4f57ad6977625",
+      "file": "apps/web/src/schemas/finance/fixedAsset.ts",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "cd4e77784a9ace40",
+      "file": "apps/web/src/schemas/monitor/alert.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "f2e6c5670e741809",
+      "file": "apps/web/src/schemas/monitor/alert.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    },
+    {
+      "fp": "6ec52a7b29e86809",
+      "file": "apps/web/src/schemas/monitor/logs.tsx",
+      "rule": "empty-handler-item",
+      "hit": "onClick: () => {},"
+    }
+  ]
+}
