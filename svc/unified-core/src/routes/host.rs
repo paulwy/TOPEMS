@@ -24,7 +24,6 @@ use topems_shared_core::TopemsError;
 use topems_shared_db::scope::Db;
 use uuid::Uuid;
 
-
 fn internal<T>(what: &str, e: impl std::fmt::Display) -> ApiResponse<T> {
     tracing::error!("{}: {}", what, e);
     ApiResponse::from(TopemsError::Internal(format!("{what}失败")))
