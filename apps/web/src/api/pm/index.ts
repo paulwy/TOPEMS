@@ -17,6 +17,7 @@ import { notificationApi } from './notification';
 import { dashboardApi } from './dashboard';
 import { pmStatisticsApi } from './statistics';
 import { settlementApi } from './settlement';
+import { acceptanceApi } from './acceptance';
 
 export * from './types';
 
@@ -40,10 +41,12 @@ export { notificationApi } from './notification';
 export { dashboardApi } from './dashboard';
 export { pmStatisticsApi } from './statistics';
 export { settlementApi } from './settlement';
+export { acceptanceApi } from './acceptance';
 
 export const pmApi = {
   projects: projectApi,
   settlements: settlementApi,
+  acceptance: acceptanceApi,
   tasks: taskApi,
   phases: phaseApi,
   milestones: milestoneApi,
