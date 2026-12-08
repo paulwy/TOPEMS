@@ -1,5 +1,4 @@
 import React from 'react';
-import { useQuery } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
 import type { CrudApiAdapter } from '@/components/templates/CrudPage';
 import { supplierProductSchema } from '@/schemas/srm';
@@ -7,171 +6,96 @@ import { Box, Card, CardContent, Typography, useTheme } from '@mui/material';
 import { Package } from 'lucide-react';
 import { designTokens } from '@/theme/tokens';
 import i18n from '@/i18n';
-import { srmApi } from '@/api/srm';
+import { supplierProductApi } from '@/api/srm/supplierProduct';
+import type {
+  CreateSupplierProductRequest,
+  SupplierProduct,
+  UpdateSupplierProductRequest,
+} from '@/api/srm/supplierProduct';
 
-interface SupplierProduct {
-  id: string;
-  product_code: string;
-  name: string;
-  supplier: string;
-  category: string;
-  price: number;
-  unit: string;
-  status: string;
-  created_at: string;
-  updated_at: string;
-}
+const toNumberOrUndefined = (value: unknown): number | undefined => {
+  if (value === '' || value == null) return undefined;
+  const num = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(num) ? num : undefined;
+};
 
-const mockProducts: SupplierProduct[] = [
-  {
-    id: '1',
-    product_code: 'SP-001',
-    name: i18n.t('pages.srm_supplier_product_page.304_0'),
-    supplier: i18n.t('pages.srm_supplier_product_page.k1'),
-    category: i18n.t('pages.srm_supplier_product_page.k2'),
-    price: 12500,
-    unit: i18n.t('pages.srm_supplier_product_page.k3'),
-    status: 'active',
-    created_at: '2025-01-15',
-    updated_at: '2025-06-01',
-  },
-  {
-    id: '2',
-    product_code: 'SP-002',
-    name: i18n.t('pages.srm_supplier_product_page.6061_4'),
-    supplier: i18n.t('pages.srm_supplier_product_page.k5'),
-    category: i18n.t('pages.srm_supplier_product_page.k6'),
-    price: 18500,
-    unit: i18n.t('pages.srm_supplier_product_page.k7'),
-    status: 'active',
-    created_at: '2025-01-20',
-    updated_at: '2025-06-01',
-  },
-  {
-    id: '3',
-    product_code: 'SP-003',
-    name: i18n.t('pages.srm_supplier_product_page.nbr_8'),
-    supplier: i18n.t('pages.srm_supplier_product_page.k9'),
-    category: i18n.t('pages.srm_supplier_product_page.k10'),
-    price: 2.5,
-    unit: i18n.t('pages.srm_supplier_product_page.k11'),
-    status: 'active',
-    created_at: '2025-02-01',
-    updated_at: '2025-05-28',
-  },
-  {
-    id: '4',
-    product_code: 'SP-004',
-    name: i18n.t('pages.srm_supplier_product_page.y275kw_0'),
-    supplier: i18n.t('pages.srm_supplier_product_page.k12'),
-    category: i18n.t('pages.srm_supplier_product_page.k13'),
-    price: 3500,
-    unit: i18n.t('pages.srm_supplier_product_page.k14'),
-    status: 'active',
-    created_at: '2025-02-15',
-    updated_at: '2025-06-01',
-  },
-  {
-    id: '5',
-    product_code: 'SP-005',
-    name: i18n.t('pages.srm_supplier_product_page.hm46_15'),
-    supplier: i18n.t('pages.srm_supplier_product_page.k16'),
-    category: i18n.t('pages.srm_supplier_product_page.k17'),
-    price: 28,
-    unit: i18n.t('pages.srm_supplier_product_page.k18'),
-    status: 'active',
-    created_at: '2025-03-01',
-    updated_at: '2025-05-30',
-  },
-  {
-    id: '6',
-    product_code: 'SP-006',
-    name: i18n.t('pages.srm_supplier_product_page.pt100_19'),
-    supplier: i18n.t('pages.srm_supplier_product_page.k20'),
-    category: i18n.t('pages.srm_supplier_product_page.k21'),
-    price: 85,
-    unit: i18n.t('pages.srm_supplier_product_page.k22'),
-    status: 'pending',
-    created_at: '2025-03-10',
-    updated_at: '2025-06-01',
-  },
-  {
-    id: '7',
-    product_code: 'SP-007',
-    name: i18n.t('pages.srm_supplier_product_page.k23'),
-    supplier: i18n.t('pages.srm_supplier_product_page.k24'),
-    category: i18n.t('pages.srm_supplier_product_page.k25'),
-    price: 3.8,
-    unit: i18n.t('pages.srm_supplier_product_page.k26'),
-    status: 'active',
-    created_at: '2025-04-01',
-    updated_at: '2025-05-25',
-  },
-  {
-    id: '8',
-    product_code: 'SP-008',
-    name: i18n.t('pages.srm_supplier_product_page.skf6205_27'),
-    supplier: i18n.t('pages.srm_supplier_product_page.skf_28'),
-    category: i18n.t('pages.srm_supplier_product_page.k29'),
-    price: 68,
-    unit: i18n.t('pages.srm_supplier_product_page.k30'),
-    status: 'inactive',
-    created_at: '2025-04-15',
-    updated_at: '2025-05-20',
-  },
-];
+const toOptionalText = (value: unknown): string | undefined => {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+};
 
-let productStore = [...mockProducts];
-
+/** 真实后端（srm.supplier_products）适配器：列表返回 { products, total, page, page_size } */
 const supplierProductApiAdapter: CrudApiAdapter = {
   list: async (params) => {
-    const search = params?.search?.toLowerCase() || '';
-    const page = params?.page || 1; // CrudPage 传 1-based
-    const pageSize = params?.pageSize || 10;
-
-    let filtered = productStore;
-    if (search) {
-      filtered = productStore.filter(
-        (p) =>
-          p.name.toLowerCase().includes(search) ||
-          p.product_code.toLowerCase().includes(search) ||
-          p.supplier.toLowerCase().includes(search)
-      );
+    const res = await supplierProductApi.listProducts({
+      page: params?.page ?? 1,
+      page_size: params?.pageSize ?? 10,
+      search: typeof params?.search === 'string' ? params.search : undefined,
+      status: typeof params?.status === 'string' ? params.status : undefined,
+      category: typeof params?.category === 'string' ? params.category : undefined,
+    });
+    const payload = res?.data;
+    const rows = payload?.products ?? [];
+    return {
+      data: rows as unknown as Record<string, unknown>[],
+      total: payload?.total ?? rows.length,
+    };
+  },
+  get: async (id) => {
+    const res = await supplierProductApi.getProduct(id);
+    if (!res.success || !res.data) {
+      throw new Error(res.message || i18n.t('srm.supplier_product.k39'));
     }
-
-    const total = filtered.length;
-    const data = filtered.slice((page - 1) * pageSize, page * pageSize);
-    return { data: data as unknown as Record<string, unknown>[], total };
+    return res.data as unknown as Record<string, unknown>;
   },
   create: async (data) => {
-    const newProduct: SupplierProduct = {
-      id: Date.now().toString(),
-      product_code: (data.product_code as string) || '',
-      name: (data.name as string) || '',
-      supplier: (data.supplier as string) || '',
-      category: (data.category as string) || '',
-      price: (data.price as number) || 0,
-      unit: (data.unit as string) || i18n.t('pages.srm_supplier_product_page.k31'),
-      status: (data.status as string) || 'active',
-      created_at: new Date().toISOString().split('T')[0],
-      updated_at: new Date().toISOString().split('T')[0],
+    const payload: CreateSupplierProductRequest = {
+      product_no: String(data.product_no ?? '').trim(),
+      supplier_id: String(data.supplier_id ?? '').trim(),
+      name: String(data.name ?? '').trim(),
+      currency: String(data.currency ?? 'CNY').trim() || 'CNY',
+      status: String(data.status ?? 'active').trim() || 'active',
+      category: toOptionalText(data.category),
+      unit: toOptionalText(data.unit),
+      unit_price: toNumberOrUndefined(data.unit_price),
+      min_order_qty: toNumberOrUndefined(data.min_order_qty),
+      lead_time_days: toNumberOrUndefined(data.lead_time_days),
+      specifications: toOptionalText(data.specifications),
+      description: toOptionalText(data.description),
     };
-    productStore = [newProduct, ...productStore];
-    return newProduct as unknown as Record<string, unknown>;
+    const res = await supplierProductApi.createProduct(payload);
+    if (!res.success || !res.data) {
+      throw new Error(res.message || '创建供应商产品失败');
+    }
+    return res.data as unknown as Record<string, unknown>;
   },
   update: async (id, data) => {
-    const idx = productStore.findIndex((p) => p.id === id);
-    if (idx === -1) throw new Error(i18n.t('pages.srm_supplier_product_page.k32'));
-    const updated = {
-      ...productStore[idx],
-      ...data,
-      updated_at: new Date().toISOString().split('T')[0],
+    const payload: UpdateSupplierProductRequest = {
+      product_no: toOptionalText(data.product_no),
+      supplier_id: toOptionalText(data.supplier_id),
+      name: toOptionalText(data.name),
+      currency: toOptionalText(data.currency),
+      status: toOptionalText(data.status),
+      category: toOptionalText(data.category),
+      unit: toOptionalText(data.unit),
+      unit_price: toNumberOrUndefined(data.unit_price),
+      min_order_qty: toNumberOrUndefined(data.min_order_qty),
+      lead_time_days: toNumberOrUndefined(data.lead_time_days),
+      specifications: toOptionalText(data.specifications),
+      description: toOptionalText(data.description),
     };
-    productStore[idx] = updated;
-    return updated as unknown as Record<string, unknown>;
+    const res = await supplierProductApi.updateProduct(id, payload);
+    if (!res.success || !res.data) {
+      throw new Error(res.message || '更新供应商产品失败');
+    }
+    return res.data as unknown as Record<string, unknown>;
   },
   delete: async (id) => {
-    productStore = productStore.filter((p) => p.id !== id);
+    const res = await supplierProductApi.deleteProduct(id);
+    if (res.success === false) {
+      throw new Error(res.message || '删除供应商产品失败');
+    }
   },
 };
 
@@ -182,7 +106,7 @@ const SupplierProductStats: React.FC<{ rows: SupplierProduct[] }> = ({ rows }) =
       total: rows.length,
       active: rows.filter((r) => r.status === 'active').length,
       pending: rows.filter((r) => r.status === 'pending').length,
-      totalValue: rows.reduce((sum, r) => sum + (r.price || 0), 0),
+      totalValue: rows.reduce((sum, r) => sum + (r.unit_price || 0), 0),
     }),
     [rows]
   );
@@ -250,10 +174,7 @@ const SupplierProductStats: React.FC<{ rows: SupplierProduct[] }> = ({ rows }) =
                 >
                   {card.label}
                 </Typography>
-                <Typography
-                  variant='h5'
-                  sx={{ fontWeight: 700, color: 'slate.900' }}
-                >
+                <Typography variant='h5' sx={{ fontWeight: 700, color: 'slate.900' }}>
                   {card.value}
                 </Typography>
               </Box>
@@ -266,18 +187,6 @@ const SupplierProductStats: React.FC<{ rows: SupplierProduct[] }> = ({ rows }) =
 };
 
 const SrmSupplierProductPage: React.FC = () => {
-  useQuery({
-    queryKey: ['srm-supplier-product'],
-    queryFn: async () => {
-      try {
-        const res = await srmApi.listProducts();
-        if (res.success && res.data) return res.data;
-        return {};
-      } catch {
-        return {};
-      }
-    },
-  });
   return (
     <CrudPage
       schema={supplierProductSchema}

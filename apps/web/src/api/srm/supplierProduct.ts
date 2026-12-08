@@ -8,60 +8,71 @@
  *   GET    /supplier-products/{id}
  *   PUT    /supplier-products/{id}
  *   DELETE /supplier-products/{id}
+ *
+ * 字段名与后端实体（svc/srm/src/models/supplier_product.rs）严格一致：
+ * product_no / unit_price / min_order_qty / lead_time_days / specifications。
  */
 
 import apiClient from '../client';
-import type { ApiResponse, PaginatedResponse } from '../client';
+import type { ApiResponse } from '../client';
 
 export interface SupplierProduct {
   id: string;
+  tenant_id?: string;
+  product_no: string;
   supplier_id: string;
-  supplier_name?: string;
-  supplier_name_en?: string | null;
-  sku: string;
+  supplier_name?: string | null;
   name: string;
-  name_en?: string | null;
-  category?: string;
-  specification?: string;
-  unit?: string;
-  price?: number;
-  currency?: string;
-  lead_time_days?: number;
-  moq?: number;
+  description?: string | null;
+  category?: string | null;
+  unit?: string | null;
+  unit_price?: number | null;
+  currency: string;
+  min_order_qty?: number | null;
+  lead_time_days?: number | null;
   status: string;
-  description?: string;
+  specifications?: string | null;
+  created_by?: string | null;
   created_at: string;
   updated_at: string;
 }
 
+/** 后端列表返回体：{ products, total, page, page_size } */
+export interface SupplierProductListResult {
+  products: SupplierProduct[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
 export interface CreateSupplierProductRequest {
+  product_no: string;
   supplier_id: string;
-  sku: string;
   name: string;
-  category?: string;
-  specification?: string;
-  unit?: string;
-  price?: number;
-  currency?: string;
-  lead_time_days?: number;
-  moq?: number;
-  status?: string;
   description?: string;
+  category?: string;
+  unit?: string;
+  unit_price?: number;
+  currency: string;
+  min_order_qty?: number;
+  lead_time_days?: number;
+  status: string;
+  specifications?: string;
 }
 
 export interface UpdateSupplierProductRequest {
+  product_no?: string;
   supplier_id?: string;
-  sku?: string;
   name?: string;
-  category?: string;
-  specification?: string;
-  unit?: string;
-  price?: number;
-  currency?: string;
-  lead_time_days?: number;
-  moq?: number;
-  status?: string;
   description?: string;
+  category?: string;
+  unit?: string;
+  unit_price?: number;
+  currency?: string;
+  min_order_qty?: number;
+  lead_time_days?: number;
+  status?: string;
+  specifications?: string;
 }
 
 export interface SupplierProductQuery {
@@ -89,14 +100,14 @@ const buildQuery = (params?: SupplierProductQuery): string => {
 export const supplierProductApi = {
   listProducts: async (
     params?: SupplierProductQuery
-  ): Promise<ApiResponse<PaginatedResponse<SupplierProduct>>> => {
+  ): Promise<ApiResponse<SupplierProductListResult>> => {
     return apiClient.srm.get(`/supplier-products${buildQuery(params)}`);
   },
 
   listSupplierProducts: async (
     supplierId: string,
     params?: Omit<SupplierProductQuery, 'supplier_id'>
-  ): Promise<ApiResponse<PaginatedResponse<SupplierProduct>>> => {
+  ): Promise<ApiResponse<SupplierProductListResult>> => {
     return apiClient.srm.get(
       `/supplier-products${buildQuery({ ...params, supplier_id: supplierId })}`
     );

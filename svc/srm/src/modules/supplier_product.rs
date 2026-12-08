@@ -49,6 +49,97 @@ pub async fn create_routes(db: Db) -> Result<Router> {
     Ok(app)
 }
 
+// ==================== 码值定义 ====================
+
+/// 供应商产品分类码值（与前端 srm.supplier_product.category 选项一一对应）
+pub const SUPPLIER_PRODUCT_CATEGORY_CODES: [&str; 8] = [
+    "raw",
+    "component",
+    "equipment_part",
+    "chemical",
+    "electronics",
+    "packaging",
+    "service",
+    "other",
+];
+
+/// 供应商产品状态码值
+pub const SUPPLIER_PRODUCT_STATUS_CODES: [&str; 3] = ["active", "inactive", "pending"];
+
+/// 结算币种码值
+pub const SUPPLIER_PRODUCT_CURRENCY_CODES: [&str; 4] = ["CNY", "USD", "EUR", "HKD"];
+
+pub fn supplier_product_category_hint() -> String {
+    SUPPLIER_PRODUCT_CATEGORY_CODES.join("/")
+}
+
+fn normalize_category(raw: Option<&str>) -> std::result::Result<Option<String>, String> {
+    let Some(value) = raw else { return Ok(None) };
+    let v = value.trim();
+    if v.is_empty() {
+        return Ok(None);
+    }
+    if SUPPLIER_PRODUCT_CATEGORY_CODES.contains(&v) {
+        Ok(Some(v.to_string()))
+    } else {
+        Err(format!(
+            "无效的产品分类 \"{}\", 允许: {}",
+            v,
+            supplier_product_category_hint()
+        ))
+    }
+}
+
+fn normalize_status(raw: Option<&str>, fallback: &str) -> std::result::Result<String, String> {
+    let v = raw.map(|s| s.trim()).unwrap_or("");
+    let v = if v.is_empty() { fallback } else { v };
+    if SUPPLIER_PRODUCT_STATUS_CODES.contains(&v) {
+        Ok(v.to_string())
+    } else {
+        Err(format!(
+            "无效的产品状态 \"{}\", 允许: {}",
+            v,
+            SUPPLIER_PRODUCT_STATUS_CODES.join("/")
+        ))
+    }
+}
+
+fn normalize_currency(raw: Option<&str>, fallback: &str) -> std::result::Result<String, String> {
+    let v = raw.map(|s| s.trim().to_uppercase()).unwrap_or_default();
+    let v = if v.is_empty() { fallback.to_string() } else { v };
+    if SUPPLIER_PRODUCT_CURRENCY_CODES.contains(&v.as_str()) {
+        Ok(v)
+    } else {
+        Err(format!(
+            "无效的币种 \"{}\", 允许: {}",
+            v,
+            SUPPLIER_PRODUCT_CURRENCY_CODES.join("/")
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn category_codes_accept_known_and_reject_chinese() {
+        assert_eq!(normalize_category(Some("raw")).unwrap(), Some("raw".to_string()));
+        assert_eq!(normalize_category(Some(" ")).unwrap(), None);
+        assert!(normalize_category(Some("原材料")).is_err());
+    }
+
+    #[test]
+    fn status_and_currency_default_and_validate() {
+        assert_eq!(normalize_status(Some(""), "active").unwrap(), "active");
+        assert_eq!(normalize_status(Some("pending"), "active").unwrap(), "pending");
+        assert!(normalize_status(Some("在售"), "active").is_err());
+        assert_eq!(normalize_currency(None, "CNY").unwrap(), "CNY");
+        assert_eq!(normalize_currency(Some("usd"), "CNY").unwrap(), "USD");
+        assert!(normalize_currency(Some("人民币"), "CNY").is_err());
+    }
+}
+
 // ==================== Product Handlers ====================
 
 #[utoipa::path(
@@ -92,7 +183,8 @@ pub async fn list_products(
 
     let result = sqlx::query_as::<_, SupplierProduct>(
         only_own_schema_query!("srm", r#"
-        SELECT id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at
+        SELECT id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at,
+          (SELECT s.name FROM srm.suppliers s WHERE s.id = supplier_id) AS supplier_name
         FROM srm.supplier_products
           WHERE ($1::text IS NULL OR name ILIKE $1 OR product_no ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
@@ -238,6 +330,19 @@ pub async fn create_product(
         }
     }
 
+    let category = match normalize_category(req.category.as_deref()) {
+        Ok(v) => v,
+        Err(hint) => return ApiResponse::<SupplierProduct>::bad_request(&hint),
+    };
+    let status = match normalize_status(Some(&req.status), "active") {
+        Ok(v) => v,
+        Err(hint) => return ApiResponse::<SupplierProduct>::bad_request(&hint),
+    };
+    let currency = match normalize_currency(Some(&req.currency), "CNY") {
+        Ok(v) => v,
+        Err(hint) => return ApiResponse::<SupplierProduct>::bad_request(&hint),
+    };
+
     let id = Uuid::new_v4();
     let now = Utc::now();
     let user_id = Uuid::parse_str(&claims.sub).ok();
@@ -255,13 +360,13 @@ pub async fn create_product(
     .bind(supplier_id)
     .bind(&req.name)
     .bind(&req.description)
-    .bind(&req.category)
+    .bind(&category)
     .bind(&req.unit)
     .bind(req.unit_price)
-    .bind(&req.currency)
+    .bind(&currency)
     .bind(req.min_order_qty)
     .bind(req.lead_time_days)
-    .bind(&req.status)
+    .bind(&status)
     .bind(&req.specifications)
     .bind(user_id)
     .bind(now)
@@ -318,7 +423,8 @@ pub async fn get_product(
 
     let result = sqlx::query_as::<_, SupplierProduct>(
         only_own_schema_query!("srm", r#"
-        SELECT id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at
+        SELECT id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at,
+          (SELECT s.name FROM srm.suppliers s WHERE s.id = supplier_id) AS supplier_name
         FROM srm.supplier_products WHERE id = $1
         "#, "srm"),
     )
@@ -370,7 +476,7 @@ pub async fn update_product(
     };
 
     let existing = sqlx::query_as::<_, SupplierProduct>(
-        only_own_schema_query!("srm", "SELECT id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at FROM srm.supplier_products WHERE deleted_at IS NULL AND id = $1", "srm"),
+        only_own_schema_query!("srm", "SELECT id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at, (SELECT s.name FROM srm.suppliers s WHERE s.id = supplier_id) AS supplier_name FROM srm.supplier_products WHERE deleted_at IS NULL AND id = $1", "srm"),
     )
     .bind(id)
     .fetch_optional(&mut **txn)
@@ -428,6 +534,22 @@ pub async fn update_product(
     if let Some(lead_time) = req.lead_time_days {
         if lead_time < 0 {
             return ApiResponse::<SupplierProduct>::bad_request("交货周期不能为负数");
+        }
+    }
+
+    if req.category.is_some() {
+        if let Err(hint) = normalize_category(req.category.as_deref()) {
+            return ApiResponse::<SupplierProduct>::bad_request(&hint);
+        }
+    }
+    if req.status.is_some() {
+        if let Err(hint) = normalize_status(req.status.as_deref(), "active") {
+            return ApiResponse::<SupplierProduct>::bad_request(&hint);
+        }
+    }
+    if req.currency.is_some() {
+        if let Err(hint) = normalize_currency(req.currency.as_deref(), "CNY") {
+            return ApiResponse::<SupplierProduct>::bad_request(&hint);
         }
     }
 

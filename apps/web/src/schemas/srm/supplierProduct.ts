@@ -1,7 +1,17 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
 import { localizedName } from '@/utils/i18n';
+import { loadSrmSupplierOptions } from '@/schemas/dynamicLoaders';
 
+/**
+ * 供应商产品（srm.supplier_products）
+ *
+ * 字段名严格对齐后端实体：product_no / supplier_id / name / category /
+ * unit / unit_price / currency / min_order_qty / lead_time_days / status /
+ * specifications；
+ * category 走码值（raw/component/equipment_part/chemical/electronics/
+ * packaging/service/other），展示文案在 i18n，提交给后端的永远是码值。
+ */
 export const supplierProductSchema: EntitySchema = {
   entity: 'supplier_product',
   title: i18n.t('srm.supplier_product.k0'),
@@ -12,18 +22,26 @@ export const supplierProductSchema: EntitySchema = {
     resource: 'supplier-products',
   },
 
-  // 批24：新建 4 码后接入（表 srm.supplier_products）
+  dynamicOptions: [
+    {
+      field: 'supplier_id',
+      queryKey: ['srm', 'suppliers', 'forSupplierProduct'],
+      loader: loadSrmSupplierOptions,
+    },
+  ],
+
   permissionResource: 'srm:supplier_product',
 
   fields: [
     {
-      name: 'product_code',
+      name: 'product_no',
       label: i18n.t('srm.supplier_product.k2'),
       type: 'text',
       required: true,
       readonlyOnEdit: true,
       sortable: true,
       listWidth: 140,
+      validation: [{ type: 'maxLength', value: 64 }],
     },
     {
       name: 'name',
@@ -31,21 +49,28 @@ export const supplierProductSchema: EntitySchema = {
       type: 'text',
       required: true,
       sortable: true,
-      listWidth: 160,
+      listWidth: 180,
       validation: [{ type: 'maxLength', value: 200 }],
-      renderCell: (row, _index) =>
-        localizedName(row.name as string | null, row.name_en as string | null) || '-',
     },
     {
-      name: 'supplier',
+      name: 'supplier_id',
+      label: i18n.t('srm.supplier_product.k4'),
+      type: 'select',
+      required: true,
+      hideInList: true,
+      listWidth: 160,
+    },
+    {
+      name: 'supplier_name',
       label: i18n.t('srm.supplier_product.k4'),
       type: 'text',
-      required: true,
-      listWidth: 140,
-      renderCell: (row, _index) => {
-        const zh = (row.supplier_name ?? row.supplier) as string | null | undefined;
-        return localizedName(zh, row.supplier_name_en as string | null) || '-';
-      },
+      readonly: true,
+      hideInForm: true,
+      listWidth: 160,
+      renderCell: (row, _index) =>
+        localizedName(row.supplier_name as string | null, null) ||
+        (row.supplier_id as string) ||
+        '-',
     },
     {
       name: 'category',
@@ -54,40 +79,87 @@ export const supplierProductSchema: EntitySchema = {
       options: {
         type: 'static',
         options: [
-          { value: i18n.t('srm.supplier_product.k6'), label: i18n.t('srm.supplier_product.k7') },
-          { value: i18n.t('srm.supplier_product.k8'), label: i18n.t('srm.supplier_product.k9') },
-          { value: i18n.t('srm.supplier_product.k10'), label: i18n.t('srm.supplier_product.k11') },
-          { value: i18n.t('srm.supplier_product.k12'), label: i18n.t('srm.supplier_product.k13') },
-          { value: i18n.t('srm.supplier_product.k14'), label: i18n.t('srm.supplier_product.k15') },
-          { value: i18n.t('srm.supplier_product.k16'), label: i18n.t('srm.supplier_product.k17') },
-          { value: i18n.t('srm.supplier_product.k18'), label: i18n.t('srm.supplier_product.k19') },
-          { value: i18n.t('srm.supplier_product.k20'), label: i18n.t('srm.supplier_product.k21') },
+          { value: 'raw', label: i18n.t('srm.supplier_product.k7') },
+          { value: 'component', label: i18n.t('srm.supplier_product.k9') },
+          { value: 'equipment_part', label: i18n.t('srm.supplier_product.k11') },
+          { value: 'chemical', label: i18n.t('srm.supplier_product.k13') },
+          { value: 'electronics', label: i18n.t('srm.supplier_product.k15') },
+          { value: 'packaging', label: i18n.t('srm.supplier_product.k17') },
+          { value: 'service', label: i18n.t('srm.supplier_product.k19') },
+          { value: 'other', label: i18n.t('srm.supplier_product.k21') },
         ],
       },
       listWidth: 120,
-      validation: [{ type: 'maxLength', value: 50 }],
     },
     {
-      name: 'price',
+      name: 'unit_price',
       label: i18n.t('srm.supplier_product.k22'),
       type: 'number',
-      required: true,
-      defaultValue: 0,
+      required: false,
       listWidth: 120,
       renderCell: (row: Record<string, unknown>, _index: number) => {
-        const price = row.price as number | undefined;
-        return price != null
-          ? `¥${price.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`
-          : '-';
+        const price = row.unit_price as number | undefined | null;
+        if (price == null) return '-';
+        const symbol = row.currency === 'USD' ? '$' : row.currency === 'EUR' ? '€' : '¥';
+        return `${symbol}${price.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`;
       },
+    },
+    {
+      name: 'currency',
+      label: i18n.t('srm.supplier_product.k40'),
+      type: 'select',
+      required: true,
+      defaultValue: 'CNY',
+      options: {
+        type: 'static',
+        options: [
+          { value: 'CNY', label: i18n.t('srm.supplier_product.k40') + ' CNY' },
+          { value: 'USD', label: 'USD' },
+          { value: 'EUR', label: 'EUR' },
+          { value: 'HKD', label: 'HKD' },
+        ],
+      },
+      listWidth: 90,
     },
     {
       name: 'unit',
       label: i18n.t('srm.supplier_product.k23'),
       type: 'text',
-      defaultValue: i18n.t('srm.supplier_product.k24'),
+      defaultValue: 'pcs',
       listWidth: 80,
       validation: [{ type: 'maxLength', value: 20 }],
+    },
+    {
+      name: 'min_order_qty',
+      label: i18n.t('srm.supplier_product.k41'),
+      type: 'number',
+      defaultValue: 1,
+      listWidth: 110,
+      validation: [{ type: 'min', value: 0 }],
+    },
+    {
+      name: 'lead_time_days',
+      label: i18n.t('srm.supplier_product.k42'),
+      type: 'number',
+      defaultValue: 7,
+      listWidth: 110,
+      validation: [{ type: 'min', value: 0 }],
+    },
+    {
+      name: 'specifications',
+      label: i18n.t('srm.supplier_product.k43'),
+      type: 'textarea',
+      hideInList: true,
+      rows: 2,
+      validation: [{ type: 'maxLength', value: 500 }],
+    },
+    {
+      name: 'description',
+      label: i18n.t('srm.supplier_product.k44'),
+      type: 'textarea',
+      hideInList: true,
+      rows: 2,
+      validation: [{ type: 'maxLength', value: 500 }],
     },
     {
       name: 'status',
@@ -104,7 +176,6 @@ export const supplierProductSchema: EntitySchema = {
         ],
       },
       listWidth: 100,
-      validation: [{ type: 'maxLength', value: 20 }],
     },
     {
       name: 'created_at',
@@ -127,8 +198,17 @@ export const supplierProductSchema: EntitySchema = {
   ],
 
   list: {
-    columns: ['product_code', 'name', 'supplier', 'category', 'price', 'unit', 'status'],
-    searchFields: ['product_code', 'name', 'supplier'],
+    columns: [
+      'product_no',
+      'name',
+      'supplier_name',
+      'category',
+      'unit_price',
+      'currency',
+      'unit',
+      'status',
+    ],
+    searchFields: ['product_no', 'name'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
@@ -150,15 +230,15 @@ export const supplierProductSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('srm.supplier_product.k34'),
-      fields: ['product_code', 'name', 'supplier', 'category'],
+      fields: ['product_no', 'name', 'supplier_id', 'category'],
     },
     {
       title: i18n.t('srm.supplier_product.k35'),
-      fields: ['price', 'unit'],
+      fields: ['unit_price', 'currency', 'unit', 'min_order_qty', 'lead_time_days'],
     },
     {
       title: i18n.t('srm.supplier_product.k36'),
-      fields: ['status'],
+      fields: ['status', 'specifications', 'description'],
     },
   ],
 

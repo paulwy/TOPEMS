@@ -1,24 +1,14 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import SrmSupplierProductPage from '../srm/SrmSupplierProductPage';
-import { srmApi } from '@/api/srm';
-
-// setup-mocks.ts 将 createCrudPageAdapter mock 为直通(api)=>api；
-// 本页适配器为页面内手写实现（内存 store，非 createCrudPageAdapter 生成），照范本恢复真实适配器。
-vi.unmock('@/schema-dsl/crudPageAdapter');
 
 vi.mock('@/i18n', () => ({
   default: {
     t: (key: string) => {
       const translations: Record<string, string> = {
-        'schema:crud_page_adapter.k0': '加载列表失败',
-        'schema:crud_page_adapter.k1': '创建失败',
-        'schema:crud_page_adapter.k2': '更新失败',
-        'schema:crud_page_adapter.k3': '删除失败',
-        'schema:crud_page_adapter.k4': '记录不存在',
-        'pages.srm_supplier_product_page.k32': '产品不存在',
         'pages.srm_supplier_product_page.k37': '供应商产品',
+        'srm.supplier_product.k39': '供应商产品详情',
       };
       return translations[key] ?? key;
     },
@@ -45,18 +35,50 @@ vi.mock('@/schemas/srm', () => ({
   supplierProductSchema: { name: 'supplierProductSchema' },
 }));
 
-vi.mock('@/api/srm', () => ({
-  srmApi: {
-    listProducts: vi.fn().mockResolvedValue({ success: true, data: {} }),
-  },
+const apiMocks = vi.hoisted(() => ({
+  listProducts: vi.fn(),
+  getProduct: vi.fn(),
+  createProduct: vi.fn(),
+  updateProduct: vi.fn(),
+  deleteProduct: vi.fn(),
 }));
+
+vi.mock('@/api/srm/supplierProduct', () => ({
+  supplierProductApi: apiMocks,
+  default: apiMocks,
+}));
+
+const sampleRow = {
+  id: 'p-1',
+  product_no: 'SP-001',
+  supplier_id: 'sup-1',
+  supplier_name: '供应商一',
+  name: '冷轧钢板',
+  category: 'raw',
+  unit: 'pcs',
+  unit_price: 12.5,
+  currency: 'CNY',
+  min_order_qty: 10,
+  lead_time_days: 7,
+  status: 'active',
+  created_at: '2026-12-09T00:00:00Z',
+  updated_at: '2026-12-09T00:00:00Z',
+};
 
 describe('SrmSupplierProductPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    apiMocks.listProducts.mockResolvedValue({
+      success: true,
+      data: { products: [sampleRow], total: 1, page: 1, page_size: 10 },
+    });
+    apiMocks.getProduct.mockResolvedValue({ success: true, data: sampleRow });
+    apiMocks.createProduct.mockResolvedValue({ success: true, data: sampleRow });
+    apiMocks.updateProduct.mockResolvedValue({ success: true, data: sampleRow });
+    apiMocks.deleteProduct.mockResolvedValue({ success: true, data: true });
   });
 
-  it('renders through CrudPage with product schema and breadcrumbs, and calls listProducts', async () => {
+  it('renders through CrudPage with product schema and breadcrumbs', () => {
     render(<SrmSupplierProductPage />);
 
     expect(screen.getByTestId('crud-page')).toBeInTheDocument();
@@ -66,66 +88,86 @@ describe('SrmSupplierProductPage', () => {
         breadcrumbs: [{ label: 'SRM' }, { label: '供应商产品' }],
       })
     );
-    await waitFor(() => expect(srmApi.listProducts).toHaveBeenCalled());
   });
 
-  it('filters and paginates the in-memory product store', async () => {
+  it('maps backend list payload { products, total } to CrudPage rows', async () => {
     render(<SrmSupplierProductPage />);
     const props = mockCrudPage.mock.calls[0][0];
 
-    const all = await props.apiAdapter.list({ page: 0, pageSize: 10 });
-    expect(all.total).toBe(8);
-    expect(all.data).toHaveLength(8);
+    const result = await props.apiAdapter.list({ page: 1, pageSize: 10, search: 'SP' });
 
-    const searched = await props.apiAdapter.list({ page: 0, pageSize: 10, search: 'sp-001' });
-    expect(searched.total).toBe(1);
-    expect(searched.data[0].product_code).toBe('SP-001');
-
-    const paged = await props.apiAdapter.list({ page: 1, pageSize: 3 });
-    expect(paged.total).toBe(8);
-    expect(paged.data).toHaveLength(3);
-  });
-
-  it('updates an existing product and throws when the product does not exist', async () => {
-    render(<SrmSupplierProductPage />);
-    const props = mockCrudPage.mock.calls[0][0];
-
-    const updated = await props.apiAdapter.update('1', { name: 'Renamed Product' });
-    expect(updated.id).toBe('1');
-    expect(updated.name).toBe('Renamed Product');
-
-    await expect(props.apiAdapter.update('no-such-product', { name: 'x' })).rejects.toThrow(
-      '产品不存在'
-    );
-  });
-
-  it('creates a new product and prepends it to the store', async () => {
-    render(<SrmSupplierProductPage />);
-    const props = mockCrudPage.mock.calls[0][0];
-
-    const before = await props.apiAdapter.list({ page: 0, pageSize: 100 });
-    const created = await props.apiAdapter.create({
-      product_code: 'SP-100',
-      name: 'New Product',
-      supplier: 'New Supplier',
-      price: 99,
+    expect(apiMocks.listProducts).toHaveBeenCalledWith({
+      page: 1,
+      page_size: 10,
+      search: 'SP',
+      status: undefined,
+      category: undefined,
     });
-    expect(created.product_code).toBe('SP-100');
-    expect(created.status).toBe('active');
-
-    const after = await props.apiAdapter.list({ page: 0, pageSize: 100 });
-    expect(after.total).toBe(before.total + 1);
-    expect(after.data[0].product_code).toBe('SP-100');
+    expect(result.total).toBe(1);
+    expect(result.data).toHaveLength(1);
+    expect(result.data[0].product_no).toBe('SP-001');
   });
 
-  it('deletes a product from the store', async () => {
+  it('creates with backend field names (product_no / unit_price / min_order_qty)', async () => {
     render(<SrmSupplierProductPage />);
     const props = mockCrudPage.mock.calls[0][0];
 
-    const before = await props.apiAdapter.list({ page: 0, pageSize: 100 });
-    await props.apiAdapter.delete('2');
-    const after = await props.apiAdapter.list({ page: 0, pageSize: 100 });
-    expect(after.total).toBe(before.total - 1);
-    expect(after.data.find((p) => p.id === '2')).toBeUndefined();
+    await props.apiAdapter.create({
+      product_no: 'SP-100',
+      supplier_id: 'sup-1',
+      name: 'New Product',
+      category: 'component',
+      unit: 'pcs',
+      unit_price: 99,
+      currency: 'USD',
+      min_order_qty: 5,
+      lead_time_days: 14,
+      status: 'active',
+    });
+
+    expect(apiMocks.createProduct).toHaveBeenCalledWith({
+      product_no: 'SP-100',
+      supplier_id: 'sup-1',
+      name: 'New Product',
+      currency: 'USD',
+      status: 'active',
+      category: 'component',
+      unit: 'pcs',
+      unit_price: 99,
+      min_order_qty: 5,
+      lead_time_days: 14,
+      specifications: undefined,
+      description: undefined,
+    });
+  });
+
+  it('throws when the backend rejects create', async () => {
+    apiMocks.createProduct.mockResolvedValueOnce({ success: false, message: '产品编号已存在' });
+    render(<SrmSupplierProductPage />);
+    const props = mockCrudPage.mock.calls[0][0];
+
+    await expect(
+      props.apiAdapter.create({
+        product_no: 'SP-001',
+        supplier_id: 'sup-1',
+        name: 'dup',
+        currency: 'CNY',
+        status: 'active',
+      })
+    ).rejects.toThrow('产品编号已存在');
+  });
+
+  it('updates through PUT and deletes through DELETE', async () => {
+    render(<SrmSupplierProductPage />);
+    const props = mockCrudPage.mock.calls[0][0];
+
+    await props.apiAdapter.update('p-1', { name: 'Renamed', unit_price: 15.5 });
+    expect(apiMocks.updateProduct).toHaveBeenCalledWith(
+      'p-1',
+      expect.objectContaining({ name: 'Renamed', unit_price: 15.5 })
+    );
+
+    await props.apiAdapter.delete('p-1');
+    expect(apiMocks.deleteProduct).toHaveBeenCalledWith('p-1');
   });
 });
