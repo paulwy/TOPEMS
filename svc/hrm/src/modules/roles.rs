@@ -35,6 +35,13 @@ pub fn create_routes() -> Router<ApiState> {
 }
 
 /// GET /roles — 角色列表（集合类空列表兜底，待上游支持）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["hrm:role:read"])),
+    path = "/api/hrm/roles",
+    tag = "roles",
+    responses((status = 200, description = "get /api/hrm/roles（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_roles(State(_state): State<ApiState>) -> ApiResponse<serde_json::Value> {
     // 待上游支持：角色资源落地后改为真实分页查询
     ApiResponse::success(
@@ -49,6 +56,16 @@ pub async fn list_roles(State(_state): State<ApiState>) -> ApiResponse<serde_jso
 }
 
 /// GET /roles/{id} — 角色详情（详情类：HTTP 200 + 内层 404）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["hrm:role:read"])),
+    path = "/api/hrm/roles/{id}",
+    tag = "roles",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/hrm/roles/{id}（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_role(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
@@ -58,6 +75,13 @@ pub async fn get_role(
 }
 
 /// POST /roles — 创建角色（轻量兜底，不落地，待上游支持）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["hrm:role:create"])),
+    path = "/api/hrm/roles",
+    tag = "roles",
+    responses((status = 200, description = "post /api/hrm/roles（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_role(
     State(_state): State<ApiState>,
     Json(_body): Json<serde_json::Value>,
@@ -67,6 +91,16 @@ pub async fn create_role(
 }
 
 /// PUT /roles/{id} — 更新角色（轻量兜底，不落地，待上游支持）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["hrm:role:update"])),
+    path = "/api/hrm/roles/{id}",
+    tag = "roles",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "put /api/hrm/roles/{id}（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_role(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
@@ -77,6 +111,16 @@ pub async fn update_role(
 }
 
 /// DELETE /roles/{id} — 删除角色（轻量兜底，不落地，待上游支持）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["hrm:role:delete"])),
+    path = "/api/hrm/roles/{id}",
+    tag = "roles",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "delete /api/hrm/roles/{id}（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_role(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
