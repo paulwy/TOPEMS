@@ -1085,3 +1085,13 @@ widget drilldown PUT 四个 P1 端点（连同 GET links / drilldown / annotatio
 `POST /visualization/gauge` 绑定：可视化设计器选中 gauge 组件后填当前值/最小值/最大值/标题，
 「服务端生成」调后端返回 ChartResult 并写入组件 config（预览与保存都随 widget 落库）。
 候选 633：P1 23 / P2 3 / 下线候选 596；analytics 的 P1 归零。
+
+## v204（ticket 自动化规则 + 知识库文章，633 → 623）
+
+`POST/PUT/DELETE /automation-rules` 与 `POST/PUT/DELETE /knowledge-articles` 六条写端点绑定（#989）：
+新建 `api/ticket/automation.ts`、`api/ticket/knowledge.ts`，落点 `/ticket/automation-rules`
+（规则列表 + 新建/编辑/删除）与 `/ticket/knowledge-articles`（文章列表 + 预览/编辑/删除）两页，
+同时带动 `GET /automation-rules`、`GET /automation-rules/{id}`、`GET /knowledge-articles`、
+`GET /knowledge-articles/{id}` 四条读端点转已绑定。候选 623：P1 17 / P2 3 / 下线候选 603；
+ticket 不再出现在候选中。
+
