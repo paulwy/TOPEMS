@@ -2513,6 +2513,25 @@
             "svc/mobile/src/modules/offline_sync.rs:370",
             "svc/mobile/src/modules/offline_sync.rs:861"
           ]
+        },
+        {
+          "value": "active",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mobile/MobileDelegationPage.tsx:226",
+            "svc/mobile/src/modules/approval.rs:842",
+            "svc/mobile/src/modules/approval_enhanced.rs:796"
+          ]
+        },
+        {
+          "value": "revoked",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mobile/MobileDelegationPage.tsx:123",
+            "svc/mobile/src/modules/approval_enhanced.rs:1223"
+          ]
         }
       ],
       "uncovered_count": 6,

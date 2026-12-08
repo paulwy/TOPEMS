@@ -3,7 +3,7 @@
   "note": "DB 列可空 × Rust 非 Option 的存量（棘轮基线）。新增命中一律拦截；修掉一条即从基线删除，不回填。",
   "generated_at": "2026-12-08",
   "catalog_max_age_days": 7,
-  "count": 440,
+  "count": 441,
   "entries": [
     "svc/ai/src/handlers/model_admin_handlers.rs::get_model_usage().mid::ai.model_usage_stats.model_id（别名 mid）:::text",
     "svc/ai/src/handlers/model_admin_handlers.rs::get_model_usage().requests::ai.model_usage_stats.request_count（别名 requests）:bigint",
@@ -222,6 +222,7 @@
     "svc/finance/src/modules/operational.rs::row_to_expense_json().amount::finance.expenses.amount:numeric(15,2)",
     "svc/finance/src/modules/operational.rs::row_to_expense_json().expense_number::finance.expenses.expense_number:text",
     "svc/finance/src/modules/sales_invoice.rs::export_collections().amount::finance.erp_collection_records.amount:::float8",
+    "svc/hrm/src/modules/directory.rs::DirectoryEntry.user_id::hrm.employees.user_id:uuid",
     "svc/hrm/src/modules/employee.rs::employee_tenant_by_id().tenant_id::hrm.employees.tenant_id:uuid",
     "svc/lims/src/modules/analyte.rs::get_analyte().status::lims.qa_lims_analytes.status:character varying(32)",
     "svc/lims/src/modules/integration.rs::create_integration_sample().status::public.qa_lab_samples.status:character varying(32)",
