@@ -4960,3 +4960,10 @@ backfilled_legacy_versions:
     effect: "待人工补写：说明本迁移建/改了什么"
     destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 需人工补齐后再 apply-forward"
+  - version: "20261208350000"
+    file: "database/migrations/20261208350000_insert_im_contacts_menu.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）。IM 通讯录页（#797 方案B B3b）新增 /im/contacts 菜单行；#803 已补 destructive-gate 豁免标记，本条目只补台账登记"
+    effect: "core_menus 补种 1 条 global 菜单：im-contacts（通讯录，path=/im/contacts，icon=Users，sort_order=2，status=active，permission=im:read），挂 im_business 组（tenant_id IS NULL，走 uq_core_menus_global_code 部分唯一索引）；并把 im-mail 的 sort_order 由 2 顺延到 3，与前端 module-configs/im/config.ts 的 navItems 顺序一致。INSERT 为 WHERE NOT EXISTS 幂等，不新增权限码。"
+    destructive_scan: "1 条 UPDATE（core_menus sort_order 2→3，仅 code='im-mail' 单行、带 sort_order <> 3 守卫，max-rows=5 标记块由 #803 提供）；无 DELETE/TRUNCATE/DROP TABLE。"
+    note: "2026-12-08 B3b 前端通讯录页带来；菜单基线缺失会让 menu-consistency 报 orphan_FE。合入后按正常前向补丁流程应用。"

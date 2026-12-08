@@ -352,7 +352,7 @@ modules:
     services: [communication]
     schemas: [communication, iam, public]
     primary_tables: [communication.notification_push_subscriptions]
-    unmatched_resources: [emails, locations, messages, online-status, project-groups, rooms]
+    unmatched_resources: [contact-groups, contacts, emails, friend-requests, locations, messages, online-status, project-groups, rooms]
   - name: integration
     route_prefix: /integration
     api_dirs: [integration]
