@@ -171,7 +171,8 @@
     },
     "mail_page_components_email_stats_cards": {
       "e1": "Email Total"
-    }
+    },
+    "contacts_page": {}
   },
   "im.nav.module_name": "IM",
   "im.nav.im-dashboard": "IM Overview",

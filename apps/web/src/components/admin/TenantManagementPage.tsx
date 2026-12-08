@@ -605,7 +605,7 @@ const OnboardTenantForm: React.FC<OnboardTenantFormProps> = ({ onSubmit, submitt
     admin_username: '',
     admin_email: '',
     admin_password: '',
-    default_department_name: '总部',
+    default_department_name: '',
   });
 
   const set = (field: keyof typeof form, value: string) =>
