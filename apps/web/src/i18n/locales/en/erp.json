@@ -199,7 +199,16 @@
       "k19": "Metric",
       "k23": "Export Failed",
       "k24": "Total Assets",
-      "k34": "Budget Amount"
+      "k34": "Budget Amount",
+      "k42": "Period Comparison & Trend",
+      "k43": "Current Period Net",
+      "k44": "Previous Period Net",
+      "k45": "Net Change",
+      "k46": "Growth Rate",
+      "k47": "Net Trend (Last 12 Months)",
+      "k48": "Period",
+      "k49": "Net Amount",
+      "k50": "MoM Change"
     },
     "financial_report_page": {
       "k7": "Exported successfully",

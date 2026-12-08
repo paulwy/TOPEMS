@@ -11,16 +11,22 @@ import type {
 } from '@/components/templates/StatsPageTemplate';
 import { useNotificationStore } from '@/store';
 import { financeReportApi, toBackendPeriod, budgetApi } from '@/api/finance';
+import type { ReportComparison, ReportTrendPoint } from '@/api/finance/report';
 import { companyApi } from '@/api/hrm';
 import type { BalanceSheet, IncomeStatement, CashFlowStatement } from '@/api/erp/types';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
 import { apiLogger } from '@/utils/logger';
 import { formatCompactMoney } from '@/utils/format';
 import { BarChart3, TrendingUp, PieChart, FileText } from 'lucide-react';
-import { Box, FormControl, InputLabel, MenuItem, Select, useTheme } from '@mui/material';
+import { FormControl, InputLabel, MenuItem, Select, useTheme } from '@mui/material';
 
 type TabValue =
-  'balanceSheet' | 'incomeStatement' | 'cashFlow' | 'agingAnalysis' | 'budgetAnalysis';
+  | 'balanceSheet'
+  | 'incomeStatement'
+  | 'cashFlow'
+  | 'agingAnalysis'
+  | 'budgetAnalysis'
+  | 'trendComparison';
 
 const FinancialAnalysisPage: React.FC = () => {
   const theme = useTheme();
@@ -146,6 +152,45 @@ const FinancialAnalysisPage: React.FC = () => {
     staleTime: CACHE_DURATIONS.MEDIUM,
   });
 
+  // 期间对比 + 趋势：同一组报表分析端点（GET /reports/comparison、/reports/trend），
+  // 之前前端只接了资产负债表/利润表/现金流量表三张主表，对比与趋势一直空着。
+  const trendRange = useMemo(() => {
+    // period 是 YYYY-MM；对比用「上一月 vs 本月」，趋势用「近 12 个月」，后端只吃 YYYYMM。
+    const base = new Date(`${period}-01T00:00:00`);
+    const ymd = (d: Date) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const prev = new Date(base);
+    prev.setMonth(prev.getMonth() - 1);
+    const from = new Date(base);
+    from.setMonth(from.getMonth() - 11);
+    return { prev: ymd(prev), start: ymd(from), end: ymd(base) };
+  }, [period]);
+
+  const { data: comparisonData, isPending: comparisonLoading } = useQuery<ReportComparison | null>({
+    queryKey: [...QUERY_KEYS.AD_HOC.ERP_FINANCIAL_REPORTS_BASE, 'comparison', period],
+    queryFn: async () => {
+      const response = await financeReportApi.reportComparison({
+        period_from: trendRange.prev,
+        period_to: trendRange.end,
+      });
+      return response.success && response.data ? response.data : null;
+    },
+    enabled: activeTab === 'trendComparison',
+    staleTime: CACHE_DURATIONS.MEDIUM,
+  });
+
+  const { data: trendData, isPending: trendLoading } = useQuery<ReportTrendPoint[]>({
+    queryKey: [...QUERY_KEYS.AD_HOC.ERP_FINANCIAL_REPORTS_BASE, 'trend', period],
+    queryFn: async () => {
+      const response = await financeReportApi.reportTrend({
+        period_from: trendRange.start,
+        period_to: trendRange.end,
+      });
+      return response.success && response.data ? response.data : [];
+    },
+    enabled: activeTab === 'trendComparison',
+    staleTime: CACHE_DURATIONS.MEDIUM,
+  });
+
   const loading = useMemo(() => {
     switch (activeTab) {
       case 'balanceSheet':
@@ -158,6 +203,8 @@ const FinancialAnalysisPage: React.FC = () => {
         return agingAnalysisLoading;
       case 'budgetAnalysis':
         return budgetAnalysisLoading;
+      case 'trendComparison':
+        return comparisonLoading || trendLoading;
       default:
         return false;
     }
@@ -168,6 +215,8 @@ const FinancialAnalysisPage: React.FC = () => {
     cashFlowLoading,
     agingAnalysisLoading,
     budgetAnalysisLoading,
+    comparisonLoading,
+    trendLoading,
   ]);
 
   const currentData = useMemo(() => {
@@ -182,6 +231,8 @@ const FinancialAnalysisPage: React.FC = () => {
         return agingAnalysisData;
       case 'budgetAnalysis':
         return budgetAnalysisData;
+      case 'trendComparison':
+        return comparisonData;
       default:
         return null;
     }
@@ -192,6 +243,7 @@ const FinancialAnalysisPage: React.FC = () => {
     cashFlowData,
     agingAnalysisData,
     budgetAnalysisData,
+    comparisonData,
   ]);
 
   const handleRefresh = () => {
@@ -284,6 +336,11 @@ const FinancialAnalysisPage: React.FC = () => {
         value: 'budgetAnalysis',
         label: i18n.t('erp.financial_analysis_page.k37'),
         icon: <FileText size={16} />,
+      },
+      {
+        value: 'trendComparison',
+        label: i18n.t('erp.financial_analysis_page.k42'),
+        icon: <TrendingUp size={16} />,
       },
     ],
     []
@@ -421,6 +478,41 @@ const FinancialAnalysisPage: React.FC = () => {
           },
         ];
       }
+      case 'trendComparison': {
+        if (!comparisonData) return [periodCard];
+        const curNet = Number(comparisonData.current.net);
+        const prevNet = Number(comparisonData.previous.net);
+        const change = Number(comparisonData.changes.net_change);
+        const growth = comparisonData.changes.growth_rate;
+        return [
+          periodCard,
+          {
+            id: 'comparison-current',
+            title: i18n.t('erp.financial_analysis_page.k43'),
+            value: formatCompactMoney(curNet),
+            color: 'primary',
+          },
+          {
+            id: 'comparison-previous',
+            title: i18n.t('erp.financial_analysis_page.k44'),
+            value: formatCompactMoney(prevNet),
+            color: 'secondary',
+          },
+          {
+            id: 'comparison-change',
+            title: i18n.t('erp.financial_analysis_page.k45'),
+            value: formatCompactMoney(change),
+            color: change >= 0 ? 'success' : 'error',
+          },
+          {
+            id: 'comparison-growth',
+            title: i18n.t('erp.financial_analysis_page.k46'),
+            // 后端 decimal_growth_rate 已乘 100，直接是百分数
+            value: `${growth.toFixed(1)}%`,
+            color: growth >= 0 ? 'success' : 'error',
+          },
+        ];
+      }
       case 'budgetAnalysis': {
         if (!budgetAnalysisData) return [periodCard];
         return [
@@ -456,6 +548,7 @@ const FinancialAnalysisPage: React.FC = () => {
     cashFlowData,
     agingAnalysisData,
     budgetAnalysisData,
+    comparisonData,
   ]);
 
   const charts = useMemo<ChartConfig[]>(() => {
@@ -585,6 +678,22 @@ const FinancialAnalysisPage: React.FC = () => {
           },
         ];
       }
+      case 'trendComparison': {
+        const points = trendData ?? [];
+        return [
+          {
+            id: 'report-trend-chart',
+            title: i18n.t('erp.financial_analysis_page.k47'),
+            type: 'line',
+            dataKey: 'value',
+            nameKey: 'name',
+            data: points.map((point) => ({
+              name: point.period,
+              value: Number(point.value),
+            })),
+          },
+        ];
+      }
       case 'budgetAnalysis': {
         const budget = budgetAnalysisData;
         return [
@@ -625,6 +734,7 @@ const FinancialAnalysisPage: React.FC = () => {
     cashFlowData,
     agingAnalysisData,
     budgetAnalysisData,
+    trendData,
   ]);
 
   const tables = useMemo<DataTable[]>(() => {
@@ -730,6 +840,43 @@ const FinancialAnalysisPage: React.FC = () => {
           },
         ];
       }
+      case 'trendComparison': {
+        const points = trendData ?? [];
+        if (points.length === 0) return [];
+        return [
+          {
+            id: 'report-trend-table',
+            title: tableTitle,
+            columns: [
+              {
+                id: 'period',
+                label: i18n.t('erp.financial_analysis_page.k48'),
+                field: 'period',
+                align: 'left',
+              },
+              {
+                id: 'net',
+                label: i18n.t('erp.financial_analysis_page.k49'),
+                field: 'amount',
+                align: 'right',
+                render: (value) => `¥${Number(value).toLocaleString()}`,
+              },
+              {
+                id: 'growth',
+                label: i18n.t('erp.financial_analysis_page.k50'),
+                field: 'growth',
+                align: 'right',
+              },
+            ],
+            data: points.map((point) => ({
+              period: point.period,
+              amount: Number(point.value),
+              // 同上：growth_rate 已是百分数
+              growth: `${point.growth_rate.toFixed(1)}%`,
+            })),
+          },
+        ];
+      }
       case 'budgetAnalysis': {
         if (!budgetAnalysisData) return [];
         return [
@@ -767,6 +914,7 @@ const FinancialAnalysisPage: React.FC = () => {
     cashFlowData,
     agingAnalysisData,
     budgetAnalysisData,
+    trendData,
   ]);
 
   return (
