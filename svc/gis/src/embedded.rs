@@ -386,7 +386,7 @@ pub fn build_business_router(state: &AppState, rls_pool: sqlx::PgPool) -> Router
         )
         .route(
             "/devices/register",
-            axum::routing::post(modules::device::register_device),
+            axum::routing::post(modules::device::register_device_by_path_alias),
         )
         .route(
             "/devices/{id}",
