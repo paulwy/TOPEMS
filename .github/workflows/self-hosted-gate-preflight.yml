@@ -1,7 +1,8 @@
 name: self-hosted-gate-preflight
 
-# 用途：在局域网 runner（topems-win-01）上原样复跑 rust-lint 的步骤。
-# 网络：github.com 主站被墙，改用 ghfast.top 镜像做 git 重写（公开仓，无需鉴权）。
+# 用途：在局域网 runner（topems-win-01）上验证 rust-lint 的真实执行路径。
+# 网络：github.com 主站被墙 → git 走 ghfast 镜像；protoc 也从镜像预装，绕开 apt。
+# 缓存：self-hosted 上关闭 Swatinem/rust-cache（codeload 拉不下来，非必需）。
 # 手动触发：Actions → self-hosted-gate-preflight → Run workflow。
 
 on:
@@ -11,18 +12,24 @@ jobs:
   rust-gate:
     name: Rust Gate Preflight
     runs-on: [self-hosted, linux, x64, topems-ci]
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       GIT_CONFIG_COUNT: 1
       GIT_CONFIG_KEY_0: url.https://ghfast.top/https://github.com/.insteadOf
       GIT_CONFIG_VALUE_0: https://github.com/
     steps:
-      - name: Probe egress
+      - name: Preinstall protoc from mirror
         run: |
-          set -x
-          timeout 10 bash -c 'cat < /dev/null > /dev/tcp/ghfast.top/443' && echo "ghfast.top:443 OK" || echo "ghfast.top:443 FAIL"
-          timeout 30 git ls-remote https://ghfast.top/https://github.com/paulwy/TOPEMS.git HEAD || echo "mirror ls-remote FAIL"
-          timeout 8 bash -c 'cat < /dev/null > /dev/tcp/github.com/443' && echo "github.com:443 OK" || echo "github.com:443 FAIL"
+          set -euo pipefail
+          if command -v protoc >/dev/null 2>&1; then
+            echo "protoc already present: $(protoc --version)"; exit 0
+          fi
+          curl -fsSL -o "$RUNNER_TEMP/protoc.zip" \
+            https://ghfast.top/https://github.com/protocolbuffers/protobuf/releases/download/v28.3/protoc-28.3-linux-x86_64.zip
+          python3 -c "import zipfile; zipfile.ZipFile('$RUNNER_TEMP/protoc.zip').extractall('$RUNNER_TEMP/protoc')"
+          chmod +x "$RUNNER_TEMP/protoc/bin/protoc"
+          echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/protoc/bin/protoc" --version
 
       - uses: actions/checkout@v5
         with:
@@ -31,7 +38,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           components: rustfmt, clippy
-          cache-prefix: "preflight-nightly-2026-07-01"
+          enable-cache: 'false'
 
       - name: Verify swagger-ui vendor archive
         run: bash scripts/ci/check-swagger-ui-vendor.sh
