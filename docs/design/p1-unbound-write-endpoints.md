@@ -1,4 +1,4 @@
-# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条、qms 6 条、monitor 3 条、gis 2 条、ai 2 条、unified-core 1 条、rd 1 条已全部落地，剩 2 条）
+# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条、qms 6 条、monitor 3 条、gis 2 条、ai 2 条、unified-core 1 条、rd 1 条、finance 1 条已全部落地，剩 1 条）
 
 数据源：`artifacts/audit/orphan-review/v182-rebuild-master.csv`（`priority=P1`）。
 
@@ -28,7 +28,10 @@ unified-core 的 1 条已接进流程实例列表的行操作（#1004），unifi
 rd 的 1 条已建页承接（AI 分析页，#1005），rd 的 P1 归零（池 v216：`POST /ai/analyses`
 连同 `GET /ai/analyses` 列表转已绑定）。同批把 `created_by` 由必填改成可选：
 留空取当前登录用户、显式传入先校验 UUID（原来非法字符串直接被 `$8::uuid` 抛成 500）。
-剩余 2 条：finance 1、erp 1，下文各段仍以 v182 数据为准。
+finance 的 1 条已建页承接（报表订阅页，#1008），finance 的 P1 归零（池 v218：`POST /reports/subscriptions`
+与同域 `GET` 列表转已绑定；`PUT` / `DELETE` 两条在池里原本未计候选，本批同页接线，
+所以总数 722 → 720、候选 600 → 598）。
+剩余 1 条：erp 1，下文各段仍以 v182 数据为准。
 
 ## 结论先行
 
@@ -55,7 +58,7 @@ rd 的 1 条已建页承接（AI 分析页，#1005），rd 的 P1 归零（池 v
 | ai | 2 ✅ | copilot 会话上下文与记录（#1000 已接线） |
 | gis | 2 ✅ | 位置与证据批量同步（#998 已建页） |
 | erp | 1 | 合并报表提交 |
-| finance | 1 | 报表订阅 |
+| finance | 1 ✅ | 报表订阅（#1008 已建页） |
 | rd | 1 ✅ | AI 分析（#1005 已建页） |
 | unified-core | 1 ✅ | 流程实例启动（#1004 已接线） |
 | **合计** | **63** | |
@@ -187,11 +190,24 @@ duration_minutes > 0；conditions 结构 `[{field,operator,value}]`，页面用 
 |---|---|---|
 | POST | `/erp/consolidation/reports/{reportId}/submit` | `submit_report` |
 
-## finance（1 条）
+## finance（1 条，✅ 已完成：#1008）
 
 | 方法 | 路径 | handler |
 |---|---|---|
 | POST | `/reports/subscriptions` | `create_report_subscription` |
+| GET | `/reports/subscriptions` | `list_report_subscriptions`（列表，随本批绑定） |
+| PUT | `/reports/subscriptions/{id}` | `update_report_subscription`（同页接线；池中原本未计候选） |
+| DELETE | `/reports/subscriptions/{id}` | `delete_report_subscription`（同页接线；池中原本未计候选） |
+
+后端读写真实表 `finance.finance_report_subscriptions`（`tenant_id` + `deleted_at` 软删 + FORCE RLS），
+三项枚举是真白名单：`report_type` ∈ balance_sheet/income_statement/cash_flow、
+`frequency` ∈ daily/weekly/monthly/quarterly/yearly、`format` ∈ pdf/xlsx/csv；
+`org_ids` / `periods` / `recipients` 必须是 JSON 字符串数组（后端逐项校验，非数组返回 400）。
+权限分开：GET 是 `finance:report:read`，POST/PUT/DELETE 都是 `finance:admin`。
+落点 `/finance/report-subscriptions`「报表订阅」：分页列表（类型 + 启用状态筛选）、
+新建 / 编辑弹窗（三项枚举走下拉，三个数组字段每行一个值）、启停开关、删除（软删，带确认）。
+路由与侧栏项都要求 `finance:admin`，非管理员不进页面 —— 写入口不对无权限用户展示空壳。
+`send-now` 与 `history` 两条后端已按 `.not_implemented` 诚实下线（501），页面不提供这两个按钮。
 
 ## rd（1 条，✅ 已完成：#1005）
 
