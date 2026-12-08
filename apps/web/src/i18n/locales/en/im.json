@@ -297,5 +297,9 @@
   "im.contacts_page.group_delete": "Delete group",
   "im.contacts_page.group_delete_confirm": "Delete group \"{{name}}\"? This removes {{count}} member associations, but does not delete friendships.",
   "im.contacts_page.group_rename": "Rename",
-  "im.contacts_page.group_member_empty": "This group has no members yet"
+  "im.contacts_page.group_member_empty": "This group has no members yet",
+  "im.contacts_page.group_sort_label": "Sort order",
+  "im.contacts_page.group_sort_placeholder": "e.g. 10",
+  "im.contacts_page.group_sort_hint": "Smaller numbers appear first. Default 0.",
+  "im.contacts_page.group_sort_invalid": "Enter an integer between -2147483648 and 2147483647"
 }
