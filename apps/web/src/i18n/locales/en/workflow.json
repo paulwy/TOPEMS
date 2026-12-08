@@ -126,7 +126,14 @@
       "k13": "Cancel",
       "k14": "Running",
       "k15": "Completed",
-      "k16": "Initiated Today"
+      "k16": "Initiated Today",
+      "start_title": "Start workflow instance",
+      "start_message": "This sets the instance to running. Only pending, suspended or error instances can be started.",
+      "start_ok_title": "Started",
+      "start_ok_message": "The instance is running now",
+      "start_fail_title": "Start failed",
+      "start_fail_message": "Failed to start the instance; check whether its status allows starting",
+      "start_action": "Start"
     },
     "approval_header": {
       "k3": "Single Approval",

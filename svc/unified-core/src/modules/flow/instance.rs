@@ -430,9 +430,13 @@ pub async fn start_instance(
             return ApiResponse::from(TopemsError::Internal("启动工作流实例失败".to_string()));
         }
     };
+    // 启动 = 把「待启动 / 已挂起 / 异常」的实例拉回 running。实例建成时默认即 running，
+    // 所以这里必须限定可启动状态：否则已完成/已取消的实例会被"重启"，历史被改写。
+    // started_at 只在为空时补记，避免第二次启动覆盖首次启动时间。
     let instance = match sqlx::query_as::<_, WorkflowInstance>(
-        "UPDATE public.core_workflow_instances SET status = $2, started_at = NOW(), updated_at = NOW() 
-         WHERE id = $1
+        "UPDATE public.core_workflow_instances
+         SET status = $2, started_at = COALESCE(started_at, NOW()), updated_at = NOW()
+         WHERE id = $1 AND status IN ('pending', 'suspended', 'error')
          RETURNING id, workflow_id, title, initiator_id, current_node_id, status, variables, started_at, completed_at, created_at, updated_at, tenant_id",
     )
     .bind(id)
@@ -443,7 +447,25 @@ pub async fn start_instance(
         Ok(v) => v,
         Err(e) => {
             if matches!(e, sqlx::Error::RowNotFound) {
-                return ApiResponse::from(TopemsError::ResourceNotFound("工作流实例不存在".to_string()));
+                // 区分「实例不存在」与「状态不允许启动」，前端要给出不同提示
+                let current = sqlx::query_scalar::<_, String>(
+                    "SELECT status FROM public.core_workflow_instances WHERE id = $1",
+                )
+                .bind(id)
+                .fetch_optional(&mut scope)
+                .await;
+                return match current {
+                    Ok(Some(status)) => ApiResponse::from(TopemsError::ValidationFailed(format!(
+                        "实例当前状态为 {status}，只有 pending / suspended / error 可以启动"
+                    ))),
+                    Ok(None) => {
+                        ApiResponse::from(TopemsError::ResourceNotFound("工作流实例不存在".to_string()))
+                    }
+                    Err(e) => {
+                        tracing::error!("查询工作流实例状态失败: {}", e);
+                        ApiResponse::from(TopemsError::Internal("启动工作流实例失败".to_string()))
+                    }
+                };
             }
             tracing::error!("启动工作流实例失败: {}", e);
             return ApiResponse::from(TopemsError::Internal("启动工作流实例失败".to_string()));

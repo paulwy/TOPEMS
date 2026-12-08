@@ -1134,3 +1134,15 @@ ticket 不再出现在候选中。
 同时修掉读缺口：`GET /dsh/copilot/sessions/{id}` 原本不回 `selected_records`/`context_data`，
 写进去的内容前端无法读回，现两列 jsonb 一并返回。
 候选 603：P1 4 / P2 4 / 下线候选 593；ai 的 P1 归零。
+
+## v214（unified-core 流程实例启动，603 → 602）
+
+`POST /api/core/flow/instances/{id}/start` 绑定（#1004）：`api/workflow/instance.ts` 增
+`startInstance`，落点是已有 `/workflow/instances` 列表的行操作「启动」（`show` 条件为
+pending / suspended / error）。实例创建时默认即 running，所以「启动」的真实语义是
+「把待启动 / 已挂起 / 异常拉回运行中」。
+同批修掉后端状态缺口：原实现无条件 `SET status='running', started_at=NOW()`，
+已取消 / 已完成实例也能被"重启"且首次启动时间被覆盖；现 SQL 限定
+`status IN ('pending','suspended','error')`、`started_at = COALESCE(started_at, NOW())`，
+状态不允许时回「实例当前状态为 X」的校验错误。
+候选 602：P1 3 / P2 4 / 下线候选 595；unified-core 的 P1 归零。

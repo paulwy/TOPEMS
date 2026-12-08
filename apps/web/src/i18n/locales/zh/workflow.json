@@ -371,5 +371,12 @@
   "workflow.workflow_monitor_page.k21": "强制完成失败",
   "workflow.workflow_monitor_page.k22": "确认强制完成",
   "workflow.workflow_monitor_page.k23": "监控台强制完成",
-  "workflow.workflow_monitor_page.k24": "流程将直接推进到结束状态，未完成的任务全部跳过，不可撤销。"
+  "workflow.workflow_monitor_page.k24": "流程将直接推进到结束状态，未完成的任务全部跳过，不可撤销。",
+  "workflow.workflow_instances_page.start_title": "启动流程实例",
+  "workflow.workflow_instances_page.start_message": "将把该实例置为运行中；仅「待启动 / 已挂起 / 异常」状态可以启动。",
+  "workflow.workflow_instances_page.start_ok_title": "已启动",
+  "workflow.workflow_instances_page.start_ok_message": "实例已进入运行中",
+  "workflow.workflow_instances_page.start_fail_title": "启动失败",
+  "workflow.workflow_instances_page.start_fail_message": "启动流程实例失败，请确认实例状态是否允许启动",
+  "workflow.workflow_instances_page.start_action": "启动"
 }

@@ -1,4 +1,4 @@
-# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条、qms 6 条、monitor 3 条、gis 2 条、ai 2 条已全部落地，剩 4 条在其它模块）
+# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条、qms 6 条、monitor 3 条、gis 2 条、ai 2 条、unified-core 1 条已全部落地，剩 3 条）
 
 数据源：`artifacts/audit/orphan-review/v182-rebuild-master.csv`（`priority=P1`）。
 
@@ -21,7 +21,11 @@ ai 的 2 条已接进已有 Copilot 页的会话上下文面板（#1000），ai 
 （池 v212：records/context 两条写端点转已绑定）。同时补掉一个真实读缺口：
 `GET /dsh/copilot/sessions/{id}` 原来只返回 module/user_id/消息数/时间，写进去的
 `selected_records` 与 `context_data` 读不回来，现在两列 jsonb 一并回传。
-剩余 4 条：unified-core 1、rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
+unified-core 的 1 条已接进流程实例列表的行操作（#1004），unified-core 的 P1 归零
+（池 v214：`instances/{id}/start` 转已绑定）。同批修掉启动端点的状态缺口：
+原来无条件 `SET status='running', started_at=NOW()`，已取消/已完成实例也能被"重启"、
+首次启动时间被覆盖，现限定只允许 pending/suspended/error 启动、`started_at` 用 COALESCE 补记。
+剩余 3 条：rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 
 ## 结论先行
 
@@ -50,7 +54,7 @@ ai 的 2 条已接进已有 Copilot 页的会话上下文面板（#1000），ai 
 | erp | 1 | 合并报表提交 |
 | finance | 1 | 报表订阅 |
 | rd | 1 | AI 分析 |
-| unified-core | 1 | 流程实例启动 |
+| unified-core | 1 ✅ | 流程实例启动（#1004 已接线） |
 | **合计** | **63** | |
 
 ## pm（28 条）——已全部落地
@@ -192,11 +196,17 @@ duration_minutes > 0；conditions 结构 `[{field,operator,value}]`，页面用 
 |---|---|---|
 | POST | `/ai/analyses` | `create_analysis` |
 
-## unified-core（1 条）
+## unified-core（1 条，✅ 已完成：#1004）
 
 | 方法 | 路径 | handler |
 |---|---|---|
 | POST | `/api/core/flow/instances/{id}/start` | `start_instance` |
+
+实例创建时库默认落 `running`（`WorkflowInstanceStatus::DEFAULT = Running`），所以「启动」的真实
+语义是把 `pending` / `suspended` / `error` 的实例拉回运行中。原实现无条件 `SET status='running',
+started_at=NOW()`：已完成 / 已取消的实例会被"重启"，且首次启动时间被覆盖 —— 已限定可启动状态、
+`started_at` 用 `COALESCE(started_at, NOW())`；状态不允许时返回校验错误并带上当前状态。
+落点是已有 `/workflow/instances` 列表行操作「启动」（`show` 条件同上三个状态）。
 
 ## 处置建议
 
