@@ -1123,3 +1123,14 @@ ticket 不再出现在候选中。
 两条通道都要求 `gis:geodata:write`。前端只校验结构（合法 JSON、是数组、必填字段齐全、设备 ID
 为 UUID），字段映射与坐标写法交给采集端，不臆造。
 候选 605：P1 6 / P2 4 / 下线候选 595；gis 的 P1 归零。
+
+## v212（ai copilot 会话上下文，605 → 603）
+
+`PUT /api/ai/dsh/copilot/sessions/{session_id}/records`、`.../context` 两条写端点绑定（#1000）：
+`api/ai/businessCopilot.ts` 增 `getSessionInfo`、`updateSelectedRecords`、`setContextData`，
+`useBusinessCopilot` 把原先只改本地 state 的 `updateRecords` 改为落库成功才更新本地，
+并新增 `setContextField`（按 key 合并）与 `refreshSession`；落点是已有 `BusinessCopilotPage`
+会话信息卡的上下文面板（字段 Chip + 字段名/JSON 值写入 + 选中记录整表编辑提交）。
+同时修掉读缺口：`GET /dsh/copilot/sessions/{id}` 原本不回 `selected_records`/`context_data`，
+写进去的内容前端无法读回，现两列 jsonb 一并返回。
+候选 603：P1 4 / P2 4 / 下线候选 593；ai 的 P1 归零。

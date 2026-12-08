@@ -1,4 +1,4 @@
-# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条、qms 6 条、monitor 3 条、gis 2 条已全部落地，剩 6 条在其它模块）
+# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条、qms 6 条、monitor 3 条、gis 2 条、ai 2 条已全部落地，剩 4 条在其它模块）
 
 数据源：`artifacts/audit/orphan-review/v182-rebuild-master.csv`（`priority=P1`）。
 
@@ -17,7 +17,11 @@ monitor 的 3 条也已建页承接（告警抑制页，#996），monitor 的 P1
 （池 v208：3 条写端点连同 GET 列表/详情两条读端点转已绑定）。
 gis 的 2 条也已建页承接（离线数据同步页，#998），gis 的 P1 归零
 （池 v210：两条批量上报端点转已绑定，候选 607 → 605）。
-剩余 6 条：ai 2、unified-core 1、rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
+ai 的 2 条已接进已有 Copilot 页的会话上下文面板（#1000），ai 的 P1 归零
+（池 v212：records/context 两条写端点转已绑定）。同时补掉一个真实读缺口：
+`GET /dsh/copilot/sessions/{id}` 原来只返回 module/user_id/消息数/时间，写进去的
+`selected_records` 与 `context_data` 读不回来，现在两列 jsonb 一并回传。
+剩余 4 条：unified-core 1、rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 
 ## 结论先行
 
@@ -41,7 +45,7 @@ gis 的 2 条也已建页承接（离线数据同步页，#998），gis 的 P1 �
 | qms | 6 ✅ | 质检任务状态、告警规则与消息（#990 已建页） |
 | ticket | 6 ✅ | 自动化规则、知识库文章（#989 已建页） |
 | monitor | 3 ✅ | 抑制规则（#996 已建页） |
-| ai | 2 | copilot 会话上下文与记录 |
+| ai | 2 ✅ | copilot 会话上下文与记录（#1000 已接线） |
 | gis | 2 ✅ | 位置与证据批量同步（#998 已建页） |
 | erp | 1 | 合并报表提交 |
 | finance | 1 | 报表订阅 |
@@ -141,12 +145,20 @@ duration_minutes > 0；conditions 结构 `[{field,operator,value}]`，页面用 
 | DELETE | `/api/monitor/suppression/{id}` | `delete_suppression_rule` |
 | PUT | `/api/monitor/suppression/{id}` | `update_suppression_rule` |
 
-## ai（2 条）
+## ai（2 条，✅ 已完成：#1000）
 
 | 方法 | 路径 | handler |
 |---|---|---|
 | PUT | `/api/ai/dsh/copilot/sessions/{session_id}/context` | `set_context_data` |
 | PUT | `/api/ai/dsh/copilot/sessions/{session_id}/records` | `update_selected_records` |
+
+两条都是会话态的写入口：`records` 整表覆盖 `core.ai_conversations.selected_records`（jsonb，
+传 `[]` 即清空），`context` 用 `context_data || jsonb_build_object(key, value)` 按 key 合并、
+不覆盖其它 key。接线落在已有 `/ai/business-copilot`（`BusinessCopilotPage`）的会话信息卡：
+上下文字段以 Chip 展示 + 「字段名 / 值(JSON)」写入、选中记录可展开编辑后整表提交，
+并非新建独立页 —— 会话是短生命周期对象，独立页只能手填 UUID，会变成摆设。
+顺带修掉读缺口：`GET /dsh/copilot/sessions/{id}` 增加 `selected_records`、`context_data`
+两列返回，页面「从服务端刷新」才能把已落库的上下文读回来（原来写进去就看不见）。
 
 ## gis（2 条，✅ 已完成：#998）
 
