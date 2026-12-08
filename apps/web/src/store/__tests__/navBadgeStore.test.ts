@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { useNavBadgeStore, resolveNavBadge } from '../navBadgeStore';
+import {
+  useNavBadgeStore,
+  resolveNavBadge,
+  aggregateNavBadges,
+  type BadgeTreeNode,
+} from '../navBadgeStore';
 
 describe('navBadgeStore', () => {
   beforeEach(() => {
@@ -59,5 +64,64 @@ describe('resolveNavBadge', () => {
   it('normalizes empty static badge to undefined', () => {
     expect(resolveNavBadge('im-contacts', 0, {})).toBeUndefined();
     expect(resolveNavBadge('im-contacts', '', {})).toBeUndefined();
+  });
+});
+
+describe('aggregateNavBadges', () => {
+  const agg = (nodes: BadgeTreeNode[]) => aggregateNavBadges(nodes);
+
+  it('leaves without badge stay undefined', () => {
+    const out = agg([{ id: 'a' }]);
+    expect(out[0].badge).toBeUndefined();
+  });
+
+  it('sums numeric badges of direct children', () => {
+    const out = agg([{ id: 'p', children: [{ badge: 3 }, { badge: 2 }] }]);
+    expect(out[0].badge).toBe(5);
+  });
+
+  it('keeps own positive badge and does not add descendants', () => {
+    const out = agg([{ id: 'p', badge: 7, children: [{ badge: 3 }, { badge: 2 }] }]);
+    expect(out[0].badge).toBe(7);
+  });
+
+  it('aggregates descendants when own badge is zero', () => {
+    const out = agg([{ id: 'p', badge: 0, children: [{ badge: 4 }] }]);
+    expect(out[0].badge).toBe(4);
+  });
+
+  it('keeps non-empty string badge and does not sum it', () => {
+    const out = agg([{ id: 'p', badge: '99+', children: [{ badge: 3 }] }]);
+    expect(out[0].badge).toBe('99+');
+  });
+
+  it('skips string children when summing', () => {
+    const out = agg([{ id: 'p', children: [{ badge: '99+' }, { badge: 3 }] }]);
+    expect(out[0].badge).toBe(3);
+  });
+
+  it('aggregates level by level across domain/module/leaf', () => {
+    const out = agg([
+      {
+        id: 'domain',
+        children: [{ id: 'im', children: [{ id: 'contacts', badge: 4 }] }],
+      },
+    ]);
+    expect(out[0].badge).toBe(4);
+    expect(out[0].children?.[0].badge).toBe(4);
+    expect(out[0].children?.[0].children?.[0].badge).toBe(4);
+  });
+
+  it('returns undefined when no positive numeric descendant exists', () => {
+    const out = agg([{ id: 'p', children: [{ badge: 0 }, { badge: '' }, {}] }]);
+    expect(out[0].badge).toBeUndefined();
+  });
+
+  it('does not mutate the input tree', () => {
+    const input: BadgeTreeNode[] = [{ id: 'p', children: [{ id: 'c', badge: 2 }] }];
+    const snapshot = JSON.parse(JSON.stringify(input));
+    agg(input);
+    expect(input).toEqual(snapshot);
+    expect(input[0].badge).toBeUndefined();
   });
 });
