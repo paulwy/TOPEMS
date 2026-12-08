@@ -345,6 +345,28 @@ fn _detailed_health() {}
         crate::modules::contract_fallbacks::governance_entity_pair_alias,
         crate::modules::contract_fallbacks::lifecycle_policy_v60_alias,
         crate::modules::metadata_v60::get_policy,
+        crate::modules::master_data::list_uoms_nested_alias,
+        crate::modules::master_data::create_uom_nested_alias,
+        crate::modules::master_data::get_uom_nested_alias,
+        crate::modules::master_data::update_uom_nested_alias,
+        crate::modules::master_data::delete_uom_nested_alias,
+        crate::modules::dict::list_dict_types_dict_alias,
+        crate::modules::dict::list_dict_items_dict_alias,
+        crate::modules::master_data::get_sample_flat_alias,
+        crate::modules::knowledge_v53::get_trending_items_kg_alias,
+        crate::modules::versioning_v54::get_resource_permissions_v54_alias,
+        crate::modules::versioning_v54::diff_versions_v54_alias,
+        crate::modules::disaster_v56::list_plans_v56_alias,
+        crate::modules::disaster_v56::list_recovery_points_v56_alias,
+        crate::modules::semantic_v57::reindex_all_v57_alias,
+        crate::modules::governance_v58::list_data_products_v58_alias,
+        crate::modules::governance_v58::create_data_product_v58_alias,
+        crate::modules::metadata_v60::get_policies_v60_alias,
+        crate::modules::metadata_v60::search_metadata_v60_alias,
+        crate::modules::metadata_v60::get_metadata_v60_alias,
+        crate::modules::metadata_v60::create_metadata_v60_alias,
+        crate::modules::quality_v51::get_quality_score_v51_alias,
+        crate::modules::quality_v51::predict_quality_trend_v51_alias,
         crate::modules::metadata_v60::auto_transition,
         crate::modules::metadata_v60::get_lifecycle_dashboard,
         crate::modules::metadata_v60::bulk_transition,
@@ -439,28 +461,6 @@ fn _detailed_health() {}
         crate::modules::supplier_master::update_supplier,
         crate::modules::supplier_master::delete_supplier,
         // ===== #62 coverage：v74 扁平根契约之外的版本/嵌套前缀别名（同源 handler，影子函数补登记） =====
-        _doc_gap_62_md_uoms_list,
-        _doc_gap_62_md_uoms_create,
-        _doc_gap_62_md_uoms_get,
-        _doc_gap_62_md_uoms_update,
-        _doc_gap_62_md_uoms_delete,
-        _doc_gap_62_dict_types_list,
-        _doc_gap_62_dict_items_list,
-        _doc_gap_62_samples_get,
-        _doc_gap_62_kg_trending,
-        _doc_gap_62_v54_perm_resource,
-        _doc_gap_62_v54_version_diff,
-        _doc_gap_62_v56_plans,
-        _doc_gap_62_v56_recovery_points,
-        _doc_gap_62_v57_reindex,
-        _doc_gap_62_v58_data_products,
-        _doc_gap_62_v58_data_product_create,
-        _doc_gap_62_v60_policies,
-        _doc_gap_62_v60_metadata_search,
-        _doc_gap_62_v60_metadata_get,
-        _doc_gap_62_v60_metadata_create,
-        _doc_gap_62_quality_score,
-        _doc_gap_62_quality_predict,
     ),
     tags(
         (name = "quality_v51", description = "数据质量闭环 + 自动修复 + AI 治理 API"),
@@ -497,190 +497,3 @@ mod tests {
         tracing::info!("OpenAPI spec written to {:?}", out_path);
     }
 }
-
-// =============================================================================
-// #62 coverage 补登记：v74 扁平根契约之外仍在挂载的版本/嵌套前缀别名。
-// 这些路径与扁平根路径由同一 handler 承载（见 modules/mod.rs 的双轨 nest），
-// 真实权限以 handler 注解为准；影子函数仅用于生成 OpenAPI 路径，运行期不调用。
-// =============================================================================
-
-// rustfmt 对 macro_rules 里内嵌的 #[utoipa::path(...)] 非幂等：每跑一次会再缩进一层，
-// `cargo fmt --all --check` 永远不可能绿。这里跳过格式化，宏体保持手写缩进。
-#[rustfmt::skip]
-macro_rules! md_alias_doc {
-    ($fn:ident, $method:ident, $path:literal, $perm:literal, $desc:literal) => {
-        #[utoipa::path(
-            $method,
-            security(("BearerAuth" = [$perm])),
-            description = $desc,
-            path = $path,
-            tag = "OpenAPI-Backfill",
-            responses((status = 200, description = "OK"))
-        )]
-        fn $fn() {}
-    };
-}
-
-md_alias_doc!(
-    _doc_gap_62_md_uoms_list,
-    get,
-    "/api/master-data/master-data/uoms",
-    "master-data:master_data:read",
-    "嵌套 /master-data 前缀别名，同源 list_uoms。"
-);
-md_alias_doc!(
-    _doc_gap_62_md_uoms_create,
-    post,
-    "/api/master-data/master-data/uoms",
-    "master-data:master_data:write",
-    "嵌套 /master-data 前缀别名，同源 create_uom。"
-);
-md_alias_doc!(
-    _doc_gap_62_md_uoms_get,
-    get,
-    "/api/master-data/master-data/uoms/{id}",
-    "master-data:master_data:read",
-    "嵌套 /master-data 前缀别名，同源 get_uom。"
-);
-md_alias_doc!(
-    _doc_gap_62_md_uoms_update,
-    put,
-    "/api/master-data/master-data/uoms/{id}",
-    "master-data:master_data:write",
-    "嵌套 /master-data 前缀别名，同源 update_uom。"
-);
-md_alias_doc!(
-    _doc_gap_62_md_uoms_delete,
-    delete,
-    "/api/master-data/master-data/uoms/{id}",
-    "master-data:master_data:write",
-    "嵌套 /master-data 前缀别名，同源 delete_uom。"
-);
-
-md_alias_doc!(
-    _doc_gap_62_dict_types_list,
-    get,
-    "/api/master-data/dict/dict-types",
-    "master-data:master_data:read",
-    "嵌套 /dict 前缀别名，同源 list_dict_types。"
-);
-md_alias_doc!(
-    _doc_gap_62_dict_items_list,
-    get,
-    "/api/master-data/dict/dict-types/{dict_type_id}/items",
-    "master-data:master_data:read",
-    "嵌套 /dict 前缀别名，同源 list_dict_items。"
-);
-
-md_alias_doc!(
-    _doc_gap_62_samples_get,
-    get,
-    "/api/master-data/samples/{id}",
-    "master-data:master_data:read",
-    "v74 扁平根路径，同源 get_sample（注解为 /master-data/samples/{id} 双段）。"
-);
-
-md_alias_doc!(
-    _doc_gap_62_kg_trending,
-    get,
-    "/api/master-data/kg-v53/trending",
-    "master-data:knowledge:read",
-    "版本前缀别名，同源 get_trending_items（扁平 /trending）。"
-);
-
-md_alias_doc!(
-    _doc_gap_62_v54_perm_resource,
-    get,
-    "/api/master-data/mdm-v54/permissions/resource",
-    "master-data:versioning:read",
-    "版本前缀别名，同源 get_resource_permissions（扁平 /permissions/resource）。"
-);
-md_alias_doc!(
-    _doc_gap_62_v54_version_diff,
-    get,
-    "/api/master-data/mdm-v54/version/diff",
-    "master-data:versioning:read",
-    "版本前缀别名，同源 diff_versions（扁平 /version/diff）。"
-);
-
-md_alias_doc!(
-    _doc_gap_62_v56_plans,
-    get,
-    "/api/master-data/mdm-v56/continuity/plans",
-    "master-data:disaster:read",
-    "版本前缀别名，同源 list_plans（扁平 /continuity/plans）。"
-);
-md_alias_doc!(
-    _doc_gap_62_v56_recovery_points,
-    get,
-    "/api/master-data/mdm-v56/recovery/points",
-    "master-data:disaster:read",
-    "版本前缀别名，同源 list_recovery_points（扁平 /recovery/points）。"
-);
-
-md_alias_doc!(
-    _doc_gap_62_v57_reindex,
-    post,
-    "/api/master-data/mdm-v57/search/reindex",
-    "master-data:semantic:write",
-    "版本前缀别名，同源 reindex_all（扁平 /search/reindex）。"
-);
-
-md_alias_doc!(
-    _doc_gap_62_v58_data_products,
-    get,
-    "/api/master-data/mdm-v58/data-products",
-    "master-data:governance:read",
-    "版本前缀别名，同源 list_data_products（扁平 /data-products）。"
-);
-md_alias_doc!(
-    _doc_gap_62_v58_data_product_create,
-    post,
-    "/api/master-data/mdm-v58/data-product",
-    "master-data:governance:write",
-    "版本前缀别名，同源 create_data_product（扁平 /data-product）。"
-);
-
-md_alias_doc!(
-    _doc_gap_62_v60_policies,
-    get,
-    "/api/master-data/mdm-v60/lifecycle/policies",
-    "master-data:schema:read",
-    "版本前缀别名，同源 get_policies（扁平 /lifecycle/policies）。"
-);
-md_alias_doc!(
-    _doc_gap_62_v60_metadata_search,
-    get,
-    "/api/master-data/mdm-v60/metadata/search",
-    "master-data:schema:read",
-    "版本前缀别名，同源 search_metadata（扁平 /metadata/search）。"
-);
-md_alias_doc!(
-    _doc_gap_62_v60_metadata_get,
-    get,
-    "/api/master-data/mdm-v60/metadata/{id}",
-    "master-data:schema:read",
-    "版本前缀别名，同源 get_metadata（扁平 /metadata/search/{id}）。"
-);
-md_alias_doc!(
-    _doc_gap_62_v60_metadata_create,
-    post,
-    "/api/master-data/mdm-v60/metadata",
-    "master-data:schema:write",
-    "版本前缀别名，同源 create_metadata（扁平 /metadata）。"
-);
-
-md_alias_doc!(
-    _doc_gap_62_quality_score,
-    get,
-    "/api/master-data/quality-v51/score",
-    "master-data:quality:read",
-    "版本前缀别名，同源 get_quality_score（扁平 /score）。"
-);
-md_alias_doc!(
-    _doc_gap_62_quality_predict,
-    post,
-    "/api/master-data/quality-v51/ai/predict",
-    "master-data:quality:write",
-    "版本前缀别名，同源 predict_quality_trend（扁平 /ai/predict）。"
-);

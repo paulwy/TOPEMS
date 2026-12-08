@@ -2614,3 +2614,78 @@ mod tests {
         assert!(!is_valid_lifecycle_transition("draft", ""));
     }
 }
+
+/// 契约别名：GET `/api/master-data/mdm-v60/lifecycle/policies`（与 `get_policies` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:schema:read"])),
+    description = "`/mdm-v60` 版本前缀别名，同源 `get_policies`。",
+    path = "/api/master-data/mdm-v60/lifecycle/policies",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_policies_v60_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<GetPoliciesQuery>,
+) -> ApiResponse<Vec<LifecyclePolicy>> {
+    get_policies(State(state), Extension(txn_arc), Query(params)).await
+}
+
+/// 契约别名：GET `/api/master-data/mdm-v60/metadata/search`（与 `search_metadata` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:schema:read"])),
+    description = "`/mdm-v60` 版本前缀别名，同源 `search_metadata`。",
+    path = "/api/master-data/mdm-v60/metadata/search",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn search_metadata_v60_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<SearchMetadataQuery>,
+) -> ApiResponse<Vec<MetadataObject>> {
+    search_metadata(State(state), Extension(txn_arc), Query(params)).await
+}
+
+/// 契约别名：GET `/api/master-data/mdm-v60/metadata/{id}`（与 `get_metadata` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:schema:read"])),
+    description = "`/mdm-v60` 版本前缀别名，同源 `get_metadata`。",
+    path = "/mdm-v60/metadata/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_metadata_v60_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<String>,
+) -> ApiResponse<MetadataObject> {
+    get_metadata(State(state), Extension(txn_arc), Path(id)).await
+}
+
+/// 契约别名：POST `/api/master-data/mdm-v60/metadata`（与 `create_metadata` 同 handler，仅补文档路径）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:schema:write"])),
+    description = "`/mdm-v60` 版本前缀别名，同源 `create_metadata`。",
+    path = "/mdm-v60/metadata",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn create_metadata_v60_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Json(req): Json<CreateMetadataRequest>,
+) -> ApiResponse<MetadataObject> {
+    create_metadata(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Json(req),
+    )
+    .await
+}

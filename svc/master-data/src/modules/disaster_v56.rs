@@ -3313,3 +3313,36 @@ mod db_values_tests {
         );
     }
 }
+
+/// 契约别名：GET `/api/master-data/mdm-v56/continuity/plans`（与 `list_plans` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:disaster:read"])),
+    description = "`/mdm-v56` 版本前缀别名，同源 `list_plans`。",
+    path = "/api/master-data/mdm-v56/continuity/plans",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn list_plans_v56_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<Vec<ContinuityPlan>> {
+    list_plans(State(state), Extension(txn_arc)).await
+}
+
+/// 契约别名：GET `/api/master-data/mdm-v56/recovery/points`（与 `list_recovery_points` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:disaster:read"])),
+    description = "`/mdm-v56` 版本前缀别名，同源 `list_recovery_points`。",
+    path = "/api/master-data/mdm-v56/recovery/points",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn list_recovery_points_v56_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<ListRecoveryPointsQuery>,
+) -> ApiResponse<PaginatedResponse<RecoveryPoint>> {
+    list_recovery_points(State(state), Extension(txn_arc), Query(params)).await
+}

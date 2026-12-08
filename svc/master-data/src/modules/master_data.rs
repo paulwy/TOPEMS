@@ -1385,3 +1385,155 @@ pub async fn delete_sample(
         }
     }
 }
+
+/// 契约别名：GET `/api/master-data/master-data/uoms`（与 `list_uoms` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:master_data:read"])),
+    description = "嵌套 `/master-data` 前缀别名，同源 `list_uoms`。",
+    path = "/api/master-data/master-data/uoms",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn list_uoms_nested_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    headers: HeaderMap,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<UomQuery>,
+) -> ApiResponse<UomListResponse> {
+    list_uoms(
+        State(state),
+        Extension(txn_arc),
+        headers,
+        Extension(claims),
+        Query(query),
+    )
+    .await
+}
+
+/// 契约别名：POST `/api/master-data/master-data/uoms`（与 `create_uom` 同 handler，仅补文档路径）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:master_data:write"])),
+    description = "嵌套 `/master-data` 前缀别名，同源 `create_uom`。",
+    path = "/api/master-data/master-data/uoms",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn create_uom_nested_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Json(req): Json<CreateUomRequest>,
+) -> ApiResponse<Uom> {
+    create_uom(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Json(req),
+    )
+    .await
+}
+
+/// 契约别名：GET `/api/master-data/master-data/uoms/{id}`（与 `get_uom` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:master_data:read"])),
+    description = "嵌套 `/master-data` 前缀别名，同源 `get_uom`。",
+    path = "/api/master-data/master-data/uoms/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_uom_nested_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    headers: HeaderMap,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+) -> ApiResponse<Uom> {
+    get_uom(
+        State(state),
+        Extension(txn_arc),
+        headers,
+        Extension(claims),
+        Path(id),
+    )
+    .await
+}
+
+/// 契约别名：PUT `/api/master-data/master-data/uoms/{id}`（与 `update_uom` 同 handler，仅补文档路径）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["master-data:master_data:write"])),
+    description = "嵌套 `/master-data` 前缀别名，同源 `update_uom`。",
+    path = "/api/master-data/master-data/uoms/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn update_uom_nested_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<UpdateUomRequest>,
+) -> ApiResponse<Uom> {
+    update_uom(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Path(id),
+        Json(req),
+    )
+    .await
+}
+
+/// 契约别名：DELETE `/api/master-data/master-data/uoms/{id}`（与 `delete_uom` 同 handler，仅补文档路径）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["master-data:master_data:write"])),
+    description = "嵌套 `/master-data` 前缀别名，同源 `delete_uom`。",
+    path = "/api/master-data/master-data/uoms/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn delete_uom_nested_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+) -> ApiResponse<String> {
+    delete_uom(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Path(id),
+    )
+    .await
+}
+
+/// 契约别名：GET `/api/master-data/samples/{id}`（与 `get_sample` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:master_data:read"])),
+    description = "v74 扁平根契约别名，同源 `get_sample`。",
+    path = "/api/master-data/samples/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_sample_flat_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    headers: HeaderMap,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+) -> ApiResponse<Sample> {
+    get_sample(
+        State(state),
+        Extension(txn_arc),
+        headers,
+        Extension(claims),
+        Path(id),
+    )
+    .await
+}

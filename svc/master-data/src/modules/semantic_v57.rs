@@ -2166,3 +2166,20 @@ pub async fn compute_embeddings(
 ) -> ApiResponse<serde_json::Value> {
     ApiResponse::not_implemented("Embedding 服务未接入：请配置 embedding_model 后由 AI 服务提供")
 }
+
+/// 契约别名：POST `/api/master-data/mdm-v57/search/reindex`（与 `reindex_all` 同 handler，仅补文档路径）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:semantic:write"])),
+    description = "`/mdm-v57` 版本前缀别名，同源 `reindex_all`。",
+    path = "/api/master-data/mdm-v57/search/reindex",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn reindex_all_v57_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(_req): Json<ReindexRequest>,
+) -> ApiResponse<serde_json::Value> {
+    reindex_all(State(state), Extension(txn_arc), Json(_req)).await
+}

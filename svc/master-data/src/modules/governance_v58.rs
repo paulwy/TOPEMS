@@ -3048,3 +3048,44 @@ mod tests {
         assert!(!DataProductStatus::publish_from().contains(&"retired"));
     }
 }
+
+/// 契约别名：GET `/api/master-data/mdm-v58/data-products`（与 `list_data_products` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:governance:read"])),
+    description = "`/mdm-v58` 版本前缀别名，同源 `list_data_products`。",
+    path = "/api/master-data/mdm-v58/data-products",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn list_data_products_v58_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<ListDataProductsQuery>,
+) -> ApiResponse<Vec<DataProduct>> {
+    list_data_products(State(state), Extension(txn_arc), Query(params)).await
+}
+
+/// 契约别名：POST `/api/master-data/mdm-v58/data-product`（与 `create_data_product` 同 handler，仅补文档路径）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:governance:write"])),
+    description = "`/mdm-v58` 版本前缀别名，同源 `create_data_product`。",
+    path = "/api/master-data/mdm-v58/data-product",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn create_data_product_v58_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Json(req): Json<CreateDataProductRequest>,
+) -> ApiResponse<DataProduct> {
+    create_data_product(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Json(req),
+    )
+    .await
+}

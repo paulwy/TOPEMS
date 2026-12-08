@@ -3315,3 +3315,37 @@ mod tests {
         assert_eq!(cloned.event_type, e.event_type);
     }
 }
+
+/// 契约别名：GET `/api/master-data/mdm-v54/permissions/resource`（与 `get_resource_permissions` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:versioning:read"])),
+    description = "`/mdm-v54` 版本前缀别名，同源 `get_resource_permissions`。",
+    path = "/api/master-data/mdm-v54/permissions/resource",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_resource_permissions_v54_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<ResourcePermissionsQuery>,
+) -> ApiResponse<Vec<DataPermission>> {
+    get_resource_permissions(State(state), Extension(txn_arc), Query(params)).await
+}
+
+/// 契约别名：GET `/api/master-data/mdm-v54/version/diff`（与 `diff_versions` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:versioning:read"])),
+    description = "`/mdm-v54` 版本前缀别名，同源 `diff_versions`。",
+    path = "/api/master-data/mdm-v54/version/diff",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn diff_versions_v54_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<VersionDiffQuery>,
+) -> ApiResponse<VersionDiff> {
+    diff_versions(State(state), Extension(txn_arc), Query(params)).await
+}
