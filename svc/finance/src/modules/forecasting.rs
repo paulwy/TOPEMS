@@ -1142,6 +1142,13 @@ pub async fn get_significant_variances_handler(
     ApiResponse::success(items, "查询成功")
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:budget:read"])),
+    path = "/api/finance/forecasting/alerts",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/forecasting/alerts"), (status = 500, description = "服务内部错误")),
+)]
 async fn get_active_alerts_handler(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -1167,6 +1174,13 @@ pub async fn get_alert_summary_handler(
     ApiResponse::success(summary, "查询成功")
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:read"])),
+    path = "/api/finance/forecasting/alerts/rules",
+    tag = "finance",
+    responses((status = 200, description = "OK"))
+)]
 async fn create_alert_rule_handler(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -1215,6 +1229,16 @@ pub async fn update_alert_rule_handler(
     ApiResponse::success(rule, "更新成功")
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:budget:read"])),
+    path = "/api/finance/forecasting/alerts/{alert_id}/acknowledge",
+    tag = "Auto-Backfill",
+    params(
+        ("alert_id" = String, Path, description = "alert_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/forecasting/alerts/{alert_id}/acknowledge"), (status = 500, description = "服务内部错误")),
+)]
 async fn acknowledge_alert_handler(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -1225,6 +1249,16 @@ async fn acknowledge_alert_handler(
     ApiResponse::success(alert, "告警已确认")
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:budget:read"])),
+    path = "/api/finance/forecasting/alerts/{alert_id}/resolve",
+    tag = "Auto-Backfill",
+    params(
+        ("alert_id" = String, Path, description = "alert_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/forecasting/alerts/{alert_id}/resolve"), (status = 500, description = "服务内部错误")),
+)]
 async fn resolve_alert_handler(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,

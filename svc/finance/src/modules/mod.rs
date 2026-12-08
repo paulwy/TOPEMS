@@ -6070,6 +6070,29 @@ pub async fn list_payment_records_handler(
     }
 }
 
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持 /api/finance/payment-records 口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:read"])),
+    path = "/api/finance/payment-records",
+    tag = "finance",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn list_payment_records_legacy_alias(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
+    Query(params): Query<PaymentRecordQueryParams>,
+) -> ApiResponse<serde_json::Value> {
+    list_payment_records_handler(
+        State(state),
+        Extension(claims),
+        Extension(txn_arc),
+        Query(params),
+    )
+    .await
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["finance:payment:read"])),
@@ -6145,6 +6168,29 @@ pub async fn create_payment_record_handler(
         Ok(data) => ApiResponse::success(data, "创建成功"),
         Err(e) => crate::shared::err_resp(e),
     }
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持 /api/finance/payment-records 口径）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:read"])),
+    path = "/api/finance/payment-records",
+    tag = "finance",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn create_payment_record_legacy_alias(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
+    Json(req): Json<serde_json::Value>,
+) -> ApiResponse<serde_json::Value> {
+    create_payment_record_handler(
+        State(state),
+        Extension(claims),
+        Extension(txn_arc),
+        Json(req),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -11059,7 +11105,7 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route(
             "/payment-records",
-            axum::routing::get(list_payment_records_handler),
+            axum::routing::get(list_payment_records_legacy_alias),
         )
         .route(
             "/ap/payments",
@@ -11077,7 +11123,7 @@ pub fn create_routes() -> Router<AppState> {
         .route("/payments", axum::routing::post(create_payment_handler))
         .route(
             "/payment-records",
-            axum::routing::post(create_payment_record_handler),
+            axum::routing::post(create_payment_record_legacy_alias),
         )
         .route(
             "/ap/payments",

@@ -1,13 +1,12 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-08",
-  "count": 130,
+  "count": 108,
   "by_crate": {
     "analytics": 13,
     "communication": 12,
     "crm": 2,
     "erp": 15,
-    "finance": 22,
     "gis": 1,
     "hrm": 5,
     "integration": 8,
@@ -314,160 +313,6 @@
       "path": "/api/erp/master-data/services/{serviceId}/deregister",
       "domain": "erp",
       "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_audit_v52_alert_acknowledge",
-      "method": "POST",
-      "path": "/api/finance/audit-v52/alerts/{id}/acknowledge",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_v55_payments",
-      "method": "GET",
-      "path": "/api/finance/finance-v55/payments",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_v57_anomaly_detect",
-      "method": "POST",
-      "path": "/api/finance/finance-v57/anomaly/detect",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_v58_forecast_scenario",
-      "method": "POST",
-      "path": "/api/finance/finance-v58/forecast/scenario",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_v58_forecast_scenarios",
-      "method": "GET",
-      "path": "/api/finance/finance-v58/forecast/scenarios",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_v59_stress_scenario",
-      "method": "POST",
-      "path": "/api/finance/finance-v59/stress/scenario",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_v59_stress_scenarios",
-      "method": "GET",
-      "path": "/api/finance/finance-v59/stress/scenarios",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_v60_alerts_active",
-      "method": "GET",
-      "path": "/api/finance/finance-v60/alerts/active",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_v60_decision_compare",
-      "method": "POST",
-      "path": "/api/finance/finance-v60/decision/compare",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_v60_decision_scenario",
-      "method": "POST",
-      "path": "/api/finance/finance-v60/decision/scenario",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_v60_decision_scenarios",
-      "method": "GET",
-      "path": "/api/finance/finance-v60/decision/scenarios",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_v53_budget_anomalies",
-      "method": "POST",
-      "path": "/api/finance/forecast-v53/budget/anomalies",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_forecasting_alerts",
-      "method": "GET",
-      "path": "/api/finance/forecasting/alerts",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_forecasting_alert_acknowledge",
-      "method": "POST",
-      "path": "/api/finance/forecasting/alerts/{alert_id}/acknowledge",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_forecasting_alert_resolve",
-      "method": "POST",
-      "path": "/api/finance/forecasting/alerts/{alert_id}/resolve",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_finance_collections_get",
-      "method": "GET",
-      "path": "/api/finance/collections",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_finance_collections_post",
-      "method": "POST",
-      "path": "/api/finance/collections",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_finance_compliance_v51_reports_generate_post",
-      "method": "POST",
-      "path": "/api/finance/compliance-v51/reports/generate",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_finance_finance_v56_tax_comparison_post",
-      "method": "POST",
-      "path": "/api/finance/finance-v56/tax/comparison",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_finance_forecasting_alerts_rules_post",
-      "method": "POST",
-      "path": "/api/finance/forecasting/alerts/rules",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_finance_payment_records_get",
-      "method": "GET",
-      "path": "/api/finance/payment-records",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_finance_payment_records_post",
-      "method": "POST",
-      "path": "/api/finance/payment-records",
-      "domain": "finance",
-      "file": "svc/finance/src/openapi.rs"
     },
     {
       "symbol": "_doc_devices_register_post",
