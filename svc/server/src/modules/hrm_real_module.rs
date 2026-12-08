@@ -99,6 +99,16 @@ impl HrmRealModule {
             .with_state(state.clone());
 
         // 7. 业务路由（tenant 中间件 + 权限中间件 + with_state）
+        // 企业只读通讯录目录：与独立 svc/hrm main.rs 同口径，单独挂 tenant 中间件，
+        // 并在模块/写权限层之后 merge，使 /directory 不继承 require_module_access /
+        // require_scope_write（全员基础能力，JWT + 租户即可读；handler 内自带 RLS 事务）。
+        let directory_routes = topems_hrm::modules::directory::create_routes().layer(
+            axum::middleware::from_fn_with_state(
+                ctx.db.clone(),
+                topems_shared_auth::tenant_middleware(),
+            ),
+        );
+
         let protected_routes = topems_hrm::modules::create_routes()
             .layer(axum::middleware::from_fn_with_state(
                 ctx.db.clone(),
@@ -112,6 +122,7 @@ impl HrmRealModule {
                 topems_hrm::modules::scopes::WRITE_SCOPES,
             )))
             .layer(axum::middleware::from_fn(require_module_access("hrm")))
+            .merge(directory_routes)
             .with_state(state.clone());
 
         // 8. 组装路由：api_prefix + 插件路由 + 开发验证模拟认证
