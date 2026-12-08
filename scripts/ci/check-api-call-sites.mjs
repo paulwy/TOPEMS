@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* eslint-disable no-undef -- node CLI 脚本，process/console 为运行时全局 */
 /**
  * API 调用点核对（api 层导出方法 ↔ 调用点）
  *
@@ -29,8 +30,9 @@ const ts = require('typescript');
 const ROOT = process.cwd();
 const API_DIR = path.join(ROOT, 'apps/web/src/api');
 const SRC_DIR = path.join(ROOT, 'apps/web/src');
-const SKIP_DIR = /(^|[/\\])(__tests__|generated)([/\\]|$)/;
-const SKIP_FILE = /\.(test|spec)\.[tj]sx?$|\.d\.ts$/;
+const SKIP_DIR = /(^|[/\\])generated([/\\]|$)/;
+const SKIP_FILE = /\.d\.ts$/;
+const IS_TEST_FILE = /\.(test|spec)\.[tj]sx?$|__tests__/;
 
 function walk(dir, files = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -108,6 +110,13 @@ function collectDecls(sf, file) {
     if (ts.isFunctionDeclaration(node) && node.name && hasExport(node)) {
       decls.push({ api: node.name.text, method: node.name.text, file, direct: true });
     }
+    if (
+      hasExport(node) &&
+      (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) &&
+      node.name
+    ) {
+      decls.push({ exportType: node.name.text, file });
+    }
   });
   return decls;
 }
@@ -156,25 +165,36 @@ function main() {
     return i >= 0 ? args[i + 1] : null;
   };
 
-  const apiFiles = walk(API_DIR);
+  const apiFilesAll = walk(API_DIR);
+  // api 目录里的测试文件不当声明来源，也不当「api 内部调用」，它们是测试侧证据
+  const apiFiles = apiFilesAll.filter((f) => !IS_TEST_FILE.test(f));
   const srcFiles = walk(SRC_DIR);
   const apiSet = new Set(apiFiles);
 
-  const decls = [];
+  const allDecls = [];
   const apiSfs = new Map();
   for (const f of apiFiles) {
     const sf = parse(f);
     apiSfs.set(f, sf);
-    decls.push(...collectDecls(sf, f));
+    allDecls.push(...collectDecls(sf, f));
+  }
+  const decls = allDecls.filter((d) => !d.exportType);
+  const typesByFile = new Map();
+  for (const d of allDecls) {
+    if (!d.exportType) continue;
+    if (!typesByFile.has(d.file)) typesByFile.set(d.file, new Set());
+    typesByFile.get(d.file).add(d.exportType);
   }
 
   const members = [];
   const aliases = [];
   const identifiers = new Set();
+  const testIdentifiers = new Set();
   for (const f of srcFiles) {
+    const isTest = IS_TEST_FILE.test(f);
     const sf = apiSet.has(f) ? apiSfs.get(f) : parse(f);
-    const res = collectUsage(sf, f, apiSet.has(f), identifiers);
-    members.push(...res.members);
+    const res = collectUsage(sf, f, apiSet.has(f), isTest ? testIdentifiers : identifiers);
+    members.push(...res.members.map((m) => ({ ...m, test: isTest })));
     aliases.push(...res.aliases);
   }
 
@@ -185,7 +205,7 @@ function main() {
     aliasToTargets.get(alias).add(target);
   }
   for (let round = 0; round < 3; round += 1) {
-    for (const [alias, targets] of aliasToTargets) {
+    for (const targets of aliasToTargets.values()) {
       for (const t of [...targets]) {
         for (const tt of aliasToTargets.get(t) ?? []) targets.add(tt);
       }
@@ -199,12 +219,15 @@ function main() {
 
   const usedByApp = new Map();
   const usedByApi = new Map();
+  const usedByTest = new Map();
   const looseProps = new Set();
   for (const m of members) {
     looseProps.add(m.prop);
     for (const obj of expand(m.obj)) {
       const key = `${obj}.${m.prop}`;
-      (m.isApi ? usedByApi : usedByApp).set(key, m.file);
+      if (m.isApi) usedByApi.set(key, m.file);
+      else if (m.test) usedByTest.set(key, m.file);
+      else usedByApp.set(key, m.file);
     }
   }
 
@@ -221,6 +244,7 @@ function main() {
     rows.push({
       module: path.relative(API_DIR, d.file).split(path.sep)[0],
       file: path.relative(ROOT, d.file),
+      absFile: d.file,
       api: d.api,
       method: d.method,
       status,
@@ -267,10 +291,14 @@ function main() {
     const cur = objects.get(key) ?? {
       module: r.module,
       api: r.api,
+      file: r.file,
       total: 0,
       app: 0,
       apiOnly: 0,
       appMentions: identifiers.has(r.api) ? 1 : 0,
+      testMentions: testIdentifiers.has(r.api) ? 1 : 0,
+      // 同文件导出的 interface/type 是否被 api 层之外引用（删文件会断类型）
+      typesLeaked: [...(typesByFile.get(r.absFile) ?? [])].some((t) => identifiers.has(t)) ? 1 : 0,
     };
     cur.total += 1;
     if (r.status === 'used-app') cur.app += 1;
@@ -286,10 +314,17 @@ function main() {
           ? 'api-only'
           : o.appMentions > 0
             ? 'review'
-            : 'confirmed-dead';
+            : o.testMentions > 0
+              ? 'test-covered'
+              : 'clean-dead';
   }
   summary.confirmedDead = objectRows.filter((o) => o.verdict === 'confirmed-dead').length;
+  summary.cleanDead = objectRows.filter((o) => o.verdict === 'clean-dead').length;
+  summary.testCovered = objectRows.filter((o) => o.verdict === 'test-covered').length;
   summary.reviewObjects = objectRows.filter((o) => o.verdict === 'review').length;
+  summary.cleanDeadTypesLeaked = objectRows.filter(
+    (o) => o.verdict === 'clean-dead' && o.typesLeaked === 1
+  ).length;
   summary.deadObjects = objectRows.filter((o) => o.app === 0 && o.apiOnly === 0).length;
   summary.apiOnlyObjects = objectRows.filter((o) => o.app === 0 && o.apiOnly > 0).length;
   summary.objects = objectRows.length;
@@ -302,9 +337,20 @@ function main() {
   const objCsv = getArg('--objects-csv');
   if (objCsv) {
     fs.mkdirSync(path.dirname(objCsv), { recursive: true });
-    const head = 'module,api,total,app,apiOnly,appMentions,verdict';
+    const head = 'module,api,file,total,app,apiOnly,appMentions,testMentions,typesLeaked,verdict';
     const body = objectRows.map((o) =>
-      [o.module, o.api, o.total, o.app, o.apiOnly, o.appMentions, o.verdict].join(',')
+      [
+        o.module,
+        o.api,
+        o.file.replace('apps/web/src/api/', 'api/'),
+        o.total,
+        o.app,
+        o.apiOnly,
+        o.appMentions,
+        o.testMentions,
+        o.typesLeaked,
+        o.verdict,
+      ].join(',')
     );
     fs.writeFileSync(objCsv, `${[head, ...body].join('\n')}\n`);
   }
