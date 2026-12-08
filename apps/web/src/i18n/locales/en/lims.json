@@ -166,7 +166,7 @@
     },
     "conclusion": {
       "qualified": "Qualified",
-      "unqualified": "Unqualified",
+      "unqualified": "Non-Conforming",
       "pending": "Pending"
     },
     "sample": {

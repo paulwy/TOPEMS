@@ -2818,7 +2818,7 @@
   "hrm.payroll_detail_page.k6": "Category",
   "hrm.payroll_detail_page.k7": "Description",
   "hrm.payroll_detail_page.k8": "Amount",
-  "hrm.payroll_detail_page.k9": "Created at",
+  "hrm.payroll_detail_page.k9": "Created At",
   "hrm.payroll_detail_page.k10": "Backend does not expose an update endpoint",
   "hrm.payroll_detail_page.k11": "Backend does not expose a delete endpoint",
   "hrm.payroll_detail_page.k12": "Payroll Details",

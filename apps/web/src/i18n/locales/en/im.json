@@ -244,7 +244,7 @@
   "im.contacts_page.send_success_already": "You are already friends",
   "im.contacts_page.send_failed": "Failed to send. Please try again later.",
   "im.contacts_page.cannot_add_self": "You cannot add yourself as a friend",
-  "im.contacts_page.remark": "Remark",
+  "im.contacts_page.remark": "Remarks",
   "im.contacts_page.edit_remark": "Edit remark",
   "im.contacts_page.remark_label": "Friend remark",
   "im.contacts_page.remark_placeholder": "Enter a remark; leave empty to clear",

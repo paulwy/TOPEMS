@@ -1616,7 +1616,7 @@
       "k5": "Patent"
     },
     "research_cost": {
-      "k0": "Pending",
+      "k0": "Pending Review",
       "k1": "Approved",
       "k2": "Rejected",
       "k3": "Paid",
@@ -1700,7 +1700,7 @@
       "k9": "Project",
       "k10": "Experiment",
       "k12": "Pass",
-      "k13": "Fail",
+      "k13": "Non-Conforming",
       "k14": "Conditional Pass",
       "k15": "JSON object, e.g. {\"hardness\":72,\"elongation\":18}",
       "k17": "Test results must be a valid JSON object",
