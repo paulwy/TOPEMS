@@ -1,8 +1,13 @@
 /**
  * 集成连接 Schema — 驱动 IntegrationConnectionsPage 的 CrudPage
  *
- * 管理 ERP/CRM/SCM/WMS/MES 等外部系统连接，支持创建、编辑、
- * 删除、测试等完整 CRUD 操作。
+ * 字段与后端 svc/integration/src/models.rs::ErpConnectionResponse 1:1 对齐。
+ * 历史版本用的是 description / sync_frequency / success_count / error_count 这套
+ * 「页面自造字段」，后端一个都没有（真实表 integration.erp_connections 不含这些列），
+ * 导致表格永远空白。2026-12-08 按真实响应体重写。
+ *
+ * 注意：app_secret 只写不读 —— 后端响应返 secret_masked（如 sk-****1234），
+ * 列表/详情不展示明文。
  */
 
 import { Box, Chip, Typography } from '@mui/material';
@@ -31,6 +36,18 @@ const CONNECTION_STATUS_CONFIG: Record<
   error: { label: i18n.t('shared.connection.k2'), color: 'error' },
   pending: { label: i18n.t('shared.connection.k3'), color: 'warning' },
 };
+
+const SYNC_DIRECTION_OPTIONS = [
+  { value: 'inbound', label: i18n.t('shared.connection.k51') },
+  { value: 'outbound', label: i18n.t('shared.connection.k52') },
+  { value: 'bidirectional', label: i18n.t('shared.connection.k53') },
+];
+
+const SYNC_MODE_OPTIONS = [
+  { value: 'manual', label: i18n.t('shared.connection.k54') },
+  { value: 'scheduled', label: i18n.t('shared.connection.k55') },
+  { value: 'realtime', label: i18n.t('shared.connection.k56') },
+];
 
 const connectionFields: SchemaField[] = [
   {
@@ -69,24 +86,32 @@ const connectionFields: SchemaField[] = [
             variant='caption'
             color='text.secondary'
           >
-            {String(row.description ?? '')}
+            {String(row.api_url ?? '')}
           </Typography>
         </Box>
       </Box>
     ),
   },
   {
-    name: 'description',
-    label: i18n.t('shared.connection.k5'),
-    type: 'textarea',
-    showInList: false,
+    name: 'api_url',
+    label: i18n.t('shared.connection.k27'),
+    type: 'text',
+    required: true,
+    placeholder: 'https://erp.example.com/api',
+    hideInList: true,
+  },
+  {
+    name: 'api_version',
+    label: i18n.t('shared.connection.k28'),
+    type: 'text',
+    hideInList: true,
   },
   {
     name: 'type',
     label: i18n.t('shared.connection.k6'),
     type: 'select',
-    required: true,
     listWidth: 110,
+    defaultValue: 'erp',
     options: {
       type: 'static',
       options: Object.entries(CONNECTION_TYPE_CONFIG).map(([value, cfg]) => ({
@@ -136,24 +161,60 @@ const connectionFields: SchemaField[] = [
     },
   },
   {
-    name: 'sync_frequency',
-    label: i18n.t('shared.connection.k8'),
-    type: 'text',
+    name: 'isactive',
+    label: i18n.t('shared.connection.k37'),
+    type: 'switch',
+    listWidth: 90,
+    defaultValue: true,
+    renderCell: (row: Record<string, unknown>, _index: number) => (
+      <Chip
+        size='small'
+        color={row.isactive ? 'success' : 'default'}
+        label={row.isactive ? i18n.t('shared.connection.k48') : i18n.t('shared.connection.k49')}
+        variant='outlined'
+      />
+    ),
+  },
+  {
+    name: 'sync_direction',
+    label: i18n.t('shared.connection.k34'),
+    type: 'select',
     listWidth: 120,
+    defaultValue: 'bidirectional',
+    options: { type: 'static', options: SYNC_DIRECTION_OPTIONS },
     renderCell: (row: Record<string, unknown>, _index: number) => (
       <Typography
         variant='body2'
         color='text.secondary'
       >
-        {String(row.sync_frequency ?? '')}
+        {SYNC_DIRECTION_OPTIONS.find((o) => o.value === row.sync_direction)?.label ??
+          String(row.sync_direction ?? '')}
       </Typography>
     ),
+  },
+  {
+    name: 'sync_mode',
+    label: i18n.t('shared.connection.k35'),
+    type: 'select',
+    listWidth: 110,
+    defaultValue: 'manual',
+    options: { type: 'static', options: SYNC_MODE_OPTIONS },
+    hideInList: true,
+  },
+  {
+    name: 'sync_interval',
+    label: i18n.t('shared.connection.k36'),
+    type: 'number',
+    align: 'right',
+    listWidth: 120,
+    hideInList: true,
   },
   {
     name: 'last_sync_at',
     label: i18n.t('shared.connection.k9'),
     type: 'datetime',
     listWidth: 160,
+    hideInForm: true,
     renderCell: (row: Record<string, unknown>, _index: number) => (
       <Typography
         variant='body2'
@@ -164,42 +225,31 @@ const connectionFields: SchemaField[] = [
     ),
   },
   {
-    name: 'success_count',
-    label: i18n.t('shared.connection.k10'),
-    type: 'number',
-    align: 'right',
-    showInList: false,
-  },
-  {
-    name: 'error_count',
-    label: i18n.t('shared.connection.k11'),
-    type: 'number',
-    align: 'right',
-    showInList: false,
-  },
-  {
-    name: 'stats',
-    label: i18n.t('shared.connection.k12'),
+    name: 'app_key',
+    label: i18n.t('shared.connection.k29'),
     type: 'text',
-    listWidth: 180,
+    hideInList: true,
+  },
+  {
+    name: 'app_secret',
+    label: i18n.t('shared.connection.k30'),
+    type: 'text',
+    hideInList: true,
+    placeholder: i18n.t('shared.connection.k57'),
+  },
+  {
+    name: 'secret_masked',
+    label: i18n.t('shared.connection.k31'),
+    type: 'text',
+    listWidth: 130,
     hideInForm: true,
     renderCell: (row: Record<string, unknown>, _index: number) => (
-      <Box sx={{ display: 'flex', gap: 1 }}>
-        <Chip
-          size='small'
-          color='success'
-          label={`${i18n.t('shared.connection.k13')}${row.success_count ?? 0}`}
-          sx={{ height: 22 }}
-        />
-        {(row.error_count as number) > 0 && (
-          <Chip
-            size='small'
-            color='error'
-            label={`${i18n.t('shared.connection.k14')}${row.error_count}`}
-            sx={{ height: 22 }}
-          />
-        )}
-      </Box>
+      <Typography
+        variant='caption'
+        color={row.secret_masked ? 'text.secondary' : 'text.disabled'}
+      >
+        {row.secret_masked ? String(row.secret_masked) : i18n.t('shared.connection.k33')}
+      </Typography>
     ),
   },
 ];
@@ -219,7 +269,7 @@ export const integrationConnectionSchema: EntitySchema = {
   fields: connectionFields,
 
   list: {
-    searchFields: ['name', 'description'],
+    searchFields: ['name', 'api_url'],
     pageSize: 10,
     filters: [
       {
@@ -254,15 +304,19 @@ export const integrationConnectionSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('shared.connection.k21'),
-      fields: ['name', 'description', 'type', 'status'],
+      fields: ['name', 'type', 'api_url', 'api_version'],
+    },
+    {
+      title: i18n.t('shared.connection.k39'),
+      fields: ['app_key', 'app_secret'],
     },
     {
       title: i18n.t('shared.connection.k22'),
-      fields: ['sync_frequency'],
+      fields: ['sync_direction', 'sync_mode', 'sync_interval'],
     },
     {
-      title: i18n.t('shared.connection.k23'),
-      fields: ['success_count', 'error_count', 'last_sync_at'],
+      title: i18n.t('shared.connection.k40'),
+      fields: ['status', 'isactive'],
     },
   ],
 

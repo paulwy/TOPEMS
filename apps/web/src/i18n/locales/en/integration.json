@@ -163,7 +163,15 @@
       "k13": "Test",
       "k14": "Connection Management",
       "k15": "Integration",
-      "e1": "Connection \"{{v1}}\" test passed"
+      "e1": "Connection \"{{v1}}\" test passed",
+      "k16": "Toggle",
+      "k17": "Connection enabled",
+      "k18": "Connection disabled",
+      "k21": "Sync Entity",
+      "k22": "Sync Now",
+      "k23": "Sync task submitted",
+      "k24": "Sync failed, please retry",
+      "k25": "Operation failed, please retry"
     },
     "integration_dashboard_page": {
       "k0": "Active Connections",
