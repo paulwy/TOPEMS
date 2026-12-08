@@ -377,7 +377,7 @@
     {
      "from": "*",
      "to": "calibrated",
-     "where": "svc/lims/src/modules/instrument.rs:531",
+     "where": "svc/lims/src/modules/instrument.rs:536",
      "fn": "calibrate"
     }
    ],
@@ -465,31 +465,28 @@
    "key": "lims.qa_lims_pt_plans.status",
    "tier": "E1",
    "values": [
-    "planning",
     "sample_received",
     "testing",
     "evaluated"
    ],
-   "insert_values": [
-    "planning"
-   ],
+   "insert_values": [],
    "edges": [
     {
      "from": "*",
      "to": "sample_received",
-     "where": "svc/lims/src/modules/proficiency_testing.rs:919",
+     "where": "svc/lims/src/modules/proficiency_testing.rs:940",
      "fn": "receive_sample"
     },
     {
      "from": "*",
      "to": "testing",
-     "where": "svc/lims/src/modules/proficiency_testing.rs:1169",
+     "where": "svc/lims/src/modules/proficiency_testing.rs:1190",
      "fn": "submit_result"
     },
     {
      "from": "*",
      "to": "evaluated",
-     "where": "svc/lims/src/modules/proficiency_testing.rs:1420",
+     "where": "svc/lims/src/modules/proficiency_testing.rs:1441",
      "fn": "evaluate_result"
     }
    ],
@@ -521,13 +518,13 @@
     {
      "from": "*",
      "to": "assigned",
-     "where": "svc/lims/src/modules/sample_barcode.rs:1265",
+     "where": "svc/lims/src/modules/sample_barcode.rs:1297",
      "fn": "assign_rfid_tag"
     },
     {
      "from": "*",
      "to": "unused",
-     "where": "svc/lims/src/modules/sample_barcode.rs:1347",
+     "where": "svc/lims/src/modules/sample_barcode.rs:1379",
      "fn": "unassign_rfid_tag"
     }
    ],
@@ -536,12 +533,8 @@
   {
    "key": "lims.qa_lims_sample_barcodes.status",
    "tier": "E2",
-   "values": [
-    "active"
-   ],
-   "insert_values": [
-    "active"
-   ],
+   "values": [],
+   "insert_values": [],
    "edges": [],
    "read_values": []
   },
@@ -728,7 +721,7 @@
  "stats": {
   "cols": 56,
   "edges": 25,
-  "with_insert": 19,
+  "with_insert": 17,
   "with_edge": 13
  }
 }

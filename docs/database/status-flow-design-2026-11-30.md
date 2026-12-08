@@ -5,7 +5,7 @@
 | 指标 | 数量 |
 | --- | --- |
 | 列 | 56 |
-| 有初始值（INSERT 里写死） | 19 |
+| 有初始值（INSERT 里写死） | 17 |
 | 有迁移边（UPDATE 带前置状态） | 13 |
 | 迁移边总数 | 25 |
 | 含「只读不写」值的列 | 0 |
@@ -70,10 +70,10 @@
 | `lims.qa_lims_instrument_data.status` | E2 | `collected`, `pending` | — | `collected`、`pending` | — |
 | `lims.qa_lims_parse_rules.status` | E2 | `active` | — | `active` | — |
 | `lims.qa_lims_pt_corrective_actions.status` | E2 | `pending` | — | `pending` | — |
-| `lims.qa_lims_pt_plans.status` | E1 | `planning`, `sample_received`, `testing`, `evaluated` | *→sample_received、*→testing、*→evaluated | `planning` | — |
+| `lims.qa_lims_pt_plans.status` | E1 | `sample_received`, `testing`, `evaluated` | *→sample_received、*→testing、*→evaluated | — | — |
 | `lims.qa_lims_pt_samples.sample_status` | E2 | `received` | — | `received` | — |
 | `lims.qa_lims_rfid_tags.status` | E2 | `unused`, `assigned` | *→assigned、*→unused | `unused` | — |
-| `lims.qa_lims_sample_barcodes.status` | E2 | `active` | — | `active` | — |
+| `lims.qa_lims_sample_barcodes.status` | E2 | — | — | — | — |
 | `lims.qa_lims_sync_records.status` | E2 | `pending` | *→pending | — | — |
 | `lims.qa_lims_uncertainty_projects.status` | E2 | `draft` | — | `draft` | — |
 | `mes.equipment_inspection_records.overall_status` | E2 | `normal`, `abnormal` | *→abnormal | `normal` | — |
@@ -273,7 +273,7 @@
 值集：`calibrated`
 
 迁移边：
-- 任意 → `calibrated` ← `svc/lims/src/modules/instrument.rs:531` · `calibrate()`
+- 任意 → `calibrated` ← `svc/lims/src/modules/instrument.rs:536` · `calibrate()`
 
 ### `lims.qa_lab_processes.status`
 
@@ -319,44 +319,39 @@
 值集：`pending`
 
 初始值：
-- `pending` ← `svc/lims/src/modules/proficiency_testing.rs:1609` · `create_corrective_action()`
+- `pending` ← `svc/lims/src/modules/proficiency_testing.rs:1630` · `create_corrective_action()`
 
 ### `lims.qa_lims_pt_plans.status`
 
-值集：`planning`、`sample_received`、`testing`、`evaluated`
-
-初始值：
-- `planning` ← `svc/lims/src/modules/proficiency_testing.rs:495` · `create_plan()`
+值集：`sample_received`、`testing`、`evaluated`
 
 迁移边：
-- 任意 → `sample_received` ← `svc/lims/src/modules/proficiency_testing.rs:919` · `receive_sample()`
-- 任意 → `testing` ← `svc/lims/src/modules/proficiency_testing.rs:1169` · `submit_result()`
-- 任意 → `evaluated` ← `svc/lims/src/modules/proficiency_testing.rs:1420` · `evaluate_result()`
+- 任意 → `sample_received` ← `svc/lims/src/modules/proficiency_testing.rs:940` · `receive_sample()`
+- 任意 → `testing` ← `svc/lims/src/modules/proficiency_testing.rs:1190` · `submit_result()`
+- 任意 → `evaluated` ← `svc/lims/src/modules/proficiency_testing.rs:1441` · `evaluate_result()`
 
 ### `lims.qa_lims_pt_samples.sample_status`
 
 值集：`received`
 
 初始值：
-- `received` ← `svc/lims/src/modules/proficiency_testing.rs:895` · `receive_sample()`
+- `received` ← `svc/lims/src/modules/proficiency_testing.rs:916` · `receive_sample()`
 
 ### `lims.qa_lims_rfid_tags.status`
 
 值集：`unused`、`assigned`
 
 初始值：
-- `unused` ← `svc/lims/src/modules/sample_barcode.rs:1167` · `create_rfid_tag()`
+- `unused` ← `svc/lims/src/modules/sample_barcode.rs:1199` · `create_rfid_tag()`
 
 迁移边：
-- 任意 → `assigned` ← `svc/lims/src/modules/sample_barcode.rs:1265` · `assign_rfid_tag()`
-- 任意 → `unused` ← `svc/lims/src/modules/sample_barcode.rs:1347` · `unassign_rfid_tag()`
+- 任意 → `assigned` ← `svc/lims/src/modules/sample_barcode.rs:1297` · `assign_rfid_tag()`
+- 任意 → `unused` ← `svc/lims/src/modules/sample_barcode.rs:1379` · `unassign_rfid_tag()`
 
 ### `lims.qa_lims_sample_barcodes.status`
 
-值集：`active`
 
-初始值：
-- `active` ← `svc/lims/src/modules/sample_barcode.rs:365` · `generate_barcode()`
+> 写入时该列的值是绑定参数（`$n`），不是字面量，代码里也没有状态比较 —— 值域只能从调用方（接口入参 / 前端下拉）反查。这一列需要开发先补一句「谁传的、传什么」，业务才能确认。
 
 ### `lims.qa_lims_sync_records.status`
 
