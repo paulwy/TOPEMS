@@ -59,19 +59,34 @@ async fn fetch_snapshot_with_tenant(
             Ok(match row {
                 Some(r) => {
                     let snap = Snapshot {
-                        company_id: r.try_get::<Option<Uuid>, _>("group_company_id").ok().flatten(),
+                        company_id: r
+                            .try_get::<Option<Uuid>, _>("group_company_id")
+                            .ok()
+                            .flatten(),
                         name: r.try_get::<Option<String>, _>("name").ok().flatten(),
-                        contact_person: r.try_get::<Option<String>, _>("contact_person").ok().flatten(),
-                        contact_phone: r.try_get::<Option<String>, _>("contact_phone").ok().flatten(),
+                        contact_person: r
+                            .try_get::<Option<String>, _>("contact_person")
+                            .ok()
+                            .flatten(),
+                        contact_phone: r
+                            .try_get::<Option<String>, _>("contact_phone")
+                            .ok()
+                            .flatten(),
                         email: r.try_get::<Option<String>, _>("email").ok().flatten(),
                         address: r.try_get::<Option<String>, _>("address").ok().flatten(),
                         status: r.try_get::<Option<String>, _>("status").ok().flatten(),
                         remark: None,
                         category: None,
                         credit_rating: None,
-                        updated_at: r.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
+                        updated_at: r
+                            .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                            .ok()
+                            .flatten(),
                     };
-                    (Some(snap), r.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten())
+                    (
+                        Some(snap),
+                        r.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
+                    )
                 }
                 None => (None, None),
             })
@@ -104,9 +119,15 @@ async fn fetch_snapshot_with_tenant(
                         remark: r.try_get::<Option<String>, _>("remark").ok().flatten(),
                         category: None,
                         credit_rating: None,
-                        updated_at: r.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
+                        updated_at: r
+                            .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                            .ok()
+                            .flatten(),
                     };
-                    (Some(snap), r.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten())
+                    (
+                        Some(snap),
+                        r.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
+                    )
                 }
                 None => (None, None),
             })
@@ -131,14 +152,23 @@ async fn fetch_snapshot_with_tenant(
                         contact_person: r.try_get::<Option<String>, _>("code").ok().flatten(),
                         contact_phone: None,
                         email: None,
-                        address: r.try_get::<Option<String>, _>("specification").ok().flatten(),
+                        address: r
+                            .try_get::<Option<String>, _>("specification")
+                            .ok()
+                            .flatten(),
                         status: r.try_get::<Option<String>, _>("status").ok().flatten(),
                         remark: r.try_get::<Option<String>, _>("description").ok().flatten(),
                         category: None,
                         credit_rating: None,
-                        updated_at: r.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
+                        updated_at: r
+                            .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                            .ok()
+                            .flatten(),
                     };
-                    (Some(snap), r.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten())
+                    (
+                        Some(snap),
+                        r.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
+                    )
                 }
                 None => (None, None),
             })
@@ -336,18 +366,30 @@ pub async fn searchable_snapshot(
             entity_type: "customer".to_string(),
             entity_id,
             tenant_id: r.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
-            company_id: r.try_get::<Option<Uuid>, _>("group_company_id").ok().flatten(),
+            company_id: r
+                .try_get::<Option<Uuid>, _>("group_company_id")
+                .ok()
+                .flatten(),
             op: "upsert".to_string(),
             name: r.try_get::<Option<String>, _>("name").ok().flatten(),
-            contact_person: r.try_get::<Option<String>, _>("contact_person").ok().flatten(),
-            contact_phone: r.try_get::<Option<String>, _>("contact_phone").ok().flatten(),
+            contact_person: r
+                .try_get::<Option<String>, _>("contact_person")
+                .ok()
+                .flatten(),
+            contact_phone: r
+                .try_get::<Option<String>, _>("contact_phone")
+                .ok()
+                .flatten(),
             email: r.try_get::<Option<String>, _>("email").ok().flatten(),
             address: r.try_get::<Option<String>, _>("address").ok().flatten(),
             status: r.try_get::<Option<String>, _>("status").ok().flatten(),
             remark: None,
             category: None,
             credit_rating: None,
-            source_updated_at: r.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
+            source_updated_at: r
+                .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                .ok()
+                .flatten(),
         });
     }
 
@@ -385,7 +427,10 @@ pub async fn searchable_snapshot(
             remark: r.try_get::<Option<String>, _>("remark").ok().flatten(),
             category: None,
             credit_rating: None,
-            source_updated_at: r.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
+            source_updated_at: r
+                .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                .ok()
+                .flatten(),
         });
     }
 
@@ -423,7 +468,10 @@ pub async fn searchable_snapshot(
             remark: r.try_get::<Option<String>, _>("remark").ok().flatten(),
             category: None,
             credit_rating: None,
-            source_updated_at: r.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
+            source_updated_at: r
+                .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                .ok()
+                .flatten(),
         });
     }
 
@@ -456,12 +504,18 @@ pub async fn searchable_snapshot(
             contact_person: r.try_get::<Option<String>, _>("code").ok().flatten(),
             contact_phone: None,
             email: None,
-            address: r.try_get::<Option<String>, _>("specification").ok().flatten(),
+            address: r
+                .try_get::<Option<String>, _>("specification")
+                .ok()
+                .flatten(),
             status: r.try_get::<Option<String>, _>("status").ok().flatten(),
             remark: r.try_get::<Option<String>, _>("description").ok().flatten(),
             category: None,
             credit_rating: None,
-            source_updated_at: r.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
+            source_updated_at: r
+                .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                .ok()
+                .flatten(),
         });
     }
 
