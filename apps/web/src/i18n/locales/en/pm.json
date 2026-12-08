@@ -1011,7 +1011,7 @@
       "create_success": "Task created",
       "create_title": "New task",
       "field_project": "Project",
-      "field_title": "Title",
+      "field_title": "Task title",
       "field_description": "Description",
       "field_priority": "Priority",
       "field_assignee": "Assignee",
