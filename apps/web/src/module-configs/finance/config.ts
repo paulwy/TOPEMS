@@ -4,15 +4,6 @@ import type { ModuleNavConfig } from '@/lib/navigation/types';
 import { FINANCE_PATHS } from './paths';
 import i18n from '@/i18n';
 
-/** BudgetManagementPage 路由 Props · 模板=list */
-interface BudgetManagementPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
 export const financeModuleConfig: RouteModuleConfig = {
   code: 'finance',
   get name() {
@@ -694,6 +685,23 @@ export const financeModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2,
     {
+      path: FINANCE_PATHS.reportSubscriptions,
+      element: lazyWithRetry(
+        () => import('@/components/finance/ReportSubscriptionsPage'),
+        'ReportSubscriptionsPage'
+      ),
+      module: 'finance',
+      code: 'finance-report-subscriptions',
+      get title() {
+        return i18n.t('finance.nav.finance-report-subscriptions');
+      },
+      titleKey: 'finance.nav.finance-report-subscriptions',
+      template: 'list',
+      group: 'analytics',
+      requiredPermissions: ['finance:report:read', 'finance:admin'],
+      action: 'write',
+    } satisfies RouteConfigV2,
+    {
       path: FINANCE_PATHS.financialAnalysis,
       element: lazyWithRetry(
         () => import('@/components/finance/FinancialAnalysisPage'),
@@ -1237,6 +1245,21 @@ export const financeNavConfig: ModuleNavConfig = {
       showInTabs: true,
       get description() {
         return i18n.t('finance.nav.finance-reports_desc');
+      },
+    },
+    {
+      code: 'finance-report-subscriptions',
+      get label() {
+        return i18n.t('finance.nav.finance-report-subscriptions');
+      },
+      labelKey: 'finance.nav.finance-report-subscriptions',
+      icon: 'Bell',
+      path: FINANCE_PATHS.reportSubscriptions,
+      permission: 'finance:admin',
+      order: 3,
+      group: 'analytics',
+      get description() {
+        return i18n.t('finance.nav.finance-report-subscriptions_desc');
       },
     },
     {

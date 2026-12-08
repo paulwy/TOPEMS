@@ -22,9 +22,9 @@ import { riskV59Api } from './riskV59';
 import { taxApi } from './tax';
 import { currencyApi } from './currency';
 import { openingBalanceApi } from './openingBalance';
-import { bankAccountApi } from './bankAccount';
 import { prepaymentApi } from './prepayment';
 import { refundApi } from './refund';
+import { reportSubscriptionApi } from './reportSubscription';
 
 export { accountApi } from './account';
 // 客户财务（原 api/crmFinance，2026-11-30 并入；实际打 finance 服务）
@@ -60,6 +60,16 @@ export type {
   PrepaymentReconcileCustomer,
 } from './prepayment';
 export { refundApi } from './refund';
+export { reportSubscriptionApi } from './reportSubscription';
+export type {
+  ReportSubscription,
+  ReportSubscriptionPage,
+  ReportSubscriptionQuery,
+  ReportSubscriptionInput,
+  ReportSubscriptionType,
+  ReportSubscriptionFrequency,
+  ReportSubscriptionFormat,
+} from './reportSubscription';
 export type {
   RefundRecord,
   RefundStatus,
@@ -129,6 +139,7 @@ export const financeApi = {
   openingBalance: openingBalanceApi,
   prepayment: prepaymentApi,
   refund: refundApi,
+  reportSubscription: reportSubscriptionApi,
 
   async getDashboard(): Promise<ApiResponse<FinanceDashboardStats>> {
     return apiClient.finance.get<FinanceDashboardStats>('/dashboard');

@@ -219,7 +219,7 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 既不能删（会砍真实 write 能力与已配权限 scope）也没有页面可接（硬接即摆设 UI）。清单见
 `docs/design/p1-unbound-write-endpoints.md`，按模块排期建页即可，建页后池里自动转已绑定。
 
-**P1 落地进展（2026-12-09）**：pm 28 条写端点已全部建页承接，BI 共 8 条接已有页面（analytics 归零），ticket 6 条、qms 6 条各新建两页、monitor 3 条新建一页、gis 2 条新建同步页、ai 2 条接已有 Copilot 页、unified-core 1 条接实例列表行操作、rd 1 条新建 AI 分析页承接，P1 63 → 2。
+**P1 落地进展（2026-12-09）**：pm 28 条写端点已全部建页承接，BI 共 8 条接已有页面（analytics 归零），ticket 6 条、qms 6 条各新建两页、monitor 3 条新建一页、gis 2 条新建同步页、ai 2 条接已有 Copilot 页、unified-core 1 条接实例列表行操作、rd 1 条新建 AI 分析页承接、finance 1 条新建报表订阅页承接，P1 63 → 1。
 
 | 批次 | 端点 | PR |
 |---|---|---|
@@ -241,6 +241,7 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 | ai copilot 会话上下文 | 2 条（sessions/{id}/records、sessions/{id}/context） | #1000 |
 | unified-core 流程实例启动 | 1 条（flow/instances/{id}/start） | #1004 |
 | rd AI 分析 | 1 条（POST /ai/analyses，连带 GET 列表） | #1005 |
+| finance 报表订阅 | 1 条（POST /reports/subscriptions，连带 GET 列表；PUT/DELETE 同页接线） | #1008 |
 
 方案见 `docs/design/pm-settlement-acceptance-plan.md`。期间修掉的真实后端/类型缺口：
 质检 `UpdateQualityCheckRequest` 缺 `result`（结果永远落不了库）、`DocumentFolder.parentId`
@@ -250,7 +251,7 @@ qms 告警确认写 `status='acknowledged'` 违反 `ck_qa_alert_messages_status_
 （只允许 active/inactive/archived，确认必然 500），改为归档 + 落 `acknowledged_by`/`acknowledged_at`；
 qms 告警规则与消息列表的「无筛选」分支漏 `deleted_at IS NULL`，软删数据会复活。
 
-剩 2 条按模块排期：finance 1、erp 1；
+剩 1 条按模块排期：erp 1；
 pm / analytics / ticket / qms / monitor 已无 P1。
 
 **BI 可视化一族的空壳实现（2026-12-09，重要）**：`PUT /api/bi/dashboards/{id}/links`、

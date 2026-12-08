@@ -26,6 +26,7 @@ export const FINANCE_PATHS = {
   consolidationReports: '/finance/consolidation-reports',
   consolidationInternalTransactions: '/finance/consolidation/internal-transactions',
   reports: '/finance/reports',
+  reportSubscriptions: '/finance/report-subscriptions',
   financialAnalysis: '/finance/financial-analysis',
   accountBalanceReport: '/finance/account-balance',
   balanceSheetReport: '/finance/balance-sheet',
