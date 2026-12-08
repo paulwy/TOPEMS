@@ -794,7 +794,7 @@
       "ai-copilotFaq_desc": "Maintain business Copilot FAQ knowledge"
     },
     "copilot_faq_page": {
-      "k0": "Active",
+      "k0": "Enabled",
       "k1": "Disabled",
       "k2": "FAQ Management",
       "k3": "Business copilot questions and answers",
@@ -805,7 +805,7 @@
       "k8": "Comma separated, e.g. \"expense,travel\"",
       "k9": "Category",
       "k10": "Status",
-      "k11": "Created at",
+      "k11": "Created At",
       "k12": "Copilot FAQ Admin",
       "k13": "Maintain the business copilot Q&A knowledge base for employee self-service",
       "k14": "Home",

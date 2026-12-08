@@ -1014,7 +1014,7 @@
       "field_title": "Task title",
       "field_description": "Description",
       "field_priority": "Priority",
-      "field_assignee": "Assignee",
+      "field_assignee": "Owner",
       "cancel": "Cancel",
       "submit": "Create"
     },
