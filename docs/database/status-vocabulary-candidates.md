@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-08T05:42:22.063Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-08T05:52:17.870Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -29,7 +29,7 @@
 | ehs | 19 | 31 | 14 |
 | erp | 29 | 64 | 22 |
 | finance | 27 | 79 | 14 |
-| gis | 1 | 10 | 0 |
+| gis | 1 | 11 | 0 |
 | hrm | 19 | 52 | 9 |
 | iam | 1 | 2 | 0 |
 | im | 1 | 1 | 1（该 schema 无任何 status 约束） |
@@ -114,7 +114,7 @@ pending(14)、active(12)、approved(6)、draft(5)、confirmed(5)、**all**(3)、
 
 ### gis
 
-active(10)
+active(11)
 
 ### hrm
 
