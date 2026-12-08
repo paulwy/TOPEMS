@@ -6,6 +6,7 @@ import CrudPage from '@/components/templates/CrudPage';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { PageContainer } from '@/components/common';
 import { processFlowSchema } from '@/schemas/mes';
+import { processFlowUnitLabel } from '@/schemas/mes/processFlow';
 import {
   processFlowApi,
   type ProcessFlow,
@@ -119,7 +120,7 @@ function ProcessFlowDetailContent({ row }: { row: Record<string, unknown> }) {
             {i18n.t('pages.process_flow_page.k3')}
           </Typography>
           <Typography variant='body2'>
-            {Number(row.capacity) || 0} {String(row.unit || i18n.t('mes.process_flow_page.k3'))}
+            {Number(row.capacity) || 0} {processFlowUnitLabel(row.unit, i18n.t('mes.process_flow_page.k3'))}
           </Typography>
         </Box>
         <Box>

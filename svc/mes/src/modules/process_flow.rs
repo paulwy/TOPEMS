@@ -22,6 +22,28 @@ use topems_shared_core::response::ApiResponse;
 /// `mes.process_flows.status` 的唯一取值集合。
 const PROCESS_FLOW_STATUSES: [&str; 3] = ["active", "inactive", "archived"];
 
+/// `mes.process_flows.unit` 的唯一取值集合（产能单位码值）。
+const PROCESS_FLOW_UNIT_CODES: [&str; 3] = ["pcs_per_hour", "units_per_hour", "sets_per_hour"];
+
+fn normalize_process_flow_unit(
+    raw: Option<&str>,
+) -> std::result::Result<Option<String>, String> {
+    let Some(value) = raw else { return Ok(None) };
+    let v = value.trim();
+    if v.is_empty() {
+        return Ok(None);
+    }
+    if PROCESS_FLOW_UNIT_CODES.contains(&v) {
+        Ok(Some(v.to_string()))
+    } else {
+        Err(format!(
+            "无效的产能单位 \"{}\", 允许: {}",
+            v,
+            PROCESS_FLOW_UNIT_CODES.join("/")
+        ))
+    }
+}
+
 fn normalize_process_flow_status(raw: &str) -> Option<&'static str> {
     let normalized = raw.trim().to_ascii_lowercase();
     PROCESS_FLOW_STATUSES
@@ -479,6 +501,10 @@ pub async fn create_process_flow(
     let capacity_value = capacity
         .map(|v| v.to_string().parse::<f64>().unwrap_or_default())
         .unwrap_or_default();
+    let unit = match normalize_process_flow_unit(body.unit.as_deref()) {
+        Ok(v) => v,
+        Err(hint) => return ApiResponse::bad_request(&hint),
+    };
     let tenant_id = match crate::shared::permission::require_write_tenant(&claims) {
         Ok(t) => t,
         Err(resp) => return resp,
@@ -516,7 +542,7 @@ pub async fn create_process_flow(
         route_id,
         body.production_line,
         capacity_value,
-        body.unit,
+        unit,
         tenant_id,
     )
     .fetch_one(&mut scope)
@@ -627,6 +653,11 @@ pub async fn update_process_flow(
         }
     };
 
+    let unit_value = match normalize_process_flow_unit(body.unit.as_deref()) {
+        Ok(v) => v,
+        Err(hint) => return ApiResponse::bad_request(&hint),
+    };
+
     let requested_status = match body.status.as_deref() {
         Some(raw) => match normalize_process_flow_status(raw) {
             Some(status) => Some(status.to_string()),
@@ -688,7 +719,7 @@ pub async fn update_process_flow(
     .bind(route_id)
     .bind(body.production_line)
     .bind(capacity_value)
-    .bind(body.unit)
+    .bind(unit_value)
     .bind(requested_status)
     .bind(uuid)
     .bind(tenant_id)
@@ -1644,7 +1675,7 @@ mod tests {
 }
 #[cfg(test)]
 mod lifecycle_tests {
-    use super::normalize_process_flow_status;
+    use super::{normalize_process_flow_status, normalize_process_flow_unit};
 
     #[test]
     fn process_flow_status_is_strict() {
@@ -1652,5 +1683,16 @@ mod lifecycle_tests {
         assert_eq!(normalize_process_flow_status("ACTIVE"), Some("active"));
         assert_eq!(normalize_process_flow_status("archived"), Some("archived"));
         assert_eq!(normalize_process_flow_status("bogus"), None);
+    }
+
+    #[test]
+    fn unit_codes_default_and_reject_chinese() {
+        assert_eq!(normalize_process_flow_unit(None).unwrap(), None);
+        assert_eq!(normalize_process_flow_unit(Some(" ")).unwrap(), None);
+        assert_eq!(
+            normalize_process_flow_unit(Some("pcs_per_hour")).unwrap(),
+            Some("pcs_per_hour".to_string())
+        );
+        assert!(normalize_process_flow_unit(Some("件/小时")).is_err());
     }
 }
