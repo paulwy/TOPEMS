@@ -13,6 +13,9 @@ export const GIS_PATHS = {
   tracking: '/gis/tracking',
   fence: '/gis/fence',
   devices: '/gis/devices',
+  geodata: '/gis/geodata',
+  baseMaps: '/gis/base-maps',
+  spatial: '/gis/spatial',
 } as const;
 export interface DashboardPageProps {}
 
@@ -112,6 +115,51 @@ export const gisModuleConfig: RouteModuleConfig = {
       requiredPermissions: ['gis:dashboard:read'],
       action: 'read',
     } as unknown as RouteConfigV2,
+    {
+      path: GIS_PATHS.geodata,
+      element: lazyWithRetry(() => import('@/components/gis/GeoDataPage'), 'GeoDataPage'),
+      module: 'gis',
+      code: 'gis-geodata',
+      get title() {
+        return i18n.t('gis.nav.gis-geodata');
+      },
+      titleKey: 'gis.nav.gis-geodata',
+      template: 'list',
+      group: 'master',
+      requiredPermissions: ['gis:geodata:read'],
+      action: 'read',
+    } as RouteConfigV2,
+    {
+      path: GIS_PATHS.baseMaps,
+      element: lazyWithRetry(() => import('@/components/gis/BaseMapPage'), 'BaseMapPage'),
+      module: 'gis',
+      code: 'gis-base-maps',
+      get title() {
+        return i18n.t('gis.nav.gis-base-maps');
+      },
+      titleKey: 'gis.nav.gis-base-maps',
+      template: 'list',
+      group: 'master',
+      requiredPermissions: ['gis:map:read'],
+      action: 'read',
+    } as RouteConfigV2,
+    {
+      path: GIS_PATHS.spatial,
+      element: lazyWithRetry(
+        () => import('@/components/gis/SpatialAnalysisPage'),
+        'SpatialAnalysisPage'
+      ),
+      module: 'gis',
+      code: 'gis-spatial-analysis',
+      get title() {
+        return i18n.t('gis.nav.gis-spatial-analysis');
+      },
+      titleKey: 'gis.nav.gis-spatial-analysis',
+      template: 'stats',
+      group: 'process',
+      requiredPermissions: ['gis:geodata:read'],
+      action: 'read',
+    } as RouteConfigV2,
   ],
 };
 
@@ -210,6 +258,51 @@ export const gisNavConfig: ModuleNavConfig = {
       showInSidebar: false,
       get description() {
         return i18n.t('gis.nav.gis-devices_desc');
+      },
+    },
+    {
+      code: 'gis-geodata',
+      get label() {
+        return i18n.t('gis.nav.gis-geodata');
+      },
+      labelKey: 'gis.nav.gis-geodata',
+      icon: 'Database',
+      path: GIS_PATHS.geodata,
+      permission: 'gis:geodata:read',
+      order: 4,
+      group: 'master',
+      get description() {
+        return i18n.t('gis.nav.gis-geodata_desc');
+      },
+    },
+    {
+      code: 'gis-base-maps',
+      get label() {
+        return i18n.t('gis.nav.gis-base-maps');
+      },
+      labelKey: 'gis.nav.gis-base-maps',
+      icon: 'Layers',
+      path: GIS_PATHS.baseMaps,
+      permission: 'gis:map:read',
+      order: 6,
+      group: 'master',
+      get description() {
+        return i18n.t('gis.nav.gis-base-maps_desc');
+      },
+    },
+    {
+      code: 'gis-spatial-analysis',
+      get label() {
+        return i18n.t('gis.nav.gis-spatial-analysis');
+      },
+      labelKey: 'gis.nav.gis-spatial-analysis',
+      icon: 'Box',
+      path: GIS_PATHS.spatial,
+      permission: 'gis:geodata:read',
+      order: 7,
+      group: 'process',
+      get description() {
+        return i18n.t('gis.nav.gis-spatial-analysis_desc');
       },
     },
   ],

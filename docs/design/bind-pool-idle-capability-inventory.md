@@ -563,3 +563,22 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 - 测试 3 例。
 
 **池 v128**：候选 591、P1 **14**、P0 0、下线候选 557、占位/别名 36、等价形态（新增 4 条：business-tools batch 三动词 + flow monitor `.../complete`）、非前端豁免 58。**unified-core P1 已清零**，余下 14 条全在 gis。
+
+## v129 · GIS 三页：空间数据 / 底图定义 / 空间分析（gis P1 14→4，总池 15→5）
+
+**空间数据（`PUT|DELETE /geodata/{id}` + 顺带激活 list/get/create）**
+- 后端 `svc/gis/src/modules/geodata.rs` 是一套完整 CRUD：`GET /geodata`（`{geodata,total}`）、`POST /geodata`（`CreateGeoData{name,data_type,format,geojson_data?,metadata?}`）、`GET|PUT|DELETE /geodata/{id}`（`UpdateGeoData{name,data_type,metadata?,status?}`）、`POST /geodata/upload`、`POST /geodata/{id}/convert`、`GET /geodata/{id}/features`。前端此前对该前缀**零调用**（只有 `api/client.ts` 一条 csrf 正则提到 geodata）。
+- 新增 `api/gis/geodata.ts` + `components/gis/GeoDataPage.tsx`（`/gis/geodata`，nav `gis-geodata`，perm `gis:geodata:read`）：列表（名称/类型/格式/要素数/状态/时间）、新建（GeoJSON 文本域本地校验 JSON）、编辑（后端 PUT **不含** format/geojson，因此这两项在编辑态只读并明示）、详情（extent + GeoJSON 预览）、删除二次确认。测试 3 例。
+
+**底图定义与图层（`POST /maps/create`、`PUT|DELETE /maps/{id}`、`POST /maps/{id}/layers`、`DELETE /maps/{id}/layers/{layer_id}`）**
+- 这是 `gis.maps` + `gis.map_layers` 旧实体的管理面（`svc/gis/src/modules/map.rs`），`map_type/projection/bounds/center/zoom_level` 一应俱全；前端 `api/gis/map.ts` 全部走 `/factory-maps`（另一张表），所以 `/maps` 整组零调用。注意 `gis.pipelines.map_id` NOT NULL 指向 `gis.maps`，数据侧仍在用，因此补管理入口而不是退役。
+- 新增 `api/gis/baseMaps.ts` + `components/gis/BaseMapPage.tsx`（`/gis/base-maps`，nav `gis-base-maps`，perm `gis:map:read`）：底图 CRUD（code 创建后只读、center/bounds 走 JSON 校验、zoom 数值校验）+ 图层弹窗（`{layers,total}` 加载、新增（layer_type/source_type/source_url/opacity 0~1/z_index/visible）、删除二次确认）。测试 3 例。
+
+**空间分析（`POST /spatial/buffer|intersect|union`）**
+- 后端 `svc/gis/src/modules/spatial.rs` 六个分析端点，本轮接三个：`BufferRequest{geometry,distance,unit?}`、`IntersectRequest{geometry1,geometry2}`、`UnionRequest{geometries[]}`，统一返回 `{result,execution_time_ms}`，结果落 `gis.spatial_analysis`。handler 运行时权限是 `GisPermission::All`，utoipa 声明 `gis:geodata:write`。
+- 新增 `api/gis/spatial.ts` + `components/gis/SpatialAnalysisPage.tsx`（`/gis/spatial`，nav `gis-spatial-analysis`，perm `gis:geodata:read`）：三 Tab 切换，几何输入为 GeoJSON Geometry 文本（union 接受单 Geometry 或数组），本地校验 JSON/距离/单位，结果区展示 `execution_time_ms` 与格式化 JSON。测试 3 例。
+
+**池 v129**：候选 508、P1 **5**（gis 4 + qms 1）、P0 0、下线候选 483、占位/别名 33、契约兜底桩 0、非前端豁免 58。gis 余下 4 条均有定性障碍，不在本批：
+- `POST /locations/create`：`gis.locations` 旧实体，前端全部接 `gis.business_locations`（`api/gis/business.ts`）；`/locations` 组其余端点也零调用，需产品拍板「建页」或「退役保表」。
+- `POST /devices/{id}/location`、`POST /sync/positions/batch`、`POST /sync/evidence/batch`：设备 GPS 与离线批上报通道，Web 只读轨迹；mobile `syncService` 未显式调用、后端 handler 仍带 `#[allow(dead_code)]`，需与移动端确认接入计划后才能定「通道」或「下线」。
+- qms `PUT /api/qms/quality-tasks/{id}/status` 由并行会话合并引入，不属本轮范围。
