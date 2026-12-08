@@ -44,21 +44,6 @@ export const inventoryTurnoverSchema: EntitySchema = {
       listWidth: 170,
     },
     {
-      name: 'category',
-      label: i18n.t('scm.inventory_turnover.k4'),
-      type: 'text',
-      listWidth: 110,
-      renderCell: (row: Record<string, unknown>, _index: number) => {
-        const value = row.category as string | undefined;
-        if (!value) return '-';
-        return React.createElement(Chip, {
-          label: value,
-          size: 'small',
-          variant: 'outlined',
-        });
-      },
-    },
-    {
       name: 'warehouse_name',
       label: i18n.t('scm.inventory_turnover.k30'),
       type: 'text',
@@ -179,7 +164,6 @@ export const inventoryTurnoverSchema: EntitySchema = {
     columns: [
       'material_code',
       'material_name',
-      'category',
       'warehouse_name',
       'ending_inventory',
       'inventory_value',
@@ -188,32 +172,9 @@ export const inventoryTurnoverSchema: EntitySchema = {
     ],
     searchFields: ['material_code', 'material_name'],
     pageSize: 10,
-    filters: [
-      {
-        id: 'category',
-        label: i18n.t('scm.inventory_turnover.k16'),
-        type: 'select',
-        options: [
-          { label: i18n.t('scm.inventory_turnover.k17'), value: 'all' },
-          {
-            label: i18n.t('scm.inventory_turnover.k18'),
-            value: i18n.t('scm.inventory_turnover.k19'),
-          },
-          {
-            label: i18n.t('scm.inventory_turnover.k20'),
-            value: i18n.t('scm.inventory_turnover.k21'),
-          },
-          {
-            label: i18n.t('scm.inventory_turnover.k22'),
-            value: i18n.t('scm.inventory_turnover.k23'),
-          },
-          {
-            label: i18n.t('scm.inventory_turnover.k24'),
-            value: i18n.t('scm.inventory_turnover.k25'),
-          },
-        ],
-      },
-    ],
+    // 原「分类」筛选去掉了：scm.wms_inventory_snapshots.category 从建表至今
+    // 没有任何写入路径（event_handlers 的 WMS 同步只写数量/金额，不写 category），
+    // 四个中文选项恒 0 命中，属对空列的伪枚举。等 WMS 侧确认分类字段口径后再按码值接回。
   },
 
   // 该资源是分析结果，没有任何写入动作
@@ -225,7 +186,6 @@ export const inventoryTurnoverSchema: EntitySchema = {
       fields: [
         'material_code',
         'material_name',
-        'category',
         'warehouse_name',
         'specification',
         'unit',
