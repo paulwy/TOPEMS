@@ -1171,6 +1171,19 @@ def main():
         fn_src = row[6] if len(row) > 6 and isinstance(row[6], str) else ""
         not_implemented = bool(re.search(r"error_value\s*\(\s*501", fn_src)) and "未实现" in fn_src
 
+        # 空壳 handler：形参名带下划线（`State(_state)` / `Json(_config)` 未使用）、函数体
+        # 没有任何 `.await`（即没有真实 DB / 服务调用）、不含 sqlx、只回
+        # `{"success": true, "message": ...}`。analytics 的
+        # `PUT /api/bi/dashboards/{id}/links`、`DELETE /api/bi/annotations/{id}`、
+        # `POST /api/bi/widgets/{id}/export`、`PUT /widgets/{id}/drilldown` 就是这个形态：
+        # 契约通了、落库没做，前端接上就是造假能力，按契约兜底桩处理。
+        empty_impl = (
+            re.search(r"\b(?:State|Json|Path|Query|Extension)\(_\w+\)", fn_src) is not None
+            and ".await" not in fn_src
+            and re.search(r'"message"\s*:', fn_src) is not None
+            and "sqlx::" not in fn_src
+        )
+
         is_weak = norm in weak
         for w in weak:
             if not is_weak and len(tail_segments(norm)) >= 2 and tail_segments(w)[-2:] == tail_segments(norm)[-2:]:
@@ -1192,7 +1205,7 @@ def main():
             pri = "等价形态"
             tend = "前端用等价端点"
             stats_eq[svc] += 1
-        elif stub_match(svc, raw) or not_implemented:
+        elif stub_match(svc, raw) or not_implemented or empty_impl:
             pri = "契约兜底桩"
             tend = "待实现"
             stats_stub[svc] += 1

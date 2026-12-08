@@ -91,3 +91,16 @@ export async function listDashboardShares(id: string) {
 export async function deleteShareLink(shareId: string) {
   return await apiClient.bi.delete(`/dashboard/share/${shareId}`);
 }
+
+export interface ImportDashboardInput {
+  name: string;
+  description?: string;
+  layout: Record<string, unknown>;
+  owner_id: string;
+  is_public?: boolean;
+}
+
+/** 后端 ImportDashboardRequest：name/layout/owner_id 必填，直接 INSERT 一条新看板。 */
+export async function importDashboard(data: ImportDashboardInput) {
+  return await apiClient.bi.post('/dashboard/import', data);
+}

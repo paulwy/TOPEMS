@@ -4130,5 +4130,8 @@
   "pages.srm_contract_detail_page.terms_remove_row": "删除该行",
   "pages.srm_contract_detail_page.terms_submit": "提交",
   "pages.srm_contract_detail_page.terms_cancel": "取消",
-  "pages.srm_contract_detail_page.terms_added": "条款已添加"
+  "pages.srm_contract_detail_page.terms_added": "条款已添加",
+  "pages.report_schedule_page.k59": "启用",
+  "pages.report_schedule_page.k60": "暂停",
+  "pages.report_schedule_page.k63": "切换调度状态失败"
 }

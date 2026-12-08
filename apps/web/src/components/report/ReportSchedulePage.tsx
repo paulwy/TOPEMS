@@ -25,6 +25,8 @@ import {
   Edit as EditIcon,
   Delete as DeleteIcon,
   Play as PlayIcon,
+  Pause as PauseIcon,
+  PlayCircle as PlayCircleIcon,
   History as HistoryIcon,
   X as XIcon,
 } from 'lucide-react';
@@ -188,6 +190,26 @@ const ReportSchedulePage: React.FC = () => {
     },
     onError: (err: unknown) => {
       setError((err as Error).message || i18n.t('pages.report_schedule_page.k15'));
+    },
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await reportApi.toggleSchedule(id);
+      if (!response.success) {
+        throw new Error(response.message || i18n.t('pages.report_schedule_page.k63'));
+      }
+      return id;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.AD_HOC.REPORT_SCHEDULES_BASE,
+        exact: false,
+        refetchType: 'active',
+      });
+    },
+    onError: (err: unknown) => {
+      setError((err as Error).message || i18n.t('pages.report_schedule_page.k63'));
     },
   });
 
@@ -394,6 +416,31 @@ const ReportSchedulePage: React.FC = () => {
   const renderRowActions = useCallback(
     (row: ReportSchedule) => (
       <Box sx={{ display: 'flex', gap: 1 }}>
+        {(row.status === 'active' || row.status === 'paused') && (
+          <Tooltip
+            title={
+              row.status === 'active'
+                ? i18n.t('pages.report_schedule_page.k60')
+                : i18n.t('pages.report_schedule_page.k59')
+            }
+          >
+            <span>
+              <IconButton
+                size='small'
+                color={row.status === 'active' ? 'warning' : 'success'}
+                onClick={() => toggleMutation.mutate(row.id)}
+                disabled={toggleMutation.isPending}
+                aria-label={
+                  row.status === 'active'
+                    ? i18n.t('pages.report_schedule_page.k60')
+                    : i18n.t('pages.report_schedule_page.k59')
+                }
+              >
+                {row.status === 'active' ? <PauseIcon size={18} /> : <PlayCircleIcon size={18} />}
+              </IconButton>
+            </span>
+          </Tooltip>
+        )}
         <Tooltip title={i18n.t('pages.report_schedule_page.k31')}>
           <span>
             <IconButton
@@ -449,6 +496,7 @@ const ReportSchedulePage: React.FC = () => {
       handleDelete,
       executeMutation.isPending,
       deleteMutation.isPending,
+      toggleMutation,
     ]
   );
 

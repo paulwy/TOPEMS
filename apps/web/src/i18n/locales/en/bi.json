@@ -964,5 +964,13 @@
   "bi.bi_dashboard_page.revoke": "Revoke",
   "bi.bi_dashboard_page.revoke_ok": "Share link revoked",
   "bi.bi_dashboard_page.revoke_failed": "Failed to revoke share link",
-  "bi.bi_dashboard_page.close": "Close"
+  "bi.bi_dashboard_page.close": "Close",
+  "bi.bi_dashboard_page.import_action": "Import",
+  "bi.bi_dashboard_page.import_title": "Import dashboard",
+  "bi.bi_dashboard_page.import_json_label": "Dashboard JSON",
+  "bi.bi_dashboard_page.import_json_hint": "Requires name, owner_id and layout (description and is_public are optional); a new dashboard is created on import",
+  "bi.bi_dashboard_page.import_invalid": "Invalid JSON, or name / owner_id / layout is missing",
+  "bi.bi_dashboard_page.import_ok": "Dashboard imported",
+  "bi.bi_dashboard_page.import_failed": "Failed to import dashboard",
+  "bi.bi_dashboard_page.import_submit": "Import"
 }
