@@ -2,6 +2,8 @@ use axum::{routing::delete, routing::get, routing::post, routing::put, Router};
 use topems_shared_auth::middleware::require_permission;
 use topems_shared_bootstrap::{bootstrap_service_shared, build_application, run, ServiceConfig};
 use topems_shared_db::scope::Db;
+use topems_shared_service_client::service_client::api::hrm_api::HrmApi;
+use topems_shared_service_client::service_client::trait_api::TypedServiceClient;
 
 /// 管理类路由动作门：仅 `communication:admin` 可访问；个人类路由不加此门（auth 即放行）。
 /// 以 MethodRouter 粒度挂载，同一路径的读/写可分别归类（如 `/notifications` 的 GET
@@ -16,6 +18,7 @@ where
 }
 
 mod im;
+mod im_directory;
 mod im_event;
 mod im_location;
 mod im_service;
@@ -604,6 +607,11 @@ async fn main() -> anyhow::Result<()> {
         post(notification_batch::broadcast_with_template),
     );
 
+    // HRM 企业只读目录客户端：启动期构造一次（连接池复用）。构造失败（如 URL 非法）
+    // 时为 None，通讯录 handler 统一返回 503，不阻断 IM 消息/通知等核心链路；运行时按
+    // 请求复制为携带用户 Bearer/租户头的身份客户端（见 im_directory）。
+    let hrm_directory_client = TypedServiceClient::<HrmApi>::from_env_default().ok();
+
     let protected_routes = Router::new()
         .merge(notification_read)
         .merge(notification_write)
@@ -631,6 +639,8 @@ async fn main() -> anyhow::Result<()> {
         // 事件发布器经 Extension 下发给业务 handler（State 仍为 Db，最小侵入）；
         // 事件总线未启用 / 初始化失败时为 None，handler 静默跳过发布。
         .layer(axum::Extension(ctx.event_publisher.clone()))
+        // HRM 目录客户端经 Extension 下发（State 仍为 Db）；None 时通讯录端点返回 503。
+        .layer(axum::Extension(hrm_directory_client))
         // 个人类路由仅需认证；管理类路由在各自的 MethodRouter 上挂 admin_only。
         .with_state(db.clone());
 

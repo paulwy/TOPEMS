@@ -13,8 +13,11 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_auth::verify_internal_token;
 use topems_shared_db::scope::Db;
 use topems_shared_event::event::{EventPublisher, ImMessageEventPayload};
+use topems_shared_service_client::service_client::api::hrm_api::{HrmApi, HrmDirectoryQuery};
+use topems_shared_service_client::service_client::trait_api::TypedServiceClient;
 use uuid::Uuid;
 
+use crate::im_directory::{self, ContactListQuery};
 use crate::im_service as svc;
 
 /// 统一成功信封（沿用原 `Json<serde_json::Value>` 返回形态，不改契约）
@@ -481,25 +484,55 @@ pub async fn internal_room_access(
     get,
     security(("BearerAuth" = ["communication:read"])),
     path = "/im/contacts",
+    params(
+        ("keyword" = Option<String>, Query, description = "姓名/工号模糊搜索"),
+        ("department_id" = Option<Uuid>, Query, description = "部门 ID（UUID）"),
+        ("page" = Option<i64>, Query, description = "页码，从 1 开始"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，1-100"),
+    ),
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 200, description = "获取企业通讯录成功", body = serde_json::Value),
+        (status = 400, description = "查询参数非法"),
+        (status = 403, description = "无通讯录访问权限"),
+        (status = 503, description = "通讯录服务暂不可用"),
         (status = 500, description = "Internal server error")
     ),
     tag = "im"
 )]
-pub async fn list_contacts(State(_db): State<Db>) -> Json<serde_json::Value> {
-    fail((
-        501,
-        "通讯录联系人列表尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
-    ))
+pub async fn list_contacts(
+    State(_db): State<Db>,
+    Extension(hrm): Extension<Option<TypedServiceClient<HrmApi>>>,
+    headers: HeaderMap,
+    Query(query): Query<ContactListQuery>,
+) -> Json<serde_json::Value> {
+    let Some(client) = hrm else {
+        return fail((503, "通讯录服务暂不可用".to_string()));
+    };
+    let (keyword, department_id, page, page_size) = query.normalized();
+    // 以当前用户身份透传调用 HRM：租户/权限随真实用户走，不做服务令牌提权。
+    let user_client = im_directory::user_scoped_hrm(&client, &headers);
+    let directory_query = HrmDirectoryQuery {
+        keyword,
+        department_id,
+        page: Some(page),
+        page_size: Some(page_size),
+        include_inactive: Some(false),
+        user_id: None,
+    };
+    match user_client.list_directory(&directory_query).await {
+        Ok(page) => ok(im_directory::directory_page_data(page), "获取联系人成功"),
+        Err(err) => fail(im_directory::map_directory_error(&err)),
+    }
 }
 
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["communication:write"])),
     path = "/im/contacts",
+    description = "企业通讯录为只读目录；个人好友新增能力尚未开放，请勿调用。",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
+        (status = 501, description = "个人好友写能力尚未开放"),
         (status = 500, description = "Internal server error")
     ),
     tag = "im"
@@ -995,8 +1028,9 @@ pub async fn list_contact_groups(State(_db): State<Db>) -> Json<serde_json::Valu
     post,
     security(("BearerAuth" = [])),
     path = "/api/communication/im/contact-groups",
+    description = "企业通讯录为只读目录；个人好友分组写能力尚未开放，请勿调用。",
     tag = "communication",
-    responses((status = 200, description = "post /api/communication/im/contact-groups"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/communication/im/contact-groups"), (status = 501, description = "个人好友分组写能力尚未开放"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn create_contact_group(
     State(_db): State<Db>,
@@ -1013,8 +1047,9 @@ pub async fn create_contact_group(
     put,
     security(("BearerAuth" = [])),
     path = "/api/communication/im/contact-groups/{id}",
+    description = "企业通讯录为只读目录；个人好友分组写能力尚未开放，请勿调用。",
     tag = "communication",
-    responses((status = 200, description = "put /api/communication/im/contact-groups/{id}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "put /api/communication/im/contact-groups/{id}"), (status = 501, description = "个人好友分组写能力尚未开放"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn update_contact_group(
     State(_db): State<Db>,
@@ -1032,8 +1067,9 @@ pub async fn update_contact_group(
     delete,
     security(("BearerAuth" = [])),
     path = "/api/communication/im/contact-groups/{id}",
+    description = "企业通讯录为只读目录；个人好友分组写能力尚未开放，请勿调用。",
     tag = "communication",
-    responses((status = 200, description = "delete /api/communication/im/contact-groups/{id}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "delete /api/communication/im/contact-groups/{id}"), (status = 501, description = "个人好友分组写能力尚未开放"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn delete_contact_group(
     State(_db): State<Db>,
@@ -1202,22 +1238,40 @@ pub async fn search_messages(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["communication:read"])),
     path = "/im/contacts/{id}",
-    tag = "Auto-Backfill",
+    tag = "im",
     params(
-        ("id" = String, Path, description = "id"),
+        ("id" = Uuid, Path, description = "IAM 用户 ID（UUID）"),
     ),
-    responses((status = 200, description = "get /im/contacts/{id}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "获取联系人成功", body = serde_json::Value),
+        (status = 400, description = "ID 非法"),
+        (status = 403, description = "无通讯录访问权限"),
+        (status = 404, description = "联系人不存在"),
+        (status = 503, description = "通讯录服务暂不可用"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_contact(
     State(_db): State<Db>,
-    Path(_id): Path<String>,
+    Extension(hrm): Extension<Option<TypedServiceClient<HrmApi>>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
 ) -> Json<serde_json::Value> {
-    fail((
-        501,
-        "通讯录联系人详情尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
-    ))
+    let user_id = match svc::parse_uuid("联系人 ID", &id) {
+        Ok(value) => value,
+        Err(err) => return fail(err),
+    };
+    let Some(client) = hrm else {
+        return fail((503, "通讯录服务暂不可用".to_string()));
+    };
+    let user_client = im_directory::user_scoped_hrm(&client, &headers);
+    match user_client.get_directory_by_user(user_id).await {
+        Ok(Some(entry)) => ok(im_directory::to_im_contact(entry), "获取联系人成功"),
+        Ok(None) => fail((404, "联系人不存在".to_string())),
+        Err(err) => fail(im_directory::map_directory_error(&err)),
+    }
 }
 
 // 文档注解迁移：原 _doc_communication_im_contacts_id_delete 影子
@@ -1225,8 +1279,9 @@ pub async fn get_contact(
     delete,
     security(("BearerAuth" = [])),
     path = "/api/communication/im/contacts/{id}",
+    description = "企业通讯录为只读目录；个人好友删除能力尚未开放，请勿调用。",
     tag = "communication",
-    responses((status = 200, description = "delete /api/communication/im/contacts/{id}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "delete /api/communication/im/contacts/{id}"), (status = 501, description = "个人好友写能力尚未开放"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn remove_contact(
     State(_db): State<Db>,
@@ -1243,8 +1298,9 @@ pub async fn remove_contact(
     put,
     security(("BearerAuth" = [])),
     path = "/api/communication/im/contacts/{id}",
+    description = "企业通讯录为只读目录；个人好友更新能力尚未开放，请勿调用。",
     tag = "communication",
-    responses((status = 200, description = "put /api/communication/im/contacts/{id}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "put /api/communication/im/contacts/{id}"), (status = 501, description = "个人好友写能力尚未开放"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn update_contact(
     State(_db): State<Db>,

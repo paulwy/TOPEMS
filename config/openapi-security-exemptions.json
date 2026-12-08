@@ -86,14 +86,6 @@
     },
     {
       "method": "GET",
-      "path": "/im/contacts/{id}",
-      "handler": "get_contact",
-      "module": "communication",
-      "source": "svc/communication/src/im.rs:1181",
-      "class": "personal-self"
-    },
-    {
-      "method": "GET",
       "path": "/im/online-status/{id}",
       "handler": "get_online_status",
       "module": "communication",

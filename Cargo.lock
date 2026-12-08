@@ -5708,6 +5708,7 @@ dependencies = [
  "topems-shared-core",
  "topems-shared-db",
  "topems-shared-event",
+ "topems-shared-service-client",
  "tracing",
  "url",
  "utoipa",

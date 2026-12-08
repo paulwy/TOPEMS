@@ -1,5 +1,6 @@
 pub mod admin_gate_ratchet;
 pub mod im;
+pub mod im_directory;
 pub mod im_event;
 pub mod im_location;
 pub mod im_service;

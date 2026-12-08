@@ -51,6 +51,42 @@ pub struct HrmCompany {
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }
 
+/// 企业只读通讯录目录查询参数（与 HRM `GET /directory` 对齐）。
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct HrmDirectoryQuery {
+    pub keyword: Option<String>,
+    pub department_id: Option<Uuid>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+    pub include_inactive: Option<bool>,
+    pub user_id: Option<Uuid>,
+}
+
+/// 企业通讯录条目（字段白名单：不含手机/邮箱/证件/薪资/地址等敏感 PII）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HrmDirectoryEntry {
+    /// IAM 用户 ID；仅返回已绑定系统账号的员工。
+    pub user_id: Uuid,
+    pub employee_id: Uuid,
+    pub name: String,
+    pub department_id: Option<Uuid>,
+    pub department_name: Option<String>,
+    pub position: Option<String>,
+    pub avatar_url: Option<String>,
+}
+
+/// HRM 分页目录（HRM 统一响应序列化为 camelCase）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HrmDirectoryPage {
+    pub items: Vec<HrmDirectoryEntry>,
+    pub total: i64,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+    pub total_pages: Option<i64>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HrmAttendanceStats {
     pub total_days: i64,
@@ -228,6 +264,42 @@ impl TypedServiceClient<HrmApi> {
     ) -> ServiceClientResult<serde_json::Value> {
         let path = self.build_path("/leaves");
         self.post(&path, data).await
+    }
+
+    /// 查询企业只读通讯录目录（调用方需以用户身份透传 token/租户头，不使用服务令牌）。
+    ///
+    /// HRM 端返回 `ApiResponse<ListResponse<DirectoryEntry>>`，`get` 会自动拆信封。
+    pub async fn list_directory(
+        &self,
+        query: &HrmDirectoryQuery,
+    ) -> ServiceClientResult<HrmDirectoryPage> {
+        let qs = serde_urlencoded::to_string(query).unwrap_or_default();
+        let path = if qs.is_empty() {
+            "/directory".to_string()
+        } else {
+            format!("/directory?{qs}")
+        };
+        self.get(&self.build_path(&path)).await
+    }
+
+    /// 按 IAM user_id 精确取单个目录条目。
+    ///
+    /// 单人查询放开在职过滤（`include_inactive=true`），使历史会话中的离职员工仍可展示；
+    /// 不存在（未绑定账号 / 跨租户 / 已删除）返回 `Ok(None)`。
+    pub async fn get_directory_by_user(
+        &self,
+        user_id: Uuid,
+    ) -> ServiceClientResult<Option<HrmDirectoryEntry>> {
+        let page = self
+            .list_directory(&HrmDirectoryQuery {
+                user_id: Some(user_id),
+                include_inactive: Some(true),
+                page: Some(1),
+                page_size: Some(1),
+                ..HrmDirectoryQuery::default()
+            })
+            .await?;
+        Ok(page.items.into_iter().next())
     }
 }
 
