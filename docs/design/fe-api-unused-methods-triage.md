@@ -219,6 +219,12 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 既不能删（会砍真实 write 能力与已配权限 scope）也没有页面可接（硬接即摆设 UI）。清单见
 `docs/design/p1-unbound-write-endpoints.md`，按模块排期建页即可，建页后池里自动转已绑定。
 
+**P1 落地进展（2026-12-09）**：pm 结算/验收 14 条已建页接入（方案
+`docs/design/pm-settlement-acceptance-plan.md`，PR #940/#943/#945/#946），P1 63 → 49；
+验收 12 个端点（7 写 + 5 读）全部绑定。剩 49 条按模块排期，其中 pm 还有 14 条非结算/验收端点
+（缺陷、报告模板、合同附件、质量检查、预算项等），未定批次。
+
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
