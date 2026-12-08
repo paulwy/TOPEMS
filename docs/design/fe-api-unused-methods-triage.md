@@ -42,26 +42,26 @@ node scripts/ci/check-api-call-sites.mjs \
   曾把 `paymentApi / currencyApi / expenseApprovalApi / ruleTypedApi / analyticsApi` 等 19 个
   页面正在用的对象判成死代码。
 
-## 总账（四批删除后：6773 个导出方法 / 638 个 api 文件 / 3273 个扫描文件）
+## 总账（五批删除后：6759 个导出方法 / 638 个 api 文件 / 3273 个扫描文件）
 
 | 分层 | 方法数 | 含义 |
 |---|---|---|
-| 页面/组件有调用点（`used-app`，含聚合路径解析） | 2377 | 真在用 |
-| 仅 api 层内部包装（`used-api-internal`） | 1068 | 导出面无人用，底层有调用 |
-| 无任何调用点 | 3328 | 其中方法名全 src 零出现的属强证据，其余需复核 |
+| 页面/组件有调用点（`used-app`，含聚合路径解析） | 2380 | 真在用 |
+| 仅 api 层内部包装（`used-api-internal`，含 shorthand 聚合成员） | 1115 | 导出面无人用，底层有调用 |
+| 无任何调用点 | 3264 | 其中方法名全 src 零出现的属强证据，其余需复核 |
 
-对象级（868 个导出 api 对象）：
+对象级（855 个导出 api 对象）：
 
 | 判定 | 对象数 | 方法数 | 含义与处置 |
 |---|---|---|---|
-| `used` | 453 | — | 不动 |
+| `used` | 456 | — | 不动 |
 | `clean-dead` 且 `typesLeaked=0` | **29** | **29** | 全部是 `qms/adapters.ts` 的字段映射函数，**人工保留**（见下） |
-| `clean-dead` + `typesLeaked=1` | 13 | 13 | B 档：先把导出的 interface/type 迁到 `types/`，再删 |
+| `clean-dead` + `typesLeaked=1` | **0** | 0 | B 档已清空（见下：口径纠正后无需迁类型） |
 | `test-covered` | 16 | — | C 档：有单测覆盖、页面不用的"已实现未接线"能力，删前要产品裁决 |
-| `review` | 256 | — | D 档：聚合暴露 407 个对象、基础设施 104 个对象落在这里，其余是映射表/动态键 |
-| `api-only` | 101 | — | E 档：只裁导出面，内部包装链保留 |
+| `review` | 207 | — | D 档：聚合暴露 407 个对象、基础设施 104 个对象落在这里，其余是映射表/动态键 |
+| `api-only` | 147 | — | E 档：只裁导出面，内部包装链保留 |
 
-> 口径迭代：387（首版）→ 275（加测试/类型两维）→ 247（加短名链）→ 201（加聚合暴露）→ 90（三批删除）→ **29**（四批删除后）。
+> 口径迭代：387（首版）→ 275（加测试/类型两维）→ 247（加短名链）→ 201（加聚合暴露）→ 90（三批删除）→ 29（四批删除）→ **29**（五批删除后，全部为 qms 适配层）。
 > 每次收缩都发生在真正动手删的时候，被 tsc 抓回来的误判有：`paymentApi`、`currencyApi`、
 > `expenseApprovalApi`、`ruleTypedApi`、`analyticsApi`（短名链），`pdmVersionApi`、`pmApi` 的
 > `benefits/qualityCheck` 等（聚合 key 与对象名不同、复数形态），以及批四的
@@ -76,7 +76,7 @@ node scripts/ci/check-api-call-sites.mjs \
 | 批 2 | 整文件可删 + 文件级 import 检查 + 短名零痕迹 | 9 文件 / 19 对象 / 52 方法 | 已合入（本次，池 v174） |
 | 批 3 | 文件内含活对象：函数级引用检查后摘除死函数 | 14 文件 / 111 函数 | 已合入（本次，池 v175） |
 | 批 4 | 剩余 A 档（对象形态 + index 再导出链）+ 第五维薄壳判定 | 19 文件 / **56 对象 / 73 方法** | 已合入（本次，池 v176） |
-| 批 5 | B 档：迁类型后删 | 13 对象 / 13 方法 | 未开始 |
+| 批 5 | B 档单函数（ai 12 + tms 1） | 4 文件 / 13 函数 | 已合入（本次，池 v178） |
 
 批 4 删除清单：`pm/{document,report,budget,contract,notification,risk}.ts` 的 8 个死对象
 （`documentFolderApi`、`documentVersionApi`、`reportTemplateApi`、`budgetItemApi`、`projectContractApi`、
@@ -120,20 +120,22 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 `bi/{analytics,dashboard,visualization}.ts`、`consolidation/index.ts`。这些是各模块早期遗留的函数式 API
 （`export function listInventory()` 一类），模块后来改走对象式 api，函数本体再没人调。
 
-## B 档（13 个对象 / 13 方法：先迁移类型再删）
+## B 档已清空（原 13 个：ai 12 个单函数 + tms 1 个）
 
-ai 模块的 12 个单函数导出（`export function xxx()`），所在文件（`businessCopilot.ts`、
-`businessIntelligence.ts`、`governanceDashboard.ts`）同时导出被 api 层外引用的类型；
-外加 tms 的 `getStatusDistribution`（`api/tms/analytics.ts`）。
+批 5 摘除 4 文件 / 13 个函数：`ai/businessCopilot.ts`（`updateSelectedRecords`、`setContextData`）、
+`ai/businessIntelligence.ts`（`getAllFormDefinitions`、`autoFillForm`、`downloadDocument`）、
+`ai/governanceDashboard.ts`（7 个）、`tms/analytics.ts`（`getStatusDistribution` + 它的私有类型）。
 
-| 模块 | 对象 | 方法数 | 文件 |
-|---|---|---|---|
-| ai | `updateSelectedRecords` / `setContextData` | 1 / 1 | `api/ai/businessCopilot.ts` |
-| ai | `getAllFormDefinitions` / `autoFillForm` / `downloadDocument` | 各 1 | `api/ai/businessIntelligence.ts` |
-| ai | `getGovernanceScore` / `getRiskAssessment` / `getCostAnalysis` / `getKeyMetrics` / `getSecurityEvents` / `getAuditSummary` / `exportGovernanceReport` | 各 1 | `api/ai/governanceDashboard.ts` |
-| tms | `getStatusDistribution` | 1 | `api/tms/analytics.ts` |
+**口径纠正：B 档不需要「先迁类型」。** 原方案假设要删整个文件，所以得先把外部引用的类型搬走；
+但实际删除的是**文件里的函数**，文件与导出类型原地保留，外部 `import type` 完全不受影响。
+批 5 就是直接摘函数、不动类型，tsc 一次通过。只有"整文件删"才需要迁类型前置。
 
-处置：先把类型搬到 `api/ai/types.ts`，再删函数。
+### 第六维：对象字面量 shorthand
+
+`tmsAnalyticsApi = { getStatusDistribution, ... }` 这种 `{ x }` 缩写也是对该函数的引用。
+首版只认 `obj.prop` 与 `{ prop } = obj`，漏了对象的 shorthand 写法，删函数后编译报
+`No value exists in scope for the shorthand property`。补上后 `used-api-internal` 1068 → **1115**，
+`review` 从 256 降到 207——一批「被同文件聚合对象挂着的函数」归位到 api-only，不再可能被误判可删。
 
 ## C 档（16 个对象 / 16 方法：有单测的未接线能力）
 
@@ -170,7 +172,7 @@ ai 模块的 12 个单函数导出（`export function xxx()`），所在文件�
 ## 处置顺序（按可执行性）
 
 1. **A 档已完成**（四批，累计 79 文件 / 358 方法）：剩 29 个 qms 适配层按第五维保留。
-2. **B 档随后**（13 个）：迁移类型 → 删对象；迁移那一步单独 PR，避免一个 PR 同时动类型与调用面。
+2. **B 档已完成**（13 个函数）：直接摘函数、类型原地保留；只有整文件删才需要迁类型前置。
 3. **C 档等裁决**：不擅自删。要么接线（进 to_bind 主线），要么产品确认下线。
 4. **D 档（review 256）**：先人工扫一遍，`appMentions>0` 的多半是映射表/动态键，不可删。
 5. **E 档最后**：只裁导出，收益是减小公共面，不影响运行。
@@ -192,5 +194,5 @@ ai 模块的 12 个单函数导出（`export function xxx()`），所在文件�
 - 因此每个对象下线前必须过 `appMentions / testMentions / typesLeaked` 三列，
   **不要按方法数直接批量删**。
 
-完整 868 个对象的判定：`docs/design/triage/fe-api-api-objects.csv`
+完整 855 个对象的判定：`docs/design/triage/fe-api-api-objects.csv`
 （`module,api,file,total,app,apiOnly,appMentions,testMentions,chainMentions,aggrExposed,typesLeaked,verdict`）。
