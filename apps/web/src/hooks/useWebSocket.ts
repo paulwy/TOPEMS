@@ -110,15 +110,38 @@ function nextRpcId(): string {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-/** 超管：取当前切租户 ID；非超管返回 null（租户由 token 决定） */
-function getSuperuserTenantId(): string | null {
+/** 仅解码 JWT payload（base64url），不做验签；签名由后端校验。 */
+function readTenantIdFromJwt(token: string | null | undefined): string | null {
+  if (!token || token.split('.').length !== 3) return null;
+  try {
+    const payloadSegment = token.split('.')[1];
+    const base64 = payloadSegment.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const payload = JSON.parse(atob(padded)) as { tenant_id?: unknown };
+    return typeof payload.tenant_id === 'string' && UUID_RE.test(payload.tenant_id)
+      ? payload.tenant_id
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 超管：取当前连接租户 ID；非超管返回 null（普通用户租户以 JWT claims 为准，前端不得覆盖）。
+ * 优先级：显式切换租户写入的 `current_tenant_id` > 历史 `tenant_id` 键 > JWT `tenant_id` claim。
+ * 后端对超管握手强制要求显式 `?tenant_id=`（即使 JWT 内含 claim 也不据此放行）；首次登录尚未
+ * 切换租户时 localStorage 两个键都为空，故用 JWT claim 作为默认锚定租户，避免 WS 被 403。
+ */
+function getSuperuserTenantId(token?: string | null): string | null {
   try {
     const user = JSON.parse(localStorage.getItem('user') || 'null') as {
       is_superuser?: boolean;
     } | null;
     if (user?.is_superuser !== true) return null;
     // 切换租户写 `current_tenant_id`；dev 注入/部分登录态只写 `tenant_id`，两者回落兼容。
-    return localStorage.getItem('current_tenant_id') || localStorage.getItem('tenant_id');
+    const stored = localStorage.getItem('current_tenant_id') || localStorage.getItem('tenant_id');
+    if (stored) return stored;
+    return readTenantIdFromJwt(token);
   } catch {
     return null;
   }
@@ -135,7 +158,7 @@ function resolveWsBase(): string {
 function buildWsUrl(baseUrl: string, token: string | null, extra?: Record<string, string>): string {
   const params: Record<string, string> = { ...extra };
   if (token) params.token = token;
-  const tenantId = getSuperuserTenantId();
+  const tenantId = getSuperuserTenantId(token);
   if (tenantId) params.tenant_id = tenantId;
   return Object.keys(params).length > 0
     ? `${baseUrl}?${new URLSearchParams(params).toString()}`
@@ -178,9 +201,9 @@ class WebSocketService {
     const token = this.authToken || localStorage.getItem('token');
     if (!token) return WS_URL;
     const params = new URLSearchParams({ token });
-    // W7 P0：超管 token 不含租户，连接必须显式指定当前租户，否则服务端拒绝握手（403）。
-    // 普通用户的租户以 token claims 为准，不能由前端覆盖。
-    const tenantId = getSuperuserTenantId();
+    // 超管握手必须显式指定当前租户（后端不据此放行 JWT claim），否则服务端拒绝握手（403）。
+    // 优先 localStorage 切换值，缺失时回退 JWT claim；普通用户租户以 token claims 为准，前端不覆盖。
+    const tenantId = getSuperuserTenantId(token);
     if (tenantId) params.set('tenant_id', tenantId);
     return `${WS_URL}?${params.toString()}`;
   }
