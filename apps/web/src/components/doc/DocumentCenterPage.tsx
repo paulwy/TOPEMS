@@ -679,6 +679,7 @@ const DocumentCenterPage: React.FC = () => {
           page: currentPage,
           pageSize: 20,
           total,
+          pageBase: 1,
           onPageChange: setCurrentPage,
         }}
         cardActions={cardActions}

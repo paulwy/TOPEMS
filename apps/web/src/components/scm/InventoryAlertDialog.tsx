@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { ClampedTablePagination } from '@/components/ui/data/ClampedTablePagination';
 import { formatNumber } from '@/utils/format';
 import {
   Alert,
@@ -15,7 +16,6 @@ import {
   TableBody,
   TableCell,
   TableHead,
-  TablePagination,
   TableRow,
   TextField,
   Typography,
@@ -267,7 +267,7 @@ const InventoryAlertDialog: React.FC<InventoryAlertDialogProps> = ({ open, onClo
                 ))}
               </TableBody>
             </Table>
-            <TablePagination
+            <ClampedTablePagination
               component='div'
               count={total}
               page={page}

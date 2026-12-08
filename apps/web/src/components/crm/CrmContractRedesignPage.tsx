@@ -531,7 +531,7 @@ const CrmContractRedesignPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredContracts.length > 0 && (
+      {
         <div className={styles.il11}>
           <Pagination
             current={currentPage}
@@ -547,7 +547,7 @@ const CrmContractRedesignPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 合同详情抽屉 */}
       <Drawer

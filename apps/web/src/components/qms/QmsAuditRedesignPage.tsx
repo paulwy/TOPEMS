@@ -540,7 +540,7 @@ const QmsAuditRedesignPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredAudits.length > 0 && (
+      {
         <div className={styles.il9}>
           <Pagination
             current={currentPage}
@@ -556,7 +556,7 @@ const QmsAuditRedesignPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 审核计划详情抽屉 */}
       <Drawer

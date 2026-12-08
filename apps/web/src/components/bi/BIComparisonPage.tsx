@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { ClampedTablePagination } from '@/components/ui/data/ClampedTablePagination';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Filter, TrendingUp, TrendingDown, Minus } from 'lucide-react';
@@ -18,7 +19,6 @@ import {
   Select,
   FormControl,
   InputLabel,
-  TablePagination,
   Alert,
   Button,
   useTheme,
@@ -485,7 +485,7 @@ const BIComparisonPage = () => {
                     ))}
                 </TableBody>
               </Table>
-              <TablePagination
+              <ClampedTablePagination
                 rowsPerPageOptions={[5, 10, 20, 50]}
                 component='div'
                 count={filteredData.length}

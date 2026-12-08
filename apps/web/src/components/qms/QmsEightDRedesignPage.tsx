@@ -589,7 +589,7 @@ const QmsEightDRedesignPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredReports.length > 0 && (
+      {
         <div className={styles.il12}>
           <Pagination
             current={currentPage}
@@ -605,7 +605,7 @@ const QmsEightDRedesignPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 8D 报告详情抽屉 */}
       <Drawer

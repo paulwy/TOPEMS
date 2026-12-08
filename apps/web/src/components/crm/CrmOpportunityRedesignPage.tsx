@@ -549,7 +549,7 @@ const CrmOpportunityRedesignPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredOpportunities.length > 0 && (
+      {
         <div className={styles.il12}>
           <Pagination
             current={currentPage}
@@ -565,7 +565,7 @@ const CrmOpportunityRedesignPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 商机详情抽屉 */}
       <Drawer

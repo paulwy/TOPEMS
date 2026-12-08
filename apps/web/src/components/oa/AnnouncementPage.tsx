@@ -403,7 +403,7 @@ const AnnouncementPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredAnnouncements.length > 0 && (
+      {
         <div className={styles.il13}>
           <Pagination
             current={currentPage}
@@ -419,7 +419,7 @@ const AnnouncementPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 公告详情抽屉 */}
       <Drawer

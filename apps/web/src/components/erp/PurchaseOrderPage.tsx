@@ -510,7 +510,7 @@ const PurchaseOrderPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredOrders.length > 0 && (
+      {
         <div className={styles.il16}>
           <Pagination
             current={currentPage}
@@ -526,7 +526,7 @@ const PurchaseOrderPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 采购订单详情抽屉 */}
       <Drawer

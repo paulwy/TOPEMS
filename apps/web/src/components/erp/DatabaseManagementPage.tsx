@@ -677,10 +677,11 @@ const DatabaseManagementPage: React.FC = () => {
             setPage(0);
           }}
           pagination={{
-            page: page + 1,
+            page,
             pageSize: rowsPerPage,
             total: filteredTables.length,
-            onPageChange: (newPage) => setPage(newPage - 1),
+            pageBase: 0,
+            onPageChange: setPage,
             onPageSizeChange: (newPageSize) => {
               setRowsPerPage(newPageSize);
               setPage(0);
@@ -702,10 +703,11 @@ const DatabaseManagementPage: React.FC = () => {
           actions={backupActions}
           rowActions={backupRowActions}
           pagination={{
-            page: page + 1,
+            page,
             pageSize: rowsPerPage,
             total: backups.length,
-            onPageChange: (newPage) => setPage(newPage - 1),
+            pageBase: 0,
+            onPageChange: setPage,
             onPageSizeChange: (newPageSize) => {
               setRowsPerPage(newPageSize);
               setPage(0);

@@ -1,4 +1,5 @@
 import React from 'react';
+import { ClampedTablePagination } from '@/components/ui/data/ClampedTablePagination';
 import { Eye, Edit, Check, Trash2, BookOpen, FileText } from 'lucide-react';
 import { StatusBadge } from '@/components/common';
 import {
@@ -14,7 +15,6 @@ import {
   TableRow,
   IconButton,
   Tooltip,
-  TablePagination,
 } from '@mui/material';
 import i18n from '@/i18n';
 import type { VoucherManagementReturn } from '../hooks/useVoucherManagement';
@@ -241,7 +241,7 @@ const VoucherTable: React.FC<VoucherTableProps> = (vm) => {
           </TableBody>
         </Table>
       </TableContainer>
-      <TablePagination
+      <ClampedTablePagination
         component='div'
         count={totalCount}
         page={page}

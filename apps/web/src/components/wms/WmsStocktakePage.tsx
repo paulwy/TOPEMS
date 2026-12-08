@@ -589,7 +589,7 @@ const WmsStocktakePage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredOrders.length > 0 && (
+      {
         <div className={styles.il12}>
           <Pagination
             current={currentPage}
@@ -605,7 +605,7 @@ const WmsStocktakePage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 盘点单详情抽屉 */}
       <Drawer

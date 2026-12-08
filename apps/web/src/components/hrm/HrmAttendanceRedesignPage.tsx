@@ -551,7 +551,7 @@ const HrmAttendanceRedesignPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredRecords.length > 0 && (
+      {
         <div className={styles.il12}>
           <Pagination
             current={currentPage}
@@ -567,7 +567,7 @@ const HrmAttendanceRedesignPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 考勤详情抽屉 */}
       <Drawer

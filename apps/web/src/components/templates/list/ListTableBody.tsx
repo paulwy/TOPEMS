@@ -67,7 +67,7 @@ export interface ListTableBodyProps<T> {
   resolvedInlineEditable?: boolean;
   resolvedInlineEditMode?: 'cell' | 'row';
   inlineEdit: InlineEditController<T>;
-  resolvedPagination?: { page: number; pageSize: number } | null;
+  resolvedPagination?: { page: number; pageSize: number; pageBase?: 0 | 1 } | null;
   effectiveListState?: { baseIndex?: number } | null;
   renderExpandedRow: (row: T, index: number) => React.ReactNode;
   treeIndentSize: number;
@@ -313,7 +313,8 @@ export function ListTableBody<T>({
               }}
             >
               {resolvedPagination
-                ? (resolvedPagination.page - ((effectiveListState?.baseIndex ?? 1) === 1 ? 1 : 0)) *
+                ? (resolvedPagination.page -
+                    (resolvedPagination.pageBase ?? effectiveListState?.baseIndex ?? 0)) *
                     resolvedPagination.pageSize +
                   index +
                   1

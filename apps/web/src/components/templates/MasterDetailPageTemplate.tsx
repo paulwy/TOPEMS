@@ -23,6 +23,7 @@ import {
   Chip,
 } from '@mui/material';
 import i18n from '@/i18n';
+import { usePaginationClamp } from '@/hooks/usePaginationClamp';
 import { Search, Plus, X, PanelLeftClose, PanelLeftOpen, ChevronsRight } from 'lucide-react';
 import type { BreadcrumbItem, PageAction } from './PageHeader';
 import { PageHeader } from './PageHeader';
@@ -241,6 +242,16 @@ export function MasterDetailPageTemplate<T>({
 }: MasterDetailPageTemplateProps<T>) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+
+  // 删除/筛选后总数变少时，把越界页码拉回最后一页
+  usePaginationClamp({
+    page: pagination?.page ?? 0,
+    total: pagination?.total ?? 0,
+    pageSize: pagination?.pageSize ?? 10,
+    pageBase: 0,
+    onChange: (p) => pagination?.onPageChange(p),
+    enabled: Boolean(pagination) && !loading,
+  });
 
   // 内部状态
   const [internalSearchValue, setInternalSearchValue] = useState('');
@@ -719,7 +730,7 @@ export function MasterDetailPageTemplate<T>({
       </Box>
 
       {/* 分页 */}
-      {pagination && !loading && filteredItems.length > 0 && (
+      {pagination && !loading && (
         <Box
           sx={{
             px: 2,
@@ -741,6 +752,13 @@ export function MasterDetailPageTemplate<T>({
             <Button
               size='small'
               disabled={pagination.page <= 0}
+              onClick={() => pagination.onPageChange(0)}
+            >
+              {i18n.t('components.pagination.first_page')}
+            </Button>
+            <Button
+              size='small'
+              disabled={pagination.page <= 0}
               onClick={() => pagination.onPageChange(pagination.page - 1)}
             >
               {i18n.t('components.master_detail_page_template.k0')}
@@ -758,6 +776,20 @@ export function MasterDetailPageTemplate<T>({
               onClick={() => pagination.onPageChange(pagination.page + 1)}
             >
               {i18n.t('components.master_detail_page_template.k1')}
+            </Button>
+            <Button
+              size='small'
+              disabled={
+                pagination.page >=
+                Math.max(0, Math.ceil(pagination.total / pagination.pageSize) - 1)
+              }
+              onClick={() =>
+                pagination.onPageChange(
+                  Math.max(0, Math.ceil(pagination.total / pagination.pageSize) - 1)
+                )
+              }
+            >
+              {i18n.t('components.pagination.last_page')}
             </Button>
           </Box>
         </Box>

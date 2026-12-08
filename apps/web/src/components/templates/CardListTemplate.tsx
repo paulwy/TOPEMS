@@ -26,6 +26,7 @@ import {
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import i18n from '@/i18n';
+import { usePaginationClamp } from '@/hooks/usePaginationClamp';
 import { semanticTileSx } from '@/theme/semanticTile';
 import { Search, RefreshCw, Filter, Plus, ChevronDown, ChevronUp, Grid, List } from 'lucide-react';
 import { EmptyState } from '@topems/shared-components';
@@ -160,6 +161,8 @@ export interface CardListTemplateProps {
     page: number;
     pageSize: number;
     total: number;
+    /** 页码基数，默认 1（MUI Pagination 为 1-based） */
+    pageBase?: 0 | 1;
     onPageChange: (page: number) => void;
     onPageSizeChange?: (pageSize: number) => void;
   };
@@ -237,6 +240,15 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
   fixedCardHeight,
 }) => {
   const theme = useTheme();
+
+  usePaginationClamp({
+    page: pagination?.page ?? 1,
+    total: pagination?.total ?? 0,
+    pageSize: pagination?.pageSize ?? 10,
+    pageBase: pagination?.pageBase ?? 1,
+    onChange: (p) => pagination?.onPageChange(p),
+    enabled: Boolean(pagination),
+  });
 
   // 当未使用 children 透传时，data/cardConfig 必须提供（向后兼容：提供空默认）
   const data = rawData ?? [];
@@ -763,14 +775,15 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
   const renderPagination = () => {
     if (!pagination) return null;
 
-    const totalPages = Math.ceil(pagination.total / pagination.pageSize);
+    const totalPages = Math.max(1, Math.ceil(pagination.total / pagination.pageSize));
+    const pageBase = pagination.pageBase ?? 1;
 
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
         <Pagination
           count={totalPages}
-          page={pagination.page}
-          onChange={(_, p) => pagination.onPageChange(p)}
+          page={pagination.page - pageBase + 1}
+          onChange={(_, p) => pagination.onPageChange(p + pageBase - 1)}
           color='primary'
           showFirstButton
           showLastButton

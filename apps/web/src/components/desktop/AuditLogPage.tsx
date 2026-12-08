@@ -465,6 +465,7 @@ const AuditLogPage = () => {
           page,
           pageSize: PAGE_SIZE,
           total: sortedLogs.length,
+          pageBase: 0,
           onPageChange: setPage,
         }}
         expandable={(row) =>

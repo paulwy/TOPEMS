@@ -572,7 +572,7 @@ const QmsInspectionPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredInspections.length > 0 && (
+      {
         <div className={styles.il12}>
           <Pagination
             current={currentPage}
@@ -588,7 +588,7 @@ const QmsInspectionPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 检验单详情抽屉 */}
       <Drawer
