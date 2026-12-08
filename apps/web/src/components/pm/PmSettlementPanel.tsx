@@ -98,7 +98,7 @@ const PmSettlementPanel: React.FC<PmSettlementPanelProps> = ({ projectId }) => {
   const { t } = useTranslation();
   const { success, error } = useNotification();
   const { checkPermission } = usePermission();
-  const canApprove = checkPermission('pm:settlement:write');
+  const canApprove = checkPermission('pm:settlement:update');
   const queryClient = useQueryClient();
 
   const baseKey = useMemo(() => QUERY_KEYS.PM.PROJECT(projectId), [projectId]);
