@@ -1,14 +1,13 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-08",
-  "count": 30,
+  "count": 23,
   "by_crate": {
     "crm": 2,
     "gis": 1,
     "hrm": 5,
     "lims": 6,
     "master-data": 3,
-    "mobile": 7,
     "qms": 1,
     "search": 1,
     "wms": 4
@@ -132,55 +131,6 @@
       "path": "/api/master-data/mdm-v60/lifecycle/policies/{id}",
       "domain": "master-data",
       "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_mobile_inventory_id_get",
-      "method": "GET",
-      "path": "/api/mobile/inventory/{id}",
-      "domain": "mobile",
-      "file": "svc/mobile/src/services/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_mobile_schedule_events_id_delete",
-      "method": "DELETE",
-      "path": "/api/mobile/schedule/events/{id}",
-      "domain": "mobile",
-      "file": "svc/mobile/src/services/openapi.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_mobile_schedule_events_id_put",
-      "method": "PUT",
-      "path": "/api/mobile/schedule/events/{id}",
-      "domain": "mobile",
-      "file": "svc/mobile/src/services/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_mobile_attendance_clock_in_post",
-      "method": "POST",
-      "path": "/api/mobile/attendance/clock-in",
-      "domain": "mobile",
-      "file": "svc/mobile/src/services/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_mobile_attendance_clock_out_post",
-      "method": "POST",
-      "path": "/api/mobile/attendance/clock-out",
-      "domain": "mobile",
-      "file": "svc/mobile/src/services/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_mobile_attendance_overview_get",
-      "method": "GET",
-      "path": "/api/mobile/attendance/overview",
-      "domain": "mobile",
-      "file": "svc/mobile/src/services/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_mobile_dashboard_stats_get",
-      "method": "GET",
-      "path": "/api/mobile/dashboard/stats",
-      "domain": "mobile",
-      "file": "svc/mobile/src/services/openapi.rs"
     },
     {
       "symbol": "_doc_qms_quality_task_status",
