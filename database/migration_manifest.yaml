@@ -5013,6 +5013,13 @@ backfilled_legacy_versions:
     file: "database/migrations/20261208450000_pt_plan_material_codes.sql"
     status: to_apply
     ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
-    effect: "LIMS 能力验证计划状态与 ERP 物料分类码值化：pt plan status=planning/in_progress/completed/evaluated；materials.category=consumable/standard_part/electrical/cable/structural，并回填历史中文值。"
+    effect: "ERP 物料分类码值化：materials.category=consumable/standard_part/electrical/cable/structural，并回填历史中文值。另曾为 LIMS PT 计划状态加约束 planning/in_progress/completed/evaluated，与既有 ck_qa_lims_pt_plans_status_sc 冲突，已由 20261208460000 撤销；PT 最终词表仍为 planning/sample_received/testing/evaluated。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；含历史中文值 UPDATE 回填，映射固定且幂等。"
     note: "2026-12-08 并行批次迁移补登（A6 迁移对账）。"
+  - version: "20261208460000"
+    file: "database/migrations/20261208460000_drop_redundant_pt_status_check.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    effect: "撤销 20261208450000 新增的 PT 状态约束，状态词表回归既有 ck_qa_lims_pt_plans_status_sc（planning/sample_received/testing/evaluated）。"
+    destructive_scan: "仅 DROP CONSTRAINT IF EXISTS 新加约束，无 DROP TABLE/DROP COLUMN/业务数据删除。"
+    note: "2026-12-08 并行批次迁移补登（A6 迁移对账）；修复冲突约束导致的更新被拒。"
