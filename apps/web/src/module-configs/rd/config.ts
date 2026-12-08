@@ -17,6 +17,7 @@ export const RD_PATHS = {
   formula: '/rd/formula',
   formulaCreate: '/rd/formula/create',
   material: '/rd/material',
+  patent: '/rd/patent',
   code: '/rd/code',
   build: '/rd/build',
   test: '/rd/test',
@@ -232,6 +233,21 @@ const rsMaterialListRoute: RouteConfigV2 = {
   group: 'master',
 };
 
+const rsPatentListRoute: RouteConfigV2 = {
+  path: RD_PATHS.patent,
+  element: lazyWithRetry(() => import('@/components/rd/RsPatentListPage'), 'RsPatentListPage'),
+  module: 'rd',
+  get title() {
+    return i18n.t('rd.nav.rd-patent');
+  },
+  titleKey: 'rd.nav.rd-patent',
+  code: 'rd-patent',
+  requiredPermissions: ['rd:patent:read', 'rd:dashboard:read'],
+  action: 'read',
+  template: 'list',
+  group: 'master',
+};
+
 const rsCodeRoute: RouteConfigV2 = {
   path: RD_PATHS.code,
   element: lazyWithRetry(() => import('@/components/rd/RsCodePage'), 'RsCodePage'),
@@ -427,6 +443,7 @@ export const rdModuleConfig: RouteModuleConfig = {
     rsFormulaCreateRoute,
     rsFormulaDetailRoute,
     rsMaterialListRoute,
+    rsPatentListRoute,
     rsCodeRoute,
     rsBuildRoute,
     rsTestRoute,
@@ -558,6 +575,22 @@ export const rdNavConfig: ModuleNavConfig = {
       showInSidebar: false,
       get description() {
         return i18n.t('rd.nav.rd-material_desc');
+      },
+    },
+    {
+      code: 'rd-patent',
+      get label() {
+        return i18n.t('rd.nav.rd-patent');
+      },
+      labelKey: 'rd.nav.rd-patent',
+      icon: 'BadgeCheck',
+      path: RD_PATHS.patent,
+      permission: 'rd:patent:read',
+      order: 9,
+      group: 'master',
+      showInTabs: true,
+      get description() {
+        return i18n.t('rd.nav.rd-patent_desc');
       },
     },
     {

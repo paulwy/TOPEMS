@@ -325,3 +325,17 @@ CRM 客户详情页的两个选择器仍以中文作 value。为避免与在途�
 - 池：P1 51 → **49**（`PUT /api/mes/orders/{id}/resume`、`POST /notification/notifications/{id}/unarchive` 转绑定），候选 616、P0 0。
 
 其余零星 P1 目前都是「前端没有对应页面」：erp `company-settings`（3 条，系统设置页无此区块）、erp 合并内部往来 `confirm`/`dispute`（2 条，无页面）、ai `admin/faqs` DELETE（无 FAQ 管理页）、mobile `approvals/delegations/{id}` DELETE（无委托页）、analytics `drilldown/drill-down`（疑似页内联动接口）、scm `replenishment-snapshots`（疑似定时/后台生成）、hrm `payroll-details` POST（薪资明细无新建入口）。这些要么建页、要么定性为内部调用，等下一步按主题成批处理。
+
+### RD 专利页（建页，2026-12-08，v116）
+
+RD 的 `patents` 只有 GET（`readOps2.ts` 里登记三条读路由），`POST /patents`、`PUT/DELETE /patents/{id}` 三个写端点前端一直没接，页面也不存在。本批补一个完整的专利台账页：
+
+- `api/rd/patent.ts`：list（解包 `{patents, total}`）/ get / create / update / delete / by-project。
+- `schemas/rd/patent.ts`：字段对齐 `rs.patents`（name、patent_number、type、status、application_date、grant_date、inventors、assignee、abstract、description、project_id），status 用下拉 + Chip 渲染。
+- `components/rd/RsPatentListPage.tsx`：CrudPage + schema，路由 `/rd/patent`（`RD_PATHS.patent`），导航项 `rd-patent`（group master，权限 `rd:patent:read`，权限码在 `20261204192000_rd_scope_write_permissions.sql` 已注册）。
+- 两处请求体整形（后端类型严格，不整形会插入失败）：
+  - `inventors` 库列是 JSONB 数组（`Vec<String>`），表单里是逗号分隔文本 → 提交前 split；
+  - `created_by` 库列是 `uuid`（handler 里写死 `$13::uuid`）→ 取当前用户 `user.id`，传用户名必然失败。
+- 池：P1 49 → **46**（三条 patents 写端点转绑定），候选 612。
+
+rd 剩余 5 条 P1：`POST /material-tests`、`POST /change-requests`、research-costs 的 POST/PUT/DELETE —— 都是同类「只有 GET、没有页面」的缺口，按同一套（api + schema + 页 + 路由 + 菜单）继续补。

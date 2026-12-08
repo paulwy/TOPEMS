@@ -1582,6 +1582,37 @@
         "submit_success": "Submitted successfully",
         "submit_failed": "Submitfailed"
       }
+    },
+    "patent": {
+      "k0": "Applied",
+      "k1": "Examining",
+      "k2": "Granted",
+      "k3": "Rejected",
+      "k4": "Expired",
+      "k5": "Patent Management",
+      "k6": "Patent filings and grants for R&D",
+      "k7": "Patent Name",
+      "k8": "Patent Number",
+      "k9": "Patent Type",
+      "k10": "Invention",
+      "k11": "Utility Model",
+      "k12": "Design",
+      "k13": "Status",
+      "k14": "Project",
+      "k15": "Application Date",
+      "k16": "Grant Date",
+      "k17": "Inventors",
+      "k18": "Separate multiple inventors with commas",
+      "k19": "Assignee",
+      "k20": "Abstract",
+      "k21": "Description"
+    },
+    "rs_patent_list_page": {
+      "k1": "Patent Management",
+      "k2": "Patent filings, examination and grant status",
+      "k3": "Workspace",
+      "k4": "R&D",
+      "k5": "Patent"
     }
   },
   "rd.nav.module_name": "RD",
@@ -1636,5 +1667,7 @@
   "rd.project.type_service": "Service Project",
   "rd.material.status_active": "Enabled",
   "rd.material.status_inactive": "Disabled",
-  "rd.material.status_discontinued": "Discontinued"
+  "rd.material.status_discontinued": "Discontinued",
+  "rd.nav.rd-patent": "Patent Management",
+  "rd.nav.rd-patent_desc": "Patent filing, examination progress and grants"
 }
