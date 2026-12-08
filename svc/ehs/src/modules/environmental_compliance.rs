@@ -90,9 +90,9 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route(
             "/environmental-compliance/assessments/{id}",
-            get(get_evaluation)
-                .put(update_evaluation)
-                .delete(delete_evaluation),
+            get(get_evaluation_alias)
+                .put(update_evaluation_alias)
+                .delete(delete_evaluation_alias),
         )
         .route(
             "/environmental-compliance/monitoring",
@@ -3090,4 +3090,56 @@ fn incident_from_row(r: &sqlx::postgres::PgRow) -> EnvironmentIncident {
             .flatten()
             .unwrap_or_default(),
     }
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/environmental-compliance/assessments/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn delete_evaluation_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<()> {
+        delete_evaluation(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/environmental-compliance/assessments/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn get_evaluation_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<ComplianceAssessment> {
+        get_evaluation(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+}
+
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/environmental-compliance/assessments/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn update_evaluation_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(req): Json<UpdateEvaluationRequest>,
+) -> ApiResponse<ComplianceAssessment> {
+        update_evaluation(State(state), Extension(claims), _headers, axum::extract::Path(id), Json(req)).await
 }

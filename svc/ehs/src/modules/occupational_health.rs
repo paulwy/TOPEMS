@@ -297,23 +297,23 @@ pub fn create_routes() -> Router<AppState> {
         // 历史路由是 check-plans / check-records。此处保留两套别名，避免前端 404。
         .route(
             "/occupational-health/exam-plans",
-            get(list_exam_plans).post(create_exam_plan),
+            get(list_exam_plans_alias).post(create_exam_plan_alias),
         )
         .route(
             "/occupational-health/exam-plans/{id}",
-            get(get_exam_plan)
-                .put(update_exam_plan)
-                .delete(delete_exam_plan),
+            get(get_exam_plan_alias)
+                .put(update_exam_plan_alias)
+                .delete(delete_exam_plan_alias),
         )
         .route(
             "/occupational-health/exam-records",
-            get(list_exam_records).post(create_exam_record),
+            get(list_exam_records_alias).post(create_exam_record_alias),
         )
         .route(
             "/occupational-health/exam-records/{id}",
-            get(get_exam_record)
-                .put(update_exam_record)
-                .delete(delete_exam_record),
+            get(get_exam_record_alias)
+                .put(update_exam_record_alias)
+                .delete(delete_exam_record_alias),
         )
         .route(
             "/occupational-health/records",
@@ -2489,4 +2489,186 @@ fn health_record_from_row(r: &sqlx::postgres::PgRow) -> HealthRecord {
         updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
         tenant_id: Uuid::parse_str(&tenant_id).unwrap_or_default(),
     }
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["ehs:plan:write"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/ehs/occupational-health/exam-plans/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn delete_exam_plan_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<()> {
+        delete_exam_plan(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["ehs:plan:write"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/ehs/occupational-health/exam-records/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn delete_exam_record_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<()> {
+        delete_exam_record(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:plan:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/ehs/occupational-health/exam-plans",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn list_exam_plans_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Query(q): axum::extract::Query<ExamPlanQuery>,
+) -> ApiResponse<Vec<HealthExamPlan>> {
+        list_exam_plans(State(state), Extension(claims), _headers, axum::extract::Query(q)).await
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:plan:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/ehs/occupational-health/exam-plans/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn get_exam_plan_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<HealthExamPlan> {
+        get_exam_plan(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:plan:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/ehs/occupational-health/exam-records",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn list_exam_records_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Query(q): axum::extract::Query<ExamRecordQuery>,
+) -> ApiResponse<Vec<HealthExamRecord>> {
+        list_exam_records(State(state), Extension(claims), _headers, axum::extract::Query(q)).await
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:plan:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/ehs/occupational-health/exam-records/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn get_exam_record_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<HealthExamRecord> {
+        get_exam_record(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["ehs:plan:write"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/ehs/occupational-health/exam-plans",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn create_exam_plan_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    Json(req): Json<CreateExamPlanRequest>,
+) -> ApiResponse<HealthExamPlan> {
+        create_exam_plan(State(state), Extension(claims), _headers, Json(req)).await
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["ehs:plan:write"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/ehs/occupational-health/exam-records",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn create_exam_record_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    Json(req): Json<CreateExamRecordRequest>,
+) -> ApiResponse<HealthExamRecord> {
+        create_exam_record(State(state), Extension(claims), _headers, Json(req)).await
+}
+
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["ehs:plan:write"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/ehs/occupational-health/exam-plans/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn update_exam_plan_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(req): Json<UpdateExamPlanRequest>,
+) -> ApiResponse<HealthExamPlan> {
+        update_exam_plan(State(state), Extension(claims), _headers, axum::extract::Path(id), Json(req)).await
+}
+
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["ehs:plan:write"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/ehs/occupational-health/exam-records/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn update_exam_record_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(req): Json<UpdateExamRecordRequest>,
+) -> ApiResponse<HealthExamRecord> {
+        update_exam_record(State(state), Extension(claims), _headers, axum::extract::Path(id), Json(req)).await
 }

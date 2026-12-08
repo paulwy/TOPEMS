@@ -33,7 +33,7 @@ pub fn create_routes() -> Router<AppState> {
             "/environment/records",
             get(list_records).post(create_record),
         )
-        .route("/environment/records/{id}", get(get_record))
+        .route("/environment/records/{id}", get(get_record_alias))
 }
 
 #[derive(Debug, Deserialize)]
@@ -665,4 +665,21 @@ pub async fn delete_record(
     }
 
     ApiResponse::success((), "环境监测点删除成功")
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/environment/records/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn get_record_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<EnvironmentMonitor> {
+        get_record(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
 }

@@ -43,9 +43,9 @@ pub fn create_routes() -> Router<AppState> {
         .route("/drills", get(list_drills).post(create_drill_record))
         .route(
             "/drills/{id}",
-            get(get_drill_record)
-                .put(update_drill_record)
-                .delete(delete_drill_record),
+            get(get_drill_record_alias)
+                .put(update_drill_record_alias)
+                .delete(delete_drill_record_alias),
         )
 }
 
@@ -1715,4 +1715,56 @@ mod tests {
     fn test_coverage_overflow() {
         assert!((plan_coverage(15, 10) - 100.0).abs() < 1e-9);
     }
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/drills/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn delete_drill_record_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<()> {
+        delete_drill_record(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/drills/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn get_drill_record_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<DrillRecord> {
+        get_drill_record(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+}
+
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/drills/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn update_drill_record_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(req): Json<UpdateDrillRecordRequest>,
+) -> ApiResponse<DrillRecord> {
+        update_drill_record(State(state), Extension(claims), _headers, axum::extract::Path(id), Json(req)).await
 }
