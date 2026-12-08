@@ -49,7 +49,14 @@
 仪表盘「常用联系人 · 查看全部」原本直接 `navigate('/addressbook')`，实际是**死链**（本次改为跳 `/hrm/employees`，该卡片数据本来也取自 HRM 员工库）。
 后端 40 个 `/addressbook` 端点（含这 18 条）目前**没有 UI 消费方**。
 
-**处置**：整体按「模块未建设」挂账，不逐条接线，也**不塞进非前端绑定豁免** —— 那类的定义是「有消费方但不在前端」（管理端/运维/WS），这类是纯粹的功能缺口，混进去会污染口径。需产品决策：① 建设前端通讯录页面（届时 18 条一并接线）；② 确认无需求后下线后端 40 个端点。
+**处置（2026-12-08，按方案 ② 已执行）**：ERP 通讯录后端整组下线，数据表保留。
+
+- 源码：删 `svc/erp/src/modules/addressbook.rs`（735 行）与 `addressbook_graph.rs`（2414 行），摘 `mod.rs` 的 `pub mod`/`.merge(create_routes())`，摘 `openapi.rs` 里 40 个 handler 的 `paths(...)` 注册与 6 个 `_doc_addressbook_*` 占位注解。
+- 契约：`docs/api/openapi.json` 删 43 条路径 / 56 个操作（实测 4252/5784 → 4209/5728，仍高于地板线 4126/5598，**未下调地板**）；`packages/shared-types` 重新生成，手写的 `addressbook.ts` 与 7 个导出类型一并删除。
+- 前端：删 `api/erp/addressbook.ts`、`types/addressbook.ts`（两者零引用），`api/erp/writeOps2.ts` 摘掉 `/addressbook/import/execute` 方法。
+- 门禁：`check-api.cjs` 的 `NON_NAV_WHITELIST`、`check-api-domain-uniqueness.mjs` 的 `SUBDOMAINS` 同步移除 addressbook；`doc-placeholders` 重写（269 条）。
+- 数据：`addressbook_*` 表与迁移**不动**，历史数据保留；确需物理清理时另开 down 迁移，并先跑导出备份。
+- 保留未动：`erp` 的 `WRITE_SCOPES` 里 `("/addressbook","addressbook")` 映射（棘轮测试只校验「每条路由有 scope 覆盖」，多余映射无害）与 `erp:addressbook:{read,create,update,delete}` 四个权限码（`core_permissions` 里可能有历史记录，权限码与端点是两回事）。
 
 | 域 | 方法 | 路径 | 处理建议 |
 |---|---|---|---|

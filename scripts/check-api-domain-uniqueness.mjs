@@ -34,7 +34,6 @@ const BANNED_CLIENTS = ['master', 'aps'];
  * 声明在这里而不是靠"名字猜"，review 时能直接看出谁是谁的子域。
  */
 const SUBDOMAINS = {
-  addressbook: 'erp',
   asset: 'erp',
   im: 'communication',
   mail: 'communication',

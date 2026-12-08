@@ -15,8 +15,6 @@ use topems_shared_service_client::service_client::{
     api::finance_api::FinanceApi, api::hrm_api::HrmApi, api::mes_api::MesApi, TypedServiceClient,
 };
 
-pub mod addressbook;
-pub mod addressbook_graph;
 pub mod announcement;
 pub mod asset;
 pub mod asset_category;
@@ -165,7 +163,6 @@ pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .merge(health::create_routes())
         .merge(dashboard::create_routes())
-        .merge(addressbook::create_routes())
         .merge(asset::create_routes())
         .merge(asset_category::create_routes())
         .merge(audit::create_routes())

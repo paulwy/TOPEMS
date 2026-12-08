@@ -42,7 +42,6 @@ const NON_NAV_WHITELIST = [
   'crmFinance',
   'financialReport',
   'consolidation',
-  'addressbook',
   'file',
   'mail',
   'migration',
