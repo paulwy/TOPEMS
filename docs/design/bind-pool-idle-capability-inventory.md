@@ -1146,3 +1146,14 @@ pending / suspended / error）。实例创建时默认即 running，所以「启
 `status IN ('pending','suspended','error')`、`started_at = COALESCE(started_at, NOW())`，
 状态不允许时回「实例当前状态为 X」的校验错误。
 候选 602：P1 3 / P2 4 / 下线候选 595；unified-core 的 P1 归零。
+
+## v216（rd AI 分析，602 → 600）
+
+`POST /ai/analyses` 与其同域 `GET /ai/analyses` 绑定（#1005）：新建 `api/rd/aiAnalysis.ts`
+（`list` / `create`，挂 `rdApi.listAiAnalyses` / `rdApi.createAiAnalysis`），落点
+`/rd/ai-analyses`「AI 分析」页（分页列表 + 发起分析弹窗 + 结果详情）。后端是真调用：
+读 `AI_SERVICE_URL`（缺省 `http://localhost:8013`）生成结果后写 `rs.ai_analyses`。
+实体类型 / 分析类型后端只存字符串不校验枚举，界面自由输入并明示。
+同批修掉 `created_by` 必填的硬约束：改为可选，留空取当前登录用户（`claims.user_id()`），
+显式传入先校验 UUID，非法值返回 400 而不是 500。
+候选 600：P1 2 / P2 4 / 下线候选 594；rd 的 P1 归零。

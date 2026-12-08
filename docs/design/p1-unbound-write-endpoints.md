@@ -1,4 +1,4 @@
-# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条、qms 6 条、monitor 3 条、gis 2 条、ai 2 条、unified-core 1 条已全部落地，剩 3 条）
+# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条、qms 6 条、monitor 3 条、gis 2 条、ai 2 条、unified-core 1 条、rd 1 条已全部落地，剩 2 条）
 
 数据源：`artifacts/audit/orphan-review/v182-rebuild-master.csv`（`priority=P1`）。
 
@@ -25,7 +25,10 @@ unified-core 的 1 条已接进流程实例列表的行操作（#1004），unifi
 （池 v214：`instances/{id}/start` 转已绑定）。同批修掉启动端点的状态缺口：
 原来无条件 `SET status='running', started_at=NOW()`，已取消/已完成实例也能被"重启"、
 首次启动时间被覆盖，现限定只允许 pending/suspended/error 启动、`started_at` 用 COALESCE 补记。
-剩余 3 条：rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
+rd 的 1 条已建页承接（AI 分析页，#1005），rd 的 P1 归零（池 v216：`POST /ai/analyses`
+连同 `GET /ai/analyses` 列表转已绑定）。同批把 `created_by` 由必填改成可选：
+留空取当前登录用户、显式传入先校验 UUID（原来非法字符串直接被 `$8::uuid` 抛成 500）。
+剩余 2 条：finance 1、erp 1，下文各段仍以 v182 数据为准。
 
 ## 结论先行
 
@@ -53,7 +56,7 @@ unified-core 的 1 条已接进流程实例列表的行操作（#1004），unifi
 | gis | 2 ✅ | 位置与证据批量同步（#998 已建页） |
 | erp | 1 | 合并报表提交 |
 | finance | 1 | 报表订阅 |
-| rd | 1 | AI 分析 |
+| rd | 1 ✅ | AI 分析（#1005 已建页） |
 | unified-core | 1 ✅ | 流程实例启动（#1004 已接线） |
 | **合计** | **63** | |
 
@@ -190,11 +193,19 @@ duration_minutes > 0；conditions 结构 `[{field,operator,value}]`，页面用 
 |---|---|---|
 | POST | `/reports/subscriptions` | `create_report_subscription` |
 
-## rd（1 条）
+## rd（1 条，✅ 已完成：#1005）
 
 | 方法 | 路径 | handler |
 |---|---|---|
 | POST | `/ai/analyses` | `create_analysis` |
+| GET | `/ai/analyses` | `list_analyses`（列表，随本批绑定） |
+
+`create_analysis` 是真调用：读 `AI_SERVICE_URL`（缺省 `http://localhost:8013`）拿生成结果，
+写 `rs.ai_analyses`（entity_type / entity_id / analysis_type / prompt / response）。落点
+`/rd/ai-analyses`「AI 分析」：分页列表 + 发起弹窗（实体类型 / 实体 UUID / 分析类型 /
+提示词）+ 结果详情。实体类型与分析类型后端只存字符串、不校验枚举，界面用自由输入并明示。
+同批把 `created_by` 从必填改可选：留空取当前登录用户（`claims.user_id()`），
+显式传入先校验 UUID，非法值返回 400 而不是把 DB 的 `$8::uuid` 错误抛成 500。
 
 ## unified-core（1 条，✅ 已完成：#1004）
 

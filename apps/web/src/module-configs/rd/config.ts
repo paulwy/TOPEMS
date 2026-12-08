@@ -32,6 +32,7 @@ export const RD_PATHS = {
   doc: '/rd/doc',
   report: '/rd/report',
   settings: '/rd/settings',
+  aiAnalysis: '/rd/ai-analyses',
 } as const;
 export interface DashboardPageProps {}
 
@@ -470,6 +471,21 @@ const rsSettingsRoute: RouteConfigV2 = {
   group: 'setting',
 };
 
+const rsAiAnalysisRoute: RouteConfigV2 = {
+  path: RD_PATHS.aiAnalysis,
+  element: lazyWithRetry(() => import('@/components/rd/RDAiAnalysisPage'), 'RDAiAnalysisPage'),
+  module: 'rd',
+  get title() {
+    return i18n.t('rd.nav.rd-ai-analysis');
+  },
+  titleKey: 'rd.nav.rd-ai-analysis',
+  code: 'rd-ai-analysis',
+  requiredPermissions: ['rd:read', 'rd:write'],
+  action: 'write',
+  template: 'list',
+  group: 'analytics',
+};
+
 // ---- 路由配置（供路由系统使用） ----
 export const rdModuleConfig: RouteModuleConfig = {
   code: 'rd',
@@ -515,6 +531,7 @@ export const rdModuleConfig: RouteModuleConfig = {
     rsDocRoute,
     rsReportRoute,
     rsSettingsRoute,
+    rsAiAnalysisRoute,
   ],
 };
 
@@ -881,6 +898,21 @@ export const rdNavConfig: ModuleNavConfig = {
       showInSidebar: false,
       get description() {
         return i18n.t('rd.nav.rd-settings_desc');
+      },
+    },
+    {
+      code: 'rd-ai-analysis',
+      get label() {
+        return i18n.t('rd.nav.rd-ai-analysis');
+      },
+      labelKey: 'rd.nav.rd-ai-analysis',
+      icon: 'Brain',
+      path: RD_PATHS.aiAnalysis,
+      permission: 'rd:write',
+      order: 2,
+      group: 'analytics',
+      get description() {
+        return i18n.t('rd.nav.rd-ai-analysis_desc');
       },
     },
   ],
