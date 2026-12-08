@@ -9,7 +9,7 @@ use utoipa::OpenApi;
         crate::handlers::health_handler,
         crate::handlers::clear_recent,
         crate::handlers::list_recent,
-        crate::openapi::_doc_api_search_suggestions_get,
+        crate::handlers::suggestions_handler,
     ),
     tags(
         (name = "fulltext",  description = "全文检索 API"),
@@ -24,13 +24,3 @@ use utoipa::OpenApi;
     )
 )]
 pub struct SearchApiDoc;
-
-/// 文档用：GET /api/search/suggestions（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["search:read"])),
-    path = "/api/search/suggestions",
-    tag = "search",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_search_suggestions_get() {}
