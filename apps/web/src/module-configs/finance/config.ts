@@ -473,6 +473,23 @@ export const financeModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2,
     {
+      path: FINANCE_PATHS.forecastV53,
+      element: lazyWithRetry(
+        () => import('@/components/finance/ForecastWorkbenchPage'),
+        'ForecastWorkbenchPage'
+      ),
+      module: 'finance',
+      code: 'finance-forecast-v53',
+      get title() {
+        return i18n.t('finance.nav.finance-forecast-v53');
+      },
+      titleKey: 'finance.nav.finance-forecast-v53',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:report:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
       path: FINANCE_PATHS.cost,
       element: lazyWithRetry(
         () => import('@/components/finance/FinanceCostPage'),
@@ -1057,6 +1074,22 @@ export const financeNavConfig: ModuleNavConfig = {
       showInSidebar: true,
       get description() {
         return i18n.t('finance.nav.finance-tax-v56_desc');
+      },
+    },
+    {
+      code: 'finance-forecast-v53',
+      get label() {
+        return i18n.t('finance.nav.finance-forecast-v53');
+      },
+      labelKey: 'finance.nav.finance-forecast-v53',
+      icon: 'TrendingUp',
+      path: FINANCE_PATHS.forecastV53,
+      permission: 'finance:report:read',
+      order: 16,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-forecast-v53_desc');
       },
     },
     {
