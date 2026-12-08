@@ -217,7 +217,7 @@ pub async fn send_notification(
         only_own_schema_query!("public", r#"
         INSERT INTO public.core_notifications (id, user_id, title, content, notification_type, priority, data, tenant_id, created_at)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
-        RETURNING id, user_id, title, content, notification_type, is_read, priority, data, created_at, read_at
+        RETURNING id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at
         "#),
     )
     .bind(id)
@@ -558,7 +558,7 @@ pub async fn list_notifications(
 
     let result = sqlx::query(
         only_own_schema_query!("public", r#"
-        SELECT id, user_id, title, content, notification_type, is_read, priority, data, created_at, read_at
+        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at
         FROM public.core_notifications
         WHERE user_id = $1
           AND deleted_at IS NULL
@@ -1048,7 +1048,7 @@ pub async fn get_unread_notifications(
 
     let result = sqlx::query(
         only_own_schema_query!("public", r#"
-        SELECT id, user_id, title, content, notification_type, is_read, priority, data, created_at, read_at
+        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at
         FROM public.core_notifications
         WHERE user_id = $1
           AND deleted_at IS NULL
@@ -1365,7 +1365,7 @@ pub async fn get_notification(
 
     let result = sqlx::query(
         only_own_schema_query!("public", r#"
-        SELECT id, user_id, title, content, notification_type, is_read, priority, data, created_at, read_at
+        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at
         FROM public.core_notifications
         WHERE id = $1 AND user_id = $2
         "#),
@@ -1792,12 +1792,12 @@ pub async fn get_notification_stats(
     let result = sqlx::query(only_own_schema_query!(
         "public",
         r#"
-        SELECT notification_type, COUNT(*) as count,
+        SELECT COALESCE(notification_type, 'info') AS notification_type, COUNT(*) as count,
                SUM(CASE WHEN is_read = FALSE THEN 1 ELSE 0 END) as unread_count
         FROM public.core_notifications
         WHERE user_id = $1
           AND deleted_at IS NULL
-        GROUP BY notification_type
+        GROUP BY 1
         ORDER BY count DESC
         "#
     ))
@@ -2193,7 +2193,7 @@ pub async fn list_archived_notifications(
 
     let result = sqlx::query(
         only_own_schema_query!("public", r#"
-        SELECT id, user_id, title, content, notification_type, is_read, priority, data, created_at, read_at
+        SELECT id, user_id, title, content, COALESCE(notification_type, 'info') AS notification_type, COALESCE(is_read, false) AS is_read, COALESCE(priority, 0) AS priority, data, created_at, read_at
         FROM public.core_notifications
         WHERE user_id = $1
           AND deleted_at IS NULL
