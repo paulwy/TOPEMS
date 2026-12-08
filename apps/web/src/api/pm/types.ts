@@ -349,25 +349,58 @@ export interface QualityCheck {
   updated_at: string;
 }
 
+/**
+ * 决算主表（对齐 svc/pm settlement.rs 的 Settlement 响应体）。
+ * 注意：创建请求体用 settlement_code/description，更新用 actual_amount，
+ * 与这里的 settlement_no/remarks/amount 不是同一套字段名。
+ */
 export interface Settlement {
   id: string;
   project_id: string;
-  settlement_code?: string;
-  settlement_name: string;
+  settlement_no?: string;
+  settlement_name?: string;
   settlement_type: string;
-  status?: string;
-  budget_amount?: number;
-  actual_amount?: number;
-  variance_amount?: number;
-  variance_percent?: number;
+  status: string;
+  settlement_date: string;
+  amount: string | number;
+  currency?: string;
+  remarks?: string;
   settlement_period_start?: string;
   settlement_period_end?: string;
-  description?: string;
-  created_by?: string;
-  approved_by?: string;
   approved_at?: string;
+  created_by?: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface SettlementItem {
+  id: string;
+  settlement_id: string;
+  item_code?: string;
+  item_name: string;
+  category?: string;
+  budget_amount: string | number;
+  actual_amount: string | number;
+  variance_amount: string | number;
+  variance_percent?: string | number;
+  description?: string;
+  expense_ref_id?: string;
+  contract_ref_id?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SettlementAdjustment {
+  id: string;
+  settlement_id: string;
+  adjustment_type: string;
+  adjustment_code?: string;
+  description?: string;
+  amount: string | number;
+  reason?: string;
+  supporting_documents?: Record<string, unknown>;
+  created_by?: string;
+  created_at: string;
 }
 
 export interface DocumentVersion {
