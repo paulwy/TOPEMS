@@ -4313,8 +4313,8 @@ pending_forward_patches:
 
   - version: "20261208300000"
     file: "database/migrations/20261208300000_core_menus_global_template_align.sql"
-    status: to_apply
-    ledger_evidence: "待投：2026-12-08 前向修复；生产 topems_prod 账本水位 20261208290000（1121 行 / failed 0）"
+    status: applied
+    ledger_evidence: "2026-12-08 生产 topems_prod 经 apply-forward（--ssh-host topems-prod --remote-db topems_prod --prod，anchor=20261208290000）应用成功：1 条、无失败；应用后账本 1122 行 / max 20261208300000 / failed 0。复核：core_menus 全局行（tenant_id IS NULL）19 个目标 code 全部存在"
     effect: "把 A1~A4b 的 19 条菜单 tuple 按模板口径重种进 public.core_menus：tenant_id IS NULL、JOIN core_menu_groups ON g.code=v.group_code AND g.tenant_id IS NULL，冲突走全局唯一索引 (code) WHERE tenant_id IS NULL AND deleted_at IS NULL。修复 20261208210000~20261208280000 八条迁移因「组行 tenant_id 为 NULL、迁移却按默认租户 join」导致的生产静默空写（账本 success 但 core_menus 0 行）。权限码/路径/排序沿用原迁移，不新增权限码"
     destructive_scan: "纯 INSERT ... ON CONFLICT DO UPDATE（19 行 upsert），无 DELETE/TRUNCATE/DROP/ALTER"
     note: "唯一偏差：源迁移把「移动端授权 mobile-delegations」挂在不存在的组 'process'，本迁移改挂已存在的 'mobile_process'（移动端流程），与 FE 导航归属一致。已在生产用 BEGIN/ROLLBACK 预演验证：19 行全部命中插入，ON CONFLICT 部分索引推断成立"
