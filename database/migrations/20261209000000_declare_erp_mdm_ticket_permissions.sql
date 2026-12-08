@@ -8,6 +8,9 @@
 --    ticket 模块的反馈列表与导航使用 `ticket:read`，但权限表只有细分的
 --    ticket:feedback:read，没有通用读码，菜单审计判为未注册。
 
+SELECT set_config('app.rls_system', 'on', true);
+SELECT set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', true);
+
 INSERT INTO public.core_permissions (code, name, resource, action, level)
 SELECT v.code, v.name, v.resource, v.action, 1
 FROM (VALUES
