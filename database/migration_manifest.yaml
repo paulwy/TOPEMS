@@ -4960,13 +4960,13 @@ backfilled_legacy_versions:
     effect: "检验结论收口（LIMS）：给 public.qa_lab_records 与 public.qa_lab_tasks 的 conclusion 各加 CHECK 约束（qa_lab_records_conclusion_check / qa_lab_tasks_conclusion_check），值域 qualified/unqualified/pending，空串与 NULL 视为「未出结论」。此前前端把「合格/不合格/待定」中文标签直接写进 conclusion，dashboard 还留着 pass|qualified|合格 三选一的临时兼容，属半迁移状态；本轮码值定死，看板统计只认 qualified。纯约束类迁移，无表结构变更、无回填。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅两条 ALTER TABLE ... ADD CONSTRAINT ... CHECK（records、tasks 各一）。两条同样没有 IF NOT EXISTS 守卫，重跑会报 constraint 已存在（仅首次可执行的非幂等迁移）。生产 public.qa_lab_records / public.qa_lab_tasks 实测 0 行，无回填；存量中文值环境会显式失败，需先人工归一。"
     note: "2026-12-08 随 LIMS 码值化批次（#809）合入时只落了 regen 占位、未人工补写；本次按 SQL 逐条补齐 effect/destructive_scan。记录表统一（inspection_record.rs 读 lims.qa_lab_records、inspection_task.rs 写 public.qa_lab_records 两套并行表）在应用层另行收口。status 沿用 to_apply。"
-  - version: "20261208400000"
-    file: "database/migrations/20261208400000_menu_backfill_orphan_fe.sql"
+  - version: "20261208410000"
+    file: "database/migrations/20261208410000_menu_backfill_orphan_fe.sql"
     status: to_apply
     ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），尚未应用。"
     effect: "菜单基线补种 8 条 orphan_FE：admin-login-logs、admin-business-tools、erp-mdm-gateway、gis-geodata/base-maps/locations/spatial-analysis、ticket-feedbacks；全部复用既有权限码，不新增权限码。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE。"
-    note: "2026-12-08 A6：并行批次前端入口补齐 DB 菜单基线。"
+    note: "2026-12-08 A6：并行批次前端入口补齐 DB 菜单基线。原编号 390000→400000（#827 解撞号）后仍与 #831 的 400000_ehs_hazardous_material_codes 撞号（R1），2026-12-08 再上移为 410000。同轮修复：原稿用零 UUID 作租户键 JOIN，全局组 tenant_id 实为 NULL，命中 0 行、迁移 success 但零菜单落库；改为 tenant_id IS NULL + NOT EXISTS，应用后 8 条已真实写入。"
   - version: "20261208380000"
     file: "database/migrations/20261208380000_lims_instrument_status_codes.sql"
     status: to_apply
