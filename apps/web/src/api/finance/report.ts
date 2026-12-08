@@ -50,6 +50,30 @@ export interface ReportLifecycleReceipt {
   [key: string]: unknown;
 }
 
+/** 单个期间的借贷/净额汇总（/reports/comparison 的 current / previous） */
+export interface ReportPeriodNet {
+  period: string;
+  /** 后端 Decimal 序列化为字符串，消费方统一 Number() 包一层 */
+  total_debit: number | string;
+  total_credit: number | string;
+  net: number | string;
+}
+
+/** 期间对比（后端 /reports/comparison：两个期间各自的借贷/净额 + 变动与增长率） */
+export interface ReportComparison {
+  report_type: string;
+  current: ReportPeriodNet;
+  previous: ReportPeriodNet;
+  changes: { net_change: number | string; growth_rate: number };
+}
+
+/** 趋势点（后端 /reports/trend：逐期净额与环比增长率，period 为 YYYYMM） */
+export interface ReportTrendPoint {
+  period: string;
+  value: number | string;
+  growth_rate: number;
+}
+
 /** 生成接口成功时 data 的外层结构：报表正文在 data.data */
 export interface GeneratedReportEnvelope<T> {
   id: string;
@@ -196,6 +220,34 @@ export const reportApi = {
     return apiClient.finance.get('/reports/aging-analysis');
   },
 
+  /**
+   * 期间对比（P2/下线候选收口）：后端 financial_reports::get_report_comparison 按期间汇总
+   * 借贷与净额，回 current/previous/changes。period 走 YYYYMM（兼容 YYYY-MM）。
+   */
+  getReportComparison: (params: {
+    report_type?: string;
+    org_id?: string;
+    period_from: string;
+    period_to: string;
+  }): Promise<ApiResponse<ReportComparison>> => {
+    return apiClient.finance.get('/reports/comparison', {
+      params,
+    });
+  },
+
+  /** 报表趋势：逐期净额 + 环比增长率（financial_reports::get_report_trend） */
+  getReportTrend: (params: {
+    report_type?: string;
+    org_id?: string;
+    period_from: string;
+    period_to: string;
+    account_codes?: string;
+  }): Promise<ApiResponse<ReportTrendPoint[]>> => {
+    return apiClient.finance.get('/reports/trend', {
+      params,
+    });
+  },
+
   getVoucherStatistics: (params?: {
     period?: string;
   }): Promise<ApiResponse<Record<string, unknown>>> => {
@@ -317,6 +369,8 @@ export const financeReportApi = {
       ApiResponse<ERPCashFlowStatement>
     >,
   agingAnalysis: reportApi.getAgingAnalysis,
+  reportComparison: reportApi.getReportComparison,
+  reportTrend: reportApi.getReportTrend,
   accountBalanceReport: reportApi.getAccountBalanceReport,
   accountLedger: reportApi.getAccountLedger,
   departmentSummary: reportApi.getDepartmentSummary,

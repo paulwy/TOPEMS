@@ -819,3 +819,19 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
   现在硬接只会得到一个假的「执行成功」。
 - 口径：候选 510 → **502**、P2 8 → **1**、P1 3、下线候选 498（mes `{id}` 兼容路由由下线候选并入等价形态）、
   等价形态 19、非前端豁免 55、契约兜底桩 1。
+## v168 · finance 报表对比/趋势接线（下线候选 498 → 496）
+
+`FinancialAnalysisPage` 此前只接了资产负债表/利润表/现金流量表/账龄/预算 5 个页签，
+后端 `financial_reports.rs` 的 Phase 3 报表分析三件套（对比 / 趋势 / 同比 / 环比）一条都没消费，
+在池里沉淀为「下线候选」（读 + 前端零引用）。
+
+本批接 2 条（其余同族留待下批）：
+
+- `GET /reports/comparison`（`get_report_comparison`）：上一月 vs 本期各期的借/贷/净额 + 变动与增长率。
+  新增页签「期间对比与趋势」的四张指标卡直接吃 `current/previous/changes` 三段。
+- `GET /api/finance/reports/trend`（`get_report_trend`，与 `/reports/trend` 同一 handler 的双挂载）：
+  逐期净额 + 环比，页签里画折线图 + 明细表（期间 / 净额 / 环比）。
+
+口径要点：`decimal_growth_rate` 已乘 100，前端不再二次放大；period 一律 YYYYMM（`trendRange` 由选中的
+YYYY-MM 推出「上一月 / 近 12 个月」两端）。回归测试 `api/finance/__tests__/report-analysis.test.ts`
+锁死两条路径与参数名。

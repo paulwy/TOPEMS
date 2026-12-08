@@ -761,5 +761,14 @@
   "erp.mdm_gateway_page.send_batch": "批量发送",
   "erp.mdm_gateway_page.route_ok": "路由请求已完成",
   "erp.mdm_gateway_page.batch_ok": "批量请求已完成",
-  "erp.mdm_gateway_page.invalid_json": "请求体不是合法 JSON"
+  "erp.mdm_gateway_page.invalid_json": "请求体不是合法 JSON",
+  "erp.financial_analysis_page.k42": "期间对比与趋势",
+  "erp.financial_analysis_page.k43": "本期净额",
+  "erp.financial_analysis_page.k44": "上期净额",
+  "erp.financial_analysis_page.k45": "净额变动",
+  "erp.financial_analysis_page.k46": "增长率",
+  "erp.financial_analysis_page.k47": "净额趋势（近 12 个月）",
+  "erp.financial_analysis_page.k48": "期间",
+  "erp.financial_analysis_page.k49": "净额",
+  "erp.financial_analysis_page.k50": "环比"
 }
