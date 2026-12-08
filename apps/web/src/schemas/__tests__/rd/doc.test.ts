@@ -36,7 +36,13 @@ describe('docSchema', () => {
     expect(field!.type).toBe('select');
     expect(field!.options).toBeDefined();
     if (field!.options && 'options' in field!.options) {
-      expect(field!.options.options.length).toBe(5);
+      expect(field!.options.options.length).toBe(4);
+      expect(field!.options.options.map((o) => o.value)).toEqual([
+        'project',
+        'experiment',
+        'formula',
+        'task',
+      ]);
     }
   });
 
