@@ -1165,6 +1165,12 @@ def main():
                 (s for s in suffixes if raw.endswith(s)), None
             ) or next((c for c in contains if c in raw), "extra")
 
+        # handler 直接 `error_value(501, "...未实现...")` 也是契约兜底桩（unified-core
+        # iam create_permission，注册处注释亦标注 stub）。正则要容忍 `error_value(\n 501`
+        # 这类换行写法，字面量 `error_value(501` 匹配不到。
+        fn_src = row[6] if len(row) > 6 and isinstance(row[6], str) else ""
+        not_implemented = bool(re.search(r"error_value\s*\(\s*501", fn_src)) and "未实现" in fn_src
+
         is_weak = norm in weak
         for w in weak:
             if not is_weak and len(tail_segments(norm)) >= 2 and tail_segments(w)[-2:] == tail_segments(norm)[-2:]:
@@ -1186,7 +1192,7 @@ def main():
             pri = "等价形态"
             tend = "前端用等价端点"
             stats_eq[svc] += 1
-        elif stub_match(svc, raw):
+        elif stub_match(svc, raw) or not_implemented:
             pri = "契约兜底桩"
             tend = "待实现"
             stats_stub[svc] += 1

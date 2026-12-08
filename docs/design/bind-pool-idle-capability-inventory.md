@@ -788,3 +788,14 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
   `hrm.companies` 同表）、交易类型（往来/购销）、金额（>0）、币种、描述；前端先做同公司/金额/期间
   三项校验，后端错误原样展示。
 - 测试：`InternalTransactionsPage.test.tsx` 新增弹窗用例（2 passed）；i18n zh/en 各 17 键。
+## v164 · 501「未实现」handler 归为契约兜底桩（P2 9 → 8）
+
+- `POST /api/core/iam/permissions` 的 handler `modules::iam::permission::create_permission` 直接返回
+  `error_value(501, "权限创建未实现：权限为系统种子数据…")`，注册处注释也写着「契约兜底 stub」。
+  这类端点契约在、实现没做，前端不该接，也不该算 P2 缺口。
+- 扫描器此前只把 `.route(..., get(ok|list|array))` 认成契约兜底桩，且字符串匹配写死
+  `error_value(501`，而实际源码是 `error_value(\n 501,` 换行写法 → 漏识别。
+  改为正则 `error_value\s*\(\s*501` + 「未实现」字样。
+- 结果：只有这一条改变（P2 → 契约兜底桩 1 条），候选 511 → 510、P2 9 → 8，其余行零变化。
+- 注：unified-core 另有同名 `create_permission`（`routes/business_tools/permission_api.rs`）是真实实现，
+  但挂在别的路径；`/iam/permissions` POST 的挂载点是 501 那一版。
