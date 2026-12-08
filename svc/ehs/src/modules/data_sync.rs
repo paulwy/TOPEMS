@@ -721,7 +721,7 @@ pub async fn list_sync_records_alias(
     Extension(claims): Extension<Claims>,
     axum::extract::Query(query): axum::extract::Query<SyncQuery>,
 ) -> ApiResponse<Vec<SyncRecord>> {
-        list_sync_records(State(state), Extension(claims), axum::extract::Query(query)).await
+    list_sync_records(State(state), Extension(claims), axum::extract::Query(query)).await
 }
 
 #[utoipa::path(
@@ -736,7 +736,7 @@ pub async fn sync_accident_to_lims_alias(
     State(_state): State<crate::shared::AppState>,
     Json(_req): Json<SyncAccidentToLimsRequest>,
 ) -> ApiResponse<SyncRecord> {
-        sync_accident_to_lims(State(_state), Json(_req)).await
+    sync_accident_to_lims(State(_state), Json(_req)).await
 }
 
 #[utoipa::path(
@@ -751,5 +751,5 @@ pub async fn sync_hazard_to_qms_alias(
     State(_state): State<crate::shared::AppState>,
     Json(_req): Json<SyncHazardToQmsRequest>,
 ) -> ApiResponse<SyncRecord> {
-        sync_hazard_to_qms(State(_state), Json(_req)).await
+    sync_hazard_to_qms(State(_state), Json(_req)).await
 }

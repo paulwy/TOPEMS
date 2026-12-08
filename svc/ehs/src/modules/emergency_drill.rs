@@ -1731,7 +1731,13 @@ pub async fn delete_drill_record_alias(
     _headers: HeaderMap,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> ApiResponse<()> {
-        delete_drill_record(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+    delete_drill_record(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Path(id),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -1748,7 +1754,13 @@ pub async fn get_drill_record_alias(
     _headers: HeaderMap,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> ApiResponse<DrillRecord> {
-        get_drill_record(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+    get_drill_record(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Path(id),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -1766,5 +1778,12 @@ pub async fn update_drill_record_alias(
     axum::extract::Path(id): axum::extract::Path<String>,
     Json(req): Json<UpdateDrillRecordRequest>,
 ) -> ApiResponse<DrillRecord> {
-        update_drill_record(State(state), Extension(claims), _headers, axum::extract::Path(id), Json(req)).await
+    update_drill_record(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Path(id),
+        Json(req),
+    )
+    .await
 }

@@ -2828,7 +2828,13 @@ pub async fn delete_material_alias(
     _headers: HeaderMap,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> ApiResponse<()> {
-        delete_material(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+    delete_material(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Path(id),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -2845,7 +2851,13 @@ pub async fn get_material_alias(
     _headers: HeaderMap,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> ApiResponse<MaterialDetail> {
-        get_material(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+    get_material(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Path(id),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -2863,5 +2875,12 @@ pub async fn update_material_alias(
     axum::extract::Path(id): axum::extract::Path<String>,
     Json(req): Json<UpdateMaterialRequest>,
 ) -> ApiResponse<HazardousMaterial> {
-        update_material(State(state), Extension(claims), _headers, axum::extract::Path(id), Json(req)).await
+    update_material(
+        State(state),
+        Extension(claims),
+        _headers,
+        axum::extract::Path(id),
+        Json(req),
+    )
+    .await
 }
