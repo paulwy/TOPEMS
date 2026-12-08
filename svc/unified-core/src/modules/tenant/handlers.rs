@@ -1906,8 +1906,8 @@ pub async fn get_billing_info(
 
     match row {
         Some(r) => {
-            let plan: String = r.get("plan");
-            let status: String = r.get("status");
+            let plan: String = r.try_get::<Option<String>,_>("plan").ok().flatten().unwrap_or_else(|| "free".to_string());
+            let status: String = r.try_get::<Option<String>,_>("status").ok().flatten().unwrap_or_else(|| "inactive".to_string());
             let billing_info = TenantBillingInfo {
                 plan,
                 current_period_start: chrono::Utc::now() - chrono::Duration::days(30),
@@ -2291,7 +2291,7 @@ async fn tenant_setting_get(
     let _ = scope.commit().await;
     match row {
         Some(r) => {
-            let raw: String = r.get("setting_value");
+            let raw: String = r.try_get::<Option<String>,_>("setting_value").ok().flatten().unwrap_or_default();
             serde_json::from_str(&raw).map_err(|e| TopemsError::internal("解析租户配置失败", e))
         }
         // 未配置=默认空对象（settings/branding 语义）
@@ -2715,7 +2715,7 @@ async fn tenant_setting_array(
     let _ = scope.commit().await;
     match row {
         Some(r) => {
-            let raw: String = r.get("setting_value");
+            let raw: String = r.try_get::<Option<String>,_>("setting_value").ok().flatten().unwrap_or_default();
             match serde_json::from_str::<serde_json::Value>(&raw) {
                 Ok(serde_json::Value::Array(a)) => Ok(a),
                 _ => Ok(Vec::new()),
@@ -4101,8 +4101,8 @@ async fn tenant_billing_default(
     let _ = scope.commit().await;
     match row {
         Some(r) => {
-            let plan: String = r.get("plan");
-            let status: String = r.get("status");
+            let plan: String = r.try_get::<Option<String>,_>("plan").ok().flatten().unwrap_or_else(|| "free".to_string());
+            let status: String = r.try_get::<Option<String>,_>("status").ok().flatten().unwrap_or_else(|| "inactive".to_string());
             serde_json::json!({
                 "plan": plan,
                 "status": status,
@@ -4459,10 +4459,10 @@ pub async fn get_tenant_usage(
     .map(|r| serde_json::json!({
         "period_start": r.get::<String,_>("period_start"),
         "period_end": r.get::<String,_>("period_end"),
-        "users_count": r.get::<i32,_>("users_count"),
-        "storage_used_mb": r.get::<i64,_>("storage_used_mb"),
-        "api_calls_count": r.get::<i64,_>("api_calls_count"),
-        "base_cost": r.get::<String,_>("base_cost"),
+        "users_count": r.try_get::<Option<i32>,_>("users_count").ok().flatten().unwrap_or(0),
+        "storage_used_mb": r.try_get::<Option<i64>,_>("storage_used_mb").ok().flatten().unwrap_or(0),
+        "api_calls_count": r.try_get::<Option<i64>,_>("api_calls_count").ok().flatten().unwrap_or(0),
+        "base_cost": r.try_get::<Option<String>,_>("base_cost").ok().flatten().unwrap_or_else(|| "0.00".to_string()),
     }))
     .collect();
     let _ = scope.commit().await;
@@ -4678,7 +4678,7 @@ pub async fn get_tenant_user_stats(
         Vec::new()
     })
     .into_iter()
-    .map(|r| serde_json::json!({"role": r.get::<String,_>("role"), "count": r.get::<i64,_>("cnt")}))
+    .map(|r| serde_json::json!({"role": r.try_get::<Option<String>,_>("role").ok().flatten().unwrap_or_else(|| "unknown".to_string()), "count": r.get::<i64,_>("cnt")}))
     .collect();
     let _ = scope.commit().await;
     Json(CoreResponse::success(
@@ -4787,10 +4787,10 @@ pub async fn get_governance_trends(
     .map(|r| serde_json::json!({
         "period_start": r.get::<String,_>("period_start"),
         "period_end": r.get::<String,_>("period_end"),
-        "users_count": r.get::<i64,_>("users_count"),
-        "storage_used_mb": r.get::<i64,_>("storage_used_mb"),
-        "api_calls_count": r.get::<i64,_>("api_calls_count"),
-        "base_cost": r.get::<String,_>("base_cost"),
+        "users_count": r.try_get::<Option<i64>,_>("users_count").ok().flatten().unwrap_or(0),
+        "storage_used_mb": r.try_get::<Option<i64>,_>("storage_used_mb").ok().flatten().unwrap_or(0),
+        "api_calls_count": r.try_get::<Option<i64>,_>("api_calls_count").ok().flatten().unwrap_or(0),
+        "base_cost": r.try_get::<Option<String>,_>("base_cost").ok().flatten().unwrap_or_else(|| "0.00".to_string()),
     }))
     .collect();
     let _ = scope.commit().await;
