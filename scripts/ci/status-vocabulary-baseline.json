@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T17:17:29.913Z",
+  "generated_at": "2026-12-08T21:28:18.940Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1008,8 +1008,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/PurchaseOrderPage.tsx:629",
-            "apps/web/src/components/erp/components/VoucherTable.tsx:209",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:211"
+            "apps/web/src/components/erp/components/VoucherTable.tsx:207",
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:213"
           ]
         },
         {
@@ -1037,9 +1037,9 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "apps/web/src/components/erp/components/VoucherTable.tsx:197",
-            "apps/web/src/components/erp/components/VoucherTable.tsx:221",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:210"
+            "apps/web/src/components/erp/components/VoucherTable.tsx:195",
+            "apps/web/src/components/erp/components/VoucherTable.tsx:219",
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:212"
           ]
         },
         {
@@ -1095,8 +1095,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:212",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:288",
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:214",
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:290",
             "svc/erp/src/modules/consolidation/elimination_flow.rs:391"
           ]
         },
@@ -1846,7 +1846,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:232",
-            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:95",
+            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:90",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:317"
           ]
         },
@@ -1857,7 +1857,7 @@
           "samples": [
             "apps/web/src/components/lims/BarcodePage.tsx:32",
             "apps/web/src/components/lims/InspectionTaskPage.tsx:88",
-            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:25"
+            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:20"
           ]
         },
         {
@@ -1877,7 +1877,7 @@
           "samples": [
             "apps/web/src/components/lims/LimsInstrumentDataPage/components/DataDetailDialog.tsx:200",
             "apps/web/src/components/lims/LimsInstrumentDataPage/index.tsx:789",
-            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:96"
+            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:91"
           ]
         },
         {
@@ -1931,7 +1931,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:94"
+            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:89"
           ]
         },
         {
@@ -2156,7 +2156,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/mes/MaterialBOMPage.tsx:222",
-            "apps/web/src/components/mes/ProcessFlowPage.tsx:393",
+            "apps/web/src/components/mes/ProcessFlowPage.tsx:395",
             "apps/web/src/components/mes/ProductionProcessPage.tsx:22"
           ]
         },
@@ -2167,7 +2167,7 @@
           "samples": [
             "apps/web/src/components/mes/MaterialBOMPage.tsx:236",
             "apps/web/src/components/mes/MaterialRequirementPage.tsx:159",
-            "apps/web/src/components/mes/ProcessFlowPage.tsx:379"
+            "apps/web/src/components/mes/ProcessFlowPage.tsx:381"
           ]
         },
         {
@@ -2991,7 +2991,7 @@
           "samples": [
             "apps/web/src/components/pm/PmDefectPanel.tsx:474",
             "apps/web/src/components/pm/PmDefectPanel.tsx:483",
-            "svc/pm/src/models/quality.rs:293"
+            "svc/pm/src/models/quality.rs:297"
           ]
         },
         {
@@ -3082,11 +3082,11 @@
         }
       ],
       "uncovered_count": 20,
-      "note": "2026-12-09 补登：pm 结算(S1–S3 #940/#943/#945)、验收(S4–S5 #946)、缺陷/质检(#954/#955/#966)与项目文档/风险/合同 Tab(#967/#970) 新增字面量；仅改本域，不做全量重生。"
+      "note": ""
     },
     "qms": {
       "value_count": 28,
-      "occurrences": 128,
+      "occurrences": 131,
       "values": [
         {
           "value": "completed",
@@ -3149,6 +3149,16 @@
           ]
         },
         {
+          "value": "active",
+          "count": 6,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/qms/QmsAlertCenterPage.tsx:449",
+            "apps/web/src/components/qms/QmsAlertCenterPage.tsx:620",
+            "apps/web/src/components/qms/QmsAlertCenterPage.tsx:637"
+          ]
+        },
+        {
           "value": "resolved",
           "count": 5,
           "covered": false,
@@ -3186,16 +3196,6 @@
             "apps/web/src/components/qms/QmsCorrectiveActionPage.tsx:11",
             "apps/web/src/components/qms/QmsEightDPage.tsx:256",
             "apps/web/src/components/qms/QmsStandardListPage.tsx:31"
-          ]
-        },
-        {
-          "value": "active",
-          "count": 3,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/qms/QmsStandardDetailPage.tsx:326",
-            "apps/web/src/components/qms/QmsStandardDetailPage.tsx:76",
-            "apps/web/src/components/qms/QmsStandardListPage.tsx:126"
           ]
         },
         {
@@ -3449,19 +3449,37 @@
       "note": ""
     },
     "report": {
-      "value_count": 1,
-      "occurrences": 1,
+      "value_count": 3,
+      "occurrences": 7,
       "values": [
+        {
+          "value": "active",
+          "count": 5,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/report/ReportSchedulePage.tsx:419",
+            "apps/web/src/components/report/ReportSchedulePage.tsx:422",
+            "apps/web/src/components/report/ReportSchedulePage.tsx:430"
+          ]
+        },
+        {
+          "value": "paused",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/report/ReportSchedulePage.tsx:419"
+          ]
+        },
         {
           "value": "completed",
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/report/ReportSchedulePage.tsx:663"
+            "apps/web/src/components/report/ReportSchedulePage.tsx:711"
           ]
         }
       ],
-      "uncovered_count": 1,
+      "uncovered_count": 3,
       "note": "该 schema 无任何 status 约束"
     },
     "scm": {
@@ -3543,7 +3561,7 @@
           "count": 5,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:472",
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:474",
             "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:260",
             "apps/web/src/components/scm/PoHealthOwnerPingDialog.tsx:297"
           ]
@@ -3554,8 +3572,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/scm/PoHealthSupplierScorecardDialog.tsx:57",
-            "apps/web/src/components/scm/PoHealthSupplierScorecardDialog.tsx:355",
-            "apps/web/src/components/scm/PoHealthSupplierScorecardDialog.tsx:382"
+            "apps/web/src/components/scm/PoHealthSupplierScorecardDialog.tsx:353",
+            "apps/web/src/components/scm/PoHealthSupplierScorecardDialog.tsx:380"
           ]
         },
         {
@@ -3594,7 +3612,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/scm/PoHealthActionDialog.tsx:59",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:433",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:435",
             "apps/web/src/components/scm/PoHealthDueRequestDialog.tsx:59"
           ]
         },
@@ -3644,7 +3662,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/scm/PoHealthSupplierScorecardDialog.tsx:54",
-            "apps/web/src/components/scm/PoHealthSupplierScorecardDialog.tsx:370",
+            "apps/web/src/components/scm/PoHealthSupplierScorecardDialog.tsx:368",
             "svc/scm/src/modules/purchase_contract_status.rs:40"
           ]
         },
@@ -3823,26 +3841,16 @@
     },
     "srm": {
       "value_count": 21,
-      "occurrences": 66,
+      "occurrences": 58,
       "values": [
         {
           "value": "active",
-          "count": 14,
+          "count": 8,
           "covered": true,
           "samples": [
             "apps/web/src/components/srm/SrmCategoryPage.tsx:86",
             "apps/web/src/components/srm/SrmContractPage.tsx:100",
             "apps/web/src/components/srm/SrmDashboardPage.tsx:118"
-          ]
-        },
-        {
-          "value": "pending",
-          "count": 6,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/srm/SrmEvaluationPage.tsx:163",
-            "apps/web/src/components/srm/SrmFinancePage.tsx:79",
-            "apps/web/src/components/srm/SrmOrderPage.tsx:35"
           ]
         },
         {
@@ -3873,6 +3881,16 @@
             "apps/web/src/components/srm/SrmContractPage.tsx:101",
             "apps/web/src/components/srm/SrmEvaluationPage.tsx:162",
             "apps/web/src/components/srm/SrmFinancePage.tsx:85"
+          ]
+        },
+        {
+          "value": "pending",
+          "count": 5,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/srm/SrmEvaluationPage.tsx:163",
+            "apps/web/src/components/srm/SrmFinancePage.tsx:79",
+            "apps/web/src/components/srm/SrmOrderPage.tsx:35"
           ]
         },
         {
@@ -3926,16 +3944,6 @@
           ]
         },
         {
-          "value": "inactive",
-          "count": 3,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/srm/SrmScoringDimensionPage.tsx:95",
-            "apps/web/src/components/srm/SrmSupplierDetailPage.tsx:68",
-            "apps/web/src/components/srm/SrmSupplierProductPage.tsx:118"
-          ]
-        },
-        {
           "value": "bidding",
           "count": 2,
           "covered": false,
@@ -3962,6 +3970,16 @@
             "apps/web/src/components/srm/InquiryQuotationPage.tsx:376",
             "apps/web/src/components/srm/InquiryQuotationPage.tsx:383",
             "svc/srm/src/modules/quotation_status.rs:27"
+          ]
+        },
+        {
+          "value": "inactive",
+          "count": 2,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/srm/SrmScoringDimensionPage.tsx:95",
+            "apps/web/src/components/srm/SrmSupplierDetailPage.tsx:68",
+            "svc/srm/src/modules/supplier_contract_status.rs:35"
           ]
         },
         {
@@ -4511,7 +4529,7 @@
           "samples": [
             "apps/web/src/api/qms/audit.ts:105",
             "apps/web/src/api/qms/eightD.ts:62",
-            "apps/web/src/api/qms/index.ts:242"
+            "apps/web/src/api/qms/index.ts:246"
           ]
         },
         {
@@ -4541,7 +4559,7 @@
           "samples": [
             "apps/web/src/api/plugin/registry.ts:193",
             "apps/web/src/api/plugin/registry.ts:241",
-            "apps/web/src/api/qms/index.ts:219"
+            "apps/web/src/api/qms/index.ts:223"
           ]
         },
         {
@@ -4591,7 +4609,7 @@
           "samples": [
             "apps/web/src/api/finance/period.ts:20",
             "apps/web/src/api/qms/eightD.ts:46",
-            "apps/web/src/api/qms/index.ts:248"
+            "apps/web/src/api/qms/index.ts:252"
           ]
         },
         {
@@ -4610,8 +4628,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/api/qms/eightD.ts:30",
-            "apps/web/src/api/qms/index.ts:239",
-            "apps/web/src/api/qms/index.ts:267"
+            "apps/web/src/api/qms/index.ts:243",
+            "apps/web/src/api/qms/index.ts:271"
           ]
         },
         {
@@ -4621,7 +4639,7 @@
           "samples": [
             "apps/web/src/api/qms/eightD.ts:78",
             "apps/web/src/api/qms/eightD.ts:94",
-            "apps/web/src/api/qms/index.ts:254"
+            "apps/web/src/api/qms/index.ts:258"
           ]
         },
         {
@@ -4629,7 +4647,7 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/api/qms/index.ts:255",
+            "apps/web/src/api/qms/index.ts:259",
             "apps/web/src/microfrontend/ai-ops/AIOpsPanel.tsx:508",
             "apps/web/src/microfrontend/ai-ops/AIOpsPanel.tsx:531"
           ]
@@ -4706,7 +4724,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/api/qms/index.ts:231",
+            "apps/web/src/api/qms/index.ts:235",
             "apps/web/src/schemas/dynamicLoaders.ts:371"
           ]
         },
@@ -4716,7 +4734,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/hooks/useOfflineSync.ts:42",
-            "apps/web/src/lib/pwa.ts:142"
+            "apps/web/src/lib/pwa.ts:143"
           ]
         },
         {
@@ -4724,8 +4742,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/hooks/useWebSocket.ts:227",
-            "apps/web/src/hooks/useWebSocket.ts:582"
+            "apps/web/src/hooks/useWebSocket.ts:250",
+            "apps/web/src/hooks/useWebSocket.ts:605"
           ]
         },
         {
@@ -6244,8 +6262,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/PurchaseOrderPage.tsx:629",
-            "apps/web/src/components/erp/components/VoucherTable.tsx:209",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:211"
+            "apps/web/src/components/erp/components/VoucherTable.tsx:207",
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:213"
           ]
         },
         {
@@ -6452,8 +6470,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:212",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:288",
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:214",
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:290",
             "svc/erp/src/modules/consolidation/elimination_flow.rs:391"
           ]
         },
@@ -7731,7 +7749,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:232",
-            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:95",
+            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:90",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:317"
           ]
         },
@@ -8355,7 +8373,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/mes/MaterialBOMPage.tsx:222",
-            "apps/web/src/components/mes/ProcessFlowPage.tsx:393",
+            "apps/web/src/components/mes/ProcessFlowPage.tsx:395",
             "apps/web/src/components/mes/ProductionProcessPage.tsx:22"
           ]
         },
@@ -8376,7 +8394,7 @@
           "samples": [
             "apps/web/src/components/mes/MaterialBOMPage.tsx:236",
             "apps/web/src/components/mes/MaterialRequirementPage.tsx:159",
-            "apps/web/src/components/mes/ProcessFlowPage.tsx:379"
+            "apps/web/src/components/mes/ProcessFlowPage.tsx:381"
           ]
         },
         {
@@ -9173,7 +9191,7 @@
           "covered": false,
           "samples": [
             "svc/pdm/src/modules/document.rs:1078",
-            "svc/pdm/src/modules/production_batch.rs:610",
+            "svc/pdm/src/modules/production_batch.rs:640",
             "svc/pdm/src/modules/workflow.rs:986"
           ]
         },
@@ -9335,9 +9353,9 @@
           "count": 27,
           "covered": false,
           "samples": [
-            "apps/web/src/components/pm/PmContractDetailPage.tsx:94",
-            "apps/web/src/components/pm/PmContractDetailPage.tsx:103",
-            "apps/web/src/components/pm/PmContractDetailPage.tsx:348"
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:451",
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:473",
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:846"
           ]
         },
         {
@@ -9346,8 +9364,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/pm/GanttChart.tsx:330",
-            "apps/web/src/components/pm/PmContractDetailPage.tsx:91",
-            "apps/web/src/components/pm/PmContractDetailPage.tsx:346"
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:467",
+            "apps/web/src/components/pm/PmContractDetailPage.tsx:91"
           ]
         },
         {
@@ -9355,9 +9373,9 @@
           "count": 16,
           "covered": false,
           "samples": [
-            "svc/pm/src/models/acceptance.rs:182",
-            "svc/pm/src/models/budget.rs:143",
-            "svc/pm/src/models/contract.rs:208"
+            "apps/web/src/components/pm/PmContractPanel.tsx:158",
+            "apps/web/src/components/pm/PmSettlementPanel.tsx:496",
+            "apps/web/src/components/pm/PmSettlementPanel.tsx:514"
           ]
         },
         {
@@ -9367,7 +9385,7 @@
           "samples": [
             "apps/web/src/components/pm/GanttChart.tsx:332",
             "apps/web/src/components/pm/PmContractListPage.tsx:142",
-            "apps/web/src/components/pm/PmProjectDetailPage.tsx:422"
+            "apps/web/src/components/pm/PmProjectDetailPage.tsx:431"
           ]
         },
         {
@@ -9385,9 +9403,9 @@
           "count": 7,
           "covered": false,
           "samples": [
-            "svc/pm/src/models/project_phase.rs:68",
-            "svc/pm/src/modules/acceptance_plan_status.rs:39",
-            "svc/pm/src/modules/defect_status.rs:34"
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:462",
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:473",
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:175"
           ]
         },
         {
@@ -9395,9 +9413,9 @@
           "count": 6,
           "covered": true,
           "samples": [
-            "svc/pm/src/models/quality.rs:350",
-            "svc/pm/src/modules/defect_status.rs:36",
-            "svc/pm/src/modules/project_risk_status.rs:34"
+            "apps/web/src/components/pm/PmDefectPanel.tsx:493",
+            "apps/web/src/components/pm/PmDefectPanel.tsx:502",
+            "apps/web/src/components/pm/PmDefectPanel.tsx:497"
           ]
         },
         {
@@ -9405,9 +9423,9 @@
           "count": 5,
           "covered": false,
           "samples": [
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:479",
             "svc/pm/src/models/project.rs:40",
-            "svc/pm/src/modules/acceptance_plan_status.rs:41",
-            "svc/pm/src/modules/contract_status.rs:60"
+            "svc/pm/src/modules/acceptance_plan_status.rs:41"
           ]
         },
         {
@@ -9415,9 +9433,9 @@
           "count": 5,
           "covered": false,
           "samples": [
+            "apps/web/src/components/pm/PmSettlementPanel.tsx:505",
             "svc/pm/src/models/project.rs:41",
-            "svc/pm/src/modules/contract_status.rs:57",
-            "svc/pm/src/modules/project_approval_status.rs:40"
+            "svc/pm/src/modules/contract_status.rs:57"
           ]
         },
         {
@@ -9425,9 +9443,9 @@
           "count": 5,
           "covered": false,
           "samples": [
-            "svc/pm/src/models/quality.rs:291",
-            "svc/pm/src/models/quality.rs:332",
-            "svc/pm/src/models/risk.rs:109"
+            "apps/web/src/components/pm/PmDefectPanel.tsx:474",
+            "apps/web/src/components/pm/PmDefectPanel.tsx:483",
+            "svc/pm/src/models/quality.rs:297"
           ]
         },
         {
@@ -9435,9 +9453,9 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "svc/pm/src/models/acceptance.rs:304",
-            "svc/pm/src/models/acceptance.rs:371",
-            "svc/pm/src/models/quality.rs:130"
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:812",
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:267",
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:841"
           ]
         },
         {
@@ -9445,9 +9463,9 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/pm/src/models/acceptance.rs:356",
-            "svc/pm/src/models/quality.rs:193",
-            "svc/pm/src/modules/acceptance_record_status.rs:39"
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:860",
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:852",
+            "svc/pm/src/models/acceptance.rs:356"
           ]
         },
         {
@@ -9526,6 +9544,7 @@
           "count": 1,
           "covered": false,
           "samples": [
+            "apps/web/src/components/pm/PmDefectPanel.tsx:488",
             "svc/pm/src/modules/defect_status.rs:35"
           ]
         },
@@ -10004,7 +10023,7 @@
           ]
         },
         {
-          "value": "acknowledged",
+          "value": "archived",
           "count": 1,
           "covered": true,
           "samples": [
@@ -10016,9 +10035,9 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/qms/QmsStandardDetailPage.tsx:326",
-            "apps/web/src/components/qms/QmsStandardDetailPage.tsx:76",
-            "apps/web/src/components/qms/QmsStandardListPage.tsx:126"
+            "apps/web/src/components/qms/QmsAlertCenterPage.tsx:449",
+            "apps/web/src/components/qms/QmsAlertCenterPage.tsx:620",
+            "apps/web/src/components/qms/QmsAlertCenterPage.tsx:637"
           ]
         }
       ],
@@ -10332,7 +10351,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/scm/PoHealthActionDialog.tsx:59",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:433",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:435",
             "apps/web/src/components/scm/PoHealthDueRequestDialog.tsx:59"
           ]
         },
@@ -10391,7 +10410,7 @@
           "count": 14,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:472",
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:474",
             "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:260",
             "apps/web/src/components/scm/PoHealthOwnerPingDialog.tsx:297"
           ]
@@ -10692,7 +10711,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/scm/PoHealthSupplierScorecardDialog.tsx:54",
-            "apps/web/src/components/scm/PoHealthSupplierScorecardDialog.tsx:370",
+            "apps/web/src/components/scm/PoHealthSupplierScorecardDialog.tsx:368",
             "svc/scm/src/modules/purchase_contract_status.rs:40"
           ]
         },
@@ -10873,7 +10892,7 @@
           "samples": [
             "apps/web/src/components/srm/SrmScoringDimensionPage.tsx:95",
             "apps/web/src/components/srm/SrmSupplierDetailPage.tsx:68",
-            "apps/web/src/components/srm/SrmSupplierProductPage.tsx:118"
+            "svc/srm/src/modules/supplier_contract_status.rs:35"
           ]
         },
         {
@@ -11799,9 +11818,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 28,
-    "frontend_values": 519,
+    "frontend_values": 530,
     "backend_values": 692,
-    "uncovered_values": 864,
+    "uncovered_values": 874,
     "db_constrained_columns": 164
   }
 }
