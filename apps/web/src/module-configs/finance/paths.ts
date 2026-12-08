@@ -38,4 +38,6 @@ export const FINANCE_PATHS = {
   settlementV55: '/finance/settlement-v55',
   riskControl: '/finance/risk-control',
   taxV56: '/finance/tax-v56',
+  forecastV53: '/finance/forecast',
+  reportsV57: '/finance/reports-v57',
 } as const;
