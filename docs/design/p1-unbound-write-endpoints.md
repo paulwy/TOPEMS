@@ -1,4 +1,4 @@
-# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条、qms 6 条已全部落地，剩 11 条在其它模块）
+# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条、qms 6 条、monitor 3 条已全部落地，剩 8 条在其它模块）
 
 数据源：`artifacts/audit/orphan-review/v182-rebuild-master.csv`（`priority=P1`）。
 
@@ -13,7 +13,9 @@ qms 的 6 条也已建页承接（质检任务页 + 质量告警页，#990），
 告警确认写 `status='acknowledged'` 违反库 CHECK（只允许 active/inactive/archived，确认必然失败）、
 告警规则列表「无筛选」分支漏 `deleted_at IS NULL`（软删规则会复活）、
 告警消息列表四个分支漏软删过滤。
-剩余 11 条：monitor 3、gis 2、ai 2、unified-core 1、
+monitor 的 3 条也已建页承接（告警抑制页，#996），monitor 的 P1 归零
+（池 v208：3 条写端点连同 GET 列表/详情两条读端点转已绑定）。
+剩余 8 条：gis 2、ai 2、unified-core 1、
 rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 
 ## 结论先行
@@ -37,7 +39,7 @@ rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 | analytics | 7 | 图表导出/看板导入/联动配置/定时调度/注释 |
 | qms | 6 ✅ | 质检任务状态、告警规则与消息（#990 已建页） |
 | ticket | 6 ✅ | 自动化规则、知识库文章（#989 已建页） |
-| monitor | 3 | 抑制规则 |
+| monitor | 3 ✅ | 抑制规则（#996 已建页） |
 | ai | 2 | copilot 会话上下文与记录 |
 | gis | 2 | 位置与证据批量同步 |
 | erp | 1 | 合并报表提交 |
@@ -125,7 +127,12 @@ rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 | DELETE | `/knowledge-articles/{id}` | `delete_knowledge_article_handler` |
 | PUT | `/knowledge-articles/{id}` | `update_knowledge_article_handler` |
 
-## monitor（3 条）
+## monitor（3 条，✅ 已完成：#996）
+
+落点 `/monitor/suppression`：抑制规则列表 + 新建/编辑/删除。后端 PUT 是**全量覆盖**
+（name/description/conditions/duration_minutes/enabled 全要传），创建校验 name 非空、
+duration_minutes > 0；conditions 结构 `[{field,operator,value}]`，页面用 JSON 文本编辑并
+前端校验形态，不臆造固定枚举。新建 `api/monitor/suppression.ts`，挂到 `monitorApi.suppression`。
 
 | 方法 | 路径 | handler |
 |---|---|---|

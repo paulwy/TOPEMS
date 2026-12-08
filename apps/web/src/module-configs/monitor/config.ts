@@ -13,6 +13,7 @@ export const MONITOR_PATHS = {
   metrics: '/monitor/metrics',
   logs: '/monitor/logs',
   settings: '/monitor/settings',
+  suppression: '/monitor/suppression',
 } as const;
 
 // ---- 路由配置（供路由系统使用） ----
@@ -167,6 +168,23 @@ export const monitorModuleConfig: RouteModuleConfig = {
       requiredPermissions: ['monitor:dashboard:admin'],
       action: 'admin',
     } satisfies RouteConfigV2,
+    {
+      path: MONITOR_PATHS.suppression,
+      element: lazyWithRetry(
+        () => import('@/components/monitor/MonitorSuppressionPage'),
+        'MonitorSuppressionPage'
+      ),
+      module: 'monitor',
+      code: 'monitor-suppression',
+      get title() {
+        return i18n.t('monitor.nav.monitor-suppression');
+      },
+      titleKey: 'monitor.nav.monitor-suppression',
+      template: 'list',
+      group: 'process',
+      requiredPermissions: ['monitor:read'],
+      action: 'write',
+    } satisfies RouteConfigV2,
   ],
 };
 
@@ -310,6 +328,22 @@ export const monitorNavConfig: ModuleNavConfig = {
       showInSidebar: false,
       get description() {
         return i18n.t('monitor.nav.monitor-settings_desc');
+      },
+    },
+    {
+      code: 'monitor-suppression',
+      get label() {
+        return i18n.t('monitor.nav.monitor-suppression');
+      },
+      labelKey: 'monitor.nav.monitor-suppression',
+      icon: 'Shield',
+      path: MONITOR_PATHS.suppression,
+      permission: 'monitor:read',
+      order: 4,
+      group: 'process',
+      showInTabs: true,
+      get description() {
+        return i18n.t('monitor.nav.monitor-suppression_desc');
       },
     },
   ],

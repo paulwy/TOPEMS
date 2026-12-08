@@ -1106,3 +1106,11 @@ ticket 不再出现在候选中。
 `status='acknowledged'` 违反库 CHECK（改为归档并落确认人）、告警规则「无筛选」分支与
 告警消息四个分支漏 `deleted_at IS NULL`。候选 613：P1 11 / P2 3 / 下线候选 597。
 
+## v208（monitor 告警抑制，613 → 608）
+
+`POST/PUT/DELETE /api/monitor/suppression` 三条写端点绑定（#996）：新建
+`api/monitor/suppression.ts` 并挂到 `monitorApi.suppression`，落点 `/monitor/suppression`
+（抑制规则列表 + 新建/编辑/删除；PUT 全量覆盖、conditions 用 JSON 编辑并前端校验形态），
+带动 `GET /api/monitor/suppression`、`GET /api/monitor/suppression/{id}` 两条读端点转已绑定。
+候选 608：P1 8 / P2 3 / 下线候选 597；monitor 的 P1 归零。
+
