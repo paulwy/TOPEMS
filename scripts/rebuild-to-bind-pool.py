@@ -748,23 +748,44 @@ def extract_frontend_refs():
             text,
         )
         # 同文件字符串常量（含空串）：BASE='/x'、API_BASE=''——用于模板与变量还原
-        consts = {cm.group(1): cm.group(3) for cm in re.finditer(
-            r"const\s+(\w+)\s*=\s*([`'\"])([^`'\"]*)\2", text)}
+        consts = {
+            cm.group(1): cm.group(3) for cm in re.finditer(
+                r"const\s+(\w+)\s*=\s*([`'\"])([^`'\"]*)\2", text)}
+        # 变量形态的端点：`const url = qs ? `/bugs?${qs}` : '/bugs'; apiClient.rd.get(url)`
+        # 或 `const url = '/api/x'`。扫描器只看 apiClient 实参，不还原变量就会把
+        # 明明接了的前端调用判成 weak（rd /bugs、/builds 等 5 条即此形态）。
+        # 同名变量在不同函数里可以指向不同端点（rd experiment.ts 就有两个 `const url`），
+        # 必须按出现顺序全部保留，后写覆盖前写会把 /experiments 错配成 /experiments/phase/lab。
+        const_url = defaultdict(list)
+        for m in re.finditer(
+            r"const\s+(?P<v>\w+)\s*=\s*[^=;\n]{0,80}?\?\s*`(?P<a>[^`]*?)`\s*:\s*'(?P<b>/[^']*)'", text):
+            const_url[m.group("v")].append(m.group("b"))
+        for m in re.finditer(
+            r"const\s+(?P<v>\w+)\s*=\s*`[^`]*?(?:\$\{[^}]*\})?(?P<p>/[^`$]*?)`", text):
+            const_url[m.group("v")].append(m.group("p"))
+        for m in re.finditer(
+            r"const\s+(?P<v>\w+)\s*=\s*['\"](?P<p>/[^'\"]+)['\"]", text):
+            const_url[m.group("v")].append(m.group("p"))
         for m in api_re.finditer(text):
-            path = m.group("path")
-            if not path.startswith("/"):  # `apiClient.pm.post(BASE, data)`：常量解析
-                path = consts.get(path, path)
+            first = m.group("path")
+            if first.startswith("/"):
+                cands = [first]
+            elif consts.get(first):
+                cands = [consts[first]]
+            else:  # `apiClient.pm.post(BASE, data)` / `get(url)`：按同文件常量表还原
+                cands = const_url.get(first) or [first]
             verb = m.group("verb").lower()
-            add(fp, path, verb, consts)
             base = fe_base.get(m.group("svc") or "")
-            # path 为变量名（`get(endpoint, ...)`）时不做 base 补全，否则会把
-            # 形参名拼成 `/api/core/flow/endpoint` 这种不存在的端点。
-            if (
-                base
-                and path.startswith("/")
-                and not path.startswith(base)
-            ):
-                add(fp, base + "/" + path.lstrip("/"), verb, consts)
+            for path in dict.fromkeys(cands):
+                add(fp, path, verb, consts)
+                # path 为未还原的变量名（`get(endpoint, ...)`）时不做 base 补全，否则会把
+                # 形参名拼成 `/api/core/flow/endpoint` 这种不存在的端点。
+                if (
+                    base
+                    and path.startswith("/")
+                    and not path.startswith(base)
+                ):
+                    add(fp, base + "/" + path.lstrip("/"), verb, consts)
         for m in fetch_re.finditer(text):
             add(fp, m.group("path"), "fetch", consts)
         for m in inst_re.finditer(text):
@@ -779,18 +800,12 @@ def extract_frontend_refs():
             add(fp, f"/api/{m.group('svc')}{m.group('path')}", "get", consts)
         # 流式/SSE：先 `const url = '/api/...'` 或 `` `${baseUrl}/dify/chat/stream` ``，
         # 再 fetch(url, {method:'POST'})。路径是变量，字面量 fetch 正则扫不到。
-        const_url = {m.group("v"): m.group("p") for m in re.finditer(
-            r"const\s+(?P<v>\w+)\s*=\s*`[^`]*?(?:\$\{[^}]*\})?(?P<p>/[^`$]*?)`", text)}
-        const_url.update({m.group("v"): m.group("p") for m in re.finditer(
-            r"const\s+(?P<v>\w+)\s*=\s*['\"](?P<p>/[^'\"]+)['\"]", text)})
         for m in re.finditer(
             r"fetch\s*\(\s*(?P<v>\w+)\s*(?:,\s*\{(?P<o>[^}]*)\})?", text
         ):
-            path = const_url.get(m.group("v"))
-            if not path:
-                continue
             verb = "post" if re.search(r"method\s*:\s*['\"]POST", m.group("o") or "", re.I) else "get"
-            add(fp, path, verb, consts)
+            for path in dict.fromkeys(const_url.get(m.group("v")) or []):
+                add(fp, path, verb, consts)
         for name, verbs in factories.items():
             for m in re.finditer(
                 r"\b%s\s*(?:<[^>]*>)?\s*\(\s*(?:[`'\"](?P<path>/[^`'\"]+)[`'\"]|(?P<ref>\w+))"
