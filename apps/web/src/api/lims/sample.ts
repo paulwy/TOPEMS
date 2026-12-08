@@ -1,6 +1,5 @@
 import apiClient, { downloadBlob } from '../client';
 import type { ApiResponse } from '../client';
-import config from '../../config/runtime';
 import { createCrudApi } from './utils';
 import type {
   Sample,
@@ -55,8 +54,7 @@ export const sampleApi = {
   },
 
   exportSamples: async (): Promise<Blob> => {
-    const baseURL = apiClient.lims.defaults?.baseURL || config.services.lims;
-    return downloadBlob(baseURL, '/samples/export');
+    return downloadBlob('lims', '/samples/export');
   },
 
   importSamples: async (file: File): Promise<ApiResponse<BatchOperationResult>> => {
