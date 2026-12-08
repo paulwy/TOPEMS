@@ -89,8 +89,11 @@ use utoipa::OpenApi;
         crate::external_erp::create_connection,
         crate::external_erp::update_connection,
         crate::external_erp::delete_connection,
-        _doc_integration_external_erp_connections_id_put,
-        _doc_integration_external_erp_connections_id_delete,
+        crate::handlers::conversion_rules::list_conversion_rules_v2_alias,
+        crate::handlers::conversion_rules::create_conversion_rule_v2_alias,
+        crate::handlers::conversion_rules::get_conversion_rule_v2_alias,
+        crate::handlers::conversion_rules::update_conversion_rule_v2_alias,
+        crate::handlers::conversion_rules::delete_conversion_rule_v2_alias,
         crate::handlers::erp_mappings::list_mappings,
         crate::handlers::erp_mappings::get_mapping,
         crate::handlers::erp_mappings::create_mapping,
@@ -107,12 +110,6 @@ use utoipa::OpenApi;
         crate::handlers::sync::get_integration_sync_stats,
         crate::handlers::sync::get_sync_history,
         crate::handlers::sync::list_endpoints,
-        crate::openapi::_doc_api_integration_conversion_rules_get,
-        crate::openapi::_doc_api_integration_conversion_rules_post,
-        crate::openapi::_doc_api_integration_conversion_rules_id_delete,
-        crate::openapi::_doc_api_integration_conversion_rules_id_get,
-        crate::openapi::_doc_api_integration_conversion_rules_id_put,
-        _doc_gap_t215_9046041457,
 ),
     tags(
         (name = "Integration", description = "集成"),
@@ -131,86 +128,3 @@ use utoipa::OpenApi;
     )
 )]
 pub struct ApiDoc;
-
-/// 文档用：PUT /api/integration/external-erp/connections/{id}
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = ["integration:connection:update"])),
-    path = "/api/integration/external-erp/connections/{id}",
-    params(("id" = String, Path, description = "ERP 连接 ID")),
-    tag = "integration",
-    responses((status = 200, description = "put /api/integration/external-erp/connections/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_integration_external_erp_connections_id_put() {}
-
-/// 文档用：DELETE /api/integration/external-erp/connections/{id}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["integration:connection:delete"])),
-    path = "/api/integration/external-erp/connections/{id}",
-    params(("id" = String, Path, description = "ERP 连接 ID")),
-    tag = "integration",
-    responses((status = 200, description = "delete /api/integration/external-erp/connections/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_integration_external_erp_connections_id_delete() {}
-
-/// 文档用：GET /api/integration/conversion-rules（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["integration:read"])),
-    path = "/api/integration/conversion-rules",
-    tag = "integration",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_integration_conversion_rules_get() {}
-
-/// 文档用：POST /api/integration/conversion-rules（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["integration:read"])),
-    path = "/api/integration/conversion-rules",
-    tag = "integration",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_integration_conversion_rules_post() {}
-
-/// 文档用：DELETE /api/integration/conversion-rules/{id}（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["integration:read"])),
-    path = "/api/integration/conversion-rules/{id}",
-    tag = "integration",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_integration_conversion_rules_id_delete() {}
-
-/// 文档用：GET /api/integration/conversion-rules/{id}（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["integration:read"])),
-    path = "/api/integration/conversion-rules/{id}",
-    tag = "integration",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_integration_conversion_rules_id_get() {}
-
-/// 文档用：PUT /api/integration/conversion-rules/{id}（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = ["integration:read"])),
-    path = "/api/integration/conversion-rules/{id}",
-    tag = "integration",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_integration_conversion_rules_id_put() {}
-
-/// 文档用：POST /api/integration/external-erp/connections（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["integration:connection:create"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/integration/external-erp/connections",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_9046041457() {}
