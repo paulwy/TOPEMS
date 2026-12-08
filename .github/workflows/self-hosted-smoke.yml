@@ -1,0 +1,24 @@
+name: self-hosted-smoke
+on:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: [self-hosted, linux, x64, topems-ci]
+    timeout-minutes: 20
+    steps:
+      - name: Env probe
+        run: |
+          uname -a
+          nproc
+          free -g
+          df -h /
+      - name: Toolchain
+        run: |
+          git --version
+          node -v
+          cargo -V
+          rustc -V
+          docker version --format '{{.Server.Version}}'
+      - name: Docker run
+        run: docker run --rm alpine echo docker-ok
