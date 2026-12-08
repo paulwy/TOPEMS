@@ -7,6 +7,10 @@ import {
   Card,
   CardContent,
   CardHeader,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   LinearProgress,
   MenuItem,
   Stack,
@@ -20,6 +24,7 @@ import {
 } from '@mui/material';
 import { StatusBadge } from '@/components/common';
 import { useNotification } from '@/hooks/useNotification';
+import { usePermission } from '@/hooks/usePermission';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { settlementApi } from '@/api/pm';
 import type { Settlement, SettlementAdjustment, SettlementItem } from '@/api/pm';
@@ -92,6 +97,8 @@ const EMPTY_ADJUSTMENT_FORM: AdjustmentForm = {
 const PmSettlementPanel: React.FC<PmSettlementPanelProps> = ({ projectId }) => {
   const { t } = useTranslation();
   const { success, error } = useNotification();
+  const { checkPermission } = usePermission();
+  const canApprove = checkPermission('pm:settlement:write');
   const queryClient = useQueryClient();
 
   const baseKey = useMemo(() => QUERY_KEYS.PM.PROJECT(projectId), [projectId]);
@@ -102,6 +109,7 @@ const PmSettlementPanel: React.FC<PmSettlementPanelProps> = ({ projectId }) => {
   const [itemForm, setItemForm] = useState<ItemForm>(EMPTY_ITEM_FORM);
   const [editingItem, setEditingItem] = useState<EditingItem | null>(null);
   const [adjustmentFormOpen, setAdjustmentFormOpen] = useState(false);
+  const [approveTarget, setApproveTarget] = useState<Settlement | null>(null);
   const [adjustmentForm, setAdjustmentForm] = useState<AdjustmentForm>(EMPTY_ADJUSTMENT_FORM);
 
   const settlementsQuery = useQuery({
@@ -194,6 +202,23 @@ const PmSettlementPanel: React.FC<PmSettlementPanelProps> = ({ projectId }) => {
           input.status === 'pending' ? t('pm.settlement_page.k45') : t('pm.settlement_page.k46')
         );
         void invalidateSettlements();
+      } else {
+        error(res.message || t('pm.settlement_page.k39'));
+      }
+    },
+    onError: () => error(t('pm.settlement_page.k39')),
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: (id: string) => settlementApi.approve(id),
+    onSuccess: (res, id) => {
+      if (res.success) {
+        success(t('pm.settlement_page.k67'));
+        setApproveTarget(null);
+        setSelectedId(id);
+        void invalidateSettlements();
+        // 审批会回写项目 settled_amount/settled_at，需刷新项目主查询。
+        void queryClient.invalidateQueries({ queryKey: baseKey, exact: true });
       } else {
         error(res.message || t('pm.settlement_page.k39'));
       }
@@ -484,6 +509,17 @@ const PmSettlementPanel: React.FC<PmSettlementPanelProps> = ({ projectId }) => {
                           onClick={() => statusMutation.mutate({ id: item.id, status: 'draft' })}
                         >
                           {t('pm.settlement_page.k44')}
+                        </Button>
+                      )}
+                      {(item.status === 'draft' || item.status === 'pending') && (
+                        <Button
+                          size='small'
+                          color='success'
+                          disabled={!canApprove}
+                          title={canApprove ? undefined : t('pm.settlement_page.k68')}
+                          onClick={() => setApproveTarget(item)}
+                        >
+                          {t('pm.settlement_page.k65')}
                         </Button>
                       )}
                     </TableCell>
@@ -875,6 +911,38 @@ const PmSettlementPanel: React.FC<PmSettlementPanelProps> = ({ projectId }) => {
           </CardContent>
         </Card>
       )}
+
+      <Dialog
+        open={!!approveTarget}
+        onClose={() => setApproveTarget(null)}
+        maxWidth='xs'
+        fullWidth
+      >
+        <DialogTitle>{t('pm.settlement_page.k65')}</DialogTitle>
+        <DialogContent>
+          <Typography variant='body2'>{t('pm.settlement_page.k66')}</Typography>
+          {approveTarget && (
+            <Typography
+              variant='body2'
+              sx={{ mt: 1, fontWeight: 500 }}
+            >
+              {approveTarget.settlement_name || approveTarget.settlement_no} ·{' '}
+              {formatMoney(Number(approveTarget.amount || 0))}
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setApproveTarget(null)}>{t('pm.settlement_page.k37')}</Button>
+          <Button
+            variant='contained'
+            color='success'
+            disabled={approveMutation.isPending}
+            onClick={() => approveTarget && approveMutation.mutate(approveTarget.id)}
+          >
+            {t('pm.settlement_page.k65')}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 };

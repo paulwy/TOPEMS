@@ -1485,5 +1485,9 @@
   "pm.settlement_page.k61": "Deduction",
   "pm.settlement_page.k62": "Addition",
   "pm.settlement_page.k63": "Pending or approved settlements are locked; revert to draft first",
-  "pm.settlement_page.k64": "Name is required"
+  "pm.settlement_page.k64": "Name is required",
+  "pm.settlement_page.k65": "Approve",
+  "pm.settlement_page.k66": "Approving locks the settlement to Approved and writes back the project settled amount. This cannot be undone.",
+  "pm.settlement_page.k67": "Settlement approved",
+  "pm.settlement_page.k68": "Your account lacks settlement approval permission (pm:settlement:write)"
 }

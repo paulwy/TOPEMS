@@ -1463,5 +1463,9 @@
   "pm.settlement_page.k61": "抵扣",
   "pm.settlement_page.k62": "追加",
   "pm.settlement_page.k63": "已审批或待审批的结算不可修改，需先退回草稿",
-  "pm.settlement_page.k64": "名称不能为空"
+  "pm.settlement_page.k64": "名称不能为空",
+  "pm.settlement_page.k65": "审批",
+  "pm.settlement_page.k66": "审批后结算状态将锁定为「已审批」，并回写项目已结算金额，操作不可撤销。",
+  "pm.settlement_page.k67": "结算已审批",
+  "pm.settlement_page.k68": "当前账号无结算审批权限（pm:settlement:write）"
 }
