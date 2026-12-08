@@ -610,7 +610,7 @@ const QmsNonconformancePage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredItems.length > 0 && (
+      {
         <div className={styles.il8}>
           <Pagination
             current={currentPage}
@@ -626,7 +626,7 @@ const QmsNonconformancePage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 不合格单详情抽屉 */}
       <Drawer

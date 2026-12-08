@@ -228,10 +228,11 @@ export const MonitoringAlertTable: React.FC<MonitoringAlertTableProps> = ({
       actions={[]}
       rowActions={alertRowActions}
       pagination={{
-        page: currentPage - 1,
+        page: currentPage,
         pageSize: PER_PAGE,
         total,
-        onPageChange: (newPage0) => onPageChange(newPage0 + 1),
+        pageBase: 1,
+        onPageChange,
         onPageSizeChange: () => {},
       }}
       headerContent={headerContent}

@@ -707,6 +707,7 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
             page: currentPage,
             pageSize: PER_PAGE,
             total: permissionChangesQuery.data?.total ?? 0,
+            pageBase: 1,
             onPageChange: (page) => setCurrentPage(page),
           }}
           {...commonSearchProps}
@@ -726,6 +727,7 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
             page: currentPage,
             pageSize: PER_PAGE,
             total: accessLogsQuery.data?.total ?? 0,
+            pageBase: 1,
             onPageChange: (page) => setCurrentPage(page),
           }}
           {...commonSearchProps}

@@ -124,6 +124,7 @@ export default function InspectionResultPage() {
         page,
         pageSize,
         total,
+        pageBase: 0,
         onPageChange: setPage,
         onPageSizeChange: setPageSize,
       }}

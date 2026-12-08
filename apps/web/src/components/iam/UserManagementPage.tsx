@@ -321,7 +321,7 @@ const UserManagementPage: React.FC = () => {
         emptyAction={{ label: i18n.t('iam.user_management_page.k14'), onClick: handleCreate }}
       />
 
-      {allUsers.length > 0 && (
+      {
         <div className={styles.il12}>
           <Pagination
             current={currentPage}
@@ -337,7 +337,7 @@ const UserManagementPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       <UserDrawer
         open={drawerOpen}

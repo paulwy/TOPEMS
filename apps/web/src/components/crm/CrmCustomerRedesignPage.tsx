@@ -616,7 +616,7 @@ const CrmCustomerRedesignPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredCustomers.length > 0 && (
+      {
         <div className={styles.il9}>
           <Pagination
             current={currentPage}
@@ -632,7 +632,7 @@ const CrmCustomerRedesignPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 客户详情抽屉 */}
       <Drawer

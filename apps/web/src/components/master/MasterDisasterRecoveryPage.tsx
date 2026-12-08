@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { ClampedTablePagination } from '@/components/ui/data/ClampedTablePagination';
 import styles from './MasterDisasterRecoveryPage.module.css';
 import { formatDateTime } from '@/utils/date';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -19,7 +20,6 @@ import {
   TableCell,
   TableContainer,
   TableHead,
-  TablePagination,
   TableRow,
   Tabs,
   TextField,
@@ -332,7 +332,7 @@ const MasterDisasterRecoveryPage: React.FC = () => {
                 </TableBody>
               </Table>
             </TableContainer>
-            <TablePagination
+            <ClampedTablePagination
               component='div'
               count={pointsTotal}
               page={page}

@@ -552,6 +552,7 @@ const AuditLogPage: React.FC = () => {
         page,
         pageSize: rowsPerPage,
         total,
+        pageBase: 0,
         onPageChange: setPage,
         onPageSizeChange: handlePageSizeChange,
       }}

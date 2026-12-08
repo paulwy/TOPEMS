@@ -59,7 +59,7 @@ vi.mock('@/components/templates/ListPageTemplate', () => ({
         ))}
         <button
           type='button'
-          onClick={() => props.pagination.onPageChange(2)}
+          onClick={() => props.pagination.onPageChange(3)}
         >
           go-page-3
         </button>
@@ -346,7 +346,7 @@ describe('MonitoringAlertTable', () => {
     const props = mockListPageTemplate.mock.calls[0][0];
     expect(props.pagination).toEqual(
       expect.objectContaining({
-        page: 1,
+        page: 2,
         pageSize: 20,
         total: 60,
       })

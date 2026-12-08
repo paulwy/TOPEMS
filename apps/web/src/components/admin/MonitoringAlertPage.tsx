@@ -900,6 +900,7 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
                     page: currentPage,
                     pageSize: PER_PAGE,
                     total: alertsQuery.data?.total ?? 0,
+                    pageBase: 1,
                     onPageChange: setCurrentPage,
                   }}
                   searchable

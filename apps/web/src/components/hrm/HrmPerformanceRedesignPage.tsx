@@ -565,7 +565,7 @@ const HrmPerformanceRedesignPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredReviews.length > 0 && (
+      {
         <div className={styles.il12}>
           <Pagination
             current={currentPage}
@@ -581,7 +581,7 @@ const HrmPerformanceRedesignPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 绩效详情抽屉 */}
       <Drawer
