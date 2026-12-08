@@ -465,11 +465,14 @@
    "key": "lims.qa_lims_pt_plans.status",
    "tier": "E1",
    "values": [
+    "planning",
     "sample_received",
     "testing",
     "evaluated"
    ],
-   "insert_values": [],
+   "insert_values": [
+    "planning"
+   ],
    "edges": [
     {
      "from": "*",
@@ -533,8 +536,12 @@
   {
    "key": "lims.qa_lims_sample_barcodes.status",
    "tier": "E2",
-   "values": [],
-   "insert_values": [],
+   "values": [
+    "active"
+   ],
+   "insert_values": [
+    "active"
+   ],
    "edges": [],
    "read_values": []
   },
@@ -721,7 +728,7 @@
  "stats": {
   "cols": 56,
   "edges": 25,
-  "with_insert": 17,
+  "with_insert": 19,
   "with_edge": 13
  }
 }

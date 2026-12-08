@@ -5079,3 +5079,10 @@ backfilled_legacy_versions:
     effect: "补声明两个已在用但 core_permissions 未登记的权限码：erp:mdm:admin（11 条 MDM/网关路由的 security 声明与前端入口）、ticket:read（工单反馈列表与导航）；并按既有域管理员口径授予 erp_manager/ticket_manager/tenant_admin/admin。两段 INSERT 均 NOT EXISTS 幂等。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 2 条 INSERT ... SELECT（权限码与角色授权，均带 NOT EXISTS）。"
     note: "2026-12-09 权限三向对齐：补齐 Perm-Gate 检测到的未登记权限码。"
+  - version: "20261208520000"
+    file: "database/migrations/20261208520000_process_flow_unit_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），#949 合入时只落了迁移与前后端契约，台账缺条目。"
+    effect: "第 14 批码值化：mes.process_flows.unit 增加三码 CHECK（pcs_per_hour/units_per_hour/sets_per_hour），NOT VALID；原自由文本/中文译名只挡后续写入，表当前 0 行。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 ADD CONSTRAINT（DO 块内判存在，NOT VALID）。已移除对存量越界值的 RAISE 阻断，避免 DB 集成种子数据阻塞迁移链。"
+    note: "2026-12-09 第 14 批工艺流程产能单位码值化（#949）；本条目补台账登记，并将加约束改为幂等。"
