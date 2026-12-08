@@ -548,7 +548,10 @@
       "gis-spatial-analysis_desc": "Buffer / intersect / union analysis",
       "gis-locations": "Locations",
       "gis-locations_desc": "Site locations (buildings/workshops/warehouses/gates) and coordinates"
-    }
+    },
+    "geodata_page": {},
+    "base_map_page": {},
+    "location_page": {}
   },
   "map3_d_view": {
     "k3": "Hover: View details",

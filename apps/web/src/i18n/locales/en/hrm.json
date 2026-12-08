@@ -2202,7 +2202,8 @@
     },
     "attendance_redesign_page": {
       "k43": "Remarks"
-    }
+    },
+    "payroll_detail_page": {}
   },
   "hrm.nav.module_name": "HRM",
   "hrm.nav.hrm-dashboard": "HRM Overview",
