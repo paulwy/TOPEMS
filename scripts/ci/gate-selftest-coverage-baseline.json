@@ -35,6 +35,7 @@
     "scripts/ci/check-route-annotation-paths.py",
     "scripts/ci/check-schema-boundary.cjs",
     "scripts/ci/spec-doc-placeholder-check.mjs",
+    "scripts/ci/spec-operation-id-check.mjs",
     "scripts/ci/verify-glossary.cjs"
   ],
   "env_mutation_covered": 7,
