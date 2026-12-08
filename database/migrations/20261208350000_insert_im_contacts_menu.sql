@@ -29,6 +29,14 @@ WHERE g.code = 'im_business'
       AND m.deleted_at IS NULL
   );
 
+-- destructive-gate: allow
+-- destructive-kind: UPDATE
+-- destructive-reason: 仅把既有 im-mail 菜单排序从 2 顺延为 3，守卫 sort_order <> 3 幂等，不写业务数据
+-- destructive-owner: im
+-- destructive-ticket: PATROL-20261208-IM-CONTACTS
+-- destructive-expires: 2026-12-20
+-- destructive-max-rows: 5
+-- destructive-backup: 窗口前 pg_dump -t public.core_menus（global 菜单仅 2 行受影响）
 UPDATE core_menus
 SET sort_order = 3, updated_at = now()
 WHERE tenant_id IS NULL
