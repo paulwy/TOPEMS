@@ -18,7 +18,7 @@ import {
   Alert,
 } from '@mui/material';
 import i18n from '@/i18n';
-import { Edit, History, CheckCircle } from 'lucide-react';
+import { Edit, CheckCircle } from 'lucide-react';
 import { DetailPageTemplate, type SectionConfig, type PageAction } from '@/components/templates';
 import { formulaApi } from '@/api/rd';
 import { PageContainer } from '@/components/common';
@@ -272,12 +272,6 @@ const RsFormulaDetailPage: React.FC = () => {
     ],
   };
   const actions: PageAction[] = [
-    {
-      label: i18n.t('rd.rs_formula_detail_page.k32'),
-      icon: <History size={18} />,
-      onClick: () => {},
-      variant: 'outlined' as const,
-    },
     {
       label: i18n.t('rd.rs_formula_detail_page.k33'),
       icon: <Edit size={18} />,

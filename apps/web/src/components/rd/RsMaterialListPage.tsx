@@ -1,7 +1,7 @@
 import React, { useMemo, useCallback } from 'react';
 import styles from './RsMaterialListPage.module.css';
 import { Box, Card, CardContent, Typography } from '@mui/material';
-import { Package, Edit, Trash2 } from 'lucide-react';
+import { Package, Edit } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
 import type { CrudApiAdapter } from '@/components/templates/CrudPage';
@@ -132,12 +132,6 @@ const RsMaterialListPage: React.FC = () => {
           message: i18n.t('rd.material_list_page.notification.edit_in_development'),
         });
       },
-    },
-    {
-      label: i18n.t('rd.material_list_page.row_action.delete'),
-      icon: <Trash2 size={16} />,
-      color: 'error',
-      onClick: () => {},
     },
   ];
   const headerContent = (

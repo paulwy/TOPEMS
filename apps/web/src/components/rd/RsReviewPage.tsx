@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Chip, Stack, Typography, Paper } from '@mui/material';
-import { Eye, Check, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
 import type { CrudApiAdapter } from '@/components/templates/CrudPage';
@@ -129,11 +129,6 @@ const RsReviewPage: React.FC = () => {
   };
 
   const customRowActions: RowAction<Record<string, unknown>>[] = [
-    {
-      label: i18n.t('rd.rs_review_page.k8'),
-      icon: <Eye size={16} />,
-      onClick: () => {},
-    },
     {
       label: i18n.t('rd.rs_review_page.k9'),
       icon: (

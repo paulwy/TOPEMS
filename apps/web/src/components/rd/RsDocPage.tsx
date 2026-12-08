@@ -11,6 +11,7 @@ import {
   Paper,
 } from '@mui/material';
 import i18n from '@/i18n';
+import { useNotificationStore } from '@/store';
 import { History, Shield } from 'lucide-react';
 import { CrudPage, type CrudApiAdapter } from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
@@ -102,6 +103,7 @@ const getVersionHistory = () => [
   },
 ];
 const RsDocPage: React.FC = () => {
+  const { addNotification } = useNotificationStore();
   const [versionDialogOpen, setVersionDialogOpen] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState<Doc | null>(null);
   const handleViewVersion = (row: Record<string, unknown>) => {
@@ -119,7 +121,12 @@ const RsDocPage: React.FC = () => {
       key: 'permission',
       label: i18n.t('rd.rs_doc_page.k13'),
       icon: <Shield size={16} />,
-      onClick: () => {},
+      onClick: () =>
+        addNotification({
+          type: 'info',
+          title: i18n.t('rd.rs_doc_page.k13'),
+          message: i18n.t('rd.rs_doc_page.permission_unavailable'),
+        }),
     },
   ];
   return (
