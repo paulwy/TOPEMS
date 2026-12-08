@@ -584,7 +584,7 @@
       "col_server_id": "Server ID",
       "col_result": "Result",
       "col_error": "Error",
-      "result_success": "Succeeded",
+      "result_success": "Success",
       "result_failed": "Failed"
     }
   },

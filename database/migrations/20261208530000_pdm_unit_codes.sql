@@ -15,22 +15,20 @@ BEGIN
         RETURN;
     END IF;
 
-    IF EXISTS (
-        SELECT 1 FROM pdm.pdm_bom_items
-        WHERE unit IS NOT NULL
-          AND unit NOT IN ('kg','pcs','m','l')
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'pdm.pdm_bom_items'::regclass
+          AND conname = 'ck_pdm_bom_items_unit_codes'
     ) THEN
-        RAISE EXCEPTION '存在非法 BOM 明细 unit 值，拒绝加约束';
+        ALTER TABLE pdm.pdm_bom_items
+            ADD CONSTRAINT ck_pdm_bom_items_unit_codes
+            CHECK (
+                unit IS NULL
+                OR unit IN ('kg','pcs','m','l')
+            )
+            NOT VALID;
     END IF;
 END $$;
-
-ALTER TABLE pdm.pdm_bom_items
-    ADD CONSTRAINT ck_pdm_bom_items_unit_codes
-    CHECK (
-        unit IS NULL
-        OR unit IN ('kg','pcs','m','l')
-    )
-    NOT VALID;
 
 DO $$
 BEGIN
@@ -39,19 +37,17 @@ BEGIN
         RETURN;
     END IF;
 
-    IF EXISTS (
-        SELECT 1 FROM pdm.pdm_production_batches
-        WHERE unit IS NOT NULL
-          AND unit NOT IN ('kg','pcs','box','bottle')
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'pdm.pdm_production_batches'::regclass
+          AND conname = 'ck_pdm_production_batches_unit_codes'
     ) THEN
-        RAISE EXCEPTION '存在非法批次 unit 值，拒绝加约束';
+        ALTER TABLE pdm.pdm_production_batches
+            ADD CONSTRAINT ck_pdm_production_batches_unit_codes
+            CHECK (
+                unit IS NULL
+                OR unit IN ('kg','pcs','box','bottle')
+            )
+            NOT VALID;
     END IF;
 END $$;
-
-ALTER TABLE pdm.pdm_production_batches
-    ADD CONSTRAINT ck_pdm_production_batches_unit_codes
-    CHECK (
-        unit IS NULL
-        OR unit IN ('kg','pcs','box','bottle')
-    )
-    NOT VALID;

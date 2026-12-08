@@ -13,19 +13,17 @@ BEGIN
         RETURN;
     END IF;
 
-    IF EXISTS (
-        SELECT 1 FROM mes.process_flows
-        WHERE unit IS NOT NULL
-          AND unit NOT IN ('pcs_per_hour','units_per_hour','sets_per_hour')
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'mes.process_flows'::regclass
+          AND conname = 'ck_process_flows_unit_codes'
     ) THEN
-        RAISE EXCEPTION '存在非法 unit 值，拒绝加约束';
+        ALTER TABLE mes.process_flows
+            ADD CONSTRAINT ck_process_flows_unit_codes
+            CHECK (
+                unit IS NULL
+                OR unit IN ('pcs_per_hour','units_per_hour','sets_per_hour')
+            )
+            NOT VALID;
     END IF;
 END $$;
-
-ALTER TABLE mes.process_flows
-    ADD CONSTRAINT ck_process_flows_unit_codes
-    CHECK (
-        unit IS NULL
-        OR unit IN ('pcs_per_hour','units_per_hour','sets_per_hour')
-    )
-    NOT VALID;

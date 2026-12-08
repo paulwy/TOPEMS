@@ -942,7 +942,7 @@
   "bi.drilldown_page.k39": "Drilldown path deleted",
   "bi.drilldown_page.k40": "Failed to update drilldown path",
   "bi.drilldown_page.k41": "Failed to delete drilldown path",
-  "bi.drilldown_page.k42": "Confirm delete",
+  "bi.drilldown_page.k42": "Confirm Delete",
   "bi.bi_dashboard_page.refresh_action": "Refresh data",
   "bi.bi_dashboard_page.refresh_ok": "Dashboard marked as refreshed",
   "bi.bi_dashboard_page.refresh_failed": "Failed to refresh dashboard",
