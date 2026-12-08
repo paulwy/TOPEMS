@@ -154,7 +154,7 @@ pub(crate) async fn sla(
     let query = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT COALESCE(NULLIF(owner_name, ''), '未指派') AS owner,
+        SELECT COALESCE(NULLIF(owner_name, ''), 'unassigned') AS owner,
                COUNT(*)::bigint AS orders,
                COUNT(*) FILTER (WHERE status <> 'closed')::bigint AS open,
                COUNT(*) FILTER (WHERE status = 'closed')::bigint AS closed,
@@ -209,7 +209,7 @@ pub(crate) async fn sla(
                 "ok"
             };
             SlaOwnerRow {
-                owner: r.try_get("owner").unwrap_or_else(|_| "未指派".to_string()),
+                owner: r.try_get("owner").unwrap_or_else(|_| "unassigned".to_string()),
                 orders,
                 open,
                 closed,

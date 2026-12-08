@@ -1,30 +1,20 @@
 {
-  "note": "非 UI 中文白名单：接口枚举值 / demo 初始值 / 导出文件名等，翻译会改变数据语义，故不翻译。只按文件+内容片段精确匹配。；T237（#364）owner 占位名改取当前登录人，相关 9 条李采购/李催办条目同步摘除。",
+  "note": "非 UI 中文白名单：接口枚举值 / 历史值兼容映射 / demo 初始值 / 导出文件名等，翻译会改变数据语义，故不翻译。只按文件+内容片段精确匹配。2026-12-08：invoice_type 改码值后摘除 schema 默认值与证照名两条，保留 3 条过渡期兼容映射。",
   "entries": [
     {
       "file": "components/finance/FinanceInvoicePage.tsx",
       "contains": "'普通发票'",
-      "reason": "后端 invoice_type 枚举值，需与接口值一致"
+      "reason": "历史中文值的兼容映射（DB 已改码值 vat_general，过渡期读旧值归一；移除条件：生产无非码值行）"
     },
     {
       "file": "components/finance/FinanceInvoicePage.tsx",
       "contains": "'专用发票'",
-      "reason": "后端 invoice_type 枚举值，需与接口值一致"
-    },
-    {
-      "file": "schemas/finance/invoice.ts",
-      "contains": "'普通发票'",
-      "reason": "表单默认值即接口枚举值"
-    },
-    {
-      "file": "components/scm/SupplierCertificateDialog.tsx",
-      "contains": "'营业执照'",
-      "reason": "证照名称默认值（数据值，需与后端证照类型一致）"
+      "reason": "历史中文值的兼容映射（DB 已改码值 vat_special，过渡期读旧值归一；移除条件：生产无非码值行）"
     },
     {
       "file": "components/scm/PoHealthOwnerClosureDialog.tsx",
       "contains": "=== '未指派'",
-      "reason": "与后端返回值比较用的字面量，翻译会破坏判断逻辑"
+      "reason": "后端分组键已改码值 unassigned，中英文旧值为过渡期兼容比较；移除条件：所有调用方升级后"
     }
   ]
 }

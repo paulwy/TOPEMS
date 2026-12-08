@@ -183,7 +183,9 @@ export default function PoHealthOwnerClosureDialog({
                   </TableHead>
                   <TableBody>
                     {rows.map((r) => {
-                      const unassigned = r.owner === '未指派' || r.owner === 'Unassigned';
+                      // 后端分组键为码值 unassigned；中英文旧值仅过渡期兼容
+                      const unassigned =
+                        r.owner === 'unassigned' || r.owner === '未指派' || r.owner === 'Unassigned';
                       return (
                         <TableRow
                           key={r.owner}
