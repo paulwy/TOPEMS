@@ -392,7 +392,6 @@ const ResourceAclPage: React.FC = () => {
       <FilterChip
         label={i18n.t('iam.resource_acl_page.total_chip', { count: data?.total ?? 0 })}
         active
-        onClick={() => {}}
       />
     </div>
   );

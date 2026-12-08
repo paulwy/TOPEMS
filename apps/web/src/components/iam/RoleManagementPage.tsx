@@ -342,7 +342,6 @@ const RoleManagementPage: React.FC = () => {
               label={i18n.t('iam.role_management.search_filter', { keyword: debouncedSearch })}
               active
               onRemove={() => setSearch('')}
-              onClick={() => {}}
             />
           )}
         </div>

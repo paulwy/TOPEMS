@@ -1085,7 +1085,14 @@
       "placeholder_debit": "Enter amount",
       "placeholder_credit": "Enter credit balance",
       "dialog_period_from": "Period From",
-      "dialog_period_to": "Period To"
+      "dialog_period_to": "Period To",
+      "export_empty": "No opening balances to export in this period",
+      "export_done": "Opening balances exported as CSV",
+      "import_empty": "The CSV has no data rows",
+      "import_invalid": "CSV header must contain company_id and subject_code columns",
+      "import_partial": "Some rows failed (success/failed)",
+      "import_done": "Opening balances imported:",
+      "import_failed": "Failed to import opening balances"
     },
     "finance_voucher_page_components_confirm_dialogs": {
       "e1": "Are you sure you want to delete the selected {{v1}} vouchers?"

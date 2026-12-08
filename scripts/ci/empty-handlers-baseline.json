@@ -1,7 +1,7 @@
 {
   "$comment": "前端空实现处理器棘轮基线（check-empty-handlers.mjs）。只允许下降：新增命中必须修掉或说明后显式更新本文件。",
   "generated_at": "2026-12-08",
-  "total": 17,
+  "total": 13,
   "entries": [
     {
       "fp": "26287444955096fa",
@@ -40,18 +40,6 @@
       "hit": "onEdit={() => {}}"
     },
     {
-      "fp": "1c7e7ecf9dec6414",
-      "file": "apps/web/src/components/finance/OpeningBalancePage.tsx",
-      "rule": "empty-handler-item",
-      "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "4d44117369909417",
-      "file": "apps/web/src/components/finance/OpeningBalancePage.tsx",
-      "rule": "empty-handler-item",
-      "hit": "onClick: () => {},"
-    },
-    {
       "fp": "61fbe9cee5f6e660",
       "file": "apps/web/src/components/gis/MapView/components/LayerPanel.tsx",
       "rule": "empty-handler-prop",
@@ -68,18 +56,6 @@
       "file": "apps/web/src/components/help/HelpCenterPage.tsx",
       "rule": "empty-handler-item",
       "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "1352b7391b8bbc99",
-      "file": "apps/web/src/components/iam/ResourceAclPage.tsx",
-      "rule": "empty-handler-prop",
-      "hit": "onClick={() => {}}"
-    },
-    {
-      "fp": "c3c08abf45751912",
-      "file": "apps/web/src/components/iam/RoleManagementPage.tsx",
-      "rule": "empty-handler-prop",
-      "hit": "onClick={() => {}}"
     },
     {
       "fp": "2f621f5da26ebdc3",
