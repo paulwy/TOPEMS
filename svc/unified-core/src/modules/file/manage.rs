@@ -1220,22 +1220,81 @@ pub async fn copy_file(
     responses((status = 200, description = "post /file/files/{id}/permissions"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn set_file_permissions(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
-    Json(_payload): Json<serde_json::Value>,
+    Json(payload): Json<FilePermissionRequest>,
 ) -> Json<serde_json::Value> {
-    tracing::info!(
-        "File manage set_file_permissions called with id: {} for user: {}",
-        id,
-        claims.username
-    );
-    Json(serde_json::json!({
-        "success": false,
-        "message": "批量设置文件权限功能尚未实现 (Not Implemented)",
-        "data": null,
-        "code": 501
-    }))
+    let file_id = match Uuid::parse_str(&id) {
+        Ok(v) => v,
+        Err(_) => return Json(serde_json::json!({"success": false, "message": "无效的文件ID", "data": null, "code": 400})),
+    };
+    let user_id = match Uuid::parse_str(&payload.user_id) {
+        Ok(v) => v,
+        Err(_) => return Json(serde_json::json!({"success": false, "message": "无效的用户ID", "data": null, "code": 400})),
+    };
+    if !matches!(payload.permission.as_str(), "read" | "write" | "delete") {
+        return Json(serde_json::json!({"success": false, "message": "permission 仅支持 read/write/delete", "data": null, "code": 400}));
+    }
+    let tenant_scope = match TenantScope::from_claims(&claims, "unified-core.file.set_permissions", "core_files") {
+        Ok(s) => s,
+        Err((code, message)) => return Json(serde_json::json!({"success": false, "message": message, "data": null, "code": code})),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return Json(serde_json::json!({"success": false, "message": "缺少请求事务上下文", "data": null, "code": 500}));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return Json(serde_json::json!({"success": false, "message": format!("内部服务器错误: {}", e), "data": null, "code": 500})),
+    };
+    // 仅允许对本租户内存在的文件授权，避免跨租户写入。
+    let exists = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
+        "SELECT COUNT(*) FROM public.core_files WHERE id = $1 AND deleted_at IS NULL AND {}",
+        tenant_scope.sql_predicate("tenant_id", "$2")
+    )))
+    .bind(file_id)
+    .bind_tenant_scope(&tenant_scope)
+    .fetch_one(&mut scope)
+    .await;
+    match exists {
+        Ok(0) => {
+            scope.commit().await.ok();
+            return Json(serde_json::json!({"success": false, "message": "文件不存在", "data": null, "code": 404}));
+        }
+        Err(e) => return Json(serde_json::json!({"success": false, "message": format!("文件校验失败: {}", e), "data": null, "code": 500})),
+        _ => {}
+    }
+    let updated = sqlx::query(
+        "UPDATE public.core_file_permissions SET permission = $3, deleted_at = NULL WHERE file_id = $1 AND user_id = $2",
+    )
+    .bind(file_id)
+    .bind(user_id)
+    .bind(&payload.permission)
+    .execute(&mut scope)
+    .await;
+    match updated {
+        Ok(r) if r.rows_affected() == 0 => {
+            if let Err(e) = sqlx::query(
+                "INSERT INTO public.core_file_permissions (file_id, user_id, permission) VALUES ($1, $2, $3)",
+            )
+            .bind(file_id)
+            .bind(user_id)
+            .bind(&payload.permission)
+            .execute(&mut scope)
+            .await
+            {
+                return Json(serde_json::json!({"success": false, "message": format!("设置文件权限失败: {}", e), "data": null, "code": 500}));
+            }
+        }
+        Ok(_) => {}
+        Err(e) => return Json(serde_json::json!({"success": false, "message": format!("设置文件权限失败: {}", e), "data": null, "code": 500})),
+    }
+    match scope.commit().await {
+        Ok(_) => Json(serde_json::json!({"success": true, "message": "设置文件权限成功", "data": {"file_id": file_id, "user_id": user_id, "permission": payload.permission}, "code": 200})),
+        Err(e) => Json(serde_json::json!({"success": false, "message": format!("提交失败: {}", e), "data": null, "code": 500})),
+    }
 }
 
 /// 获取文件权限
@@ -1250,24 +1309,54 @@ pub async fn set_file_permissions(
     responses((status = 200, description = "get /file/files/{id}/permissions"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_file_permissions(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> Json<serde_json::Value> {
-    tracing::info!(
-        "File manage get_file_permissions called with id: {} for user: {}",
-        id,
-        claims.username
-    );
-    Json(serde_json::json!({
-        "success": false,
-        "message": "获取文件权限功能尚未实现 (Not Implemented)",
-        "data": null,
-        "code": 501
-    }))
+    let file_id = match Uuid::parse_str(&id) {
+        Ok(v) => v,
+        Err(_) => return Json(serde_json::json!({"success": false, "message": "无效的文件ID", "data": null, "code": 400})),
+    };
+    let tenant_scope = match TenantScope::from_claims(&claims, "unified-core.file.get_permissions", "core_files") {
+        Ok(s) => s,
+        Err((code, message)) => return Json(serde_json::json!({"success": false, "message": message, "data": null, "code": code})),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return Json(serde_json::json!({"success": false, "message": "缺少请求事务上下文", "data": null, "code": 500}));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return Json(serde_json::json!({"success": false, "message": format!("内部服务器错误: {}", e), "data": null, "code": 500})),
+    };
+    let rows = sqlx::query_as::<_, (Uuid, Uuid, String, Option<chrono::DateTime<chrono::Utc>>)>(
+        sqlx::AssertSqlSafe(format!(
+            "SELECT p.id, p.user_id, p.permission, p.created_at
+             FROM public.core_file_permissions p
+             JOIN public.core_files f ON f.id = p.file_id
+             WHERE p.file_id = $1 AND p.deleted_at IS NULL AND f.deleted_at IS NULL AND {}",
+            tenant_scope.sql_predicate("f.tenant_id", "$2")
+        )),
+    )
+    .bind(file_id)
+    .bind_tenant_scope(&tenant_scope)
+    .fetch_all(&mut scope)
+    .await;
+    match rows {
+        Ok(items) => {
+            scope.commit().await.ok();
+            let data: Vec<serde_json::Value> = items
+                .into_iter()
+                .map(|(pid, uid, permission, created_at)| serde_json::json!({"id": pid, "user_id": uid, "permission": permission, "created_at": created_at}))
+                .collect();
+            Json(serde_json::json!({"success": true, "message": "查询成功", "data": data, "code": 200}))
+        }
+        Err(e) => Json(serde_json::json!({"success": false, "message": format!("获取文件权限失败: {}", e), "data": null, "code": 500})),
+    }
 }
 
-/// 获取我分享的文件列表
+/// 获取共享给我的文件列表（按显式授权记录）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["file:read"])),
@@ -1276,22 +1365,57 @@ pub async fn get_file_permissions(
     responses((status = 200, description = "get /file/files/shared"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_shared_files(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> Json<serde_json::Value> {
-    tracing::info!(
-        "File manage get_shared_files called for user: {}",
-        claims.username
-    );
-    Json(serde_json::json!({
-        "success": false,
-        "message": "获取我分享的文件列表功能尚未实现 (Not Implemented)",
-        "data": null,
-        "code": 501
-    }))
+    let user_id = match Uuid::parse_str(&claims.sub) {
+        Ok(v) => v,
+        Err(_) => return Json(serde_json::json!({"success": false, "message": "无效的用户ID", "data": null, "code": 400})),
+    };
+    let tenant_scope = match TenantScope::from_claims(&claims, "unified-core.file.shared", "core_files") {
+        Ok(s) => s,
+        Err((code, message)) => return Json(serde_json::json!({"success": false, "message": message, "data": null, "code": code})),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return Json(serde_json::json!({"success": false, "message": "缺少请求事务上下文", "data": null, "code": 500}));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return Json(serde_json::json!({"success": false, "message": format!("内部服务器错误: {}", e), "data": null, "code": 500})),
+    };
+    let rows = sqlx::query_as::<_, (Uuid, String, i64, Option<String>, String, Option<Uuid>, Uuid, chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>, Option<String>, String)>(
+        sqlx::AssertSqlSafe(format!(
+            "SELECT f.id, f.name, f.size, f.mime_type, f.path, f.folder_id, f.uploader_id, f.created_at, f.updated_at, f.original_name, p.permission
+             FROM public.core_files f
+             JOIN public.core_file_permissions p ON p.file_id = f.id
+             WHERE p.user_id = $1 AND p.deleted_at IS NULL AND f.deleted_at IS NULL AND {}
+             ORDER BY f.updated_at DESC LIMIT 200",
+            tenant_scope.sql_predicate("f.tenant_id", "$2")
+        )),
+    )
+    .bind(user_id)
+    .bind_tenant_scope(&tenant_scope)
+    .fetch_all(&mut scope)
+    .await;
+    match rows {
+        Ok(items) => {
+            scope.commit().await.ok();
+            let data: Vec<serde_json::Value> = items
+                .into_iter()
+                .map(|(fid, name, size, mime_type, path, folder_id, uploader_id, created_at, updated_at, original_name, permission)| serde_json::json!({
+                    "id": fid, "name": name, "size": size, "mime_type": mime_type, "path": path,
+                    "folder_id": folder_id, "uploader_id": uploader_id, "created_at": created_at,
+                    "updated_at": updated_at, "original_name": original_name, "permission": permission
+                }))
+                .collect();
+            Json(serde_json::json!({"success": true, "message": "查询成功", "data": data, "code": 200}))
+        }
+        Err(e) => Json(serde_json::json!({"success": false, "message": format!("获取共享文件失败: {}", e), "data": null, "code": 500})),
+    }
 }
 
-/// 获取分享给我的文件列表
 /// 获取文件统计信息
 #[utoipa::path(
     get,
@@ -1301,26 +1425,62 @@ pub async fn get_shared_files(
     responses((status = 200, description = "get /file/files/stats"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_file_stats(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> Json<serde_json::Value> {
-    tracing::info!(
-        "File manage get_file_stats called for user: {}",
-        claims.username
-    );
+    let tenant_scope = match TenantScope::from_claims(&claims, "unified-core.file.stats", "core_files") {
+        Ok(s) => s,
+        Err((code, message)) => return Json(serde_json::json!({"success": false, "message": message, "data": null, "code": code})),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return Json(serde_json::json!({"success": false, "message": "缺少请求事务上下文", "data": null, "code": 500}));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return Json(serde_json::json!({"success": false, "message": format!("内部服务器错误: {}", e), "data": null, "code": 500})),
+    };
+    let totals = sqlx::query_as::<_, (i64, i64)>(
+        sqlx::AssertSqlSafe(format!(
+            "SELECT COUNT(*), COALESCE(SUM(size), 0) FROM public.core_files WHERE deleted_at IS NULL AND {}",
+            tenant_scope.sql_predicate("tenant_id", "$1")
+        )),
+    )
+    .bind_tenant_scope(&tenant_scope)
+    .fetch_one(&mut scope)
+    .await;
+    let (total_count, total_size) = match totals {
+        Ok(v) => v,
+        Err(e) => return Json(serde_json::json!({"success": false, "message": format!("统计文件失败: {}", e), "data": null, "code": 500})),
+    };
+    let by_type = sqlx::query_as::<_, (Option<String>, i64, i64)>(
+        sqlx::AssertSqlSafe(format!(
+            "SELECT mime_type, COUNT(*), COALESCE(SUM(size), 0) FROM public.core_files WHERE deleted_at IS NULL AND {}
+             GROUP BY mime_type ORDER BY COUNT(*) DESC",
+            tenant_scope.sql_predicate("tenant_id", "$1")
+        )),
+    )
+    .bind_tenant_scope(&tenant_scope)
+    .fetch_all(&mut scope)
+    .await;
+    let by_type = match by_type {
+        Ok(rows) => rows
+            .into_iter()
+            .map(|(mime, count, size)| serde_json::json!({"mime_type": mime, "count": count, "size": size}))
+            .collect::<Vec<_>>(),
+        Err(e) => return Json(serde_json::json!({"success": false, "message": format!("按类型统计失败: {}", e), "data": null, "code": 500})),
+    };
+    scope.commit().await.ok();
     Json(serde_json::json!({
-        "success": false,
-        "message": "获取文件统计信息功能尚未实现 (Not Implemented)",
-        "data": null,
-        "code": 501
+        "success": true,
+        "message": "查询成功",
+        "data": {"total_count": total_count, "total_size": total_size, "by_type": by_type},
+        "code": 200
     }))
 }
 
-/// 收藏文件
-/// 取消收藏
-/// 列出收藏的文件
-/// 导出文件（批量）
-// gate: admin-only
+/// 批量导出文件清单（返回逐文件下载地址，不打包二进制）。
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["file:write"])),
@@ -1329,23 +1489,77 @@ pub async fn get_file_stats(
     responses((status = 200, description = "post /file/files/export"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn export_files(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-    Json(_payload): Json<serde_json::Value>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(payload): Json<serde_json::Value>,
 ) -> Json<serde_json::Value> {
-    tracing::info!(
-        "File manage export_files called for user: {}",
-        claims.username
-    );
-    Json(serde_json::json!({
-        "success": false,
-        "message": "导出文件功能尚未实现 (Not Implemented)",
-        "data": null,
-        "code": 501
-    }))
+    let ids: Vec<String> = payload
+        .get("file_ids")
+        .and_then(|v| v.as_array())
+        .map(|arr| arr.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+        .unwrap_or_default();
+    if ids.is_empty() {
+        return Json(serde_json::json!({"success": false, "message": "file_ids 不能为空", "data": null, "code": 400}));
+    }
+    if ids.len() > 200 {
+        return Json(serde_json::json!({"success": false, "message": "单次最多导出 200 个文件", "data": null, "code": 400}));
+    }
+    let tenant_scope = match TenantScope::from_claims(&claims, "unified-core.file.export", "core_files") {
+        Ok(s) => s,
+        Err((code, message)) => return Json(serde_json::json!({"success": false, "message": message, "data": null, "code": code})),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return Json(serde_json::json!({"success": false, "message": "缺少请求事务上下文", "data": null, "code": 500}));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return Json(serde_json::json!({"success": false, "message": format!("内部服务器错误: {}", e), "data": null, "code": 500})),
+    };
+    let mut file_ids = Vec::new();
+    for raw in &ids {
+        match Uuid::parse_str(raw) {
+            Ok(id) => file_ids.push(id),
+            Err(_) => return Json(serde_json::json!({"success": false, "message": format!("无效的文件ID: {}", raw), "data": null, "code": 400})),
+        }
+    }
+    let rows = sqlx::query_as::<_, (Uuid, String, i64, Option<String>, Option<String>)>(
+        sqlx::AssertSqlSafe(format!(
+            "SELECT id, name, size, mime_type, original_name FROM public.core_files
+             WHERE id = ANY($1) AND deleted_at IS NULL AND {}",
+            tenant_scope.sql_predicate("tenant_id", "$2")
+        )),
+    )
+    .bind(&file_ids)
+    .bind_tenant_scope(&tenant_scope)
+    .fetch_all(&mut scope)
+    .await;
+    match rows {
+        Ok(items) => {
+            scope.commit().await.ok();
+            let missing: Vec<Uuid> = file_ids
+                .iter()
+                .copied()
+                .filter(|id| !items.iter().any(|(fid, ..)| fid == id))
+                .collect();
+            let files: Vec<serde_json::Value> = items
+                .into_iter()
+                .map(|(fid, name, size, mime_type, original_name)| serde_json::json!({
+                    "id": fid, "name": name, "size": size, "mime_type": mime_type, "original_name": original_name,
+                    "download_url": format!("/api/core/file/download/{}", fid)
+                }))
+                .collect();
+            Json(serde_json::json!({
+                "success": true, "message": "导出清单生成成功",
+                "data": {"files": files, "missing_ids": missing, "count": files.len()}, "code": 200
+            }))
+        }
+        Err(e) => Json(serde_json::json!({"success": false, "message": format!("导出文件失败: {}", e), "data": null, "code": 500})),
+    }
 }
 
-/// 搜索文件
+/// 搜索文件（按文件名/原始名模糊匹配）
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["file:read"])),
@@ -1354,20 +1568,58 @@ pub async fn export_files(
     responses((status = 200, description = "/file/files/search get"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn search_files(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-    Query(_params): Query<FileQuery>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<FileQuery>,
 ) -> Json<serde_json::Value> {
-    tracing::info!(
-        "File manage search_files called for user: {}",
-        claims.username
-    );
-    Json(serde_json::json!({
-        "success": false,
-        "message": "搜索文件功能尚未实现 (Not Implemented)",
-        "data": null,
-        "code": 501
-    }))
+    let keyword = params.search.unwrap_or_default().trim().to_string();
+    if keyword.is_empty() {
+        return Json(serde_json::json!({"success": false, "message": "search 不能为空", "data": null, "code": 400}));
+    }
+    if keyword.len() > 100 {
+        return Json(serde_json::json!({"success": false, "message": "search 过长（最多 100 字符）", "data": null, "code": 400}));
+    }
+    let tenant_scope = match TenantScope::from_claims(&claims, "unified-core.file.search", "core_files") {
+        Ok(s) => s,
+        Err((code, message)) => return Json(serde_json::json!({"success": false, "message": message, "data": null, "code": code})),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return Json(serde_json::json!({"success": false, "message": "缺少请求事务上下文", "data": null, "code": 500}));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return Json(serde_json::json!({"success": false, "message": format!("内部服务器错误: {}", e), "data": null, "code": 500})),
+    };
+    let rows = sqlx::query_as::<_, (Uuid, String, i64, Option<String>, String, Option<Uuid>, Uuid, chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>, Option<String>)>(
+        sqlx::AssertSqlSafe(format!(
+            "SELECT id, name, size, mime_type, path, folder_id, uploader_id, created_at, updated_at, original_name
+             FROM public.core_files
+             WHERE deleted_at IS NULL AND (name ILIKE '%' || $2 || '%' OR original_name ILIKE '%' || $2 || '%') AND {}
+             ORDER BY updated_at DESC LIMIT 100",
+            tenant_scope.sql_predicate("tenant_id", "$1")
+        )),
+    )
+    .bind_tenant_scope(&tenant_scope)
+    .bind(&keyword)
+    .fetch_all(&mut scope)
+    .await;
+    match rows {
+        Ok(items) => {
+            scope.commit().await.ok();
+            let data: Vec<serde_json::Value> = items
+                .into_iter()
+                .map(|(fid, name, size, mime_type, path, folder_id, uploader_id, created_at, updated_at, original_name)| serde_json::json!({
+                    "id": fid, "name": name, "size": size, "mime_type": mime_type, "path": path,
+                    "folder_id": folder_id, "uploader_id": uploader_id, "created_at": created_at,
+                    "updated_at": updated_at, "original_name": original_name
+                }))
+                .collect();
+            Json(serde_json::json!({"success": true, "message": "查询成功", "data": data, "code": 200}))
+        }
+        Err(e) => Json(serde_json::json!({"success": false, "message": format!("搜索文件失败: {}", e), "data": null, "code": 500})),
+    }
 }
 
 #[cfg(test)]

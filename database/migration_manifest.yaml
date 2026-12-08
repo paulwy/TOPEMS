@@ -4925,3 +4925,10 @@ backfilled_legacy_versions:
     effect: "方案B个人好友关系链 B1a：新建 communication.im_friend_requests（双向好友申请，status=pending/accepted/rejected/cancelled，同对 from/to 仅一条 pending 部分唯一索引，收到/发出索引）与 communication.im_friends（接受后双向两行，remark 备注，软删 deleted_at，活跃关系部分唯一索引）；两表均 ENABLE+FORCE 租户 RLS（rls_tenant_isolation），属主隔离由应用层按当前 user_id 过滤（租户中间件不注入 app.user_id）。不新增权限码与菜单。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN/UPDATE 业务数据；仅 CREATE TABLE/INDEX/POLICY/COMMENT，全部 IF NOT EXISTS 幂等。"
     note: "2026-12-08 方案B B1a 迁移先行（好友申请+关系表），后端接线在后续 PR；好友分组/成员表在 B2。合入后按正常前向补丁流程应用。版本号由 260000 顺延至 290000（260000 被并行 finance 迁移占用）。"
+  - version: "20261208300000"
+    file: "database/migrations/20261208300000_file_center_menu.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），尚未应用。"
+    effect: "菜单基线补种 1 条：doc-file-center（文件中心），权限复用 file:read，不新增权限码。幂等 ON CONFLICT (tenant_id, code) DO UPDATE。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE，SET LOCAL app.rls_system 为事务级 GUC 放行。"
+    note: "2026-12-08 A5 文件中心前端入口补登。"
