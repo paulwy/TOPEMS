@@ -66,6 +66,18 @@ pub struct ProficiencyTestingPlan {
     pub updated_at: Option<DateTime<Utc>>,
 }
 
+/// 能力验证计划状态码（DB 列 status），与前端 ptPlanSchema 一致。
+pub const PT_PLAN_STATUS_CODES: &[&str] = &["planning", "in_progress", "completed", "evaluated"];
+
+fn validate_pt_plan_status(raw: Option<&str>) -> Result<(), &'static str> {
+    if let Some(v) = raw {
+        if !PT_PLAN_STATUS_CODES.contains(&v) {
+            return Err("无效的能力验证计划状态");
+        }
+    }
+    Ok(())
+}
+
 #[derive(Debug, Deserialize)]
 pub struct CreatePtPlanRequest {
     pub plan_name: String,
@@ -78,6 +90,8 @@ pub struct CreatePtPlanRequest {
     pub registration_date: Option<String>,
     pub test_deadline: Option<String>,
     pub report_deadline: Option<String>,
+    /// 状态码，缺省 planning
+    pub status: Option<String>,
     pub contact_person: Option<String>,
     pub contact_phone: Option<String>,
     pub notes: Option<String>,
@@ -472,6 +486,10 @@ pub async fn create_plan(
     Extension(ctx): Extension<TenantContext>,
     Json(req): Json<CreatePtPlanRequest>,
 ) -> ApiResponse<ProficiencyTestingPlan> {
+    if let Err(msg) = validate_pt_plan_status(req.status.as_deref()) {
+        return ApiResponse::bad_request(msg);
+    }
+
     let plan_no = format!(
         "PT-{}",
         uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
@@ -497,7 +515,7 @@ pub async fn create_plan(
             plan_no, plan_name, provider, test_item, test_method, plan_year,
             sample_type, expected_result, registration_date, test_deadline,
             report_deadline, status, contact_person, contact_phone, notes, tenant_id
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'planning', $12, $13, $14, $15)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
         RETURNING id::TEXT, tenant_id::TEXT, plan_no, plan_name, provider, test_item, test_method, plan_year,
                   sample_type, expected_result, registration_date::TEXT, test_deadline::TEXT,
                   report_deadline::TEXT, status, contact_person, contact_phone, notes,
@@ -515,6 +533,7 @@ pub async fn create_plan(
     .bind(req.registration_date.as_deref().and_then(|s| s.parse::<chrono::NaiveDate>().ok()))
     .bind(req.test_deadline.as_deref().and_then(|s| s.parse::<chrono::NaiveDate>().ok()))
     .bind(req.report_deadline.as_deref().and_then(|s| s.parse::<chrono::NaiveDate>().ok()))
+    .bind(req.status.as_deref().unwrap_or("planning"))
     .bind(&req.contact_person)
     .bind(&req.contact_phone)
     .bind(&req.notes)
@@ -582,7 +601,6 @@ pub async fn get_plan(
         Ok(u) => u,
         Err(_) => return ApiResponse::bad_request("无效的计划ID"),
     };
-
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -673,6 +691,9 @@ pub async fn update_plan(
         Ok(u) => u,
         Err(_) => return ApiResponse::bad_request("无效的计划ID"),
     };
+    if let Err(msg) = validate_pt_plan_status(req.status.as_deref()) {
+        return ApiResponse::bad_request(msg);
+    }
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {

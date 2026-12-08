@@ -1427,13 +1427,27 @@
         "detailTitle": "费用报销详情"
       },
       "label": "创建时间",
-      "expense_number": { "label": "报销单号" },
-      "expense_type": { "label": "费用类型" },
-      "applicant_name": { "label": "申请人" },
-      "department_id": { "label": "所属部门" },
-      "amount": { "label": "金额" },
-      "expense_date": { "label": "报销日期" },
-      "receipt_count": { "label": "单据张数" },
+      "expense_number": {
+        "label": "报销单号"
+      },
+      "expense_type": {
+        "label": "费用类型"
+      },
+      "applicant_name": {
+        "label": "申请人"
+      },
+      "department_id": {
+        "label": "所属部门"
+      },
+      "amount": {
+        "label": "金额"
+      },
+      "expense_date": {
+        "label": "报销日期"
+      },
+      "receipt_count": {
+        "label": "单据张数"
+      },
       "status": {
         "label": "状态",
         "option": {
@@ -1443,11 +1457,21 @@
           "cancelled": "已取消"
         }
       },
-      "approver_id": { "label": "审批人" },
-      "approved_at": { "label": "审批时间" },
-      "reimbursed_at": { "label": "报销时间" },
-      "description": { "label": "备注" },
-      "created_at": { "label": "创建时间" },
+      "approver_id": {
+        "label": "审批人"
+      },
+      "approved_at": {
+        "label": "审批时间"
+      },
+      "reimbursed_at": {
+        "label": "报销时间"
+      },
+      "description": {
+        "label": "备注"
+      },
+      "created_at": {
+        "label": "创建时间"
+      },
       "filter": {
         "status": {
           "label": "状态",
@@ -1736,11 +1760,11 @@
       "category": {
         "label": "分类",
         "option": {
-          "包装材料": "包装材料",
-          "原材料": "原材料",
-          "机械零件": "机械零件",
-          "电子元件": "电子元件",
-          "辅助材料": "辅助材料"
+          "consumable": "易耗件",
+          "standard_part": "标准件",
+          "electrical": "电气",
+          "cable": "线缆",
+          "structural": "结构件"
         }
       },
       "unit": {
@@ -1759,8 +1783,7 @@
         "label": "状态",
         "option": {
           "active": "启用",
-          "inactive": "停用",
-          "obsolete": "淘汰"
+          "inactive": "停用"
         }
       },
       "barcode": {
@@ -1781,19 +1804,18 @@
           "option": {
             "all": "全部状态",
             "active": "启用",
-            "inactive": "停用",
-            "obsolete": "淘汰"
+            "inactive": "停用"
           }
         },
         "category": {
           "label": "分类",
           "option": {
             "all": "全部分类",
-            "包装材料": "包装材料",
-            "原材料": "原材料",
-            "机械零件": "机械零件",
-            "电子元件": "电子元件",
-            "辅助材料": "辅助材料"
+            "consumable": "易耗件",
+            "standard_part": "标准件",
+            "electrical": "电气",
+            "cable": "线缆",
+            "structural": "结构件"
           }
         }
       },
@@ -1802,14 +1824,26 @@
           "title": "基本信息"
         },
         "1": {
-          "title": "价格与供应商"
+          "title": "价格信息"
         },
         "2": {
-          "title": "物理属性"
+          "title": "库存属性"
         },
         "3": {
           "title": "状态与描述"
         }
+      },
+      "brand": {
+        "label": "品牌"
+      },
+      "model": {
+        "label": "型号"
+      },
+      "safety_stock": {
+        "label": "安全库存"
+      },
+      "tax_rate": {
+        "label": "税率"
       }
     },
     "meeting_room": {
@@ -2420,8 +2454,5 @@
   "crud_page_adapter.k1": "创建失败",
   "crud_page_adapter.k2": "更新失败",
   "crud_page_adapter.k3": "删除失败",
-  "crud_page_adapter.k4": "记录不存在",
-  "schema": {
-    "crud_page_adapter": {"k0": "列表加载失败", "k1": "创建失败", "k2": "更新失败", "k3": "删除失败"}
-  }
+  "crud_page_adapter.k4": "记录不存在"
 }
