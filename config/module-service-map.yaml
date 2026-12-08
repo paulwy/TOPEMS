@@ -26,7 +26,7 @@ services:
     service_dir: communication
     schemas: [communication, public, iam]
     api_prefixes: [/api/communication/im, /api/communication/mail, /api/communication/notification]
-    table_count: 290
+    table_count: 292
   - name: crm
     group: collaboration
     port: 8029
@@ -283,13 +283,13 @@ modules:
     unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, bootstrap, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, customer-scoring, forecast, forecasting, income-statement, ledger, payment-records, payments, period, periods, prepayments, receivables, recommendations, refunds, sagas, sales-collections, sales-funnel, segments, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
   - name: doc
     route_prefix: /doc
-    api_dirs: [doc]
+    api_dirs: [doc, file]
     clients: [doc, file]
     api_prefixes: [/api/core/doc, /api/core/file]
     services: [unified-core]
     schemas: [hrm, public]
     primary_tables: []
-    unmatched_resources: [documents, folders, workspaces]
+    unmatched_resources: [attachments, documents, folders, preview, workspaces]
   - name: ehs
     route_prefix: /ehs
     api_dirs: [ehs]
@@ -451,7 +451,7 @@ modules:
     services: [pm]
     schemas: [pm, public, shared]
     primary_tables: [pm.acceptance_plans, pm.budgets, pm.contracts, pm.documents, pm.projects, pm.quality_checks, pm.risks, pm.settlements, public.report_templates, public.reports]
-    unmatched_resources: [acceptance-items, acceptance-records, contract-templates, defects, folders, notification-settings, notification-types, settlement-items]
+    unmatched_resources: [acceptance-items, acceptance-records, contract-templates, defects, folders, notification-settings, notification-types, settlement-items, tasks]
   - name: qms
     route_prefix: /qms
     api_dirs: [qms]

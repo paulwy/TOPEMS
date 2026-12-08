@@ -182,15 +182,6 @@
       "note": "方案A定稿(2026-12-08, docs/design/im-contacts-hrm-directory-integration.md)：IM通讯录为HRM企业目录只读；个人好友/分组写能力暂不实现，路由保留并在OpenAPI标deprecated/501，待方案B(个人好友关系链)立项。运行时JWT-only，coverage登记stub-compat。"
     },
     {
-      "method": "DELETE",
-      "path": "/api/communication/im/contacts/{id}",
-      "handler": "_doc_communication_im_contacts_id_delete",
-      "module": "communication",
-      "source": "svc/communication/src/openapi.rs:251",
-      "class": "personal-self",
-      "note": "方案A定稿(2026-12-08, docs/design/im-contacts-hrm-directory-integration.md)：IM通讯录为HRM企业目录只读；个人好友/分组写能力暂不实现，路由保留并在OpenAPI标deprecated/501，待方案B(个人好友关系链)立项。运行时JWT-only，coverage登记stub-compat。"
-    },
-    {
       "method": "POST",
       "path": "/api/communication/im/contact-groups",
       "handler": "_doc_communication_im_contact_groups_post",
@@ -205,15 +196,6 @@
       "handler": "_doc_communication_im_contact_groups_id_put",
       "module": "communication",
       "source": "svc/communication/src/openapi.rs:271",
-      "class": "personal-self",
-      "note": "方案A定稿(2026-12-08, docs/design/im-contacts-hrm-directory-integration.md)：IM通讯录为HRM企业目录只读；个人好友/分组写能力暂不实现，路由保留并在OpenAPI标deprecated/501，待方案B(个人好友关系链)立项。运行时JWT-only，coverage登记stub-compat。"
-    },
-    {
-      "method": "PUT",
-      "path": "/api/communication/im/contacts/{id}",
-      "handler": "_doc_communication_im_contacts_id_put",
-      "module": "communication",
-      "source": "svc/communication/src/openapi.rs:281",
       "class": "personal-self",
       "note": "方案A定稿(2026-12-08, docs/design/im-contacts-hrm-directory-integration.md)：IM通讯录为HRM企业目录只读；个人好友/分组写能力暂不实现，路由保留并在OpenAPI标deprecated/501，待方案B(个人好友关系链)立项。运行时JWT-only，coverage登记stub-compat。"
     },

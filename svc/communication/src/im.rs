@@ -21,7 +21,7 @@ use crate::im_directory::{self, ContactListQuery};
 use crate::im_service as svc;
 
 /// 统一成功信封（沿用原 `Json<serde_json::Value>` 返回形态，不改契约）
-fn ok(data: serde_json::Value, message: &str) -> Json<serde_json::Value> {
+pub(crate) fn ok(data: serde_json::Value, message: &str) -> Json<serde_json::Value> {
     Json(serde_json::json!({
         "code": 200,
         "success": true,
@@ -32,7 +32,7 @@ fn ok(data: serde_json::Value, message: &str) -> Json<serde_json::Value> {
 }
 
 /// 统一失败信封
-fn fail((code, message): (u16, String)) -> Json<serde_json::Value> {
+pub(crate) fn fail((code, message): (u16, String)) -> Json<serde_json::Value> {
     Json(serde_json::json!({
         "code": code,
         "success": false,
@@ -42,14 +42,14 @@ fn fail((code, message): (u16, String)) -> Json<serde_json::Value> {
 }
 
 /// 请求身份（IM 全部端点都需要）
-struct ImCtx {
-    user_id: Uuid,
-    tenant_id: Uuid,
-    system: bool,
-    username: String,
+pub(crate) struct ImCtx {
+    pub(crate) user_id: Uuid,
+    pub(crate) tenant_id: Uuid,
+    pub(crate) system: bool,
+    pub(crate) username: String,
 }
 
-fn im_ctx(claims: &Claims) -> Result<ImCtx, (u16, String)> {
+pub(crate) fn im_ctx(claims: &Claims) -> Result<ImCtx, (u16, String)> {
     let user_id = Uuid::parse_str(claims.sub.trim())
         .map_err(|_| (401u16, "当前令牌缺少有效的用户标识".to_string()))?;
     let tenant_id = claims
@@ -529,22 +529,60 @@ pub async fn list_contacts(
     post,
     security(("BearerAuth" = ["communication:write"])),
     path = "/im/contacts",
-    description = "企业通讯录为只读目录；个人好友新增能力尚未开放，请勿调用。",
+    description = "发起好友申请（双向申请-接受模型）。已是好友/已有同向 pending 时幂等返回；若对方已向我发起 pending，则直接接受并建立双向好友。",
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 501, description = "个人好友写能力尚未开放"),
+        (status = 200, description = "申请已发送 / 幂等命中 / 已自动接受", body = serde_json::Value),
+        (status = 400, description = "参数非法、缺少目标或不能添加自己"),
+        (status = 401, description = "未认证"),
+        (status = 404, description = "目标用户不存在或已离职"),
+        (status = 503, description = "通讯录服务暂不可用"),
         (status = 500, description = "Internal server error")
     ),
     tag = "im"
 )]
 pub async fn add_contact(
     State(_db): State<Db>,
-    Json(_payload): Json<serde_json::Value>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Extension(hrm): Extension<Option<TypedServiceClient<HrmApi>>>,
+    headers: HeaderMap,
+    Json(payload): Json<serde_json::Value>,
 ) -> Json<serde_json::Value> {
-    fail((
-        501,
-        "通讯录联系人新增尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
-    ))
+    let ctx = match im_ctx(&claims) {
+        Ok(c) => c,
+        Err(e) => return fail(e),
+    };
+    if ctx.tenant_id.is_nil() {
+        return fail((400, "缺少租户上下文，无法发起好友申请".to_string()));
+    }
+    let target = match crate::im_friends::parse_target_user_id(&payload, ctx.user_id) {
+        Ok(id) => id,
+        Err(e) => return fail(e),
+    };
+
+    // 以当前用户身份校验目标真实存在且在本租户（HRM 目录默认仅返回在职用户）。
+    let Some(client) = hrm else {
+        return fail((503, "通讯录服务暂不可用".to_string()));
+    };
+    let scoped = im_directory::user_scoped_hrm(&client, &headers);
+    match scoped.get_directory_by_user(target).await {
+        Ok(Some(_)) => {}
+        Ok(None) => return fail((404, "目标用户不存在或已离职".to_string())),
+        Err(err) => return fail(im_directory::map_directory_error(&err)),
+    }
+
+    let message =
+        crate::im_friends::normalize_message(payload.get("message").and_then(|v| v.as_str()));
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return fail((500, "数据库事务上下文缺失".to_string()));
+    };
+    let conn: &mut sqlx::PgConnection = &mut **txn;
+    match crate::im_friends::send_request(conn, ctx.tenant_id, ctx.user_id, target, message).await {
+        Ok(v) => ok(v, "好友申请已处理"),
+        Err(e) => fail(e),
+    }
 }
 
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
@@ -1274,43 +1312,89 @@ pub async fn get_contact(
     }
 }
 
-// 文档注解迁移：原 _doc_communication_im_contacts_id_delete 影子
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["communication:write"])),
     path = "/api/communication/im/contacts/{id}",
-    description = "企业通讯录为只读目录；个人好友删除能力尚未开放，请勿调用。",
-    tag = "communication",
-    responses((status = 200, description = "delete /api/communication/im/contacts/{id}"), (status = 501, description = "个人好友写能力尚未开放"), (status = 500, description = "服务内部错误")),
+    description = "解除好友关系：软删双向关系行，幂等（原本非好友也返回成功）。",
+    tag = "im",
+    params(("id" = Uuid, Path, description = "好友用户 ID")),
+    responses(
+        (status = 200, description = "已解除或原本非好友", body = serde_json::Value),
+        (status = 400, description = "ID 非法"),
+        (status = 401, description = "未认证"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn remove_contact(
     State(_db): State<Db>,
-    Path(_id): Path<String>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<String>,
 ) -> Json<serde_json::Value> {
-    fail((
-        501,
-        "通讯录联系人删除尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
-    ))
+    let ctx = match im_ctx(&claims) {
+        Ok(c) => c,
+        Err(e) => return fail(e),
+    };
+    let friend_id = match svc::parse_uuid("好友用户 ID", &id) {
+        Ok(v) => v,
+        Err(e) => return fail(e),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return fail((500, "数据库事务上下文缺失".to_string()));
+    };
+    let conn: &mut sqlx::PgConnection = &mut **txn;
+    match crate::im_friends::remove_friend(conn, ctx.tenant_id, ctx.user_id, friend_id).await {
+        Ok(v) => ok(v, "已解除好友关系"),
+        Err(e) => fail(e),
+    }
 }
 
-// 文档注解迁移：原 _doc_communication_im_contacts_id_put 影子
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["communication:write"])),
     path = "/api/communication/im/contacts/{id}",
-    description = "企业通讯录为只读目录；个人好友更新能力尚未开放，请勿调用。",
-    tag = "communication",
-    responses((status = 200, description = "put /api/communication/im/contacts/{id}"), (status = 501, description = "个人好友写能力尚未开放"), (status = 500, description = "服务内部错误")),
+    description = "更新好友备注；remark 传空字符串或 null 表示清除备注。",
+    tag = "im",
+    params(("id" = Uuid, Path, description = "好友用户 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "备注已更新", body = serde_json::Value),
+        (status = 400, description = "ID 非法"),
+        (status = 401, description = "未认证"),
+        (status = 404, description = "好友关系不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn update_contact(
     State(_db): State<Db>,
-    Path(_id): Path<String>,
-    Json(_payload): Json<serde_json::Value>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<String>,
+    Json(payload): Json<serde_json::Value>,
 ) -> Json<serde_json::Value> {
-    fail((
-        501,
-        "通讯录联系人修改尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
-    ))
+    let ctx = match im_ctx(&claims) {
+        Ok(c) => c,
+        Err(e) => return fail(e),
+    };
+    let friend_id = match svc::parse_uuid("好友用户 ID", &id) {
+        Ok(v) => v,
+        Err(e) => return fail(e),
+    };
+    let remark =
+        crate::im_friends::normalize_remark(payload.get("remark").and_then(|v| v.as_str()));
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return fail((500, "数据库事务上下文缺失".to_string()));
+    };
+    let conn: &mut sqlx::PgConnection = &mut **txn;
+    match crate::im_friends::update_remark(conn, ctx.tenant_id, ctx.user_id, friend_id, remark)
+        .await
+    {
+        Ok(v) => ok(v, "备注已更新"),
+        Err(e) => fail(e),
+    }
 }
 
 #[cfg(test)]

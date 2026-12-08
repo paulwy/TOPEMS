@@ -14,7 +14,7 @@
 | automation | `/automation` | `/api/core/automation` | unified-core | hrm, public | 接口资源 `/designer` `/rules` `/runs` `/variables` 无同名表 |
 | bi | `/bi` | `/api/bi` `/api/erp` `/api/gis` | bi, erp, gis | bi, crm, erp, finance, gis, hrm, iam, master_data, public | `bi.audit_logs`<br>`crm.audit_logs`<br>`erp.audit_logs`<br>`erp.bank_accounts`<br>`gis.business_locations`<br>`gis.devices`<br>`gis.factory_maps`<br>`gis.geodata`<br>`gis.locations`<br>`gis.maps` |
 | crm | `/crm` | `/api/crm` `/api/erp` `/api/finance` | crm, erp, finance | crm, erp, finance, hrm, master_data, public, shared | `crm.audit_logs`<br>`crm.contacts`<br>`crm.customers`<br>`crm.interactions`<br>`crm.opportunities`<br>`crm.returns`<br>`crm.tags`<br>`erp.audit_logs`<br>`erp.bank_accounts`<br>`erp.customers` |
-| doc | `/doc` | `/api/core/doc` `/api/core/file` | unified-core | hrm, public | 接口资源 `/documents` `/folders` `/workspaces` 无同名表 |
+| doc | `/doc` | `/api/core/doc` `/api/core/file` | unified-core | hrm, public | 接口资源 `/attachments` `/documents` `/folders` `/preview` `/workspaces` 无同名表 |
 | ehs | `/ehs` | `/api/ehs` | ehs | ehs, public | `ehs.hazard_control_measures`<br>`ehs.hazard_risk_assessments` |
 | erp | `/erp` | `/api/core` `/api/crm` `/api/erp` `/api/finance` `/api/hrm` | crm, erp, finance, hrm, unified-core | crm, erp, finance, hrm, iam, master_data, mobile, public, shared | `crm.audit_logs`<br>`crm.contracts`<br>`crm.customers`<br>`erp.audit_logs`<br>`erp.bank_accounts`<br>`erp.customers`<br>`erp.suppliers`<br>`erp.vouchers`<br>`finance.accounting_subjects`<br>`finance.expenses` |
 | finance | `/finance` | `/api/crm` `/api/erp` `/api/finance` `/api/hrm` | crm, erp, finance, hrm | crm, erp, finance, hrm, iam, master_data, mobile, public, shared | `crm.audit_logs`<br>`crm.contacts`<br>`crm.contracts`<br>`crm.customers`<br>`crm.interactions`<br>`crm.opportunities`<br>`crm.returns`<br>`crm.tags`<br>`erp.audit_logs`<br>`erp.bank_accounts` |
@@ -49,7 +49,7 @@
 |---|---|---|---|---|---|---|
 | ai | erp | 8013 | ai | `/api/ai` | ai, ai_service, public, shared | 261 |
 | bi | analytics | 8060 | analytics | `/api/bi` | bi, public, iam | 295 |
-| communication | extension | 8084 | communication | `/api/communication/im` `/api/communication/mail` `/api/communication/notification` | communication, public, iam | 290 |
+| communication | extension | 8084 | communication | `/api/communication/im` `/api/communication/mail` `/api/communication/notification` | communication, public, iam | 292 |
 | crm | collaboration | 8029 | crm | `/api/crm` | crm, public, shared | 273 |
 | ehs | quality-rd | 8052 | ehs | `/api/ehs` | public, ehs | 310 |
 | erp | erp | 8010 | erp | `/api/erp` | erp, public, crm, finance, hrm, master_data | 545 |

@@ -4739,7 +4739,7 @@
   "pages.srm_contract_detail_page.terms_col_type": "Term type",
   "pages.srm_contract_detail_page.terms_col_title": "Title",
   "pages.srm_contract_detail_page.terms_col_content": "Content",
-  "pages.srm_contract_detail_page.terms_col_order": "Order",
+  "pages.srm_contract_detail_page.terms_col_order": "Sort order",
   "pages.srm_contract_detail_page.terms_add": "Add terms",
   "pages.srm_contract_detail_page.terms_add_title": "Add contract terms",
   "pages.srm_contract_detail_page.terms_add_row": "Add row",

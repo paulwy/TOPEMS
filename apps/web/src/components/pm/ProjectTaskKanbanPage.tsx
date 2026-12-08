@@ -1,10 +1,20 @@
 import React, { useMemo, useState } from 'react';
 import styles from './ProjectTaskKanbanPage.module.css';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  MenuItem,
+  TextField,
+} from '@mui/material';
 import { KanbanPageTemplate, type KanbanColumn } from '@/components/templates/KanbanPageTemplate';
 import i18n from '@/i18n';
 import { Plus } from 'lucide-react';
-import { pmApi } from '@/api/pm';
+import { pmApi, taskApi } from '@/api/pm';
+import { useNotificationStore } from '@/store';
 
 const initialColumns: KanbanColumn[] = [
   {
@@ -112,6 +122,63 @@ const ProjectTaskKanbanPage: React.FC = () => {
   const [columns, setColumns] = useState<KanbanColumn[]>(initialColumns);
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState<Record<string, unknown>>({});
+  const [addOpen, setAddOpen] = useState(false);
+  const [newTask, setNewTask] = useState({
+    project_id: '',
+    title: '',
+    description: '',
+    priority: 'medium',
+    assignee: '',
+  });
+  const { addNotification } = useNotificationStore();
+  const queryClient = useQueryClient();
+
+  const { data: projectOptions = [] } = useQuery<Array<{ id: string; name: string }>>({
+    queryKey: ['pm-task-projects'],
+    queryFn: async () => {
+      const res = await pmApi.projects.list({ page: 1, page_size: 100 });
+      const rows =
+        (res.data as { data?: { projects?: Array<{ id: string; name: string }> } }).data
+          ?.projects ?? [];
+      return rows.map((p) => ({ id: p.id, name: p.name }));
+    },
+  });
+
+  const createTaskMutation = useMutation({
+    mutationFn: async () => {
+      if (!newTask.project_id || !newTask.title.trim()) {
+        throw new Error(i18n.t('pm.project_task_kanban_page.create_missing'));
+      }
+      const res = await taskApi.create({
+        project_id: newTask.project_id,
+        title: newTask.title.trim(),
+        description: newTask.description.trim() || undefined,
+        priority: newTask.priority,
+        assignee: newTask.assignee.trim() || undefined,
+      });
+      if (!res.success)
+        throw new Error(res.message || i18n.t('pm.project_task_kanban_page.create_failed'));
+      return res;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pm-task-kanban'] });
+      addNotification({
+        type: 'success',
+        message: i18n.t('pm.project_task_kanban_page.create_success'),
+      });
+      setAddOpen(false);
+      setNewTask({ project_id: '', title: '', description: '', priority: 'medium', assignee: '' });
+    },
+    onError: (error: unknown) => {
+      addNotification({
+        type: 'error',
+        message:
+          error instanceof Error
+            ? error.message
+            : i18n.t('pm.project_task_kanban_page.create_failed'),
+      });
+    },
+  });
 
   const boardColumns = useMemo<KanbanColumn[]>(() => {
     const data = backendData as unknown as { columns?: KanbanColumn[] } | null;
@@ -211,36 +278,119 @@ const ProjectTaskKanbanPage: React.FC = () => {
   };
 
   return (
-    <KanbanPageTemplate
-      title={i18n.t('pm.project_task_kanban_page.k25')}
-      subtitle={i18n.t('pm.project_task_kanban_page.k26')}
-      breadcrumbs={[
-        { label: i18n.t('common.home'), href: '/' },
-        { label: i18n.t('pm.project_task_kanban_page.k25') },
-      ]}
-      columns={filteredColumns}
-      loading={isBackendLoading}
-      onCardMove={handleCardMove}
-      onCardDelete={handleCardDelete}
-      onCardEdit={handleCardEdit}
-      onCardArchive={handleCardArchive}
-      searchValue={searchTerm}
-      onSearch={setSearchTerm}
-      filterConfig={filterConfig}
-      filters={filters}
-      onFilterChange={setFilters}
-      showStats
-      showSearch
-      showFilter
-      showAddColumn
-      actions={[
-        {
-          label: i18n.t('pm.project_task_kanban_page.k27'),
-          icon: <Plus className={styles.il1} />,
-          onClick: () => {},
-        },
-      ]}
-    />
+    <>
+      <KanbanPageTemplate
+        title={i18n.t('pm.project_task_kanban_page.k25')}
+        subtitle={i18n.t('pm.project_task_kanban_page.k26')}
+        breadcrumbs={[
+          { label: i18n.t('common.home'), href: '/' },
+          { label: i18n.t('pm.project_task_kanban_page.k25') },
+        ]}
+        columns={filteredColumns}
+        loading={isBackendLoading}
+        onCardMove={handleCardMove}
+        onCardDelete={handleCardDelete}
+        onCardEdit={handleCardEdit}
+        onCardArchive={handleCardArchive}
+        searchValue={searchTerm}
+        onSearch={setSearchTerm}
+        filterConfig={filterConfig}
+        filters={filters}
+        onFilterChange={setFilters}
+        showStats
+        showSearch
+        showFilter
+        showAddColumn
+        actions={[
+          {
+            label: i18n.t('pm.project_task_kanban_page.k27'),
+            icon: <Plus className={styles.il1} />,
+            onClick: () => setAddOpen(true),
+          },
+        ]}
+      />
+      <Dialog
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        maxWidth='sm'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('pm.project_task_kanban_page.create_title')}</DialogTitle>
+        <DialogContent>
+          <TextField
+            select
+            fullWidth
+            margin='normal'
+            required
+            label={i18n.t('pm.project_task_kanban_page.field_project')}
+            value={newTask.project_id}
+            onChange={(e) => setNewTask((p) => ({ ...p, project_id: e.target.value }))}
+          >
+            {projectOptions.map((p) => (
+              <MenuItem
+                key={p.id}
+                value={p.id}
+              >
+                {p.name}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            fullWidth
+            margin='normal'
+            required
+            label={i18n.t('pm.project_task_kanban_page.field_title')}
+            value={newTask.title}
+            onChange={(e) => setNewTask((p) => ({ ...p, title: e.target.value }))}
+          />
+          <TextField
+            fullWidth
+            margin='normal'
+            multiline
+            minRows={2}
+            label={i18n.t('pm.project_task_kanban_page.field_description')}
+            value={newTask.description}
+            onChange={(e) => setNewTask((p) => ({ ...p, description: e.target.value }))}
+          />
+          <TextField
+            select
+            fullWidth
+            margin='normal'
+            label={i18n.t('pm.project_task_kanban_page.field_priority')}
+            value={newTask.priority}
+            onChange={(e) => setNewTask((p) => ({ ...p, priority: e.target.value }))}
+          >
+            {['high', 'medium', 'low'].map((v) => (
+              <MenuItem
+                key={v}
+                value={v}
+              >
+                {v}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            fullWidth
+            margin='normal'
+            label={i18n.t('pm.project_task_kanban_page.field_assignee')}
+            value={newTask.assignee}
+            onChange={(e) => setNewTask((p) => ({ ...p, assignee: e.target.value }))}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setAddOpen(false)}>
+            {i18n.t('pm.project_task_kanban_page.cancel')}
+          </Button>
+          <Button
+            variant='contained'
+            disabled={createTaskMutation.isPending}
+            onClick={() => createTaskMutation.mutate()}
+          >
+            {i18n.t('pm.project_task_kanban_page.submit')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
   );
 };
 

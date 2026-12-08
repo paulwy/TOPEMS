@@ -1,8 +1,18 @@
-import React from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  MenuItem,
+  TextField,
+} from '@mui/material';
 import styles from './ProjectTimelinePage.module.css';
 import { TimelinePageTemplate, type TimelineGroup } from '../templates/TimelinePageTemplate';
-import { milestoneApi } from '@/api/pm/project';
+import { milestoneApi, projectApi } from '@/api/pm/project';
+import { useNotificationStore } from '@/store';
 import i18n from '@/i18n';
 import { PageContainer } from '@/components/common';
 import { Plus, Rocket } from 'lucide-react';
@@ -62,6 +72,54 @@ const toGroups = (rows: TimelineRow[]): TimelineGroup[] =>
     : [];
 
 export const ProjectTimelinePage: React.FC = () => {
+  const [addOpen, setAddOpen] = useState(false);
+  const [form, setForm] = useState({ project_id: '', name: '', date: '', description: '' });
+  const { addNotification } = useNotificationStore();
+  const queryClient = useQueryClient();
+
+  const { data: projectOptions = [] } = useQuery<Array<{ id: string; name: string }>>({
+    queryKey: ['pm-milestone-projects'],
+    queryFn: async () => {
+      const res = await projectApi.list({ page: 1, page_size: 100 });
+      const rows =
+        (res.data as { data?: { projects?: Array<{ id: string; name: string }> } }).data
+          ?.projects ?? [];
+      return rows.map((p) => ({ id: p.id, name: p.name }));
+    },
+  });
+
+  const createMilestoneMutation = useMutation({
+    mutationFn: async () => {
+      if (!form.project_id || !form.name.trim() || !form.date) {
+        throw new Error(i18n.t('pm.project_timeline_page.create_missing'));
+      }
+      const res = await milestoneApi.create(form.project_id, {
+        name: form.name.trim(),
+        description: form.description.trim() || undefined,
+        date: new Date(form.date).toISOString(),
+      });
+      if (!res.success)
+        throw new Error(res.message || i18n.t('pm.project_timeline_page.create_failed'));
+      return res;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pm-milestone-timeline'] });
+      addNotification({
+        type: 'success',
+        message: i18n.t('pm.project_timeline_page.create_success'),
+      });
+      setAddOpen(false);
+      setForm({ project_id: '', name: '', date: '', description: '' });
+    },
+    onError: (error: unknown) => {
+      addNotification({
+        type: 'error',
+        message:
+          error instanceof Error ? error.message : i18n.t('pm.project_timeline_page.create_failed'),
+      });
+    },
+  });
+
   const { data: groups = [] } = useQuery<TimelineGroup[]>({
     queryKey: ['pm-milestone-timeline'],
     queryFn: async () => {
@@ -109,10 +167,77 @@ export const ProjectTimelinePage: React.FC = () => {
           {
             label: i18n.t('pm.project_timeline_page.k42'),
             icon: <Plus className={styles.il4} />,
-            onClick: () => {},
+            onClick: () => setAddOpen(true),
           },
         ]}
       />
+      <Dialog
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        maxWidth='sm'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('pm.project_timeline_page.create_title')}</DialogTitle>
+        <DialogContent>
+          <TextField
+            select
+            fullWidth
+            margin='normal'
+            required
+            label={i18n.t('pm.project_timeline_page.field_project')}
+            value={form.project_id}
+            onChange={(e) => setForm((p) => ({ ...p, project_id: e.target.value }))}
+          >
+            {projectOptions.map((p) => (
+              <MenuItem
+                key={p.id}
+                value={p.id}
+              >
+                {p.name}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            fullWidth
+            margin='normal'
+            required
+            label={i18n.t('pm.project_timeline_page.field_name')}
+            value={form.name}
+            onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+          />
+          <TextField
+            fullWidth
+            margin='normal'
+            required
+            type='date'
+            label={i18n.t('pm.project_timeline_page.field_date')}
+            value={form.date}
+            onChange={(e) => setForm((p) => ({ ...p, date: e.target.value }))}
+            slotProps={{ inputLabel: { shrink: true } }}
+          />
+          <TextField
+            fullWidth
+            margin='normal'
+            multiline
+            minRows={2}
+            label={i18n.t('pm.project_timeline_page.field_description')}
+            value={form.description}
+            onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setAddOpen(false)}>
+            {i18n.t('pm.project_timeline_page.cancel')}
+          </Button>
+          <Button
+            variant='contained'
+            disabled={createMilestoneMutation.isPending}
+            onClick={() => createMilestoneMutation.mutate()}
+          >
+            {i18n.t('pm.project_timeline_page.submit')}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </PageContainer>
   );
 };
