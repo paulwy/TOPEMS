@@ -1,5 +1,5 @@
 import { apiClient } from '../client';
-import type {} from './types';
+import type { Contract } from './types';
 
 export const contractApi = {
   list: async () => {
@@ -31,6 +31,32 @@ export const contractApi = {
     created_by?: string;
   }) => {
     return apiClient.pm.post('/contracts', data);
+  },
+
+  listForProject: async (projectId: string) => {
+    return apiClient.pm.get<Contract[]>(`/projects/${projectId}/contracts`);
+  },
+
+  createForProject: async (
+    projectId: string,
+    data: {
+      contractNo: string;
+      contract_name: string;
+      contract_type: string;
+      party_a: string;
+      party_b: string;
+      amount?: number;
+      currency?: string;
+      sign_date?: string;
+      start_date?: string;
+      end_date?: string;
+      created_by?: string;
+    }
+  ) => {
+    return apiClient.pm.post(`/projects/${projectId}/contracts`, {
+      project_id: projectId,
+      ...data,
+    });
   },
 
   update: async (
