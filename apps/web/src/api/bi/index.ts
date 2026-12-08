@@ -17,7 +17,13 @@ export {
   updateDashboardTemplate,
   deleteDashboardTemplate,
   createDashboardFromTemplate,
+  refreshDashboard,
+  shareDashboard,
+  listDashboardShares,
+  deleteShareLink,
 } from './dashboard';
+
+export type { ShareDashboardInput, DashboardShareLink } from './dashboard';
 
 export {
   fetchWidgets,

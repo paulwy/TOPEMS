@@ -12,9 +12,12 @@ import {
   FolderOpen,
   BarChart3,
   Users,
+  RefreshCw,
+  Share2,
 } from 'lucide-react';
 import i18n from '@/i18n';
 import {
+  Alert,
   Box,
   Typography,
   Button,
@@ -25,6 +28,7 @@ import {
   DialogActions,
   Tabs,
   Tab,
+  MenuItem,
   useTheme,
 } from '@mui/material';
 import {
@@ -38,8 +42,13 @@ import {
   fetchDashboard,
   fetchPublicDashboards,
   fetchUserDashboards,
+  refreshDashboard,
+  shareDashboard,
+  listDashboardShares,
+  deleteShareLink,
   type Dashboard,
   type DashboardTemplate,
+  type DashboardShareLink,
 } from '@/api/bi';
 import {
   DashboardEditor,
@@ -51,6 +60,8 @@ import { CardListTemplate, type CardRenderConfig, type CardAction } from '@/comp
 import { PageContainer } from '@/components/common';
 import { logger } from '@/utils/logger';
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { useNotificationStore } from '@/store';
+import { extractErrorMessage } from '@/utils/errors';
 
 type ViewMode = 'list' | 'editor';
 type TabType = 'dashboards' | 'templates' | 'public';
@@ -76,6 +87,16 @@ const BIDashboardPage = () => {
     name: '',
     description: '',
   });
+  const addNotification = useNotificationStore((state) => state.addNotification);
+  const [shareDialog, setShareDialog] = useState<{
+    open: boolean;
+    dashboard: Dashboard | null;
+  }>({ open: false, dashboard: null });
+  const [sharedWithText, setSharedWithText] = useState('');
+  const [sharePermission, setSharePermission] = useState('view');
+  const [shareExpiresAt, setShareExpiresAt] = useState('');
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [createdShareUrl, setCreatedShareUrl] = useState<string | null>(null);
   const dashboardsQuery = useQuery<Dashboard[]>({
     queryKey: QUERY_KEYS.AD_HOC.BI_DASHBOARDS_BASE,
     queryFn: async () => {
@@ -123,6 +144,20 @@ const BIDashboardPage = () => {
     enabled: !!publicOwnerId,
     staleTime: 5 * 60 * 1000,
   });
+  const sharesQuery = useQuery({
+    queryKey: ['bi', 'dashboard-shares', shareDialog.dashboard?.id ?? ''],
+    queryFn: async () => {
+      if (!shareDialog.dashboard) return [] as DashboardShareLink[];
+      const res = (await listDashboardShares(shareDialog.dashboard.id)) as unknown as {
+        success?: boolean;
+        data?: { items?: DashboardShareLink[] };
+      };
+      return res?.data?.items ?? [];
+    },
+    enabled: shareDialog.open && !!shareDialog.dashboard,
+    staleTime: 30 * 1000,
+  });
+
   const dashboards = dashboardsQuery.data ?? [];
   const templates = templatesQuery.data ?? [];
   const loading = dashboardsQuery.isLoading;
@@ -269,6 +304,76 @@ const BIDashboardPage = () => {
   const handleTogglePublic = (dashboard: Dashboard) => {
     togglePublicMutation.mutate(dashboard);
   };
+  const refreshMutation = useMutation({
+    mutationFn: (id: string) => refreshDashboard(id),
+    onSuccess: () => {
+      addNotification({ type: 'success', message: i18n.t('bi.bi_dashboard_page.refresh_ok') });
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.AD_HOC.BI_DASHBOARDS_BASE,
+        exact: false,
+        refetchType: 'active',
+      });
+    },
+    onError: (error) => {
+      addNotification({
+        type: 'error',
+        message: `${i18n.t('bi.bi_dashboard_page.refresh_failed')}: ${extractErrorMessage(error)}`,
+      });
+    },
+  });
+
+  const shareMutation = useMutation({
+    mutationFn: async (dashboardId: string) => {
+      const sharedWith = sharedWithText
+        .split(/[,，\s]+/)
+        .map((v) => v.trim())
+        .filter(Boolean);
+      if (sharedWith.length === 0)
+        throw new Error(i18n.t('bi.bi_dashboard_page.shared_with_required'));
+      const payload: { shared_with: string[]; permission: string; expires_at?: string } = {
+        shared_with: sharedWith,
+        permission: sharePermission,
+      };
+      if (shareExpiresAt) {
+        const d = new Date(shareExpiresAt);
+        if (Number.isNaN(d.getTime()))
+          throw new Error(i18n.t('bi.bi_dashboard_page.expires_label'));
+        payload.expires_at = d.toISOString();
+      }
+      const res = (await shareDashboard(dashboardId, payload)) as unknown as {
+        success?: boolean;
+        message?: string;
+        data?: { share_url?: string };
+      };
+      if (!res?.success)
+        throw new Error(res?.message ?? i18n.t('bi.bi_dashboard_page.share_create_failed'));
+      return res;
+    },
+    onSuccess: (res) => {
+      setCreatedShareUrl(res?.data?.share_url ?? null);
+      setShareError(null);
+      setSharedWithText('');
+      void sharesQuery.refetch();
+    },
+    onError: (error) => {
+      setShareError(extractErrorMessage(error));
+    },
+  });
+
+  const revokeMutation = useMutation({
+    mutationFn: (shareId: string) => deleteShareLink(shareId),
+    onSuccess: () => {
+      addNotification({ type: 'success', message: i18n.t('bi.bi_dashboard_page.revoke_ok') });
+      void sharesQuery.refetch();
+    },
+    onError: (error) => {
+      addNotification({
+        type: 'error',
+        message: `${i18n.t('bi.bi_dashboard_page.revoke_failed')}: ${extractErrorMessage(error)}`,
+      });
+    },
+  });
+
   const handleOpenEditor = async (dashboard?: Dashboard) => {
     if (dashboard?.id) {
       try {
@@ -342,6 +447,23 @@ const BIDashboardPage = () => {
       label: i18n.t('bi.bi_dashboard_page.edit'),
       icon: <Edit2 />,
       onClick: (item) => handleOpenEditor(item as unknown as Dashboard),
+    },
+    {
+      label: i18n.t('bi.bi_dashboard_page.refresh_action'),
+      icon: <RefreshCw />,
+      onClick: (item) => refreshMutation.mutate((item as unknown as Dashboard).id),
+    },
+    {
+      label: i18n.t('bi.bi_dashboard_page.share_action'),
+      icon: <Share2 />,
+      onClick: (item) => {
+        setShareDialog({ open: true, dashboard: item as unknown as Dashboard });
+        setSharedWithText('');
+        setSharePermission('view');
+        setShareExpiresAt('');
+        setShareError(null);
+        setCreatedShareUrl(null);
+      },
     },
     {
       label: i18n.t('bi.bi_dashboard_page.clone'),
@@ -642,6 +764,160 @@ const BIDashboardPage = () => {
             }
           >
             {i18n.t('pages.bi_dashboard_page.k6')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={shareDialog.open}
+        onClose={() => setShareDialog({ open: false, dashboard: null })}
+        maxWidth='sm'
+        fullWidth
+      >
+        <DialogTitle>
+          {i18n.t('bi.bi_dashboard_page.share_title')}
+          {shareDialog.dashboard ? ` · ${shareDialog.dashboard.name}` : ''}
+        </DialogTitle>
+        <DialogContent>
+          <TextField
+            fullWidth
+            size='small'
+            label={i18n.t('bi.bi_dashboard_page.shared_with_label')}
+            value={sharedWithText}
+            onChange={(e) => setSharedWithText(e.target.value)}
+            sx={{ mt: 1 }}
+          />
+          <TextField
+            fullWidth
+            size='small'
+            select
+            label={i18n.t('bi.bi_dashboard_page.permission_label')}
+            value={sharePermission}
+            onChange={(e) => setSharePermission(e.target.value)}
+            sx={{ mt: 2 }}
+          >
+            <MenuItem value='view'>{i18n.t('bi.bi_dashboard_page.permission_view')}</MenuItem>
+            <MenuItem value='edit'>{i18n.t('bi.bi_dashboard_page.permission_edit')}</MenuItem>
+          </TextField>
+          <TextField
+            fullWidth
+            size='small'
+            type='datetime-local'
+            label={i18n.t('bi.bi_dashboard_page.expires_label')}
+            value={shareExpiresAt}
+            onChange={(e) => setShareExpiresAt(e.target.value)}
+            slotProps={{ inputLabel: { shrink: true } }}
+            sx={{ mt: 2 }}
+          />
+          {shareError && (
+            <Alert
+              severity='error'
+              sx={{ mt: 2 }}
+            >
+              {shareError}
+            </Alert>
+          )}
+          {createdShareUrl && (
+            <Alert
+              severity='success'
+              sx={{ mt: 2 }}
+            >
+              <Typography
+                variant='caption'
+                sx={{ display: 'block', wordBreak: 'break-all' }}
+              >
+                {i18n.t('bi.bi_dashboard_page.share_url_label')}: {createdShareUrl}
+              </Typography>
+              <Button
+                size='small'
+                onClick={() => {
+                  void navigator.clipboard?.writeText(createdShareUrl);
+                  addNotification({
+                    type: 'success',
+                    message: i18n.t('bi.bi_dashboard_page.copied'),
+                  });
+                }}
+              >
+                {i18n.t('bi.bi_dashboard_page.copy')}
+              </Button>
+            </Alert>
+          )}
+          <Typography
+            variant='subtitle2'
+            sx={{ mt: 3, mb: 1 }}
+          >
+            {i18n.t('bi.bi_dashboard_page.existing_shares')}
+          </Typography>
+          {sharesQuery.isLoading ? (
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
+              …
+            </Typography>
+          ) : (sharesQuery.data ?? []).length === 0 ? (
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
+              {i18n.t('bi.bi_dashboard_page.no_shares')}
+            </Typography>
+          ) : (
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              {(sharesQuery.data ?? []).map((share) => (
+                <Box
+                  key={share.id}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 2,
+                    border: `1px solid ${theme.palette.action.selected}`,
+                    borderRadius: 1,
+                    px: 1.5,
+                    py: 1,
+                  }}
+                >
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography
+                      variant='caption'
+                      sx={{ display: 'block', wordBreak: 'break-all' }}
+                    >
+                      {share.share_url}
+                    </Typography>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
+                      {share.permission}
+                      {share.expires_at ? ` · ${new Date(share.expires_at).toLocaleString()}` : ''}
+                    </Typography>
+                  </Box>
+                  <Button
+                    size='small'
+                    color='error'
+                    disabled={revokeMutation.isPending}
+                    onClick={() => revokeMutation.mutate(share.id)}
+                  >
+                    {i18n.t('bi.bi_dashboard_page.revoke')}
+                  </Button>
+                </Box>
+              ))}
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShareDialog({ open: false, dashboard: null })}>
+            {i18n.t('bi.bi_dashboard_page.close')}
+          </Button>
+          <Button
+            variant='contained'
+            disabled={shareMutation.isPending || !shareDialog.dashboard}
+            onClick={() => {
+              if (shareDialog.dashboard) shareMutation.mutate(shareDialog.dashboard.id);
+            }}
+          >
+            {i18n.t('bi.bi_dashboard_page.share_submit')}
           </Button>
         </DialogActions>
       </Dialog>

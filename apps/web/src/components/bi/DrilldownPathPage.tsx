@@ -30,7 +30,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { ArrowDownRight, ArrowUpRight, RefreshCw } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Edit2, RefreshCw, Trash2 } from 'lucide-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { PageContainer } from '@/components/common';
 import { useNotificationStore } from '@/store';
@@ -75,6 +75,16 @@ const DrilldownPathPage: React.FC = () => {
   const [filtersText, setFiltersText] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [result, setResult] = useState<DrilldownResult | null>(null);
+
+  const [editTarget, setEditTarget] = useState<DrilldownPath | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editLevels, setEditLevels] = useState('');
+  const [editMeasures, setEditMeasures] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const [deleteTarget, setDeleteTarget] = useState<DrilldownPath | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const labels = useMemo(() => (target ? levelLabels(target) : []), [target]);
 
@@ -143,6 +153,69 @@ const DrilldownPathPage: React.FC = () => {
   const run = (direction: 'down' | 'up') => {
     Promise.resolve(mutation.mutate(direction)).catch(() => undefined);
   };
+
+  const openEdit = (path: DrilldownPath) => {
+    setEditTarget(path);
+    setEditName(path.name);
+    setEditDescription(path.description ?? '');
+    setEditLevels(JSON.stringify(path.levels ?? [], null, 2));
+    setEditMeasures(JSON.stringify(path.measures ?? [], null, 2));
+    setEditError(null);
+  };
+
+  const updateMutation = useMutation({
+    mutationFn: async (path: DrilldownPath) => {
+      const payload: {
+        name?: string;
+        description?: string;
+        levels?: unknown[];
+        measures?: unknown[];
+      } = {};
+      const name = editName.trim();
+      if (name) payload.name = name;
+      payload.description = editDescription.trim();
+      const parseArray = (text: string, labelKey: string): unknown[] => {
+        if (!text.trim()) return [];
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          throw new Error(labelKey);
+        }
+        if (!Array.isArray(parsed)) throw new Error(labelKey);
+        return parsed;
+      };
+      payload.levels = parseArray(editLevels, i18n.t('bi.drilldown_page.k36'));
+      payload.measures = parseArray(editMeasures, i18n.t('bi.drilldown_page.k36'));
+      const res = await drilldownApi.updatePath(path.id, payload);
+      if (!res?.success) throw new Error(res?.message ?? i18n.t('bi.drilldown_page.k40'));
+      return res;
+    },
+    onSuccess: () => {
+      addNotification({ type: 'success', message: i18n.t('bi.drilldown_page.k38') });
+      setEditTarget(null);
+      void refetch();
+    },
+    onError: (error) => {
+      setEditError(extractErrorMessage(error));
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (path: DrilldownPath) => {
+      const res = await drilldownApi.deletePath(path.id);
+      if (!res?.success) throw new Error(res?.message ?? i18n.t('bi.drilldown_page.k41'));
+      return res;
+    },
+    onSuccess: () => {
+      addNotification({ type: 'success', message: i18n.t('bi.drilldown_page.k39') });
+      setDeleteTarget(null);
+      void refetch();
+    },
+    onError: (error) => {
+      setDeleteError(extractErrorMessage(error));
+    },
+  });
 
   return (
     <PageContainer
@@ -222,14 +295,36 @@ const DrilldownPathPage: React.FC = () => {
                     </TableCell>
                     <TableCell>{levelLabels(path).join(' → ') || '—'}</TableCell>
                     <TableCell align='right'>
-                      <Button
-                        size='small'
-                        startIcon={<ArrowDownRight size={14} />}
-                        disabled={!canExecute || levelCount(path) < 2}
-                        onClick={() => openDialog(path)}
-                      >
-                        {i18n.t('bi.drilldown_page.k17')}
-                      </Button>
+                      <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
+                        <Button
+                          size='small'
+                          startIcon={<ArrowDownRight size={14} />}
+                          disabled={!canExecute || levelCount(path) < 2}
+                          onClick={() => openDialog(path)}
+                        >
+                          {i18n.t('bi.drilldown_page.k17')}
+                        </Button>
+                        <Button
+                          size='small'
+                          startIcon={<Edit2 size={14} />}
+                          disabled={!canExecute}
+                          onClick={() => openEdit(path)}
+                        >
+                          {i18n.t('bi.drilldown_page.k27')}
+                        </Button>
+                        <Button
+                          size='small'
+                          color='error'
+                          startIcon={<Trash2 size={14} />}
+                          disabled={!canExecute}
+                          onClick={() => {
+                            setDeleteError(null);
+                            setDeleteTarget(path);
+                          }}
+                        >
+                          {i18n.t('bi.drilldown_page.k28')}
+                        </Button>
+                      </Box>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -332,6 +427,115 @@ const DrilldownPathPage: React.FC = () => {
             onClick={() => run('down')}
           >
             {i18n.t('bi.drilldown_page.k26')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={!!editTarget}
+        onClose={() => setEditTarget(null)}
+        maxWidth='sm'
+        fullWidth
+      >
+        <DialogTitle>
+          {i18n.t('bi.drilldown_page.k29')}
+          {editTarget ? ` · ${editTarget.name}` : ''}
+        </DialogTitle>
+        <DialogContent>
+          <TextField
+            fullWidth
+            size='small'
+            label={i18n.t('bi.drilldown_page.k30')}
+            value={editName}
+            onChange={(e) => setEditName(e.target.value)}
+            sx={{ mt: 1 }}
+          />
+          <TextField
+            fullWidth
+            size='small'
+            multiline
+            minRows={2}
+            label={i18n.t('bi.drilldown_page.k31')}
+            value={editDescription}
+            onChange={(e) => setEditDescription(e.target.value)}
+            sx={{ mt: 2 }}
+          />
+          <TextField
+            fullWidth
+            size='small'
+            multiline
+            minRows={3}
+            label={i18n.t('bi.drilldown_page.k32')}
+            placeholder='[{"name":"region"}]'
+            value={editLevels}
+            onChange={(e) => setEditLevels(e.target.value)}
+            sx={{ mt: 2 }}
+          />
+          <TextField
+            fullWidth
+            size='small'
+            multiline
+            minRows={2}
+            label={i18n.t('bi.drilldown_page.k33')}
+            placeholder='["amount"]'
+            value={editMeasures}
+            onChange={(e) => setEditMeasures(e.target.value)}
+            sx={{ mt: 2 }}
+          />
+          {editError && (
+            <Alert
+              severity='error'
+              sx={{ mt: 2 }}
+            >
+              {editError}
+            </Alert>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEditTarget(null)}>{i18n.t('bi.drilldown_page.k35')}</Button>
+          <Button
+            variant='contained'
+            disabled={updateMutation.isPending}
+            onClick={() => {
+              if (editTarget) void updateMutation.mutate(editTarget);
+            }}
+          >
+            {i18n.t('bi.drilldown_page.k34')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        maxWidth='xs'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('bi.drilldown_page.k28')}</DialogTitle>
+        <DialogContent>
+          <Typography variant='body2'>
+            {i18n.t('bi.drilldown_page.k37', { name: deleteTarget?.name ?? '' })}
+          </Typography>
+          {deleteError && (
+            <Alert
+              severity='error'
+              sx={{ mt: 2 }}
+            >
+              {deleteError}
+            </Alert>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteTarget(null)}>{i18n.t('bi.drilldown_page.k35')}</Button>
+          <Button
+            color='error'
+            variant='contained'
+            disabled={deleteMutation.isPending}
+            onClick={() => {
+              if (deleteTarget) void deleteMutation.mutate(deleteTarget);
+            }}
+          >
+            {i18n.t('bi.drilldown_page.k42')}
           </Button>
         </DialogActions>
       </Dialog>
