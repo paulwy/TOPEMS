@@ -181,7 +181,14 @@
       "k1": "Purchase Order multi-level approval process",
       "k16": "Start Process",
       "k14": "Started successfully",
-      "k15": "Start failed"
+      "k15": "Start failed",
+      "k17": "Publish Workflow",
+      "k18": "Published",
+      "k19": "Publish failed",
+      "k20": "Unpublish",
+      "k21": "Unpublished",
+      "k22": "Unpublish failed",
+      "k23": "The workflow returns to draft. Running instances are unaffected. Continue?"
     },
     "workflow_instance_detail_page": {
       "k0": "Failed to load instance details",

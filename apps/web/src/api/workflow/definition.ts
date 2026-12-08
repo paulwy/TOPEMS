@@ -32,6 +32,16 @@ export const workflowDefinitionApi = {
     return apiClient.workflow.post(`/workflows/${id}/activate`);
   },
 
+  /** 发布：status → published（后端 publish_workflow，裸 UPDATE，不校验原状态，UI 侧限制为 draft） */
+  publish: (id: string) => {
+    return apiClient.workflow.post(`/workflows/${id}/publish`);
+  },
+
+  /** 取消发布：status → draft 且 published_at 置空（UI 侧限制为 published，二次确认） */
+  unpublish: (id: string) => {
+    return apiClient.workflow.post(`/workflows/${id}/unpublish`);
+  },
+
   deactivate: (id: string) => {
     return apiClient.workflow.post(`/workflows/${id}/deactivate`);
   },

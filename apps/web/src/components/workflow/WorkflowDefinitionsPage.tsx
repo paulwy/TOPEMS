@@ -6,7 +6,7 @@
  */
 import React, { useCallback } from 'react';
 import { Box, Typography } from '@mui/material';
-import { FileCode, History, Layers, Play } from 'lucide-react';
+import { FileCode, History, Layers, Play, Upload, Undo2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import CrudPage, { type CrudApiAdapter } from '@/components/templates/CrudPage';
@@ -131,6 +131,62 @@ export const WorkflowDefinitionsPage: React.FC = () => {
     },
     [queryClient, addNotification]
   );
+  const handlePublish = useCallback(
+    async (row: Record<string, unknown>) => {
+      const id = String(row.id);
+      try {
+        await workflowDefinitionApi.publish(id);
+        queryClient.invalidateQueries({
+          queryKey: [workflowDefinitionSchema.entity],
+          exact: false,
+          refetchType: 'active',
+        });
+        addNotification({
+          type: 'success',
+          title: i18n.t('workflow.workflow_definitions_page.k18'),
+          message: localizedName(
+            row.name as string | null | undefined,
+            row.name_en as string | null | undefined
+          ),
+        });
+      } catch (err) {
+        addNotification({
+          type: 'error',
+          title: i18n.t('workflow.workflow_definitions_page.k19'),
+          message: err instanceof Error ? err.message : '',
+        });
+      }
+    },
+    [queryClient, addNotification]
+  );
+  const handleUnpublish = useCallback(
+    async (row: Record<string, unknown>) => {
+      const id = String(row.id);
+      try {
+        await workflowDefinitionApi.unpublish(id);
+        queryClient.invalidateQueries({
+          queryKey: [workflowDefinitionSchema.entity],
+          exact: false,
+          refetchType: 'active',
+        });
+        addNotification({
+          type: 'success',
+          title: i18n.t('workflow.workflow_definitions_page.k21'),
+          message: localizedName(
+            row.name as string | null | undefined,
+            row.name_en as string | null | undefined
+          ),
+        });
+      } catch (err) {
+        addNotification({
+          type: 'error',
+          title: i18n.t('workflow.workflow_definitions_page.k22'),
+          message: err instanceof Error ? err.message : '',
+        });
+      }
+    },
+    [queryClient, addNotification]
+  );
   const customRowActions: RowAction[] = [
     {
       key: 'activate',
@@ -138,7 +194,26 @@ export const WorkflowDefinitionsPage: React.FC = () => {
       icon: <Play size={16} />,
       color: 'success',
       onClick: handleActivate,
-      show: (row) => row.status !== 'active',
+      // 先发布（draft → published）再激活（published → active），不再允许草稿跳过发布直接激活
+      show: (row) => row.status === 'published',
+    },
+    {
+      key: 'publish',
+      label: i18n.t('workflow.workflow_definitions_page.k17'),
+      icon: <Upload size={16} />,
+      color: 'primary',
+      onClick: handlePublish,
+      show: (row) => row.status === 'draft',
+    },
+    {
+      key: 'unpublish',
+      label: i18n.t('workflow.workflow_definitions_page.k20'),
+      icon: <Undo2 size={16} />,
+      color: 'warning',
+      onClick: handleUnpublish,
+      show: (row) => row.status === 'published',
+      confirm: true,
+      confirmMessage: i18n.t('workflow.workflow_definitions_page.k23'),
     },
     {
       key: 'version-history',
