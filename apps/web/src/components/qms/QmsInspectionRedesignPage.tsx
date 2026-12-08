@@ -33,7 +33,11 @@ import {
 } from '@/components/ui';
 import type { DataTableColumn, Toast } from '@/components/ui';
 import { inspectionApi } from '@/api/qms/inspection';
-import type { QualityCheck as ApiQualityCheck, CreateQualityCheckRequest } from '@/api/qms/types';
+import type {
+  QualityCheck as ApiQualityCheck,
+  CreateQualityCheckRequest,
+  DefectRecord,
+} from '@/api/qms/types';
 
 import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
@@ -184,6 +188,8 @@ const QmsInspectionPage: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
+  const [defectDrawerOpen, setDefectDrawerOpen] = useState(false);
+  const [defectPage, setDefectPage] = useState(1);
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [selectedInspection, setSelectedInspection] = useState<Inspection | null>(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -349,6 +355,27 @@ const QmsInspectionPage: React.FC = () => {
     [stats, t]
   );
 
+  // 缺陷记录（后端 GET /defect-records：qa_inspection_results 中不合格行），打开抽屉才查询
+  const {
+    data: defectData,
+    isLoading: defectLoading,
+    refetch: refetchDefects,
+  } = useQuery({
+    queryKey: ['qms', 'defect-records', defectPage],
+    queryFn: async () => {
+      const res = await inspectionApi.listDefectRecords({ page: defectPage, page_size: 10 });
+      const payload = (
+        res as unknown as {
+          data?: { items?: DefectRecord[]; total?: number };
+        }
+      ).data;
+      return { items: payload?.items ?? [], total: payload?.total ?? 0 };
+    },
+    enabled: defectDrawerOpen,
+  });
+  const defectItems = defectData?.items ?? [];
+  const defectTotal = defectData?.total ?? 0;
+
   const columns: DataTableColumn<Inspection>[] = useMemo(
     () => [
       {
@@ -501,6 +528,16 @@ const QmsInspectionPage: React.FC = () => {
             <div style={rowGap2}>
               <Button
                 variant='ghost'
+                leftIcon={<AlertTriangle size={16} />}
+                onClick={() => {
+                  setDefectPage(1);
+                  setDefectDrawerOpen(true);
+                }}
+              >
+                {t('qms.inspection_redesign.defect_records_entry')}
+              </Button>
+              <Button
+                variant='ghost'
                 leftIcon={<RefreshCw size={16} />}
                 onClick={() => refetch()}
               >
@@ -589,6 +626,79 @@ const QmsInspectionPage: React.FC = () => {
           />
         </div>
       }
+
+      {/* 缺陷记录抽屉（GET /defect-records） */}
+      <Drawer
+        open={defectDrawerOpen}
+        onClose={() => setDefectDrawerOpen(false)}
+        title={t('qms.inspection_redesign.defect_drawer_title')}
+        size='lg'
+      >
+        <div style={colGap4}>
+          <div style={rowGap2}>
+            <Button
+              variant='ghost'
+              leftIcon={<RefreshCw size={16} />}
+              onClick={() => refetchDefects()}
+            >
+              {t('qms.inspection_redesign.refresh')}
+            </Button>
+          </div>
+          {defectLoading ? (
+            <div style={detailLabel}>{t('qms.inspection_redesign.defect_loading')}</div>
+          ) : defectItems.length === 0 ? (
+            <div style={detailLabel}>{t('qms.inspection_redesign.defect_empty')}</div>
+          ) : (
+            <>
+              {defectItems.map((item) => (
+                <Card key={item.id}>
+                  <div style={colGap4}>
+                    <div style={{ ...rowGap2, justifyContent: 'space-between' }}>
+                      <span style={detailValue}>{item.item_name}</span>
+                      <Badge variant='error'>
+                        {t('qms.inspection_redesign.result_unqualified')}
+                      </Badge>
+                    </div>
+                    <div style={{ ...gridTwoCol, gap: 'var(--space-3)' }}>
+                      <div>
+                        <div style={detailLabel}>
+                          {t('qms.inspection_redesign.defect_standard')}
+                        </div>
+                        <div style={detailValue}>{item.standard_value || '-'}</div>
+                      </div>
+                      <div>
+                        <div style={detailLabel}>
+                          {t('qms.inspection_redesign.defect_measured')}
+                        </div>
+                        <div style={detailValue}>{item.measured_value || '-'}</div>
+                      </div>
+                    </div>
+                    {item.remark && (
+                      <div>
+                        <div style={detailLabel}>{t('qms.inspection_redesign.defect_remark')}</div>
+                        <div style={detailValue}>{item.remark}</div>
+                      </div>
+                    )}
+                    <div style={detailLabel}>
+                      {t('qms.inspection_redesign.defect_inspection')}: {item.inspection_id} ·{' '}
+                      {item.created_at}
+                    </div>
+                  </div>
+                </Card>
+              ))}
+              <div className={styles.il12}>
+                <Pagination
+                  current={defectPage}
+                  total={Math.max(1, Math.ceil(defectTotal / 10))}
+                  pageSize={10}
+                  totalItems={defectTotal}
+                  onChange={setDefectPage}
+                />
+              </div>
+            </>
+          )}
+        </div>
+      </Drawer>
 
       {/* 检验单详情抽屉 */}
       <Drawer

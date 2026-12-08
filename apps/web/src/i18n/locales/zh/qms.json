@@ -1494,5 +1494,13 @@
   "qms.qms_eight_d_detail_page.k26": "取消",
   "qms.qms_issue_detail_page.approval_required": "该状态转换需要审批（resolved → closed），请在审批流程中完成，详情页不代办",
   "qms.qms_issue_detail_page.status_updated": "状态已更新",
-  "qms.qms_issue_detail_page.status_update_failed": "状态更新失败"
+  "qms.qms_issue_detail_page.status_update_failed": "状态更新失败",
+  "qms.inspection_redesign.defect_records_entry": "缺陷记录",
+  "qms.inspection_redesign.defect_drawer_title": "缺陷记录（未合格项）",
+  "qms.inspection_redesign.defect_loading": "正在加载缺陷记录…",
+  "qms.inspection_redesign.defect_empty": "暂无缺陷记录",
+  "qms.inspection_redesign.defect_standard": "标准值",
+  "qms.inspection_redesign.defect_measured": "实测值",
+  "qms.inspection_redesign.defect_remark": "备注",
+  "qms.inspection_redesign.defect_inspection": "检验单"
 }
