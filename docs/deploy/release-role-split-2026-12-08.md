@@ -220,3 +220,18 @@ scp 两个文件 → topems-prod:~/topems/releases/
 - 只做读侧 `COALESCE` 兜底，不改表结构、不改可空语义；顺带把 4 处 `row.get::<String>` 硬解码降为 `try_get`。
 - 生产八张相关表行数均为 0，无数据迁移；`--gate` 回到 `new=0 stale=0`。
 - 无发版，生产二进制仍为 `5b31e3c15`。
+
+## 13. 主干跟版发布 daa4c0d66（2026-12-08 09:17）
+
+第一阶段收口后的跟版，把凌晨以来不在 `5b31e3c15` 里的修复送上生产。
+
+- 基线 `daa4c0d66`（#647），air 侧 `cargo build --release -p topems-server` 15m57s。
+- 包 `topems-server-daa4c0d66-20261208-091630.tar.gz`（79M），sha256 `98bf8a4731db1f375b2d2c6e261c6f333b05d3a2b9aab458a56885f86d475417`。
+- `install-release.sh` 六步全过：sha256 一致 → 包来源校验 `commit=daa4c0d66 在 origin/main` → codesign adhoc 重签 → DSN 断言 `topems_prod` → 探针 `BFF=200 nginx=200 menu=0` → 台账写入。
+- 账本 max 仍 `20261208190000`，本次无新迁移。
+- 二进制 sha256 `049837a82e7cdcfd…`（size 232138768），进程 pid 46892；回滚锚点 `bin/topems-server.prev` = `5b31e3c15`。
+- `deploy-registry.tsv` 已补 09:17 一行；`RELEASES.md` 与 `ops/release-ledger.jsonl` 由脚本自动追加。
+
+覆盖内容：nullable 20 条读侧 COALESCE 兜底（#628）、破坏性 SQL 基线（#630）、deps 升级 unzipper 0.12.4 / dompurify 3.5.0（#631）、master-data 注解对齐（#638）、spec-legacy 回退（#647）。
+
+复查：`server.err` 里 `axum-prometheus SetRecorderError` 的 panic 属 12-07 12:23 历史日志（mtime 未变），本次 `server.out` 启动后只有常规 INFO；生产同时观察到一条他人会话拉起的 `cargo run openapi-gen` 进程，与本发布无关。
