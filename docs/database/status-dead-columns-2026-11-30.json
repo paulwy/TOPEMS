@@ -117,7 +117,7 @@
       "ui": "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx",
       "ui_column_shown": false,
       "owner": "hrm",
-      "rows": 13,
+      "rows": 14,
       "nonnull": 0,
       "writes": [],
       "fe": [],
@@ -188,14 +188,14 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/lims/src/modules/instrument.rs:412 SET(param)"
+        "svc/lims/src/modules/instrument.rs:449 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/lims/src/modules/instrument.rs:124 SELECT"
+        "svc/lims/src/modules/instrument.rs:144 SELECT"
       ],
       "enum": null,
-      "verdict": "code_ready_param"
+      "verdict": "landed"
     },
     {
       "key": "lims.qa_lab_processes.status",
@@ -247,11 +247,11 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/lims/src/modules/analyte.rs:387 SET(literal)"
+        "svc/lims/src/modules/analyte.rs:380 SET(literal)"
       ],
       "fe": [],
       "reads": [
-        "svc/lims/src/modules/analyte.rs:136 SELECT"
+        "svc/lims/src/modules/analyte.rs:128 SELECT"
       ],
       "enum": null,
       "verdict": "code_ready_literal"
@@ -287,11 +287,11 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/lims/src/modules/test_method.rs:993 SET(param)"
+        "svc/lims/src/modules/test_method.rs:983 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/lims/src/modules/test_method.rs:803 SELECT"
+        "svc/lims/src/modules/test_method.rs:793 SELECT"
       ],
       "enum": null,
       "verdict": "landed"
@@ -305,14 +305,14 @@
       "ui": "apps/web/src/schemas/lims/ptPlan.ts",
       "ui_column_shown": false,
       "owner": "lims",
-      "rows": 0,
-      "nonnull": 0,
+      "rows": 1,
+      "nonnull": 1,
       "writes": [
-        "svc/lims/src/modules/proficiency_testing.rs:919 SET(param)"
+        "svc/lims/src/modules/proficiency_testing.rs:940 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/lims/src/modules/proficiency_testing.rs:271 SELECT"
+        "svc/lims/src/modules/proficiency_testing.rs:285 SELECT"
       ],
       "enum": null,
       "verdict": "landed"
@@ -329,11 +329,11 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/lims/src/modules/test_method.rs:369 INSERT"
+        "svc/lims/src/modules/test_method.rs:359 INSERT"
       ],
       "fe": [],
       "reads": [
-        "svc/lims/src/modules/test_method.rs:247 SELECT"
+        "svc/lims/src/modules/test_method.rs:235 SELECT"
       ],
       "enum": null,
       "verdict": "landed"
@@ -367,10 +367,12 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/finance/src/modules/accounting_subjects.rs:424 SET(param)"
+        "svc/finance/src/modules/accounting_subjects.rs:409 SET(param)"
       ],
       "fe": [],
-      "reads": [],
+      "reads": [
+        "svc/finance/src/modules/accounting_subjects.rs:184 SELECT"
+      ],
       "enum": null,
       "verdict": "code_ready_param"
     },
