@@ -6,33 +6,15 @@ import { useNotificationWebSocket } from '../../hooks/useNotificationWebSocket';
 import { useNotificationState } from '../../hooks/useNotificationState';
 import { useAuth } from '../../hooks/useAuth';
 import type { Notification } from '../../api/notification';
+import { isIncomingFriendRequestFrame } from '@/utils/imFriendRequestFrame';
 import i18n from '@/i18n';
+
+// 帧判定已抽到 utils 供全局 badge hook 复用；保留 re-export 兼容既有导入路径。
+export { isIncomingFriendRequestFrame };
 
 interface NotificationBellProps {
   onNotificationClick?: () => void;
 }
-
-/**
- * 判断 WS 实时帧是否为「收到新的好友申请」。
- *
- * WS 帧 `data` 经 unified-core 事件桥白名单仅保留 `notification_id` / `link_url`，
- * 因此用跳转链接（`?tab=requests`）识别；同时兼容 REST 风格的 `data.link`。
- * 「申请已通过」帧指向 `?tab=friends`，不会命中，避免无谓刷新 incoming 计数。
- */
-export const isIncomingFriendRequestFrame = (notification: unknown): boolean => {
-  if (!notification || typeof notification !== 'object') return false;
-  const data = (notification as { data?: unknown }).data;
-  if (!data || typeof data !== 'object') return false;
-  const link = (data as Record<string, unknown>).link_url ?? (data as Record<string, unknown>).link;
-  if (typeof link !== 'string' || link.length === 0) return false;
-  try {
-    // 精确匹配通讯录申请 Tab，避免子串误命中（如 tab=requests-other）。
-    const url = new URL(link, window.location.origin);
-    return url.pathname === '/im/contacts' && url.searchParams.get('tab') === 'requests';
-  } catch {
-    return false;
-  }
-};
 
 const NotificationBell: React.FC<NotificationBellProps> = ({ onNotificationClick }) => {
   const [showPanel, setShowPanel] = useState(false);
@@ -129,10 +111,8 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ onNotificationClick
             aria-label={i18n.t('shared.notification_bell.k2')}
             onClick={handleClose}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handleClose();
-              }
+              e.preventDefault();
+              handleClose();
             }}
           />
           <NotificationPanel
