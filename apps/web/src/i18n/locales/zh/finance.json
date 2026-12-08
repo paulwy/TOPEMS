@@ -2454,5 +2454,22 @@
   "finance.opening_balance_page.import_invalid": "CSV 表头需包含 company_id 与 subject_code 列",
   "finance.opening_balance_page.import_partial": "部分行导入失败（成功/失败）",
   "finance.opening_balance_page.import_done": "期初余额导入成功，共",
-  "finance.opening_balance_page.import_failed": "期初余额导入失败"
+  "finance.opening_balance_page.import_failed": "期初余额导入失败",
+  "finance.internal_transactions_page.k31": "新建内部交易",
+  "finance.internal_transactions_page.k32": "新建内部交易",
+  "finance.internal_transactions_page.k33": "会计期间",
+  "finance.internal_transactions_page.k34": "交易日期",
+  "finance.internal_transactions_page.k35": "转出公司",
+  "finance.internal_transactions_page.k36": "转入公司",
+  "finance.internal_transactions_page.k37": "交易类型",
+  "finance.internal_transactions_page.k38": "金额",
+  "finance.internal_transactions_page.k39": "币种",
+  "finance.internal_transactions_page.k40": "描述",
+  "finance.internal_transactions_page.k41": "提交",
+  "finance.internal_transactions_page.k42": "取消",
+  "finance.internal_transactions_page.k43": "内部交易已创建",
+  "finance.internal_transactions_page.k44": "创建内部交易失败",
+  "finance.internal_transactions_page.k46": "期间格式无效，应为 YYYYMM",
+  "finance.internal_transactions_page.k47": "内部交易双方公司不能相同",
+  "finance.internal_transactions_page.k48": "金额必须大于 0"
 }

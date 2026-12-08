@@ -776,3 +776,15 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 - `api/qms/inspection.ts` 新增 `listDefectRecords`，`QmsInspectionRedesignPage` 工具栏加「缺陷记录」按钮，
   打开抽屉展示检验项 / 标准值 / 实测值 / 备注 / 检验单 ID + 时间，分页 10 条，抽屉首次打开才查询。
 - i18n：zh 扁平键、en 嵌套，8 个新键；新增 `QmsInspectionDefectDrawer.test.tsx`（1 passed）。
+## v159 · erp 内部交易台账录入接前端（P2 10 → 9）
+
+- 后端 `POST /erp/consolidation/internal-transactions`（`create_internal_transaction`，
+  权限 `erp:consolidation-ledger:write`）此前前端只有列表/详情/确认/争议，没有录入入口。
+- `api/consolidation/internalTransactions.ts` 新增 `create()` + `CreateInternalTransactionPayload`
+  （period / transaction_date / from_company_id / to_company_id / transaction_type / description /
+  amount / currency，与 `models/consolidation.rs` 的请求结构逐字段对齐）。
+- `InternalTransactionsPage` 工具栏加「新建内部交易」（受同一写权限控制），Dialog 表单：
+  会计期间（YYYYMM 校验）、交易日期、转出/转入公司（下拉取 erp `/hr/companies`，与后端校验的
+  `hrm.companies` 同表）、交易类型（往来/购销）、金额（>0）、币种、描述；前端先做同公司/金额/期间
+  三项校验，后端错误原样展示。
+- 测试：`InternalTransactionsPage.test.tsx` 新增弹窗用例（2 passed）；i18n zh/en 各 17 键。

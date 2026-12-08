@@ -31,15 +31,17 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { CheckCircle2, Flag, RefreshCw } from 'lucide-react';
+import { CheckCircle2, Flag, Plus, RefreshCw } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageContainer } from '@/components/common';
 import { useNotificationStore } from '@/store';
 import { useOptionalPermission } from '@/hooks/useOptionalPermission';
 import { extractErrorMessage } from '@/utils/errors';
 import internalTransactionApi, {
+  type CreateInternalTransactionPayload,
   type InternalTransaction,
 } from '@/api/consolidation/internalTransactions';
+import { hrProxyApi } from '@/api/erp/core/hrProxy';
 import i18n from '@/i18n';
 
 const STATUS_META: Record<
@@ -67,6 +69,18 @@ const InternalTransactionsPage: React.FC = () => {
   const [pageSize, setPageSize] = useState(20);
   const [disputeTarget, setDisputeTarget] = useState<InternalTransaction | null>(null);
   const [reason, setReason] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [form, setForm] = useState({
+    period: '',
+    transactionDate: '',
+    fromCompanyId: '',
+    toCompanyId: '',
+    transactionType: 'current_account' as 'current_account' | 'sale_purchase',
+    amount: '',
+    currency: 'CNY',
+    description: '',
+  });
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['erp', 'internal-transactions', status, page, pageSize],
@@ -85,6 +99,72 @@ const InternalTransactionsPage: React.FC = () => {
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ['erp', 'internal-transactions'] });
+
+  // 新建表单的公司下拉：erp 侧 hrm companies（与后端校验同一张 hrm.companies 表）
+  const { data: companiesData } = useQuery({
+    queryKey: ['erp', 'hrm-companies', 'internal-transactions'],
+    queryFn: async () => {
+      const res = await hrProxyApi.listCompanies({ page: 1, page_size: 200 });
+      return res.data?.items ?? [];
+    },
+    enabled: createOpen,
+    staleTime: 5 * 60 * 1000,
+  });
+  const companies = companiesData ?? [];
+
+  const createMutation = useMutation({
+    mutationFn: async (payload: CreateInternalTransactionPayload) =>
+      internalTransactionApi.create(payload),
+    onSuccess: () => {
+      addNotification({
+        type: 'success',
+        message: i18n.t('finance.internal_transactions_page.k43'),
+      });
+      setCreateOpen(false);
+      setForm({
+        period: '',
+        transactionDate: '',
+        fromCompanyId: '',
+        toCompanyId: '',
+        transactionType: 'current_account',
+        amount: '',
+        currency: 'CNY',
+        description: '',
+      });
+      void invalidate();
+    },
+    onError: (error) => {
+      setCreateError(
+        `${i18n.t('finance.internal_transactions_page.k44')}: ${extractErrorMessage(error)}`
+      );
+    },
+  });
+
+  const periodValid = /^\d{4}-?\d{2}$/.test(form.period.trim());
+  const companyConflict = form.fromCompanyId !== '' && form.fromCompanyId === form.toCompanyId;
+  const amountValue = Number(form.amount);
+  const amountValid = form.amount.trim() !== '' && Number.isFinite(amountValue) && amountValue > 0;
+  const createValid =
+    periodValid &&
+    !companyConflict &&
+    amountValid &&
+    form.fromCompanyId !== '' &&
+    form.toCompanyId !== '';
+
+  const submitCreate = () => {
+    if (!createValid) return;
+    setCreateError('');
+    createMutation.mutate({
+      period: form.period.trim(),
+      transaction_date: form.transactionDate || undefined,
+      from_company_id: form.fromCompanyId,
+      to_company_id: form.toCompanyId,
+      transaction_type: form.transactionType,
+      amount: amountValue,
+      currency: form.currency || 'CNY',
+      description: form.description.trim() || undefined,
+    });
+  };
 
   const confirmMutation = useMutation({
     mutationFn: async (id: string) => internalTransactionApi.confirm(id),
@@ -151,6 +231,18 @@ const InternalTransactionsPage: React.FC = () => {
             </MenuItem>
           ))}
         </TextField>
+        {checkPermission('erp:consolidation-ledger:write') && (
+          <Button
+            variant='contained'
+            startIcon={<Plus size={16} />}
+            onClick={() => {
+              setCreateError('');
+              setCreateOpen(true);
+            }}
+          >
+            {i18n.t('finance.internal_transactions_page.k31')}
+          </Button>
+        )}
         <Button
           variant='outlined'
           startIcon={<RefreshCw size={16} />}
@@ -327,6 +419,132 @@ const InternalTransactionsPage: React.FC = () => {
             }}
           >
             {i18n.t('finance.internal_transactions_page.k16')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        maxWidth='sm'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('finance.internal_transactions_page.k32')}</DialogTitle>
+        <DialogContent>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+            {createError && <Alert severity='error'>{createError}</Alert>}
+            <TextField
+              required
+              label={i18n.t('finance.internal_transactions_page.k33')}
+              placeholder='YYYYMM'
+              value={form.period}
+              onChange={(e) => setForm((prev) => ({ ...prev, period: e.target.value }))}
+              error={form.period.trim() !== '' && !periodValid}
+              helperText={
+                form.period.trim() !== '' && !periodValid
+                  ? i18n.t('finance.internal_transactions_page.k46')
+                  : undefined
+              }
+            />
+            <TextField
+              label={i18n.t('finance.internal_transactions_page.k34')}
+              type='date'
+              value={form.transactionDate}
+              onChange={(e) => setForm((prev) => ({ ...prev, transactionDate: e.target.value }))}
+              slotProps={{ inputLabel: { shrink: true } }}
+            />
+            <TextField
+              required
+              select
+              label={i18n.t('finance.internal_transactions_page.k35')}
+              value={form.fromCompanyId}
+              onChange={(e) => setForm((prev) => ({ ...prev, fromCompanyId: e.target.value }))}
+            >
+              {companies.map((company) => (
+                <MenuItem
+                  key={company.id}
+                  value={company.id}
+                >
+                  {company.name}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              required
+              select
+              label={i18n.t('finance.internal_transactions_page.k36')}
+              value={form.toCompanyId}
+              onChange={(e) => setForm((prev) => ({ ...prev, toCompanyId: e.target.value }))}
+              error={companyConflict}
+              helperText={
+                companyConflict ? i18n.t('finance.internal_transactions_page.k47') : undefined
+              }
+            >
+              {companies.map((company) => (
+                <MenuItem
+                  key={company.id}
+                  value={company.id}
+                >
+                  {company.name}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              required
+              select
+              label={i18n.t('finance.internal_transactions_page.k37')}
+              value={form.transactionType}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  transactionType: e.target.value as 'current_account' | 'sale_purchase',
+                }))
+              }
+            >
+              <MenuItem value='current_account'>{TYPE_LABELS.current_account}</MenuItem>
+              <MenuItem value='sale_purchase'>{TYPE_LABELS.sale_purchase}</MenuItem>
+            </TextField>
+            <Box sx={{ display: 'flex', gap: 2 }}>
+              <TextField
+                required
+                fullWidth
+                label={i18n.t('finance.internal_transactions_page.k38')}
+                type='number'
+                value={form.amount}
+                onChange={(e) => setForm((prev) => ({ ...prev, amount: e.target.value }))}
+                error={form.amount.trim() !== '' && !amountValid}
+                helperText={
+                  form.amount.trim() !== '' && !amountValid
+                    ? i18n.t('finance.internal_transactions_page.k48')
+                    : undefined
+                }
+              />
+              <TextField
+                label={i18n.t('finance.internal_transactions_page.k39')}
+                value={form.currency}
+                onChange={(e) => setForm((prev) => ({ ...prev, currency: e.target.value }))}
+                sx={{ width: 120 }}
+              />
+            </Box>
+            <TextField
+              label={i18n.t('finance.internal_transactions_page.k40')}
+              multiline
+              minRows={2}
+              value={form.description}
+              onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
+            />
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCreateOpen(false)}>
+            {i18n.t('finance.internal_transactions_page.k42')}
+          </Button>
+          <Button
+            variant='contained'
+            disabled={!createValid || createMutation.isPending}
+            onClick={submitCreate}
+          >
+            {i18n.t('finance.internal_transactions_page.k41')}
           </Button>
         </DialogActions>
       </Dialog>
