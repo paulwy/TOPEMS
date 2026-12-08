@@ -492,3 +492,22 @@ erp 最后 5 条 P1 分属两个「后端有、前端完全没入口」的层面
 templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点被池判成「已绑定」。
 删掉它等于让这些假绑定回归真相，P1 会明显反弹；不删则口径继续失真。与 `readOps2.ts` 类占位文件同一性质，
 合并到「api 函数无 import 引用即视为未绑」的统一改造里一起做，不在单条功能里擅自删。
+
+### IM 位置消息（发送 + 会话内展示）（2026-12-08，v125）
+
+`POST /im/locations/message` 是 last 一条 communication P1：前端 `api/im/*` 完全没有位置消息，
+聊天页也只有一个纯文本输入框。
+
+- `api/im/index.ts` 补 `LocationMessage` / `SendLocationMessageRequest` 与两个方法：
+  `listLocationMessages(chatId)`（`GET /im/locations/rooms/{chat_id}/messages`，返回 `{items}`）、
+  `sendLocationMessage(payload)`（`POST /im/locations/message`，返回 `{message, geofence_alerts}`）。
+  `apiClient.im` 前缀是 `/im`，所以路径写 `/locations/...` 才是后端全路径，不重复拼 `/im`。
+- 新增 `components/im/LocationMessageDialog.tsx`：地点名 / 地址 / 备注 / 经纬度 + 「使用当前位置」（`navigator.geolocation`）。
+  前端先做非空 + 范围校验（lat -90~90、lng -180~180），后端 `parse_coordinates` 只认
+  `{lat,lng}` / `{lat,lon}` / `{latitude,longitude}`，非法值一律在本地拦下。
+- `ChatPage` 接线：头部加「发送位置」，并新增位置消息查询（`GET /im/locations/rooms/{id}/messages`）。
+  **位置消息落在独立表 `core_location_messages`**，不并进 `core_messages`，所以必须单独拉取并与文字消息
+  按 `created_at` 混排渲染，否则发完就等于丢进黑洞；卡片附 OSM 链接（经纬度直接构造，不依赖地图 SDK）。
+- 测试：`ChatPage` 补 mock 并新增「位置消息进时间线 + 地图链接」用例（10 passed）；
+  新增 `LocationMessageDialog` 3 例（空坐标拦截、越界拦截、正常发送的参数形状）。
+- 池：P1 31 → **30**；本地快照候选 605 / 下线 556，rebase 到含他人合并的 main 后为候选 614 / 下线 565（占位 46→36）。communication 服务 P1 清零，剩余 P1 只有 unified-core 16 + gis 14。

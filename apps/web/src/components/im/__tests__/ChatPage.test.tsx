@@ -94,10 +94,19 @@ const apiMocks = vi.hoisted(() => ({
   listChatMessages: vi.fn(),
   createChatMessage: vi.fn(),
   markChatRoomRead: vi.fn(),
+  listLocationMessages: vi.fn(),
+  sendLocationMessage: vi.fn(),
 }));
 
-const { listChatRooms, searchChatRooms, listChatMessages, createChatMessage, markChatRoomRead } =
-  apiMocks;
+const {
+  listChatRooms,
+  searchChatRooms,
+  listChatMessages,
+  createChatMessage,
+  markChatRoomRead,
+  listLocationMessages,
+  sendLocationMessage,
+} = apiMocks;
 
 vi.mock('@/api/im', () => ({
   imApi: {
@@ -106,6 +115,8 @@ vi.mock('@/api/im', () => ({
     listChatMessages: (...args: unknown[]) => apiMocks.listChatMessages(...args),
     createChatMessage: (...args: unknown[]) => apiMocks.createChatMessage(...args),
     markChatRoomRead: (...args: unknown[]) => apiMocks.markChatRoomRead(...args),
+    listLocationMessages: (...args: unknown[]) => apiMocks.listLocationMessages(...args),
+    sendLocationMessage: (...args: unknown[]) => apiMocks.sendLocationMessage(...args),
   },
 }));
 
@@ -166,6 +177,20 @@ const sentFrame = (overrides: Partial<ImWsMessage> = {}): ImWsMessage => ({
   ...overrides,
 });
 
+const locationItem = {
+  id: 'loc-1',
+  chat_id: 'room-a',
+  sender_id: 'u2',
+  sender_name: '张三',
+  location_type: 'point',
+  coordinates: { lat: 38.04, lng: 114.51 },
+  place_name: '石家庄站',
+  address: '河北省石家庄市桥西区',
+  map_provider: 'osm',
+  map_zoom: 16,
+  created_at: '2026-12-01T10:02:30+08:00',
+};
+
 describe('im ChatPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -183,6 +208,26 @@ describe('im ChatPage', () => {
     listChatMessages.mockImplementation((roomId: string) => Promise.resolve(messagesOf(roomId)));
     createChatMessage.mockResolvedValue({ success: true, data: {} });
     markChatRoomRead.mockResolvedValue({ success: true, data: {} });
+    listLocationMessages.mockResolvedValue({ success: true, data: { items: [] } });
+    sendLocationMessage.mockResolvedValue({
+      success: true,
+      data: { message: {}, geofence_alerts: [] },
+    });
+  });
+
+  it('merges location messages into the timeline with a map link', async () => {
+    listLocationMessages.mockResolvedValue({ success: true, data: { items: [locationItem] } });
+    renderWithProviders(<ChatPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('石家庄站')).toBeInTheDocument();
+      expect(screen.getByText('在地图中查看')).toBeInTheDocument();
+    });
+    const mapLink = screen.getByText('在地图中查看').closest('a');
+    expect(mapLink).toHaveAttribute(
+      'href',
+      'https://www.openstreetmap.org/?mlat=38.04&mlon=114.51#map=16/38.04/114.51'
+    );
   });
 
   it('renders rooms, auto-selects the first one and shows messages in chronological order', async () => {
