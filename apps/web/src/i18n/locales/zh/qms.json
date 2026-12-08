@@ -1,152 +1,23 @@
 {
-  "apqp": {
-    "breadcrumb": {
-      "page": "APQP 产品质量先期策划"
-    }
-  },
-  "dashboard": {
-    "message": {
-      "load_fail": "加载质量概览失败"
-    },
-    "stat": {
-      "inspection_total": "检验总数",
-      "pass_rate": "合格率",
-      "defect_count": "不合格品数",
-      "eightd_count": "8D报告数",
-      "spc_count": "SPC图表数",
-      "audit_count": "审核计划数"
-    },
-    "label": {
-      "vs_last_month": "较上月"
-    },
-    "chart": {
-      "inspection_trend": "各月检验趋势",
-      "defect_distribution": "不合格类型分布",
-      "spc_overview": "SPC控制图概览"
-    },
-    "text": {
-      "no_trend_data": "暂无趋势数据",
-      "no_distribution_data": "暂无分布数据",
-      "no_spc_data": "暂无SPC数据"
-    },
-    "action": {
-      "new_inspection": "新建检验",
-      "quality_standards": "质量标准",
-      "nonconformance": "不合格品报告",
-      "spc_analysis": "SPC分析",
-      "audit_management": "审核管理"
-    },
-    "recent": {
-      "inspection_task": "最近检验任务",
-      "inspection_desc": "{{count}} 项检验进行中",
-      "nonconformance": "最近不合格",
-      "nonconformance_desc": "{{count}} 项不合格记录",
-      "eightd": "最近8D",
-      "eightd_desc": "{{count}} 份8D报告",
-      "audit": "最近审核",
-      "audit_desc": "{{count}} 项审核计划",
-      "apqp": "最近APQP",
-      "apqp_desc": "{{count}} 项APQP项目"
-    },
-    "time": {
-      "today": "今天",
-      "this_week": "本周",
-      "this_month": "本月"
-    },
-    "title": {
-      "quick_actions": "快捷操作",
-      "recent_items": "最近事项"
-    }
-  },
-  "fmea": {
-    "breadcrumb": {
-      "page": "FMEA 分析"
-    }
-  },
   "inspection": {
     "message": {
-      "load_fail": "加载检验数据失败",
-      "create_fail": "创建质检单失败",
-      "update_fail": "更新质检单失败",
       "delete_fail": "删除质检单失败",
-      "assign_fail": "分配失败",
       "success": "成功",
-      "assign_success": "检验分配成功",
-      "error": "错误",
-      "assign_error": "分配时发生错误",
-      "submit_fail": "提交失败",
-      "submit_success": "检验结果提交成功",
-      "submit_error": "提交结果时发生错误",
-      "action_fail": "操作失败",
-      "action_error": "操作时发生错误",
-      "action_success": "{{action}}成功"
+      "error": "错误"
     },
     "action": {
       "approve": "审核通过",
-      "reject": "审核驳回",
-      "rework": "返工"
+      "reject": "审核驳回"
     },
     "button": {
-      "assign": "分配",
-      "submit_result": "提交结果",
-      "cancel": "取消",
-      "confirm_assign": "确认分配",
-      "assigning": "分配中...",
-      "submitting": "提交中...",
-      "processing": "处理中...",
-      "confirm_rework": "确认返工",
-      "add_item": "添加项目",
-      "delete": "删除"
-    },
-    "title": {
-      "page": "质量检验",
-      "assign_dialog": "分配检验人员",
-      "submit_dialog": "提交检验结果",
-      "detail": "检验项目明细",
-      "rework_dialog": "返工申请"
-    },
-    "label": {
-      "assignee": "被分配人员 *",
-      "operator": "操作人 *",
-      "inspector": "检验员 *",
-      "remark": "备注",
-      "auditor": "审核人 *",
-      "audit_opinion": "审核意见",
-      "item": "检验项目",
-      "standard_value": "标准值",
-      "measured_value": "实测值",
-      "judgment": "判定",
-      "qualified_qty": "合格数量 *",
-      "unqualified_qty": "不合格数量 *"
-    },
-    "placeholder": {
-      "assignee": "请输入人员姓名",
-      "operator": "请输入操作人姓名",
-      "qualified_qty": "请输入合格数量",
-      "unqualified_qty": "请输入不合格数量",
-      "inspector": "请输入检验员姓名",
-      "remark": "请输入备注信息",
-      "auditor": "请输入审核人姓名",
-      "audit_opinion": "请输入审核意见"
+      "cancel": "取消"
     },
     "stat": {
-      "total": "检验总数",
-      "pending": "待分配",
-      "in_progress": "进行中",
-      "pending_audit": "待审核",
-      "completed": "已完成",
-      "rejected": "已驳回"
-    },
-    "option": {
-      "qualified": "合格",
-      "unqualified": "不合格"
+      "total": "检验总数"
     }
   },
   "nonconformance": {
     "message": {
-      "load_fail": "加载不合格品数据失败",
-      "create_fail": "创建失败",
-      "update_fail": "更新失败",
       "delete_fail": "删除失败"
     },
     "status": {
@@ -155,9 +26,6 @@
     },
     "stat": {
       "total": "不合格品总数"
-    },
-    "breadcrumb": {
-      "page": "不合格品管理"
     }
   },
   "corrective_action": {
@@ -195,189 +63,30 @@
     "update_fail": "更新纠正措施失败",
     "delete_fail": "删除纠正措施失败"
   },
-  "spc": {
-    "breadcrumb": {
-      "page": "SPC 统计过程控制"
-    }
-  },
-  "qms_apqp_page.apqp_product_quality": "APQP 产品质量先期策划",
-  "qms_audit_management_page.loading_audit_plan_fail": "加载审核计划失败",
-  "qms_audit_management_page.create_audit_plan": "暂不支持创建审核计划",
-  "qms_audit_management_page.audit_plan": "暂不支持更新审核计划",
-  "qms_audit_management_page.delete_audit_plan": "暂不支持删除审核计划",
-  "qms_audit_management_page.": "已完成",
-  "qms_audit_management_page.in_progress_medium": "进行中",
-  "qms_audit_management_page.audit_manage": "审核管理",
-  "qms_dashboard_page.loading_quality_fail": "加载质量概览失败",
-  "qms_dashboard_page.inspection_total": "检验总数",
-  "qms_dashboard_page.": "最近事项",
-  "qms_dashboard_page.8d": "最近8D",
-  "qms_dashboard_page.spc": "SPC图表数",
-  "qms_dashboard_page.audit_plan": "审核计划数",
-  "qms_dashboard_page.inspection": "新建检验",
-  "qms_dashboard_page.type": "不合格类型分布",
-  "qms_dashboard_page.spccontrol": "SPC控制图概览",
-  "qms_dashboard_page.quality": "质量标准",
-  "qms_dashboard_page.spcanalytics": "SPC分析",
-  "qms_dashboard_page.audit_manage": "审核管理",
-  "qms_dashboard_page.inspection_task": "最近检验任务",
-  "qms_dashboard_page.audit": "最近审核",
-  "qms_dashboard_page.apqp": "最近APQP",
-  "qms_eight_d_page.loading_8d_stats_fail": "加载 8D 统计失败",
-  "qms_eight_d_page.": "添加根原因",
-  "qms_eight_d_page.in_progress_medium": "进行中",
-  "qms_eight_d_page.total": "报告总数",
-  "qms_eight_d_page.desc": "原因描述",
-  "qms_eight_d_page.analytics_method": "分析方法",
-  "qms_eight_d_page.loading_8d_list_fail": "加载 8D 报告列表失败",
-  "qms_eight_d_page.create_8d_fail": "创建 8D 报告失败",
-  "qms_eight_d_page.8d_fail": "更新 8D 报告失败",
-  "qms_eight_d_page.delete_8d_fail": "删除 8D 报告失败",
-  "qms_eight_d_page.quality_manage": "质量管理",
-  "qms_eight_d_page.8d": "8D 问题解决",
-  "qms_fmea_page.fmea_analytics": "FMEA 分析",
-  "qms_inspection_page.loading_inspection_fail": "加载检验数据失败",
-  "qms_inspection_page.create_fail": "创建质检单失败",
-  "qms_inspection_page.fail": "操作失败",
-  "qms_inspection_page.delete_fail": "删除质检单失败",
-  "qms_inspection_page.success": "成功",
-  "qms_inspection_page.inspection_success": "检验结果提交成功",
-  "qms_inspection_page.": "提交结果",
-  "qms_inspection_page.audit": "审核驳回",
-  "qms_inspection_page.quality_inspection": "质量检验",
-  "qms_inspection_page.input": "请输入不合格数量",
-  "qms_inspection_page.medium": "处理中...",
-  "qms_inspection_page.confirm": "确认返工",
-  "qms_inspection_page.inspection": "检验员 *",
-  "qms_inspection_page.input_inspection": "请输入检验员姓名",
-  "qms_inspection_page.input_info": "请输入备注信息",
-  "qms_inspection_page.inspection_project": "检验项目",
-  "qms_inspection_page.request": "返工申请",
-  "qms_inspection_page.input_audit": "请输入审核意见",
-  "qms_nonconformance_page.loading_fail": "加载不合格品数据失败",
-  "qms_nonconformance_page.create_fail": "创建失败",
-  "qms_nonconformance_page.fail": "更新失败",
-  "qms_nonconformance_page.delete_fail": "删除失败",
-  "qms_nonconformance_page.": "已关闭",
-  "qms_nonconformance_page.manage": "不合格品管理",
-  "qms_quality_control_page.total": "不合格品总数",
-  "qms_quality_control_page.": "已完成",
-  "qms_quality_control_page.audit_total": "审核总数",
-  "qms_quality_control_page.in_progress_mediumaudit": "进行中审核",
-  "qms_quality_control_page.audit": "已完成审核",
-  "qms_quality_control_page.audit_plan_create": "审核计划不支持创建",
-  "qms_quality_control_page.audit_plan": "审核计划不支持更新",
-  "qms_quality_control_page.audit_plan_delete": "审核计划不支持删除",
-  "qms_quality_control_page.in_progress_medium": "进行中",
-  "qms_quality_control_page.quality_manage": "质量管理",
-  "qms_quality_control_page.manage": "不合格品管理",
-  "qms_quality_control_page.audit_manage": "审核管理",
-  "qms_quality_cost_page.quality_analytics": "质量成本分析",
-  "qms_spc_page.spc_stats_control": "SPC 统计过程控制",
-  "qms_standard_detail_page.loading_quality_detail_fail": "加载质量标准详情失败",
-  "qms_standard_detail_page.loading_fail": "加载版本历史失败",
-  "qms_standard_detail_page.": "新建版本",
-  "qms_standard_detail_page.create_fail": "创建版本失败",
-  "qms_standard_detail_page.quality_fail": "更新质量标准失败",
-  "qms_standard_detail_page.delete_quality_fail": "删除质量标准失败",
-  "qms_standard_detail_page.quality": "质量标准",
-  "qms_standard_detail_page.quality_detail": "质量标准详情",
-  "qms_standard_detail_page.info": "标准信息",
-  "qms_standard_detail_page.desc": "请描述本次版本变更的内容...",
-  "qms_standard_detail_page.input": "请输入分类",
-  "qms_standard_detail_page.1_0": "如 1.0",
-  "qms_standard_detail_page.input_name": "请输入标准名称",
-  "qms_standard_detail_page.input_desc": "请输入标准描述...",
-  "qms_standard_detail_page.save_medium": "保存中...",
-  "qms_standard_detail_page.save": "保存更改",
-  "qms_standard_detail_page.create_medium": "创建中...",
-  "qms_standard_detail_page.create": "创建版本",
-  "qms_standard_list_page.loading_quality_fail": "加载质量标准数据失败",
-  "qms_standard_list_page.create_fail": "创建失败",
-  "qms_standard_list_page.fail": "更新失败",
-  "qms_standard_list_page.delete_fail": "删除失败",
-  "qms_standard_list_page.": "草稿状态",
-  "qms_standard_list_page.total": "标准总数",
-  "qms_standard_list_page.quality": "质量标准",
-  "qms_standard_list_page.home": "首页",
   "standard_detail": {
     "message": {
-      "load_detail_fail": "加载质量标准详情失败",
-      "load_revisions_fail": "加载版本历史失败",
-      "create_revision_fail": "创建版本失败",
-      "update_fail": "更新质量标准失败",
-      "delete_fail": "删除质量标准失败",
-      "not_found": "质量标准不存在或已被删除",
-      "upgrade_version": "升级至版本 {{version}}"
+      "delete_fail": "删除质量标准失败"
     },
     "status": {
       "active": "有效",
       "draft": "草稿",
-      "expired": "已过期",
       "archived": "已归档"
     },
-    "entity": {
-      "name": "质量标准"
-    },
-    "title": {
-      "page": "质量标准详情",
-      "edit_dialog": "编辑质量标准",
-      "new_revision": "新建版本"
-    },
-    "tab": {
-      "info": "标准信息",
-      "history": "版本历史"
-    },
     "label": {
-      "version": "版本",
       "category": "分类",
-      "actions": "操作",
-      "code": "标准编号",
-      "status": "状态",
-      "name": "标准名称",
-      "effective_date": "生效日期",
-      "description": "标准描述",
-      "code_required": "标准编号 *",
-      "version_no": "版本号",
-      "name_required": "标准名称 *",
-      "desc": "描述",
-      "current_version": "当前版本:",
-      "change_note": "变更说明"
+      "status": "状态"
     },
     "placeholder": {
-      "code": "请输入标准编号",
-      "version_example": "如 1.0",
-      "name": "请输入标准名称",
-      "category": "请输入分类",
-      "description": "请输入标准描述...",
-      "change_note": "请描述本次版本变更的内容..."
+      "code": "请输入标准编号"
     },
     "button": {
-      "back_to_list": "返回列表",
       "cancel": "取消",
-      "saving": "保存中...",
-      "save": "保存更改",
-      "creating": "创建中...",
       "create": "创建版本",
-      "create_first": "创建第一个版本",
-      "download": "下载标准文档",
       "upload": "上传新版本文件"
-    },
-    "action": {
-      "new_revision": "新建版本"
-    },
-    "text": {
-      "no_description": "暂无描述",
-      "no_revisions": "暂无版本记录",
-      "version_increment_hint": "创建新版本后，版本号将自动递增（如 1.0 → 1.1）"
     }
   },
   "eight_d": {
     "message": {
-      "load_stats_fail": "加载 8D 统计失败",
-      "load_list_fail": "加载 8D 报告列表失败",
-      "create_fail": "创建 8D 报告失败",
-      "update_fail": "更新 8D 报告失败",
       "delete_fail": "删除 8D 报告失败"
     },
     "status": {
@@ -390,31 +99,11 @@
       "total": "报告总数"
     },
     "label": {
-      "cause": "原因描述",
-      "category": "类别",
-      "level": "层级",
-      "is_root": "是否根因",
-      "analysis_method": "分析方法"
-    },
-    "button": {
-      "add_root": "添加根原因",
-      "clear": "清空"
-    },
-    "text": {
-      "new_cause": "新原因",
-      "root_cause_hint": "使用树形结构进行鱼骨图 / 5Why 分析。点击节点可添加子原因。",
-      "no_root_cause": "暂无根因分析数据，点击上方\"添加根原因\"开始分析"
-    },
-    "breadcrumb": {
-      "quality": "质量管理",
-      "eight_d": "8D 问题解决"
+      "category": "类别"
     }
   },
   "standard_list": {
     "message": {
-      "load_fail": "加载质量标准数据失败",
-      "create_fail": "创建失败",
-      "update_fail": "更新失败",
       "delete_fail": "删除失败"
     },
     "status": {
@@ -423,77 +112,35 @@
     },
     "stat": {
       "total": "标准总数",
-      "active": "有效标准",
-      "draft": "草稿状态"
+      "active": "有效标准"
     },
     "action": {
       "view": "查看"
-    },
-    "title": {
-      "page": "质量标准"
     },
     "breadcrumb": {
       "home": "首页"
     }
   },
   "quality_control": {
-    "message": {
-      "audit_create_unsupported": "审核计划不支持创建",
-      "audit_update_unsupported": "审核计划不支持更新",
-      "audit_delete_unsupported": "审核计划不支持删除"
-    },
-    "stat": {
-      "total_nonconformance": "不合格品总数",
-      "pending": "待处理",
-      "closed": "已关闭",
-      "audit_total": "审核总数",
-      "audit_in_progress": "进行中审核",
-      "audit_completed": "已完成审核"
-    },
     "status": {
       "pending": "待处理",
       "closed": "已关闭",
       "completed": "已完成",
       "in_progress": "进行中"
-    },
-    "breadcrumb": {
-      "quality": "质量管理"
-    },
-    "tab": {
-      "issues": "不合格品管理",
-      "audit": "审核管理"
     }
   },
   "audit": {
-    "message": {
-      "load_fail": "加载审核计划失败",
-      "create_unsupported": "暂不支持创建审核计划",
-      "update_unsupported": "暂不支持更新审核计划",
-      "delete_unsupported": "暂不支持删除审核计划"
-    },
     "status": {
       "completed": "已完成",
       "in_progress": "进行中"
     },
     "stat": {
-      "total": "审核总数",
-      "in_progress": "进行中审核",
-      "completed": "已完成审核"
-    },
-    "breadcrumb": {
-      "audit": "审核管理"
+      "total": "审核总数"
     }
   },
   "quality_cost": {
     "stat": {
-      "total": "总质量成本",
-      "prevention": "预防成本",
-      "appraisal": "鉴定成本",
-      "internal": "内部损失",
-      "external": "外部损失"
-    },
-    "breadcrumb": {
-      "page": "质量成本分析"
+      "total": "总质量成本"
     }
   },
   "qms.apqp.k0": "任务名称",
@@ -871,105 +518,10 @@
   "qms.fmea.k85": "描述",
   "qms.fmea.fmea_86": "新建 FMEA 分析",
   "qms.fmea.fmea_87": "编辑 FMEA 分析",
-  "qms.inspection.k0": "来料检验",
-  "qms.inspection.k1": "过程检验",
-  "qms.inspection.k2": "成品检验",
-  "qms.inspection.k3": "例行检验",
-  "qms.inspection.k4": "质量检验",
-  "qms.inspection.k5": "管理质量检验记录，跟踪检验类型、产品、合格数量、合格率和检验状态",
-  "qms.inspection.k6": "检验单号",
-  "qms.inspection.k7": "检验类型",
-  "qms.inspection.k8": "来料检验",
-  "qms.inspection.k9": "过程检验",
-  "qms.inspection.k10": "成品检验",
-  "qms.inspection.k11": "例行检验",
-  "qms.inspection.k12": "产品名称",
-  "qms.inspection.k13": "请输入产品名称",
-  "qms.inspection.k14": "检验数量",
-  "qms.inspection.k15": "合格数量",
-  "qms.inspection.k16": "不合格数量",
-  "qms.inspection.k17": "合格率",
-  "qms.inspection.k18": "分配人员",
-  "qms.inspection.k19": "检验员",
-  "qms.inspection.k20": "检验日期",
-  "qms.inspection.k21": "状态",
-  "qms.inspection.k22": "待分配",
-  "qms.inspection.k23": "进行中",
-  "qms.inspection.k24": "待审核",
-  "qms.inspection.k25": "已完成",
   "qms.inspection.k26": "已驳回",
-  "qms.inspection.k27": "结果",
-  "qms.inspection.k28": "备注",
-  "qms.inspection.k29": "创建日期",
-  "qms.inspection.k30": "检验类型",
-  "qms.inspection.k31": "全部类型",
-  "qms.inspection.k32": "来料检验",
-  "qms.inspection.k33": "过程检验",
-  "qms.inspection.k34": "成品检验",
-  "qms.inspection.k35": "例行检验",
-  "qms.inspection.k36": "状态",
-  "qms.inspection.k37": "全部状态",
-  "qms.inspection.k38": "待分配",
-  "qms.inspection.k39": "进行中",
-  "qms.inspection.k40": "待审核",
-  "qms.inspection.k41": "已完成",
-  "qms.inspection.k42": "已驳回",
-  "qms.inspection.k43": "待分配",
-  "qms.inspection.k44": "进行中",
-  "qms.inspection.k45": "待审核",
-  "qms.inspection.k46": "已完成",
-  "qms.inspection.k47": "已驳回",
-  "qms.inspection.k48": "基本信息",
-  "qms.inspection.k49": "检验结果",
-  "qms.inspection.k50": "新建检验",
-  "qms.inspection.k51": "编辑检验",
-  "qms.inspection.k52": "检验详情",
-  "qms.nonconformance.k0": "严重",
-  "qms.nonconformance.k1": "严重",
-  "qms.nonconformance.k2": "中等",
-  "qms.nonconformance.k3": "轻微",
-  "qms.nonconformance.k4": "不合格品",
-  "qms.nonconformance.k5": "管理不合格品记录，跟踪问题描述、严重程度、处理状态和责任人",
-  "qms.nonconformance.k6": "编号",
-  "qms.nonconformance.k7": "问题标题",
-  "qms.nonconformance.k8": "请输入问题标题",
-  "qms.nonconformance.k9": "类别",
-  "qms.nonconformance.k10": "外观缺陷、尺寸问题、包装问题等",
-  "qms.nonconformance.k11": "严重程度",
-  "qms.nonconformance.k12": "严重",
-  "qms.nonconformance.k13": "中等",
-  "qms.nonconformance.k14": "轻微",
-  "qms.nonconformance.k15": "状态",
   "qms.nonconformance.k16": "待处理",
-  "qms.nonconformance.k17": "处理中",
   "qms.nonconformance.k18": "已关闭",
   "qms.nonconformance.k19": "已解决",
-  "qms.nonconformance.k20": "负责人",
-  "qms.nonconformance.k21": "问题描述",
-  "qms.nonconformance.k22": "创建日期",
-  "qms.nonconformance.k23": "更新日期",
-  "qms.nonconformance.k24": "截止日期",
-  "qms.nonconformance.k25": "解决方案",
-  "qms.nonconformance.k26": "严重程度",
-  "qms.nonconformance.k27": "全部等级",
-  "qms.nonconformance.k28": "严重",
-  "qms.nonconformance.k29": "中等",
-  "qms.nonconformance.k30": "轻微",
-  "qms.nonconformance.k31": "状态",
-  "qms.nonconformance.k32": "全部状态",
-  "qms.nonconformance.k33": "待处理",
-  "qms.nonconformance.k34": "处理中",
-  "qms.nonconformance.k35": "已关闭",
-  "qms.nonconformance.k36": "已解决",
-  "qms.nonconformance.k37": "待处理",
-  "qms.nonconformance.k38": "处理中",
-  "qms.nonconformance.k39": "已关闭",
-  "qms.nonconformance.k40": "已解决",
-  "qms.nonconformance.k41": "基本信息",
-  "qms.nonconformance.k42": "问题描述",
-  "qms.nonconformance.k43": "新增不合格品",
-  "qms.nonconformance.k44": "编辑不合格品",
-  "qms.nonconformance.k45": "不合格品详情",
   "qms.quality_control.k0": "严重",
   "qms.quality_control.k1": "严重",
   "qms.quality_control.k2": "中等",
@@ -1160,8 +712,6 @@
   "qms.spc.k45": "状态",
   "qms.spc.k46": "草稿",
   "qms.spc.k47": "进行中",
-  "qms.spc.k48": "已稳定",
-  "qms.spc.k49": "失控",
   "qms.spc.k50": "已归档",
   "qms.spc.k51": "描述",
   "qms.spc.k52": "请描述控制图的用途和范围",
@@ -1292,11 +842,9 @@
   "qms.qms_audit_plan_detail_page.k28": "状态",
   "qms.qms_dashboard_page.k0": "加载质量概览失败",
   "qms.qms_dashboard_page.k1": "检验总数",
-  "qms.qms_dashboard_page.k2": "较上月",
   "qms.qms_dashboard_page.k3": "合格率",
   "qms.qms_dashboard_page.k4": "较上月",
   "qms.qms_dashboard_page.k5": "不合格品数",
-  "qms.qms_dashboard_page.k6": "较上月",
   "qms.qms_dashboard_page.k7": "审核计划数",
   "qms.qms_dashboard_page.k8": "各月检验趋势",
   "qms.qms_dashboard_page.k9": "暂无趋势数据",
@@ -1467,7 +1015,6 @@
   "qms.qms_fmea_risk_matrix_page.k15": "发生度",
   "qms.qms_fmea_risk_matrix_page.k16": "探测度",
   "qms.qms_quality_trend_page.k0": "质量趋势分析",
-  "qms.qms_quality_trend_page.k1": "时间范围",
   "qms.qms_quality_trend_page.6_2": "近 6 个月",
   "qms.qms_quality_trend_page.12_3": "近 12 个月",
   "qms.qms_quality_trend_page.k4": "平均合格率",
@@ -1589,7 +1136,6 @@
   "qms.eight_d_redesign.action_detail": "详情",
   "qms.eight_d_redesign.action_edit": "编辑",
   "qms.eight_d_redesign.action_delete": "删除",
-  "qms.eight_d_redesign.banner_demo_mode": "⚠️ 当前为演示模式，数据可能不是最新。API 连接失败，正在使用本地演示数据。",
   "qms.eight_d_redesign.header_title": "8D 问题解决报告",
   "qms.eight_d_redesign.header_subtitle": "系统化解决质量问题，跟踪 8D 报告进展",
   "qms.eight_d_redesign.breadcrumb_home": "首页",
@@ -1660,7 +1206,6 @@
   "qms.nonconformance_redesign.action_detail": "详情",
   "qms.nonconformance_redesign.action_edit": "编辑",
   "qms.nonconformance_redesign.action_delete": "删除",
-  "qms.nonconformance_redesign.banner_demo_mode": "⚠️ 当前为演示模式，数据可能不是最新。API 连接失败，正在使用本地演示数据。",
   "qms.nonconformance_redesign.header_title": "不合格品管理",
   "qms.nonconformance_redesign.header_subtitle": "跟踪和处理生产过程中的不合格品问题",
   "qms.nonconformance_redesign.breadcrumb_home": "首页",
@@ -1730,7 +1275,6 @@
   "qms.audit_redesign.action_detail": "详情",
   "qms.audit_redesign.action_edit": "编辑",
   "qms.audit_redesign.action_delete": "删除",
-  "qms.audit_redesign.banner_demo_mode": "⚠️ 当前为演示模式，数据可能不是最新。API 连接失败，正在使用本地演示数据。",
   "qms.audit_redesign.header_title": "质量审核管理",
   "qms.audit_redesign.header_subtitle": "管理内部审核、外部审核和专项审核计划",
   "qms.audit_redesign.breadcrumb_home": "首页",
@@ -1797,7 +1341,6 @@
   "qms.inspection_redesign.action_detail": "详情",
   "qms.inspection_redesign.action_edit": "编辑",
   "qms.inspection_redesign.action_delete": "删除",
-  "qms.inspection_redesign.banner_demo_mode": "⚠️ 当前为演示模式，数据可能不是最新。API 连接失败，正在使用本地演示数据。",
   "qms.inspection_redesign.header_title": "质量检验",
   "qms.inspection_redesign.header_subtitle": "管理来料检验、过程检验和成品检验任务",
   "qms.inspection_redesign.breadcrumb_home": "首页",

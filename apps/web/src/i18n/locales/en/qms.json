@@ -1,161 +1,45 @@
 {
   "inspection": {
     "message": {
-      "load_fail": "Failed to load inspection data",
-      "create_fail": "Failed to create inspection order",
-      "update_fail": "Failed to update inspection order",
       "delete_fail": "Failed to delete inspection order",
-      "assign_fail": "Assignment failed",
       "success": "Success",
-      "assign_success": "Inspection assigned successfully",
-      "error": "Error",
-      "assign_error": "An error occurred during assignment",
-      "submit_fail": "Submission failed",
-      "submit_success": "Inspection result submitted successfully",
-      "submit_error": "An error occurred while submitting results",
-      "action_fail": "Operation failed",
-      "action_error": "An error occurred during operation",
-      "action_success": "{{action}} successful"
+      "error": "Error"
     },
     "action": {
       "approve": "Approve",
-      "reject": "Reject",
-      "rework": "Rework"
+      "reject": "Reject"
     },
     "button": {
-      "assign": "Assign",
-      "submit_result": "Submit Result",
-      "cancel": "Cancel",
-      "confirm_assign": "Confirm Assignment",
-      "assigning": "Assigning...",
-      "submitting": "Submitting...",
-      "processing": "Processing...",
-      "confirm_rework": "Confirm Rework",
-      "add_item": "Add Item",
-      "delete": "Delete"
-    },
-    "title": {
-      "page": "Quality Inspection",
-      "assign_dialog": "Assign Inspector",
-      "submit_dialog": "Submit Inspection Result",
-      "detail": "Inspection Item Details",
-      "rework_dialog": "Rework Request"
-    },
-    "label": {
-      "assignee": "Assignee *",
-      "operator": "Operator *",
-      "inspector": "Inspector *",
-      "remark": "Remarks",
-      "auditor": "Auditor *",
-      "audit_opinion": "Audit Opinion",
-      "item": "Inspection Item",
-      "standard_value": "Standard Value",
-      "measured_value": "Measured Value",
-      "judgment": "Judgment",
-      "qualified_qty": "Qualified Quantity *",
-      "unqualified_qty": "Unqualified Quantity *"
-    },
-    "placeholder": {
-      "assignee": "Enter personnel name",
-      "operator": "Enter operator name",
-      "qualified_qty": "Enter qualified quantity",
-      "unqualified_qty": "Enter unqualified quantity",
-      "inspector": "Enter inspector name",
-      "remark": "Enter remark",
-      "auditor": "Enter auditor name",
-      "audit_opinion": "Enter audit opinion"
+      "cancel": "Cancel"
     },
     "stat": {
-      "total": "Total Inspections",
-      "pending": "Pending",
-      "in_progress": "In Progress",
-      "pending_audit": "Pending Audit",
-      "completed": "Completed",
-      "rejected": "Rejected"
-    },
-    "option": {
-      "qualified": "Qualified",
-      "unqualified": "Non-Conforming"
+      "total": "Total Inspections"
     }
   },
   "standard_detail": {
     "message": {
-      "load_detail_fail": "Failed to load quality standard detail",
-      "load_revisions_fail": "Failed to load version history",
-      "create_revision_fail": "Failed to create version",
-      "update_fail": "Failed to update quality standard",
-      "delete_fail": "Failed to delete quality standard",
-      "not_found": "Quality standard does not exist or has been deleted",
-      "upgrade_version": "Upgrade to version {{version}}"
+      "delete_fail": "Failed to delete quality standard"
     },
     "status": {
       "active": "Active",
       "draft": "Draft",
-      "expired": "Expired",
       "archived": "Archived"
     },
-    "entity": {
-      "name": "Quality Standard"
-    },
-    "title": {
-      "page": "Quality Standard Detail",
-      "edit_dialog": "Edit Quality Standard",
-      "new_revision": "New Version"
-    },
-    "tab": {
-      "info": "Standard Info",
-      "history": "Version History"
-    },
     "label": {
-      "version": "Version",
       "category": "Category",
-      "actions": "Actions",
-      "code": "Standard Code",
-      "status": "Status",
-      "name": "Standard Name",
-      "effective_date": "Effective Date",
-      "description": "Standard Description",
-      "code_required": "Standard Code *",
-      "version_no": "Version Number",
-      "name_required": "Standard Name *",
-      "desc": "Description",
-      "current_version": "Current Version:",
-      "change_note": "Change Note"
+      "status": "Status"
     },
     "placeholder": {
-      "code": "Enter standard code",
-      "version_example": "e.g. 1.0",
-      "name": "Enter standard name",
-      "category": "Enter category",
-      "description": "Enter standard description...",
-      "change_note": "Describe the changes in this version..."
+      "code": "Enter standard code"
     },
     "button": {
-      "back_to_list": "Back to List",
       "cancel": "Cancel",
-      "saving": "Saving...",
-      "save": "Save Changes",
-      "creating": "Creating...",
       "create": "Create Version",
-      "create_first": "Create First Version",
-      "download": "Download Standard Document",
       "upload": "Upload New Version File"
-    },
-    "action": {
-      "new_revision": "New Version"
-    },
-    "text": {
-      "no_description": "No description",
-      "no_revisions": "No version records",
-      "version_increment_hint": "After creating a new version, the version number will auto-increment (e.g. 1.0 → 1.1)"
     }
   },
   "eight_d": {
     "message": {
-      "load_stats_fail": "Failed to load 8D statistics",
-      "load_list_fail": "Failed to load 8D report list",
-      "create_fail": "Failed to create 8D report",
-      "update_fail": "Failed to update 8D report",
       "delete_fail": "Failed to delete 8D report"
     },
     "status": {
@@ -168,85 +52,11 @@
       "total": "Total Reports"
     },
     "label": {
-      "cause": "Cause Description",
-      "category": "Category",
-      "level": "Level",
-      "is_root": "Is Root Cause",
-      "analysis_method": "Analysis Method"
-    },
-    "button": {
-      "add_root": "Add Root Cause",
-      "clear": "Clear"
-    },
-    "text": {
-      "new_cause": "New Cause",
-      "root_cause_hint": "Use tree structure for fishbone / 5Why analysis. Click nodes to add sub-causes.",
-      "no_root_cause": "No root cause analysis data. Click \"Add Root Cause\" above to start analysis."
-    },
-    "breadcrumb": {
-      "quality": "Quality Management",
-      "eight_d": "8D Problem Solving"
-    }
-  },
-  "dashboard": {
-    "message": {
-      "load_fail": "Failed to load quality overview"
-    },
-    "stat": {
-      "inspection_total": "Total Inspections",
-      "pass_rate": "Pass Rate",
-      "defect_count": "Defect Count",
-      "eightd_count": "8D Reports",
-      "spc_count": "SPC Charts",
-      "audit_count": "Audit Plans"
-    },
-    "label": {
-      "vs_last_month": "vs last month"
-    },
-    "chart": {
-      "inspection_trend": "Monthly Inspection Trend",
-      "defect_distribution": "Defect Type Distribution",
-      "spc_overview": "SPC Control Chart Overview"
-    },
-    "text": {
-      "no_trend_data": "No trend data",
-      "no_distribution_data": "No distribution data",
-      "no_spc_data": "No SPC data"
-    },
-    "action": {
-      "new_inspection": "New Inspection",
-      "quality_standards": "Quality Standards",
-      "nonconformance": "Nonconformance Report",
-      "spc_analysis": "SPC Analysis",
-      "audit_management": "Audit Management"
-    },
-    "recent": {
-      "inspection_task": "Recent Inspections",
-      "inspection_desc": "{{count}} inspections in progress",
-      "nonconformance": "Recent Nonconformance",
-      "nonconformance_desc": "{{count}} nonconformance records",
-      "eightd": "Recent 8D",
-      "eightd_desc": "{{count}} 8D reports",
-      "audit": "Recent Audits",
-      "audit_desc": "{{count}} audit plans",
-      "apqp": "Recent APQP",
-      "apqp_desc": "{{count}} APQP projects"
-    },
-    "time": {
-      "today": "Today",
-      "this_week": "This Week",
-      "this_month": "This Month"
-    },
-    "title": {
-      "quick_actions": "Quick Actions",
-      "recent_items": "Recent Items"
+      "category": "Category"
     }
   },
   "standard_list": {
     "message": {
-      "load_fail": "Failed to load quality standard data",
-      "create_fail": "Create failed",
-      "update_fail": "Update failed",
       "delete_fail": "Delete failed"
     },
     "status": {
@@ -255,72 +65,34 @@
     },
     "stat": {
       "total": "Total Standards",
-      "active": "Active Standards",
-      "draft": "Draft Standards"
+      "active": "Active Standards"
     },
     "action": {
       "view": "View"
-    },
-    "title": {
-      "page": "Quality Standards"
     },
     "breadcrumb": {
       "home": "Home"
     }
   },
   "quality_control": {
-    "message": {
-      "audit_create_unsupported": "Audit plan creation is not supported",
-      "audit_update_unsupported": "Audit plan update is not supported",
-      "audit_delete_unsupported": "Audit plan deletion is not supported"
-    },
-    "stat": {
-      "total_nonconformance": "Total Nonconformances",
-      "pending": "Pending",
-      "closed": "Closed",
-      "audit_total": "Total Audits",
-      "audit_in_progress": "Audits In Progress",
-      "audit_completed": "Completed Audits"
-    },
     "status": {
       "pending": "Pending",
       "closed": "Closed",
       "completed": "Completed",
       "in_progress": "In Progress"
-    },
-    "breadcrumb": {
-      "quality": "Quality Management"
-    },
-    "tab": {
-      "issues": "Nonconformance Management",
-      "audit": "Audit Management"
     }
   },
   "audit": {
-    "message": {
-      "load_fail": "Failed to load audit plans",
-      "create_unsupported": "Creating audit plans is not yet supported",
-      "update_unsupported": "Updating audit plans is not yet supported",
-      "delete_unsupported": "Deleting audit plans is not yet supported"
-    },
     "status": {
       "completed": "Completed",
       "in_progress": "In Progress"
     },
     "stat": {
-      "total": "Total Audits",
-      "in_progress": "Audits In Progress",
-      "completed": "Completed Audits"
-    },
-    "breadcrumb": {
-      "audit": "Audit Management"
+      "total": "Total Audits"
     }
   },
   "nonconformance": {
     "message": {
-      "load_fail": "Failed to load nonconformance data",
-      "create_fail": "Create failed",
-      "update_fail": "Update failed",
       "delete_fail": "Delete failed"
     },
     "status": {
@@ -329,9 +101,6 @@
     },
     "stat": {
       "total": "Total Nonconformances"
-    },
-    "breadcrumb": {
-      "page": "Nonconformance Management"
     }
   },
   "corrective_action": {
@@ -371,49 +140,10 @@
   },
   "quality_cost": {
     "stat": {
-      "total": "Total Quality Cost",
-      "prevention": "Prevention Cost",
-      "appraisal": "Appraisal Cost",
-      "internal": "Internal Failure",
-      "external": "External Failure"
-    },
-    "breadcrumb": {
-      "page": "Quality Cost Analysis"
-    }
-  },
-  "apqp": {
-    "breadcrumb": {
-      "page": "APQP Product Quality Planning"
-    }
-  },
-  "spc": {
-    "breadcrumb": {
-      "page": "SPC Statistical Process Control"
-    }
-  },
-  "fmea": {
-    "breadcrumb": {
-      "page": "FMEA Analysis"
+      "total": "Total Quality Cost"
     }
   },
   "qms.standard.specification": "Specification",
-  "qmsinspectionpage": {
-    "分配中": {
-      "": {
-        "": {}
-      }
-    },
-    "提交中": {
-      "": {
-        "": {}
-      }
-    },
-    "处理中": {
-      "": {
-        "": {}
-      }
-    }
-  },
   "qms": {
     "apqp": {
       "k89": "All Statuses",
@@ -799,107 +529,12 @@
       "k85": "Description"
     },
     "inspection": {
-      "k28": "Remarks",
-      "k37": "All Statuses",
-      "k13": "Enter Product Name",
-      "k5": "Manage quality inspection records, track inspection type, product, qualified quantity, pass rate and inspection status",
-      "k0": "Incoming Inspection",
-      "k1": "In-Process Inspection",
-      "k2": "Finished Product Inspection",
-      "k3": "Routine Inspection",
-      "k4": "Quality Inspection",
-      "k6": "Inspection Order No.",
-      "k7": "Inspection Type",
-      "k8": "Incoming Inspection",
-      "k9": "In-Process Inspection",
-      "k10": "Finished Product Inspection",
-      "k11": "Routine Inspection",
-      "k12": "Product Name",
-      "k14": "Inspection Quantity",
-      "k15": "Qualified Quantity",
-      "k16": "Unqualified Quantity",
-      "k17": "Pass Rate",
-      "k18": "Assigned Person",
-      "k19": "Inspector",
-      "k20": "Inspection Date",
-      "k21": "Status",
-      "k22": "Pending Assignment",
-      "k23": "In Progress",
-      "k24": "Pending Audit",
-      "k25": "Completed",
-      "k26": "Rejected",
-      "k27": "Result",
-      "k29": "Creation Date",
-      "k30": "Inspection Type",
-      "k31": "All Types",
-      "k32": "Incoming Inspection",
-      "k33": "In-Process Inspection",
-      "k34": "Finished Product Inspection",
-      "k35": "Routine Inspection",
-      "k36": "Status",
-      "k38": "Pending Assignment",
-      "k39": "In Progress",
-      "k40": "Pending Audit",
-      "k41": "Completed",
-      "k42": "Rejected",
-      "k43": "Pending Assignment",
-      "k44": "In Progress",
-      "k45": "Pending Audit",
-      "k46": "Completed",
-      "k47": "Rejected",
-      "k48": "Basic Info",
-      "k49": "Inspection Result",
-      "k50": "New Inspection",
-      "k51": "Edit Inspection",
-      "k52": "Inspection Details"
+      "k26": "Rejected"
     },
     "nonconformance": {
-      "k32": "All Statuses",
-      "k5": "Manage non-conforming product records, tracking issue description, severity, processing status, and responsible person",
-      "k25": "Solution",
-      "k8": "The issue title is required",
-      "k0": "Critical",
-      "k1": "Critical",
-      "k2": "Medium",
-      "k3": "Minor",
-      "k4": "Non-Conforming Product",
-      "k6": "Code",
-      "k7": "Issue Title",
-      "k9": "Category",
-      "k10": "Appearance defects, dimensional issues, packaging issues, etc.",
-      "k11": "Severity",
-      "k12": "Critical",
-      "k13": "Medium",
-      "k14": "Minor",
-      "k15": "Status",
       "k16": "Pending",
-      "k17": "Processing",
       "k18": "Closed",
-      "k19": "Resolved",
-      "k20": "Owner",
-      "k21": "Issue Description",
-      "k22": "Creation Date",
-      "k23": "Update Date",
-      "k24": "Due Date",
-      "k26": "Severity",
-      "k27": "All Levels",
-      "k28": "Critical",
-      "k29": "Medium",
-      "k30": "Minor",
-      "k31": "Status",
-      "k33": "Pending",
-      "k34": "Processing",
-      "k35": "Closed",
-      "k36": "Resolved",
-      "k37": "Pending",
-      "k38": "Processing",
-      "k39": "Closed",
-      "k40": "Resolved",
-      "k41": "Basic Info",
-      "k42": "Issue Description",
-      "k43": "Add Non-Conforming Product",
-      "k44": "Edit Non-Conforming Product",
-      "k45": "Non-Conforming Product Detail"
+      "k19": "Resolved"
     },
     "quality_control": {
       "k40": "All Statuses",
@@ -1104,8 +739,6 @@
       "k45": "Status",
       "k46": "Draft",
       "k47": "In Progress",
-      "k48": "Stable",
-      "k49": "Out of Control",
       "k51": "Description",
       "k52": "Describe the purpose and scope of the control chart",
       "k53": "Creation Date",
@@ -1257,7 +890,6 @@
     "qms_quality_trend_page": {
       "y_7": "Pass Rate and Defect Count Trend (Dual Y Axis)",
       "k0": "Quality Trend Analysis",
-      "k1": "Time Range",
       "6_2": "near 6  month",
       "12_3": "near 12  month",
       "k4": "Average Pass Rate",
@@ -1304,11 +936,9 @@
       "apqp_25": "Recent APQP",
       "k0": "Failed to load quality overview",
       "k1": "Total Inspections",
-      "k2": "vs. last month",
       "k3": "Pass Rate",
       "k4": "vs. last month",
       "k5": "Non-Conforming Count",
-      "k6": "vs. last month",
       "k7": "Audit Plan Count",
       "k8": "Monthly Inspection Trend",
       "k9": "No trend data",
@@ -1500,120 +1130,9 @@
       "tab_rejected": "Non-Conforming"
     }
   },
-  "qms_inspection_page": {
-    "input_info": "Enter Remark...",
-    "input": "Please Enter Nonconforming Quantity",
-    "input_inspection": "Enter Inspector Name...",
-    "input_audit": "Please Enter Review",
-    "loading_inspection_fail": "Failed to load inspection data",
-    "create_fail": "Failed to create inspection order",
-    "fail": "Operation failed",
-    "delete_fail": "Failed to delete inspection order",
-    "success": "Success",
-    "inspection_success": "Inspection result submitted successfully",
-    "": "Submit Result",
-    "audit": "Audit Rejected",
-    "quality_inspection": "Quality Inspection",
-    "medium": "Processing...",
-    "confirm": "Confirm Rework",
-    "inspection": "Inspector *",
-    "inspection_project": "Inspection Item",
-    "request": "Rework Request"
-  },
-  "qms_dashboard_page": {
-    "spccontrol": "SPC Control Chart Overview",
-    "8d": "Recent 8D",
-    "spcanalytics": "SPC Analysis",
-    "apqp": "Recent APQP",
-    "loading_quality_fail": "Failed to load quality overview",
-    "inspection_total": "Total Inspections",
-    "": "Recent Items",
-    "spc": "SP Cdiagramtablecount",
-    "audit_plan": "Audit Plan Count",
-    "inspection": "New Inspection",
-    "type": "Non-Conformance Type Distribution",
-    "quality": "Quality Standard",
-    "audit_manage": "Audit Management",
-    "inspection_task": "Recent Inspection Tasks",
-    "audit": "Recent Audits"
-  },
-  "qms_eight_d_page": {
-    "loading_8d_list_fail": "Failed to load 8D report list",
-    "create_8d_fail": "Failed to create 8D report",
-    "8d_fail": "Failed to update 8D report",
-    "delete_8d_fail": "Failed to delete 8D report",
-    "8d": "8D Issue Resolution",
-    "loading_8d_stats_fail": "Load 8D Statistics Failed",
-    "": "Add Root Cause",
-    "in_progress_medium": "In Progress",
-    "total": "Total Reports",
-    "desc": "Cause Description",
-    "analytics_method": "Analysis Method",
-    "quality_manage": "Quality Management"
-  },
-  "qms_spc_page": {
-    "spc_stats_control": "SPC Statistical Process Control"
-  },
-  "qms_standard_detail_page": {
-    "desc": "Please describe the content of this version change...",
-    "input": "Enter Category...",
-    "input_name": "Please Enter Standard Name",
-    "input_desc": "Please Enter Standard Description...",
-    "loading_quality_detail_fail": "Failed to load quality standard detail",
-    "loading_fail": "Failed to load version history",
-    "": "New Version",
-    "create_fail": "Failed to create version",
-    "quality_fail": "Failed to update quality standard",
-    "delete_quality_fail": "Failed to delete quality standard",
-    "quality": "Quality Standard",
-    "quality_detail": "Quality Standard Detail",
-    "info": "Standard Info",
-    "1_0": "if 1.0",
-    "save_medium": "Save Medium...",
-    "save": "Save Changes",
-    "create_medium": "Create Medium...",
-    "create": "Create Version"
-  },
   "qmsdashboardpage": {},
   "qmseightdpage": {},
   "qmsspcpage": {},
-  "qmsstandarddetailpage": {
-    "请描述本次版本变更的内容": {
-      "": {
-        "": {}
-      }
-    },
-    "请输入标准描述": {
-      "": {
-        "": {}
-      }
-    },
-    "如 1": {},
-    "保存中": {
-      "": {
-        "": {}
-      }
-    },
-    "创建中": {
-      "": {
-        "": {}
-      }
-    },
-    "创建新版本后，版本号将自动递增（如 1": {
-      "0 → 1": {}
-    }
-  },
-  "qms_fmea_page": {
-    "fmea_analytics": "FMEA Analysis"
-  },
-  "qms_nonconformance_page": {
-    "loading_fail": "Failed to load nonconformance data",
-    "create_fail": "Create failed",
-    "fail": "Update failed",
-    "delete_fail": "Delete failed",
-    "": "Closed",
-    "manage": "Non-Conforming Product Management"
-  },
   "qmsfmeapage": {},
   "qmsnonconformancepage": {},
   "qmsstandardlistpage": {},
@@ -1626,45 +1145,6 @@
     "rpn_0": "\n            Avg RPN: ",
     "rpn_1": "\n           Max RPN: ",
     "top10rpn_2": "Top 10 Risk Items by RPN"
-  },
-  "qms_apqp_page": {
-    "apqp_product_quality": "APQP Advanced Product Quality Planning"
-  },
-  "qms_audit_management_page": {
-    "loading_audit_plan_fail": "Failed to load audit plan",
-    "create_audit_plan": "Creating audit plan is not supported",
-    "audit_plan": "Updating audit plan is not supported",
-    "delete_audit_plan": "Deleting audit plan is not supported",
-    "": "Completed",
-    "in_progress_medium": "In Progress",
-    "audit_manage": "Audit Management"
-  },
-  "qms_quality_control_page": {
-    "total": "Total Non-Conforming Products",
-    "": "Completed",
-    "audit_total": "Total Audits",
-    "in_progress_mediumaudit": "In-Progress Audits",
-    "audit": "Completed Audits",
-    "audit_plan_create": "Creating audit plan is not supported",
-    "audit_plan": "Updating audit plan is not supported",
-    "audit_plan_delete": "Deleting audit plan is not supported",
-    "in_progress_medium": "In Progress",
-    "quality_manage": "Quality Management",
-    "manage": "Non-Conforming Product Management",
-    "audit_manage": "Audit Management"
-  },
-  "qms_quality_cost_page": {
-    "quality_analytics": "Quality Cost Analysis"
-  },
-  "qms_standard_list_page": {
-    "loading_quality_fail": "Failed to load quality standard data",
-    "create_fail": "Create failed",
-    "fail": "Update failed",
-    "delete_fail": "Delete failed",
-    "": "Draft Status",
-    "total": "Total Standards",
-    "quality": "Quality Standard",
-    "home": "Home"
   },
   "qmsapqppage": {},
   "qmsauditmanagementpage": {},
@@ -1749,7 +1229,6 @@
   "qms.eight_d_redesign.action_detail": "Details",
   "qms.eight_d_redesign.action_edit": "Edit",
   "qms.eight_d_redesign.action_delete": "Delete",
-  "qms.eight_d_redesign.banner_demo_mode": "⚠️ Demo mode: data may not be up to date. API connection failed, using local demo data.",
   "qms.eight_d_redesign.header_title": "8D Problem Solving Reports",
   "qms.eight_d_redesign.header_subtitle": "Systematically solve quality issues and track 8D report progress",
   "qms.eight_d_redesign.breadcrumb_home": "Home",
@@ -1817,7 +1296,6 @@
   "qms.nonconformance_redesign.action_detail": "Details",
   "qms.nonconformance_redesign.action_edit": "Edit",
   "qms.nonconformance_redesign.action_delete": "Delete",
-  "qms.nonconformance_redesign.banner_demo_mode": "⚠️ Demo mode: data may not be up to date. API connection failed, using local demo data.",
   "qms.nonconformance_redesign.header_title": "Nonconformance Management",
   "qms.nonconformance_redesign.header_subtitle": "Track and handle nonconformances arising in production",
   "qms.nonconformance_redesign.breadcrumb_home": "Home",
@@ -1886,7 +1364,6 @@
   "qms.audit_redesign.action_detail": "Details",
   "qms.audit_redesign.action_edit": "Edit",
   "qms.audit_redesign.action_delete": "Delete",
-  "qms.audit_redesign.banner_demo_mode": "⚠️ Demo mode: data may not be up to date. API connection failed, using local demo data.",
   "qms.audit_redesign.header_title": "Quality Audit Management",
   "qms.audit_redesign.header_subtitle": "Manage internal, external and special audit plans",
   "qms.audit_redesign.breadcrumb_home": "Home",
@@ -1950,7 +1427,6 @@
   "qms.inspection_redesign.action_detail": "Details",
   "qms.inspection_redesign.action_edit": "Edit",
   "qms.inspection_redesign.action_delete": "Delete",
-  "qms.inspection_redesign.banner_demo_mode": "⚠️ Demo mode: data may not be up to date. API connection failed, using local demo data.",
   "qms.inspection_redesign.header_title": "Quality Inspection",
   "qms.inspection_redesign.header_subtitle": "Manage incoming, in-process and final inspection tasks",
   "qms.inspection_redesign.breadcrumb_home": "Home",
