@@ -116,27 +116,18 @@ export const inventorySchema: EntitySchema = {
     {
       name: 'warehouse_name',
       label: i18n.t('schema:erp.inventory.warehouse_name.label'),
-      type: 'select',
+      // 仓库名是上游同步过来的自由文本（生产实际值：华东一号库 / 苏州二库 / 华南三库），
+      // 不是枚举：create 时后端固定写空串、update 不维护它。
+      // 原先把「原材料仓库 / 成品仓库 / 半成品仓库」当码值映射，既匹配不到任何真实行，
+      // 也把一个自由文本列伪装成枚举。这里恢复为只读文本展示。
+      type: 'text',
+      readonly: true,
       hideInForm: true,
-      options: {
-        type: 'static',
-        options: [
-          {
-            value: i18n.t('shared.inventory.k3'),
-            label: i18n.t('schema:erp.inventory.warehouse_name.option.原材料仓库'),
-          },
-          {
-            value: i18n.t('shared.inventory.k4'),
-            label: i18n.t('schema:erp.inventory.warehouse_name.option.成品仓库'),
-          },
-          {
-            value: i18n.t('shared.inventory.k5'),
-            label: i18n.t('schema:erp.inventory.warehouse_name.option.半成品仓库'),
-          },
-        ],
-      },
       listWidth: 120,
-      validation: [{ type: 'maxLength', value: 200 }],
+      renderCell: (row: Record<string, unknown>, _index: number) => {
+        const name = (row.warehouse_name as string | null | undefined) || '';
+        return name.trim() ? name : '-';
+      },
     },
     {
       name: 'warehouse_id',
