@@ -1032,4 +1032,31 @@ D 档人工扫描结论：review 114 中 `appMentions` 命中的 46 个全部真
 删掉仓库里 7 个指向 `/Users/xingzhai/TOPEMS` 的 type-120000 链接（#959）。它们让
 `tsc --noEmit` 抛 47 条 TS2307（axios / @mui/material 解析不到），门禁无法运行；
 纯仓库卫生修复，不影响池口径与候选数。
+## v190（PM 风险事件 + 预算明细，672 → 668）
+
+`POST /risks/{id}/events` 与 `POST /budgets/{id}/items` 绑定，风险/预算两个 Tab 落地（#966）。
+候选 668：P1 42 / P2 3 / 下线候选 623。
+
+## v191（rebase 复核，668 不变）
+
+#966 rebase 到最新 main 后重跑，口径与候选数不变。
+
+## v192（PM 合同，668 → 666）
+
+项目级合同列表与创建（`POST /projects/{id}/contracts`）绑定（#967）。
+候选 666：P1 41 / P2 3 / 下线候选 622。
+
+## v193（PM 文档文件夹 + 通知设置，666 → 660）
+
+`POST /projects/{id}/folders`、`POST /projects/{id}/notification-settings`、
+`PUT /notification-settings/{id}` 三条绑定（#970）。候选 660：P1 38 / P2 3 / 下线候选 619。
+
+## v194（rebase 复核，660 不变）
+
+#970 rebase 到 #969 之后重跑，口径不变。
+
+## v195（PM 报告模板，660 → 655）
+
+`POST/PUT/DELETE /report-templates` 三条绑定，新增独立页 `/pm/report-templates`（#975）。
+候选 655：P1 35 / P2 3 / 下线候选 617；pm 的 P1 归零。
 

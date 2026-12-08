@@ -12,7 +12,7 @@ import {
 import { budgetApi } from './budget';
 import { riskApi } from './risk';
 import { documentApi } from './document';
-import { reportApi } from './report';
+import { reportApi, reportTemplateApi } from './report';
 import { notificationApi } from './notification';
 import { dashboardApi } from './dashboard';
 import { pmStatisticsApi } from './statistics';
@@ -37,7 +37,7 @@ export {
 export { budgetApi } from './budget';
 export { riskApi } from './risk';
 export { documentApi } from './document';
-export { reportApi } from './report';
+export { reportApi, reportTemplateApi } from './report';
 export { notificationApi } from './notification';
 export { dashboardApi } from './dashboard';
 export { pmStatisticsApi } from './statistics';
@@ -73,6 +73,9 @@ export const pmApi = {
   },
   document: {
     ...documentApi,
+  },
+  reportTemplates: {
+    ...reportTemplateApi,
   },
   report: {
     ...reportApi,

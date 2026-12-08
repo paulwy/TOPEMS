@@ -609,7 +609,7 @@ export interface ReportTemplate {
   template_name: string;
   report_type: string;
   content: Record<string, unknown>;
-  isactive: boolean;
+  is_active: boolean;
   created_by?: string;
   created_at: string;
   updated_at: string;
