@@ -9,7 +9,7 @@
         "type_info": "Varchar",
         "origin": {
           "Table": {
-            "table": "mes.equipment",
+            "table": "equipment",
             "name": "equipment_code"
           }
         }
