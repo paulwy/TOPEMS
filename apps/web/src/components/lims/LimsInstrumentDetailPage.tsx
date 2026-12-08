@@ -1,9 +1,18 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import styles from './LimsInstrumentDetailPage.module.css';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
-import { Settings, Wrench, Clock, Eye, AlertCircle, CheckCircle, FileText } from 'lucide-react';
+import {
+  Settings,
+  Wrench,
+  Clock,
+  Eye,
+  AlertCircle,
+  CheckCircle,
+  FileText,
+  Plus,
+} from 'lucide-react';
 import {
   Box,
   Typography,
@@ -18,6 +27,11 @@ import {
   Card,
   CardContent,
   Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
   useTheme,
 } from '@mui/material';
 import i18n from '@/i18n';
@@ -344,6 +358,49 @@ const LimsInstrumentDetailPage: React.FC = () => {
 
     staleTime: CACHE_DURATIONS.MEDIUM,
   });
+  const [calDialogOpen, setCalDialogOpen] = useState(false);
+  const [calError, setCalError] = useState<string | null>(null);
+  const [calForm, setCalForm] = useState({
+    calibrated_by: '',
+    calibration_date: dayjs().format('YYYY-MM-DD'),
+    next_calibration_date: '',
+    calibration_result: 'pass',
+    certificate_no: '',
+    notes: '',
+  });
+  const calMutation = useMutation({
+    mutationFn: () =>
+      limsApi.createCalibrationRecord({
+        instrument_id: id || '',
+        calibrated_by: calForm.calibrated_by.trim(),
+        calibration_date: calForm.calibration_date || undefined,
+        next_calibration_date: calForm.next_calibration_date || undefined,
+        calibration_result: calForm.calibration_result,
+        certificate_no: calForm.certificate_no.trim() || undefined,
+        notes: calForm.notes.trim() || undefined,
+      }),
+    onSuccess: (res) => {
+      if (!res.success) {
+        setCalError(res.message || i18n.t('lims.lims_instrument_detail_page.k51'));
+        return;
+      }
+      setCalError(null);
+      setCalDialogOpen(false);
+      setCalForm((f) => ({ ...f, certificate_no: '', notes: '' }));
+      void refetch();
+    },
+    onError: (e: unknown) => {
+      setCalError(e instanceof Error ? e.message : i18n.t('lims.lims_instrument_detail_page.k51'));
+    },
+  });
+  const submitCalibration = () => {
+    if (!calForm.calibrated_by.trim() || !calForm.calibration_result) {
+      setCalError(i18n.t('lims.lims_instrument_detail_page.k48'));
+      return;
+    }
+    setCalError(null);
+    calMutation.mutate();
+  };
   const instrument = data?.instrument || null;
   const calibrationRecords = data?.calibrationRecords || [];
   const maintenanceRecords = data?.maintenanceRecords || [];
@@ -355,20 +412,20 @@ const LimsInstrumentDetailPage: React.FC = () => {
     if (!created) return 0;
     return dayjs().diff(dayjs(created), 'day');
   }, [instrument]);
+  // 字段严格取后端 CalibrationRecord：calibrated_by / calibration_result（无 calibration_type / cost）
   const calibrationColumns = [
     {
       id: 'calibration_date',
       label: i18n.t('lims.lims_instrument_detail_page.k19'),
       render: (row: CalibrationRecord) => formatDate(row.calibration_date),
     },
-    { id: 'calibration_type', label: i18n.t('lims.lims_instrument_detail_page.k20') },
-    { id: 'result', label: i18n.t('lims.lims_instrument_detail_page.k21') },
+    { id: 'calibrated_by', label: i18n.t('lims.lims_instrument_detail_page.k23') },
+    { id: 'calibration_result', label: i18n.t('lims.lims_instrument_detail_page.k21') },
     {
       id: 'certificate_no',
       label: i18n.t('lims.lims_instrument_detail_page.k22'),
       render: (row: CalibrationRecord) => row.certificate_no || '-',
     },
-    { id: 'performed_by', label: i18n.t('lims.lims_instrument_detail_page.k23') },
     {
       id: 'next_calibration_date',
       label: i18n.t('lims.lims_instrument_detail_page.k24'),
@@ -405,12 +462,27 @@ const LimsInstrumentDetailPage: React.FC = () => {
       id: 'calibration',
       title: i18n.t('lims.lims_instrument_detail_page.k32'),
       content: (
-        <SimpleTable
-          columns={calibrationColumns}
-          data={calibrationRecords}
-          emptyIcon={<CheckCircle sx={{ width: 64, height: 64 }} />}
-          emptyText={i18n.t('lims.lims_instrument_detail_page.k33')}
-        />
+        <Box>
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+            <Button
+              size='small'
+              variant='outlined'
+              startIcon={<Plus sx={{ width: 16, height: 16 }} />}
+              onClick={() => {
+                setCalError(null);
+                setCalDialogOpen(true);
+              }}
+            >
+              {i18n.t('lims.lims_instrument_detail_page.k46')}
+            </Button>
+          </Box>
+          <SimpleTable
+            columns={calibrationColumns}
+            data={calibrationRecords}
+            emptyIcon={<CheckCircle sx={{ width: 64, height: 64 }} />}
+            emptyText={i18n.t('lims.lims_instrument_detail_page.k33')}
+          />
+        </Box>
       ),
     },
     {
@@ -546,6 +618,86 @@ const LimsInstrumentDetailPage: React.FC = () => {
         }
         sections={sections}
       />
+      <Dialog
+        open={calDialogOpen}
+        onClose={() => setCalDialogOpen(false)}
+        fullWidth
+        maxWidth='sm'
+      >
+        <DialogTitle>{i18n.t('lims.lims_instrument_detail_page.k46')}</DialogTitle>
+        <DialogContent dividers>
+          <Box sx={{ display: 'grid', gap: 2, pt: 1 }}>
+            <TextField
+              label={i18n.t('lims.lims_instrument_detail_page.k23')}
+              value={calForm.calibrated_by}
+              onChange={(e) => setCalForm((f) => ({ ...f, calibrated_by: e.target.value }))}
+              required
+              slotProps={{ inputLabel: { shrink: true } }}
+              size='small'
+            />
+            <TextField
+              label={i18n.t('lims.lims_instrument_detail_page.k19')}
+              type='date'
+              value={calForm.calibration_date}
+              onChange={(e) => setCalForm((f) => ({ ...f, calibration_date: e.target.value }))}
+              slotProps={{ inputLabel: { shrink: true } }}
+              size='small'
+            />
+            <TextField
+              label={i18n.t('lims.lims_instrument_detail_page.k24')}
+              type='date'
+              value={calForm.next_calibration_date}
+              onChange={(e) => setCalForm((f) => ({ ...f, next_calibration_date: e.target.value }))}
+              slotProps={{ inputLabel: { shrink: true } }}
+              size='small'
+            />
+            <TextField
+              label={i18n.t('lims.lims_instrument_detail_page.k21')}
+              value={calForm.calibration_result}
+              onChange={(e) => setCalForm((f) => ({ ...f, calibration_result: e.target.value }))}
+              required
+              slotProps={{ inputLabel: { shrink: true } }}
+              size='small'
+            />
+            <TextField
+              label={i18n.t('lims.lims_instrument_detail_page.k22')}
+              value={calForm.certificate_no}
+              onChange={(e) => setCalForm((f) => ({ ...f, certificate_no: e.target.value }))}
+              slotProps={{ inputLabel: { shrink: true } }}
+              size='small'
+            />
+            <TextField
+              label={i18n.t('lims.lims_instrument_detail_page.k47')}
+              value={calForm.notes}
+              onChange={(e) => setCalForm((f) => ({ ...f, notes: e.target.value }))}
+              multiline
+              minRows={2}
+              slotProps={{ inputLabel: { shrink: true } }}
+              size='small'
+            />
+          </Box>
+          {calError && (
+            <Typography
+              sx={{ mt: 2, color: 'error.main' }}
+              variant='body2'
+            >
+              {calError}
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCalDialogOpen(false)}>
+            {i18n.t('lims.lims_instrument_detail_page.k50')}
+          </Button>
+          <Button
+            variant='contained'
+            onClick={submitCalibration}
+            disabled={calMutation.isPending}
+          >
+            {i18n.t('lims.lims_instrument_detail_page.k49')}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </PageContainer>
   );
 };

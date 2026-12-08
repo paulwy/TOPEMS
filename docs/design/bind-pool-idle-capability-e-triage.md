@@ -66,7 +66,7 @@
 | integration | PUT | `/api/integration/external-erp/connections/{id}/mappings/{entity}/{mapping_id}` | `update_entity_mapping` | 59/1 | C 未建 | 同上 |
 | integration | PUT | `/api/integration/external-erp/connections/{id}/toggle` | `toggle_connection` | 53/1 | C 未建 | 同上 |
 | lims | POST | `/barcodes/{id}/print` | `print_barcode` | 92/1 | A 等价 | 等价：前端用 `/barcodes/print` 批量打印（body 传 id），单条打印是冗余形态 |
-| lims | POST | `/lims/calibration-records` | `create_calibration_record` | 128/4 | C 未建 | 仪器校准页无录入入口（只有查询/逾期） |
+| lims | POST | `/lims/calibration-records` | `create_calibration_record` | 128/4 | B 已接线 | 仪器详情页有校准记录列表但无录入入口；已加对话框（同时修前端类型字段错位：`calibration_type/result/performed_by` → `calibrated_by/calibration_result`） |
 | lims | POST | `/rfid-tags/{tag_id}/assign/{sample_id}` | `assign_rfid_tag` | 97/2 | A 等价 | 等价：前端用 `/rfid-tags/assign`（body 传 tag/sample） |
 | master-data | POST | `/api/master-data/metadata` | `create_metadata` | 68/2 | C 未建 | 元数据管理页无创建入口 |
 | mes | PUT | `/api/mes/orders/{id}/resume` | `resume_production_order` | 113/1 | C 未建 | `/orders` 是 production_order（生产订单），前端接的是 work_order `/work-orders/{id}/resume`（另一实体、动作已存在）；生产订单整组零调用 |

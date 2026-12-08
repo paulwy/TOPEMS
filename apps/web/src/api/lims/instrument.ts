@@ -8,6 +8,7 @@ import type {
   CreateMaintenanceRecordRequest,
   CalibrationRecord,
   CreateCalibrationRequest,
+  CreateCalibrationRecordPayload,
   InstrumentData,
   CreateInstrumentDataRequest,
   UpdateInstrumentDataRequest,
@@ -37,6 +38,18 @@ export const instrumentApi = {
     data: CreateCalibrationRequest
   ): Promise<ApiResponse<CalibrationRecord>> => {
     return apiClient.lims.post(`/instruments/${id}/calibration`, data);
+  },
+
+  /**
+   * 登记校准记录（POST /calibration-records）。
+   * 与 calibrate（POST /instruments/{id}/calibration）的区别：calibrate 只更新仪器日期、
+   * 请求体只吃 calibrated_by + next_calibration_at；本接口写完整记录（结果/证书/参数/备注）
+   * 并同步仪器 last/next_calibration_at。
+   */
+  createCalibrationRecord: async (
+    data: CreateCalibrationRecordPayload
+  ): Promise<ApiResponse<CalibrationRecord>> => {
+    return apiClient.lims.post('/calibration-records', data);
   },
 
   listCalibrationRecords: async (
