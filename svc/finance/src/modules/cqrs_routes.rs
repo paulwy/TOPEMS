@@ -1,6 +1,6 @@
 use axum::{
     extract::{Path, Query, State},
-    Json, Router,
+    Extension, Json, Router,
 };
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -10,6 +10,7 @@ use crate::domain::cqrs::*;
 use crate::domain::event_store::{EventMetadata, EventRecord, EventStore};
 use crate::domain::materialized_view::*;
 use crate::shared::AppState;
+use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::response::PaginatedResponse;
 
@@ -260,12 +261,19 @@ pub async fn get_events(Path(aggregate_id): Path<String>) -> ApiResponse<Vec<Eve
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:admin"])),
     path = "/finance/cqrs/views/rebuild",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/views/rebuild"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/views/rebuild"), (status = 403, description = "权限不足"), (status = 500, description = "服务内部错误")),
 )]
-pub async fn rebuild_views() -> ApiResponse<()> {
+pub async fn rebuild_views(
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<()> {
+    // 运维操作（全量重建读模型）：服务内强制财务管理员，与 OpenAPI 声明一致；
+    // 全局 require_scope_write 写门之外的第二道显式 admin 门。
+    if !claims.has_permission("finance:admin") {
+        return ApiResponse::forbidden("仅财务管理员可重建 CQRS 视图");
+    }
     let context = get_cqrs_context();
     match context.projector.rebuild_all().await {
         Ok(()) => ApiResponse::success((), "重建成功"),
@@ -379,15 +387,22 @@ pub async fn list_events_paginated(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:admin"])),
     path = "/finance/cqrs/views/replay/{view_name}",
     tag = "Auto-Backfill",
     params(
         ("view_name" = String, Path, description = "view_name"),
     ),
-    responses((status = 200, description = "post /api/finance/views/replay/{view_name}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/views/replay/{view_name}"), (status = 403, description = "权限不足"), (status = 500, description = "服务内部错误")),
 )]
-pub async fn replay_view(Path(view_name): Path<String>) -> ApiResponse<()> {
+pub async fn replay_view(
+    Path(view_name): Path<String>,
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<()> {
+    // 运维操作（单视图事件重放）：服务内强制财务管理员，与 OpenAPI 声明一致。
+    if !claims.has_permission("finance:admin") {
+        return ApiResponse::forbidden("仅财务管理员可重放 CQRS 视图");
+    }
     match get_pg_cqrs_context() {
         Some(ctx) => match ctx.async_projector.replay_view(&view_name).await {
             Ok(()) => ApiResponse::success((), "重放成功"),
@@ -435,8 +450,9 @@ pub fn cqrs_routes() -> Router<AppState> {
             "/views/replay/{view_name}",
             axum::routing::post(replay_view),
         )
-        // 批 41：CQRS 视图/事件流路由统一挂 finance:event:read 细码（纵深防御；
-        // 写端点在网关层 require_finance_write 已要求 finance:admin）
+        // 批 41：CQRS 视图/事件流路由统一挂 finance:event:read 细码（纵深防御）。
+        // 其中 rebuild/replay 两个运维写端点在 handler 内额外强制 finance:admin
+        // （独立部署不经网关时同样生效），注解 security 与该检查保持一致。
         .layer(axum::middleware::from_fn(
             topems_shared_auth::middleware::require_permission("finance:event:read"),
         ))
