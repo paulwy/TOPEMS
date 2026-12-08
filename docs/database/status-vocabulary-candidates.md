@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-08T01:46:08.855Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-08T05:42:22.063Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,15 +8,15 @@
 
 ## 汇总
 
-- 前端：41 个域、514 个不同值
+- 前端：41 个域、516 个不同值
 - 后端：28 个服务、690 个不同值
-- 代码用到但库内无任何约束覆盖的值：860 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：861 个（前端+后端合计）
 
 ## 前端词表
 
 | 域 | 值数 | 出现次数 | 库内未覆盖 |
 |---|---|---|---|
-| admin | 14 | 44 | 14（该 schema 无任何 status 约束） |
+| admin | 14 | 46 | 14（该 schema 无任何 status 约束） |
 | ai | 5 | 16 | 4 |
 | aps | 21 | 54 | 21（该 schema 无任何 status 约束） |
 | asset | 6 | 12 | 6（该 schema 无任何 status 约束） |
@@ -28,22 +28,22 @@
 | doc | 1 | 1 | 1（该 schema 无任何 status 约束） |
 | ehs | 19 | 31 | 14 |
 | erp | 29 | 64 | 22 |
-| finance | 26 | 76 | 13 |
-| gis | 1 | 8 | 0 |
+| finance | 27 | 79 | 14 |
+| gis | 1 | 10 | 0 |
 | hrm | 19 | 52 | 9 |
 | iam | 1 | 2 | 0 |
 | im | 1 | 1 | 1（该 schema 无任何 status 约束） |
-| integration | 8 | 24 | 4 |
+| integration | 7 | 22 | 4 |
 | lims | 12 | 28 | 9 |
 | master | 10 | 15 | 10（该 schema 无任何 status 约束） |
 | mes | 35 | 117 | 23 |
-| mobile | 10 | 59 | 6 |
+| mobile | 12 | 62 | 6 |
 | monitor | 9 | 27 | 9（该 schema 无任何 status 约束） |
 | notification | 4 | 6 | 4（该 schema 无任何 status 约束） |
 | oa | 4 | 5 | 4（该 schema 无任何 status 约束） |
 | pdm | 16 | 51 | 13 |
 | pm | 12 | 43 | 12 |
-| qms | 28 | 110 | 13 |
+| qms | 28 | 127 | 13 |
 | rd | 9 | 14 | 5 |
 | report | 1 | 1 | 1（该 schema 无任何 status 约束） |
 | scm | 30 | 145 | 19 |
@@ -54,7 +54,7 @@
 | ticket | 3 | 4 | 0 |
 | tms | 14 | 35 | 8 |
 | ui | 7 | 26 | 7（该 schema 无任何 status 约束） |
-| web-shared | 64 | 417 | 64（该 schema 无任何 status 约束） |
+| web-shared | 64 | 418 | 64（该 schema 无任何 status 约束） |
 | wms | 15 | 52 | 12 |
 | workflow | 10 | 35 | 10（该 schema 无任何 status 约束） |
 
@@ -62,7 +62,7 @@
 
 ### admin
 
-**active**(14)、**success**(5)、**healthy**(4)、**all**(3)、**resolved**(3)、**running**(3)、**acknowledged**(2)、**suppressed**(2)、**denied**(2)、**invited**(2)、**degraded**(1)、**failed**(1)、**trial**(1)、**expired**(1)
+**active**(14)、**success**(7)、**healthy**(4)、**all**(3)、**resolved**(3)、**running**(3)、**acknowledged**(2)、**suppressed**(2)、**denied**(2)、**invited**(2)、**degraded**(1)、**failed**(1)、**trial**(1)、**expired**(1)
 
 ### ai
 
@@ -110,11 +110,11 @@ active(5)、completed(4)、**valid**(2)、**in_progress**(2)、**planned**(2)、
 
 ### finance
 
-pending(14)、active(10)、approved(6)、draft(5)、confirmed(5)、**all**(3)、completed(3)、open(3)、**posted**(3)、**disabled**(2)、unpaid(2)、partial(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、**disbursed**(1)、**repaying**(1)、**closed**(1)、**closing**(1)、settled(1)、paid(1)、**partial_received**(1)、**unknown**(1)
+pending(14)、active(12)、approved(6)、draft(5)、confirmed(5)、**all**(3)、completed(3)、open(3)、**posted**(3)、**disabled**(2)、unpaid(2)、partial(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、**disbursed**(1)、**repaying**(1)、**closed**(1)、**closing**(1)、settled(1)、paid(1)、**partial_received**(1)、**eliminated**(1)、**unknown**(1)
 
 ### gis
 
-active(8)
+active(10)
 
 ### hrm
 
@@ -130,7 +130,7 @@ active(2)
 
 ### integration
 
-active(5)、success(5)、failed(5)、**error**(4)、**syncing**(2)、inactive(1)、**synced**(1)、**connected**(1)
+success(5)、failed(5)、**error**(4)、active(4)、**syncing**(2)、**synced**(1)、**connected**(1)
 
 ### lims
 
@@ -146,7 +146,7 @@ in_progress(13)、completed(11)、active(10)、pending(10)、**maintenance**(5)�
 
 ### mobile
 
-completed(15)、pending(9)、**checked_in**(9)、**current**(7)、**not_checked_in**(7)、**checked_out**(4)、in_progress(4)、**paused**(2)、**passed**(1)、failed(1)
+completed(15)、pending(9)、**checked_in**(9)、**current**(7)、**not_checked_in**(7)、in_progress(5)、**checked_out**(4)、**paused**(2)、active(1)、revoked(1)、**passed**(1)、failed(1)
 
 ### monitor
 
@@ -170,7 +170,7 @@ active(11)、**draft**(5)、**completed**(5)、**approved**(4)、**all**(4)、**
 
 ### qms
 
-in_progress(16)、cancelled(16)、completed(15)、closed(13)、open(7)、verified(5)、**resolved**(4)、pending(3)、**all**(3)、active(3)、rejected(2)、**planned**(2)、**info**(2)、**default**(2)、**investigating**(2)、**draft**(2)、**rectified**(2)、**pending_audit**(1)、**scheduled**(1)、containment(1)、root_cause(1)、permanent_action(1)、in_design(1)、in_pilot(1)、in_production(1)、**warning**(1)、**d1**(1)、**contained**(1)
+completed(19)、cancelled(19)、in_progress(17)、closed(14)、open(7)、verified(6)、**resolved**(4)、rejected(3)、pending(3)、**all**(3)、active(3)、**pending_audit**(2)、**scheduled**(2)、containment(2)、root_cause(2)、permanent_action(2)、in_production(2)、**planned**(2)、**info**(2)、**default**(2)、**investigating**(2)、**draft**(2)、**rectified**(2)、in_design(1)、in_pilot(1)、**warning**(1)、**d1**(1)、**contained**(1)
 
 ### rd
 
@@ -214,7 +214,7 @@ active(8)、**cancelled**(5)、**in_transit**(4)、inactive(3)、**pending**(3)�
 
 ### web-shared
 
-**online**(71)、**pending**(60)、**active**(38)、**running**(34)、**draft**(25)、**success**(16)、**loaded**(13)、**error**(11)、**failed**(10)、**completed**(9)、**normal**(8)、**healthy**(7)、**fulfilled**(7)、**starting**(7)、**loading**(6)、**installing**(6)、**firing**(6)、**open**(4)、**paused**(4)、**in_progress**(4)、**closed**(4)、**resolved**(4)、**disabled**(4)、**scaling**(4)、**passed**(3)、**not_checked_in**(3)、**scheduled**(2)、**valid**(2)、**in_stock**(2)、**inactive**(2)、**offline**(2)、**pong**(2)、**unhealthy**(2)、**acknowledged**(2)、**slow**(2)、**good**(2)、**deploying**(2)、**identified**(1)、**planned**(1)、**suspected**(1)、**ongoing**(1)、**archived**(1)、**available**(1)、**on_track**(1)、**proposed**(1)、**compliant**(1)、**sent**(1)、**delivered**(1)、**planning**(1)、**done**(1)、**connected**(1)、**escalated**(1)、**pass**(1)、**fail**(1)、**warn**(1)、**critical**(1)、**fast**(1)、**idle**(1)、**detecting**(1)、**reloading**(1)、**installed**(1)、**timeout**(1)、**synced**(1)、**syncing**(1)
+**online**(71)、**pending**(60)、**active**(39)、**running**(34)、**draft**(25)、**success**(16)、**loaded**(13)、**error**(11)、**failed**(10)、**completed**(9)、**normal**(8)、**healthy**(7)、**fulfilled**(7)、**starting**(7)、**loading**(6)、**installing**(6)、**firing**(6)、**open**(4)、**paused**(4)、**in_progress**(4)、**closed**(4)、**resolved**(4)、**disabled**(4)、**scaling**(4)、**passed**(3)、**not_checked_in**(3)、**scheduled**(2)、**valid**(2)、**in_stock**(2)、**inactive**(2)、**offline**(2)、**pong**(2)、**unhealthy**(2)、**acknowledged**(2)、**slow**(2)、**good**(2)、**deploying**(2)、**identified**(1)、**planned**(1)、**suspected**(1)、**ongoing**(1)、**archived**(1)、**available**(1)、**on_track**(1)、**proposed**(1)、**compliant**(1)、**sent**(1)、**delivered**(1)、**planning**(1)、**done**(1)、**connected**(1)、**escalated**(1)、**pass**(1)、**fail**(1)、**warn**(1)、**critical**(1)、**fast**(1)、**idle**(1)、**detecting**(1)、**reloading**(1)、**installed**(1)、**timeout**(1)、**synced**(1)、**syncing**(1)
 
 ### wms
 
@@ -238,7 +238,7 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 | erp | 62 | 239 | 48 |
 | finance | 51 | 253 | 19 |
 | gis | 7 | 17 | 5 |
-| hrm | 30 | 130 | 16 |
+| hrm | 30 | 132 | 16 |
 | integration | 12 | 76 | 5 |
 | lims | 28 | 56 | 17 |
 | master-data | 36 | 74 | 36（该 schema 无任何 status 约束） |
@@ -295,7 +295,7 @@ active(9)、inactive(2)、**online**(2)、**published**(1)、**processed**(1)、
 
 ### hrm
 
-active(33)、pending(14)、**draft**(11)、approved(10)、completed(8)、rejected(7)、**paid**(7)、inactive(5)、**calculated**(4)、**late**(3)、**submitted**(3)、in_progress(3)、**early_leave**(2)、**normal**(2)、**scheduled**(2)、**published**(2)、**executed**(1)、expired(1)、terminated(1)、cancelled(1)、**open**(1)、**applied**(1)、**closed**(1)、**on_time**(1)、**absent**(1)、registered(1)、attended(1)、failed(1)、archived(1)、**healthy**(1)
+active(35)、pending(14)、**draft**(11)、approved(10)、completed(8)、rejected(7)、**paid**(7)、inactive(5)、**calculated**(4)、**late**(3)、**submitted**(3)、in_progress(3)、**early_leave**(2)、**normal**(2)、**scheduled**(2)、**published**(2)、**executed**(1)、expired(1)、terminated(1)、cancelled(1)、**open**(1)、**applied**(1)、**closed**(1)、**on_time**(1)、**absent**(1)、registered(1)、attended(1)、failed(1)、archived(1)、**healthy**(1)
 
 ### integration
 
