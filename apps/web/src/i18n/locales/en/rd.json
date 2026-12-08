@@ -1,46 +1,6 @@
 {
   "title": "R&D Management",
-  "status": {
-    "in_progress": "In Progress",
-    "completed": "Completed",
-    "cancelled": "Cancelled",
-    "pending": "Pending",
-    "paused": "Paused",
-    "failed": "Failed",
-    "normal": "Normal"
-  },
-  "action": {
-    "create": "Create",
-    "edit": "Edit",
-    "delete": "Delete",
-    "view": "View",
-    "approve": "Approval",
-    "detail": "Details"
-  },
-  "field": {
-    "project_type": "Project Type",
-    "start_date": "Start Date",
-    "end_date": "End Date",
-    "leader": "Project Leader",
-    "priority": "Priority",
-    "description": "Description",
-    "budget": "Budget",
-    "risklevel": "Risk Level",
-    "material_code": "Material Code",
-    "material_name": "Material Name",
-    "category": "Category",
-    "unit": "Unit"
-  },
-  "message": {
-    "delete_success": "Deleted successfully",
-    "confirm_delete": "Confirm deletion?",
-    "operation_success": "Operation succeeded",
-    "operation_failed": "Operation failed"
-  },
   "priority": {
-    "high": "High",
-    "medium": "Medium",
-    "low": "Low",
     "normal": "Normal",
     "important": "Important",
     "urgent": "Urgent",
@@ -106,12 +66,6 @@
     }
   },
   "project_list_page": {
-    "column": {
-      "status": "Status"
-    },
-    "row_action": {
-      "edit": "Edit"
-    },
     "filter": {
       "status": "Status"
     }
@@ -169,24 +123,9 @@
     }
   },
   "test_page": {
-    "column": {
-      "priority": "Priority",
-      "status": "Status"
-    },
     "filter": {
       "priority": "Priority",
       "status": "Status"
-    },
-    "row_action": {
-      "edit": "Edit"
-    },
-    "notification": {
-      "create_success_title": "Created Successfully",
-      "create_success_message": "New test case has been created"
-    },
-    "error": {
-      "update_failed": "Failed to update test case",
-      "create_failed": "Failed to create test case"
     }
   },
   "material_list_page": {
@@ -201,9 +140,6 @@
       "total": "Total Materials",
       "sufficient": "Sufficient Stock",
       "insufficient": "Insufficient Stock"
-    },
-    "column": {
-      "status": "Status"
     },
     "filter": {
       "status": "Status Filter"
@@ -723,8 +659,6 @@
       "k50": "Edit Test",
       "k51": "Test Details",
       "k5": "Phase",
-      "k6": "Lab Trial",
-      "k7": "Lab Trial",
       "k8": "Lab Trial",
       "k10": "Pilot Run",
       "k13": "Status",
@@ -812,18 +746,8 @@
     },
     "project": {
       "k6": "Manage R&D projects, including project no., name, type, status, schedule, budget, etc.",
-      "k12": "Technical Improvement",
-      "k13": "Technical Improvement",
-      "k14": "Basic Research",
-      "k15": "Basic Research",
-      "k16": "Applied Research",
-      "k17": "Applied Research",
-      "k18": "Process Optimization",
-      "k19": "Process Optimization",
       "k30": "Budget (10K CNY)",
       "k44": "Create R&D Project",
-      "k10": "New Product R&D",
-      "k11": "New Product R&D",
       "k42": "Planand Budget",
       "k0": "Not Started",
       "k1": "In Progress",
@@ -860,7 +784,6 @@
       "k46": "Project Details"
     },
     "release": {
-      "k2": "Rolled Back",
       "k6": "Formula Release",
       "k7": "Manage formula release workflow, including version release, environment deployment, rollback actions, etc.",
       "k22": "Environment Identifier",
@@ -875,14 +798,11 @@
       "k43": "Released Formula",
       "k44": "Release Information",
       "k19": "Release Person",
-      "k0": "Published",
-      "k1": "Planning",
       "k3": "Production",
       "k4": "Staging",
       "k5": "Development",
       "k8": "Version No.",
       "k9": "Release Time",
-      "k10": "Release Remark",
       "k11": "Release Environment",
       "k12": "Production",
       "k13": "Staging",
@@ -1134,7 +1054,6 @@
       "k24": "R&D Report Analysis",
       "k25": "R&D project statistical analysis, test data summary, outcome evaluation",
       "k27": "Detailed Data",
-      "k2": "Succeeded Rate",
       "k18": "Project Count",
       "k5": "Lab Trial Phase",
       "k6": "Pilot Run Phase",

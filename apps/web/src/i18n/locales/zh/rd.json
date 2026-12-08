@@ -1,46 +1,6 @@
 {
   "title": "研发管理",
-  "status": {
-    "in_progress": "进行中",
-    "completed": "已完成",
-    "cancelled": "已取消",
-    "pending": "待启动",
-    "paused": "暂停",
-    "failed": "未通过",
-    "normal": "正常"
-  },
-  "action": {
-    "create": "创建",
-    "edit": "编辑",
-    "delete": "删除",
-    "view": "查看",
-    "approve": "审批",
-    "detail": "详情"
-  },
-  "field": {
-    "project_type": "项目类型",
-    "start_date": "开始日期",
-    "end_date": "结束日期",
-    "leader": "项目负责人",
-    "priority": "优先级",
-    "description": "描述",
-    "budget": "预算金额",
-    "risklevel": "风险等级",
-    "material_code": "物料编码",
-    "material_name": "物料名称",
-    "category": "类别",
-    "unit": "单位"
-  },
-  "message": {
-    "delete_success": "删除成功",
-    "confirm_delete": "确认删除？",
-    "operation_success": "操作成功",
-    "operation_failed": "操作失败"
-  },
   "priority": {
-    "high": "高",
-    "medium": "中",
-    "low": "低",
     "normal": "普通",
     "important": "重要",
     "urgent": "紧急",
@@ -106,12 +66,6 @@
     }
   },
   "project_list_page": {
-    "column": {
-      "status": "状态"
-    },
-    "row_action": {
-      "edit": "编辑"
-    },
     "filter": {
       "status": "状态"
     }
@@ -169,24 +123,9 @@
     }
   },
   "test_page": {
-    "column": {
-      "priority": "优先级",
-      "status": "状态"
-    },
     "filter": {
       "priority": "优先级",
       "status": "状态"
-    },
-    "row_action": {
-      "edit": "编辑"
-    },
-    "notification": {
-      "create_success_title": "创建成功",
-      "create_success_message": "新测试用例已创建"
-    },
-    "error": {
-      "update_failed": "更新测试用例失败",
-      "create_failed": "创建测试用例失败"
     }
   },
   "material_list_page": {
@@ -201,9 +140,6 @@
       "total": "物料总数",
       "sufficient": "库存充足",
       "insufficient": "库存不足"
-    },
-    "column": {
-      "status": "状态"
     },
     "filter": {
       "status": "状态筛选"
@@ -428,8 +364,6 @@
   "rd.experiment.k3": "试验名称",
   "rd.experiment.k4": "所属项目",
   "rd.experiment.k5": "阶段",
-  "rd.experiment.k6": "小试",
-  "rd.experiment.k7": "小试",
   "rd.experiment.k8": "小试",
   "rd.experiment.k10": "中试",
   "rd.experiment.k12": "放大",
@@ -573,16 +507,6 @@
   "rd.project.k7": "项目编号",
   "rd.project.k8": "项目名称",
   "rd.project.k9": "项目类型",
-  "rd.project.k10": "新产品研发",
-  "rd.project.k11": "新产品研发",
-  "rd.project.k12": "技术改进",
-  "rd.project.k13": "技术改进",
-  "rd.project.k14": "基础研究",
-  "rd.project.k15": "基础研究",
-  "rd.project.k16": "应用研究",
-  "rd.project.k17": "应用研究",
-  "rd.project.k18": "工艺优化",
-  "rd.project.k19": "工艺优化",
   "rd.project.k20": "负责人",
   "rd.project.k21": "状态",
   "rd.project.k22": "待开始",
@@ -610,9 +534,6 @@
   "rd.project.k44": "创建研发项目",
   "rd.project.k45": "编辑研发项目",
   "rd.project.k46": "项目详情",
-  "rd.release.k0": "已发布",
-  "rd.release.k1": "规划中",
-  "rd.release.k2": "已回滚",
   "rd.release.k3": "生产环境",
   "rd.release.k4": "预发布环境",
   "rd.release.k5": "开发环境",
@@ -620,7 +541,6 @@
   "rd.release.k7": "管理配方发布流程，包括版本发布、环境部署、回滚操作等",
   "rd.release.k8": "版本号",
   "rd.release.k9": "发布时间",
-  "rd.release.k10": "发布说明",
   "rd.release.k11": "发布环境",
   "rd.release.k12": "生产环境",
   "rd.release.k13": "预发布环境",
@@ -1037,7 +957,6 @@
   "rd.rs_release_page.k23": "发布配方",
   "rd.rs_report_page.k0": "项目统计",
   "rd.rs_report_page.k1": "试验统计",
-  "rd.rs_report_page.k2": "成功率",
   "rd.rs_report_page.k3": "配方统计",
   "rd.rs_report_page.k4": "试验阶段分布",
   "rd.rs_report_page.k5": "小试阶段",
