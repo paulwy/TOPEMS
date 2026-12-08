@@ -2405,8 +2405,8 @@
       "note": ""
     },
     "mobile": {
-      "value_count": 10,
-      "occurrences": 59,
+      "value_count": 12,
+      "occurrences": 62,
       "values": [
         {
           "value": "completed",
@@ -2503,6 +2503,25 @@
             "apps/web/src/components/mobile/MobileQualityPage.tsx:520",
             "svc/mobile/src/modules/offline_sync.rs:370",
             "svc/mobile/src/modules/offline_sync.rs:861"
+          ]
+        },
+        {
+          "value": "active",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mobile/MobileDelegationPage.tsx:226",
+            "svc/mobile/src/modules/approval.rs:842",
+            "svc/mobile/src/modules/approval_enhanced.rs:796"
+          ]
+        },
+        {
+          "value": "revoked",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mobile/MobileDelegationPage.tsx:123",
+            "svc/mobile/src/modules/approval_enhanced.rs:1223"
           ]
         }
       ],
@@ -11645,7 +11664,7 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 28,
-    "frontend_values": 514,
+    "frontend_values": 516,
     "backend_values": 690,
     "uncovered_values": 861,
     "db_constrained_columns": 164
