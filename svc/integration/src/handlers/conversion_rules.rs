@@ -528,3 +528,106 @@ pub async fn disable_conversion_rule_api(
         }
     }
 }
+
+// ===== 前端 V2 契约别名：/conversion-rules*（与 /rules* 同 handler，独立注解承载契约） =====
+
+/// V2 别名：GET /api/integration/conversion-rules
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["integration:conversion:read"])),
+    path = "/api/integration/conversion-rules",
+    tag = "integration",
+    responses(
+        (status = 200, description = "OK"),
+    ),
+)]
+pub async fn list_conversion_rules_v2_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<Vec<ConversionRule>> {
+    list_conversion_rules_api(State(state), Extension(txn_arc)).await
+}
+
+/// V2 别名：POST /api/integration/conversion-rules
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["integration:conversion:write"])),
+    path = "/api/integration/conversion-rules",
+    request_body = CreateConversionRuleRequest,
+    tag = "integration",
+    responses(
+        (status = 200, description = "OK"),
+    ),
+)]
+pub async fn create_conversion_rule_v2_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(req): Json<CreateConversionRuleRequest>,
+) -> ApiResponse<ConversionRule> {
+    create_conversion_rule_api(State(state), Extension(txn_arc), Json(req)).await
+}
+
+/// V2 别名：GET /api/integration/conversion-rules/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["integration:conversion:read"])),
+    path = "/api/integration/conversion-rules/{id}",
+    tag = "integration",
+    params(
+        ("id" = Uuid, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK"),
+    ),
+)]
+pub async fn get_conversion_rule_v2_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+) -> ApiResponse<ConversionRule> {
+    get_conversion_rule_api(State(state), Extension(txn_arc), Path(id)).await
+}
+
+/// V2 别名：PUT /api/integration/conversion-rules/{id}
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["integration:conversion:write"])),
+    path = "/api/integration/conversion-rules/{id}",
+    request_body = UpdateConversionRuleRequest,
+    tag = "integration",
+    params(
+        ("id" = Uuid, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK"),
+    ),
+)]
+pub async fn update_conversion_rule_v2_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<UpdateConversionRuleRequest>,
+) -> ApiResponse<ConversionRule> {
+    update_conversion_rule_api(State(state), Extension(txn_arc), Path(id), Json(req)).await
+}
+
+/// V2 别名：DELETE /api/integration/conversion-rules/{id}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["integration:conversion:write"])),
+    path = "/api/integration/conversion-rules/{id}",
+    tag = "integration",
+    params(
+        ("id" = Uuid, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK"),
+    ),
+)]
+pub async fn delete_conversion_rule_v2_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+) -> ApiResponse<()> {
+    delete_conversion_rule_api(State(state), Extension(txn_arc), Path(id)).await
+}

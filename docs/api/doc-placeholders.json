@@ -1,12 +1,11 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-08",
-  "count": 38,
+  "count": 30,
   "by_crate": {
     "crm": 2,
     "gis": 1,
     "hrm": 5,
-    "integration": 8,
     "lims": 6,
     "master-data": 3,
     "mobile": 7,
@@ -70,62 +69,6 @@
       "path": "/api/hrm/roles/{id}",
       "domain": "hrm",
       "file": "svc/hrm/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_integration_external_erp_connections_id_put",
-      "method": "PUT",
-      "path": "/api/integration/external-erp/connections/{id}",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_integration_external_erp_connections_id_delete",
-      "method": "DELETE",
-      "path": "/api/integration/external-erp/connections/{id}",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_integration_conversion_rules_get",
-      "method": "GET",
-      "path": "/api/integration/conversion-rules",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_integration_conversion_rules_post",
-      "method": "POST",
-      "path": "/api/integration/conversion-rules",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_integration_conversion_rules_id_delete",
-      "method": "DELETE",
-      "path": "/api/integration/conversion-rules/{id}",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_integration_conversion_rules_id_get",
-      "method": "GET",
-      "path": "/api/integration/conversion-rules/{id}",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_integration_conversion_rules_id_put",
-      "method": "PUT",
-      "path": "/api/integration/conversion-rules/{id}",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_gap_t215_9046041457",
-      "method": "POST",
-      "path": "/api/integration/external-erp/connections",
-      "domain": "integration",
-      "file": "svc/integration/src/openapi.rs"
     },
     {
       "symbol": "_doc_lims_samples_lifecycle_event",

@@ -182,23 +182,23 @@ fn create_routes_inner(
         // 前端 V2 契约别名：/conversion-rules（与 /rules 同 handler）
         .route(
             "/conversion-rules",
-            get(conversion_rules::list_conversion_rules_api),
+            get(conversion_rules::list_conversion_rules_v2_alias),
         )
         .route(
             "/conversion-rules",
-            post(conversion_rules::create_conversion_rule_api),
+            post(conversion_rules::create_conversion_rule_v2_alias),
         )
         .route(
             "/conversion-rules/{id}",
-            get(conversion_rules::get_conversion_rule_api),
+            get(conversion_rules::get_conversion_rule_v2_alias),
         )
         .route(
             "/conversion-rules/{id}",
-            put(conversion_rules::update_conversion_rule_api),
+            put(conversion_rules::update_conversion_rule_v2_alias),
         )
         .route(
             "/conversion-rules/{id}",
-            delete(conversion_rules::delete_conversion_rule_api),
+            delete(conversion_rules::delete_conversion_rule_v2_alias),
         )
         .layer(from_fn_with_state(
             pool.clone(),

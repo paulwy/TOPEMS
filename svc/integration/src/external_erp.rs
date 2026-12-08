@@ -436,7 +436,7 @@ pub async fn list_connections(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["integration:external_erp:write"])),
-    path = "/api/integration/erp/connections",
+    path = "/api/integration/external-erp/connections",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -698,7 +698,7 @@ async fn get_connection(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["integration:external_erp:write"])),
-    path = "/api/integration/erp/connections/{id}",
+    path = "/api/integration/external-erp/connections/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -776,7 +776,7 @@ pub async fn update_connection(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["integration:external_erp:write"])),
-    path = "/api/integration/erp/connections/{id}",
+    path = "/api/integration/external-erp/connections/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
