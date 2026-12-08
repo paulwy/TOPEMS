@@ -100,17 +100,18 @@ impl UnifiedCoreRealModule {
 
         // 网关根前缀别名：前端 baseURL 直连 /api/mf/registry 与 /api/reports（桌面报表），
         // 不能只在 core 前缀下暴露。别名先 merge、再统一套 auth layer，等同 core 权限。
+        // 别名 router 绑定带 /api 根前缀注解的薄包装（与 core 的 /api/core/* 同源透传）。
         let host_db = topems_shared_db::scope::Db::new(ctx.db.clone(), "public, shared")
             .deny_request_own_txn()
             .deny_request_tenant_scope();
         let host_alias = axum::Router::new()
             .nest(
                 "/api/mf",
-                topems_unified_core::routes::host::mf_routes::<()>(host_db.clone()),
+                topems_unified_core::routes::host::mf_gateway_routes::<()>(host_db.clone()),
             )
             .nest(
                 "/api/reports",
-                topems_unified_core::routes::host::reports_routes::<()>(host_db),
+                topems_unified_core::routes::host::reports_gateway_routes::<()>(host_db),
             );
 
         let routes = axum::Router::new()

@@ -378,3 +378,141 @@ where
         .route("/{id}/refresh", post(refresh_report))
         .layer(Extension(db))
 }
+
+// ============================ 网关根前缀别名（/api/mf、/api/reports） ============================
+//
+// 前端 baseURL 直连根前缀（apps/web registry-api.ts、apps/desktop reports.ts），
+// server 单体模式把同一组 handler 额外 nest 到 /api/mf、/api/reports（见
+// svc/server/src/modules/unified_core_real_module.rs）。utoipa 单函数单 path，
+// 原 handler 注解的是 /api/core/*，故这里为网关别名提供薄包装（独立注解、同参透传），
+// 与 flow monitor 别名（instance_extra.rs）同一范式。
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:read"])),
+    path = "/api/mf/registry",
+    tag = "MF-Registry",
+    responses((status = 200, description = "模块清单数组"))
+)]
+pub async fn get_registry_gateway(
+    Extension(db): Extension<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+) -> impl IntoResponse {
+    get_registry(Extension(db), Extension(txn_arc), Extension(claims)).await
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["system:write"])),
+    path = "/api/mf/registry",
+    tag = "MF-Registry",
+    responses((status = 200, description = "推送结果"), (status = 400, description = "请求体必须是数组"))
+)]
+pub async fn push_registry_gateway(
+    Extension(db): Extension<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Json(body): Json<Value>,
+) -> impl IntoResponse {
+    push_registry(
+        Extension(db),
+        Extension(txn_arc),
+        Extension(claims),
+        Json(body),
+    )
+    .await
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:read"])),
+    path = "/api/reports",
+    tag = "Report",
+    responses((status = 200, description = "报表列表"))
+)]
+pub async fn list_reports_gateway(
+    Extension(db): Extension<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(q): Query<ReportQuery>,
+) -> ApiResponse<Value> {
+    list_reports(
+        Extension(db),
+        Extension(txn_arc),
+        Extension(claims),
+        Query(q),
+    )
+    .await
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["system:read"])),
+    path = "/api/reports/{id}",
+    tag = "Report",
+    params(("id" = String, Path, description = "报表 ID")),
+    responses((status = 200, description = "报表详情"), (status = 404, description = "不存在"))
+)]
+pub async fn get_report_gateway(
+    Extension(db): Extension<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<String>,
+) -> ApiResponse<Value> {
+    get_report(
+        Extension(db),
+        Extension(txn_arc),
+        Extension(claims),
+        Path(id),
+    )
+    .await
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["system:write"])),
+    path = "/api/reports/{id}/refresh",
+    tag = "Report",
+    params(("id" = String, Path, description = "报表 ID")),
+    responses((status = 200, description = "刷新后的报表"), (status = 404, description = "不存在"))
+)]
+pub async fn refresh_report_gateway(
+    Extension(db): Extension<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<String>,
+) -> ApiResponse<Value> {
+    refresh_report(
+        Extension(db),
+        Extension(txn_arc),
+        Extension(claims),
+        Path(id),
+    )
+    .await
+}
+
+/// 网关根前缀别名路由（`/api/mf`）：绑定带 `/api/mf` 注解的薄包装。
+pub fn mf_gateway_routes<S>(db: Db) -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    Router::new()
+        .route(
+            "/registry",
+            get(get_registry_gateway).post(push_registry_gateway),
+        )
+        .layer(Extension(db))
+}
+
+/// 网关根前缀别名路由（`/api/reports`）：绑定带 `/api/reports` 注解的薄包装。
+pub fn reports_gateway_routes<S>(db: Db) -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    Router::new()
+        .route("/", get(list_reports_gateway))
+        .route("/{id}", get(get_report_gateway))
+        .route("/{id}/refresh", post(refresh_report_gateway))
+        .layer(Extension(db))
+}
