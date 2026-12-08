@@ -1439,7 +1439,12 @@
       "k46": "Invalid period format, expected YYYYMM",
       "k47": "From and to companies must differ",
       "k48": "Amount must be greater than 0"
-    }
+    },
+    "risk_v59": {},
+    "tax_v56": {},
+    "risk_v54": {},
+    "forecast_v53": {},
+    "decision_v60": {}
   },
   "finance.voucher_create_page.error": "Error",
   "finance.voucher_create_page.please_input": "Please enter",

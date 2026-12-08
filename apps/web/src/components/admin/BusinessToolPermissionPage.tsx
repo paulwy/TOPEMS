@@ -485,7 +485,7 @@ const BusinessToolPermissionPage: React.FC = () => {
                             <TextField
                               size='small'
                               fullWidth
-                              placeholder='list, get'
+                              placeholder={i18n.t('admin.business_tool_permission_page.operations_placeholder')}
                               value={row.allowed_operations}
                               onChange={(event) =>
                                 updateToolRow(index, { allowed_operations: event.target.value })
