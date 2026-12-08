@@ -202,20 +202,13 @@ fn _health() {}
         crate::notification::update_channel,
         crate::notification::delete_channel,
         crate::notification::test_channel,
-        _doc_communication_im_contact_groups_id_delete,
-        _doc_communication_im_contacts_id_delete,
-        _doc_communication_im_contact_groups_post,
-        _doc_communication_im_contact_groups_id_put,
-        _doc_communication_im_contacts_id_put,
-        crate::mail::mail_health,
-        crate::openapi::_doc_api_communication_notification_notification_channels_get,
-        crate::openapi::_doc_api_communication_notification_notification_channels_post,
-        crate::openapi::_doc_api_communication_notification_notification_channels_id_get,
-        crate::openapi::_doc_api_communication_notification_notification_channels_id_delete,
-        crate::openapi::_doc_api_communication_notification_notification_channels_id_put,
-        crate::openapi::_doc_api_communication_notification_notifications_bulk_delete_all_post,
-        crate::openapi::_doc_api_communication_notification_notify_id_read_post,
-),
+        crate::im::create_contact_group,
+        crate::im::update_contact_group,
+        crate::im::delete_contact_group,
+        crate::im::update_contact,
+        crate::im::remove_contact,
+        crate::notification::mark_as_read_post_alias,
+        crate::mail::mail_health,),
     tags(
         (name = "notification", description = "站内通知消息 API"),
         (name = "location", description = "位置消息与地理围栏 API"),
@@ -234,56 +227,6 @@ fn _health() {}
 // （health_handler 定义在 main.rs，lib 无法直接引用，仅用于生成 OpenAPI spec，
 //   运行期不会被调用）
 pub struct CommunicationApiDoc;
-
-/// 文档用：DELETE /api/communication/im/contact-groups/{id}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = [])),
-    path = "/api/communication/im/contact-groups/{id}",
-    tag = "communication",
-    responses((status = 200, description = "delete /api/communication/im/contact-groups/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_communication_im_contact_groups_id_delete() {}
-
-/// 文档用：DELETE /api/communication/im/contacts/{id}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = [])),
-    path = "/api/communication/im/contacts/{id}",
-    tag = "communication",
-    responses((status = 200, description = "delete /api/communication/im/contacts/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_communication_im_contacts_id_delete() {}
-
-/// 文档用：POST /api/communication/im/contact-groups
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/communication/im/contact-groups",
-    tag = "communication",
-    responses((status = 200, description = "post /api/communication/im/contact-groups"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_communication_im_contact_groups_post() {}
-
-/// 文档用：PUT /api/communication/im/contact-groups/{id}
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = [])),
-    path = "/api/communication/im/contact-groups/{id}",
-    tag = "communication",
-    responses((status = 200, description = "put /api/communication/im/contact-groups/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_communication_im_contact_groups_id_put() {}
-
-/// 文档用：PUT /api/communication/im/contacts/{id}
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = [])),
-    path = "/api/communication/im/contacts/{id}",
-    tag = "communication",
-    responses((status = 200, description = "put /api/communication/im/contacts/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_communication_im_contacts_id_put() {}
 
 #[cfg(test)]
 mod tests {
@@ -333,73 +276,3 @@ mod tests {
         assert!(desc.contains("通讯渠道"));
     }
 }
-
-/// 文档用：GET /api/communication/notification/notification/channels（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["communication:read"])),
-    path = "/api/communication/notification/notification/channels",
-    tag = "communication",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_communication_notification_notification_channels_get() {}
-
-/// 文档用：POST /api/communication/notification/notification/channels（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["communication:read"])),
-    path = "/api/communication/notification/notification/channels",
-    tag = "communication",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_communication_notification_notification_channels_post() {}
-
-/// 文档用：GET /api/communication/notification/notification/channels/{id}（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["communication:read"])),
-    path = "/api/communication/notification/notification/channels/{id}",
-    tag = "communication",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_communication_notification_notification_channels_id_get() {}
-
-/// 文档用：DELETE /api/communication/notification/notification/channels/{id}（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["communication:read"])),
-    path = "/api/communication/notification/notification/channels/{id}",
-    tag = "communication",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_communication_notification_notification_channels_id_delete() {}
-
-/// 文档用：PUT /api/communication/notification/notification/channels/{id}（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = ["communication:read"])),
-    path = "/api/communication/notification/notification/channels/{id}",
-    tag = "communication",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_communication_notification_notification_channels_id_put() {}
-
-/// 文档用：POST /api/communication/notification/notifications/bulk-delete-all（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["communication:read"])),
-    path = "/api/communication/notification/notifications/bulk-delete-all",
-    tag = "communication",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_communication_notification_notifications_bulk_delete_all_post() {}
-
-/// 文档用：POST /api/communication/notification/notify/{id}/read（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["communication:read"])),
-    path = "/api/communication/notification/notify/{id}/read",
-    tag = "communication",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_communication_notification_notify_id_read_post() {}

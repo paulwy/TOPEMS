@@ -3093,7 +3093,7 @@ async fn send_notification_email(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
-    path = "/notification/push-config/channels",
+    path = "/notification/channels",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -3192,7 +3192,7 @@ pub async fn list_channels(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
-    path = "/notification/push-config/channels/{id}",
+    path = "/notification/channels/{id}",
     params(
         ("id" = String, Path, description = "Channel ID")
     ),
@@ -3261,7 +3261,7 @@ pub async fn get_channel(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
-    path = "/notification/push-config/channels",
+    path = "/notification/channels",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -3362,7 +3362,7 @@ pub async fn create_channel(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["communication:notification:write"])),
-    path = "/notification/push-config/channels/{id}",
+    path = "/notification/channels/{id}",
     params(
         ("id" = String, Path, description = "Channel ID")
     ),
@@ -3473,7 +3473,7 @@ pub async fn update_channel(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["communication:notification:write"])),
-    path = "/notification/push-config/channels/{id}",
+    path = "/notification/channels/{id}",
     params(
         ("id" = String, Path, description = "Channel ID")
     ),
@@ -7126,4 +7126,21 @@ mod tests {
         assert_eq!(v["success"], true);
         assert_eq!(v["data"]["deleted_count"], 0);
     }
+}
+
+// 兼容/别名挂载：POST /notify/<built-in function id>/read 与 PUT /notification/notifications/{id} 同实现，本包装承载 POST 注解
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["communication:read"])),
+    path = "/notify/{id}/read",
+    tag = "communication",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn mark_as_read_post_alias(
+    State(db): State<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+) -> Json<serde_json::Value> {
+    mark_as_read(State(db), Extension(txn_arc), Extension(claims), Path(id)).await
 }

@@ -990,6 +990,14 @@ pub async fn list_contact_groups(State(_db): State<Db>) -> Json<serde_json::Valu
     ))
 }
 
+// 文档注解迁移：原 _doc_communication_im_contact_groups_post 影子
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/communication/im/contact-groups",
+    tag = "communication",
+    responses((status = 200, description = "post /api/communication/im/contact-groups"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_contact_group(
     State(_db): State<Db>,
     Json(_payload): Json<serde_json::Value>,
@@ -1000,6 +1008,14 @@ pub async fn create_contact_group(
     ))
 }
 
+// 文档注解迁移：原 _doc_communication_im_contact_groups_id_put 影子
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/communication/im/contact-groups/{id}",
+    tag = "communication",
+    responses((status = 200, description = "put /api/communication/im/contact-groups/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_contact_group(
     State(_db): State<Db>,
     Path(_id): Path<String>,
@@ -1011,6 +1027,14 @@ pub async fn update_contact_group(
     ))
 }
 
+// 文档注解迁移：原 _doc_communication_im_contact_groups_id_delete 影子
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/communication/im/contact-groups/{id}",
+    tag = "communication",
+    responses((status = 200, description = "delete /api/communication/im/contact-groups/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_contact_group(
     State(_db): State<Db>,
     Path(_id): Path<String>,
@@ -1196,6 +1220,14 @@ pub async fn get_contact(
     ))
 }
 
+// 文档注解迁移：原 _doc_communication_im_contacts_id_delete 影子
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/communication/im/contacts/{id}",
+    tag = "communication",
+    responses((status = 200, description = "delete /api/communication/im/contacts/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn remove_contact(
     State(_db): State<Db>,
     Path(_id): Path<String>,
@@ -1206,6 +1238,14 @@ pub async fn remove_contact(
     ))
 }
 
+// 文档注解迁移：原 _doc_communication_im_contacts_id_put 影子
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/communication/im/contacts/{id}",
+    tag = "communication",
+    responses((status = 200, description = "put /api/communication/im/contacts/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_contact(
     State(_db): State<Db>,
     Path(_id): Path<String>,
