@@ -1229,6 +1229,11 @@ jobs:
       - name: Run API boundary gate (⑨, 2026-09-09)
         run: node scripts/ci/check-api-boundary.cjs
 
+      # 空实现处理器门禁（2026-12-08）：前端「按钮点了没反应」类缺陷不进绑定池
+      # （池只认 api 层有没有该路径+方法的调用），故单列一条棘轮门禁。
+      - name: Run empty handler gate (no new placeholder handlers)
+        run: node scripts/ci/check-empty-handlers.mjs --gate
+
   design-system-check:
     name: Design System Token Check
     needs: changes

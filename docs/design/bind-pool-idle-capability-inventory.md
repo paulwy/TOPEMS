@@ -236,3 +236,13 @@ v107 池 P1 65 → 64。
 
 **未验证**：没有起 lims/qms/ehs + integration 做端到端（需 4 个服务 + `INTERNAL_API_TOKEN` + 库）。
 剩余待确认项：LIMS 集成 handler 依赖 `RlsTxnCell` 注入，无租户上下文时是否可用未实测，需在有环境时跑一次真实集成调用。
+
+**空实现处理器门禁落地（2026-12-08）**：上一条「口径洞察」里提的「api 有、页面空函数需要另一套扫描」已做成门禁：
+
+- 新脚本 `scripts/ci/check-empty-handlers.mjs`，四条规则（`onXxx={ () => {} }` / `onXxx: () => {}` / `const handleXxx = () => {}` / `=> { void a; void b; }`），
+  基线 `scripts/ci/empty-handlers-baseline.json` 42 条，CI 挂 `frontend-lint` job 末尾，`--gate` 只降不升，`--selftest` 8 条样例自检通过。
+- 首批修掉模板级 4 条（影响 27 个使用方）：`FormPageTemplate` 的「编辑」按钮与 error/success 关闭按钮、
+  `SettingsPageTemplate` 的 success 关闭按钮，原来都是空 `onClick`。修法是新增可选 `onEdit` / `onDismissAlert`，
+  **不传就不渲染**（`mode`、`error`、`success` 都是受控 prop，模板自己切不了态也清不了提示），避免把死按钮换成另一个假按钮。
+- 存量分类与处置写进 `docs/design/empty-handler-audit.md`：tms 6 条是 FSM 表超前于后端端点（需产品定「补端点 or 收敛 FSM 表」），
+  qms APQP/8D 端点齐可参照检验单方式接线，rd 7 条多为 api 方法已在、页面动作未接。
