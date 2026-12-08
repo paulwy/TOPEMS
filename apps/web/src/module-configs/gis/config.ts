@@ -16,6 +16,7 @@ export const GIS_PATHS = {
   geodata: '/gis/geodata',
   baseMaps: '/gis/base-maps',
   spatial: '/gis/spatial',
+  locations: '/gis/locations',
 } as const;
 export interface DashboardPageProps {}
 
@@ -141,6 +142,20 @@ export const gisModuleConfig: RouteModuleConfig = {
       template: 'list',
       group: 'master',
       requiredPermissions: ['gis:map:read'],
+      action: 'read',
+    } as RouteConfigV2,
+    {
+      path: GIS_PATHS.locations,
+      element: lazyWithRetry(() => import('@/components/gis/GisLocationPage'), 'GisLocationPage'),
+      module: 'gis',
+      code: 'gis-locations',
+      get title() {
+        return i18n.t('gis.nav.gis-locations');
+      },
+      titleKey: 'gis.nav.gis-locations',
+      template: 'list',
+      group: 'master',
+      requiredPermissions: ['gis:read'],
       action: 'read',
     } as RouteConfigV2,
     {
@@ -288,6 +303,21 @@ export const gisNavConfig: ModuleNavConfig = {
       group: 'master',
       get description() {
         return i18n.t('gis.nav.gis-base-maps_desc');
+      },
+    },
+    {
+      code: 'gis-locations',
+      get label() {
+        return i18n.t('gis.nav.gis-locations');
+      },
+      labelKey: 'gis.nav.gis-locations',
+      icon: 'MapPin',
+      path: GIS_PATHS.locations,
+      permission: 'gis:read',
+      order: 8,
+      group: 'master',
+      get description() {
+        return i18n.t('gis.nav.gis-locations_desc');
       },
     },
     {

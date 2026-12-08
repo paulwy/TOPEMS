@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import i18n from '@/i18n';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { MapPin, Plus, Pencil, Trash2 } from 'lucide-react';
 import {
   Box,
   Button,
@@ -25,7 +25,7 @@ import {
   Typography,
 } from '@mui/material';
 import { gisDeviceApi } from '@/api/gis/devices';
-import type { GisDevice } from '@/api/gis/devices';
+import type { DeviceLocationPayload, GisDevice } from '@/api/gis/devices';
 import { useNotificationStore } from '@/store';
 
 import { PageContainer } from '@/components/common';
@@ -47,6 +47,8 @@ const DevicePage: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
+  const [locationTarget, setLocationTarget] = useState<GisDevice | null>(null);
+  const [locForm, setLocForm] = useState<Record<string, string>>({});
 
   const pageSize = 10;
   const queryKey = 'gis-devices';
@@ -87,6 +89,46 @@ const DevicePage: React.FC = () => {
     },
     onError: () => addNotification({ type: 'error', message: t('gis.devices.deleteFailed') }),
   });
+
+  const locationMutation = useMutation<void, Error, { id: string; payload: DeviceLocationPayload }>(
+    {
+      mutationFn: async ({ id, payload }) => {
+        await gisDeviceApi.recordLocation(id, payload);
+      },
+      onSuccess: () => {
+        addNotification({ type: 'success', message: t('gis.devices.locationSaved') });
+        setLocationTarget(null);
+        setLocForm({});
+        invalidate();
+      },
+      onError: () =>
+        addNotification({ type: 'error', message: t('gis.devices.locationSaveFailed') }),
+    }
+  );
+
+  const submitLocation = () => {
+    if (!locationTarget) return;
+    const lng = Number(locForm.lng);
+    const lat = Number(locForm.lat);
+    if (Number.isNaN(lng) || Number.isNaN(lat)) {
+      addNotification({ type: 'error', message: t('gis.devices.locationInvalid') });
+      return;
+    }
+    const optionalNumber = (key: string): number | undefined => {
+      const raw = (locForm[key] ?? '').trim();
+      if (!raw) return undefined;
+      const value = Number(raw);
+      return Number.isNaN(value) ? undefined : value;
+    };
+    const payload: DeviceLocationPayload = {
+      position: { type: 'Point', coordinates: [lng, lat] },
+      accuracy: optionalNumber('accuracy'),
+      speed: optionalNumber('speed'),
+      battery_level: optionalNumber('battery_level'),
+      signal_strength: optionalNumber('signal_strength'),
+    };
+    locationMutation.mutate({ id: locationTarget.id, payload });
+  };
 
   const openCreate = () => {
     setEditingId(null);
@@ -222,6 +264,17 @@ const DevicePage: React.FC = () => {
                           <Pencil size={16} />
                         </IconButton>
                         <IconButton
+                          aria-label={i18n.t('gis.devices.recordLocation')}
+                          size='small'
+                          data-testid='device-location-btn'
+                          onClick={() => {
+                            setLocationTarget(row);
+                            setLocForm({});
+                          }}
+                        >
+                          <MapPin size={16} />
+                        </IconButton>
+                        <IconButton
                           aria-label={i18n.t('common.delete')}
                           size='small'
                           color='error'
@@ -275,6 +328,100 @@ const DevicePage: React.FC = () => {
             <Button
               variant='contained'
               onClick={() => saveMutation.mutate()}
+            >
+              {t('gis.devices.save')}
+            </Button>
+          </DialogActions>
+        </Dialog>
+        <Dialog
+          open={locationTarget !== null}
+          onClose={() => setLocationTarget(null)}
+          maxWidth='sm'
+          fullWidth
+        >
+          <DialogTitle>
+            {t('gis.devices.recordLocation')} · {locationTarget?.device_name ?? ''}
+          </DialogTitle>
+          <DialogContent>
+            <Stack
+              spacing={2}
+              sx={{ mt: 1 }}
+            >
+              <Stack
+                direction='row'
+                spacing={2}
+              >
+                <TextField
+                  size='small'
+                  label={t('gis.devices.longitude')}
+                  value={locForm.lng ?? ''}
+                  onChange={(e) => setLocForm((prev) => ({ ...prev, lng: e.target.value }))}
+                  type='number'
+                  fullWidth
+                />
+                <TextField
+                  size='small'
+                  label={t('gis.devices.latitude')}
+                  value={locForm.lat ?? ''}
+                  onChange={(e) => setLocForm((prev) => ({ ...prev, lat: e.target.value }))}
+                  type='number'
+                  fullWidth
+                />
+              </Stack>
+              <Stack
+                direction='row'
+                spacing={2}
+              >
+                <TextField
+                  size='small'
+                  label={t('gis.devices.accuracy')}
+                  value={locForm.accuracy ?? ''}
+                  onChange={(e) => setLocForm((prev) => ({ ...prev, accuracy: e.target.value }))}
+                  type='number'
+                  fullWidth
+                />
+                <TextField
+                  size='small'
+                  label={t('gis.devices.speed')}
+                  value={locForm.speed ?? ''}
+                  onChange={(e) => setLocForm((prev) => ({ ...prev, speed: e.target.value }))}
+                  type='number'
+                  fullWidth
+                />
+              </Stack>
+              <Stack
+                direction='row'
+                spacing={2}
+              >
+                <TextField
+                  size='small'
+                  label={t('gis.devices.batteryLevel')}
+                  value={locForm.battery_level ?? ''}
+                  onChange={(e) =>
+                    setLocForm((prev) => ({ ...prev, battery_level: e.target.value }))
+                  }
+                  type='number'
+                  fullWidth
+                />
+                <TextField
+                  size='small'
+                  label={t('gis.devices.signalStrength')}
+                  value={locForm.signal_strength ?? ''}
+                  onChange={(e) =>
+                    setLocForm((prev) => ({ ...prev, signal_strength: e.target.value }))
+                  }
+                  type='number'
+                  fullWidth
+                />
+              </Stack>
+            </Stack>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setLocationTarget(null)}>{t('gis.devices.cancel')}</Button>
+            <Button
+              variant='contained'
+              disabled={locationMutation.isPending}
+              onClick={submitLocation}
             >
               {t('gis.devices.save')}
             </Button>
