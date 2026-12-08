@@ -183,7 +183,7 @@ pub async fn list_products(
 
     let result = sqlx::query_as::<_, SupplierProduct>(
         only_own_schema_query!("srm", r#"
-        SELECT id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at,
+        SELECT id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price::float8 AS unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at,
           (SELECT s.name FROM srm.suppliers s WHERE s.id = supplier_id) AS supplier_name
         FROM srm.supplier_products
           WHERE ($1::text IS NULL OR name ILIKE $1 OR product_no ILIKE $1)
@@ -349,9 +349,9 @@ pub async fn create_product(
 
     let result = sqlx::query_as::<_, SupplierProduct>(
         only_own_schema_query!("srm", r#"
-        INSERT INTO srm.supplier_products (id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
-        RETURNING id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at
+        INSERT INTO srm.supplier_products (id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price::float8 AS unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, ($9::float8)::numeric(10,2), $10, $11, $12, $13, $14, $15, $16, $17)
+        RETURNING id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price::float8 AS unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at
         "#, "srm"),
     )
     .bind(id)
@@ -423,7 +423,7 @@ pub async fn get_product(
 
     let result = sqlx::query_as::<_, SupplierProduct>(
         only_own_schema_query!("srm", r#"
-        SELECT id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at,
+        SELECT id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price::float8 AS unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at,
           (SELECT s.name FROM srm.suppliers s WHERE s.id = supplier_id) AS supplier_name
         FROM srm.supplier_products WHERE id = $1
         "#, "srm"),
@@ -476,7 +476,7 @@ pub async fn update_product(
     };
 
     let existing = sqlx::query_as::<_, SupplierProduct>(
-        only_own_schema_query!("srm", "SELECT id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at, (SELECT s.name FROM srm.suppliers s WHERE s.id = supplier_id) AS supplier_name FROM srm.supplier_products WHERE deleted_at IS NULL AND id = $1", "srm"),
+        only_own_schema_query!("srm", "SELECT id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price::float8 AS unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at, (SELECT s.name FROM srm.suppliers s WHERE s.id = supplier_id) AS supplier_name FROM srm.supplier_products WHERE deleted_at IS NULL AND id = $1", "srm"),
     )
     .bind(id)
     .fetch_optional(&mut **txn)
@@ -569,9 +569,9 @@ pub async fn update_product(
     let result = sqlx::query_as::<_, SupplierProduct>(
         only_own_schema_query!("srm", r#"
         UPDATE srm.supplier_products SET
-            product_no = $2, supplier_id = $3, name = $4, description = $5, category = $6, unit = $7, unit_price = $8, currency = $9, min_order_qty = $10, lead_time_days = $11, status = $12, specifications = $13, updated_at = $14
+            product_no = $2, supplier_id = $3, name = $4, description = $5, category = $6, unit = $7, unit_price = ($8::float8)::numeric(10,2), currency = $9, min_order_qty = $10, lead_time_days = $11, status = $12, specifications = $13, updated_at = $14
         WHERE id = $1 AND tenant_id = $15
-        RETURNING id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at
+        RETURNING id, tenant_id, product_no, supplier_id, name, description, category, unit, unit_price::float8 AS unit_price, currency, min_order_qty, lead_time_days, status, specifications, created_by, created_at, updated_at
         "#, "srm"),
     )
     .bind(id)
