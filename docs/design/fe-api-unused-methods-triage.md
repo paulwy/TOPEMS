@@ -185,29 +185,35 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 
 结论：D 档不产生死代码，继续在这层删收益为 0，停止。
 
-## E 档（101 个对象 / 只裁导出面）## E 档（101 个对象 / 只裁导出面）
+## E 档（173 个 `api-only` 对象：勘查结论——不可裁，关闭）
 
-| 模块 | 对象 | 方法数 | 文件 |
-|---|---|---|---|
-| ehs | `environmentalComplianceApi` | 27 | `api/ehs/environmentalCompliance.ts` |
-| ehs | `occupationalDiseaseApi` | 22 | `api/ehs/occupationalDisease.ts` |
-| tenant | `tenantConfigApi` | 22 | `api/tenant/config.ts` |
-| ehs | `occupationalHealthApi` | 20 | `api/ehs/occupationalHealth.ts` |
-| notification | `groupApi` | 19 | `api/notification/group.ts` |
-| notification | `digestApi` | 18 | `api/notification/digest.ts` |
-| tenant | `tenantSecurityApi` | 18 | `api/tenant/security.ts` |
-| workflow | `formDefinitionApi` | 18 | `api/workflow/form.ts` |
+原设想：这些对象没被页面调用，只该移除对外导出/短名，保留实现。按此口径逐对象核了三件事：
+① `index.ts` 是否有具名再导出 ② 是否通过 `export *` 间接导出 ③ src 全量是否有外部引用。
 
-这些对象没被页面直接调，但被同模块其他 api 文件内部包装（如 `ehsApi` 聚合再导出），
-只该移除对外导出/短名，内部实现保留。
+| 分类 | 数量 | 说明 |
+|---|---|---|
+| `index.ts` 具名再导出 | 119 | 其中 111 个在 src 里仍有外部引用（多为单测直接测该对象、页面以同名常量/聚合成员使用） |
+| `export *` 间接导出 | 43 | 删 `export *` 会连带删掉同文件里仍在用的导出 |
+| 不在 index | 11 | 无可裁导出面 |
+| **真正可安全裁** | **8** | `ehs complianceApi/accidentApi/emergencyApi/environmentApi/incidentApi`、`integration conversionRuleApi`、`workflow historyApi`、`automation automationDashboardApi` |
+
+**结论：不裁，E 档关闭。** 理由：
+
+1. 8 行再导出的删除对 api 层表面几乎无影响，却会让将来接线的唯一入口消失（与 C 档保留零入口封装的判断一致）；
+2. 111 个"有外部引用"的对象是被**单测直接覆盖**的活能力——它们本质是 C 档的另一种形态（有测试、页面不直调），删导出会直接打断测试；
+3. 对象级 `api-only` 与"对外可裁"不是一回事：对象里少量方法经聚合对象在用（`ehsApi.hazards.list()` 这类），其余方法只在 api 内部或单测里，所以对象整体判 internal。
+
+这条也修正了早前"E 档 101 个可裁"的乐观估计：那是按方法级 internal 数累加得出的上限，不是可裁面。
 
 ## 处置顺序（按可执行性）
 
-1. **A 档已完成**（四批，累计 79 文件 / 358 方法）：剩 29 个 qms 适配层按第五维保留。
-2. **B 档已完成**（13 个函数）：直接摘函数、类型原地保留；只有整文件删才需要迁类型前置。
-3. **C 档等裁决**：不擅自删。要么接线（进 to_bind 主线），要么产品确认下线。
-4. **D 档（review 256）**：先人工扫一遍，`appMentions>0` 的多半是映射表/动态键，不可删。
-5. **E 档最后**：只裁导出，收益是减小公共面，不影响运行。
+1. **A 档已完成**（五批，累计删 80+ 文件 / 380+ 方法）：剩 3 个 qms 适配层按第五维保留。
+2. **B 档已完成**（13 个函数，`#914`）：直接摘函数、类型原地保留；只有整文件删才需要迁类型前置。
+3. **C 档已完成**（`#918`/`#923`/`#926`）：11 个接线进页面，2 个重复壳下线，2 个零入口保留待定页面。
+4. **D 档已关闭**（可删候选 0）：`appMentions` 命中的对象全部在真实代码里。
+5. **E 档已关闭**（可安全裁 8 行，不做）：对象级 `api-only` ≠ 对外可裁，111 个被单测覆盖属活能力。
+
+**本层（api 导出方法 → 页面调用点）治理到此收口。** 剩下的是池侧 P1 三条后端随删定性，与前端这层无关。
 
 ## 与 to_bind 池的联动（重要）
 
