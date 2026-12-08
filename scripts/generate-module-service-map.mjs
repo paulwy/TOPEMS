@@ -354,15 +354,47 @@ function toMd(d) {
   return md;
 }
 
+// 生成日期是唯一允许天然变动的行，比对前剔除。
+const mapStrip = (s) => (s || '').replace(/^# 生成日期：.*$/m, '').trim();
+const mapMatches = (text, expected) => mapStrip(text) === mapStrip(expected);
+
+function selftest(d) {
+  const expected = toYaml(d);
+  const actual = read(OUT_YAML);
+  if (!actual) {
+    console.error('[Gate MSMAP] SELFTEST FAIL：config/module-service-map.yaml 不存在，无法注入反证');
+    return 1;
+  }
+  if (!mapMatches(actual, expected)) {
+    console.error('[Gate MSMAP] SELFTEST FAIL：当前仓库映射已漂移（先 --write），自证基线不成立');
+    return 1;
+  }
+  // 反证：注入一条 version 漂移，比对必须判红
+  const mutated = actual.replace(/^version: \d+$/m, 'version: 999');
+  if (mutated === actual) {
+    console.error('[Gate MSMAP] SELFTEST FAIL：无法注入漂移（缺少 version 行），判据不可信');
+    return 1;
+  }
+  if (mapMatches(mutated, expected)) {
+    console.error('[Gate MSMAP] SELFTEST FAIL：注入漂移未被判红（判据失效）');
+    return 1;
+  }
+  console.log('[Gate MSMAP] SELFTEST PASS：注入 version 漂移判红 / 还原判绿（改坏转红、还原转绿）');
+  return 0;
+}
+
 function main() {
   const args = process.argv.slice(2);
   const d = build();
 
+  if (args.includes('--selftest')) {
+    process.exit(selftest(d));
+  }
+
   if (args.includes('--check')) {
     const expected = toYaml(d);
     const actual = read(OUT_YAML);
-    const strip = (s) => s.replace(/^# 生成日期：.*$/m, '').trim();
-    if (strip(actual) !== strip(expected)) {
+    if (!mapMatches(actual, expected)) {
       console.error('[Gate MSMAP] FAIL: config/module-service-map.yaml 与本仓现状不一致');
       console.error('  修复：node scripts/generate-module-service-map.mjs --write && git add config/module-service-map.yaml docs/architecture/module-service-map.md');
       process.exit(1);
