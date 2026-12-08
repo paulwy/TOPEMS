@@ -1,8 +1,25 @@
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, X, ShoppingCart, CheckCircle, Layers, ShieldAlert } from 'lucide-react';
-import { Box, Button } from '@mui/material';
+import {
+  Check,
+  X,
+  ShoppingCart,
+  CheckCircle,
+  Layers,
+  ShieldAlert,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
+import {
+  Box,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  TextField,
+} from '@mui/material';
 
 import CrudPage from '@/components/templates/CrudPage';
 import type { CrudApiAdapter, CrudTab } from '@/components/templates/CrudPage';
@@ -91,6 +108,13 @@ const MrpSuggestionPage: React.FC = () => {
   // T126：建议不该只是列表——按物料聚成一料一单，直接落草稿采购单
   const [orderOpen, setOrderOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [editRow, setEditRow] = useState<MrpSuggestion | null>(null);
+  const [editForm, setEditForm] = useState({
+    suggested_quantity: '',
+    lead_time_days: '',
+    suggested_order_date: '',
+    remarks: '',
+  });
   const queryClient = useQueryClient();
 
   // T45：写操作此前只弹成功提示、不发请求。这里统一接真实接口并刷新列表。
@@ -183,6 +207,86 @@ const MrpSuggestionPage: React.FC = () => {
       addNotification({
         type: 'error',
         title: i18n.t('scm.mrp_suggestion_page.k22'),
+        message: errors[0],
+      });
+    }
+  };
+
+  const openEdit = (row: MrpSuggestion) => {
+    setEditForm({
+      suggested_quantity: String(row.suggested_quantity ?? ''),
+      lead_time_days: row.lead_time_days == null ? '' : String(row.lead_time_days),
+      suggested_order_date: row.suggested_order_date ?? '',
+      remarks: row.remarks ?? '',
+    });
+    setEditRow(row);
+  };
+
+  // 调整建议：只发非空字段，避免把未改的列覆盖成空值（后端 COALESCE，传 null 才是不改）
+  const runUpdate = async () => {
+    if (!editRow) return;
+    const payload: {
+      suggested_quantity?: number;
+      lead_time_days?: number;
+      suggested_order_date?: string;
+      remarks?: string;
+    } = {};
+    const qty = editForm.suggested_quantity.trim();
+    if (qty) payload.suggested_quantity = Number(qty);
+    const lead = editForm.lead_time_days.trim();
+    if (lead) payload.lead_time_days = Number(lead);
+    if (editForm.suggested_order_date) payload.suggested_order_date = editForm.suggested_order_date;
+    payload.remarks = editForm.remarks;
+    try {
+      const res = await scmApi.mrpSuggestions.update(editRow.id, payload);
+      if (res.success) {
+        addNotification({
+          type: 'success',
+          title: i18n.t('scm.mrp_suggestion_page.k47'),
+          message: res.message || '',
+        });
+        setEditRow(null);
+        await refresh();
+      } else {
+        addNotification({
+          type: 'error',
+          title: i18n.t('scm.mrp_suggestion_page.k40'),
+          message: res.message || '',
+        });
+      }
+    } catch (err) {
+      addNotification({
+        type: 'error',
+        title: i18n.t('scm.mrp_suggestion_page.k40'),
+        message: err instanceof Error ? err.message : String(err),
+      });
+    }
+  };
+
+  const runDelete = async (ids: string[]) => {
+    let done = 0;
+    const errors: string[] = [];
+    for (const id of ids) {
+      try {
+        const res = await scmApi.mrpSuggestions.remove(id);
+        if (res.success) done += 1;
+        else errors.push(res.message || '');
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err));
+      }
+    }
+    await refresh();
+    if (done > 0) {
+      addNotification({
+        type: 'success',
+        title: i18n.t('scm.mrp_suggestion_page.k48'),
+        message: i18n.t('scm.mrp_suggestion_page.e1', { v1: done }),
+      });
+    }
+    if (errors.length > 0) {
+      addNotification({
+        type: 'error',
+        title: i18n.t('scm.mrp_suggestion_page.k46'),
         message: errors[0],
       });
     }
@@ -285,6 +389,29 @@ const MrpSuggestionPage: React.FC = () => {
       show: (row) => row.status === 'confirmed',
       onClick: (row) => handleGenerateRequisition(row),
     },
+    {
+      key: 'edit',
+      label: t('scm.mrp_suggestion_page.k40'),
+      icon: <Pencil size={14} />,
+      color: 'primary',
+      show: (row) => row.status === 'pending' || row.status === 'draft',
+      onClick: (row) => openEdit(row),
+    },
+    {
+      key: 'delete',
+      label: t('scm.mrp_suggestion_page.k46'),
+      icon: <Trash2 size={14} />,
+      color: 'error',
+      show: (row) => row.status === 'pending' || row.status === 'draft',
+      onClick: (row) => {
+        setPendingAction({
+          title: t('scm.mrp_suggestion_page.k46'),
+          message: i18n.t('scm.mrp_suggestion_page.k49'),
+          onConfirm: () => void runDelete([row.id]),
+          danger: true,
+        });
+      },
+    },
   ];
 
   const tabs: CrudTab[] = [
@@ -326,6 +453,58 @@ const MrpSuggestionPage: React.FC = () => {
           </Box>
         }
       />
+
+      {editRow ? (
+        <Dialog
+          open
+          onClose={() => setEditRow(null)}
+          maxWidth='sm'
+          fullWidth
+        >
+          <DialogTitle>{t('scm.mrp_suggestion_page.k40')}</DialogTitle>
+          <DialogContent>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+              <TextField
+                label={t('scm.mrp_suggestion_page.k41')}
+                type='number'
+                value={editForm.suggested_quantity}
+                onChange={(e) => setEditForm((f) => ({ ...f, suggested_quantity: e.target.value }))}
+              />
+              <TextField
+                label={t('scm.mrp_suggestion_page.k42')}
+                type='number'
+                value={editForm.lead_time_days}
+                onChange={(e) => setEditForm((f) => ({ ...f, lead_time_days: e.target.value }))}
+              />
+              <TextField
+                label={t('scm.mrp_suggestion_page.k43')}
+                type='date'
+                slotProps={{ inputLabel: { shrink: true } }}
+                value={editForm.suggested_order_date}
+                onChange={(e) =>
+                  setEditForm((f) => ({ ...f, suggested_order_date: e.target.value }))
+                }
+              />
+              <TextField
+                label={t('scm.mrp_suggestion_page.k44')}
+                multiline
+                minRows={2}
+                value={editForm.remarks}
+                onChange={(e) => setEditForm((f) => ({ ...f, remarks: e.target.value }))}
+              />
+            </Box>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setEditRow(null)}>{t('scm.mrp_suggestion_page.k4')}</Button>
+            <Button
+              variant='contained'
+              onClick={() => void runUpdate()}
+            >
+              {t('scm.mrp_suggestion_page.k45')}
+            </Button>
+          </DialogActions>
+        </Dialog>
+      ) : null}
 
       {orderOpen ? (
         <MrpSuggestionOrderDialog

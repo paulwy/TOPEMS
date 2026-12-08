@@ -79,6 +79,26 @@ export const mrpSuggestionApi = {
     return apiClient.scm.post(`/mrp/suggestions/${id}/to-requisition`, {});
   },
 
+  /** 调整建议（数量/供应商/提前期/日期/备注）。后端无状态限制，UI 只对 pending/draft 开放。 */
+  update: async (
+    id: string,
+    data: {
+      suggested_quantity?: number;
+      supplier_id?: string;
+      lead_time_days?: number;
+      suggested_order_date?: string;
+      suggested_delivery_date?: string;
+      remarks?: string;
+    }
+  ): Promise<ApiResponse<Record<string, unknown>>> => {
+    return apiClient.scm.put(`/mrp/suggestions/${id}`, data);
+  },
+
+  /** 删除建议（同样只对 pending/draft 开放） */
+  remove: async (id: string): Promise<ApiResponse<Record<string, unknown>>> => {
+    return apiClient.scm.delete(`/mrp/suggestions/${id}`);
+  },
+
   importForecasts: async (payload: {
     items: { material_code: string; quantity: number; forecast_date: string }[];
   }): Promise<ApiResponse<{ imported: number }>> => {

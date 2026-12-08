@@ -9,8 +9,8 @@
 所以 E 类不是「清理死代码」，是「产品排期」：按前端现状分三组。
 
 - **A 等价形态（7 条）**：前端用等价端点覆盖了同一能力（如按 id 打印 vs 批量打印、任务级审批 vs 实例级审批、`/customers/{id}/tags` vs `/customers/{id}/profile/tags`）。已登记 `docs/design/fe-bind-pool-equivalent-paths.json`，池脚本按显式条目判定为「等价形态」，不接线、不下线。
-- **B 页面在、缺动作（8 条）**：前端已有该资源的列表/详情页，只缺某个写动作。这是真正值得排期的接线债；其中 finance `/reports/*` 6 条已于 2026-12-08 接线（#644）。
-- **C 无同资源 UI（40 条）**：前端连该资源都没调过，属于页面/模块未建。和 D 类一样需要产品先决定「建页面」还是「下线后端」。
+- **B 页面在、缺动作（5 条）**：前端已有该资源的列表/详情页，只缺某个写动作。这是真正值得排期的接线债；其中 finance `/reports/*` 6 条已于 2026-12-08 接线（#644）。
+- **C 无同资源 UI（43 条）**：前端连该资源都没调过，属于页面/模块未建。和 D 类一样需要产品先决定「建页面」还是「下线后端」。
 
 ## 二轮复核（2026-12-08，接线前逐条验页面）
 
@@ -24,7 +24,12 @@
 - **unified-core `PUT /iam/users/{user_id}/company-scopes`**：只有 reactQuery 的 key 常量，无页面无方法 → C。
 - **crm `POST|DELETE /customers/{id}/profile/tags` 2 条**：前端打/去标签用的是 `/customers/{id}/tags` 与 `/customers/{id}/tags/{tagId}`，同能力不同形态 → 等价形态（登记表新增 `segments` 支持：显式声明要折叠的固定段，如 `profile`，仍不做通用放宽）。
 
-复核后的真 B 只剩 8 条：erp consolidation confirm/dispute 2、scm mrp-suggestions PUT/DELETE 2、wms stock-takes cancel 1、flow monitor complete 1、workflow publish/unpublish 2（后 2 条要先定「谁有权发布/强制完成」）。
+复核后的真 B 是 8 条；接线时又剔除两条判错的：
+
+- **erp consolidation confirm/dispute 2 条** → C：`getInternalTransactions`/`getInternalTransaction` 只在 `api/consolidation/index.ts` 定义并导出，全仓 tsx 零使用，内部交易根本没有页面。
+- **flow monitor complete 1 条** → C：`monitorApi`（`api/workflow/monitor.ts`）只经 `workflowApi.monitor*` 暴露，全仓无调用；名字相近的 `MonitorAlertsPage` 用的是 `@/api/monitor` 告警，不是流程监控。
+
+真 B 最终 5 条：scm mrp-suggestions PUT/DELETE 2、wms stock-takes cancel 1（均已接线）、workflow publish/unpublish 2（要先定「谁有权发布」）。
 
 ## 逐条明细
 
@@ -37,8 +42,8 @@
 | crm | DELETE | `/customers/{id}/profile/tags` | `remove_profile_tags` | 60/1 | A 等价 | 前端用 `DELETE /customers/{id}/tags/{tagId}`（tag 走路径），后端把 tag 放 body 且路径多一段 profile，已登记等价表 |
 | crm | POST | `/customers/{id}/profile/tags` | `add_profile_tags` | 71/2 | A 等价 | 前端用 `POST /customers/{id}/tags`（tag 走 body）打标签，与 profile/tags 是同能力不同形态，已登记等价表（segments=["profile"]） |
 | erp | DELETE | `/erp/system/company-settings/{key}` | `delete_company_setting` | 87/2 | C 未建 | 同上 |
-| erp | POST | `/erp/consolidation/internal-transactions/{transactionId}/confirm` | `confirm_internal_transaction` | 90/2 | B 缺动作 | 合并报表页已接 consolidation 系列，缺确认动作 |
-| erp | POST | `/erp/consolidation/internal-transactions/{transactionId}/dispute` | `dispute_internal_transaction` | 132/2 | B 缺动作 | 同上，缺异议动作 |
+| erp | POST | `/erp/consolidation/internal-transactions/{transactionId}/confirm` | `confirm_internal_transaction` | 90/2 | C 未建 | `getInternalTransactions`/`getInternalTransaction` 只在 api/consolidation 里定义并导出，全仓 tsx 零使用——内部交易没有页面，不是「缺动作」 |
+| erp | POST | `/erp/consolidation/internal-transactions/{transactionId}/dispute` | `dispute_internal_transaction` | 132/2 | C 未建 | 同上，内部交易无 UI |
 | erp | PUT | `/erp/system/company-settings` | `batch_update_company_settings` | 140/2 | C 未建 | 前端全仓无 `company-settings` 调用，系统设置页未建该分组 |
 | erp | PUT | `/erp/system/company-settings/{key}` | `update_company_setting` | 122/3 | C 未建 | 同上 |
 | finance | POST | `/reports/approve` | `approve_report` | 61/1 | B 已接线 | 2026-12-08 已接线（#644）：ReportLifecycleBar + api 六方法，接到法定资产负债表/利润表页 |
@@ -75,16 +80,16 @@
 | rd | DELETE | `/research-costs/{id}` | `delete_cost` | 46/1 | C 未建 | 同上 |
 | rd | PUT | `/patents/{id}` | `update_patent` | 90/2 | C 未建 | 只有 `readOps2.ts` 里 `/patents` 的占位 list，无专利页面、无创建/编辑 |
 | rd | PUT | `/research-costs/{id}` | `update_cost` | 105/2 | C 未建 | 只有 `/research-costs` 列表占位调用，无研发费用页面与增删改 |
-| scm | DELETE | `/mrp/suggestions/{id}` | `delete_suggestion` | 59/1 | B 缺动作 | 同上，缺 delete |
+| scm | DELETE | `/mrp/suggestions/{id}` | `delete_suggestion` | 59/1 | B 已接线 | 2026-12-08 已接线：api 补 update/remove，MRP 建议页加「调整/删除」行动作（仅 pending/draft） |
 | scm | POST | `/dashboard/replenishment-snapshots` | `generate_replenishment_snapshots` | 122/3 | C 未建 | 补货快照无手动生成入口（看板只读） |
-| scm | PUT | `/mrp/suggestions/{id}` | `update_suggestion` | 90/1 | B 缺动作 | mrpSuggestion 已接 list/get/confirm/reject/to-requisition，缺 update |
+| scm | PUT | `/mrp/suggestions/{id}` | `update_suggestion` | 90/1 | B 已接线 | 2026-12-08 已接线：api 补 update/remove，MRP 建议页加「调整/删除」行动作（仅 pending/draft） |
 | unified-core | POST | `/api/core/flow/instances/{id}/approve` | `approve_instance` | 52/1 | A 等价 | 等价：审批走任务级 `/approval-tasks/{id}/approve`，instance 级供外部/监控用 |
 | unified-core | POST | `/api/core/flow/instances/{id}/reject` | `reject_instance` | 52/1 | A 等价 | 等价：审批走任务级 `/approval-tasks/{id}/reject` |
-| unified-core | POST | `/api/core/flow/monitor/instances/{id}/complete` | `force_complete` | 85/1 | B 缺动作 | 任务级只有 approve/reject/delegate，缺「强制完成」（监控页动作） |
+| unified-core | POST | `/api/core/flow/monitor/instances/{id}/complete` | `force_complete` | 85/1 | C 未建 | `monitorApi`（workflow/monitor）只经 workflowApi.monitor* 导出，全仓 tsx 无调用；命中的 MonitorAlertsPage 走的是 @/api/monitor 告警，不是流程监控 |
 | unified-core | POST | `/api/core/flow/workflows/{id}/publish` | `publish_workflow` | 52/1 | B 缺动作 | 流程定义管理页缺「发布」按钮（发布后实例才可发起的语义待产品确认） |
 | unified-core | POST | `/api/core/flow/workflows/{id}/unpublish` | `unpublish_workflow` | 52/1 | B 缺动作 | 同上，缺「撤回发布」 |
 | unified-core | PUT | `/iam/users/{user_id}/company-scopes` | `update_user_company_scopes` | 122/4 | C 未建 | 前端只有 reactQuery 的 `COMPANY_SCOPES` key 常量，无页面/方法 |
-| wms | POST | `/api/wms/stock-takes/{id}/cancel` | `cancel_stock_take` | 92/1 | B 缺动作 | 盘点单页已接 adjust/approve，缺取消 |
+| wms | POST | `/api/wms/stock-takes/{id}/cancel` | `cancel_stock_take` | 92/1 | B 已接线 | 2026-12-08 修真 bug：详情页原用 PUT update(status=cancelled)，后端该接口明确 400 拒绝改状态，已改调 POST /stock-takes/{id}/cancel |
 
 ## 建议的推进顺序
 

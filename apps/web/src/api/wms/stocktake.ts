@@ -81,6 +81,15 @@ export const stockTakeApi = {
     return apiClient.wms.post(`/stock-takes/${id}/complete`);
   },
 
+  /**
+   * 取消盘点：必须走专用端点。
+   * PUT /stock-takes/{id} 明确拒绝改状态（后端返回 400「盘点单状态请使用开始/取消/完成/调整接口」），
+   * 此前详情页用 update(id, {status:'cancelled'}) 是必然失败的坏调用。
+   */
+  cancel: async (id: string): Promise<ApiResponse<StockTake>> => {
+    return apiClient.wms.post(`/stock-takes/${id}/cancel`, {});
+  },
+
   adjust: async (id: string): Promise<ApiResponse<{ message: string }>> => {
     return apiClient.wms.post(`/stock-takes/${id}/adjust`);
   },
