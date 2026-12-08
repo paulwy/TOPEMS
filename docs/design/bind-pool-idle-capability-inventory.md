@@ -713,3 +713,13 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 
 - 池：候选 **524**、P0 0、**P1 3**（gis sync 两批 + qms quality-tasks status，均有定性阻塞待对齐）、P2 21、下线候选 500、占位/别名 35、契约兜底桩 0、非前端绑定豁免 52。
 - 空实现：**7** 条（基线同数）：admin/TenantBillingPage（发票下载）、help/HelpCenterPage、srm/SrmEvaluationPage、mobile/MobileApprovalPage ×2、mobile/MobileTaskListPage（handleTaskClick）、admin/MonitoringAlertTable（分页契约回调）。
+## v144 · help 联系支持 + srm 评价详情（7 → 5，池口径不变）
+
+- `help/HelpCenterPage` 卡片动作「遇到问题？联系我们的技术支持团队」原为 `onClick: () => {}`：help 模块无 contact/support 页，改为导航到工单中心 `TICKET_PATHS.center`（`/ticket/center`，真实可提交工单的入口）。
+- `srm/SrmEvaluationPage` 自定义行操作「查看详情」与 CrudPage 内置 `detail`（未覆盖 actions，默认含 detail）完全重复 → 删除该行操作，清理 `RowAction` import。
+- 空实现 7 → **5**；**池 v144**：候选 524、P1 3、P2 21、下线候选 500、占位/别名 35、非前端绑定豁免 52（不变）。
+
+## 当前状态（v144）
+
+- 池：候选 **524**、P0 0、**P1 3**（gis sync 两批 + qms quality-tasks status，均有定性阻塞待对齐）、P2 21、下线候选 500、占位/别名 35、契约兜底桩 0、非前端绑定豁免 52。
+- 空实现：**5** 条（基线同数）：admin/TenantBillingPage（发票下载）、mobile/MobileApprovalPage ×2、mobile/MobileTaskListPage（`handleTaskClick`）、admin/MonitoringAlertTable（分页契约回调）。

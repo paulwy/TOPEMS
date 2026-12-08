@@ -1,7 +1,7 @@
 import React from 'react';
 import CrudPage from '@/components/templates/CrudPage';
 import type { CrudApiAdapter } from '@/components/templates/CrudPage';
-import type { ColumnDef, RowAction } from '@/components/templates/list/types';
+import type { ColumnDef } from '@/components/templates/list/types';
 import { evaluationSchema } from '@/schemas/srm';
 import { srmApi } from '@/api/srm';
 import { unwrapList } from './unwrapList';
@@ -248,13 +248,6 @@ const EvaluationStats: React.FC = () => {
 };
 
 const SrmEvaluationPage: React.FC = () => {
-  const customRowActions: RowAction[] = [
-    {
-      label: i18n.t('pages.srm_evaluation_page.k13'),
-      onClick: () => {},
-    },
-  ];
-
   return (
     <CrudPage
       schema={evaluationSchema}
@@ -262,7 +255,6 @@ const SrmEvaluationPage: React.FC = () => {
       customColumns={getCustomColumns()}
       breadcrumbs={[{ label: 'SRM' }, { label: i18n.t('pages.srm_evaluation_page.k14') }]}
       headerContent={<EvaluationStats />}
-      customRowActions={customRowActions}
     />
   );
 };

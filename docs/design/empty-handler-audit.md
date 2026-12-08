@@ -141,3 +141,11 @@
 基线 `total` 11 → **7**（empty-handler-item 6 / empty-handler-const 1）。
 
 剩余 7 条：`admin/TenantBillingPage`（发票下载，后端无端点待核）、`help/HelpCenterPage`、`srm/SrmEvaluationPage`、`mobile/MobileApprovalPage` ×2、`mobile/MobileTaskListPage`（`handleTaskClick` 移动端路由）、`admin/components/MonitoringAlertTable`（分页契约回调，属 #739 上下文漂移维护项）。
+## 10. 收口进度：7 → 5
+
+| 条目 | 处置 |
+| --- | --- |
+| `help/HelpCenterPage` | 卡片动作「联系技术支持」空 onClick → `navigate(TICKET_PATHS.center)`（`/ticket/center`） |
+| `srm/SrmEvaluationPage` | 行操作「查看详情」与 CrudPage 内置 detail 重复 → 删除，清理 RowAction import |
+
+基线 `total` 7 → **5**（empty-handler-item 4 / empty-handler-const 1）。剩余：`admin/TenantBillingPage`（发票下载，后端无端点待核）、`mobile/MobileApprovalPage` ×2、`mobile/MobileTaskListPage`（`handleTaskClick`）、`admin/components/MonitoringAlertTable`（分页契约回调维护项）。
