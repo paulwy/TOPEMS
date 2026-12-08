@@ -672,13 +672,13 @@ async fn transition(
     let result = sqlx::query(only_own_schema_query!(
         "finance",
         r#"UPDATE finance.loan_requests
-           SET status = $1,
-               applied_at = CASE WHEN $1 = 'pending' THEN NOW() ELSE applied_at END,
-               approved_at = CASE WHEN $1 = 'approved' THEN NOW() ELSE approved_at END,
-               approved_by = CASE WHEN $1 = 'approved' THEN $2 ELSE approved_by END,
-               reject_reason = CASE WHEN $1 = 'rejected' THEN $3 ELSE reject_reason END,
+           SET status = $1::text,
+               applied_at = CASE WHEN $1::text = 'pending' THEN NOW() ELSE applied_at END,
+               approved_at = CASE WHEN $1::text = 'approved' THEN NOW() ELSE approved_at END,
+               approved_by = CASE WHEN $1::text = 'approved' THEN $2::text ELSE approved_by END,
+               reject_reason = CASE WHEN $1::text = 'rejected' THEN $3::text ELSE reject_reason END,
                updated_at = NOW()
-           WHERE id = $4 AND tenant_id = $5 AND deleted_at IS NULL AND status = $6
+           WHERE id = $4 AND tenant_id = $5 AND deleted_at IS NULL AND status = $6::text
            RETURNING id, loan_no, employee_id, employee_name, department, amount, repaid_amount,
                      purpose, expected_repayment_date, status, applied_at, approved_at, approved_by,
                      disbursed_at, disbursed_by, disburse_date, closed_at, reject_reason, voucher_no,
@@ -1069,8 +1069,9 @@ pub async fn repay_loan(
     let updated = sqlx::query(only_own_schema_query!(
         "finance",
         r#"UPDATE finance.loan_requests
-           SET repaid_amount = $1, status = $2,
-               closed_at = CASE WHEN $2 = 'closed' THEN NOW() ELSE closed_at END,
+           SET repaid_amount = $1,
+               status = $2::text,
+               closed_at = CASE WHEN $2::text = 'closed' THEN NOW() ELSE closed_at END,
                updated_at = NOW()
            WHERE id = $3 AND tenant_id = $4
            RETURNING id, loan_no, employee_id, employee_name, department, amount, repaid_amount,
