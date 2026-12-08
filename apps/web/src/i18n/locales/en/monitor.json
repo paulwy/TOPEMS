@@ -31,9 +31,6 @@
         "link_log": "Linked Logs"
       }
     },
-    "alert_history": {
-      "message": "Message"
-    },
     "monitor_alert_history_page": {
       "k8": "Resolved",
       "k21": "Exported successfully",
@@ -83,20 +80,13 @@
       "k8": "SMS",
       "k9": "Push",
       "k10": "We Com",
-      "k11": "Memory Usage Alert",
-      "k12": "Insufficient Disk Space",
-      "k14": "Database Connection Count Too High",
-      "k16": "Database Slow Query Alert",
       "k23": "Rule Name",
       "k25": "Trigger Condition",
       "k27": "Notification Channel",
       "k31": "Last Trigger Time",
-      "k17": "/min",
       "k2": "Network",
       "k4": "Critical",
       "k5": "Warning",
-      "k13": "Network Bandwidth Alert",
-      "k15": "units_placeholder",
       "k19": "Disable",
       "k22": "Alert Rule Copied",
       "k24": "Metric Type",
@@ -167,7 +157,6 @@
       "k34": "View system running logs",
       "k37": "Monitoring data refreshed",
       "k42": "Recent Alerts",
-      "k46": "Memory Usage",
       "k47": "Uptime",
       "k48": "Last Check",
       "k7": "Online Services",
@@ -176,8 +165,6 @@
       "6_1": "Last 6 Hours",
       "24_2": "Last 24 Hours",
       "24_41": "Last 24 Hours",
-      "7_3": "Last 7 Days",
-      "30_4": "Last 30 Days",
       "k8": "units_placeholder",
       "k10": "items",
       "k11": "Utilization",
@@ -201,64 +188,21 @@
       "k45": "Status"
     },
     "monitor_metrics_page": {
-      "k5": "Host Metrics",
-      "k7": "Database Metrics",
-      "k8": "Middleware Metrics",
-      "k12": "Payment Service",
-      "k18": "Payment Service",
-      "k21": "Failed to load metrics data",
-      "k24": "Metrics data refreshed",
       "k27": "Memory Usage",
       "k30": "Disk Usage",
-      "k33": "Network Inbound",
-      "k35": "Network Outbound",
       "cpu_38": "CPU Usage Comparison Across Services",
       "k39": "Memory Usage Trend",
       "k40": "Memory Usage Comparison Across Services",
-      "io_41": "Disk I/O",
       "k42": "Disk Read/Write Throughput",
-      "k43": "Read",
-      "k44": "Read",
-      "k45": "Write",
-      "k46": "Write",
       "k47": "Network Traffic",
       "k48": "Network Inbound/Outbound Traffic",
-      "k49": "Inbound",
-      "k50": "Inbound",
-      "k51": "Outbound",
-      "k52": "Outbound",
-      "api_53": "API Request Volume Comparison Across Services",
-      "k54": "Request Volume",
-      "k55": "Request Volume",
-      "k56": "Response Time Distribution",
       "k58": "Comprehensive System Metrics Monitoring and Performance Analysis",
       "1_0": "Last 1 Hour",
       "6_1": "Last 6 Hours",
       "24_2": "Last 24 Hours",
-      "24_22": "Last 24 Hours",
-      "7_3": "Last 7 Days",
-      "30_4": "Last 30 Days",
-      "k6": "Service Metric",
-      "k9": "All Service",
-      "k10": "User Service",
-      "k11": "Order Service",
-      "k13": "Inventory Service",
-      "k14": "Gateway Service",
-      "k15": "Authentication Service",
-      "k16": "Gateway Service",
-      "k17": "Inventory Service",
-      "k19": "Order Service",
-      "k20": "User Service",
-      "k23": "All Service",
-      "k25": "Vs Previous Period",
       "k26": "Utilization",
-      "k28": "Vs Previous Period",
       "k29": "Utilization",
-      "k31": "Vs Previous Period",
       "k32": "Utilization",
-      "k34": "Vs Previous Period",
-      "k36": "Vs Previous Period",
-      "k37": "Vs Previous Period",
       "k57": "Metric Monitoring"
     },
     "monitor_settings_page": {
@@ -465,23 +409,6 @@
       "k0": "Download"
     }
   },
-  "slo_status_page": {
-    "k0": "{{v0}} minutes",
-    "k1": "Current / Target",
-    "24h_2": "24h Burn",
-    "6h_3": "6h Burn",
-    "1h_4": "1h Burn",
-    "slo_5": "SLO Name",
-    "v0v1_6": "Consumed {{v0}} / {{v1}}"
-  },
-  "metrics_dashboard_page": {
-    "30_0": "30 days",
-    "k1": "7 days",
-    "24_2": "24 hours",
-    "k3": "6 hours",
-    "k4": "1 hour",
-    "k5": "Target {{v0}} · {{v1}}"
-  },
   "monitor.logs.message.readonly_create": "Logs are read-only and cannot be created",
   "monitor.logs.message.readonly_update": "Logs are read-only and cannot be modified",
   "monitor.logs.message.delete_success_title": "Deleted successfully",
@@ -498,20 +425,6 @@
     "action_type": {
       "webhook": "Webhook Callback"
     }
-  },
-  "metric_type": {
-    "cpu": "CPU Processor",
-    "api": "API Interface"
-  },
-  "alerts": {
-    "export": {
-      "filename": "Alert"
-    }
-  },
-  "notification_channel": {
-    "sms_access_key": "Access Key",
-    "sms_access_secret": "Access Secret",
-    "webhook_url": "Webhook URL"
   },
   "monitor.nav.module_name": "Monitor",
   "monitor.nav.monitor-dashboard": "Monitor Overview",
@@ -580,6 +493,5 @@
   "monitor.threshold.k40": "Total thresholds",
   "monitor.threshold.k41": "Platform-wide",
   "monitor.threshold.k42": "Enabled",
-  "monitor.alert_scope.platform": "Platform-wide",
-  "monitor.alert_scope.tenant": "Tenant"
+  "monitor.alert_scope.platform": "Platform-wide"
 }
