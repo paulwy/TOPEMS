@@ -36,6 +36,7 @@ import {
   Tooltip,
   Divider,
   Button,
+  Alert,
 } from '@mui/material';
 import { DesignerTemplate } from '@/components/templates';
 import {
@@ -47,10 +48,14 @@ import {
   createWidget,
   deleteWidget,
   fetchDashboards,
+  generateGaugeChart,
   type Widget,
+  type GaugeChartResult,
 } from '@/api/bi';
 import { logger } from '@/utils/logger';
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { useNotificationStore } from '@/store';
+import { extractErrorMessage } from '@/utils/errors';
 
 interface VisualizationComponent {
   id: string;
@@ -146,6 +151,8 @@ const BIVisualizationPage = () => {
   const [, setIsDragging] = useState(false);
   const [dashboardId, setDashboardId] = useState<string>('');
   const [previewData, setPreviewData] = useState<unknown>(null);
+  const [gaugeError, setGaugeError] = useState<string | null>(null);
+
   const dashboardsQuery = useQuery<Array<{ id: string; name?: string }>>({
     queryKey: QUERY_KEYS.AD_HOC.BI_DASHBOARDS_BASE,
     queryFn: async () => {
@@ -228,6 +235,54 @@ const BIVisualizationPage = () => {
       setError(i18n.t('bi.bi_visualization_page.fail'));
     },
   });
+  const addNotification = useNotificationStore((state) => state.addNotification);
+
+  const gaugeMutation = useMutation({
+    mutationFn: async (componentId: string) => {
+      const comp = canvasComponents.find((c) => c.id === componentId);
+      if (!comp) throw new Error(i18n.t('bi.bi_visualization_page.gauge_invalid'));
+      const value = Number(comp.config.gauge_value);
+      const min = Number(comp.config.gauge_min);
+      const max = Number(comp.config.gauge_max);
+      if (
+        !Number.isFinite(value) ||
+        !Number.isFinite(min) ||
+        !Number.isFinite(max) ||
+        max <= min ||
+        value < min ||
+        value > max
+      ) {
+        throw new Error(i18n.t('bi.bi_visualization_page.gauge_invalid'));
+      }
+      const rawTitle = comp.config.title;
+      const title = typeof rawTitle === 'string' && rawTitle.trim() ? rawTitle.trim() : undefined;
+      const res = (await generateGaugeChart({ value, min, max, title })) as unknown as {
+        success?: boolean;
+        message?: string;
+        data?: GaugeChartResult;
+      };
+      if (!res?.success || !res.data) {
+        throw new Error(res?.message ?? i18n.t('bi.bi_visualization_page.gauge_generate_failed'));
+      }
+      return { componentId, result: res.data };
+    },
+    onSuccess: ({ componentId, result }) => {
+      setCanvasComponents((prev) =>
+        prev.map((c) =>
+          c.id === componentId ? { ...c, config: { ...c.config, gauge_result: result } } : c
+        )
+      );
+      setGaugeError(null);
+      addNotification({
+        type: 'success',
+        message: i18n.t('bi.bi_visualization_page.gauge_generate_ok'),
+      });
+    },
+    onError: (e: unknown) => {
+      setGaugeError(extractErrorMessage(e));
+    },
+  });
+
   // 选中组件时拉一次服务端详情，面板显示服务端记录而不是只靠本地状态
   const widgetDetailQuery = useQuery<Widget | null>({
     queryKey: ['ad-hoc', 'bi_widget_detail', selectedComponent],
@@ -497,6 +552,112 @@ const BIVisualizationPage = () => {
                       );
                     }}
                   />
+                  {comp.type === 'gauge' && (
+                    <>
+                      <Divider />
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                        >
+                          {i18n.t('bi.bi_visualization_page.gauge_section')}
+                        </Typography>
+                        <TextField
+                          size='small'
+                          type='number'
+                          label={i18n.t('bi.bi_visualization_page.gauge_value_label')}
+                          value={comp.config.gauge_value ?? ''}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setCanvasComponents(
+                              canvasComponents.map((c) =>
+                                c.id === selectedComponent
+                                  ? {
+                                      ...c,
+                                      config: {
+                                        ...c.config,
+                                        gauge_value: v === '' ? '' : Number(v),
+                                      },
+                                    }
+                                  : c
+                              )
+                            );
+                          }}
+                        />
+                        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
+                          <TextField
+                            size='small'
+                            type='number'
+                            label={i18n.t('bi.bi_visualization_page.gauge_min_label')}
+                            value={comp.config.gauge_min ?? ''}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              setCanvasComponents(
+                                canvasComponents.map((c) =>
+                                  c.id === selectedComponent
+                                    ? {
+                                        ...c,
+                                        config: {
+                                          ...c.config,
+                                          gauge_min: v === '' ? '' : Number(v),
+                                        },
+                                      }
+                                    : c
+                                )
+                              );
+                            }}
+                          />
+                          <TextField
+                            size='small'
+                            type='number'
+                            label={i18n.t('bi.bi_visualization_page.gauge_max_label')}
+                            value={comp.config.gauge_max ?? ''}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              setCanvasComponents(
+                                canvasComponents.map((c) =>
+                                  c.id === selectedComponent
+                                    ? {
+                                        ...c,
+                                        config: {
+                                          ...c.config,
+                                          gauge_max: v === '' ? '' : Number(v),
+                                        },
+                                      }
+                                    : c
+                                )
+                              );
+                            }}
+                          />
+                        </Box>
+                        <Button
+                          size='small'
+                          variant='outlined'
+                          onClick={() => gaugeMutation.mutate(comp.id)}
+                          disabled={gaugeMutation.isPending}
+                        >
+                          {i18n.t('bi.bi_visualization_page.gauge_generate')}
+                        </Button>
+                        {comp.config.gauge_result ? (
+                          <Box
+                            component='pre'
+                            sx={{
+                              m: 0,
+                              p: 1,
+                              maxHeight: 140,
+                              overflow: 'auto',
+                              bgcolor: 'action.hover',
+                              borderRadius: 1,
+                              fontSize: 11,
+                            }}
+                          >
+                            {JSON.stringify(comp.config.gauge_result, null, 2)}
+                          </Box>
+                        ) : null}
+                        {gaugeError && <Alert severity='error'>{gaugeError}</Alert>}
+                      </Box>
+                    </>
+                  )}
                   <Divider />
                   <Box>
                     <Typography
@@ -854,7 +1015,33 @@ const BIVisualizationPage = () => {
                       {comp.type === 'line' && i18n.t('bi.bi_visualization_page.chart_type_line')}
                       {comp.type === 'pie' && i18n.t('bi.bi_visualization_page.chart_type_pie')}
                       {comp.type === 'gauge' &&
-                        i18n.t('bi.bi_visualization_page.chart_type_dashboard')}
+                        (comp.config.gauge_result ? (
+                          <Box sx={{ textAlign: 'center' }}>
+                            <Typography
+                              variant='h5'
+                              sx={{ fontWeight: 600 }}
+                            >
+                              {String(
+                                (comp.config.gauge_result as GaugeChartResult).datasets?.[0]
+                                  ?.data?.[0]?.y?.[0] ?? '—'
+                              )}
+                            </Typography>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                            >
+                              {`${
+                                (comp.config.gauge_result as GaugeChartResult).summary?.min_value ??
+                                ''
+                              } ~ ${
+                                (comp.config.gauge_result as GaugeChartResult).summary?.max_value ??
+                                ''
+                              }`}
+                            </Typography>
+                          </Box>
+                        ) : (
+                          i18n.t('bi.bi_visualization_page.chart_type_dashboard')
+                        ))}
                       {comp.type === 'table' && i18n.t('bi.bi_visualization_page.chart_type_table')}
                       {comp.type === 'text' && i18n.t('bi.bi_visualization_page.content')}
                       {comp.type === 'image' && i18n.t('bi.bi_visualization_page.chart_type_image')}
