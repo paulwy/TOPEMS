@@ -213,7 +213,11 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 4. **D 档已关闭**（可删候选 0）：`appMentions` 命中的对象全部在真实代码里。
 5. **E 档已关闭**（可安全裁 8 行，不做）：对象级 `api-only` ≠ 对外可裁，111 个被单测覆盖属活能力。
 
-**本层（api 导出方法 → 页面调用点）治理到此收口。** 剩下的是池侧 P1 三条后端随删定性，与前端这层无关。
+**本层（api 导出方法 → 页面调用点）治理到此收口。**
+
+池侧 P1 也不是本层的事：63 条写端点全部是「后端已实现、前端页面未建」（`frontend=none` + `internal_ref=-` + 实现非空壳），
+既不能删（会砍真实 write 能力与已配权限 scope）也没有页面可接（硬接即摆设 UI）。清单见
+`docs/design/p1-unbound-write-endpoints.md`，按模块排期建页即可，建页后池里自动转已绑定。
 
 ## 与 to_bind 池的联动（重要）
 
