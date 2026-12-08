@@ -2563,3 +2563,20 @@ mod tests {
         assert_ne!(AssetType::Dataset, AssetType::Entity);
     }
 }
+
+/// 契约别名：GET `/api/master-data/kg-v53/trending`（与 `get_trending_items` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:knowledge:read"])),
+    description = "`/kg-v53` 版本前缀别名，同源 `get_trending_items`。",
+    path = "/api/master-data/kg-v53/trending",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_trending_items_kg_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<TrendingQuery>,
+) -> ApiResponse<Vec<DataAsset>> {
+    get_trending_items(State(state), Extension(txn_arc), Query(params)).await
+}

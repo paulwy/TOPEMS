@@ -86,7 +86,7 @@ pub fn create_routes() -> Router<AppState> {
                 .route("/rules/{id}", put(quality_v51::update_quality_rule))
                 .route("/rules/{id}", delete(quality_v51::delete_quality_rule))
                 .route("/dashboard", get(quality_v51::get_quality_dashboard))
-                .route("/score", get(quality_v51::get_quality_score))
+                .route("/score", get(quality_v51::get_quality_score_v51_alias))
                 .route("/auto-fix/run", post(quality_v51::apply_auto_fix))
                 .route("/auto-fix/actions", get(quality_v51::get_fix_actions))
                 .route(
@@ -106,7 +106,10 @@ pub fn create_routes() -> Router<AppState> {
                     post(quality_v51::reject_suggestion),
                 )
                 .route("/ai/insights", get(quality_v51::get_governance_insights))
-                .route("/ai/predict", post(quality_v51::predict_quality_trend)),
+                .route(
+                    "/ai/predict",
+                    post(quality_v51::predict_quality_trend_v51_alias),
+                ),
         )
         .nest(
             "/lineage-v52",
@@ -160,7 +163,7 @@ pub fn create_routes() -> Router<AppState> {
                     "/similar-items/{item_id}",
                     get(knowledge_v53::get_similar_items),
                 )
-                .route("/trending", get(knowledge_v53::get_trending_items))
+                .route("/trending", get(knowledge_v53::get_trending_items_kg_alias))
                 .route("/assets", post(knowledge_v53::register_asset))
                 .route("/assets", get(knowledge_v53::search_assets))
                 .route("/assets/stats", get(knowledge_v53::get_asset_stats))
@@ -176,7 +179,10 @@ pub fn create_routes() -> Router<AppState> {
                     "/version/{entity_type}/{entity_id}",
                     get(versioning_v54::get_version),
                 )
-                .route("/version/diff", get(versioning_v54::diff_versions))
+                .route(
+                    "/version/diff",
+                    get(versioning_v54::diff_versions_v54_alias),
+                )
                 .route("/version/restore", post(versioning_v54::restore_version))
                 .route(
                     "/version/history/{entity_type}/{entity_id}",
@@ -210,7 +216,7 @@ pub fn create_routes() -> Router<AppState> {
                 )
                 .route(
                     "/permissions/resource",
-                    get(versioning_v54::get_resource_permissions),
+                    get(versioning_v54::get_resource_permissions_v54_alias),
                 )
                 .route("/roles", post(versioning_v54::create_role))
                 .route("/roles/assign", post(versioning_v54::assign_role))
@@ -260,7 +266,10 @@ pub fn create_routes() -> Router<AppState> {
             Router::new()
                 // --- 灾难恢复 ---
                 .route("/recovery/point", post(disaster_v56::create_recovery_point))
-                .route("/recovery/points", get(disaster_v56::list_recovery_points))
+                .route(
+                    "/recovery/points",
+                    get(disaster_v56::list_recovery_points_v56_alias),
+                )
                 .route("/recovery/restore", post(disaster_v56::restore_from_point))
                 .route("/recovery/status", get(disaster_v56::get_recovery_status))
                 .route("/recovery/plan", post(disaster_v56::create_recovery_plan))
@@ -275,7 +284,7 @@ pub fn create_routes() -> Router<AppState> {
                     "/continuity/plan",
                     post(disaster_v56::create_continuity_plan),
                 )
-                .route("/continuity/plans", get(disaster_v56::list_plans))
+                .route("/continuity/plans", get(disaster_v56::list_plans_v56_alias))
                 .route("/continuity/plan/{id}", get(disaster_v56::get_plan))
                 .route("/continuity/plan/{id}", put(disaster_v56::update_plan))
                 .route("/continuity/plan/{id}/test", post(disaster_v56::test_plan))
@@ -329,7 +338,7 @@ pub fn create_routes() -> Router<AppState> {
                     post(semantic_v57::search_semantic_handler),
                 )
                 .route("/search/hybrid", post(semantic_v57::search_hybrid_handler))
-                .route("/search/reindex", post(semantic_v57::reindex_all))
+                .route("/search/reindex", post(semantic_v57::reindex_all_v57_alias))
                 .route("/search/stats", get(semantic_v57::get_search_stats))
                 .route(
                     "/search/index/{id}",
@@ -393,9 +402,15 @@ pub fn create_routes() -> Router<AppState> {
                     post(governance_v58::reject_step),
                 )
                 // --- 数据产品化 ---
-                .route("/data-product", post(governance_v58::create_data_product))
+                .route(
+                    "/data-product",
+                    post(governance_v58::create_data_product_v58_alias),
+                )
                 .route("/data-product/{id}", get(governance_v58::get_data_product))
-                .route("/data-products", get(governance_v58::list_data_products))
+                .route(
+                    "/data-products",
+                    get(governance_v58::list_data_products_v58_alias),
+                )
                 .route(
                     "/data-product/{id}/contract",
                     put(governance_v58::update_contract),
@@ -505,10 +520,13 @@ pub fn create_routes() -> Router<AppState> {
             "/mdm-v60",
             Router::new()
                 // --- 元数据管理 ---
-                .route("/metadata", post(metadata_v60::create_metadata))
-                .route("/metadata/{id}", get(metadata_v60::get_metadata))
+                .route("/metadata", post(metadata_v60::create_metadata_v60_alias))
+                .route("/metadata/{id}", get(metadata_v60::get_metadata_v60_alias))
                 .route("/metadata", get(metadata_v60::list_metadata))
-                .route("/metadata/search", get(metadata_v60::search_metadata))
+                .route(
+                    "/metadata/search",
+                    get(metadata_v60::search_metadata_v60_alias),
+                )
                 // 静态提取把 /metadata/search?qs 折叠成 /metadata/search:x 的兜底（待上游支持）
                 .route("/metadata/{id}", put(metadata_v60::update_metadata))
                 .route("/metadata/{id}", delete(metadata_v60::delete_metadata))
@@ -550,7 +568,10 @@ pub fn create_routes() -> Router<AppState> {
                     get(metadata_v60::get_lifecycle_history),
                 )
                 .route("/lifecycle/policy", post(metadata_v60::create_policy))
-                .route("/lifecycle/policies", get(metadata_v60::get_policies))
+                .route(
+                    "/lifecycle/policies",
+                    get(metadata_v60::get_policies_v60_alias),
+                )
                 // 单条策略查询尾段待落地，先挂空列表兜底避免裸 404。
                 .route(
                     "/lifecycle/policies/{id}",
@@ -601,7 +622,7 @@ pub fn create_routes() -> Router<AppState> {
             "/dict",
             Router::new()
                 // DictType CRUD
-                .route("/dict-types", get(dict::list_dict_types))
+                .route("/dict-types", get(dict::list_dict_types_dict_alias))
                 .route("/dict-types/{id}", get(dict::get_dict_type))
                 .route("/dict-types", post(dict::create_dict_type))
                 .route("/dict-types/{id}", put(dict::update_dict_type))
@@ -609,7 +630,7 @@ pub fn create_routes() -> Router<AppState> {
                 // DictItem CRUD（通过 dict_type 嵌套）
                 .route(
                     "/dict-types/{dict_type_id}/items",
-                    get(dict::list_dict_items),
+                    get(dict::list_dict_items_dict_alias),
                 )
                 .route(
                     "/dict-types/{dict_type_id}/items/export",
@@ -637,13 +658,14 @@ pub fn create_routes() -> Router<AppState> {
                 )
                 .route(
                     "/uoms",
-                    get(master_data::list_uoms).post(master_data::create_uom),
+                    get(master_data::list_uoms_nested_alias)
+                        .post(master_data::create_uom_nested_alias),
                 )
                 .route(
                     "/uoms/{id}",
-                    get(master_data::get_uom)
-                        .put(master_data::update_uom)
-                        .delete(master_data::delete_uom),
+                    get(master_data::get_uom_nested_alias)
+                        .put(master_data::update_uom_nested_alias)
+                        .delete(master_data::delete_uom_nested_alias),
                 )
                 .route(
                     "/samples",
@@ -651,7 +673,7 @@ pub fn create_routes() -> Router<AppState> {
                 )
                 .route(
                     "/samples/{id}",
-                    get(master_data::get_sample)
+                    get(master_data::get_sample_flat_alias)
                         .put(master_data::update_sample)
                         .delete(master_data::delete_sample),
                 ),

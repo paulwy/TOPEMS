@@ -3010,3 +3010,36 @@ mod tests {
         assert_ne!(FixStrategy::NormalizeText, FixStrategy::RemoveDuplicates);
     }
 }
+
+/// 契约别名：GET `/api/master-data/quality-v51/score`（与 `get_quality_score` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:quality:read"])),
+    description = "`/quality-v51` 版本前缀别名，同源 `get_quality_score`。",
+    path = "/api/master-data/quality-v51/score",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_quality_score_v51_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<QualityScore> {
+    get_quality_score(State(state), Extension(txn_arc)).await
+}
+
+/// 契约别名：POST `/api/master-data/quality-v51/ai/predict`（与 `predict_quality_trend` 同 handler，仅补文档路径）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:quality:write"])),
+    description = "`/quality-v51` 版本前缀别名，同源 `predict_quality_trend`。",
+    path = "/api/master-data/quality-v51/ai/predict",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn predict_quality_trend_v51_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(req): Json<PredictTrendRequest>,
+) -> ApiResponse<Vec<QualityTrendPoint>> {
+    predict_quality_trend(State(state), Extension(txn_arc), Json(req)).await
+}
