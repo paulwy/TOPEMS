@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-08T07:42:30.665Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-08T17:17:29.913Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,9 +8,9 @@
 
 ## 汇总
 
-- 前端：41 个域、520 个不同值
+- 前端：41 个域、519 个不同值
 - 后端：28 个服务、692 个不同值
-- 代码用到但库内无任何约束覆盖的值：866 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：864 个（前端+后端合计）
 
 ## 前端词表
 
@@ -19,7 +19,7 @@
 | admin | 14 | 46 | 14（该 schema 无任何 status 约束） |
 | ai | 5 | 16 | 4 |
 | aps | 21 | 54 | 21（该 schema 无任何 status 约束） |
-| asset | 6 | 12 | 6（该 schema 无任何 status 约束） |
+| asset | 4 | 8 | 4（该 schema 无任何 status 约束） |
 | automation | 6 | 10 | 6（该 schema 无任何 status 约束） |
 | bi | 2 | 6 | 0 |
 | common | 6 | 25 | 6（该 schema 无任何 status 约束） |
@@ -27,14 +27,14 @@
 | desktop | 1 | 3 | 1（该 schema 无任何 status 约束） |
 | doc | 1 | 1 | 1（该 schema 无任何 status 约束） |
 | ehs | 19 | 31 | 14 |
-| erp | 29 | 64 | 22 |
+| erp | 28 | 63 | 21 |
 | finance | 27 | 83 | 14 |
 | gis | 1 | 11 | 0 |
 | hrm | 19 | 52 | 9 |
 | iam | 1 | 2 | 0 |
 | im | 4 | 4 | 4（该 schema 无任何 status 约束） |
 | integration | 7 | 22 | 4 |
-| lims | 12 | 28 | 9 |
+| lims | 14 | 31 | 10 |
 | master | 10 | 15 | 10（该 schema 无任何 status 约束） |
 | mes | 35 | 117 | 23 |
 | mobile | 12 | 62 | 6 |
@@ -74,7 +74,7 @@ active(8)、**success**(3)、**completed**(2)、**pending**(2)、**processing**(
 
 ### asset
 
-**in_use**(3)、**active**(2)、**maintenance**(2)、**idle**(2)、**retired**(2)、**disposed**(1)
+**in_use**(3)、**maintenance**(2)、**scrapped**(2)、**in_stock**(1)
 
 ### automation
 
@@ -106,7 +106,7 @@ active(5)、completed(4)、**valid**(2)、**in_progress**(2)、**planned**(2)、
 
 ### erp
 
-**success**(10)、draft(8)、active(5)、approved(4)、pending(3)、**in_stock**(3)、**submitted**(3)、**failed**(2)、**all**(2)、**low_stock**(2)、**out_of_stock**(2)、**pending_approval**(2)、**posted**(2)、**published**(1)、**warning**(1)、**completed**(1)、confirmed(1)、**shipped**(1)、cancelled(1)、**delivered**(1)、inactive(1)、**obsolete**(1)、**partially_received**(1)、**received**(1)、**ordered**(1)、**overdue**(1)、**available**(1)、**in_use**(1)、**maintenance**(1)
+**success**(10)、draft(8)、active(5)、approved(4)、pending(3)、**in_stock**(3)、**submitted**(3)、**failed**(2)、**all**(2)、**low_stock**(2)、**out_of_stock**(2)、**pending_approval**(2)、**posted**(2)、**published**(1)、**warning**(1)、**completed**(1)、confirmed(1)、**shipped**(1)、cancelled(1)、**delivered**(1)、inactive(1)、**partially_received**(1)、**received**(1)、**ordered**(1)、**overdue**(1)、**available**(1)、**in_use**(1)、**maintenance**(1)
 
 ### finance
 
@@ -134,7 +134,7 @@ success(5)、failed(5)、**error**(4)、active(4)、**syncing**(2)、**synced**(
 
 ### lims
 
-completed(6)、**all**(5)、**in_progress**(4)、**failed**(3)、active(2)、**pending**(2)、normal(1)、**printed**(1)、**scanned**(1)、**ongoing**(1)、**received**(1)、**confirmed**(1)
+completed(7)、**all**(5)、**in_progress**(4)、**failed**(3)、active(2)、**pending**(2)、normal(1)、**printed**(1)、**scanned**(1)、**ongoing**(1)、draft(1)、**calculating**(1)、**received**(1)、**confirmed**(1)
 
 ### master
 
@@ -232,7 +232,7 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 |---|---|---|---|
 | ai | 17 | 39 | 16 |
 | analytics | 8 | 16 | 4 |
-| communication | 14 | 35 | 10 |
+| communication | 14 | 37 | 10 |
 | crm | 29 | 109 | 17 |
 | ehs | 33 | 82 | 25 |
 | erp | 62 | 239 | 48 |
@@ -271,7 +271,7 @@ active(5)、failed(2)、completed(2)、**success**(2)、**published**(2)、runni
 
 ### communication
 
-pending(10)、failed(5)、active(4)、**accepted**(3)、**rejected**(2)、**synced**(2)、**sent**(2)、**offline**(1)、**sending**(1)、paused(1)、**delivered**(1)、**expired**(1)、**error**(1)、**cancelled**(1)
+pending(12)、failed(5)、active(4)、**accepted**(3)、**rejected**(2)、**synced**(2)、**sent**(2)、**offline**(1)、**sending**(1)、paused(1)、**delivered**(1)、**expired**(1)、**error**(1)、**cancelled**(1)
 
 ### crm
 
