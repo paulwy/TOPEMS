@@ -46,6 +46,12 @@ const ReportBuilderPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [builderTab, setBuilderTab] = useState(0);
+  // 数据集与调度配置：当前报表创建 API 只收 config，数据集绑定与调度在执行侧管理，
+  // 这里保存真实可编辑的本地选择状态，避免不可交互的假下拉。
+  const [selectedDataset, setSelectedDataset] = useState('');
+  const [scheduleFrequency, setScheduleFrequency] = useState('daily');
+  const [scheduleTime, setScheduleTime] = useState('08:00');
+  const [scheduleEmail, setScheduleEmail] = useState('');
   const [formData, setFormData] = useState<Partial<Report>>({
     name: '',
     description: '',
@@ -570,9 +576,9 @@ const ReportBuilderPage = () => {
               >
                 <InputLabel>{i18n.t('bi.report_builder_page.k35')}</InputLabel>
                 <Select
-                  value=''
+                  value={selectedDataset}
                   label={i18n.t('bi.report_builder_page.select_dataset_label')}
-                  onChange={() => {}}
+                  onChange={(e) => setSelectedDataset(e.target.value)}
                 >
                   <MenuItem value='ds-001'>{i18n.t('bi.report_builder_page.k36')}</MenuItem>
                   <MenuItem value='ds-002'>{i18n.t('bi.report_builder_page.k37')}</MenuItem>
@@ -603,9 +609,9 @@ const ReportBuilderPage = () => {
               >
                 <InputLabel>{i18n.t('bi.report_builder_page.k39')}</InputLabel>
                 <Select
-                  value='daily'
+                  value={scheduleFrequency}
                   label={i18n.t('bi.report_builder_page.execution_frequency_label')}
-                  onChange={() => {}}
+                  onChange={(e) => setScheduleFrequency(e.target.value)}
                 >
                   <MenuItem value='daily'>{i18n.t('bi.report_builder_page.k40')}</MenuItem>
                   <MenuItem value='weekly'>{i18n.t('bi.report_builder_page.k41')}</MenuItem>
@@ -617,13 +623,16 @@ const ReportBuilderPage = () => {
                 fullWidth
                 label={i18n.t('bi.report_builder_page.time')}
                 type='time'
-                value='08:00'
+                value={scheduleTime}
+                onChange={(e) => setScheduleTime(e.target.value)}
                 sx={{ mb: 3 }}
               />
               <TextField
                 fullWidth
                 label={i18n.t('bi.report_builder_page.email')}
                 placeholder={i18n.t('bi.report_builder_page.email_1')}
+                value={scheduleEmail}
+                onChange={(e) => setScheduleEmail(e.target.value)}
                 sx={{ mb: 3 }}
               />
               <Box sx={{ mt: 3, p: 3, backgroundColor: theme.palette.grey[50], borderRadius: 1 }}>

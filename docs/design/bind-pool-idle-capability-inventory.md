@@ -703,3 +703,13 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 
 - 池：候选 **535**、P0 0、**P1 3**（gis sync 两批 + qms quality-tasks status，均有定性阻塞待对齐）、P2 21、下线候选 511、占位/别名 35、契约兜底桩 0、非前端绑定豁免 52。
 - 空实现：**11** 条（基线同数），剩余集中在 admin/tenant 发票下载、bi ReportBuilder×2、gis 图层面板×2、help/HelpCenter、mobile×3、srm 评价、tenant 计费。
+## v143 · bi 配置下拉 + gis 绘制要素开关（11 → 7，池口径不变）
+
+- `bi/ReportBuilderPage`：数据集下拉原本 `value=''` 常量 + `onChange={() => {}}`，执行频率下拉 `value='daily'` 常量，属不可交互的假下拉；改为受控本地 state（`selectedDataset` / `scheduleFrequency`），同块内的「执行时间」「收件邮箱」两个硬编码 TextField 一并受控（`scheduleTime` / `scheduleEmail`）。报表创建 API 只收 `config`，数据集绑定与调度在执行侧（`/schedules`）管理，页面说明文案已写明，故不伪造写入。
+- `gis` 两处图层面板（`MapView/components/LayerPanel`、`modules/MapModule/LayerManager`）的「绘制要素」开关原本 `checked={true}` + 空 onChange（假开关）：新增 `showDrawFeatures` 状态贯穿 `MapView` → `MapLayers` / `LayerManager`，开关真正控制绘制要素与当前绘制预览的显隐（`LayerManager.onToggleDrawFeatures` 改为必填，避免默认空回调）。
+- 空实现 11 → **7**；测试 `LayerDrawToggle.test.tsx` 3 例。**池 v143**：候选 524、P1 3、P2 21、下线候选 500、占位/别名 35、非前端绑定豁免 52（较 v142 的 535/511 下降 11，来自期间他人合入的前端绑定/下线处置，本批全为前端本地状态）。
+
+## 当前状态（v143）
+
+- 池：候选 **524**、P0 0、**P1 3**（gis sync 两批 + qms quality-tasks status，均有定性阻塞待对齐）、P2 21、下线候选 500、占位/别名 35、契约兜底桩 0、非前端绑定豁免 52。
+- 空实现：**7** 条（基线同数）：admin/TenantBillingPage（发票下载）、help/HelpCenterPage、srm/SrmEvaluationPage、mobile/MobileApprovalPage ×2、mobile/MobileTaskListPage（handleTaskClick）、admin/MonitoringAlertTable（分页契约回调）。
