@@ -1760,11 +1760,11 @@
       "category": {
         "label": "Category",
         "option": {
-          "包装材料": "Packaging Materials",
-          "原材料": "Raw Materials",
-          "机械零件": "Mechanical Parts",
-          "电子元件": "Electronic Components",
-          "辅助材料": "Auxiliary Materials"
+          "consumable": "Consumables",
+          "standard_part": "Standard parts",
+          "electrical": "Electrical",
+          "cable": "Cable",
+          "structural": "Structural parts"
         }
       },
       "unit": {
@@ -1782,9 +1782,8 @@
       "status": {
         "label": "Status",
         "option": {
-          "active": "Enabled",
-          "inactive": "Disabled",
-          "obsolete": "Eliminated"
+          "active": "Active",
+          "inactive": "Inactive"
         }
       },
       "barcode": {
@@ -1803,21 +1802,20 @@
         "status": {
           "label": "Status",
           "option": {
-            "all": "All Statuses",
-            "active": "Enabled",
-            "inactive": "Disabled",
-            "obsolete": "Eliminated"
+            "all": "All statuses",
+            "active": "Active",
+            "inactive": "Inactive"
           }
         },
         "category": {
           "label": "Category",
           "option": {
-            "all": "All Categories",
-            "包装材料": "Packaging Materials",
-            "原材料": "Raw Materials",
-            "机械零件": "Mechanical Parts",
-            "电子元件": "Electronic Components",
-            "辅助材料": "Auxiliary Materials"
+            "all": "All categories",
+            "consumable": "Consumables",
+            "standard_part": "Standard parts",
+            "electrical": "Electrical",
+            "cable": "Cable",
+            "structural": "Structural parts"
           }
         }
       },
@@ -1826,14 +1824,26 @@
           "title": "Basic Information"
         },
         "1": {
-          "title": "Price & Supplier"
+          "title": "Pricing"
         },
         "2": {
-          "title": "Physical Properties"
+          "title": "Inventory"
         },
         "3": {
           "title": "Status & Description"
         }
+      },
+      "brand": {
+        "label": "Brand"
+      },
+      "model": {
+        "label": "Model"
+      },
+      "safety_stock": {
+        "label": "Safety stock"
+      },
+      "tax_rate": {
+        "label": "Tax rate"
       }
     },
     "meeting_room": {

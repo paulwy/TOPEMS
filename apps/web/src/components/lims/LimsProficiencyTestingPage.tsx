@@ -15,23 +15,25 @@ const ptPlanAdapter = {
     pageSize?: number;
     search?: string;
     status?: string;
-    cycle?: string;
   }) => {
+    // 后端 GET /pt-plans 只认 page/page_size/status/year/plan_name/provider，没有 search/cycle
     const queryParams: Record<string, unknown> = {
       page: params?.page,
       page_size: params?.pageSize,
     };
-    if (params?.search) queryParams.search = params.search;
+    if (params?.search) queryParams.plan_name = params.search;
     if (params?.status && params.status !== 'all') queryParams.status = params.status;
-    if (params?.cycle && params.cycle !== 'all') queryParams.cycle = params.cycle;
     const response = await ptPlanApi.list(
       queryParams as unknown as Parameters<typeof ptPlanApi.list>[0]
     );
-    if (response.success && response.data) {
-      return {
-        data: response.data.items || [],
-        total: response.data.total || 0,
-      };
+    // 后端 list_plans 直接返回数组（ApiResponse::success(data)），不是 {items,total} 信封
+    const payload = response.data as unknown;
+    if (response.success && Array.isArray(payload)) {
+      return { data: payload as PtPlan[], total: payload.length };
+    }
+    const envelope = payload as { items?: PtPlan[]; total?: number } | undefined;
+    if (response.success && envelope) {
+      return { data: envelope.items || [], total: envelope.total || 0 };
     }
     return { data: [], total: 0 };
   },

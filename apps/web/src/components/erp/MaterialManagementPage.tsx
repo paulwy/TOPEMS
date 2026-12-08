@@ -30,7 +30,6 @@ const MaterialStats: React.FC = () => {
   const total = materials.length;
   const active = materials.filter((m) => m.status === 'active').length;
   const inactive = materials.filter((m) => m.status === 'inactive').length;
-  const obsolete = materials.filter((m) => m.status === 'obsolete').length;
   const statCards = [
     {
       label: i18n.t('erp.material_management_page.k1'),
@@ -50,18 +49,12 @@ const MaterialStats: React.FC = () => {
       color: 'grey.100',
       textColor: 'text.secondary',
     },
-    {
-      label: i18n.t('erp.material_management_page.k4'),
-      value: obsolete,
-      color: 'error.main',
-      textColor: 'error.dark',
-    },
   ];
   return (
     <Box
       sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' },
+        gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(3, 1fr)' },
         gap: 2,
         mb: 3,
       }}
@@ -106,6 +99,8 @@ const MaterialManagementPage: React.FC = () => {
     <CrudPage
       schema={materialSchema}
       apiAdapter={materialApiAdapter}
+      // erp.materials 是 master-data 的只读投影：ERP 侧写接口固定 409，页面不提供增改删
+      readOnly
       breadcrumbs={[
         { label: i18n.t('erp.material_management_page.k9'), href: '/dashboard' },
         { label: 'ERP', href: '/erp' },
