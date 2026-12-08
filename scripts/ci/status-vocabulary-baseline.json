@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-08T01:46:08.855Z",
+  "generated_at": "2026-12-08T05:42:22.063Z",
   "frontend": {
     "admin": {
       "value_count": 14,
-      "occurrences": 44,
+      "occurrences": 46,
       "values": [
         {
           "value": "active",
@@ -17,12 +17,12 @@
         },
         {
           "value": "success",
-          "count": 5,
+          "count": 7,
           "covered": false,
           "samples": [
-            "apps/web/src/components/admin/PerformanceMonitorPage.tsx:359",
-            "apps/web/src/components/admin/PerformanceMonitorPage.tsx:364",
-            "apps/web/src/components/admin/PermissionAuditPage.tsx:241"
+            "apps/web/src/components/admin/LoginLogPage.tsx:312",
+            "apps/web/src/components/admin/LoginLogPage.tsx:316",
+            "apps/web/src/components/admin/PerformanceMonitorPage.tsx:359"
           ]
         },
         {
@@ -122,7 +122,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/admin/TenantManagementPage.tsx:156"
+            "apps/web/src/components/admin/TenantManagementPage.tsx:218"
           ]
         },
         {
@@ -130,7 +130,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/admin/TenantManagementPage.tsx:157"
+            "apps/web/src/components/admin/TenantManagementPage.tsx:219"
           ]
         }
       ],
@@ -1269,7 +1269,7 @@
     },
     "finance": {
       "value_count": 27,
-      "occurrences": 77,
+      "occurrences": 79,
       "values": [
         {
           "value": "pending",
@@ -1283,7 +1283,7 @@
         },
         {
           "value": "active",
-          "count": 10,
+          "count": 12,
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/BankAccountManagementPage.tsx:144",
@@ -1508,19 +1508,19 @@
           ]
         },
         {
-          "value": "unknown",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/finance/statutory/ReportLifecycleBar.tsx:103"
-          ]
-        },
-        {
           "value": "eliminated",
           "count": 1,
           "covered": false,
           "samples": [
             "apps/web/src/components/finance/InternalTransactionsPage.tsx:213"
+          ]
+        },
+        {
+          "value": "unknown",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/finance/statutory/ReportLifecycleBar.tsx:103"
           ]
         }
       ],
@@ -1529,16 +1529,16 @@
     },
     "gis": {
       "value_count": 1,
-      "occurrences": 8,
+      "occurrences": 10,
       "values": [
         {
           "value": "active",
-          "count": 8,
+          "count": 10,
           "covered": true,
           "samples": [
+            "apps/web/src/components/gis/BaseMapPage.tsx:79",
             "apps/web/src/components/gis/DevicePage.tsx:207",
-            "apps/web/src/components/gis/GisFencePage.tsx:250",
-            "apps/web/src/components/gis/GisFencePage.tsx:278"
+            "apps/web/src/components/gis/GeoDataPage.tsx:68"
           ]
         }
       ],
@@ -1625,7 +1625,7 @@
           "samples": [
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:207",
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:279",
-            "svc/hrm/src/modules/payroll.rs:1564"
+            "svc/hrm/src/modules/payroll.rs:1578"
           ]
         },
         {
@@ -1635,7 +1635,7 @@
           "samples": [
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:223",
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:284",
-            "svc/hrm/src/modules/payroll.rs:1377"
+            "svc/hrm/src/modules/payroll.rs:1391"
           ]
         },
         {
@@ -1765,19 +1765,9 @@
       "note": "该 schema 无任何 status 约束"
     },
     "integration": {
-      "value_count": 8,
-      "occurrences": 24,
+      "value_count": 7,
+      "occurrences": 22,
       "values": [
-        {
-          "value": "active",
-          "count": 5,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/integration/IntegrationConnectionsPage.tsx:54",
-            "apps/web/src/components/integration/IntegrationErpOverviewPage.tsx:184",
-            "apps/web/src/components/integration/IntegrationMappingsPage.tsx:129"
-          ]
-        },
         {
           "value": "success",
           "count": 5,
@@ -1803,9 +1793,19 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/components/integration/IntegrationConnectionsPage.tsx:68",
+            "apps/web/src/components/integration/IntegrationConnectionsPage.tsx:92",
             "apps/web/src/components/integration/IntegrationDashboardPage.tsx:247",
             "apps/web/src/components/integration/IntegrationErpOverviewPage.tsx:108"
+          ]
+        },
+        {
+          "value": "active",
+          "count": 4,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/integration/IntegrationErpOverviewPage.tsx:184",
+            "apps/web/src/components/integration/IntegrationMappingsPage.tsx:129",
+            "apps/web/src/components/integration/IntegrationMappingsPage.tsx:209"
           ]
         },
         {
@@ -1815,16 +1815,6 @@
           "samples": [
             "apps/web/src/components/integration/IntegrationErpOverviewPage.tsx:295",
             "apps/web/src/components/integration/IntegrationErpOverviewPage.tsx:350"
-          ]
-        },
-        {
-          "value": "inactive",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/integration/IntegrationConnectionsPage.tsx:61",
-            "svc/integration/src/erp_status.rs:18",
-            "svc/integration/src/handlers/conversion_rules.rs:516"
           ]
         },
         {
@@ -2070,9 +2060,9 @@
           "count": 13,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:299",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:383",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:676"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:339",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:423",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:716"
           ]
         },
         {
@@ -2080,9 +2070,9 @@
           "count": 11,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:300",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:381",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:674"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:340",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:421",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:714"
           ]
         },
         {
@@ -2102,7 +2092,7 @@
           "samples": [
             "apps/web/src/components/mes/MaterialIssuePage.tsx:157",
             "apps/web/src/components/mes/MaterialReturnPage.tsx:157",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:301"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:341"
           ]
         },
         {
@@ -2200,7 +2190,7 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:786",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:835",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:137",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:154"
           ]
@@ -2405,8 +2395,8 @@
       "note": ""
     },
     "mobile": {
-      "value_count": 10,
-      "occurrences": 59,
+      "value_count": 12,
+      "occurrences": 62,
       "values": [
         {
           "value": "completed",
@@ -2459,6 +2449,16 @@
           ]
         },
         {
+          "value": "in_progress",
+          "count": 5,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mobile/MobileQualityPage.tsx:500",
+            "apps/web/src/components/mobile/MobileTaskListPage.tsx:242",
+            "apps/web/src/components/mobile/MobileTaskListPage.tsx:287"
+          ]
+        },
+        {
           "value": "checked_out",
           "count": 4,
           "covered": false,
@@ -2469,22 +2469,31 @@
           ]
         },
         {
-          "value": "in_progress",
-          "count": 4,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/mobile/MobileQualityPage.tsx:500",
-            "apps/web/src/components/mobile/MobileTaskListPage.tsx:251",
-            "apps/web/src/components/mobile/components/MobileProductionActions.tsx:53"
-          ]
-        },
-        {
           "value": "paused",
           "count": 2,
           "covered": false,
           "samples": [
             "apps/web/src/components/mobile/components/MobileProductionActions.tsx:73",
             "apps/web/src/components/mobile/hooks/useMobileProduction.ts:219"
+          ]
+        },
+        {
+          "value": "active",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mobile/MobileDelegationPage.tsx:226",
+            "svc/mobile/src/modules/approval.rs:842",
+            "svc/mobile/src/modules/approval_enhanced.rs:796"
+          ]
+        },
+        {
+          "value": "revoked",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mobile/MobileDelegationPage.tsx:123",
+            "svc/mobile/src/modules/approval_enhanced.rs:1223"
           ]
         },
         {
@@ -2973,31 +2982,11 @@
     },
     "qms": {
       "value_count": 28,
-      "occurrences": 110,
+      "occurrences": 127,
       "values": [
         {
-          "value": "in_progress",
-          "count": 16,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:27",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:43",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:47"
-          ]
-        },
-        {
-          "value": "cancelled",
-          "count": 16,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:48",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:53",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:67"
-          ]
-        },
-        {
           "value": "completed",
-          "count": 15,
+          "count": 19,
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:33",
@@ -3006,13 +2995,33 @@
           ]
         },
         {
+          "value": "cancelled",
+          "count": 19,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/qms/FSMActionButtons.tsx:48",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:53",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:67"
+          ]
+        },
+        {
+          "value": "in_progress",
+          "count": 17,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/qms/FSMActionButtons.tsx:27",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:43",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:47"
+          ]
+        },
+        {
           "value": "closed",
-          "count": 13,
+          "count": 14,
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:57",
             "apps/web/src/components/qms/FSMActionButtons.tsx:109",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:143"
+            "apps/web/src/components/qms/FSMActionButtons.tsx:142"
           ]
         },
         {
@@ -3027,12 +3036,12 @@
         },
         {
           "value": "verified",
-          "count": 5,
+          "count": 6,
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:76",
             "apps/web/src/components/qms/FSMActionButtons.tsx:104",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:135"
+            "apps/web/src/components/qms/FSMActionButtons.tsx:134"
           ]
         },
         {
@@ -3043,6 +3052,16 @@
             "apps/web/src/components/qms/FSMActionButtons.tsx:51",
             "apps/web/src/components/qms/QmsNonconformanceRedesignPage.tsx:369",
             "apps/web/src/components/qms/QmsNonconformanceRedesignPage.tsx:394"
+          ]
+        },
+        {
+          "value": "rejected",
+          "count": 3,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/qms/FSMActionButtons.tsx:38",
+            "apps/web/src/components/qms/QmsInspectionDetailPage.tsx:127",
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:329"
           ]
         },
         {
@@ -3076,13 +3095,62 @@
           ]
         },
         {
-          "value": "rejected",
+          "value": "pending_audit",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/qms/FSMActionButtons.tsx:29",
+            "apps/web/src/components/qms/QmsInspectionDetailPage.tsx:128",
+            "svc/qms/src/modules/dashboard.rs:139"
+          ]
+        },
+        {
+          "value": "scheduled",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/qms/FSMActionButtons.tsx:85",
+            "apps/web/src/components/qms/QmsAuditPlanDetailPage.tsx:198",
+            "svc/qms/src/modules/audit_plan_status.rs:49"
+          ]
+        },
+        {
+          "value": "containment",
           "count": 2,
           "covered": true,
           "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:38",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:329",
-            "svc/qms/src/modules/apqp_approval_status.rs:22"
+            "apps/web/src/components/qms/FSMActionButtons.tsx:121",
+            "apps/web/src/components/qms/QmsEightDDetailPage.tsx:173",
+            "svc/qms/src/modules/eight_d.rs:644"
+          ]
+        },
+        {
+          "value": "root_cause",
+          "count": 2,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/qms/FSMActionButtons.tsx:125",
+            "apps/web/src/components/qms/QmsEightDDetailPage.tsx:175",
+            "svc/qms/src/modules/eight_d.rs:734"
+          ]
+        },
+        {
+          "value": "permanent_action",
+          "count": 2,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/qms/FSMActionButtons.tsx:129",
+            "apps/web/src/components/qms/QmsEightDDetailPage.tsx:177",
+            "svc/qms/src/modules/eight_d.rs:824"
+          ]
+        },
+        {
+          "value": "in_production",
+          "count": 2,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/qms/FSMActionButtons.tsx:159",
+            "apps/web/src/components/qms/QmsApqpProjectDetailPage.tsx:202"
           ]
         },
         {
@@ -3137,53 +3205,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/qms/analytics/QmsAuditCompliancePage.tsx:63",
-            "apps/web/src/components/qms/analytics/QmsAuditCompliancePage.tsx:115"
-          ]
-        },
-        {
-          "value": "pending_audit",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:29",
-            "svc/qms/src/modules/dashboard.rs:139",
-            "svc/qms/src/modules/qms_status.rs:36"
-          ]
-        },
-        {
-          "value": "scheduled",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:85",
-            "svc/qms/src/modules/audit_plan_status.rs:49"
-          ]
-        },
-        {
-          "value": "containment",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:122",
-            "svc/qms/src/modules/eight_d.rs:644"
-          ]
-        },
-        {
-          "value": "root_cause",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:126",
-            "svc/qms/src/modules/eight_d.rs:734"
-          ]
-        },
-        {
-          "value": "permanent_action",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:130",
-            "svc/qms/src/modules/eight_d.rs:824"
+            "apps/web/src/components/qms/analytics/QmsAuditCompliancePage.tsx:117"
           ]
         },
         {
@@ -3191,7 +3213,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:151"
+            "apps/web/src/components/qms/FSMActionButtons.tsx:150"
           ]
         },
         {
@@ -3199,15 +3221,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:155"
-          ]
-        },
-        {
-          "value": "in_production",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:160"
+            "apps/web/src/components/qms/FSMActionButtons.tsx:154"
           ]
         },
         {
@@ -3396,8 +3410,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/ContractItemExecutionDialog.tsx:363",
-            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:291",
-            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:294"
+            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:292",
+            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:295"
           ]
         },
         {
@@ -3405,9 +3419,9 @@
           "count": 9,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:390",
-            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:326",
-            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:331"
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:391",
+            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:327",
+            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:332"
           ]
         },
         {
@@ -3415,9 +3429,9 @@
           "count": 7,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:53",
-            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:246",
-            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:267"
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:54",
+            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:247",
+            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:268"
           ]
         },
         {
@@ -3425,9 +3439,9 @@
           "count": 5,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:471",
-            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:259",
-            "apps/web/src/components/scm/PoHealthOwnerPingDialog.tsx:296"
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:472",
+            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:260",
+            "apps/web/src/components/scm/PoHealthOwnerPingDialog.tsx:297"
           ]
         },
         {
@@ -3475,9 +3489,9 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:58",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:432",
-            "apps/web/src/components/scm/PoHealthDueRequestDialog.tsx:58"
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:59",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:433",
+            "apps/web/src/components/scm/PoHealthDueRequestDialog.tsx:59"
           ]
         },
         {
@@ -3505,8 +3519,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:59",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:94",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:60",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:95",
             "svc/scm/src/modules/po_health_actions.rs:58"
           ]
         },
@@ -4284,7 +4298,7 @@
     },
     "web-shared": {
       "value_count": 64,
-      "occurrences": 417,
+      "occurrences": 418,
       "values": [
         {
           "value": "online",
@@ -4308,7 +4322,7 @@
         },
         {
           "value": "active",
-          "count": 38,
+          "count": 39,
           "covered": false,
           "samples": [
             "apps/web/src/api/ai/index.ts:190",
@@ -4381,7 +4395,7 @@
           "count": 9,
           "covered": false,
           "samples": [
-            "apps/web/src/api/qms/audit.ts:101",
+            "apps/web/src/api/qms/audit.ts:105",
             "apps/web/src/api/qms/eightD.ts:62",
             "apps/web/src/api/qms/index.ts:242"
           ]
@@ -5071,7 +5085,7 @@
           "samples": [
             "apps/web/src/components/workflow/WorkflowDefinitionsPage.tsx:78",
             "apps/web/src/components/workflow/WorkflowInstancesPage.tsx:41",
-            "apps/web/src/components/workflow/WorkflowMonitorPage.tsx:118"
+            "apps/web/src/components/workflow/WorkflowMonitorPage.tsx:127"
           ]
         },
         {
@@ -5419,7 +5433,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/im.rs:110"
+            "svc/communication/src/im.rs:113"
           ]
         },
         {
@@ -6917,7 +6931,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/finance/src/modules/sales_invoice.rs:752",
+            "svc/finance/src/modules/sales_invoice.rs:782",
             "svc/finance/src/modules/sales_invoice.rs:64"
           ]
         },
@@ -6926,8 +6940,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/settlement_v55.rs:2926",
-            "svc/finance/src/modules/settlement_v55.rs:3121"
+            "svc/finance/src/modules/settlement_v55.rs:2949",
+            "svc/finance/src/modules/settlement_v55.rs:3144"
           ]
         },
         {
@@ -6935,8 +6949,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/settlement_v55.rs:3022",
-            "svc/finance/src/modules/settlement_v55.rs:3155"
+            "svc/finance/src/modules/settlement_v55.rs:3045",
+            "svc/finance/src/modules/settlement_v55.rs:3178"
           ]
         },
         {
@@ -7061,7 +7075,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/tax_v56.rs:2428"
+            "svc/finance/src/modules/tax_v56.rs:2435"
           ]
         },
         {
@@ -7111,9 +7125,9 @@
           "count": 9,
           "covered": true,
           "samples": [
+            "apps/web/src/components/gis/BaseMapPage.tsx:79",
             "apps/web/src/components/gis/DevicePage.tsx:207",
-            "apps/web/src/components/gis/GisFencePage.tsx:250",
-            "apps/web/src/components/gis/GisFencePage.tsx:278"
+            "apps/web/src/components/gis/GeoDataPage.tsx:68"
           ]
         },
         {
@@ -7172,11 +7186,11 @@
     },
     "hrm": {
       "value_count": 30,
-      "occurrences": 130,
+      "occurrences": 132,
       "values": [
         {
           "value": "active",
-          "count": 33,
+          "count": 35,
           "covered": true,
           "samples": [
             "apps/web/src/components/hrm/HrmCompanyPage.tsx:121",
@@ -7241,7 +7255,7 @@
           "samples": [
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:223",
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:284",
-            "svc/hrm/src/modules/payroll.rs:1377"
+            "svc/hrm/src/modules/payroll.rs:1391"
           ]
         },
         {
@@ -7261,7 +7275,7 @@
           "samples": [
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:207",
             "apps/web/src/components/hrm/HrmPayrollPage.tsx:279",
-            "svc/hrm/src/modules/payroll.rs:1564"
+            "svc/hrm/src/modules/payroll.rs:1578"
           ]
         },
         {
@@ -7479,9 +7493,9 @@
           "count": 11,
           "covered": true,
           "samples": [
-            "apps/web/src/components/integration/IntegrationConnectionsPage.tsx:54",
             "apps/web/src/components/integration/IntegrationErpOverviewPage.tsx:184",
-            "apps/web/src/components/integration/IntegrationMappingsPage.tsx:129"
+            "apps/web/src/components/integration/IntegrationMappingsPage.tsx:129",
+            "apps/web/src/components/integration/IntegrationMappingsPage.tsx:209"
           ]
         },
         {
@@ -7529,9 +7543,9 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/integration/IntegrationConnectionsPage.tsx:61",
             "svc/integration/src/erp_status.rs:18",
-            "svc/integration/src/handlers/conversion_rules.rs:516"
+            "svc/integration/src/handlers/conversion_rules.rs:516",
+            "svc/integration/src/models.rs:625"
           ]
         },
         {
@@ -7765,7 +7779,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/lims/src/modules/report.rs:445"
+            "svc/lims/src/modules/report.rs:466"
           ]
         },
         {
@@ -7773,7 +7787,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/lims/src/modules/report.rs:446"
+            "svc/lims/src/modules/report.rs:467"
           ]
         },
         {
@@ -8156,9 +8170,9 @@
           "count": 23,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:300",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:381",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:674"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:340",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:421",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:714"
           ]
         },
         {
@@ -8176,9 +8190,9 @@
           "count": 20,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:299",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:383",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:676"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:339",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:423",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:716"
           ]
         },
         {
@@ -8188,7 +8202,7 @@
           "samples": [
             "apps/web/src/components/mes/MaterialIssuePage.tsx:157",
             "apps/web/src/components/mes/MaterialReturnPage.tsx:157",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:301"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:341"
           ]
         },
         {
@@ -8356,7 +8370,7 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:786",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:835",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:137",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:154"
           ]
@@ -8735,7 +8749,7 @@
           "samples": [
             "svc/mobile/src/models/mod.rs:640",
             "svc/mobile/src/models/mod.rs:794",
-            "svc/mobile/src/services/openapi.rs:663"
+            "svc/mobile/src/services/openapi.rs:632"
           ]
         },
         {
@@ -8743,9 +8757,9 @@
           "count": 4,
           "covered": true,
           "samples": [
+            "apps/web/src/components/mobile/MobileDelegationPage.tsx:226",
             "svc/mobile/src/modules/approval.rs:842",
-            "svc/mobile/src/modules/approval_enhanced.rs:796",
-            "svc/mobile/src/modules/push_notification.rs:566"
+            "svc/mobile/src/modules/approval_enhanced.rs:796"
           ]
         },
         {
@@ -8784,8 +8798,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/mobile/MobileQualityPage.tsx:500",
-            "apps/web/src/components/mobile/MobileTaskListPage.tsx:251",
-            "apps/web/src/components/mobile/components/MobileProductionActions.tsx:53"
+            "apps/web/src/components/mobile/MobileTaskListPage.tsx:242",
+            "apps/web/src/components/mobile/MobileTaskListPage.tsx:287"
           ]
         },
         {
@@ -8820,6 +8834,7 @@
           "count": 1,
           "covered": true,
           "samples": [
+            "apps/web/src/components/mobile/MobileDelegationPage.tsx:123",
             "svc/mobile/src/modules/approval_enhanced.rs:1223"
           ]
         },
@@ -9706,8 +9721,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:38",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:329",
-            "svc/qms/src/modules/apqp_approval_status.rs:22"
+            "apps/web/src/components/qms/QmsInspectionDetailPage.tsx:127",
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:329"
           ]
         },
         {
@@ -9747,7 +9762,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:76",
             "apps/web/src/components/qms/FSMActionButtons.tsx:104",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:135"
+            "apps/web/src/components/qms/FSMActionButtons.tsx:134"
           ]
         },
         {
@@ -9757,7 +9772,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:57",
             "apps/web/src/components/qms/FSMActionButtons.tsx:109",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:143"
+            "apps/web/src/components/qms/FSMActionButtons.tsx:142"
           ]
         },
         {
@@ -9776,8 +9791,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:29",
-            "svc/qms/src/modules/dashboard.rs:139",
-            "svc/qms/src/modules/qms_status.rs:36"
+            "apps/web/src/components/qms/QmsInspectionDetailPage.tsx:128",
+            "svc/qms/src/modules/dashboard.rs:139"
           ]
         },
         {
@@ -9804,6 +9819,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:85",
+            "apps/web/src/components/qms/QmsAuditPlanDetailPage.tsx:198",
             "svc/qms/src/modules/audit_plan_status.rs:49"
           ]
         },
@@ -9820,7 +9836,8 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:122",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:121",
+            "apps/web/src/components/qms/QmsEightDDetailPage.tsx:173",
             "svc/qms/src/modules/eight_d.rs:644"
           ]
         },
@@ -9829,7 +9846,8 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:126",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:125",
+            "apps/web/src/components/qms/QmsEightDDetailPage.tsx:175",
             "svc/qms/src/modules/eight_d.rs:734"
           ]
         },
@@ -9838,7 +9856,8 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:130",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:129",
+            "apps/web/src/components/qms/QmsEightDDetailPage.tsx:177",
             "svc/qms/src/modules/eight_d.rs:824"
           ]
         },
@@ -10168,9 +10187,9 @@
           "count": 30,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:390",
-            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:326",
-            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:331"
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:391",
+            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:327",
+            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:332"
           ]
         },
         {
@@ -10178,9 +10197,9 @@
           "count": 28,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:58",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:432",
-            "apps/web/src/components/scm/PoHealthDueRequestDialog.tsx:58"
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:59",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:433",
+            "apps/web/src/components/scm/PoHealthDueRequestDialog.tsx:59"
           ]
         },
         {
@@ -10199,8 +10218,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/ContractItemExecutionDialog.tsx:363",
-            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:291",
-            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:294"
+            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:292",
+            "apps/web/src/components/scm/PoHealthFollowupDialog.tsx:295"
           ]
         },
         {
@@ -10238,9 +10257,9 @@
           "count": 14,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:471",
-            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:259",
-            "apps/web/src/components/scm/PoHealthOwnerPingDialog.tsx:296"
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:472",
+            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:260",
+            "apps/web/src/components/scm/PoHealthOwnerPingDialog.tsx:297"
           ]
         },
         {
@@ -10248,9 +10267,9 @@
           "count": 14,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:53",
-            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:246",
-            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:267"
+            "apps/web/src/components/scm/PoHealthEscalationNoticeDialog.tsx:54",
+            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:247",
+            "apps/web/src/components/scm/PoHealthFollowupEscalationDialog.tsx:268"
           ]
         },
         {
@@ -10318,8 +10337,8 @@
           "count": 7,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:59",
-            "apps/web/src/components/scm/PoHealthActionDialog.tsx:94",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:60",
+            "apps/web/src/components/scm/PoHealthActionDialog.tsx:95",
             "svc/scm/src/modules/po_health_actions.rs:58"
           ]
         },
@@ -10604,7 +10623,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/server/src/modules/subscription_module.rs:223"
+            "svc/server/src/modules/subscription_module.rs:242"
           ]
         },
         {
@@ -10612,7 +10631,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/server/src/modules/subscription_module.rs:126"
+            "svc/server/src/modules/subscription_module.rs:132"
           ]
         }
       ],
@@ -11421,8 +11440,8 @@
           "covered": false,
           "samples": [
             "svc/wms/src/models/inventory_alert.rs:247",
-            "svc/wms/src/modules/inventory_alert.rs:1762",
-            "svc/wms/src/modules/inventory_alert.rs:1837"
+            "svc/wms/src/modules/inventory_alert.rs:1765",
+            "svc/wms/src/modules/inventory_alert.rs:1840"
           ]
         },
         {
@@ -11645,7 +11664,7 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 28,
-    "frontend_values": 514,
+    "frontend_values": 516,
     "backend_values": 690,
     "uncovered_values": 861,
     "db_constrained_columns": 164
