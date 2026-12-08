@@ -5002,3 +5002,10 @@ backfilled_legacy_versions:
     effect: "pdm.pdm_configurations 的 status 与 config_items 码值化：新增 CHECK 约束 ck_pdm_configurations_status_codes（draft/active/archived）与 ck_pdm_configurations_items_codes（config_items 必须是 jsonb 数组且 ⊆ express_shipping/free_delivery/quality_warranty/dedicated_support）；DO 块内 IF NOT EXISTS 幂等，两列可空、NULL 不触发。此前前端把「草稿/启用/归档」「快速发货/免费配送/质量保证/专属客服」译名直接当值提交。生产该表当前 0 行，无需回填。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 2 条 ALTER TABLE ADD CONSTRAINT（CHECK，幂等守卫）。"
     note: "2026-12-08 PDM 产品配置码值化（#848）；本条目只补台账登记，不改迁移内容。同时 #849 把本条从 410000 上移到 430000，解与菜单补种 410000 的撞号。"
+  - version: "20261208440000"
+    file: "database/migrations/20261208440000_ehs_accident_barcode_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），#861 合入时只落了迁移与后端/前端契约，台账缺条目。"
+    effect: "两处码值化：1) ehs.qa_ehs_accidents 的 accident_type 限定为 safety/environment/health/property、severity 限定为 general/larger/major/particularly_major；2) lims.qa_lims_sample_barcodes 的 status 限定为 active/disabled。三列均可空、NULL 不触发；约束全部 NOT VALID，只校验新写入、不回扫历史行。此前前端把中文译名直接当值提交（「一般/较大/重大」「正常/已打印」），后端实际只写 active。两表生产当前 0 行，无需回填。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 3 条 ALTER TABLE ADD CONSTRAINT（CHECK + NOT VALID，DO 块内 IF NOT EXISTS 幂等）。"
+    note: "2026-12-08 EHS 事故与 LIMS 条码码值化（#861）；本条目只补台账登记，不改迁移内容。"
