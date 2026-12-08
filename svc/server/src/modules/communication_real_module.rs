@@ -544,7 +544,14 @@ impl CommunicationRealModule {
                 .route("/messages/{id}", delete(im::delete_message))
                 .route("/contacts", get(im::list_contacts))
                 .route("/contacts", post(im::add_contact))
-                .route("/contacts/{id}", get(im::get_contact))
+                // 与独立部署 svc/communication/src/main.rs 的 /im/contacts/{id} 对齐：
+                // GET 详情 / PUT 更新备注等 / DELETE 解除好友（软删双向）。
+                .route(
+                    "/contacts/{id}",
+                    get(im::get_contact)
+                        .put(im::update_contact)
+                        .delete(im::remove_contact),
+                )
                 // 好友关系 / 好友申请（B4）：与独立部署 svc/communication/src/main.rs
                 // 的 im_routes 对齐。pending-count 为静态段，需与 {id} 子路径共存；
                 // 本聚合层没有 /friend-requests/{id} 的 GET，accept/reject 为独立子路径。
