@@ -55,6 +55,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # node 依赖走国内镜像（self-hosted lane 直连 registry.npmjs.org 慢）
+  NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
   REGISTRY: ghcr.io
   IMAGE_PREFIX: ${{ github.repository_owner }}/topems
   GIT_CONFIG_COUNT: "1"
@@ -64,7 +66,7 @@ env:
 jobs:
   changes:
     name: Detect Changed Services
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     outputs:
       full: ${{ steps.decide.outputs.full }}
       frontend: ${{ steps.decide.outputs.frontend }}
@@ -240,7 +242,7 @@ jobs:
     # 只构建 changes 命中的服务：矩阵由 changes.include_json 计算，空则整作业跳过。
     # 注意：matrix 上下文在 job 级 if 中不可用，故条件只用 needs 输出。
     if: needs.changes.outputs.has_any == 'true'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -314,7 +316,7 @@ jobs:
     name: Build Frontend Image
     needs: changes
     if: ${{ needs.changes.outputs.full == 'true' || needs.changes.outputs.frontend == 'true' }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
@@ -359,7 +361,7 @@ jobs:
 
   summarize:
     name: Docker Build Summary
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     needs: [build-and-push, build-frontend]
     # 主 job 被并发组 cancel-in-progress 取消时，Summary 直接 skipped，避免收尾 job
     # 残留 queued 等 runner、长期锁住 docker-build 并发组；success/failure/skipped 仍出汇总。

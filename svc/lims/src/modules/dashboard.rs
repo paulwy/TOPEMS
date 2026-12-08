@@ -144,7 +144,11 @@ pub async fn get_dashboard(
         "SELECT COUNT(*) FROM public.qa_lab_records"
     );
 
-    let passed_records: i64 = metric_count!(&mut scope, "passed_records", "SELECT COUNT(*) FROM public.qa_lab_records WHERE (conclusion = 'qualified')");
+    let passed_records: i64 = metric_count!(
+        &mut scope,
+        "passed_records",
+        "SELECT COUNT(*) FROM public.qa_lab_records WHERE (conclusion = 'qualified')"
+    );
 
     let pass_rate = if total_records == 0 {
         0.0

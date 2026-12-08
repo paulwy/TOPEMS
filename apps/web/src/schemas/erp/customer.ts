@@ -1,11 +1,44 @@
 /**
  * 客户管理 Schema — 驱动 CustomerManagementPage 的完整 CRUD
  *
- * 包含表单分组、状态徽章、多筛选条件等高级功能。
+ * 字段名必须与 erp.customers 的列 / 后端 CreateCustomerRequest 对齐：
+ *   code / name / name_en / short_name / contact_person / contact_phone / email /
+ *   address / province / city / district / customer_type / industry / scale /
+ *   credit_limit / status
+ *
+ * 此前 schema 用的是 customer_code / customer_name / category / contact_email /
+ * country / zip_code / tax_number / bank_name / bank_account / remark / credit_rating，
+ * 提交上去会直接「missing field `code`」——客户新建在界面上从来就没成功过（库里 0 条）。
  */
 
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+
+/**
+ * 客户类型码（erp.customers.customer_type，库内 CHECK）。
+ * 语义仍是原来那五档（大型/中型/小型企业、政府机构、个人客户），只是值改成码。
+ */
+export const ERP_CUSTOMER_TYPE_CODES = [
+  'large_enterprise',
+  'medium_enterprise',
+  'small_enterprise',
+  'government',
+  'individual',
+] as const;
+
+export type ErpCustomerTypeCode = (typeof ERP_CUSTOMER_TYPE_CODES)[number];
+
+/** 客户行业码（erp.customers.industry，库内 CHECK；可空） */
+export const ERP_CUSTOMER_INDUSTRY_CODES = [
+  'electronics',
+  'machinery',
+  'chemical',
+  'finance',
+  'internet',
+  'healthcare',
+] as const;
+
+export type ErpCustomerIndustryCode = (typeof ERP_CUSTOMER_INDUSTRY_CODES)[number];
 
 /**
  * 客户管理 Schema
@@ -25,7 +58,8 @@ export const customerSchema: EntitySchema = {
 
   fields: [
     {
-      name: 'customer_code',
+      // 后端请求体字段就叫 code（响应里另有 customer_code 别名，列表不要再引用）
+      name: 'code',
       label: i18n.t('schema:erp.customer.customer_code.label'),
       type: 'text',
       required: true,
@@ -34,7 +68,7 @@ export const customerSchema: EntitySchema = {
       listWidth: 140,
     },
     {
-      name: 'customer_name',
+      name: 'name',
       label: i18n.t('schema:erp.customer.customer_name.label'),
       type: 'text',
       required: true,
@@ -49,35 +83,38 @@ export const customerSchema: EntitySchema = {
       validation: [{ type: 'maxLength', value: 100 }],
     },
     {
-      name: 'category',
+      name: 'customer_type',
       label: i18n.t('schema:erp.customer.category.label'),
       type: 'select',
+      required: true,
+      defaultValue: 'large_enterprise',
       options: {
         type: 'static',
         options: [
           {
-            value: i18n.t('shared.customer.k0'),
+            value: 'large_enterprise',
             label: i18n.t('schema:erp.customer.category.option.大型企业'),
           },
           {
-            value: i18n.t('shared.customer.k1'),
+            value: 'medium_enterprise',
             label: i18n.t('schema:erp.customer.category.option.中型企业'),
           },
           {
-            value: i18n.t('shared.customer.k2'),
+            value: 'small_enterprise',
             label: i18n.t('schema:erp.customer.category.option.小型企业'),
           },
           {
-            value: i18n.t('shared.customer.k3'),
+            value: 'government',
             label: i18n.t('schema:erp.customer.category.option.政府机构'),
           },
           {
-            value: i18n.t('shared.customer.k4'),
+            value: 'individual',
             label: i18n.t('schema:erp.customer.category.option.个人客户'),
           },
         ],
       },
       listWidth: 120,
+      validation: [{ type: 'maxLength', value: 50 }],
     },
     {
       name: 'industry',
@@ -86,50 +123,16 @@ export const customerSchema: EntitySchema = {
       options: {
         type: 'static',
         options: [
-          {
-            value: i18n.t('shared.customer.k5'),
-            label: i18n.t('schema:erp.customer.industry.option.电子制造'),
-          },
-          {
-            value: i18n.t('shared.customer.k6'),
-            label: i18n.t('schema:erp.customer.industry.option.机械制造'),
-          },
-          {
-            value: i18n.t('shared.customer.k7'),
-            label: i18n.t('schema:erp.customer.industry.option.化工'),
-          },
-          {
-            value: i18n.t('shared.customer.k8'),
-            label: i18n.t('schema:erp.customer.industry.option.金融'),
-          },
-          {
-            value: i18n.t('shared.customer.k9'),
-            label: i18n.t('schema:erp.customer.industry.option.互联网'),
-          },
-          {
-            value: i18n.t('shared.customer.k10'),
-            label: i18n.t('schema:erp.customer.industry.option.医疗'),
-          },
+          { value: 'electronics', label: i18n.t('schema:erp.customer.industry.option.电子制造') },
+          { value: 'machinery', label: i18n.t('schema:erp.customer.industry.option.机械制造') },
+          { value: 'chemical', label: i18n.t('schema:erp.customer.industry.option.化工') },
+          { value: 'finance', label: i18n.t('schema:erp.customer.industry.option.金融') },
+          { value: 'internet', label: i18n.t('schema:erp.customer.industry.option.互联网') },
+          { value: 'healthcare', label: i18n.t('schema:erp.customer.industry.option.医疗') },
         ],
       },
       listWidth: 120,
       validation: [{ type: 'maxLength', value: 100 }],
-    },
-    {
-      name: 'credit_rating',
-      label: i18n.t('schema:erp.customer.credit_rating.label'),
-      type: 'select',
-      options: {
-        type: 'static',
-        options: [
-          { value: 'AAA', label: i18n.t('schema:erp.customer.credit_rating.option.AAA') },
-          { value: 'AA', label: i18n.t('schema:erp.customer.credit_rating.option.AA') },
-          { value: 'A', label: i18n.t('schema:erp.customer.credit_rating.option.A') },
-          { value: 'BBB', label: i18n.t('schema:erp.customer.credit_rating.option.BBB') },
-          { value: 'BB', label: i18n.t('schema:erp.customer.credit_rating.option.BB') },
-        ],
-      },
-      listWidth: 100,
     },
     {
       name: 'status',
@@ -162,7 +165,8 @@ export const customerSchema: EntitySchema = {
       validation: [{ type: 'maxLength', value: 50 }],
     },
     {
-      name: 'contact_email',
+      // 库列名就是 email；响应里的 contact_email 只是别名
+      name: 'email',
       label: i18n.t('schema:erp.customer.contact_email.label'),
       type: 'text',
       showInList: false,
@@ -173,13 +177,6 @@ export const customerSchema: EntitySchema = {
       type: 'textarea',
       showInList: false,
       validation: [{ type: 'maxLength', value: 500 }],
-    },
-    {
-      name: 'country',
-      label: i18n.t('schema:erp.customer.country.label'),
-      type: 'text',
-      defaultValue: i18n.t('shared.customer.k0'),
-      showInList: false,
     },
     {
       name: 'province',
@@ -196,28 +193,11 @@ export const customerSchema: EntitySchema = {
       validation: [{ type: 'maxLength', value: 100 }],
     },
     {
-      name: 'zip_code',
-      label: i18n.t('schema:erp.customer.zip_code.label'),
+      name: 'district',
+      label: i18n.t('schema:erp.customer.district.label'),
       type: 'text',
       showInList: false,
-    },
-    {
-      name: 'tax_number',
-      label: i18n.t('schema:erp.customer.tax_number.label'),
-      type: 'text',
-      showInList: false,
-    },
-    {
-      name: 'bank_name',
-      label: i18n.t('schema:erp.customer.bank_name.label'),
-      type: 'text',
-      showInList: false,
-    },
-    {
-      name: 'bank_account',
-      label: i18n.t('schema:erp.customer.bank_account.label'),
-      type: 'text',
-      showInList: false,
+      validation: [{ type: 'maxLength', value: 100 }],
     },
     {
       name: 'credit_limit',
@@ -226,26 +206,11 @@ export const customerSchema: EntitySchema = {
       defaultValue: 0,
       showInList: false,
     },
-    {
-      name: 'remark',
-      label: i18n.t('schema:erp.customer.remark.label'),
-      type: 'textarea',
-      showInList: false,
-    },
   ],
 
   list: {
-    columns: [
-      'customer_code',
-      'customer_name',
-      'contact_person',
-      'contact_phone',
-      'category',
-      'industry',
-      'credit_rating',
-      'status',
-    ],
-    searchFields: ['customer_code', 'customer_name', 'contact_person'],
+    columns: ['code', 'name', 'contact_person', 'contact_phone', 'customer_type', 'industry', 'status'],
+    searchFields: ['code', 'name', 'contact_person'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
@@ -276,31 +241,26 @@ export const customerSchema: EntitySchema = {
         ],
       },
       {
-        id: 'category',
+        // 参数名对齐列名 customer_type（此前叫 category，后端没有这个字段）
+        id: 'customer_type',
         label: i18n.t('schema:erp.customer.filter.category.label'),
         type: 'select',
         options: [
           { label: i18n.t('schema:erp.customer.filter.category.option.all'), value: 'all' },
           {
-            label: i18n.t('schema:erp.customer.filter.category.option.大型企业'),
-            value: i18n.t('shared.customer.k1'),
+            label: i18n.t('schema:erp.customer.category.option.大型企业'),
+            value: 'large_enterprise',
           },
           {
-            label: i18n.t('schema:erp.customer.filter.category.option.中型企业'),
-            value: i18n.t('shared.customer.k2'),
+            label: i18n.t('schema:erp.customer.category.option.中型企业'),
+            value: 'medium_enterprise',
           },
           {
-            label: i18n.t('schema:erp.customer.filter.category.option.小型企业'),
-            value: i18n.t('shared.customer.k3'),
+            label: i18n.t('schema:erp.customer.category.option.小型企业'),
+            value: 'small_enterprise',
           },
-          {
-            label: i18n.t('schema:erp.customer.filter.category.option.政府机构'),
-            value: i18n.t('shared.customer.k4'),
-          },
-          {
-            label: i18n.t('schema:erp.customer.filter.category.option.个人客户'),
-            value: i18n.t('shared.customer.k5'),
-          },
+          { label: i18n.t('schema:erp.customer.category.option.政府机构'), value: 'government' },
+          { label: i18n.t('schema:erp.customer.category.option.个人客户'), value: 'individual' },
         ],
       },
       {
@@ -309,30 +269,12 @@ export const customerSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('schema:erp.customer.filter.industry.option.all'), value: 'all' },
-          {
-            label: i18n.t('schema:erp.customer.filter.industry.option.电子制造'),
-            value: i18n.t('shared.customer.k6'),
-          },
-          {
-            label: i18n.t('schema:erp.customer.filter.industry.option.机械制造'),
-            value: i18n.t('shared.customer.k7'),
-          },
-          {
-            label: i18n.t('schema:erp.customer.filter.industry.option.化工'),
-            value: i18n.t('shared.customer.k11'),
-          },
-          {
-            label: i18n.t('schema:erp.customer.filter.industry.option.金融'),
-            value: i18n.t('shared.customer.k12'),
-          },
-          {
-            label: i18n.t('schema:erp.customer.filter.industry.option.互联网'),
-            value: i18n.t('shared.customer.k13'),
-          },
-          {
-            label: i18n.t('schema:erp.customer.filter.industry.option.医疗'),
-            value: i18n.t('shared.customer.k14'),
-          },
+          { label: i18n.t('schema:erp.customer.industry.option.电子制造'), value: 'electronics' },
+          { label: i18n.t('schema:erp.customer.industry.option.机械制造'), value: 'machinery' },
+          { label: i18n.t('schema:erp.customer.industry.option.化工'), value: 'chemical' },
+          { label: i18n.t('schema:erp.customer.industry.option.金融'), value: 'finance' },
+          { label: i18n.t('schema:erp.customer.industry.option.互联网'), value: 'internet' },
+          { label: i18n.t('schema:erp.customer.industry.option.医疗'), value: 'healthcare' },
         ],
       },
     ],
@@ -343,28 +285,23 @@ export const customerSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('schema:erp.customer.section.0.title'),
-      fields: ['customer_code', 'customer_name', 'short_name', 'category', 'industry', 'status'],
+      fields: ['code', 'name', 'short_name', 'customer_type', 'industry', 'status'],
     },
     {
       title: i18n.t('schema:erp.customer.section.1.title'),
       fields: [
         'contact_person',
         'contact_phone',
-        'contact_email',
+        'email',
         'address',
-        'country',
         'province',
         'city',
-        'zip_code',
+        'district',
       ],
     },
     {
       title: i18n.t('schema:erp.customer.section.2.title'),
-      fields: ['tax_number', 'bank_name', 'bank_account', 'credit_limit', 'credit_rating'],
-    },
-    {
-      title: i18n.t('schema:erp.customer.section.3.title'),
-      fields: ['remark'],
+      fields: ['credit_limit'],
     },
   ],
 

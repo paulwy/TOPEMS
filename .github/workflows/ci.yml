@@ -88,6 +88,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  # node 依赖走国内镜像（self-hosted lane 直连 registry.npmjs.org 慢）
+  NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
+  # setup-node 的 node 二进制默认从 github.com/actions/node-versions 下载，出口不通会卡死；
+  # NODE_MIRROR 让 setup-node 改从 npmmirror 取，避开 github.com 主站。
+  NODE_MIRROR: https://npmmirror.com/mirrors/node
   # self-hosted lane 分流：github.com 直连不稳，统一走 ghfast.top 只读镜像（public 仓）
   GIT_CONFIG_COUNT: "1"
   GIT_CONFIG_KEY_0: url.https://ghfast.top/https://github.com/.insteadOf
@@ -115,7 +120,7 @@ env:
 jobs:
   changes:
     name: Detect Changes
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     outputs:
       rust: ${{ steps.decide.outputs.rust }}
       frontend: ${{ steps.decide.outputs.frontend }}
@@ -277,7 +282,7 @@ jobs:
     name: Rust Smoke (Phase 1.0 — 5 standalone services)
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     # lightweight 准入：不依赖 DB/Redis/sqlx-cli/nextest，改动导致 use 解析失败或
     # crate 边界缺失时最快 <3min 失败反馈；后续 lint/test 再做深度校验。
     steps:
@@ -320,7 +325,7 @@ jobs:
     name: Rust Lint
     needs: changes
     if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -350,7 +355,7 @@ jobs:
     name: 表单值门禁（译名当值 / schema 棘轮）
     needs: changes
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -372,7 +377,7 @@ jobs:
     name: 连接治理门禁（schema 前缀 / 绕过池）
     needs: changes
     if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -425,7 +430,7 @@ jobs:
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.ci == 'true')"
     # 自建 lane（Ubuntu 24.04）apt 源正常；若回退 hosted 用 ubuntu-24.04，规避 26.04 预置源 403
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
 
@@ -455,7 +460,7 @@ jobs:
   config-registry-gate:
     name: Gate M · 配置单一真相源三向校验 (workspace registry)
     if: inputs.skip_rust != true
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -483,7 +488,7 @@ jobs:
   openapi-security-ratchet:
     name: Gate OA · OpenAPI 空 security 占位棘轮
     if: inputs.skip_rust != true
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -498,7 +503,7 @@ jobs:
   changelog-gate:
     name: Gate · CHANGELOG 发布校验 (P2-3)
     if: github.ref_type == 'tag'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
@@ -521,7 +526,7 @@ jobs:
     name: Gate L · cargo check --workspace --all-targets -D warnings
     needs: changes
     if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -542,7 +547,7 @@ jobs:
     name: Gate · mes online compile (real schema snapshot)
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     services:
       postgres:
         image: postgres:18
@@ -587,7 +592,7 @@ jobs:
     name: Gate · DB integration tests (db-tests feature)
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     services:
       postgres:
         # baseline 快照含 vector 扩展；与 migration-test job 保持同一镜像。
@@ -749,7 +754,7 @@ jobs:
     name: Gate · runtime SQL contract (all 29 crates)
     needs: changes
     if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     services:
       postgres:
         image: pgvector/pgvector:pg18
@@ -791,7 +796,7 @@ jobs:
     name: Gate · date-type-audit (date type contract)
     needs: changes
     if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -811,7 +816,7 @@ jobs:
     name: Gate · schema-defense-drift (TABLE_DEFS vs inline CREATE)
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -834,7 +839,7 @@ jobs:
     name: Gate · nullable column × non-Option field
     needs: changes
     if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -852,12 +857,13 @@ jobs:
     name: Gate · seed-quality (transaction/idempotency/prod-guard)
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
       - uses: actions/setup-node@v4
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: '22'
 
       - name: Run seed quality gate
@@ -874,7 +880,7 @@ jobs:
     name: Cargo Test (V251 blocking)
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     # V251: 已连续 3 版守绿，切换为 blocking
     # V278+: shared-bootstrap default_init_db 单元测试需要真实 PostgreSQL 连接
@@ -924,7 +930,7 @@ jobs:
     name: Rust Tests
     needs: [changes, rust-lint, cargo-check]
     if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     env:
       # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
       # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
@@ -1029,7 +1035,7 @@ jobs:
     # 2026-12-07：push 上跳过 Coverage（最贵的全量插桩），把 push 的结论锁定在
     # lint / gates / cargo check / Rust Tests；Coverage 由 PR、夜间 schedule、手动 dispatch 覆盖。
     if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && !(github.event_name == 'push' && github.ref_type == 'branch')
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 110
     env:
       # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
@@ -1160,7 +1166,7 @@ jobs:
     name: Rust Security Audit
     needs: [changes, rust-test]
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -1197,7 +1203,7 @@ jobs:
     name: Cargo Deny (License + Security + Bans)
     needs: [changes, rust-test]
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -1227,7 +1233,7 @@ jobs:
     name: Frontend Lint
     needs: changes
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -1239,6 +1245,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
 
@@ -1269,7 +1276,7 @@ jobs:
     name: Design System Token Check
     needs: changes
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -1281,6 +1288,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
 
@@ -1304,13 +1312,14 @@ jobs:
     name: Frontend Audit (V64)
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
@@ -1355,13 +1364,14 @@ jobs:
     name: OpenAPI Contract Gate（W6-C）
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.ci == 'true')"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
@@ -1429,7 +1439,7 @@ jobs:
     name: i18n Quality Gate（fake-en · key-alignment · mixed-structure · glossary）
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.i18n == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -1441,6 +1451,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Run i18n 综合 + Glossary + Hardcoded 审计 (JSON 报告)
@@ -1625,13 +1636,14 @@ jobs:
     name: Permission Matrix 3-Way Gate (Perm-Gate)
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.permission == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
@@ -1744,13 +1756,14 @@ jobs:
     name: Menu Health Gate (37 modules · Route×NavItem 2-way)
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.menu == 'true' || needs.changes.outputs.permission == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
@@ -1841,13 +1854,14 @@ jobs:
     # rust: lib/** + svc/** + Cargo.*
     # ci: scripts/ci/** + .github/workflows/**
     if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: '22'
           package-manager-cache: false
 
@@ -1898,13 +1912,14 @@ jobs:
     name: API Audit Gate (P6 Page→API + P7 RBAC)
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.api_audit == 'true' || needs.changes.outputs.ci == 'true')"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
@@ -1985,7 +2000,7 @@ jobs:
     name: Frontend Type Check
     needs: changes
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -1997,6 +2012,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
 
@@ -2048,7 +2064,7 @@ jobs:
     if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
     env:
       TZ: Asia/Shanghai
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -2078,6 +2094,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
 
@@ -2102,7 +2119,7 @@ jobs:
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
     env:
       TZ: Asia/Shanghai
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
@@ -2116,6 +2133,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
 
@@ -2215,7 +2233,7 @@ jobs:
     name: Frontend Build & Bundle Check
     needs: [changes, frontend-lint, frontend-typecheck]
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
@@ -2229,6 +2247,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
 
@@ -2305,7 +2324,7 @@ jobs:
     name: Lighthouse Performance Audit
     needs: [changes, frontend-build]
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
@@ -2319,6 +2338,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
 
@@ -2374,7 +2394,7 @@ jobs:
     name: Security Scan
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -2386,6 +2406,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
 
@@ -2415,7 +2436,7 @@ jobs:
     name: Code Quality (API paths · naming · console.log · allow_baseline)
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -2451,7 +2472,7 @@ jobs:
     name: Migration Up-Down-Up Test
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       POSTGRES_VERSION: '16'
@@ -2662,7 +2683,7 @@ jobs:
     name: Gate · HRM setup API smoke (baseline rebuild)
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.hrm == 'true' && inputs.skip_rust != true)"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       # 本作业不使用 sccache，覆盖全局 RUSTC_WRAPPER，避免 Setup Rust 未安装 sccache 时构建失败。
@@ -2782,6 +2803,7 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
 
       - uses: ./.github/actions/setup-rust
@@ -2837,7 +2859,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   error-handling-gate:
     name: Gate T · 统一错误出口（错误泄露 / 业务层 anyhow）
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
@@ -2848,6 +2870,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
@@ -2871,7 +2894,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   silent-fallback-gate:
     name: Gate SZ · 查询失败静默归零
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
@@ -2881,6 +2904,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
@@ -2906,7 +2930,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   gate-selftest:
     name: Gate ST · 门禁自证（6 条 --selftest + 覆盖率基线）
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
@@ -2916,6 +2940,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
@@ -2932,7 +2957,7 @@ jobs:
 
   quality-gate:
     name: Quality Gate
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     needs:
       - rust-lint
       - rust-test
@@ -2977,6 +3002,7 @@ jobs:
       - name: Setup Node.js (for SQLx cache freshness check)
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
@@ -3105,7 +3131,7 @@ jobs:
     name: Gate M · Schema Boundary Static Gate (cross-schema SQL lint)
     needs: changes
     if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout code
@@ -3137,7 +3163,7 @@ jobs:
     name: Schema Defense Gate（运行期 DDL 零新增）
     needs: changes
     if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout code
@@ -3165,7 +3191,7 @@ jobs:
     name: Slow DB Startup Test (regression)
     needs: [changes, schema-defense-gate]
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (always() && needs.changes.result == 'success' && (needs.changes.outputs.ci == 'true' || github.event_name == 'schedule') && inputs.skip_rust != true)"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Checkout code
@@ -3190,7 +3216,7 @@ jobs:
     name: Nightly Failure Notify (schedule only)
     needs: [cargo-check, cargo-test, rust-test, mes-online-check]
     if: github.event_name == 'schedule' && failure()
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     permissions:
       issues: write
     steps:
@@ -3245,7 +3271,7 @@ jobs:
     name: Gate · environment consistency check
     needs: changes
     if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.ci == 'true' || github.event_name == 'schedule')"
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
@@ -3325,7 +3351,7 @@ jobs:
   # ==========================================================================
   ci-converge:
     name: CI Converge · run 收敛锚点（K25）
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     if: always()
     needs:

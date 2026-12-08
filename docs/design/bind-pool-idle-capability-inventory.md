@@ -749,3 +749,30 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 - rd `GET /projects/export`（P2）：后端 `export_projects` 用 `csv::Writer` 全量导出项目，前端 `projectApi.exportProjects` 早已存在但页面从未接 → `schemas/rd/project.ts` 增加 `exportConfig`（`enabled` + `onExport` 落地 CSV 文件 `rd-projects-YYYY-MM-DD.csv`），CrudPage 的导出入口自动出现。
 - 顺带发现真 bug：`downloadBlob(serviceName, url)` 的第一参数是 `apiClient.getClient` 的 **clients key**（`'rd'`/`'lims'`/`'erp'`/`'doc'`），但有 6 处传的是 `baseURL` 或 `config.services.x` —— `getClient(url)` 返回 `undefined`，点击导出即 `TypeError`。全部改为服务名：`api/rd/project.ts`、`api/lims/sample.ts`、`api/lims/audit.ts`、`api/doc/index.ts`、`api/consolidation/index.ts` ×2；`api/client.ts` 的 `downloadBlob` 增加未知服务名的显式报错，避免再次静默拿 `undefined`。
 - **池 v147/v148**（修复前）候选 524、P2 21；**v149**（修复后）候选 **522**、P2 **20**、下线候选 499（rd `/projects/export` 与另一条导出路径由弱引用转为已绑定）。
+## v150–v151 · 池口径归真：变量形态端点还原（候选 522 → 514，P2 20 → 12）
+
+- 扫描器此前只认 `apiClient.<svc>.get('/literal')`，对「先拼 `const url` 再 `get(url)`」的常见写法识别不到，
+  把 rd `listBugs/listBuilds/listDeploys/listTests/listExperiments`、qms `listAuditTasks/listAuditFindings`、
+  srm `listQuotations` 这些**页面早已消费**的端点误判为 weak。
+- `scripts/rebuild-to-bind-pool.py` 增加同文件变量还原：三元（`qs ? \`/x?${qs}\` : '/x'`）、模板、字面量三类常量，
+  按变量名收集**全部**候选（同名变量在不同函数里可指向不同端点，后者不再覆盖前者）。
+- 结果：v150 先把 6 条转已绑定（rd ×4、qms findings、srm quotations）；v151 再补 2 条（rd experiments、qms audit-tasks）。
+  **候选 522 → 514、P2 20 → 12**；P1 3、下线候选 499 不变；**没有新增行**（未引入假绑定）。
+- 未放宽匹配：只还原真实前端调用里的变量，不改路径折叠/尾段模糊规则。
+## v155 · 撤回 v154 误判（finance 前缀不是 bug，是两套实现并存）
+
+- v154 把 `forecastV53` 的 `BASE='/forecast-v53'` 当成错误前缀改成 `/forecasting`，**这是错的**：
+  `svc/finance/src/modules/forecast_v53.rs` 明确注册 9 条 `/forecast-v53/*` 路由（predict/predictions/
+  retrain/accuracy/budget 系列），前端 9 个方法与之一一对应，原本就是通的。
+- 改完后池反而从 514 涨到 521（后端 `/forecast-v53/*` 8 条变未绑定、P2 11 → 19），立刻暴露误判 ——
+  已开 revert PR 撤销。
+- 真正的 P2 那条 `GET /api/finance/forecasting/cash-flow/accuracy` 属 forecasting 模块并行遗留实现
+  （`forecasting.rs::create_routes` 12 条，另含 alerts/budget-variance），前端消费的是 forecast-v53 版本。
+  按「等价形态」显式登记（entries 13 → 14），不放宽任何规则。
+## v157 · qms 缺陷记录列表接后端（P2 11 → 10）
+
+- 后端 `GET /defect-records`（`quality_task::list_defect_records`，数据源 `qms.qa_inspection_results` 中
+  `is_qualified = false` 的行，支持 page/page_size）此前只有 POST 在用，前端无列表入口。
+- `api/qms/inspection.ts` 新增 `listDefectRecords`，`QmsInspectionRedesignPage` 工具栏加「缺陷记录」按钮，
+  打开抽屉展示检验项 / 标准值 / 实测值 / 备注 / 检验单 ID + 时间，分页 10 条，抽屉首次打开才查询。
+- i18n：zh 扁平键、en 嵌套，8 个新键；新增 `QmsInspectionDefectDrawer.test.tsx`（1 passed）。

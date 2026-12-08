@@ -34,6 +34,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # node 依赖走国内镜像（self-hosted lane 直连 registry.npmjs.org 慢）
+  NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
   # self-hosted lane 分流：github.com 直连不稳，统一走 ghfast.top 只读镜像（public 仓）
   GIT_CONFIG_COUNT: "1"
   GIT_CONFIG_KEY_0: url.https://ghfast.top/https://github.com/.insteadOf
@@ -42,7 +44,7 @@ env:
 jobs:
   prune:
     name: Prune Actions caches
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
