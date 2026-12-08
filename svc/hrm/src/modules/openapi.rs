@@ -9,6 +9,7 @@ use crate::models::{
     UpdateTrainingRecordRequest,
 };
 use crate::modules::audit::ListAuditLogsQuery;
+use crate::modules::directory::DirectoryEntry;
 use crate::modules::leave::{CreateLeaveRequest, LeaveRequest, UpdateLeaveRequest};
 use crate::modules::position::{CreatePositionRequest, Position, UpdatePositionRequest};
 use crate::modules::recruitment::JobOpeningQueryParams;
@@ -30,6 +31,7 @@ use utoipa::OpenApi;
         crate::modules::performance::update_goal,
         crate::modules::performance::delete_goal,
         crate::modules::payroll::create_payroll_detail,
+        crate::modules::directory::list_directory,
         crate::modules::employee::list_employees,
         crate::modules::employee::create_employee,
         crate::modules::employee::get_employee,
@@ -173,6 +175,7 @@ use utoipa::OpenApi;
     components(
         schemas(
             Employee,
+            DirectoryEntry,
             CreateEmployeeRequest,
             UpdateEmployeeRequest,
             Department,

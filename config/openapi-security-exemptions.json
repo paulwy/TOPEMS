@@ -8,7 +8,8 @@
     "audit-metadata-self": "登录用户自身的审计/权限元数据自查（访问日志、登录历史、有效权限、动态权限校验），非跨用户管理审计。",
     "public-health": "无需登录的健康检查或根占位。",
     "device-ownership": "设备上报双通道：Bearer JWT 通道由 handler 校验设备归属租户（超管豁免），无模块 OAuth scope；另有 X-Device-Token 设备凭证通道（明文 sha256 摘要比对 gis.devices.device_token），属设备 APIKey 而非 OAuth scope。Bearer 空 scope 部分按 JWT-only 登记，设备通道的 OpenAPI apiKey scheme/OR 表达为独立文档增强。",
-    "service-backfill": "服务间启动回填/系统只读通道：调用方为 search 等服务的服务令牌（issue_service_token，role=service、permissions=[\"*\"]）或超级管理员；handler 内显式校验身份，普通业务用户即使有模块读码也被拒。Bearer 通道无 OAuth scope，按 JWT-only 登记。"
+    "service-backfill": "服务间启动回填/系统只读通道：调用方为 search 等服务的服务令牌（issue_service_token，role=service、permissions=[\"*\"]）或超级管理员；handler 内显式校验身份，普通业务用户即使有模块读码也被拒。Bearer 通道无 OAuth scope，按 JWT-only 登记。",
+    "org-directory": "企业组织架构只读目录（姓名/部门/职位等非敏感字段）：认证用户按租户可见，仅返回已绑定 IAM 账号（user_id 非空）的在职员工，无模块 OAuth scope；不返回手机/证件/薪资等敏感字段。"
   },
   "jwt_only": [
     {
@@ -595,6 +596,15 @@
       "reason": "search 启动 backfill 跨租户系统只读：单体由 search_real_module 用 issue_service_token(\"search-backfill-service\",[\"*\"]) 自签；独立部署用 BACKFILL_TOKEN（同 JWT_SECRET 签发的远期服务令牌）。handler 已加显式身份门：仅 is_service_claims 或 is_superuser 放行，否则 403；普通 erp 模块用户（含 erp:read）不再能经 system_pool 拉全租户快照。Bearer 无 OAuth scope，按 JWT-only 登记。",
       "gate": "svc/erp/src/modules/searchable_projection.rs::searchable_snapshot 内 is_service_claims||is_superuser",
       "deployment_note": "独立部署 BACKFILL_TOKEN 必须为服务令牌（role=service、username 以 -service 结尾、permissions 含 *）或超管 JWT；普通用户 JWT 将被 403。"
+    },
+    {
+      "method": "GET",
+      "path": "/directory",
+      "handler": "list_directory",
+      "module": "hrm",
+      "source": "svc/hrm/src/modules/directory.rs",
+      "class": "org-directory",
+      "note": "IM 通讯录消费的企业只读目录（对外完整路径 /api/hrm/directory）；main.rs 中仅挂 tenant_middleware，不经过 require_module_access/require_scope_write，JWT 由 bootstrap 统一认证。字段白名单且不做解密。"
     }
   ],
   "blocked": [],
