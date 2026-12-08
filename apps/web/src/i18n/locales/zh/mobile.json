@@ -948,5 +948,6 @@
   "mobile.delegation_page.status_revoked": "已撤回",
   "mobile.nav.mobile-delegations": "审批委托",
   "mobile.nav.mobile-delegations_desc": "委托他人代我审批，或查看受委托记录",
-  "mobile.delegation_page.k36": "确认删除"
+  "mobile.delegation_page.k36": "确认删除",
+  "mobile.mobile_task_list_page.detail_close": "关闭"
 }

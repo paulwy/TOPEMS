@@ -149,3 +149,11 @@
 | `srm/SrmEvaluationPage` | 行操作「查看详情」与 CrudPage 内置 detail 重复 → 删除，清理 RowAction import |
 
 基线 `total` 7 → **5**（empty-handler-item 4 / empty-handler-const 1）。剩余：`admin/TenantBillingPage`（发票下载，后端无端点待核）、`mobile/MobileApprovalPage` ×2、`mobile/MobileTaskListPage`（`handleTaskClick`）、`admin/components/MonitoringAlertTable`（分页契约回调维护项）。
+## 11. 收口进度：5 → 2
+
+| 条目 | 处置 |
+| --- | --- |
+| `mobile/MobileApprovalPage` ×2 | 右滑通过/拒绝由空回调改为按审批项生成 `getSwipeActions(approval)`，接真实 approve/reject mutation |
+| `mobile/MobileTaskListPage` | `handleTaskClick` 空实现 → 打开任务详情 Dialog（列表内数据，不新增请求） |
+
+基线 `total` 5 → **2**（均为 empty-handler-item）：`admin/TenantBillingPage`（发票下载，后端无端点）、`admin/components/MonitoringAlertTable`（分页契约回调，维护项）。
