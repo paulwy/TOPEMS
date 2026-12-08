@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-07T22:56:48.765Z",
+  "generated_at": "2026-12-08T01:14:51.961Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1268,8 +1268,8 @@
       "note": ""
     },
     "finance": {
-      "value_count": 25,
-      "occurrences": 75,
+      "value_count": 26,
+      "occurrences": 76,
       "values": [
         {
           "value": "pending",
@@ -1506,9 +1506,17 @@
           "samples": [
             "apps/web/src/components/finance/FinanceTaxPage.tsx:80"
           ]
+        },
+        {
+          "value": "unknown",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/finance/statutory/ReportLifecycleBar.tsx:103"
+          ]
         }
       ],
-      "uncovered_count": 12,
+      "uncovered_count": 13,
       "note": ""
     },
     "gis": {
@@ -3530,7 +3538,7 @@
           "samples": [
             "apps/web/src/components/scm/PriceAnomalyDialog.tsx:224",
             "apps/web/src/components/scm/PriceAnomalyDialog.tsx:674",
-            "svc/scm/src/modules/price_anomaly.rs:806"
+            "svc/scm/src/modules/price_anomaly.rs:834"
           ]
         },
         {
@@ -3605,8 +3613,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/SupplierBlacklistDialog.tsx:452",
-            "svc/scm/src/modules/supplier_blacklist.rs:640",
-            "svc/scm/src/modules/supplier_blacklist.rs:971"
+            "svc/scm/src/modules/supplier_blacklist.rs:647",
+            "svc/scm/src/modules/supplier_blacklist.rs:999"
           ]
         },
         {
@@ -3626,7 +3634,7 @@
           "samples": [
             "apps/web/src/components/scm/SwitchSupplierDialog.tsx:479",
             "svc/scm/src/modules/supplier_exit.rs:279",
-            "svc/scm/src/modules/supplier_profile.rs:703"
+            "svc/scm/src/modules/supplier_profile.rs:710"
           ]
         }
       ],
@@ -5379,7 +5387,7 @@
           "covered": false,
           "samples": [
             "svc/communication/src/mail.rs:1218",
-            "svc/communication/src/notification_digest.rs:967"
+            "svc/communication/src/notification_digest.rs:985"
           ]
         },
         {
@@ -5435,7 +5443,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification_digest.rs:886"
+            "svc/communication/src/notification_digest.rs:904"
           ]
         }
       ],
@@ -7845,7 +7853,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/disaster_v56.rs:1183",
+            "svc/master-data/src/modules/disaster_v56.rs:1191",
             "svc/master-data/src/modules/disaster_v56.rs:255",
             "svc/master-data/src/modules/governance_v58.rs:2567"
           ]
@@ -7930,7 +7938,7 @@
           "covered": false,
           "samples": [
             "svc/master-data/src/modules/lineage_v52.rs:1060",
-            "svc/master-data/src/modules/lineage_v52.rs:2564"
+            "svc/master-data/src/modules/lineage_v52.rs:2588"
           ]
         },
         {
@@ -10187,8 +10195,8 @@
           "covered": false,
           "samples": [
             "svc/scm/src/modules/contract_activation.rs:262",
-            "svc/scm/src/modules/freeze_review.rs:225",
-            "svc/scm/src/modules/freeze_review.rs:529"
+            "svc/scm/src/modules/freeze_review.rs:232",
+            "svc/scm/src/modules/freeze_review.rs:543"
           ]
         },
         {
@@ -10268,7 +10276,7 @@
           "samples": [
             "svc/scm/src/models/supplier.rs:115",
             "svc/scm/src/modules/master_data_ref_status.rs:44",
-            "svc/scm/src/modules/supplier_blacklist.rs:871"
+            "svc/scm/src/modules/supplier_blacklist.rs:892"
           ]
         },
         {
@@ -10307,8 +10315,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/SupplierBlacklistDialog.tsx:452",
-            "svc/scm/src/modules/supplier_blacklist.rs:640",
-            "svc/scm/src/modules/supplier_blacklist.rs:971"
+            "svc/scm/src/modules/supplier_blacklist.rs:647",
+            "svc/scm/src/modules/supplier_blacklist.rs:999"
           ]
         },
         {
@@ -10348,7 +10356,7 @@
           "samples": [
             "svc/scm/src/modules/purchase_requisition_status.rs:37",
             "svc/scm/src/modules/requisition_landing.rs:161",
-            "svc/scm/src/modules/switch_execute.rs:860"
+            "svc/scm/src/modules/switch_execute.rs:888"
           ]
         },
         {
@@ -10358,7 +10366,7 @@
           "samples": [
             "apps/web/src/components/scm/SwitchSupplierDialog.tsx:479",
             "svc/scm/src/modules/supplier_exit.rs:279",
-            "svc/scm/src/modules/supplier_profile.rs:703"
+            "svc/scm/src/modules/supplier_profile.rs:710"
           ]
         },
         {
@@ -10442,7 +10450,7 @@
           "samples": [
             "apps/web/src/components/scm/PriceAnomalyDialog.tsx:224",
             "apps/web/src/components/scm/PriceAnomalyDialog.tsx:674",
-            "svc/scm/src/modules/price_anomaly.rs:806"
+            "svc/scm/src/modules/price_anomaly.rs:834"
           ]
         },
         {
@@ -10524,7 +10532,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/scm/src/modules/supplier_certificate.rs:528"
+            "svc/scm/src/modules/supplier_certificate.rs:535"
           ]
         },
         {
@@ -11146,7 +11154,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/flow/form_instance.rs:889",
+            "svc/unified-core/src/modules/flow/form_instance.rs:892",
             "svc/unified-core/src/modules/flow/models.rs:726"
           ]
         },
@@ -11613,9 +11621,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 28,
-    "frontend_values": 511,
+    "frontend_values": 512,
     "backend_values": 690,
-    "uncovered_values": 857,
+    "uncovered_values": 858,
     "db_constrained_columns": 164
   }
 }
