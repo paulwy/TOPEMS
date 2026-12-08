@@ -153,53 +153,14 @@
     }
   },
   "project_list_page": {
-    "title": "研发项目管理",
-    "subtitle": "管理研发项目、跟踪进度、分配资源",
-    "search_placeholder": "搜索项目名称或编码...",
-    "empty_message": "暂无项目数据",
     "column": {
-      "code": "项目编码",
-      "name": "项目名称",
-      "project_type": "项目类型",
-      "leader": "负责人",
-      "status": "状态",
-      "progress": "进度",
-      "start_date": "开始日期",
-      "budget": "预算(万元)"
-    },
-    "status_filter": {
-      "all": "全部",
-      "pending": "待启动",
-      "in_progress": "进行中",
-      "completed": "已完成",
-      "paused": "暂停",
-      "cancelled": "取消"
+      "status": "状态"
     },
     "row_action": {
-      "view_detail": "查看详情",
-      "edit": "编辑",
-      "delete": "删除"
-    },
-    "action_button": {
-      "export": "导出",
-      "create_project": "新建项目"
+      "edit": "编辑"
     },
     "filter": {
       "status": "状态"
-    },
-    "notification": {
-      "delete_success_title": "删除成功",
-      "delete_success_message": "项目已删除",
-      "delete_failed_title": "删除失败",
-      "delete_failed_message": "无法删除项目"
-    },
-    "error": {
-      "load_list_failed": "加载项目列表失败",
-      "delete_failed": "删除项目失败"
-    },
-    "dialog": {
-      "confirm_delete_title": "确认删除",
-      "confirm_delete_message": "确定要删除项目 \"{{name}}\" 吗？此操作不可恢复。"
     }
   },
   "project_create_page": {
@@ -256,56 +217,23 @@
     }
   },
   "test_page": {
-    "search_placeholder": "搜索用例编号、名称...",
-    "action_button": {
-      "new_case": "新建用例"
-    },
     "column": {
-      "case_no": "用例编号",
-      "case_name": "用例名称",
-      "case_type": "用例类型",
       "priority": "优先级",
-      "status": "状态",
-      "related_requirement": "关联需求"
+      "status": "状态"
     },
     "filter": {
-      "case_type": "用例类型",
       "priority": "优先级",
       "status": "状态"
     },
     "row_action": {
-      "detail": "详情",
-      "execute": "执行",
       "edit": "编辑"
     },
-    "dialog": {
-      "new_case_title": "新建用例",
-      "case_name_label": "用例名称",
-      "case_type_label": "用例类型",
-      "priority_label": "优先级",
-      "related_requirement_label": "关联需求",
-      "test_report_attachment": "测试报告附件",
-      "upload_text": "上传测试报告",
-      "cancel": "取消",
-      "create": "创建",
-      "detail_title": "用例详情",
-      "close": "关闭",
-      "related_requirement_display": "关联需求: {{requirement}}"
-    },
     "notification": {
-      "execute_success_title": "操作成功",
-      "execute_success_message": "测试用例已执行",
-      "execute_failed_title": "操作失败",
-      "execute_failed_message": "执行测试失败",
       "create_success_title": "创建成功",
-      "create_success_message": "新测试用例已创建",
-      "create_failed_title": "创建失败",
-      "create_failed_message": "无法创建测试用例"
+      "create_success_message": "新测试用例已创建"
     },
     "error": {
-      "load_list_failed": "加载测试用例失败",
       "update_failed": "更新测试用例失败",
-      "execute_failed": "执行测试失败",
       "create_failed": "创建测试用例失败"
     }
   },
