@@ -759,3 +759,11 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 - 结果：v150 先把 6 条转已绑定（rd ×4、qms findings、srm quotations）；v151 再补 2 条（rd experiments、qms audit-tasks）。
   **候选 522 → 514、P2 20 → 12**；P1 3、下线候选 499 不变；**没有新增行**（未引入假绑定）。
 - 未放宽匹配：只还原真实前端调用里的变量，不改路径折叠/尾段模糊规则。
+## v154 · finance 现金预测前端前缀真 bug（P2 12 → 11）
+
+- `api/finance/forecastV53.ts` 的 `BASE` 写成 `/forecast-v53`，而后端 finance 实际挂
+  `/api/finance/forecasting/...`（`svc/finance/src/modules/forecasting.rs::create_routes`），
+  预测工作台里「准确率 / 现金预测 / 重训」全部 404。改为 `/forecasting` 后
+  `GET /forecasting/cash-flow/accuracy` 由 weak 转已绑定。
+- 同文件另有 `predict/predictions/retrain/budget` 6 个方法**后端没有对应路由**（前端超前调用），
+  路径统一到 `/forecasting` 只是语义对齐，不代表这些能力已存在——属后端缺口，另行立项。
