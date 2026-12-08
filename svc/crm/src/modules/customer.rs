@@ -36,7 +36,9 @@ pub struct CustomerPaginationParams {
     pub search: Option<String>,
     #[serde(default)]
     pub industry: Option<String>,
-    #[serde(default)]
+    // 新契约统一使用 rating（与 crm.customers.rating / Customer.rating 对齐）；
+    // level 仅作为旧前端兼容别名，不新增第二套业务语义。
+    #[serde(default, alias = "level")]
     pub rating: Option<String>,
     #[serde(default)]
     pub status: Option<String>,
@@ -47,6 +49,36 @@ fn default_page() -> i64 {
 }
 fn default_page_size() -> i64 {
     25
+}
+
+fn normalize_search(raw: Option<&str>) -> Option<String> {
+    raw.map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(|value| {
+            let escaped = value
+                .replace('\\', "\\\\")
+                .replace('%', "\\%")
+                .replace('_', "\\_");
+            format!("%{}%", escaped)
+        })
+}
+
+fn normalize_industry(raw: Option<&str>) -> Option<String> {
+    raw.map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(|value| value.chars().take(100).collect())
+}
+
+fn normalize_rating(raw: Option<&str>) -> Result<Option<String>, &'static str> {
+    let value = raw
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(|value| value.to_ascii_uppercase());
+    match value.as_deref() {
+        None => Ok(None),
+        Some("A" | "B" | "C" | "D") => Ok(value),
+        Some(_) => Err("无效的客户等级"),
+    }
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -94,11 +126,13 @@ fn customer_list_cache_key(
     page: i64,
     page_size: i64,
     search: &Option<String>,
+    industry: &Option<String>,
+    rating: &Option<String>,
     status: &str,
 ) -> String {
     format!(
-        "crm:customer:list:{}:{}:page:{}:size:{}:search:{:?}:status:{}",
-        locale, tenant_id, page, page_size, search, status
+        "crm:customer:list:{}:{}:page:{}:size:{}:search:{:?}:industry:{:?}:rating:{:?}:status:{}",
+        locale, tenant_id, page, page_size, search, industry, rating, status
     )
 }
 
@@ -154,10 +188,12 @@ pub async fn list_customers(
     let page = params.page.max(1).min(1_000);
     let page_size = params.page_size.max(1).min(200);
     let offset = (page - 1) * page_size;
-    let search = params
-        .search
-        .as_ref()
-        .map(|s| s.trim()[..s.len().min(100)].to_string());
+    let search = normalize_search(params.search.as_deref());
+    let industry = normalize_industry(params.industry.as_deref());
+    let rating = match normalize_rating(params.rating.as_deref()) {
+        Ok(value) => value,
+        Err(message) => return ApiResponse::bad_request(message),
+    };
     let tenant_opt: Option<uuid::Uuid> = if claims.is_superuser {
         None
     } else {
@@ -191,13 +227,15 @@ pub async fn list_customers(
         .filter(|value| !value.is_empty())
         .unwrap_or_default();
 
-    // 缓存命中则直接返回（含 tenant_id 与状态过滤维度的隔离 key）
+    // 缓存命中则直接返回（key 必须覆盖全部分页与筛选维度，避免 A 等级命中 B 等级结果）
     let list_cache_key = customer_list_cache_key(
         Locale::from_headers(&headers).as_sql(),
         tenant_id,
         page,
         page_size,
         &search,
+        &industry,
+        &rating,
         &status_cache_key,
     );
     if let Some(cached) = state.customer_cache.get(&list_cache_key).await {
@@ -216,35 +254,26 @@ pub async fn list_customers(
         .iter()
         .map(|value| (*value).to_string())
         .collect();
-    let mut count_qb = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    let count_qb = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "crm",
-        "SELECT COUNT(*) FROM crm.customers WHERE deleted_at IS NULL AND approval_status = ANY($1::text[]) AND status = ANY($2::text[])"
+        "SELECT COUNT(*) FROM crm.customers WHERE deleted_at IS NULL AND approval_status = ANY($1::text[]) AND status = ANY($2::text[]) AND ($3::text IS NULL OR name ILIKE $3) AND ($4::text IS NULL OR industry = $4) AND ($5::text IS NULL OR rating = $5)"
     ))
     .bind(&canonical_approval_statuses)
-    .bind(&status_filter);
-    let mut list_qb = sqlx::query_as::<_, Customer>(
-        only_own_schema_query!("crm", "SELECT id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, CASE WHEN $3 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, name_en, customer_type, industry, COALESCE(rating, '') AS rating, region, owner_id, tags, approval_status, code, email, phone, website, address, city, province, country, company_size, employee_count, revenue, source, status, fax, postal_code, notes, created_at, updated_at, deleted_at FROM crm.customers WHERE deleted_at IS NULL AND approval_status = ANY($4::text[]) AND status = ANY($5::text[]) ORDER BY created_at DESC LIMIT $1 OFFSET $2")
-    );
-    list_qb = list_qb
-        .bind(page_size)
-        .bind(offset)
-        .bind(Locale::from_headers(&headers).as_sql())
-        .bind(&canonical_approval_statuses)
-        .bind(&status_filter);
-
-    if let Some(s) = search.clone() {
-        let like = format!("%{}%", s.replace('%', "\\%").replace('_', "\\_"));
-        count_qb = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-            "crm",
-            "SELECT COUNT(*) FROM crm.customers WHERE name ILIKE $1 AND deleted_at IS NULL AND approval_status = ANY($2::text[]) AND status = ANY($3::text[])"
-        ))
-        .bind(like.clone())
-        .bind(&canonical_approval_statuses)
-        .bind(&status_filter);
-        list_qb = sqlx::query_as::<_, Customer>(
-            only_own_schema_query!("crm", "SELECT id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, CASE WHEN $4 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, name_en, customer_type, industry, COALESCE(rating, '') AS rating, region, owner_id, tags, approval_status, code, email, phone, website, address, city, province, country, company_size, employee_count, revenue, source, status, fax, postal_code, notes, created_at, updated_at, deleted_at FROM crm.customers WHERE name ILIKE $1 AND deleted_at IS NULL AND approval_status = ANY($5::text[]) AND status = ANY($6::text[]) ORDER BY created_at DESC LIMIT $2 OFFSET $3")
-        ).bind(like).bind(page_size).bind(offset).bind(Locale::from_headers(&headers).as_sql()).bind(&canonical_approval_statuses).bind(&status_filter);
-    }
+    .bind(&status_filter)
+    .bind(search.as_deref())
+    .bind(industry.as_deref())
+    .bind(rating.as_deref());
+    let list_qb = sqlx::query_as::<_, Customer>(
+        only_own_schema_query!("crm", "SELECT id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, CASE WHEN $1 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, name_en, customer_type, industry, COALESCE(rating, '') AS rating, region, owner_id, tags, approval_status, code, email, phone, website, address, city, province, country, company_size, employee_count, revenue, source, status, fax, postal_code, notes, created_at, updated_at, deleted_at FROM crm.customers WHERE deleted_at IS NULL AND approval_status = ANY($2::text[]) AND status = ANY($3::text[]) AND ($4::text IS NULL OR name ILIKE $4) AND ($5::text IS NULL OR industry = $5) AND ($6::text IS NULL OR rating = $6) ORDER BY created_at DESC LIMIT $7 OFFSET $8")
+    )
+    .bind(Locale::from_headers(&headers).as_sql())
+    .bind(&canonical_approval_statuses)
+    .bind(&status_filter)
+    .bind(search.as_deref())
+    .bind(industry.as_deref())
+    .bind(rating.as_deref())
+    .bind(page_size)
+    .bind(offset);
 
     let total: i64 = count_qb.fetch_one(&mut **txn).await.unwrap_or(0);
     let items: Vec<Customer> = match list_qb.fetch_all(&mut **txn).await {
@@ -1916,6 +1945,53 @@ mod tests {
         assert_eq!(q.search.as_deref(), Some("Tech"));
         assert_eq!(q.rating.as_deref(), Some("B"));
         assert!(q.industry.is_none());
+    }
+
+    #[test]
+    fn customer_pagination_params_accepts_level_alias() {
+        let json = r#"{"level":"b"}"#;
+        let q: CustomerPaginationParams = serde_json::from_str(json).unwrap();
+        assert_eq!(q.rating.as_deref(), Some("b"));
+        assert_eq!(
+            normalize_rating(q.rating.as_deref()).unwrap().as_deref(),
+            Some("B")
+        );
+    }
+
+    #[test]
+    fn customer_filters_normalize_and_validate() {
+        assert_eq!(
+            normalize_search(Some("  ACME  ")).as_deref(),
+            Some("%ACME%")
+        );
+        assert_eq!(normalize_search(Some("   ")), None);
+        assert_eq!(
+            normalize_industry(Some("  制造业  ")).as_deref(),
+            Some("制造业")
+        );
+        assert_eq!(normalize_rating(Some(" a ")).unwrap().as_deref(), Some("A"));
+        assert!(normalize_rating(Some("X")).is_err());
+    }
+
+    #[test]
+    fn customer_list_cache_key_separates_filters() {
+        let tenant_id = Uuid::nil();
+        let none = None;
+        let rating_a = Some("A".to_string());
+        let rating_b = Some("B".to_string());
+        let industry = Some("制造业".to_string());
+
+        let base = customer_list_cache_key("zh", tenant_id, 1, 25, &none, &none, &none, "");
+        let by_rating_a =
+            customer_list_cache_key("zh", tenant_id, 1, 25, &none, &none, &rating_a, "");
+        let by_rating_b =
+            customer_list_cache_key("zh", tenant_id, 1, 25, &none, &none, &rating_b, "");
+        let by_industry =
+            customer_list_cache_key("zh", tenant_id, 1, 25, &none, &industry, &none, "");
+
+        assert_ne!(base, by_rating_a);
+        assert_ne!(by_rating_a, by_rating_b);
+        assert_ne!(base, by_industry);
     }
 
     #[test]
