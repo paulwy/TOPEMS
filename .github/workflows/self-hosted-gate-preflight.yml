@@ -1,7 +1,7 @@
 name: self-hosted-gate-preflight
 
 # 用途：在局域网 runner（topems-win-01）上原样复跑 rust-lint 的步骤，
-# 用于验证 self-hosted 是否具备 fmt/clippy/swagger vendor/node 的完整能力。
+# 验证 self-hosted 具备 fmt/clippy/swagger vendor/node 的完整能力，并探测出口链路。
 # 手动触发：Actions → self-hosted-gate-preflight → Run workflow。
 
 on:
@@ -13,9 +13,26 @@ jobs:
     runs-on: [self-hosted, linux, x64, topems-ci]
     timeout-minutes: 60
     steps:
+      - name: Probe egress
+        run: |
+          set -x
+          timeout 8 bash -c 'cat < /dev/null > /dev/tcp/github.com/22' && echo "github.com:22 OK" || echo "github.com:22 FAIL"
+          timeout 8 bash -c 'cat < /dev/null > /dev/tcp/ssh.github.com/443' && echo "ssh.github.com:443 OK" || echo "ssh.github.com:443 FAIL"
+          timeout 8 bash -c 'cat < /dev/null > /dev/tcp/github.com/443' && echo "github.com:443 OK" || echo "github.com:443 FAIL"
+
+      - name: Configure SSH over 443
+        run: |
+          mkdir -p ~/.ssh
+          printf 'Host github.com\n  HostName ssh.github.com\n  Port 443\n  User git\n  ServerAliveInterval 15\n  ConnectTimeout 10\n' >> ~/.ssh/config
+          chmod 700 ~/.ssh
+          chmod 600 ~/.ssh/config
+          timeout 20 ssh-keyscan -p 443 -T 15 -t ed25519 ssh.github.com >> ~/.ssh/known_hosts 2>/dev/null || true
+          timeout 20 ssh -o StrictHostKeyChecking=accept-new -T git@github.com || true
+
       - uses: actions/checkout@v5
         with:
           ssh-key: ${{ secrets.TOPEMS_DEPLOY_KEY }}
+          fetch-depth: 1
 
       - uses: ./.github/actions/setup-rust
         with:
