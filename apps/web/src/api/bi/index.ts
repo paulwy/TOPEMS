@@ -125,15 +125,6 @@ export {
   getComparisonResult,
 } from './comparison';
 
-export {
-  listSyncRecords,
-  getSyncRecord,
-  createSyncRecord,
-  updateSyncRecord,
-  deleteSyncRecord,
-  retrySync,
-} from './sync';
-
 // report 子域（原 api/report，2026-11-30 并入）；只导出运行入口，类型以 './types' 为准，避免重名歧义
 export {
   reportApi,

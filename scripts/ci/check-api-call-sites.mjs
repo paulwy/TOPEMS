@@ -99,6 +99,15 @@ function collectDecls(sf, file) {
           for (const p of obj.properties) {
             const method = propName(p);
             if (method) decls.push({ api, method, file });
+            // 聚合别名：key: xxxApi 或 ...xxxApi
+            if (ts.isPropertyAssignment(p) && p.initializer && ts.isIdentifier(p.initializer)) {
+              const k =
+                ts.isIdentifier(p.name) || ts.isStringLiteral(p.name) ? p.name.text : null;
+              if (k) decls.push({ aggrEdge: true, parent: api, key: k, target: p.initializer.text, file });
+            }
+            if (ts.isSpreadAssignment(p) && ts.isIdentifier(p.expression)) {
+              decls.push({ aggrEdge: true, parent: api, key: '*', target: p.expression.text, file });
+            }
           }
           continue;
         }
@@ -187,7 +196,8 @@ function main() {
     apiSfs.set(f, sf);
     allDecls.push(...collectDecls(sf, f));
   }
-  const decls = allDecls.filter((d) => !d.exportType);
+  const decls = allDecls.filter((d) => !d.exportType && !d.aggrEdge);
+  const aggrEdges = allDecls.filter((d) => d.aggrEdge);
   const typesByFile = new Map();
   for (const d of allDecls) {
     if (!d.exportType) continue;
@@ -329,6 +339,8 @@ function main() {
       chainMentions: chainMids.has(shortName(r.api)) ? 1 : 0,
       // 同文件导出的 interface/type 是否被 api 层之外引用（删文件会断类型）
       typesLeaked: [...(typesByFile.get(r.absFile) ?? [])].some((t) => identifiers.has(t)) ? 1 : 0,
+      // 聚合暴露：本对象被某个聚合对象包含（key: xApi 或 ...xApi），且该聚合对象被 api 层外引用
+      aggrExposed: aggrEdges.some((e) => e.target === r.api && identifiers.has(e.parent)) ? 1 : 0,
     };
     cur.total += 1;
     if (r.status === 'used-app') cur.app += 1;
@@ -342,7 +354,7 @@ function main() {
         ? 'used'
         : o.apiOnly > 0
           ? 'api-only'
-          : o.appMentions > 0 || o.chainMentions > 0
+          : o.appMentions > 0 || o.chainMentions > 0 || o.aggrExposed > 0
             ? 'review'
             : o.testMentions > 0
               ? 'test-covered'
@@ -352,6 +364,7 @@ function main() {
   summary.cleanDead = objectRows.filter((o) => o.verdict === 'clean-dead').length;
   summary.testCovered = objectRows.filter((o) => o.verdict === 'test-covered').length;
   summary.reviewObjects = objectRows.filter((o) => o.verdict === 'review').length;
+  summary.aggrExposedObjects = objectRows.filter((o) => o.aggrExposed === 1).length;
   summary.cleanDeadTypesLeaked = objectRows.filter(
     (o) => o.verdict === 'clean-dead' && o.typesLeaked === 1
   ).length;
@@ -368,7 +381,7 @@ function main() {
   if (objCsv) {
     fs.mkdirSync(path.dirname(objCsv), { recursive: true });
     const head =
-      'module,api,file,total,app,apiOnly,appMentions,testMentions,chainMentions,typesLeaked,verdict';
+      'module,api,file,total,app,apiOnly,appMentions,testMentions,chainMentions,aggrExposed,typesLeaked,verdict';
     const body = objectRows.map((o) =>
       [
         o.module,
@@ -380,6 +393,7 @@ function main() {
         o.appMentions,
         o.testMentions,
         o.chainMentions,
+        o.aggrExposed,
         o.typesLeaked,
         o.verdict,
       ].join(',')

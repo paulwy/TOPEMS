@@ -873,3 +873,18 @@ YYYY-MM 推出「上一月 / 近 12 个月」两端）。回归测试 `api/finan
 - P0 仍 0，占位/别名 35、契约兜底桩 1、非前端绑定豁免 55 不变。
 
 门禁：tsc 0、eslint 0 errors、i18n 7-in-1 PASS、empty-handlers PASS。
+
+## v174（api 层 A 档第二批下线，608 → 649）
+
+第二批收窄到「整文件死 + 无内部 import + 短名零痕迹」：
+
+- 删除 9 个 api 文件 / 19 个对象 / 52 方法：`qms/alertRule.ts`、`pm/quality.ts`、`pm/settlement.ts`、
+  `pm/acceptance.ts`、`unified-core/doc.ts`、`unified-core/file.ts`、`monitor/settings.ts`、
+  `bi/sync.ts`、`rd/ai.ts`；
+- 清掉 qms / pm / bi / unified-core / monitor / rd 六个 `index.ts` 的 import、再导出与聚合成员。
+
+池联动：候选 608 → **649**（下线候选 594 → **610**，P1 14 → **39**、P2 0）。
+P1 新增集中在 pm 19 条（settlements / settlement-items / 质量检查）、qms 6 条（quality-tasks 相关）、
+ticket 6 条；这些端点的前端引用原本就挂在被删的写接口/聚合对象上。P0 仍 0。
+
+门禁：tsc 0 / eslint 0 errors（3 个既有 unused-warning）/ i18n PASS / empty-handlers PASS。

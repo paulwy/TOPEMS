@@ -12,9 +12,6 @@ import {
 } from './contract';
 import { budgetApi, budgetItemApi } from './budget';
 import { riskApi, riskEventApi } from './risk';
-import { qualityCheckApi, defectApi } from './quality';
-import { acceptancePlanApi, acceptanceItemApi, acceptanceRecordApi } from './acceptance';
-import { settlementApi, settlementItemApi, settlementAdjustmentApi } from './settlement';
 import { documentApi, documentVersionApi, documentFolderApi } from './document';
 import { reportApi, reportTemplateApi } from './report';
 import { notificationApi, notificationSettingApi, notificationTypeApi } from './notification';
@@ -38,7 +35,6 @@ export {
 } from './contract';
 export { budgetApi, budgetItemApi } from './budget';
 export { riskApi } from './risk';
-export { acceptancePlanApi, acceptanceItemApi, acceptanceRecordApi } from './acceptance';
 export { documentApi, documentVersionApi, documentFolderApi } from './document';
 export { reportApi } from './report';
 export { notificationApi } from './notification';
@@ -70,20 +66,9 @@ export const pmApi = {
     ...riskApi,
     events: riskEventApi,
   },
-  quality: {
-    checks: qualityCheckApi,
-    defects: defectApi,
-  },
-  acceptance: {
-    plans: acceptancePlanApi,
-    items: acceptanceItemApi,
-    records: acceptanceRecordApi,
-  },
-  settlement: {
-    ...settlementApi,
-    items: settlementItemApi,
-    adjustments: settlementAdjustmentApi,
-  },
+  quality: {},
+  acceptance: {},
+  settlement: {},
   document: {
     ...documentApi,
     versions: documentVersionApi,
