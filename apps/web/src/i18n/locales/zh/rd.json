@@ -240,8 +240,6 @@
   "material_list_page": {
     "title": "物料管理",
     "subtitle": "管理研发物料、库存监控、物料申请",
-    "search_placeholder": "搜索物料名称或编码...",
-    "empty_message": "暂无物料数据",
     "breadcrumb": {
       "home": "首页",
       "rd": "研发",
@@ -253,81 +251,28 @@
       "insufficient": "库存不足"
     },
     "column": {
-      "code": "物料编码",
-      "name": "物料名称",
-      "category": "类别",
-      "stock": "库存",
-      "unit": "单位",
-      "status": "状态",
-      "location": "存放位置"
-    },
-    "status_filter": {
-      "all": "全部",
-      "sufficient": "充足",
-      "normal": "正常",
-      "low": "偏低",
-      "insufficient": "不足"
+      "status": "状态"
     },
     "filter": {
-      "category": "类别筛选",
       "status": "状态筛选"
     },
     "row_action": {
       "apply": "申请",
-      "edit": "编辑",
-      "delete": "删除"
-    },
-    "batch_action": {
-      "batch_delete": "批量删除"
-    },
-    "action_button": {
-      "add": "新增",
-      "import": "导入",
-      "export": "导出"
+      "edit": "编辑"
     },
     "notification": {
-      "delete_success_title": "删除成功",
-      "delete_success_message": "物料已删除",
-      "delete_failed_title": "删除失败",
-      "delete_failed_message": "无法删除物料",
-      "batch_delete_success_title": "批量删除成功",
-      "batch_delete_success_message": "成功删除 {{success}} 条物料",
-      "batch_delete_partial_title": "部分成功",
-      "batch_delete_partial_message": "成功删除 {{success}} 条，失败 {{failed}} 条",
-      "batch_delete_failed_title": "删除失败",
-      "batch_delete_failed_message": "无法批量删除物料",
       "import_success_title": "导入成功",
       "import_success_message": "成功导入 {{success}} 条物料",
       "import_partial_title": "部分成功",
       "import_partial_message": "成功导入 {{success}} 条，失败 {{failed}} 条",
       "import_failed_title": "导入失败",
       "import_failed_message": "无法导入物料",
-      "export_success_title": "导出成功",
-      "export_success_message": "物料数据已导出",
-      "export_failed_title": "导出失败",
-      "export_failed_message": "无法导出物料",
       "apply_in_development": "物料申请功能开发中",
       "edit_in_development": "编辑物料功能开发中",
-      "add_in_development": "新增物料功能开发中",
       "tip_title": "提示"
     },
     "error": {
-      "load_list_failed": "加载物料列表失败",
-      "delete_failed": "删除物料失败",
-      "batch_delete_failed": "批量删除物料失败",
       "import_failed": "导入物料失败"
-    },
-    "dialog": {
-      "confirm_delete_title": "确认删除",
-      "confirm_delete_message": "确定要删除这条物料吗？",
-      "confirm_batch_delete_title": "确认批量删除",
-      "confirm_batch_delete_message": "确定要删除选中的 {{count}} 条物料吗？"
-    },
-    "status_label": {
-      "sufficient": "充足",
-      "normal": "正常",
-      "low": "偏低",
-      "insufficient": "不足"
     }
   },
   "rd.bug.k0": "严重",
@@ -1337,7 +1282,6 @@
   "rd.material_list_page.notification.apply_in_development": "功能开发中",
   "rd.material_list_page.row_action.edit": "编辑",
   "rd.material_list_page.notification.edit_in_development": "编辑",
-  "rd.material_list_page.row_action.delete": "删除",
   "rd.material_list_page.stat_card.total": "总计",
   "rd.material_list_page.stat_card.sufficient": "充足",
   "rd.material_list_page.stat_card.insufficient": "不足",

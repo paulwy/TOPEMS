@@ -240,8 +240,6 @@
   "material_list_page": {
     "title": "Material Management",
     "subtitle": "Manage R&D materials, inventory monitoring, and material requests",
-    "search_placeholder": "Search material name or code...",
-    "empty_message": "No material data",
     "breadcrumb": {
       "home": "Home",
       "rd": "R&D",
@@ -253,81 +251,28 @@
       "insufficient": "Insufficient Stock"
     },
     "column": {
-      "code": "Material Code",
-      "name": "Material Name",
-      "category": "Category",
-      "stock": "Stock",
-      "unit": "Unit",
-      "status": "Status",
-      "location": "Storage Location"
-    },
-    "status_filter": {
-      "all": "All",
-      "sufficient": "Sufficient",
-      "normal": "Normal",
-      "low": "Low",
-      "insufficient": "Insufficient"
+      "status": "Status"
     },
     "filter": {
-      "category": "Category Filter",
       "status": "Status Filter"
     },
     "row_action": {
       "apply": "Apply",
-      "edit": "Edit",
-      "delete": "Delete"
-    },
-    "batch_action": {
-      "batch_delete": "Batch Delete"
-    },
-    "action_button": {
-      "add": "Add",
-      "import": "Import",
-      "export": "Export"
+      "edit": "Edit"
     },
     "notification": {
-      "delete_success_title": "Deleted successfully",
-      "delete_success_message": "Material has been deleted",
-      "delete_failed_title": "Delete failed",
-      "delete_failed_message": "Unable to delete material",
-      "batch_delete_success_title": "Batch Delete Successful",
-      "batch_delete_success_message": "Successfully deleted {{success}} materials",
-      "batch_delete_partial_title": "Partial Success",
-      "batch_delete_partial_message": "Successfully deleted {{success}}, failed {{failed}}",
-      "batch_delete_failed_title": "Delete failed",
-      "batch_delete_failed_message": "Unable to batch delete materials",
       "import_success_title": "Import Successful",
       "import_success_message": "Successfully imported {{success}} materials",
       "import_partial_title": "Partial Success",
       "import_partial_message": "Successfully imported {{success}}, failed {{failed}}",
       "import_failed_title": "Import Failed",
       "import_failed_message": "Unable to import materials",
-      "export_success_title": "Exported successfully",
-      "export_success_message": "Material data has been exported",
-      "export_failed_title": "Export Failed",
-      "export_failed_message": "Unable to export materials",
       "apply_in_development": "Material request feature is under development",
       "edit_in_development": "Edit material feature is under development",
-      "add_in_development": "Add material feature is under development",
       "tip_title": "Tip"
     },
     "error": {
-      "load_list_failed": "Failed to load material list",
-      "delete_failed": "Failed to delete material",
-      "batch_delete_failed": "Failed to batch delete materials",
       "import_failed": "Failed to import materials"
-    },
-    "dialog": {
-      "confirm_delete_title": "Confirm Delete",
-      "confirm_delete_message": "Are you sure you want to delete this material?",
-      "confirm_batch_delete_title": "Confirm Batch Delete",
-      "confirm_batch_delete_message": "Are you sure you want to delete the selected {{count}} materials?"
-    },
-    "status_label": {
-      "sufficient": "Sufficient",
-      "normal": "Normal",
-      "low": "Low",
-      "insufficient": "Insufficient"
     }
   },
   "rd.review.k35": "Formula Code",
@@ -1424,8 +1369,7 @@
       },
       "row_action": {
         "apply": "Apply",
-        "edit": "Edit",
-        "delete": "Delete"
+        "edit": "Edit"
       },
       "stat_card": {
         "total": "Total",
