@@ -11,9 +11,12 @@
  * - 存量条目在代码里消失后，基线必须同步删除，否则报 stale。
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
-const ROOT = process.cwd();
+// 自证用：允许把扫描根目录指向临时 fixture（默认就是仓库根）
+const ROOT = process.env.TF_SELFTEST_ROOT || process.cwd();
 const BASELINE = 'scripts/ci/data/translated-form-values-baseline.json';
 const SCAN_DIRS = ['apps/web/src'];
 const PATTERN = /MenuItem\s+value=\{(?:i18n\.t|t)\(\s*'([^']+)'\s*\)/g;
@@ -30,18 +33,65 @@ function walk(dir) {
   return out;
 }
 
+function scanForward(root) {
 const hits = [];
 for (const dir of SCAN_DIRS) {
-  for (const file of walk(path.join(ROOT, dir))) {
+  for (const file of walk(path.join(root, dir))) {
     const text = fs.readFileSync(file, 'utf8');
     const lines = text.split('\n');
     for (let i = 0; i < lines.length; i += 1) {
       PATTERN.lastIndex = 0;
       const m = PATTERN.exec(lines[i]);
-      if (m) hits.push({ file: path.relative(ROOT, file), line: i + 1, key: m[1] });
+      if (m) hits.push({ file: path.relative(root, file), line: i + 1, key: m[1] });
     }
   }
 }
+
+return hits;
+}
+
+
+/**
+ * 自证（--selftest）：临时 fixture 里放 1 处 MenuItem 译名当值，验证三条判据
+ * ——基线覆盖时放行、基线为空时报新增、基线出现僵尸条目时报过期。
+ */
+function selftest() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-selftest-'));
+  const rel = 'apps/web/src/a.tsx';
+  const baseline = path.join(dir, 'scripts/ci/data/translated-form-values-baseline.json');
+  fs.mkdirSync(path.join(dir, 'apps/web/src'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'scripts/ci/data'), { recursive: true });
+  fs.writeFileSync(path.join(dir, rel), "<MenuItem value={t('k.one')}>x</MenuItem>\n");
+  const run = (entries) => {
+    fs.writeFileSync(baseline, JSON.stringify({ entries }));
+    const r = spawnSync(process.execPath, [process.argv[1]], {
+      env: { ...process.env, TF_SELFTEST_ROOT: dir },
+      encoding: 'utf8',
+    });
+    return r.status;
+  };
+  const cases = [
+    ['基线覆盖放行', [{ file: rel, key: 'k.one' }], 0],
+    ['新增译名置红', [], 1],
+    ['僵尸基线条目置红', [{ file: rel, key: 'k.one' }, { file: rel, key: 'k.gone' }], 1],
+  ];
+  let failed = 0;
+  try {
+    for (const [name, entries, expect] of cases) {
+      const got = run(entries);
+      const ok = got === expect;
+      if (!ok) failed += 1;
+      console.log(`${ok ? '✅' : '❌'} selftest: ${name}（实际退出 ${got}，期望 ${expect}）`);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  return failed === 0 ? 0 : 1;
+}
+
+if (process.argv.includes('--selftest')) process.exit(selftest());
+
+const hits = scanForward(ROOT);
 
 const base = fs.existsSync(path.join(ROOT, BASELINE))
   ? JSON.parse(fs.readFileSync(path.join(ROOT, BASELINE), 'utf8'))

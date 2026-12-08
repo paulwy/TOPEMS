@@ -80,6 +80,9 @@ run "注解路径↔挂载" python3 scripts/ci/check-route-annotation-paths.py -
 run "legacy 清单差额" node scripts/ci/spec-legacy-check.mjs --selftest
 run "_doc_ 占位清单" node scripts/ci/spec-doc-placeholder-check.mjs --selftest
 run "operationId 唯一性" node scripts/ci/spec-operation-id-check.mjs --selftest
+run "空 handler" node scripts/ci/check-empty-handlers.mjs --selftest
+run "翻译表单值" node scripts/ci/check-translated-form-values.mjs --selftest
+run "schema 翻译值" node scripts/ci/check-schema-translated-values.mjs --selftest
 run "axum 层序" node scripts/ci/check-axum-layer-order.cjs --selftest
 run "基线完整性" node scripts/ci/check-baseline-integrity.mjs --selftest
 run "聚合 OpenAPI 棘轮" node scripts/ci/check-openapi-aggregated.cjs --selftest
