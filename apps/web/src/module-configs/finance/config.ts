@@ -507,6 +507,23 @@ export const financeModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2,
     {
+      path: FINANCE_PATHS.decisionV60,
+      element: lazyWithRetry(
+        () => import('@/components/finance/DecisionWorkbenchPage'),
+        'DecisionWorkbenchPage'
+      ),
+      module: 'finance',
+      code: 'finance-decision-v60',
+      get title() {
+        return i18n.t('finance.nav.finance-decision-v60');
+      },
+      titleKey: 'finance.nav.finance-decision-v60',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:decision:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
       path: FINANCE_PATHS.cost,
       element: lazyWithRetry(
         () => import('@/components/finance/FinanceCostPage'),
@@ -1123,6 +1140,22 @@ export const financeNavConfig: ModuleNavConfig = {
       showInSidebar: true,
       get description() {
         return i18n.t('finance.nav.finance-reports-v57_desc');
+      },
+    },
+    {
+      code: 'finance-decision-v60',
+      get label() {
+        return i18n.t('finance.nav.finance-decision-v60');
+      },
+      labelKey: 'finance.nav.finance-decision-v60',
+      icon: 'Brain',
+      path: FINANCE_PATHS.decisionV60,
+      permission: 'finance:decision:read',
+      order: 18,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-decision-v60_desc');
       },
     },
     {
