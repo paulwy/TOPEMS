@@ -257,7 +257,11 @@
 
 - `web-contract-smoke` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/api/|apps/web/src/utils/apiPath.ts|svc/server/src/|lib/shared-service-client/src/)' || true)`
 
-## pre-push（67 条）
+## pre-push（68 条）
+
+### architecture（1 条）
+
+- `module-service-map-drift` — `if node scripts/generate-module-service-map.mjs --check; then exit 0; fi`
 
 ### backend（1 条）
 
