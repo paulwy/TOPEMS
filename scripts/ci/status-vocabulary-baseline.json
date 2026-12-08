@@ -1268,8 +1268,8 @@
       "note": ""
     },
     "finance": {
-      "value_count": 26,
-      "occurrences": 76,
+      "value_count": 27,
+      "occurrences": 77,
       "values": [
         {
           "value": "pending",
@@ -1514,9 +1514,17 @@
           "samples": [
             "apps/web/src/components/finance/statutory/ReportLifecycleBar.tsx:103"
           ]
+        },
+        {
+          "value": "eliminated",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/finance/InternalTransactionsPage.tsx:213"
+          ]
         }
       ],
-      "uncovered_count": 13,
+      "uncovered_count": 14,
       "note": ""
     },
     "gis": {
@@ -11639,7 +11647,7 @@
     "backend_services": 28,
     "frontend_values": 514,
     "backend_values": 690,
-    "uncovered_values": 860,
+    "uncovered_values": 861,
     "db_constrained_columns": 164
   }
 }
