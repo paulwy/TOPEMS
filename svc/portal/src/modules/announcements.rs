@@ -314,6 +314,16 @@ pub async fn delete_announcement(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["portal:admin"])),
+    path = "/api/portal/announcements/{id}/pin",
+    tag = "Portal",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/portal/announcements/{id}/pin"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn toggle_announcement_pin(
     State(state): State<AppState>,
     Path(id): Path<String>,
@@ -341,6 +351,13 @@ pub async fn toggle_announcement_pin(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/announcements/pinned",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/announcements/pinned"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_pinned_announcements(
     State(state): State<AppState>,
     headers: HeaderMap,

@@ -174,6 +174,13 @@ pub async fn remove_pinned_app(
     ))
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/navigation/pinned/reorder",
+    tag = "Portal",
+    responses((status = 200, description = "put /api/portal/navigation/pinned/reorder"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn reorder_pinned_apps(
     State(_state): State<AppState>,
     Json(apps): Json<Vec<PinnedApp>>,

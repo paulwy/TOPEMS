@@ -233,6 +233,13 @@ pub async fn acknowledge_alert(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["portal:admin"])),
+    path = "/api/portal/monitoring/logs",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/monitoring/logs"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_monitoring_logs(
     State(state): State<AppState>,
     _headers: HeaderMap,
