@@ -4897,3 +4897,10 @@ backfilled_legacy_versions:
     effect: "菜单基线补种 1 条：finance-forecast-v53（现金流预测），权限复用 finance:report:read，不新增权限码。幂等 ON CONFLICT (tenant_id, code) DO UPDATE。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE，SET LOCAL app.rls_system 为事务级 GUC 放行。"
     note: "2026-12-08 A4 预测 V53 前端入口补登。"
+  - version: "20261208260000"
+    file: "database/migrations/20261208260000_finance_reports_v57_menu.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），尚未应用。"
+    effect: "菜单基线补种 1 条：finance-reports-v57（智能报表中心），权限复用 finance:report:read，不新增权限码。幂等 ON CONFLICT (tenant_id, code) DO UPDATE。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE，SET LOCAL app.rls_system 为事务级 GUC 放行。"
+    note: "2026-12-08 A4 报表 V57 前端入口补登。"
