@@ -153,53 +153,14 @@
     }
   },
   "project_list_page": {
-    "title": "R&D Project Management",
-    "subtitle": "Manage R&D projects, track progress, and allocate resources",
-    "search_placeholder": "Search project name or code...",
-    "empty_message": "No project data",
     "column": {
-      "code": "Project Code",
-      "name": "Project Name",
-      "project_type": "Project Type",
-      "leader": "Owner",
-      "status": "Status",
-      "progress": "Progress",
-      "start_date": "Start Date",
-      "budget": "Budget (10K CNY)"
-    },
-    "status_filter": {
-      "all": "All",
-      "pending": "Pending",
-      "in_progress": "In Progress",
-      "completed": "Completed",
-      "paused": "Paused",
-      "cancelled": "Cancel"
+      "status": "Status"
     },
     "row_action": {
-      "view_detail": "View Details",
-      "edit": "Edit",
-      "delete": "Delete"
-    },
-    "action_button": {
-      "export": "Export",
-      "create_project": "New Project"
+      "edit": "Edit"
     },
     "filter": {
       "status": "Status"
-    },
-    "notification": {
-      "delete_success_title": "Deleted successfully",
-      "delete_success_message": "Project has been deleted",
-      "delete_failed_title": "Delete failed",
-      "delete_failed_message": "Unable to delete project"
-    },
-    "error": {
-      "load_list_failed": "Failed to load project list",
-      "delete_failed": "Failed to delete project"
-    },
-    "dialog": {
-      "confirm_delete_title": "Confirm Delete",
-      "confirm_delete_message": "Are you sure you want to delete project \"{{name}}\"? This action cannot be undone."
     }
   },
   "project_create_page": {
@@ -256,56 +217,23 @@
     }
   },
   "test_page": {
-    "search_placeholder": "Search case number or name...",
-    "action_button": {
-      "new_case": "New Case"
-    },
     "column": {
-      "case_no": "Case No.",
-      "case_name": "Case Name",
-      "case_type": "Case Type",
       "priority": "Priority",
-      "status": "Status",
-      "related_requirement": "Related Requirement"
+      "status": "Status"
     },
     "filter": {
-      "case_type": "Case Type",
       "priority": "Priority",
       "status": "Status"
     },
     "row_action": {
-      "detail": "Details",
-      "execute": "Execute",
       "edit": "Edit"
     },
-    "dialog": {
-      "new_case_title": "New Case",
-      "case_name_label": "Case Name",
-      "case_type_label": "Case Type",
-      "priority_label": "Priority",
-      "related_requirement_label": "Related Requirement",
-      "test_report_attachment": "Test Report Attachments",
-      "upload_text": "Upload Test Report",
-      "cancel": "Cancel",
-      "create": "Create",
-      "detail_title": "Case Details",
-      "close": "Close",
-      "related_requirement_display": "Related Requirement: {{requirement}}"
-    },
     "notification": {
-      "execute_success_title": "Operation succeeded",
-      "execute_success_message": "Test case has been executed",
-      "execute_failed_title": "Operation failed",
-      "execute_failed_message": "Failed to execute test",
       "create_success_title": "Created Successfully",
-      "create_success_message": "New test case has been created",
-      "create_failed_title": "Create failed",
-      "create_failed_message": "Unable to create test case"
+      "create_success_message": "New test case has been created"
     },
     "error": {
-      "load_list_failed": "Failed to load test cases",
       "update_failed": "Failed to update test case",
-      "execute_failed": "Failed to execute test",
       "create_failed": "Failed to create test case"
     }
   },
