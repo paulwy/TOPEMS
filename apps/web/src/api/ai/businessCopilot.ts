@@ -263,3 +263,54 @@ export async function searchFAQ(
     params: { q: query },
   });
 }
+
+/** 会话详情（GET /dsh/copilot/sessions/{id}，含已保存的选中记录与上下文） */
+export interface CopilotSessionInfo {
+  session_id: string;
+  module: string;
+  user_id: string;
+  message_count: number;
+  selected_records: SelectedRecord[];
+  context_data: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+/** 会话写操作结果（后端 SessionWriteOkResponse） */
+export interface CopilotSessionWriteResult {
+  success: boolean;
+  session_id: string;
+}
+
+/**
+ * 获取会话详情（含 selected_records / context_data）
+ */
+export async function getSessionInfo(session_id: string): Promise<CopilotSessionInfo> {
+  return apiClient.ai.get(`/dsh/copilot/sessions/${session_id}`);
+}
+
+/**
+ * 覆盖会话的选中记录（PUT /dsh/copilot/sessions/{id}/records）
+ *
+ * 后端整表覆盖 core.ai_conversations.selected_records（jsonb），传空数组即清空。
+ */
+export async function updateSelectedRecords(
+  session_id: string,
+  records: SelectedRecord[]
+): Promise<CopilotSessionWriteResult> {
+  return apiClient.ai.put(`/dsh/copilot/sessions/${session_id}/records`, { records });
+}
+
+/**
+ * 写入会话上下文字段（PUT /dsh/copilot/sessions/{id}/context）
+ *
+ * 后端按 key 合并进 core.ai_conversations.context_data（`context_data || jsonb_build_object(key, value)`），
+ * 不覆盖其它已有 key。
+ */
+export async function setContextData(
+  session_id: string,
+  key: string,
+  value: unknown
+): Promise<CopilotSessionWriteResult> {
+  return apiClient.ai.put(`/dsh/copilot/sessions/${session_id}/context`, { key, value });
+}

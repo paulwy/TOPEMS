@@ -92,6 +92,10 @@ pub struct SessionInfoResponse {
     pub module: String,
     pub user_id: String,
     pub message_count: usize,
+    /// 选中记录（core.ai_conversations.selected_records，jsonb 原样回传）
+    pub selected_records: serde_json::Value,
+    /// 上下文数据（core.ai_conversations.context_data，jsonb 原样回传）
+    pub context_data: serde_json::Value,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }
@@ -373,11 +377,14 @@ pub async fn get_session(
             String,
             String,
             i32,
+            serde_json::Value,
+            serde_json::Value,
             chrono::DateTime<chrono::Utc>,
             chrono::DateTime<chrono::Utc>,
         ),
     >(
-        "SELECT module, user_id, jsonb_array_length(messages), created_at, updated_at
+        "SELECT module, user_id, jsonb_array_length(messages), selected_records, context_data,
+                created_at, updated_at
          FROM core.ai_conversations WHERE id = $1 AND deleted_at IS NULL",
     )
     .bind(sid)
@@ -400,13 +407,15 @@ pub async fn get_session(
     };
 
     match row {
-        Some((module, user_id, msg_count, created_at, updated_at)) => (
+        Some((module, user_id, msg_count, selected_records, context_data, created_at, updated_at)) => (
             StatusCode::OK,
             Json(SessionInfoResponse {
                 session_id,
                 module,
                 user_id,
                 message_count: usize::try_from(msg_count).unwrap_or(usize::MAX),
+                selected_records,
+                context_data,
                 created_at,
                 updated_at,
             }),
