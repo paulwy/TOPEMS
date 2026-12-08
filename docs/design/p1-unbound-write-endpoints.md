@@ -1,4 +1,4 @@
-# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条、qms 6 条、monitor 3 条已全部落地，剩 8 条在其它模块）
+# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条、qms 6 条、monitor 3 条、gis 2 条已全部落地，剩 6 条在其它模块）
 
 数据源：`artifacts/audit/orphan-review/v182-rebuild-master.csv`（`priority=P1`）。
 
@@ -15,8 +15,9 @@ qms 的 6 条也已建页承接（质检任务页 + 质量告警页，#990），
 告警消息列表四个分支漏软删过滤。
 monitor 的 3 条也已建页承接（告警抑制页，#996），monitor 的 P1 归零
 （池 v208：3 条写端点连同 GET 列表/详情两条读端点转已绑定）。
-剩余 8 条：gis 2、ai 2、unified-core 1、
-rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
+gis 的 2 条也已建页承接（离线数据同步页，#998），gis 的 P1 归零
+（池 v210：两条批量上报端点转已绑定，候选 607 → 605）。
+剩余 6 条：ai 2、unified-core 1、rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 
 ## 结论先行
 
@@ -41,7 +42,7 @@ rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 | ticket | 6 ✅ | 自动化规则、知识库文章（#989 已建页） |
 | monitor | 3 ✅ | 抑制规则（#996 已建页） |
 | ai | 2 | copilot 会话上下文与记录 |
-| gis | 2 | 位置与证据批量同步 |
+| gis | 2 ✅ | 位置与证据批量同步（#998 已建页） |
 | erp | 1 | 合并报表提交 |
 | finance | 1 | 报表订阅 |
 | rd | 1 | AI 分析 |
@@ -147,12 +148,19 @@ duration_minutes > 0；conditions 结构 `[{field,operator,value}]`，页面用 
 | PUT | `/api/ai/dsh/copilot/sessions/{session_id}/context` | `set_context_data` |
 | PUT | `/api/ai/dsh/copilot/sessions/{session_id}/records` | `update_selected_records` |
 
-## gis（2 条）
+## gis（2 条，✅ 已完成：#998）
 
 | 方法 | 路径 | handler |
 |---|---|---|
 | POST | `/sync/evidence/batch` | `batch_upload_evidence` |
 | POST | `/sync/positions/batch` | `batch_upload_positions` |
+
+两条都是离线客户端回放通道：`BatchPositionUpload{device_id, positions[]}` 整批同一设备、
+逐点写 `gis.device_location_records.position`（jsonb 原样落库），返回写入条数；
+`BatchEvidenceUpload{evidence_list[]}` 逐条插 `gis.evidence_records`，按 `local_id` 回传
+成功/失败且单项失败不阻断其余项，`recorded_by` 由每项数据自带（不取当前登录用户）。
+落点 `/gis/sync`「离线数据同步」：位置批量上报（设备 UUID + 点位 JSON）与取证批量上传
+（取证 JSON + 逐条结果表 / errors 提示），前端只校验结构与必填字段，不替采集端臆造字段映射。
 
 ## erp（1 条）
 

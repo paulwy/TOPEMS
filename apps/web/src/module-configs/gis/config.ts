@@ -17,6 +17,7 @@ export const GIS_PATHS = {
   baseMaps: '/gis/base-maps',
   spatial: '/gis/spatial',
   locations: '/gis/locations',
+  sync: '/gis/sync',
 } as const;
 export interface DashboardPageProps {}
 
@@ -174,6 +175,20 @@ export const gisModuleConfig: RouteModuleConfig = {
       group: 'process',
       requiredPermissions: ['gis:geodata:read'],
       action: 'read',
+    } as RouteConfigV2,
+    {
+      path: GIS_PATHS.sync,
+      element: lazyWithRetry(() => import('@/components/gis/GisSyncPage'), 'GisSyncPage'),
+      module: 'gis',
+      code: 'gis-sync',
+      get title() {
+        return i18n.t('gis.nav.gis-sync');
+      },
+      titleKey: 'gis.nav.gis-sync',
+      template: 'settings',
+      group: 'process',
+      requiredPermissions: ['gis:geodata:read'],
+      action: 'write',
     } as RouteConfigV2,
   ],
 };
@@ -333,6 +348,21 @@ export const gisNavConfig: ModuleNavConfig = {
       group: 'process',
       get description() {
         return i18n.t('gis.nav.gis-spatial-analysis_desc');
+      },
+    },
+    {
+      code: 'gis-sync',
+      get label() {
+        return i18n.t('gis.nav.gis-sync');
+      },
+      labelKey: 'gis.nav.gis-sync',
+      icon: 'CloudUpload',
+      path: GIS_PATHS.sync,
+      permission: 'gis:geodata:read',
+      order: 8,
+      group: 'process',
+      get description() {
+        return i18n.t('gis.nav.gis-sync_desc');
       },
     },
   ],
