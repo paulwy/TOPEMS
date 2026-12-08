@@ -759,11 +759,13 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 - 结果：v150 先把 6 条转已绑定（rd ×4、qms findings、srm quotations）；v151 再补 2 条（rd experiments、qms audit-tasks）。
   **候选 522 → 514、P2 20 → 12**；P1 3、下线候选 499 不变；**没有新增行**（未引入假绑定）。
 - 未放宽匹配：只还原真实前端调用里的变量，不改路径折叠/尾段模糊规则。
-## v154 · finance 现金预测前端前缀真 bug（P2 12 → 11）
+## v155 · 撤回 v154 误判（finance 前缀不是 bug，是两套实现并存）
 
-- `api/finance/forecastV53.ts` 的 `BASE` 写成 `/forecast-v53`，而后端 finance 实际挂
-  `/api/finance/forecasting/...`（`svc/finance/src/modules/forecasting.rs::create_routes`），
-  预测工作台里「准确率 / 现金预测 / 重训」全部 404。改为 `/forecasting` 后
-  `GET /forecasting/cash-flow/accuracy` 由 weak 转已绑定。
-- 同文件另有 `predict/predictions/retrain/budget` 6 个方法**后端没有对应路由**（前端超前调用），
-  路径统一到 `/forecasting` 只是语义对齐，不代表这些能力已存在——属后端缺口，另行立项。
+- v154 把 `forecastV53` 的 `BASE='/forecast-v53'` 当成错误前缀改成 `/forecasting`，**这是错的**：
+  `svc/finance/src/modules/forecast_v53.rs` 明确注册 9 条 `/forecast-v53/*` 路由（predict/predictions/
+  retrain/accuracy/budget 系列），前端 9 个方法与之一一对应，原本就是通的。
+- 改完后池反而从 514 涨到 521（后端 `/forecast-v53/*` 8 条变未绑定、P2 11 → 19），立刻暴露误判 ——
+  已开 revert PR 撤销。
+- 真正的 P2 那条 `GET /api/finance/forecasting/cash-flow/accuracy` 属 forecasting 模块并行遗留实现
+  （`forecasting.rs::create_routes` 12 条，另含 alerts/budget-variance），前端消费的是 forecast-v53 版本。
+  按「等价形态」显式登记（entries 13 → 14），不放宽任何规则。
