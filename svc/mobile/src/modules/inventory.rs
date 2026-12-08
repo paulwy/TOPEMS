@@ -591,3 +591,19 @@ mod tests {
         });
     }
 }
+
+/// 前端裸路径别名：`GET /api/mobile/inventory/{id}`（与 `/inventory/items/{id}` 同 handler）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:inventory:read"])),
+    path = "/api/mobile/inventory/{id}",
+    params(("id" = String, Path, description = "库存 ID")),
+    tag = "Mobile",
+    responses((status = 200, description = "库存详情"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_inventory_item_route_alias(
+    State(client): State<TypedServiceClient<WmsApi>>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<serde_json::Value> {
+    get_inventory_item(State(client), axum::extract::Path(id)).await
+}

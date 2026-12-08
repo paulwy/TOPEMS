@@ -927,3 +927,28 @@ mod tests {
         assert_eq!(classify_count_level(1000), "critical");
     }
 }
+
+/// 前端 `/dashboard/stats` 别名：GET（与 `/stats/dashboard` 同 handler）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/dashboard/stats",
+    tag = "mobile",
+    responses((status = 200, description = "OK")),
+)]
+pub async fn dashboard_stats_alias(
+    State(auth_state): State<AuthState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    State(db): State<Db>,
+    headers: HeaderMap,
+    Extension(claims): Extension<Claims>,
+) -> impl IntoResponse {
+    get_dashboard_stats(
+        State(auth_state),
+        Extension(txn_arc),
+        State(db),
+        headers,
+        Extension(claims),
+    )
+    .await
+}

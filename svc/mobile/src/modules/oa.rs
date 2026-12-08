@@ -1970,3 +1970,38 @@ pub async fn get_oa_stats(
     let _ = scope.commit().await;
     __mobile_response
 }
+
+/// 前端 `/schedule/events/{id}` 别名：PUT（与 `/calendar/events/{id}` 同 handler）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/schedule/events/{id}",
+    params(("id" = Uuid, Path, description = "日程 ID")),
+    tag = "Mobile",
+    responses((status = 200, description = "更新日程成功"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn update_calendar_event_schedule_alias(
+    State(db): State<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<serde_json::Value>,
+) -> ApiResponse<OaCalendarEvent> {
+    update_calendar_event(State(db), Extension(txn_arc), Path(id), Json(req)).await
+}
+
+/// 前端 `/schedule/events/{id}` 别名：DELETE（与 `/calendar/events/{id}` 同 handler）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/schedule/events/{id}",
+    params(("id" = Uuid, Path, description = "日程 ID")),
+    tag = "Mobile",
+    responses((status = 200, description = "删除日程成功"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn delete_calendar_event_schedule_alias(
+    State(db): State<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+) -> ApiResponse<()> {
+    delete_calendar_event(State(db), Extension(txn_arc), Path(id)).await
+}

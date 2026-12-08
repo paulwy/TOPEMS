@@ -307,6 +307,7 @@ fn _alias_mark_announcement_read_post() {}
         crate::modules::patrol::create_patrol_record,
         crate::modules::scan::scan_barcode,
         crate::modules::stats::get_dashboard_stats,
+        crate::modules::stats::dashboard_stats_alias,
         crate::modules::offline::sync_offline_data,
         crate::modules::offline::get_offline_status,
         crate::modules::missing_endpoints::list_inspection_tasks,
@@ -318,10 +319,13 @@ fn _alias_mark_announcement_read_post() {}
         crate::modules::missing_endpoints::get_push_config,
         crate::modules::missing_endpoints::update_push_template,
         crate::modules::attendance::get_attendance_overview,
+        crate::modules::attendance::attendance_overview_alias,
         crate::modules::attendance::get_attendance_stats,
         crate::modules::attendance::list_attendance_records,
         crate::modules::attendance::check_in,
+        crate::modules::attendance::check_in_clock_alias,
         crate::modules::attendance::check_out,
+        crate::modules::attendance::check_out_clock_alias,
         crate::modules::attendance::list_leave_applications,
         crate::modules::device::register_device,
         crate::modules::device::update_push_token,
@@ -331,6 +335,8 @@ fn _alias_mark_announcement_read_post() {}
         crate::modules::oa::leave_meeting,
         crate::modules::oa::list_calendar_events,
         crate::modules::oa::update_calendar_event,
+        crate::modules::oa::update_calendar_event_schedule_alias,
+        crate::modules::oa::delete_calendar_event_schedule_alias,
         crate::modules::oa::list_oa_tasks,
         crate::modules::oa::get_oa_task,
         crate::modules::oa::complete_oa_task,
@@ -351,6 +357,7 @@ fn _alias_mark_announcement_read_post() {}
         crate::modules::production::list_equipment,
         crate::modules::inventory::list_inventory_items,
         crate::modules::inventory::get_inventory_item,
+        crate::modules::inventory::get_inventory_item_route_alias,
         crate::modules::inventory::list_stocktake_tasks,
         crate::modules::inventory::create_stocktake_task,
         crate::modules::inventory::create_stocktake_record,
@@ -538,14 +545,6 @@ fn _alias_mark_announcement_read_post() {}
         crate::modules::notifications::mark_notification_read,
         crate::modules::notifications::mark_all_notifications_read,
         crate::modules::notifications::delete_read_notifications,
-
-        crate::services::openapi::_doc_bf_api_mobile_inventory_id_get,
-        crate::services::openapi::_doc_bf_api_mobile_schedule_events_id_delete,
-        crate::services::openapi::_doc_bf_api_mobile_schedule_events_id_put,
-        crate::services::openapi::_doc_api_mobile_attendance_clock_in_post,
-        crate::services::openapi::_doc_api_mobile_attendance_clock_out_post,
-        crate::services::openapi::_doc_api_mobile_attendance_overview_get,
-        crate::services::openapi::_doc_api_mobile_dashboard_stats_get,
     ),
     components(schemas(PatrolRecord, ScanRecord, MobileTask)),
     tags(
@@ -567,38 +566,6 @@ fn _alias_mark_announcement_read_post() {}
     )
 )]
 pub struct MobileApiDoc;
-
-/// 文档用：GET /api/mobile/inventory/{id}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["mobile:inventory:read"])),
-    path = "/api/mobile/inventory/{id}",
-    tag = "Mobile",
-    responses((status = 200, description = "get /api/mobile/inventory/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_bf_api_mobile_inventory_id_get() {}
-
-/// 文档用：DELETE /api/mobile/schedule/events/{id}
-#[utoipa::path(
-    delete,
-    // 运行时 require_mobile_write 对 OA 业务写要求 mobile:write（mobile:admin 伞码放行）。
-    security(("BearerAuth" = ["mobile:write"])),
-    path = "/api/mobile/schedule/events/{id}",
-    tag = "Mobile",
-    responses((status = 200, description = "delete /api/mobile/schedule/events/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_bf_api_mobile_schedule_events_id_delete() {}
-
-/// 文档用：PUT /api/mobile/schedule/events/{id}
-#[utoipa::path(
-    put,
-    // 运行时 require_mobile_write 对 OA 业务写要求 mobile:write（mobile:admin 伞码放行）。
-    security(("BearerAuth" = ["mobile:write"])),
-    path = "/api/mobile/schedule/events/{id}",
-    tag = "Mobile",
-    responses((status = 200, description = "put /api/mobile/schedule/events/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_bf_api_mobile_schedule_events_id_put() {}
 
 // =============================================================================
 // 占位函数：为 main.rs 中的 bin-only handler 承载 utoipa::path 注解
@@ -696,43 +663,3 @@ mod tests {
         });
     }
 }
-
-/// 文档用：POST /api/mobile/attendance/clock-in（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["mobile:read"])),
-    path = "/api/mobile/attendance/clock-in",
-    tag = "mobile",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_mobile_attendance_clock_in_post() {}
-
-/// 文档用：POST /api/mobile/attendance/clock-out（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["mobile:read"])),
-    path = "/api/mobile/attendance/clock-out",
-    tag = "mobile",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_mobile_attendance_clock_out_post() {}
-
-/// 文档用：GET /api/mobile/attendance/overview（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["mobile:read"])),
-    path = "/api/mobile/attendance/overview",
-    tag = "mobile",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_mobile_attendance_overview_get() {}
-
-/// 文档用：GET /api/mobile/dashboard/stats（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["mobile:read"])),
-    path = "/api/mobile/dashboard/stats",
-    tag = "mobile",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_mobile_dashboard_stats_get() {}
