@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import styles from './UserManagementPage.module.css';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Edit2, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { Building2, Edit2, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 
 import {
   Avatar,
@@ -22,6 +22,7 @@ import { authApi } from '@/api/iam';
 import type { User } from '@/api/iam';
 import { IAM_PATHS } from '@/module-configs/iam/config';
 import i18n from '@/i18n';
+import CompanyScopeDialog from './CompanyScopeDialog';
 
 import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
@@ -52,6 +53,7 @@ const UserManagementPage: React.FC = () => {
   const [editingUser, setEditingUser] = useState<User | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
+  const [scopeTarget, setScopeTarget] = useState<User | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   useEffect(() => {
@@ -202,6 +204,14 @@ const UserManagementPage: React.FC = () => {
             <Button
               variant='ghost'
               size='sm'
+              onClick={() => setScopeTarget(row)}
+              aria-label={i18n.t('iam.company_scope_dialog.open')}
+            >
+              <Building2 size={14} />
+            </Button>
+            <Button
+              variant='ghost'
+              size='sm'
               onClick={() => handleEdit(row)}
               aria-label={i18n.t('iam.user_management_page.k33')}
             >
@@ -335,6 +345,13 @@ const UserManagementPage: React.FC = () => {
         user={editingUser}
         onSubmit={handleSubmit}
         loading={createMutation.isPending || updateMutation.isPending}
+      />
+
+      <CompanyScopeDialog
+        open={scopeTarget !== null}
+        user={scopeTarget ? { id: scopeTarget.id, username: scopeTarget.username } : null}
+        onClose={() => setScopeTarget(null)}
+        onSaved={() => void refetch()}
       />
 
       <Modal

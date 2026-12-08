@@ -29,6 +29,7 @@ export const ADMIN_PATHS = {
   configDebug: '/admin/config-debug',
   auditLog: '/admin/audit-log',
   loginLogs: '/admin/login-logs',
+  businessTools: '/admin/business-tools',
   rateLimit: '/admin/rate-limit',
   monitor: '/admin/monitor',
   performance: '/admin/performance',
@@ -136,6 +137,26 @@ const loginLogRoute: RouteConfigV2 = {
   action: 'read',
   template: 'list',
   group: 'analytics',
+};
+
+const businessToolPermissionRoute: RouteConfigV2 = {
+  path: ADMIN_PATHS.businessTools,
+  element: lazyWithRetry(
+    () => import('@/components/admin/BusinessToolPermissionPage'),
+    'BusinessToolPermissionPage'
+  ),
+  module: 'admin',
+  get title() {
+    return i18n.t('admin.nav.admin-business-tools');
+  },
+  titleKey: 'admin.nav.admin-business-tools',
+  code: 'admin-business-tools',
+  // 后端读门 system:permission:read，写门 system:permission:write；
+  // 保留策略子组另用 system:audit-log:read|write
+  requiredPermissions: ['system:permission:read'],
+  action: 'read',
+  template: 'settings',
+  group: 'setting',
 };
 
 const monitorRoute: RouteConfigV2 = {
@@ -344,6 +365,7 @@ const adminRoutes: RouteConfigV2[] = [
   // ========== 监控审计 ==========
   auditLogRoute,
   loginLogRoute,
+  businessToolPermissionRoute,
   {
     path: ADMIN_PATHS.rateLimit,
     element: lazyWithRetry(
@@ -672,6 +694,22 @@ export const adminNavConfig: ModuleNavConfig = {
       showInTabs: true,
       get description() {
         return i18n.t('admin.nav.admin-login-logs_desc');
+      },
+    },
+    {
+      code: 'admin-business-tools',
+      get label() {
+        return i18n.t('admin.nav.admin-business-tools');
+      },
+      labelKey: 'admin.nav.admin-business-tools',
+      icon: 'Shield',
+      path: ADMIN_PATHS.businessTools,
+      permission: 'system:permission:read',
+      order: 29,
+      group: 'setting',
+      showInSidebar: false,
+      get description() {
+        return i18n.t('admin.nav.admin-business-tools_desc');
       },
     },
     {
