@@ -160,6 +160,14 @@ v100 池 P1 71 → 68。
 
 v101 池 P1 68 → 66（等价形态 8 条）。
 
+**B 组第四批已接线（B 组清零，2026-12-08）**：`unified-core` 流程定义 `POST /api/core/flow/workflows/{id}/publish|unpublish` 2 条。
+- 流程定义页（`WorkflowDefinitionsPage`）加两个行操作：**发布流程**（仅 `draft` 可见）、**取消发布**（仅 `published` 可见 + 二次确认）。
+- 后端这两条是**无状态机校验的裸 UPDATE**（publish 任意状态→`published` 且 `published_at=NOW`；unpublish 任意状态→`draft` 且 `published_at=NULL`），所以约束放在 UI 侧，避免把 `active` 的流程误打回草稿。
+- 同时把既有「启动流程」（activate）的显示条件从 `status !== 'active'` 收紧为 `status === 'published'` —— 否则草稿可以跳过发布直接激活，与刚接的发布动作语义冲突。
+- 核实后确认：发起流程处**并不校验** workflow 的 `published` 状态，因此取消发布的确认文案只写「回到草稿状态，已运行的实例不受影响」，不承诺「无法发起新实例」。
+
+v102 池 P1 66 → 64；B 组（页面在、缺动作）**5 条全部接线完毕，清零**。
+
 **口径修正（同一批）**：#636 在 ehs 引入 `*_alias` 后缀的「别名挂载包装」，池脚本原先只认 `_doc_`/`_alias_` 前缀，导致 10 条真挂载别名被误判成「下线候选」（删了前端/契约路径立刻 404）。已把 `*_alias` 纳入占位/别名判定，占位/别名回到 100、下线候选回到 511。
 
 **本轮未做**：没删任何端点；cash-flow/generate 的方法层已接，独立页面（法定现金流量表）尚未建。

@@ -29,7 +29,7 @@
 - **erp consolidation confirm/dispute 2 条** → C：`getInternalTransactions`/`getInternalTransaction` 只在 `api/consolidation/index.ts` 定义并导出，全仓 tsx 零使用，内部交易根本没有页面。
 - **flow monitor complete 1 条** → C：`monitorApi`（`api/workflow/monitor.ts`）只经 `workflowApi.monitor*` 暴露，全仓无调用；名字相近的 `MonitorAlertsPage` 用的是 `@/api/monitor` 告警，不是流程监控。
 
-真 B 最终 5 条：scm mrp-suggestions PUT/DELETE 2、wms stock-takes cancel 1（均已接线）、workflow publish/unpublish 2（要先定「谁有权发布」）。
+真 B 最终 5 条：scm mrp-suggestions PUT/DELETE 2、wms stock-takes cancel 1、workflow publish/unpublish 2 —— **5 条全部接线完毕（B 组清零）**。
 
 ## 逐条明细
 
@@ -86,8 +86,8 @@
 | unified-core | POST | `/api/core/flow/instances/{id}/approve` | `approve_instance` | 52/1 | A 等价 | 等价：审批走任务级 `/approval-tasks/{id}/approve`，instance 级供外部/监控用 |
 | unified-core | POST | `/api/core/flow/instances/{id}/reject` | `reject_instance` | 52/1 | A 等价 | 等价：审批走任务级 `/approval-tasks/{id}/reject` |
 | unified-core | POST | `/api/core/flow/monitor/instances/{id}/complete` | `force_complete` | 85/1 | C 未建 | `monitorApi`（workflow/monitor）只经 workflowApi.monitor* 导出，全仓 tsx 无调用；命中的 MonitorAlertsPage 走的是 @/api/monitor 告警，不是流程监控 |
-| unified-core | POST | `/api/core/flow/workflows/{id}/publish` | `publish_workflow` | 52/1 | B 缺动作 | 流程定义管理页缺「发布」按钮（发布后实例才可发起的语义待产品确认） |
-| unified-core | POST | `/api/core/flow/workflows/{id}/unpublish` | `unpublish_workflow` | 52/1 | B 缺动作 | 同上，缺「撤回发布」 |
+| unified-core | POST | `/api/core/flow/workflows/{id}/publish` | `publish_workflow` | 52/1 | B 已接线 | 流程定义页「发布流程」行操作，仅 draft 可见；后端为裸 UPDATE（status→published、published_at=NOW），不校验原状态，故约束放在 UI 侧 |
+| unified-core | POST | `/api/core/flow/workflows/{id}/unpublish` | `unpublish_workflow` | 52/1 | B 已接线 | 「取消发布」行操作，仅 published 可见并二次确认（status→draft、published_at=NULL）；经核实发起流程处并不校验 published 状态，故确认文案只陈述「回到草稿、已运行实例不受影响」 |
 | unified-core | PUT | `/iam/users/{user_id}/company-scopes` | `update_user_company_scopes` | 122/4 | C 未建 | 前端只有 reactQuery 的 `COMPANY_SCOPES` key 常量，无页面/方法 |
 | wms | POST | `/api/wms/stock-takes/{id}/cancel` | `cancel_stock_take` | 92/1 | B 已接线 | 2026-12-08 修真 bug：详情页原用 PUT update(status=cancelled)，后端该接口明确 400 拒绝改状态，已改调 POST /stock-takes/{id}/cancel |
 
