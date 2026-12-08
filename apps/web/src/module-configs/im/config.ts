@@ -10,6 +10,7 @@ export const IM_PATHS = {
   root: '/im',
   dashboard: '/im/dashboard',
   chat: '/im/chat',
+  contacts: '/im/contacts',
   mail: '/im/mail',
 } as const;
 export interface DashboardPageProps {}
@@ -36,6 +37,21 @@ const chatRoute: RouteConfigV2 = {
   title: i18n.t('im.nav.im-chat'),
   titleKey: 'im.nav.im-chat',
   code: 'im-chat',
+  requiredPermissions: ['im:read'],
+  action: 'read',
+  template: 'list',
+  group: 'business',
+};
+
+const contactsRoute: RouteConfigV2 = {
+  path: IM_PATHS.contacts,
+  element: lazyWithRetry(() => import('@/components/im/ContactsPage'), 'ContactsPage'),
+  module: 'im',
+  get title() {
+    return i18n.t('im.nav.im-contacts');
+  },
+  titleKey: 'im.nav.im-contacts',
+  code: 'im-contacts',
   requiredPermissions: ['im:read'],
   action: 'read',
   template: 'list',
@@ -79,7 +95,7 @@ export const imModuleConfig: RouteModuleConfig = {
     return i18n.t('im.nav.module_name_desc');
   },
   permission: 'im:mail:read',
-  routes: [dashboardRoute, chatRoute, mailRoute],
+  routes: [dashboardRoute, chatRoute, contactsRoute, mailRoute],
 };
 
 // ---- 导航配置（供导航注册表使用） ----
@@ -129,6 +145,22 @@ export const imNavConfig: ModuleNavConfig = {
       description: i18n.t('im.nav.im-chat_desc'),
     },
     {
+      code: 'im-contacts',
+      get label() {
+        return i18n.t('im.nav.im-contacts');
+      },
+      labelKey: 'im.nav.im-contacts',
+      icon: 'Users',
+      path: IM_PATHS.contacts,
+      permission: 'im:read',
+      order: 2,
+      group: 'business',
+      showInTabs: true,
+      get description() {
+        return i18n.t('im.nav.im-contacts_desc');
+      },
+    },
+    {
       code: 'im-mail',
       get label() {
         return i18n.t('im.nav.im-mail');
@@ -137,7 +169,7 @@ export const imNavConfig: ModuleNavConfig = {
       icon: 'Mail',
       path: IM_PATHS.mail,
       permission: 'im:mail:read',
-      order: 2,
+      order: 3,
       group: 'business',
       showInTabs: true,
       get description() {
