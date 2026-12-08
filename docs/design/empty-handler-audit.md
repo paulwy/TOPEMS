@@ -68,3 +68,46 @@
 - 本门禁：前端 api 调了，但**页面没有把调用接到交互上**
 
 因此池清零不等于「点了都有反应」，后续每批仍需跑 `--gate`。
+
+## 6. 收口进度：40 → 17（2026-12-08）
+
+先修正第 4 节的结论：当时判断 tms「后端没有端点、只能保留基线」并不准确。核实后：
+
+- `PUT /carriers|drivers|vehicles|routes/{id}` 的更新 SQL 都是 `status = COALESCE($n, status)`，
+  `req.status` 也在请求体里 —— 非审批转换**可以直接改状态**，不需要新增端点；
+- `PUT /shipments/{id}` 不写 status，但 `POST /shipments/{id}/dispatch|arrive|cancel|submit-approval|approve|reject`
+  覆盖了平移（arrive/cancel）与审批（submit-approval/approve/reject）；
+- `svc/tms` 确实没有 transport_plan 模块，`TransportPlanDetailPage` 是运单聚合视图，
+  计划状态由运单派生（有在途→active、全部完成→closed、否则 planning）。
+
+因此按「能落实现的落地、重复/假按钮移除、需审批的只提示」三类处置，逐批把该项清零：
+
+| 批次 | PR | 处置 | 数量 | 基线 |
+| --- | --- | --- | --- | --- |
+| tms 六详情页 | #764 | carrier/driver/vehicle/route 写 `status`；shipment 走 arrive/cancel；transport_plan 移除按钮改派生说明 | 6 | 40 → 34 |
+| rd 八处 | #768 | 权限按钮明示缺口；版本历史/删除/详情/新增属重复入口移除；新建实验真实跳转 | 8 | 34 → 26 |
+| pm 三处 | #775 | 新建项目跳转；看板新建任务接 `POST /tasks`；时间线新建里程碑接 `POST /projects/{id}/milestones` | 3 | 26 → 23 |
+| qms + schema 六处 | #781 | QmsIssueDetailPage FSM 走 PUT/resolve；告警批量接 acknowledge/resolve；日志假批量删除移除；资产批量折旧接 depreciate；租户角色列改只读 Chip | 6 | 23 → 17 |
+
+处置原则（每条都按这个判）：
+
+1. **后端有端点**：前端接上，不新增假实现（qms、pm、告警批量、资产折旧）；
+2. **转换需要审批人**：详情页只提示"走审批流程"，不绕过审批（tms 审批类、qms resolved→closed）；
+3. **能力不存在**：明示缺口（doc 权限、transport_plan）或**移除**重复/假按钮（rd 多处、日志批量删除）；
+4. **UI 控件不该承载写操作**：列表内联 Select 的 onChange 空 → 改只读展示（租户角色列）。
+
+## 7. 基线剩余 17 条（截至 2026-12-08）
+
+`void-param-stub` 已归零（7 → 0，tms 6 + qms 1）。剩余 17 条按形态：
+
+- **empty-handler-item（9）**：`admin/TenantBillingPage`、`asset/DepreciationPage`、
+  `finance/OpeningBalancePage` ×2、`help/HelpCenterPage`、`srm/SrmEvaluationPage`、
+  `mobile/MobileApprovalPage` ×2、`admin/components/MonitoringAlertTable`（分页契约回调，属 #739 上下文漂移）
+- **empty-handler-prop（7）**：`bi/ReportBuilderPage` ×2、`crm/CustomerDetailPage`（onEdit）、
+  `gis/MapView/components/LayerPanel`、`gis/modules/MapModule/LayerManager`、
+  `iam/ResourceAclPage`、`iam/RoleManagementPage`
+- **empty-handler-const（1）**：`mobile/MobileTaskListPage` 的 `handleTaskClick`
+
+下一批建议顺序：`finance/OpeningBalancePage`（2 条，同页）→ `iam` 两页（权限/角色，写端点已存在）
+→ `bi/ReportBuilderPage`（可视化配置，纯前端状态）→ `asset/DepreciationPage` 与 `admin/TenantBillingPage`
+（需先核后端端点）→ gis 两处 Layer 面板（图层显隐，属前端状态）→ `mobile` 三处（移动端路由）。
