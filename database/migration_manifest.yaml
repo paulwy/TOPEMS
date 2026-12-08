@@ -5034,9 +5034,9 @@ backfilled_legacy_versions:
     file: "database/migrations/20261208480000_delivery_method_uncertainty_codes.sql"
     status: to_apply
     ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），#908 合入时只落了迁移与前后端契约，台账缺条目。"
-    effect: "两处码值化：1) scm.supplier_delivery_appointments.delivery_method 新增 CHECK ck_supplier_delivery_appointments_delivery_method_codes（road/rail/sea/air/express/self_pickup/other，NOT VALID）；2) lims.qa_lims_uncertainty_projects.status 新增 CHECK ck_qa_lims_uncertainty_projects_status_codes（draft/calculating/completed，NOT VALID）。DO 块先 to_regclass 存在性检查并对越界值 RAISE，幂等；两表生产当前 0 行，无需回填。"
-    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 2 条 ALTER TABLE ADD CONSTRAINT（CHECK + NOT VALID，IF NOT EXISTS 幂等）。迁移自带 BEGIN;/COMMIT;（已在 legacy-transaction-block-allowlist 登记）。"
-    note: "2026-12-09 第 8 批 scm 送货方式与 lims 不确定度状态码值化（#908）；本条目只补台账登记，不改迁移内容。"
+    effect: "两处码值化：1) scm.supplier_delivery_appointments.delivery_method 新增 CHECK ck_supplier_delivery_appointments_delivery_method_codes（road/rail/sea/air/express/self_pickup/other，NOT VALID）；DO 块先 to_regclass 存在性检查，再把 7 个标准中文旧译名幂等 UPDATE 为码（含非生产 demo 种子 DA-DEMO-T60 的“公路运输”：清退迁移 20261202000100 仅对 prod 执行、CI 测试库保留演示数据），最后对剩余越界值 RAISE，幂等；2) lims.qa_lims_uncertainty_projects.status 新增 CHECK ck_qa_lims_uncertainty_projects_status_codes（draft/calculating/completed，NOT VALID），DO 块存在性检查并对越界值 RAISE。lims 表无种子 INSERT。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 UPDATE（仅把 7 个已知中文旧译名映射为对应码，幂等、不删行；未知值仍由后续检查 RAISE）+ 2 条 ALTER TABLE ADD CONSTRAINT（CHECK + NOT VALID，IF NOT EXISTS 幂等）。迁移自带 BEGIN;/COMMIT;（已在 legacy-transaction-block-allowlist 登记）。"
+    note: "2026-12-09 第 8 批 scm 送货方式与 lims 不确定度状态码值化（#908）；本条目补台账登记。同日为修复 CI baseline 重建时非生产 demo 中文值触发的越界 RAISE，在越界校验前增加幂等中文回填 UPDATE（保留文件级事务与 legacy allowlist 登记，码值/约束语义不变）。"
   - version: "20261208490000"
     file: "database/migrations/20261208490000_contract_type_monitor_type_codes.sql"
     status: to_apply
@@ -5058,3 +5058,17 @@ backfilled_legacy_versions:
     effect: "srm.supplier_products 三列上约束：category（raw/component/equipment_part/chemical/electronics/packaging/service/other）、status（active/inactive/pending）、currency（CNY/USD/EUR/HKD），全部 NOT VALID。此前中文译名（原材料/零部件 等）直接入库。DO 块内先判表存在（缺表 sqlx 库上 RETURN 跳过）并对越界值 RAISE，随后 ADD CONSTRAINT；表生产 0 行，无需回填。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 3 条 ALTER TABLE ADD CONSTRAINT（CHECK + NOT VALID）。无显式事务块。"
     note: "2026-12-09 第 11 批供应商产品分类/状态/币种码值化（#922）；本条目只补台账登记，不改迁移内容。"
+  - version: "20261208520000"
+    file: "database/migrations/20261208520000_process_flow_unit_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），#949 合入时只落了迁移与前后端契约，台账缺条目。"
+    effect: "mes.process_flows.unit 由自由文本改为三码 pcs_per_hour/units_per_hour/sets_per_hour（均表示“…/小时”产能），新增 CHECK ck_process_flows_unit_codes（NOT VALID，允许 NULL）。DO 块先判表存在（缺表 RAISE NOTICE 并 RETURN 跳过）并对越界值 RAISE EXCEPTION，随后在 DO 块外 ADD CONSTRAINT；该表当前 0 行，无需回填。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 1 条 ALTER TABLE ADD CONSTRAINT（CHECK + NOT VALID）。无显式事务块。"
+    note: "2026-12-09 第 14 批工艺流程产能单位码值化（#949）；本条目只补台账登记，不改迁移内容。"
+  - version: "20261208530000"
+    file: "database/migrations/20261208530000_pdm_unit_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）；本地 topems_status_baseline_verify（max 20261205020000）/topems_gate（max 20261122160000）均无该版本。#957（feat(pdm) 第15批 BOM 明细/生产批次单位码值化，棘轮 15→9）合入时只落迁移与前后端契约，台账漏条目。"
+    effect: "pdm.pdm_bom_items.unit 与 pdm.pdm_production_batches.unit 由自由文本改为码值（前者 kg/pcs/m/l，后者 kg/pcs/box/bottle）；各在 DO 块内先判表存在（缺表 RAISE NOTICE 并 RETURN）并对越界值 RAISE EXCEPTION，随后在 DO 块外 ADD CONSTRAINT 两个 CHECK（均 NOT VALID、允许 NULL）。两表当前 0 行，无需数据回填。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 2 条 ALTER TABLE ADD CONSTRAINT（CHECK + NOT VALID）。无显式事务块（DO $$ 为 PL/pgSQL 块，非事务控制）。"
+    note: "2026-12-09 补登 #957；本条目只补台账登记，不改迁移内容。"
