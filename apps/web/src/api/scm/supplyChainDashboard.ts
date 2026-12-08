@@ -70,4 +70,12 @@ export const supplyChainDashboardApi = {
   realTimeStatus: async (): Promise<ApiResponse<SupplyChainRealTimeStatus>> => {
     return apiClient.scm.get('/dashboard/real-time-status');
   },
+
+  /**
+   * 按最新库存快照生成当日补货建议草稿（幂等：同一天重复调用会先清掉当日 draft 再重建）。
+   * 权限 `scm:dashboard:write`；返回 `{ generated }` 为本次写入的行数。
+   */
+  generateReplenishmentSnapshots: async (): Promise<ApiResponse<{ generated: number }>> => {
+    return apiClient.scm.post('/dashboard/replenishment-snapshots');
+  },
 };

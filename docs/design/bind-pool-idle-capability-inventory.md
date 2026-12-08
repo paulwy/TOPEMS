@@ -402,3 +402,30 @@ erp 最后 5 条 P1 分属两个「后端有、前端完全没入口」的层面
 页面测试拿不到页头标题（对硬编码 title 也不渲染），因此新页测试只断言行数据、来源徽章与工具按钮/写操作调用。
 
 池：P1 41 → **36**、候选 599；erp 服务 P1 清零。剩余 P1 分布：unified-core 16、gis 14、ai/analytics/communication/hrm/mobile/scm 各 1。
+
+### AI Copilot FAQ 管理页（建页，2026-12-08，v120）
+
+`/dsh/copilot/admin/faqs` 四条（GET 列表 / POST 新建 / PUT 部分更新 / DELETE 软删）后端齐全、权限统一 `ai:admin`，
+前端零入口。注意这里同时暴露一个**池口径失真点**：`api/ai/readOps2.ts` 里有个 v74 占位 `listAdminFaqs`（GET 字符串在），
+池据此把该 GET 判成「已绑定」，但全仓没有任何页面调用它 —— 属于「字符串在、界面无」的假绑定。
+本次两件事一起做：建真页 + 删占位函数，避免占位继续掩盖缺口。
+
+- 新增 `api/ai/adminFaq.ts`（`remove` 按 204 处理，不读 body）、`schemas/ai/adminFaq.ts`、`components/ai/CopilotFaqAdminPage.tsx`
+  （CrudPage + 真 adapter：keywords JSONB ↔ 逗号文本；新建不提交 status，后端写死 active）。
+- 路由 `/ai/copilot-faq`（`template: list`、group business）、导航 `ai-copilotFaq`（order 6、`ai:admin`）。
+- 池：P1 36 → **35**，候选 599 → 597。ai 服务 P1 清零。
+
+### SCM 补货建议快照（补按钮，2026-12-08，v121）
+
+`POST /dashboard/replenishment-snapshots`（`scm:dashboard:write`）按最新库存快照重算当日 `draft` 补货建议，
+幂等（先删当日 draft 再插入），返回 `{generated}`。前端此前只有 KPI / 概览 / 供应商绩效等只读接口，没有生成入口。
+
+- `api/scm/supplyChainDashboard.ts` 加 `generateReplenishmentSnapshots`。
+- 概览页 quickActions 加「生成补货建议快照」（权限码控制显隐），成功后按 `{{count}}` 提示条数并 invalidate 概览查询。
+- 既有 `DashboardPage.test.tsx` 只 mock 了 `useQuery`，补 `useMutation` / `useQueryClient` / 新 api 命名导出，
+  并新增一条用例断言按钮真的打到该端点。
+- 池：P1 35 → **34**，候选 596。scm 服务 P1 清零。
+
+**口径风险（待后续决策）**：`api/*/readOps2.ts` 这类「v74 占位文件」只写了 URL 但无页面调用，池会把相应端点判成已绑。
+本次已清掉一条（ai FAQ GET）。全仓还有若干类似占位（见 `docs/developer/api-contract-audit-20261126.md`），
+建议后续给池加一条「api 函数无 import 引用即视为未绑」的判定，但那会让 P1 数字大幅反弹，需要单独评估后再动。
