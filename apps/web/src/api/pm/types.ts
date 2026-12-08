@@ -373,6 +373,52 @@ export interface Settlement {
   updated_at: string;
 }
 
+export interface CreateSettlementInput {
+  settlement_code?: string;
+  settlement_name: string;
+  settlement_type: string;
+  settlement_period_start?: string;
+  settlement_period_end?: string;
+  description?: string;
+  created_by?: string;
+}
+
+/** 后端 update 语义：actual_amount 写入 amount，description 写入 remarks，status 仅支持 draft↔pending / rejected→draft。 */
+export interface UpdateSettlementInput {
+  settlement_name?: string;
+  status?: 'draft' | 'pending';
+  actual_amount?: number | string;
+  description?: string;
+}
+
+export interface CreateSettlementItemInput {
+  item_code?: string;
+  item_name: string;
+  category?: string;
+  budget_amount: number | string;
+  actual_amount: number | string;
+  description?: string;
+  expense_ref_id?: string;
+  contract_ref_id?: string;
+}
+
+export interface UpdateSettlementItemInput {
+  item_name?: string;
+  category?: string;
+  actual_amount?: number | string;
+  description?: string;
+}
+
+export interface CreateSettlementAdjustmentInput {
+  adjustment_type: string;
+  adjustment_code?: string;
+  description?: string;
+  amount: number | string;
+  reason?: string;
+  supporting_documents?: Record<string, unknown>;
+  created_by?: string;
+}
+
 export interface SettlementItem {
   id: string;
   settlement_id: string;
