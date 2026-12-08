@@ -2037,7 +2037,7 @@
   "finance.settlement_v55.schedule_payment": "Schedule payment",
   "finance.settlement_v55.scope_note": "Finance V55 settlement: reconciliation, invoices, payments. All data comes from live APIs; batch reconciliation requires the backend JSON shape.",
   "finance.settlement_v55.single_reconcile": "Single reconcile",
-  "finance.settlement_v55.status": "Status",
+  "finance.settlement_v55.status": "Check status",
   "finance.settlement_v55.subtitle": "Auto reconciliation, invoice posting, electronic payments",
   "finance.settlement_v55.system_side": "System records",
   "finance.settlement_v55.tab_invoice": "Invoices",
