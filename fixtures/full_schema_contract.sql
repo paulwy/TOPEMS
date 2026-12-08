@@ -45261,5 +45261,60 @@ ALTER TABLE wms.wave_picks ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE wms.wms_approval_events ENABLE ROW LEVEL SECURITY;
 
+
+-- Name: core_notification_webhooks; Type: TABLE; Schema: public
+CREATE TABLE IF NOT EXISTS public.core_notification_webhooks (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL,
+    name text NOT NULL,
+    url text NOT NULL,
+    description text,
+    secret text,
+    event_types text[] NOT NULL DEFAULT '{}',
+    headers jsonb,
+    is_enabled boolean NOT NULL DEFAULT true,
+    max_retries integer NOT NULL DEFAULT 3,
+    retry_count integer NOT NULL DEFAULT 0,
+    timeout_seconds integer NOT NULL DEFAULT 10,
+    last_delivery_at timestamptz,
+    last_error text,
+    created_by uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS idx_core_notification_webhooks_tenant ON public.core_notification_webhooks (tenant_id) WHERE deleted_at IS NULL;
+
+-- Name: core_notification_webhook_events; Type: TABLE; Schema: public
+CREATE TABLE IF NOT EXISTS public.core_notification_webhook_events (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    webhook_id uuid NOT NULL REFERENCES public.core_notification_webhooks (id) ON DELETE CASCADE,
+    event_type text NOT NULL,
+    payload jsonb,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_core_notification_webhook_events_hook ON public.core_notification_webhook_events (webhook_id, created_at DESC);
+
+-- Name: core_notification_webhook_deliveries; Type: TABLE; Schema: public
+CREATE TABLE IF NOT EXISTS public.core_notification_webhook_deliveries (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    webhook_id uuid NOT NULL REFERENCES public.core_notification_webhooks (id) ON DELETE CASCADE,
+    event_id uuid REFERENCES public.core_notification_webhook_events (id) ON DELETE SET NULL,
+    request_url text NOT NULL,
+    response_status integer,
+    response_body text,
+    duration_ms integer NOT NULL DEFAULT 0,
+    retry_count integer NOT NULL DEFAULT 0,
+    delivered_at timestamptz,
+    failed_at timestamptz,
+    error_message text,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_core_notification_webhook_deliveries_event ON public.core_notification_webhook_deliveries (event_id);
+
+ALTER TABLE public.core_notification_webhooks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.core_notification_webhook_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.core_notification_webhook_deliveries ENABLE ROW LEVEL SECURITY;
+
 -- PostgreSQL database dump complete
 

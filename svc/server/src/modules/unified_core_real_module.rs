@@ -43,7 +43,7 @@ impl UnifiedCoreRealModule {
         // F1：`tenant_id IS NULL` 全局行监控。独立部署由 unified-core 的 main.rs 启动；
         // 单体（topems-server）走本模块嵌入，必须在这里启动，否则生产没有该指标。
         topems_unified_core::modules::iam::global_row_metrics::spawn_global_row_monitor(
-            topems_shared_db::scope::Db::new(ctx.db.clone(), "public, shared"),
+            topems_shared_db::scope::Db::new(ctx.db.clone(), "public, shared"), // scope-exempt: bg-spawn
         );
 
         // P0 迷你试点（2026-10-29）：/ws/healthz + /ws/{module}/{feature}（对齐 P32-6 websocket-path-mapping）。
@@ -101,6 +101,7 @@ impl UnifiedCoreRealModule {
         // 网关根前缀别名：前端 baseURL 直连 /api/mf/registry 与 /api/reports（桌面报表），
         // 不能只在 core 前缀下暴露。别名先 merge、再统一套 auth layer，等同 core 权限。
         // 别名 router 绑定带 /api 根前缀注解的薄包装（与 core 的 /api/core/* 同源透传）。
+        // scope-exempt: no-request-txn（网关别名 Router 不走请求中间件，显式 deny_request_* 守卫）
         let host_db = topems_shared_db::scope::Db::new(ctx.db.clone(), "public, shared")
             .deny_request_own_txn()
             .deny_request_tenant_scope();
