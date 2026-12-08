@@ -115,6 +115,8 @@ use utoipa::OpenApi;
         crate::modules::interaction::update_interaction,
         crate::modules::interaction::delete_interaction,
         crate::modules::crm_plugin::crm_health,
+        crate::modules::crm_plugin::get_plugin_info,
+        crate::modules::crm_plugin::plugin_health_check,
         crate::modules::contact::update_contact,
         crate::modules::contact::delete_contact,
         crate::modules::aftersales::create_return,
@@ -135,32 +137,7 @@ use utoipa::OpenApi;
         crate::modules::sales_forecast::create_sales_forecast,
         crate::modules::sales_forecast::update_sales_forecast,
         crate::modules::sales_forecast::delete_sales_forecast,
-        crate::modules::openapi::_doc_bf_api_crm_plugins_info_get,
-        _doc_crm_plugins_health_get,
     ),
     tags()
 )]
 pub struct CrmApiDoc;
-
-/// 文档用：GET /api/crm/plugins/info
-#[utoipa::path(
-    get,
-    // 公开插件元信息（main.rs 将 plugin_routes 并入 public_routes，不挂 auth）：
-    // 用空 security 表达匿名，而非“需 Bearer 但无 scope”。
-    security(()),
-    path = "/api/crm/plugins/info",
-    tag = "CRM",
-    responses((status = 200, description = "get /api/crm/plugins/info"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_bf_api_crm_plugins_info_get() {}
-
-/// 文档用：GET /api/crm/plugins/health
-#[utoipa::path(
-    get,
-    // 公开健康探针（plugin_routes 并入 public_routes）：匿名可访问。
-    security(()),
-    path = "/api/crm/plugins/health",
-    tag = "CRM",
-    responses((status = 200, description = "get /api/crm/plugins/health"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_crm_plugins_health_get() {}
