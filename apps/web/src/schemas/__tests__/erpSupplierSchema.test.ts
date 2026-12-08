@@ -38,4 +38,13 @@ describe('erp 供应商 schema', () => {
       expect(opts.options.map((o) => String(o.value))).toEqual(['AAA', 'AA', 'A', 'BBB', 'BB']);
     }
   });
+
+  it('列表分类筛选值必须是字典 code 而不是中文译名', () => {
+    const filter = supplierSchema.list?.filters?.find((f) => f.id === 'category');
+    expect(filter).toBeTruthy();
+    const values = (filter!.options ?? []).map((o) => o.value);
+    expect(values).toEqual(['all', 'raw_material', 'accessory', 'equipment', 'service']);
+    // 后端 master-data 用 category_code 过滤，任何中文值都会 0 命中
+    expect(values.filter((v) => v !== 'all').every((v) => /^[a-z_]+$/.test(v))).toBe(true);
+  });
 });
