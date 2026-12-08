@@ -208,7 +208,12 @@
       "k47": "Net Trend (Last 12 Months)",
       "k48": "Period",
       "k49": "Net Amount",
-      "k50": "MoM Change"
+      "k50": "MoM Change",
+      "k51": "{{v0}} History",
+      "k52": "Period",
+      "k53": "Status",
+      "k54": "Generated At",
+      "k55": "—"
     },
     "financial_report_page": {
       "k7": "Exported successfully",

@@ -11,7 +11,11 @@ import type {
 } from '@/components/templates/StatsPageTemplate';
 import { useNotificationStore } from '@/store';
 import { financeReportApi, toBackendPeriod, budgetApi } from '@/api/finance';
-import type { ReportComparison, ReportTrendPoint } from '@/api/finance/report';
+import type {
+  FinancialReportHistoryItem,
+  ReportComparison,
+  ReportTrendPoint,
+} from '@/api/finance/report';
 import { companyApi } from '@/api/hrm';
 import type { BalanceSheet, IncomeStatement, CashFlowStatement } from '@/api/erp/types';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
@@ -188,6 +192,75 @@ const FinancialAnalysisPage: React.FC = () => {
       return response.success && response.data ? response.data : [];
     },
     enabled: activeTab === 'trendComparison',
+    staleTime: CACHE_DURATIONS.MEDIUM,
+  });
+
+  // 三表历史：finance.financial_reports 里「已生成」的三张主表存档（不是实时汇总），
+  // 每个主表页签下面挂一张对应历史表，近 12 个月、每页 10 条。
+  const historyParams = useMemo(
+    () => ({
+      start_period: trendRange.start,
+      end_period: trendRange.end,
+      page: 1,
+      page_size: 10,
+    }),
+    [trendRange]
+  );
+
+  const { data: balanceHistory } = useQuery<FinancialReportHistoryItem[]>({
+    queryKey: [
+      ...QUERY_KEYS.AD_HOC.ERP_FINANCIAL_REPORTS_BASE,
+      'history',
+      'balance-sheet',
+      companyId,
+      period,
+    ],
+    queryFn: async () => {
+      const response = await financeReportApi.balanceSheetHistory({
+        ...historyParams,
+        company_id: companyId,
+      });
+      return response.success && response.data ? response.data.items : [];
+    },
+    enabled: activeTab === 'balanceSheet' && Boolean(companyId),
+    staleTime: CACHE_DURATIONS.MEDIUM,
+  });
+
+  const { data: incomeHistory } = useQuery<FinancialReportHistoryItem[]>({
+    queryKey: [
+      ...QUERY_KEYS.AD_HOC.ERP_FINANCIAL_REPORTS_BASE,
+      'history',
+      'income-statement',
+      companyId,
+      period,
+    ],
+    queryFn: async () => {
+      const response = await financeReportApi.incomeStatementHistory({
+        ...historyParams,
+        company_id: companyId,
+      });
+      return response.success && response.data ? response.data.items : [];
+    },
+    enabled: activeTab === 'incomeStatement' && Boolean(companyId),
+    staleTime: CACHE_DURATIONS.MEDIUM,
+  });
+
+  const { data: cashFlowHistory } = useQuery<FinancialReportHistoryItem[]>({
+    queryKey: [
+      ...QUERY_KEYS.AD_HOC.ERP_FINANCIAL_REPORTS_BASE,
+      'history',
+      'cash-flow',
+      companyId,
+      period,
+    ],
+    queryFn: async () => {
+      const response = await financeReportApi.cashFlowHistory({
+        ...historyParams,
+        company_id: companyId,
+      });
+      return response.success && response.data ? response.data.items : [];
+    },
+    enabled: activeTab === 'cashFlow' && Boolean(companyId),
     staleTime: CACHE_DURATIONS.MEDIUM,
   });
 
@@ -917,6 +990,50 @@ const FinancialAnalysisPage: React.FC = () => {
     trendData,
   ]);
 
+  const historyTables = useMemo<DataTable[]>(() => {
+    const byTab: Record<string, { id: string; items?: FinancialReportHistoryItem[] }> = {
+      balanceSheet: { id: 'balance-sheet-history-table', items: balanceHistory },
+      incomeStatement: { id: 'income-statement-history-table', items: incomeHistory },
+      cashFlow: { id: 'cash-flow-history-table', items: cashFlowHistory },
+    };
+    const current = byTab[activeTab];
+    if (!current?.items || current.items.length === 0) return [];
+    return [
+      {
+        id: current.id,
+        title: i18n.t('erp.financial_analysis_page.k51', { v0: activeTabLabel }),
+        columns: [
+          {
+            id: 'period',
+            label: i18n.t('erp.financial_analysis_page.k52'),
+            field: 'period',
+            align: 'left',
+          },
+          {
+            id: 'status',
+            label: i18n.t('erp.financial_analysis_page.k53'),
+            field: 'status',
+            align: 'center',
+          },
+          {
+            id: 'generated',
+            label: i18n.t('erp.financial_analysis_page.k54'),
+            field: 'generated',
+            align: 'left',
+          },
+        ],
+        data: current.items.map((item) => ({
+          period: item.period,
+          // status 是后端枚举原值（draft/approved/…），不做前端臆造的翻译映射
+          status: item.status,
+          generated: item.generated_at
+            ? new Date(item.generated_at).toLocaleString()
+            : i18n.t('erp.financial_analysis_page.k55'),
+        })),
+      },
+    ];
+  }, [activeTab, activeTabLabel, balanceHistory, incomeHistory, cashFlowHistory]);
+
   return (
     <StatsPageTemplate
       title={i18n.t('erp.financial_report_page.k19')}
@@ -926,7 +1043,7 @@ const FinancialAnalysisPage: React.FC = () => {
       statCards={statCards}
       statColumns={4}
       charts={charts}
-      tables={tables}
+      tables={[...tables, ...historyTables]}
       loading={loading}
       timeRangeOptions={timeRangeOptions}
       customToolbar={

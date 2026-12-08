@@ -770,5 +770,10 @@
   "erp.financial_analysis_page.k47": "净额趋势（近 12 个月）",
   "erp.financial_analysis_page.k48": "期间",
   "erp.financial_analysis_page.k49": "净额",
-  "erp.financial_analysis_page.k50": "环比"
+  "erp.financial_analysis_page.k50": "环比",
+  "erp.financial_analysis_page.k51": "{{v0}}历史报表",
+  "erp.financial_analysis_page.k52": "期间",
+  "erp.financial_analysis_page.k53": "状态",
+  "erp.financial_analysis_page.k54": "生成时间",
+  "erp.financial_analysis_page.k55": "—"
 }

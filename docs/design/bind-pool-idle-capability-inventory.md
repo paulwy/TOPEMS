@@ -835,3 +835,19 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 口径要点：`decimal_growth_rate` 已乘 100，前端不再二次放大；period 一律 YYYYMM（`trendRange` 由选中的
 YYYY-MM 推出「上一月 / 近 12 个月」两端）。回归测试 `api/finance/__tests__/report-analysis.test.ts`
 锁死两条路径与参数名。
+## v170 · finance 三表历史接线（下线候选 496 → 493）
+
+后端三表 history 不是"实时汇总"，而是 `finance.financial_reports` 里**已生成报表的存档列表**
+（`fetch_history` 按 report_type + period 区间 + company_id 查，回 items/total/page/page_size），
+前端三张主表页签从来没展示过自己生成过的历史，这三条在池里是「下线候选」。
+
+- `GET /reports/balance-sheet/history`、`GET /reports/income-statement/history`、
+  `GET /reports/cash-flow/history`（第三条文档路径带 `/api/finance` 前缀，注册处为 `/reports/cash-flow/history`）。
+- 每个主表页签下方挂一张「{{页签}}历史报表」表：期间 / 状态 / 生成时间，近 12 个月、每页 10 条；
+  `company_id` 必传（单公司租户也不省略）。
+- `status` 直接显示后端枚举原值，不做前端臆造的翻译映射；`generated_at` 为空落 `—`。
+
+同族仍待处理的 4 条：`/reports/item-details`、`/reports/item-vouchers`（明细钻取）、
+`/reports/consolidated/{id}`、`/reports/consolidated/elims`（合并报表，前端另有 `ConsolidationReportsPage`
+走 erp 侧，需先确认是否同一能力）；`/reports/period-over-period`、`/reports/year-over-year` 与已接的
+`/reports/comparison` 是同一算法三入口，按冗余实现留作下线候选，不再重复接线。

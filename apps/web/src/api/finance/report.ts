@@ -67,6 +67,39 @@ export interface ReportComparison {
   changes: { net_change: number | string; growth_rate: number };
 }
 
+/** 已生成报表存档条目（finance.financial_reports，三表 history 共用一个结构） */
+export interface FinancialReportHistoryItem {
+  id: string;
+  report_type: string;
+  org_id?: string | null;
+  company_id: string;
+  period: string;
+  currency_code: string;
+  status: string;
+  /** 报表正文（后端原样回传的 JSON，列表场景不展示） */
+  data?: unknown;
+  generated_at?: string | null;
+  approved_at?: string | null;
+}
+
+/** 报表存档列表（后端 items/total/page/page_size 分页结构） */
+export interface FinancialReportHistoryPage {
+  items: FinancialReportHistoryItem[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+/** 三表历史列表入参：company_id 必传（单公司租户也不省略），period 为 YYYYMM */
+export interface ReportHistoryParams {
+  company_id: string;
+  start_period: string;
+  end_period: string;
+  currency_code?: string;
+  page?: number;
+  page_size?: number;
+}
+
 /** 趋势点（后端 /reports/trend：逐期净额与环比增长率，period 为 YYYYMM） */
 export interface ReportTrendPoint {
   period: string;
@@ -235,6 +268,27 @@ export const reportApi = {
     });
   },
 
+  /** 资产负债表历史：finance.financial_reports 里已生成的 balance_sheet 报表存档（分页） */
+  getBalanceSheetHistory: (
+    params: ReportHistoryParams
+  ): Promise<ApiResponse<FinancialReportHistoryPage>> => {
+    return apiClient.finance.get('/reports/balance-sheet/history', { params });
+  },
+
+  /** 利润表历史：已生成的 income_statement 报表存档（分页） */
+  getIncomeStatementHistory: (
+    params: ReportHistoryParams
+  ): Promise<ApiResponse<FinancialReportHistoryPage>> => {
+    return apiClient.finance.get('/reports/income-statement/history', { params });
+  },
+
+  /** 现金流量表历史：已生成的 cash_flow 报表存档（分页） */
+  getCashFlowHistory: (
+    params: ReportHistoryParams
+  ): Promise<ApiResponse<FinancialReportHistoryPage>> => {
+    return apiClient.finance.get('/reports/cash-flow/history', { params });
+  },
+
   /** 报表趋势：逐期净额 + 环比增长率（financial_reports::get_report_trend） */
   getReportTrend: (params: {
     report_type?: string;
@@ -370,6 +424,9 @@ export const financeReportApi = {
     >,
   agingAnalysis: reportApi.getAgingAnalysis,
   reportComparison: reportApi.getReportComparison,
+  balanceSheetHistory: reportApi.getBalanceSheetHistory,
+  incomeStatementHistory: reportApi.getIncomeStatementHistory,
+  cashFlowHistory: reportApi.getCashFlowHistory,
   reportTrend: reportApi.getReportTrend,
   accountBalanceReport: reportApi.getAccountBalanceReport,
   accountLedger: reportApi.getAccountLedger,
