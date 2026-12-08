@@ -70,14 +70,14 @@ pub async fn list_safety_stock(
                     });
 
             let items_json: Vec<serde_json::Value> = items.iter().map(|row| serde_json::json!({
-                "id": row.try_get::<Uuid, _>("id").ok(),
+                "id": row.try_get::<Option<Uuid>, _>("id").ok().flatten(),
                 "warehouse_id": row.try_get::<Option<Uuid>, _>("warehouse_id").ok(),
                 "warehouse_name": row.try_get::<Option<String>, _>("warehouse_name").ok(),
-                "material_code": row.try_get::<String, _>("material_code").ok(),
-                "material_name": row.try_get::<String, _>("material_name").ok(),
+                "material_code": row.try_get::<Option<String>, _>("material_code").ok().flatten(),
+                "material_name": row.try_get::<Option<String>, _>("material_name").ok().flatten(),
                 "specification": row.try_get::<Option<String>, _>("specification").ok(),
-                "safety_stock": row.try_get::<f64, _>("safety_stock").ok(),
-                "reorder_point": row.try_get::<f64, _>("reorder_point").ok(),
+                "safety_stock": row.try_get::<Option<f64>, _>("safety_stock").ok().flatten(),
+                "reorder_point": row.try_get::<Option<f64>, _>("reorder_point").ok().flatten(),
                 "max_stock": row.try_get::<Option<f64>, _>("max_stock").ok(),
                 "safety_factor": row.try_get::<Option<f64>, _>("safety_factor").ok(),
                 "lead_time_days": row.try_get::<Option<i32>, _>("lead_time_days").ok(),
@@ -146,14 +146,14 @@ pub async fn get_safety_stock(
     match result {
         Ok(Some(row)) => ApiResponse::success(
             serde_json::json!({
-                "id": row.try_get::<Uuid, _>("id").ok(),
+                "id": row.try_get::<Option<Uuid>, _>("id").ok().flatten(),
                 "warehouse_id": row.try_get::<Option<Uuid>, _>("warehouse_id").ok(),
                 "warehouse_name": row.try_get::<Option<String>, _>("warehouse_name").ok(),
-                "material_code": row.try_get::<String, _>("material_code").ok(),
-                "material_name": row.try_get::<String, _>("material_name").ok(),
+                "material_code": row.try_get::<Option<String>, _>("material_code").ok().flatten(),
+                "material_name": row.try_get::<Option<String>, _>("material_name").ok().flatten(),
                 "specification": row.try_get::<Option<String>, _>("specification").ok(),
-                "safety_stock": row.try_get::<f64, _>("safety_stock").ok(),
-                "reorder_point": row.try_get::<f64, _>("reorder_point").ok(),
+                "safety_stock": row.try_get::<Option<f64>, _>("safety_stock").ok().flatten(),
+                "reorder_point": row.try_get::<Option<f64>, _>("reorder_point").ok().flatten(),
                 "max_stock": row.try_get::<Option<f64>, _>("max_stock").ok(),
                 "safety_factor": row.try_get::<Option<f64>, _>("safety_factor").ok(),
                 "lead_time_days": row.try_get::<Option<i32>, _>("lead_time_days").ok(),
@@ -252,14 +252,14 @@ pub async fn update_safety_stock(
 
             ApiResponse::success(
                 serde_json::json!({
-                    "id": row.try_get::<Uuid, _>("id").ok(),
+                    "id": row.try_get::<Option<Uuid>, _>("id").ok().flatten(),
                     "warehouse_id": row.try_get::<Option<Uuid>, _>("warehouse_id").ok(),
                     "warehouse_name": row.try_get::<Option<String>, _>("warehouse_name").ok(),
-                    "material_code": row.try_get::<String, _>("material_code").ok(),
-                    "material_name": row.try_get::<String, _>("material_name").ok(),
+                    "material_code": row.try_get::<Option<String>, _>("material_code").ok().flatten(),
+                    "material_name": row.try_get::<Option<String>, _>("material_name").ok().flatten(),
                     "specification": row.try_get::<Option<String>, _>("specification").ok(),
-                    "safety_stock": row.try_get::<f64, _>("safety_stock").ok(),
-                    "reorder_point": row.try_get::<f64, _>("reorder_point").ok(),
+                    "safety_stock": row.try_get::<Option<f64>, _>("safety_stock").ok().flatten(),
+                    "reorder_point": row.try_get::<Option<f64>, _>("reorder_point").ok().flatten(),
                     "max_stock": row.try_get::<Option<f64>, _>("max_stock").ok(),
                     "safety_factor": row.try_get::<Option<f64>, _>("safety_factor").ok(),
                     "lead_time_days": row.try_get::<Option<i32>, _>("lead_time_days").ok(),
