@@ -598,3 +598,25 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 **池 v131**：候选 505、P1 **3**、P0 0、P2 20、下线候选 482、占位/别名 33、非前端豁免 58。**gis 侧 P1 已清零**，剩 3 条均非本轮可闭环：
 - `POST /sync/positions/batch`、`POST /sync/evidence/batch`：离线批量上报通道（`modules/sync.rs`，handler 带 `#[allow(dead_code)]`）。`apps/mobile/src/services/syncService.ts` 目前只注册 attendance/task/approval 三类，没有 gis 位置/证据批量上报 —— 属设备端/移动端接入计划未落地，需与移动端确认后再定「接入」或「下线」，本轮不登记豁免（不给已绑口径造假）。
 - `PUT /api/qms/quality-tasks/{id}/status`：由并行会话合入页面引入的下游缺口，不属本轮范围（`api/qms/readOps.ts` 是只写 URL 的死封装，`MobileQualityPage` 走的是 `/mobile/quality/tasks` 另一套路由）。
+
+## v132 · 池口径归真：删除 36 个零引用 `readOps*` 死封装（P1 3→13，P0 0→1 已核为等价）
+
+**背景**：`apps/web/src/api/*/readOps*.ts`（v74 时期"BIZ 接入候选"批量产物）只把 URL 写进对象、从不被任何页面 import，却被池当成「前端已绑定」。这类文件是「死文件假绑定」的根源，掩盖了真实未绑缺口。
+
+**取证与删除**
+- 对 38 个候选文件逐个提取 `export const` 名并全仓 grep：36 个的导出名**只出现在自己的定义行**（0 外部引用），另 2 个（`api/ai/dshEnhanced.ts`、`api/mobile/approvalEnhanced.ts`）经 `api/ai/index.ts` 的 `export *` 与 `api/mobile/index.ts` 的再导出被真实使用，保留。
+- 删除后 `tsc --noEmit` 通过（无任何 import 断链）。
+
+**归真后的池（v132）**
+- 候选 505 → **604**（+99）、P1 3 → **13**、P2 20 → 23、下线候选 482 → 567、占位/别名 33 → 35。
+- 新增 P0 1 条：`integration POST /api/integration/erp/connections`（前端被降级为 `weak`）。核实为**等价形态**：`handlers/erp_connections.rs` 与 `external_erp.rs` 两套 `create_connection` 写同一张 `integration.erp_connections`，INSERT 列与默认值逐字一致，前端只用 `/external-erp/connections`；区别仅鉴权码（`integration:erp_connections:write` vs `integration:external_erp:write`）。已登记等价形态表，登记后 P0 归零。
+
+**P1 13 条（归真后的真实队列）**
+- erp 2：`POST /erp/master-data/gateway/route`、`POST /erp/master-data/gateway/batch`（mdm_gateway_route/mdm_gateway_batch）
+- gis 2：`POST /sync/positions/batch`、`POST /sync/evidence/batch`（设备端通道，待移动端接入计划）
+- qms 1：`PUT /api/qms/quality-tasks/{id}/status`（他人并行引入）
+- srm 1：`POST /supplier-contracts/{id}/terms`
+- ticket 3：`POST /api/ticket/feedbacks`、`PUT|DELETE /feedbacks/{id}`
+- unified-core 4：`POST /iam/users/{user_id}/positions`、`POST /iam/users/batch-positions`、`POST /iam/users/{id}/enable|disable`
+
+这批删除让数字**变差**但更真实：此前 P1「3」之所以低，是因为 36 个死文件把 90+ 条端点误算成已绑。后续按上表逐批补。
