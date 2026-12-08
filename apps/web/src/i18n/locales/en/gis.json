@@ -668,7 +668,7 @@
   "gis.base_map_page.close": "Close",
   "gis.base_map_page.layers_title": "Layer management",
   "gis.base_map_page.layer_col_name": "Layer",
-  "gis.base_map_page.layer_col_type": "Type",
+  "gis.base_map_page.layer_col_type": "Layer Type",
   "gis.base_map_page.layer_col_source": "Source",
   "gis.base_map_page.layer_col_visible": "Visible",
   "gis.base_map_page.layer_empty": "No layers yet",
