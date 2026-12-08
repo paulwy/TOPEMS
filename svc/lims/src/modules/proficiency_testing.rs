@@ -67,7 +67,7 @@ pub struct ProficiencyTestingPlan {
 }
 
 /// 能力验证计划状态码（DB 列 status），与前端 ptPlanSchema 一致。
-pub const PT_PLAN_STATUS_CODES: &[&str] = &["planning", "in_progress", "completed", "evaluated"];
+pub const PT_PLAN_STATUS_CODES: &[&str] = &["planning", "sample_received", "testing", "evaluated"];
 
 fn validate_pt_plan_status(raw: Option<&str>) -> Result<(), &'static str> {
     if let Some(v) = raw {
