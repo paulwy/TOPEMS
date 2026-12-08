@@ -84,76 +84,8 @@ export async function listOutboundOrders(
   return outboundOrderApi.list(params);
 }
 
-export async function getOutboundOrder(id: string): Promise<ApiResponse<OutboundOrder>> {
-  return outboundOrderApi.get(id);
-}
-
-export async function createOutboundOrder(
-  data: CreateOutboundOrderRequest
-): Promise<ApiResponse<OutboundOrder>> {
-  return outboundOrderApi.create(data);
-}
-
-export async function updateOutboundOrder(
-  id: string,
-  data: Partial<OutboundOrder>
-): Promise<ApiResponse<OutboundOrder>> {
-  return outboundOrderApi.update(id, data);
-}
-
-export async function deleteOutboundOrder(id: string): Promise<ApiResponse<string>> {
-  return outboundOrderApi.delete(id);
-}
-
-export async function listOutboundOrderItems(
-  order_id: string
-): Promise<ApiResponse<{ items: OutboundOrderItem[]; total: number }>> {
-  return outboundOrderApi.listItems(order_id);
-}
-
-export async function createOutboundOrderItem(
-  order_id: string,
-  data: CreateOutboundOrderItemRequest
-): Promise<ApiResponse<OutboundOrderItem>> {
-  return outboundOrderApi.createItem(order_id, data);
-}
-
-export async function updateOutboundOrderItem(
-  order_id: string,
-  item_id: string,
-  data: Partial<OutboundOrderItem>
-): Promise<ApiResponse<OutboundOrderItem>> {
-  return outboundOrderApi.updateItem(order_id, item_id, data);
-}
-
-export async function deleteOutboundOrderItem(
-  order_id: string,
-  item_id: string
-): Promise<ApiResponse<string>> {
-  return outboundOrderApi.deleteItem(order_id, item_id);
-}
-
 export async function confirmOutboundOrder(id: string): Promise<ApiResponse<OutboundOrder>> {
   return outboundOrderApi.confirm(id);
-}
-
-export async function pickOutboundOrder(id: string): Promise<ApiResponse<OutboundOrder>> {
-  return outboundOrderApi.pick(id);
-}
-
-export async function packOutboundOrder(id: string): Promise<ApiResponse<OutboundOrder>> {
-  return outboundOrderApi.pack(id);
-}
-
-export async function shipOutboundOrder(
-  id: string,
-  items: ShipItemRequest[]
-): Promise<ApiResponse<OutboundOrder>> {
-  return outboundOrderApi.ship(id, items);
-}
-
-export async function completeOutboundOrder(id: string): Promise<ApiResponse<OutboundOrder>> {
-  return outboundOrderApi.complete(id);
 }
 
 export { wavePickApi } from './wavePick';

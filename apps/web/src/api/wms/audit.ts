@@ -28,8 +28,4 @@ export async function getAuditLog(id: string): Promise<ApiResponse<AuditLog>> {
   return auditLogApi.get(id);
 }
 
-export async function getAuditLogModules(): Promise<ApiResponse<{ modules: string[] }>> {
-  return auditLogApi.getModules();
-}
-
 export default auditLogApi;
