@@ -55,21 +55,4 @@ export const riskApi = {
   },
 };
 
-export const riskEventApi = {
-  list: async (riskId: string) => {
-    return apiClient.pm.get(`/risks/${riskId}/events`);
-  },
-
-  create: async (
-    riskId: string,
-    data: {
-      event_type: string;
-      event_description?: string;
-      reported_by?: string;
-    }
-  ) => {
-    return apiClient.pm.post(`/risks/${riskId}/events`, data);
-  },
-};
-
 export default riskApi;

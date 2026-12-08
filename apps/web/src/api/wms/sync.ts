@@ -64,14 +64,4 @@ export const syncApi = {
   },
 };
 
-export async function listSyncRecords(
-  params?: SyncPaginationParams
-): Promise<ApiResponse<PaginatedResponse<SyncRecord>>> {
-  return syncRecordApi.list(params);
-}
-
-export async function getSyncRecord(id: string): Promise<ApiResponse<SyncRecord>> {
-  return syncRecordApi.get(id);
-}
-
 export default syncRecordApi;

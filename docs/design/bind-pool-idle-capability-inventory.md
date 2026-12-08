@@ -903,3 +903,29 @@ ticket 6 条；这些端点的前端引用原本就挂在被删的写接口/聚�
 两条读端点转为弱引用）、下线候选 610 → **613**。新增全部是 analytics/bi 与 erp consolidation。
 
 门禁：tsc 0 / eslint 0 / i18n PASS / empty-handlers PASS。
+
+## v176（api 层 A 档第四批：对象形态 + 五维校验，661 → 700）
+
+第四批处理剩余 A 档（对象字面量里有活成员、需逐对象摘除）并加第五维「薄壳判定」：
+
+- 删 8 个 pm 死对象（`documentFolderApi`、`documentVersionApi`、`reportTemplateApi`、`budgetItemApi`、
+  `projectContractApi`、`notificationSettingApi`、`notificationTypeApi`、`riskEventApi`）、
+  `unified-core/form.ts` 整文件、`bi/{analytics,dashboard,permission,visualization}.ts` 24 个死函数、
+  `wms` 7 文件 19 个旧式函数、`scm/inquiry.ts` 的 `purchaseInquiryApiCompat`；
+- 同步清 `pm/index.ts` 聚合成员、`bi/index.ts` 24 条再导出、`wms/outbound.ts` 10 条 wavePick 再导出。
+  合计 19 文件 / 56 对象 / 73 方法（净删，`contractMilestoneApi` 与 `contractPaymentApi` 被 tsc 抓回后恢复）。
+
+**薄壳判定（第五维）**：删前复盘方法体，只删 ≤8 行、单次 `apiClient.*` 调用、无分支/映射的薄壳；
+含参数重组、分页拼装、字段映射的转 review。qms 的 29 个 `adapt*` 属字段映射层，按此保留。
+
+**聚合路径精确匹配（脚本修复）**：`PmContractDetailPage` 用 `pmApi.contracts.milestones.list(id)`，
+四段链、且聚合 key（`milestones`）与对象短名（`contractMilestone`）不同，旧脚本判死并删掉。
+改为 `collectAggrPaths` 递归展开嵌套对象字面量反查目标对象名后：`used-app` 2215 → **2377**（+162）、
+`cleanDead` 52 → **42**、`aggrPathHits` 466。另把 `client.ts / utils.ts / registry.ts / index.ts`
+标为 infra（104 个对象）不参与判死——它们是 axios 工厂、CRUD 工厂、插件注册与聚合入口。
+
+池联动：候选 661 → **700**（+39），P1 46 → **61**（+15）、P2 2、下线候选 613 → **637**、
+占位/别名 37、非前端绑定 55。P1 新增来自 pm contracts/document、bi dashboard/permission/visualization、
+wms wavePick/transfer/sync 的写端点——这些端点前端引用原本只挂在本批删掉的封装上。
+
+门禁：tsc 0（两次打回后修复）/ eslint 0 errors / i18n PASS / empty-handlers PASS。

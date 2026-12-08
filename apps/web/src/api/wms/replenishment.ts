@@ -111,18 +111,4 @@ export const smartReplenishmentApi = {
   },
 };
 
-export async function batchUpdateSafetyStock(
-  data: UpdateSafetyStockRequest & { ids: string[] }
-): Promise<ApiResponse<{ updated_count: number }>> {
-  return smartReplenishmentApi.batchUpdateSafetyStock(data);
-}
-
-export async function calculateSafetyStock(data?: {
-  warehouse_id?: string;
-  sku?: string;
-  category_id?: string;
-}): Promise<ApiResponse<{ updated_count: number }>> {
-  return smartReplenishmentApi.calculateSafetyStock(data);
-}
-
 export default smartReplenishmentApi;

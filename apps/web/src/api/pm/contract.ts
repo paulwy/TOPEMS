@@ -72,6 +72,44 @@ export const contractApi = {
   },
 };
 
+export const contractTemplateApi = {
+  list: async () => {
+    return apiClient.pm.get('/contract-templates');
+  },
+
+  get: async (id: string) => {
+    return apiClient.pm.get(`/contract-templates/${id}`);
+  },
+
+  create: async (data: {
+    name: string;
+    contract_type: string;
+    description?: string;
+    content: Record<string, unknown>;
+    created_by?: string;
+  }) => {
+    return apiClient.pm.post('/contract-templates', data);
+  },
+
+  update: async (
+    id: string,
+    data: {
+      name?: string;
+      contract_type?: string;
+      description?: string;
+      content?: Record<string, unknown>;
+    }
+  ) => {
+    return apiClient.pm.put(`/contract-templates/${id}`, data);
+  },
+
+  delete: async (id: string) => {
+    return apiClient.pm.delete(`/contract-templates/${id}`);
+  },
+};
+
+export default contractApi;
+
 export const contractMilestoneApi = {
   list: async (contractId: string) => {
     return apiClient.pm.get(`/contracts/${contractId}/milestones`);
@@ -145,72 +183,3 @@ export const contractPaymentApi = {
     return apiClient.pm.delete(`/contracts/${contractId}/payments/${paymentId}`);
   },
 };
-
-export const projectContractApi = {
-  list: async (projectId: string) => {
-    return apiClient.pm.get(`/projects/${projectId}/contracts`);
-  },
-
-  create: async (
-    projectId: string,
-    data: {
-      contract_code: string;
-      contract_name: string;
-      contract_type: string;
-      contract_category?: string;
-      party_a_name?: string;
-      party_a_id?: string;
-      party_b_name?: string;
-      party_b_id?: string;
-      amount: number;
-      currency?: string;
-      tax_rate?: number;
-      signing_date?: string;
-      effective_date?: string;
-      end_date?: string;
-      template_id?: string;
-      description?: string;
-      created_by?: string;
-    }
-  ) => {
-    return apiClient.pm.post(`/projects/${projectId}/contracts`, data);
-  },
-};
-
-export const contractTemplateApi = {
-  list: async () => {
-    return apiClient.pm.get('/contract-templates');
-  },
-
-  get: async (id: string) => {
-    return apiClient.pm.get(`/contract-templates/${id}`);
-  },
-
-  create: async (data: {
-    name: string;
-    contract_type: string;
-    description?: string;
-    content: Record<string, unknown>;
-    created_by?: string;
-  }) => {
-    return apiClient.pm.post('/contract-templates', data);
-  },
-
-  update: async (
-    id: string,
-    data: {
-      name?: string;
-      contract_type?: string;
-      description?: string;
-      content?: Record<string, unknown>;
-    }
-  ) => {
-    return apiClient.pm.put(`/contract-templates/${id}`, data);
-  },
-
-  delete: async (id: string) => {
-    return apiClient.pm.delete(`/contract-templates/${id}`);
-  },
-};
-
-export default contractApi;

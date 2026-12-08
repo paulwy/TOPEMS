@@ -5,7 +5,6 @@ import type {
   InquiryAwardInfo,
   InquiryOrderListResult,
   InquiryQuoteComparison,
-  InquirySupplier,
   InquirySupplierListResult,
   InviteInquirySuppliersRequest,
   PurchaseInquiry,
@@ -124,12 +123,6 @@ export const purchaseInquiryApi = {
   ): Promise<ApiResponse<{ inquiryId: string; invitedCount: number }>> => {
     return apiClient.scm.delete(`/inquiries/${id}/suppliers/${linkId}`);
   },
-};
-
-/** createCrudPageAdapter 要求 delete 存在；旧代码里有叫 remove 的写法，保留别名 */
-export const purchaseInquiryApiCompat = {
-  ...purchaseInquiryApi,
-  remove: purchaseInquiryApi.delete,
 };
 
 export default purchaseInquiryApi;

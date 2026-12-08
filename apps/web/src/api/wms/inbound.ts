@@ -76,8 +76,4 @@ export async function listInboundOrders(
   return inboundOrderApi.list(params);
 }
 
-export async function confirmInboundOrder(id: string): Promise<ApiResponse<InboundOrder>> {
-  return inboundOrderApi.confirm(id);
-}
-
 export default inboundOrderApi;

@@ -135,6 +135,7 @@ function collectUsage(sf, file, isApi, identifiers) {
   const members = [];
   const aliases = [];
   const chained = [];
+  const aggrCalls = [];
   const visit = (node) => {
     if (ts.isIdentifier(node) && !isApi) identifiers.add(node.text);
     if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
@@ -147,6 +148,21 @@ function collectUsage(sf, file, isApi, identifiers) {
       ts.isCallExpression(node.parent)
     ) {
       chained.push({ mid: node.expression.name.text, method: node.name.text, file, isApi });
+    }
+    // 任意长度属性链调用（a.b.c.d(...)）：交给聚合路径精确解析，见 main()
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const chain = [];
+      let cur = node.expression;
+      while (ts.isPropertyAccessExpression(cur)) {
+        chain.unshift(cur.name.text);
+        cur = cur.expression;
+      }
+      if (ts.isIdentifier(cur)) {
+        chain.unshift(cur.text);
+        if (chain.length >= 2) {
+          aggrCalls.push({ segs: chain.slice(0, -1), method: chain[chain.length - 1], file, isApi });
+        }
+      }
     }
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
       if (ts.isObjectBindingPattern(node.name) && ts.isIdentifier(node.initializer)) {
@@ -173,7 +189,33 @@ function collectUsage(sf, file, isApi, identifiers) {
     ts.forEachChild(node, visit);
   };
   visit(sf);
-  return { members, aliases, chained };
+  return { members, aliases, chained, aggrCalls };
+}
+
+/** 聚合路径表：pmApi.contracts.milestones → contractMilestoneApi（含嵌套对象字面量） */
+function collectAggrPaths(sf, out) {
+  const walkLit = (lit, pathArr) => {
+    for (const p of lit.properties) {
+      if (ts.isPropertyAssignment(p)) {
+        const k = ts.isIdentifier(p.name) || ts.isStringLiteral(p.name) ? p.name.text : null;
+        if (!k) continue;
+        if (ts.isIdentifier(p.initializer)) out.set([...pathArr, k].join('.'), p.initializer.text);
+        else if (ts.isObjectLiteralExpression(p.initializer)) walkLit(p.initializer, [...pathArr, k]);
+      }
+    }
+  };
+  const visit = (n) => {
+    if (
+      ts.isVariableDeclaration(n) &&
+      ts.isIdentifier(n.name) &&
+      n.initializer &&
+      ts.isObjectLiteralExpression(n.initializer)
+    ) {
+      walkLit(n.initializer, [n.name.text]);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
 }
 
 function main() {
@@ -208,6 +250,7 @@ function main() {
   const members = [];
   const aliases = [];
   const chained = [];
+  const aggrCalls = [];
   const identifiers = new Set();
   const testIdentifiers = new Set();
   for (const f of srcFiles) {
@@ -217,6 +260,7 @@ function main() {
     members.push(...res.members.map((m) => ({ ...m, test: isTest })));
     aliases.push(...res.aliases);
     chained.push(...res.chained.map((m) => ({ ...m, test: isTest })));
+    aggrCalls.push(...res.aggrCalls.map((m) => ({ ...m, test: isTest })));
   }
 
   // 别名闭包（3 轮）
@@ -260,6 +304,25 @@ function main() {
       if (m.isApi) usedByApi.set(key, m.file);
       else if (m.test) usedByTest.set(key, m.file);
       else usedByApp.set(key, m.file);
+    }
+  }
+
+  // 聚合路径精确匹配：页面写 pmApi.contracts.milestones.list(...) 时，链长超过三段、
+  // 且聚合成员 key 与对象短名不同（milestones vs contractMilestone），只能靠聚合定义反查
+  const aggrPathMap = new Map();
+  for (const f of apiFiles) collectAggrPaths(apiSfs.get(f), aggrPathMap);
+  let aggrPathHits = 0;
+  for (const c of aggrCalls) {
+    for (const root of expand(c.segs[0])) {
+      const target = aggrPathMap.get([root, ...c.segs.slice(1)].join('.'));
+      if (!target) continue;
+      identifiers.add(target);
+      aggrPathHits += 1;
+      const key = `${target}.${c.method}`;
+      if (c.isApi) usedByApi.set(key, c.file);
+      else if (c.test) usedByTest.set(key, c.file);
+      else usedByApp.set(key, c.file);
+      break;
     }
   }
 
@@ -341,6 +404,9 @@ function main() {
       typesLeaked: [...(typesByFile.get(r.absFile) ?? [])].some((t) => identifiers.has(t)) ? 1 : 0,
       // 聚合暴露：本对象被某个聚合对象包含（key: xApi 或 ...xApi），且该聚合对象被 api 层外引用
       aggrExposed: aggrEdges.some((e) => e.target === r.api && identifiers.has(e.parent)) ? 1 : 0,
+      // 基础设施文件（axios 工厂、CRUD 工厂、插件注册、聚合入口）不参与判死：
+      // 它们被同文件或工厂模式消费时，静态调用点常常不可见，删掉代价远大于收益
+      infra: /(^|\/)(client|utils|registry|index)\.ts$/.test(r.file) ? 1 : 0,
     };
     cur.total += 1;
     if (r.status === 'used-app') cur.app += 1;
@@ -354,7 +420,9 @@ function main() {
         ? 'used'
         : o.apiOnly > 0
           ? 'api-only'
-          : o.appMentions > 0 || o.chainMentions > 0 || o.aggrExposed > 0
+          : o.infra === 1
+            ? 'review'
+            : o.appMentions > 0 || o.chainMentions > 0 || o.aggrExposed > 0
             ? 'review'
             : o.testMentions > 0
               ? 'test-covered'
@@ -365,6 +433,8 @@ function main() {
   summary.testCovered = objectRows.filter((o) => o.verdict === 'test-covered').length;
   summary.reviewObjects = objectRows.filter((o) => o.verdict === 'review').length;
   summary.aggrExposedObjects = objectRows.filter((o) => o.aggrExposed === 1).length;
+  summary.aggrPathHits = aggrPathHits;
+  summary.infraObjects = objectRows.filter((o) => o.infra === 1).length;
   summary.cleanDeadTypesLeaked = objectRows.filter(
     (o) => o.verdict === 'clean-dead' && o.typesLeaked === 1
   ).length;

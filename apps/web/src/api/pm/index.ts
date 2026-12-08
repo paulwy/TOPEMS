@@ -7,14 +7,13 @@ import {
   contractApi,
   contractMilestoneApi,
   contractPaymentApi,
-  projectContractApi,
   contractTemplateApi,
 } from './contract';
-import { budgetApi, budgetItemApi } from './budget';
-import { riskApi, riskEventApi } from './risk';
-import { documentApi, documentVersionApi, documentFolderApi } from './document';
-import { reportApi, reportTemplateApi } from './report';
-import { notificationApi, notificationSettingApi, notificationTypeApi } from './notification';
+import { budgetApi } from './budget';
+import { riskApi } from './risk';
+import { documentApi } from './document';
+import { reportApi } from './report';
+import { notificationApi } from './notification';
 import { dashboardApi } from './dashboard';
 import { pmStatisticsApi } from './statistics';
 
@@ -30,12 +29,11 @@ export {
   contractApi,
   contractMilestoneApi,
   contractPaymentApi,
-  projectContractApi,
   contractTemplateApi,
 } from './contract';
-export { budgetApi, budgetItemApi } from './budget';
+export { budgetApi } from './budget';
 export { riskApi } from './risk';
-export { documentApi, documentVersionApi, documentFolderApi } from './document';
+export { documentApi } from './document';
 export { reportApi } from './report';
 export { notificationApi } from './notification';
 export { dashboardApi } from './dashboard';
@@ -55,33 +53,22 @@ export const pmApi = {
     ...contractApi,
     milestones: contractMilestoneApi,
     payments: contractPaymentApi,
-    projectContracts: projectContractApi,
   },
   contractTemplates: contractTemplateApi,
   budgets: {
     ...budgetApi,
-    items: budgetItemApi,
   },
   risks: {
     ...riskApi,
-    events: riskEventApi,
   },
-  quality: {},
-  acceptance: {},
-  settlement: {},
   document: {
     ...documentApi,
-    versions: documentVersionApi,
-    folders: documentFolderApi,
   },
   report: {
     ...reportApi,
-    templates: reportTemplateApi,
   },
   notification: {
     ...notificationApi,
-    settings: notificationSettingApi,
-    types: notificationTypeApi,
   },
 
   getStatistics: dashboardApi.getStatistics,

@@ -43,42 +43,4 @@ export const budgetApi = {
   },
 };
 
-export const budgetItemApi = {
-  list: async (budgetId: string) => {
-    return apiClient.pm.get(`/budgets/${budgetId}/items`);
-  },
-
-  create: async (
-    budgetId: string,
-    data: {
-      item_code?: string;
-      item_name: string;
-      category?: string;
-      subcategory?: string;
-      budget_amount: number;
-      description?: string;
-    }
-  ) => {
-    return apiClient.pm.post(`/budgets/${budgetId}/items`, data);
-  },
-
-  update: async (
-    budgetId: string,
-    itemId: string,
-    data: {
-      item_name?: string;
-      category?: string;
-      subcategory?: string;
-      budget_amount?: number;
-      description?: string;
-    }
-  ) => {
-    return apiClient.pm.put(`/budgets/${budgetId}/items/${itemId}`, data);
-  },
-
-  delete: async (budgetId: string, itemId: string) => {
-    return apiClient.pm.delete(`/budgets/${budgetId}/items/${itemId}`);
-  },
-};
-
 export default budgetApi;
