@@ -1424,10 +1424,10 @@ fn map_retrain_error(e: sqlx::Error) -> ApiResponse<PredictionModelRecord> {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:admin"])),
     path = "/api/finance/forecast-v53/cash-flow/retrain",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/forecast-v53/cash-flow/retrain"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/forecast-v53/cash-flow/retrain"), (status = 403, description = "权限不足"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn retrain_model_handler(
     State(state): State<AppState>,
@@ -1435,6 +1435,10 @@ pub async fn retrain_model_handler(
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Json(req): Json<serde_json::Value>,
 ) -> ApiResponse<PredictionModelRecord> {
+    // 运维操作（现金流预测模型重训）：服务内强制财务管理员，与 OpenAPI 声明一致。
+    if !claims.has_permission("finance:admin") {
+        return ApiResponse::forbidden("仅财务管理员可重训现金流预测模型");
+    }
     let db = state.db.clone();
     let tenant_id = get_tenant_id_from_claims(&claims);
 

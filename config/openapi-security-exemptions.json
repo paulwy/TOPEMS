@@ -604,33 +604,6 @@
     },
     {
       "method": "POST",
-      "path": "/finance/cqrs/views/rebuild",
-      "handler": "rebuild_views",
-      "module": "finance",
-      "source": "svc/finance/src/modules/cqrs_routes.rs:263",
-      "blocker": "missing-runtime-gate",
-      "required_action": "CQRS 投影重建为内部运维操作，handler 无 Claims/权限校验；需先补 require_permission（建议 finance:admin 或 finance:write）与种子码，再把空 scope 替换为真实码。"
-    },
-    {
-      "method": "POST",
-      "path": "/finance/cqrs/views/replay/{view_name}",
-      "handler": "replay_view",
-      "module": "finance",
-      "source": "svc/finance/src/modules/cqrs_routes.rs:382",
-      "blocker": "missing-runtime-gate",
-      "required_action": "CQRS 视图重放为内部运维操作，handler 无 Claims/权限校验；需先补运行时权限门与种子码。"
-    },
-    {
-      "method": "POST",
-      "path": "/api/finance/forecast-v53/cash-flow/retrain",
-      "handler": "retrain_model_handler",
-      "module": "finance",
-      "source": "svc/finance/src/modules/forecast_v53.rs:1427",
-      "blocker": "missing-runtime-gate",
-      "required_action": "现金流模型重训为运维写操作，当前仅提取租户、无模块 scope；需确定 finance 运维权限码并补门+种子。"
-    },
-    {
-      "method": "POST",
       "path": "/devices/{device_code}/report",
       "handler": "report_device_location",
       "module": "gis",
