@@ -187,6 +187,12 @@ export interface ReportDefectRequestBackend {
   remark?: string;
 }
 
+/** /checks/{id}/approve 与 /checks/{id}/reject 的入参（后端 ApprovalRequest，operator 必填） */
+export interface ApprovalRequestBackend {
+  operator: string;
+  comment?: string;
+}
+
 export interface QualityIssueBackend {
   id: string;
   issue_no?: string;

@@ -202,6 +202,20 @@ v103 池 P1 64 → 61。P2 9→11 是口径归真：去掉两条 GET 假写后�
 
 v107 池 P1 65 → 64。
 
+**qms 检验单 FSM 接线（2026-12-08）**：`QmsInspectionDetailPage` 的 `handleAction` 原来是空函数（`// 实际项目应调用审批 API；此处仅占位`），FSM 六个按钮点了全无反应。现按 `svc/qms/src/shared/fsm.rs` 的 INSPECTION 表逐条接：
+
+| FSM 转换 | 端点 | 对话框字段 |
+|---|---|---|
+| `pending → in_progress` | `POST /checks/{id}/assign`（`assign_inspection` 内部校验 can_transition 并置 in_progress） | 检验员（必填） |
+| `rejected → in_progress` | `POST /checks/{id}/rework` | 审批意见 |
+| `in_progress → pending_audit` | `POST /checks/{id}/submit` | 合格数量 / 不合格数量 / 检验员；前端先拦「两者之和 ≤ 检验数量」（后端同样校验） |
+| `pending_audit → completed` | `POST /checks/{id}/approve` | 审批意见 |
+| `pending_audit → rejected` | `POST /checks/{id}/reject` | 审批意见 |
+
+- `operator` 取 `useAuth().user.username`（`authStore` 已废弃，不能再新增使用）。
+- 同时修掉 `approveInspection`/`rejectInspection` 的签名缺陷：原来调 `POST /checks/{id}/approve|reject` **不带 body**，而后端 body 是 `ApprovalRequest{operator, comment?}` 且 `operator` 必填（`String` 非 `Option`），这样调必被 422 拒 —— 已补 `ApprovalRequestBackend` 入参。
+- **口径洞察（重要）**：这类缺陷池扫不出来 —— `_bound` 认的是「前端 api 层有没有这个路径+方法的调用」，api 层方法一直存在，缺的是页面把方法接到按钮上。v108 池 P1 仍 64（本批不计入池变化）。所以「api 有、页面是空函数」需要另一套扫描（可作下一步门禁：扫 `onClick: () => {}` 与 `void targetStatus` 这类空实现），不能只靠绑定池。
+
 **口径修正（同一批）**：#636 在 ehs 引入 `*_alias` 后缀的「别名挂载包装」，池脚本原先只认 `_doc_`/`_alias_` 前缀，导致 10 条真挂载别名被误判成「下线候选」（删了前端/契约路径立刻 404）。已把 `*_alias` 纳入占位/别名判定，占位/别名回到 100、下线候选回到 511。
 
 **本轮未做**：没删任何端点；cash-flow/generate 的方法层已接，独立页面（法定现金流量表）尚未建。

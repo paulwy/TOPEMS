@@ -26,6 +26,11 @@ vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
 }));
 
+// FSM 动作要用当前登录用户当 operator（后端 ApprovalRequest 的 operator 必填）
+vi.mock('@/hooks/useAuth', () => ({
+  useAuth: () => ({ user: { username: 'tester' }, logout: vi.fn() }),
+}));
+
 vi.mock('@/store', () => ({ useNotificationStore: () => ({ addNotification: vi.fn() }) }));
 vi.mock('@/i18n', () => ({ default: { t: (k: string) => k, exists: () => true } }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));

@@ -12,6 +12,7 @@ import type {
   InspectionAudit,
   QmsPaginatedResponse,
   ReportDefectRequestBackend,
+  ApprovalRequestBackend,
 } from './types';
 import {
   adaptInspectionToFrontend,
@@ -161,12 +162,20 @@ export const inspectionApi = {
   },
 
   // ── v74 to_bind 补绑（2026-10-29）──
-  approveInspection: async (id: string): Promise<ApiResponse<QualityCheck>> => {
-    return apiClient.qms.post<QualityCheck>(`/checks/${id}/approve`);
+  // 后端 approve/reject 的 body 是 ApprovalRequest{operator, comment?}，operator 必填；
+  // 原来调 POST 不带 body 会被 422 拒掉。
+  approveInspection: async (
+    id: string,
+    data: ApprovalRequestBackend
+  ): Promise<ApiResponse<QualityCheck>> => {
+    return apiClient.qms.post<QualityCheck>(`/checks/${id}/approve`, data);
   },
 
-  rejectInspection: async (id: string): Promise<ApiResponse<QualityCheck>> => {
-    return apiClient.qms.post<QualityCheck>(`/checks/${id}/reject`);
+  rejectInspection: async (
+    id: string,
+    data: ApprovalRequestBackend
+  ): Promise<ApiResponse<QualityCheck>> => {
+    return apiClient.qms.post<QualityCheck>(`/checks/${id}/reject`, data);
   },
 
   /** 检验过程中追加单条不合格项（POST /defect-records，不推动检验单状态） */
