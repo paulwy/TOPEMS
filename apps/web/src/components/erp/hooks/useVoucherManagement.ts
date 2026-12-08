@@ -41,7 +41,7 @@ export const useVoucherManagement = () => {
     voucher_number: '',
     voucher_date: new Date().toISOString().split('T')[0],
     period: '',
-    voucher_type: i18n.t('erp.voucher_mgmt.voucher_type_short.accounting'),
+    voucher_type: 'general',
     attachment_count: 0,
     summary: '',
     description: '',
@@ -73,9 +73,10 @@ export const useVoucherManagement = () => {
     if (!vouchersQuery.data?.success || !vouchersQuery.data.data) return [];
     // 后端凭证列表实际返回数组（非 {items,total} 信封），两种形态都兼容
     const raw = vouchersQuery.data.data as unknown;
-    if (Array.isArray(raw)) return raw as Voucher[];
-    return (raw as { items?: Voucher[] }).items || [];
-  }, [vouchersQuery.data]);
+    const list = Array.isArray(raw) ? (raw as Voucher[]) : (raw as { items?: Voucher[] }).items || [];
+    // 列表接口不支持 voucher_type 过滤，这里按码值在客户端筛
+    return voucherTypeFilter ? list.filter((v) => v.voucher_type === voucherTypeFilter) : list;
+  }, [vouchersQuery.data, voucherTypeFilter]);
   const totalCount =
     vouchersQuery.data?.success && vouchersQuery.data.data ? vouchersQuery.data.data.total || 0 : 0;
   const loading = vouchersQuery.isLoading;
@@ -181,20 +182,21 @@ export const useVoucherManagement = () => {
     return badges[status] || { color: 'default', label: status };
   };
   const getVoucherTypeConfig = (type: string): { color: ChipColor; label: string } => {
+    // 后端 VoucherType 为 general/payment/receipt/transfer，键必须用码值而不是展示文案
     const typeMap: Record<string, { color: ChipColor; label: string }> = {
-      [i18n.t('erp.voucher_mgmt.voucher_type_short.receipt')]: {
+      receipt: {
         color: 'success',
         label: i18n.t('erp.voucher_mgmt.voucher_type.receipt'),
       },
-      [i18n.t('erp.voucher_mgmt.voucher_type_short.payment')]: {
+      payment: {
         color: 'error',
         label: i18n.t('erp.voucher_mgmt.voucher_type.payment'),
       },
-      [i18n.t('erp.voucher_mgmt.voucher_type_short.transfer')]: {
+      transfer: {
         color: 'primary',
         label: i18n.t('erp.voucher_mgmt.voucher_type.transfer'),
       },
-      [i18n.t('erp.voucher_mgmt.voucher_type_short.accounting')]: {
+      general: {
         color: 'default',
         label: i18n.t('erp.voucher_mgmt.voucher_type.accounting'),
       },
@@ -329,7 +331,7 @@ export const useVoucherManagement = () => {
       voucher_number: '',
       voucher_date: new Date().toISOString().split('T')[0],
       period: '',
-      voucher_type: i18n.t('erp.voucher_mgmt.voucher_type_short.accounting'),
+      voucher_type: 'general',
       attachment_count: 0,
       summary: '',
       description: '',

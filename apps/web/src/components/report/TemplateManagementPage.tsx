@@ -249,6 +249,13 @@ const TemplateManagementPage: React.FC = () => {
     [templates, searchQuery]
   );
 
+  // 模块列存的是码值（ERP/HRM/CRM/QMS/LIMS/OTHER），「其他」要翻成词条再展示
+  const moduleLabel = (value?: string): string => {
+    if (!value) return '-';
+    if (value === 'OTHER') return i18n.t('pages.template_management_page.k52');
+    return value;
+  };
+
   const getCategoryName = useCallback(
     (template: Template) =>
       categories.find((c) => c.id === template.category_id)?.name ||
@@ -319,7 +326,7 @@ const TemplateManagementPage: React.FC = () => {
       {
         id: 'module',
         label: i18n.t('pages.template_management_page.k9'),
-        render: (row) => <Typography variant='body2'>{row.module}</Typography>,
+        render: (row) => <Typography variant='body2'>{moduleLabel(row.module)}</Typography>,
       },
       {
         id: 'variables',
@@ -538,7 +545,7 @@ const TemplateManagementPage: React.FC = () => {
                   color='text.secondary'
                 >
                   {i18n.t('pages.template_management_page.k0')}
-                  {template.module}
+                  {moduleLabel(template.module)}
                 </Typography>
                 <Typography
                   variant='body2'
@@ -853,9 +860,7 @@ const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
                 <MenuItem value='CRM'>CRM</MenuItem>
                 <MenuItem value='QMS'>QMS</MenuItem>
                 <MenuItem value='LIMS'>LIMS</MenuItem>
-                <MenuItem value={i18n.t('pages.template_management_page.k51')}>
-                  {i18n.t('pages.template_management_page.k52')}
-                </MenuItem>
+                <MenuItem value='OTHER'>{i18n.t('pages.template_management_page.k52')}</MenuItem>
               </Select>
             </FormControl>
           </Box>
