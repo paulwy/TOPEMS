@@ -20,6 +20,8 @@ import { dashboardApi } from './dashboard';
 import { workflowApi } from './workflow';
 import { attachmentApi } from './attachment';
 import { batchApi } from './batch';
+import { automationRuleApi } from './automation';
+import { knowledgeArticleApi } from './knowledge';
 import type {
   Ticket,
   TicketListResponse,
@@ -130,6 +132,12 @@ export const ticketApi = {
   createWorkflow: workflowApi.createWorkflow,
   deleteWorkflow: workflowApi.deleteWorkflow,
 
+  // 自动化规则子域（POST/PUT/DELETE /automation-rules）
+  automationRules: automationRuleApi,
+
+  // 知识库文章子域（POST/PUT/DELETE /knowledge-articles）
+  knowledgeArticles: knowledgeArticleApi,
+
   // 附件子域
   attachments: attachmentApi,
   listAttachments: attachmentApi.listAttachments,
@@ -149,6 +157,26 @@ export const ticketApi = {
   removeTagFromTicket: batchApi.removeTagFromTicket,
 };
 
-export { slaApi, commentApi, dashboardApi, workflowApi, attachmentApi, batchApi };
+export {
+  slaApi,
+  commentApi,
+  dashboardApi,
+  workflowApi,
+  attachmentApi,
+  batchApi,
+  automationRuleApi,
+  knowledgeArticleApi,
+};
+
+export type {
+  TicketAutomationRule,
+  CreateTicketAutomationRuleInput,
+  UpdateTicketAutomationRuleInput,
+} from './automation';
+export type {
+  TicketKnowledgeArticle,
+  CreateTicketKnowledgeArticleInput,
+  UpdateTicketKnowledgeArticleInput,
+} from './knowledge';
 
 export default ticketApi;

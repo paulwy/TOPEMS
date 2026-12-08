@@ -1,4 +1,4 @@
-# P1 未绑定写端点清单（pm 28 条、BI 8 条已全部落地，剩 23 条在其它模块）
+# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条已全部落地，剩 17 条在其它模块）
 
 数据源：`artifacts/audit/orphan-review/v182-rebuild-master.csv`（`priority=P1`）。
 
@@ -6,7 +6,9 @@
 
 pm 的 28 条已全部建页承接，pm 的 P1 归零（结算 #940/#943/#945、验收 #946、缺陷 #954、
 质检 #955、风险+预算 #966、合同 #967、文档+通知 #970、报告模板 #975）。
-剩余 23 条：ticket 6、qms 6、monitor 3、gis 2、ai 2、unified-core 1、
+ticket 的 6 条也已建页承接（自动化规则页 + 知识库文章页，#989），ticket 的 P1 归零
+（池 v204：ticket 的 6 条写端点与其 4 条列表/详情读端点一并转已绑定，ticket 不再出现在候选中）。
+剩余 17 条：qms 6、monitor 3、gis 2、ai 2、unified-core 1、
 rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 
 ## 结论先行
@@ -29,7 +31,7 @@ rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 | pm | 28 | 结算/验收/缺陷/报告模板/合同/质量检查/预算项 |
 | analytics | 7 | 图表导出/看板导入/联动配置/定时调度/注释 |
 | qms | 6 | 质检任务状态、告警规则与消息 |
-| ticket | 6 | 自动化规则、知识库文章 |
+| ticket | 6 ✅ | 自动化规则、知识库文章（#989 已建页） |
 | monitor | 3 | 抑制规则 |
 | ai | 2 | copilot 会话上下文与记录 |
 | gis | 2 | 位置与证据批量同步 |
@@ -96,7 +98,13 @@ rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 | PUT | `/alert-rules/{id}` | `update_alert_rule` |
 | PUT | `/api/qms/quality-tasks/{id}/status` | `update_quality_task_status` |
 
-## ticket（6 条）
+## ticket（6 条，✅ 已完成：#989）
+
+后端 DTO：`CreateAutomationRuleRequest` / `UpdateAutomationRuleRequest`（PUT 走 COALESCE，字段全可选）、
+`CreateKnowledgeArticleRequest` / `UpdateKnowledgeArticleRequest`（同 COALESCE）；删除都是物理删除。
+前端新建 `api/ticket/automation.ts`、`api/ticket/knowledge.ts`，落点两页：
+`/ticket/automation-rules`（规则列表 + 新建/编辑/删除，条件/动作字段自由输入——后端只存字符串不校验枚举）、
+`/ticket/knowledge-articles`（文章列表 + 预览/新建/编辑/删除，关键词逗号分隔）。
 
 | 方法 | 路径 | handler |
 |---|---|---|
