@@ -48,6 +48,7 @@ import { poHealthActionApi } from '@/api/scm/poHealthAction';
 import type { ActionBoard, ActionRow, ActionStatus } from '@/api/scm/poHealthAction';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { ownerLabel } from '@/components/scm/poHealthOwner';
 
 interface PoHealthActionDialogProps {
   open: boolean;
@@ -392,7 +393,7 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
                             label={r.statusLabel}
                           />
                         </TableCell>
-                        <TableCell>{r.ownerName || '-'}</TableCell>
+                        <TableCell>{ownerLabel(r.ownerName, t('scm.po_health_owner.unassigned_label'))}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.dueDate || '-'}</TableCell>
                         <TableCell align='center'>
                           {r.remindCount > 0 ? (

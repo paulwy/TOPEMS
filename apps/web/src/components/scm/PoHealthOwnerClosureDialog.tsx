@@ -27,6 +27,7 @@ import type { OwnerBoard, OwnerRow } from '@/api/scm/poHealthOwnerClosure';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { ownerLabel, isUnassignedOwner } from '@/components/scm/poHealthOwner';
 
 interface PoHealthOwnerClosureDialogProps {
   open: boolean;
@@ -184,8 +185,7 @@ export default function PoHealthOwnerClosureDialog({
                   <TableBody>
                     {rows.map((r) => {
                       // 后端分组键为码值 unassigned；中英文旧值仅过渡期兼容
-                      const unassigned =
-                        r.owner === 'unassigned' || r.owner === '未指派' || r.owner === 'Unassigned';
+                      const unassigned = isUnassignedOwner(r.owner);
                       return (
                         <TableRow
                           key={r.owner}
@@ -197,10 +197,10 @@ export default function PoHealthOwnerClosureDialog({
                                 size='small'
                                 color='warning'
                                 variant='outlined'
-                                label={r.owner}
+                                label={ownerLabel(r.owner, t('scm.po_health_owner.unassigned_label'))}
                               />
                             ) : (
-                              r.owner
+                              ownerLabel(r.owner, t('scm.po_health_owner.unassigned_label'))
                             )}
                           </TableCell>
                           <TableCell>{formatNumber(r.total, 0)}</TableCell>

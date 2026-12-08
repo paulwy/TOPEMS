@@ -20,6 +20,7 @@ import type { EscalationBoard, EscalationRow } from '@/api/scm/poHealthFollowupE
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { ownerLabel } from '@/components/scm/poHealthOwner';
 
 interface PoHealthFollowupEscalationDialogProps {
   open: boolean;
@@ -183,7 +184,7 @@ export default function PoHealthFollowupEscalationDialog({
                         <Chip
                           size='small'
                           variant='outlined'
-                          label={c.ownerName}
+                          label={ownerLabel(c.ownerName, t('scm.po_health_owner.unassigned_label'))}
                         />
                         <Chip
                           size='small'
@@ -239,7 +240,7 @@ export default function PoHealthFollowupEscalationDialog({
                         <Chip
                           size='small'
                           variant='outlined'
-                          label={h.ownerName}
+                          label={ownerLabel(h.ownerName, t('scm.po_health_owner.unassigned_label'))}
                         />
                         <Chip
                           size='small'

@@ -22,6 +22,7 @@ import { poHealthActionApi } from '@/api/scm/poHealthAction';
 import type { ActionRow } from '@/api/scm/poHealthAction';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { ownerLabel } from '@/components/scm/poHealthOwner';
 
 interface PoHealthDueRequestDialogProps {
   open: boolean;
@@ -168,7 +169,7 @@ export default function PoHealthDueRequestDialog({ open, onClose }: PoHealthDueR
                       key={a.poNo}
                       value={a.poNo}
                     >
-                      {`${a.poNo} · ${a.ownerName ?? '-'} · ${t('scm.po_health_due.k13', {
+                      {`${a.poNo} · ${ownerLabel(a.ownerName, t('scm.po_health_owner.unassigned_label'))} · ${t('scm.po_health_due.k13', {
                         date: a.dueDate ?? '-',
                       })}`}
                     </MenuItem>

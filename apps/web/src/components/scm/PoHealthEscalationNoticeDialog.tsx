@@ -41,6 +41,7 @@ import type {
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { ownerLabel } from '@/components/scm/poHealthOwner';
 
 interface PoHealthEscalationNoticeDialogProps {
   open: boolean;
@@ -424,7 +425,7 @@ export default function PoHealthEscalationNoticeDialog({
                             </Tooltip>
                           )}
                         </TableCell>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.ownerName ?? '-'}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{ownerLabel(r.ownerName, t('scm.po_health_owner.unassigned_label'))}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
                           <Chip
                             size='small'

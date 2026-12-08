@@ -20,6 +20,7 @@ import type { PlaybookBoard, PlaybookCard } from '@/api/scm/poHealthPlaybook';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { ownerLabel } from '@/components/scm/poHealthOwner';
 
 interface PoHealthPlaybookDialogProps {
   open: boolean;
@@ -195,7 +196,7 @@ export default function PoHealthPlaybookDialog({ open, onClose }: PoHealthPlaybo
                               variant='caption'
                               sx={{ fontWeight: 600 }}
                             >
-                              {s.poNo} · {s.ownerName}
+                              {s.poNo} · {ownerLabel(s.ownerName, t('scm.po_health_owner.unassigned_label'))}
                               {s.closedOn ? ` · ${s.closedOn}` : ''}
                             </Typography>
                             <Typography
