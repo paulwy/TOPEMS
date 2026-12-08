@@ -55,6 +55,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # node 依赖走国内镜像（self-hosted lane 直连 registry.npmjs.org 慢）
+  NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
   REGISTRY: ghcr.io
   IMAGE_PREFIX: ${{ github.repository_owner }}/topems
   GIT_CONFIG_COUNT: "1"
