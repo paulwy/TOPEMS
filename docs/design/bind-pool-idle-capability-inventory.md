@@ -339,3 +339,18 @@ RD 的 `patents` 只有 GET（`readOps2.ts` 里登记三条读路由），`POST 
 - 池：P1 49 → **46**（三条 patents 写端点转绑定），候选 612。
 
 rd 剩余 5 条 P1：`POST /material-tests`、`POST /change-requests`、research-costs 的 POST/PUT/DELETE —— 都是同类「只有 GET、没有页面」的缺口，按同一套（api + schema + 页 + 路由 + 菜单）继续补。
+
+### RD 研发费用页（建页，2026-12-08，v117）
+
+`research-costs` 同理：前端只有两条 GET（`readOps.ts` 的 by-project、`readOps2.ts` 的列表），`POST /research-costs`、`PUT/DELETE /research-costs/{id}` 三条写端点从未接，页面不存在。
+
+- `api/rd/researchCost.ts`：list（解包 `{costs,total}`）/ get / create / update / delete / by-project。
+- `schemas/rd/researchCost.ts`：字段对齐 `rs.research_costs`，category / currency / payment_method / status 走下拉，status 用 Chip。
+- `components/rd/RsResearchCostListPage.tsx`：路由 `/rd/research-cost`，导航 `rd-research-cost`（order 10），权限 `rd:research_cost:read`。
+- 后端行为配合点（不配合会静默出错）：
+  - `cost_date` 只接受 RFC3339（`DateTime::parse_from_rfc3339`），传纯 `YYYY-MM-DD` 会被静默丢弃 → create 落 NOW()、update 保留旧值。schema 用 `valueFormat: 'iso-datetime'`，adapter 再补一次 `T00:00:00Z` 兜底；
+  - `created_by` 是 uuid 列 → 传 `user.id`；
+  - `status` 在 create 里写死 `pending`，只有 update 能改（表单里新增不提交 status）。
+- 池：P1 46 → **43**，候选 608。
+
+rd 只剩 2 条 P1：`POST /material-tests`、`POST /change-requests`。
