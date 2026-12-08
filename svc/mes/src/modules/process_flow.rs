@@ -25,9 +25,7 @@ const PROCESS_FLOW_STATUSES: [&str; 3] = ["active", "inactive", "archived"];
 /// `mes.process_flows.unit` 的唯一取值集合（产能单位码值）。
 const PROCESS_FLOW_UNIT_CODES: [&str; 3] = ["pcs_per_hour", "units_per_hour", "sets_per_hour"];
 
-fn normalize_process_flow_unit(
-    raw: Option<&str>,
-) -> std::result::Result<Option<String>, String> {
+fn normalize_process_flow_unit(raw: Option<&str>) -> std::result::Result<Option<String>, String> {
     let Some(value) = raw else { return Ok(None) };
     let v = value.trim();
     if v.is_empty() {
