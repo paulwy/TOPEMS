@@ -459,7 +459,7 @@ pub async fn list_alert_rules(
         (None, Some(st)) => sqlx::query_as::<_, AlertRule>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_name, alert_type, metric, condition, threshold, duration, severity, status, notification_type, recipients, description, created_by, created_at, updated_at FROM qms.qa_alert_rules WHERE deleted_at IS NULL AND status = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(st).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (None, None) => sqlx::query_as::<_, AlertRule>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_name, alert_type, metric, condition, threshold, duration, severity, status, notification_type, recipients, description, created_by, created_at, updated_at FROM qms.qa_alert_rules ORDER BY created_at DESC LIMIT $1 OFFSET $2"#)).bind(page_size).bind(offset)
+        (None, None) => sqlx::query_as::<_, AlertRule>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_name, alert_type, metric, condition, threshold, duration, severity, status, notification_type, recipients, description, created_by, created_at, updated_at FROM qms.qa_alert_rules WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT $1 OFFSET $2"#)).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
     };
@@ -736,16 +736,16 @@ pub async fn list_alert_messages(
     let offset = (page - 1) * page_size;
 
     let messages = match (query.severity.as_ref(), query.status.as_ref()) {
-        (Some(sv), Some(st)) => sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at FROM qms.qa_alert_messages WHERE severity = $1 AND status = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"#)).bind(sv).bind(st).bind(page_size).bind(offset)
+        (Some(sv), Some(st)) => sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at FROM qms.qa_alert_messages WHERE deleted_at IS NULL AND severity = $1 AND status = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"#)).bind(sv).bind(st).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (Some(sv), None) => sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at FROM qms.qa_alert_messages WHERE severity = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(sv).bind(page_size).bind(offset)
+        (Some(sv), None) => sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at FROM qms.qa_alert_messages WHERE deleted_at IS NULL AND severity = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(sv).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (None, Some(st)) => sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at FROM qms.qa_alert_messages WHERE status = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(st).bind(page_size).bind(offset)
+        (None, Some(st)) => sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at FROM qms.qa_alert_messages WHERE deleted_at IS NULL AND status = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(st).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (None, None) => sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at FROM qms.qa_alert_messages ORDER BY created_at DESC LIMIT $1 OFFSET $2"#)).bind(page_size).bind(offset)
+        (None, None) => sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at FROM qms.qa_alert_messages WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT $1 OFFSET $2"#)).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
     };
@@ -875,7 +875,8 @@ pub async fn acknowledge_alert(
         }
     };
 
-    let message = sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"UPDATE qms.qa_alert_messages SET status = 'acknowledged', acknowledged_at = NOW() WHERE id = $1 AND tenant_id = $2 AND status = 'active' RETURNING id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at"#)).bind(id).bind(tenant_id)
+    let message = sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"UPDATE qms.qa_alert_messages SET status = 'archived', acknowledged_by = $3, acknowledged_at = NOW() WHERE id = $1 AND tenant_id = $2 AND status = 'active' RETURNING id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at"#)).bind(id).bind(tenant_id)
+    .bind(claims.username.chars().take(64).collect::<String>())
     .fetch_one(&mut scope)
     .await;
 
