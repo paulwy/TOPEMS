@@ -1785,6 +1785,7 @@
       "k18": "Sync Details"
     },
     "instrument": {
+      "status_calibrated": "Calibrated",
       "k17": "Disabled",
       "k18": "Disabled",
       "k23": "Remarks",
