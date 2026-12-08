@@ -507,6 +507,23 @@ export const financeModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2,
     {
+      path: FINANCE_PATHS.auditV52,
+      element: lazyWithRetry(
+        () => import('@/components/finance/AuditWorkbenchPage'),
+        'AuditWorkbenchPage'
+      ),
+      module: 'finance',
+      code: 'finance-audit-v52',
+      get title() {
+        return i18n.t('finance.nav.finance-audit-v52');
+      },
+      titleKey: 'finance.nav.finance-audit-v52',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:audit:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
       path: FINANCE_PATHS.decisionV60,
       element: lazyWithRetry(
         () => import('@/components/finance/DecisionWorkbenchPage'),
@@ -1140,6 +1157,22 @@ export const financeNavConfig: ModuleNavConfig = {
       showInSidebar: true,
       get description() {
         return i18n.t('finance.nav.finance-reports-v57_desc');
+      },
+    },
+    {
+      code: 'finance-audit-v52',
+      get label() {
+        return i18n.t('finance.nav.finance-audit-v52');
+      },
+      labelKey: 'finance.nav.finance-audit-v52',
+      icon: 'ShieldCheck',
+      path: FINANCE_PATHS.auditV52,
+      permission: 'finance:audit:read',
+      order: 17,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-audit-v52_desc');
       },
     },
     {
