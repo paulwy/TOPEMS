@@ -45,9 +45,15 @@ concurrency:
   group: pages-storybook
   cancel-in-progress: true
 
+env:
+  # self-hosted lane 分流：github.com 直连不稳，统一走 ghfast.top 只读镜像（public 仓）
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: url.https://ghfast.top/https://github.com/.insteadOf
+  GIT_CONFIG_VALUE_0: https://github.com/
+
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

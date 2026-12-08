@@ -72,6 +72,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 
 env:
+  # self-hosted lane 分流：github.com 直连不稳，统一走 ghfast.top 只读镜像（public 仓）
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: url.https://ghfast.top/https://github.com/.insteadOf
+  GIT_CONFIG_VALUE_0: https://github.com/
   CARGO_TERM_COLOR: always
   NODE_VERSION: '20'
   PNPM_VERSION: '9'
@@ -93,7 +97,7 @@ jobs:
   # ===========================================================================
   ai-unit-tests:
     name: AI Unit Tests (Rust)
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
 
     if: ${{ github.event.inputs.test_scope == 'all' || github.event.inputs.test_scope == 'unit' || github.event_name != 'workflow_dispatch' }}
@@ -172,7 +176,7 @@ jobs:
   # ===========================================================================
   ai-e2e-tests:
     name: AI E2E Tests (Playwright)
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 45
     needs: ai-unit-tests
 
@@ -286,7 +290,7 @@ jobs:
   # ===========================================================================
   ai-performance-tests:
     name: AI Performance Tests (k6)
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     needs: ai-unit-tests
 
@@ -375,7 +379,7 @@ jobs:
   # ===========================================================================
   ai-tests-summary:
     name: AI Tests Summary
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
     needs: [ai-unit-tests, ai-e2e-tests]
     if: always() && needs.ai-unit-tests.result != 'cancelled' && needs.ai-e2e-tests.result != 'cancelled'
 
