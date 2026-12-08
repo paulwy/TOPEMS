@@ -85,6 +85,8 @@ ORPHAN_EXCLUDE = {
         "迁移投放前闸门，需 --check-file <迁移文件> 显式入口，不适合常规 CI",
     "scripts/ci/check-openapi-routes-runtime.cjs":
         "运行时校验，需起服务 + 活 DSN（语义 404 / 405 才能被发现），不进静态门禁",
+    "scripts/ci/check-api-call-sites.mjs":
+        "API 调用点审计报表，人工按模块执行（--module/--json/--csv），输出不阻断 CI",
 }
 
 
