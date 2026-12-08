@@ -217,7 +217,9 @@ impl CommunicationRealModule {
             port: 8093,
             port_env_var: Some("COMMUNICATION_PORT"),
             max_db_connections: 10,
-            enable_events: false,
+            // 好友申请发起/接受等写操作在事务提交后发布 PortalNotificationPublished，
+            // 供 unified-core WS 桥实时投递；与 hrm/erp/crm 等业务写模块一致启用。
+            enable_events: true,
             enable_rls: true,
             enable_request_context: false,
             api_prefix: "/api/communication",
@@ -642,8 +644,10 @@ impl CommunicationRealModule {
                 ctx.db.clone(),
                 topems_shared_auth::tenant_middleware(),
             ))
-            // 事件发布器经 Extension 下发（State 仍为 Db）；enable_events=false 时为 None，
-            // 好友申请接受等 handler 静默跳过事件发布（站内通知仍由业务写库落表）。
+            // 事件发布器经 Extension 下发（State 仍为 Db）；enable_events=true，
+            // 好友申请发起/接受等 handler 在事务提交后发布实时通知事件。
+            // 若 Redis 初始化失败，bootstrap 仅告警并返回 None，handler 静默跳过事件发布，
+            // 但站内通知仍由业务事务直写 core_notifications（best-effort，不影响 REST/轮询）。
             .layer(axum::Extension(ctx.event_publisher.clone()))
             // HRM 目录客户端经 Extension 下发（None 时目录端点返回 503）。
             .layer(axum::Extension(hrm_directory_client))
