@@ -515,15 +515,15 @@ pub fn create_protected_routes(app_state: AppState) -> Router {
         Router::new()
             .route(
                 "/permission/rule",
-                get(modules::bi::row_level_permission::list_permission_rules),
+                get(modules::bi::row_level_permission::list_permission_rules_rule_alias),
             )
             .route(
                 "/permission/rule/{id}",
-                get(modules::bi::row_level_permission::get_permission_rule),
+                get(modules::bi::row_level_permission::get_permission_rule_rule_alias),
             )
             .route(
                 "/permission/validate",
-                post(modules::bi::row_level_permission::validate_permission),
+                post(modules::bi::row_level_permission::validate_permission_rule_alias),
             )
             .route(
                 "/permission/filter",
@@ -548,7 +548,7 @@ pub fn create_protected_routes(app_state: AppState) -> Router {
             )
             .route(
                 "/permissions/data",
-                get(modules::bi::row_level_permission::list_permission_rules),
+                get(modules::bi::row_level_permission::list_permission_rules_data_alias),
             )
             .route(
                 "/permissions/check",
@@ -584,8 +584,8 @@ pub fn create_protected_routes(app_state: AppState) -> Router {
             )
             .route(
                 "/permissions/data/{id}",
-                put(modules::bi::row_level_permission::update_permission_rule)
-                    .delete(modules::bi::row_level_permission::delete_permission_rule),
+                put(modules::bi::row_level_permission::update_permission_rule_data_alias)
+                    .delete(modules::bi::row_level_permission::delete_permission_rule_data_alias),
             ),
     );
 
@@ -625,31 +625,31 @@ pub fn create_protected_routes(app_state: AppState) -> Router {
             // 兼容遗留路径（v7.7 前 /analytics/*）
             .route(
                 "/analytics/summary",
-                get(modules::bi::analytics::get_summary_analytics),
+                get(modules::bi::analytics::get_summary_analytics_legacy_alias),
             )
             .route(
                 "/analytics/development",
-                get(modules::bi::analytics::get_development_analytics),
+                get(modules::bi::analytics::get_development_analytics_legacy_alias),
             )
             .route(
                 "/analytics/quality",
-                get(modules::bi::analytics::get_quality_analytics),
+                get(modules::bi::analytics::get_quality_analytics_legacy_alias),
             )
             .route(
                 "/analytics/production",
-                get(modules::bi::analytics::get_production_analytics),
+                get(modules::bi::analytics::get_production_analytics_legacy_alias),
             )
             .route(
                 "/analytics/laboratory",
-                get(modules::bi::analytics::get_laboratory_analytics),
+                get(modules::bi::analytics::get_laboratory_analytics_legacy_alias),
             )
             .route(
                 "/analytics/overview",
-                get(modules::bi::analytics::get_analytics_overview),
+                get(modules::bi::analytics::get_analytics_overview_legacy_alias),
             )
             .route(
                 "/analytics/{module_id}",
-                get(modules::bi::analytics::get_module_analytics),
+                get(modules::bi::analytics::get_module_analytics_legacy_alias),
             )
             // RS / LIMS / QMS / EHS / SRM / PDM 域分析
             .route("/rs/summary", get(modules::bi::analytics::get_rs_summary))
