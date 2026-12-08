@@ -104,7 +104,9 @@ const VoucherFilters: React.FC<VoucherFiltersProps> = (vm) => {
             <MenuItem value='receipt'>{i18n.t('erp.voucher_mgmt.voucher_type.receipt')}</MenuItem>
             <MenuItem value='payment'>{i18n.t('erp.voucher_mgmt.voucher_type.payment')}</MenuItem>
             <MenuItem value='transfer'>{i18n.t('erp.voucher_mgmt.voucher_type.transfer')}</MenuItem>
-            <MenuItem value='general'>{i18n.t('erp.voucher_mgmt.voucher_type.accounting')}</MenuItem>
+            <MenuItem value='general'>
+              {i18n.t('erp.voucher_mgmt.voucher_type.accounting')}
+            </MenuItem>
           </Select>
         </FormControl>
         <FormControl

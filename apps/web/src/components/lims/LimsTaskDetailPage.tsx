@@ -562,10 +562,11 @@ const LimsTaskDetailPage: React.FC = () => {
                 fullWidth
                 size='small'
               >
-                {buildConclusionOptions(
-                  i18n.t('pages.lims_task_detail_page.k38')
-                ).map((opt) => (
-                  <MenuItem key={opt.value || 'none'} value={opt.value}>
+                {buildConclusionOptions(i18n.t('pages.lims_task_detail_page.k38')).map((opt) => (
+                  <MenuItem
+                    key={opt.value || 'none'}
+                    value={opt.value}
+                  >
                     {opt.label}
                   </MenuItem>
                 ))}

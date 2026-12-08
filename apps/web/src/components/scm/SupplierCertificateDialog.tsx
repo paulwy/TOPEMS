@@ -703,7 +703,9 @@ export default function SupplierCertificateDialog({
                                       setRequestTarget({
                                         supplierId: m.supplierId,
                                         supplierName: m.supplierName,
-                                        certName: t('scm.supplier_cert_request.default_business_license'),
+                                        certName: t(
+                                          'scm.supplier_cert_request.default_business_license'
+                                        ),
                                         certType: 'business_license',
                                       });
                                       setRequestForm({

@@ -135,7 +135,15 @@ export const accidentSchema: EntitySchema = {
   ],
 
   list: {
-    columns: ['accident_no', 'title', 'accident_type', 'severity', 'location', 'occurred_at', 'status'],
+    columns: [
+      'accident_no',
+      'title',
+      'accident_type',
+      'severity',
+      'location',
+      'occurred_at',
+      'status',
+    ],
     searchFields: ['accident_no', 'title'],
     pageSize: 10,
     statusBadge: {

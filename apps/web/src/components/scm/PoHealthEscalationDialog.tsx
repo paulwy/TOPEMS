@@ -220,7 +220,9 @@ export default function PoHealthEscalationDialog({ open, onClose }: PoHealthEsca
                         hover
                       >
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.poNo}</TableCell>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{ownerLabel(r.ownerName, t('scm.po_health_owner.unassigned_label'))}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                          {ownerLabel(r.ownerName, t('scm.po_health_owner.unassigned_label'))}
+                        </TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.statusLabel}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.dueDate ?? '-'}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>

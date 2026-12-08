@@ -209,7 +209,15 @@ export const customerSchema: EntitySchema = {
   ],
 
   list: {
-    columns: ['code', 'name', 'contact_person', 'contact_phone', 'customer_type', 'industry', 'status'],
+    columns: [
+      'code',
+      'name',
+      'contact_person',
+      'contact_phone',
+      'customer_type',
+      'industry',
+      'status',
+    ],
     searchFields: ['code', 'name', 'contact_person'],
     pageSize: 10,
     statusBadge: {

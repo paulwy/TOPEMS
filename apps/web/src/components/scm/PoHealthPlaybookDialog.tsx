@@ -196,7 +196,8 @@ export default function PoHealthPlaybookDialog({ open, onClose }: PoHealthPlaybo
                               variant='caption'
                               sx={{ fontWeight: 600 }}
                             >
-                              {s.poNo} · {ownerLabel(s.ownerName, t('scm.po_health_owner.unassigned_label'))}
+                              {s.poNo} ·{' '}
+                              {ownerLabel(s.ownerName, t('scm.po_health_owner.unassigned_label'))}
                               {s.closedOn ? ` · ${s.closedOn}` : ''}
                             </Typography>
                             <Typography

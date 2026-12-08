@@ -10,12 +10,7 @@ import type { PtPlan } from '@/api/lims/types';
 import i18n from '@/i18n';
 
 const ptPlanAdapter = {
-  list: async (params?: {
-    page?: number;
-    pageSize?: number;
-    search?: string;
-    status?: string;
-  }) => {
+  list: async (params?: { page?: number; pageSize?: number; search?: string; status?: string }) => {
     // 后端 GET /pt-plans 只认 page/page_size/status/year/plan_name/provider，没有 search/cycle
     const queryParams: Record<string, unknown> = {
       page: params?.page,

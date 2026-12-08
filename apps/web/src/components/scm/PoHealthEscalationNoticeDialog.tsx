@@ -425,7 +425,9 @@ export default function PoHealthEscalationNoticeDialog({
                             </Tooltip>
                           )}
                         </TableCell>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{ownerLabel(r.ownerName, t('scm.po_health_owner.unassigned_label'))}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                          {ownerLabel(r.ownerName, t('scm.po_health_owner.unassigned_label'))}
+                        </TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
                           <Chip
                             size='small'

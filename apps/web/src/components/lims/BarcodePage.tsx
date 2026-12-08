@@ -370,7 +370,9 @@ const BarcodePage: React.FC = () => {
             {i18n.t('pages.barcode_page.k15')}
           </Box>
           <Box>
-            {barcode.last_printed_at ? new Date(barcode.last_printed_at).toLocaleString('zh-CN') : '-'}
+            {barcode.last_printed_at
+              ? new Date(barcode.last_printed_at).toLocaleString('zh-CN')
+              : '-'}
           </Box>
         </Box>
         <Box>

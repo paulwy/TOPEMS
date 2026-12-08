@@ -43,7 +43,12 @@ describe('IntegrationErpMappingsDialog', () => {
 
   it('打开时加载公司映射并渲染表格行', async () => {
     renderWithProviders(
-      <IntegrationErpMappingsDialog open connectionId='c1' connectionName='SAP 生产' onClose={() => {}} />
+      <IntegrationErpMappingsDialog
+        open
+        connectionId='c1'
+        connectionName='SAP 生产'
+        onClose={() => {}}
+      />
     );
 
     await waitFor(() => expect(listCompanyMappings).toHaveBeenCalledWith('c1'));
@@ -53,7 +58,11 @@ describe('IntegrationErpMappingsDialog', () => {
 
   it('切到实体映射后按实体拉取', async () => {
     renderWithProviders(
-      <IntegrationErpMappingsDialog open connectionId='c1' onClose={() => {}} />
+      <IntegrationErpMappingsDialog
+        open
+        connectionId='c1'
+        onClose={() => {}}
+      />
     );
     await waitFor(() => expect(listCompanyMappings).toHaveBeenCalled());
 
@@ -64,7 +73,11 @@ describe('IntegrationErpMappingsDialog', () => {
   it('新增映射提交后重新加载', async () => {
     createCompanyMapping.mockResolvedValue({ success: true, data: { id: 'm2' } });
     renderWithProviders(
-      <IntegrationErpMappingsDialog open connectionId='c1' onClose={() => {}} />
+      <IntegrationErpMappingsDialog
+        open
+        connectionId='c1'
+        onClose={() => {}}
+      />
     );
     await waitFor(() => expect(listCompanyMappings).toHaveBeenCalledTimes(1));
 
@@ -75,7 +88,10 @@ describe('IntegrationErpMappingsDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
 
     await waitFor(() =>
-      expect(createCompanyMapping).toHaveBeenCalledWith('c1', expect.objectContaining({ local_code: 'L002' }))
+      expect(createCompanyMapping).toHaveBeenCalledWith(
+        'c1',
+        expect.objectContaining({ local_code: 'L002' })
+      )
     );
     await waitFor(() => expect(listCompanyMappings).toHaveBeenCalledTimes(2));
   });

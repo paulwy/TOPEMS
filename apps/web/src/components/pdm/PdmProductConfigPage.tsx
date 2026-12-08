@@ -160,7 +160,12 @@ export const PdmProductConfigPage: React.FC = () => {
         render: (row) => (
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
             {((row.config_items as string[]) || []).map((item) => (
-              <Chip key={item} size='small' label={getConfigItemLabel(item)} variant='outlined' />
+              <Chip
+                key={item}
+                size='small'
+                label={getConfigItemLabel(item)}
+                variant='outlined'
+              />
             ))}
           </Box>
         ),

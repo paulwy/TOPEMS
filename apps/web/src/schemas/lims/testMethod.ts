@@ -15,7 +15,7 @@ async function loadMethodCategories(search = ''): Promise<{ value: string; label
   try {
     const response = await limsApi.methodCategories.listMethodCategories();
     const data = response.data as unknown;
-    const items = (Array.isArray(data) ? data : (data as { items?: unknown[] })?.items ?? []) as {
+    const items = (Array.isArray(data) ? data : ((data as { items?: unknown[] })?.items ?? [])) as {
       id: string;
       category_code: string;
       category_name: string;
@@ -23,9 +23,7 @@ async function loadMethodCategories(search = ''): Promise<{ value: string; label
     const keyword = search.trim().toLowerCase();
     return items
       .filter(
-        (c) =>
-          !keyword ||
-          `${c.category_code} ${c.category_name}`.toLowerCase().includes(keyword)
+        (c) => !keyword || `${c.category_code} ${c.category_name}`.toLowerCase().includes(keyword)
       )
       .map((c) => ({ value: c.id, label: `${c.category_code} - ${c.category_name}` }));
   } catch {
