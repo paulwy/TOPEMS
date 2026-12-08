@@ -2,7 +2,7 @@
 //!
 //! 表：`communication.im_contact_groups`（属主分组，软删）与
 //! `communication.im_contact_group_members`（分组-好友多对多，物理删除关联行），
-//! 迁移 `20261208320000_communication_im_contact_groups.sql`。
+//! 迁移 `20261208360000_communication_im_contact_groups.sql`。
 //!
 //! 属主隔离口径与 `im_friends` 一致：租户 RLS 兜底；租户中间件不注入 `app.user_id`，
 //! 因此分组/成员的 `user_id` 过滤由本模块在每条 SQL 上强制（`user_id = 当前用户`）。
