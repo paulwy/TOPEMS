@@ -26,7 +26,7 @@ services:
     service_dir: communication
     schemas: [communication, public, iam]
     api_prefixes: [/api/communication/im, /api/communication/mail, /api/communication/notification]
-    table_count: 288
+    table_count: 290
   - name: crm
     group: collaboration
     port: 8029
@@ -226,7 +226,7 @@ modules:
     services: [crm, erp, finance, lims, monitor, rd, unified-core]
     schemas: [crm, erp, finance, hrm, lims, master_data, public, rs, shared]
     primary_tables: [crm.audit_logs, crm.customers, erp.audit_logs, erp.bank_accounts, erp.customers, erp.materials, erp.vouchers, finance.accounting_subjects, finance.expenses, finance.payables]
-    unmatched_resources: [analytes, approval-configs, audit-v52, aux-accounts, balance-sheet, barcodes, batch-trace, bootstrap, budgets, bugs, builds, business-metrics, calibration-records, cash-flow, collection-tasks, collections, compliance-v51, counterparty, currencies, deploys, entities, erp-plugin, forecasting, hr, income-statement, instrument-data, ledger, lifecycle-stages, login-log, marketplace, master-data, master-data-refs, mdm-v49, members, method-categories, method-validations, migrations, milestones, navigation-config, parse-rules, payment-records, payments, period, periods, phases, plugins, prepayments, print-config, production-orders, pt-corrective-actions, pt-evaluations, pt-plans, pt-results, pt-samples, receivables, records, refunds, rfid-tags, rules, sagas, sales-collections, slos, suppression, sync, sync-records, system, tasks, templates, test-methods, tests, thresholds, trial-balance, u8-import, uncertainty, uncertainty-components, uncertainty-projects, uncertainty-sources, voucher-generation-rules, voucher-templates]
+    unmatched_resources: [analytes, approval-configs, audit-v52, aux-accounts, balance-sheet, barcodes, batch-trace, bootstrap, budgets, bugs, builds, business-metrics, calibration-records, cash-flow, collection-tasks, collections, compliance-v51, counterparty, currencies, deploys, erp-plugin, forecasting, income-statement, instrument-data, ledger, lifecycle-stages, login-log, marketplace, master-data, master-data-refs, mdm-v49, members, method-categories, method-validations, migrations, milestones, navigation-config, parse-rules, payment-records, payments, period, periods, phases, plugins, prepayments, print-config, pt-corrective-actions, pt-evaluations, pt-plans, pt-results, pt-samples, receivables, records, refunds, rfid-tags, rules, sagas, sales-collections, slos, suppression, sync, sync-records, system, tasks, templates, test-methods, tests, thresholds, trial-balance, u8-import, uncertainty, uncertainty-components, uncertainty-projects, uncertainty-sources, voucher-generation-rules, voucher-templates]
   - name: ai
     route_prefix: /ai
     api_dirs: [ai]
@@ -235,7 +235,7 @@ modules:
     services: [ai, unified-core]
     schemas: [ai, ai_service, hrm, public, shared]
     primary_tables: [ai.documents, ai.vectors, hrm.vectors, ai.analysis_results, ai.document_chunks, ai.qa_history]
-    unmatched_resources: [agent, assistant, chat, code, complete, connectors, conversations, dify, dsh, generate, governance, knowledge, models, multimodal, prompts, recommendations, summarize, templates, validate, workflows]
+    unmatched_resources: [agent, assistant, chat, code, complete, conversations, dify, dsh, generate, governance, knowledge, models, prompts, recommendations, summarize, templates, validate, workflows]
   - name: aps
     route_prefix: /aps
     api_dirs: [mes]
@@ -252,8 +252,8 @@ modules:
     api_prefixes: [/api/erp]
     services: [erp]
     schemas: [crm, erp, finance, hrm, master_data, public]
-    primary_tables: [crm.audit_logs, crm.customers, erp.assets, erp.audit_logs, erp.bank_accounts, erp.customers, erp.fixed_assets, hrm.audit_logs, crm.customer_finance, crm.customer_orders]
-    unmatched_resources: [erp-plugin, hr, master-data, master-data-refs, mdm-v49, production-orders, system]
+    primary_tables: [crm.audit_logs, erp.assets, erp.audit_logs, erp.bank_accounts, erp.fixed_assets, hrm.audit_logs, erp.asset_categories, erp.consolidation_report_lines, erp.consolidation_reports, erp.consolidation_scope_companies]
+    unmatched_resources: [erp-plugin, master-data, master-data-refs, mdm-v49, system]
   - name: automation
     route_prefix: /automation
     api_dirs: [automation]
@@ -270,8 +270,8 @@ modules:
     api_prefixes: [/api/bi, /api/erp, /api/gis]
     services: [bi, erp, gis]
     schemas: [bi, crm, erp, finance, gis, hrm, iam, master_data, public]
-    primary_tables: [bi.audit_logs, crm.audit_logs, crm.customers, erp.audit_logs, erp.bank_accounts, erp.customers, gis.business_locations, gis.devices, gis.factory_maps, gis.location_photos]
-    unmatched_resources: [annotations, comparison-analysis, data-sources, datasets, development, device-tracks, drilldown, erp-plugin, fences, geojson, hr, laboratory, master-data, master-data-refs, mdm-v49, overview, production, production-orders, qms, quality, rs, schedules, srm, subscriptions, summary, sync-records, system, templates, visualization, widget, widgets, ws]
+    primary_tables: [bi.audit_logs, crm.audit_logs, erp.audit_logs, erp.bank_accounts, gis.business_locations, gis.devices, gis.factory_maps, gis.geodata, gis.locations, gis.maps]
+    unmatched_resources: [annotations, comparison-analysis, data-sources, datasets, development, device-tracks, drilldown, erp-plugin, fences, geojson, laboratory, master-data, master-data-refs, mdm-v49, overview, production, qms, quality, rs, schedules, srm, subscriptions, summary, sync-records, system, templates, visualization, widget, widgets]
   - name: crm
     route_prefix: /crm
     api_dirs: [crm, finance]
@@ -280,16 +280,16 @@ modules:
     services: [crm, erp, finance]
     schemas: [crm, erp, finance, hrm, master_data, public, shared]
     primary_tables: [crm.audit_logs, crm.contacts, crm.customers, crm.interactions, crm.opportunities, crm.returns, crm.tags, erp.audit_logs, erp.bank_accounts, erp.customers]
-    unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, bootstrap, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, customer-profiles, customer-scoring, forecast, forecasting, income-statement, ledger, payment-records, payments, period, periods, prepayments, receivables, recommendations, refunds, sagas, sales-collections, sales-funnel, segments, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
+    unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, bootstrap, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, customer-scoring, forecast, forecasting, income-statement, ledger, payment-records, payments, period, periods, prepayments, receivables, recommendations, refunds, sagas, sales-collections, sales-funnel, segments, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
   - name: doc
     route_prefix: /doc
-    api_dirs: [doc]
+    api_dirs: [doc, file]
     clients: [doc, file]
     api_prefixes: [/api/core/doc, /api/core/file]
     services: [unified-core]
     schemas: [hrm, public]
     primary_tables: []
-    unmatched_resources: [documents, folders, workspaces]
+    unmatched_resources: [attachments, documents, folders, preview, workspaces]
   - name: ehs
     route_prefix: /ehs
     api_dirs: [ehs]
@@ -298,7 +298,7 @@ modules:
     services: [ehs]
     schemas: [ehs, public]
     primary_tables: [ehs.hazard_control_measures, ehs.hazard_risk_assessments]
-    unmatched_resources: [accidents, checks, dicts, drills, emergency-plans, environment, environmental-compliance, hazardous-materials, health-monitor, incidents, issues, occupational-diseases, occupational-health, plans, sync, sync-records, training]
+    unmatched_resources: [checks, dicts, drills, environment, environmental-compliance, hazardous-materials, health-monitor, incidents, issues, occupational-diseases, occupational-health, plans, sync, sync-records, training]
   - name: erp
     route_prefix: /erp
     api_dirs: [erp, finance, hrm, master-data, system]
@@ -307,7 +307,7 @@ modules:
     services: [crm, erp, finance, hrm, unified-core]
     schemas: [crm, erp, finance, hrm, iam, master_data, mobile, public, shared]
     primary_tables: [crm.audit_logs, crm.contracts, crm.customers, erp.audit_logs, erp.bank_accounts, erp.customers, erp.suppliers, erp.vouchers, finance.accounting_subjects, finance.expenses]
-    unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, bootstrap, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, erp-plugin, forecasting, hr, income-statement, kg-v53, ledger, lineage-v52, master-data, master-data-refs, mdm-v49, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, payment-records, payments, payroll-slips, period, periods, prepayments, production-orders, quality-v51, receivables, refunds, sagas, sales-collections, setup, supplier-categories, system, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
+    unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, bootstrap, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, erp-plugin, forecasting, income-statement, kg-v53, ledger, lineage-v52, master-data, master-data-refs, mdm-v49, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, payment-records, payments, period, periods, prepayments, quality-v51, receivables, refunds, sagas, sales-collections, setup, supplier-categories, system, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
   - name: finance
     route_prefix: /finance
     api_dirs: [consolidation, crm, erp, finance, hrm]
@@ -316,7 +316,7 @@ modules:
     services: [crm, erp, finance, hrm]
     schemas: [crm, erp, finance, hrm, iam, master_data, mobile, public, shared]
     primary_tables: [crm.audit_logs, crm.contacts, crm.contracts, crm.customers, crm.interactions, crm.opportunities, crm.returns, crm.tags, erp.audit_logs, erp.bank_accounts]
-    unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, bootstrap, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, customer-profiles, customer-scoring, erp-plugin, forecast, forecasting, hr, income-statement, ledger, master-data, master-data-refs, mdm-v49, payment-records, payments, payroll-slips, period, periods, prepayments, production-orders, receivables, recommendations, refunds, sagas, sales-collections, sales-funnel, segments, setup, system, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
+    unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, bootstrap, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, customer-scoring, erp-plugin, forecast, forecasting, income-statement, ledger, master-data, master-data-refs, mdm-v49, payment-records, payments, period, periods, prepayments, receivables, recommendations, refunds, sagas, sales-collections, sales-funnel, segments, setup, system, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
   - name: gis
     route_prefix: /gis
     api_dirs: [gis]
@@ -324,26 +324,26 @@ modules:
     api_prefixes: [/api/gis]
     services: [gis]
     schemas: [gis, public]
-    primary_tables: [gis.business_locations, gis.devices, gis.factory_maps, gis.location_photos, gis.map_markers, gis.pipelines, gis.warehouse_locations, public.devices, gis.device_location_records, gis.device_locations]
-    unmatched_resources: [device-tracks, fences, geojson, ws]
+    primary_tables: [gis.business_locations, gis.devices, gis.factory_maps, gis.geodata, gis.locations, gis.maps, gis.pipelines, gis.warehouse_locations, public.devices, gis.device_location_records]
+    unmatched_resources: [device-tracks, fences, geojson]
   - name: hrm
     route_prefix: /hrm
     api_dirs: [hrm, iam]
-    clients: [hrm, iam]
-    api_prefixes: [/api/core/iam, /api/hrm]
-    services: [hrm, iam]
+    clients: [core, hrm, iam]
+    api_prefixes: [/api/core, /api/core/iam, /api/hrm]
+    services: [hrm, iam, unified-core]
     schemas: [hrm, iam, mobile, public, shared]
     primary_tables: [hrm.audit_logs, hrm.candidates, hrm.companies, hrm.contracts, hrm.departments, hrm.employees, hrm.interviews, hrm.job_openings, hrm.payroll_details, hrm.payroll_items]
-    unmatched_resources: [access-logs, payroll-slips, setup]
+    unmatched_resources: [access-logs, iam, setup]
   - name: iam
     route_prefix: /iam
     api_dirs: [hrm, iam]
-    clients: [hrm, iam]
-    api_prefixes: [/api/core/iam, /api/hrm]
-    services: [hrm, iam]
+    clients: [core, hrm, iam]
+    api_prefixes: [/api/core, /api/core/iam, /api/hrm]
+    services: [hrm, iam, unified-core]
     schemas: [hrm, iam, mobile, public, shared]
     primary_tables: [hrm.audit_logs, hrm.candidates, hrm.companies, hrm.contracts, hrm.departments, hrm.employees, hrm.interviews, hrm.job_openings, hrm.payroll_details, hrm.payroll_items]
-    unmatched_resources: [access-logs, payroll-slips, setup]
+    unmatched_resources: [access-logs, iam, setup]
   - name: im
     route_prefix: /im
     api_dirs: [im, mail]
@@ -379,7 +379,7 @@ modules:
     services: [unified-core]
     schemas: [hrm, public]
     primary_tables: [public.schema_registry, public.tenants]
-    unmatched_resources: [automation, doc, flow, iam, kg-v53, lineage-v52, mdm, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v60, menu, menus, quality-v51, subscriptions, supplier-categories, suppliers, system]
+    unmatched_resources: [automation, doc, flow, iam, kg-v53, lineage-v52, mdm, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v60, menu, menus, quality-v51, supplier-categories, suppliers, system]
   - name: mes
     route_prefix: /mes
     api_dirs: [mes]
@@ -423,8 +423,8 @@ modules:
     api_prefixes: [/api/erp, /api/mobile]
     services: [erp, mobile]
     schemas: [crm, erp, finance, hrm, iam, master_data, mobile, public]
-    primary_tables: [crm.audit_logs, crm.customers, erp.audit_logs, erp.bank_accounts, erp.customers, hrm.audit_logs, mobile.devices, mobile.shortcuts, public.approvals, public.devices]
-    unmatched_resources: [erp-plugin, hr, master-data, master-data-refs, mdm-v49, production-orders, system]
+    primary_tables: [crm.audit_logs, erp.audit_logs, erp.bank_accounts, hrm.audit_logs, mobile.devices, mobile.shortcuts, public.approvals, public.devices, public.shortcuts, iam.users]
+    unmatched_resources: [erp-plugin, master-data, master-data-refs, mdm-v49, system]
   - name: pdm
     route_prefix: /pdm
     api_dirs: [pdm]
@@ -433,7 +433,7 @@ modules:
     services: [pdm]
     schemas: [pdm, public]
     primary_tables: []
-    unmatched_resources: [bom-compare, bom-items, bom-versions, change-notices, configurations, documents, drawings, materials, production-batches, production-formulas, production-processes, production-statistics, production-steps, products, projects, versions, workflow-instances, workflows]
+    unmatched_resources: [bom-compare, bom-items, bom-versions, change-notices, configurations, documents, materials, production-batches, production-formulas, production-processes, production-statistics, production-steps, products, projects, versions, workflow-instances, workflows]
   - name: plugin
     route_prefix: /plugin
     api_dirs: [plugin]
@@ -451,7 +451,7 @@ modules:
     services: [pm]
     schemas: [pm, public, shared]
     primary_tables: [pm.acceptance_plans, pm.budgets, pm.contracts, pm.documents, pm.projects, pm.quality_checks, pm.risks, pm.settlements, public.report_templates, public.reports]
-    unmatched_resources: [acceptance-items, acceptance-records, contract-templates, defects, folders, notification-settings, notification-types, service-integrations, settlement-items]
+    unmatched_resources: [acceptance-items, acceptance-records, contract-templates, defects, folders, notification-settings, notification-types, settlement-items]
   - name: qms
     route_prefix: /qms
     api_dirs: [qms]
@@ -460,7 +460,7 @@ modules:
     services: [qms]
     schemas: [public, qms]
     primary_tables: []
-    unmatched_resources: [actions, alert-messages, alert-rules, apqp, audit-findings, audit-plans, audit-tasks, checks, defect-records, eightd, fmea, fmea-items, inspection-items, inspection-plans, issues, quality-costs, quality-dashboard, quality-tasks, sampling-plans, spc, standards, sync, sync-records]
+    unmatched_resources: [actions, alert-messages, alert-rules, apqp, audit-findings, audit-plans, audit-tasks, checks, defect-records, eightd, fmea, fmea-items, inspection-items, inspection-plans, issues, quality-costs, quality-dashboard, sampling-plans, spc, standards, sync, sync-records]
   - name: rd
     route_prefix: /rd
     api_dirs: [rd]
@@ -468,8 +468,8 @@ modules:
     api_prefixes: [/api/erp, /api/rd]
     services: [erp, rd]
     schemas: [crm, erp, finance, hrm, master_data, public, rs]
-    primary_tables: [crm.audit_logs, erp.audit_logs, erp.materials, hrm.audit_logs, master_data.materials, rs.audit_logs, rs.change_orders, rs.change_requests, rs.experiments, rs.formulas]
-    unmatched_resources: [batch-trace, bugs, builds, deploys, entities, members, milestones, phases, tests]
+    primary_tables: [crm.audit_logs, erp.audit_logs, erp.materials, hrm.audit_logs, master_data.materials, rs.audit_logs, rs.change_requests, rs.experiments, rs.formulas, rs.patents]
+    unmatched_resources: [batch-trace, bugs, builds, deploys, members, milestones, phases, tests]
   - name: report
     route_prefix: /report
     api_dirs: [bi, template]
