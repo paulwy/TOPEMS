@@ -42,6 +42,10 @@
 - 不补注解（单 handler 无法声明两个 path），不塞 `route-graph-known-gaps.json`（不是 AST 假阳性）；
 - 门禁现状：`live 5969 / openapi 5770`，missing 199 全为设计豁免，extra 0，**PASS**。
 
-## 遗留
+## 遗留（已复核，结论修正）
 
-`docs/api/openapi.json` 仍是 2026-09 冻结快照，而聚合 spec 自 2026-11-19 起不入库。所以这条门禁实际测的是「相对 2026-09 的新增漂移」，长期靠豁免维持。若要根治，应改为对比 CI 现编的 openapi-gen 产物（`--openapi-path`），另立议题，本轮不动。
+初版怀疑「`docs/api/openapi.json` 是 2026-09 冻结快照，门禁测的是相对旧快照的漂移」。用 `openapi-gen --out` 现编一份对比后否掉：
+
+- 现编 spec 与入库 spec 完全等价：两者都是 `4248 paths / 5773 operations`，生成器报告「相对 base 新增 0 条」——说明入库 spec 就是当前注解集的产物，没有滞后；
+- 也就是说这 199 条缺口与快照新旧无关，纯粹是「同一 handler 的别名挂载无法在 utoipa 里重复声明」；
+- 因此不需要把 CI 改成对比现编 spec（`--openapi-path` 指向现编产物跑出来仍是 199 条），`legacy-alias` 豁免就是长期正解。若将来要消灭这些豁免，只能收敛挂载结构（去掉版本化 nest / 双前缀 / 无前缀别名），那是契约层决策，不属文档修补。
