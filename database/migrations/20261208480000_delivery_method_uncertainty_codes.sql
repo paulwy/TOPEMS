@@ -16,6 +16,7 @@
 --
 -- 两个 CHECK 均 NOT VALID：只挡后续写入，不校验历史行（0 行时也无从校验）。
 
+BEGIN;
 
 DO $$
 BEGIN
@@ -87,3 +88,5 @@ BEGIN
       NOT VALID;
   END IF;
 END $$;
+
+COMMIT;
