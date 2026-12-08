@@ -171,7 +171,8 @@
       "k22": "Sync Now",
       "k23": "Sync task submitted",
       "k24": "Sync failed, please retry",
-      "k25": "Operation failed, please retry"
+      "k25": "Operation failed, please retry",
+      "k26": "Mappings"
     },
     "integration_dashboard_page": {
       "k0": "Active Connections",
@@ -230,6 +231,29 @@
       "k8": "Retry",
       "k9": "Event Logs",
       "k10": "Integration"
+    },
+    "erp_mappings_dialog": {
+      "k0": "External ERP Code Mappings",
+      "k1": "Close",
+      "k2": "Company Mappings",
+      "k3": "Entity Mappings",
+      "k4": "Entity",
+      "k5": "Add Mapping",
+      "k6": "Save",
+      "k7": "Local Code",
+      "k8": "Local Name",
+      "k9": "External Code",
+      "k10": "External Name",
+      "k11": "Actions",
+      "k12": "Edit",
+      "k13": "Delete",
+      "k14": "Delete this mapping?",
+      "k15": "No mappings yet. Use “Add Mapping” to create the first one.",
+      "k16": "Failed to load mappings",
+      "k17": "Local code and external code are required",
+      "k18": "Failed to save mapping",
+      "k19": "Failed to delete mapping",
+      "k20": "Cancel"
     }
   },
   "integration.nav.module_name": "Integration",
