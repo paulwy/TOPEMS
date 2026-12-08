@@ -91,7 +91,7 @@ v103 池里 gis 有 **14 条 P1**（本报告原始 55 条清单只覆盖其中 
 | lims | POST | `/rfid-tags/{tag_id}/assign/{sample_id}` | `assign_rfid_tag` | 97/2 | A 等价 | 等价：前端用 `/rfid-tags/assign`（body 传 tag/sample） |
 | master-data | POST | `/api/master-data/metadata` | `create_metadata` | 68/2 | C 未建 | 元数据管理页无创建入口 |
 | mes | PUT | `/api/mes/orders/{id}/resume` | `resume_production_order` | 113/1 | C 未建 | `/orders` 是 production_order（生产订单），前端接的是 work_order `/work-orders/{id}/resume`（另一实体、动作已存在）；生产订单整组零调用 |
-| mobile | DELETE | `/api/mobile/mobile-tasks/{id}` | `delete_task` | 110/0 | C 未建 | 移动任务无删除入口 |
+| mobile | DELETE | `/api/mobile/mobile-tasks/{id}` | `delete_task` | 110/0 | B 已接线 | 2026-12-08 已接线：右滑"删除"原是空函数，现接 `deleteMobileTask` + 确认弹窗 + Snackbar；后端是软删且限定 `assignee = 当前用户 OR assignee IS NULL`，失败文案如实写明 |
 | mobile | DELETE | `/approvals/delegations/{id}` | `delete_approval_delegation` | 56/1 | C 未建 | api 层只有 list/create 委托，全仓 tsx 无 delegation 使用（无委托设置页） |
 | mobile | POST | `/offline/sync` | `sync_offline_data` | 110/3 | A 等价 | 等价：前端走 `/offline/records/*` 逐条同步 + `/offline/records/pending` |
 | qms | POST | `/audit-plans/{id}/schedule` | `schedule_audit_plan` | 84/2 | B 已接线 | 计划详情页 FSM「排期」接通（draft→scheduled）；后端无 body，只做状态迁移，不改 scheduled_start/end |
@@ -112,6 +112,19 @@ v103 池里 gis 有 **14 条 P1**（本报告原始 55 条清单只覆盖其中 
 | unified-core | PUT | `/iam/users/{user_id}/company-scopes` | `update_user_company_scopes` | 122/4 | C 未建 | 前端只有 reactQuery 的 `COMPANY_SCOPES` key 常量，无页面/方法 |
 | wms | POST | `/api/wms/stock-takes/{id}/cancel` | `cancel_stock_take` | 92/1 | B 已接线 | 2026-12-08 修真 bug：详情页原用 PUT update(status=cancelled)，后端该接口明确 400 拒绝改状态，已改调 POST /stock-takes/{id}/cancel |
 
+## v106 口径归真带来的新增条目（2026-12-08）
+
+池脚本的 `_bound()` 原先只看路径不看方法，导致两类假"已绑"：一条写调用会把同路径的读端点一起判掉，而"前端只有 GET 列表"的写端点会被当成已接。改成 verb 一致后新暴露 6 条，性质都是 **C 未建**（列表/占位调用在，创建或写入不在）：
+
+| 域 | 方法 | 路径 | handler | 结论 |
+|---|---|---|---|---|
+| qms | POST | `/defect-records` | `create_defect_record` | 缺陷记录只有列表调用，无创建入口 —— 与 qms 审核那批同型，**下一批可接**（页面已有列表与筛选） |
+| rd | POST | `/patents` | `create_patent` | 专利只有 `readOps2` 占位 list，建/改/删全缺 → 建页面 |
+| rd | POST | `/material-tests` | `create_material_test` | 材料试验无页面 |
+| rd | POST | `/change-requests` | `create_change_request` | 变更申请无页面 |
+| rd | POST | `/research-costs` | `create_research_cost` | 研发费用只有列表占位 → 建页面 |
+| ehs | POST | `/health-monitor` | `create_record` | **已修真 bug**：`createHealthRecord` 原写成 `GET /health-monitor` + `params`（注释自述"写语义恢复前保持 GET 兼容"），后端 `.post(create_record)` 一直在 → 页面"新增体检记录"点了不落库。已改回 POST 并同步测试 |
+
 ## 建议的推进顺序
 
 1. **A 组（7 条，已完成）**：不写代码。单独一张 `fe-bind-pool-equivalent-paths.json`，与 `fe-bind-pool-non-frontend-exempt.json`（有消费方但不在前端）分开，避免口径混用。池脚本只在该表显式条目上折叠参数与 `segments` 声明的段。
@@ -120,4 +133,4 @@ v103 池里 gis 有 **14 条 P1**（本报告原始 55 条清单只覆盖其中 
 
 ## 未做的部分
 
-本报告第一版只做核实与分组（没改 UI、没删端点）。二轮复核后已接线 `finance /reports/*` 6 条（#644）；其余 B 组接线继续进行，C 组仍未动任何端点。
+本报告第一版只做核实与分组（没改 UI、没删端点）。二轮复核后已接线 `finance /reports/*` 6 条（#644）、lims 校准记录、workflow 发布/取消发布、qms 审核三条、mobile 任务删除，并修 ehs 体检记录假写；gis 14 条定性为「双实体 / 无消费方」，未动端点；integration external-erp 8 条定性为「第二套实现」，未动端点。C 组剩余条目仍走"建页面 or 下线"的产品决策，不在本报告内硬改。

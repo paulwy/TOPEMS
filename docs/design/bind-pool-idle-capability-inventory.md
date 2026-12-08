@@ -190,6 +190,11 @@ v103 池 P1 64 → 61。P2 9→11 是口径归真：去掉两条 GET 假写后�
   - **设备/移动端通道 3 条**（`/devices/{id}/location`、`/sync/positions/batch`、`/sync/evidence/batch`）：服务端接收口，Web 前端只读轨迹。**未登记豁免** —— `apps/mobile/src/services/syncService.ts` 只有泛化模块同步流程，未显式调用这两条路径，证据不足；且 `svc/gis/src/modules/sync.rs` 对应 handler 残留 `#[allow(dead_code)]`（虽然 `embedded.rs:414/418` 已注册），属待清理项。需与移动端确认接入计划后再定性。
 - 处置：本批**不动 gis 任何代码**（无一条可直接接线，硬接等于凭空造制图管理模块），结论写入 `docs/design/bind-pool-idle-capability-e-triage.md` 的「gis 组 14 条核实」小节，等产品定方向后整组推进。
 
+**移动任务删除接线 + ehs 体检记录假写修复 + 池口径归真（2026-12-08）**：
+- **`DELETE /mobile-tasks/{id}` 已接线**（`delete_task`，软删 `deleted_at`，SQL 自带 `assignee = 当前用户 OR assignee IS NULL` 约束）：`api/mobile/index.ts` 补 `deleteMobileTask`；`MobileTaskListPage` 的右滑动作原来是 `onClick: () => {}` 空函数（"完成""删除"点了没反应），现改为按任务构造 `getSwipeActions(task)`：删除走确认弹窗 + Snackbar 反馈（失败文案写明"只能删自己负责或未指派的"）；"完成"只对 `in_progress` 可见（后端状态机 `pending → completed` **不允许**，硬发会被 400 拒）。同批把 `statusMap` 补 `on_hold → paused`（后端状态是 `on_hold`，原映射缺失会把待定任务显示成待办）。
+- **`POST /health-monitor` 假写修复**（真 bug）：`api/ehs/healthMonitoring.ts` 的 `createHealthRecord` 原写成 `GET /health-monitor` + `params: data`，注释还写着"后端支持 POST，写语义恢复前保持 GET 兼容"，但 `svc/ehs/src/modules/health.rs:39` 的 `get(list_records).post(create_record)` 一直在，页面上"新增体检记录"点了不会落库。已改回 POST（入参 `CreateHealthRecordRequest` 与后端逐字段一致），并同步两条测试断言。
+- **池口径归真（重要）**：`_bound()` 原来只看归一化路径、不看方法 —— 一条 `DELETE mobile-tasks/${id}` 会把同路径的 GET/PUT 一起判成已绑；rd `/patents` 这类"前端只有 GET 列表、没有 POST 创建"的写端点同样被掩盖。现要求 **verb 一致**（refs 里本来就记了 verb）。归真后 v106：**P1 65**（v105 的 60 + 新暴露 5 条：qms `POST /defect-records`、rd `POST /patents|/material-tests|/change-requests|/research-costs`）、P2 18、下线候选 554、候选 637、P0 0（ehs 那条修复后即时消化）。这不是新增缺口，是原先被"方法无关绑定"少报的缺口。
+
 **口径修正（同一批）**：#636 在 ehs 引入 `*_alias` 后缀的「别名挂载包装」，池脚本原先只认 `_doc_`/`_alias_` 前缀，导致 10 条真挂载别名被误判成「下线候选」（删了前端/契约路径立刻 404）。已把 `*_alias` 纳入占位/别名判定，占位/别名回到 100、下线候选回到 511。
 
 **本轮未做**：没删任何端点；cash-flow/generate 的方法层已接，独立页面（法定现金流量表）尚未建。

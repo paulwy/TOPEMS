@@ -1083,7 +1083,10 @@ def main():
 
     def _bound(raw, method):
         norm = normalize(raw)
-        if norm in refs:
+        # 方法维度必须一致：refs 记的是 (verb, raw, file)，只看路径会把
+        # 「前端只有 GET、没有 POST」的写端点误判成已绑（rd /patents 这类
+        # 「列表在、创建缺」的缺口就是这样被掩盖的）。
+        if any(str(v).upper() == method.upper() for v, _r, _f in refs.get(norm, [])):
             return True
         for pre in FE_BASES:
             if raw.startswith(pre + "/") and normalize(raw[len(pre):]) in refs:

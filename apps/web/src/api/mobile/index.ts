@@ -365,6 +365,9 @@ export const mobileApi = {
   updateTaskStatus: async (id: string, status: string): Promise<ApiResponse<MobileTask>> => {
     return apiClient.mobile.put<MobileTask>(`mobile-tasks/${id}/status`, { status });
   },
+  deleteMobileTask: async (id: string): Promise<ApiResponse<void>> => {
+    return apiClient.mobile.delete<void>(`mobile-tasks/${id}`);
+  },
 
   getAttendanceStats: async (): Promise<ApiResponse<AttendanceStats>> => {
     return apiClient.mobile.get<AttendanceStats>('/attendance/stats');

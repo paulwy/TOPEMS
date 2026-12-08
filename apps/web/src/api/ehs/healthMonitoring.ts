@@ -81,8 +81,7 @@ export const healthMonitoringApi = {
   async createHealthRecord(
     data: CreateHealthRecordRequest
   ): Promise<ApiResponse<HealthRecordItem>> {
-    // 后端 /health-monitor 集合路由支持 POST；写语义恢复前保持 GET+query 兼容。
-    return apiClient.ehs.get<HealthRecordItem>('/health-monitor', { params: data });
+    return apiClient.ehs.post<HealthRecordItem>('/health-monitor', data);
   },
 
   async updateHealthRecord(

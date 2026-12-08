@@ -16,6 +16,8 @@ import {
   useTheme,
   CircularProgress,
   Button,
+  Snackbar,
+  Alert,
 } from '@mui/material';
 import i18n from '@/i18n';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -76,6 +78,7 @@ const mapApiTaskToTask = (apiTask: ApiTask): Task => {
     completed: 'completed',
     [i18n.t('pages.mobile_task_list_page.k2')]: 'completed',
     paused: 'paused',
+    on_hold: 'paused',
     [i18n.t('pages.mobile_task_list_page.k3')]: 'paused',
   };
   const priorityMap: Record<string, Task['priority']> = {
@@ -108,6 +111,10 @@ const MobileTaskListPage: React.FC = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
+  const [feedback, setFeedback] = useState<{
+    severity: 'success' | 'error';
+    message: string;
+  } | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const tabs = [
     i18n.t('mobile.mobile_task_list_page.k5'),
@@ -210,20 +217,49 @@ const MobileTaskListPage: React.FC = () => {
     setActiveTab(newValue);
   };
   const handleTaskClick = (_task: Task) => {};
-  const rightSwipeActions: SwipeActionItem[] = [
-    {
-      id: 'complete',
-      icon: <CheckSquare className={styles.il5} />,
-      label: i18n.t('mobile.mobile_task_list_page.k13'),
-      color: theme.palette.success[700],
-      onClick: () => {},
-    },
+  const handleDeleteTask = async (task: Task) => {
+    if (!window.confirm(i18n.t('mobile.mobile_task_list_page.k24'))) {
+      return;
+    }
+    const response = await mobileApi.deleteMobileTask(task.id);
+    if (response.success) {
+      setFeedback({ severity: 'success', message: i18n.t('mobile.mobile_task_list_page.k25') });
+      await tasksQuery.refetch();
+    } else {
+      setFeedback({ severity: 'error', message: i18n.t('mobile.mobile_task_list_page.k26') });
+    }
+  };
+  const handleCompleteTask = async (task: Task) => {
+    const response = await mobileApi.updateTaskStatus(task.id, 'completed');
+    if (response.success) {
+      setFeedback({ severity: 'success', message: i18n.t('mobile.mobile_task_list_page.k28') });
+      await tasksQuery.refetch();
+    } else {
+      setFeedback({ severity: 'error', message: i18n.t('mobile.mobile_task_list_page.k27') });
+    }
+  };
+  const getSwipeActions = (task: Task): SwipeActionItem[] => [
+    ...(task.status === 'in_progress'
+      ? [
+          {
+            id: 'complete',
+            icon: <CheckSquare className={styles.il5} />,
+            label: i18n.t('mobile.mobile_task_list_page.k13'),
+            color: theme.palette.success[700],
+            onClick: () => {
+              void handleCompleteTask(task);
+            },
+          } satisfies SwipeActionItem,
+        ]
+      : []),
     {
       id: 'delete',
       icon: <AlertCircle className={styles.il6} />,
       label: i18n.t('mobile.mobile_task_list_page.k14'),
       color: theme.palette.error.main,
-      onClick: () => {},
+      onClick: () => {
+        void handleDeleteTask(task);
+      },
     },
   ];
   const handleBottomTabChange = (tabId: string) => {
@@ -414,7 +450,7 @@ const MobileTaskListPage: React.FC = () => {
               const priorityConfig = getPriorityConfig(task.priority);
               return (
                 <React.Fragment key={task.id}>
-                  <SwipeAction rightActions={rightSwipeActions}>
+                  <SwipeAction rightActions={getSwipeActions(task)}>
                     <ListItem
                       sx={{
                         px: 2,
@@ -560,6 +596,20 @@ const MobileTaskListPage: React.FC = () => {
           )}
         </Box>
       </PullToRefresh>
+      <Snackbar
+        open={!!feedback}
+        autoHideDuration={3000}
+        onClose={() => setFeedback(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert
+          severity={feedback?.severity ?? 'success'}
+          onClose={() => setFeedback(null)}
+          variant='filled'
+        >
+          {feedback?.message}
+        </Alert>
+      </Snackbar>
     </MobilePageTemplate>
   );
 };
