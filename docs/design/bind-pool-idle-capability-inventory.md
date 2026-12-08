@@ -969,3 +969,15 @@ D 档人工扫描结论：review 114 中 `appMentions` 命中的 46 个全部真
 引用形式为「传给通用封装 / 作为对象成员 / 别名调用」，该层无可删候选。
 
 门禁：tsc 0 / eslint 0 / i18n PASS / empty-handlers PASS。
+
+## v181（C 档接线第二批：dashboard 4 + comparison 3，705 持平）
+
+- `fetchDashboard`：进入编辑器前先拉服务端详情覆盖列表摘要，避免用过期 layout 打开编辑器；
+- `fetchPublicDashboards`：新增「公开仪表盘」Tab（公共画廊）；
+- `fetchUserDashboards(ownerId)`：在公开画廊点「查看该负责人的仪表盘」，按负责人列出全部仪表盘；
+- `fetchDashboardTemplate`：模板编辑对话框打开时拉详情，补齐列表摘要缺的字段；
+- `createComparison` / `updateComparison` / `deleteComparison`：对比分析页新增「新建对比」「重命名」「删除」对话框（页面此前只有空态提示"请先创建"却没有创建入口）。
+
+扫描器验证：7 个方法全部 `test-covered` → `used-app`，C 档 11 → **4**。
+`fetchModuleAnalytics` 判为重复壳（与 `fetchModuleData` 同打 `GET /api/bi/{module}`），不接线，转下线。
+池 v181 持平（705/63/3/639）。

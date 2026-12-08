@@ -909,5 +909,20 @@
   "bi.bi_visualization_page.k31": "全部仪表盘",
   "bi.bi_visualization_page.k32": "服务端记录更新于",
   "bi.bi_visualization_page.k33": "保存到服务端",
-  "bi.bi_visualization_page.k34": "预览数据"
+  "bi.bi_visualization_page.k34": "预览数据",
+  "bi.bi_comparison_page.k40": "新建对比",
+  "bi.bi_comparison_page.k41": "重命名",
+  "bi.bi_comparison_page.k42": "删除",
+  "bi.bi_comparison_page.k43": "名称",
+  "bi.bi_comparison_page.k44": "指标（逗号分隔）",
+  "bi.bi_comparison_page.k46": "确认删除该对比分析？",
+  "bi.bi_comparison_page.k47": "保存",
+  "bi.bi_comparison_page.k48": "取消",
+  "bi.bi_comparison_page.k49": "对比方案 A",
+  "bi.bi_comparison_page.k50": "对比方案 B",
+  "bi.bi_dashboard_page.k20": "公开仪表盘由其他成员共享，可查看并按其负责人浏览全部仪表盘",
+  "bi.bi_dashboard_page.k21": "查看该负责人的仪表盘",
+  "bi.bi_dashboard_page.k22": "负责人的仪表盘",
+  "bi.bi_dashboard_page.k23": "清除",
+  "bi.bi_dashboard_page.k24": "公开仪表盘"
 }

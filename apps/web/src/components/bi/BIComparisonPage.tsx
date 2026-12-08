@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { ClampedTablePagination } from '@/components/ui/data/ClampedTablePagination';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Filter, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { Filter, TrendingUp, TrendingDown, Minus, Plus, Pencil, Trash2 } from 'lucide-react';
 import {
   Card,
   CardContent,
@@ -21,6 +21,11 @@ import {
   InputLabel,
   Alert,
   Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
   useTheme,
 } from '@mui/material';
 import i18n from '@/i18n';
@@ -43,6 +48,9 @@ import {
   getComparisonResult,
   runComparison,
   listComparisons,
+  createComparison,
+  updateComparison,
+  deleteComparison,
   type ComparisonResult,
   type ComparisonAnalysis,
 } from '@/api/bi';
@@ -71,6 +79,16 @@ const BIComparisonPage = () => {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [currentComparisonId, setCurrentComparisonId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    name: '',
+    dimensionA: '',
+    dimensionB: '',
+    indicators: '',
+  });
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameName, setRenameName] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<ComparisonAnalysis | null>(null);
   const comparisonsQuery = useQuery<ComparisonAnalysis[]>({
     queryKey: QUERY_KEYS.AD_HOC.BI_COMPARISONS_BASE,
     queryFn: async () => {
@@ -139,6 +157,69 @@ const BIComparisonPage = () => {
       setError(i18n.t('bi.bi_comparison_page.fail_1'));
     },
   });
+  const createMutation = useMutation({
+    mutationFn: (payload: Partial<ComparisonAnalysis>) => createComparison(payload),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.AD_HOC.BI_COMPARISONS_BASE,
+        exact: false,
+        refetchType: 'active',
+      });
+      const createdId = (res?.data as ComparisonAnalysis | undefined)?.id;
+      if (createdId) setCurrentComparisonId(createdId);
+      setCreateOpen(false);
+      setCreateForm({ name: '', dimensionA: '', dimensionB: '', indicators: '' });
+    },
+    onError: (e: unknown) => {
+      logger.error('Failed to create comparison:', e);
+      setError(i18n.t('bi.bi_comparison_page.fail_1'));
+    },
+  });
+  const renameMutation = useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) => updateComparison(id, { name }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.AD_HOC.BI_COMPARISONS_BASE,
+        exact: false,
+        refetchType: 'active',
+      });
+      setRenameOpen(false);
+    },
+    onError: (e: unknown) => {
+      logger.error('Failed to rename comparison:', e);
+      setError(i18n.t('bi.bi_comparison_page.fail_1'));
+    },
+  });
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteComparison(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.AD_HOC.BI_COMPARISONS_BASE,
+        exact: false,
+        refetchType: 'active',
+      });
+      setDeleteTarget(null);
+      setCurrentComparisonId(null);
+    },
+    onError: (e: unknown) => {
+      logger.error('Failed to delete comparison:', e);
+      setError(i18n.t('bi.bi_comparison_page.fail_1'));
+    },
+  });
+  const currentComparison = comparisons.find((c) => c.id === currentComparisonId) ?? null;
+  const handleCreateComparison = () => {
+    const indicators = createForm.indicators
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    createMutation.mutate({
+      name: createForm.name.trim(),
+      comparison_type: comparisonDimension,
+      dimension_a: createForm.dimensionA.trim(),
+      dimension_b: createForm.dimensionB.trim(),
+      indicators,
+    } as Partial<ComparisonAnalysis>);
+  };
   const handleRefresh = () => {
     if (!currentComparisonId) {
       setError(i18n.t('bi.bi_comparison_page.create'));
@@ -323,6 +404,33 @@ const BIComparisonPage = () => {
               </FormControl>
               <Box sx={{ flex: 1 }} />
               <Button
+                variant='contained'
+                startIcon={<Plus size={16} />}
+                onClick={() => setCreateOpen(true)}
+              >
+                {i18n.t('bi.bi_comparison_page.k40')}
+              </Button>
+              <Button
+                variant='outlined'
+                startIcon={<Pencil size={16} />}
+                disabled={!currentComparison}
+                onClick={() => {
+                  setRenameName(currentComparison?.name ?? '');
+                  setRenameOpen(true);
+                }}
+              >
+                {i18n.t('bi.bi_comparison_page.k41')}
+              </Button>
+              <Button
+                variant='outlined'
+                color='error'
+                startIcon={<Trash2 size={16} />}
+                disabled={!currentComparison}
+                onClick={() => setDeleteTarget(currentComparison)}
+              >
+                {i18n.t('bi.bi_comparison_page.k42')}
+              </Button>
+              <Button
                 variant='outlined'
                 onClick={() => navigate(BI_PATHS.dashboard)}
               >
@@ -499,6 +607,120 @@ const BIComparisonPage = () => {
           </CardContent>
         </Card>
       </DashboardTemplate>
+      <Dialog
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        maxWidth='sm'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('bi.bi_comparison_page.k40')}</DialogTitle>
+        <DialogContent sx={{ mt: 1 }}>
+          <TextField
+            label={i18n.t('bi.bi_comparison_page.k43')}
+            fullWidth
+            value={createForm.name}
+            onChange={(e) => setCreateForm((prev) => ({ ...prev, name: e.target.value }))}
+            sx={{ mt: 2, mb: 2 }}
+          />
+          <Box sx={{ display: 'flex', gap: 2 }}>
+            <TextField
+              label={i18n.t('bi.bi_comparison_page.k49')}
+              value={createForm.dimensionA}
+              onChange={(e) => setCreateForm((prev) => ({ ...prev, dimensionA: e.target.value }))}
+              sx={{ flex: 1 }}
+            />
+            <TextField
+              label={i18n.t('bi.bi_comparison_page.k50')}
+              value={createForm.dimensionB}
+              onChange={(e) => setCreateForm((prev) => ({ ...prev, dimensionB: e.target.value }))}
+              sx={{ flex: 1 }}
+            />
+          </Box>
+          <TextField
+            label={i18n.t('bi.bi_comparison_page.k44')}
+            fullWidth
+            value={createForm.indicators}
+            onChange={(e) => setCreateForm((prev) => ({ ...prev, indicators: e.target.value }))}
+            sx={{ mt: 2 }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCreateOpen(false)}>
+            {i18n.t('bi.bi_comparison_page.k48')}
+          </Button>
+          <Button
+            variant='contained'
+            disabled={
+              createMutation.isPending ||
+              !createForm.name.trim() ||
+              !createForm.dimensionA.trim() ||
+              !createForm.dimensionB.trim()
+            }
+            onClick={handleCreateComparison}
+          >
+            {i18n.t('bi.bi_comparison_page.k47')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog
+        open={renameOpen}
+        onClose={() => setRenameOpen(false)}
+        maxWidth='xs'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('bi.bi_comparison_page.k41')}</DialogTitle>
+        <DialogContent>
+          <TextField
+            label={i18n.t('bi.bi_comparison_page.k43')}
+            fullWidth
+            value={renameName}
+            onChange={(e) => setRenameName(e.target.value)}
+            sx={{ mt: 2 }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRenameOpen(false)}>
+            {i18n.t('bi.bi_comparison_page.k48')}
+          </Button>
+          <Button
+            variant='contained'
+            disabled={renameMutation.isPending || !renameName.trim() || !currentComparison}
+            onClick={() =>
+              currentComparison &&
+              renameMutation.mutate({ id: currentComparison.id, name: renameName.trim() })
+            }
+          >
+            {i18n.t('bi.bi_comparison_page.k47')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        maxWidth='xs'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('bi.bi_comparison_page.k42')}</DialogTitle>
+        <DialogContent>
+          <Typography variant='body2'>
+            {i18n.t('bi.bi_comparison_page.k46')}
+            {deleteTarget ? ` (${deleteTarget.name})` : ''}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteTarget(null)}>
+            {i18n.t('bi.bi_comparison_page.k48')}
+          </Button>
+          <Button
+            variant='contained'
+            color='error'
+            disabled={deleteMutation.isPending}
+            onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+          >
+            {i18n.t('bi.bi_comparison_page.k42')}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </PageContainer>
   );
 };

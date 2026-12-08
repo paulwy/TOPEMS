@@ -46,7 +46,7 @@ node scripts/ci/check-api-call-sites.mjs \
 
 | 分层 | 方法数 | 含义 |
 |---|---|---|
-| 页面/组件有调用点（`used-app`，含聚合路径解析、直接函数调用） | 2479 | 真在用 |
+| 页面/组件有调用点（`used-app`，含聚合路径解析、直接函数调用） | 2486 | 真在用 |
 | 仅 api 层内部包装（`used-api-internal`，含 shorthand 聚合成员） | 1115 | 导出面无人用，底层有调用 |
 | 无任何调用点 | 3264 | 其中方法名全 src 零出现的属强证据，其余需复核 |
 
@@ -57,7 +57,7 @@ node scripts/ci/check-api-call-sites.mjs \
 | `used` | 553 | — | 不动 |
 | `clean-dead` 且 `typesLeaked=0` | **3** | 3 | `qms/adapters.ts` 三个成对映射里的单个成员，保留（见下） |
 | `clean-dead` + `typesLeaked=1` | **0** | 0 | B 档已清空（见下：口径纠正后无需迁类型） |
-| `test-covered` | 11 | — | C 档：有单测覆盖、页面不用的"已实现未接线"能力，产品已裁决**接线** |
+| `test-covered` | 4 | — | C 档：有单测覆盖、页面不用的"已实现未接线"能力，产品已裁决**接线** |
 | `review` | 114 | — | D 档：聚合暴露 407 个对象、基础设施 104 个对象落在这里，其余是映射表/动态键 |
 | `api-only` | 174 | — | E 档：只裁导出面，内部包装链保留 |
 
@@ -77,7 +77,8 @@ node scripts/ci/check-api-call-sites.mjs \
 | 批 3 | 文件内含活对象：函数级引用检查后摘除死函数 | 14 文件 / 111 函数 | 已合入（本次，池 v175） |
 | 批 4 | 剩余 A 档（对象形态 + index 再导出链）+ 第五维薄壳判定 | 19 文件 / **56 对象 / 73 方法** | 已合入（本次，池 v176） |
 | 批 5 | B 档单函数（ai 12 + tms 1） | 4 文件 / 13 函数 | 已合入（#914，池 v178） |
-| 批 6a | C 档接线：widget 4 个方法接进可视化页 | 1 页面 / 4 方法 | 已合入（本次，池 v180） |
+| 批 6a | C 档接线：widget 4 个方法接进可视化页 | 1 页面 / 4 方法 | 已合入（#918，池 v180） |
+| 批 6b | C 档接线：dashboard 4 + comparison 3 | 3 页面 / 7 方法 | 已合入（本次，池 v181） |
 
 批 4 删除清单：`pm/{document,report,budget,contract,notification,risk}.ts` 的 8 个死对象
 （`documentFolderApi`、`documentVersionApi`、`reportTemplateApi`、`budgetItemApi`、`projectContractApi`、
@@ -145,12 +146,12 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 | 模块 | 对象 | 文件 | 状态 |
 |---|---|---|---|
 | bi | `fetchWidgetsByDashboard` / `fetchWidget` / `updateWidget` / `fetchWidgetData` | `api/bi/widget.ts` | 已接线（批 6a，`BIVisualizationPage`） |
-| bi | `fetchDashboard` / `fetchPublicDashboards` / `fetchUserDashboards` / `fetchDashboardTemplate` | `api/bi/dashboard.ts` | 待接 |
-| bi | `createComparison` / `updateComparison` / `deleteComparison` | `api/bi/comparison.ts` | 待接 |
-| bi | `fetchModuleAnalytics` | `api/bi/analytics.ts` | 待接 |
-| bi | `getDatasetPreview` | `api/bi/dataset.ts` | 待接 |
-| ai | `getDocument` | `api/ai/businessIntelligence.ts` | 待接 |
-| wms | `getAuditLog` | `api/wms/audit.ts` | 待接 |
+| bi | `fetchDashboard` / `fetchPublicDashboards` / `fetchUserDashboards` / `fetchDashboardTemplate` | `api/bi/dashboard.ts` | 已接线（批 6b：详情前置加载 / 公开画廊 Tab / 按负责人浏览 / 模板编辑拉详情） |
+| bi | `createComparison` / `updateComparison` / `deleteComparison` | `api/bi/comparison.ts` | 已接线（批 6b：新建/重命名/删除对话框） |
+| bi | `fetchModuleAnalytics` | `api/bi/analytics.ts` | **判为重复壳**：与 `fetchModuleData` 同一 `GET /api/bi/{module}`，仅入参约定不同（rs/qms 直连 vs development/quality 映射），按"同一能力多入口不冒充接线"处理，待下线 |
+| bi | `getDatasetPreview` | `api/bi/dataset.ts` | 待接（数据集行预览） |
+| ai | `getDocument` | `api/ai/businessIntelligence.ts` | 待接（需先确认文档详情页） |
+| wms | `getAuditLog` | `api/wms/audit.ts` | 待接（需先确认 wms 审计页） |
 
 批 6a 接线方式（不造摆设，都是页面上真实缺的能力）：
 
