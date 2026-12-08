@@ -1,81 +1,41 @@
 {
   "title": "R&D Management",
-  "menu": {
-    "project": "R&D Project",
-    "milestone": "Milestone",
-    "task": "Task",
-    "document": "Document",
-    "test": "Test",
-    "material": "Material",
-    "experiment": "Experiment",
-    "deployment": "Deployment",
-    "statistics": "Statistics"
-  },
   "status": {
-    "planning": "Planning",
     "in_progress": "In Progress",
     "completed": "Completed",
-    "on_hold": "On Hold",
     "cancelled": "Cancelled",
     "pending": "Pending",
     "paused": "Paused",
-    "passed": "Passed",
     "failed": "Failed",
-    "pending_test": "Pending",
-    "sufficient": "Sufficient",
-    "normal": "Normal",
-    "low": "Low",
-    "insufficient": "Insufficient"
+    "normal": "Normal"
   },
   "action": {
     "create": "Create",
     "edit": "Edit",
     "delete": "Delete",
     "view": "View",
-    "assign": "Assign",
     "approve": "Approval",
-    "execute": "Execute",
-    "detail": "Details",
-    "export": "Export",
-    "import": "Import",
-    "apply": "Apply",
-    "batch_delete": "Batch Delete"
+    "detail": "Details"
   },
   "field": {
-    "project_name": "Project Name",
-    "project_code": "Project Code",
     "project_type": "Project Type",
     "start_date": "Start Date",
     "end_date": "End Date",
-    "owner": "Owner",
     "leader": "Project Leader",
-    "members": "Members",
-    "progress": "Progress",
     "priority": "Priority",
     "description": "Description",
     "budget": "Budget",
-    "budget_yuan": "Budget (10K CNY)",
     "risklevel": "Risk Level",
-    "case_no": "Case No.",
-    "case_name": "Case Name",
-    "case_type": "Case Type",
-    "related_requirement": "Related Requirement",
     "material_code": "Material Code",
     "material_name": "Material Name",
     "category": "Category",
-    "stock": "Stock",
-    "unit": "Unit",
-    "location": "Location"
+    "unit": "Unit"
   },
   "message": {
-    "create_success": "Created successfully",
-    "update_success": "Updated successfully",
     "delete_success": "Deleted successfully",
     "confirm_delete": "Confirm deletion?",
-    "no_data": "No data",
     "operation_success": "Operation succeeded",
-    "operation_failed": "Operation failed",
-    "submit_failed": "Submit failed"
+    "operation_failed": "Operation failed"
   },
   "priority": {
     "high": "High",
@@ -99,13 +59,6 @@
     "technical_breakthrough": "Technical Breakthrough",
     "equipment_modification": "Equipment Modification",
     "other": "Other"
-  },
-  "case_type": {
-    "functional": "Functional Test",
-    "performance": "Performance Test",
-    "stress": "Stress Test",
-    "ui": "UI Test",
-    "security": "Security Test"
   },
   "common": {
     "all": "All",
@@ -208,8 +161,7 @@
     "error": {
       "load_project_failed": "Failed to load project data",
       "create_failed": "Failed to create project",
-      "update_failed": "Failed to update project",
-      "submit_failed": "Unable to submit project data"
+      "update_failed": "Failed to update project"
     },
     "validation": {
       "submit_success": "Submitted successfully",
@@ -566,7 +518,6 @@
       "k8": "Pilot Run",
       "k9": "Lab Trial",
       "k15": "Create Succeeded",
-      "k23": "Lab Trial",
       "k24": "Basic Information",
       "k32": "None",
       "k45": "Batch No.",
@@ -640,7 +591,6 @@
       "k20": "Component Name",
       "k23": "Purity",
       "k26": "No change remarks yet",
-      "k32": "Version History",
       "k35": "Formula Details",
       "k11": "Published",
       "k12": "Testing",
@@ -707,16 +657,9 @@
       "k5": "Status",
       "k7": "Start Date",
       "k8": "Risk Level",
-      "k9": "Access",
-      "k11": "Language",
-      "k14": "Add Code Repository",
-      "k15": "Edit Code Repository",
       "k6": "Progress",
       "k2": "Project Name",
       "k3": "Project Code",
-      "k10": "Related Project",
-      "k12": "All",
-      "k13": "Basic Information",
       "k16": "Warehouse Details"
     },
     "doc": {
@@ -920,7 +863,6 @@
       "k2": "Rolled Back",
       "k6": "Formula Release",
       "k7": "Manage formula release workflow, including version release, environment deployment, rollback actions, etc.",
-      "k18": "Rolled Back",
       "k22": "Environment Identifier",
       "k23": "Deployment Method",
       "k24": "Full Deployment",
@@ -946,8 +888,6 @@
       "k13": "Staging",
       "k14": "Development",
       "k15": "Status",
-      "k16": "Planning",
-      "k17": "Published",
       "id_20": "Project ID",
       "id_21": "Build ID",
       "k27": "Canary Release",
@@ -1065,7 +1005,6 @@
       "k1": "Failed to configure code repository",
       "k2": "Editing code repository is not supported",
       "k3": "Deleting code repository is not supported",
-      "k4": "Member",
       "k5": "Repository",
       "k6": "R&D Management"
     },
@@ -1110,7 +1049,6 @@
       "k7": "Formula Management",
       "k0": "View",
       "k1": "Edit",
-      "k2": "Delete",
       "k5": "Home",
       "k6": "R&D"
     },
@@ -1244,7 +1182,6 @@
       "k22": "Build Timeout Time( Minute)"
     },
     "rs_test_page": {
-      "k1": "Failed to create test case",
       "k4": "Failed to execute test",
       "k5": "Execution succeeded",
       "k6": "Test case marked as passed",
@@ -1579,9 +1516,6 @@
   "rd.project.type_design": "Design Project",
   "rd.project.type_construction": "Construction Project",
   "rd.project.type_service": "Service Project",
-  "rd.material.status_active": "Enabled",
-  "rd.material.status_inactive": "Disabled",
-  "rd.material.status_discontinued": "Discontinued",
   "rd.nav.rd-patent": "Patent Management",
   "rd.nav.rd-patent_desc": "Patent filing, examination progress and grants",
   "rd.nav.rd-research-cost": "Research Costs",
