@@ -31,6 +31,27 @@
 
 真 B 最终 5 条：scm mrp-suggestions PUT/DELETE 2、wms stock-takes cancel 1、workflow publish/unpublish 2 —— **5 条全部接线完毕（B 组清零）**。
 
+## gis 组 14 条核实（v103 口径，2026-12-08）
+
+v103 池里 gis 有 **14 条 P1**（本报告原始 55 条清单只覆盖其中 4 条，其余 10 条是池口径归真后新进 P1 的）。逐条验过，**没有一条是「页面在、缺按钮」**：成因是 gis 服务里存在三对双实体，前端统统接在「新实体」上，旧实体整组零调用。
+
+| 旧实体（池里这批端点） | 在役实体（前端实际在用） | 事实 |
+|---|---|---|
+| `gis.maps` + `gis.map_layers`（`modules/map.rs`，字段 projection/bounds/center/zoom_level/status） | `gis.factory_maps`（`modules/factory_map.rs` + `services/tenant_service.rs:38`，字段 file_url/bounds，即厂区图片地图） | 两套表两套 CRUD；`api/gis/map.ts` 全部走 `/factory-maps`。但 `gis.pipelines.map_id` 是 NOT NULL 且前端真实读取 `listPipelines`，pipelines 的归属底图仍是 `gis.maps` —— 所以 `gis.maps` **数据侧可能在役、管理侧无入口** |
+| `gis.locations`（`modules/location.rs:96` INSERT，字段 name/code/location_type/position） | `gis.business_locations`（`modules/business.rs:148` INSERT，字段 business_type/business_name/capacity/external_id） | 旧实体零消费；前端 `api/gis/business.ts` 有完整 list/get/create/update/delete |
+| `gis.map_markers`（`modules/marker.rs`，手工标注，前端 `/map-markers` 在用） | `gis.gis_map_markers`（`event_handlers/mod.rs:55` 事件驱动写入，无 CRUD 端点） | 这条不是缺口：自动打点由事件写入，本来就不该有前端入口 |
+
+按处置方向分三组：
+
+| 组 | 条目 | 数量 | 结论与处置建议 |
+|---|---|---|---|
+| 双实体·底图 | `POST /maps/create`、`PUT /maps/{id}`、`DELETE /maps/{id}`、`POST /maps/{id}/layers`、`DELETE /maps/{id}/layers/{layer_id}` | 5 | 缺的是「底图 + 图层管理」整套 UI，不是单点录入。**建议单独一批做**：要么建管理页（顺带让 pipelines 能选底图），要么随旧实体一起退役；两种都要产品拍板，本批不硬接 |
+| 双实体·点位 | `POST /locations/create` | 1 | 旧实体 `gis.locations` 零消费，与 integration external-erp 同型。建议退役旧实体（保表不保端点） |
+| 无 UI 能力 | `POST /spatial/buffer`、`/spatial/intersect`、`/spatial/union`、`PUT /geodata/{id}`、`DELETE /geodata/{id}` | 5 | 空间分析与地理数据集管理，前端、移动端、内部服务**三方都零调用**（`apps/web` 内 `geodata`/`spatial` 检索为空）。建议直接进「下线候选」评审，不排前端 |
+| 设备/移动端通道 | `POST /devices/{id}/location`、`POST /sync/positions/batch`、`POST /sync/evidence/batch` | 3 | 是设备 GPS 与离线批上报的服务端接收口，Web 前端只读轨迹（`DeviceTrackPanel`）。**不能登记豁免**：`apps/mobile/src/services/syncService.ts` 只有泛化的模块同步流程，未显式调用这两条路径，证据不足以证明有在役外部消费方；另 `svc/gis/src/modules/sync.rs` 两条 handler 还残留 `#[allow(dead_code)]` 属性，属待清理项。建议先与移动端确认接入计划，再决定"接受为通道"还是"下线" |
+
+**结论**：gis 14 条不含可直接接线的条目，本批对 gis 不做代码改动；三条处置路径（建底图管理页 / 退役旧实体 / 等移动端接入）已写入 inventory 专项，等产品定方向后整组推进。
+
 ## 逐条明细
 
 | 域 | 方法 | 路径 | handler | 实现(行/SQL) | 组 | 核实结论 |

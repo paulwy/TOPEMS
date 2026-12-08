@@ -181,6 +181,15 @@ v103 池 P1 64 → 61。P2 9→11 是口径归真：去掉两条 GET 假写后�
 - 所以这 8 条写操作不是「页面在、缺按钮」，而是**旧版没有的能力**（company-mappings / toggle / batch / 实体同步）。硬接等于凭空造一套 ERP 集成管理页；下线又会让 `external-erp` 独有能力消失。
 - 处置：保留双轨、不硬改数字，登记为「ERP 集成 API 二合一」专项（前端整组迁移到 `external-erp`，或反过来删新版保留旧版），需单独一批做，不在本批硬接。
 
+**gis 14 条（v103 口径）：结论是「三对双实体 + 无消费方能力」，本批不接线（专项待排，2026-12-08）**：
+- gis 服务里同一能力有两套实现，前端全部接在新实体上：`gis.maps`+`gis.map_layers`（底图/图层，`modules/map.rs`）vs `gis.factory_maps`（厂区图片地图，`modules/factory_map.rs`、前端 `api/gis/map.ts` 全部走 `/factory-maps`）；`gis.locations`（`modules/location.rs`）vs `gis.business_locations`（`modules/business.rs`，前端 `api/gis/business.ts` 有完整 CRUD）；`gis.map_markers`（手工标注，前端在用）vs `gis.gis_map_markers`（`event_handlers` 事件写入，本来就无 CRUD 需求）。
+- 池里 14 条 P1 按处置分三组：
+  - **底图/图层 5 条**（`/maps/create`、`/maps/{id}` PUT/DELETE、`/maps/{id}/layers` POST、`/maps/{id}/layers/{layer_id}` DELETE）：缺的是整套「底图 + 图层管理」UI。注意 `gis.pipelines.map_id` 是 NOT NULL，而前端真实读取 `listPipelines` 并渲染到地图 —— `gis.maps` 数据侧可能在役、管理侧无入口，所以不能当死表删掉。需产品决定：**建底图管理页**（顺带让管线能选底图）或**随旧实体退役**。
+  - **旧点位 1 条**（`/locations/create`）：`gis.locations` 零消费，与 integration external-erp 同型，建议退役旧实体（保表不保端点）。
+  - **无 UI 能力 5 条**（`/spatial/buffer|intersect|union`、`/geodata/{id}` PUT/DELETE）：空间分析与地理数据集管理，前端、移动端、内部服务三方零调用，建议进入「下线候选」评审，不排前端。
+  - **设备/移动端通道 3 条**（`/devices/{id}/location`、`/sync/positions/batch`、`/sync/evidence/batch`）：服务端接收口，Web 前端只读轨迹。**未登记豁免** —— `apps/mobile/src/services/syncService.ts` 只有泛化模块同步流程，未显式调用这两条路径，证据不足；且 `svc/gis/src/modules/sync.rs` 对应 handler 残留 `#[allow(dead_code)]`（虽然 `embedded.rs:414/418` 已注册），属待清理项。需与移动端确认接入计划后再定性。
+- 处置：本批**不动 gis 任何代码**（无一条可直接接线，硬接等于凭空造制图管理模块），结论写入 `docs/design/bind-pool-idle-capability-e-triage.md` 的「gis 组 14 条核实」小节，等产品定方向后整组推进。
+
 **口径修正（同一批）**：#636 在 ehs 引入 `*_alias` 后缀的「别名挂载包装」，池脚本原先只认 `_doc_`/`_alias_` 前缀，导致 10 条真挂载别名被误判成「下线候选」（删了前端/契约路径立刻 404）。已把 `*_alias` 纳入占位/别名判定，占位/别名回到 100、下线候选回到 511。
 
 **本轮未做**：没删任何端点；cash-flow/generate 的方法层已接，独立页面（法定现金流量表）尚未建。
