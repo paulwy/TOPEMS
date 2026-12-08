@@ -29,10 +29,10 @@ use topems_shared_core::TopemsError;
 fn stock_take_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     serde_json::json!({
         "id": row.try_get::<Uuid, _>("id").ok(),
-        "stock_take_number": row.try_get::<String, _>("stock_take_number").ok(),
-        "warehouse_id": row.try_get::<Uuid, _>("warehouse_id").ok(),
+        "stock_take_number": row.try_get::<Option<String>, _>("stock_take_number").ok().flatten(),
+        "warehouse_id": row.try_get::<Option<Uuid>, _>("warehouse_id").ok().flatten(),
         "warehouse_name": row.try_get::<Option<String>, _>("warehouse_name").ok(),
-        "status": row.try_get::<String, _>("status").ok(),
+        "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
         "approval_status": row.try_get::<Option<String>, _>("approval_status").ok().flatten(),
         "adjustment_status": row.try_get::<Option<String>, _>("adjustment_status").ok().flatten(),
         "remarks": row.try_get::<Option<String>, _>("remarks").ok().flatten(),
@@ -48,17 +48,17 @@ fn stock_take_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
 fn stock_take_item_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     serde_json::json!({
         "id": row.try_get::<Uuid, _>("id").ok(),
-        "line_number": row.try_get::<i32, _>("line_number").ok(),
-        "material_code": row.try_get::<String, _>("material_code").ok(),
-        "material_name": row.try_get::<String, _>("material_name").ok(),
+        "line_number": row.try_get::<Option<i32>, _>("line_number").ok().flatten(),
+        "material_code": row.try_get::<Option<String>, _>("material_code").ok().flatten(),
+        "material_name": row.try_get::<Option<String>, _>("material_name").ok().flatten(),
         "specification": row.try_get::<Option<String>, _>("specification").ok(),
         "batch_number": row.try_get::<Option<String>, _>("batch_number").ok(),
-        "system_quantity": row.try_get::<f64, _>("system_quantity").ok(),
+        "system_quantity": row.try_get::<Option<f64>, _>("system_quantity").ok().flatten(),
         "counted_quantity": row.try_get::<Option<f64>, _>("counted_quantity").ok(),
         "discrepancy_quantity": row.try_get::<Option<f64>, _>("discrepancy_quantity").ok(),
         "discrepancy_type": row.try_get::<Option<String>, _>("discrepancy_type").ok(),
         "discrepancy_reason": row.try_get::<Option<String>, _>("discrepancy_reason").ok(),
-        "unit": row.try_get::<String, _>("unit").ok(),
+        "unit": row.try_get::<Option<String>, _>("unit").ok().flatten(),
         "quality_status": row.try_get::<Option<String>, _>("quality_status").ok().flatten(),
         "adjustment_status": row.try_get::<Option<String>, _>("adjustment_status").ok().flatten(),
         "status": row.try_get::<Option<String>, _>("status").ok(),
@@ -304,7 +304,7 @@ pub async fn create_stock_take(
                         ));
                     }
                 };
-                sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+                sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
                     "wms",
                     r#"SELECT org_id FROM wms.warehouses
                        WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#
@@ -315,7 +315,9 @@ pub async fn create_stock_take(
                 .await
             };
             match lookup {
-                Ok(Some(v)) => v,
+                // org_id 可空：仓库未挂组织时回落到当前租户，避免 NULL 解码失败打挂创建
+                Ok(Some(Some(v))) => v,
+                Ok(Some(None)) => tenant_id,
                 Ok(None) => return ApiResponse::conflict("仓库不存在，无法创建盘点单"),
                 Err(e) => {
                     tracing::error!("查询仓库组织失败: {}", e);
@@ -1178,7 +1180,7 @@ pub async fn create_stock_take_item(
                 return ApiResponse::from(TopemsError::Internal("盘点明细创建失败".to_string()));
             }
         };
-        sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
             "wms",
             r#"SELECT org_id FROM wms.stock_takes
                WHERE id = $1 AND tenant_id = $2"#
@@ -1189,7 +1191,9 @@ pub async fn create_stock_take_item(
         .await
     };
     let org_id = match org_id {
-        Ok(Some(v)) => v,
+        // org_id 可空：老盘点单可能没落组织，明细同样回落到租户组织
+        Ok(Some(Some(v))) => v,
+        Ok(Some(None)) => item_tenant,
         Ok(None) => return ApiResponse::conflict("盘点单不存在，无法创建明细"),
         Err(e) => {
             tracing::error!("查询盘点单组织失败: {}", e);
@@ -1620,7 +1624,11 @@ pub async fn update_stock_take_item(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询盘点明细失败", e)),
     };
 
-    let system_qty = existing.try_get::<f64, _>("system_quantity").unwrap_or(0.0);
+    let system_qty = existing
+        .try_get::<Option<f64>, _>("system_quantity")
+        .ok()
+        .flatten()
+        .unwrap_or(0.0);
     let actual_quantity = req.actual_quantity.or_else(|| {
         existing
             .try_get::<Option<f64>, _>("counted_quantity")
@@ -1638,12 +1646,15 @@ pub async fn update_stock_take_item(
         }
     } else {
         existing
-            .try_get::<String, _>("discrepancy_type")
-            .unwrap_or("none".to_string())
+            .try_get::<Option<String>, _>("discrepancy_type")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "none".to_string())
     };
     let current_status = existing
-        .try_get::<String, _>("status")
+        .try_get::<Option<String>, _>("status")
         .ok()
+        .flatten()
         .and_then(|value| StockTakeItemStatus::from_db_str(&value))
         .unwrap_or(StockTakeItemStatus::DEFAULT);
     let target_status = match req.status.as_deref() {
@@ -2430,7 +2441,7 @@ pub async fn start_stock_take_approval(
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
 
-    let current = sqlx::query_scalar::<_, String>(only_own_schema_query!(
+    let current = sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
         "wms",
         "SELECT status FROM wms.stock_takes WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2"
     ))
@@ -2440,10 +2451,12 @@ pub async fn start_stock_take_approval(
     .await;
 
     let current_status = match current {
-        Ok(Some(raw)) => match StockTakeStatus::from_db_str(&raw) {
+        Ok(Some(Some(raw))) => match StockTakeStatus::from_db_str(&raw) {
             Ok(status) => status,
             Err(msg) => return ApiResponse::conflict(&msg),
         },
+        // 状态列为空：按「状态缺失」处理，不当作单子不存在
+        Ok(Some(None)) => return ApiResponse::conflict("盘点单状态为空，无法发起审批"),
         Ok(None) => {
             return ApiResponse::from(TopemsError::ResourceNotFound("盘点单不存在".to_string()))
         }
@@ -2518,8 +2531,9 @@ pub async fn approve_stock_take(
 
     let (current_status, current_approval) = match current {
         Ok(Some(row)) => {
-            let raw_status = match row.try_get::<String, _>("status") {
-                Ok(value) => value,
+            let raw_status = match row.try_get::<Option<String>, _>("status") {
+                Ok(Some(value)) => value,
+                Ok(None) => return ApiResponse::conflict("盘点单状态为空，无法审批"),
                 Err(e) => {
                     tracing::error!("读取盘点单状态失败: {}", e);
                     return ApiResponse::server_error("审批失败");
@@ -2672,8 +2686,9 @@ pub async fn reject_stock_take(
 
     let (current_status, current_approval) = match current {
         Ok(Some(row)) => {
-            let raw_status = match row.try_get::<String, _>("status") {
-                Ok(value) => value,
+            let raw_status = match row.try_get::<Option<String>, _>("status") {
+                Ok(Some(value)) => value,
+                Ok(None) => return ApiResponse::conflict("盘点单状态为空，无法驳回"),
                 Err(e) => {
                     tracing::error!("读取盘点单状态失败: {}", e);
                     return ApiResponse::server_error("驳回失败");
