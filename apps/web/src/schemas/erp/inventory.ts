@@ -267,20 +267,10 @@ export const inventorySchema: EntitySchema = {
   list: {
     pageSize: 10,
     searchFields: ['material_code', 'material_name', 'batch_number'],
-    filters: [
-      {
-        id: 'warehouse',
-        label: i18n.t('schema:erp.inventory.filter.warehouse.label'),
-        type: 'select',
-        options: [
-          { label: i18n.t('schema:erp.inventory.filter.warehouse.option.all'), value: 'all' },
-          { label: i18n.t('schema:erp.inventory.filter.warehouse.option.W001'), value: 'W001' },
-          { label: i18n.t('schema:erp.inventory.filter.warehouse.option.W002'), value: 'W002' },
-          { label: i18n.t('schema:erp.inventory.filter.warehouse.option.W003'), value: 'W003' },
-        ],
-        defaultValue: 'all',
-      },
-    ],
+    // 原「仓库」筛选 W001/W002/W003 去掉了：后端 list_inventory 只认 page/page_size/search/status，
+    // 且 erp.inventory.warehouse_id 生产 5 行全为 NULL（warehouse_name 是自由文本「华东一号库」等），
+    // 真实仓库主数据在 wms.warehouses（warehouse_code = QA26-WH-001）。等库存行按 warehouse_id 关联仓库后，
+    // 再接 dynamicOptions（wms warehouses）并把 warehouse_id 补进后端查询参数。
   },
 
   formSections: [
