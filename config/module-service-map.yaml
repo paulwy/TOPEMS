@@ -26,7 +26,7 @@ services:
     service_dir: communication
     schemas: [communication, public, iam]
     api_prefixes: [/api/communication/im, /api/communication/mail, /api/communication/notification]
-    table_count: 290
+    table_count: 292
   - name: crm
     group: collaboration
     port: 8029

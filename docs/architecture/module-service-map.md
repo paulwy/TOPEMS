@@ -49,7 +49,7 @@
 |---|---|---|---|---|---|---|
 | ai | erp | 8013 | ai | `/api/ai` | ai, ai_service, public, shared | 261 |
 | bi | analytics | 8060 | analytics | `/api/bi` | bi, public, iam | 295 |
-| communication | extension | 8084 | communication | `/api/communication/im` `/api/communication/mail` `/api/communication/notification` | communication, public, iam | 290 |
+| communication | extension | 8084 | communication | `/api/communication/im` `/api/communication/mail` `/api/communication/notification` | communication, public, iam | 292 |
 | crm | collaboration | 8029 | crm | `/api/crm` | crm, public, shared | 273 |
 | ehs | quality-rd | 8052 | ehs | `/api/ehs` | public, ehs | 310 |
 | erp | erp | 8010 | erp | `/api/erp` | erp, public, crm, finance, hrm, master_data | 545 |
