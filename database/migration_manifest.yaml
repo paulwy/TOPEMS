@@ -5009,3 +5009,10 @@ backfilled_legacy_versions:
     effect: "两处码值化：1) ehs.qa_ehs_accidents 的 accident_type 限定为 safety/environment/health/property、severity 限定为 general/larger/major/particularly_major；2) lims.qa_lims_sample_barcodes 的 status 限定为 active/disabled。三列均可空、NULL 不触发；约束全部 NOT VALID，只校验新写入、不回扫历史行。此前前端把中文译名直接当值提交（「一般/较大/重大」「正常/已打印」），后端实际只写 active。两表生产当前 0 行，无需回填。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 3 条 ALTER TABLE ADD CONSTRAINT（CHECK + NOT VALID，DO 块内 IF NOT EXISTS 幂等）。"
     note: "2026-12-08 EHS 事故与 LIMS 条码码值化（#861）；本条目只补台账登记，不改迁移内容。"
+  - version: "20261208450000"
+    file: "database/migrations/20261208450000_pt_plan_material_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    effect: "LIMS 能力验证计划状态与 ERP 物料分类码值化：pt plan status=planning/in_progress/completed/evaluated；materials.category=consumable/standard_part/electrical/cable/structural，并回填历史中文值。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；含历史中文值 UPDATE 回填，映射固定且幂等。"
+    note: "2026-12-08 并行批次迁移补登（A6 迁移对账）。"
