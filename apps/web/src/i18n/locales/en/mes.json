@@ -1574,5 +1574,6 @@
   "mes.work_order_page.error_load": "Failed to load work orders, please retry",
   "mes.quality.k56": "Concession Accepted",
   "mes.work_report.k45": "Reworking",
-  "mes.work_report.k46": "Archived"
+  "mes.work_report.k46": "Archived",
+  "mes.work_order_page.toast_action_failed": "Failed to update work order status"
 }
