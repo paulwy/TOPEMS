@@ -352,11 +352,19 @@ pub async fn list_accidents(
 
 /// 行映射（SELECT 列均对齐 accident_from_row 别名）
 fn accident_from_row(r: &sqlx::postgres::PgRow) -> Accident {
-    let tenant_id: String = r.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default();
+    let tenant_id: String = r
+        .try_get::<Option<String>, _>("tenant_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     Accident {
         id: r.try_get("id").unwrap_or_default(),
         accident_no: r.try_get("accident_no").unwrap_or_default(),
-        title: r.try_get::<Option<String>, _>("title").ok().flatten().unwrap_or_default(),
+        title: r
+            .try_get::<Option<String>, _>("title")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         description: r.try_get("description").ok().flatten(),
         accident_type: r.try_get("accident_type").ok().flatten(),
         severity: r.try_get("severity").unwrap_or_else(|_| "一般".to_string()),
@@ -570,7 +578,11 @@ pub async fn get_accident(
 }
 
 fn tenant_id_from_row(r: &sqlx::postgres::PgRow) -> Uuid {
-    let t: String = r.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default();
+    let t: String = r
+        .try_get::<Option<String>, _>("tenant_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     Uuid::parse_str(&t).unwrap_or_default()
 }
 
@@ -829,8 +841,13 @@ fn investigation_from_row(r: &sqlx::postgres::PgRow) -> Investigation {
         completed_at: r.try_get("completed_at").ok().flatten(),
         created_at: r.try_get("created_at").ok().flatten(),
         updated_at: r.try_get("updated_at").ok().flatten(),
-        tenant_id: Uuid::parse_str(&r.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default())
-            .unwrap_or_default(),
+        tenant_id: Uuid::parse_str(
+            &r.try_get::<Option<String>, _>("tenant_id")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+        )
+        .unwrap_or_default(),
     }
 }
 
@@ -1141,8 +1158,13 @@ pub async fn update_treatment_action(
                 .try_get("status")
                 .unwrap_or_else(|_| "pending".to_string()),
             completed_at: row.try_get("completed_at").ok().flatten(),
-            tenant_id: Uuid::parse_str(&row.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default())
-                .unwrap_or_default(),
+            tenant_id: Uuid::parse_str(
+                &row.try_get::<Option<String>, _>("tenant_id")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default(),
+            )
+            .unwrap_or_default(),
         },
         "处置行动更新成功",
     )
@@ -1406,8 +1428,13 @@ pub async fn complete_treatment(
             completed_at: row.try_get("completed_at").ok().flatten(),
             created_at: row.try_get("created_at").ok().flatten(),
             updated_at: row.try_get("updated_at").ok().flatten(),
-            tenant_id: Uuid::parse_str(&row.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default())
-                .unwrap_or_default(),
+            tenant_id: Uuid::parse_str(
+                &row.try_get::<Option<String>, _>("tenant_id")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default(),
+            )
+            .unwrap_or_default(),
         },
         "处理完成",
     )
@@ -1516,8 +1543,13 @@ pub async fn create_review(
             reviewer: row.try_get("reviewer").ok().flatten(),
             reviewed_at: row.try_get("reviewed_at").ok().flatten(),
             created_at: row.try_get("created_at").ok().flatten(),
-            tenant_id: Uuid::parse_str(&row.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default())
-                .unwrap_or_default(),
+            tenant_id: Uuid::parse_str(
+                &row.try_get::<Option<String>, _>("tenant_id")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default(),
+            )
+            .unwrap_or_default(),
         },
         "复盘完成",
     )

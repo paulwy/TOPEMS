@@ -495,7 +495,10 @@ pub async fn get_segments(
 
     let mut stats: Vec<SegmentStats> = Vec::new();
     let found: std::collections::HashMap<String, SegmentRow> = match rows_result {
-        Ok(rows) => rows.into_iter().map(|r| (r.segment.clone().unwrap_or_default(), r)).collect(),
+        Ok(rows) => rows
+            .into_iter()
+            .map(|r| (r.segment.clone().unwrap_or_default(), r))
+            .collect(),
         Err(e) => {
             tracing::error!("[rfm] 查询分群统计失败: {}", e);
             return ApiResponse::from(TopemsError::Internal("获取分群统计失败".to_string()));

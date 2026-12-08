@@ -407,7 +407,15 @@ pub async fn get_session(
     };
 
     match row {
-        Some((module, user_id, msg_count, selected_records, context_data, created_at, updated_at)) => (
+        Some((
+            module,
+            user_id,
+            msg_count,
+            selected_records,
+            context_data,
+            created_at,
+            updated_at,
+        )) => (
             StatusCode::OK,
             Json(SessionInfoResponse {
                 session_id,
