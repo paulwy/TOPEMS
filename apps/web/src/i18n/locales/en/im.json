@@ -1,51 +1,18 @@
 {
   "title": "Instant Messaging",
   "menu": {
-    "conversation": "Conversations",
-    "message": "Messages",
-    "group": "Groups",
-    "mail": "Email",
-    "template": "Templates",
-    "contact": "Contacts"
-  },
-  "status": {
-    "online": "Online",
-    "offline": "Offline",
-    "away": "Away",
-    "busy": "Busy",
-    "invisible": "Invisible"
+    "template": "Templates"
   },
   "action": {
     "create": "Create",
     "edit": "Edit",
     "delete": "Delete",
     "view": "View",
-    "send": "Send",
-    "reply": "Reply",
-    "forward": "Forward",
-    "invite": "Invite",
     "back": "Back"
   },
-  "field": {
-    "conversation_name": "Conversation Name",
-    "group_name": "Group Name",
-    "member": "Members",
-    "owner": "Group Owner",
-    "admin": "Admin",
-    "last_message": "Latest Message",
-    "unread_count": "Unread Count",
-    "subject": "Subject",
-    "content": "Content",
-    "attachment": "Attachments"
-  },
   "message": {
-    "create_success": "Created successfully",
-    "update_success": "Updated successfully",
     "delete_success": "Deleted successfully",
-    "send_success": "Sent successfully",
-    "send_failed": "Send Failed",
-    "confirm_delete": "Confirm delete?",
-    "no_data": "No data"
+    "confirm_delete": "Confirm delete?"
   },
   "im": {
     "template_list": {
@@ -59,32 +26,24 @@
       "k7": "Edit",
       "k8": "Enable Template",
       "k9": "Disable Template",
-      "k10": "Delete",
-      "k11": "Previous"
+      "k10": "Delete"
     },
     "hooks": {
-      "k37": "Enabled",
       "k12": "Enter Email Subject...",
       "k13": "Enter Recipient Email...",
       "k14": "Enter Email Content...",
       "k31": "Batch Resend Failed",
       "k34": "Batch Resend Failed",
-      "k38": "Update Status Failed",
-      "k41": "Update Status Failed",
-      "k45": "Update Templates Failed",
       "k0": "Load failed",
       "k1": "Failed to load statistics",
       "k2": "Load failed",
       "k3": "Failed to load email list",
-      "k4": "Load failed",
-      "k5": "Failed to load template list",
       "k6": "Email sent successfully",
       "k7": "Success",
       "k8": "Send Email failed",
       "k9": "Failed",
       "k10": "Failed",
       "k11": "Send Email failed",
-      "json_15": "Invalid JSON format",
       "k16": "Email record deleted successfully",
       "k17": "Success",
       "k18": "Delete failed",
@@ -101,16 +60,7 @@
       "k29": "Complete",
       "k30": "Complete",
       "k32": "Failed",
-      "k33": "Failed",
-      "k35": "Success",
-      "k36": "Disable",
-      "k39": "Failed",
-      "k40": "Failed",
-      "k42": "Failed",
-      "k43": "Preview Templates failed",
-      "k44": "Create Templates failed",
-      "k46": "Delete Templates failed",
-      "k47": "Templates"
+      "k33": "Failed"
     },
     "mail_page_components_email_detail_dialog": {
       "e10": "Close",
@@ -134,22 +84,7 @@
       "e2": "Are you sure you want to resend the selected {{v1}} emails?"
     },
     "mail_page_components_create_template_dialog": {
-      "e1": "Create new email templates, supports variable substitution",
-      "e2": "Select Category",
-      "e4": "format variables, pass in data when sending email to replace.",
-      "r4": "Body Templates *",
-      "r5": "Use {{v1}} in templates",
-      "m2": "e.g.: Process Approval Notifications",
-      "m4": "Supports variable substitution, e.g.: Dear {{user_name}}",
-      "m5": "HTML format email content",
-      "m3": "Supports variable substitution, e.g.: 【TOPEMS】{{title}}",
-      "e3": "Variable Usage Instructions",
-      "e5": "Cancel",
-      "r1": "Templates Code *",
-      "r2": "Templates Name *",
-      "r3": "Subject Templates *",
-      "m1": "e.g. workflow_approval",
-      "l1": "{{variableName}}"
+      "e5": "Cancel"
     },
     "mail_page_components_email_list": {
       "e2": "Batch Delete",
@@ -163,16 +98,10 @@
       "m2": "Loading..."
     },
     "mail_page_components_send_email_dialog": {
-      "e2": "Select Email Templates",
       "e1": "Send Email",
       "r1": "Subject *",
       "r2": "Recipients *",
       "r3": "Email Content *"
-    },
-    "mail_page_components_template_preview_dialog": {
-      "e2": "Below is the preview of the rendered template",
-      "e4": "Body Content",
-      "e1": "Templates Preview"
     },
     "mail_page_hooks": {
       "e2": "Invalid CC email: {{v1}}",
@@ -183,32 +112,16 @@
     },
     "mail_page_index": {
       "e1": "Email Management",
-      "e2": "Manage email sending and email templates",
-      "e4": "Create Template"
+      "e2": "Manage email sending and email templates"
     },
     "mail_page_constants": {
-      "l13": "System Alert",
-      "l19": "Test Title",
       "l1": "Pending",
       "l2": "Sent",
       "l3": "Send Failed",
       "l4": "Low",
       "l5": "Normal",
       "l6": "High",
-      "l7": "Urgent",
-      "l8": "Zhang San",
-      "l9": "Expense Request",
-      "l10": "Approved",
-      "l11": "Li Si",
-      "l12": "Approve Reimbursement",
-      "l15": "Insufficient disk space",
-      "l16": "Service Contract",
-      "l17": "Signed",
-      "l18": "24 hours",
-      "l20": "Test Content"
-    },
-    "mail_page_components_edit_template_dialog": {
-      "e1": "HTML Body Templates"
+      "l7": "Urgent"
     },
     "dashboard_page": {
       "k0": "IM Overview",
@@ -225,32 +138,7 @@
       "k6": "Confirm Batch Delete",
       "k7": "Confirm Batch Resend",
       "k8": "Batch Resend",
-      "k9": "Cancel",
-      "k10": "Confirm Delete",
-      "k11": "Are you sure you want to delete this template?"
-    },
-    "create_template_dialog": {
-      "k0": "Create Email Template",
-      "k1": "Description",
-      "k2": "Briefly describe the purpose of this template",
-      "k3": "Category",
-      "k4": "Tags",
-      "k5": "Separate multiple tags with commas",
-      "k6": "Create Template"
-    },
-    "edit_template_dialog": {
-      "k0": "Edit Email Template",
-      "k1": "Template Code",
-      "k2": "Template Name",
-      "k3": "Description",
-      "k4": "Briefly describe the purpose of this template",
-      "k5": "Category",
-      "k6": "Tags",
-      "k7": "Separate multiple tags with commas",
-      "k8": "Subject Template",
-      "k9": "Supports variable substitution",
-      "k10": "Body Template",
-      "k11": "Save Changes"
+      "k9": "Cancel"
     },
     "email_list": {
       "k0": "Status",
@@ -272,13 +160,6 @@
       "k2": "Send Failed"
     },
     "send_email_dialog": {
-      "k0": "Use Template",
-      "k1": "Use Template",
-      "k2": "Don't Use Template",
-      "k3": "Select Template",
-      "json_4": "Template Data (JSON format)",
-      "k5": "Expense Request",
-      "k6": "Zhang San",
       "k7": "Enter email subject",
       "k8": "Separate multiple emails with commas",
       "k9": "CC",
@@ -290,13 +171,6 @@
     },
     "mail_page_components_email_stats_cards": {
       "e1": "Email Total"
-    },
-    "mail_page_components_template_list": {
-      "e1": "Name",
-      "e2": "Code",
-      "e3": "Category",
-      "e4": "Subject Template",
-      "m1": "Search Templates Name, Code..."
     }
   },
   "im.nav.module_name": "IM",
