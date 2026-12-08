@@ -733,3 +733,14 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 
 - 池：候选 **524**、P0 0、**P1 3**（gis sync 两批 + qms quality-tasks status，均有定性阻塞待对齐）、P2 21、下线候选 500、占位/别名 35、契约兜底桩 0、非前端绑定豁免 52。
 - 空实现：**2** 条：`admin/TenantBillingPage`（发票下载，后端无下载端点，待定"改提示/下线按钮"）、`admin/components/MonitoringAlertTable`（分页契约回调，属 #739 上下文漂移的维护项，非真实空实现）。
+## v146 · 空实现清零（2 → 0，池口径不变）
+
+- `admin/TenantBillingPage`「下载发票」空 onClick：核实后端 `GET /tenant/{id}/invoices` 恒返回空数组（`let invoices: Vec<TenantInvoice> = Vec::new()`）、`GET /tenant/{id}/billing/invoices/{invoice_id}` 直接回「发票不存在」、无任何下载端点，即发票表真实不存在 → 删除该行操作与 `customRowActions`/`RowAction`/`Download` 残留，不伪造下载地址。
+- `admin/components/MonitoringAlertTable` 分页配置里的 `onPageSizeChange: () => {}`：该组件当前无生产引用（仅测试使用），且 `ListPageTemplate.pagination.onPageSizeChange` 为可选 → 删除该键，由模板默认行为接管，避免"点了页大小没反应"的假回调。
+- 空实现 2 → **0**（基线清零，`check-empty-handlers.mjs --gate` hits 0 PASS）；`AdminAuditMonitoringComponents.test.tsx` 10 passed。**池 v146**：候选 524、P1 3、P2 21、下线候选 500、占位/别名 35、非前端绑定豁免 52（不变）。
+
+## 当前状态（v146 · 空实现收口完成）
+
+- 池：候选 **524**、P0 0、**P1 3**（gis sync 两批 + qms quality-tasks status，均有定性阻塞待对齐）、P2 21、下线候选 500、占位/别名 35、契约兜底桩 0、非前端绑定豁免 52。
+- 空实现：**0**（原基线 40，历时 #764/#768/#775/#781/#786/#790/#795/#798/#801/本批十次合入清零）。
+- 后续重点：P1 三条定性（需移动端接入方确认）、P2 21 条按产品优先级逐条接。
