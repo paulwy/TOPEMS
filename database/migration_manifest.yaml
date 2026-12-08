@@ -4995,3 +4995,10 @@ backfilled_legacy_versions:
     effect: "ehs.qa_ehs_hazardous_materials 的 category / hazard_level / unit 三列码值化：新增 CHECK 约束 ck_ehs_materials_category_codes（flammable/explosive/toxic/corrosive/oxidizing/radioactive）、ck_ehs_materials_hazard_level_codes（level_1..level_4，level_1 最高）、ck_ehs_materials_unit_codes（kg/L/bottle/drum/box/bag）；DO 块内 IF NOT EXISTS 幂等，三列可空，空串落 NULL；生产表当前 0 行无需回填。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 3 条 ALTER TABLE ADD CONSTRAINT（可空列 + CHECK，幂等守卫）。"
     note: "2026-12-08 EHS 危化品字段码值化（#831）；本条目只补台账登记，不改迁移内容。"
+  - version: "20261208430000"
+    file: "database/migrations/20261208430000_pdm_configuration_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    effect: "PDM 产品配置码值化：status=draft/active/archived；config_items=express_shipping/free_delivery/quality_warranty/dedicated_support（jsonb 字符串数组）。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅状态码值约束/说明，无破坏性数据变更。"
+    note: "2026-12-08 并行批次迁移补登（A6 迁移对账）。"
