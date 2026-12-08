@@ -108,6 +108,26 @@ pub fn ebom_to_mbom_qty(
     qty
 }
 
+/// `pdm.pdm_bom_items.unit` 的唯一取值集合（BOM 明细单位码值）。
+const BOM_ITEM_UNIT_CODES: [&str; 4] = ["kg", "pcs", "m", "l"];
+
+fn normalize_bom_item_unit(raw: Option<&str>) -> std::result::Result<Option<String>, String> {
+    let Some(value) = raw else { return Ok(None) };
+    let v = value.trim();
+    if v.is_empty() {
+        return Ok(None);
+    }
+    if BOM_ITEM_UNIT_CODES.contains(&v) {
+        Ok(Some(v.to_string()))
+    } else {
+        Err(format!(
+            "无效的 BOM 明细单位 \"{}\", 允许: {}",
+            v,
+            BOM_ITEM_UNIT_CODES.join("/")
+        ))
+    }
+}
+
 /// BOM 汇总总成本：parts_cost = sum(qty_required[i] * unit_cost[i])
 /// unknown_cost_parts: 返回找不到 unit_cost 的 key 列表
 pub fn calculate_total_bom_cost(
@@ -1184,7 +1204,7 @@ pub async fn create_bom_item(
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     _headers: axum::http::HeaderMap,
-    Json(payload): Json<CreateBomItemRequest>,
+    Json(mut payload): Json<CreateBomItemRequest>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -1209,6 +1229,10 @@ pub async fn create_bom_item(
         );
         return ApiResponse::bad_request("缺少租户上下文");
     };
+    match normalize_bom_item_unit(payload.unit.as_deref()) {
+        Ok(unit) => payload.unit = unit,
+        Err(hint) => return ApiResponse::bad_request(&hint),
+    }
     let result = insert_bom_item(&mut scope, tenant_id, &payload).await;
 
     match result {
@@ -1286,6 +1310,10 @@ pub async fn update_bom_item(
         );
         return ApiResponse::bad_request("缺少租户上下文");
     };
+    let unit = match normalize_bom_item_unit(payload.unit.as_deref()) {
+        Ok(v) => v,
+        Err(hint) => return ApiResponse::bad_request(&hint),
+    };
     let result = sqlx::query_as::<_, BomItem>(
         r#"
         UPDATE pdm.pdm_bom_items
@@ -1305,7 +1333,7 @@ pub async fn update_bom_item(
     .bind(tenant_id)
     .bind(&payload.part_number)
     .bind(&payload.part_name)
-    .bind(&payload.unit)
+    .bind(&unit)
     .bind(&payload.quantity)
     .bind(payload.level)
     .bind(&payload.remarks)
@@ -1421,6 +1449,10 @@ pub async fn batch_create_bom_items(
 
     for mut item in payload.items {
         item.bom_version_id = id;
+        match normalize_bom_item_unit(item.unit.as_deref()) {
+            Ok(unit) => item.unit = unit,
+            Err(hint) => return ApiResponse::bad_request(&hint),
+        }
         match insert_bom_item(&mut scope, tenant_id, &item).await {
             Ok(row) => created.push(row),
             Err(e) => {
@@ -1589,4 +1621,19 @@ pub async fn list_bom_comparisons() -> ApiResponse<serde_json::Value> {
 )]
 pub async fn get_bom_comparison(Path(_id): Path<Uuid>) -> ApiResponse<serde_json::Value> {
     ApiResponse::not_found("BOM 对比结果未持久化，请重新发起对比")
+}
+
+#[cfg(test)]
+mod unit_code_tests {
+    use super::normalize_bom_item_unit;
+
+    #[test]
+    fn bom_item_unit_accepts_codes_rejects_chinese() {
+        assert_eq!(normalize_bom_item_unit(None).unwrap(), None);
+        assert_eq!(normalize_bom_item_unit(Some("  ")).unwrap(), None);
+        assert_eq!(normalize_bom_item_unit(Some("kg")).unwrap(), Some("kg".to_string()));
+        assert_eq!(normalize_bom_item_unit(Some("pcs")).unwrap(), Some("pcs".to_string()));
+        assert!(normalize_bom_item_unit(Some("米")).is_err());
+        assert!(normalize_bom_item_unit(Some("个")).is_err());
+    }
 }

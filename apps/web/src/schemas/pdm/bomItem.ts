@@ -55,9 +55,9 @@ export const bomItemSchema: EntitySchema = {
         type: 'static',
         options: [
           { value: 'kg', label: 'kg' },
-          { value: i18n.t('pdm.bom_item.k6'), label: i18n.t('pdm.bom_item.k7') },
-          { value: i18n.t('pdm.bom_item.k8'), label: i18n.t('pdm.bom_item.k9') },
-          { value: i18n.t('pdm.bom_item.k10'), label: i18n.t('pdm.bom_item.k11') },
+          { value: 'pcs', label: i18n.t('pdm.bom_item.k7') },
+          { value: 'm', label: i18n.t('pdm.bom_item.k9') },
+          { value: 'l', label: i18n.t('pdm.bom_item.k11') },
         ],
       },
       listWidth: 80,
