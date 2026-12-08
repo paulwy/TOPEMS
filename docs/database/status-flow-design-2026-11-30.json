@@ -377,7 +377,7 @@
     {
      "from": "*",
      "to": "calibrated",
-     "where": "svc/lims/src/modules/instrument.rs:531",
+     "where": "svc/lims/src/modules/instrument.rs:536",
      "fn": "calibrate"
     }
    ],
@@ -477,19 +477,19 @@
     {
      "from": "*",
      "to": "sample_received",
-     "where": "svc/lims/src/modules/proficiency_testing.rs:919",
+     "where": "svc/lims/src/modules/proficiency_testing.rs:940",
      "fn": "receive_sample"
     },
     {
      "from": "*",
      "to": "testing",
-     "where": "svc/lims/src/modules/proficiency_testing.rs:1169",
+     "where": "svc/lims/src/modules/proficiency_testing.rs:1190",
      "fn": "submit_result"
     },
     {
      "from": "*",
      "to": "evaluated",
-     "where": "svc/lims/src/modules/proficiency_testing.rs:1420",
+     "where": "svc/lims/src/modules/proficiency_testing.rs:1441",
      "fn": "evaluate_result"
     }
    ],
@@ -521,13 +521,13 @@
     {
      "from": "*",
      "to": "assigned",
-     "where": "svc/lims/src/modules/sample_barcode.rs:1265",
+     "where": "svc/lims/src/modules/sample_barcode.rs:1297",
      "fn": "assign_rfid_tag"
     },
     {
      "from": "*",
      "to": "unused",
-     "where": "svc/lims/src/modules/sample_barcode.rs:1347",
+     "where": "svc/lims/src/modules/sample_barcode.rs:1379",
      "fn": "unassign_rfid_tag"
     }
    ],
