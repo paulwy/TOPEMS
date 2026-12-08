@@ -51,7 +51,6 @@
     "medium": "Enabling",
     "template_fail": "Failed to update push template"
   },
-  "pushnotificationpage": {},
   "mobile": {
     "approval": {
       "tab": {
@@ -823,17 +822,6 @@
     "search": "Search history",
     "task": "Task"
   },
-  "mobileattendancepage": {},
-  "mobileproductionpage": {},
-  "mobilequalitypage": {},
-  "mobilescanpage": {},
-  "mobileapprovalpage": {
-    "处理中": {
-      "": {
-        "": {}
-      }
-    }
-  },
   "mobile_home_page": {
     "1": "1Hourfront",
     "2": "2 Hourthento Period",
@@ -888,20 +876,6 @@
     "purchase": "Purchase Order Approval",
     "task": "Task"
   },
-  "mobilehomepage": {
-    "移动端首页 - V4": {}
-  },
-  "mobileworkbenchpage": {},
-  "mobilenotificationpage": {
-    "TOPEMS移动端v2": {
-      "5": {}
-    },
-    "TOPEMS 移动端 v2": {
-      "5": {}
-    }
-  },
-  "mobileinventorypage": {},
-  "mobiletasklistpage": {},
   "mobile_inventory_page": {
     "": "Continue",
     "100_f": "Capacitor 100μF",
@@ -962,15 +936,6 @@
     "search_task": "Search task no. or title",
     "task": "No tasks in this category"
   },
-  "mobileprofilepage": {
-    "版本2": {
-      "1": {}
-    },
-    "版本 2": {
-      "1": {}
-    }
-  },
-  "mobilesettingspage": {},
   "notification_settings_page": {
     "": "Reset to Default",
     "config": "Configure push notification parameters",
@@ -985,7 +950,6 @@
     "success": "Success",
     "time": "Notification TTL on device(sec)"
   },
-  "notificationsettingspage": {},
   "mobile.production.empty_orders_title": "No work orders",
   "mobile.production.empty_orders_desc": "No work orders match the current filter",
   "mobile.production.empty_reports_title": "No work reports",

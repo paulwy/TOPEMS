@@ -1191,12 +1191,6 @@
       "tab_rejected": "Non-Conforming"
     }
   },
-  "qmsdashboardpage": {},
-  "qmseightdpage": {},
-  "qmsspcpage": {},
-  "qmsfmeapage": {},
-  "qmsnonconformancepage": {},
-  "qmsstandardlistpage": {},
   "qms_eight_d_detail_page": {
     "8d_0": "8D Report Closure",
     "k1": "[Root Cause Analysis Complete]",
@@ -1207,10 +1201,6 @@
     "rpn_1": "\n           Max RPN: ",
     "top10rpn_2": "Top 10 Risk Items by RPN"
   },
-  "qmsapqppage": {},
-  "qmsauditmanagementpage": {},
-  "qmsqualitycontrolpage": {},
-  "qmsqualitycostpage": {},
   "qms.nav.module_name": "QMS",
   "qms.nav.qms-dashboard": "QMS Overview",
   "qms.nav.qms-inspection": "Inspections",
