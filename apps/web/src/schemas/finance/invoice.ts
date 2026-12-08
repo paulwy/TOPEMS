@@ -55,12 +55,12 @@ export const invoiceSchema: EntitySchema = {
       name: 'invoice_type',
       label: i18n.t('finance.invoice.k2'),
       type: 'select',
-      defaultValue: '普通发票',
+      defaultValue: 'vat_general',
       options: {
         type: 'static',
         options: [
-          { value: '专用发票', label: i18n.t('finance.invoice.k3') },
-          { value: '普通发票', label: i18n.t('finance.invoice.k4') },
+          { value: 'vat_special', label: i18n.t('finance.invoice.k3') },
+          { value: 'vat_general', label: i18n.t('finance.invoice.k4') },
         ],
       },
       listWidth: 130,

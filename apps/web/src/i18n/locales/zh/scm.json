@@ -5119,5 +5119,6 @@
   "scm.freeze_review.k27": "解冻或换供要写明依据",
   "scm.freeze_review.k28": "复盘结论已记录",
   "scm.freeze_review.k29": "{{n}} 天",
-  "scm.switch_supplier.k44": "未识别等级"
+  "scm.switch_supplier.k44": "未识别等级",
+  "scm.supplier_cert_request.default_business_license": "营业执照"
 }

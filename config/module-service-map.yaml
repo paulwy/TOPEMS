@@ -1,6 +1,6 @@
 # 模块 ↔ 服务 ↔ API 前缀 ↔ 主表 映射（自动生成，勿手改）
 # 生成器：scripts/generate-module-service-map.mjs --write
-# 生成日期：2026-12-07
+# 生成日期：2026-12-08
 # 说明：模块→服务 由「组件实际 import 的 @/api 目录 → 客户端 → /api 前缀」推导；
 #       服务→schema 取 scripts/schema_boundary.json；表数取迁移里的 CREATE TABLE 计数。
 version: 1
@@ -226,7 +226,7 @@ modules:
     services: [crm, erp, finance, lims, monitor, rd, unified-core]
     schemas: [crm, erp, finance, hrm, lims, master_data, public, rs, shared]
     primary_tables: [crm.audit_logs, crm.customers, erp.audit_logs, erp.bank_accounts, erp.customers, erp.materials, erp.vouchers, finance.accounting_subjects, finance.expenses, finance.payables]
-    unmatched_resources: [analytes, approval-configs, audit-v52, aux-accounts, balance-sheet, barcodes, batch-trace, bootstrap, budgets, bugs, builds, business-metrics, cash-flow, collection-tasks, collections, compliance-v51, counterparty, currencies, deploys, entities, erp-plugin, forecasting, hr, income-statement, instrument-data, ledger, lifecycle-stages, marketplace, master-data, master-data-refs, mdm-v49, members, method-categories, method-validations, migrations, milestones, navigation-config, parse-rules, payment-records, payments, period, periods, phases, plugins, prepayments, print-config, production-orders, pt-corrective-actions, pt-evaluations, pt-plans, pt-results, pt-samples, receivables, records, refunds, rfid-tags, rules, sagas, sales-collections, slos, suppression, sync, sync-records, system, tasks, templates, test-methods, tests, thresholds, trial-balance, u8-import, uncertainty, uncertainty-components, uncertainty-projects, uncertainty-sources, voucher-generation-rules, voucher-templates]
+    unmatched_resources: [analytes, approval-configs, audit-v52, aux-accounts, balance-sheet, barcodes, batch-trace, bootstrap, budgets, bugs, builds, business-metrics, calibration-records, cash-flow, collection-tasks, collections, compliance-v51, counterparty, currencies, deploys, entities, erp-plugin, forecasting, hr, income-statement, instrument-data, ledger, lifecycle-stages, marketplace, master-data, master-data-refs, mdm-v49, members, method-categories, method-validations, migrations, milestones, navigation-config, parse-rules, payment-records, payments, period, periods, phases, plugins, prepayments, print-config, production-orders, pt-corrective-actions, pt-evaluations, pt-plans, pt-results, pt-samples, receivables, records, refunds, rfid-tags, rules, sagas, sales-collections, slos, suppression, sync, sync-records, system, tasks, templates, test-methods, tests, thresholds, trial-balance, u8-import, uncertainty, uncertainty-components, uncertainty-projects, uncertainty-sources, voucher-generation-rules, voucher-templates]
   - name: ai
     route_prefix: /ai
     api_dirs: [ai]
@@ -370,7 +370,7 @@ modules:
     services: [lims]
     schemas: [lims, public]
     primary_tables: [lims.audit_logs, lims.instruments, lims.reagents, lims.samples, lims.instrument_calibrations, lims.maintenance_records, lims.reagent_usages]
-    unmatched_resources: [analytes, barcodes, collection-tasks, instrument-data, lifecycle-stages, method-categories, method-validations, parse-rules, print-config, pt-corrective-actions, pt-evaluations, pt-plans, pt-results, pt-samples, records, rfid-tags, sync, sync-records, tasks, test-methods, uncertainty, uncertainty-components, uncertainty-projects, uncertainty-sources]
+    unmatched_resources: [analytes, barcodes, calibration-records, collection-tasks, instrument-data, lifecycle-stages, method-categories, method-validations, parse-rules, print-config, pt-corrective-actions, pt-evaluations, pt-plans, pt-results, pt-samples, records, rfid-tags, sync, sync-records, tasks, test-methods, uncertainty, uncertainty-components, uncertainty-projects, uncertainty-sources]
   - name: master
     route_prefix: /master
     api_dirs: [master-data, unified-core]

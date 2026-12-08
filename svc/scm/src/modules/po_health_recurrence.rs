@@ -320,7 +320,7 @@ pub(crate) async fn board(
             closed_count += 1;
             if note.trim().is_empty() {
                 let owner = if raw_owner.trim().is_empty() {
-                    "未指派".to_string()
+                    "unassigned".to_string()
                 } else {
                     raw_owner.trim().to_string()
                 };

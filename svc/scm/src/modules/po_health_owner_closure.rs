@@ -29,7 +29,7 @@ use crate::shared::cast::{count_i64, ratio_i64};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 没有责任人的单归到这个桶，前端不允许改名，避免出现「其他人」这种模棱两可的桶。
-pub const UNASSIGNED: &str = "未指派";
+pub const UNASSIGNED: &str = "unassigned";
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/purchase-orders/health-actions/owners", get(owners))

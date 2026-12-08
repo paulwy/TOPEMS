@@ -338,7 +338,9 @@ where
         total_amount: r.get("total_amount"),
         paid_amount: r.get("paid_amount"),
         status: r.get("status"),
-        invoice_type: r.get("invoice_type"),
+        invoice_type: normalize_invoice_type(&r.get::<String, _>("invoice_type"))
+            .unwrap_or("tax")
+            .to_string(),
         cancel_reason: r.get("cancel_reason"),
         red_flush_of: r.get("red_flush_of"),
     }))
@@ -365,6 +367,19 @@ pub async fn list_sales_invoices(
     let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
 
+    let invoice_type_filter: Option<String> = match params.invoice_type.as_deref() {
+        None => None,
+        Some(t) if t.trim().is_empty() => None,
+        Some(t) => match normalize_invoice_type(t) {
+            Some(code) => Some(code.to_string()),
+            None => {
+                return ApiResponse::<Paginated<SalesInvoiceOut>>::unprocessable(
+                    "invoice_type 仅支持 tax/vat_general/vat_special（历史中文值已自动归一）",
+                )
+            }
+        },
+    };
+
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失");
@@ -384,7 +399,7 @@ pub async fn list_sales_invoices(
     )
     .bind(params.customer_id)
     .bind(&params.status)
-    .bind(&params.invoice_type)
+    .bind(&invoice_type_filter)
     .bind(&params.start_date)
     .bind(&params.end_date)
     .fetch_one(&mut scope)
@@ -414,7 +429,7 @@ pub async fn list_sales_invoices(
     )
     .bind(params.customer_id)
     .bind(&params.status)
-    .bind(&params.invoice_type)
+    .bind(&invoice_type_filter)
     .bind(&params.start_date)
     .bind(&params.end_date)
     .bind(page_size)
@@ -436,7 +451,9 @@ pub async fn list_sales_invoices(
                 total_amount: r.get("total_amount"),
                 paid_amount: r.get("paid_amount"),
                 status: r.get("status"),
-                invoice_type: r.get("invoice_type"),
+                invoice_type: normalize_invoice_type(&r.get::<String, _>("invoice_type"))
+            .unwrap_or("tax")
+            .to_string(),
                 cancel_reason: r.get("cancel_reason"),
                 red_flush_of: r.get("red_flush_of"),
             })
@@ -507,9 +524,15 @@ pub async fn get_sales_invoice(
     }
 }
 
-/// 发票类型合法值（与 DB CHECK 约束一致）：tax / 普通发票 / 专用发票
-fn validate_invoice_type(v: &str) -> bool {
-    matches!(v, "tax" | "普通发票" | "专用发票")
+/// 发票类型归一（DB 只存码值）：tax / vat_general / vat_special。
+/// 历史中文值（普通发票 / 专用发票）在读写两侧统一归一，兼容老客户端与老数据。
+fn normalize_invoice_type(v: &str) -> Option<&'static str> {
+    match v.trim() {
+        "tax" => Some("tax"),
+        "vat_general" | "普通发票" => Some("vat_general"),
+        "vat_special" | "专用发票" => Some("vat_special"),
+        _ => None,
+    }
 }
 
 /// POST /sales-invoices
@@ -530,15 +553,17 @@ pub async fn create_sales_invoice(
     if tenant_id.is_nil() {
         return ApiResponse::<SalesInvoiceOut>::bad_request("缺少租户上下文");
     }
-    let inv_type = if payload.invoice_type.is_empty() {
+    let inv_type = if payload.invoice_type.trim().is_empty() {
         "tax".to_string()
     } else {
-        if !validate_invoice_type(&payload.invoice_type) {
-            return ApiResponse::<SalesInvoiceOut>::unprocessable(
-                "invoice_type 仅支持 tax/普通发票/专用发票",
-            );
+        match normalize_invoice_type(&payload.invoice_type) {
+            Some(code) => code.to_string(),
+            None => {
+                return ApiResponse::<SalesInvoiceOut>::unprocessable(
+                    "invoice_type 仅支持 tax/vat_general/vat_special（历史中文值已自动归一）",
+                )
+            }
         }
-        payload.invoice_type.clone()
     };
     let total = if payload.total_amount > Decimal::ZERO {
         payload.total_amount
@@ -615,13 +640,18 @@ pub async fn update_sales_invoice(
     if tenant_id.is_nil() {
         return ApiResponse::<SalesInvoiceOut>::bad_request("缺少租户上下文");
     }
-    if let Some(t) = &payload.invoice_type {
-        if !validate_invoice_type(t) {
-            return ApiResponse::<SalesInvoiceOut>::unprocessable(
-                "invoice_type 仅支持 tax/普通发票/专用发票",
-            );
-        }
-    }
+    let inv_type_update: Option<String> = match payload.invoice_type.as_deref() {
+        None => None,
+        Some(t) if t.trim().is_empty() => None,
+        Some(t) => match normalize_invoice_type(t) {
+            Some(code) => Some(code.to_string()),
+            None => {
+                return ApiResponse::<SalesInvoiceOut>::unprocessable(
+                    "invoice_type 仅支持 tax/vat_general/vat_special（历史中文值已自动归一）",
+                )
+            }
+        },
+    };
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -651,7 +681,7 @@ pub async fn update_sales_invoice(
     .bind(&payload.due_date)
     .bind(payload.amount)
     .bind(payload.tax_amount)
-    .bind(&payload.invoice_type)
+    .bind(&inv_type_update)
     .fetch_optional(&mut scope)
     .await
     {

@@ -215,7 +215,7 @@ export default function SupplierCertificateDialog({
       requestId: supplier.requestId,
       supplierId: supplier.supplierId,
       supplierName: supplier.supplierName,
-      certName: supplier.certName ?? '营业执照',
+      certName: supplier.certName ?? t('scm.supplier_cert_request.default_business_license'),
       certType: 'business_license',
       oldValidTo: null,
     });
@@ -703,7 +703,7 @@ export default function SupplierCertificateDialog({
                                       setRequestTarget({
                                         supplierId: m.supplierId,
                                         supplierName: m.supplierName,
-                                        certName: '营业执照',
+                                        certName: t('scm.supplier_cert_request.default_business_license'),
                                         certType: 'business_license',
                                       });
                                       setRequestForm({

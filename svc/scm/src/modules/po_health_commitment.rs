@@ -245,7 +245,7 @@ pub(crate) async fn board(
         let po_no: String = r.try_get("po_no").unwrap_or_default();
         let raw_owner: String = r.try_get("owner_name").unwrap_or_default();
         let owner_name = if raw_owner.trim().is_empty() {
-            "未指派".to_string()
+            "unassigned".to_string()
         } else {
             raw_owner.trim().to_string()
         };

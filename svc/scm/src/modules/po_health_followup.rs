@@ -644,7 +644,7 @@ pub(crate) async fn generate(
             for r in &rows {
                 let raw: String = r.try_get("owner_name").unwrap_or_default();
                 let owner = if raw.trim().is_empty() {
-                    "未指派".to_string()
+                    "unassigned".to_string()
                 } else {
                     raw.trim().to_string()
                 };
@@ -706,7 +706,7 @@ pub(crate) async fn generate(
                 let status: String = r.try_get("status").unwrap_or_default();
                 let raw: String = r.try_get("owner_name").unwrap_or_default();
                 let owner = if raw.trim().is_empty() {
-                    "未指派".to_string()
+                    "unassigned".to_string()
                 } else {
                     raw.trim().to_string()
                 };
@@ -732,7 +732,7 @@ pub(crate) async fn generate(
                     .iter()
                     .max_by_key(|(_, c)| *c)
                     .map(|(o, _)| o.clone())
-                    .unwrap_or_else(|| "未指派".to_string());
+                    .unwrap_or_else(|| "unassigned".to_string());
                 let label = super::po_health_recurrence::flag_label(&flag);
                 let title = format!(
                     "复盘「{label}」复发（在办 {} 张、已销号过）",

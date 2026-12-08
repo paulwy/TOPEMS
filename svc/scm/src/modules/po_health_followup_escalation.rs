@@ -160,7 +160,7 @@ async fn load_board(
             title: r.try_get("title").unwrap_or_default(),
             owner_name: r
                 .try_get::<String, _>("owner_name")
-                .unwrap_or_else(|_| "未指派".into()),
+                .unwrap_or_else(|_| "unassigned".into()),
             due_date: r.try_get("due_date").unwrap_or_default(),
             days_past,
             tier_label: tier_label(&tier).to_string(),

@@ -37,9 +37,31 @@ async function toCreatePayload(data: InvoiceFormData) {
     amount,
     tax_amount: taxAmount,
     totalAmount: amount + taxAmount,
-    invoice_type: ((data.invoice_type as string | undefined) || '普通发票') as
-      'tax' | '普通发票' | '专用发票',
+    invoice_type: normalizeInvoiceType(data.invoice_type as string | undefined),
   };
+}
+
+
+/** 发票类型码（DB 只存码值）：tax / vat_general / vat_special。 */
+export type InvoiceTypeCode = 'tax' | 'vat_general' | 'vat_special';
+
+/**
+ * 历史中文值 → 码值。过渡期兼容：生产仍有旧中文值行或老客户端回传时使用；
+ * 移除条件：生产 invoice_type 无非码值行 + 旧版前端全部下线。
+ */
+function normalizeInvoiceType(v?: string): InvoiceTypeCode {
+  switch ((v ?? '').trim()) {
+    case 'vat_special':
+    case '专用发票':
+      return 'vat_special';
+    case 'tax':
+      return 'tax';
+    case 'vat_general':
+    case '普通发票':
+      return 'vat_general';
+    default:
+      return 'vat_general';
+  }
 }
 
 function toUpdatePayload(data: InvoiceFormData) {
@@ -50,7 +72,7 @@ function toUpdatePayload(data: InvoiceFormData) {
     due_date: (data.due_date as string | undefined) || undefined,
     amount,
     tax_amount: taxAmount,
-    invoice_type: (data.invoice_type as 'tax' | '普通发票' | '专用发票' | undefined) || undefined,
+    invoice_type: (data.invoice_type as InvoiceTypeCode | undefined) || undefined,
   };
 }
 
