@@ -11,6 +11,7 @@ use topems_shared_boundary::only_own_schema_query;
 use uuid::Uuid;
 
 use super::delivery_appointment_status::DeliveryAppointmentStatus;
+use super::delivery_method::DeliveryMethod;
 use super::ApiState;
 use crate::models::supplier_delivery_appointment::{
     ArrivalConfirmRequest, CancelRequest, CompleteRequest,
@@ -492,11 +493,16 @@ pub async fn create_appointment(
         Err(e) => return e.0,
     };
 
-    if req.delivery_method.trim().is_empty() {
-        return ApiResponse::from(TopemsError::ValidationFailed(
-            "送货方式不能为空".to_string(),
-        ));
-    }
+    let delivery_method = match DeliveryMethod::from_db_str(&req.delivery_method) {
+        Some(method) => method.as_db_str().to_string(),
+        None => {
+            return ApiResponse::from(TopemsError::ValidationFailed(format!(
+                "无效的送货方式 \"{}\", 允许: {}",
+                req.delivery_method.trim(),
+                DeliveryMethod::allowed_hint()
+            )))
+        }
+    };
 
     let request_data = serde_json::to_value(&req).ok();
     let id = Uuid::new_v4();
@@ -527,7 +533,7 @@ pub async fn create_appointment(
         .bind(&req.supplier_name)
         .bind(req.delivery_date)
         .bind(req.delivery_time)
-        .bind(&req.delivery_method)
+        .bind(&delivery_method)
         .bind(&req.vehicle_no)
         .bind(&req.driver_name)
         .bind(&req.driver_phone)
@@ -712,7 +718,26 @@ pub async fn update_appointment(
     let purchase_order_no = req.purchase_order_no.or(existing.purchase_order_no);
     let delivery_date = req.delivery_date.unwrap_or(existing.delivery_date);
     let delivery_time = req.delivery_time.or(existing.delivery_time);
-    let delivery_method = req.delivery_method.unwrap_or(existing.delivery_method);
+    let delivery_method = match req.delivery_method.as_deref() {
+        None | Some("") => match DeliveryMethod::from_db_str(&existing.delivery_method) {
+            Some(method) => method.as_db_str().to_string(),
+            None => {
+                return ApiResponse::from(TopemsError::ValidationFailed(
+                    "送货预约存量送货方式非法".to_string(),
+                ))
+            }
+        },
+        Some(raw) => match DeliveryMethod::from_db_str(raw) {
+            Some(method) => method.as_db_str().to_string(),
+            None => {
+                return ApiResponse::from(TopemsError::ValidationFailed(format!(
+                    "无效的送货方式 \"{}\", 允许: {}",
+                    raw.trim(),
+                    DeliveryMethod::allowed_hint()
+                )))
+            }
+        },
+    };
     let vehicle_no = req.vehicle_no.or(existing.vehicle_no);
     let driver_name = req.driver_name.or(existing.driver_name);
     let driver_phone = req.driver_phone.or(existing.driver_phone);
