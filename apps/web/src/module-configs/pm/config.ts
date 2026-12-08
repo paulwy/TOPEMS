@@ -17,6 +17,7 @@ export const PM_PATHS = {
   contractDetail: '/pm/contracts/:id',
   resources: '/pm/resources',
   templates: '/pm/templates',
+  reportTemplates: '/pm/report-templates',
   reports: '/pm/reports',
   taskKanban: '/pm/task-kanban',
   projectWizard: '/pm/project-wizard',
@@ -145,8 +146,27 @@ const projectTimelineRoute: RouteConfigV2 = {
   action: 'read',
 };
 
+const pmReportTemplatesRoute: RouteConfigV2 = {
+  path: PM_PATHS.reportTemplates,
+  element: lazyWithRetry(
+    () => import('@/components/pm/PmReportTemplatePage'),
+    'PmReportTemplatePage'
+  ),
+  module: 'pm',
+  code: 'pm-report-templates',
+  get title() {
+    return i18n.t('pm.nav.pm-report-templates');
+  },
+  titleKey: 'pm.nav.pm-report-templates',
+  template: 'list',
+  group: 'business',
+  requiredPermissions: ['pm:dashboard:read'],
+  action: 'read',
+};
+
 const pmRoutes: RouteConfigV2[] = [
   pmDashboardRoute,
+  pmReportTemplatesRoute,
   pmProjectListRoute,
   {
     path: PM_PATHS.projectCreate,
@@ -347,6 +367,22 @@ export const pmNavConfig: ModuleNavConfig = {
       showInTabs: true,
       get description() {
         return i18n.t('pm.nav.pm-dashboard_desc');
+      },
+    },
+    {
+      code: 'pm-report-templates',
+      get label() {
+        return i18n.t('pm.nav.pm-report-templates');
+      },
+      labelKey: 'pm.nav.pm-report-templates',
+      icon: 'FileText',
+      path: PM_PATHS.reportTemplates,
+      permission: 'pm:dashboard:read',
+      order: 20,
+      group: 'business',
+      showInTabs: true,
+      get description() {
+        return i18n.t('pm.nav.pm-report-templates_desc');
       },
     },
     {
