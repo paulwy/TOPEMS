@@ -1916,6 +1916,14 @@ pub async fn get_policies(
 }
 
 /// 扁平契约 `GET /lifecycle/policies/{id}`：单条策略查询，不存在返回业务 404（非 catch-all）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:schema:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/master-data/lifecycle/policies/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn get_policy(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

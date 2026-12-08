@@ -342,6 +342,9 @@ fn _detailed_health() {}
         crate::modules::metadata_v60::get_lifecycle_history,
         crate::modules::metadata_v60::create_policy,
         crate::modules::metadata_v60::get_policies,
+        crate::modules::contract_fallbacks::governance_entity_pair_alias,
+        crate::modules::contract_fallbacks::lifecycle_policy_v60_alias,
+        crate::modules::metadata_v60::get_policy,
         crate::modules::metadata_v60::auto_transition,
         crate::modules::metadata_v60::get_lifecycle_dashboard,
         crate::modules::metadata_v60::bulk_transition,
@@ -435,9 +438,6 @@ fn _detailed_health() {}
         crate::modules::supplier_master::create_supplier,
         crate::modules::supplier_master::update_supplier,
         crate::modules::supplier_master::delete_supplier,
-        crate::openapi::_doc_api_master_data_mdm_v59_governance_entity_entity_type_entity_id_get,
-        _doc_gap_t215_8b76934752,
-        _doc_gap_t215_ce2ba2440d,
         // ===== #62 coverage：v74 扁平根契约之外的版本/嵌套前缀别名（同源 handler，影子函数补登记） =====
         _doc_gap_62_md_uoms_list,
         _doc_gap_62_md_uoms_create,
@@ -497,38 +497,6 @@ mod tests {
         tracing::info!("OpenAPI spec written to {:?}", out_path);
     }
 }
-
-/// 文档用：GET /api/master-data/mdm-v59/governance/entity/{entity_type}/{entity_id}（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["master-data:read"])),
-    path = "/api/master-data/mdm-v59/governance/entity/{entity_type}/{entity_id}",
-    tag = "master-data",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_master_data_mdm_v59_governance_entity_entity_type_entity_id_get() {}
-
-/// 文档用：GET /api/master-data/lifecycle/policies/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["master-data:schema:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/master-data/lifecycle/policies/{id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_8b76934752() {}
-
-/// 文档用：GET /api/master-data/mdm-v60/lifecycle/policies/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["master-data:schema:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/master-data/mdm-v60/lifecycle/policies/{id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_ce2ba2440d() {}
 
 // =============================================================================
 // #62 coverage 补登记：v74 扁平根契约之外仍在挂载的版本/嵌套前缀别名。

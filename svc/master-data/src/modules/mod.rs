@@ -432,7 +432,10 @@ pub fn create_routes() -> Router<AppState> {
                 )
                 // 前端按 /governance/entity/{entityType}/{entityId} 两段调用，
                 // 实体类型维度建议待落地，先挂空列表兜底避免裸 404。
-                .route("/governance/entity/{a}/{b}", get(contract_fallbacks::list))
+                .route(
+                    "/governance/entity/{entity_type}/{entity_id}",
+                    get(contract_fallbacks::governance_entity_pair_alias),
+                )
                 .route(
                     "/governance/apply/{id}",
                     post(ai_governance_v59::apply_suggestion),
@@ -549,7 +552,10 @@ pub fn create_routes() -> Router<AppState> {
                 .route("/lifecycle/policy", post(metadata_v60::create_policy))
                 .route("/lifecycle/policies", get(metadata_v60::get_policies))
                 // 单条策略查询尾段待落地，先挂空列表兜底避免裸 404。
-                .route("/lifecycle/policies/{id}", get(contract_fallbacks::list))
+                .route(
+                    "/lifecycle/policies/{id}",
+                    get(contract_fallbacks::lifecycle_policy_v60_alias),
+                )
                 .route(
                     "/lifecycle/auto-transition",
                     post(metadata_v60::auto_transition),
