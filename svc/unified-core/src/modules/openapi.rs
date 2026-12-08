@@ -345,6 +345,12 @@ pub struct Permission {
         crate::modules::file::manage::get_shared_files,
         crate::modules::file::manage::get_file_stats,
         crate::modules::file::manage::export_files,
+        // ===== File module - attachments（业务附件绑定/列表/详情/下载/解绑） =====
+        crate::modules::file::attachment::list_attachments,
+        crate::modules::file::attachment::get_attachment,
+        crate::modules::file::attachment::create_attachment,
+        crate::modules::file::attachment::delete_attachment,
+        crate::modules::file::attachment::download_attachment,
         crate::modules::flow::variable::get_global_variables,
         crate::modules::flow::rule::list_rules,
         crate::modules::flow::rule::get_rule,
