@@ -1,6 +1,13 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
 
+/**
+ * 试剂档案。字段名必须与 lims.qa_lab_reagents 的实际列一一对应——
+ * 此前表单用的是 code/supplier/min_stock/received_date/storage_condition/location/description，
+ * 后端 INSERT/UPDATE 根本不认这些键，填了也写不进库（静默丢弃），列表列头还全是空的。
+ * 库里真列：reagent_no / name / specification / manufacturer / batch_no /
+ *          quantity / unit / status / expired_at。
+ */
 export const reagentSchema: EntitySchema = {
   entity: 'reagent',
   title: i18n.t('lims.reagent.k0'),
@@ -16,11 +23,12 @@ export const reagentSchema: EntitySchema = {
 
   fields: [
     {
-      name: 'code',
+      // 后端按 LIMS-REA-<日期>-<序号> 自动生成，不参与新建表单
+      name: 'reagent_no',
       label: i18n.t('lims.reagent.k2'),
       type: 'text',
-      required: true,
       readonlyOnEdit: true,
+      showInForm: false,
       listWidth: 120,
     },
     {
@@ -31,40 +39,24 @@ export const reagentSchema: EntitySchema = {
       listWidth: 140,
     },
     {
-      name: 'category',
-      label: i18n.t('lims.reagent.k4'),
-      type: 'select',
-      defaultValue: '',
-      options: {
-        type: 'static',
-        options: [
-          { value: '', label: i18n.t('lims.reagent.k5') },
-          { value: i18n.t('lims.reagent.k6'), label: i18n.t('lims.reagent.k7') },
-          { value: i18n.t('lims.reagent.k8'), label: i18n.t('lims.reagent.k9') },
-          { value: i18n.t('lims.reagent.k10'), label: i18n.t('lims.reagent.k11') },
-          { value: i18n.t('lims.reagent.k12'), label: i18n.t('lims.reagent.k13') },
-        ],
-      },
-      listWidth: 100,
-    },
-    {
-      name: 'supplier',
-      label: i18n.t('lims.reagent.k14'),
-      type: 'text',
-      listWidth: 120,
-    },
-    {
       name: 'specification',
       label: i18n.t('lims.reagent.k15'),
       type: 'text',
-      showInList: false,
+      listWidth: 120,
       validation: [{ type: 'maxLength', value: 100 }],
     },
     {
-      name: 'unit',
-      label: i18n.t('lims.reagent.k16'),
+      name: 'manufacturer',
+      label: i18n.t('lims.reagent.field_manufacturer'),
       type: 'text',
-      listWidth: 80,
+      listWidth: 120,
+      validation: [{ type: 'maxLength', value: 100 }],
+    },
+    {
+      name: 'batch_no',
+      label: i18n.t('lims.reagent.k19'),
+      type: 'text',
+      listWidth: 120,
       validation: [{ type: 'maxLength', value: 50 }],
     },
     {
@@ -74,42 +66,17 @@ export const reagentSchema: EntitySchema = {
       listWidth: 100,
     },
     {
-      name: 'min_stock',
-      label: i18n.t('lims.reagent.k18'),
-      type: 'number',
-      showInList: false,
-    },
-    {
-      name: 'batch_no',
-      label: i18n.t('lims.reagent.k19'),
+      name: 'unit',
+      label: i18n.t('lims.reagent.k16'),
       type: 'text',
-      showInList: false,
+      listWidth: 80,
       validation: [{ type: 'maxLength', value: 50 }],
     },
     {
-      name: 'received_date',
-      label: i18n.t('lims.reagent.k20'),
-      type: 'date',
-      showInList: false,
-    },
-    {
-      name: 'expiry_date',
+      name: 'expired_at',
       label: i18n.t('lims.reagent.k21'),
       type: 'date',
       listWidth: 120,
-    },
-    {
-      name: 'storage_condition',
-      label: i18n.t('lims.reagent.k22'),
-      type: 'text',
-      showInList: false,
-    },
-    {
-      name: 'location',
-      label: i18n.t('lims.reagent.k23'),
-      type: 'text',
-      listWidth: 120,
-      validation: [{ type: 'maxLength', value: 200 }],
     },
     {
       name: 'status',
@@ -125,16 +92,10 @@ export const reagentSchema: EntitySchema = {
           { value: 'low_stock', label: i18n.t('lims.reagent.k29') },
           { value: 'expired', label: i18n.t('lims.reagent.k31') },
           { value: 'disabled', label: i18n.t('lims.reagent.k33') },
+          { value: 'depleted', label: i18n.t('lims.reagent.status_depleted') },
         ],
       },
       listWidth: 100,
-      validation: [{ type: 'maxLength', value: 50 }],
-    },
-    {
-      name: 'description',
-      label: i18n.t('lims.reagent.k34'),
-      type: 'textarea',
-      showInList: false,
     },
     {
       name: 'created_at',
@@ -148,30 +109,35 @@ export const reagentSchema: EntitySchema = {
 
   list: {
     columns: [
-      'code',
+      'reagent_no',
       'name',
-      'category',
-      'supplier',
+      'specification',
+      'manufacturer',
+      'batch_no',
       'quantity',
-      'expiry_date',
+      'unit',
+      'expired_at',
       'status',
-      'location',
     ],
-    searchFields: ['code', 'name', 'supplier'],
+    // 后端列表只按 name 做模糊查询
+    searchFields: ['name'],
     pageSize: 20,
     statusBadge: {
       field: 'status',
+      // 键必须是库里的码值（qa_lab_reagents 的 CHECK：normal/low_stock/expired/disabled/depleted）
       colorMap: {
-        [i18n.t('schemas.reagent.k0')]: 'success',
-        [i18n.t('schemas.reagent.k1')]: 'warning',
-        [i18n.t('schemas.reagent.k2')]: 'error',
-        [i18n.t('schemas.reagent.k3')]: 'default',
+        normal: 'success',
+        low_stock: 'warning',
+        expired: 'error',
+        disabled: 'default',
+        depleted: 'default',
       },
       labelMap: {
-        [i18n.t('schemas.reagent.k4')]: i18n.t('lims.reagent.k36'),
-        [i18n.t('schemas.reagent.k5')]: i18n.t('lims.reagent.k37'),
-        [i18n.t('schemas.reagent.k6')]: i18n.t('lims.reagent.k38'),
-        [i18n.t('schemas.reagent.k7')]: i18n.t('lims.reagent.k39'),
+        normal: i18n.t('lims.reagent.k27'),
+        low_stock: i18n.t('lims.reagent.k29'),
+        expired: i18n.t('lims.reagent.k31'),
+        disabled: i18n.t('lims.reagent.k33'),
+        depleted: i18n.t('lims.reagent.status_depleted'),
       },
     },
     filters: [
@@ -181,22 +147,11 @@ export const reagentSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('lims.reagent.k41'), value: 'all' },
-          { label: i18n.t('lims.reagent.k42'), value: i18n.t('lims.reagent.k43') },
-          { label: i18n.t('lims.reagent.k44'), value: i18n.t('lims.reagent.k45') },
-          { label: i18n.t('lims.reagent.k46'), value: i18n.t('lims.reagent.k47') },
-          { label: i18n.t('lims.reagent.k48'), value: i18n.t('lims.reagent.k49') },
-        ],
-      },
-      {
-        id: 'category',
-        label: i18n.t('lims.reagent.k50'),
-        type: 'select',
-        options: [
-          { label: i18n.t('lims.reagent.k51'), value: 'all' },
-          { label: i18n.t('lims.reagent.k52'), value: i18n.t('lims.reagent.k53') },
-          { label: i18n.t('lims.reagent.k54'), value: i18n.t('lims.reagent.k55') },
-          { label: i18n.t('lims.reagent.k56'), value: i18n.t('lims.reagent.k57') },
-          { label: i18n.t('lims.reagent.k58'), value: i18n.t('lims.reagent.k59') },
+          { label: i18n.t('lims.reagent.k42'), value: 'normal' },
+          { label: i18n.t('lims.reagent.k44'), value: 'low_stock' },
+          { label: i18n.t('lims.reagent.k46'), value: 'expired' },
+          { label: i18n.t('lims.reagent.k48'), value: 'disabled' },
+          { label: i18n.t('lims.reagent.status_depleted'), value: 'depleted' },
         ],
       },
     ],
@@ -207,19 +162,15 @@ export const reagentSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('lims.reagent.k60'),
-      fields: ['code', 'name', 'category', 'supplier'],
+      fields: ['reagent_no', 'name'],
     },
     {
       title: i18n.t('lims.reagent.k61'),
-      fields: ['specification', 'unit', 'quantity', 'min_stock'],
-    },
-    {
-      title: i18n.t('lims.reagent.k62'),
-      fields: ['batch_no', 'received_date', 'expiry_date', 'storage_condition', 'location'],
+      fields: ['specification', 'manufacturer', 'batch_no', 'quantity', 'unit'],
     },
     {
       title: i18n.t('lims.reagent.k63'),
-      fields: ['status', 'description'],
+      fields: ['expired_at', 'status'],
     },
   ],
 

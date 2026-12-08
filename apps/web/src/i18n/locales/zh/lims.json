@@ -284,6 +284,8 @@
   "lims.reagent.k29": "低库存",
   "lims.reagent.k31": "过期",
   "lims.reagent.k33": "停用",
+  "lims.reagent.status_depleted": "已耗尽",
+  "lims.reagent.field_manufacturer": "生产厂家",
   "lims.reagent.k34": "备注",
   "lims.reagent.k35": "创建时间",
   "lims.reagent.k36": "正常",
