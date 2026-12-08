@@ -216,13 +216,13 @@
     {
      "from": "running",
      "to": "offline",
-     "where": "svc/unified-core/src/main.rs:632",
+     "where": "svc/unified-core/src/main.rs:633",
      "fn": "main"
     },
     {
      "from": "running",
      "to": "offline",
-     "where": "svc/unified-core/src/main.rs:653",
+     "where": "svc/unified-core/src/main.rs:654",
      "fn": "main"
     }
    ],
@@ -370,17 +370,14 @@
    "key": "lims.qa_lab_instruments.status",
    "tier": "E1",
    "values": [
-    "normal",
     "calibrated"
    ],
-   "insert_values": [
-    "normal"
-   ],
+   "insert_values": [],
    "edges": [
     {
      "from": "*",
      "to": "calibrated",
-     "where": "svc/lims/src/modules/instrument.rs:499",
+     "where": "svc/lims/src/modules/instrument.rs:531",
      "fn": "calibrate"
     }
    ],
@@ -731,7 +728,7 @@
  "stats": {
   "cols": 56,
   "edges": 25,
-  "with_insert": 20,
+  "with_insert": 19,
   "with_edge": 13
  }
 }
