@@ -166,10 +166,10 @@ export const environmentMonitorSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('ehs.environment.k29'), value: 'all' },
-          { label: i18n.t('ehs.environment.k30'), value: i18n.t('ehs.environment.k31') },
-          { label: i18n.t('ehs.environment.k32'), value: i18n.t('ehs.environment.k33') },
-          { label: i18n.t('ehs.environment.k34'), value: i18n.t('ehs.environment.k35') },
-          { label: i18n.t('ehs.environment.k36'), value: i18n.t('ehs.environment.k37') },
+          { label: i18n.t('ehs.environment.k30'), value: 'water' },
+          { label: i18n.t('ehs.environment.k32'), value: 'air' },
+          { label: i18n.t('ehs.environment.k34'), value: 'noise' },
+          { label: i18n.t('ehs.environment.k36'), value: 'soil' },
         ],
       },
       {
