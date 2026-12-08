@@ -124,7 +124,7 @@ impl SearchRealModule {
         // 兼容前端无尾斜杠与带尾斜杠调用（axum 0.8 route 严格匹配，不自动重定向）。
         let protected_routes = Router::new()
             .route("/api/search", get(handlers::search_handler))
-            .route("/api/search/", get(handlers::search_handler))
+            .route("/api/search/", get(handlers::search_trailing_slash_handler))
             .route(
                 "/api/search/suggestions",
                 get(handlers::suggestions_handler),

@@ -44,7 +44,13 @@ fn get_balance_provider(
 // ================================================
 
 /// 财务汇总看板：进程内调用 `AccountBalanceProvider::get_total_assets`
-async fn financial_summary(provider: Arc<dyn AccountBalanceProvider>) -> Json<Value> {
+#[utoipa::path(
+    get,
+    path = "/api/dashboard/financial-summary",
+    tag = "dashboard",
+    responses((status = 200, description = "总资产看板（进程内调用 finance AccountBalanceProvider）"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn financial_summary(provider: Arc<dyn AccountBalanceProvider>) -> Json<Value> {
     let start = Instant::now();
     let total_assets = provider.get_total_assets().await.unwrap_or(0.0);
     let duration_us = start.elapsed().as_micros();
@@ -61,7 +67,17 @@ async fn financial_summary(provider: Arc<dyn AccountBalanceProvider>) -> Json<Va
 }
 
 /// 指定科目余额：进程内调用 `AccountBalanceProvider::get_account_balance`
-async fn account_balance(provider: Arc<dyn AccountBalanceProvider>, code: String) -> Json<Value> {
+#[utoipa::path(
+    get,
+    path = "/api/dashboard/account/{code}",
+    tag = "dashboard",
+    params(("code" = String, Path, description = "科目编码")),
+    responses((status = 200, description = "指定科目余额（进程内调用）"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn account_balance(
+    provider: Arc<dyn AccountBalanceProvider>,
+    code: String,
+) -> Json<Value> {
     let start = Instant::now();
     let balance = provider.get_account_balance(&code).await;
     let duration_us = start.elapsed().as_micros();
@@ -85,7 +101,13 @@ async fn account_balance(provider: Arc<dyn AccountBalanceProvider>, code: String
 }
 
 /// 看板模块元信息
-fn dashboard_info(registry: &Arc<Mutex<ModuleRegistry>>) -> Json<Value> {
+#[utoipa::path(
+    get,
+    path = "/api/dashboard/info",
+    tag = "dashboard",
+    responses((status = 200, description = "进程内调用链路说明"), (status = 500, description = "服务内部错误")),
+)]
+pub fn dashboard_info(registry: &Arc<Mutex<ModuleRegistry>>) -> Json<Value> {
     let reg = registry.lock().unwrap();
     let in_proc_calls = reg.provider_count();
     Json(json!({

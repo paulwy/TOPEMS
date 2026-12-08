@@ -5,6 +5,7 @@ use utoipa::OpenApi;
 #[openapi(
     paths(
         crate::handlers::search_handler,
+        crate::handlers::search_trailing_slash_handler,
         crate::handlers::health_handler,
         crate::handlers::clear_recent,
         crate::handlers::list_recent,

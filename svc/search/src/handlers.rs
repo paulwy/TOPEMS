@@ -509,6 +509,33 @@ pub(crate) async fn search_all(
     results.into_iter().take(limit as usize).collect()
 }
 
+/// 尾斜杠别名：`GET /api/search/`（axum 严格匹配，前端带斜杠调用需要独立挂载）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["search:query:read"])),
+    path = "/api/search/",
+    tag = "fulltext",
+    params(
+        ("keyword" = String, Query, description = "搜索关键词"),
+        ("page" = Option<i64>, Query, description = "页码（默认 1）"),
+        ("page_size" = Option<i64>, Query, description = "每页数量（默认 20，最大 100）"),
+        ("modules" = Option<Vec<String>>, Query, description = "限定搜索模块列表，如 user/customer/order/document"),
+    ),
+    responses(
+        (status = 200, description = "搜索结果（尾斜杠别名，语义同 /api/search）"),
+        (status = 400, description = "搜索关键词为空"),
+        (status = 500, description = "服务内部错误"),
+    ),
+)]
+pub async fn search_trailing_slash_handler(
+    State(db): State<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(req): Query<SearchRequest>,
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<SearchResponse> {
+    search_handler(State(db), Extension(txn_arc), Query(req), Extension(claims)).await
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["search:query:read"])),

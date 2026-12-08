@@ -185,10 +185,7 @@ impl ModuleRegistry {
             .route("/api/docs", axum::routing::get(docs_handler))
             // 微前端模块灰度配置下发端点（apps/web canary-release.ts syncFromServer 拉取）。
             // 当前无灰度配置，返回空数组；注意前端期望裸数组 CanaryConfig[]，不能走 ApiResponse 包装。
-            .route(
-                "/api/canary/config",
-                axum::routing::get(|| async { axum::Json::<Vec<serde_json::Value>>(vec![]) }),
-            )
+            .route("/api/canary/config", axum::routing::get(canary_config))
             // 通用模块级探活兜底：/api/{svc}/health（前端契约各服务客户端均声明 /health；
             // 已注册的静态 /api/{svc}/health 路由优先匹配，未注册的模块由参数路由兜底）
             .route(
@@ -379,4 +376,15 @@ async fn docs_handler() -> impl IntoResponse {
         [(axum::http::header::CONTENT_TYPE, "text/html; charset=utf-8")],
         include_str!("../../../docs/api/index.html"),
     )
+}
+
+/// 微前端模块灰度配置下发：当前无灰度配置，返回空数组（前端期望裸数组 `CanaryConfig[]`）。
+#[utoipa::path(
+    get,
+    path = "/api/canary/config",
+    tag = "server",
+    responses((status = 200, description = "微前端灰度配置（当前返回空数组，前端期望裸数组）"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn canary_config() -> axum::Json<Vec<serde_json::Value>> {
+    axum::Json(Vec::new())
 }
