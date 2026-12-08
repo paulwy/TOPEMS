@@ -72,6 +72,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 
 env:
+  # node 依赖走国内镜像（self-hosted lane 直连 registry.npmjs.org 慢）
+  NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
   # self-hosted lane 分流：github.com 直连不稳，统一走 ghfast.top 只读镜像（public 仓）
   GIT_CONFIG_COUNT: "1"
   GIT_CONFIG_KEY_0: url.https://ghfast.top/https://github.com/.insteadOf
@@ -220,6 +222,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Cache pnpm store
