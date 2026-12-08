@@ -534,3 +534,87 @@ mod tests {
         }
     }
 }
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/analytics/development",
+    tag = "bi",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_development_analytics_legacy_alias() -> Json<Value> {
+    get_development_analytics().await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/analytics/laboratory",
+    tag = "bi",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_laboratory_analytics_legacy_alias() -> Json<Value> {
+    get_laboratory_analytics().await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/analytics/overview",
+    tag = "bi",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_analytics_overview_legacy_alias() -> Json<Value> {
+    get_analytics_overview().await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/analytics/production",
+    tag = "bi",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_production_analytics_legacy_alias() -> Json<Value> {
+    get_production_analytics().await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/analytics/quality",
+    tag = "bi",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_quality_analytics_legacy_alias() -> Json<Value> {
+    get_quality_analytics().await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/analytics/summary",
+    tag = "bi",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_summary_analytics_legacy_alias() -> Json<Value> {
+    get_summary_analytics().await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/analytics/{module_id}",
+    tag = "bi",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_module_analytics_legacy_alias(Path(module_id): Path<String>) -> Json<Value> {
+    get_module_analytics(Path(module_id)).await
+}

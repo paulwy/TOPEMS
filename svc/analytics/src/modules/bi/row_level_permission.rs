@@ -988,3 +988,129 @@ mod tests {
         assert!(validate_table_name("order\'s").is_err());
     }
 }
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/permission/rule",
+    tag = "bi",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn list_permission_rules_rule_alias(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+) -> Json<serde_json::Value> {
+    list_permission_rules(State(state), Extension(claims), Extension(txn_cell)).await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/permission/rule/{id}",
+    tag = "bi",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_permission_rule_rule_alias(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+) -> Json<serde_json::Value> {
+    get_permission_rule(
+        State(state),
+        Extension(claims),
+        Extension(txn_cell),
+        Path(id),
+    )
+    .await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/permission/validate",
+    tag = "bi",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn validate_permission_rule_alias(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+    Json(req): Json<ValidatePermissionRequest>,
+) -> Json<serde_json::Value> {
+    validate_permission(
+        State(state),
+        Extension(claims),
+        Extension(txn_cell),
+        Json(req),
+    )
+    .await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/permissions/data",
+    tag = "bi",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn list_permission_rules_data_alias(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+) -> Json<serde_json::Value> {
+    list_permission_rules(State(state), Extension(claims), Extension(txn_cell)).await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/permissions/data/{id}",
+    tag = "bi",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn delete_permission_rule_data_alias(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+) -> Json<serde_json::Value> {
+    delete_permission_rule(
+        State(state),
+        Extension(claims),
+        Extension(txn_cell),
+        Path(id),
+    )
+    .await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/permissions/data/{id}",
+    tag = "bi",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn update_permission_rule_data_alias(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<UpdatePermissionRuleRequest>,
+) -> Json<serde_json::Value> {
+    update_permission_rule(
+        State(state),
+        Extension(claims),
+        Extension(txn_cell),
+        Path(id),
+        Json(req),
+    )
+    .await
+}
