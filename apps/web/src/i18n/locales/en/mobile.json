@@ -717,7 +717,8 @@
       "k25": "Task deleted",
       "k26": "Delete failed: only tasks assigned to you or unassigned can be deleted",
       "k27": "Start the task before completing it",
-      "k28": "Task completed"
+      "k28": "Task completed",
+      "detail_close": "Close"
     },
     "scan_history": {
       "k0": "Delete"

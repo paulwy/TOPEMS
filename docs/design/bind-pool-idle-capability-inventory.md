@@ -723,3 +723,13 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 
 - 池：候选 **524**、P0 0、**P1 3**（gis sync 两批 + qms quality-tasks status，均有定性阻塞待对齐）、P2 21、下线候选 500、占位/别名 35、契约兜底桩 0、非前端绑定豁免 52。
 - 空实现：**5** 条（基线同数）：admin/TenantBillingPage（发票下载）、mobile/MobileApprovalPage ×2、mobile/MobileTaskListPage（`handleTaskClick`）、admin/MonitoringAlertTable（分页契约回调）。
+## v145 · mobile 审批右滑与任务点击（5 → 2，池口径不变）
+
+- `mobile/MobileApprovalPage` 右滑「通过 / 拒绝」原为全局 `rightSwipeActions` 的 `onClick: () => {}`（且 `SwipeActionItem` 的回调不带 item，无法判断是哪一条）→ 改为按当前审批项生成 `getSwipeActions(approval)`，直接调用已有的 `handleApprove` / `handleReject`（落 approve/reject mutation，带错误提示）。
+- `mobile/MobileTaskListPage` `handleTaskClick = (_task: Task) => {}` → 点击任务打开详情 Dialog（标题/描述/优先级 Chip/标签/负责人与截止日期），关闭按钮 `detail_close`，数据取自列表内已有对象，不额外请求、不伪造详情接口。
+- 空实现 5 → **2**；**池 v145**：候选 524、P1 3、P2 21、下线候选 500、占位/别名 35、非前端绑定豁免 52（不变）。
+
+## 当前状态（v145）
+
+- 池：候选 **524**、P0 0、**P1 3**（gis sync 两批 + qms quality-tasks status，均有定性阻塞待对齐）、P2 21、下线候选 500、占位/别名 35、契约兜底桩 0、非前端绑定豁免 52。
+- 空实现：**2** 条：`admin/TenantBillingPage`（发票下载，后端无下载端点，待定"改提示/下线按钮"）、`admin/components/MonitoringAlertTable`（分页契约回调，属 #739 上下文漂移的维护项，非真实空实现）。
