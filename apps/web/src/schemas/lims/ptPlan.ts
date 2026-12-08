@@ -218,9 +218,11 @@ export const ptPlanSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('lims.pt_plan.k47'), value: 'all' },
+          // 筛选项必须与后端 PT_PLAN_STATUS_CODES 一致（planning/sample_received/testing/evaluated）；
+          // 原 in_progress/completed 永远命中 0 行。
           { label: i18n.t('lims.pt_plan.k48'), value: 'planning' },
-          { label: i18n.t('lims.pt_plan.k50'), value: 'in_progress' },
-          { label: i18n.t('lims.pt_plan.k52'), value: 'completed' },
+          { label: i18n.t('lims.pt_plan.k30'), value: 'sample_received' },
+          { label: i18n.t('lims.pt_plan.k32'), value: 'testing' },
           { label: i18n.t('lims.pt_plan.k54'), value: 'evaluated' },
         ],
         defaultValue: 'all',
