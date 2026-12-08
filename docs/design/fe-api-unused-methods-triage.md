@@ -251,7 +251,11 @@ qms 告警确认写 `status='acknowledged'` 违反 `ck_qa_alert_messages_status_
 （只允许 active/inactive/archived，确认必然 500），改为归档 + 落 `acknowledged_by`/`acknowledged_at`；
 qms 告警规则与消息列表的「无筛选」分支漏 `deleted_at IS NULL`，软删数据会复活。
 
-剩 1 条按模块排期：erp 1；
+剩 1 条为 erp 合并报表提交，且这一条是**上游阻塞**而不是缺页面：`submit_report` 是真实现，但
+`POST /consolidation/reports/generate`（法人主体账簿归集 + 内部交易匹配未落地）、`publish`、
+`export` 三个端点都按 P0 止血返回 501，报表无法生成，前端 `ConsolidationReportsPage` 用
+`CONSOLIDATION_MODULE_AVAILABLE = false` 整体关闭操作入口。因此不接：开关关着按钮永远不渲染（摆设），
+开关打开则把历史假数据推进审批流。待生成链路落地后与提交 / 审批 / 发布一并接线。
 pm / analytics / ticket / qms / monitor 已无 P1。
 
 **BI 可视化一族的空壳实现（2026-12-09，重要）**：`PUT /api/bi/dashboards/{id}/links`、

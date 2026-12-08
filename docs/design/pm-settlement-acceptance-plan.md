@@ -135,7 +135,7 @@ git show f776a0e0f^:apps/web/src/api/pm/acceptance.ts
 
 池联动：P1 63 → 1（pm 28 条 + BI 8 条 + ticket 6 条 + qms 6 条 + monitor 3 条 + gis 2 条 + ai 2 条 + unified-core 1 条
 + rd 1 条 + finance 1 条绑定，10 条空壳端点归桩），候选总数 705 → 598（v183–v218）；
-pm 与 analytics 已无 P1，剩余 1 条为 erp 合并报表提交。
+pm 与 analytics 已无 P1，剩余 1 条为 erp 合并报表提交（上游 `generate`/`publish`/`export` 仍按 P0 止血返回 501，待生成链路落地后接线）。
 
 附带修复（#959）：仓库误提交的 7 个 `packages/*/node_modules` 符号链接（指向
 `/Users/xingzhai/TOPEMS` 私有路径）已移除——链接悬空后 `tsc` 抛 47 条 TS2307，

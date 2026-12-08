@@ -1,4 +1,4 @@
-# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条、qms 6 条、monitor 3 条、gis 2 条、ai 2 条、unified-core 1 条、rd 1 条、finance 1 条已全部落地，剩 1 条）
+# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条、qms 6 条、monitor 3 条、gis 2 条、ai 2 条、unified-core 1 条、rd 1 条、finance 1 条已全部落地；剩 erp 1 条因上游生成能力 501 暂不接线）
 
 数据源：`artifacts/audit/orphan-review/v182-rebuild-master.csv`（`priority=P1`）。
 
@@ -31,7 +31,7 @@ rd 的 1 条已建页承接（AI 分析页，#1005），rd 的 P1 归零（池 v
 finance 的 1 条已建页承接（报表订阅页，#1008），finance 的 P1 归零（池 v218：`POST /reports/subscriptions`
 与同域 `GET` 列表转已绑定；`PUT` / `DELETE` 两条在池里原本未计候选，本批同页接线，
 所以总数 722 → 720、候选 600 → 598）。
-剩余 1 条：erp 1，下文各段仍以 v182 数据为准。
+剩余 1 条：erp 1（合并报表提交，上游生成能力 501，本轮不接线，见下文 erp 段），下文各段仍以 v182 数据为准。
 
 ## 结论先行
 
@@ -184,11 +184,23 @@ duration_minutes > 0；conditions 结构 `[{field,operator,value}]`，页面用 
 落点 `/gis/sync`「离线数据同步」：位置批量上报（设备 UUID + 点位 JSON）与取证批量上传
 （取证 JSON + 逐条结果表 / errors 提示），前端只校验结构与必填字段，不替采集端臆造字段映射。
 
-## erp（1 条）
+## erp（1 条，⛔ 上游阻塞：本轮不接线）
 
 | 方法 | 路径 | handler |
 |---|---|---|
 | POST | `/erp/consolidation/reports/{reportId}/submit` | `submit_report` |
+
+`submit_report` 本身是真实现（查报表 → 校验 `approval_status.can_submit_from()` →
+调 Finance Core 审批 → 改 `approval_status='pending'` → 落审计日志），但它的上游全部是 501：
+`POST /consolidation/reports/generate`（「尚无法人主体账簿归集与内部交易匹配能力，功能暂不开放」）、
+`publish`、`export` 三个端点都按 P0 止血返回 `not_implemented` —— 报表无法生成，
+库里残留的历史数据又正是止血要挡住的那批。前端 `ConsolidationReportsPage` 因此用
+`CONSOLIDATION_MODULE_AVAILABLE = false` 整体关闭操作入口。
+在这种前提下把「提交审批」接进页面只有两种结果：开关保持关闭则按钮永远不渲染（等于纯摆设、
+池里却是"已绑定"），开关打开则把一个假数据报表推进审批流 —— 两者都不接受，故本批不动代码。
+待合并报表生成链路落地（`generate` 由 501 改为真实归集 + 内部交易抵消）后，本端点与页面
+「提交 / 审批 / 发布」一并接线，池里自动转已绑定。这是 P1 63 条里唯一一条因**上游能力缺口**而非
+「缺页面」留下的：其余 62 条已全部落地。
 
 ## finance（1 条，✅ 已完成：#1008）
 
