@@ -20,6 +20,7 @@ where
 mod im;
 mod im_directory;
 mod im_event;
+mod im_friends;
 mod im_location;
 mod im_service;
 mod mail;
@@ -293,6 +294,16 @@ async fn main() -> anyhow::Result<()> {
             get(im::get_contact)
                 .put(im::update_contact)
                 .delete(im::remove_contact),
+        )
+        .route("/im/friends", get(im_friends::list_friends))
+        .route("/im/friend-requests", get(im_friends::list_friend_requests))
+        .route(
+            "/im/friend-requests/{id}/accept",
+            post(im_friends::accept_friend_request),
+        )
+        .route(
+            "/im/friend-requests/{id}/reject",
+            post(im_friends::reject_friend_request),
         )
         .route(
             "/im/contact-groups",

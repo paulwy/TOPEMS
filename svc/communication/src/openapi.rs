@@ -207,6 +207,10 @@ fn _health() {}
         crate::im::delete_contact_group,
         crate::im::update_contact,
         crate::im::remove_contact,
+        crate::im_friends::list_friends,
+        crate::im_friends::list_friend_requests,
+        crate::im_friends::accept_friend_request,
+        crate::im_friends::reject_friend_request,
         crate::notification::mark_as_read_post_alias,
         crate::mail::mail_health,),
     tags(
