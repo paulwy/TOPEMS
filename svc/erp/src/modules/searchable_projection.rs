@@ -267,15 +267,30 @@ pub async fn retry_due_events(db: &PgPool, publisher: &Option<Arc<EventPublisher
 // 未发事件"造成的差距。不占用事件流，幂等可重复调用。
 
 use axum::extract::State;
+use axum::Extension;
+use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
 
 /// GET /internal/searchable-snapshot —— 返回全部可搜索实体当前快照（upsert）。
 /// 供 search 启动 backfill；返回扁平列表，每项即一条 SearchableEntityChangedPayload。
+///
+/// 跨租户系统只读通道：仅服务间身份（search backfill 服务令牌）或超级管理员可访问。
+/// 普通 erp 模块用户即使持有 erp:read，也不得经此 system_pool 通道拉取全租户快照。
 pub async fn searchable_snapshot(
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<SearchableEntityChangedPayload>> {
+    if !claims.is_superuser
+        && !topems_shared_auth::service::is_service_claims(&claims)
+    {
+        tracing::warn!(
+            user = %claims.username,
+            "[erp] searchable-snapshot 拒绝非服务/非超管身份访问跨租户快照"
+        );
+        return ApiResponse::forbidden("搜索快照仅允许服务间回填身份或超级管理员访问");
+    }
     // 内部 backfill 入口没有请求租户，需要全量快照：显式系统只读通道。
     let scoped_db = topems_shared_db::scope::Db::new(state.system_pool.clone(), "public, shared");
     let mut scope = match scoped_db.scope_read_system().await {

@@ -808,6 +808,9 @@ pub struct VehicleRequest {
 pub struct ErpApiDoc;
 
 /// 文档用：/api/erp/internal/searchable-snapshot（GET）
+///
+/// 跨租户系统只读回填通道：handler 内强制服务间身份（search backfill 服务令牌）
+/// 或超级管理员，普通 erp 模块用户返回 403。Bearer 本身无 OAuth scope。
 #[utoipa::path(
     get,
     path = "/api/erp/internal/searchable-snapshot",
@@ -816,6 +819,7 @@ pub struct ErpApiDoc;
         (status = 200, description = "OK"),
         (status = 400, description = "Bad request"),
         (status = 401, description = "Unauthorized"),
+        (status = 403, description = "Forbidden：非服务间身份且非超级管理员"),
         (status = 404, description = "Not found")
     ),
     security(("BearerAuth" = []))
