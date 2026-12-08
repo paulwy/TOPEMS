@@ -4,6 +4,7 @@ import {
   Alert,
   Avatar,
   Box,
+  Button,
   CircularProgress,
   Divider,
   List,
@@ -14,11 +15,13 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import { MapPin } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageContainer } from '@/components/common';
-import { imApi, type ChatMessage, type ChatRoom } from '@/api/im';
+import { imApi, type ChatMessage, type ChatRoom, type LocationMessage } from '@/api/im';
 import { useImWebSocket, type ImWsMessage } from '@/hooks/useImWebSocket';
 import { ChatInput } from './ChatInput';
+import LocationMessageDialog from './LocationMessageDialog';
 
 interface RoomListPayload {
   items?: ChatRoom[];
@@ -86,6 +89,7 @@ export const ChatPage: React.FC = () => {
   const queryClient = useQueryClient();
   const currentUserId = useMemo(readCurrentUserId, []);
   const [activeRoomId, setActiveRoomId] = useState('');
+  const [locationOpen, setLocationOpen] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
@@ -179,6 +183,36 @@ export const ChatPage: React.FC = () => {
   });
 
   const messages = messagesQuery.data ?? [];
+
+  const locationQuery = useQuery<LocationMessage[]>({
+    queryKey: ['im-location-messages', activeRoomId],
+    enabled: Boolean(activeRoomId),
+    queryFn: async () => {
+      const payload = ((await imApi.listLocationMessages(activeRoomId)).data ?? {}) as {
+        items?: LocationMessage[];
+      };
+      return Array.isArray(payload.items) ? payload.items : [];
+    },
+  });
+
+  const locationMessages = locationQuery.data ?? [];
+
+  // 文字消息与位置消息按 created_at 混排：位置消息落在独立表（core_location_messages），
+  // 不并进聊天流的话，用户发完就只能在别处找。
+  type TimelineItem =
+    | { kind: 'text'; at: string; message: ChatMessage }
+    | { kind: 'location'; at: string; message: LocationMessage };
+  const timeline = useMemo<TimelineItem[]>(() => {
+    const items: TimelineItem[] = [
+      ...messages.map((m) => ({ kind: 'text' as const, at: String(m.created_at), message: m })),
+      ...locationMessages.map((m) => ({
+        kind: 'location' as const,
+        at: String(m.created_at),
+        message: m,
+      })),
+    ];
+    return items.sort((a, b) => a.at.localeCompare(b.at));
+  }, [messages, locationMessages]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -288,7 +322,7 @@ export const ChatPage: React.FC = () => {
           variant='outlined'
           sx={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}
         >
-          <Box sx={{ px: 2, py: 1.5, display: 'flex', alignItems: 'baseline', gap: 1 }}>
+          <Box sx={{ px: 2, py: 1.5, display: 'flex', alignItems: 'center', gap: 1 }}>
             <Typography variant='subtitle1'>
               {activeRoom ? activeRoom.name || t('im.chat_page.k4') : t('im.chat_page.k5')}
             </Typography>
@@ -300,6 +334,15 @@ export const ChatPage: React.FC = () => {
                 {t('im.chat_page.k10', { count: messages.length })}
               </Typography>
             )}
+            <Button
+              size='small'
+              startIcon={<MapPin size={14} />}
+              disabled={!activeRoomId}
+              onClick={() => setLocationOpen(true)}
+              sx={{ ml: 'auto' }}
+            >
+              {t('im.location_page.k17')}
+            </Button>
           </Box>
           <Divider />
           <Box
@@ -327,7 +370,7 @@ export const ChatPage: React.FC = () => {
               <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
                 <CircularProgress size={20} />
               </Box>
-            ) : messages.length === 0 ? (
+            ) : timeline.length === 0 ? (
               <Typography
                 variant='body2'
                 color='text.secondary'
@@ -335,7 +378,87 @@ export const ChatPage: React.FC = () => {
                 {t('im.chat_page.k6')}
               </Typography>
             ) : (
-              messages.map((message) => {
+              timeline.map((item) => {
+                if (item.kind === 'location') {
+                  const loc = item.message;
+                  const mineLoc = Boolean(currentUserId) && loc.sender_id === currentUserId;
+                  const lat = Number(loc.coordinates?.lat);
+                  const lng = Number(loc.coordinates?.lng);
+                  const mapUrl =
+                    Number.isFinite(lat) && Number.isFinite(lng)
+                      ? `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=16/${lat}/${lng}`
+                      : undefined;
+                  return (
+                    <Box
+                      key={`loc-${loc.id}`}
+                      data-testid={`im-chat-location-${loc.id}`}
+                      sx={{ alignSelf: mineLoc ? 'flex-end' : 'flex-start', maxWidth: '72%' }}
+                    >
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
+                        {loc.sender_name || t('im.chat_page.k7')} · {formatTime(loc.created_at)}
+                      </Typography>
+                      <Paper
+                        variant='outlined'
+                        sx={{
+                          mt: 0.5,
+                          px: 1.5,
+                          py: 1,
+                          bgcolor: mineLoc ? 'action.selected' : 'background.paper',
+                        }}
+                      >
+                        <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
+                          <MapPin size={16} />
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography
+                              variant='body2'
+                              sx={{ wordBreak: 'break-word' }}
+                            >
+                              {loc.place_name || loc.address || t('im.location_page.k15')}
+                            </Typography>
+                            {loc.place_name && loc.address && (
+                              <Typography
+                                variant='caption'
+                                color='text.secondary'
+                                sx={{ display: 'block' }}
+                              >
+                                {loc.address}
+                              </Typography>
+                            )}
+                            {loc.description && (
+                              <Typography
+                                variant='caption'
+                                color='text.secondary'
+                                sx={{ display: 'block' }}
+                              >
+                                {loc.description}
+                              </Typography>
+                            )}
+                            {mapUrl && (
+                              <Box
+                                component='a'
+                                href={mapUrl}
+                                target='_blank'
+                                rel='noopener noreferrer'
+                                sx={{
+                                  display: 'inline-block',
+                                  mt: 0.5,
+                                  fontSize: 12,
+                                  color: 'primary.main',
+                                }}
+                              >
+                                {t('im.location_page.k16')}
+                              </Box>
+                            )}
+                          </Box>
+                        </Box>
+                      </Paper>
+                    </Box>
+                  );
+                }
+                const message = item.message;
                 const mine = Boolean(currentUserId) && message.sender_id === currentUserId;
                 return (
                   <Box
@@ -387,6 +510,18 @@ export const ChatPage: React.FC = () => {
           />
         </Paper>
       </Box>
+
+      <LocationMessageDialog
+        open={locationOpen}
+        chatId={activeRoomId}
+        onClose={() => setLocationOpen(false)}
+        onSent={() => {
+          setLocationOpen(false);
+          void queryClient.invalidateQueries({
+            queryKey: ['im-location-messages', activeRoomId],
+          });
+        }}
+      />
     </PageContainer>
   );
 };

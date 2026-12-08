@@ -48,6 +48,45 @@ export interface CreateChatRoomRequest {
   created_by: string;
 }
 
+/** 位置消息（svc/communication/src/im_location.rs LocationMessage） */
+export interface LocationMessage {
+  id: string;
+  chat_id: string;
+  sender_id: string;
+  sender_name?: string | null;
+  location_type: string;
+  /** 后端校验接受 {lat,lng} / {lat,lon} / {latitude,longitude}，这里统一按 lat/lng 声明 */
+  coordinates: { lat: number; lng: number } & Record<string, unknown>;
+  address?: string | null;
+  place_name?: string | null;
+  place_id?: string | null;
+  gis_location_id?: string | null;
+  gis_location_code?: string | null;
+  gis_map_id?: string | null;
+  gis_map_name?: string | null;
+  map_provider: string;
+  static_map_url?: string | null;
+  map_zoom: number;
+  poi_types?: string[] | null;
+  description?: string | null;
+  created_at: string;
+}
+
+/** 后端 SendLocationRequest：chat_id / location_type / coordinates 必填，其余可选 */
+export interface SendLocationMessageRequest {
+  chat_id: string;
+  location_type: string;
+  coordinates: { lat: number; lng: number };
+  place_name?: string;
+  place_id?: string;
+  gis_location_id?: string;
+  gis_map_id?: string;
+  address?: string;
+  description?: string;
+  map_provider?: string;
+  static_map?: boolean;
+}
+
 interface ProjectGroup {
   id: string;
   name: string;
@@ -115,6 +154,23 @@ export const imApi = {
   },
   deleteChatMessage: async (id: string): Promise<ApiResponse<unknown>> => {
     return apiClient.im.delete<unknown>(`/messages/${id}`);
+  },
+
+  // ==================== 位置消息 ====================
+
+  // GET /im/locations/rooms/{chat_id}/messages（svc/communication/src/im_location.rs list_location_messages）
+  listLocationMessages: async (chatId: string): Promise<ApiResponse<unknown>> => {
+    return apiClient.im.get<unknown>(`/locations/rooms/${chatId}/messages`);
+  },
+  // POST /im/locations/message：坐标格式后端用 parse_coordinates 校验，非法会 400，
+  // 前端在对话框里先校验，不把明显非法值打出去。返回 { message, geofence_alerts }。
+  sendLocationMessage: async (
+    data: SendLocationMessageRequest
+  ): Promise<ApiResponse<{ message: LocationMessage; geofence_alerts: unknown[] }>> => {
+    return apiClient.im.post<{ message: LocationMessage; geofence_alerts: unknown[] }>(
+      '/locations/message',
+      data
+    );
   },
 
   // ==================== 成员管理（兼容保留） ====================
