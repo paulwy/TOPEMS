@@ -376,38 +376,57 @@ export interface AuditPlan {
   updated_at: string;
 }
 
+/** 审核任务：字段与后端 qms::models::AuditTask 对齐（qa_audit_tasks） */
 export interface AuditTask {
   id: string;
-  plan_id: string;
+  plan_id?: string;
   task_no: string;
   title: string;
   description?: string;
+  auditor?: string;
   status: string;
-  assigned_to: string;
-  assignee: string;
-  priority: string;
-  due_date?: string;
   completed_at?: string;
-  findings_count: number;
-  created_at: string;
-  updated_at: string;
+  finding_count: number;
+  created_at?: string;
+  updated_at?: string;
 }
 
+/** 建审核任务（POST /audit-plans/{plan_id}/tasks）：后端只吃这三个字段 */
+export interface AuditTaskCreatePayload {
+  title: string;
+  description?: string;
+  auditor?: string;
+}
+
+/** 审核发现项：字段与后端 qms::models::AuditFinding 对齐（qa_audit_findings） */
 export interface AuditFinding {
   id: string;
-  task_id: string;
+  task_id?: string;
+  plan_id?: string;
   finding_no: string;
   title: string;
-  description: string;
-  severity: string;
-  category: string;
+  description?: string;
+  severity?: string;
+  category?: string;
   status: string;
   recommendation?: string;
-  assigned_to?: string;
-  due_date?: string;
-  resolved_at?: string;
-  created_at: string;
-  updated_at: string;
+  responsible?: string;
+  target_date?: string;
+  verified_at?: string;
+  created_by?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+/** 建审核发现项（POST /audit-tasks/{task_id}/findings）；severity 缺省后端补 minor */
+export interface AuditFindingCreatePayload {
+  title: string;
+  description?: string;
+  severity?: string;
+  category?: string;
+  recommendation?: string;
+  responsible?: string;
+  target_date?: string;
 }
 
 // Standard Revision

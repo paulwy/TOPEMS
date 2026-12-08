@@ -1,6 +1,12 @@
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
-import type { AuditPlan, AuditTask, AuditFinding } from './types';
+import type {
+  AuditPlan,
+  AuditTask,
+  AuditFinding,
+  AuditTaskCreatePayload,
+  AuditFindingCreatePayload,
+} from './types';
 
 export const auditApi = {
   listAuditPlans: async (): Promise<ApiResponse<AuditPlan[]>> => {
@@ -59,6 +65,12 @@ export const auditApi = {
     return response;
   },
 
+  /** 排期：draft → scheduled。后端该 handler 无 body，不改 scheduled_start/end，只做状态迁移 */
+  scheduleAuditPlan: async (id: string): Promise<ApiResponse<AuditPlan>> => {
+    const response = await apiClient.qms.post<AuditPlan>(`/audit-plans/${id}/schedule`);
+    return response;
+  },
+
   startAuditPlan: async (id: string, operator?: string): Promise<ApiResponse<AuditPlan>> => {
     const response = await apiClient.qms.post<AuditPlan>(`/audit-plans/${id}/start`, {
       operator,
@@ -75,23 +87,15 @@ export const auditApi = {
 
   createAuditTask: async (
     planId: string,
-    data: Omit<
-      AuditTask,
-      'id' | 'plan_id' | 'task_no' | 'created_at' | 'updated_at' | 'findings_count'
-    >
+    data: AuditTaskCreatePayload
   ): Promise<ApiResponse<AuditTask>> => {
-    // 后端 /audit-tasks 仅注册 GET（list），无 POST 写路由；按规则对齐为 GET 并将 body 迁为 query 参数（写语义待后端补路由）。
-    const response = await apiClient.qms.get<AuditTask>('/audit-tasks', {
-      params: {
-        plan_id: planId,
-        title: data.title,
-        description: data.description,
-        status: data.status,
-        assigned_to: data.assigned_to,
-        assignee: data.assignee,
-        priority: data.priority,
-        due_date: data.due_date,
-      },
+    // 后端 POST /audit-plans/{plan_id}/tasks（create_audit_task），入参只有 title/description/auditor。
+    // 早先这里被降级成 GET /audit-tasks 并塞 query 参数——后端该路由只注册了 GET(list)，
+    // query 里的写字段一律被忽略，等于「点了没创建」。
+    const response = await apiClient.qms.post<AuditTask>(`/audit-plans/${planId}/tasks`, {
+      title: data.title,
+      description: data.description,
+      auditor: data.auditor,
     });
     return response;
   },
@@ -105,24 +109,18 @@ export const auditApi = {
 
   createAuditFinding: async (
     taskId: string,
-    data: Omit<
-      AuditFinding,
-      'id' | 'task_id' | 'finding_no' | 'created_at' | 'updated_at' | 'resolved_at'
-    >
+    data: AuditFindingCreatePayload
   ): Promise<ApiResponse<AuditFinding>> => {
-    // 后端 /audit-findings 仅注册 GET（list），无 POST 写路由；按规则对齐为 GET 并将 body 迁为 query 参数（写语义待后端补路由）。
-    const response = await apiClient.qms.get<AuditFinding>('/audit-findings', {
-      params: {
-        task_id: taskId,
-        title: data.title,
-        description: data.description,
-        severity: data.severity,
-        category: data.category,
-        status: data.status,
-        recommendation: data.recommendation,
-        assigned_to: data.assigned_to,
-        due_date: data.due_date,
-      },
+    // 后端 POST /audit-tasks/{task_id}/findings（create_audit_finding），
+    // 同事务内把父任务的 finding_count +1。早先同样是 GET 假写，必须换成 POST。
+    const response = await apiClient.qms.post<AuditFinding>(`/audit-tasks/${taskId}/findings`, {
+      title: data.title,
+      description: data.description,
+      severity: data.severity,
+      category: data.category,
+      recommendation: data.recommendation,
+      responsible: data.responsible,
+      target_date: data.target_date,
     });
     return response;
   },

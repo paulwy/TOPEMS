@@ -168,6 +168,19 @@ v101 池 P1 68 → 66（等价形态 8 条）。
 
 v102 池 P1 66 → 64；B 组（页面在、缺动作）**5 条全部接线完毕，清零**。
 
+**C 组第二批：qms 审核 3 条已接线 + 两处 GET 假写修复（2026-12-08）**：
+- `POST /audit-plans/{id}/schedule`（`schedule_audit_plan`）：计划详情页 `FSMActionButtons` 的 `handleAction` 原本是空函数（`void targetStatus`），FSM 按钮点了没反应。现按状态接：`scheduled`→排期、`in_progress`→开始、`completed`→完成；`cancelled` 因后端**未注册** `/audit-plans/{id}/cancel`，前端只提示「无法取消」，不假装成功。排期接口无 body，只做 draft→scheduled 的状态迁移，不改 `scheduled_start/end`。
+- `POST /audit-plans/{plan_id}/tasks`（`create_audit_task`）与 `POST /audit-tasks/{task_id}/findings`：**这两个是真 bug** —— api 层原先写成 `GET /audit-tasks` / `GET /audit-findings` 并在 query 里塞写字段，注释还写着「后端仅注册 GET，写语义待后端补路由」，但后端两条 POST 明明在（`audit.rs:545` / `795`），query 里的字段全被忽略，等于「点了没创建」。已改回 POST 并接进详情页两个 tab 的对话框（任务：title/description/auditor；发现项：先选任务再填 severity/category/recommendation/responsible/target_date）。
+- 顺带对齐两处字段错位：`AuditTask` 原按 `assigned_to/assignee/priority/due_date/findings_count` 定义，后端实际是 `auditor/finding_count`；`AuditFinding` 原按 `assigned_to/due_date/resolved_at`，后端是 `responsible/target_date/verified_at`。类型、表格列与 mock 数据一并修正。
+
+v103 池 P1 64 → 61。P2 9→11 是口径归真：去掉两条 GET 假写后，`/audit-tasks`、`/audit-findings` 的列表调用退回「变量拼接的弱引用」判定，不是新增缺口。
+
+**integration `external-erp` 8 条：结论是「第二套实现未切前端」，不接线、不下线（专项待排）**：
+- 该服务里 ERP 集成有**两套并行实现**：旧版 `/api/integration/erp/{connections,mappings}`（`handlers/erp_connections.rs`、`erp_mappings.rs`）与新版 `/api/integration/external-erp/*`（`external_erp.rs`，2722 行，覆盖连接开关、公司级映射、实体映射批量/自动匹配、预览、同步任务与日志、统计、导出、取消同步）。
+- 前端 `api/integration/{connection,mapping,sync}.ts` 全部指向**旧版**；新版无任何前端调用，也无内部服务消费方（仅 `scopes.rs` 登记）。
+- 所以这 8 条写操作不是「页面在、缺按钮」，而是**旧版没有的能力**（company-mappings / toggle / batch / 实体同步）。硬接等于凭空造一套 ERP 集成管理页；下线又会让 `external-erp` 独有能力消失。
+- 处置：保留双轨、不硬改数字，登记为「ERP 集成 API 二合一」专项（前端整组迁移到 `external-erp`，或反过来删新版保留旧版），需单独一批做，不在本批硬接。
+
 **口径修正（同一批）**：#636 在 ehs 引入 `*_alias` 后缀的「别名挂载包装」，池脚本原先只认 `_doc_`/`_alias_` 前缀，导致 10 条真挂载别名被误判成「下线候选」（删了前端/契约路径立刻 404）。已把 `*_alias` 纳入占位/别名判定，占位/别名回到 100、下线候选回到 511。
 
 **本轮未做**：没删任何端点；cash-flow/generate 的方法层已接，独立页面（法定现金流量表）尚未建。
