@@ -5065,3 +5065,10 @@ backfilled_legacy_versions:
     effect: "mes.process_flows.unit 由自由文本改为三码 pcs_per_hour/units_per_hour/sets_per_hour（均表示“…/小时”产能），新增 CHECK ck_process_flows_unit_codes（NOT VALID，允许 NULL）。DO 块先判表存在（缺表 RAISE NOTICE 并 RETURN 跳过）并对越界值 RAISE EXCEPTION，随后在 DO 块外 ADD CONSTRAINT；该表当前 0 行，无需回填。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 1 条 ALTER TABLE ADD CONSTRAINT（CHECK + NOT VALID）。无显式事务块。"
     note: "2026-12-09 第 14 批工艺流程产能单位码值化（#949）；本条目只补台账登记，不改迁移内容。"
+  - version: "20261208530000"
+    file: "database/migrations/20261208530000_pdm_unit_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）；本地 topems_status_baseline_verify（max 20261205020000）/topems_gate（max 20261122160000）均无该版本。#957（feat(pdm) 第15批 BOM 明细/生产批次单位码值化，棘轮 15→9）合入时只落迁移与前后端契约，台账漏条目。"
+    effect: "pdm.pdm_bom_items.unit 与 pdm.pdm_production_batches.unit 由自由文本改为码值（前者 kg/pcs/m/l，后者 kg/pcs/box/bottle）；各在 DO 块内先判表存在（缺表 RAISE NOTICE 并 RETURN）并对越界值 RAISE EXCEPTION，随后在 DO 块外 ADD CONSTRAINT 两个 CHECK（均 NOT VALID、允许 NULL）。两表当前 0 行，无需数据回填。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 2 条 ALTER TABLE ADD CONSTRAINT（CHECK + NOT VALID）。无显式事务块（DO $$ 为 PL/pgSQL 块，非事务控制）。"
+    note: "2026-12-09 补登 #957；本条目只补台账登记，不改迁移内容。"
