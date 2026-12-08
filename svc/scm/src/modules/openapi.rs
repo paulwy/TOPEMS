@@ -96,6 +96,85 @@ pub struct SupplierDeliveryAppointment {
 #[openapi(
     // V72.5: 12 条 paths 已注册（suppliers×5 + purchase_orders×7），对应 handlers 已补 #[utoipa::path] 宏
     paths(
+        // === T215 影子收口（2026-12-08）：真实 handler / 别名包装 ===
+        super::contract_draft_from_coverage::draft_one,
+        super::contract_draft_from_coverage::draft_batch,
+        super::mrp::list_suggestions_alias,
+        super::mrp::get_suggestion_alias,
+        super::return_followup_closure::overview,
+        super::supplier_blacklist::board,
+        super::supplier_block_audit::board,
+        super::supplier_cert_escalation::board,
+        super::supplier_certificate::board,
+        super::supplier_certificate_request::board,
+        super::supplier_profile::profile,
+        super::freeze_disposition::resolve_disposition,
+        super::incoming_return_settlement::settlement_board,
+        super::incoming_return_settlement::settle,
+        super::mrp_suggestion_order::order_board,
+        super::mrp_suggestion_order::to_orders,
+        super::price_anomaly::price_anomalies,
+        super::price_anomaly::list_tasks,
+        super::price_anomaly::create_tasks,
+        super::price_anomaly::resolve_task,
+        super::price_anomaly::waive_task,
+        super::purchase_item_catalog::catalog,
+        super::purchase_item_catalog::material_suppliers,
+        super::material_order::quick_order,
+        super::contract_coverage::attach_contract,
+        super::contract_coverage::coverage,
+        super::order_delay::delay_ledger,
+        super::draft_readiness::draft_readiness,
+        super::draft_submit::submit_batch,
+        super::draft_line_fill::add_line,
+        super::order_delay::followups,
+        super::order_delay::promise,
+        super::order_delay::urge,
+        super::draft_line_fill::extend_expected,
+        super::draft_fix::fix_draft,
+        super::draft_submit::submit_order,
+        super::draft_supplier_swap::supplier_options,
+        super::draft_supplier_swap::swap_supplier,
+        super::supplier_certificate_request::close_request,
+        super::supplier_cert_escalation::escalate,
+        super::supplier_cert_escalation::remind,
+        super::supplier_consistency::consistency,
+        super::supplier_delivery::delivery_performance,
+        super::supplier_delivery::writeback_batch,
+        super::supplier_freeze::freeze_board,
+        super::supplier_freeze_cost::freeze_cost,
+        super::supplier_mdm_sync::mdm_gap,
+        super::supplier_mdm_sync::push_batch,
+        super::supplier_mdm_status_sync::align_batch,
+        super::supplier_mdm_status_sync::status_drift,
+        super::supplier_readiness::readiness_board,
+        super::supplier_mdm_status_sync::align_one,
+        super::supplier_mdm_sync::push_one,
+        super::supplier_readiness::readiness_one,
+        super::supplier_blacklist::create_entry,
+        super::supplier_blacklist::precheck,
+        super::supplier_blacklist::release_entry,
+        super::supplier_certificate_request::create_request,
+        super::supplier_delivery::writeback,
+        super::supplier_exit::execute_exit,
+        super::supplier_exit::review,
+        super::supplier_freeze::freeze,
+        super::freeze_disposition::list_dispositions,
+        super::freeze_disposition::plan_dispositions,
+        super::supplier_freeze::freeze_history,
+        super::freeze_review::review,
+        super::freeze_review::conclude,
+        super::supplier_material_seed::seed_board,
+        super::supplier_material_seed::seed_apply,
+        super::switch_supplier::candidates,
+        super::switch_supplier::shortlist,
+        super::switch_execute::check,
+        super::switch_execute::list,
+        super::switch_execute::execute,
+        super::switch_execute::plan,
+        super::supplier_freeze::unfreeze,
+        super::supplier_freeze::unfreeze_check,
+        super::supplier_workspace::workspace,
         crate::modules::requisition_landing::landing_board,
         crate::modules::requisition_landing::landing_convert,
         crate::modules::supplier_certificate::list_by_supplier,
@@ -451,8 +530,6 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::sync_records::scm_health,
         crate::modules::sync_records::create_sync_record,
         // T148：采购申请返工队列（terminate 动作此前有注解但漏注册）
-        _doc_scm_draft_from_coverage,
-        _doc_scm_draft_from_coverage_batch,
         crate::modules::order_fulfillment::adopt_arrival,
         crate::modules::supplier_quality_alert::alert_overview,
         crate::modules::requisition_integrity::backfill_batch,
@@ -476,82 +553,6 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::allocation_batch::verify_batch,
         crate::modules::incoming_return_followup::waive_followup,
         crate::modules::mrp_suggestion_coverage::write_off_suggestion,
-        crate::modules::openapi::_doc_api_scm_mrp_suggestions_get,
-        crate::modules::openapi::_doc_api_scm_mrp_suggestions_id_get,
-        crate::modules::openapi::_doc_api_scm_return_followups_closure_overview_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_blacklist_board_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_block_events_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_cert_escalations_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_certificate_board_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_certificate_requests_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_profile_360_get,
-        crate::modules::openapi::_doc_api_scm_freeze_dispositions_id_resolve_post,
-        crate::modules::openapi::_doc_api_scm_incoming_returns_settlement_board_get,
-        crate::modules::openapi::_doc_api_scm_incoming_returns_id_settle_post,
-        crate::modules::openapi::_doc_api_scm_mrp_suggestions_order_board_get,
-        crate::modules::openapi::_doc_api_scm_mrp_suggestions_to_orders_post,
-        crate::modules::openapi::_doc_api_scm_price_anomalies_get,
-        crate::modules::openapi::_doc_api_scm_price_anomalies_tasks_get,
-        crate::modules::openapi::_doc_api_scm_price_anomalies_tasks_post,
-        crate::modules::openapi::_doc_api_scm_price_anomalies_tasks_id_resolve_post,
-        crate::modules::openapi::_doc_api_scm_price_anomalies_tasks_id_waive_post,
-        crate::modules::openapi::_doc_api_scm_purchase_items_catalog_get,
-        crate::modules::openapi::_doc_api_scm_purchase_items_catalog_code_suppliers_get,
-        crate::modules::openapi::_doc_api_scm_purchase_items_quick_order_post,
-        crate::modules::openapi::_doc_api_scm_purchase_orders_attach_contract_post,
-        crate::modules::openapi::_doc_api_scm_purchase_orders_contract_coverage_get,
-        crate::modules::openapi::_doc_api_scm_purchase_orders_delay_watch_get,
-        crate::modules::openapi::_doc_api_scm_purchase_orders_draft_readiness_get,
-        crate::modules::openapi::_doc_api_scm_purchase_orders_submit_batch_post,
-        crate::modules::openapi::_doc_api_scm_purchase_orders_id_add_line_post,
-        crate::modules::openapi::_doc_api_scm_purchase_orders_id_delay_followups_get,
-        crate::modules::openapi::_doc_api_scm_purchase_orders_id_delay_promise_post,
-        crate::modules::openapi::_doc_api_scm_purchase_orders_id_delay_urge_post,
-        crate::modules::openapi::_doc_api_scm_purchase_orders_id_extend_expected_post,
-        crate::modules::openapi::_doc_api_scm_purchase_orders_id_fix_draft_post,
-        crate::modules::openapi::_doc_api_scm_purchase_orders_id_submit_post,
-        crate::modules::openapi::_doc_api_scm_purchase_orders_id_supplier_options_get,
-        crate::modules::openapi::_doc_api_scm_purchase_orders_id_swap_supplier_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_certificate_requests_id_close_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_certificate_requests_id_escalate_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_certificate_requests_id_remind_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_consistency_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_delivery_performance_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_delivery_performance_writeback_batch_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_freeze_board_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_freeze_cost_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_mdm_gap_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_mdm_push_batch_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_mdm_status_align_batch_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_mdm_status_drift_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_readiness_board_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_or_no_align_mdm_status_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_or_no_push_to_mdm_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_or_no_readiness_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_blacklist_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_blacklist_precheck_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_blacklist_record_id_release_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_certificate_requests_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_delivery_performance_writeback_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_exit_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_exit_review_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_freeze_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_freeze_dispositions_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_freeze_dispositions_plan_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_freeze_history_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_freeze_review_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_freeze_review_conclude_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_material_seed_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_material_seed_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_switch_candidates_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_switch_candidates_target_shortlist_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_switch_check_target_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_switch_executions_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_switch_executions_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_switch_plan_target_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_unfreeze_post,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_unfreeze_check_get,
-        crate::modules::openapi::_doc_api_scm_suppliers_id_workspace_get,
 ),
     components(
         schemas(
@@ -584,23 +585,6 @@ pub struct ScmApiDoc;
 
 // ==================== 覆盖缺口起草合同文档补齐（2026-12-02）====================
 // contract_draft_from_coverage.rs 的 draft_one / draft_batch 真实挂载但无注解。
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/purchase-contracts/draft-from-coverage",
-    tag = "scm",
-    responses((status = 200, description = "post /api/scm/purchase-contracts/draft-from-coverage"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_scm_draft_from_coverage() {}
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/purchase-contracts/draft-from-coverage-batch",
-    tag = "scm",
-    responses((status = 200, description = "post /api/scm/purchase-contracts/draft-from-coverage-batch"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_scm_draft_from_coverage_batch() {}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -614,763 +598,3 @@ mod tests {
         tracing::info!("OpenAPI spec written to {:?}", out_path);
     }
 }
-
-/// 文档用：GET /api/scm/mrp-suggestions（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/mrp-suggestions",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_mrp_suggestions_get() {}
-
-/// 文档用：GET /api/scm/mrp-suggestions/{id}（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/mrp-suggestions/{id}",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_mrp_suggestions_id_get() {}
-
-/// 文档用：GET /api/scm/return-followups/closure-overview（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/return-followups/closure-overview",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_return_followups_closure_overview_get() {}
-
-/// 文档用：GET /api/scm/suppliers/blacklist-board（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/blacklist-board",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_blacklist_board_get() {}
-
-/// 文档用：GET /api/scm/suppliers/block-events（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/block-events",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_block_events_get() {}
-
-/// 文档用：GET /api/scm/suppliers/cert-escalations（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/cert-escalations",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_cert_escalations_get() {}
-
-/// 文档用：GET /api/scm/suppliers/certificate-board（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/certificate-board",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_certificate_board_get() {}
-
-/// 文档用：GET /api/scm/suppliers/certificate-requests（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/certificate-requests",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_certificate_requests_get() {}
-
-/// 文档用：GET /api/scm/suppliers/{id}/profile-360（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/profile-360",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_profile_360_get() {}
-
-/// 文档用：POST /api/scm/freeze-dispositions/{id}/resolve（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/freeze-dispositions/{id}/resolve",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_freeze_dispositions_id_resolve_post() {}
-
-/// 文档用：GET /api/scm/incoming-returns/settlement-board（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/incoming-returns/settlement-board",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_incoming_returns_settlement_board_get() {}
-
-/// 文档用：POST /api/scm/incoming-returns/{id}/settle（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/incoming-returns/{id}/settle",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_incoming_returns_id_settle_post() {}
-
-/// 文档用：GET /api/scm/mrp-suggestions/order-board（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/mrp-suggestions/order-board",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_mrp_suggestions_order_board_get() {}
-
-/// 文档用：POST /api/scm/mrp-suggestions/to-orders（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/mrp-suggestions/to-orders",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_mrp_suggestions_to_orders_post() {}
-
-/// 文档用：GET /api/scm/price-anomalies（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/price-anomalies",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_price_anomalies_get() {}
-
-/// 文档用：GET /api/scm/price-anomalies/tasks（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/price-anomalies/tasks",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_price_anomalies_tasks_get() {}
-
-/// 文档用：POST /api/scm/price-anomalies/tasks（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/price-anomalies/tasks",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_price_anomalies_tasks_post() {}
-
-/// 文档用：POST /api/scm/price-anomalies/tasks/{id}/resolve（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/price-anomalies/tasks/{id}/resolve",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_price_anomalies_tasks_id_resolve_post() {}
-
-/// 文档用：POST /api/scm/price-anomalies/tasks/{id}/waive（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/price-anomalies/tasks/{id}/waive",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_price_anomalies_tasks_id_waive_post() {}
-
-/// 文档用：GET /api/scm/purchase-items/catalog（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-items/catalog",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_items_catalog_get() {}
-
-/// 文档用：GET /api/scm/purchase-items/catalog/{code}/suppliers（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-items/catalog/{code}/suppliers",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_items_catalog_code_suppliers_get() {}
-
-/// 文档用：POST /api/scm/purchase-items/quick-order（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-items/quick-order",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_items_quick_order_post() {}
-
-/// 文档用：POST /api/scm/purchase-orders/attach-contract（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-orders/attach-contract",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_orders_attach_contract_post() {}
-
-/// 文档用：GET /api/scm/purchase-orders/contract-coverage（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-orders/contract-coverage",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_orders_contract_coverage_get() {}
-
-/// 文档用：GET /api/scm/purchase-orders/delay-watch（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-orders/delay-watch",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_orders_delay_watch_get() {}
-
-/// 文档用：GET /api/scm/purchase-orders/draft-readiness（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-orders/draft-readiness",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_orders_draft_readiness_get() {}
-
-/// 文档用：POST /api/scm/purchase-orders/submit-batch（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-orders/submit-batch",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_orders_submit_batch_post() {}
-
-/// 文档用：POST /api/scm/purchase-orders/{id}/add-line（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-orders/{id}/add-line",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_orders_id_add_line_post() {}
-
-/// 文档用：GET /api/scm/purchase-orders/{id}/delay/followups（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-orders/{id}/delay/followups",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_orders_id_delay_followups_get() {}
-
-/// 文档用：POST /api/scm/purchase-orders/{id}/delay/promise（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-orders/{id}/delay/promise",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_orders_id_delay_promise_post() {}
-
-/// 文档用：POST /api/scm/purchase-orders/{id}/delay/urge（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-orders/{id}/delay/urge",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_orders_id_delay_urge_post() {}
-
-/// 文档用：POST /api/scm/purchase-orders/{id}/extend-expected（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-orders/{id}/extend-expected",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_orders_id_extend_expected_post() {}
-
-/// 文档用：POST /api/scm/purchase-orders/{id}/fix-draft（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-orders/{id}/fix-draft",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_orders_id_fix_draft_post() {}
-
-/// 文档用：POST /api/scm/purchase-orders/{id}/submit（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-orders/{id}/submit",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_orders_id_submit_post() {}
-
-/// 文档用：GET /api/scm/purchase-orders/{id}/supplier-options（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-orders/{id}/supplier-options",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_orders_id_supplier_options_get() {}
-
-/// 文档用：POST /api/scm/purchase-orders/{id}/swap-supplier（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/purchase-orders/{id}/swap-supplier",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_purchase_orders_id_swap_supplier_post() {}
-
-/// 文档用：POST /api/scm/suppliers/certificate-requests/{id}/close（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/certificate-requests/{id}/close",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_certificate_requests_id_close_post() {}
-
-/// 文档用：POST /api/scm/suppliers/certificate-requests/{id}/escalate（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/certificate-requests/{id}/escalate",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_certificate_requests_id_escalate_post() {}
-
-/// 文档用：POST /api/scm/suppliers/certificate-requests/{id}/remind（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/certificate-requests/{id}/remind",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_certificate_requests_id_remind_post() {}
-
-/// 文档用：GET /api/scm/suppliers/consistency（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/consistency",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_consistency_get() {}
-
-/// 文档用：GET /api/scm/suppliers/delivery-performance（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/delivery-performance",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_delivery_performance_get() {}
-
-/// 文档用：POST /api/scm/suppliers/delivery-performance/writeback-batch（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/delivery-performance/writeback-batch",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_delivery_performance_writeback_batch_post() {}
-
-/// 文档用：GET /api/scm/suppliers/freeze-board（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/freeze-board",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_freeze_board_get() {}
-
-/// 文档用：GET /api/scm/suppliers/freeze-cost（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/freeze-cost",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_freeze_cost_get() {}
-
-/// 文档用：GET /api/scm/suppliers/mdm-gap（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/mdm-gap",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_mdm_gap_get() {}
-
-/// 文档用：POST /api/scm/suppliers/mdm-push-batch（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/mdm-push-batch",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_mdm_push_batch_post() {}
-
-/// 文档用：POST /api/scm/suppliers/mdm-status-align-batch（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/mdm-status-align-batch",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_mdm_status_align_batch_post() {}
-
-/// 文档用：GET /api/scm/suppliers/mdm-status-drift（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/mdm-status-drift",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_mdm_status_drift_get() {}
-
-/// 文档用：GET /api/scm/suppliers/readiness-board（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/readiness-board",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_readiness_board_get() {}
-
-/// 文档用：POST /api/scm/suppliers/{idOrNo}/align-mdm-status（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{idOrNo}/align-mdm-status",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_or_no_align_mdm_status_post() {}
-
-/// 文档用：POST /api/scm/suppliers/{idOrNo}/push-to-mdm（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{idOrNo}/push-to-mdm",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_or_no_push_to_mdm_post() {}
-
-/// 文档用：GET /api/scm/suppliers/{idOrNo}/readiness（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{idOrNo}/readiness",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_or_no_readiness_get() {}
-
-/// 文档用：POST /api/scm/suppliers/{id}/blacklist（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/blacklist",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_blacklist_post() {}
-
-/// 文档用：GET /api/scm/suppliers/{id}/blacklist-precheck（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/blacklist-precheck",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_blacklist_precheck_get() {}
-
-/// 文档用：POST /api/scm/suppliers/{id}/blacklist/{record_id}/release（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/blacklist/{record_id}/release",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_blacklist_record_id_release_post() {}
-
-/// 文档用：POST /api/scm/suppliers/{id}/certificate-requests（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/certificate-requests",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_certificate_requests_post() {}
-
-/// 文档用：POST /api/scm/suppliers/{id}/delivery-performance/writeback（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/delivery-performance/writeback",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_delivery_performance_writeback_post() {}
-
-/// 文档用：POST /api/scm/suppliers/{id}/exit（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/exit",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_exit_post() {}
-
-/// 文档用：GET /api/scm/suppliers/{id}/exit-review（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/exit-review",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_exit_review_get() {}
-
-/// 文档用：POST /api/scm/suppliers/{id}/freeze（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/freeze",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_freeze_post() {}
-
-/// 文档用：GET /api/scm/suppliers/{id}/freeze-dispositions（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/freeze-dispositions",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_freeze_dispositions_get() {}
-
-/// 文档用：POST /api/scm/suppliers/{id}/freeze-dispositions/plan（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/freeze-dispositions/plan",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_freeze_dispositions_plan_post() {}
-
-/// 文档用：GET /api/scm/suppliers/{id}/freeze-history（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/freeze-history",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_freeze_history_get() {}
-
-/// 文档用：GET /api/scm/suppliers/{id}/freeze-review（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/freeze-review",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_freeze_review_get() {}
-
-/// 文档用：POST /api/scm/suppliers/{id}/freeze-review/conclude（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/freeze-review/conclude",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_freeze_review_conclude_post() {}
-
-/// 文档用：GET /api/scm/suppliers/{id}/material-seed（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/material-seed",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_material_seed_get() {}
-
-/// 文档用：POST /api/scm/suppliers/{id}/material-seed（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/material-seed",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_material_seed_post() {}
-
-/// 文档用：GET /api/scm/suppliers/{id}/switch-candidates（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/switch-candidates",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_switch_candidates_get() {}
-
-/// 文档用：POST /api/scm/suppliers/{id}/switch-candidates/{target}/shortlist（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/switch-candidates/{target}/shortlist",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_switch_candidates_target_shortlist_post() {}
-
-/// 文档用：GET /api/scm/suppliers/{id}/switch-check/{target}（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/switch-check/{target}",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_switch_check_target_get() {}
-
-/// 文档用：GET /api/scm/suppliers/{id}/switch-executions（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/switch-executions",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_switch_executions_get() {}
-
-/// 文档用：POST /api/scm/suppliers/{id}/switch-executions（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/switch-executions",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_switch_executions_post() {}
-
-/// 文档用：GET /api/scm/suppliers/{id}/switch-plan/{target}（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/switch-plan/{target}",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_switch_plan_target_get() {}
-
-/// 文档用：POST /api/scm/suppliers/{id}/unfreeze（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/unfreeze",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_unfreeze_post() {}
-
-/// 文档用：GET /api/scm/suppliers/{id}/unfreeze-check（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/unfreeze-check",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_unfreeze_check_get() {}
-
-/// 文档用：GET /api/scm/suppliers/{id}/workspace（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/suppliers/{id}/workspace",
-    tag = "scm",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_scm_suppliers_id_workspace_get() {}

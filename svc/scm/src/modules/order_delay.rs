@@ -177,6 +177,13 @@ pub struct DelayLedger {
     pub items: Vec<DelayRow>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/delay-watch",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn delay_ledger(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -509,6 +516,13 @@ async fn load_order_facts(
     }))
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/{id}/delay/urge",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn urge(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -636,6 +650,13 @@ pub async fn urge(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/{id}/delay/promise",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn promise(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -763,6 +784,13 @@ pub async fn promise(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/{id}/delay/followups",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn followups(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

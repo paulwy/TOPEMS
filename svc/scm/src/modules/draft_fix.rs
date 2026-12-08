@@ -72,6 +72,13 @@ pub struct DraftFixReceipt {
     pub hint: String,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/{id}/fix-draft",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn fix_draft(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

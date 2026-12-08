@@ -136,6 +136,13 @@ pub struct SettleBoard {
     pub hint: String,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/incoming-returns/settlement-board",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn settlement_board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -294,6 +301,13 @@ pub struct SettleReceipt {
     pub hint: String,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/incoming-returns/{id}/settle",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn settle(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

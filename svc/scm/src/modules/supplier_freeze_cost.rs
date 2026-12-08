@@ -193,6 +193,13 @@ pub struct CostBoard {
 
 // ===================== handler =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/freeze-cost",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn freeze_cost(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

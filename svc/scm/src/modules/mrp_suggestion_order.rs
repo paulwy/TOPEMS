@@ -111,6 +111,13 @@ pub struct OrderBoard {
     pub hint: String,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/mrp-suggestions/order-board",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn order_board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -276,6 +283,13 @@ pub struct ToOrdersReceipt {
     pub hint: String,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/mrp-suggestions/to-orders",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn to_orders(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

@@ -185,6 +185,13 @@ pub struct CatalogBoard {
 
 // ===================== handler =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-item:read"])),
+    path = "/purchase-items/catalog",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn catalog(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -422,6 +429,13 @@ pub struct MaterialSupplierBoard {
     pub items: Vec<MaterialSupplierRow>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-item:read"])),
+    path = "/purchase-items/catalog/{code}/suppliers",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn material_suppliers(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

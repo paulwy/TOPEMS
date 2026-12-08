@@ -262,6 +262,13 @@ pub struct ShortlistResult {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/switch-candidates",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn candidates(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -632,6 +639,13 @@ async fn load_frozen_map(
     Ok(map)
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/switch-candidates/{target}/shortlist",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn shortlist(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

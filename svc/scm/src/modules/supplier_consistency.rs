@@ -87,6 +87,13 @@ pub struct ConsistencyBoard {
     pub hint: String,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/consistency",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn consistency(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

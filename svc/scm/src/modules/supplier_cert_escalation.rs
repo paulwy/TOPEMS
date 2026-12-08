@@ -175,6 +175,13 @@ fn to_row(r: &sqlx::postgres::PgRow) -> EscalationRow {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/cert-escalations",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -255,6 +262,13 @@ pub async fn board(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/certificate-requests/{id}/remind",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn remind(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -351,6 +365,13 @@ pub async fn remind(
     ApiResponse::success(updated, "已再催一次")
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/certificate-requests/{id}/escalate",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn escalate(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

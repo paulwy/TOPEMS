@@ -136,6 +136,13 @@ pub struct DraftBatchResult {
     pub hint: String,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-contracts/draft-from-coverage",
+    tag = "scm",
+    responses((status = 200, description = "post /api/scm/purchase-contracts/draft-from-coverage"), (status = 500, description = "服务内部错误")),
+)]
 async fn draft_one(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -185,6 +192,13 @@ pub struct DraftBatchRequest {
     pub buffer_percent: Option<f64>,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-contracts/draft-from-coverage-batch",
+    tag = "scm",
+    responses((status = 200, description = "post /api/scm/purchase-contracts/draft-from-coverage-batch"), (status = 500, description = "服务内部错误")),
+)]
 async fn draft_batch(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

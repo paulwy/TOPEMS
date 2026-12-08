@@ -107,6 +107,13 @@ pub struct ClaimLine {
     pub created_at: Option<String>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/workspace",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn workspace(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

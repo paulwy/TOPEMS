@@ -189,6 +189,13 @@ pub struct PlanResult {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/freeze-dispositions",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn list_dispositions(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -351,6 +358,13 @@ pub async fn list_dispositions(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/freeze-dispositions/plan",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn plan_dispositions(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -481,6 +495,13 @@ pub async fn plan_dispositions(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/freeze-dispositions/{id}/resolve",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn resolve_disposition(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

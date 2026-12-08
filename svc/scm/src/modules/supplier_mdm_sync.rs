@@ -117,6 +117,13 @@ pub struct GapQuery {
     pub scope: Option<String>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/mdm-gap",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn mdm_gap(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -247,6 +254,13 @@ pub struct PushFailure {
     pub reason: String,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{idOrNo}/push-to-mdm",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn push_one(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -296,6 +310,13 @@ async fn push_one(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/mdm-push-batch",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn push_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

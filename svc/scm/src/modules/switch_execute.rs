@@ -238,6 +238,13 @@ pub struct ExecuteResult {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/switch-executions",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 /// 换供执行记录：冻结台账和复盘都要看到「单转给谁了」。
 pub async fn list(
     State(_state): State<ApiState>,
@@ -330,6 +337,13 @@ pub async fn list(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/switch-check/{target}",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn check(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -471,6 +485,13 @@ async fn build_check(
     })
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/switch-plan/{target}",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn plan(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -674,6 +695,13 @@ async fn load_quota_pairs(
         .collect())
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/switch-executions",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn execute(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

@@ -184,6 +184,13 @@ fn normalize_type(raw: Option<&str>) -> &'static str {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/certificate-board",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

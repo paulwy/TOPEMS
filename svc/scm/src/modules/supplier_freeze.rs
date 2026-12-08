@@ -176,6 +176,13 @@ pub struct FreezeBoard {
     pub items: Vec<FreezeRow>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/freeze-board",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn freeze_board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -558,6 +565,13 @@ async fn inflight_stats(
     ))
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/freeze",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn freeze(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -816,6 +830,13 @@ async fn load_open_cert_requests(
     ))
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/unfreeze-check",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn unfreeze_check(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -894,6 +915,13 @@ pub async fn unfreeze_check(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/unfreeze",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn unfreeze(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -1108,6 +1136,13 @@ pub struct FreezeHistory {
     pub items: Vec<FreezeRecord>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/freeze-history",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn freeze_history(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

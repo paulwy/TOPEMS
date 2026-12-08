@@ -166,8 +166,8 @@ pub fn create_routes() -> Router<ApiState> {
             "/mrp/demand-forecasts/import",
             post(import_demand_forecasts),
         )
-        .route("/mrp-suggestions", get(list_suggestions))
-        .route("/mrp-suggestions/{id}", get(get_suggestion))
+        .route("/mrp-suggestions", get(list_suggestions_alias))
+        .route("/mrp-suggestions/{id}", get(get_suggestion_alias))
         .route(
             "/mrp-suggestions/summary",
             get(material_requirement_summary),
@@ -2050,4 +2050,50 @@ mod tests {
     fn create_routes_returns_router_without_panic() {
         let _router = create_routes();
     }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:mrp:read"])),
+    path = "/mrp-suggestions",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn list_suggestions_alias(
+    State(_state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Query(params): Query<PaginationParams>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    list_suggestions(
+        State(_state),
+        Extension(claims),
+        Query(params),
+        Extension(txn_arc),
+    )
+    .await
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:mrp:read"])),
+    path = "/mrp-suggestions/{id}",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn get_suggestion_alias(
+    State(_state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    get_suggestion(
+        State(_state),
+        Extension(claims),
+        Path(id),
+        Extension(txn_arc),
+    )
+    .await
 }

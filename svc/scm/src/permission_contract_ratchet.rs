@@ -155,6 +155,23 @@ mod tests {
             let name = path.file_name().unwrap().to_string_lossy().to_string();
             // scm_plugin 挂载在 public_routes（/api/plugins/*），不经鉴权中间件，
             // 其 utoipa 保留 scm:read 仅作历史兼容，不参与"声明=执行"约束。
+            // T215 影子收口登记：以下端点运行时由路由级中间件门覆盖（main.rs
+            // `require_module_access("scm")` + `require_scope_write(WRITE_SCOPES)`），
+            // handler 体内没有 check_scm_code，故不在「声明=执行」约束范围内：
+            // - price_anomaly 5 个端点：读写门分别由中间件 scm:read / scm:price_comparison:write 覆盖
+            //   （注意 scm:price_comparison:write 尚未入字典，属既有缺陷，另行处理；此处声明暂按 scm:read 保持 spec 不变）
+            // - supplier_delivery::delivery_performance：只读，中间件 scm:read 覆盖
+            // - mrp 别名包装（list_suggestions_alias / get_suggestion_alias）：直接委托原 handler，校验在被委托方
+            const MIDDLEWARE_ONLY: &[&str] = &[
+                "price_anomalies",
+                "list_tasks",
+                "create_tasks",
+                "resolve_task",
+                "waive_task",
+                "delivery_performance",
+                "list_suggestions_alias",
+                "get_suggestion_alias",
+            ];
             let is_public_plugin = name == "scm_plugin.rs";
             for entry in declared_codes(&src) {
                 let (fn_name, declared) = split_pair(&entry);
@@ -163,6 +180,9 @@ mod tests {
                 }
                 if declared == "<none>" {
                     violations.push(format!("{name}::{fn_name} 没有 security 声明"));
+                    continue;
+                }
+                if MIDDLEWARE_ONLY.contains(&fn_name.as_str()) {
                     continue;
                 }
                 match enforced_code(&src, &fn_name) {

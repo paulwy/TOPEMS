@@ -93,6 +93,13 @@ pub struct SwapReceipt {
     pub hint: String,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/{id}/supplier-options",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn supplier_options(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -257,6 +264,13 @@ async fn supplier_options(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/{id}/swap-supplier",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn swap_supplier(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

@@ -122,6 +122,13 @@ pub struct CoverageBoard {
     pub hint: String,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/contract-coverage",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn coverage(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -300,6 +307,13 @@ pub struct AttachReceipt {
     pub hint: String,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/attach-contract",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn attach_contract(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

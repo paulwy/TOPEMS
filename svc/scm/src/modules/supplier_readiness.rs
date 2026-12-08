@@ -227,6 +227,13 @@ fn build_row(r: &sqlx::postgres::PgRow) -> ReadinessRow {
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/readiness-board",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn readiness_board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -331,6 +338,13 @@ async fn readiness_board(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{idOrNo}/readiness",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn readiness_one(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

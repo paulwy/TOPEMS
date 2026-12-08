@@ -57,6 +57,13 @@ pub struct BatchSubmitReceipt {
     pub hint: String,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/{id}/submit",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn submit_order(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -114,6 +121,13 @@ pub struct BatchSubmitRequest {
     pub order_ids: Option<Vec<Uuid>>,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/submit-batch",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn submit_batch(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

@@ -133,6 +133,13 @@ pub struct BlockQuery {
     pub supplier_id: Option<Uuid>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/block-events",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

@@ -179,6 +179,13 @@ pub struct ConcludeResult {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/freeze-review",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn review(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -466,6 +473,13 @@ async fn segment(
     })
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/freeze-review/conclude",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn conclude(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

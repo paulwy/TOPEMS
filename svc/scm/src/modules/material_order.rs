@@ -95,6 +95,13 @@ pub struct QuickOrderReceipt {
     pub hint: String,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-item:write"])),
+    path = "/purchase-items/quick-order",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn quick_order(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

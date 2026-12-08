@@ -433,6 +433,13 @@ async fn build_review(
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/exit-review",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn review(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -460,6 +467,13 @@ pub async fn review(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/exit",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn execute_exit(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

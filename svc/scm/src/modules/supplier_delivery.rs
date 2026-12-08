@@ -197,6 +197,13 @@ fn parse_date(v: Option<String>) -> Option<NaiveDate> {
     v.and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok())
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/suppliers/delivery-performance",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn delivery_performance(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -694,6 +701,13 @@ async fn write_one(
     })
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:evaluation:write"])),
+    path = "/suppliers/{id}/delivery-performance/writeback",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn writeback(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -746,6 +760,13 @@ pub async fn writeback(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:evaluation:write"])),
+    path = "/suppliers/delivery-performance/writeback-batch",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn writeback_batch(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
