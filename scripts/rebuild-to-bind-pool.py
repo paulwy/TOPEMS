@@ -33,6 +33,7 @@ from typing import Optional
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SVC_DIR = os.path.join(ROOT, "svc")
 EXEMPT_FILE = os.path.join(ROOT, "docs/design/fe-bind-pool-non-frontend-exempt.json")
+EQUIV_FILE = os.path.join(ROOT, "docs/design/fe-bind-pool-equivalent-paths.json")
 APPS = ["apps/web/src", "apps/mobile/src", "apps/desktop/src", "packages/api-client/src"]
 
 # ── 后端路由提取（utoipa path 宏）─────────────────────────────
@@ -856,6 +857,34 @@ def load_exemptions():
     return prefixes, suffixes, contains, extras
 
 
+def load_equivalents():
+    """读「等价形态」登记表，返回 [(method, 归一化后端路径, 归一化前端路径)]。
+
+    与 exemptions 的区别：exemptions 是「有消费方但不在前端」（管理端/运维/WS），
+    本表是「前端确实在用，只是形态不同」（/barcodes/{id}/print vs /barcodes/print、
+    任务级审批 vs 实例级审批）。两者混在一张表会让口径失真，所以分开。
+    """
+    try:
+        with open(EQUIV_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return []
+    out = []
+    for e in data.get("entries", []):
+        if e.get("method") and e.get("path") and e.get("frontend"):
+            out.append((e["method"].upper(), normalize(e["path"]), normalize(e["frontend"])))
+    return out
+
+
+def _drop_params(p):
+    """去掉所有 `{}` 参数段得到能力骨架：/barcodes/{}/print → /barcodes/print。
+
+    只在显式登记的等价条目上使用，不做全局放宽——全局折叠会把
+    PUT /customers/{id} 撞到 GET /customers 这类列表端点。
+    """
+    return "/".join(x for x in p.strip("/").split("/") if x and x != "{}")
+
+
 def is_exempt(raw, method, prefixes, suffixes, contains, extras):
     """判定某端点是否属「非前端绑定」豁免。"""
     if raw in extras or f"{method} {raw}" in extras:
@@ -1018,6 +1047,7 @@ def main():
     front_blob = build_front_blob()
     weak = extract_weak_refs()
     prefixes, suffixes, contains, extras = load_exemptions()
+    equivs = load_equivalents()
 
     # 去重：(svc, method, 归一化 path)——utoipa 与 Router::route 双抽会产生同端点重复行
     dedup, seen = [], set()
@@ -1080,7 +1110,9 @@ def main():
     stats_ph = defaultdict(int)
     stats_stub = defaultdict(int)
     stats_alias = defaultdict(int)
+    stats_eq = defaultdict(int)
     exempt_hits = defaultdict(int)
+    ref_skel = {_drop_params(r) for r in refs} if equivs else set()
     for row in routes:
         svc, method, raw, opid, fn, is_write = row[:6]
         norm = normalize(raw)
@@ -1112,6 +1144,14 @@ def main():
             tend = "豁免"
             stats_ex[svc] += 1
             exempt_hits[exempt_prefix] += 1
+        elif equivs and any(
+            em == method and _drop_params(norm) == _drop_params(ep) and _drop_params(ef) in ref_skel
+            for em, ep, ef in equivs
+        ):
+            # 前端用形态不同的等价端点覆盖了同一能力（登记表见 fe-bind-pool-equivalent-paths.json）
+            pri = "等价形态"
+            tend = "前端用等价端点"
+            stats_eq[svc] += 1
         elif stub_match(svc, raw):
             pri = "契约兜底桩"
             tend = "待实现"
@@ -1155,7 +1195,7 @@ def main():
         w.writerows(out)
 
     # 摘要
-    actionable = [r for r in out if r[1] not in ("非前端绑定", "占位/别名", "契约兜底桩", "别名")]
+    actionable = [r for r in out if r[1] not in ("非前端绑定", "占位/别名", "契约兜底桩", "别名", "等价形态")]
     prev = load_prev(tag)
     cur_keys = {(r[2], r[3]) for r in out}
     added = sorted(cur_keys - prev) if prev else []
@@ -1172,15 +1212,16 @@ def main():
         "> 「契约兜底桩」= `.route(..., get(contract_fallbacks::ok/list/array))`：契约已定、实现未做，线上返回空数据，属待实现。",
         "> 「占位/别名」= handler 为 `_doc_*`（spec 占位，后端未实现）或 `_alias_*`（历史路径文档别名），未挂载；删了会让 spec 掉条目、假缺口变多，故不进优先级也不进下线候选。",
         "> 「非前端绑定」= 命中 `docs/design/fe-bind-pool-non-frontend-exempt.json`，管理端/运维/WS 等有意不绑前端，不计入优先级。",
+        "> 「等价形态」= 命中 `docs/design/fe-bind-pool-equivalent-paths.json`：前端用形态不同的端点覆盖了同一能力（如 /barcodes/{id}/print vs /barcodes/print、任务级审批 vs 实例级审批），不算缺口。",
         "> 「别名」= 同一 (svc, method, handler) 已在别的路径被前端绑定（如 `DELETE /mobile-tasks/{id}` 与 `DELETE /task/{id}` 同为 delete_task），未绑的这条是兼容别名，删了会断外部旧路径，不计缺口。",
         "",
-        f"**候选总数：{len(actionable)}**（另列占位/别名 {sum(1 for r in out if r[1] == "占位/别名")} 条、别名 {sum(1 for r in out if r[1] == "别名")} 条、契约兜底桩 {sum(1 for r in out if r[1] == "契约兜底桩")} 条、非前端绑定豁免 {sum(1 for r in out if r[1] == "非前端绑定")} 条）",
+        f"**候选总数：{len(actionable)}**（另列占位/别名 {sum(1 for r in out if r[1] == "占位/别名")} 条、别名 {sum(1 for r in out if r[1] == "别名")} 条、契约兜底桩 {sum(1 for r in out if r[1] == "契约兜底桩")} 条、非前端绑定豁免 {sum(1 for r in out if r[1] == "非前端绑定")} 条、等价形态 {sum(1 for r in out if r[1] == "等价形态")} 条）",
         "",
         "## 优先级分布",
         "| 优先级 | 数量 |",
         "|---|---|",
     ]
-    for pri in ("P0", "P1", "P2", "下线候选", "占位/别名", "别名", "契约兜底桩", "非前端绑定"):
+    for pri in ("P0", "P1", "P2", "下线候选", "占位/别名", "别名", "契约兜底桩", "等价形态", "非前端绑定"):
         lines.append(f"| {pri} | {sum(1 for r in out if r[1] == pri)} |")
     lines += ["", "## 按服务分布（前 15，仅计可执行候选）", "| 服务 | 候选 | 豁免 |", "|---|---|---|"]
     for k, v in sorted(stats.items(), key=lambda x: -x[1])[:15]:
