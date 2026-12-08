@@ -373,6 +373,115 @@ export interface Settlement {
   updated_at: string;
 }
 
+export interface AcceptancePlan {
+  id: string;
+  project_id: string;
+  plan_code?: string;
+  plan_name: string;
+  acceptance_type: string;
+  milestone_id?: string;
+  phase_id?: string;
+  acceptance_criteria?: string;
+  expected_date?: string;
+  status: string;
+  participants?: Record<string, unknown>;
+  documents_required?: Record<string, unknown>;
+  created_by?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateAcceptancePlanInput {
+  plan_code?: string;
+  plan_name: string;
+  acceptance_type: string;
+  milestone_id?: string;
+  phase_id?: string;
+  acceptance_criteria?: string;
+  expected_date?: string;
+  participants?: Record<string, unknown>;
+  documents_required?: Record<string, unknown>;
+  created_by?: string;
+}
+
+/** 状态机：pending→in_progress/cancelled，in_progress→completed/cancelled；completed/cancelled 终态不可改。 */
+export interface UpdateAcceptancePlanInput {
+  plan_name?: string;
+  acceptance_type?: string;
+  acceptance_criteria?: string;
+  expected_date?: string;
+  status?: 'in_progress' | 'completed' | 'cancelled';
+  participants?: Record<string, unknown>;
+  documents_required?: Record<string, unknown>;
+}
+
+export interface AcceptanceItem {
+  id: string;
+  plan_id: string;
+  item_code?: string;
+  item_name: string;
+  item_description?: string;
+  required_standard?: string;
+  actual_result?: string;
+  is_passed?: boolean | null;
+  comments?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateAcceptanceItemInput {
+  item_code?: string;
+  item_name: string;
+  item_description?: string;
+  required_standard?: string;
+}
+
+export interface UpdateAcceptanceItemInput {
+  actual_result?: string;
+  is_passed?: boolean;
+  comments?: string;
+}
+
+export interface AcceptanceRecord {
+  id: string;
+  project_id: string;
+  plan_id: string;
+  acceptance_date: string;
+  status: string;
+  conclusion?: string;
+  score?: string | number;
+  accepted_by?: string;
+  attendees?: Record<string, unknown>;
+  findings?: Record<string, unknown>;
+  recommendations?: Record<string, unknown>;
+  created_by?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateAcceptanceRecordInput {
+  plan_id: string;
+  acceptance_date: string;
+  status: string;
+  conclusion?: string;
+  score?: number | string;
+  accepted_by?: string;
+  attendees?: Record<string, unknown>;
+  findings?: Record<string, unknown>;
+  recommendations?: Record<string, unknown>;
+  created_by?: string;
+}
+
+/** 状态机：pending→passed/failed，failed→pending；passed 终态不可改。 */
+export interface UpdateAcceptanceRecordInput {
+  status?: 'passed' | 'failed' | 'pending';
+  conclusion?: string;
+  score?: number | string;
+  attendees?: Record<string, unknown>;
+  findings?: Record<string, unknown>;
+  recommendations?: Record<string, unknown>;
+}
+
 export interface CreateSettlementInput {
   settlement_code?: string;
   settlement_name: string;
