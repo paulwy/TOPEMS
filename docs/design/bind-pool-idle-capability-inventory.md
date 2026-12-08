@@ -1066,3 +1066,16 @@ D 档人工扫描结论：review 114 中 `appMentions` 命中的 46 个全部真
 `DELETE /dashboard/share/{share_id}` 五条绑定（#980）。下钻路径编辑/删除接在 `/bi/drilldown` 页，
 看板刷新/分享/撤销分享接在 BI 看板卡片动作上。
 候选 646：P1 30 / P2 3 / 下线候选 613；analytics 剩 7 条。
+
+## v199（空壳 handler 识别，646 → 636，P1 30 → 26）
+
+`svc/analytics/src/modules/bi/visualization.rs` 里 links PUT / annotations DELETE / widget export /
+widget drilldown PUT 四个 P1 端点（连同 GET links / drilldown / annotations / fullscreen 共 10 条）
+形参 `State(_state)` / `Json(_config)` 未使用、函数体无 `.await`、只回 success/message ——
+契约通了、落库没做。池脚本补了该类形态的识别（形参下划线 + 无 await + 只回 message + 无 sqlx），
+归「契约兜底桩」。候选 636：P1 26 / P2 3 / 下线候选 596；契约兜底桩 1 → 11。
+
+## v200（BI 调度开关 + 看板导入，636 → 634）
+
+`POST /schedules/{id}/toggle`（报表调度页行内启用/暂停）、`POST /dashboard/import`（看板页导入 JSON）绑定。
+候选 634：P1 24 / P2 3 / 下线候选 596；analytics 只剩 `POST /visualization/gauge` 1 条。
