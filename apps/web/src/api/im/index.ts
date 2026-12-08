@@ -222,6 +222,11 @@ export interface FriendRequestListQuery {
   page_size?: number;
 }
 
+/** 收到的待处理（pending）好友申请数（GET /im/friend-requests/pending-count）。 */
+export interface PendingFriendRequestCount {
+  count: number;
+}
+
 export interface FriendListQuery {
   keyword?: string;
   page?: number;
@@ -382,6 +387,10 @@ export const imApi = {
     params?: FriendRequestListQuery
   ): Promise<ApiResponse<PagedData<FriendRequest>>> => {
     return apiClient.im.get<PagedData<FriendRequest>>('/friend-requests', { params });
+  },
+  // GET /im/friend-requests/pending-count：仅统计 incoming pending，供通讯录 Tab/全局角标。
+  getPendingRequestCount: async (): Promise<ApiResponse<PendingFriendRequestCount>> => {
+    return apiClient.im.get<PendingFriendRequestCount>('/friend-requests/pending-count');
   },
   acceptFriendRequest: async (
     requestId: string
