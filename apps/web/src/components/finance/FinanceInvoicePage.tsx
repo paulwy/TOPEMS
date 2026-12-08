@@ -1,4 +1,5 @@
 import CrudPage from '@/components/templates/CrudPage';
+import type { InvoiceTypeCode } from '@topems/shared-types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { invoiceSchema } from '@/schemas/finance';
 import { crmFinanceApi } from '@/api/finance';
@@ -42,8 +43,8 @@ async function toCreatePayload(data: InvoiceFormData) {
 }
 
 
-/** 发票类型码（DB 只存码值）：tax / vat_general / vat_special。 */
-export type InvoiceTypeCode = 'tax' | 'vat_general' | 'vat_special';
+/** 发票类型码（DB 只存码值）：单一来源在 @topems/shared-types。 */
+export type { InvoiceTypeCode };
 
 /**
  * 历史中文值 → 码值。过渡期兼容：生产仍有旧中文值行或老客户端回传时使用；

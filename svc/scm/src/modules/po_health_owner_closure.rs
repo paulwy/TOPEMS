@@ -38,7 +38,10 @@ pub fn create_routes() -> Router<ApiState> {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OwnerRow {
-    pub owner: String,
+    /// 责任人姓名；没有责任人时为 None（不再拿哨兵字符串当名字）。
+    pub owner: Option<String>,
+    /// 聚合键：有责任人时为姓名，没有则为 unassigned。前端按这个分组/做 key。
+    pub owner_key: String,
     /// 应闭环：名下在途问题单数。
     pub total: i64,
     pub closed: i64,
@@ -239,7 +242,7 @@ pub async fn owners(
 
     let mut rows: Vec<OwnerRow> = buckets
         .into_iter()
-        .map(|(owner, b)| {
+        .map(|(owner_key, b)| {
             let unclosed = b.total - b.closed;
             let hint = if unclosed == 0 {
                 format!("{} 张问题单全部闭环", b.total)
@@ -252,8 +255,14 @@ pub async fn owners(
             } else {
                 format!("{unclosed} 张未闭环，暂无逾期")
             };
+            let owner = if owner_key == UNASSIGNED {
+                None
+            } else {
+                Some(owner_key.clone())
+            };
             OwnerRow {
                 owner,
+                owner_key,
                 total: b.total,
                 closed: b.closed,
                 notified: b.notified,
@@ -276,7 +285,7 @@ pub async fn owners(
             .then(b.overdue.cmp(&a.overdue))
             .then(b.high_unclosed.cmp(&a.high_unclosed))
             .then(b.total.cmp(&a.total))
-            .then(a.owner.cmp(&b.owner))
+            .then(a.owner_key.cmp(&b.owner_key))
     });
 
     let owners = count_i64(rows.len());
@@ -285,7 +294,7 @@ pub async fn owners(
     let overdue: i64 = rows.iter().map(|r| r.overdue).sum();
     let unassigned: i64 = rows
         .iter()
-        .find(|r| r.owner == UNASSIGNED)
+        .find(|r| r.owner_key == UNASSIGNED)
         .map(|r| r.total - r.closed)
         .unwrap_or(0);
     let closure_rate = if total == 0 {

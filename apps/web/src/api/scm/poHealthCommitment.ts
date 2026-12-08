@@ -6,7 +6,10 @@ import type { ApiResponse } from '../client';
  */
 
 export interface OwnerCommitRow {
-  ownerName: string;
+  /** 责任人姓名；没有责任人时为 null。 */
+  ownerName: string | null;
+  /** 聚合键：有责任人时为姓名，没有则为 unassigned。 */
+  ownerKey: string;
   promised: number;
   onTime: number;
   late: number;
@@ -18,7 +21,7 @@ export interface OwnerCommitRow {
 
 export interface CommitOverdueRow {
   poNo: string;
-  ownerName: string;
+  ownerName: string | null;
   dueDate: string;
   daysOverdue: number;
   status: string;
@@ -27,7 +30,7 @@ export interface CommitOverdueRow {
 
 export interface CommitLateRow {
   poNo: string;
-  ownerName: string;
+  ownerName: string | null;
   dueDate: string;
   closedOn: string;
   daysLate: number;

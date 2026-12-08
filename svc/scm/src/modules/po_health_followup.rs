@@ -655,6 +655,10 @@ pub(crate) async fn generate(
                 }
             }
             for (owner, list) in by_owner {
+                // 没有责任人的单不生成待办：催「未指派」等于没催，先把人指派了再说。
+                if owner == super::po_health_owner_closure::UNASSIGNED {
+                    continue;
+                }
                 let n = list.len();
                 let worst = list
                     .iter()
@@ -732,7 +736,11 @@ pub(crate) async fn generate(
                     .iter()
                     .max_by_key(|(_, c)| *c)
                     .map(|(o, _)| o.clone())
-                    .unwrap_or_else(|| "unassigned".to_string());
+                    .unwrap_or_else(|| super::po_health_owner_closure::UNASSIGNED.to_string());
+                // 同上：没有责任人就不生成待办。
+                if owner == super::po_health_owner_closure::UNASSIGNED {
+                    continue;
+                }
                 let label = super::po_health_recurrence::flag_label(&flag);
                 let title = format!(
                     "复盘「{label}」复发（在办 {} 张、已销号过）",

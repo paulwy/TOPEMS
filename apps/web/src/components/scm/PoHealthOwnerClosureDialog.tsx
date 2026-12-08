@@ -185,10 +185,10 @@ export default function PoHealthOwnerClosureDialog({
                   <TableBody>
                     {rows.map((r) => {
                       // 后端分组键为码值 unassigned；中英文旧值仅过渡期兼容
-                      const unassigned = isUnassignedOwner(r.owner);
+                      const unassigned = isUnassignedOwner(r.ownerKey);
                       return (
                         <TableRow
-                          key={r.owner}
+                          key={r.ownerKey}
                           hover
                         >
                           <TableCell sx={{ whiteSpace: 'nowrap' }}>

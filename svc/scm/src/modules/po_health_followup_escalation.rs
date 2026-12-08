@@ -65,7 +65,8 @@ pub fn status_label(status: &str) -> &'static str {
 pub struct CandidateRow {
     pub followup_id: Uuid,
     pub title: String,
-    pub owner_name: String,
+    /// 责任人姓名；数据缺失时为 None。
+    pub owner_name: Option<String>,
     pub due_date: String,
     pub days_past: i64,
     pub tier: String,
@@ -78,7 +79,8 @@ pub struct CandidateRow {
 pub struct EscalationRow {
     pub id: Uuid,
     pub title: String,
-    pub owner_name: String,
+    /// 责任人姓名；数据缺失时为 None。
+    pub owner_name: Option<String>,
     pub due_date: Option<String>,
     pub days_past: Option<i64>,
     pub tier: String,
@@ -120,7 +122,7 @@ async fn load_board(
         r#"
         SELECT f.id,
                f.title,
-               COALESCE(f.owner_name, '') AS owner_name,
+               NULLIF(f.owner_name, '') AS owner_name,
                f.due_date::text AS due_date,
                ($2::date - f.due_date)::bigint AS days_past,
                EXISTS (
@@ -158,9 +160,7 @@ async fn load_board(
         candidates.push(CandidateRow {
             followup_id: r.try_get("id").unwrap_or_default(),
             title: r.try_get("title").unwrap_or_default(),
-            owner_name: r
-                .try_get::<String, _>("owner_name")
-                .unwrap_or_else(|_| "unassigned".into()),
+            owner_name: r.try_get::<Option<String>, _>("owner_name").unwrap_or(None),
             due_date: r.try_get("due_date").unwrap_or_default(),
             days_past,
             tier_label: tier_label(&tier).to_string(),
@@ -172,7 +172,7 @@ async fn load_board(
     let history_rows = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT id, title, COALESCE(owner_name, '') AS owner_name, due_date::text AS due_date,
+        SELECT id, title, NULLIF(owner_name, '') AS owner_name, due_date::text AS due_date,
                days_past::bigint AS days_past, tier, escalate_to, status,
                acked_name,
                to_char(acked_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') AS acked_at,
@@ -200,7 +200,7 @@ async fn load_board(
         history.push(EscalationRow {
             id: r.try_get("id").unwrap_or_default(),
             title: r.try_get("title").unwrap_or_default(),
-            owner_name: r.try_get("owner_name").unwrap_or_default(),
+            owner_name: r.try_get::<Option<String>, _>("owner_name").unwrap_or(None),
             due_date: r.try_get("due_date").ok(),
             days_past: r.try_get("days_past").ok(),
             tier_label: tier_label(&tier).to_string(),
@@ -325,7 +325,7 @@ pub(crate) async fn run(
     let rows = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT f.id, f.title, COALESCE(f.owner_name, '') AS owner_name, f.due_date::text AS due_date,
+        SELECT f.id, f.title, NULLIF(f.owner_name, '') AS owner_name, f.due_date::text AS due_date,
                ($2::date - f.due_date)::bigint AS days_past
         FROM scm.po_health_followups f
         WHERE f.tenant_id = $1::uuid
