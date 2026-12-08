@@ -1,11 +1,9 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-08",
-  "count": 3,
+  "count": 1,
   "by_crate": {
-    "gis": 1,
-    "qms": 1,
-    "search": 1
+    "gis": 1
   },
   "placeholders": [
     {
@@ -14,20 +12,6 @@
       "path": "/devices/register",
       "domain": "gis",
       "file": "svc/gis/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_qms_quality_task_status",
-      "method": "PUT",
-      "path": "/api/qms/quality-tasks/{id}/status",
-      "domain": "qms",
-      "file": "svc/qms/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_search_suggestions_get",
-      "method": "GET",
-      "path": "/api/search/suggestions",
-      "domain": "search",
-      "file": "svc/search/src/openapi.rs"
     }
   ]
 }

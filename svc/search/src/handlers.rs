@@ -783,6 +783,13 @@ pub(crate) async fn suggest_terms(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["search:read"])),
+    path = "/api/search/suggestions",
+    tag = "search",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn suggestions_handler(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
