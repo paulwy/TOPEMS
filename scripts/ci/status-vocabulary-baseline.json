@@ -2872,17 +2872,27 @@
       "note": ""
     },
     "pm": {
-      "value_count": 12,
-      "occurrences": 43,
+      "value_count": 21,
+      "occurrences": 79,
       "values": [
         {
           "value": "completed",
-          "count": 14,
+          "count": 15,
           "covered": false,
           "samples": [
             "apps/web/src/components/pm/GanttChart.tsx:330",
-            "apps/web/src/components/pm/PmContractDetailPage.tsx:91",
-            "apps/web/src/components/pm/PmContractDetailPage.tsx:346"
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:467",
+            "apps/web/src/components/pm/PmContractDetailPage.tsx:91"
+          ]
+        },
+        {
+          "value": "pending",
+          "count": 15,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:451",
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:473",
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:846"
           ]
         },
         {
@@ -2892,17 +2902,57 @@
           "samples": [
             "apps/web/src/components/pm/GanttChart.tsx:332",
             "apps/web/src/components/pm/PmContractListPage.tsx:142",
-            "apps/web/src/components/pm/PmProjectDetailPage.tsx:422"
+            "apps/web/src/components/pm/PmProjectDetailPage.tsx:431"
           ]
         },
         {
-          "value": "pending",
+          "value": "in_progress",
+          "count": 7,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:462",
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:473",
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:175"
+          ]
+        },
+        {
+          "value": "draft",
           "count": 5,
           "covered": false,
           "samples": [
-            "apps/web/src/components/pm/PmContractDetailPage.tsx:94",
-            "apps/web/src/components/pm/PmContractDetailPage.tsx:103",
-            "apps/web/src/components/pm/PmContractDetailPage.tsx:348"
+            "apps/web/src/components/pm/PmContractPanel.tsx:158",
+            "apps/web/src/components/pm/PmSettlementPanel.tsx:496",
+            "apps/web/src/components/pm/PmSettlementPanel.tsx:514"
+          ]
+        },
+        {
+          "value": "passed",
+          "count": 3,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:812",
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:267",
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:841"
+          ]
+        },
+        {
+          "value": "closed",
+          "count": 3,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/pm/PmDefectPanel.tsx:493",
+            "apps/web/src/components/pm/PmDefectPanel.tsx:502",
+            "apps/web/src/components/pm/PmDefectPanel.tsx:497"
+          ]
+        },
+        {
+          "value": "failed",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:860",
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:852",
+            "svc/pm/src/models/acceptance.rs:356"
           ]
         },
         {
@@ -2935,6 +2985,16 @@
           ]
         },
         {
+          "value": "open",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/pm/PmDefectPanel.tsx:474",
+            "apps/web/src/components/pm/PmDefectPanel.tsx:483",
+            "svc/pm/src/models/quality.rs:293"
+          ]
+        },
+        {
           "value": "in_use",
           "count": 2,
           "covered": false,
@@ -2955,6 +3015,25 @@
           ]
         },
         {
+          "value": "cancelled",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/pm/PmAcceptancePanel.tsx:479",
+            "svc/pm/src/models/project.rs:40",
+            "svc/pm/src/modules/acceptance_plan_status.rs:41"
+          ]
+        },
+        {
+          "value": "resolved",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/pm/PmDefectPanel.tsx:488",
+            "svc/pm/src/modules/defect_status.rs:35"
+          ]
+        },
+        {
           "value": "pending_approval",
           "count": 1,
           "covered": false,
@@ -2962,6 +3041,16 @@
             "apps/web/src/components/pm/PmProjectListPage.tsx:90",
             "svc/pm/src/models/project.rs:36",
             "svc/pm/tests/project_api_test.rs:171"
+          ]
+        },
+        {
+          "value": "rejected",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/pm/PmSettlementPanel.tsx:505",
+            "svc/pm/src/models/project.rs:41",
+            "svc/pm/src/modules/contract_status.rs:57"
           ]
         },
         {
@@ -2992,8 +3081,8 @@
           ]
         }
       ],
-      "uncovered_count": 12,
-      "note": ""
+      "uncovered_count": 20,
+      "note": "2026-12-09 补登：pm 结算(S1–S3 #940/#943/#945)、验收(S4–S5 #946)、缺陷/质检(#954/#955/#966)与项目文档/风险/合同 Tab(#967/#970) 新增字面量；仅改本域，不做全量重生。"
     },
     "qms": {
       "value_count": 28,

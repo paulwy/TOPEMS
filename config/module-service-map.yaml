@@ -450,8 +450,8 @@ modules:
     api_prefixes: [/api/pm]
     services: [pm]
     schemas: [pm, public, shared]
-    primary_tables: [pm.acceptance_plans, pm.budgets, pm.contracts, pm.documents, pm.projects, pm.quality_checks, pm.risks, pm.settlements, public.reports, pm.project_approvals]
-    unmatched_resources: [acceptance-items, acceptance-records, contract-templates, defects, settlement-items, tasks]
+    primary_tables: [pm.acceptance_plans, pm.budgets, pm.contracts, pm.documents, pm.projects, pm.quality_checks, pm.risks, pm.settlements, public.report_templates, public.reports]
+    unmatched_resources: [acceptance-items, acceptance-records, contract-templates, defects, notification-settings, notification-types, settlement-items, tasks]
   - name: qms
     route_prefix: /qms
     api_dirs: [qms]
