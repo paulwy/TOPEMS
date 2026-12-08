@@ -6,7 +6,7 @@ mobile,mobileApi,api/mobile/index.ts,149,17,0,1,0,1,0,1,used
 qms,qmsApi,api/qms/index.ts,125,17,2,1,1,1,0,0,used
 admin,adminApi,api/admin/index.ts,124,1,0,1,1,1,0,0,used
 notification,notificationApi,api/notification/index.ts,112,4,0,1,0,1,1,1,used
-srm,srmApi,api/srm/index.ts,100,45,0,1,1,1,0,1,used
+srm,srmApi,api/srm/index.ts,100,44,0,1,1,1,0,1,used
 erp,mdmRefsApi,api/erp/core/mdmRefs.ts,69,0,0,0,1,0,1,0,review
 tenant,tenantApi,api/tenant/index.ts,54,20,2,1,1,0,1,0,used
 iam,authApi,api/iam/index.ts,52,26,0,1,1,1,0,0,used
@@ -329,7 +329,7 @@ rd,patentApi,api/rd/patent.ts,6,5,0,1,0,0,0,1,used
 rd,researchCostApi,api/rd/researchCost.ts,6,5,0,1,0,0,0,1,used
 scm,supplierQuoteApi,api/scm/supplierQuote.ts,6,6,0,1,0,0,1,0,used
 scm,supplyChainDashboardApi,api/scm/supplyChainDashboard.ts,6,4,0,1,1,1,1,0,used
-srm,supplierProductApi,api/srm/supplierProduct.ts,6,0,6,0,0,0,1,1,api-only
+srm,supplierProductApi,api/srm/supplierProduct.ts,6,5,1,1,1,0,1,1,used
 wms,discrepancyApi,api/wms/discrepancy.ts,6,0,0,0,0,0,1,0,review
 wms,inventoryMovementApi,api/wms/inventoryMovement.ts,6,1,0,1,0,0,1,1,used
 wms,syncRecordApi,api/wms/sync.ts,6,0,0,0,1,0,1,0,review
@@ -418,7 +418,7 @@ scm,purchaseOrderIntegrity,api/scm/purchaseOrderIntegrity.ts,5,5,0,1,1,0,0,1,use
 scm,supplierApi,api/scm/supplier.ts,5,2,0,1,1,1,1,0,used
 scm,supplierEvaluationApi,api/scm/supplierEvaluation.ts,5,0,0,0,1,0,1,0,review
 scm,supplierFreezeApi,api/scm/supplierFreeze.ts,5,5,0,1,0,0,0,1,used
-scm,supplierProductApi,api/scm/supplierProduct.ts,5,0,0,0,0,0,1,1,review
+scm,supplierProductApi,api/scm/supplierProduct.ts,5,0,0,1,1,0,1,1,review
 system,dictTypeApi,api/system/index.ts,5,4,1,1,1,0,1,1,used
 ticket,feedbackApi,api/ticket/feedback.ts,5,4,0,1,1,1,0,1,used
 tms,routeApi,api/tms/route.ts,5,5,0,1,1,1,0,0,used
@@ -595,7 +595,6 @@ bi,fetchQualityAnalytics,api/bi/analytics.ts,1,1,0,1,0,0,0,0,used
 bi,fetchProductionAnalytics,api/bi/analytics.ts,1,1,0,1,0,0,0,0,used
 bi,fetchLaboratoryAnalytics,api/bi/analytics.ts,1,1,0,1,0,0,0,0,used
 bi,fetchAnalyticsOverview,api/bi/analytics.ts,1,1,0,1,1,0,0,0,used
-bi,fetchModuleAnalytics,api/bi/analytics.ts,1,0,0,0,1,0,0,0,test-covered
 bi,fetchModuleData,api/bi/analytics.ts,1,1,0,1,0,0,0,0,used
 bi,fetchRsSummary,api/bi/analytics.ts,1,0,0,1,1,0,0,0,review
 bi,fetchRsProjectTimeline,api/bi/analytics.ts,1,1,0,1,0,0,0,0,used
@@ -648,7 +647,6 @@ bi,queryDataset,api/bi/dataset.ts,1,1,0,1,1,0,0,0,used
 bi,testSqlQuery,api/bi/dataset.ts,1,1,0,1,1,0,0,0,used
 bi,publishDataset,api/bi/dataset.ts,1,1,0,1,1,0,0,0,used
 bi,refreshDataset,api/bi/dataset.ts,1,1,0,1,1,0,0,0,used
-bi,getDatasetPreview,api/bi/dataset.ts,1,0,0,0,1,0,0,0,test-covered
 bi,listRowLevelPermissions,api/bi/permission.ts,1,1,0,1,0,0,0,0,used
 bi,createRowLevelPermission,api/bi/permission.ts,1,1,0,1,0,0,0,0,used
 bi,updateRowLevelPermission,api/bi/permission.ts,1,1,0,1,0,0,0,0,used

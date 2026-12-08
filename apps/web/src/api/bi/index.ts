@@ -39,7 +39,6 @@ export {
   testSqlQuery,
   publishDataset,
   refreshDataset,
-  getDatasetPreview,
   datasetCrudApi,
 } from './dataset';
 
@@ -60,7 +59,6 @@ export {
   fetchProductionAnalytics,
   fetchLaboratoryAnalytics,
   fetchAnalyticsOverview,
-  fetchModuleAnalytics,
   fetchModuleData,
   fetchRsSummary,
   fetchRsProjectTimeline,
