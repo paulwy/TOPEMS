@@ -28,6 +28,7 @@ import {
 import { Search, UserPlus, Pencil, UserMinus, Check, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageContainer } from '@/components/common';
+import { ContactGroupsPanel } from './ContactGroupsPanel';
 import {
   imApi,
   type DirectoryContact,
@@ -73,7 +74,7 @@ function formatTime(iso?: string): string {
   });
 }
 
-function personLine(
+export function personLine(
   name?: string | null,
   department?: string | null,
   position?: string | null
@@ -81,7 +82,7 @@ function personLine(
   return [department, position].filter(Boolean).join(' · ');
 }
 
-type Notify = (message: string, severity?: 'success' | 'error' | 'info') => void;
+export type Notify = (message: string, severity?: 'success' | 'error' | 'info') => void;
 
 // ==================== 通用确认对话框 ====================
 
@@ -96,7 +97,7 @@ interface ConfirmDialogProps {
   onClose: () => void;
 }
 
-const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
+export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   open,
   title,
   content,
@@ -784,10 +785,12 @@ const ContactsPage: React.FC = () => {
           <Tab label={t('im.contacts_page.tab_directory')} />
           <Tab label={t('im.contacts_page.tab_friends')} />
           <Tab label={t('im.contacts_page.tab_requests')} />
+          <Tab label={t('im.contacts_page.tab_groups')} />
         </Tabs>
         {tab === 0 && <DirectoryPanel notify={notify} />}
         {tab === 1 && <FriendsPanel notify={notify} />}
         {tab === 2 && <RequestsPanel notify={notify} />}
+        {tab === 3 && <ContactGroupsPanel notify={notify} />}
       </Box>
       <Snackbar
         open={snack.open}
