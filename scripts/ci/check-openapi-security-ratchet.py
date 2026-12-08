@@ -1,132 +1,340 @@
 #!/usr/bin/env python3
-"""Gate OA: OpenAPI 空 security 占位棘轮（12-06-04）。
+"""Gate OA: OpenAPI 空 security 占位棘轮（12-06-04，12-08 端点级台账化）。
 
-空占位 `security(("BearerAuth" = []))` 在 OpenAPI 语义里是「无需认证」，与运行时
-权限门相反。12-06 已回填三批（重复空行 29 / finance 188 / mes·lims·erp 139），
-本门把剩余计数锁在基线：**超过即 FAIL，下降时提示可下调**，防止新端点继续沿用空占位。
+`security(("BearerAuth" = []))` 在 OpenAPI 语义里是「需要 Bearer 认证但不要求 OAuth
+scope」（JWT-only），并非匿名；它表达的是「该端点没有细粒度模块权限码」。
 
-分类参考 docs/audit/2026-12/2026-12-06-openapi-security-回填审计.md：
-剩余主要是 `_doc_` 文档占位函数（无真实 handler）与无模块码的 portal/communication，
-需人工定性，不允许脚本再造码。
+治理模型（2026-12-08 起）：
+- 真实 `#[utoipa::path]` 属性内的空 scope 命中，按 method+path 与
+  `config/openapi-security-exemptions.json` 匹配：
+  * jwt_only：设计上仅需登录（个人资源/认证生命周期/审计自查/公开健康检查）；
+  * blocked：缺种子码/运行时门/跨域/公开双通道，暂不能补码，需先完成 required_action。
+- 未登记的空 scope 一律 FAIL（新增漏标必须补真实权限码，或在台账显式登记理由）。
+- 注释、文档字符串、普通字符串里的示例文本由注释/字符串感知扫描自动排除（修复
+  scm permission_contract_ratchet.rs 注释被朴素 count 误计的问题）。
+- 台账为人工治理文件，`--update` 不会覆盖其中的 reason/source。
+
+兼容：若 `config/openapi-security-exemptions.json` 不存在，则回退旧的数字基线模式
+（`config/openapi-security-ratchet.json` 的 baseline/per_module），供历史环境与
+selftest 使用。
 
 用法：
   python3 scripts/ci/check-openapi-security-ratchet.py --check
-  python3 scripts/ci/check-openapi-security-ratchet.py --update
+  python3 scripts/ci/check-openapi-security-ratchet.py --selftest
+  python3 scripts/ci/check-openapi-security-ratchet.py --update   # 仅旧数字模式
 """
 import argparse
 import glob
 import json
 import os
+import re
 import sys
 
 BASELINE = "config/openapi-security-ratchet.json"
+EXEMPTIONS = "config/openapi-security-exemptions.json"
 NEEDLE = 'security(("BearerAuth" = []))'
+# 兼容多行（method 独占一行）与单行（#[utoipa::path(get, ...)]）两种写法。
+METHOD_RE = re.compile(r"[(\s](get|post|put|delete|patch|head|options|trace)\s*[,)]")
+PATH_RE = re.compile(r'path\s*=\s*"([^"]+)"')
+FN_RE = re.compile(r"\bfn\s+([A-Za-z0-9_]+)")
+UTOIPA_START = "#[utoipa::path("
 
 
-def count_placeholders():
-    total = 0
-    per = {}
-    for f in glob.glob("svc/*/src/**/*.rs", recursive=True):
-        src = open(f, encoding="utf-8", errors="ignore").read()
-        c = src.count(NEEDLE)
-        if not c:
+def mask_comments_and_strings(src: str) -> str:
+    """把注释与双引号字符串内容替换为等长空格（保留换行与列号），避免误计示例文本。
+
+    不处理 char literal（生命周期 `'a` 与字符字面量可能跨多行，且不可能包含本 NEEDLE），
+    以免错误吞掉真实代码。
+    """
+    out = list(src)
+    i, n = 0, len(src)
+    state = "code"
+    while i < n:
+        c = src[i]
+        if state == "code":
+            if c == "/" and i + 1 < n and src[i + 1] == "/":
+                out[i] = out[i + 1] = " "
+                i += 2
+                state = "line"
+                continue
+            if c == "/" and i + 1 < n and src[i + 1] == "*":
+                out[i] = out[i + 1] = " "
+                i += 2
+                state = "block"
+                continue
+            if c == '"':
+                # 保留开引号（NEEDLE 含字符串字面量），仅切换到 string 状态。
+                i += 1
+                state = "string"
+                continue
+            i += 1
+        elif state == "line":
+            if c == "\n":
+                state = "code"
+            else:
+                out[i] = " "
+            i += 1
+        elif state == "block":
+            if c == "*" and i + 1 < n and src[i + 1] == "/":
+                out[i] = out[i + 1] = " "
+                i += 2
+                state = "code"
+                continue
+            if c != "\n":
+                out[i] = " "
+            i += 1
+        elif state == "string":
+            # 字符串内容必须保留：NEEDLE 本身含 "BearerAuth" 字面量；
+            # 进入 string 状态仅为避免把字符串里的 // 误判为注释。
+            if c == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if c == '"':
+                state = "code"
+            i += 1
+    return "".join(out)
+
+
+def scan_placeholders(root: str = "."):
+    """返回真实 utoipa 属性内的空 scope 命中列表（注释/字符串已排除）。"""
+    hits = []
+    pattern = os.path.join(root, "svc/*/src/**/*.rs")
+    for f in sorted(glob.glob(pattern, recursive=True)):
+        try:
+            raw = open(f, encoding="utf-8", errors="ignore").read()
+        except OSError:
             continue
-        total += c
-        mod = f.split("/")[1]
-        per[mod] = per.get(mod, 0) + c
-    return total, per
+        masked = mask_comments_and_strings(raw)
+        lines = raw.splitlines()
+        for idx, line in enumerate(masked.splitlines()):
+            if NEEDLE not in line:
+                continue
+            start = idx
+            for j in range(idx, max(-1, idx - 80), -1):
+                if UTOIPA_START in lines[j]:
+                    start = j
+                    break
+            fn_line, fn = None, ""
+            for k in range(idx, min(len(lines), idx + 40)):
+                m = FN_RE.search(lines[k])
+                if m:
+                    fn_line, fn = k, m.group(1)
+                    break
+            end = fn_line if fn_line is not None else idx + 15
+            block = "\n".join(lines[start:end + 1])
+            mm = METHOD_RE.search(block)
+            mp = PATH_RE.search(block)
+            rel = os.path.relpath(f, root)
+            hits.append({
+                "file": rel,
+                "line": idx + 1,
+                "module": rel.split(os.sep)[1] if rel.startswith("svc" + os.sep) else "?",
+                "method": mm.group(1).upper() if mm else None,
+                "path": mp.group(1) if mp else None,
+                "handler": fn or None,
+            })
+    return hits
 
 
-def selftest():
-    """临时仓库里造「空 security 占位」端点：基线 1 条时放行，2 条即 FAIL。"""
-    import subprocess
+def load_exemptions(root: str = "."):
+    path = os.path.join(root, EXEMPTIONS)
+    if not os.path.exists(path):
+        return None
+    data = json.load(open(path, encoding="utf-8"))
+    keys = {}
+    for section in ("jwt_only", "blocked"):
+        for e in data.get(section, []):
+            keys[(e.get("method"), e.get("path"))] = section
+    return data, keys
+
+
+def check_ledger(root: str = ".") -> int:
+    hits = scan_placeholders(root)
+    loaded = load_exemptions(root)
+    if loaded is None:
+        return check_legacy(root, hits)
+
+    data, keys = loaded
+    unregistered, per_module, section_hits = [], {}, {"jwt_only": 0, "blocked": 0}
+    for h in hits:
+        per_module[h["module"]] = per_module.get(h["module"], 0) + 1
+        key = (h["method"], h["path"])
+        section = keys.get(key)
+        if section is None:
+            unregistered.append(h)
+        else:
+            section_hits[section] += 1
+
+    detail = " ".join(f"{k}={v}" for k, v in sorted(per_module.items(), key=lambda x: -x[1]))
+    if unregistered:
+        print(f"[Gate OA] FAIL: {len(unregistered)} 个空 scope 端点未登记到 {EXEMPTIONS}")
+        for h in unregistered:
+            print(f"  {h['file']}:{h['line']} {h['method'] or '?'} {h['path'] or '<unparsed>'} "
+                  f"{h['handler'] or ''}".rstrip())
+        print("  处理：补真实权限码；若确为 JWT-only/挂起，在台账 jwt_only/blocked 显式登记并写明理由。")
+        return 1
+
+    n_jwt = len(data.get("jwt_only", []))
+    n_blocked = len(data.get("blocked", []))
+    print(f"[Gate OA] PASS: 空 scope 命中 {len(hits)}（JWT-only {section_hits['jwt_only']} / "
+          f"blocked {section_hits['blocked']}），未登记 0；台账条目 jwt_only={n_jwt} blocked={n_blocked}")
+    print(f"  明细：{detail}")
+
+    # 孤儿台账条目（已补码/路径漂移）：非阻塞提示，便于清理。
+    live_keys = {(h["method"], h["path"]) for h in hits}
+    orphans = []
+    for section in ("jwt_only", "blocked"):
+        for e in data.get(section, []):
+            if (e.get("method"), e.get("path")) not in live_keys:
+                orphans.append(f"{section}:{e.get('method')} {e.get('path')}")
+    if orphans:
+        print(f"  [warn] {len(orphans)} 条台账在当前源码无空 scope 命中（可能已补码或路径变更），可清理：")
+        for o in orphans[:20]:
+            print(f"    - {o}")
+    return 0
+
+
+def check_legacy(root: str, hits=None) -> int:
+    """旧数字基线模式（无 exemptions 台账时使用，兼容 selftest 与历史环境）。"""
+    if hits is None:
+        hits = scan_placeholders(root)
+    total = len(hits)
+    per = {}
+    for h in hits:
+        per[h["module"]] = per.get(h["module"], 0) + 1
+    base_path = os.path.join(root, BASELINE)
+    if not os.path.exists(base_path):
+        print(f"[Gate OA] FAIL: 缺少基线 {BASELINE} 且无 {EXEMPTIONS}")
+        return 1
+    data = json.load(open(base_path, encoding="utf-8"))
+    base = int(data.get("baseline", 0))
+    detail = " ".join(f"{k}={v}" for k, v in sorted(per.items(), key=lambda x: -x[1]))
+    if total > base:
+        print(f"[Gate OA] FAIL: 空 security 占位 {total} > 基线 {base}")
+        print(f"  明细：{detail}")
+        print("  新增端点请写具体权限码；确需豁免的，在 PR 说明后下调基线（--update）或登记台账。")
+        return 1
+    state = "可下调" if total < base else "持平"
+    print(f"[Gate OA] PASS: 空 security 占位 {total} / 基线 {base}（{state}）")
+    print(f"  明细：{detail}")
+    return 0
+
+
+def update_legacy(root: str) -> int:
+    hits = scan_placeholders(root)
+    total = len(hits)
+    per = {}
+    for h in hits:
+        per[h["module"]] = per.get(h["module"], 0) + 1
+    base_path = os.path.join(root, BASELINE)
+    data = json.load(open(base_path, encoding="utf-8")) if os.path.exists(base_path) else {}
+    data["baseline"] = total
+    data["per_module"] = per
+    json.dump(data, open(base_path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    open(base_path, "a", encoding="utf-8").write("\n")
+    print(f"[Gate OA] 基线已更新为 {total}")
+    return 0
+
+
+def selftest_legacy() -> bool:
     import tempfile
-
-    fails = []
     with tempfile.TemporaryDirectory() as tmp:
-        svc = os.path.join(tmp, "svc", "demo", "src")
-        os.makedirs(svc, exist_ok=True)
-        os.makedirs(os.path.join(tmp, "config"), exist_ok=True)
-        doc = os.path.join(svc, "routes.rs")
+        os.makedirs(os.path.join(tmp, "svc", "demo", "src"))
+        os.makedirs(os.path.join(tmp, "config"))
+        doc = os.path.join(tmp, "svc", "demo", "src", "routes.rs")
         base = os.path.join(tmp, "config", "openapi-security-ratchet.json")
 
         def write(n):
-            body = "\n".join('    %s' % NEEDLE for _ in range(n))
-            open(doc, "w", encoding="utf-8").write("fn routes() {\n%s\n}\n" % body)
+            body = "\n".join("    %s" % NEEDLE for _ in range(n))
+            open(doc, "w").write("fn routes() {\n%s\n}\n" % body)
 
-        def json_baseline(n):
-            json.dump({"baseline": n, "per_module": {}}, open(base, "w", encoding="utf-8"))
+        def write_baseline(n):
+            json.dump({"baseline": n, "per_module": {}}, open(base, "w"))
+
+        def run():
+            import subprocess
+            return subprocess.run(
+                [sys.executable, os.path.abspath(__file__), "--check"],
+                cwd=tmp, capture_output=True, text=True)
+
+        write(1); write_baseline(1)
+        if run().returncode != 0:
+            print("[openapi-security-ratchet-selftest] FAIL: 基线内占位未放行")
+            return False
+        write(2)
+        if run().returncode != 1:
+            print("[openapi-security-ratchet-selftest] FAIL: 超基线未置红")
+            return False
+        write(0)
+        r = run()
+        if r.returncode != 0 or "可下调" not in r.stdout:
+            print("[openapi-security-ratchet-selftest] FAIL: 下降未提示可下调")
+            return False
+    print("[openapi-security-ratchet-selftest] PASS（旧数字模式：持平/下降/超基线）")
+    return True
+
+
+def selftest_ledger() -> bool:
+    import tempfile
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:
+        os.makedirs(os.path.join(tmp, "svc", "demo", "src"))
+        os.makedirs(os.path.join(tmp, "config"))
+        src = os.path.join(tmp, "svc", "demo", "src", "routes.rs")
+        led = os.path.join(tmp, "config", "openapi-security-exemptions.json")
 
         def run():
             return subprocess.run(
                 [sys.executable, os.path.abspath(__file__), "--check"],
-                cwd=tmp,
-                capture_output=True,
-                text=True,
-            )
+                cwd=tmp, capture_output=True, text=True)
 
-        # 1) 持平 → PASS
-        write(1); json_baseline(1)
+        # 已登记端点 + 注释中的示例文本：应 PASS，且注释不计。
+        open(src, "w").write(
+            '#[utoipa::path(get, security(("BearerAuth" = [])), path = "/a")]\n'
+            "async fn a() {}\n"
+            "// security((\"BearerAuth\" = [])) 注释示例\n"
+        )
+        json.dump({"version": 1, "jwt_only": [
+            {"method": "GET", "path": "/a", "handler": "a", "module": "demo", "source": "x"}
+        ], "blocked": []}, open(led, "w"))
         r = run()
-        if r.returncode != 0:
-            fails.append("基线内占位未放行 exit=%d" % r.returncode)
-        # 2) 超基线 → FAIL
-        write(2)
-        r = run()
-        if r.returncode != 1:
-            fails.append("超基线未置红 exit=%d" % r.returncode)
-        # 3) 下降 → 仍 PASS（并提示可下调）
-        write(0); json_baseline(1)
-        r = run()
-        if r.returncode != 0:
-            fails.append("计数下降未放行 exit=%d" % r.returncode)
-        elif "可下调" not in r.stdout:
-            fails.append("下降未提示可下调")
+        if r.returncode != 0 or "未登记 0" not in r.stdout:
+            print("[openapi-security-ratchet-selftest] FAIL: 已登记+注释应放行\n", r.stdout, r.stderr)
+            return False
 
-    if fails:
-        print("[openapi-security-ratchet-selftest] SELFTEST FAIL")
-        for f in fails:
-            print("  - " + f)
-        return 1
-    print("[openapi-security-ratchet-selftest] SELFTEST PASS：持平/下降放行，超基线置红")
-    return 0
+        # 新增未登记端点：必须 FAIL。
+        with open(src, "a") as fh:
+            fh.write('#[utoipa::path(post, security(("BearerAuth" = [])), path = "/b")]\n'
+                     "async fn b() {}\n")
+        r = run()
+        if r.returncode != 1 or "/b" not in r.stdout:
+            print("[openapi-security-ratchet-selftest] FAIL: 未登记端点未置红\n", r.stdout)
+            return False
+    print("[openapi-security-ratchet-selftest] PASS（台账模式：登记放行/注释排除/未登记置红）")
+    return True
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
-    ap.add_argument("--update", action="store_true", help="把基线下调/更新为当前计数")
-    ap.add_argument("--selftest", action="store_true", help="自证：反证棘轮两向生效")
+    ap.add_argument("--update", action="store_true", help="仅旧数字模式：把基线更新为当前计数")
+    ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
 
     if args.selftest:
-        sys.exit(selftest())
-
-    total, per = count_placeholders()
-    if not os.path.exists(BASELINE):
-        print("[Gate OA] FAIL: 缺少基线 %s" % BASELINE)
-        sys.exit(1)
-    data = json.load(open(BASELINE, encoding="utf-8"))
-    base = int(data.get("baseline", 0))
-    detail = " ".join("%s=%d" % (k, v) for k, v in sorted(per.items(), key=lambda x: -x[1]))
+        ok = selftest_legacy() and selftest_ledger()
+        print("[openapi-security-ratchet-selftest]", "SELFTEST PASS" if ok else "SELFTEST FAIL")
+        sys.exit(0 if ok else 1)
 
     if args.update:
-        data["baseline"] = total
-        data["per_module"] = per
-        json.dump(data, open(BASELINE, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-        open(BASELINE, "a", encoding="utf-8").write("\n")
-        print("[Gate OA] 基线已更新为 %d" % total)
-        return
+        if os.path.exists(EXEMPTIONS):
+            print("[Gate OA] 台账模式下不自动改写人工治理文件；请编辑 "
+                  f"{EXEMPTIONS}（reason/source 不会被脚本覆盖）。")
+            sys.exit(0)
+        sys.exit(update_legacy("."))
 
-    if total > base:
-        print("[Gate OA] FAIL: 空 security 占位 %d > 基线 %d" % (total, base))
-        print("  明细：%s" % detail)
-        print("  新增端点请写具体权限码；确需豁免的，在 PR 说明后下调基线（--update）。")
-        sys.exit(1)
-
-    state = "可下调" if total < base else "持平"
-    print("[Gate OA] PASS: 空 security 占位 %d / 基线 %d（%s）" % (total, base, state))
-    print("  明细：%s" % detail)
+    # 默认 check
+    sys.exit(check_ledger("."))
 
 
 if __name__ == "__main__":
