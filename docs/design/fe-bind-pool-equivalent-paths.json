@@ -105,6 +105,34 @@
       "path": "/api/finance/forecasting/cash-flow/accuracy",
       "frontend": "/api/finance/forecast-v53/cash-flow/accuracy",
       "reason": "后端两套实现并存：forecast_v53 模块（专用 9 端点，前端实际消费）与 forecasting 模块（12 端点，含 alerts/budget-variance）各有一段 accuracy handler。前端预测工作台正确绑定 forecast-v53 版本，forecasting 版为并行遗留实现，非前端缺口"
+    },
+    {
+      "svc": "unified-core",
+      "method": "GET",
+      "path": "/api/core/registry",
+      "frontend": "/api/mf/registry",
+      "reason": "同一 handler 的两个挂载点：core 模块挂 /api/core/registry，网关根前缀别名挂 /api/mf/registry（routes/host.rs 的「网关根前缀别名」节，薄包装同一 get_registry）。前端 microfrontend/registry/registry-api.ts 直连 /api/mf/registry，core 侧是 core 挂载侧的重复暴露"
+    },
+    {
+      "svc": "unified-core",
+      "method": "POST",
+      "path": "/api/core/registry",
+      "frontend": "/api/mf/registry",
+      "reason": "同上：push_registry 在 /api/core/registry 与 /api/mf/registry（push_registry_gateway 薄包装）两处挂载，前端只调 /api/mf/registry"
+    },
+    {
+      "svc": "mes",
+      "method": "ANY",
+      "path": "/api/mes/forecasts",
+      "frontend": "/api/mes/demand-forecasts",
+      "reason": "mes aps_compat 兼容层：/api/aps|mes/forecasts → /api/mes/demand-forecasts 重定向（模块头注释「平滑迁移」）。前端 api/mes/aps/forecast.ts 直接调 /api/mes/demand-forecasts，兼容重定向对外保留"
+    },
+    {
+      "svc": "integration",
+      "method": "GET",
+      "path": "/api/integration/erp/connections",
+      "frontend": "/external-erp/connections",
+      "reason": "与已登记的 POST 同源：/erp/connections 与 /external-erp/connections 两套实现读写同一张 integration.erp_connections；前端 IntegrationConnectionsPage 只走 /external-erp 一套"
     }
   ]
 }

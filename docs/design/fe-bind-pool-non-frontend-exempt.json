@@ -128,6 +128,19 @@
         "POST /login-log/logs"
       ],
       "reason": "登录留痕记账端点：服务端登录流程内部直接调用 `record_login_event`（svc/unified-core/src/modules/iam/auth.rs:128），前端登录只调 `/iam/auth/login`，不会反过来调此端点写日志。留给外部/兼容写入，非前端契约面。注意同路径的 GET list 已由 admin 登录日志页 `GET /login-log/logs` 绑定，仅 POST 记账属豁免。"
+    },
+    {
+      "paths": [
+        "POST /api/erp/master-data/graphql"
+      ],
+      "reason": "ERP MDM GraphQL 统一查询入口（V44.0 AC-16，svc/erp/src/modules/master_data_graphql.rs）：消费方是数据域/第三方集成与脚本，不是 web 前端；apps/web/src 零引用，docs/architecture/modular-monolith-design.md 明确它与 portal BFF GraphQL「服务对象不同」"
+    },
+    {
+      "paths": [
+        "GET /api/core/business-tools",
+        "POST /api/core/business-tools/{tool}/execute"
+      ],
+      "reason": "unified-core 业务工具注册表的根级两个端点（list_tools 列清单、execute_tool 按工具执行，后端 state.business_tool_registry）。前端确实在用 /api/core/business-tools/permissions/* 这套权限 CRUD（api/admin/businessTools.ts，属于同一前缀下的另一个分支），但工具清单与执行入口 apps/web 零引用——它们是给 AI/自动化与内部调用方的能力网关，不是浏览器业务面。admin 的业务工具权限页走的是 permissions 分支，不能据此判定 list/execute 已被前端绑定"
     }
   ]
 }
