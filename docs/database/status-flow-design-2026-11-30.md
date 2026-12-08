@@ -273,7 +273,7 @@
 值集：`calibrated`
 
 迁移边：
-- 任意 → `calibrated` ← `svc/lims/src/modules/instrument.rs:531` · `calibrate()`
+- 任意 → `calibrated` ← `svc/lims/src/modules/instrument.rs:536` · `calibrate()`
 
 ### `lims.qa_lab_processes.status`
 
@@ -319,44 +319,44 @@
 值集：`pending`
 
 初始值：
-- `pending` ← `svc/lims/src/modules/proficiency_testing.rs:1609` · `create_corrective_action()`
+- `pending` ← `svc/lims/src/modules/proficiency_testing.rs:1630` · `create_corrective_action()`
 
 ### `lims.qa_lims_pt_plans.status`
 
 值集：`planning`、`sample_received`、`testing`、`evaluated`
 
 初始值：
-- `planning` ← `svc/lims/src/modules/proficiency_testing.rs:495` · `create_plan()`
+- `planning` ← `svc/lims/src/modules/proficiency_testing.rs:513` · `create_plan()`
 
 迁移边：
-- 任意 → `sample_received` ← `svc/lims/src/modules/proficiency_testing.rs:919` · `receive_sample()`
-- 任意 → `testing` ← `svc/lims/src/modules/proficiency_testing.rs:1169` · `submit_result()`
-- 任意 → `evaluated` ← `svc/lims/src/modules/proficiency_testing.rs:1420` · `evaluate_result()`
+- 任意 → `sample_received` ← `svc/lims/src/modules/proficiency_testing.rs:940` · `receive_sample()`
+- 任意 → `testing` ← `svc/lims/src/modules/proficiency_testing.rs:1190` · `submit_result()`
+- 任意 → `evaluated` ← `svc/lims/src/modules/proficiency_testing.rs:1441` · `evaluate_result()`
 
 ### `lims.qa_lims_pt_samples.sample_status`
 
 值集：`received`
 
 初始值：
-- `received` ← `svc/lims/src/modules/proficiency_testing.rs:895` · `receive_sample()`
+- `received` ← `svc/lims/src/modules/proficiency_testing.rs:916` · `receive_sample()`
 
 ### `lims.qa_lims_rfid_tags.status`
 
 值集：`unused`、`assigned`
 
 初始值：
-- `unused` ← `svc/lims/src/modules/sample_barcode.rs:1167` · `create_rfid_tag()`
+- `unused` ← `svc/lims/src/modules/sample_barcode.rs:1199` · `create_rfid_tag()`
 
 迁移边：
-- 任意 → `assigned` ← `svc/lims/src/modules/sample_barcode.rs:1265` · `assign_rfid_tag()`
-- 任意 → `unused` ← `svc/lims/src/modules/sample_barcode.rs:1347` · `unassign_rfid_tag()`
+- 任意 → `assigned` ← `svc/lims/src/modules/sample_barcode.rs:1297` · `assign_rfid_tag()`
+- 任意 → `unused` ← `svc/lims/src/modules/sample_barcode.rs:1379` · `unassign_rfid_tag()`
 
 ### `lims.qa_lims_sample_barcodes.status`
 
 值集：`active`
 
 初始值：
-- `active` ← `svc/lims/src/modules/sample_barcode.rs:365` · `generate_barcode()`
+- `active` ← `svc/lims/src/modules/sample_barcode.rs:388` · `generate_barcode()`
 
 ### `lims.qa_lims_sync_records.status`
 
@@ -370,7 +370,7 @@
 值集：`draft`
 
 初始值：
-- `draft` ← `svc/lims/src/modules/uncertainty.rs:402` · `create_project()`
+- `draft` ← `svc/lims/src/modules/uncertainty.rs:411` · `create_project()`
 
 ### `mes.equipment_inspection_records.overall_status`
 

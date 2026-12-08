@@ -156,6 +156,41 @@ def set_clause_assignments(body: str) -> list[tuple[str, str]]:
     return out
 
 
+def placeholder_index(v: str) -> int | None:
+    """`$6` → 6；不是占位符返回 None。"""
+    m = re.fullmatch(r'\$\s*(\d+)', v.strip())
+    return int(m.group(1)) if m else None
+
+
+def bind_exprs_after(text: str, pos: int) -> list[str]:
+    """从 pos 起按出现顺序取 `.bind(<expr>)` 的表达式（按括号配平截取）。"""
+    out: list[str] = []
+    for m in re.finditer(r'\.bind\s*\(', text[pos:]):
+        start = pos + m.end() - 1
+        depth, i = 0, start
+        while i < len(text):
+            ch = text[i]
+            if ch == '(':
+                depth += 1
+            elif ch == ')':
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        out.append(text[start + 1:i])
+    return out
+
+
+def bind_default_literal(expr: str) -> str | None:
+    """`req.status.as_deref().unwrap_or("planning")` → planning。
+
+    只认「列默认值被 unwrap_or 挪出 SQL 字面量」这一种写法。`unwrap_or_else`、
+    变量/常量引用、三元表达式一律不猜——宁可漏判，也不把不相关的默认值算到这一列头上。
+    """
+    m = re.search(r'unwrap_or\s*\(\s*(?:Some\s*\(\s*)?["\']([a-z_][a-z_0-9]*)["\']', expr)
+    return m.group(1) if m else None
+
+
 def scan_column(full: str, col: str, src: dict[str, str], real: str | None = None) -> dict:
     """在「包含该表的 SQL 字面量」内部取证据。
 
@@ -195,6 +230,17 @@ def scan_column(full: str, col: str, src: dict[str, str], real: str | None = Non
                     v = unquote(vals[cols.index(col.lower())])
                     if v is not None:
                         ins.append((path, ln, fn, v))
+                    else:
+                        # 该列是 $n 占位符时，真正的默认值可能挪到了 Rust 侧的 bind 表达式里：
+                        #   .bind(req.status.as_deref().unwrap_or("planning"))
+                        # 只认 unwrap_or 里的字面量，不猜 ENUM / 常量数组（那部分由 status-evidence 提供）。
+                        ph = placeholder_index(vals[cols.index(col.lower())])
+                        if ph is not None:
+                            binds = bind_exprs_after(text, sm.start())
+                            if 0 < ph <= len(binds):
+                                lit = bind_default_literal(binds[ph - 1])
+                                if lit is not None:
+                                    ins.append((path, ln, fn, lit))
 
             assigns = set_clause_assignments(body)
             to = next((v for lhs, v in assigns if lhs == col.lower()), None)
