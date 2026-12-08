@@ -50,6 +50,16 @@ fn normalize_path(path: &str, domain: &str) -> String {
     }
 }
 
+static REFRESH_META: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn is_shadow_operation_id(s: &str) -> bool {
+    s.trim().is_empty() || s.contains("_doc_") || s.starts_with("_doc")
+}
+
+fn is_shadow_summary(s: &str) -> bool {
+    s.trim().is_empty() || s.starts_with("文档用：")
+}
+
 fn merge_paths(
     base: &mut Map<String, Value>,
     doc_paths: Option<&Map<String, Value>>,
@@ -72,6 +82,33 @@ fn merge_paths(
                                         existing
                                             .entry("requestBody".to_string())
                                             .or_insert_with(|| rb.clone());
+                                    }
+                                    if REFRESH_META.load(std::sync::atomic::Ordering::Relaxed) {
+                                        // 仅替换"影子/空"operationId，保持既有手工/历史命名稳定
+                                        let cur_oid = existing
+                                            .get("operationId")
+                                            .and_then(|v| v.as_str())
+                                            .unwrap_or("");
+                                        if is_shadow_operation_id(cur_oid) {
+                                            if let Some(oid) = op.get("operationId") {
+                                                existing
+                                                    .insert("operationId".to_string(), oid.clone());
+                                            }
+                                        }
+                                        if let Some(sum) =
+                                            op.get("summary").and_then(|v| v.as_str())
+                                        {
+                                            let cur = existing
+                                                .get("summary")
+                                                .and_then(|v| v.as_str())
+                                                .unwrap_or("");
+                                            if is_shadow_summary(cur) && !is_shadow_summary(sum) {
+                                                existing.insert(
+                                                    "summary".to_string(),
+                                                    Value::String(sum.to_string()),
+                                                );
+                                            }
+                                        }
                                     }
                                 }
                                 _ => {
@@ -299,6 +336,12 @@ fn main() {
     // （legacy 清单一律保留，不会误删真实但未注解的端点）。
     let args: Vec<String> = std::env::args().skip(1).collect();
     let prune = !args.iter().any(|a| a == "--no-prune");
+    // --refresh-meta：base 已有 method 的 operationId 用注解覆盖；summary 仅在
+    // base 为空或仍是「文档用：」影子模板时替换，保留人工精选描述。
+    REFRESH_META.store(
+        args.iter().any(|a| a == "--refresh-meta"),
+        std::sync::atomic::Ordering::Relaxed,
+    );
     let legacy = load_legacy();
     let out_path = args
         .iter()
