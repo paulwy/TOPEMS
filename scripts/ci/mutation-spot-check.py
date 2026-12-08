@@ -134,36 +134,6 @@ def case_design_tokens():
         shutil.rmtree(e, ignore_errors=True)
 
 
-def case_props_alignment():
-    """Props 棘轮：声明了 Props 但页面零解构 → 必须红；页面全解构 → 放行。"""
-    d = tempfile.mkdtemp(prefix="mut-props-")
-    try:
-        src = os.path.join(d, "apps", "web", "src")
-        os.makedirs(os.path.join(src, "module-configs", "demo"), exist_ok=True)
-        os.makedirs(os.path.join(src, "pages", "demo"), exist_ok=True)
-        cfg = os.path.join(src, "module-configs", "demo", "config.ts")
-        page = os.path.join(src, "pages", "demo", "DemoPage.tsx")
-        _write(cfg,
-               "interface DemoProps { used: string; dead: string; }\n"
-               "export const demoRoute: RouteConfigV2<DemoProps> = {\n"
-               "  element: lazyWithRetry(() => import('@/pages/demo/DemoPage'), 'demo'),\n};\n")
-        env = {"GATE_REPO_ROOT": d, "GATE_WEB_SRC": "apps/web/src"}
-        cmd = [NODE, "scripts/ci/check-props-alignment.cjs", "--threshold=90"]
-        _write(page, "export default function DemoPage() {\n  return <div/>;\n}\n")
-        rd = run(cmd, env)
-        _write(page, "export default function DemoPage({ used, dead }: DemoProps) {\n"
-                     "  return <div>{used}{dead}</div>;\n}\n")
-        rc = run(cmd, env)
-        return (
-            "Props 棘轮：声明了 Props 但页面零解构必须红",
-            rd.returncode != 0 and "realness" in (rd.stdout + rd.stderr),
-            rc.returncode == 0,
-            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
-        )
-    finally:
-        shutil.rmtree(d, ignore_errors=True)
-
-
 def case_nav_route():
     """导航↔路由：导航注册了模块但路由/映射缺失 → 必须红；三处一致 → 放行。"""
     d = tempfile.mkdtemp(prefix="mut-nav-")
@@ -256,7 +226,6 @@ CASE_GATES = {
     "hardcoded-passwords": "scripts/ci/check-hardcoded-passwords.mjs",
     "menu-consistency": "scripts/audit_menu_consistency.py",
     "design-tokens": "scripts/ci/check-design-tokens.cjs",
-    "props-alignment": "scripts/ci/check-props-alignment.cjs",
     "nav-route": "scripts/ci/check-nav-route.cjs",
     "icons": "scripts/ci/check-icons.cjs",
     "migration-txn-blocks": "scripts/ci/check-migration-txn-blocks.py",
@@ -731,7 +700,6 @@ CASES = {
     "hardcoded-passwords": case_hardcoded_passwords,
     "menu-consistency": case_menu_consistency,
     "design-tokens": case_design_tokens,
-    "props-alignment": case_props_alignment,
     "nav-route": case_nav_route,
     "icons": case_icons,
     "migration-txn-blocks": case_migration_txn_blocks,

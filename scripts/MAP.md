@@ -49,7 +49,6 @@
 | `run-gate-selftests.sh` | 门禁自证统一入口（CI Gate ST + 本地 `bash` 直跑） |
 | `check-icons.cjs` | Icon completeness check (V64) |
 | `check-nav-route.cjs` | Nav → route registration check |
-| `check-props-alignment.cjs` | Props field realness AST scan |
 | `compare-api-modules.cjs` | Compare API module definitions |
 | `coverage-report.py` | Coverage report generator |
 | `gen-r12-zp0-z4cover-report.cjs` | R12 Z-P0~Z4 coverage report |

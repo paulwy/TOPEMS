@@ -364,3 +364,12 @@
 - **边界**：本条仅台账登记，不在 docs PR 内改 cjs / ci.yml、不改迁移 SQL / manifest / checksums；不代行 approve / merge。
 - **转绿验证**：#475 合入后，#466（head `3bdc179b6`，merge-base 即 `302d5cd7d`）Gate ST run `47817245276` / job `146622434538`（pass，4m41s）复跑：Props 字段真实性棘轮段、mutation 抽查（21 类外部坏输入）双分支均通过，末尾 `GATE_SELFTEST_OK（97 项自证全部通过）`。本地装有 `node_modules/typescript` 时复跑 `node scripts/ci/check-props-alignment.cjs --selftest` 六条全 ok、EXIT=0；closure / flow-design / candidates 本地亦绿。
 - **状态**：RESOLVED；#475 已合入（`302d5cd7d`），Gate ST 在装根 JS 依赖后的 runner 上 97 项自证全过，Props 棘轮 / mutation 双分支转绿。备选懒加载方向（见下）未实施，留作后续可选优化。
+
+## K30 `check-props-alignment` 退场：泛型被收口后扫描恒为 0 路由，假绿门禁予以撤除（2026-12-08）
+
+- **现象**：`node scripts/ci/check-props-alignment.cjs` 输出 `Routes scanned: 0 / Average realness: 0%`、`exit code: 0`；`scripts/ci/props-alignment-baseline.json` 的 `routes` 为空对象（`generated_at 2026-12-07T09:48:53Z`）。也就是说这条门禁自 12-07 起**扫不到任何路由、永远不会红**，CI 里却仍以「Props realness 棘轮」名义常绿。
+- **根因**：`#438`（`9487edafc`，2026-12-07，`refactor(web): 收口 RouteConfigV2 死泛型（props 债 247→0，编译期守死复发）`）把 `apps/web/src/module-configs/*/config.ts` 里的 `RouteConfigV2<PropsType>` 泛型全部去掉，改为裸 `RouteConfigV2`。扫描器的输入契约正是「带泛型的 RouteConfigV2 声明」，泛型消失后匹配集合为空；其宣称的 247 条 props 债也在同一次收口里清零。
+- **判定**：该指标已不存在（无 Props 泛型即无可测的「声明未解构」），保留只能是假绿。替代保证由 TypeScript 编译期提供（`#438` 的设计目标即「编译期守死复发」），无需运行时扫描。
+- **处置**：撤除门禁本体与全部接线 —— 删 `scripts/ci/check-props-alignment.cjs`、`scripts/ci/props-alignment-baseline.json`；移除 `.github/workflows/ci.yml` 的 `Run props field realness ratchet (baseline)` 步骤；移除 `scripts/ci/run-gate-selftests.sh` 自证行；移除 `scripts/ci/mutation-spot-check.py` 的 `case_props_alignment` 与两处登记；同步 `scripts/MAP.md`、`docs/ci/selftest-mutation-spot-check.md`；`gate-selftest-coverage-baseline.json` 以 `--write-baseline` 重生成（pre-push 67→67、CI-only 55→54、mutation 可注入 23→22，均 100% 覆盖）。
+- **边界**：不恢复 Props 泛型（那是 `#438` 的既定方向，回退会重新引入 247 条债），不动其余门禁口径。
+- **状态**：RESOLVED（门禁撤除，覆盖率基线同步收紧）。

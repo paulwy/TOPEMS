@@ -1,7 +1,0 @@
-{
-  "version": "props-alignment-baseline@1",
-  "threshold": null,
-  "generated_at": "2026-12-07T09:48:53.383Z",
-  "note": "每条路由的 realness 只许升不许降（--check 用它做棘轮）；新路由必须达到 threshold。",
-  "routes": {}
-}

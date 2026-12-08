@@ -17,7 +17,6 @@
 | `hardcoded-passwords` | `PASSWORD=admin123` | `check-hardcoded-passwords.mjs --paths scripts/ci/.mutation-probe/dirty.sh` | rc≠0 且含 `weak-admin-default` |
 | `menu-consistency` | 重复 navItems code + 基线缺条目（`MENU_AUDIT_ROOT` 临时仓） | `audit_menu_consistency.py --gate` | rc≠0 且含 `orphan_FE` |
 | `design-tokens` | `style={{color:'#ff0000'}}`（`GATE_SCAN_ROOTS` 临时目录） | `check-design-tokens.cjs --strict` | rc≠0 |
-| `props-alignment` | 声明 `RouteConfigV2<DemoProps>` 但页面零解构（`GATE_REPO_ROOT`+`GATE_WEB_SRC`） | `check-props-alignment.cjs --threshold=90` | rc≠0 且含 `realness` |
 | `nav-route` | 导航多出 `billing`，路由/映射未注册（`GATE_WEB_ROOT`） | `check-nav-route.cjs --strict --json` | rc≠0 且含 `billing` |
 | `icons` | 引用 `IconThatDoesNotExistXyz`（`GATE_WEB_ROOT` 临时 web 根） | `check-icons.cjs --strict` | rc≠0 且含 `缺失图标: 1` |
 | `migration-txn-blocks` | 迁移文件自带 `BEGIN;`（`MIG_TXN_ROOT` 临时仓 + `--scope worktree`） | `check-migration-txn-blocks.py` | rc≠0 且含文件名 |
@@ -118,7 +117,6 @@ bash scripts/ci/local-batch-verify.sh --skip-runner   # 只跑需要库的前三
 1. 选一个「有独立可注入入口」的门禁：`--check-file` / `--paths` / `GATE_*_ROOT` / `*_ROOT` 等环境钩子优先。
 2. 写一个 `case_*()`：坏输入 → 跑门禁 → 断言 rc≠0 **且**命中具体规则 id（不是只判 rc）；再跑干净输入 → 断言 rc=0。
 3. 注册进 `CASES`，**并在 `CASE_GATES` 里登记被测门禁脚本**（账本靠它算覆盖面，漏登即红）。两者不同步时脚本自身会以 rc=1 拒绝运行。禁止改真实仓文件（加钩子除外），禁止改门禁判据本身。
-4. 若门禁没有外部注入入口，先给它加 `GATE_*_ROOT`/`--check-file` 钩子（参考 `check-props-alignment.cjs` 的 `GATE_WEB_SRC`）。
 
 ## 边界与注意
 
