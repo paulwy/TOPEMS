@@ -4732,5 +4732,19 @@
   "pages.qms_eight_d_page.step_failed": "{{step}} submission failed: {{message}}",
   "pages.qms_eight_d_page.d8_close_failed": "D8 close failed: {{message}}",
   "pages.fifo_policy_page.k0": "Outbound batch sequence",
-  "pages.fifo_policy_page.k2": "Outbound batch sequence"
+  "pages.fifo_policy_page.k2": "Outbound batch sequence",
+  "pages.srm_contract_detail_page.terms_title": "Contract terms",
+  "pages.srm_contract_detail_page.terms_hint": "Terms are shown by sort order; multiple rows can be submitted at once",
+  "pages.srm_contract_detail_page.terms_empty": "No terms yet",
+  "pages.srm_contract_detail_page.terms_col_type": "Term type",
+  "pages.srm_contract_detail_page.terms_col_title": "Title",
+  "pages.srm_contract_detail_page.terms_col_content": "Content",
+  "pages.srm_contract_detail_page.terms_col_order": "Order",
+  "pages.srm_contract_detail_page.terms_add": "Add terms",
+  "pages.srm_contract_detail_page.terms_add_title": "Add contract terms",
+  "pages.srm_contract_detail_page.terms_add_row": "Add row",
+  "pages.srm_contract_detail_page.terms_remove_row": "Remove row",
+  "pages.srm_contract_detail_page.terms_submit": "Submit",
+  "pages.srm_contract_detail_page.terms_cancel": "Cancel",
+  "pages.srm_contract_detail_page.terms_added": "Terms added"
 }
