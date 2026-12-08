@@ -19,6 +19,8 @@ export const RD_PATHS = {
   material: '/rd/material',
   patent: '/rd/patent',
   researchCost: '/rd/research-cost',
+  changeRequest: '/rd/change-request',
+  materialTest: '/rd/material-test',
   code: '/rd/code',
   build: '/rd/build',
   test: '/rd/test',
@@ -267,6 +269,42 @@ const rsResearchCostListRoute: RouteConfigV2 = {
   group: 'master',
 };
 
+const rsChangeRequestListRoute: RouteConfigV2 = {
+  path: RD_PATHS.changeRequest,
+  element: lazyWithRetry(
+    () => import('@/components/rd/RsChangeRequestListPage'),
+    'RsChangeRequestListPage'
+  ),
+  module: 'rd',
+  get title() {
+    return i18n.t('rd.nav.rd-change-request');
+  },
+  titleKey: 'rd.nav.rd-change-request',
+  code: 'rd-change-request',
+  requiredPermissions: ['rd:change:read', 'rd:dashboard:read'],
+  action: 'read',
+  template: 'list',
+  group: 'master',
+};
+
+const rsMaterialTestListRoute: RouteConfigV2 = {
+  path: RD_PATHS.materialTest,
+  element: lazyWithRetry(
+    () => import('@/components/rd/RsMaterialTestListPage'),
+    'RsMaterialTestListPage'
+  ),
+  module: 'rd',
+  get title() {
+    return i18n.t('rd.nav.rd-material-test');
+  },
+  titleKey: 'rd.nav.rd-material-test',
+  code: 'rd-material-test',
+  requiredPermissions: ['rd:material:read', 'rd:dashboard:read'],
+  action: 'read',
+  template: 'list',
+  group: 'master',
+};
+
 const rsCodeRoute: RouteConfigV2 = {
   path: RD_PATHS.code,
   element: lazyWithRetry(() => import('@/components/rd/RsCodePage'), 'RsCodePage'),
@@ -464,6 +502,8 @@ export const rdModuleConfig: RouteModuleConfig = {
     rsMaterialListRoute,
     rsPatentListRoute,
     rsResearchCostListRoute,
+    rsChangeRequestListRoute,
+    rsMaterialTestListRoute,
     rsCodeRoute,
     rsBuildRoute,
     rsTestRoute,
@@ -627,6 +667,38 @@ export const rdNavConfig: ModuleNavConfig = {
       showInTabs: true,
       get description() {
         return i18n.t('rd.nav.rd-research-cost_desc');
+      },
+    },
+    {
+      code: 'rd-change-request',
+      get label() {
+        return i18n.t('rd.nav.rd-change-request');
+      },
+      labelKey: 'rd.nav.rd-change-request',
+      icon: 'GitPullRequest',
+      path: RD_PATHS.changeRequest,
+      permission: 'rd:change:read',
+      order: 12,
+      group: 'master',
+      showInTabs: true,
+      get description() {
+        return i18n.t('rd.nav.rd-change-request_desc');
+      },
+    },
+    {
+      code: 'rd-material-test',
+      get label() {
+        return i18n.t('rd.nav.rd-material-test');
+      },
+      labelKey: 'rd.nav.rd-material-test',
+      icon: 'FlaskConical',
+      path: RD_PATHS.materialTest,
+      permission: 'rd:material:read',
+      order: 13,
+      group: 'master',
+      showInTabs: true,
+      get description() {
+        return i18n.t('rd.nav.rd-material-test_desc');
       },
     },
     {

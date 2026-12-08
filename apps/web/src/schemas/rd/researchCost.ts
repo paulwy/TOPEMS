@@ -87,7 +87,7 @@ export const researchCostSchema: EntitySchema = {
       sortable: true,
       listWidth: 130,
       options: { type: 'static', options: CATEGORY_OPTIONS },
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const value = String(row.category ?? '');
         return CATEGORY_OPTIONS.find((o) => o.value === value)?.label ?? value;
       },
@@ -116,7 +116,7 @@ export const researchCostSchema: EntitySchema = {
       type: 'select',
       listWidth: 90,
       options: { type: 'static', options: CURRENCY_OPTIONS },
-      renderCell: (row: Record<string, unknown>) => String(row.currency ?? 'CNY'),
+      renderCell: (row: Record<string, unknown>, _index: number) => String(row.currency ?? 'CNY'),
     },
     {
       name: 'cost_date',
@@ -133,7 +133,7 @@ export const researchCostSchema: EntitySchema = {
       type: 'select',
       listWidth: 110,
       options: { type: 'static', options: STATUS_OPTIONS },
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const value = String(row.status ?? '');
         const label = STATUS_OPTIONS.find((o) => o.value === value)?.label ?? value;
         return React.createElement(Chip, {

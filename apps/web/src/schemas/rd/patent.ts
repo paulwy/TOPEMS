@@ -87,7 +87,7 @@ export const patentSchema: EntitySchema = {
       required: true,
       listWidth: 120,
       options: { type: 'static', options: STATUS_OPTIONS },
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const value = String(row.status ?? '');
         const label = STATUS_OPTIONS.find((o) => o.value === value)?.label ?? value;
         return React.createElement(Chip, {
