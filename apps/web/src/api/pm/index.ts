@@ -1,4 +1,5 @@
 import { projectApi, phaseApi, milestoneApi, approvalApi } from './project';
+import { taskApi } from './task';
 import { memberApi } from './team';
 import { resourceApi, expenseApi } from './resource';
 import { benefitApi } from './benefit';
@@ -23,6 +24,7 @@ import { pmStatisticsApi } from './statistics';
 export * from './types';
 
 export { projectApi, approvalApi } from './project';
+export { taskApi } from './task';
 export { expenseApi } from './resource';
 export { benefitApi } from './benefit';
 export { pmAnalyticsApi } from './analytics';
@@ -45,6 +47,7 @@ export { pmStatisticsApi } from './statistics';
 
 export const pmApi = {
   projects: projectApi,
+  tasks: taskApi,
   phases: phaseApi,
   milestones: milestoneApi,
   members: memberApi,

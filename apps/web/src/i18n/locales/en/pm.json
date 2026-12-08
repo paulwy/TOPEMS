@@ -1005,7 +1005,18 @@
       "k24": "Li Si",
       "k25": "Project Task Board",
       "k26": "Visually manage project tasks, drag cards to change status",
-      "k27": "New Task"
+      "k27": "New Task",
+      "create_missing": "Select a project and enter a task title",
+      "create_failed": "Failed to create task",
+      "create_success": "Task created",
+      "create_title": "New task",
+      "field_project": "Project",
+      "field_title": "Title",
+      "field_description": "Description",
+      "field_priority": "Priority",
+      "field_assignee": "Assignee",
+      "cancel": "Cancel",
+      "submit": "Create"
     },
     "project_timeline_page": {
       "k37": "Track project milestones, tasks, and meetings",
@@ -1050,7 +1061,17 @@
       "k39": "This Week",
       "k40": "This Month",
       "k41": "All",
-      "k42": "Add Event"
+      "k42": "Add Event",
+      "create_missing": "Select a project and fill in milestone name and date",
+      "create_failed": "Failed to create milestone",
+      "create_success": "Milestone created",
+      "create_title": "New milestone",
+      "field_project": "Project",
+      "field_name": "Milestone name",
+      "field_date": "Date",
+      "field_description": "Description",
+      "cancel": "Cancel",
+      "submit": "Create"
     },
     "project_master_detail_page": {
       "k2": "Company-wide digital transformation project, including ERP system upgrade, data analysis platform construction etc.",
