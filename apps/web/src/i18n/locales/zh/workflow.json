@@ -419,5 +419,12 @@
   "workflow.workflow_approvals_page.toast.reject_failed": "驳回失败，请重试",
   "workflow.workflow_dashboard_page.pending_approvals": "待审批",
   "workflow.workflow_dashboard_page.completed_instances": "已完成实例",
-  "workflow.workflow_dashboard_page.rejected_instances": "驳回实例"
+  "workflow.workflow_dashboard_page.rejected_instances": "驳回实例",
+  "workflow.workflow_monitor_page.k18": "强制完成",
+  "workflow.workflow_monitor_page.k19": "强制完成流程实例：",
+  "workflow.workflow_monitor_page.k20": "强制完成成功",
+  "workflow.workflow_monitor_page.k21": "强制完成失败",
+  "workflow.workflow_monitor_page.k22": "确认强制完成",
+  "workflow.workflow_monitor_page.k23": "监控台强制完成",
+  "workflow.workflow_monitor_page.k24": "流程将直接推进到结束状态，未完成的任务全部跳过，不可撤销。"
 }

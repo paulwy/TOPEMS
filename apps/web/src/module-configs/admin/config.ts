@@ -2,6 +2,7 @@ import { lazyWithRetry } from '@/routes/utils';
 import type { RouteConfigV2, RouteModuleConfig } from '@/routes/v2/types';
 import type { ModuleNavConfig } from '@/lib/navigation/types';
 import i18n from '@/i18n';
+
 interface DictionaryManagementPageProps {}
 interface AuditLogPageProps {
   entityType?: string;
@@ -27,6 +28,7 @@ export const ADMIN_PATHS = {
   migration: '/admin/migration',
   configDebug: '/admin/config-debug',
   auditLog: '/admin/audit-log',
+  loginLogs: '/admin/login-logs',
   rateLimit: '/admin/rate-limit',
   monitor: '/admin/monitor',
   performance: '/admin/performance',
@@ -103,8 +105,7 @@ const accountManagementRoute: RouteConfigV2 = {
   group: 'master',
 };
 
-const adminUserListRoute: RouteConfigV2 =
-  accountManagementRoute as RouteConfigV2;
+const adminUserListRoute: RouteConfigV2 = accountManagementRoute as RouteConfigV2;
 
 const auditLogRoute: RouteConfigV2 = {
   path: ADMIN_PATHS.auditLog,
@@ -116,6 +117,22 @@ const auditLogRoute: RouteConfigV2 = {
   titleKey: 'admin.nav.admin-audit-log',
   code: 'admin-audit-log',
   requiredPermissions: ['admin:audit:read', 'admin:dashboard:read', 'admin:iam:delete'],
+  action: 'read',
+  template: 'list',
+  group: 'analytics',
+};
+
+const loginLogRoute: RouteConfigV2 = {
+  path: ADMIN_PATHS.loginLogs,
+  element: lazyWithRetry(() => import('@/components/admin/LoginLogPage'), 'LoginLogPage'),
+  module: 'admin',
+  get title() {
+    return i18n.t('admin.nav.admin-login-logs');
+  },
+  titleKey: 'admin.nav.admin-login-logs',
+  code: 'admin-login-logs',
+  // 后端整棵 /login-log/* 路由树由 system:audit 保护
+  requiredPermissions: ['system:audit', 'admin:audit:read'],
   action: 'read',
   template: 'list',
   group: 'analytics',
@@ -326,6 +343,7 @@ const adminRoutes: RouteConfigV2[] = [
 
   // ========== 监控审计 ==========
   auditLogRoute,
+  loginLogRoute,
   {
     path: ADMIN_PATHS.rateLimit,
     element: lazyWithRetry(
@@ -638,6 +656,22 @@ export const adminNavConfig: ModuleNavConfig = {
       showInTabs: true,
       get description() {
         return i18n.t('admin.nav.admin-audit-log_desc');
+      },
+    },
+    {
+      code: 'admin-login-logs',
+      get label() {
+        return i18n.t('admin.nav.admin-login-logs');
+      },
+      labelKey: 'admin.nav.admin-login-logs',
+      icon: 'UserCheck',
+      path: ADMIN_PATHS.loginLogs,
+      permission: 'system:audit',
+      order: 32,
+      group: 'analytics',
+      showInTabs: true,
+      get description() {
+        return i18n.t('admin.nav.admin-login-logs_desc');
       },
     },
     {

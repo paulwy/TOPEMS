@@ -112,6 +112,22 @@
         "POST /api/finance/cqrs/views/replay/{view_name}"
       ],
       "reason": "finance 域技术端点：CQRS 读写分离（cqrs/*）、审计引擎（audit-v52/*）、Saga 编排（sagas/*、events/process）、流水线统计（pipeline/stats）。消费方是内部编排与事件总线，不是业务前端；部分 utoipa 写成相对路径（/finance/cqrs/*、/sagas/*、/pipeline/stats），故同一端点两种写法都列，避免前缀修正后豁免失效"
+    },
+    {
+      "paths": [
+        "GET /api/core/iam/auth/verify",
+        "POST /api/core/iam/auth/verify",
+        "PUT /api/core/iam/auth/verify",
+        "PATCH /api/core/iam/auth/verify",
+        "DELETE /api/core/iam/auth/verify"
+      ],
+      "reason": "API 网关 forwardAuth 专用：handler 注释明确「供 API 网关 Traefik jwt-auth forwardAuth 调用」（svc/unified-core/src/modules/iam/auth.rs:1823-1830），仅回写 X-Auth-* 透传头；同路径 GET/POST/PUT/PATCH/DELETE 五个方法都委托同一个 verify_token、无业务语义。消费方是 Traefik 中间件而非浏览器，前端 api 扫描天然抓不到，不是前端该绑的缺口。"
+    },
+    {
+      "paths": [
+        "POST /login-log/logs"
+      ],
+      "reason": "登录留痕记账端点：服务端登录流程内部直接调用 `record_login_event`（svc/unified-core/src/modules/iam/auth.rs:128），前端登录只调 `/iam/auth/login`，不会反过来调此端点写日志。留给外部/兼容写入，非前端契约面。注意同路径的 GET list 已由 admin 登录日志页 `GET /login-log/logs` 绑定，仅 POST 记账属豁免。"
     }
   ]
 }

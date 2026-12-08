@@ -529,3 +529,20 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 - 临时创建过的 `api/unified-core/tenantAdmin.ts` 已删除，避免多一个无人 import 的裸 URL 文件。
 - 租户模块激活/停用后端无请求体，前端不再拼 `{}` body。
 - unified-core 剩余 13 条另议：`/api/core/iam/auth/verify` 四方法（同路径四动词，疑兼容桩）、`POST /login-log/logs`（服务端内部记录）走非前端豁免评估；`company-scopes`、`login-log/logs/batch-delete`、`flow/monitor/instances/{id}/complete`（force_complete）、`business-tools` 权限四法 + `audit-logs/retention/policy` 需建 UI 或接既有页。
+
+## v127 · 登录日志页 + 流程监控强制完成 + 两条豁免取证
+
+**登录日志（`POST/GET/DELETE /login-log/*`）**
+- 后端早已有完整 CRUD：`GET /login-log/logs`（分页 + username/status/user_id/ip_address/start_time(RFC3339)/end_time 过滤，返回 `{items,total,page,page_size}`）、`GET|DELETE /login-log/logs/{id}`、`POST /login-log/logs/batch-delete`（body `{ids}`）；整棵 audit 路由树由 `system:audit` 保护（`modules/audit/mod.rs:103`）。
+- 前端此前对该前缀零调用，也没有任何页面。新建 `api/admin/loginLogs.ts`（list/get/remove/batchRemove）+ `components/admin/LoginLogPage.tsx`（`/admin/login-logs`，nav `admin-login-logs`，perm `system:audit`）：条件检索、分页、行详情、单条软删、多选批量删，全部带二次确认；时间入参按后端要求把 datetime-local 转成 RFC3339（`toISOString()`），非法值直接丢弃而不是发空串。
+- `POST /login-log/logs`（record_login）**不进前端**：服务端登录流程内部直接调用 `record_login_event`（`modules/iam/auth.rs:128`），前端登录只调 `/iam/auth/login`。已登记进非前端豁免清单并附证据。
+- 测试 4 例（列表渲染、筛选参数、单删、批量删）。
+
+**流程监控强制完成（`POST /flow/monitor/instances/{id}/complete`）**
+- 根因是**假绑定**：`api/workflow/monitor.ts` 早就有 `forceComplete`，但 `WorkflowMonitorPage` 从没有调用点（与 `api/mobile/approvalEnhanced.ts` 同类问题）。页面补 `强制完成` 行操作（reason 写入审计，二次确认提示不可撤销），成功后刷新 error/overdue 两个列表。
+- 路径保持 `/force-complete`：后端**两条都注册**（`routes/flow.rs:818` A 套 `.../complete` 委托 `force_complete`，`:831` B 套 `.../force-complete` 委托 `force_complete_instance` → 同一 handler 逻辑），前端用 B 套不算假路径；A 套属同能力别名，不进"再调一次"的缺口。
+
+**`/api/core/iam/auth/verify` 五方法豁免（取证）**
+- handler 注释明确「供 API 网关 Traefik jwt-auth forwardAuth 调用，回写 X-Auth-* 透传头」（`modules/iam/auth.rs:1823-1830`），GET/POST/PUT/PATCH/DELETE 全部委托同一个 `verify_token`，无业务语义。消费方是网关中间件，不是浏览器。已按逐条证据登记豁免（不是放宽匹配）。
+
+**池 v127**：候选 604、P1 21、下线候选 564、占位/别名 35、非前端豁免 58、P0 0。P1 余量：gis 14 + unified-core 7（company-scopes 1、flow complete 1、business-tools 权限四法+retention 5）。
