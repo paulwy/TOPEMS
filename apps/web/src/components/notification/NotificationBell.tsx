@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Bell } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import NotificationPanel from './NotificationPanel';
 import { useNotificationWebSocket } from '../../hooks/useNotificationWebSocket';
 import { useNotificationState } from '../../hooks/useNotificationState';
@@ -11,10 +12,33 @@ interface NotificationBellProps {
   onNotificationClick?: () => void;
 }
 
+/**
+ * 判断 WS 实时帧是否为「收到新的好友申请」。
+ *
+ * WS 帧 `data` 经 unified-core 事件桥白名单仅保留 `notification_id` / `link_url`，
+ * 因此用跳转链接（`?tab=requests`）识别；同时兼容 REST 风格的 `data.link`。
+ * 「申请已通过」帧指向 `?tab=friends`，不会命中，避免无谓刷新 incoming 计数。
+ */
+export const isIncomingFriendRequestFrame = (notification: unknown): boolean => {
+  if (!notification || typeof notification !== 'object') return false;
+  const data = (notification as { data?: unknown }).data;
+  if (!data || typeof data !== 'object') return false;
+  const link = (data as Record<string, unknown>).link_url ?? (data as Record<string, unknown>).link;
+  if (typeof link !== 'string' || link.length === 0) return false;
+  try {
+    // 精确匹配通讯录申请 Tab，避免子串误命中（如 tab=requests-other）。
+    const url = new URL(link, window.location.origin);
+    return url.pathname === '/im/contacts' && url.searchParams.get('tab') === 'requests';
+  } catch {
+    return false;
+  }
+};
+
 const NotificationBell: React.FC<NotificationBellProps> = ({ onNotificationClick }) => {
   const [showPanel, setShowPanel] = useState(false);
   const [hasNewNotification, setHasNewNotification] = useState(false);
   const { user, isAuthenticated } = useAuth();
+  const queryClient = useQueryClient();
 
   const { unreadCount, addNotification, fetchNotifications, fetchUnreadCount } =
     useNotificationState();
@@ -24,8 +48,14 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ onNotificationClick
       addNotification(notification);
       setHasNewNotification(true);
       setTimeout(() => setHasNewNotification(false), 3000);
+
+      // 新好友申请到达：失效 IM 通讯录查询，挂载中的申请 Tab 角标/列表自动 refetch；
+      // 未挂载时仅标记 stale，供后续进入页面时取最新值。
+      if (isIncomingFriendRequestFrame(notification)) {
+        void queryClient.invalidateQueries({ queryKey: ['im-contacts'] });
+      }
     },
-    [addNotification]
+    [addNotification, queryClient]
   );
 
   const userId = user?.id;

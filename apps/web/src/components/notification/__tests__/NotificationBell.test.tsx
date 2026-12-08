@@ -1,20 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import React from 'react';
 import { renderWithProviders } from '@/__tests__/test-utils';
 
-import NotificationBell from '../NotificationBell';
+import NotificationBell, { isIncomingFriendRequestFrame } from '../NotificationBell';
 import { useNotificationState } from '@/hooks/useNotificationState';
 
-const { tMock } = vi.hoisted(() => {
+const { tMock, wsState } = vi.hoisted(() => {
   const i18nMap: Record<string, string> = {
     'shared.notification_bell.k0': '通知',
     'shared.notification_bell.k1': '有新通知',
     'shared.notification_bell.k2': '未读通知',
   };
   const tMock = (key: string): string => i18nMap[key] || key;
-  return { tMock };
+  // 捕获 useNotificationWebSocket 传入的 options，便于测试手动触发 onNotification。
+  const wsState: {
+    lastOptions: { onNotification?: (n: Record<string, unknown>) => void } | null;
+  } = { lastOptions: null };
+  return { tMock, wsState };
 });
 
 vi.mock('@/i18n', () => ({
@@ -69,11 +73,14 @@ vi.mock('@/hooks/useNotificationState', () => ({
 }));
 
 vi.mock('@/hooks/useNotificationWebSocket', () => ({
-  useNotificationWebSocket: vi.fn(() => ({
-    isConnected: false,
-    error: null,
-    reconnect: vi.fn(),
-  })),
+  useNotificationWebSocket: vi.fn((options: unknown) => {
+    wsState.lastOptions = options as typeof wsState.lastOptions;
+    return {
+      isConnected: false,
+      error: null,
+      reconnect: vi.fn(),
+    };
+  }),
 }));
 
 vi.mock('../NotificationPanel', () => ({
@@ -89,9 +96,45 @@ vi.mock('../NotificationPanel', () => ({
   ),
 }));
 
+describe('isIncomingFriendRequestFrame', () => {
+  it('matches the requests tab via link_url or link', () => {
+    expect(isIncomingFriendRequestFrame({ data: { link_url: '/im/contacts?tab=requests' } })).toBe(
+      true
+    );
+    expect(isIncomingFriendRequestFrame({ data: { link: '/im/contacts?tab=requests' } })).toBe(
+      true
+    );
+    expect(
+      isIncomingFriendRequestFrame({
+        data: { link_url: '/im/contacts?tab=requests&foo=1' },
+      })
+    ).toBe(true);
+    expect(
+      isIncomingFriendRequestFrame({
+        data: { link_url: 'https://example.com/im/contacts?tab=requests' },
+      })
+    ).toBe(true);
+  });
+
+  it('rejects accepted frames, other tabs, missing data and non-objects', () => {
+    expect(isIncomingFriendRequestFrame({ data: { link_url: '/im/contacts?tab=friends' } })).toBe(
+      false
+    );
+    expect(isIncomingFriendRequestFrame({ data: { link_url: '/im/contacts?tab=directory' } })).toBe(
+      false
+    );
+    expect(isIncomingFriendRequestFrame({ data: { link_url: '/other/page' } })).toBe(false);
+    expect(isIncomingFriendRequestFrame({ data: {} })).toBe(false);
+    expect(isIncomingFriendRequestFrame({})).toBe(false);
+    expect(isIncomingFriendRequestFrame(null)).toBe(false);
+    expect(isIncomingFriendRequestFrame('requests')).toBe(false);
+  });
+});
+
 describe('NotificationBell', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    wsState.lastOptions = null;
   });
 
   it('renders bell button with aria-label 通知', () => {
@@ -179,5 +222,48 @@ describe('NotificationBell', () => {
 
     renderWithProviders(<NotificationBell />);
     expect(screen.getByText('99+')).toBeInTheDocument();
+  });
+
+  it('invalidates im-contacts queries when an incoming friend-request frame arrives', async () => {
+    vi.useFakeTimers();
+    try {
+      const { queryClient } = renderWithProviders(<NotificationBell />);
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+      await act(async () => {
+        wsState.lastOptions?.onNotification?.({
+          data: { link_url: '/im/contacts?tab=requests' },
+        });
+        vi.advanceTimersByTime(3000);
+      });
+
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['im-contacts'] });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not invalidate im-contacts for accepted frames or unrelated notifications', async () => {
+    vi.useFakeTimers();
+    try {
+      const { queryClient } = renderWithProviders(<NotificationBell />);
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+      await act(async () => {
+        wsState.lastOptions?.onNotification?.({
+          data: { link_url: '/im/contacts?tab=friends' },
+        });
+        wsState.lastOptions?.onNotification?.({
+          data: { link_url: '/im/contacts?tab=directory' },
+        });
+        wsState.lastOptions?.onNotification?.({ data: { link_url: '/other/page' } });
+        wsState.lastOptions?.onNotification?.({});
+        vi.advanceTimersByTime(3000);
+      });
+
+      expect(invalidate).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
