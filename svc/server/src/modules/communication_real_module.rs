@@ -22,11 +22,13 @@
 use crate::module::{Module, ModuleContext, ModuleGroup, ModuleHealth};
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
-use topems_communication::{im, im_groups, im_location, mail, notification, web_push};
+use topems_communication::{im, im_friends, im_groups, im_location, mail, notification, web_push};
 use topems_shared_auth::middleware::require_permission;
 use topems_shared_bootstrap::{bootstrap_service_shared, ServiceConfig};
 use topems_shared_core::error::Result;
 use topems_shared_db::scope::Db;
+use topems_shared_service_client::service_client::api::hrm_api::HrmApi;
+use topems_shared_service_client::TypedServiceClient;
 
 /// 管理类路由动作门：仅 `communication:admin` 可访问；个人类路由不加此门（auth 即放行）。
 /// 与独立部署 `svc/communication/src/main.rs` 的 `admin_only` 同口径、同归类。
@@ -512,6 +514,12 @@ impl CommunicationRealModule {
             r.with_state(db.clone())
         };
 
+        // HRM 企业只读目录客户端：与独立 communication main.rs 同口径，启动期构造一次。
+        // 生产 HRM_SERVICE_URL=http://localhost:8099（单体自调用）；构造失败为 None，
+        // contacts/好友列表等目录端点在 handler 内返回 503，不阻断消息/通知主链路。
+        // 运行时由 im_directory 按请求复制为携带用户 Bearer/租户头的身份客户端。
+        let hrm_directory_client = TypedServiceClient::<HrmApi>::from_env_default().ok();
+
         // ===== IM 子路由（前端 base /api/communication/im） =====
         let im_router = {
             let mut r = Router::new()
@@ -537,6 +545,23 @@ impl CommunicationRealModule {
                 .route("/contacts", get(im::list_contacts))
                 .route("/contacts", post(im::add_contact))
                 .route("/contacts/{id}", get(im::get_contact))
+                // 好友关系 / 好友申请（B4）：与独立部署 svc/communication/src/main.rs
+                // 的 im_routes 对齐。pending-count 为静态段，需与 {id} 子路径共存；
+                // 本聚合层没有 /friend-requests/{id} 的 GET，accept/reject 为独立子路径。
+                .route("/friends", get(im_friends::list_friends))
+                .route("/friend-requests", get(im_friends::list_friend_requests))
+                .route(
+                    "/friend-requests/pending-count",
+                    get(im_friends::pending_request_count),
+                )
+                .route(
+                    "/friend-requests/{id}/accept",
+                    post(im_friends::accept_friend_request),
+                )
+                .route(
+                    "/friend-requests/{id}/reject",
+                    post(im_friends::reject_friend_request),
+                )
                 .route("/contact-groups", get(im_groups::list_groups))
                 .route("/contact-groups", post(im_groups::create_group))
                 .route("/contact-groups/{id}", put(im_groups::update_group))
@@ -610,6 +635,11 @@ impl CommunicationRealModule {
                 ctx.db.clone(),
                 topems_shared_auth::tenant_middleware(),
             ))
+            // 事件发布器经 Extension 下发（State 仍为 Db）；enable_events=false 时为 None，
+            // 好友申请接受等 handler 静默跳过事件发布（站内通知仍由业务写库落表）。
+            .layer(axum::Extension(ctx.event_publisher.clone()))
+            // HRM 目录客户端经 Extension 下发（None 时目录端点返回 503）。
+            .layer(axum::Extension(hrm_directory_client))
             .with_state(db.clone());
         let routes = axum::Router::new()
             .nest(config.api_prefix, public_routes.merge(protected_routes))
