@@ -166,8 +166,9 @@ pub async fn create_record(
     };
 
     // 结论只接受三态码值（空值代表未出结论），中文或任意文本一律拒绝
-    if crate::modules::conclusion::LabConclusion::validate_optional(&req.conclusion).is_err() {
-        return ApiResponse::bad_request("无效的检验结论（应为 qualified/unqualified/pending）");
+    if let Err(msg) = crate::modules::conclusion::LabConclusion::validate_optional(&req.conclusion)
+    {
+        return ApiResponse::bad_request(msg);
     }
 
     let mut guard = txn_arc.lock().await;

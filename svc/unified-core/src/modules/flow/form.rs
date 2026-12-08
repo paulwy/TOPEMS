@@ -123,12 +123,12 @@ fn form_row(row: &sqlx::postgres::PgRow) -> Value {
 
 /// 版本号自增：1.0.0 → 1.0.1；非三段则以 `.1` 追加。
 fn bump_version(current: &str) -> String {
-    let parts: Vec<&str> = current.split('.').collect();
-    if parts.len() == 3 {
-        let patch = parts[2].parse::<u32>().unwrap_or(0) + 1;
-        format!("{}.{}.{}", parts[0], parts[1], patch)
-    } else {
-        format!("{current}.1")
+    match current.split('.').collect::<Vec<_>>().as_slice() {
+        [major, minor, patch] => {
+            let patch = patch.parse::<u32>().unwrap_or(0) + 1;
+            format!("{major}.{minor}.{patch}")
+        }
+        _ => format!("{current}.1"),
     }
 }
 
@@ -1052,7 +1052,8 @@ pub async fn validate_form(
                 if let (Some(Value::String(s)), Some(max)) =
                     (value, f.get("maxLength").and_then(|v| v.as_u64()))
                 {
-                    if s.chars().count() as u64 > max {
+                    let chars = u64::try_from(s.chars().count()).unwrap_or(u64::MAX);
+                    if chars > max {
                         errors.push(
                             json!({ "field": key, "message": format!("超过最大长度 {max}") }),
                         );

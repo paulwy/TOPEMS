@@ -1631,8 +1631,14 @@ mod unit_code_tests {
     fn bom_item_unit_accepts_codes_rejects_chinese() {
         assert_eq!(normalize_bom_item_unit(None).unwrap(), None);
         assert_eq!(normalize_bom_item_unit(Some("  ")).unwrap(), None);
-        assert_eq!(normalize_bom_item_unit(Some("kg")).unwrap(), Some("kg".to_string()));
-        assert_eq!(normalize_bom_item_unit(Some("pcs")).unwrap(), Some("pcs".to_string()));
+        assert_eq!(
+            normalize_bom_item_unit(Some("kg")).unwrap(),
+            Some("kg".to_string())
+        );
+        assert_eq!(
+            normalize_bom_item_unit(Some("pcs")).unwrap(),
+            Some("pcs".to_string())
+        );
         assert!(normalize_bom_item_unit(Some("米")).is_err());
         assert!(normalize_bom_item_unit(Some("个")).is_err());
     }

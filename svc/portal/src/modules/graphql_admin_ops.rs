@@ -6,6 +6,12 @@
 
 use axum::response::{IntoResponse, Response};
 
+/// GraphQL JSON 数字是 i64，策略字段（次数/深度/复杂度/数量/小时）落到 i32：
+/// 越界按符号饱和，避免静默截断（负数翻正、大数翻负）。
+fn saturating_i32(v: i64) -> i32 {
+    i32::try_from(v).unwrap_or(if v.is_negative() { i32::MIN } else { i32::MAX })
+}
+
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["portal:admin"])),
@@ -788,20 +794,20 @@ pub async fn graphql_ops_auto_approval_policy_put(body: axum::Json<serde_json::V
             min_calls_for_auto: body
                 .get("min_calls_for_auto")
                 .and_then(|v| v.as_i64())
-                .map(|v| v as i32),
+                .map(saturating_i32),
             max_depth_for_auto: body
                 .get("max_depth_for_auto")
                 .and_then(|v| v.as_i64())
-                .map(|v| v as i32),
+                .map(saturating_i32),
             max_complexity_for_auto: body.get("max_complexity_for_auto").and_then(|v| v.as_f64()),
             unique_sources_min: body
                 .get("unique_sources_min")
                 .and_then(|v| v.as_i64())
-                .map(|v| v as i32),
+                .map(saturating_i32),
             min_age_hours: body
                 .get("min_age_hours")
                 .and_then(|v| v.as_i64())
-                .map(|v| v as i32),
+                .map(saturating_i32),
         };
         let success = crate::modules::graphql_schema::update_auto_approval_policy(input);
         let policy = crate::modules::graphql_schema::get_auto_approval_policy();

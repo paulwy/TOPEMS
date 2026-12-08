@@ -36,12 +36,14 @@ impl LabConclusion {
     }
 
     /// 空值视为「未出结论」，合法；非空必须是三态之一。
-    #[must_use]
-    pub fn validate_optional(raw: &str) -> Result<Option<Self>, ()> {
+    /// 错误值直接作为对外文案，避免每个调用点重复同一句话。
+    pub fn validate_optional(raw: &str) -> Result<Option<Self>, &'static str> {
         if raw.trim().is_empty() {
             return Ok(None);
         }
-        Self::from_db_str(raw).map(Some).ok_or(())
+        Self::from_db_str(raw)
+            .map(Some)
+            .ok_or("无效的检验结论（应为 qualified/unqualified/pending）")
     }
 }
 

@@ -829,11 +829,10 @@ pub async fn create_deploy(
 // ==================== 测试用例 TestCase ====================
 
 /// `rd.test_cases.status` 唯一值源（迁移 20261208470000 放开 frozen 后立的码表）。
-pub const TEST_CASE_STATUS_CODES: [&'static str; 3] = ["pending", "passed", "failed"];
+pub const TEST_CASE_STATUS_CODES: [&str; 3] = ["pending", "passed", "failed"];
 
 /// `rd.test_cases.case_type` 唯一值源，与迁移 20261208470000 的 CHECK 一致。
-pub const TEST_CASE_TYPE_CODES: [&'static str; 5] =
-    ["function", "performance", "stress", "ui", "security"];
+pub const TEST_CASE_TYPE_CODES: [&str; 5] = ["function", "performance", "stress", "ui", "security"];
 
 fn normalize_case_type(raw: Option<&str>) -> Result<String, String> {
     match raw.map(str::trim) {
