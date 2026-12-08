@@ -2337,6 +2337,7 @@
   "shared.instrument.k21": "下次校准日期",
   "shared.instrument.k22": "负责人",
   "shared.instrument.k23": "备注",
+  "shared.instrument.status_calibrated": "已校准",
   "shared.instrument.k24": "正常",
   "shared.instrument.k25": "校准中",
   "shared.instrument.k26": "维修中",

@@ -4,6 +4,34 @@
 
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { limsApi } from '@/api/lims';
+
+/**
+ * 方法分类选项。
+ * qa_lims_test_methods.category_id 是 uuid 外键，原来下拉提交的是「化学分析」这种展示文案，
+ * 后端 Uuid::parse_str 直接 400；这也解释了为什么方法分类过滤器选了等于没筛。
+ */
+async function loadMethodCategories(search = ''): Promise<{ value: string; label: string }[]> {
+  try {
+    const response = await limsApi.methodCategories.listMethodCategories();
+    const data = response.data as unknown;
+    const items = (Array.isArray(data) ? data : (data as { items?: unknown[] })?.items ?? []) as {
+      id: string;
+      category_code: string;
+      category_name: string;
+    }[];
+    const keyword = search.trim().toLowerCase();
+    return items
+      .filter(
+        (c) =>
+          !keyword ||
+          `${c.category_code} ${c.category_name}`.toLowerCase().includes(keyword)
+      )
+      .map((c) => ({ value: c.id, label: `${c.category_code} - ${c.category_name}` }));
+  } catch {
+    return [];
+  }
+}
 
 export const testMethodSchema: EntitySchema = {
   entity: 'test_method',
@@ -39,18 +67,10 @@ export const testMethodSchema: EntitySchema = {
     {
       name: 'category_id',
       label: i18n.t('lims.test_method.k4'),
-      type: 'select',
+      // 提交必须是分类 uuid：静态文案值会被后端 Uuid::parse_str 拒绝（400 category_id 需为 UUID）
+      type: 'autocomplete',
       defaultValue: '',
-      options: {
-        type: 'static',
-        options: [
-          { value: '', label: i18n.t('lims.test_method.k5') },
-          { value: i18n.t('lims.test_method.k6'), label: i18n.t('lims.test_method.k7') },
-          { value: i18n.t('lims.test_method.k8'), label: i18n.t('lims.test_method.k9') },
-          { value: i18n.t('lims.test_method.k10'), label: i18n.t('lims.test_method.k11') },
-          { value: i18n.t('lims.test_method.k12'), label: i18n.t('lims.test_method.k13') },
-        ],
-      },
+      optionsAsync: (search: string) => loadMethodCategories(search),
       listWidth: 120,
       renderCell: (row: Record<string, unknown>, _index: number) => {
         return row.category_name ? String(row.category_name) : String(row.category_id || '-');
@@ -99,29 +119,25 @@ export const testMethodSchema: EntitySchema = {
     pageSize: 10,
     statusBadge: {
       field: 'status',
+      // 键必须是库内码值（ck_qa_lims_test_methods_status_sc：draft/published/archived）
       colorMap: {
-        [i18n.t('schemas.test_method.k0')]: 'default',
-        [i18n.t('schemas.test_method.k1')]: 'success',
-        [i18n.t('schemas.test_method.k2')]: 'primary',
+        draft: 'default',
+        published: 'success',
+        archived: 'primary',
       },
       labelMap: {
-        [i18n.t('schemas.test_method.k3')]: i18n.t('lims.test_method.k25'),
-        [i18n.t('schemas.test_method.k4')]: i18n.t('lims.test_method.k26'),
-        [i18n.t('schemas.test_method.k5')]: i18n.t('lims.test_method.k27'),
+        draft: i18n.t('lims.test_method.k25'),
+        published: i18n.t('lims.test_method.k26'),
+        archived: i18n.t('lims.test_method.k27'),
       },
     },
     filters: [
       {
-        id: 'category',
+        // 参数名必须是 category_id（后端按 UUID 绑定），选项由 dynamicOptions 里的同名字段提供
+        id: 'category_id',
         label: i18n.t('lims.test_method.k28'),
         type: 'select',
-        options: [
-          { label: i18n.t('lims.test_method.k29'), value: 'all' },
-          { label: i18n.t('lims.test_method.k30'), value: i18n.t('lims.test_method.k31') },
-          { label: i18n.t('lims.test_method.k32'), value: i18n.t('lims.test_method.k33') },
-          { label: i18n.t('lims.test_method.k34'), value: i18n.t('lims.test_method.k35') },
-          { label: i18n.t('lims.test_method.k36'), value: i18n.t('lims.test_method.k37') },
-        ],
+        options: [{ label: i18n.t('lims.test_method.k29'), value: 'all' }],
       },
       {
         id: 'status',
@@ -129,13 +145,22 @@ export const testMethodSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('lims.test_method.k39'), value: 'all' },
-          { label: i18n.t('lims.test_method.k40'), value: i18n.t('lims.test_method.k41') },
-          { label: i18n.t('lims.test_method.k42'), value: i18n.t('lims.test_method.k43') },
-          { label: i18n.t('lims.test_method.k44'), value: i18n.t('lims.test_method.k45') },
+          { label: i18n.t('lims.test_method.k40'), value: 'draft' },
+          { label: i18n.t('lims.test_method.k42'), value: 'published' },
+          { label: i18n.t('lims.test_method.k44'), value: 'archived' },
         ],
       },
     ],
   },
+
+  // 方法分类下拉与过滤器共用同一份分类字典
+  dynamicOptions: [
+    {
+      field: 'category_id',
+      loader: () => loadMethodCategories(),
+      queryKey: ['lims', 'method-categories'],
+    },
+  ],
 
   actions: ['create', 'edit', 'detail', 'delete'],
 
