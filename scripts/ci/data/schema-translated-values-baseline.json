@@ -1,5 +1,5 @@
 {
-  "total": 9,
+  "total": 5,
   "note": "schema DSL 静态选项里 value 仍取 i18n 文本的欠账总数（棘轮：只许降不许升）。逐模块核对后端码值后下调。",
   "measured_at": "2026-12-09"
 }
