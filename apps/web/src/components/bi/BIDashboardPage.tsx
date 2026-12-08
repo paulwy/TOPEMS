@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   FolderOpen,
   BarChart3,
+  Users,
 } from 'lucide-react';
 import i18n from '@/i18n';
 import {
@@ -34,6 +35,9 @@ import {
   updateDashboard,
   fetchDashboardTemplates,
   createDashboardFromTemplate,
+  fetchDashboard,
+  fetchPublicDashboards,
+  fetchUserDashboards,
   type Dashboard,
   type DashboardTemplate,
 } from '@/api/bi';
@@ -49,7 +53,7 @@ import { logger } from '@/utils/logger';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 
 type ViewMode = 'list' | 'editor';
-type TabType = 'dashboards' | 'templates';
+type TabType = 'dashboards' | 'templates' | 'public';
 interface CreateDialogState {
   open: boolean;
   useTemplate: boolean;
@@ -64,6 +68,7 @@ const BIDashboardPage = () => {
   const [activeTab, setActiveTab] = useState<TabType>('dashboards');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDashboard, setSelectedDashboard] = useState<Dashboard | null>(null);
+  const [publicOwnerId, setPublicOwnerId] = useState<string | null>(null);
   const [createDialog, setCreateDialog] = useState<CreateDialogState>({
     open: false,
     useTemplate: false,
@@ -91,6 +96,31 @@ const BIDashboardPage = () => {
       }
       return [];
     },
+    staleTime: 5 * 60 * 1000,
+  });
+  const publicDashboardsQuery = useQuery<Dashboard[]>({
+    queryKey: [...QUERY_KEYS.AD_HOC.BI_DASHBOARDS_BASE, 'public'],
+    queryFn: async () => {
+      const res = await fetchPublicDashboards();
+      if (res.success && res.data) {
+        return res.data.items || [];
+      }
+      return [];
+    },
+    enabled: activeTab === 'public',
+    staleTime: 5 * 60 * 1000,
+  });
+  const userDashboardsQuery = useQuery<Dashboard[]>({
+    queryKey: [...QUERY_KEYS.AD_HOC.BI_DASHBOARDS_BASE, 'user', publicOwnerId],
+    queryFn: async () => {
+      if (!publicOwnerId) return [];
+      const res = await fetchUserDashboards(publicOwnerId);
+      if (res.success && res.data) {
+        return res.data.items || [];
+      }
+      return [];
+    },
+    enabled: !!publicOwnerId,
     staleTime: 5 * 60 * 1000,
   });
   const dashboards = dashboardsQuery.data ?? [];
@@ -239,7 +269,19 @@ const BIDashboardPage = () => {
   const handleTogglePublic = (dashboard: Dashboard) => {
     togglePublicMutation.mutate(dashboard);
   };
-  const handleOpenEditor = (dashboard?: Dashboard) => {
+  const handleOpenEditor = async (dashboard?: Dashboard) => {
+    if (dashboard?.id) {
+      try {
+        const res = await fetchDashboard(dashboard.id);
+        if (res.success && res.data) {
+          setSelectedDashboard({ ...dashboard, ...(res.data as Dashboard) });
+          setViewMode('editor');
+          return;
+        }
+      } catch (error: unknown) {
+        logger.error('Failed to load dashboard detail:', error);
+      }
+    }
     setSelectedDashboard(dashboard || null);
     setViewMode('editor');
   };
@@ -357,10 +399,80 @@ const BIDashboardPage = () => {
               icon={<FolderOpen size={18} />}
               iconPosition='start'
             />
+            <Tab
+              value='public'
+              label={i18n.t('bi.bi_dashboard_page.k24')}
+              icon={<Users size={18} />}
+              iconPosition='start'
+            />
           </Tabs>
         </Box>
 
-        {activeTab === 'templates' ? (
+        {activeTab === 'public' ? (
+          <Box>
+            <Typography
+              variant='body2'
+              color='text.secondary'
+              sx={{ mb: 2 }}
+            >
+              {i18n.t('bi.bi_dashboard_page.k20')}
+            </Typography>
+            <CardListTemplate
+              title=''
+              subtitle=''
+              data={(publicDashboardsQuery.data ?? []) as unknown as Record<string, unknown>[]}
+              cardConfig={cardConfig}
+              cardActions={[
+                {
+                  label: i18n.t('bi.bi_dashboard_page.k21'),
+                  icon: <Users />,
+                  onClick: (item) =>
+                    setPublicOwnerId((item as unknown as Dashboard).owner_id ?? null),
+                },
+              ]}
+              loading={publicDashboardsQuery.isLoading}
+              gridColumns={{ xs: 1, sm: 1, md: 1, lg: 1, xl: 3 }}
+              showStatsOverview={false}
+              showViewToggle={false}
+            />
+            {publicOwnerId && (
+              <Box sx={{ mt: 4 }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    mb: 2,
+                  }}
+                >
+                  <Typography
+                    variant='subtitle1'
+                    sx={{ fontWeight: 600 }}
+                  >
+                    {i18n.t('bi.bi_dashboard_page.k22')}: {publicOwnerId}
+                  </Typography>
+                  <Button
+                    size='small'
+                    onClick={() => setPublicOwnerId(null)}
+                  >
+                    {i18n.t('bi.bi_dashboard_page.k23')}
+                  </Button>
+                </Box>
+                <CardListTemplate
+                  title=''
+                  subtitle=''
+                  data={(userDashboardsQuery.data ?? []) as unknown as Record<string, unknown>[]}
+                  cardConfig={cardConfig}
+                  cardActions={[]}
+                  loading={userDashboardsQuery.isLoading}
+                  gridColumns={{ xs: 1, sm: 1, md: 1, lg: 1, xl: 3 }}
+                  showStatsOverview={false}
+                  showViewToggle={false}
+                />
+              </Box>
+            )}
+          </Box>
+        ) : activeTab === 'templates' ? (
           <DashboardTemplateManager
             onDashboardCreated={() => {
               setActiveTab('dashboards');

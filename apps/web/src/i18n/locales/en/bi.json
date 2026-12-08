@@ -911,5 +911,20 @@
   "bi.bi_visualization_page.k31": "All Dashboards",
   "bi.bi_visualization_page.k32": "Server record updated at",
   "bi.bi_visualization_page.k33": "Save to server",
-  "bi.bi_visualization_page.k34": "Preview data"
+  "bi.bi_visualization_page.k34": "Preview data",
+  "bi.bi_comparison_page.k40": "New comparison",
+  "bi.bi_comparison_page.k41": "Rename",
+  "bi.bi_comparison_page.k42": "Delete",
+  "bi.bi_comparison_page.k43": "Name",
+  "bi.bi_comparison_page.k44": "Indicators (comma separated)",
+  "bi.bi_comparison_page.k46": "Delete this comparison analysis?",
+  "bi.bi_comparison_page.k47": "Save",
+  "bi.bi_comparison_page.k48": "Cancel",
+  "bi.bi_comparison_page.k49": "Scheme A",
+  "bi.bi_comparison_page.k50": "Scheme B",
+  "bi.bi_dashboard_page.k20": "Public dashboards are shared by other members; open one to browse all dashboards of its owner",
+  "bi.bi_dashboard_page.k21": "Browse owner dashboards",
+  "bi.bi_dashboard_page.k22": "Dashboards by owner",
+  "bi.bi_dashboard_page.k23": "Clear",
+  "bi.bi_dashboard_page.k24": "Public"
 }

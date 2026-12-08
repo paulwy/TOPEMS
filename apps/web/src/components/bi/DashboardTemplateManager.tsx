@@ -30,6 +30,7 @@ import {
   updateDashboardTemplate,
   deleteDashboardTemplate,
   createDashboardFromTemplate,
+  fetchDashboardTemplate,
   type DashboardTemplate,
 } from '@/api/bi';
 import { logger } from '@/utils/logger';
@@ -146,7 +147,7 @@ export const DashboardTemplateManager: React.FC<{
     }
   };
 
-  const handleOpenEditModal = (template: DashboardTemplate) => {
+  const handleOpenEditModal = async (template: DashboardTemplate) => {
     setEditingTemplate(template);
     setNewTemplate({
       name: template.name,
@@ -156,6 +157,23 @@ export const DashboardTemplateManager: React.FC<{
       isactive: template.isactive || true,
     });
     setShowEditModal(true);
+    try {
+      const res = await fetchDashboardTemplate(template.id);
+      if (res.success && res.data) {
+        const detail = res.data as DashboardTemplate;
+        setEditingTemplate({ ...template, ...detail });
+        setNewTemplate((prev) => ({
+          ...prev,
+          name: detail.name || prev.name,
+          description: detail.description ?? prev.description,
+          category: detail.category || prev.category,
+          tags: detail.tags || prev.tags,
+          isactive: detail.isactive ?? prev.isactive,
+        }));
+      }
+    } catch (error: unknown) {
+      logger.error('Failed to load template detail:', error);
+    }
   };
 
   const addTag = (tag: string) => {
