@@ -10,6 +10,7 @@
 //! - 两者都大于 0 判为复发；
 //! - 另外点出「闭环了但备注为空」的单：没留复盘，下次还得重新查。
 
+use crate::modules::po_health_owner_closure::owner_name_of;
 use axum::{
     extract::{Extension, State},
     routing::get,
@@ -320,10 +321,7 @@ pub(crate) async fn board(
         if closed {
             closed_count += 1;
             if note.trim().is_empty() {
-                let owner = {
-                    let t = raw_owner.trim();
-                    if t.is_empty() { None } else { Some(t.to_string()) }
-                };
+                let owner = owner_name_of(Some(raw_owner.as_str()));
                 no_note_list.push(ClosedWithoutNote {
                     po_no: po_no.clone(),
                     owner_name: owner,
