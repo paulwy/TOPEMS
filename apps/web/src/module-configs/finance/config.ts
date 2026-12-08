@@ -391,6 +391,88 @@ export const financeModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2,
     {
+      path: FINANCE_PATHS.cashPools,
+      element: lazyWithRetry(() => import('@/components/finance/CashPoolPage'), 'CashPoolPage'),
+      module: 'finance',
+      code: 'finance-cash-pools',
+      get title() {
+        return i18n.t('finance.nav.finance-cash-pools');
+      },
+      titleKey: 'finance.nav.finance-cash-pools',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:treasury:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.liquidity,
+      element: lazyWithRetry(
+        () => import('@/components/finance/LiquidityBoardPage'),
+        'LiquidityBoardPage'
+      ),
+      module: 'finance',
+      code: 'finance-liquidity',
+      get title() {
+        return i18n.t('finance.nav.finance-liquidity');
+      },
+      titleKey: 'finance.nav.finance-liquidity',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:treasury:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.settlementV55,
+      element: lazyWithRetry(
+        () => import('@/components/finance/SettlementWorkbenchPage'),
+        'SettlementWorkbenchPage'
+      ),
+      module: 'finance',
+      code: 'finance-settlement-v55',
+      get title() {
+        return i18n.t('finance.nav.finance-settlement-v55');
+      },
+      titleKey: 'finance.nav.finance-settlement-v55',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:settlement:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.riskControl,
+      element: lazyWithRetry(
+        () => import('@/components/finance/RiskControlWorkbenchPage'),
+        'RiskControlWorkbenchPage'
+      ),
+      module: 'finance',
+      code: 'finance-risk-control',
+      get title() {
+        return i18n.t('finance.nav.finance-risk-control');
+      },
+      titleKey: 'finance.nav.finance-risk-control',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:risk:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.taxV56,
+      element: lazyWithRetry(
+        () => import('@/components/finance/TaxCompliancePage'),
+        'TaxCompliancePage'
+      ),
+      module: 'finance',
+      code: 'finance-tax-v56',
+      get title() {
+        return i18n.t('finance.nav.finance-tax-v56');
+      },
+      titleKey: 'finance.nav.finance-tax-v56',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:tax:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
       path: FINANCE_PATHS.cost,
       element: lazyWithRetry(
         () => import('@/components/finance/FinanceCostPage'),
@@ -866,6 +948,54 @@ export const financeNavConfig: ModuleNavConfig = {
       },
     },
     {
+      code: 'finance-cash-pools',
+      get label() {
+        return i18n.t('finance.nav.finance-cash-pools');
+      },
+      labelKey: 'finance.nav.finance-cash-pools',
+      icon: 'Wallet',
+      path: FINANCE_PATHS.cashPools,
+      permission: 'finance:treasury:read',
+      order: 11,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-cash-pools_desc');
+      },
+    },
+    {
+      code: 'finance-liquidity',
+      get label() {
+        return i18n.t('finance.nav.finance-liquidity');
+      },
+      labelKey: 'finance.nav.finance-liquidity',
+      icon: 'Gauge',
+      path: FINANCE_PATHS.liquidity,
+      permission: 'finance:treasury:read',
+      order: 12,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-liquidity_desc');
+      },
+    },
+    {
+      code: 'finance-settlement-v55',
+      get label() {
+        return i18n.t('finance.nav.finance-settlement-v55');
+      },
+      labelKey: 'finance.nav.finance-settlement-v55',
+      icon: 'Receipt',
+      path: FINANCE_PATHS.settlementV55,
+      permission: 'finance:settlement:read',
+      order: 13,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-settlement-v55_desc');
+      },
+    },
+    {
       code: 'finance-budget',
       get label() {
         return i18n.t('finance.nav.finance-budget');
@@ -895,6 +1025,38 @@ export const financeNavConfig: ModuleNavConfig = {
       showInSidebar: false,
       get description() {
         return i18n.t('finance.nav.finance-assets_desc');
+      },
+    },
+    {
+      code: 'finance-risk-control',
+      get label() {
+        return i18n.t('finance.nav.finance-risk-control');
+      },
+      labelKey: 'finance.nav.finance-risk-control',
+      icon: 'Shield',
+      path: FINANCE_PATHS.riskControl,
+      permission: 'finance:risk:read',
+      order: 14,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-risk-control_desc');
+      },
+    },
+    {
+      code: 'finance-tax-v56',
+      get label() {
+        return i18n.t('finance.nav.finance-tax-v56');
+      },
+      labelKey: 'finance.nav.finance-tax-v56',
+      icon: 'FileText',
+      path: FINANCE_PATHS.taxV56,
+      permission: 'finance:tax:read',
+      order: 15,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-tax-v56_desc');
       },
     },
     {

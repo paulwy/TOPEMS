@@ -33,4 +33,9 @@ export const FINANCE_PATHS = {
   expenseApproval: '/finance/expense-approval',
   expenseLimits: '/finance/expense-limits',
   loans: '/finance/loans',
+  cashPools: '/finance/cash-pools',
+  liquidity: '/finance/liquidity',
+  settlementV55: '/finance/settlement-v55',
+  riskControl: '/finance/risk-control',
+  taxV56: '/finance/tax-v56',
 } as const;
