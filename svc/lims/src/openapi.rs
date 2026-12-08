@@ -35,6 +35,12 @@ fn _detailed_health() {}
         crate::modules::sample::list_samples,
         crate::modules::sample::register_sample,
         crate::modules::sample::get_sample,
+        crate::modules::sample::record_lifecycle_event_alias,
+        crate::modules::report::list_reports,
+        crate::modules::report::generate_report,
+        crate::modules::report::get_report,
+        crate::modules::report::approve_report,
+        crate::modules::report::export_report_pdf,
         crate::modules::instrument::list_instruments,
         crate::modules::instrument::create_instrument,
         crate::modules::instrument::create_calibration_record,
@@ -87,7 +93,6 @@ fn _detailed_health() {}
         crate::modules::data_sync::sync_record_to_qms,
         crate::modules::data_sync::sync_reagent_to_ehs,
         crate::modules::data_sync::retry_sync,
-        crate::modules::report::generate_report,
         crate::modules::statistics::get_statistics,
         crate::modules::instrument::get_instrument,
         crate::modules::instrument::calibrate,
@@ -116,6 +121,7 @@ fn _detailed_health() {}
         crate::modules::uncertainty::calculate_type_a,
         crate::modules::uncertainty::calculate_type_b,
         crate::modules::uncertainty::calculate_combined,
+        crate::modules::uncertainty::generate_report,
         crate::modules::inspection_record::list_records,
         crate::modules::inspection_record::get_record,
         crate::modules::lims_plugin::get_plugin_info,
@@ -183,12 +189,6 @@ fn _detailed_health() {}
         crate::modules::uncertainty::create_project,
         crate::modules::uncertainty::update_project,
         crate::modules::uncertainty::delete_project,
-            _doc_lims_reports_list,
-        _doc_lims_reports_generate,
-        _doc_lims_reports_get,
-        _doc_lims_reports_approve,
-        _doc_lims_reports_export_pdf,
-        _doc_lims_samples_lifecycle_event,
 ),
     components(
         schemas(
@@ -228,64 +228,3 @@ fn _detailed_health() {}
     )
 )]
 pub struct LimsApiDoc;
-
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["lims:sample:write"])),
-    path = "/api/lims/samples/lifecycle-event",
-    tag = "sample",
-    responses((status = 200, description = "post /api/lims/samples/lifecycle-event"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_lims_samples_lifecycle_event() {}
-
-// ==================== 检测报告文档补齐（2026-12-02）====================
-// report.rs 的 5 个 handler 无注解；generate_report 另挂 GET /uncertainty-projects/{id}/report。
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["lims:report:read"])),
-    path = "/api/lims/reports",
-    tag = "report",
-    responses((status = 200, description = "get /api/lims/reports"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_lims_reports_list() {}
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["lims:report:read"])),
-    path = "/api/lims/reports/generate",
-    tag = "report",
-    responses((status = 200, description = "post /api/lims/reports/generate"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_lims_reports_generate() {}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["lims:report:read"])),
-    path = "/api/lims/reports/{id}",
-    tag = "report",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "get /api/lims/reports/{id}"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_lims_reports_get() {}
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["lims:report:read"])),
-    path = "/api/lims/reports/{id}/approve",
-    tag = "report",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /api/lims/reports/{id}/approve"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_lims_reports_approve() {}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["lims:report:read"])),
-    path = "/api/lims/reports/{id}/export-pdf",
-    tag = "report",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "get /api/lims/reports/{id}/export-pdf"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_lims_reports_export_pdf() {}

@@ -67,6 +67,13 @@ pub struct ReportQuery {
     pub status: Option<String>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["lims:report:read"])),
+    path = "/api/lims/reports",
+    tag = "report",
+    responses((status = 200, description = "get /api/lims/reports"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_reports(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -142,6 +149,16 @@ pub async fn list_reports(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["lims:report:read"])),
+    path = "/api/lims/reports/{id}",
+    tag = "report",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/lims/reports/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_report(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -207,17 +224,11 @@ pub async fn get_report(
 }
 
 #[utoipa::path(
-    get,
+    post,
     security(("BearerAuth" = ["lims:report:read"])),
-    path = "/uncertainty-projects/{id}/report",
-    params(
-("id" = String, Path, description = "id")
-    ),
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
-    tag = "report"
+    path = "/api/lims/reports/generate",
+    tag = "report",
+    responses((status = 200, description = "post /api/lims/reports/generate"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn generate_report(
     State(state): State<crate::shared::AppState>,
@@ -409,6 +420,16 @@ fn is_result_conforming(result: &str, standard: &str) -> bool {
     result.eq_ignore_ascii_case(standard)
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["lims:report:read"])),
+    path = "/api/lims/reports/{id}/approve",
+    tag = "report",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/lims/reports/{id}/approve"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn approve_report(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -484,6 +505,16 @@ pub async fn approve_report(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["lims:report:read"])),
+    path = "/api/lims/reports/{id}/export-pdf",
+    tag = "report",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/lims/reports/{id}/export-pdf"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn export_report_pdf(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
