@@ -32,6 +32,15 @@ pub struct PermissionDef {
 }
 
 /// 获取插件信息
+#[utoipa::path(
+    get,
+    // 公开插件元信息（main.rs 将 plugin_routes 并入 public_routes，不挂 auth）：
+    // 用空 security 表达匿名，而非“需 Bearer 但无 scope”。
+    security(()),
+    path = "/api/crm/plugins/info",
+    tag = "CRM",
+    responses((status = 200, description = "get /api/crm/plugins/info"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_plugin_info() -> ApiResponse<PluginInfo> {
     let runtime_url =
         std::env::var("RUNTIME_URL").unwrap_or_else(|_| "http://localhost:8029".to_string());
@@ -119,6 +128,14 @@ pub async fn get_plugin_info() -> ApiResponse<PluginInfo> {
 }
 
 /// 插件健康检查
+#[utoipa::path(
+    get,
+    // 公开健康探针（plugin_routes 并入 public_routes）：匿名可访问。
+    security(()),
+    path = "/api/crm/plugins/health",
+    tag = "CRM",
+    responses((status = 200, description = "get /api/crm/plugins/health"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn plugin_health_check(
     State(_state): State<ApiState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
