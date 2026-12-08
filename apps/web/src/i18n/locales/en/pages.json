@@ -244,7 +244,7 @@
       "k58": "Close",
       "cron_0": "Cron Expression",
       "1hour_3": "For Example: 1 hour (Hourly)",
-      "k59": "Enable",
+      "k59": "Enabled",
       "k60": "Pause",
       "k63": "Failed to toggle schedule status"
     },
