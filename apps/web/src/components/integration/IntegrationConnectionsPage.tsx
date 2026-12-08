@@ -49,6 +49,16 @@ import { semanticTileSx } from '@/theme/semanticTile';
 
 const CRUD_QUERY_KEY = ['crud', 'integration_connection'];
 
+/** 列表筛选下拉的「全部」哨兵值（纯 UI 概念，不属于连接状态/类型词表） */
+const ALL_FILTER = 'all';
+
+/** 把筛选下拉的「全部」归一成「不带该条件」，其余值原样返回 */
+const withoutAll = (v: unknown): string | undefined => {
+  if (v === null || v === undefined) return undefined;
+  const text = String(v);
+  return text === '' || text === ALL_FILTER ? undefined : text;
+};
+
 /** 可同步的实体（后端 POST /external-erp/sync/{entity} 的 entity 段） */
 const SYNC_ENTITIES = ['customers', 'suppliers', 'orders', 'inventory', 'employees'];
 
@@ -229,9 +239,13 @@ export const IntegrationConnectionsPage: React.FC = () => {
   const apiAdapter = useMemo<CrudApiAdapter<ErpConnection>>(
     () => ({
       list: async (params) => {
+        // 筛选下拉的「全部」用 all 哨兵表示未筛选，必须在这里归一成 undefined：
+        // 它既不能原样传给后端（status=all 不是合法状态值），也不该被当成状态字面量登记进词表。
+        const typeFilter = withoutAll(params?.type);
+        const statusFilter = withoutAll(params?.status);
         const res = await connectionApi.listConnections({
-          type: params?.type as string | undefined,
-          status: params?.status as string | undefined,
+          type: typeFilter,
+          status: statusFilter,
         });
         const rows = res.data ?? [];
         const search = String(params?.search ?? '')
@@ -241,9 +255,8 @@ export const IntegrationConnectionsPage: React.FC = () => {
         const filtered = search
           ? rows.filter((r) => `${r.name ?? ''} ${r.api_url ?? ''}`.toLowerCase().includes(search))
           : rows.filter((r) => {
-              const typeOk = !params?.type || params.type === 'all' || r.type === params.type;
-              const statusOk =
-                !params?.status || params.status === 'all' || r.status === params.status;
+              const typeOk = !typeFilter || r.type === typeFilter;
+              const statusOk = !statusFilter || r.status === statusFilter;
               return typeOk && statusOk;
             });
         return { data: filtered, total: filtered.length };
