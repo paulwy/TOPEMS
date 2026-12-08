@@ -42,6 +42,13 @@ SVC_DIR = os.path.normpath(SVC_DIR)
 # 行格式：intra|<service>|<METHOD> <path>|<count>   /   cross|<METHOD> <normalized_path>|<service_count>
 BASELINE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "api_duplicates_baseline.txt")
 
+# 行内豁免：脚本只看得见 `.route("/path", ...)` 的相对路径，看不见它挂在哪个 nest 前缀下，
+# 因此「同一组路由按不同前缀挂两次」会被误判成重复。这种结构上合理的复用，
+# 在 route 那一行（或紧邻上一行/下一行）写 `// api-dup-exempt: <理由>` 即可豁免；
+# 理由为空的标记不算数，避免写成无信息的白条。
+EXEMPT_MARKER = "api-dup-exempt:"
+EXEMPT_RE = re.compile(r"//\s*api-dup-exempt:\s*(\S.*)")
+
 # 命名规范检查时忽略的路径前缀（这些是基础路径或特殊用途路径）
 IGNORE_PATHS_FOR_NAMING = [
     "/health",
@@ -269,6 +276,15 @@ def extract_routes_from_file(file_path: str, skip_function_routes: bool = False)
         # （只替换不删除字符），所以直接用 content 的 line_starts 二分
         line_num = bisect.bisect_right(line_starts, match.start())
 
+        # 豁免标记：同行、紧邻上一行/上两行（多行注释）、紧邻下一行
+        exempt = ""
+        for probe in (line_num - 3, line_num - 2, line_num - 1, line_num):
+            if 0 <= probe < len(lines):
+                m = EXEMPT_RE.search(lines[probe])
+                if m:
+                    exempt = m.group(1).strip()
+                    break
+
         if skip_function_routes and _is_inside_function(line_num, fn_ranges):
             continue
 
@@ -285,6 +301,7 @@ def extract_routes_from_file(file_path: str, skip_function_routes: bool = False)
                     "method": method.upper(),
                     "file": file_path,
                     "line": line_num,
+                    "exempt": exempt,
                 }
             )
 
@@ -465,6 +482,10 @@ def check_intra_service_duplicates(services: Dict[str, Dict]) -> List[Dict]:
             if _should_ignore_path(route["path"], IGNORE_PATHS_FOR_INTRA_DUP):
                 continue
 
+            # 带理由的行内豁免（前缀不同的重复挂载）
+            if route.get("exempt"):
+                continue
+
             key = f"{route['method']}:{route['path']}"
             route_map[key].append(
                 {"file": route["file"], "line": route["line"], "path": route["path"]}
@@ -542,6 +563,10 @@ def check_cross_service_duplicates(services: Dict[str, Dict]) -> Tuple[List[Dict
         for route in service_data["routes"]:
             # 跳过忽略列表中的路径
             if _should_ignore_path(route["path"], IGNORE_PATHS_FOR_CROSS_DUP):
+                continue
+
+            # 带理由的行内豁免（参数归一化后同形、语义不同）
+            if route.get("exempt"):
                 continue
 
             norm_path = normalize_path(route["path"])

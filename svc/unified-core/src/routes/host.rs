@@ -350,8 +350,17 @@ pub async fn refresh_report(
     .await
     {
         Ok(Some(r)) => api_success(report_json(&r)),
-        Ok(None) => ApiResponse::from(TopemsError::ResourceNotFound("报表不存在".to_string())),
-        Err(e) => internal("刷新报表", e),
+        // 0 行命中（报表被并发删除）：显式回滚后再返回 404，避免「写入后非 2xx」被静默丢弃
+        Ok(None) => {
+            drop(scope);
+            let _ = txn.rollback().await;
+            ApiResponse::from(TopemsError::ResourceNotFound("报表不存在".to_string()))
+        }
+        Err(e) => {
+            drop(scope);
+            let _ = txn.rollback().await;
+            internal("刷新报表", e)
+        }
     }
 }
 
@@ -372,6 +381,7 @@ where
 {
     Router::new()
         .route("/", get(list_reports))
+        // api-dup-exempt: 单段资源详情，归一化后与 integration /{entity} 同形，语义与路径都不同
         .route("/{id}", get(get_report))
         .route("/{id}/refresh", post(refresh_report))
         .layer(Extension(db))
@@ -496,6 +506,7 @@ where
     S: Clone + Send + Sync + 'static,
 {
     Router::new()
+        // api-dup-exempt: 网关别名，挂载前缀 /api/mf 与 core 的 /mf 不同，不是同一路径
         .route(
             "/registry",
             get(get_registry_gateway).post(push_registry_gateway),
@@ -510,7 +521,9 @@ where
 {
     Router::new()
         .route("/", get(list_reports_gateway))
+        // api-dup-exempt: 网关别名，挂载前缀 /api/reports 与 core 的 /reports 不同
         .route("/{id}", get(get_report_gateway))
+        // api-dup-exempt: 同上，别名前缀不同；单段参数归一化后与 integration /{entity} 同形但语义不同
         .route("/{id}/refresh", post(refresh_report_gateway))
         .layer(Extension(db))
 }

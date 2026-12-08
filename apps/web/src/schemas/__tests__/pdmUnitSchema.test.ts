@@ -13,7 +13,8 @@ import { batchSchema } from '../pdm/batch';
 function optionsOf(schema: { fields: Array<{ name: string; options?: unknown }> }, name: string) {
   const f = schema.fields.find((x) => x.name === name);
   if (!f) throw new Error(`field not found: ${name}`);
-  const opts = f.options as { type: string; options?: Array<{ value: string; label: string }> } | undefined;
+  const opts = f.options as
+    { type: string; options?: Array<{ value: string; label: string }> } | undefined;
   if (!opts || opts.type !== 'static' || !Array.isArray(opts.options)) {
     throw new Error(`field ${name} has no static options`);
   }
