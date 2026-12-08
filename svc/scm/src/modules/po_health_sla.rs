@@ -157,8 +157,8 @@ pub(crate) async fn sla(
     let query = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT NULLIF(owner_name, '') AS owner,
-               COALESCE(NULLIF(owner_name, ''), 'unassigned') AS owner_key,
+        SELECT NULLIF(NULLIF(owner_name, ''), 'unassigned') AS owner,
+               COALESCE(NULLIF(NULLIF(owner_name, ''), 'unassigned'), 'unassigned') AS owner_key,
                COUNT(*)::bigint AS orders,
                COUNT(*) FILTER (WHERE status <> 'closed')::bigint AS open,
                COUNT(*) FILTER (WHERE status = 'closed')::bigint AS closed,

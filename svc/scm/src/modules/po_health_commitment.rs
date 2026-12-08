@@ -17,6 +17,7 @@ use axum::{
     Router,
 };
 use chrono::NaiveDate;
+use crate::modules::po_health_owner_closure::owner_name_of;
 use serde::Serialize;
 use sqlx::Row;
 use std::collections::BTreeMap;
@@ -247,10 +248,7 @@ pub(crate) async fn board(
     for r in &rows {
         let po_no: String = r.try_get("po_no").unwrap_or_default();
         let raw_owner: String = r.try_get("owner_name").unwrap_or_default();
-        let owner_name = {
-            let t = raw_owner.trim();
-            if t.is_empty() { None } else { Some(t.to_string()) }
-        };
+        let owner_name = owner_name_of(Some(raw_owner.as_str()));
         let owner_key = owner_name.clone().unwrap_or_else(|| "unassigned".to_string());
         let status: String = r.try_get("status").unwrap_or_default();
         let due: Option<NaiveDate> = r.try_get("due_date").ok().flatten();

@@ -71,13 +71,19 @@ pub struct OwnerBoard {
     pub hint: String,
 }
 
-/// 责任人归一化：空串、纯空格都归到「未指派」。
+/// 责任人归一化：空串、纯空格、以及历史上写进业务表的字面量 `unassigned`
+/// 都视为「没有责任人」，返回 `None`；有名字的返回去空格后的名字。
+#[must_use]
+pub fn owner_name_of(raw: Option<&str>) -> Option<String> {
+    raw.map(str::trim)
+        .filter(|v| !v.is_empty() && !v.eq_ignore_ascii_case(UNASSIGNED))
+        .map(str::to_string)
+}
+
+/// 桶键归一化：有责任人用名字，没有归到「未指派」。
 #[must_use]
 pub fn owner_of(raw: Option<&str>) -> String {
-    raw.map(str::trim)
-        .filter(|v| !v.is_empty())
-        .map(str::to_string)
-        .unwrap_or_else(|| UNASSIGNED.to_string())
+    owner_name_of(raw).unwrap_or_else(|| UNASSIGNED.to_string())
 }
 
 /// 一轮聚合的中间态，避免在闭包里反复构造。
@@ -336,6 +342,16 @@ mod tests {
         assert_eq!(owner_of(None), UNASSIGNED);
         assert_eq!(owner_of(Some("   ")), UNASSIGNED);
         assert_eq!(owner_of(Some(" 王强 ")), "王强");
+        assert_eq!(owner_of(Some("unassigned")), UNASSIGNED);
+    }
+
+    #[test]
+    fn owner_name_of_treats_literal_unassigned_as_missing() {
+        assert_eq!(owner_name_of(None), None);
+        assert_eq!(owner_name_of(Some("   ")), None);
+        assert_eq!(owner_name_of(Some("unassigned")), None);
+        assert_eq!(owner_name_of(Some("Unassigned")), None);
+        assert_eq!(owner_name_of(Some(" 王强 ")), Some("王强".to_string()));
     }
 
     #[test]
