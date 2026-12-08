@@ -1,0 +1,33 @@
+name: self-hosted-gate-preflight
+
+# 用途：在局域网 runner（topems-win-01）上原样复跑 rust-lint 的步骤，
+# 用于验证 self-hosted 是否具备 fmt/clippy/swagger vendor/node 的完整能力。
+# 手动触发：Actions → self-hosted-gate-preflight → Run workflow。
+
+on:
+  workflow_dispatch:
+
+jobs:
+  rust-gate:
+    name: Rust Gate Preflight
+    runs-on: [self-hosted, linux, x64, topems-ci]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/setup-rust
+        with:
+          components: rustfmt, clippy
+          cache-prefix: "preflight-nightly-2026-07-01"
+
+      - name: Verify swagger-ui vendor archive
+        run: bash scripts/ci/check-swagger-ui-vendor.sh
+
+      - name: Test ignore reason gate
+        run: node scripts/ci/check-test-ignore-reason.mjs
+
+      - name: Check code format
+        run: cargo fmt --check --all
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
