@@ -219,10 +219,20 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 既不能删（会砍真实 write 能力与已配权限 scope）也没有页面可接（硬接即摆设 UI）。清单见
 `docs/design/p1-unbound-write-endpoints.md`，按模块排期建页即可，建页后池里自动转已绑定。
 
-**P1 落地进展（2026-12-09）**：pm 结算/验收 14 条已建页接入（方案
-`docs/design/pm-settlement-acceptance-plan.md`，PR #940/#943/#945/#946），P1 63 → 49；
-验收 12 个端点（7 写 + 5 读）全部绑定。剩 49 条按模块排期，其中 pm 还有 14 条非结算/验收端点
-（缺陷、报告模板、合同附件、质量检查、预算项等），未定批次。
+**P1 落地进展（2026-12-09）**：pm 已按模块建页承接 19 条写端点，P1 63 → 44。
+
+| 批次 | 端点 | PR |
+|---|---|---|
+| 结算 | 7 条（create/update/明细增删改/调整单/审批） | #940/#943/#945 |
+| 验收 | 7 条（计划/条目/记录全链路） | #946 |
+| 缺陷 | 3 条（create/update/delete） | #954 |
+| 质量检查 | 2 条（create/update） | #955 |
+
+方案见 `docs/design/pm-settlement-acceptance-plan.md`。质检批同时补了后端一处真实缺口：
+`UpdateQualityCheckRequest` 原先没有 `result` 字段，create 固定写 `pending` 后结果永远无法落库。
+
+剩 44 条按模块排期，其中 pm 只剩 9 条：合同（项目级 create）、报告模板（POST/PUT/DELETE）、
+预算项（POST）、文件夹（POST）、通知设置（POST/PUT）、风险事件（POST）。
 
 
 ## 与 to_bind 池的联动（重要）
