@@ -1,15 +1,15 @@
 {
-  "generated": "2026-12-03",
+  "generated": "2026-12-08",
   "note": "§17.2 作用域 API 收敛基线。scope_calls 计 `scope_for_tenant` 与 `scope_read_for_tenant`（两者在请求上下文都会被 deny_request_tenant_scope 拦截）的未标记生产调用点，只减不增；新增调用必须带理由（bg-event/bg-spawn/no-request-txn/short-txn-exempt/lib-standalone）。每文件同时给出 for_tenant / read_for_tenant 分项。db_new 计 Db::new( 构造点，只减不增。口径见 docs/audit/2026-11/scope-api-convergence-mapping-2026-11-21.md。",
   "scope_calls": {
     "total": 247,
-    "marked": 69,
-    "unmarked": 178,
+    "marked": 71,
+    "unmarked": 176,
     "for_tenant": {
-      "unmarked": 103
+      "unmarked": 102
     },
     "read_for_tenant": {
-      "unmarked": 75
+      "unmarked": 74
     },
     "files": {
       "lib/shared-db/src/master_data_refs.rs": {
@@ -33,9 +33,9 @@
         "read_for_tenant": 1
       },
       "svc/communication/src/im.rs": {
-        "unmarked": 1,
+        "unmarked": 0,
         "for_tenant": 0,
-        "read_for_tenant": 1
+        "read_for_tenant": 0
       },
       "svc/crm/src/event_handlers/mod.rs": {
         "unmarked": 7,
@@ -213,8 +213,8 @@
         "read_for_tenant": 0
       },
       "svc/monitor/src/modules/monitor/rule_engine.rs": {
-        "unmarked": 1,
-        "for_tenant": 1,
+        "unmarked": 0,
+        "for_tenant": 0,
         "read_for_tenant": 0
       },
       "svc/pm/src/event_handlers/mod.rs": {
@@ -275,7 +275,7 @@
     }
   },
   "db_new": {
-    "total": 145,
+    "total": 143,
     "files": {
       "lib/shared-db/src/audit.rs": {
         "total": 2
@@ -344,7 +344,7 @@
         "total": 1
       },
       "svc/master-data/src/modules/searchable_projection.rs": {
-        "total": 2
+        "total": 0
       },
       "svc/master-data/src/modules/supplier_sync.rs": {
         "total": 3
