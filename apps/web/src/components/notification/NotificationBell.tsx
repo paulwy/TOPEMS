@@ -6,7 +6,7 @@ import { useNotificationWebSocket } from '../../hooks/useNotificationWebSocket';
 import { useNotificationState } from '../../hooks/useNotificationState';
 import { useAuth } from '../../hooks/useAuth';
 import type { Notification } from '../../api/notification';
-import { isIncomingFriendRequestFrame } from '@/utils/imFriendRequestFrame';
+import { isFriendAcceptedFrame, isIncomingFriendRequestFrame } from '@/utils/imFriendRequestFrame';
 import i18n from '@/i18n';
 
 // 帧判定已抽到 utils 供全局 badge hook 复用；保留 re-export 兼容既有导入路径。
@@ -31,13 +31,19 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ onNotificationClick
       setHasNewNotification(true);
       setTimeout(() => setHasNewNotification(false), 3000);
 
-      // 新好友申请到达：失效 IM 通讯录查询，挂载中的申请 Tab 角标/列表自动 refetch；
+      // IM 好友申请相关帧：失效通讯录查询并刷新铃铛未读；挂载中的 Tab/角标自动 refetch，
       // 未挂载时仅标记 stale，供后续进入页面时取最新值。
       if (isIncomingFriendRequestFrame(notification)) {
         void queryClient.invalidateQueries({ queryKey: ['im-contacts'] });
+        void fetchUnreadCount();
+      } else if (isFriendAcceptedFrame(notification)) {
+        // 申请人侧：好友关系已建立，刷新好友列表与「我发出的」申请状态。
+        void queryClient.invalidateQueries({ queryKey: ['im-contacts', 'friends'] });
+        void queryClient.invalidateQueries({ queryKey: ['im-contacts', 'requests'] });
+        void fetchUnreadCount();
       }
     },
-    [addNotification, queryClient]
+    [addNotification, queryClient, fetchUnreadCount]
   );
 
   const userId = user?.id;
