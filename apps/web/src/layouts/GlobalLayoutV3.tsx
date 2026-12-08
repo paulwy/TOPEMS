@@ -21,7 +21,7 @@ import { useMenuAuthority } from '@/hooks/useMenuAuthority';
 import { navGroupFromDbMenu } from '@/components/ui/layout/menuGrouping';
 import { useTenantModules } from '@/hooks/useTenantModules';
 import { useImFriendRequestBadge } from '@/hooks/useImFriendRequestBadge';
-import { resolveNavBadge, useNavBadges } from '@/store/navBadgeStore';
+import { aggregateNavBadges, resolveNavBadge, useNavBadges } from '@/store/navBadgeStore';
 import i18n, { ensureNamespacesLoaded, subscribeResourceVersion, getResourceVersion } from '@/i18n';
 
 /**
@@ -272,7 +272,9 @@ function buildSidebarItems(
 
   items.push(...groupedItems, ...ungroupedItems);
 
-  return items;
+  // 父级（IM 模块 / 业务域组）聚合子项数字角标：折叠侧栏或未展开模块时也能看到总数。
+  // 自身已有 badge（如通知未读）的节点优先保留，不与后代重复累加。
+  return aggregateNavBadges(items);
 }
 
 // 底部菜单项已移除：系统设置在左侧"系统管理"二级菜单，个人中心在右上角头像下拉菜单
