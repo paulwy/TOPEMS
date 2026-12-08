@@ -560,7 +560,12 @@
       "k36": "Status",
       "k37": "Add Supplier Product",
       "k38": "Edit Supplier Product",
-      "k39": "Supplier Product Details"
+      "k39": "Supplier Product Details",
+      "k40": "Currency",
+      "k41": "Min Order Qty",
+      "k42": "Lead Time (Days)",
+      "k43": "Specifications",
+      "k44": "Description"
     },
     "total_suppliers": "Supplier",
     "active_suppliers_count": "Supplier",

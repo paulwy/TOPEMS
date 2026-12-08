@@ -22,6 +22,9 @@ pub struct SupplierProduct {
     pub created_by: Option<Uuid>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// 供应商名称（由 SQL 子查询带出，写入返回体时为 None）
+    #[sqlx(default)]
+    pub supplier_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -72,6 +75,7 @@ mod tests {
             unit: Some("meter".to_string()),
             unit_price: Some(45.50),
             currency: "CNY".to_string(),
+            supplier_name: None,
             min_order_qty: Some(100),
             lead_time_days: Some(15),
             status: "active".to_string(),
