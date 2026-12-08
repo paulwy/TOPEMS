@@ -1114,3 +1114,12 @@ ticket 不再出现在候选中。
 带动 `GET /api/monitor/suppression`、`GET /api/monitor/suppression/{id}` 两条读端点转已绑定。
 候选 608：P1 8 / P2 3 / 下线候选 597；monitor 的 P1 归零。
 
+## v210（gis 离线数据同步，607 → 605）
+
+`POST /sync/positions/batch`、`POST /sync/evidence/batch` 两条写端点绑定（#998）：新建
+`api/gis/sync.ts`（`syncApi.uploadPositions/uploadEvidence`，挂 `gisApi.sync`），落点 `/gis/sync`
+「离线数据同步」——位置批量上报（设备 UUID + 点位数组 JSON，整批同一设备，`position` 按 jsonb
+原样落库）与取证批量上传（取证数组 JSON，逐条回传 success / server_id / error，失败项不阻断），
+两条通道都要求 `gis:geodata:write`。前端只校验结构（合法 JSON、是数组、必填字段齐全、设备 ID
+为 UUID），字段映射与坐标写法交给采集端，不臆造。
+候选 605：P1 6 / P2 4 / 下线候选 595；gis 的 P1 归零。
