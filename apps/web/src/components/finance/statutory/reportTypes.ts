@@ -6,8 +6,16 @@ export interface ReportConflictPayload {
   unposted?: UnpostedInfo;
 }
 
+/** 报表元信息：id/status 在生成接口的外层 envelope，正文在 data 里；生命周期动作只认这两个。 */
+export interface ReportMeta {
+  id: string;
+  status: string;
+  approvalStatus?: string;
+}
+
 export interface ReportOutcome<T> {
   report: T | null;
+  meta?: ReportMeta;
   checks: BalanceCheckIssue[];
   unposted: UnpostedInfo | null;
   conflict: boolean;

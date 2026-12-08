@@ -3,6 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { reportApi } from '@/api/finance/report';
+import type { GeneratedReportEnvelope } from '@/api/finance/report';
 import type { ApiResponse, StatutoryBalanceSheet } from '@/types/finance';
 import { PageContainer } from '@/components/common';
 import { StatutoryReportFilters } from './StatutoryReportFilters';
@@ -14,6 +15,7 @@ import {
   UnpostedBanner,
 } from './ReportFeedback';
 import { ReportLineTable } from './ReportLineTable';
+import { ReportLifecycleBar } from './ReportLifecycleBar';
 import type { ReportSection } from './ReportLineTable';
 import { currentMonth, formatMoney, isZeroAmount } from './reportFormat';
 import {
@@ -29,9 +31,18 @@ async function fetchBalanceSheet(params: {
 }): Promise<ReportOutcome<StatutoryBalanceSheet>> {
   try {
     const response = await reportApi.generateBalanceSheet(params);
-    const sheet = (response as ApiResponse<{ data: StatutoryBalanceSheet }>).data?.data;
+    const envelope = (response as ApiResponse<GeneratedReportEnvelope<StatutoryBalanceSheet>>).data;
+    const sheet = envelope?.data;
     if (!sheet) throw new Error('balance sheet response missing data');
-    return { report: sheet, checks: [], unposted: sheet.unposted, conflict: false };
+    return {
+      report: sheet,
+      meta: envelope
+        ? { id: envelope.id, status: envelope.status, approvalStatus: envelope.approval_status }
+        : undefined,
+      checks: [],
+      unposted: sheet.unposted,
+      conflict: false,
+    };
   } catch (error) {
     const payload = getConflictPayload<ReportConflictPayload>(error);
     if (payload) {
@@ -130,6 +141,16 @@ export default function BalanceSheetReportPage() {
         <ChecksAlert
           checks={[]}
           message={conflictMessage}
+        />
+      )}
+
+      {!reportQuery.isLoading && !reportQuery.isError && outcome?.meta && (
+        <ReportLifecycleBar
+          reportId={outcome.meta.id}
+          reportType='balance_sheet'
+          status={outcome.meta.status}
+          approvalStatus={outcome.meta.approvalStatus}
+          onChanged={() => reportQuery.refetch()}
         />
       )}
 
