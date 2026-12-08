@@ -12,7 +12,6 @@ import { expenseLimitApi } from './expenseLimit';
 import { cashFlowApi } from './cashFlow';
 import { voucherTemplateApi } from './voucherTemplate';
 import { auxAccountApi } from './auxAccount';
-import { settlementCenterApi } from './settlementCenter';
 import { expenseApi } from './expense';
 import { budgetApi } from './budget';
 import { reconciliationApi } from './reconciliation';
@@ -118,7 +117,6 @@ export const financeApi = {
   cashFlow: cashFlowApi,
   voucherTemplate: voucherTemplateApi,
   auxAccount: auxAccountApi,
-  settlementCenter: settlementCenterApi,
   expense: expenseApi,
   budget: budgetApi,
   reconciliation: reconciliationApi,

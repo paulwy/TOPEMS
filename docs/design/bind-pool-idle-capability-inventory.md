@@ -851,3 +851,25 @@ YYYY-MM 推出「上一月 / 近 12 个月」两端）。回归测试 `api/finan
 `/reports/consolidated/{id}`、`/reports/consolidated/elims`（合并报表，前端另有 `ConsolidationReportsPage`
 走 erp 侧，需先确认是否同一能力）；`/reports/period-over-period`、`/reports/year-over-year` 与已接的
 `/reports/comparison` 是同一算法三入口，按冗余实现留作下线候选，不再重复接线。
+
+## v173（api 层 A 档第一批下线，497 → 608）
+
+按 `docs/design/fe-api-unused-methods-triage.md` 的 A 档清单开工，第一批只删「整文件都是死对象、
+类型不外引、且除 `index.ts` 再导出外零 import」的文件：
+
+- 删除 21 个 api 文件 / 21 个导出对象 / 127 个方法：`finance/writeOps.ts`、`finance/settlementCenter.ts`、
+  `erp/writeOps.ts`、各模块 `writeOps*.ts`（erp/integration/monitor/unified-core/scm/ai/ehs/pdm/wms/finance/hrm/mes）、
+  `ticket/automationRule.ts`、`ticket/knowledgeArticle.ts`、`admin/operationAudit.ts`、`scm/deliveryReliability.ts`；
+- 同步清理 `api/finance/index.ts` 的两处 `settlementCenter`（import + 聚合成员）。
+
+池联动（正确回落，不是口径抖动）：
+
+- 候选 497 → **608**，下线候选 493 → **594**（+111 条：这些端点的唯一前端引用就在被删的写接口聚合对象里）；
+- P1 3 → **14**（+11：finance `/reports/subscriptions`、monitor `/api/monitor/suppression` ×3、
+  ticket `/automation-rules` ×3 与 `/knowledge-articles` ×3、unified-core `/api/core/flow/instances/{id}/start`
+  —— 它们原本靠写接口对象"已绑定"，前端引用消失后按 P1 待定性）；
+- P2 1 → **0**：portal `quick-actions/{id}/execute` 的 `weak` 引用源在被删文件里，现在落到下线候选；
+  该端点本身仍是假实现（固定返回、不查库），结论不变；
+- P0 仍 0，占位/别名 35、契约兜底桩 1、非前端绑定豁免 55 不变。
+
+门禁：tsc 0、eslint 0 errors、i18n 7-in-1 PASS、empty-handlers PASS。
