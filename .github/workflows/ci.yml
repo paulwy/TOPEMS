@@ -870,6 +870,28 @@ jobs:
         run: node scripts/ci/check-seed-quality.mjs
 
   # ──────────────────────────────────────────────────────────────────────────
+  # core-menu-tenant：菜单迁移租户键门禁（2026-12-08 新增）
+  # 规则：引用 core_menus / core_menu_groups 的语句不得使用零 UUID 充当全局租户
+  #       （生产全局菜单/组 tenant_id 一律 NULL）；存量见
+  #       scripts/ci/core-menu-global-tenant-baseline.json（按 sha256 冻结，只减不增）。
+  # 事故：20261208400000_menu_backfill_orphan_fe 迁移 success 但零菜单落库。
+  # 本地复现：node scripts/ci/check-core-menu-tenant.mjs --gate
+  # ──────────────────────────────────────────────────────────────────────────
+  core-menu-tenant-gate:
+    name: Gate · core-menu global tenant (IS NULL)
+    needs: changes
+    if: "!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Run core-menu tenant gate (ratchet, fail on new)
+        run: node scripts/ci/check-core-menu-tenant.mjs --gate
+
+      - name: Selftest (bidirectional probes)
+        run: node scripts/ci/check-core-menu-tenant.mjs --selftest
+
+  # ──────────────────────────────────────────────────────────────────────────
   # [V247 D-track NEW] cargo-test baseline job (non-blocking, establishes run baseline)
   # Goal: upgrade from `cargo test --workspace --no-run` (compile-only) to full
   # `cargo test --workspace` execution. V247 keeps continue-on-error: true;
