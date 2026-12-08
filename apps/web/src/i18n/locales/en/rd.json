@@ -1657,6 +1657,67 @@
       "k3": "Workspace",
       "k4": "R&D",
       "k5": "Costs"
+    },
+    "change_request": {
+      "k0": "Submitted",
+      "k1": "Under Review",
+      "k2": "Approved",
+      "k3": "Rejected",
+      "k4": "Closed",
+      "k5": "Change Requests",
+      "k6": "R&D change requests, review and impact assessment",
+      "k7": "Title",
+      "k8": "Project",
+      "k9": "Change Type",
+      "k10": "Design",
+      "k11": "Process",
+      "k12": "Material",
+      "k13": "Schedule",
+      "k14": "Cost",
+      "k15": "Other",
+      "k16": "Priority",
+      "k17": "Low",
+      "k18": "Medium",
+      "k19": "High",
+      "k20": "Urgent",
+      "k21": "Description",
+      "k22": "Affected Documents",
+      "k23": "Affected Phases",
+      "k24": "Proposed By",
+      "k25": "Status",
+      "k26": "Impact Score"
+    },
+    "material_test": {
+      "k0": "Material Tests",
+      "k1": "R&D incoming material test records and conclusions",
+      "k2": "Material",
+      "k3": "Supplier",
+      "k4": "Batch No.",
+      "k5": "Test Results (JSON)",
+      "k6": "Conclusion",
+      "k8": "Tested At",
+      "k9": "Project",
+      "k10": "Experiment",
+      "k12": "Pass",
+      "k13": "Fail",
+      "k14": "Conditional Pass",
+      "k15": "JSON object, e.g. {\"hardness\":72,\"elongation\":18}",
+      "k17": "Test results must be a valid JSON object",
+      "k18": "Experiment UUID (optional, copy from the experiment page)"
+    },
+    "rs_change_request_list_page": {
+      "k1": "Change Requests",
+      "k2": "R&D change filing, review workflow and impact assessment",
+      "k3": "Workspace",
+      "k4": "R&D",
+      "k5": "Changes"
+    },
+    "rs_material_test_list_page": {
+      "k1": "Material Tests",
+      "k2": "Incoming material test records, data and acceptance results",
+      "k3": "Workspace",
+      "k4": "R&D",
+      "k5": "Tests"
     }
   },
   "rd.nav.module_name": "RD",
@@ -1715,5 +1776,9 @@
   "rd.nav.rd-patent": "Patent Management",
   "rd.nav.rd-patent_desc": "Patent filing, examination progress and grants",
   "rd.nav.rd-research-cost": "Research Costs",
-  "rd.nav.rd-research-cost_desc": "R&D spend by project, currency and approval status"
+  "rd.nav.rd-research-cost_desc": "R&D spend by project, currency and approval status",
+  "rd.nav.rd-change-request": "Change Requests",
+  "rd.nav.rd-change-request_desc": "R&D change filing, review and impact assessment",
+  "rd.nav.rd-material-test": "Material Tests",
+  "rd.nav.rd-material-test_desc": "Incoming material test records and acceptance"
 }
