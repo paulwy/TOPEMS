@@ -149,6 +149,13 @@ pub struct DriftQuery {
     pub scope: Option<String>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/mdm-status-drift",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn status_drift(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -299,6 +306,13 @@ pub struct AlignBatchRequest {
     pub ids: Option<Vec<String>>,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{idOrNo}/align-mdm-status",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn align_one(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -347,6 +361,13 @@ async fn align_one(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/mdm-status-align-batch",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn align_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

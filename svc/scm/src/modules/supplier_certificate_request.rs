@@ -230,6 +230,13 @@ async fn load_items(
         .collect())
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/certificate-requests",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -286,6 +293,13 @@ pub async fn board(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/certificate-requests",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn create_request(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -444,6 +458,13 @@ pub async fn create_request(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/certificate-requests/{id}/close",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn close_request(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

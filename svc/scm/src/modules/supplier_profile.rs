@@ -454,6 +454,13 @@ fn verdict_of(grade: &str, score: i32, actions: &[Action]) -> String {
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/profile-360",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn profile(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

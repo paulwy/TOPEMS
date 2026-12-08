@@ -152,6 +152,13 @@ async fn resolve_supplier(
     .ok_or_else(|| format!("找不到供应商 {key}"))
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-item:read"])),
+    path = "/suppliers/{id}/material-seed",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn seed_board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -311,6 +318,13 @@ pub struct SeedApplyReceipt {
     pub hint: String,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-item:write"])),
+    path = "/suppliers/{id}/material-seed",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn seed_apply(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

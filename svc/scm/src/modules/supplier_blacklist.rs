@@ -565,6 +565,13 @@ fn suggest(evidence: &[EvidenceItem]) -> (String, String) {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/blacklist-board",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -660,6 +667,13 @@ pub async fn board(
     ApiResponse::success(BlacklistBoard { items, summary }, "ok")
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/blacklist-precheck",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn precheck(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -724,6 +738,13 @@ pub async fn precheck(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/blacklist",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn create_entry(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -896,6 +917,13 @@ pub async fn create_entry(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/blacklist/{record_id}/release",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn release_entry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

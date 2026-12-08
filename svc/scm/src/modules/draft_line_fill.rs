@@ -94,6 +94,13 @@ pub struct AddLineReceipt {
     pub hint: String,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/{id}/add-line",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn add_line(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -284,6 +291,13 @@ pub struct ExtendReceipt {
     pub hint: String,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/{id}/extend-expected",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 /// 按明细里最长的约定交期，把到货日顺延到「下单日 + 交期」。
 async fn extend_expected(
     State(_state): State<ApiState>,

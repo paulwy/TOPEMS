@@ -352,6 +352,13 @@ async fn compute_anomalies(
     })
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/price-anomalies",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn price_anomalies(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -549,6 +556,13 @@ fn summarize_tasks(tasks: &[PriceTask]) -> TaskSummary {
     s
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/price-anomalies/tasks",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn list_tasks(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -579,6 +593,13 @@ pub async fn list_tasks(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/price-anomalies/tasks",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn create_tasks(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -751,6 +772,13 @@ async fn load_task(
     Ok(row.as_ref().map(parse_price_task))
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/price-anomalies/tasks/{id}/resolve",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn resolve_task(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -876,6 +904,13 @@ pub async fn resolve_task(
     ApiResponse::success(final_task, "price negotiation resolved")
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/price-anomalies/tasks/{id}/waive",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn waive_task(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

@@ -152,6 +152,13 @@ fn money_cn(v: f64) -> String {
     format!("{v:.2}")
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/draft-readiness",
+    tag = "scm",
+    responses((status = 200, description = "OK"))
+)]
 async fn draft_readiness(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
