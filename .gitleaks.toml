@@ -82,6 +82,8 @@ paths = [
   '''apps/web/e2e/''',
   '''apps/web/storybook-static/''',
   '''apps/web/src/i18n/locales/''',
+  # 已从索引移除的本机临时快照目录（历史提交仍可扫到）
+  '''\.shots/''',
   '''lib/tests/''',
   '''tests/performance/''',
   '''tests/contract/''',
@@ -117,4 +119,6 @@ regexes = [
   '''dGhlIHNhbXBsZSBub25jZQ==''',
   '''CHANGE_ME_DEPLOY_SEC[^']*''',
   '''topems_ai_secret''',
+  # 模块配置的 finance.nav.* i18n key 值被 generic-api-key 误判为密钥
+  '''^finance\.nav\.''',
 ]
