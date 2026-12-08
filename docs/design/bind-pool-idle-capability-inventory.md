@@ -142,9 +142,9 @@
 
 **处置结论（2026-12-08）**：55 条逐条核实完，**后端全部是真实现**（handler 行数 33–279，多数含 SQL/事务，无一 stub / TODO / contract_fallback），所以这一组不是「死代码清理」，而是「产品排期 / 前端入口缺失」。逐条明细见 `docs/design/bind-pool-idle-capability-e-triage.md`，分三组：
 
-- **A 等价形态 5 条**：前端已用形态不同的端点覆盖同一能力（`/barcodes/{id}/print` vs `/barcodes/print`、任务级审批 vs 实例级审批、逐记录同步 vs 整批同步）。登记进 `docs/design/fe-bind-pool-equivalent-paths.json`，池脚本按显式条目判定为「等价形态」，不计缺口（v97 起 P1 84 → 79）。
-- **B 页面在、缺动作 27 条**：前端有对应页面且已接读端点，只是没接这批写动作（finance `/reports/*` 6 条最集中）。需产品先定 UI 入口（哪页哪个位置、权限给谁）再接线。
-- **C 无同资源 UI 23 条**：前端整块没建，`integration external-erp` 8 条与 `qms audit-plans/audit-tasks` 3 条最像模块未建。按 D 类判法：要么建页面，要么业务确认后下线后端。
+- **A 等价形态 7 条**：前端已用形态不同的端点覆盖同一能力（`/barcodes/{id}/print` vs `/barcodes/print`、任务级审批 vs 实例级审批、逐记录同步 vs 整批同步、`/customers/{id}/profile/tags` vs `/customers/{id}/tags`）。登记进 `docs/design/fe-bind-pool-equivalent-paths.json`，池脚本按显式条目（含 `segments` 段折叠）判定为「等价形态」，不计缺口（v99 起 P1 71）。
+- **B 页面在、缺动作 8 条**：逐条验过页面真实性后只剩 8 条（erp consolidation 2、scm mrp-suggestions 2、wms stock-takes cancel 1、flow monitor complete 1、workflow publish/unpublish 2）；finance 6 条已接线，gis 3 / rd 4 / mes orders 1 / ai faq 1 / mobile delegations 1 / iam company-scopes 1 共 11 条复核后改判 C（同名能力落在第二套实体上）。
+- **C 无同资源 UI 40 条**：前端整块没建，`integration external-erp` 8 条与 `qms audit-plans/audit-tasks` 3 条最像模块未建。按 D 类判法：要么建页面，要么业务确认后下线后端。
 
 **B 组第一批已接线（2026-12-08）**：finance `/reports/*` 6 条（`submit-approval` / `approve` / `reject` / `lock` / `unlock` / `cash-flow/generate`）已进前端 —— `api/finance/report.ts` 补齐 6 个方法，新增 `statutory/ReportLifecycleBar.tsx`（状态徽章 + 按状态给动作 + 驳回理由弹窗），接到法定资产负债表、利润表两页（由生成接口 envelope 里的 `id`/`status` 驱动，动作后 refetch）。状态机与后端 SQL 的 WHERE 条件逐条对齐：draft/rejected → 提交审批 → pending → 审批通过/驳回 → approved → 锁定 → locked → 解锁 → approved。v98 池 P1 79 → 73。
 

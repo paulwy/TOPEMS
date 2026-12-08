@@ -872,17 +872,27 @@ def load_equivalents():
     out = []
     for e in data.get("entries", []):
         if e.get("method") and e.get("path") and e.get("frontend"):
-            out.append((e["method"].upper(), normalize(e["path"]), normalize(e["frontend"])))
+            segs = tuple(e.get("segments") or ())
+            out.append(
+                (e["method"].upper(), normalize(e["path"]), normalize(e["frontend"]), segs)
+            )
     return out
 
 
-def _drop_params(p):
-    """去掉所有 `{}` 参数段得到能力骨架：/barcodes/{}/print → /barcodes/print。
+def _skeleton(p, segs=()):
+    """得到能力骨架：先去掉所有 `{}` 参数段，再按条目显式声明的 segs 去掉固定段。
+
+    /barcodes/{}/print → /barcodes/print；/customers/{}/profile/tags 在 segs=("profile")
+    时 → /customers/tags（前端用的是 /customers/{}/tags）。
 
     只在显式登记的等价条目上使用，不做全局放宽——全局折叠会把
     PUT /customers/{id} 撞到 GET /customers 这类列表端点。
     """
-    return "/".join(x for x in p.strip("/").split("/") if x and x != "{}")
+    parts = [x for x in p.strip("/").split("/") if x and x != "{}"]
+    if segs:
+        drop = set(segs)
+        parts = [x for x in parts if x not in drop]
+    return "/".join(parts)
 
 
 def is_exempt(raw, method, prefixes, suffixes, contains, extras):
@@ -1112,7 +1122,11 @@ def main():
     stats_alias = defaultdict(int)
     stats_eq = defaultdict(int)
     exempt_hits = defaultdict(int)
-    ref_skel = {_drop_params(r) for r in refs} if equivs else set()
+    ref_skel = (
+        {seg: {_skeleton(r, seg) for r in refs} for seg in {e[3] for e in equivs}}
+        if equivs
+        else {}
+    )
     for row in routes:
         svc, method, raw, opid, fn, is_write = row[:6]
         norm = normalize(raw)
@@ -1145,8 +1159,10 @@ def main():
             stats_ex[svc] += 1
             exempt_hits[exempt_prefix] += 1
         elif equivs and any(
-            em == method and _drop_params(norm) == _drop_params(ep) and _drop_params(ef) in ref_skel
-            for em, ep, ef in equivs
+            em == method
+            and _skeleton(norm, segs) == _skeleton(ep, segs)
+            and _skeleton(ef, segs) in ref_skel[segs]
+            for em, ep, ef, segs in equivs
         ):
             # 前端用形态不同的等价端点覆盖了同一能力（登记表见 fe-bind-pool-equivalent-paths.json）
             pri = "等价形态"
