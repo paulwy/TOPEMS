@@ -133,7 +133,8 @@ pub async fn list_materials(
         || status_filter.is_some()
         || category_filter.is_some()
     {
-        let search = search_pattern.unwrap_or_default();
+        // 只有 status/category 过滤时 search 为空串，ILIKE '' 只匹配空串 → 一行都查不出
+        let search = search_pattern.unwrap_or_else(|| "%%".to_string());
         let status = status_filter.clone();
         let category = category_filter.clone();
 
