@@ -620,3 +620,37 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 - unified-core 4：`POST /iam/users/{user_id}/positions`、`POST /iam/users/batch-positions`、`POST /iam/users/{id}/enable|disable`
 
 这批删除让数字**变差**但更真实：此前 P1「3」之所以低，是因为 36 个死文件把 90+ 条端点误算成已绑。后续按上表逐批补。
+
+## v133 · IAM 岗位分配与用户启停（unified-core P1 4→0，总池 13→9）
+
+- 后端 `modules/iam/user_position.rs`：`GET|POST /iam/users/{user_id}/positions`（`{position_id}`，`ON CONFLICT (user_id,position_id) DO NOTHING` 幂等）、`POST /iam/users/batch-positions`（`{user_ids[],position_id}`）；读门 `iam:read`，写门 `admin:iam:write`。`modules/iam/user/status.rs`：`POST /iam/users/{id}/disable|enable`（无请求体）。**无解除分配端点** —— 因此页面只做追加，不假装支持移除。
+- 新增 `api/iam/positions.ts`（`positionApi{list,userPositions,assign,batchAssign}`）、`api/iam/user.ts` 补 `disableUser/enableUser`。
+- 新增 `components/iam/PositionDialog.tsx`（当前岗位表格 + 选择岗位追加）、`BatchPositionDialog.tsx`（粘贴 user_ids，按行/逗号/空格解析，非法 ID 提示，识别数量回显）。
+- `UserManagementPage`：行操作加「岗位」「停用/启用」，工具栏加「批量分配岗位」，启停走二次确认弹窗，成功后 invalidate 用户列表。
+- 测试 `UserManagementPagePositions.test.tsx` 4 例。**池 v133**：P1 13 → **9**。
+
+## v134 · 客户反馈页（ticket P1 3→0，总池 9→6）
+
+- 后端 `svc/ticket/src/feedback_compat.rs`：反馈以 `ticket_type='customer_feedback'` 落 `ticket.core_tickets`，满意度/截图/回复存 metadata。`POST /feedbacks`（任何人可提交）、`GET /feedbacks`（非超管只看自己提交的）、`PUT /feedbacks/{id}`（`{response}`，**is_superuser 限定**，置 status=resolved）、`DELETE /feedbacks/{id}`（本人或超管，软删 status=cancelled）。
+- 新增 `api/ticket/feedback.ts` + `components/ticket/FeedbackPage.tsx`（`/ticket/feedbacks`，nav `ticket-feedbacks`，perm `ticket:read`）：列表 + 状态筛选；提交弹窗（类型/标题/描述/截图 URL/满意度 1-5）；回复弹窗（仅未回复条目出现）；取消二次确认。后端超管限定不做前端越权假装。
+- 测试 `FeedbackPage.test.tsx` 4 例。**池 v134**：P1 9 → **6**。
+
+## v135 · 合同条款区块与批量新增（srm P1 1→0，总池 6→5）
+
+- 后端 `POST /supplier-contracts/{id}/terms` 已能批量写 `srm.contract_terms`，但前端只有 `GET .../terms` 调用（事实上一条都没有），新增无入口。请求体是 `CreateContractTermsRequest{terms:[{contract_id,term_type,title,content?,sort_order}]}` —— `contract_id` 是 **必填字段**，因此前端逐项用路径 id 补齐，否则 serde 反序列化 400。
+- `api/srm/index.ts` 增 `ContractTerm`/`CreateContractTermInput` 类型与 `getContractTerms`/`createContractTerms`。
+- `SrmContractDetailPage` 加「合同条款」section（表格 + 新增按钮）与多行录入弹窗（增删行、排序号默认当前条款数+1）。
+- 测试 `SrmContractDetailPage.test.tsx` 2 例。**池 v135**：P1 6 → **5**。
+- 附带观察：空实现门禁 `hits 41 / baseline 40` 由 #739 的 `MonitoringAlertTable.onPageSizeChange: () => {}` 造成，与本批无关，未改基线。
+
+## v136 · MDM 网关联调台（erp P1 2→0，总池 5→3）
+
+- 后端 `modules/master_data_gateway.rs` 四条（route/batch/aggregate/stats，`erp:mdm:admin` / `erp:mdm:read`）。实现是 `lazy_static` 的进程内内存网关：路由表硬编码、响应不落库、不真正转发下游。
+- 新增 `api/erp/mdmGateway.ts` + `components/erp/MdmGatewayPage.tsx`（`/erp/master-data/gateway`，nav `erp-mdm-gateway`，perm `erp:mdm:admin`，`showInSidebar=false`）：顶部 Alert 明示内存态实现与「仅联调/自测」，三块：统计+路由表、单条路由（path/method/JSON body → status/latency/body）、批量路由（每行一个 path）。
+- **口径说明**：本批只补「前端有入口 + 页面不夸大」，未改后端行为。这两条端点的后端实现是演示级，后续若要生产化需另行建设（不在本池收口范围）。
+- 测试 `MdmGatewayPage.test.tsx` 3 例。**池 v136**：P1 5 → **3**。
+
+## 当前 P1 余 3 条（v136，全部有定性阻塞）
+
+- gis 2：`POST /sync/positions/batch`、`POST /sync/evidence/batch` —— 离线批量上报通道，`syncService` 未注册 gis 通道，需与移动端确认「接入」或「下线」。
+- qms 1：`PUT /api/qms/quality-tasks/{id}/status` —— 并行会话引入的下游缺口，不属本轮范围。
