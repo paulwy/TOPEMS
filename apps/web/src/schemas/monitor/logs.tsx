@@ -330,22 +330,9 @@ export const getLogSchema = (): EntitySchema => {
           ],
         },
       ],
-      selectable: true,
     },
 
-    actions: ['detail', 'delete'],
-
-    batchActions: [
-      {
-        key: 'batch-delete',
-        label: i18n.t('shared.logs.k36'),
-        icon: undefined,
-        color: 'error',
-        onClick: () => {},
-        confirm: true,
-        confirmMessage: i18n.t('shared.logs.k37'),
-      },
-    ],
+    actions: ['detail'],
 
     detailTitle: i18n.t('shared.logs.k38'),
     detailMaxWidth: 'lg',

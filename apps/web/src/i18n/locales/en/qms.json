@@ -898,7 +898,10 @@
       "k19": "Code",
       "k20": "Resolution",
       "k21": "Owner",
-      "k22": "Status"
+      "k22": "Status",
+      "approval_required": "This transition requires approval (resolved → closed); complete it in the approval flow.",
+      "status_updated": "Status updated",
+      "status_update_failed": "Failed to update status"
     },
     "qms_cost_analysis_page": {
       "paf_5": "Quality Cost Analysis (PAF Model)",

@@ -1906,7 +1906,10 @@
       "k30": "Are you sure you want to confirm selected alerts?",
       "k31": "Quantity",
       "k32": "Are you sure you want to mark selected alerts as resolved?",
-      "k33": "Alert Details"
+      "k33": "Alert Details",
+      "batch_ack_success": "Alerts acknowledged",
+      "batch_resolve_success": "Alerts resolved",
+      "batch_failed": "Batch alert operation failed"
     },
     "alert_history": {
       "k26": "All Statuses",

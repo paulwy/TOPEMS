@@ -1538,5 +1538,8 @@
   "qms.qms_eight_d_detail_page.k23": "操作失败",
   "qms.qms_eight_d_detail_page.k24": "缺少操作人身份，无法提交",
   "qms.qms_eight_d_detail_page.k25": "阶段内容不能为空",
-  "qms.qms_eight_d_detail_page.k26": "取消"
+  "qms.qms_eight_d_detail_page.k26": "取消",
+  "qms.qms_issue_detail_page.approval_required": "该状态转换需要审批（resolved → closed），请在审批流程中完成，详情页不代办",
+  "qms.qms_issue_detail_page.status_updated": "状态已更新",
+  "qms.qms_issue_detail_page.status_update_failed": "状态更新失败"
 }

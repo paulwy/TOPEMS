@@ -11,6 +11,9 @@ import { AlertCircle, AlertTriangle, Info, Clock, Server } from 'lucide-react';
 import type { EntitySchema, SchemaField } from '@/schema-dsl';
 import { designTokens } from '@/theme/tokens';
 import i18n from '@/i18n';
+import { alertBatchApi } from '@/api/monitor/alertBatch';
+import { queryClient } from '@/lib/reactQuery';
+import { useNotificationStore } from '@/store';
 import { semanticTileSx } from '@/theme/semanticTile';
 
 const ct = designTokens.colors;
@@ -303,7 +306,26 @@ export const getAlertSchema = (): EntitySchema => {
         key: 'batch-acknowledge',
         label: i18n.t('shared.alert.k29'),
         color: 'primary',
-        onClick: () => {},
+        onClick: async (ids) => {
+          try {
+            const res = await alertBatchApi.acknowledgeAlerts(ids as string[]);
+            if (!res.success) throw new Error(res.message || i18n.t('shared.alert.batch_failed'));
+            useNotificationStore.getState().addNotification({
+              type: 'success',
+              message: i18n.t('shared.alert.batch_ack_success'),
+            });
+            queryClient.invalidateQueries({
+              queryKey: ['monitor_alert'],
+              exact: false,
+              refetchType: 'active',
+            });
+          } catch (err) {
+            useNotificationStore.getState().addNotification({
+              type: 'error',
+              message: err instanceof Error ? err.message : i18n.t('shared.alert.batch_failed'),
+            });
+          }
+        },
         confirm: true,
         confirmMessage: i18n.t('shared.alert.k30'),
       },
@@ -311,7 +333,26 @@ export const getAlertSchema = (): EntitySchema => {
         key: 'batch-resolve',
         label: i18n.t('shared.alert.k31'),
         color: 'success',
-        onClick: () => {},
+        onClick: async (ids) => {
+          try {
+            const res = await alertBatchApi.resolveAlerts(ids as string[]);
+            if (!res.success) throw new Error(res.message || i18n.t('shared.alert.batch_failed'));
+            useNotificationStore.getState().addNotification({
+              type: 'success',
+              message: i18n.t('shared.alert.batch_resolve_success'),
+            });
+            queryClient.invalidateQueries({
+              queryKey: ['monitor_alert'],
+              exact: false,
+              refetchType: 'active',
+            });
+          } catch (err) {
+            useNotificationStore.getState().addNotification({
+              type: 'error',
+              message: err instanceof Error ? err.message : i18n.t('shared.alert.batch_failed'),
+            });
+          }
+        },
         confirm: true,
         confirmMessage: i18n.t('shared.alert.k32'),
       },

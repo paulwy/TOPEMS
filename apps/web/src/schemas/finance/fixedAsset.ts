@@ -1,5 +1,8 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { fixedAssetApi } from '@/api/erp/core/fixedAsset';
+import { queryClient } from '@/lib/reactQuery';
+import { useNotificationStore } from '@/store';
 
 export const fixedAssetSchema: EntitySchema = {
   entity: 'finance_fixed_asset',
@@ -264,7 +267,30 @@ export const fixedAssetSchema: EntitySchema = {
       icon: 'Calculator',
       color: 'primary',
       description: i18n.t('asset.fixed_asset.k53'),
-      onClick: () => {},
+      onClick: async (ids) => {
+        try {
+          // 期间取当前会计月（后端 DepreciateRequest.period 必填）
+          const period = new Date().toISOString().slice(0, 7);
+          const res = await fixedAssetApi.depreciate({ period, asset_ids: ids as string[] });
+          if (!res.success)
+            throw new Error(res.message || i18n.t('asset.fixed_asset.depreciate_failed'));
+          useNotificationStore.getState().addNotification({
+            type: 'success',
+            message: i18n.t('asset.fixed_asset.depreciate_success'),
+          });
+          queryClient.invalidateQueries({
+            queryKey: ['finance_fixed_asset'],
+            exact: false,
+            refetchType: 'active',
+          });
+        } catch (err) {
+          useNotificationStore.getState().addNotification({
+            type: 'error',
+            message:
+              err instanceof Error ? err.message : i18n.t('asset.fixed_asset.depreciate_failed'),
+          });
+        }
+      },
     },
   ],
 };
