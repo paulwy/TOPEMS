@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T21:28:18.940Z",
+  "generated_at": "2026-12-08T22:20:50.408Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -5167,12 +5167,12 @@
       "note": ""
     },
     "workflow": {
-      "value_count": 10,
-      "occurrences": 35,
+      "value_count": 12,
+      "occurrences": 38,
       "values": [
         {
           "value": "pending",
-          "count": 11,
+          "count": 12,
           "covered": false,
           "samples": [
             "apps/web/src/components/workflow/WorkflowApprovalDetailPage/components/ApprovalActions.tsx:60",
@@ -5196,8 +5196,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/workflow/WorkflowDashboardPage.tsx:167",
-            "apps/web/src/components/workflow/WorkflowInstancesPage.tsx:167",
-            "apps/web/src/components/workflow/WorkflowInstancesPage.tsx:175"
+            "apps/web/src/components/workflow/WorkflowInstancesPage.tsx:210",
+            "apps/web/src/components/workflow/WorkflowInstancesPage.tsx:218"
           ]
         },
         {
@@ -5262,9 +5262,25 @@
           "samples": [
             "apps/web/src/components/workflow/WorkflowDefinitionsPage.tsx:240"
           ]
+        },
+        {
+          "value": "suspended",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/workflow/WorkflowInstancesPage.tsx:202"
+          ]
+        },
+        {
+          "value": "error",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/workflow/WorkflowInstancesPage.tsx:202"
+          ]
         }
       ],
-      "uncovered_count": 10,
+      "uncovered_count": 12,
       "note": "该 schema 无任何 status 约束"
     }
   },
@@ -6130,7 +6146,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/ehs/src/modules/emergency_drill.rs:1372"
+            "svc/ehs/src/modules/emergency_drill.rs:1376"
           ]
         },
         {
@@ -11818,9 +11834,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 28,
-    "frontend_values": 530,
+    "frontend_values": 532,
     "backend_values": 692,
-    "uncovered_values": 874,
+    "uncovered_values": 876,
     "db_constrained_columns": 164
   }
 }
