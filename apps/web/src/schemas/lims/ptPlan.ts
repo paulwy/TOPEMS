@@ -5,7 +5,12 @@ import i18n from '@/i18n';
 
 // 能力验证计划状态码（DB 列 status，与 ck_qa_lims_pt_plans_status_sc 保持一致）：
 // planning / sample_received / testing / evaluated
-export const PT_PLAN_STATUS_CODES = ['planning', 'sample_received', 'testing', 'evaluated'] as const;
+export const PT_PLAN_STATUS_CODES = [
+  'planning',
+  'sample_received',
+  'testing',
+  'evaluated',
+] as const;
 
 const ptPlanStatusColorMap: Record<
   string,

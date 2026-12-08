@@ -142,10 +142,7 @@ export const sampleSchema: EntitySchema = {
         id: 'status',
         label: i18n.t('lims.sample.k36'),
         type: 'select',
-        options: [
-          { label: i18n.t('lims.sample.k37'), value: 'all' },
-          ...SAMPLE_STATUS_OPTIONS,
-        ],
+        options: [{ label: i18n.t('lims.sample.k37'), value: 'all' }, ...SAMPLE_STATUS_OPTIONS],
       },
     ],
   },

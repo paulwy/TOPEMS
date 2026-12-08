@@ -73,7 +73,9 @@ export const useVoucherManagement = () => {
     if (!vouchersQuery.data?.success || !vouchersQuery.data.data) return [];
     // 后端凭证列表实际返回数组（非 {items,total} 信封），两种形态都兼容
     const raw = vouchersQuery.data.data as unknown;
-    const list = Array.isArray(raw) ? (raw as Voucher[]) : (raw as { items?: Voucher[] }).items || [];
+    const list = Array.isArray(raw)
+      ? (raw as Voucher[])
+      : (raw as { items?: Voucher[] }).items || [];
     // 列表接口不支持 voucher_type 过滤，这里按码值在客户端筛
     return voucherTypeFilter ? list.filter((v) => v.voucher_type === voucherTypeFilter) : list;
   }, [vouchersQuery.data, voucherTypeFilter]);

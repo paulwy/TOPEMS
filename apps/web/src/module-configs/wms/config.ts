@@ -2,6 +2,7 @@ import { lazyWithRetry } from '@/routes/utils';
 import type { RouteConfigV2, RouteModuleConfig } from '@/routes/v2/types';
 import type { ModuleNavConfig } from '@/lib/navigation/types';
 import i18n from '@/i18n';
+
 interface SupplierManagementPageProps {}
 
 // ---- 路径常量：唯一真相源 ----
@@ -106,8 +107,7 @@ const inboundRoute: RouteConfigV2 = {
   action: 'read',
 };
 
-const stockInFormRoute: RouteConfigV2 =
-  inboundRoute as RouteConfigV2;
+const stockInFormRoute: RouteConfigV2 = inboundRoute as RouteConfigV2;
 
 const wmsInboundDetailRoute: RouteConfigV2 = {
   path: WMS_PATHS.WmsInboundDetail,

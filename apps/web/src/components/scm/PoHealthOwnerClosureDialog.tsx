@@ -197,7 +197,10 @@ export default function PoHealthOwnerClosureDialog({
                                 size='small'
                                 color='warning'
                                 variant='outlined'
-                                label={ownerLabel(r.owner, t('scm.po_health_owner.unassigned_label'))}
+                                label={ownerLabel(
+                                  r.owner,
+                                  t('scm.po_health_owner.unassigned_label')
+                                )}
                               />
                             ) : (
                               ownerLabel(r.owner, t('scm.po_health_owner.unassigned_label'))

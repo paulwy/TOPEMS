@@ -214,10 +214,10 @@ vi.mock('@tanstack/react-query', () => ({
     }
     mockQueryOptions.current = opts;
     return {
-    data: { orders: mockOrders, total: mockOrders.length },
-    isLoading: false,
-    error: null,
-    refetch: vi.fn(),
+      data: { orders: mockOrders, total: mockOrders.length },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
     };
   },
   useMutation: (opts: {

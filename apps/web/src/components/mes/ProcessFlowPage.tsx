@@ -120,7 +120,8 @@ function ProcessFlowDetailContent({ row }: { row: Record<string, unknown> }) {
             {i18n.t('pages.process_flow_page.k3')}
           </Typography>
           <Typography variant='body2'>
-            {Number(row.capacity) || 0} {processFlowUnitLabel(row.unit, i18n.t('mes.process_flow_page.k3'))}
+            {Number(row.capacity) || 0}{' '}
+            {processFlowUnitLabel(row.unit, i18n.t('mes.process_flow_page.k3'))}
           </Typography>
         </Box>
         <Box>

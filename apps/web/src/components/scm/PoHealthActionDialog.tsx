@@ -393,7 +393,9 @@ export default function PoHealthActionDialog({ open, onClose }: PoHealthActionDi
                             label={r.statusLabel}
                           />
                         </TableCell>
-                        <TableCell>{ownerLabel(r.ownerName, t('scm.po_health_owner.unassigned_label'))}</TableCell>
+                        <TableCell>
+                          {ownerLabel(r.ownerName, t('scm.po_health_owner.unassigned_label'))}
+                        </TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.dueDate || '-'}</TableCell>
                         <TableCell align='center'>
                           {r.remindCount > 0 ? (

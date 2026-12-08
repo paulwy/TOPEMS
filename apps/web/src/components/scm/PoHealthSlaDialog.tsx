@@ -238,7 +238,9 @@ export default function PoHealthSlaDialog({ open, onClose }: PoHealthSlaDialogPr
                         key={r.ownerKey}
                         hover
                       >
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{ownerLabel(r.owner, t('scm.po_health_owner.unassigned_label'))}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                          {ownerLabel(r.owner, t('scm.po_health_owner.unassigned_label'))}
+                        </TableCell>
                         <TableCell align='right'>{formatNumber(r.orders, 0)}</TableCell>
                         <TableCell align='right'>
                           {formatNumber(r.open, 0)}

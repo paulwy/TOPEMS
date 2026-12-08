@@ -113,7 +113,7 @@ export const supplierProductSchema: EntitySchema = {
       options: {
         type: 'static',
         options: [
-          { value: 'CNY', label: i18n.t('srm.supplier_product.k40') + ' CNY' },
+          { value: 'CNY', label: `${i18n.t('srm.supplier_product.k40')} CNY` },
           { value: 'USD', label: 'USD' },
           { value: 'EUR', label: 'EUR' },
           { value: 'HKD', label: 'HKD' },

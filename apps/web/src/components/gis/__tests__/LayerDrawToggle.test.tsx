@@ -2,10 +2,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
-vi.mock('@/i18n', () => ({ default: { t: (k: string) => k } }));
-
 import LayerPanel from '../MapView/components/LayerPanel';
 import LayerManager from '../modules/MapModule/LayerManager';
+
+vi.mock('@/i18n', () => ({ default: { t: (k: string) => k } }));
 
 const visibleLayers = { devices: true, pipelines: true, storage: true };
 

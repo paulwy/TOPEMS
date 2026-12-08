@@ -4,6 +4,7 @@ import { lazyWithRetry } from '@/routes/utils';
 import type { RouteConfigV2, RouteModuleConfig } from '@/routes/v2/types';
 import type { ModuleNavConfig } from '@/lib/navigation/types';
 import i18n from '@/i18n';
+
 interface ReportBuilderPageProps {}
 
 // ---- 路径常量：唯一真相源 ----

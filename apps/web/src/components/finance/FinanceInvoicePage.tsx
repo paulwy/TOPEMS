@@ -42,7 +42,6 @@ async function toCreatePayload(data: InvoiceFormData) {
   };
 }
 
-
 /** 发票类型码（DB 只存码值）：单一来源在 @topems/shared-types。 */
 export type { InvoiceTypeCode };
 

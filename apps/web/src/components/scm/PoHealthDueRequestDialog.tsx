@@ -169,9 +169,12 @@ export default function PoHealthDueRequestDialog({ open, onClose }: PoHealthDueR
                       key={a.poNo}
                       value={a.poNo}
                     >
-                      {`${a.poNo} · ${ownerLabel(a.ownerName, t('scm.po_health_owner.unassigned_label'))} · ${t('scm.po_health_due.k13', {
-                        date: a.dueDate ?? '-',
-                      })}`}
+                      {`${a.poNo} · ${ownerLabel(a.ownerName, t('scm.po_health_owner.unassigned_label'))} · ${t(
+                        'scm.po_health_due.k13',
+                        {
+                          date: a.dueDate ?? '-',
+                        }
+                      )}`}
                     </MenuItem>
                   ))}
                 </TextField>

@@ -385,10 +385,11 @@ const InspectionTaskPage: React.FC = () => {
                 })
               }
             >
-              {buildConclusionOptions(
-                i18n.t('lims.inspection_task_page.k40')
-              ).map((opt) => (
-                <MenuItem key={opt.value || 'none'} value={opt.value}>
+              {buildConclusionOptions(i18n.t('lims.inspection_task_page.k40')).map((opt) => (
+                <MenuItem
+                  key={opt.value || 'none'}
+                  value={opt.value}
+                >
                   {opt.label}
                 </MenuItem>
               ))}

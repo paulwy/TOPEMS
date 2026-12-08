@@ -168,14 +168,7 @@ export const barcodeSchema: EntitySchema = {
   ],
 
   list: {
-    columns: [
-      'barcode',
-      'barcode_type',
-      'sample_no',
-      'status',
-      'print_count',
-      'generated_at',
-    ],
+    columns: ['barcode', 'barcode_type', 'sample_no', 'status', 'print_count', 'generated_at'],
     searchFields: ['barcode', 'sample_no'],
     pageSize: 10,
     statusBadge: {

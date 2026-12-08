@@ -758,10 +758,11 @@ const LimsSampleDetailPage: React.FC = () => {
                 fullWidth
                 size='small'
               >
-                {buildConclusionOptions(
-                  i18n.t('pages.lims_sample_detail_page.k77')
-                ).map((opt) => (
-                  <MenuItem key={opt.value || 'none'} value={opt.value}>
+                {buildConclusionOptions(i18n.t('pages.lims_sample_detail_page.k77')).map((opt) => (
+                  <MenuItem
+                    key={opt.value || 'none'}
+                    value={opt.value}
+                  >
                     {opt.label}
                   </MenuItem>
                 ))}
