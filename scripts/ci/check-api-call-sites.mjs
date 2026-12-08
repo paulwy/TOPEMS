@@ -1,0 +1,320 @@
+#!/usr/bin/env node
+/**
+ * API 调用点核对（api 层导出方法 ↔ 调用点）
+ *
+ * 目的：to_bind 池只看「后端端点有没有被前端 api 层引用」，看不到更近的一层债务——
+ * api 层导出了方法、但页面/组件/hook 一次都没调用（导出面是空气）。
+ * 本脚本用 TS AST 做真实核对，输出：
+ *   1) 完全无调用点（api 层内外都没有）
+ *   2) 仅被 api 层内部包装调用（导出面无人用，底层有使用）
+ *
+ * 口径（明确写死，避免把「名字 grep」当证据）：
+ * - 声明侧：apps/web/src/api/**\/*.ts 里 `export const X = { a(...){} }` /
+ *   `export const X = defineX({...})` / `export const X = () => ...` / `export function X()`。
+ * - 调用侧：apps/web/src 下所有 ts/tsx（排除 __tests__ / *.test.* / .d.ts）。
+ *   命中 = `X.m(...)` 属性访问 或 `const { m } = X` 解构；`const alias = X` 会做别名闭包（3 轮）。
+ * - 不认「同名方法出现在别处」为证据；此类情况单独输出为 aliasSuspect（可能是别名的漏网），
+ *   需要人工复核，不进「确认无调用点」。
+ *
+ * 用法：
+ *   node scripts/ci/check-api-call-sites.mjs [--json out.json] [--csv out.csv] [--module finance]
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const ts = require('typescript');
+
+const ROOT = process.cwd();
+const API_DIR = path.join(ROOT, 'apps/web/src/api');
+const SRC_DIR = path.join(ROOT, 'apps/web/src');
+const SKIP_DIR = /(^|[/\\])(__tests__|generated)([/\\]|$)/;
+const SKIP_FILE = /\.(test|spec)\.[tj]sx?$|\.d\.ts$/;
+
+function walk(dir, files = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (SKIP_DIR.test(full)) continue;
+      walk(full, files);
+    } else if (/\.tsx?$/.test(entry.name) && !SKIP_FILE.test(entry.name)) {
+      files.push(full);
+    }
+  }
+  return files;
+}
+
+function parse(file) {
+  const text = fs.readFileSync(file, 'utf8');
+  const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+}
+
+function hasExport(node) {
+  return Boolean(node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword));
+}
+
+function propName(node) {
+  const name = node.name;
+  if (!name) return null;
+  if (ts.isIdentifier(name)) return name.text;
+  if (ts.isStringLiteral(name) || ts.isNoSubstitutionTemplateLiteral(name)) return name.text;
+  return null;
+}
+
+function unwrapObject(node) {
+  let cur = node;
+  for (let i = 0; i < 4 && cur; i += 1) {
+    if (ts.isObjectLiteralExpression(cur)) return cur;
+    if (
+      ts.isAsExpression(cur) ||
+      ts.isParenthesizedExpression(cur) ||
+      ts.isSatisfiesExpression?.(cur)
+    ) {
+      cur = cur.expression;
+      continue;
+    }
+    if (ts.isCallExpression(cur)) {
+      cur = cur.arguments.find((a) => ts.isObjectLiteralExpression(a));
+      continue;
+    }
+    return null;
+  }
+  return null;
+}
+
+/** 收集 api 声明 */
+function collectDecls(sf, file) {
+  const decls = [];
+  sf.forEachChild((node) => {
+    if (ts.isVariableStatement(node) && hasExport(node)) {
+      for (const d of node.declarationList.declarations) {
+        if (!ts.isIdentifier(d.name) || !d.initializer) continue;
+        const api = d.name.text;
+        const obj = unwrapObject(d.initializer);
+        if (obj) {
+          for (const p of obj.properties) {
+            const method = propName(p);
+            if (method) decls.push({ api, method, file });
+          }
+          continue;
+        }
+        if (ts.isArrowFunction(d.initializer) || ts.isFunctionExpression(d.initializer)) {
+          decls.push({ api, method: api, file, direct: true });
+        }
+      }
+    }
+    if (ts.isFunctionDeclaration(node) && node.name && hasExport(node)) {
+      decls.push({ api: node.name.text, method: node.name.text, file, direct: true });
+    }
+  });
+  return decls;
+}
+
+/** 收集调用：属性访问 (obj.prop)、解构 ({prop}=obj)、别名 (const a = obj) */
+function collectUsage(sf, file, isApi, identifiers) {
+  const members = [];
+  const aliases = [];
+  const visit = (node) => {
+    if (ts.isIdentifier(node) && !isApi) identifiers.add(node.text);
+    if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
+      members.push({ obj: node.expression.text, prop: node.name.text, file, isApi });
+    }
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      if (ts.isObjectBindingPattern(node.name) && ts.isIdentifier(node.initializer)) {
+        for (const el of node.name.elements) {
+          if (!el.name || !ts.isIdentifier(el.name)) continue;
+          members.push({ obj: node.initializer.text, prop: el.name.text, file, isApi });
+        }
+      }
+      if (ts.isIdentifier(node.initializer)) {
+        aliases.push({ alias: node.name.text, target: node.initializer.text });
+      }
+    }
+    // import { X as Y } —— 只当左侧是对象级导入时才有意义，保守记成别名（不引入假阳性）
+    if (ts.isImportDeclaration(node) && node.importClause?.namedBindings) {
+      const nb = node.importClause.namedBindings;
+      if (ts.isNamedImports(nb)) {
+        for (const spec of nb.elements) {
+          if (spec.propertyName && spec.name) {
+            aliases.push({ alias: spec.name.text, target: spec.propertyName.text });
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return { members, aliases };
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const getArg = (flag) => {
+    const i = args.indexOf(flag);
+    return i >= 0 ? args[i + 1] : null;
+  };
+
+  const apiFiles = walk(API_DIR);
+  const srcFiles = walk(SRC_DIR);
+  const apiSet = new Set(apiFiles);
+
+  const decls = [];
+  const apiSfs = new Map();
+  for (const f of apiFiles) {
+    const sf = parse(f);
+    apiSfs.set(f, sf);
+    decls.push(...collectDecls(sf, f));
+  }
+
+  const members = [];
+  const aliases = [];
+  const identifiers = new Set();
+  for (const f of srcFiles) {
+    const sf = apiSet.has(f) ? apiSfs.get(f) : parse(f);
+    const res = collectUsage(sf, f, apiSet.has(f), identifiers);
+    members.push(...res.members);
+    aliases.push(...res.aliases);
+  }
+
+  // 别名闭包（3 轮）
+  const aliasToTargets = new Map();
+  for (const { alias, target } of aliases) {
+    if (!aliasToTargets.has(alias)) aliasToTargets.set(alias, new Set());
+    aliasToTargets.get(alias).add(target);
+  }
+  for (let round = 0; round < 3; round += 1) {
+    for (const [alias, targets] of aliasToTargets) {
+      for (const t of [...targets]) {
+        for (const tt of aliasToTargets.get(t) ?? []) targets.add(tt);
+      }
+    }
+  }
+  const expand = (name) => {
+    const set = new Set([name]);
+    for (const t of aliasToTargets.get(name) ?? []) set.add(t);
+    return set;
+  };
+
+  const usedByApp = new Map();
+  const usedByApi = new Map();
+  const looseProps = new Set();
+  for (const m of members) {
+    looseProps.add(m.prop);
+    for (const obj of expand(m.obj)) {
+      const key = `${obj}.${m.prop}`;
+      (m.isApi ? usedByApi : usedByApp).set(key, m.file);
+    }
+  }
+
+  const rows = [];
+  for (const d of decls) {
+    const key = `${d.api}.${d.method}`;
+    const appFile = usedByApp.get(key);
+    const apiFile = usedByApi.get(key);
+    let status = 'unused';
+    if (appFile) status = 'used-app';
+    else if (apiFile) status = 'used-api-internal';
+    // looseHit：同名方法在别处出现过，可能是别名/动态取用的漏网，只作人工复核提示，不进统计
+    const looseHit = !appFile && !apiFile && looseProps.has(d.method);
+    rows.push({
+      module: path.relative(API_DIR, d.file).split(path.sep)[0],
+      file: path.relative(ROOT, d.file),
+      api: d.api,
+      method: d.method,
+      status,
+      looseHit,
+      callSite: appFile ?? apiFile ?? '',
+    });
+  }
+
+  const onlyModule = getArg('--module');
+  const filtered = onlyModule ? rows.filter((r) => r.module === onlyModule) : rows;
+  const counts = filtered.reduce(
+    (acc, r) => ({ ...acc, [r.status]: (acc[r.status] ?? 0) + 1 }),
+    {}
+  );
+
+  const summary = {
+    generatedAt: new Date().toISOString(),
+    apiFiles: apiFiles.length,
+    scannedFiles: srcFiles.length,
+    methods: filtered.length,
+    counts,
+  };
+
+  const jsonOut = getArg('--json');
+  const csvOut = getArg('--csv');
+  if (jsonOut) {
+    fs.mkdirSync(path.dirname(jsonOut), { recursive: true });
+    fs.writeFileSync(jsonOut, `${JSON.stringify({ summary, rows: filtered }, null, 2)}\n`);
+  }
+  if (csvOut) {
+    fs.mkdirSync(path.dirname(csvOut), { recursive: true });
+    const head = 'module,file,api,method,status,looseHit,callSite';
+    const body = filtered.map((r) =>
+      [r.module, r.file, r.api, r.method, r.status, r.looseHit, r.callSite]
+        .map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v))
+        .join(',')
+    );
+    fs.writeFileSync(csvOut, `${[head, ...body].join('\n')}\n`);
+  }
+
+  const objects = new Map();
+  for (const r of filtered) {
+    const key = `${r.module}|${r.api}`;
+    const cur = objects.get(key) ?? {
+      module: r.module,
+      api: r.api,
+      total: 0,
+      app: 0,
+      apiOnly: 0,
+      appMentions: identifiers.has(r.api) ? 1 : 0,
+    };
+    cur.total += 1;
+    if (r.status === 'used-app') cur.app += 1;
+    else if (r.status === 'used-api-internal') cur.apiOnly += 1;
+    objects.set(key, cur);
+  }
+  const objectRows = [...objects.values()].sort((a, b) => b.total - a.total);
+  for (const o of objectRows) {
+    o.verdict =
+      o.app > 0
+        ? 'used'
+        : o.apiOnly > 0
+          ? 'api-only'
+          : o.appMentions > 0
+            ? 'review'
+            : 'confirmed-dead';
+  }
+  summary.confirmedDead = objectRows.filter((o) => o.verdict === 'confirmed-dead').length;
+  summary.reviewObjects = objectRows.filter((o) => o.verdict === 'review').length;
+  summary.deadObjects = objectRows.filter((o) => o.app === 0 && o.apiOnly === 0).length;
+  summary.apiOnlyObjects = objectRows.filter((o) => o.app === 0 && o.apiOnly > 0).length;
+  summary.objects = objectRows.length;
+  if (jsonOut) {
+    const data = JSON.parse(fs.readFileSync(jsonOut, 'utf8'));
+    data.objectSummary = objectRows;
+    fs.writeFileSync(jsonOut, `${JSON.stringify(data, null, 2)}\n`);
+  }
+
+  const objCsv = getArg('--objects-csv');
+  if (objCsv) {
+    fs.mkdirSync(path.dirname(objCsv), { recursive: true });
+    const head = 'module,api,total,app,apiOnly,appMentions,verdict';
+    const body = objectRows.map((o) =>
+      [o.module, o.api, o.total, o.app, o.apiOnly, o.appMentions, o.verdict].join(',')
+    );
+    fs.writeFileSync(objCsv, `${[head, ...body].join('\n')}\n`);
+  }
+
+  console.log(JSON.stringify(summary, null, 2));
+  const top = filtered
+    .filter((r) => r.status === 'unused')
+    .slice(0, 20)
+    .map((r) => `  ${r.module} ${r.api}.${r.method}`);
+  if (top.length) console.log(`unused 样例（前 20）:\n${top.join('\n')}`);
+}
+
+main();
