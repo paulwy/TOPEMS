@@ -1,4 +1,4 @@
-# P1 未绑定写端点清单（pm 28 条已全部落地，BI 7 条已接页面，剩 24 条在其它模块）
+# P1 未绑定写端点清单（pm 28 条、BI 8 条已全部落地，剩 23 条在其它模块）
 
 数据源：`artifacts/audit/orphan-review/v182-rebuild-master.csv`（`priority=P1`）。
 
@@ -6,7 +6,7 @@
 
 pm 的 28 条已全部建页承接，pm 的 P1 归零（结算 #940/#943/#945、验收 #946、缺陷 #954、
 质检 #955、风险+预算 #966、合同 #967、文档+通知 #970、报告模板 #975）。
-剩余 24 条：analytics 1、ticket 6、qms 6、monitor 3、gis 2、ai 2、unified-core 1、
+剩余 23 条：ticket 6、qms 6、monitor 3、gis 2、ai 2、unified-core 1、
 rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 
 ## 结论先行
@@ -72,21 +72,18 @@ rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 | PUT | `/settlement-items/{id}` | `update_settlement_item` |
 | POST | `/settlements/{id}/approve` | `approve_settlement` |
 
-## analytics（12 条 → 已接 7 条、归桩 4 条、剩 1 条）
+## analytics（12 条 → 已接 8 条、归桩 4 条、剩 0 条，已清零）
 
-已接页面 7 条：`DELETE /dashboard/share/{share_id}`、`POST /dashboard/{id}/refresh`、
+已接页面 8 条：`DELETE /dashboard/share/{share_id}`、`POST /dashboard/{id}/refresh`、
 `POST /dashboard/{id}/share`、`DELETE /drilldown/path/{id}`、`PUT /drilldown/path/{id}`（#980），
-`POST /schedules/{id}/toggle`、`POST /dashboard/import`（本批）。
+`POST /schedules/{id}/toggle`、`POST /dashboard/import`（#985），
+`POST /visualization/gauge`（可视化设计器 gauge 组件的服务端生成，#988）。
 
 归「契约兜底桩」4 条（`svc/analytics/src/modules/bi/visualization.rs` 空壳，只回 message 不落库，
 接前端即造假能力）：`DELETE /api/bi/annotations/{annotation_id}`、`PUT /api/bi/dashboards/{dashboard_id}/links`、
 `POST /api/bi/widgets/{widget_id}/export`、`PUT /widgets/{widget_id}/drilldown`。
 
-剩 1 条：
-
-| 方法 | 路径 | handler |
-|---|---|---|
-| POST | `/visualization/gauge` | `generate_gauge_chart` |
+剩 0 条。
 
 ## qms（6 条）
 

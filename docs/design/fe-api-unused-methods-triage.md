@@ -219,7 +219,7 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 既不能删（会砍真实 write 能力与已配权限 scope）也没有页面可接（硬接即摆设 UI）。清单见
 `docs/design/p1-unbound-write-endpoints.md`，按模块排期建页即可，建页后池里自动转已绑定。
 
-**P1 落地进展（2026-12-09）**：pm 28 条写端点已全部建页承接，BI 下钻/看板 7 条接已有页面，P1 63 → 24。
+**P1 落地进展（2026-12-09）**：pm 28 条写端点已全部建页承接，BI 共 8 条接已有页面（analytics 归零），P1 63 → 23。
 
 | 批次 | 端点 | PR |
 |---|---|---|
@@ -233,13 +233,14 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 | 报告模板 | 3 条（POST/PUT/DELETE） | #975 |
 | BI 下钻 + 看板 | 5 条（path PUT/DELETE、dashboard refresh/share、DELETE share） | #980 |
 | BI 调度 + 导入 | 2 条（schedules toggle、dashboard/import） | #985 |
+| BI 仪表盘生成 | 1 条（POST /visualization/gauge） | #988 |
 
 方案见 `docs/design/pm-settlement-acceptance-plan.md`。期间修掉的真实后端/类型缺口：
 质检 `UpdateQualityCheckRequest` 缺 `result`（结果永远落不了库）、`DocumentFolder.parentId`
 字段名错（后端是 `parent_id`）、`ReportTemplate.isactive`（后端是 `is_active`）、
 通知设置 PUT 复用 Create 请求体导致 `notification_type` 必填却不参与 UPDATE。
 
-剩 24 条按模块排期：analytics 1、ticket 6、qms 6、monitor 3、gis 2、ai 2、
+剩 23 条按模块排期：analytics 0、ticket 6、qms 6、monitor 3、gis 2、ai 2、
 unified-core 1、rd 1、finance 1、erp 1；pm 已无 P1。
 
 **BI 可视化一族的空壳实现（2026-12-09，重要）**：`PUT /api/bi/dashboards/{id}/links`、

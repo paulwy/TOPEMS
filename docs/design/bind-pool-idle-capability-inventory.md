@@ -1079,3 +1079,9 @@ widget drilldown PUT 四个 P1 端点（连同 GET links / drilldown / annotatio
 
 `POST /schedules/{id}/toggle`（报表调度页行内启用/暂停）、`POST /dashboard/import`（看板页导入 JSON）绑定。
 候选 634：P1 24 / P2 3 / 下线候选 596；analytics 只剩 `POST /visualization/gauge` 1 条。
+
+## v202（BI 仪表盘服务端生成，634 → 633）
+
+`POST /visualization/gauge` 绑定：可视化设计器选中 gauge 组件后填当前值/最小值/最大值/标题，
+「服务端生成」调后端返回 ChartResult 并写入组件 config（预览与保存都随 widget 落库）。
+候选 633：P1 23 / P2 3 / 下线候选 596；analytics 的 P1 归零。
