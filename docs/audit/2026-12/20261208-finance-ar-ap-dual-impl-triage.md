@@ -296,13 +296,15 @@ WHERE settlement_status IS NULL;
 
 遗留观察：`/api/master-data/master-data/*` 这种双前缀本身是历史 wart，若后续要收敛，需同时改 `modules/mod.rs` 的 nest、`scopes.rs` 的域前缀表、portal 的两处转发与测试，另起一批处理。
 
-## 十七、spec-legacy 差额清退与 openapi 覆盖门禁现状（2026-12-08）
+## 十七、spec-legacy 与 openapi 覆盖门禁现状（2026-12-08）
 
-§十六 把 master-data 注解改成真实双前缀后，连带两条 doc 侧门禁反应：
+§十六 把 master-data 注解改成真实双前缀后，两条 doc 侧门禁先后反应，其中一条是我们的误判：
 
-- `spec-legacy-check.mjs` 红：冻结 spec（`docs/api/openapi.json`，2026-09-24 生成）里仍是单前缀 `/api/master-data/{materials,samples}`，注解集已无双前缀来源，形成「spec 有、注解集没有」4 条。
-  处理：按该文件设计口径显式登记 legacy（`docs/api/spec-legacy-paths.json` 9 → 13 条），附注「待 spec 重生成后清退」。复跑 `未登记多出 0 / 判定 OK`。
+- `spec-legacy-check.mjs` 首跑报「未登记多出 4」，原因是脚本默认 `cargo run` 现编 openapi-gen，首跑复用了旧二进制，spec 仍是 2026-09-24 的冻结快照（单前缀）。
+  按该口径临时登记 `docs/api/spec-legacy-paths.json`（9 → 13）后，现编二进制复核发现 spec 其实已由注解生成（双前缀），这 4 条属「清单腐化（已不在 spec 中）」，立即移除、回 9 条并留痕。
+  复跑：`未登记多出 0 / 已可认领 0 / 判定 OK`。
 
-- `check-openapi-coverage.cjs` 仍红，且**不是本次引入**：断言里同时出现与本主题无关的 `/api/mf/registry`，说明主干上该门禁本就存在 doc 漂移（冻结 spec 与 live 路由双向差集：`openapi 有 live 无` 9 条全为 master-data 单前缀；`live 有 openapi 无` 18+ 条含双前缀与 mf/registry 等）。本次不动、也不 `--gen-baseline` 掩盖，因为按脚本注释 `missing_in_openapi / extra_in_openapi` 属「真待办缺口」。
+- `check-openapi-coverage.cjs` 仍红，且与本次改动无关：报错方向只剩「live 有 / openapi 无」约 23 条，含 `GET /api/mf/registry`、`GET /api/reports`、`POST /api/core/feature-flags/check` 等历史条目，master-data 只占其中几项（AST 对多级 nest 的抽取口径本身也不完全准，例如 `samples/{p}` 仍被抽成单前缀）。
+  按脚本注释，`missing_in_openapi` 属「真待办缺口」，所以**不做 `--gen-baseline` 掩盖**，保持红并留清单。
 
-下一步（需单独一批）：重生成 `docs/api/openapi.json`（工作流 `openapi-aggregated.yml` 说明全量 `--extract` 约 2 小时，产物不入库只发 artifact），或按脚本分类把 27 条逐条归入 `gaps[] / missed_by_ast[] / design_exemptions` 并写明 reason。
+下一步（单独一批）：按脚本口径把 23 条逐条归类——补 utoipa 注解（真缺口）、登记 `docs/api/route-graph-known-gaps.json`（AST 假阳性，附线上实测）、或进 `classification.design_exemptions`（设计豁免并写 reason）。这批工作量在文档侧，不影响运行时。
