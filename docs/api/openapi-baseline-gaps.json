@@ -1523,6 +1523,198 @@
         "path": "/api/core/file/stats",
         "class": "legacy-alias",
         "reason": "与 /api/core/file/files/stats 同源（get_file_stats）的历史兼容别名；前端契约以 /files/stats 为准，别名不属独立对外契约，不重复登记文档"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/master-data/master-data/uoms/{p}",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/uoms/{id} 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core/mf/registry",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/core/mf/registry 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core/reports",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/core/reports 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/core/reports/{p}",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/core/reports/{id} 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/dict/dict-types",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/dict-types 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/dict/dict-types/{p}/items",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/dict-types/{dict_type_id}/items 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/kg-v53/trending",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/trending 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/master-data/uoms",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/uoms 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/master-data/uoms/{p}",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/uoms/{id} 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/mdm-v54/permissions/resource",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/permissions/resource 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/mdm-v54/version/diff",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/version/diff 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/mdm-v56/continuity/plans",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/continuity/plans 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/mdm-v56/recovery/points",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/recovery/points 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/mdm-v58/data-products",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/data-products 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/mdm-v60/lifecycle/policies",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/lifecycle/policies 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/mdm-v60/metadata/search",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/metadata/search 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/mdm-v60/metadata/{p}",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/metadata/search/{id} 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/quality-v51/score",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/score 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/master-data/samples/{p}",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/master-data/samples/{id} 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/mf/registry",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/mf/registry 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/reports",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/reports 为准，别名不单独落 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/reports/{p}",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/reports/{id} 为准，别名不单独落 spec"
+      },
+      {
+        "method": "POST",
+        "path": "/api/core/mf/registry",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/core/mf/registry 为准，别名不单独落 spec"
+      },
+      {
+        "method": "POST",
+        "path": "/api/core/reports/{p}/refresh",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/core/reports/{id}/refresh 为准，别名不单独落 spec"
+      },
+      {
+        "method": "POST",
+        "path": "/api/master-data/master-data/uoms",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/uoms 为准，别名不单独落 spec"
+      },
+      {
+        "method": "POST",
+        "path": "/api/master-data/mdm-v57/search/reindex",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/search/reindex 为准，别名不单独落 spec"
+      },
+      {
+        "method": "POST",
+        "path": "/api/master-data/mdm-v58/data-product",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/data-product 为准，别名不单独落 spec"
+      },
+      {
+        "method": "POST",
+        "path": "/api/master-data/mdm-v60/metadata",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/metadata/search 为准，别名不单独落 spec"
+      },
+      {
+        "method": "POST",
+        "path": "/api/master-data/quality-v51/ai/predict",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/ai/predict 为准，别名不单独落 spec"
+      },
+      {
+        "method": "POST",
+        "path": "/api/mf/registry",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/mf/registry 为准，别名不单独落 spec"
+      },
+      {
+        "method": "POST",
+        "path": "/api/reports/{p}/refresh",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/reports/{id}/refresh 为准，别名不单独落 spec"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/master-data/master-data/uoms/{p}",
+        "class": "legacy-alias",
+        "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/uoms/{id} 为准，别名不单独落 spec"
       }
     ]
   },

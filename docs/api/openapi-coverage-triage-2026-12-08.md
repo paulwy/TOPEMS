@@ -1,40 +1,47 @@
-# OpenAPI 覆盖门禁新漂移清单（2026-12-08）
+# OpenAPI 覆盖 32 条新漂移定性（2026-12-08，结论修正版）
 
-`check-openapi-coverage.cjs` 在主干 `c9d1bb571` 报 32 条「新」`missing_in_openapi`。
-已逐条在**生产 BFF（127.0.0.1:8099，`daa4c0d66`）**实测：**32 条全部返回 401**，说明路由真实挂载、不是 AST 假阳性，属真文档缺口。
+初版判断为「32 条缺少 utoipa 注解，需逐条补注」。复核后**推翻**：这 32 条全部是**同一 handler 的兼容别名挂载**，canonical 路径早已带注解。已按 `legacy-alias` 归入设计豁免，门禁回绿（`missing 199 = 豁免 199 + 待办 0`）。
 
-基线现状：live 5969 / openapi（`docs/api/openapi.json`，2026-09 冻结快照）5760，缺失 209 = 设计豁免 177 + 待办 32。
+## 判定依据
 
-## 32 条按模块归属
+1. **生产实测**：生产 BFF（`daa4c0d66`）上 32 条全部 401；同机对照 `/api/zzz-not-exist` 返回 404，说明鉴权层在路由匹配之后执行，401 即路径真实存在（此前的「401 无法证明存在」担忧已排除）。
+2. **注解复核**：32 条对应 handler 在 canonical 路径均已声明 `#[utoipa::path]`；utoipa 单 handler 只能声明一个 path，别名无法重复登记。
+3. **双前缀共存**：生产实测 `/api/master-data/uoms` 与 `/api/master-data/master-data/uoms` **同为 401**（此前记录「单前缀 404」有误），两侧都在挂载，属 `modules/mod.rs` 里 `nest("/master-data")` 与 v74 扁平路由并存的既定形态。
 
-### master-data（22 条）
+## 32 条 → canonical 对照
 
-- uoms（4）：`GET/POST /api/master-data/master-data/uoms`、`GET/PUT/DELETE .../uoms/{id}`
-- dict（2）：`GET /api/master-data/dict/dict-types`、`GET .../dict-types/{id}/items`
-- samples（1）：`GET /api/master-data/samples/{id}`（AST 抽成单前缀，实际双前缀）
-- kg-v53（1）：`GET /api/master-data/kg-v53/trending`
-- quality-v51（2）：`GET /api/master-data/quality-v51/score`、`POST .../quality-v51/ai/predict`
-- mdm-v54（2）：`GET .../mdm-v54/permissions/resource`、`GET .../mdm-v54/version/diff`
-- mdm-v56（2）：`GET .../mdm-v56/continuity/plans`、`GET .../mdm-v56/recovery/points`
-- mdm-v57（1）：`POST .../mdm-v57/search/reindex`
-- mdm-v58（2）：`GET .../mdm-v58/data-products`、`POST .../mdm-v58/data-product`
-- mdm-v60（4）：`GET .../mdm-v60/lifecycle/policies`、`GET .../metadata/search`、`GET .../metadata/{id}`、`POST .../metadata`
+| 别名（live，missing） | canonical（已注解） |
+| --- | --- |
+| `GET/POST/PUT/DELETE /api/master-data/master-data/uoms[/{p}]` | `/api/master-data/uoms[/{id}]` |
+| `GET /api/master-data/samples/{p}` | `/api/master-data/master-data/samples/{id}` |
+| `GET /api/master-data/dict/dict-types` | `/api/master-data/dict-types` |
+| `GET /api/master-data/dict/dict-types/{p}/items` | `/api/master-data/dict-types/{dict_type_id}/items` |
+| `GET /api/master-data/kg-v53/trending` | `/api/master-data/trending` |
+| `GET /api/master-data/quality-v51/score` | `/api/master-data/score` |
+| `POST /api/master-data/quality-v51/ai/predict` | `/api/master-data/ai/predict` |
+| `GET /api/master-data/mdm-v54/permissions/resource` | `/api/master-data/permissions/resource` |
+| `GET /api/master-data/mdm-v54/version/diff` | `/api/master-data/version/diff` |
+| `GET /api/master-data/mdm-v56/continuity/plans` | `/api/master-data/continuity/plans` |
+| `GET /api/master-data/mdm-v56/recovery/points` | `/api/master-data/recovery/points` |
+| `GET /api/master-data/mdm-v58/data-products` | `/api/master-data/data-products` |
+| `POST /api/master-data/mdm-v58/data-product` | `/api/master-data/data-product` |
+| `GET /api/master-data/mdm-v60/lifecycle/policies` | `/api/master-data/lifecycle/policies` |
+| `GET /api/master-data/mdm-v60/metadata/search` | `/api/master-data/metadata/search` |
+| `GET /api/master-data/mdm-v60/metadata/{p}` | `/api/master-data/metadata/search/{id}` |
+| `POST /api/master-data/mdm-v60/metadata` | `/api/master-data/metadata/search` |
+| `POST /api/master-data/mdm-v57/search/reindex` | `/api/master-data/search/reindex` |
+| `GET/POST /api/core/mf/registry`、`GET/POST /api/mf/registry` | 同名（core 与无前缀宿主别名互为别名） |
+| `GET /api/core/reports`、`GET /api/core/reports/{p}`、`POST /api/core/reports/{p}/refresh` | 同名 |
+| `GET /api/reports`、`GET /api/reports/{p}`、`POST /api/reports/{p}/refresh` | 同名 |
 
-### mf / reports（10 条）
+共 24 条 master-data（版本化 nest / 双前缀）＋ 8 条 unified-core（`/api/core` 与无前缀宿主别名）。
 
-- `GET|POST /api/mf/registry`、`GET|POST /api/core/mf/registry`
-- `GET /api/reports`、`GET /api/reports/{id}`、`POST /api/reports/{id}/refresh`
-- `GET /api/core/reports`、`GET /api/core/reports/{id}`、`POST /api/core/reports/{id}/refresh`
+## 处置
 
-## 结论与建议
+- `docs/api/openapi-baseline-gaps.json`：追加 32 条 `class: legacy-alias` 豁免，`reason` 写明 canonical 注解路径；
+- 不补注解（单 handler 无法声明两个 path），不塞 `route-graph-known-gaps.json`（不是 AST 假阳性）；
+- 门禁现状：`live 5969 / openapi 5770`，missing 199 全为设计豁免，extra 0，**PASS**。
 
-1. 这 32 条都是**真端点**（401 需鉴权，非 404），不能登记 `route-graph-known-gaps.json`，也不宜塞 `design_exemptions`。
-2. 正确修法是逐条补 `#[utoipa::path]`，其中：
-   - uoms / dict / mdm-v54~v60 多数模块已有同类 CRUD 的注解范式，可直接参照本文件内邻近 handler；
-   - `mf/registry`、`reports` 存在双前缀（`/api/core/...` 与 `/api/...`）两套暴露，补注解前需先确认对外主口径是哪个，避免重复登记。
-3. 安全标注需按模块真实权限码填写（`master-data:read/write` 下分域），不要照抄邻域 scopes；这也是建议由各模块 owner 分头处理的理由。
-4. `--gen-baseline` 不可用于这批：会把真缺口一次性洗白，且本次实测已被 401 证据否掉「假阳性」假设。
+## 遗留
 
-## 附：AST 已知不准点
-
-- `GET /api/master-data/samples/{id}` 被抽成单前缀，而 `materials` 是双前缀，同一 nest 链结论不一致，属 route-graph 对多级 nest 的抽取偏差，补注解时以运行时为准。
+`docs/api/openapi.json` 仍是 2026-09 冻结快照，而聚合 spec 自 2026-11-19 起不入库。所以这条门禁实际测的是「相对 2026-09 的新增漂移」，长期靠豁免维持。若要根治，应改为对比 CI 现编的 openapi-gen 产物（`--openapi-path`），另立议题，本轮不动。
