@@ -1465,6 +1465,13 @@ pub async fn consolidate_cash_handler(
 
 // --- Forecasting Handlers ---
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:treasury:write"])),
+    path = "/api/finance/finance-v58/forecast/scenario",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v58/forecast/scenario"), (status = 500, description = "服务内部错误")),
+)]
 async fn create_scenario_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1537,6 +1544,13 @@ pub async fn get_forecast_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:treasury:read"])),
+    path = "/api/finance/finance-v58/forecast/scenarios",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v58/forecast/scenarios"), (status = 500, description = "服务内部错误")),
+)]
 async fn list_scenarios_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

@@ -1531,6 +1531,13 @@ impl IntelligentScheduler {
 
 // --- Decision Handlers ---
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:decision:create"])),
+    path = "/api/finance/finance-v60/decision/scenario",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v60/decision/scenario"), (status = 500, description = "服务内部错误")),
+)]
 async fn create_scenario_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1619,6 +1626,13 @@ pub async fn get_decision_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:decision:read"])),
+    path = "/api/finance/finance-v60/decision/scenarios",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v60/decision/scenarios"), (status = 500, description = "服务内部错误")),
+)]
 async fn list_scenarios_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1670,6 +1684,13 @@ pub async fn get_alternatives_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:decision:read"])),
+    path = "/api/finance/finance-v60/decision/compare",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v60/decision/compare"), (status = 500, description = "服务内部错误")),
+)]
 async fn compare_scenarios_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1827,6 +1848,13 @@ pub async fn evaluate_alerts_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:decision:read"])),
+    path = "/api/finance/finance-v60/alerts/active",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v60/alerts/active"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_active_alerts_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

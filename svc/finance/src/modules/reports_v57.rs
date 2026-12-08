@@ -1771,6 +1771,13 @@ pub async fn generate_forecast_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:report:create"])),
+    path = "/api/finance/finance-v57/anomaly/detect",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v57/anomaly/detect"), (status = 500, description = "服务内部错误")),
+)]
 async fn detect_anomalies_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

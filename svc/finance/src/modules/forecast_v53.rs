@@ -1648,6 +1648,29 @@ pub async fn detect_anomalies_handler(
     }
 }
 
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持 /api/finance/forecast-v53/budget/anomalies 口径）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:budget:read"])),
+    path = "/api/finance/forecast-v53/budget/anomalies",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/forecast-v53/budget/anomalies"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn detect_anomalies_v53_alias(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
+    Json(req): Json<serde_json::Value>,
+) -> ApiResponse<Vec<AnomalyDetection>> {
+    detect_anomalies_handler(
+        State(state),
+        Extension(claims),
+        Extension(txn_arc),
+        Json(req),
+    )
+    .await
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["finance:budget:read"])),
@@ -1720,7 +1743,7 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route(
             "/forecast-v53/budget/anomalies",
-            axum::routing::post(detect_anomalies_handler),
+            axum::routing::post(detect_anomalies_v53_alias),
         )
         .route(
             "/forecast-v53/budget/trends",

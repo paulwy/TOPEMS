@@ -2349,6 +2349,16 @@ pub async fn list_alert_configs_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:audit:write"])),
+    path = "/api/finance/audit-v52/alerts/{id}/acknowledge",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/finance/audit-v52/alerts/{id}/acknowledge"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn acknowledge_alert_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
