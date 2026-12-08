@@ -71,24 +71,8 @@ impl Module for PlatformModule {
                 get({
                     let registry = registry3;
                     move || {
-                        let degraded = registry.lock().unwrap().degraded_modules();
-                        async move {
-                            if degraded.is_empty() {
-                                (
-                                    axum::http::StatusCode::OK,
-                                    Json(json!({ "status": "ready", "degraded_modules": [] })),
-                                )
-                            } else {
-                                (
-                                    axum::http::StatusCode::SERVICE_UNAVAILABLE,
-                                    Json(json!({
-                                        "status": "degraded",
-                                        "degraded_count": degraded.len(),
-                                        "degraded_modules": degraded,
-                                    })),
-                                )
-                            }
-                        }
+                        let registry = registry.clone();
+                        async move { server_ready(registry).await }
                     }
                 }),
             )
@@ -98,9 +82,8 @@ impl Module for PlatformModule {
                 get({
                     let registry = registry2;
                     move || {
-                        let reg = registry.lock().unwrap();
-                        let modules = reg.list_modules();
-                        async move { Json(json!({ "modules": modules })) }
+                        let registry = registry.clone();
+                        async move { server_modules(registry).await }
                     }
                 }),
             )
@@ -109,4 +92,45 @@ impl Module for PlatformModule {
     async fn health_check(&self) -> ModuleHealth {
         ModuleHealth::healthy("platform", ModuleGroup::Core)
     }
+}
+
+/// 就绪探针：全部真实模块构建成功才 200；有降级返回 503。
+#[utoipa::path(
+    get,
+    path = "/api/server/ready",
+    tag = "server",
+    responses((status = 200, description = "就绪探针（依赖连通的模块清单）"), (status = 503, description = "依赖未就绪")),
+)]
+pub async fn server_ready(
+    registry: Arc<Mutex<ModuleRegistry>>,
+) -> (axum::http::StatusCode, Json<serde_json::Value>) {
+    let degraded = registry.lock().unwrap().degraded_modules();
+    if degraded.is_empty() {
+        (
+            axum::http::StatusCode::OK,
+            Json(json!({ "status": "ready", "degraded_modules": [] })),
+        )
+    } else {
+        (
+            axum::http::StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({
+                "status": "degraded",
+                "degraded_count": degraded.len(),
+                "degraded_modules": degraded,
+            })),
+        )
+    }
+}
+
+/// 模块清单（按注册表当前状态聚合）。
+#[utoipa::path(
+    get,
+    path = "/api/server/modules",
+    tag = "server",
+    responses((status = 200, description = "已注册模块清单与健康状态"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn server_modules(registry: Arc<Mutex<ModuleRegistry>>) -> Json<serde_json::Value> {
+    let reg = registry.lock().unwrap();
+    let modules = reg.list_modules();
+    Json(json!({ "modules": modules }))
 }

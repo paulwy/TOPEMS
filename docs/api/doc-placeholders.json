@@ -1,7 +1,7 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-08",
-  "count": 49,
+  "count": 38,
   "by_crate": {
     "crm": 2,
     "gis": 1,
@@ -12,7 +12,6 @@
     "mobile": 7,
     "qms": 1,
     "search": 1,
-    "server": 11,
     "wms": 4
   },
   "placeholders": [
@@ -253,83 +252,6 @@
       "path": "/api/search/suggestions",
       "domain": "search",
       "file": "svc/search/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_dashboard_financial_summary",
-      "method": "GET",
-      "path": "/api/dashboard/financial-summary",
-      "domain": "server",
-      "file": "svc/server/src/bin/openapi_gen.rs"
-    },
-    {
-      "symbol": "_doc_dashboard_account_balance",
-      "method": "GET",
-      "path": "/api/dashboard/account/{code}",
-      "domain": "server",
-      "file": "svc/server/src/bin/openapi_gen.rs"
-    },
-    {
-      "symbol": "_doc_dashboard_info",
-      "method": "GET",
-      "path": "/api/dashboard/info",
-      "domain": "server",
-      "file": "svc/server/src/bin/openapi_gen.rs"
-    },
-    {
-      "symbol": "_doc_server_modules",
-      "method": "GET",
-      "path": "/api/server/modules",
-      "domain": "server",
-      "file": "svc/server/src/bin/openapi_gen.rs"
-    },
-    {
-      "symbol": "_doc_communication_subscriptions_create",
-      "method": "POST",
-      "path": "/api/subscriptions",
-      "domain": "server",
-      "file": "svc/server/src/bin/openapi_gen.rs"
-    },
-    {
-      "symbol": "_doc_canary_config",
-      "method": "GET",
-      "path": "/api/canary/config",
-      "domain": "server",
-      "file": "svc/server/src/bin/openapi_gen.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_info_get",
-      "method": "GET",
-      "path": "/api/info",
-      "domain": "server",
-      "file": "svc/server/src/bin/openapi_gen.rs"
-    },
-    {
-      "symbol": "_doc_bf_api_server_ready_get",
-      "method": "GET",
-      "path": "/api/server/ready",
-      "domain": "server",
-      "file": "svc/server/src/bin/openapi_gen.rs"
-    },
-    {
-      "symbol": "_doc_search_trailing_slash_get",
-      "method": "GET",
-      "path": "/api/search/",
-      "domain": "server",
-      "file": "svc/server/src/bin/openapi_gen.rs"
-    },
-    {
-      "symbol": "_doc_subscriptions_current_get",
-      "method": "GET",
-      "path": "/api/subscriptions/current",
-      "domain": "server",
-      "file": "svc/server/src/bin/openapi_gen.rs"
-    },
-    {
-      "symbol": "_doc_subscriptions_id_cancel_post",
-      "method": "POST",
-      "path": "/api/subscriptions/{id}/cancel",
-      "domain": "server",
-      "file": "svc/server/src/bin/openapi_gen.rs"
     },
     {
       "symbol": "_doc_api_wms_alerts_get",

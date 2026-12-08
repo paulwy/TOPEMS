@@ -12,118 +12,24 @@
 use serde_json::{Map, Value};
 use utoipa::OpenApi;
 
-/// 进程内 dashboard 模块（svc/server/src/modules/dashboard_module.rs）的契约文档。
+/// 进程内模块契约文档登记：真实 handler 上的 `#[utoipa::path]` 注解在此集中引用。
 ///
-/// 该模块直接挂 `/api/dashboard/*`，不走各域 crate，也没有 utoipa 注解；
-/// 这里用影子函数集中登记，避免这 3 条真实端点长期游离在契约之外。
+/// 覆盖 dashboard（进程内 trait 调用 finance）、平台模块（server/modules、server/ready）、
+/// 注册表 canary 配置、订阅模块与 search 尾斜杠别名。原 `_doc_*` 影子占位已全部迁到
+/// 真实 handler 上（2026-12-08）。
 #[derive(utoipa::OpenApi)]
 #[openapi(paths(
-    _doc_dashboard_financial_summary,
-    _doc_dashboard_account_balance,
-    _doc_dashboard_info,
-    _doc_server_modules,
-    _doc_communication_subscriptions_create,
-    _doc_canary_config,
-    _doc_bf_api_info_get,
-    _doc_bf_api_server_ready_get,
-    _doc_search_trailing_slash_get,
-    _doc_subscriptions_current_get,
-    _doc_subscriptions_id_cancel_post,
+    topems_server::modules::dashboard_module::financial_summary,
+    topems_server::modules::dashboard_module::account_balance,
+    topems_server::modules::dashboard_module::dashboard_info,
+    topems_server::platform_module::server_modules,
+    topems_server::platform_module::server_ready,
+    topems_server::registry::canary_config,
+    topems_server::modules::subscription_module::upsert_subscription,
+    topems_server::modules::subscription_module::get_current_subscription,
+    topems_server::modules::subscription_module::cancel_subscription,
 ))]
 struct DashboardDoc;
-
-#[utoipa::path(
-    get,
-    path = "/api/dashboard/financial-summary",
-    tag = "dashboard",
-    responses((status = 200, description = "总资产看板（进程内调用 finance AccountBalanceProvider）"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_dashboard_financial_summary() {}
-
-#[utoipa::path(
-    get,
-    path = "/api/dashboard/account/{code}",
-    tag = "dashboard",
-    params(("code" = String, Path, description = "科目编码")),
-    responses((status = 200, description = "指定科目余额（进程内调用）"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_dashboard_account_balance() {}
-
-#[utoipa::path(
-    get,
-    path = "/api/dashboard/info",
-    tag = "dashboard",
-    responses((status = 200, description = "进程内调用链路说明"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_dashboard_info() {}
-
-#[utoipa::path(
-    get,
-    path = "/api/server/modules",
-    tag = "server",
-    responses((status = 200, description = "已注册模块清单与健康状态"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_server_modules() {}
-
-#[utoipa::path(
-    post,
-    path = "/api/subscriptions",
-    tag = "communication",
-    responses((status = 200, description = "创建订阅"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_communication_subscriptions_create() {}
-
-#[utoipa::path(
-    get,
-    path = "/api/canary/config",
-    tag = "server",
-    responses((status = 200, description = "微前端灰度配置（当前返回空数组，前端期望裸数组）"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_canary_config() {}
-
-#[utoipa::path(
-    get,
-    path = "/api/info",
-    tag = "server",
-    responses((status = 200, description = "服务名与版本信息"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_bf_api_info_get() {}
-
-#[utoipa::path(
-    get,
-    path = "/api/server/ready",
-    tag = "server",
-    responses((status = 200, description = "就绪探针（依赖连通的模块清单）"), (status = 503, description = "依赖未就绪")),
-)]
-fn _doc_bf_api_server_ready_get() {}
-
-/// 文档用：GET /api/search/（与 /api/search 同一 handler 的尾斜杠别名）
-#[utoipa::path(
-    get,
-    path = "/api/search/",
-    tag = "search",
-    responses((status = 200, description = "全局检索（尾斜杠别名）"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_search_trailing_slash_get() {}
-
-/// 文档用：GET /api/subscriptions/current
-#[utoipa::path(
-    get,
-    path = "/api/subscriptions/current",
-    tag = "communication",
-    responses((status = 200, description = "当前订阅与生效 tier（过期自动降级 free）"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_subscriptions_current_get() {}
-
-/// 文档用：POST /api/subscriptions/{id}/cancel
-#[utoipa::path(
-    post,
-    path = "/api/subscriptions/{id}/cancel",
-    tag = "communication",
-    params(("id" = String, Path, description = "订阅 ID")),
-    responses((status = 200, description = "取消订阅"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_subscriptions_id_cancel_post() {}
 
 fn normalize_path(path: &str, domain: &str) -> String {
     // 已带完整前缀（/api/... 或非域路径如 /mcp）保留
