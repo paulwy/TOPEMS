@@ -11,6 +11,7 @@ import type {
   InspectionResult,
   InspectionAudit,
   QmsPaginatedResponse,
+  ReportDefectRequestBackend,
 } from './types';
 import {
   adaptInspectionToFrontend,
@@ -166,5 +167,12 @@ export const inspectionApi = {
 
   rejectInspection: async (id: string): Promise<ApiResponse<QualityCheck>> => {
     return apiClient.qms.post<QualityCheck>(`/checks/${id}/reject`);
+  },
+
+  /** 检验过程中追加单条不合格项（POST /defect-records，不推动检验单状态） */
+  reportDefect: async (
+    data: ReportDefectRequestBackend
+  ): Promise<ApiResponse<InspectionResult>> => {
+    return apiClient.qms.post<InspectionResult>('/defect-records', data);
   },
 };

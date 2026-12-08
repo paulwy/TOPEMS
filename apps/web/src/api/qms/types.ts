@@ -178,6 +178,15 @@ export interface InspectionResult {
   created_at?: string;
 }
 
+/** POST /defect-records 入参：inspection_id 必填，且必须指向存在的检验单 */
+export interface ReportDefectRequestBackend {
+  inspection_id: string;
+  item_name: string;
+  standard_value?: string;
+  measured_value?: string;
+  remark?: string;
+}
+
 export interface QualityIssueBackend {
   id: string;
   issue_no?: string;
