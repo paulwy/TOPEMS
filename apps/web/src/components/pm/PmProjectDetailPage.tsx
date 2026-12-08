@@ -28,6 +28,7 @@ import PmDefectPanel from './PmDefectPanel';
 import PmQualityPanel from './PmQualityPanel';
 import PmRiskPanel from './PmRiskPanel';
 import PmBudgetPanel from './PmBudgetPanel';
+import PmContractPanel from './PmContractPanel';
 import { designTokens } from '@/theme/tokens';
 import { PM_PATHS } from '@/module-configs/pm/config';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1207,6 +1208,11 @@ const PmProjectDetailPage: React.FC = () => {
         id: 'budgets',
         label: t('pm.budget_page.k0'),
         content: <PmBudgetPanel projectId={id || ''} />,
+      },
+      {
+        id: 'contracts',
+        label: t('pm.contract_page.k0'),
+        content: <PmContractPanel projectId={id || ''} />,
       },
     ],
     [
