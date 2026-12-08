@@ -91,6 +91,13 @@
       "svc": "unified-core",
       "frontend": "/api/core/flow/monitor/instances/{id}/force-complete",
       "reason": "同一能力的两套路径：backend routes/flow.rs:818 的 .../complete 委托 force_complete，:831 的 .../force-complete 委托 force_complete_instance，后者直接转调前者（monitor.rs:2289-2315「B 套路径，复用 force_complete；A 套 /monitor/instances/{id}/complete」）。前端 WorkflowMonitorPage 用 B 套 /force-complete，A 套属冗余形态。"
+    },
+    {
+      "method": "POST",
+      "path": "/api/integration/erp/connections",
+      "svc": "integration",
+      "frontend": "/external-erp/connections",
+      "reason": "两套实现写同一张表 integration.erp_connections，INSERT 列与默认值完全一致（handlers/erp_connections.rs:162-168 与 external_erp.rs:515-521）；前端只走 /external-erp 一套，老套鉴权码 integration:erp_connections:write、新套 integration:external_erp:write 属同一能力"
     }
   ]
 }
