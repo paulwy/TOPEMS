@@ -4950,16 +4950,16 @@ backfilled_legacy_versions:
     file: "database/migrations/20261208330000_lims_sample_status_codes.sql"
     status: to_apply
     ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
-    effect: "待人工补写：说明本迁移建/改了什么"
-    destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
-    note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 需人工补齐后再 apply-forward"
+    effect: "样品状态收口（LIMS）：给 public.qa_lab_samples.status 加 CHECK 约束 qa_lab_samples_status_check，值域收敛为后端 LabSampleStatus 的 8 个码值 received/registered/testing/completed/stored/retrieved/disposed/destroyed（NULL 放行）。此前前端把「待登记/待接收/已接收/待确认/已确认/检测中/已完成」中文标签当 value 提交，与 svc/lims/src/modules/sample_status.rs 的生命周期词表并行成两套语义，同一行两种口径。纯约束类迁移，无表结构变更、无数据回填。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；唯一语句是 ALTER TABLE public.qa_lab_samples ADD CONSTRAINT ... CHECK。该语句没有 IF NOT EXISTS 守卫，对已加过同名约束的环境重跑会报 constraint 已存在（仅首次可执行的非幂等迁移）。生产 public.qa_lab_samples 实测 0 行，加约束不影响存量；其它环境若存中文旧值会因 CHECK 失败显式报错，需先人工归一。"
+    note: "2026-12-08 随 LIMS 码值化批次（#809）合入时只落了 regen 占位、未人工补写；本次按 SQL 逐条补齐 effect/destructive_scan。status 沿用 to_apply（尚未在生产应用）。"
   - version: "20261208340000"
     file: "database/migrations/20261208340000_lims_inspection_conclusion_codes.sql"
     status: to_apply
     ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
-    effect: "待人工补写：说明本迁移建/改了什么"
-    destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
-    note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 需人工补齐后再 apply-forward"
+    effect: "检验结论收口（LIMS）：给 public.qa_lab_records 与 public.qa_lab_tasks 的 conclusion 各加 CHECK 约束（qa_lab_records_conclusion_check / qa_lab_tasks_conclusion_check），值域 qualified/unqualified/pending，空串与 NULL 视为「未出结论」。此前前端把「合格/不合格/待定」中文标签直接写进 conclusion，dashboard 还留着 pass|qualified|合格 三选一的临时兼容，属半迁移状态；本轮码值定死，看板统计只认 qualified。纯约束类迁移，无表结构变更、无回填。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅两条 ALTER TABLE ... ADD CONSTRAINT ... CHECK（records、tasks 各一）。两条同样没有 IF NOT EXISTS 守卫，重跑会报 constraint 已存在（仅首次可执行的非幂等迁移）。生产 public.qa_lab_records / public.qa_lab_tasks 实测 0 行，无回填；存量中文值环境会显式失败，需先人工归一。"
+    note: "2026-12-08 随 LIMS 码值化批次（#809）合入时只落了 regen 占位、未人工补写；本次按 SQL 逐条补齐 effect/destructive_scan。记录表统一（inspection_record.rs 读 lims.qa_lab_records、inspection_task.rs 写 public.qa_lab_records 两套并行表）在应用层另行收口。status 沿用 to_apply。"
   - version: "20261208400000"
     file: "database/migrations/20261208400000_menu_backfill_orphan_fe.sql"
     status: to_apply
