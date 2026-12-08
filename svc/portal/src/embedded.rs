@@ -772,289 +772,106 @@ pub async fn build_router(
     let graphql_ops_routes = Router::new()
     .route(
         "/api/portal/graphql/whitelist",
-        get(|| async move {
-            let enabled = modules::graphql_schema::is_whitelist_enabled();
-            let size = modules::graphql_schema::get_whitelist_size();
-            let preview = modules::graphql_schema::get_whitelist_preview(10);
-            axum::Json(serde_json::json!({
-                "enabled": enabled,
-                "size": size,
-                "preview": preview,
-            }))
-        }),
+        get(modules::graphql_admin_ops::graphql_whitelist_get),
     )
     // V39.0 Track E: 添加查询哈希到白名单
     // POST /api/portal/graphql/whitelist/add — body: { "hash": "..." }
     .route(
         "/api/portal/graphql/whitelist/add",
-        post(|body: axum::Json<serde_json::Value>| async move {
-            let hash = body
-                .get("hash")
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string());
-            match hash {
-                Some(h) => {
-                    modules::graphql_schema::add_to_whitelist(h.clone());
-                    axum::Json(serde_json::json!({
-                        "success": true,
-                        "hash": h,
-                        "size": modules::graphql_schema::get_whitelist_size(),
-                    }))
-                }
-                None => axum::Json(serde_json::json!({
-                    "success": false,
-                    "error": "Missing 'hash' field in request body",
-                })),
-            }
-        }),
+        post(modules::graphql_admin_ops::graphql_whitelist_add_post),
     )
     // V39.0 Track E: 查询审计日志端点
     // GET /api/portal/graphql/audit-logs?limit=50 — 返回最近的审计日志
     .route(
         "/api/portal/graphql/audit-logs",
-        get(|axum::extract::Query(params): axum::extract::Query<
-            std::collections::HashMap<String, String>,
-       >| async move {
-            let limit: usize = params
-                .get("limit")
-                .and_then(|s| s.parse().ok())
-                .unwrap_or(50)
-                .min(1000);
-            let logs = modules::graphql_schema::get_query_audit_logs(limit);
-            let total = modules::graphql_schema::get_audit_log_count();
-            axum::Json(serde_json::json!({
-                "logs": logs,
-                "count": logs.len(),
-                "total": total,
-            }))
-        }),
+        get(modules::graphql_admin_ops::graphql_audit_logs_get),
     )
     // ==================== V40.0 Track E: GraphQL 安全管理端点 ====================
     //
     // GET /api/portal/graphql/security/stats — 安全统计
     .route(
         "/api/portal/graphql/security/stats",
-        get(|| async move {
-            let stats = modules::graphql_schema::get_security_stats();
-            axum::Json(stats)
-        }),
+        get(modules::graphql_admin_ops::graphql_security_stats_get),
     )
     // GET /api/portal/graphql/security/events?limit=50 — 安全事件列表
     .route(
         "/api/portal/graphql/security/events",
-        get(|axum::extract::Query(params): axum::extract::Query<
-            std::collections::HashMap<String, String>,
-       >| async move {
-            let limit: usize = params
-                .get("limit")
-                .and_then(|s| s.parse().ok())
-                .unwrap_or(50)
-                .min(500);
-            let events = modules::graphql_schema::get_security_events(limit);
-            let total = modules::graphql_schema::get_security_event_count();
-            axum::Json(serde_json::json!({
-                "events": events,
-                "count": events.len(),
-                "total": total,
-            }))
-        }),
+        get(modules::graphql_admin_ops::graphql_security_events_get),
     )
     // GET /api/portal/graphql/security/blacklist — 获取 IP 黑名单列表
     .route(
         "/api/portal/graphql/security/blacklist",
-        get(|| async move {
-            let list = modules::graphql_schema::get_ip_blacklist();
-            let size = modules::graphql_schema::get_ip_blacklist_size();
-            axum::Json(serde_json::json!({
-                "blacklist": list,
-                "size": size,
-            }))
-        }),
+        get(modules::graphql_admin_ops::graphql_security_blacklist_get),
     )
     // POST /api/portal/graphql/security/blacklist/add — 添加 IP 到黑名单
     // body: { "ip": "192.168.1.1" }
     .route(
         "/api/portal/graphql/security/blacklist/add",
-        post(|body: axum::Json<serde_json::Value>| async move {
-            let ip = body
-                .get("ip")
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string());
-            match ip {
-                Some(ip_addr) => {
-                    modules::graphql_schema::add_to_ip_blacklist(ip_addr.clone());
-                    axum::Json(serde_json::json!({
-                        "success": true,
-                        "ip": ip_addr,
-                        "size": modules::graphql_schema::get_ip_blacklist_size(),
-                    }))
-                }
-                None => axum::Json(serde_json::json!({
-                    "success": false,
-                    "error": "Missing 'ip' field in request body",
-                })),
-            }
-        }),
+        post(modules::graphql_admin_ops::graphql_security_blacklist_add_post),
     )
     // POST /api/portal/graphql/security/blacklist/remove — 从黑名单移除 IP
     // body: { "ip": "192.168.1.1" }
     .route(
         "/api/portal/graphql/security/blacklist/remove",
-        post(|body: axum::Json<serde_json::Value>| async move {
-            let ip = body
-                .get("ip")
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string());
-            match ip {
-                Some(ip_addr) => {
-                    modules::graphql_schema::remove_from_ip_blacklist(&ip_addr);
-                    axum::Json(serde_json::json!({
-                        "success": true,
-                        "ip": ip_addr,
-                        "size": modules::graphql_schema::get_ip_blacklist_size(),
-                    }))
-                }
-                None => axum::Json(serde_json::json!({
-                    "success": false,
-                    "error": "Missing 'ip' field in request body",
-                })),
-            }
-        }),
+        post(modules::graphql_admin_ops::graphql_security_blacklist_remove_post),
     )
     // ==================== V41.0 Track E: GraphQL 运维管理端点 ====================
     //
     // GET /api/portal/graphql/ops/discovered-queries — 发现的查询列表
     .route(
         "/api/portal/graphql/ops/discovered-queries",
-        get(|axum::extract::Query(params): axum::extract::Query<
-            std::collections::HashMap<String, String>,
-        >| async move {
-            let status = params.get("status").cloned();
-            let status_enum = status.as_deref().and_then(|s| match s {
-                "new" => Some(modules::graphql_schema::DiscoveryStatus::New),
-                "under_review" => Some(modules::graphql_schema::DiscoveryStatus::UnderReview),
-                "approved" => Some(modules::graphql_schema::DiscoveryStatus::Approved),
-                "rejected" => Some(modules::graphql_schema::DiscoveryStatus::Rejected),
-                _ => None,
-            });
-            let queries = modules::graphql_schema::get_discovered_queries(status_enum);
-            axum::Json(serde_json::json!({
-                "queries": queries,
-                "count": queries.len(),
-            }))
-        }),
+        get(modules::graphql_admin_ops::graphql_ops_discovered_queries_get),
     )
     // POST /api/portal/graphql/ops/discovered-queries/{hash}/approve — 审批通过
     .route(
         "/api/portal/graphql/ops/discovered-queries/{hash}/approve",
-        post(|axum::extract::Path(hash): axum::extract::Path<String>| async move {
-            let success = modules::graphql_schema::approve_discovered_query(&hash, Some("admin"));
-            axum::Json(serde_json::json!({
-                "success": success,
-                "hash": hash,
-            }))
-        }),
+        post(modules::graphql_admin_ops::graphql_ops_discovered_queries_hash_approve_post),
     )
     // POST /api/portal/graphql/ops/discovered-queries/{hash}/reject — 拒绝
     .route(
         "/api/portal/graphql/ops/discovered-queries/{hash}/reject",
-        post(|axum::extract::Path(hash): axum::extract::Path<String>| async move {
-            let success = modules::graphql_schema::reject_discovered_query(&hash, Some("admin"));
-            axum::Json(serde_json::json!({
-                "success": success,
-                "hash": hash,
-            }))
-        }),
+        post(modules::graphql_admin_ops::graphql_ops_discovered_queries_hash_reject_post),
     )
     // GET /api/portal/graphql/ops/auto-approval-policy — 获取自动审批策略
     .route(
         "/api/portal/graphql/ops/auto-approval-policy",
-        get(|| async move {
-            let policy = modules::graphql_schema::get_auto_approval_policy();
-            axum::Json(policy)
-        }),
+        get(modules::graphql_admin_ops::graphql_ops_auto_approval_policy_get),
     )
     // PUT /api/portal/graphql/ops/auto-approval-policy — 更新自动审批策略
     .route(
         "/api/portal/graphql/ops/auto-approval-policy",
-        put(|body: axum::Json<serde_json::Value>| async move {
-            use modules::graphql_schema::AutoApprovalPolicyInput;
-            let input = AutoApprovalPolicyInput {
-                enabled: body.get("enabled").and_then(|v| v.as_bool()),
-                min_calls_for_auto: body.get("min_calls_for_auto").and_then(|v| v.as_i64()).map(|v| v as i32),
-                max_depth_for_auto: body.get("max_depth_for_auto").and_then(|v| v.as_i64()).map(|v| v as i32),
-                max_complexity_for_auto: body.get("max_complexity_for_auto").and_then(|v| v.as_f64()),
-                unique_sources_min: body.get("unique_sources_min").and_then(|v| v.as_i64()).map(|v| v as i32),
-                min_age_hours: body.get("min_age_hours").and_then(|v| v.as_i64()).map(|v| v as i32),
-            };
-            let success = modules::graphql_schema::update_auto_approval_policy(input);
-            let policy = modules::graphql_schema::get_auto_approval_policy();
-            axum::Json(serde_json::json!({
-                "success": success,
-                "policy": policy,
-            }))
-        }),
+        put(modules::graphql_admin_ops::graphql_ops_auto_approval_policy_put),
     )
     // POST /api/portal/graphql/ops/auto-approval/scan — 触发自动审批扫描
     .route(
         "/api/portal/graphql/ops/auto-approval/scan",
-        post(|| async move {
-            let approved = modules::graphql_schema::run_auto_approval_scan();
-            axum::Json(serde_json::json!({
-                "success": true,
-                "approved_count": approved,
-            }))
-        }),
+        post(modules::graphql_admin_ops::graphql_ops_auto_approval_scan_post),
     )
     // GET /api/portal/graphql/ops/security-report?period=daily — 安全报表
     .route(
         "/api/portal/graphql/ops/security-report",
-        get(|axum::extract::Query(params): axum::extract::Query<
-            std::collections::HashMap<String, String>,
-        >| async move {
-            let period = params.get("period").cloned().unwrap_or_else(|| "daily".to_string());
-            let report = modules::graphql_schema::generate_security_report(&period);
-            axum::Json(report)
-        }),
+        get(modules::graphql_admin_ops::graphql_ops_security_report_get),
     )
     // GET /api/portal/graphql/ops/performance-tuning — 性能调优建议
     .route(
         "/api/portal/graphql/ops/performance-tuning",
-        get(|| async move {
-            let suggestions = modules::graphql_schema::get_performance_tuning_suggestions();
-            axum::Json(serde_json::json!({
-                "suggestions": suggestions,
-                "count": suggestions.len(),
-            }))
-        }),
+        get(modules::graphql_admin_ops::graphql_ops_performance_tuning_get),
     )
     // GET /api/portal/graphql/ops/performance-analysis — 性能分析
     .route(
         "/api/portal/graphql/ops/performance-analysis",
-        get(|| async move {
-            let analysis = modules::graphql_schema::get_performance_analysis();
-            axum::Json(analysis)
-        }),
+        get(modules::graphql_admin_ops::graphql_ops_performance_analysis_get),
     )
     // GET /api/portal/graphql/ops/whitelist-health — 白名单健康度
     .route(
         "/api/portal/graphql/ops/whitelist-health",
-        get(|| async move {
-            let health = modules::graphql_schema::get_whitelist_health();
-            axum::Json(health)
-        }),
+        get(modules::graphql_admin_ops::graphql_ops_whitelist_health_get),
     )
     // V37.0 Phase 7: CDN 缓存版本查询端点
     // 客户端/CDN 可轮询此端点检查缓存是否过期（轻量级，无需执行 GraphQL 查询）
     .route(
         "/api/portal/graphql/cache-version",
-        get(|| async move {
-            let version = modules::graphql_schema::get_cache_version();
-            (
-                [(axum::http::header::CACHE_CONTROL, "no-cache")],
-                axum::Json(serde_json::json!({ "cache_version": version })),
-            )
-        }),
+        get(modules::graphql_admin_ops::graphql_cache_version_get),
     )
     // V34.0: GraphQL Subscription WebSocket 端点
     // V38.0: 添加连接计数
@@ -1085,52 +902,12 @@ pub async fn build_router(
     // V38.0: 订阅统计端点
     .route(
         "/api/portal/graphql/subscription-stats",
-        get(|| async move {
-            let ws_connections = get_ws_connection_count();
-            let active_subscriptions = modules::graphql_schema::get_active_subscriptions();
-            axum::Json(serde_json::json!({
-                "ws_connections": ws_connections,
-                "active_subscriptions": active_subscriptions,
-                "timestamp": chrono::Utc::now().to_rfc3339(),
-            }))
-        }),
+        get(modules::graphql_admin_ops::graphql_subscription_stats_get),
     )
     // V39.0 Phase 9: 事件频道列表端点
     .route(
         "/api/portal/graphql/events",
-        get(|| async move {
-            axum::Json(serde_json::json!({
-                "channels": [
-                    {
-                        "name": "service_health_changed",
-                        "description": "服务健康状态变化（每 30 秒推送）",
-                        "filter": null,
-                    },
-                    {
-                        "name": "master_data_changed",
-                        "description": "主数据变更事件（客户/供应商/物料/员工等）",
-                        "filter": "domain (可选)",
-                    },
-                    {
-                        "name": "notification_received",
-                        "description": "通知接收事件",
-                        "filter": "user_id (必填)",
-                    },
-                    {
-                        "name": "workflow_task_assigned",
-                        "description": "工作流任务分配事件",
-                        "filter": "assignee_id (必填)",
-                    },
-                    {
-                        "name": "order_status_changed",
-                        "description": "订单状态变更事件",
-                        "filter": "order_type (可选)",
-                    },
-                ],
-                "websocket_url": "/api/portal/graphql/ws",
-                "timestamp": chrono::Utc::now().to_rfc3339(),
-            }))
-        }),
+        get(modules::graphql_admin_ops::graphql_events_get),
     )
     .route(
         "/api/portal/graphiql",
@@ -1169,248 +946,52 @@ pub async fn build_router(
     // GET /api/portal/graphql/security/field-permissions — 字段权限列表
     .route(
         "/api/portal/graphql/security/field-permissions",
-        get(|axum::extract::Query(params): axum::extract::Query<
-            std::collections::HashMap<String, String>,
-        >| async move {
-            let entity_type = params.get("entity_type").cloned();
-            let permissions =
-                modules::graphql_schema::get_field_permissions(entity_type.as_deref());
-            axum::Json(serde_json::json!({
-                "permissions": permissions,
-                "count": permissions.len(),
-            }))
-        }),
+        get(modules::graphql_admin_ops::graphql_security_field_permissions_get),
     )
     // POST /api/portal/graphql/security/field-permissions — 设置字段权限
     .route(
         "/api/portal/graphql/security/field-permissions",
-        post(|body: axum::Json<serde_json::Value>| async move {
-            use modules::graphql_schema::{set_field_permission, FieldPermission};
-            let entity_type = body
-                .get("entity_type")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let field_name = body
-                .get("field_name")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let allowed_roles = body
-                .get("allowed_roles")
-                .and_then(|v| v.as_array())
-                .map(|arr| {
-                    arr.iter()
-                        .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                        .collect()
-                })
-                .unwrap_or_default();
-            let denied_roles = body
-                .get("denied_roles")
-                .and_then(|v| v.as_array())
-                .map(|arr| {
-                    arr.iter()
-                        .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                        .collect()
-                })
-                .unwrap_or_default();
-            let condition = body
-                .get("condition")
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string());
-            let perm = FieldPermission {
-                entity_type,
-                field_name,
-                allowed_roles,
-                denied_roles,
-                condition,
-            };
-            set_field_permission(perm.clone());
-            axum::Json(serde_json::json!({ "success": true, "permission": perm }))
-        }),
+        post(modules::graphql_admin_ops::graphql_security_field_permissions_post),
     )
     // DELETE /api/portal/graphql/security/field-permissions — 移除字段权限
     .route(
         "/api/portal/graphql/security/field-permissions",
-        delete(|body: axum::Json<serde_json::Value>| async move {
-            let entity_type = body
-                .get("entity_type")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let field_name = body
-                .get("field_name")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let success =
-                modules::graphql_schema::remove_field_permission(&entity_type, &field_name);
-            axum::Json(serde_json::json!({
-                "success": success,
-                "entity_type": entity_type,
-                "field_name": field_name,
-            }))
-        }),
+        delete(modules::graphql_admin_ops::graphql_security_field_permissions_delete),
     )
     // GET /api/portal/graphql/security/masking-rules — 掩码规则列表
     .route(
         "/api/portal/graphql/security/masking-rules",
-        get(|axum::extract::Query(params): axum::extract::Query<
-            std::collections::HashMap<String, String>,
-        >| async move {
-            let entity_type = params.get("entity_type").cloned();
-            let rules = modules::graphql_schema::get_masking_rules(entity_type.as_deref());
-            axum::Json(serde_json::json!({
-                "rules": rules,
-                "count": rules.len(),
-            }))
-        }),
+        get(modules::graphql_admin_ops::graphql_security_masking_rules_get),
     )
     // POST /api/portal/graphql/security/masking-rules — 设置掩码规则
     .route(
         "/api/portal/graphql/security/masking-rules",
-        post(|body: axum::Json<serde_json::Value>| async move {
-            use modules::graphql_schema::{set_masking_rule, MaskingRule, MaskType};
-            let entity_type = body
-                .get("entity_type")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let field_name = body
-                .get("field_name")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let mask_type = body
-                .get("mask_type")
-                .and_then(|v| v.as_str())
-                .map(MaskType::from_str)
-                .unwrap_or(MaskType::Full);
-            let exempt_roles = body
-                .get("exempt_roles")
-                .and_then(|v| v.as_array())
-                .map(|arr| {
-                    arr.iter()
-                        .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                        .collect()
-                })
-                .unwrap_or_default();
-            let rule = MaskingRule {
-                entity_type,
-                field_name,
-                mask_type,
-                exempt_roles,
-            };
-            set_masking_rule(rule.clone());
-            axum::Json(serde_json::json!({ "success": true, "rule": rule }))
-        }),
+        post(modules::graphql_admin_ops::graphql_security_masking_rules_post),
     )
     // DELETE /api/portal/graphql/security/masking-rules — 移除掩码规则
     .route(
         "/api/portal/graphql/security/masking-rules",
-        delete(|body: axum::Json<serde_json::Value>| async move {
-            let entity_type = body
-                .get("entity_type")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let field_name = body
-                .get("field_name")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let success =
-                modules::graphql_schema::remove_masking_rule(&entity_type, &field_name);
-            axum::Json(serde_json::json!({
-                "success": success,
-                "entity_type": entity_type,
-                "field_name": field_name,
-            }))
-        }),
+        delete(modules::graphql_admin_ops::graphql_security_masking_rules_delete),
     )
     // GET /api/portal/graphql/security/field-access-audits — 字段访问审计
     .route(
         "/api/portal/graphql/security/field-access-audits",
-        get(|axum::extract::Query(params): axum::extract::Query<
-            std::collections::HashMap<String, String>,
-        >| async move {
-            let limit = params
-                .get("limit")
-                .and_then(|s| s.parse::<usize>().ok())
-                .unwrap_or(100);
-            let entity_type = params.get("entity_type").cloned();
-            let audits = modules::graphql_schema::get_field_access_audits(limit, entity_type.as_deref());
-            let total = modules::graphql_schema::get_field_access_audit_count();
-            axum::Json(serde_json::json!({
-                "audits": audits,
-                "count": audits.len(),
-                "total": total,
-            }))
-        }),
+        get(modules::graphql_admin_ops::graphql_security_field_access_audits_get),
     )
     // GET /api/portal/graphql/security/data-change-audits — 数据变更审计
     .route(
         "/api/portal/graphql/security/data-change-audits",
-        get(|axum::extract::Query(params): axum::extract::Query<
-            std::collections::HashMap<String, String>,
-        >| async move {
-            let limit = params
-                .get("limit")
-                .and_then(|s| s.parse::<usize>().ok())
-                .unwrap_or(100);
-            let entity_type = params.get("entity_type").cloned();
-            let audits = modules::graphql_schema::get_data_change_audits(limit, entity_type.as_deref());
-            let total = modules::graphql_schema::get_data_change_audit_count();
-            axum::Json(serde_json::json!({
-                "audits": audits,
-                "count": audits.len(),
-                "total": total,
-            }))
-        }),
+        get(modules::graphql_admin_ops::graphql_security_data_change_audits_get),
     )
     // GET /api/portal/graphql/security/config — 安全配置
     .route(
         "/api/portal/graphql/security/config",
-        get(|| async move {
-            let config = modules::graphql_schema::get_security_config();
-            axum::Json(config)
-        }),
+        get(modules::graphql_admin_ops::graphql_security_config_get),
     )
     // PUT /api/portal/graphql/security/config — 更新安全配置
     .route(
         "/api/portal/graphql/security/config",
-        put(|body: axum::Json<serde_json::Value>| async move {
-            use modules::graphql_schema::{update_security_config, SecurityConfig};
-            let current = modules::graphql_schema::get_security_config();
-            let new_config = SecurityConfig {
-                field_permissions_enabled: body
-                    .get("field_permissions_enabled")
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(current.field_permissions_enabled),
-                data_masking_enabled: body
-                    .get("data_masking_enabled")
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(current.data_masking_enabled),
-                field_audit_enabled: body
-                    .get("field_audit_enabled")
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(current.field_audit_enabled),
-                data_change_audit_enabled: body
-                    .get("data_change_audit_enabled")
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(current.data_change_audit_enabled),
-                default_deny: body
-                    .get("default_deny")
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(current.default_deny),
-                audit_sensitive_fields_only: body
-                    .get("audit_sensitive_fields_only")
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(current.audit_sensitive_fields_only),
-            };
-            let config = update_security_config(new_config);
-            axum::Json(serde_json::json!({ "success": true, "config": config }))
-        })
+        put(modules::graphql_admin_ops::graphql_security_config_put)
     );
 
     // ===== batch40 路由分类修正：运维/管理面整组收编为 admin_ops_routes。

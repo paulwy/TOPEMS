@@ -1,6 +1,7 @@
 pub mod aggregation;
 pub mod announcements;
 pub mod dashboard;
+pub mod graphql_admin_ops;
 pub mod graphql_ai_assist;
 pub mod graphql_cache;
 pub mod graphql_dataloader;
