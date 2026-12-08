@@ -1016,3 +1016,20 @@ D 档人工扫描结论：review 114 中 `appMentions` 命中的 46 个全部真
 
 验收计划/条目/记录 11 个方法 + 验收 Tab（#946，S4+S5 合并）。
 候选 681：P1 49 / P2 3 / 下线候选 629。P1 自 63 降至 49，差 14 正好等于结算 7 + 验收 7 条写端点。
+
+## v187（PM 缺陷接入，681 → 676）
+
+缺陷 create/update/delete 三个写方法 + 项目详情页第 8 Tab（#954）。
+候选 676：P1 46 / P2 3 / 下线候选 627。
+
+## v188（PM 质量检查接入，676 → 672）
+
+质检 create/update 两个写方法 + 第 9 Tab，并补后端 `UpdateQualityCheckRequest.result`（#955）。
+候选 672：P1 44 / P2 3 / 下线候选 625。
+
+## v189（移除误提交的 node_modules 符号链接，672 不变）
+
+删掉仓库里 7 个指向 `/Users/xingzhai/TOPEMS` 的 type-120000 链接（#959）。它们让
+`tsc --noEmit` 抛 47 条 TS2307（axios / @mui/material 解析不到），门禁无法运行；
+纯仓库卫生修复，不影响池口径与候选数。
+
