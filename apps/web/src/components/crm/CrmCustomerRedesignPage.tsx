@@ -31,7 +31,7 @@ import {
 } from '@/components/ui';
 import type { DataTableColumn, Toast } from '@/components/ui';
 import { customerApi } from '@/api/crm/customer';
-import type { Customer as ApiCustomer } from '@/api/crm/types';
+import type { Customer as ApiCustomer, CustomerQueryParams } from '@/api/crm/types';
 import { localizedName } from '@/utils/i18n';
 
 import '@/theme/redesign-tokens.css';
@@ -189,8 +189,8 @@ const CrmCustomerRedesignPage: React.FC = () => {
     queryKey: [...QUERY_KEY, currentPage, pageSize, debouncedSearch, levelFilter],
     queryFn: async () => {
       try {
-        // 尝试调用真实 API（服务端分页）
-        const params: { page: number; pageSize: number; search?: string; level?: string } = {
+        // 服务端分页：等级筛选使用后端规范字段 rating，level 仅由后端做兼容别名
+        const params: CustomerQueryParams = {
           page: currentPage,
           pageSize,
         };
@@ -198,7 +198,7 @@ const CrmCustomerRedesignPage: React.FC = () => {
           params.search = debouncedSearch;
         }
         if (levelFilter !== 'all') {
-          params.level = levelFilter;
+          params.rating = levelFilter;
         }
         const res = await customerApi.list(params);
         const resData = res as unknown as {
