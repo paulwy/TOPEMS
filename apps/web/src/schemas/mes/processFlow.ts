@@ -1,6 +1,22 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
 
+/**
+ * 工艺产能单位码值 → 展示文案。
+ * 数据层只存 pcs_per_hour / units_per_hour / sets_per_hour，
+ * 列表、详情、卡片里一律经此映射成「件/小时、台/小时、套/小时」。
+ */
+export const PROCESS_FLOW_UNIT_LABEL_MAP: Record<string, string> = {
+  pcs_per_hour: i18n.t('mes.process_flow.k8'),
+  units_per_hour: i18n.t('mes.process_flow.k10'),
+  sets_per_hour: i18n.t('mes.process_flow.k12'),
+};
+
+export const processFlowUnitLabel = (code: unknown, fallback = ''): string => {
+  if (typeof code !== 'string' || !code.trim()) return fallback;
+  return PROCESS_FLOW_UNIT_LABEL_MAP[code] ?? fallback;
+};
+
 export const processFlowSchema: EntitySchema = {
   entity: 'processFlow',
   title: i18n.t('mes.process_flow.k0'),
@@ -46,8 +62,8 @@ export const processFlowSchema: EntitySchema = {
       listWidth: 120,
       renderCell: (row: Record<string, unknown>, _index: number): string => {
         const cap = row.capacity as number | undefined;
-        const unit = row.unit as string | undefined;
-        return cap ? `${cap} ${unit || i18n.t('mes.process_flow.k5')}` : '-';
+        const unit = processFlowUnitLabel(row.unit, i18n.t('mes.process_flow.k5'));
+        return cap ? `${cap} ${unit}` : '-';
       },
     },
     {
@@ -58,9 +74,9 @@ export const processFlowSchema: EntitySchema = {
       options: {
         type: 'static',
         options: [
-          { value: i18n.t('mes.process_flow.k7'), label: i18n.t('mes.process_flow.k8') },
-          { value: i18n.t('mes.process_flow.k9'), label: i18n.t('mes.process_flow.k10') },
-          { value: i18n.t('mes.process_flow.k11'), label: i18n.t('mes.process_flow.k12') },
+          { value: 'pcs_per_hour', label: i18n.t('mes.process_flow.k8') },
+          { value: 'units_per_hour', label: i18n.t('mes.process_flow.k10') },
+          { value: 'sets_per_hour', label: i18n.t('mes.process_flow.k12') },
         ],
       },
       validation: [{ type: 'maxLength', value: 32 }],
