@@ -66,7 +66,7 @@ const supplierProductApiAdapter: CrudApiAdapter = {
     };
     const res = await supplierProductApi.createProduct(payload);
     if (!res.success || !res.data) {
-      throw new Error(res.message || '创建供应商产品失败');
+      throw new Error(res.message || i18n.t('srm.supplier_product.k45'));
     }
     return res.data as unknown as Record<string, unknown>;
   },
@@ -87,14 +87,14 @@ const supplierProductApiAdapter: CrudApiAdapter = {
     };
     const res = await supplierProductApi.updateProduct(id, payload);
     if (!res.success || !res.data) {
-      throw new Error(res.message || '更新供应商产品失败');
+      throw new Error(res.message || i18n.t('srm.supplier_product.k46'));
     }
     return res.data as unknown as Record<string, unknown>;
   },
   delete: async (id) => {
     const res = await supplierProductApi.deleteProduct(id);
     if (res.success === false) {
-      throw new Error(res.message || '删除供应商产品失败');
+      throw new Error(res.message || i18n.t('srm.supplier_product.k47'));
     }
   },
 };
@@ -174,7 +174,10 @@ const SupplierProductStats: React.FC<{ rows: SupplierProduct[] }> = ({ rows }) =
                 >
                   {card.label}
                 </Typography>
-                <Typography variant='h5' sx={{ fontWeight: 700, color: 'slate.900' }}>
+                <Typography
+                  variant='h5'
+                  sx={{ fontWeight: 700, color: 'slate.900' }}
+                >
                   {card.value}
                 </Typography>
               </Box>

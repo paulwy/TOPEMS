@@ -565,7 +565,10 @@
       "k41": "Min Order Qty",
       "k42": "Lead Time (Days)",
       "k43": "Specifications",
-      "k44": "Description"
+      "k44": "Description",
+      "k45": "Failed to create supplier product",
+      "k46": "Failed to update supplier product",
+      "k47": "Failed to delete supplier product"
     },
     "total_suppliers": "Supplier",
     "active_suppliers_count": "Supplier",
