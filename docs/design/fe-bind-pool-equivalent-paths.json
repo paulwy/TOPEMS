@@ -98,6 +98,13 @@
       "svc": "integration",
       "frontend": "/external-erp/connections",
       "reason": "两套实现写同一张表 integration.erp_connections，INSERT 列与默认值完全一致（handlers/erp_connections.rs:162-168 与 external_erp.rs:515-521）；前端只走 /external-erp 一套，老套鉴权码 integration:erp_connections:write、新套 integration:external_erp:write 属同一能力"
+    },
+    {
+      "svc": "finance",
+      "method": "GET",
+      "path": "/api/finance/forecasting/cash-flow/accuracy",
+      "frontend": "/api/finance/forecast-v53/cash-flow/accuracy",
+      "reason": "后端两套实现并存：forecast_v53 模块（专用 9 端点，前端实际消费）与 forecasting 模块（12 端点，含 alerts/budget-variance）各有一段 accuracy handler。前端预测工作台正确绑定 forecast-v53 版本，forecasting 版为并行遗留实现，非前端缺口"
     }
   ]
 }

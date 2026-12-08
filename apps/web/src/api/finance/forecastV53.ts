@@ -84,10 +84,7 @@ export interface BudgetItemInput {
   actual_amount: number;
 }
 
-// 2026-12-08 修正：后端 finance 服务实际挂载 /api/finance/forecasting/...（见
-// svc/finance/src/modules/forecasting.rs::create_routes），此前前端用 /forecast-v53，
-// 现金预测/准确率等请求全部 404。其余预算类方法后端尚未提供路由，路径按同一前缀保留。
-const BASE = '/forecasting';
+const BASE = '/forecast-v53';
 
 export const forecastV53Api = {
   predictCashFlow: (data: {
