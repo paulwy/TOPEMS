@@ -219,7 +219,7 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 既不能删（会砍真实 write 能力与已配权限 scope）也没有页面可接（硬接即摆设 UI）。清单见
 `docs/design/p1-unbound-write-endpoints.md`，按模块排期建页即可，建页后池里自动转已绑定。
 
-**P1 落地进展（2026-12-09）**：pm 已按模块建页承接 19 条写端点，P1 63 → 44。
+**P1 落地进展（2026-12-09）**：pm 28 条写端点已全部建页承接，P1 63 → 35，pm 清零。
 
 | 批次 | 端点 | PR |
 |---|---|---|
@@ -227,12 +227,18 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 | 验收 | 7 条（计划/条目/记录全链路） | #946 |
 | 缺陷 | 3 条（create/update/delete） | #954 |
 | 质量检查 | 2 条（create/update） | #955 |
+| 风险 + 预算 | 2 条（风险事件 POST、预算项 POST） | #966 |
+| 合同 | 1 条（项目级 create） | #967 |
+| 文档文件夹 + 通知设置 | 3 条（folders POST、notification-settings POST/PUT） | #970 |
+| 报告模板 | 3 条（POST/PUT/DELETE） | #975 |
 
-方案见 `docs/design/pm-settlement-acceptance-plan.md`。质检批同时补了后端一处真实缺口：
-`UpdateQualityCheckRequest` 原先没有 `result` 字段，create 固定写 `pending` 后结果永远无法落库。
+方案见 `docs/design/pm-settlement-acceptance-plan.md`。期间修掉的真实后端/类型缺口：
+质检 `UpdateQualityCheckRequest` 缺 `result`（结果永远落不了库）、`DocumentFolder.parentId`
+字段名错（后端是 `parent_id`）、`ReportTemplate.isactive`（后端是 `is_active`）、
+通知设置 PUT 复用 Create 请求体导致 `notification_type` 必填却不参与 UPDATE。
 
-剩 44 条按模块排期，其中 pm 只剩 9 条：合同（项目级 create）、报告模板（POST/PUT/DELETE）、
-预算项（POST）、文件夹（POST）、通知设置（POST/PUT）、风险事件（POST）。
+剩 35 条按模块排期：analytics 12、ticket 6、qms 6、monitor 3、gis 2、ai 2、
+unified-core 1、rd 1、finance 1、erp 1；pm 已无 P1。
 
 
 ## 与 to_bind 池的联动（重要）
