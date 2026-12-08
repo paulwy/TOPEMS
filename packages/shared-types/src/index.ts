@@ -139,16 +139,6 @@ export type {
 export { adaptAccountFromGenerated } from './finance';
 
 export type {
-  AddressbookEntry,
-  AddressbookDetail,
-  AddressbookQueryParams,
-  AddressbookSearchParams,
-  ExportParams,
-  ContactDetailParams,
-  DepartmentNode,
-} from './addressbook';
-
-export type {
   ExternalErpType,
   ErpConnectionStatus,
   SyncDirection,

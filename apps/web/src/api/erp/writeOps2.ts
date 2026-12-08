@@ -15,8 +15,6 @@ export const erpWriteOps2 = {
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.erp.post('/master-data-refs/audit/check', data ?? {}),
-  s: async (data?: Record<string, unknown>): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.erp.post('/addressbook/import/execute', data ?? {}),
   triggerCompensation: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>

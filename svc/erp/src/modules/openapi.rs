@@ -451,11 +451,6 @@ pub struct VehicleRequest {
         crate::modules::documents::update_document,
         crate::modules::documents::delete_document,
         // Addressbook
-        crate::modules::addressbook::get_contacts,
-        crate::modules::addressbook::get_contact_detail,
-        crate::modules::addressbook::search_contacts,
-        crate::modules::addressbook::get_department_tree,
-        crate::modules::addressbook::export_contacts,
         // Purchase Orders
         crate::modules::purchase_order::list_purchase_orders,
         crate::modules::purchase_order::create_purchase_order,
@@ -538,8 +533,6 @@ pub struct VehicleRequest {
         crate::modules::master_data_lifecycle::destroy_master_data_ref_delete,
         crate::modules::master_data_compliance_audit::generate_audit_report_handler_get,
         crate::modules::db_structure::execute_drop_column_delete,
-        crate::modules::addressbook_graph::batch_delete,
-        crate::modules::addressbook_graph::import_execute,
         crate::modules::master_data_service_registry::mdm_service_heartbeat,
         crate::modules::master_data_service_registry::mdm_service_list,
         crate::modules::master_data_service_registry::mdm_service_health,
@@ -725,55 +718,6 @@ pub struct VehicleRequest {
         crate::modules::consolidation::reports::export_report,
         crate::modules::consolidation::reports::submit_report,
 
-        crate::modules::addressbook_graph::create_group,
-        crate::modules::addressbook_graph::get_group,
-        crate::modules::addressbook_graph::group_tree,
-        crate::modules::addressbook_graph::update_group,
-        crate::modules::addressbook_graph::delete_group,
-        crate::modules::addressbook_graph::move_groups,
-        crate::modules::addressbook_graph::copy_group,
-        crate::modules::addressbook_graph::sort_group_contacts,
-        crate::modules::addressbook_graph::sort_groups_batch,
-        crate::modules::addressbook_graph::list_group_contacts,
-        crate::modules::addressbook_graph::add_group_contacts,
-        crate::modules::addressbook_graph::remove_group_contacts,
-        crate::modules::addressbook_graph::batch_add_group_contacts,
-        crate::modules::addressbook_graph::remove_group_contact,
-        crate::modules::addressbook_graph::add_favorite,
-        crate::modules::addressbook_graph::list_favorites,
-        crate::modules::addressbook_graph::delete_favorite,
-        crate::modules::addressbook_graph::sort_favorites,
-        crate::modules::addressbook_graph::create_tag,
-        crate::modules::addressbook_graph::list_tags,
-        crate::modules::addressbook_graph::get_tag,
-        crate::modules::addressbook_graph::update_tag,
-        crate::modules::addressbook_graph::delete_tag,
-        crate::modules::addressbook_graph::list_tag_contacts,
-        crate::modules::addressbook_graph::add_tag_contacts,
-        crate::modules::addressbook_graph::remove_tag_contact,
-        crate::modules::addressbook_graph::list_contact_tags,
-        crate::modules::addressbook_graph::add_contact_tags,
-        crate::modules::addressbook_graph::clear_contact_tags,
-        crate::modules::addressbook_graph::remove_contact_tag,
-        crate::modules::addressbook_graph::batch_tags,
-        crate::modules::addressbook_graph::batch_groups,
-        crate::modules::addressbook_graph::import_template,
-        crate::modules::addressbook_graph::validate_import,
-        crate::modules::addressbook_graph::list_import_tasks,
-        crate::modules::addressbook_graph::list_export_tasks,
-        crate::modules::addressbook_graph::get_import_task,
-        crate::modules::addressbook_graph::get_export_task,
-        crate::modules::addressbook_graph::delete_import_task,
-        crate::modules::addressbook_graph::export_contacts_task,
-        crate::modules::addressbook_graph::find_duplicates,
-        crate::modules::openapi::_doc_addressbook_batch_update_post,
-        crate::modules::openapi::_doc_addressbook_contacts_merge_post,
-        crate::modules::openapi::_doc_addressbook_contacts_id_shared_with_get,
-        crate::modules::openapi::_doc_addressbook_groups_id_share_post,
-        crate::modules::openapi::_doc_addressbook_groups_id_share_sid_delete,
-        crate::modules::openapi::_doc_addressbook_groups_id_sharees_get,
-        crate::modules::openapi::_doc_addressbook_shared_id_get,
-        crate::modules::openapi::_doc_addressbook_shared_id_delete,
         crate::modules::openapi::_doc_internal_searchable_snapshot_get,
         crate::modules::openapi::_doc_api_erp_db_tables_name_get,
         crate::modules::openapi::_doc_api_erp_master_data_entities_entity_type_owner_get,
@@ -862,134 +806,6 @@ pub struct VehicleRequest {
     )
 )]
 pub struct ErpApiDoc;
-
-/// 文档用：/api/erp/addressbook/batch/update（POST）
-#[utoipa::path(
-    post,
-    path = "/api/erp/addressbook/batch/update",
-    tag = "ERP",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["erp:addressbook:update"]))
-)]
-#[allow(dead_code)]
-fn _doc_addressbook_batch_update_post() {}
-
-/// 文档用：/api/erp/addressbook/contacts/merge（POST）
-#[utoipa::path(
-    post,
-    path = "/api/erp/addressbook/contacts/merge",
-    tag = "ERP",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["erp:addressbook:update"]))
-)]
-#[allow(dead_code)]
-fn _doc_addressbook_contacts_merge_post() {}
-
-/// 文档用：/api/erp/addressbook/contacts/{id}/shared-with（GET）
-#[utoipa::path(
-    get,
-    path = "/api/erp/addressbook/contacts/{id}/shared-with",
-    tag = "ERP",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["erp:addressbook:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_addressbook_contacts_id_shared_with_get() {}
-
-/// 文档用：/api/erp/addressbook/groups/{id}/share（POST）
-#[utoipa::path(
-    post,
-    path = "/api/erp/addressbook/groups/{id}/share",
-    tag = "ERP",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["erp:addressbook:update"]))
-)]
-#[allow(dead_code)]
-fn _doc_addressbook_groups_id_share_post() {}
-
-/// 文档用：/api/erp/addressbook/groups/{id}/share/{sid}（DELETE）
-#[utoipa::path(
-    delete,
-    path = "/api/erp/addressbook/groups/{id}/share/{sid}",
-    tag = "ERP",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["erp:addressbook:delete"]))
-)]
-#[allow(dead_code)]
-fn _doc_addressbook_groups_id_share_sid_delete() {}
-
-/// 文档用：/api/erp/addressbook/groups/{id}/sharees（GET）
-#[utoipa::path(
-    get,
-    path = "/api/erp/addressbook/groups/{id}/sharees",
-    tag = "ERP",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["erp:addressbook:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_addressbook_groups_id_sharees_get() {}
-
-/// 文档用：/api/erp/addressbook/shared/{id}（GET）
-#[utoipa::path(
-    get,
-    path = "/api/erp/addressbook/shared/{id}",
-    tag = "ERP",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["erp:addressbook:read"]))
-)]
-#[allow(dead_code)]
-fn _doc_addressbook_shared_id_get() {}
-
-/// 文档用：/api/erp/addressbook/shared/{id}（DELETE）
-#[utoipa::path(
-    delete,
-    path = "/api/erp/addressbook/shared/{id}",
-    tag = "ERP",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["erp:addressbook:delete"]))
-)]
-#[allow(dead_code)]
-fn _doc_addressbook_shared_id_delete() {}
 
 /// 文档用：/api/erp/internal/searchable-snapshot（GET）
 #[utoipa::path(

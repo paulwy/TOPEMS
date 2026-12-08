@@ -1,13 +1,13 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
-  "updated_at": "2026-12-07",
-  "count": 277,
+  "updated_at": "2026-12-08",
+  "count": 269,
   "by_crate": {
     "analytics": 13,
     "communication": 12,
     "crm": 2,
     "ehs": 26,
-    "erp": 23,
+    "erp": 15,
     "finance": 22,
     "gis": 1,
     "hrm": 5,
@@ -394,62 +394,6 @@
       "path": "/api/ehs/occupational-health/exam-records/{id}",
       "domain": "ehs",
       "file": "svc/ehs/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_addressbook_batch_update_post",
-      "method": "POST",
-      "path": "/api/erp/addressbook/batch/update",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_addressbook_contacts_merge_post",
-      "method": "POST",
-      "path": "/api/erp/addressbook/contacts/merge",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_addressbook_contacts_id_shared_with_get",
-      "method": "GET",
-      "path": "/api/erp/addressbook/contacts/{id}/shared-with",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_addressbook_groups_id_share_post",
-      "method": "POST",
-      "path": "/api/erp/addressbook/groups/{id}/share",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_addressbook_groups_id_share_sid_delete",
-      "method": "DELETE",
-      "path": "/api/erp/addressbook/groups/{id}/share/{sid}",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_addressbook_groups_id_sharees_get",
-      "method": "GET",
-      "path": "/api/erp/addressbook/groups/{id}/sharees",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_addressbook_shared_id_get",
-      "method": "GET",
-      "path": "/api/erp/addressbook/shared/{id}",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_addressbook_shared_id_delete",
-      "method": "DELETE",
-      "path": "/api/erp/addressbook/shared/{id}",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
     },
     {
       "symbol": "_doc_internal_searchable_snapshot_get",
