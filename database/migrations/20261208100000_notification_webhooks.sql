@@ -61,6 +61,7 @@ CREATE INDEX IF NOT EXISTS idx_core_notification_webhook_deliveries_event
 
 
 ALTER TABLE public.core_notification_webhooks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.core_notification_webhooks FORCE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS tenant_isolation ON public.core_notification_webhooks;
 CREATE POLICY tenant_isolation ON public.core_notification_webhooks
