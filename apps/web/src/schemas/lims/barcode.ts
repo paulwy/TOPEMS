@@ -1,5 +1,12 @@
 /**
  * 条码管理 Schema — 驱动 BarcodePage 的完整 CRUD
+ *
+ * 真表 lims.qa_lims_sample_barcodes 只有：
+ * barcode / barcode_type / sample_id / sample_no / rfid_tag / print_count /
+ * status / generated_by / generated_at / last_printed_at / created_at / updated_at。
+ * 之前 schema 里的 format / content / prefix / printed_at / scanned_at / sample_name
+ * 全部是凭空的列，后端 serde 静默丢弃，前端永远显示 '-'。
+ * 状态码（DB 实值）：active / disabled（生成写 active，打印只加 print_count 不改状态）。
  */
 
 import type { EntitySchema } from '@/schema-dsl';
@@ -10,25 +17,13 @@ const statusColorMap: Record<
   string,
   'default' | 'primary' | 'success' | 'warning' | 'error' | 'info'
 > = {
-  [i18n.t('schemas.barcode.k0')]: 'success',
-  [i18n.t('schemas.barcode.k1')]: 'info',
-  [i18n.t('schemas.barcode.k2')]: 'primary',
-  [i18n.t('schemas.barcode.k3')]: 'default',
-  normal: 'success',
-  printed: 'info',
-  scanned: 'primary',
+  active: 'success',
   disabled: 'default',
 };
 
 const statusLabelMap: Record<string, string> = {
-  [i18n.t('schemas.barcode.k4')]: i18n.t('lims.barcode.k0'),
-  [i18n.t('schemas.barcode.k5')]: i18n.t('lims.barcode.k1'),
-  [i18n.t('schemas.barcode.k6')]: i18n.t('lims.barcode.k2'),
-  [i18n.t('schemas.barcode.k7')]: i18n.t('lims.barcode.k3'),
-  normal: i18n.t('lims.barcode.k4'),
-  printed: i18n.t('lims.barcode.k5'),
-  scanned: i18n.t('lims.barcode.k6'),
-  disabled: i18n.t('lims.barcode.k7'),
+  active: i18n.t('lims.barcode.k0'),
+  disabled: i18n.t('lims.barcode.k3'),
 };
 
 export const barcodeSchema: EntitySchema = {
@@ -81,58 +76,60 @@ export const barcodeSchema: EntitySchema = {
       listWidth: 120,
     },
     {
-      name: 'format',
-      hideInForm: true,
-      label: i18n.t('lims.barcode.k12'),
-      type: 'select',
-      defaultValue: 'CODE128',
-      options: {
-        type: 'static',
-        options: [
-          { value: 'CODE128', label: 'CODE128' },
-          { value: 'CODE39', label: 'CODE39' },
-          { value: 'EAN13', label: 'EAN13' },
-          { value: 'EAN8', label: 'EAN8' },
-          { value: 'UPC', label: 'UPC' },
-          { value: 'QR_CODE', label: i18n.t('lims.barcode.k13') },
-        ],
-      },
-      listWidth: 100,
+      // 后端字段名是 count（生成条码的数量），此前叫 quantity 会被静默丢弃
+      name: 'count',
+      label: i18n.t('lims.barcode.k31'),
+      type: 'number',
+      defaultValue: 1,
+      showInList: false,
+      // 1-100 由后端 generate_barcode 兜底校验（前端不拦，避免双层规则漂移）
     },
     {
-      name: 'sample_name',
+      name: 'sample_id',
+      label: i18n.t('lims.barcode.id_33'),
+      type: 'select',
+      showInList: false,
+    },
+    {
+      name: 'sample_no',
       hideInForm: true,
       label: i18n.t('lims.barcode.k14'),
       type: 'text',
       listWidth: 140,
-      renderCell: (row: Record<string, unknown>, _index: number) => String(row.sample_name || '-'),
+      renderCell: (row: Record<string, unknown>, _index: number) => String(row.sample_no || '-'),
+    },
+    {
+      name: 'rfid_tag',
+      label: i18n.t('lims.barcode.k25'),
+      type: 'text',
+      showInList: false,
+      validation: [{ type: 'maxLength', value: 128 }],
     },
     {
       name: 'status',
-      hideInForm: true,
+      // 生成即 active；编辑态只允许 active/disabled 两码互转
       label: i18n.t('lims.barcode.k15'),
       type: 'select',
-      defaultValue: i18n.t('lims.barcode.k16'),
+      defaultValue: 'active',
       options: {
         type: 'static',
         options: [
-          { value: i18n.t('lims.barcode.k17'), label: i18n.t('lims.barcode.k18') },
-          { value: i18n.t('lims.barcode.k19'), label: i18n.t('lims.barcode.k20') },
-          { value: i18n.t('lims.barcode.k21'), label: i18n.t('lims.barcode.k22') },
-          { value: i18n.t('lims.barcode.k23'), label: i18n.t('lims.barcode.k24') },
+          { value: 'active', label: i18n.t('lims.barcode.k0') },
+          { value: 'disabled', label: i18n.t('lims.barcode.k3') },
         ],
       },
       listWidth: 100,
     },
     {
-      name: 'content',
+      name: 'print_count',
       hideInForm: true,
-      label: i18n.t('lims.barcode.k25'),
-      type: 'text',
-      showInList: false,
+      label: i18n.t('lims.barcode.k27'),
+      type: 'number',
+      listWidth: 90,
     },
     {
       name: 'generated_at',
+      hideInForm: true,
       label: i18n.t('lims.barcode.k26'),
       type: 'date',
       listWidth: 130,
@@ -143,24 +140,19 @@ export const barcodeSchema: EntitySchema = {
       },
     },
     {
-      name: 'printed_at',
-      label: i18n.t('lims.barcode.k27'),
+      name: 'last_printed_at',
+      hideInForm: true,
+      label: i18n.t('lims.barcode.k28'),
       type: 'date',
-      listWidth: 130,
+      showInList: false,
       renderCell: (row: Record<string, unknown>, _index: number) => {
-        const value = row.printed_at;
+        const value = row.last_printed_at;
         if (!value) return '-';
         return new Date(value as string).toLocaleDateString('zh-CN');
       },
     },
     {
-      name: 'scanned_at',
-      label: i18n.t('lims.barcode.k28'),
-      type: 'date',
-      showInList: false,
-    },
-    {
-      name: 'created_by',
+      name: 'generated_by',
       hideInForm: true,
       label: i18n.t('lims.barcode.k29'),
       type: 'text',
@@ -168,29 +160,9 @@ export const barcodeSchema: EntitySchema = {
     },
     {
       name: 'created_at',
+      hideInForm: true,
       label: i18n.t('lims.barcode.k30'),
       type: 'date',
-      showInList: false,
-    },
-    {
-      // 后端字段名是 count（生成条码的数量），此前叫 quantity 会被静默丢弃
-      name: 'count',
-      label: i18n.t('lims.barcode.k31'),
-      type: 'number',
-      defaultValue: 1,
-      showInList: false,
-    },
-    {
-      name: 'prefix',
-      hideInForm: true,
-      label: i18n.t('lims.barcode.k32'),
-      type: 'text',
-      showInList: false,
-    },
-    {
-      name: 'sample_id',
-      label: i18n.t('lims.barcode.id_33'),
-      type: 'select',
       showInList: false,
     },
   ],
@@ -199,13 +171,12 @@ export const barcodeSchema: EntitySchema = {
     columns: [
       'barcode',
       'barcode_type',
-      'format',
-      'sample_name',
+      'sample_no',
       'status',
+      'print_count',
       'generated_at',
-      'printed_at',
     ],
-    searchFields: ['barcode', 'sample_name'],
+    searchFields: ['barcode', 'sample_no'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
@@ -214,15 +185,26 @@ export const barcodeSchema: EntitySchema = {
     },
     filters: [
       {
+        id: 'barcode_type',
+        label: i18n.t('lims.barcode.k11'),
+        type: 'select',
+        options: [
+          { label: i18n.t('lims.barcode.k35'), value: 'all' },
+          { label: 'Code 128', value: 'code128' },
+          { label: 'Code 39', value: 'code39' },
+          { label: 'QR Code', value: 'qr' },
+          { label: 'EAN-13', value: 'ean13' },
+          { label: 'UPC', value: 'upc' },
+        ],
+      },
+      {
         id: 'status',
         label: i18n.t('lims.barcode.k34'),
         type: 'select',
         options: [
           { label: i18n.t('lims.barcode.k35'), value: 'all' },
-          { label: i18n.t('lims.barcode.k36'), value: i18n.t('lims.barcode.k37') },
-          { label: i18n.t('lims.barcode.k38'), value: i18n.t('lims.barcode.k39') },
-          { label: i18n.t('lims.barcode.k40'), value: i18n.t('lims.barcode.k41') },
-          { label: i18n.t('lims.barcode.k42'), value: i18n.t('lims.barcode.k43') },
+          { label: i18n.t('lims.barcode.k36'), value: 'active' },
+          { label: i18n.t('lims.barcode.k42'), value: 'disabled' },
         ],
       },
     ],
@@ -233,11 +215,11 @@ export const barcodeSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('lims.barcode.k44'),
-      fields: ['barcode_type', 'format', 'quantity', 'prefix'],
+      fields: ['barcode_type', 'count'],
     },
     {
       title: i18n.t('lims.barcode.k45'),
-      fields: ['sample_id', 'content'],
+      fields: ['sample_id', 'rfid_tag', 'status'],
     },
   ],
 

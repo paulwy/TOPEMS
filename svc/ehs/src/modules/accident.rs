@@ -6,7 +6,7 @@ use axum::{
     routing::*,
     Extension, Json, Router,
 };
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use topems_shared_auth::auth::Claims;
@@ -62,12 +62,44 @@ pub fn create_routes() -> Router<AppState> {
         )
 }
 
+/// 事故类别码（DB 列 accident_type），与前端 accidentSchema 选项一一对应。
+pub const ACCIDENT_TYPE_CODES: &[&str] = &["safety", "environment", "health", "property"];
+/// 事故等级码（DB 列 severity），从轻到重：general < larger < major < particularly_major。
+pub const ACCIDENT_SEVERITY_CODES: &[&str] =
+    &["general", "larger", "major", "particularly_major"];
+
+/// 词表校验：类别允许为空（历史行），等级必填；非法值由调用方转 400。
+fn validate_accident_vocab(accident_type: Option<&str>, severity: &str) -> Result<(), &'static str> {
+    if let Some(t) = accident_type {
+        if !ACCIDENT_TYPE_CODES.contains(&t) {
+            return Err("无效的事故类别");
+        }
+    }
+    if !ACCIDENT_SEVERITY_CODES.contains(&severity) {
+        return Err("无效的事故等级");
+    }
+    Ok(())
+}
+
+/// 兼容两种入参：完整 RFC3339 时间戳，或 `YYYY-MM-DD` 纯日期（按 UTC 零点落库）。
+fn parse_occurred_at(raw: &str) -> Option<DateTime<Utc>> {
+    if let Ok(dt) = DateTime::parse_from_rfc3339(raw) {
+        return Some(dt.with_timezone(&Utc));
+    }
+    let date_part = raw.get(..10).unwrap_or(raw);
+    NaiveDate::parse_from_str(date_part, "%Y-%m-%d")
+        .ok()
+        .and_then(|d| d.and_hms_opt(0, 0, 0))
+        .map(|dt| DateTime::from_naive_utc_and_offset(dt, Utc))
+}
+
 #[derive(Debug, Deserialize)]
 pub struct AccidentQuery {
     pub page: Option<i64>,
     pub page_size: Option<i64>,
     pub status: Option<String>,
     pub severity: Option<String>,
+    pub accident_type: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -275,6 +307,13 @@ pub async fn list_accidents(
         where_clause.push_str(&format!(" AND severity = ${}", params.len() + filter_base));
         params.push(severity.clone());
     }
+    if let Some(accident_type) = &q.accident_type {
+        where_clause.push_str(&format!(
+            " AND accident_type = ${}",
+            params.len() + filter_base
+        ));
+        params.push(accident_type.clone());
+    }
 
     let sql = format!(
         r#"
@@ -350,6 +389,10 @@ pub async fn report_accident(
     _headers: HeaderMap,
     Json(req): Json<CreateAccidentRequest>,
 ) -> ApiResponse<Accident> {
+    // 先验词表，非法码不落库（severity 必填、accident_type 可空）
+    if let Err(msg) = validate_accident_vocab(req.accident_type.as_deref(), &req.severity) {
+        return ApiResponse::bad_request(msg);
+    }
     // 生产端契约：事故上报必须带租户；无租户的公共行无法产生可归属的 EhsAccidentReported，
     // 直接拒绝，禁止落 nil 租户行或用 nil 发事件。
     let tenant_id = match resolve_create_tenant(&claims) {
@@ -371,11 +414,7 @@ pub async fn report_accident(
         uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
     );
     let id = uuid::Uuid::new_v4();
-    let occurred_at = req
-        .occurred_at
-        .as_deref()
-        .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
-        .map(|d| d.with_timezone(&chrono::Utc));
+    let occurred_at = req.occurred_at.as_deref().and_then(parse_occurred_at);
     let accident = Accident {
         id: id.to_string(),
         accident_no: accident_no.clone(),
@@ -563,6 +602,9 @@ pub async fn update_accident(
             return ApiResponse::server_error("数据库事务不可用");
         }
     };
+    if let Err(msg) = validate_accident_vocab(req.accident_type.as_deref(), &req.severity) {
+        return ApiResponse::bad_request(msg);
+    }
     tracing::debug!("Updating accident {}: {:?}", id, req);
 
     let sql = if tenant_scope.tenant_id().is_some() {
@@ -592,11 +634,7 @@ pub async fn update_accident(
         .bind(&req.accident_type)
         .bind(&req.severity)
         .bind(&req.location)
-        .bind(req.occurred_at.and_then(|t| {
-            chrono::DateTime::parse_from_rfc3339(&t)
-                .ok()
-                .map(|d| d.with_timezone(&chrono::Utc))
-        }))
+        .bind(req.occurred_at.as_deref().and_then(parse_occurred_at))
         .bind(req.casualties.unwrap_or(0))
         .bind(req.economic_loss.unwrap_or(0.0))
         .bind(&id);
@@ -1697,28 +1735,29 @@ pub async fn update_incident_action(
     }
 }
 
+/// 按《生产安全事故报告和调查处理条例》阈值给出等级码（与 severity 列同词表）。
 pub fn classify_accident(
     deaths: u32,
     serious_injuries: u32,
     direct_loss_yuan: f64,
 ) -> &'static str {
     if deaths >= 30 || serious_injuries >= 100 || direct_loss_yuan >= 100_000_000.0 {
-        "特别重大"
+        "particularly_major"
     } else if deaths >= 10 || serious_injuries >= 50 || direct_loss_yuan >= 50_000_000.0 {
-        "重大"
+        "major"
     } else if deaths >= 3 || serious_injuries >= 10 || direct_loss_yuan >= 10_000_000.0 {
-        "较大"
+        "larger"
     } else {
-        "一般"
+        "general"
     }
 }
 
+/// 响应时限只按等级码分支，未知码统一按最宽时限，避免拿中文文本做匹配。
 pub fn response_target_hours(level: &str) -> f64 {
     match level {
-        "特别重大" => 1.0,
-        "重大" => 2.0,
-        "较大" => 4.0,
-        "一般" => 8.0,
+        "particularly_major" => 1.0,
+        "major" => 2.0,
+        "larger" => 4.0,
         _ => 8.0,
     }
 }
@@ -1729,50 +1768,74 @@ mod tests {
 
     #[test]
     fn test_classify_general() {
-        assert_eq!(classify_accident(0, 0, 0.0), "一般");
-        assert_eq!(classify_accident(1, 2, 100_000.0), "一般");
-        assert_eq!(classify_accident(2, 9, 9_999_999.0), "一般");
+        assert_eq!(classify_accident(0, 0, 0.0), "general");
+        assert_eq!(classify_accident(1, 2, 100_000.0), "general");
+        assert_eq!(classify_accident(2, 9, 9_999_999.0), "general");
     }
 
     #[test]
     fn test_classify_larger_boundary() {
-        assert_eq!(classify_accident(3, 0, 0.0), "较大");
-        assert_eq!(classify_accident(0, 10, 0.0), "较大");
-        assert_eq!(classify_accident(0, 0, 10_000_000.0), "较大");
-        assert_eq!(classify_accident(9, 49, 49_999_999.0), "较大");
+        assert_eq!(classify_accident(3, 0, 0.0), "larger");
+        assert_eq!(classify_accident(0, 10, 0.0), "larger");
+        assert_eq!(classify_accident(0, 0, 10_000_000.0), "larger");
+        assert_eq!(classify_accident(9, 49, 49_999_999.0), "larger");
     }
 
     #[test]
     fn test_classify_major() {
-        assert_eq!(classify_accident(10, 0, 0.0), "重大");
-        assert_eq!(classify_accident(0, 50, 0.0), "重大");
-        assert_eq!(classify_accident(0, 0, 50_000_000.0), "重大");
-        assert_eq!(classify_accident(29, 99, 99_999_999.0), "重大");
+        assert_eq!(classify_accident(10, 0, 0.0), "major");
+        assert_eq!(classify_accident(0, 50, 0.0), "major");
+        assert_eq!(classify_accident(0, 0, 50_000_000.0), "major");
+        assert_eq!(classify_accident(29, 99, 99_999_999.0), "major");
     }
 
     #[test]
     fn test_classify_especially_major() {
-        assert_eq!(classify_accident(30, 0, 0.0), "特别重大");
-        assert_eq!(classify_accident(0, 100, 0.0), "特别重大");
-        assert_eq!(classify_accident(0, 0, 100_000_000.0), "特别重大");
-        assert_eq!(classify_accident(100, 200, 500_000_000.0), "特别重大");
+        assert_eq!(classify_accident(30, 0, 0.0), "particularly_major");
+        assert_eq!(classify_accident(0, 100, 0.0), "particularly_major");
+        assert_eq!(classify_accident(0, 0, 100_000_000.0), "particularly_major");
+        assert_eq!(classify_accident(100, 200, 500_000_000.0), "particularly_major");
     }
 
     #[test]
     fn test_classify_combined_conditions() {
-        assert_eq!(classify_accident(5, 20, 20_000_000.0), "较大");
-        assert_eq!(classify_accident(15, 30, 30_000_000.0), "重大");
-        assert_eq!(classify_accident(25, 80, 80_000_000.0), "重大");
+        assert_eq!(classify_accident(5, 20, 20_000_000.0), "larger");
+        assert_eq!(classify_accident(15, 30, 30_000_000.0), "major");
+        assert_eq!(classify_accident(25, 80, 80_000_000.0), "major");
     }
 
     #[test]
     fn test_response_target() {
-        assert_eq!(response_target_hours("特别重大"), 1.0);
-        assert_eq!(response_target_hours("重大"), 2.0);
-        assert_eq!(response_target_hours("较大"), 4.0);
-        assert_eq!(response_target_hours("一般"), 8.0);
-        assert_eq!(response_target_hours("未知"), 8.0);
+        assert_eq!(response_target_hours("particularly_major"), 1.0);
+        assert_eq!(response_target_hours("major"), 2.0);
+        assert_eq!(response_target_hours("larger"), 4.0);
+        assert_eq!(response_target_hours("general"), 8.0);
+        assert_eq!(response_target_hours("unknown_level"), 8.0);
         assert_eq!(response_target_hours(""), 8.0);
+    }
+
+    #[test]
+    fn test_parse_occurred_at_accepts_date_and_rfc3339() {
+        let d = parse_occurred_at("2026-12-08").expect("纯日期必须可解析");
+        assert_eq!(d.to_string(), "2026-12-08 00:00:00 UTC");
+        let t = parse_occurred_at("2026-12-08T10:20:30+08:00").expect("RFC3339 必须可解析");
+        assert_eq!(t.to_string(), "2026-12-08 02:20:30 UTC");
+        assert!(parse_occurred_at("2026/12/08").is_none());
+        assert!(parse_occurred_at("中文日期").is_none());
+    }
+
+    #[test]
+    fn test_validate_accident_vocab() {
+        assert!(validate_accident_vocab(Some("safety"), "general").is_ok());
+        assert!(validate_accident_vocab(None, "particularly_major").is_ok());
+        assert_eq!(
+            validate_accident_vocab(Some("安全事故"), "general"),
+            Err("无效的事故类别")
+        );
+        assert_eq!(
+            validate_accident_vocab(Some("safety"), "一般"),
+            Err("无效的事故等级")
+        );
     }
 }
 

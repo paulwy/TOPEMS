@@ -74,6 +74,9 @@ pub struct CreateBarcodeRequest {
     pub sample_id: Option<String>,
     pub count: Option<i32>,
     pub custom_barcode: Option<String>,
+    /// 状态码只允许 active / disabled，缺省 active
+    pub status: Option<String>,
+    pub rfid_tag: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -150,6 +153,9 @@ const BARCODE_TYPES: &[(&str, &str)] = &[
     ("ean13", "EAN-13"),
     ("upc", "UPC"),
 ];
+
+/// 条码状态码（DB 列 status）：生成写 active，人工可停用为 disabled。
+pub const BARCODE_STATUS_CODES: &[&str] = &["active", "disabled"];
 
 #[utoipa::path(
     get,
@@ -304,6 +310,11 @@ pub async fn generate_barcode(
     if !valid_type {
         return ApiResponse::bad_request("无效的条码类型");
     }
+    if let Some(status) = req.status.as_deref() {
+        if !BARCODE_STATUS_CODES.contains(&status) {
+            return ApiResponse::bad_request("无效的条码状态");
+        }
+    }
 
     let count = req.count.unwrap_or(1);
     if count <= 0 || count > 100 {
@@ -348,6 +359,18 @@ pub async fn generate_barcode(
         None => None,
     };
 
+    // tenant_id 必须来自当前租户上下文：此前写 gen_random_uuid() 会把条码挂到随机租户，
+    // 列表查得到但归属错误、跨租户不可见。
+    let tenant_id: Option<Uuid> =
+        sqlx::query_scalar("SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid")
+            .fetch_one(&mut scope)
+            .await
+            .unwrap_or(None);
+    let Some(tenant_id) = tenant_id else {
+        tracing::error!("[lims] 生成条码失败：会话内缺少 app.tenant_id");
+        return ApiResponse::bad_request("缺少租户上下文，拒绝生成条码");
+    };
+
     let mut generated = Vec::new();
 
     for _ in 0..count {
@@ -363,8 +386,8 @@ pub async fn generate_barcode(
 
         let row = sqlx::query(
             r#"
-            INSERT INTO lims.qa_lims_sample_barcodes (barcode, barcode_type, sample_id, sample_no, status, generated_at, tenant_id)
-            VALUES ($1, $2, $3, $4, 'active', NOW(), gen_random_uuid())
+            INSERT INTO lims.qa_lims_sample_barcodes (barcode, barcode_type, sample_id, sample_no, rfid_tag, status, generated_at, tenant_id)
+            VALUES ($1, $2, $3, $4, $5, $6, NOW(), $7)
             RETURNING id, tenant_id, barcode, barcode_type, sample_id, sample_no, rfid_tag, print_count, status,
                       generated_by, generated_at, last_printed_at, created_at, updated_at
             "#
@@ -373,6 +396,9 @@ pub async fn generate_barcode(
         .bind(&req.barcode_type)
         .bind(sample_uuid)
         .bind(&sample_no)
+        .bind(&req.rfid_tag)
+        .bind(req.status.as_deref().unwrap_or("active"))
+        .bind(tenant_id)
         .fetch_one(&mut scope)
         .await;
 
@@ -516,6 +542,12 @@ pub async fn update_barcode(
         Ok(u) => u,
         Err(_) => return ApiResponse::bad_request("无效的条码ID"),
     };
+
+    if let Some(status) = req.status.as_deref() {
+        if !BARCODE_STATUS_CODES.contains(&status) {
+            return ApiResponse::bad_request("无效的条码状态");
+        }
+    }
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
