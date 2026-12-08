@@ -406,6 +406,21 @@
       ],
       "evidence": "本地只读账本（2026-12-09，仅 127.0.0.1 非 prod DSN）：topems_status_baseline_verify 1063 行/max(version)=20261205020000、topems_gate 787 行/max=20261122160000、topems_test_runner 的 _sqlx_migrations 0 行，三库均无 version=20261208480000（该版本晚于所有本地水位）；CI baseline 前向在 480000 RAISE 时事务回滚，亦不会留下 success 行。静态：validate.sh --check Errors=0、Checksum errors=0；gen-manifest.sh --check registered=541/disk=1117/unregistered_pending=0/checksum 一致；check-migrations.mjs 命中本 approved 豁免并仅告警。历史 CI：旧分支 run 48131342206 中 HRM setup API smoke (baseline rebuild) 在回填版本上 SUCCESS（该 run 基于旧 base，最新 main 需本次推送后复跑确认）。生产状态：助手无 prod DSN 且 AGENTS.md 禁止连接 *_prod，故未核验；合并与发布前必须由维护者只读确认 topems_prod._sqlx_migrations 无 20261208480000 且 checksum 未锁定。若生产已应用旧字节，禁止带本 checksum 发布（sqlx 会报 previously applied but has been modified），应回退本文件字节并改走前向补偿/种子清理方案。",
       "approved": true
+    },
+    {
+      "id": "B20261209-notification-force-rls-unapplied",
+      "date": "2026-12-09",
+      "committer": "paulwy",
+      "reason": "通知中心 5 条迁移（20261208080000/090000/100000/110000/130000）此前只 ENABLE ROW LEVEL SECURITY、未 FORCE，契约门禁报 relforcerowsecurity=false，通知 7 张表实际未对表属主强制隔离。本次在投放前补 FORCE ROW LEVEL SECURITY 语句，属未应用迁移的受控输入修正（账本水位最高 20261208070000，均未在该版本之后执行过），不改 DDL 结构、不改策略定义、不改版本号。",
+      "files": [
+        "20261208080000_notification_groups_topics.sql",
+        "20261208090000_notification_digest_scheduled.sql",
+        "20261208100000_notification_webhooks.sql",
+        "20261208110000_notification_providers.sql",
+        "20261208130000_notification_bulk_tasks.sql"
+      ],
+      "evidence": "diff 仅为在既有 ENABLE ROW LEVEL SECURITY 之后各增一行 FORCE ROW LEVEL SECURITY（08080000/090000 各 2 行，其余各 1 行）；无新增/删除表列、无策略变更、无事务块变动。validate.sh Errors 0 / Checksum 0 / Duplicate 0；gen-manifest --check 无漂移；check-migrations 命中本豁免仅告警。本地无 prod DSN（AGENTS.md 禁止连接 *_prod），投放前需维护者只读确认上述 5 个版本在目标库 _sqlx_migrations 无 success 行且 checksum 未锁定。",
+      "approved": true
     }
   ]
 }

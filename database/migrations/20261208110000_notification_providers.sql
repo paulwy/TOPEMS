@@ -27,6 +27,7 @@ CREATE INDEX IF NOT EXISTS idx_core_notification_providers_tenant
 
 
 ALTER TABLE public.core_notification_providers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.core_notification_providers FORCE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS tenant_isolation ON public.core_notification_providers;
 CREATE POLICY tenant_isolation ON public.core_notification_providers
