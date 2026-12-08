@@ -906,5 +906,10 @@
   "bi.drilldown_page.k25": "Roll Up",
   "bi.drilldown_page.k26": "Confirm Drilldown",
   "bi.nav.bi-drilldown": "Drilldown Paths",
-  "bi.nav.bi-drilldown_desc": "Execute drill down / roll up along a level path"
+  "bi.nav.bi-drilldown_desc": "Execute drill down / roll up along a level path",
+  "bi.bi_visualization_page.k30": "Dashboard",
+  "bi.bi_visualization_page.k31": "All Dashboards",
+  "bi.bi_visualization_page.k32": "Server record updated at",
+  "bi.bi_visualization_page.k33": "Save to server",
+  "bi.bi_visualization_page.k34": "Preview data"
 }

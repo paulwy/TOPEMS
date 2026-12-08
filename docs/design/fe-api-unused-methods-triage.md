@@ -46,7 +46,7 @@ node scripts/ci/check-api-call-sites.mjs \
 
 | 分层 | 方法数 | 含义 |
 |---|---|---|
-| 页面/组件有调用点（`used-app`，含聚合路径解析） | 2380 | 真在用 |
+| 页面/组件有调用点（`used-app`，含聚合路径解析、直接函数调用） | 2479 | 真在用 |
 | 仅 api 层内部包装（`used-api-internal`，含 shorthand 聚合成员） | 1115 | 导出面无人用，底层有调用 |
 | 无任何调用点 | 3264 | 其中方法名全 src 零出现的属强证据，其余需复核 |
 
@@ -54,14 +54,14 @@ node scripts/ci/check-api-call-sites.mjs \
 
 | 判定 | 对象数 | 方法数 | 含义与处置 |
 |---|---|---|---|
-| `used` | 456 | — | 不动 |
-| `clean-dead` 且 `typesLeaked=0` | **29** | **29** | 全部是 `qms/adapters.ts` 的字段映射函数，**人工保留**（见下） |
+| `used` | 553 | — | 不动 |
+| `clean-dead` 且 `typesLeaked=0` | **3** | 3 | `qms/adapters.ts` 三个成对映射里的单个成员，保留（见下） |
 | `clean-dead` + `typesLeaked=1` | **0** | 0 | B 档已清空（见下：口径纠正后无需迁类型） |
-| `test-covered` | 16 | — | C 档：有单测覆盖、页面不用的"已实现未接线"能力，删前要产品裁决 |
-| `review` | 207 | — | D 档：聚合暴露 407 个对象、基础设施 104 个对象落在这里，其余是映射表/动态键 |
-| `api-only` | 147 | — | E 档：只裁导出面，内部包装链保留 |
+| `test-covered` | 11 | — | C 档：有单测覆盖、页面不用的"已实现未接线"能力，产品已裁决**接线** |
+| `review` | 114 | — | D 档：聚合暴露 407 个对象、基础设施 104 个对象落在这里，其余是映射表/动态键 |
+| `api-only` | 174 | — | E 档：只裁导出面，内部包装链保留 |
 
-> 口径迭代：387（首版）→ 275（加测试/类型两维）→ 247（加短名链）→ 201（加聚合暴露）→ 90（三批删除）→ 29（四批删除）→ **29**（五批删除后，全部为 qms 适配层）。
+> 口径迭代：387（首版）→ 275（加测试/类型两维）→ 247（加短名链）→ 201（加聚合暴露）→ 90（三批删除）→ 29（四批删除）→ 29（五批）→ **3**（补直接调用识别后）。
 > 每次收缩都发生在真正动手删的时候，被 tsc 抓回来的误判有：`paymentApi`、`currencyApi`、
 > `expenseApprovalApi`、`ruleTypedApi`、`analyticsApi`（短名链），`pdmVersionApi`、`pmApi` 的
 > `benefits/qualityCheck` 等（聚合 key 与对象名不同、复数形态），以及批四的
@@ -76,7 +76,8 @@ node scripts/ci/check-api-call-sites.mjs \
 | 批 2 | 整文件可删 + 文件级 import 检查 + 短名零痕迹 | 9 文件 / 19 对象 / 52 方法 | 已合入（本次，池 v174） |
 | 批 3 | 文件内含活对象：函数级引用检查后摘除死函数 | 14 文件 / 111 函数 | 已合入（本次，池 v175） |
 | 批 4 | 剩余 A 档（对象形态 + index 再导出链）+ 第五维薄壳判定 | 19 文件 / **56 对象 / 73 方法** | 已合入（本次，池 v176） |
-| 批 5 | B 档单函数（ai 12 + tms 1） | 4 文件 / 13 函数 | 已合入（本次，池 v178） |
+| 批 5 | B 档单函数（ai 12 + tms 1） | 4 文件 / 13 函数 | 已合入（#914，池 v178） |
+| 批 6a | C 档接线：widget 4 个方法接进可视化页 | 1 页面 / 4 方法 | 已合入（本次，池 v180） |
 
 批 4 删除清单：`pm/{document,report,budget,contract,notification,risk}.ts` 的 8 个死对象
 （`documentFolderApi`、`documentVersionApi`、`reportTemplateApi`、`budgetItemApi`、`projectContractApi`、
@@ -137,23 +138,52 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 `No value exists in scope for the shorthand property`。补上后 `used-api-internal` 1068 → **1115**，
 `review` 从 256 降到 207——一批「被同文件聚合对象挂着的函数」归位到 api-only，不再可能被误判可删。
 
-## C 档（16 个对象 / 16 方法：有单测的未接线能力）
+## C 档（11 个对象 / 11 方法：有单测的未接线能力，已裁决接线）
 
-| 模块 | 对象 | 文件 |
+产品裁决：**接线**，不做删除（删了会同时丢掉已实现能力和单测）。
+
+| 模块 | 对象 | 文件 | 状态 |
+|---|---|---|---|
+| bi | `fetchWidgetsByDashboard` / `fetchWidget` / `updateWidget` / `fetchWidgetData` | `api/bi/widget.ts` | 已接线（批 6a，`BIVisualizationPage`） |
+| bi | `fetchDashboard` / `fetchPublicDashboards` / `fetchUserDashboards` / `fetchDashboardTemplate` | `api/bi/dashboard.ts` | 待接 |
+| bi | `createComparison` / `updateComparison` / `deleteComparison` | `api/bi/comparison.ts` | 待接 |
+| bi | `fetchModuleAnalytics` | `api/bi/analytics.ts` | 待接 |
+| bi | `getDatasetPreview` | `api/bi/dataset.ts` | 待接 |
+| ai | `getDocument` | `api/ai/businessIntelligence.ts` | 待接 |
+| wms | `getAuditLog` | `api/wms/audit.ts` | 待接 |
+
+批 6a 接线方式（不造摆设，都是页面上真实缺的能力）：
+
+- **仪表盘筛选**：工具栏加下拉，选了某个仪表盘后用 `fetchWidgetsByDashboard(id)` 拉该仪表盘下的组件；
+- **服务端详情**：选中组件时 `fetchWidget(id)` 拉一次，面板显示服务端 `updated_at`，不再只信本地 state；
+- **保存到服务端**：编辑坐标/标题后点保存走 `updateWidget(id, {...})`——此前拖拽改动刷新即丢；
+- **数据预览**：`fetchWidgetData(id)` 拉组件数据，展开在原面板里。
+
+### 第七维：直接函数调用 `foo(...)`
+
+首版只认 `X.m()` 属性访问与解构，`import { createSession }` 后直接 `createSession(module)` 的调用全部漏判，
+131 个对象被判"没人用"。补上 `CallExpression.callee` 为 Identifier 的登记后：
+
+| 指标 | 修前 | 修后 |
 |---|---|---|
-| ai | `getDocument` | `api/ai/businessIntelligence.ts` |
-| bi | `fetchModuleAnalytics` | `api/bi/analytics.ts` |
-| bi | `createComparison` / `updateComparison` / `deleteComparison` | `api/bi/comparison.ts` |
-| bi | `fetchDashboard` / `fetchPublicDashboards` / `fetchUserDashboards` / `fetchDashboardTemplate` | `api/bi/dashboard.ts` |
-| bi | `getDatasetPreview` | `api/bi/dataset.ts` |
-| bi | `fetchWidgetsByDashboard` / `fetchWidget` / `updateWidget` / `fetchWidgetData` | `api/bi/widget.ts` |
-| hrm | `buildQueryString` | `api/hrm/types.ts` |
-| wms | `getAuditLog` | `api/wms/audit.ts` |
+| `used-app` | 2380 | **2479** |
+| `cleanDead` | 29 | **3** |
+| `review` | 207 | **114** |
+| `api-only` | 147 | **174** |
 
-这批有单测覆盖、页面不接，删前要产品一句话。`wmsApprovalApi` 经聚合路径修正后已归 `used`（脚本此前漏判，
-页面通过 `wmsApi.approvals.*` 调用），不再列在 C 档。
+这是本主线第五次被证伪：**A 档越删越少不是删完了，而是判定维度不够**。29 个 qms 适配器里 26 个其实是同文件内互调。
 
-## E 档（101 个对象 / 只裁导出面）
+## D 档扫描结论（review 114：可删候选 0）
+
+按 `appMentions` 人工扫一遍（46 个对象名在 api 层外出现、却没有任何方法调用），逐条看命中位置：
+
+- `realCode=0`（只出现在注释/字符串/测试 mock）的对象：**0 个**
+- 引用形式就三类：传给通用封装（`createCrudPageAdapter(expenseLimitApi)`）、作为对象成员挂到别的封装上（`api: datasetCrudApi`）、别名/直接调用
+- 余下 68 个是聚合短名与聚合暴露命中，更是真在用
+
+结论：D 档不产生死代码，继续在这层删收益为 0，停止。
+
+## E 档（101 个对象 / 只裁导出面）## E 档（101 个对象 / 只裁导出面）
 
 | 模块 | 对象 | 方法数 | 文件 |
 |---|---|---|---|
