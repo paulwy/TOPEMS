@@ -94,15 +94,27 @@ async fn fetch_supplier(db: &PgPool, entity_id: Uuid) -> Option<SupplierSnapshot
     Some(SupplierSnapshot {
         tenant_id: row.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
         name: row.try_get::<Option<String>, _>("name").ok().flatten(),
-        supplier_no: row.try_get::<Option<String>, _>("supplier_no").ok().flatten(),
+        supplier_no: row
+            .try_get::<Option<String>, _>("supplier_no")
+            .ok()
+            .flatten(),
         category: row.try_get::<Option<String>, _>("category").ok().flatten(),
-        credit_rating: row.try_get::<Option<String>, _>("credit_rating").ok().flatten(),
-        contact_person: row.try_get::<Option<String>, _>("contact_person").ok().flatten(),
+        credit_rating: row
+            .try_get::<Option<String>, _>("credit_rating")
+            .ok()
+            .flatten(),
+        contact_person: row
+            .try_get::<Option<String>, _>("contact_person")
+            .ok()
+            .flatten(),
         phone: row.try_get::<Option<String>, _>("phone").ok().flatten(),
         email: row.try_get::<Option<String>, _>("email").ok().flatten(),
         address: row.try_get::<Option<String>, _>("address").ok().flatten(),
         status: row.try_get::<Option<String>, _>("status").ok().flatten(),
-        updated_at: row.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
+        updated_at: row
+            .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+            .ok()
+            .flatten(),
     })
 }
 
@@ -225,15 +237,27 @@ pub async fn searchable_snapshot(
         let snap = SupplierSnapshot {
             tenant_id: row.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
             name: row.try_get::<Option<String>, _>("name").ok().flatten(),
-            supplier_no: row.try_get::<Option<String>, _>("supplier_no").ok().flatten(),
+            supplier_no: row
+                .try_get::<Option<String>, _>("supplier_no")
+                .ok()
+                .flatten(),
             category: row.try_get::<Option<String>, _>("category").ok().flatten(),
-            credit_rating: row.try_get::<Option<String>, _>("credit_rating").ok().flatten(),
-            contact_person: row.try_get::<Option<String>, _>("contact_person").ok().flatten(),
+            credit_rating: row
+                .try_get::<Option<String>, _>("credit_rating")
+                .ok()
+                .flatten(),
+            contact_person: row
+                .try_get::<Option<String>, _>("contact_person")
+                .ok()
+                .flatten(),
             phone: row.try_get::<Option<String>, _>("phone").ok().flatten(),
             email: row.try_get::<Option<String>, _>("email").ok().flatten(),
             address: row.try_get::<Option<String>, _>("address").ok().flatten(),
             status: row.try_get::<Option<String>, _>("status").ok().flatten(),
-            updated_at: row.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
+            updated_at: row
+                .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                .ok()
+                .flatten(),
         };
         out.push(snap.into_payload(entity_id));
     }
