@@ -5086,3 +5086,10 @@ backfilled_legacy_versions:
     effect: "第 14 批码值化：mes.process_flows.unit 增加三码 CHECK（pcs_per_hour/units_per_hour/sets_per_hour），NOT VALID；原自由文本/中文译名只挡后续写入，表当前 0 行。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 ADD CONSTRAINT（DO 块内判存在，NOT VALID）。已移除对存量越界值的 RAISE 阻断，避免 DB 集成种子数据阻塞迁移链。"
     note: "2026-12-09 第 14 批工艺流程产能单位码值化（#949）；本条目补台账登记，并将加约束改为幂等。"
+  - version: "20261208530000"
+    file: "database/migrations/20261208530000_pdm_unit_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），#957 合入时只落了迁移与前后端契约，台账缺条目。"
+    effect: "第 15 批码值化：pdm.pdm_bom_items.unit 增加四码 CHECK（kg/pcs/m/l）、pdm.pdm_production_batches.unit 增加四码 CHECK（kg/pcs/box/bottle），均 NOT VALID；原自由文本/中文译名只挡后续写入。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；2 条 ADD CONSTRAINT（DO 块内 pg_constraint 判存在，NOT VALID）。已移除对存量越界值的 RAISE 阻断，避免 DB 集成种子数据阻塞迁移链。"
+    note: "2026-12-09 第 15 批 PDM 单位码值化（#957）；本条目补台账登记，并将加约束改为幂等。"

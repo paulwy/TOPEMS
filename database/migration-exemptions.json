@@ -421,6 +421,17 @@
       ],
       "evidence": "diff 仅为在既有 ENABLE ROW LEVEL SECURITY 之后各增一行 FORCE ROW LEVEL SECURITY（08080000/090000 各 2 行，其余各 1 行）；无新增/删除表列、无策略变更、无事务块变动。validate.sh Errors 0 / Checksum 0 / Duplicate 0；gen-manifest --check 无漂移；check-migrations 命中本豁免仅告警。本地无 prod DSN（AGENTS.md 禁止连接 *_prod），投放前需维护者只读确认上述 5 个版本在目标库 _sqlx_migrations 无 success 行且 checksum 未锁定。",
       "approved": true
+    },
+    {
+      "id": "B20261209-pdm-unit-unblock",
+      "date": "2026-12-09",
+      "committer": "paulwy",
+      "reason": "#957 第 15 批 PDM 单位码值化在两条迁移里用 IF EXISTS ... RAISE EXCEPTION 阻断存量越界 unit，DB integration 的种子/历史数据可能直接中止迁移链；同时两条 ADD CONSTRAINT 无幂等判断。本 PR 受控修正：移除存量 RAISE，ADD CONSTRAINT 改为 DO 块内 pg_constraint 判存在，约束仍为 NOT VALID 只挡后续写入。版本 > anchor 20261208070000，尚未在任何生产库应用；表/列/单位码集合均未改。",
+      "files": [
+        "20261208530000_pdm_unit_codes.sql"
+      ],
+      "evidence": "本地 diff 仅删两段 RAISE 与把 ADD CONSTRAINT 包进 IF NOT EXISTS；pdm.pdm_bom_items 与 pdm.pdm_production_batches 在契约 fixture 中均 0 行，NOT VALID 不校验存量。",
+      "approved": true
     }
   ]
 }
