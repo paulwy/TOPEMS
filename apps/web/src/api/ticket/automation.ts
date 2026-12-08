@@ -3,7 +3,7 @@
  *
  * 后端 `svc/ticket/src/handlers.rs`：
  * - GET 列表支持 `lang=en` 时优先取 `name_en`（规则名可本地化）；
- * - POST / PUT / DELETE 均需 `ticket:ticket:write`；
+ * - POST / PUT / DELETE 均需 `ticket:automation:create` / `ticket:automation:update`；
  * - PUT 是 COALESCE 更新（字段都可选）；DELETE 是物理删除（`DELETE FROM ticket.ticket_automation_rules`）。
  */
 import { apiClient } from '../client';

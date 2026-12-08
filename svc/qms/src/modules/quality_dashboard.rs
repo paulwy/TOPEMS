@@ -420,7 +420,7 @@ pub async fn get_defect_distribution(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["qms:alert:read"])),
+    security(("BearerAuth" = ["qms:dashboard:read"])),
     path = "/alert-rules",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -475,7 +475,7 @@ pub async fn list_alert_rules(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["qms:alert:write"])),
+    security(("BearerAuth" = ["qms:dashboard:write"])),
     path = "/alert-rules",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -528,7 +528,7 @@ pub async fn create_alert_rule(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["qms:alert:read"])),
+    security(("BearerAuth" = ["qms:dashboard:read"])),
     path = "/alert-rules/{id}",
     params(
 ("id" = String, Path, description = "id")
@@ -578,7 +578,7 @@ pub async fn get_alert_rule(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["qms:alert:write"])),
+    security(("BearerAuth" = ["qms:dashboard:write"])),
     path = "/alert-rules/{id}",
     params(
 ("id" = String, Path, description = "id")
@@ -640,7 +640,7 @@ pub async fn update_alert_rule(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["qms:alert:write"])),
+    security(("BearerAuth" = ["qms:dashboard:write"])),
     path = "/alert-rules/{id}",
     params(
 ("id" = String, Path, description = "id")
@@ -706,7 +706,7 @@ pub async fn delete_alert_rule(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["qms:alert:read"])),
+    security(("BearerAuth" = ["qms:dashboard:read"])),
     path = "/alert-messages",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -761,7 +761,7 @@ pub async fn list_alert_messages(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["qms:alert:write"])),
+    security(("BearerAuth" = ["qms:dashboard:write"])),
     path = "/alert-messages",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -835,7 +835,7 @@ pub async fn create_alert_message(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["qms:alert:write"])),
+    security(("BearerAuth" = ["qms:dashboard:write"])),
     path = "/alert-messages/{id}/acknowledge",
     params(
 ("id" = String, Path, description = "id")
