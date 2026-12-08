@@ -1,7 +1,7 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-08",
-  "count": 108,
+  "count": 89,
   "by_crate": {
     "analytics": 13,
     "communication": 12,
@@ -12,7 +12,6 @@
     "integration": 8,
     "lims": 6,
     "master-data": 3,
-    "mes": 19,
     "mobile": 7,
     "qms": 1,
     "search": 1,
@@ -474,139 +473,6 @@
       "path": "/api/master-data/mdm-v60/lifecycle/policies/{id}",
       "domain": "master-data",
       "file": "svc/master-data/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_production_orders_get",
-      "method": "GET",
-      "path": "/production/orders",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_production_orders_post",
-      "method": "POST",
-      "path": "/production/orders",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_analytics_capacity_utilization_id_get",
-      "method": "GET",
-      "path": "/api/mes/analytics/capacity-utilization/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_analytics_delivery_analytics_id_get",
-      "method": "GET",
-      "path": "/api/mes/analytics/delivery-analytics/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_analytics_energy_cost_id_get",
-      "method": "GET",
-      "path": "/api/mes/analytics/energy-cost/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_analytics_equipment_mtbf_id_get",
-      "method": "GET",
-      "path": "/api/mes/analytics/equipment-mtbf/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_analytics_oee_dashboard_id_get",
-      "method": "GET",
-      "path": "/api/mes/analytics/oee-dashboard/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_analytics_quality_pareto_id_get",
-      "method": "GET",
-      "path": "/api/mes/analytics/quality-pareto/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_aps_schedule_bottleneck_analysis_id_get",
-      "method": "GET",
-      "path": "/api/mes/aps/schedule/bottleneck-analysis/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_equipment_oee_statistics_id_get",
-      "method": "GET",
-      "path": "/api/mes/equipment-oee/statistics/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_inspections_id_get",
-      "method": "GET",
-      "path": "/api/mes/inspections/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_kanban_dashboard_id_get",
-      "method": "GET",
-      "path": "/api/mes/kanban/dashboard/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_kanban_equipment_status_id_get",
-      "method": "GET",
-      "path": "/api/mes/kanban/equipment-status/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_kanban_order_progress_id_get",
-      "method": "GET",
-      "path": "/api/mes/kanban/order-progress/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_kanban_quality_trend_id_get",
-      "method": "GET",
-      "path": "/api/mes/kanban/quality-trend/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_maintenances_id_get",
-      "method": "GET",
-      "path": "/api/mes/maintenances/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_schedules_gantt_id_get",
-      "method": "GET",
-      "path": "/api/mes/schedules/gantt/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_traceability_chain_id_get",
-      "method": "GET",
-      "path": "/api/mes/traceability/chain/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_mes_traceability_quality_records_id_get",
-      "method": "GET",
-      "path": "/api/mes/traceability/quality-records/{_id}",
-      "domain": "mes",
-      "file": "svc/mes/src/modules/openapi.rs"
     },
     {
       "symbol": "_doc_bf_api_mobile_inventory_id_get",

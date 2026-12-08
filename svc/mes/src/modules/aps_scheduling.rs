@@ -59,7 +59,7 @@ pub fn create_routes() -> Router<AppState> {
         // 前端契约兜底：模板带可选路径段 — 待上游支持
         .route(
             "/aps/schedule/bottleneck-analysis/{_id}",
-            get(get_bottleneck_analysis),
+            get(get_bottleneck_analysis_alias),
         )
         .route("/aps/orders/{id}/feasibility", get(check_order_feasibility))
 }
@@ -2259,4 +2259,27 @@ mod tests {
         assert_eq!(big_decimal_to_f64(Some(bd)), 1.25);
         assert_eq!(big_decimal_to_f64(None), 0.0);
     }
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:production_schedule:read"])),
+    path = "/api/mes/aps/schedule/bottleneck-analysis/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/aps/schedule/bottleneck-analysis/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_bottleneck_analysis_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(params): Query<std::collections::HashMap<String, String>>,
+) -> ApiResponse<BottleneckAnalysis> {
+    get_bottleneck_analysis(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Query(params),
+    )
+    .await
 }
