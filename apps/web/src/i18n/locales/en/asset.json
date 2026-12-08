@@ -70,38 +70,7 @@
   "asset.dashboard_page.action_depreciation": "Depreciation",
   "asset.dashboard_page.action_transfers": "Transfers",
   "depreciation_page": {
-    "create_fail": "Create failed",
     "fail": "Update failed"
-  },
-  "transfer_page": {
-    "select_asset": "Select An Asset...",
-    "select_dept": "Select The Destination Department...",
-    "select_date": "Select The Transfer Date...",
-    "fill": "The transfer reason is required",
-    "": "Production Department",
-    "finance": "Finance Department",
-    "purchase": "Purchasing Department",
-    "ast_001_01": "AST-001 - Office Computer-01",
-    "ast_002_01": "AST-002 - Server-01",
-    "ast_003_printed_01": "AST-003 - Printer-01",
-    "ast_004_01": "AST-004 - Projector-01",
-    "ast_005_01": "AST-005 - Air Conditioner-01",
-    "ast_006_01": "AST-006 - Office Desk-01",
-    "ast_007_01": "AST-007 - Laptop-01",
-    "ast_008_01": "AST-008 - Surveillance Camera-01"
-  },
-  "asset_list_page": {
-    "": "Retire",
-    "medium": "Under Maintenance",
-    "success": "Success",
-    "asset": "Asset status updated",
-    "fail": "Failed to update status",
-    "asset_list": "Asset List",
-    "asset_manage": "Asset Management"
-  },
-  "category_management_page": {
-    "asset_manage": "Asset Management",
-    "asset": "Asset Categories"
   },
   "asset": {
     "dashboard_page": {
