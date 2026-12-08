@@ -1,0 +1,41 @@
+{
+  "$comment": "to_bind 池的「等价形态」登记表（2026-12-08 起生效）。口径：后端某条端点的能力已被前端用**形态不同**的端点覆盖（按 id 打印 vs 批量打印、任务级审批 vs 实例级审批、逐记录同步 vs 整批同步），既不是「前端该接的缺口」，也不是「非前端消费方」，所以单列。与 fe-bind-pool-non-frontend-exempt.json 分开，避免污染那类「有消费方但不在前端」的定义。每条必须写清 frontend 实际调的路径，判定时要求该路径确实出现在前端调用集合里；匹配只在本表显式条目上做参数折叠，不做通用放宽。",
+  "updated_at": "2026-12-08",
+  "entries": [
+    {
+      "method": "POST",
+      "path": "/barcodes/{id}/print",
+      "svc": "lims",
+      "frontend": "/barcodes/print",
+      "reason": "前端用批量打印 POST /barcodes/print，id 通过 body 传；按单条打印是同一能力的冗余形态"
+    },
+    {
+      "method": "POST",
+      "path": "/rfid-tags/{tag_id}/assign/{sample_id}",
+      "svc": "lims",
+      "frontend": "/rfid-tags/assign",
+      "reason": "前端用 POST /rfid-tags/assign，tag 与 sample 走 body；路径参数形态是冗余"
+    },
+    {
+      "method": "POST",
+      "path": "/offline/sync",
+      "svc": "mobile",
+      "frontend": "/offline/records",
+      "reason": "前端按记录粒度同步（/offline/records、/offline/records/pending、/offline/records/{id}/synced），整批 /offline/sync 未被采用"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/flow/instances/{id}/approve",
+      "svc": "unified-core",
+      "frontend": "/approval-tasks/approve",
+      "reason": "审批动作在任务级：/approval-tasks/{id}/approve（另有 /approvals/{id}/process）；实例级 approve 供外部系统与监控调用"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/flow/instances/{id}/reject",
+      "svc": "unified-core",
+      "frontend": "/approval-tasks/reject",
+      "reason": "同上，前端用 /approval-tasks/{id}/reject"
+    }
+  ]
+}
