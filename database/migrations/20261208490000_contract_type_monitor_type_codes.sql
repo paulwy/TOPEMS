@@ -12,7 +12,6 @@
 --
 -- 两个 CHECK 均 NOT VALID，只挡后续写入。
 
-BEGIN;
 
 DO $$
 BEGIN
@@ -63,4 +62,3 @@ BEGIN
   END IF;
 END $$;
 
-COMMIT;
