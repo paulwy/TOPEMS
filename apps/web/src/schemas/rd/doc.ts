@@ -4,12 +4,17 @@ import { File, FileText, BookOpen, Folder } from 'lucide-react';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
 
+/**
+ * 研发文档类型码值。
+ * 数据层只存 project / experiment / formula / task，展示文案走 rs_doc_page.k0–k3。
+ * 这四个码与 RsDocPage 从 /rd/statistics 派生演示数据的四个来源一一对应，
+ * 原来的「设计/接口/用户/测试/运维文档」只存在于下拉里、与数据永不相交。
+ */
 const DOC_TYPE_OPTIONS: { value: string; label: string }[] = [
-  { value: i18n.t('rd.doc.k0'), label: i18n.t('rd.doc.k1') },
-  { value: i18n.t('rd.doc.k2'), label: i18n.t('rd.doc.k3') },
-  { value: i18n.t('rd.doc.k4'), label: i18n.t('rd.doc.k5') },
-  { value: i18n.t('rd.doc.k6'), label: i18n.t('rd.doc.k7') },
-  { value: i18n.t('rd.doc.k8'), label: i18n.t('rd.doc.k9') },
+  { value: 'project', label: i18n.t('rd.rs_doc_page.k0') },
+  { value: 'experiment', label: i18n.t('rd.rs_doc_page.k1') },
+  { value: 'formula', label: i18n.t('rd.rs_doc_page.k2') },
+  { value: 'task', label: i18n.t('rd.rs_doc_page.k3') },
 ];
 
 const STATUS_COLOR_MAP: Record<string, 'success' | 'warning' | 'default'> = {
@@ -24,11 +29,11 @@ const STATUS_LABEL_MAP: Record<string, string> = {
 
 const getDocTypeIcon = (type: string) => {
   switch (type) {
-    case i18n.t('rd.doc.k12'):
+    case 'project':
       return React.createElement(File, { size: 16, color: 'primary.main' });
-    case i18n.t('rd.doc.k13'):
+    case 'experiment':
       return React.createElement(FileText, { size: 16, color: 'primary.main' });
-    case i18n.t('rd.doc.k14'):
+    case 'formula':
       return React.createElement(BookOpen, { size: 16, color: 'primary.main' });
     default:
       return React.createElement(Folder, { size: 16, color: 'primary.main' });
@@ -69,7 +74,7 @@ export const docSchema: EntitySchema = {
       name: 'doc_type',
       label: i18n.t('rd.doc.k18'),
       type: 'select',
-      defaultValue: i18n.t('rd.doc.k19'),
+      defaultValue: 'project',
       options: { type: 'static', options: DOC_TYPE_OPTIONS },
       listWidth: 120,
     },
