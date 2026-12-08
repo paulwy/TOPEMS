@@ -1396,7 +1396,7 @@ pub async fn create_receivable(
 
     // 应收台账编号：AR + YYYYMM + 4 位月内序列（与 receivable.rs 自动建单同口径）
     let month_tag = now.format("%Y%m").to_string();
-    let seq: i64 = sqlx::query_scalar(only_own_schema_query!(
+    let seq: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
         "SELECT COALESCE(MAX(NULLIF(SUBSTRING(receivable_no FROM 9), '')::bigint), 0)
            FROM finance.erp_receivables
@@ -1406,7 +1406,13 @@ pub async fn create_receivable(
     .bind(format!("AR{}%", month_tag))
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "应收台账编号序列查询失败，拒绝生成可能重复的编号");
+            return ApiResponse::server_error("查询应收编号序列失败");
+        }
+    };
     let receivable_no = format!("AR{}{:04}", month_tag, seq + 1);
 
     let result = sqlx::query(only_own_schema_query!(
@@ -1891,7 +1897,7 @@ pub async fn create_payable(
 
     // 应付台账编号：AP + YYYYMM + 4 位月内序列（与 payable.rs 自动建单同口径）
     let month_tag = now.format("%Y%m").to_string();
-    let seq: i64 = sqlx::query_scalar(only_own_schema_query!(
+    let seq: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
         "SELECT COALESCE(MAX(NULLIF(SUBSTRING(payable_no FROM 9), '')::bigint), 0)
            FROM finance.erp_payables
@@ -1901,7 +1907,13 @@ pub async fn create_payable(
     .bind(format!("AP{}%", month_tag))
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "应付台账编号序列查询失败，拒绝生成可能重复的编号");
+            return ApiResponse::server_error("查询应付编号序列失败");
+        }
+    };
     let payable_no = format!("AP{}{:04}", month_tag, seq + 1);
 
     let result = sqlx::query(only_own_schema_query!(

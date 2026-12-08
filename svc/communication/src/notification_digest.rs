@@ -230,7 +230,10 @@ pub async fn summary_digests(
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "摘要总数统计失败，按 0 降级");
+            0
+        });
         let active: i64 = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
             "public",
             "SELECT COUNT(*) FROM public.core_notification_digests WHERE tenant_id = $1 AND deleted_at IS NULL AND enabled = TRUE"
@@ -238,7 +241,10 @@ pub async fn summary_digests(
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "摘要启用数统计失败，按 0 降级");
+            0
+        });
         let sent: i64 = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
             "public",
             "SELECT COUNT(*) FROM public.core_notification_digest_history h JOIN public.core_notification_digests d ON d.id = h.digest_id WHERE d.tenant_id = $1"
@@ -246,7 +252,10 @@ pub async fn summary_digests(
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "摘要发送数统计失败，按 0 降级");
+            0
+        });
         ok(json!({ "total": total, "active": active, "sent_total": sent }))
     })
 }
@@ -460,7 +469,10 @@ pub async fn digest_history(
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "摘要归属查询失败，按 0 降级");
+            0
+        });
         if owned == 0 {
             return fail(404, "摘要不存在");
         }
@@ -546,7 +558,10 @@ pub async fn send_digest(
             .bind(max_items as i64)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default()
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "摘要收件人（租户用户）查询失败，返回空列表");
+                Vec::<sqlx::postgres::PgRow>::new()
+            })
         } else {
             sqlx::query(only_own_schema_query!(
                 "public",
@@ -556,7 +571,10 @@ pub async fn send_digest(
             .bind(max_items as i64)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default()
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "摘要收件人（分组成员）查询失败，返回空列表");
+                Vec::<sqlx::postgres::PgRow>::new()
+            })
         };
         let recipients: Vec<Uuid> = recipient_rows.iter().map(|r| r.get("user_id")).collect();
         let mut inserted = 0i64;

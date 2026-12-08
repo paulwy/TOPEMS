@@ -552,7 +552,10 @@ pub async fn add_group_members(
     .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "分组归属查询失败，按 0 降级");
+        0
+    });
     if exists == 0 {
         return fail(404, "分组不存在");
     }
@@ -631,7 +634,10 @@ pub async fn remove_group_member(
     .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "分组归属查询失败，按 0 降级");
+        0
+    });
     if owned == 0 {
         return fail(404, "分组不存在");
     }
@@ -704,7 +710,10 @@ pub async fn set_group_member_role(
     .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "分组归属查询失败，按 0 降级");
+        0
+    });
     if owned == 0 {
         return fail(404, "分组不存在");
     }
@@ -783,7 +792,10 @@ pub async fn broadcast_to_group(
     .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "分组归属查询失败，按 0 降级");
+        0
+    });
     if owned == 0 {
         return fail(404, "分组不存在");
     }
@@ -1276,7 +1288,10 @@ pub async fn list_group_topics(
     .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "分组归属查询失败，按 0 降级");
+        0
+    });
     if owned == 0 {
         return fail(404, "分组不存在");
     }

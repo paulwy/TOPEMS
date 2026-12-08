@@ -465,7 +465,10 @@ pub async fn get_instance_logs(
         .bind(iid)
         .fetch_all(&mut scope)
         .await
-        .unwrap_or_default();
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "实例任务列表查询失败，返回空列表");
+            Vec::<sqlx::postgres::PgRow>::new()
+        });
         let events = task_events(&rows);
         let total = events.len() as i64;
         let items: Vec<Value> = events
