@@ -338,6 +338,25 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
   # ──────────────────────────────────────────────────────────────────────────
+  # [Gate FV] 表单值门禁：不允许把翻译后的文案当值提交
+  #   FV-1: <MenuItem value={t('key')}> 全量扫描，基线已清零，新增即红
+  #   FV-2: schema DSL 静态选项的同类欠账按总数棘轮，只许降不许升
+  # ──────────────────────────────────────────────────────────────────────────
+  web-form-value-gates:
+    name: 表单值门禁（译名当值 / schema 棘轮）
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Translated MenuItem value gate
+        run: node scripts/ci/check-translated-form-values.mjs
+
+      - name: Schema translated value ratchet
+        run: node scripts/ci/check-schema-translated-values.mjs
+
+  # ──────────────────────────────────────────────────────────────────────────
   # [Gate SP/PA] 连接治理门禁（全量扫描，纯静态、秒级、无需 DB）
   #   SP: 模块 SQL 必须显式 schema.table（不依赖 search_path；同名表跨 schema 最危险）
   #   PA: svc/ 下禁止直接 pool.acquire（白名单在 scripts/ci/pool-acquire-baseline.json）
