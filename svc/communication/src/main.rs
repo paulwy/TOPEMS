@@ -299,6 +299,10 @@ async fn main() -> anyhow::Result<()> {
         .route("/im/friends", get(im_friends::list_friends))
         .route("/im/friend-requests", get(im_friends::list_friend_requests))
         .route(
+            "/im/friend-requests/pending-count",
+            get(im_friends::pending_request_count),
+        )
+        .route(
             "/im/friend-requests/{id}/accept",
             post(im_friends::accept_friend_request),
         )
