@@ -99,6 +99,15 @@ function collectDecls(sf, file) {
           for (const p of obj.properties) {
             const method = propName(p);
             if (method) decls.push({ api, method, file });
+            // 聚合别名：key: xxxApi 或 ...xxxApi
+            if (ts.isPropertyAssignment(p) && p.initializer && ts.isIdentifier(p.initializer)) {
+              const k =
+                ts.isIdentifier(p.name) || ts.isStringLiteral(p.name) ? p.name.text : null;
+              if (k) decls.push({ aggrEdge: true, parent: api, key: k, target: p.initializer.text, file });
+            }
+            if (ts.isSpreadAssignment(p) && ts.isIdentifier(p.expression)) {
+              decls.push({ aggrEdge: true, parent: api, key: '*', target: p.expression.text, file });
+            }
           }
           continue;
         }
@@ -125,10 +134,19 @@ function collectDecls(sf, file) {
 function collectUsage(sf, file, isApi, identifiers) {
   const members = [];
   const aliases = [];
+  const chained = [];
   const visit = (node) => {
     if (ts.isIdentifier(node) && !isApi) identifiers.add(node.text);
     if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
       members.push({ obj: node.expression.text, prop: node.name.text, file, isApi });
+    }
+    // 聚合对象的短名链式访问：financeApi.currency.list(...) → 视为 currencyApi.list 被调用
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ts.isCallExpression(node.parent)
+    ) {
+      chained.push({ mid: node.expression.name.text, method: node.name.text, file, isApi });
     }
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
       if (ts.isObjectBindingPattern(node.name) && ts.isIdentifier(node.initializer)) {
@@ -155,7 +173,7 @@ function collectUsage(sf, file, isApi, identifiers) {
     ts.forEachChild(node, visit);
   };
   visit(sf);
-  return { members, aliases };
+  return { members, aliases, chained };
 }
 
 function main() {
@@ -178,7 +196,8 @@ function main() {
     apiSfs.set(f, sf);
     allDecls.push(...collectDecls(sf, f));
   }
-  const decls = allDecls.filter((d) => !d.exportType);
+  const decls = allDecls.filter((d) => !d.exportType && !d.aggrEdge);
+  const aggrEdges = allDecls.filter((d) => d.aggrEdge);
   const typesByFile = new Map();
   for (const d of allDecls) {
     if (!d.exportType) continue;
@@ -188,6 +207,7 @@ function main() {
 
   const members = [];
   const aliases = [];
+  const chained = [];
   const identifiers = new Set();
   const testIdentifiers = new Set();
   for (const f of srcFiles) {
@@ -196,6 +216,7 @@ function main() {
     const res = collectUsage(sf, f, apiSet.has(f), isTest ? testIdentifiers : identifiers);
     members.push(...res.members.map((m) => ({ ...m, test: isTest })));
     aliases.push(...res.aliases);
+    chained.push(...res.chained.map((m) => ({ ...m, test: isTest })));
   }
 
   // 别名闭包（3 轮）
@@ -220,7 +241,18 @@ function main() {
   const usedByApp = new Map();
   const usedByApi = new Map();
   const usedByTest = new Map();
+  const chainByApp = new Map();
+  const chainByApi = new Map();
+  const chainByTest = new Map();
+  const chainMids = new Set();
   const looseProps = new Set();
+  for (const c of chained) {
+    chainMids.add(c.mid);
+    const key = `${c.mid}.${c.method}`;
+    if (c.isApi) chainByApi.set(key, c.file);
+    else if (c.test) chainByTest.set(key, c.file);
+    else chainByApp.set(key, c.file);
+  }
   for (const m of members) {
     looseProps.add(m.prop);
     for (const obj of expand(m.obj)) {
@@ -231,11 +263,17 @@ function main() {
     }
   }
 
+  const shortName = (api) => {
+    const base = api.replace(/Api$/, '');
+    return base ? base[0].toLowerCase() + base.slice(1) : api;
+  };
+
   const rows = [];
   for (const d of decls) {
     const key = `${d.api}.${d.method}`;
-    const appFile = usedByApp.get(key);
-    const apiFile = usedByApi.get(key);
+    const chainKey = `${shortName(d.api)}.${d.method}`;
+    const appFile = usedByApp.get(key) ?? chainByApp.get(chainKey);
+    const apiFile = usedByApi.get(key) ?? chainByApi.get(chainKey);
     let status = 'unused';
     if (appFile) status = 'used-app';
     else if (apiFile) status = 'used-api-internal';
@@ -297,8 +335,12 @@ function main() {
       apiOnly: 0,
       appMentions: identifiers.has(r.api) ? 1 : 0,
       testMentions: testIdentifiers.has(r.api) ? 1 : 0,
+      // 聚合对象短名链式访问：financeApi.currency.list(...) 说明该对象仍在被页面用
+      chainMentions: chainMids.has(shortName(r.api)) ? 1 : 0,
       // 同文件导出的 interface/type 是否被 api 层之外引用（删文件会断类型）
       typesLeaked: [...(typesByFile.get(r.absFile) ?? [])].some((t) => identifiers.has(t)) ? 1 : 0,
+      // 聚合暴露：本对象被某个聚合对象包含（key: xApi 或 ...xApi），且该聚合对象被 api 层外引用
+      aggrExposed: aggrEdges.some((e) => e.target === r.api && identifiers.has(e.parent)) ? 1 : 0,
     };
     cur.total += 1;
     if (r.status === 'used-app') cur.app += 1;
@@ -312,7 +354,7 @@ function main() {
         ? 'used'
         : o.apiOnly > 0
           ? 'api-only'
-          : o.appMentions > 0
+          : o.appMentions > 0 || o.chainMentions > 0 || o.aggrExposed > 0
             ? 'review'
             : o.testMentions > 0
               ? 'test-covered'
@@ -322,6 +364,7 @@ function main() {
   summary.cleanDead = objectRows.filter((o) => o.verdict === 'clean-dead').length;
   summary.testCovered = objectRows.filter((o) => o.verdict === 'test-covered').length;
   summary.reviewObjects = objectRows.filter((o) => o.verdict === 'review').length;
+  summary.aggrExposedObjects = objectRows.filter((o) => o.aggrExposed === 1).length;
   summary.cleanDeadTypesLeaked = objectRows.filter(
     (o) => o.verdict === 'clean-dead' && o.typesLeaked === 1
   ).length;
@@ -337,7 +380,8 @@ function main() {
   const objCsv = getArg('--objects-csv');
   if (objCsv) {
     fs.mkdirSync(path.dirname(objCsv), { recursive: true });
-    const head = 'module,api,file,total,app,apiOnly,appMentions,testMentions,typesLeaked,verdict';
+    const head =
+      'module,api,file,total,app,apiOnly,appMentions,testMentions,chainMentions,aggrExposed,typesLeaked,verdict';
     const body = objectRows.map((o) =>
       [
         o.module,
@@ -348,6 +392,8 @@ function main() {
         o.apiOnly,
         o.appMentions,
         o.testMentions,
+        o.chainMentions,
+        o.aggrExposed,
         o.typesLeaked,
         o.verdict,
       ].join(',')
