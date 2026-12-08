@@ -386,7 +386,7 @@ const ReportsWorkbenchPage: React.FC = () => {
             sx={{ minWidth: 150 }}
           >
             <MenuItem value=''>{t('finance.reports_v57.all')}</MenuItem>
-            {['pending', 'generated', 'failed'].map((v) => (
+            {['pending', 'generating', 'completed', 'failed'].map((v) => (
               <MenuItem
                 key={v}
                 value={v}
@@ -427,7 +427,7 @@ const ReportsWorkbenchPage: React.FC = () => {
                     <Chip
                       size='small'
                       label={r.status}
-                      color={r.status === 'generated' ? 'success' : 'warning'}
+                      color={r.status === 'completed' ? 'success' : 'warning'}
                     />
                   </TableCell>
                   <TableCell>{r.generated_at?.slice(0, 16).replace('T', ' ')}</TableCell>
