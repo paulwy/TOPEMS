@@ -60,7 +60,7 @@ fn validate_material_unit(value: &str) -> Result<(), &'static str> {
 }
 
 /// 空串/纯空白视为「未填」
-fn normalized_code<'a>(value: Option<&'a str>) -> Option<&'a str> {
+fn normalized_code(value: Option<&str>) -> Option<&str> {
     value.map(str::trim).filter(|v| !v.is_empty())
 }
 
