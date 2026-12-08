@@ -149,6 +149,11 @@ function collectUsage(sf, file, isApi, identifiers) {
     ) {
       chained.push({ mid: node.expression.name.text, method: node.name.text, file, isApi });
     }
+    // 直接函数调用 foo(...)：声明侧 key 是 `foo.foo`，这里同样登记，否则
+    // 被 import 后直接调用的函数（createSession、fetchMyMenus 一类）会被判成"没人用"
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+      members.push({ obj: node.expression.text, prop: node.expression.text, file, isApi });
+    }
     // 任意长度属性链调用（a.b.c.d(...)）：交给聚合路径精确解析，见 main()
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const chain = [];

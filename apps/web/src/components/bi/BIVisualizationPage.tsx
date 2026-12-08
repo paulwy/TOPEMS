@@ -38,7 +38,17 @@ import {
   Button,
 } from '@mui/material';
 import { DesignerTemplate } from '@/components/templates';
-import { fetchWidgets, createWidget, deleteWidget, type Widget } from '@/api/bi';
+import {
+  fetchWidgets,
+  fetchWidgetsByDashboard,
+  fetchWidget,
+  fetchWidgetData,
+  updateWidget,
+  createWidget,
+  deleteWidget,
+  fetchDashboards,
+  type Widget,
+} from '@/api/bi';
 import { logger } from '@/utils/logger';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 
@@ -134,10 +144,24 @@ const BIVisualizationPage = () => {
   const [selectedComponent, setSelectedComponent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, setIsDragging] = useState(false);
-  const widgetsQuery = useQuery<CanvasComponent[]>({
-    queryKey: QUERY_KEYS.AD_HOC.BI_WIDGETS_BASE,
+  const [dashboardId, setDashboardId] = useState<string>('');
+  const [previewData, setPreviewData] = useState<unknown>(null);
+  const dashboardsQuery = useQuery<Array<{ id: string; name?: string }>>({
+    queryKey: QUERY_KEYS.AD_HOC.BI_DASHBOARDS_BASE,
     queryFn: async () => {
-      const res = await fetchWidgets();
+      const res = await fetchDashboards();
+      if (res.success && res.data) {
+        return (res.data.items || res.data || []) as Array<{ id: string; name?: string }>;
+      }
+      return [];
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+  const widgetsQuery = useQuery<CanvasComponent[]>({
+    queryKey: [...QUERY_KEYS.AD_HOC.BI_WIDGETS_BASE, dashboardId || 'all'],
+    queryFn: async () => {
+      // 选了仪表盘就按仪表盘拉，否则拉全部组件
+      const res = dashboardId ? await fetchWidgetsByDashboard(dashboardId) : await fetchWidgets();
       if (res.success && res.data) {
         const widgets: Widget[] = res.data.items || res.data || [];
         return widgets.map(widgetToCanvasComponent);
@@ -189,6 +213,54 @@ const BIVisualizationPage = () => {
       logger.error('Failed to delete widget:', e);
     },
   });
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<Widget> }) => updateWidget(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.AD_HOC.BI_WIDGETS_BASE,
+        exact: false,
+        refetchType: 'active',
+      });
+      setError(null);
+    },
+    onError: (e: unknown) => {
+      logger.error('Failed to update widget:', e);
+      setError(i18n.t('bi.bi_visualization_page.fail'));
+    },
+  });
+  // 选中组件时拉一次服务端详情，面板显示服务端记录而不是只靠本地状态
+  const widgetDetailQuery = useQuery<Widget | null>({
+    queryKey: ['ad-hoc', 'bi_widget_detail', selectedComponent],
+    queryFn: async () => {
+      const res = await fetchWidget(selectedComponent as string);
+      return (res.success ? res.data : null) as Widget | null;
+    },
+    enabled: !!selectedComponent,
+    staleTime: 60 * 1000,
+  });
+  const handleSaveComponent = () => {
+    if (!selectedComponent) return;
+    const comp = canvasComponents.find((c) => c.id === selectedComponent);
+    if (!comp) return;
+    updateMutation.mutate({
+      id: comp.id,
+      data: {
+        widget_type: comp.type,
+        config: comp.config as Widget['config'],
+        position: { x: comp.x, y: comp.y, w: comp.width, h: comp.height },
+      },
+    });
+  };
+  const handlePreviewData = async () => {
+    if (!selectedComponent) return;
+    try {
+      const res = await fetchWidgetData(selectedComponent);
+      setPreviewData(res.success ? res.data : null);
+    } catch (e) {
+      logger.error('Failed to load widget data:', e);
+      setPreviewData(null);
+    }
+  };
   const filteredComponents = componentList.filter((comp) => {
     const matchesSearch = comp.name.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesType = filterType === 'all' || comp.type === filterType;
@@ -499,6 +571,55 @@ const BIVisualizationPage = () => {
                       />
                     </Box>
                   </Box>
+                  <Divider />
+                  {widgetDetailQuery.data ? (
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
+                      {i18n.t('bi.bi_visualization_page.k32')}{' '}
+                      {String(
+                        (widgetDetailQuery.data as unknown as Record<string, unknown>).updated_at ||
+                          ''
+                      )}
+                    </Typography>
+                  ) : null}
+                  <Box sx={{ display: 'flex', gap: 1 }}>
+                    <Button
+                      size='small'
+                      variant='contained'
+                      startIcon={<Save size={14} />}
+                      onClick={handleSaveComponent}
+                      disabled={updateMutation.isPending}
+                    >
+                      {i18n.t('bi.bi_visualization_page.k33')}
+                    </Button>
+                    <Button
+                      size='small'
+                      variant='outlined'
+                      onClick={() => {
+                        void handlePreviewData();
+                      }}
+                    >
+                      {i18n.t('bi.bi_visualization_page.k34')}
+                    </Button>
+                  </Box>
+                  {previewData ? (
+                    <Box
+                      component='pre'
+                      sx={{
+                        m: 0,
+                        p: 1,
+                        maxHeight: 160,
+                        overflow: 'auto',
+                        bgcolor: 'action.hover',
+                        borderRadius: 1,
+                        fontSize: 12,
+                      }}
+                    >
+                      {JSON.stringify(previewData, null, 2)}
+                    </Box>
+                  ) : null}
                 </>
               );
             })()}
@@ -564,6 +685,31 @@ const BIVisualizationPage = () => {
             </Box>
           </Typography>
           <Box sx={{ flex: 1 }} />
+          <FormControl
+            size='small'
+            sx={{ minWidth: 180 }}
+          >
+            <InputLabel>{i18n.t('bi.bi_visualization_page.k30')}</InputLabel>
+            <Select
+              value={dashboardId}
+              label={i18n.t('bi.bi_visualization_page.k30')}
+              onChange={(e) => {
+                setDashboardId(e.target.value);
+                setSelectedComponent(null);
+                setPreviewData(null);
+              }}
+            >
+              <MenuItem value=''>{i18n.t('bi.bi_visualization_page.k31')}</MenuItem>
+              {(dashboardsQuery.data || []).map((d) => (
+                <MenuItem
+                  key={d.id}
+                  value={d.id}
+                >
+                  {d.name || d.id}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
           <Tooltip title={i18n.t('bi.bi_visualization_page.list_1')}>
             <IconButton
               size='small'

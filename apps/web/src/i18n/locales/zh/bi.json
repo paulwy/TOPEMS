@@ -904,5 +904,10 @@
   "bi.drilldown_page.k25": "上卷",
   "bi.drilldown_page.k26": "确定下钻",
   "bi.nav.bi-drilldown": "下钻路径",
-  "bi.nav.bi-drilldown_desc": "按层级路径执行下钻与上卷"
+  "bi.nav.bi-drilldown_desc": "按层级路径执行下钻与上卷",
+  "bi.bi_visualization_page.k30": "仪表盘",
+  "bi.bi_visualization_page.k31": "全部仪表盘",
+  "bi.bi_visualization_page.k32": "服务端记录更新于",
+  "bi.bi_visualization_page.k33": "保存到服务端",
+  "bi.bi_visualization_page.k34": "预览数据"
 }

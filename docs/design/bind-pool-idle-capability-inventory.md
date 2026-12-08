@@ -947,3 +947,25 @@ B 档 13 个「文件里含死函数、但导出的类型被外部引用」的�
 新增来自 ai governance 与 tms analytics 的读端点回落。
 
 门禁：tsc 0 / eslint 0 errors / i18n PASS / empty-handlers PASS。
+
+## v180（C 档接线第一批：widget 4 个方法，705 持平）
+
+产品裁决 C 档（有单测、页面不接）为「接线」而非删除。第一批把 `api/bi/widget.ts` 的 4 个
+未接线方法接进 `BIVisualizationPage`：
+
+- `fetchWidgetsByDashboard` → 工具栏仪表盘下拉，选中后按仪表盘拉组件；
+- `fetchWidget` → 选中组件时拉服务端详情，面板显示 `updated_at`；
+- `updateWidget` → 编辑坐标/标题后「保存到服务端」（此前改动刷新即丢）；
+- `fetchWidgetData` → 「预览数据」拉组件数据并在面板展开。
+
+扫描器验证：4 个方法全部 `test-covered` → `used-app`，C 档从 15 降到 **11**。
+池数字持平（705/63/3/639）——这些 widget 端点此前已被 `/widget` 主路径计入绑定，本次只是补全参数化子路径的前端调用。
+
+同时修了判定第七维：直接函数调用 `foo(...)`（`CallExpression.callee` 为 Identifier）此前未登记，
+导致 131 个被 import 后直接调用的函数被判"没人用"。修后 `used-app` 2380 → 2479、
+`cleanDead` 29 → 3、`review` 207 → 114、`api-only` 147 → 174。
+
+D 档人工扫描结论：review 114 中 `appMentions` 命中的 46 个全部真实在用（`realCode=0` 的对象为 0），
+引用形式为「传给通用封装 / 作为对象成员 / 别名调用」，该层无可删候选。
+
+门禁：tsc 0 / eslint 0 / i18n PASS / empty-handlers PASS。
