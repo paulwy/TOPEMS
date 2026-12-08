@@ -141,14 +141,6 @@
       "class": "personal-self"
     },
     {
-      "method": "GET",
-      "path": "/im/contact-groups",
-      "handler": "list_contact_groups",
-      "module": "communication",
-      "source": "svc/communication/src/im.rs:981",
-      "class": "personal-self"
-    },
-    {
       "method": "POST",
       "path": "/im/locations/message",
       "handler": "send_location_message",
@@ -171,33 +163,6 @@
       "module": "communication",
       "source": "svc/communication/src/im_location.rs:714",
       "class": "personal-self"
-    },
-    {
-      "method": "DELETE",
-      "path": "/api/communication/im/contact-groups/{id}",
-      "handler": "_doc_communication_im_contact_groups_id_delete",
-      "module": "communication",
-      "source": "svc/communication/src/openapi.rs:241",
-      "class": "personal-self",
-      "note": "方案A定稿(2026-12-08, docs/design/im-contacts-hrm-directory-integration.md)：IM通讯录为HRM企业目录只读；个人好友/分组写能力暂不实现，路由保留并在OpenAPI标deprecated/501，待方案B(个人好友关系链)立项。运行时JWT-only，coverage登记stub-compat。"
-    },
-    {
-      "method": "POST",
-      "path": "/api/communication/im/contact-groups",
-      "handler": "_doc_communication_im_contact_groups_post",
-      "module": "communication",
-      "source": "svc/communication/src/openapi.rs:261",
-      "class": "personal-self",
-      "note": "方案A定稿(2026-12-08, docs/design/im-contacts-hrm-directory-integration.md)：IM通讯录为HRM企业目录只读；个人好友/分组写能力暂不实现，路由保留并在OpenAPI标deprecated/501，待方案B(个人好友关系链)立项。运行时JWT-only，coverage登记stub-compat。"
-    },
-    {
-      "method": "PUT",
-      "path": "/api/communication/im/contact-groups/{id}",
-      "handler": "_doc_communication_im_contact_groups_id_put",
-      "module": "communication",
-      "source": "svc/communication/src/openapi.rs:271",
-      "class": "personal-self",
-      "note": "方案A定稿(2026-12-08, docs/design/im-contacts-hrm-directory-integration.md)：IM通讯录为HRM企业目录只读；个人好友/分组写能力暂不实现，路由保留并在OpenAPI标deprecated/501，待方案B(个人好友关系链)立项。运行时JWT-only，coverage登记stub-compat。"
     },
     {
       "method": "GET",

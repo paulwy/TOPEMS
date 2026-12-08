@@ -21,6 +21,7 @@ mod im;
 mod im_directory;
 mod im_event;
 mod im_friends;
+mod im_groups;
 mod im_location;
 mod im_service;
 mod mail;
@@ -307,11 +308,19 @@ async fn main() -> anyhow::Result<()> {
         )
         .route(
             "/im/contact-groups",
-            get(im::list_contact_groups).post(im::create_contact_group),
+            get(im_groups::list_groups).post(im_groups::create_group),
         )
         .route(
             "/im/contact-groups/{id}",
-            put(im::update_contact_group).delete(im::delete_contact_group),
+            put(im_groups::update_group).delete(im_groups::delete_group),
+        )
+        .route(
+            "/im/contact-groups/{id}/members",
+            post(im_groups::add_group_members),
+        )
+        .route(
+            "/im/contact-groups/{id}/members/{friend_user_id}",
+            delete(im_groups::remove_group_member),
         )
         .route("/im/online-status/{user_id}", get(im::get_online_status))
         .route(

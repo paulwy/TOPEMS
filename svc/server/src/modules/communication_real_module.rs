@@ -22,7 +22,7 @@
 use crate::module::{Module, ModuleContext, ModuleGroup, ModuleHealth};
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
-use topems_communication::{im, im_location, mail, notification, web_push};
+use topems_communication::{im, im_groups, im_location, mail, notification, web_push};
 use topems_shared_auth::middleware::require_permission;
 use topems_shared_bootstrap::{bootstrap_service_shared, ServiceConfig};
 use topems_shared_core::error::Result;
@@ -537,7 +537,18 @@ impl CommunicationRealModule {
                 .route("/contacts", get(im::list_contacts))
                 .route("/contacts", post(im::add_contact))
                 .route("/contacts/{id}", get(im::get_contact))
-                .route("/contact-groups", get(im::list_contact_groups))
+                .route("/contact-groups", get(im_groups::list_groups))
+                .route("/contact-groups", post(im_groups::create_group))
+                .route("/contact-groups/{id}", put(im_groups::update_group))
+                .route("/contact-groups/{id}", delete(im_groups::delete_group))
+                .route(
+                    "/contact-groups/{id}/members",
+                    post(im_groups::add_group_members),
+                )
+                .route(
+                    "/contact-groups/{id}/members/{friend_user_id}",
+                    delete(im_groups::remove_group_member),
+                )
                 .route("/online-status/{id}", get(im::get_online_status))
                 .route("/notifications/{id}", get(im::list_im_notifications))
                 .route("/project-groups", get(im::list_project_groups))
