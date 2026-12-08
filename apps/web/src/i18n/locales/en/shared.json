@@ -3520,5 +3520,14 @@
   "shared.favorites_page.columns.title": "Title",
   "shared.favorites_page.columns.type": "Type",
   "shared.favorites_page.columns.source": "Source",
-  "shared.logs.k39": "Trace ID"
+  "shared.logs.k39": "Trace ID",
+  "shared.test.ui_0": "UI Test",
+  "shared.test.ui_1": "UI Test",
+  "shared.test.ui_2": "UI Test",
+  "shared.test.ui_3": "UI Test",
+  "shared.asset.k0": "Electronic Equipment",
+  "shared.asset.k1": "Machinery & Equipment",
+  "shared.asset.k2": "Office Equipment",
+  "shared.asset.k3": "Furniture",
+  "shared.asset.k4": "Other"
 }

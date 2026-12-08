@@ -85,6 +85,59 @@ impl AssetStatus {
     }
 }
 
+/// `erp.assets.category` 的唯一值源。
+///
+/// 生产历史值里曾有中文（生产设备/检测设备/物流设备），迁移
+/// `20261208470000_asset_codes.sql` 已回填为码值并加 CHECK。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AssetCategory {
+    ProductionEquipment,
+    InspectionEquipment,
+    LogisticsEquipment,
+    ItEquipment,
+    OfficeEquipment,
+    Furniture,
+    Other,
+}
+
+impl AssetCategory {
+    pub const DB_VALUES: [&'static str; 7] = [
+        "production_equipment",
+        "inspection_equipment",
+        "logistics_equipment",
+        "it_equipment",
+        "office_equipment",
+        "furniture",
+        "other",
+    ];
+
+    pub fn from_db_str(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "production_equipment" => Some(Self::ProductionEquipment),
+            "inspection_equipment" => Some(Self::InspectionEquipment),
+            "logistics_equipment" => Some(Self::LogisticsEquipment),
+            "it_equipment" => Some(Self::ItEquipment),
+            "office_equipment" => Some(Self::OfficeEquipment),
+            "furniture" => Some(Self::Furniture),
+            "other" => Some(Self::Other),
+            _ => None,
+        }
+    }
+
+    pub fn as_db_str(&self) -> &'static str {
+        match self {
+            Self::ProductionEquipment => "production_equipment",
+            Self::InspectionEquipment => "inspection_equipment",
+            Self::LogisticsEquipment => "logistics_equipment",
+            Self::ItEquipment => "it_equipment",
+            Self::OfficeEquipment => "office_equipment",
+            Self::Furniture => "furniture",
+            Self::Other => "other",
+        }
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
@@ -104,6 +157,19 @@ mod tests {
             Some(AnnouncementStatus::Draft)
         );
         assert_eq!(AnnouncementStatus::from_db_str("publish"), None);
+    }
+
+    #[test]
+    fn asset_category_roundtrip() {
+        for s in AssetCategory::DB_VALUES {
+            assert_eq!(
+                AssetCategory::from_db_str(s).map(|v| v.as_db_str()),
+                Some(s)
+            );
+        }
+        assert_eq!(AssetCategory::from_db_str("生产设备"), None);
+        assert_eq!(AssetCategory::from_db_str("PRODUCTION_EQUIPMENT"),
+            Some(AssetCategory::ProductionEquipment));
     }
 
     #[test]

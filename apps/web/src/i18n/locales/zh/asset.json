@@ -1,11 +1,10 @@
 {
   "assetlist": {
-    "status_active": "在用",
-    "status_idle": "闲置",
+    "status_in_stock": "在库",
     "status_in_use": "使用中",
     "status_maintenance": "维修中",
-    "status_retired": "已报废",
-    "status_disposed": "已处置",
+    "status_scrapped": "已报废",
+    "status_transferred": "已转移",
     "notify_success_title": "成功",
     "notify_success_message": "资产状态已更新",
     "notify_error_title": "错误",
