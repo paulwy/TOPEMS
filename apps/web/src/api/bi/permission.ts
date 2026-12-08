@@ -1,5 +1,5 @@
 import apiClient from '../client';
-import type { RowLevelPermission, DataPermissionRule } from './types';
+import type { RowLevelPermission } from './types';
 
 export async function listRowLevelPermissions(params?: {
   page?: number;
@@ -7,10 +7,6 @@ export async function listRowLevelPermissions(params?: {
   dataSourceId?: string;
 }) {
   return await apiClient.bi.get('/permissions/row-level', { params });
-}
-
-export async function getRowLevelPermission(id: string) {
-  return await apiClient.bi.get(`/permissions/row-level/${id}`);
 }
 
 export async function createRowLevelPermission(data: Partial<RowLevelPermission>) {
@@ -31,18 +27,6 @@ export async function testRowLevelPermission(id: string) {
 
 export async function listDataPermissions(params?: { resourceType?: string; resourceId?: string }) {
   return await apiClient.bi.get('/permissions/data', { params });
-}
-
-export async function createDataPermission(data: Partial<DataPermissionRule>) {
-  return await apiClient.bi.post('/permissions/data', data);
-}
-
-export async function updateDataPermission(id: string, data: Partial<DataPermissionRule>) {
-  return await apiClient.bi.put(`/permissions/data/${id}`, data);
-}
-
-export async function deleteDataPermission(id: string) {
-  return await apiClient.bi.delete(`/permissions/data/${id}`);
 }
 
 export async function checkPermission(

@@ -162,12 +162,6 @@ export const inventoryStatsApi = {
   },
 };
 
-export async function getInventoryAlertStatistics(params?: {
-  warehouse_id?: string;
-}): Promise<ApiResponse<InventoryAlertStatistics>> {
-  return inventoryAlertsApi.getStatistics(params);
-}
-
 export async function getInventoryTurnover(
   params?: InventoryStatisticsParams & { period_type?: string; periods?: number }
 ): Promise<ApiResponse<{ items: InventoryTurnoverData[] }>> {

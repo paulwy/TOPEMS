@@ -56,14 +56,4 @@ export const transferApi = {
   },
 };
 
-export async function listTransferOrders(
-  params?: PaginationParams
-): Promise<ApiResponse<PaginatedResponse<TransferOrder>>> {
-  return transferApi.list(params);
-}
-
-export async function confirmTransferOrder(id: string): Promise<ApiResponse<TransferOrder>> {
-  return transferApi.confirm(id);
-}
-
 export default transferApi;

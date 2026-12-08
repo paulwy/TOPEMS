@@ -36,38 +36,4 @@ export const reportApi = {
   },
 };
 
-export const reportTemplateApi = {
-  list: async () => {
-    return apiClient.pm.get('/report-templates');
-  },
-
-  get: async (id: string) => {
-    return apiClient.pm.get(`/report-templates/${id}`);
-  },
-
-  create: async (data: {
-    template_code: string;
-    template_name: string;
-    report_type: string;
-    content: Record<string, unknown>;
-    created_by?: string;
-  }) => {
-    return apiClient.pm.post('/report-templates', data);
-  },
-
-  update: async (
-    id: string,
-    data: {
-      template_name?: string;
-      content?: Record<string, unknown>;
-    }
-  ) => {
-    return apiClient.pm.put(`/report-templates/${id}`, data);
-  },
-
-  delete: async (id: string) => {
-    return apiClient.pm.delete(`/report-templates/${id}`);
-  },
-};
-
 export default reportApi;

@@ -84,22 +84,6 @@ export async function listOutboundOrders(
   return outboundOrderApi.list(params);
 }
 
-export async function confirmOutboundOrder(id: string): Promise<ApiResponse<OutboundOrder>> {
-  return outboundOrderApi.confirm(id);
-}
-
 export { wavePickApi } from './wavePick';
-export {
-  listWavePicks,
-  getWavePick,
-  createWavePick,
-  updateWavePick,
-  deleteWavePick,
-  listWavePickItems,
-  assignWavePick,
-  startWavePick,
-  completeWavePick,
-  cancelWavePick,
-} from './wavePick';
 
 export default outboundOrderApi;

@@ -19,39 +19,4 @@ export const notificationApi = {
   },
 };
 
-export const notificationSettingApi = {
-  list: async (projectId: string) => {
-    return apiClient.pm.get(`/projects/${projectId}/notification-settings`);
-  },
-
-  create: async (
-    projectId: string,
-    data: {
-      notification_type: string;
-      enabled: boolean;
-      notify_before_days?: number;
-      preferred_channel?: string;
-    }
-  ) => {
-    return apiClient.pm.post(`/projects/${projectId}/notification-settings`, data);
-  },
-
-  update: async (
-    id: string,
-    data: {
-      enabled?: boolean;
-      notify_before_days?: number;
-      preferred_channel?: string;
-    }
-  ) => {
-    return apiClient.pm.put(`/notification-settings/${id}`, data);
-  },
-};
-
-export const notificationTypeApi = {
-  list: async () => {
-    return apiClient.pm.get('/notification-types');
-  },
-};
-
 export default notificationApi;

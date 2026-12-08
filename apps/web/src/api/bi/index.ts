@@ -45,30 +45,13 @@ export {
 
 export {
   listRowLevelPermissions,
-  getRowLevelPermission,
   createRowLevelPermission,
   updateRowLevelPermission,
   deleteRowLevelPermission,
   testRowLevelPermission,
   listDataPermissions,
-  createDataPermission,
-  updateDataPermission,
-  deleteDataPermission,
   checkPermission,
 } from './permission';
-
-export {
-  getDrillDownConfig,
-  updateDrillDownConfig,
-  executeDrillDown,
-  getChartLinkConfig,
-  updateChartLinkConfig,
-  getChartAnnotations,
-  createChartAnnotation,
-  deleteChartAnnotation,
-  exportChart,
-  getFullscreenChart,
-} from './visualization';
 
 export {
   fetchSummaryDashboard,
@@ -79,29 +62,19 @@ export {
   fetchAnalyticsOverview,
   fetchModuleAnalytics,
   fetchModuleData,
-  fetchModuleDetailData,
   fetchRsSummary,
   fetchRsProjectTimeline,
   fetchRsExperimentSuccessRate,
-  fetchRsMaterialUsage,
-  fetchRsProjectRanking,
   fetchLimsSummary,
   fetchLimsSampleTimeline,
-  fetchLimsTestPassRate,
-  fetchLimsInstrumentUsage,
-  fetchLimsSampleStatusDistribution,
   fetchQmsSummary,
   fetchQmsQualityTrend,
-  fetchQmsIssueDistribution,
   fetchEhsSummary,
-  fetchEhsRiskDistribution,
   fetchEhsIncidentTrend,
   fetchSrmSummary,
-  fetchSrmSupplierRanking,
   fetchSrmOrderTimeline,
   fetchPdmSummary,
   fetchPdmProductionTrend,
-  fetchPdmBatchStatusDistribution,
 } from './analytics';
 
 export {
