@@ -56,6 +56,42 @@ const NAV_GROUP_ORDER: Record<string, number> = {
   other: 99,
 };
 
+/**
+ * 二级模块 / 三级叶子的行内角标（如好友申请待处理数）。
+ * 与一级模块按钮的绝对定位红点不同：叶子在 flex 行内，badge 用 marginLeft:auto 靠右。
+ * 0 / 空串 / null / undefined 一律不渲染，与 navBadgeStore.resolveNavBadge 的归一保持一致，
+ * 避免出现「0」角标。
+ */
+function renderLeafBadge(badge: number | string | null | undefined) {
+  if (badge === undefined || badge === null || badge === 0 || badge === '') {
+    return null;
+  }
+  return (
+    <span
+      data-testid='nav-leaf-badge'
+      style={{
+        marginLeft: 'auto',
+        flexShrink: 0,
+        minWidth: 16,
+        height: 16,
+        padding: '0 5px',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontFamily: 'var(--font-mono)',
+        fontSize: 10,
+        fontWeight: 700,
+        lineHeight: 1,
+        color: 'var(--text-inverse)',
+        backgroundColor: 'var(--error-500)',
+        borderRadius: 'var(--radius-full)',
+      }}
+    >
+      {badge}
+    </span>
+  );
+}
+
 /** 侧边栏展开状态 localStorage key（仅前端记忆展开位置，不做后端存储） */
 const SIDEBAR_EXPAND_STORAGE_KEY = 'topems.sidebar.expand.v1';
 
@@ -660,6 +696,7 @@ export const SideRail: React.FC<SideRailProps> = ({
                                         className={styles.il4}
                                       />
                                       <span className={styles.il5}>{child.label}</span>
+                                      {renderLeafBadge(child.badge)}
                                     </button>
                                     {hasThird && (
                                       <button
@@ -742,6 +779,7 @@ export const SideRail: React.FC<SideRailProps> = ({
                                               className={styles.il4}
                                             />
                                             <span className={styles.il5}>{nav.label}</span>
+                                            {renderLeafBadge(nav.badge)}
                                           </button>
                                         );
                                       })}
