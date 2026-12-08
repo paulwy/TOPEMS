@@ -268,5 +268,9 @@
   "tms.nav.tms-transport-plan-detail": "详情",
   "tms.freight_cost_page.k20": "运费按距离和重量自动测算",
   "tms.transport_plan_detail_page.8_0": "运输计划",
-  "tms.transport_plan_detail_page.loading": "加载中…"
+  "tms.transport_plan_detail_page.loading": "加载中…",
+  "tms.fsm_action.approval_required": "该状态转换需在审批流程中完成（提交审批 / 审批通过），详情页不代办",
+  "tms.fsm_action.updated": "状态已更新",
+  "tms.fsm_action.update_failed": "状态更新失败",
+  "tms.transport_plan_detail_page.status_derived": "计划状态由所属运单派生，不可在此直接变更（改状态请到对应运单）"
 }

@@ -1,10 +1,10 @@
 {
   "$comment": "前端空实现处理器棘轮基线（check-empty-handlers.mjs）。只允许下降：新增命中必须修掉或说明后显式更新本文件。",
   "generated_at": "2026-12-08",
-  "total": 40,
+  "total": 34,
   "entries": [
     {
-      "fp": "26f9ed0d0e81d47d",
+      "fp": "26287444955096fa",
       "file": "apps/web/src/components/admin/components/MonitoringAlertTable.tsx",
       "rule": "empty-handler-item",
       "hit": "onPageSizeChange: () => {},"
@@ -176,42 +176,6 @@
       "file": "apps/web/src/components/srm/SrmEvaluationPage.tsx",
       "rule": "empty-handler-item",
       "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "d48bb3ca55f124da",
-      "file": "apps/web/src/components/tms/CarrierDetailPage.tsx",
-      "rule": "void-param-stub",
-      "hit": "=> { void targetStatus; void requiresApproval; }"
-    },
-    {
-      "fp": "beef16bb4755bb79",
-      "file": "apps/web/src/components/tms/DriverDetailPage.tsx",
-      "rule": "void-param-stub",
-      "hit": "=> { void targetStatus; void requiresApproval; }"
-    },
-    {
-      "fp": "5d9751e877fd3a5d",
-      "file": "apps/web/src/components/tms/RouteDetailPage.tsx",
-      "rule": "void-param-stub",
-      "hit": "=> { void targetStatus; void requiresApproval; }"
-    },
-    {
-      "fp": "a0ce9e6dcf60a6a4",
-      "file": "apps/web/src/components/tms/ShipmentDetailPage.tsx",
-      "rule": "void-param-stub",
-      "hit": "=> { void targetStatus; void requiresApproval; }"
-    },
-    {
-      "fp": "9707c08f0a891a85",
-      "file": "apps/web/src/components/tms/TransportPlanDetailPage.tsx",
-      "rule": "void-param-stub",
-      "hit": "=> { void targetStatus; void requiresApproval; }"
-    },
-    {
-      "fp": "d5ec3e281068cef7",
-      "file": "apps/web/src/components/tms/VehicleDetailPage.tsx",
-      "rule": "void-param-stub",
-      "hit": "=> { void targetStatus; void requiresApproval; }"
     },
     {
       "fp": "231b775a88478d37",

@@ -2,8 +2,9 @@
  * 运输计划详情页
  *
  * 展示运输计划的汇总信息，包括关联的运单、车辆、司机、路线。
- * 由于暂无独立的运输计划 API，使用 mock 数据展示。
- * 包含 StatusBadge + FSMActionButtons 组件。
+ * 由于暂无独立的运输计划 API（后端无 transport_plan 资源），本页是运单聚合视图：
+ * 计划状态由所属运单派生（有在途→active、全部完成→closed、否则 planning），
+ * 因此**不提供状态变更按钮** —— 改计划状态即改运单，走各运单自己的端点。
  */
 import { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
@@ -22,7 +23,6 @@ import {
 } from '@mui/material';
 import { shipmentApi } from '@/api/tms';
 import { StatusBadge } from '@/components/tms/StatusBadge';
-import { FSMActionButtons } from '@/components/tms/FSMActionButtons';
 import { DetailPageTemplate } from '@/components/templates';
 import type { SectionConfig, TabConfig } from '@/components/templates/DetailPageTemplate';
 import { TMS_PATHS } from '@/module-configs/tms/config';
@@ -81,11 +81,6 @@ export default function TransportPlanDetailPage() {
       items,
     };
   }, [shipmentRes, id, t]);
-
-  const handleAction = (targetStatus: string, requiresApproval: boolean) => {
-    void targetStatus;
-    void requiresApproval;
-  };
 
   const basicInfoSection: SectionConfig = {
     id: 'basic-info',
@@ -202,11 +197,12 @@ export default function TransportPlanDetailPage() {
         fsm='route'
         status={plan.status}
       />
-      <FSMActionButtons
-        fsm='route'
-        currentStatus={plan.status}
-        onAction={handleAction}
-      />
+      <Typography
+        variant='caption'
+        color='text.secondary'
+      >
+        {t('tms.transport_plan_detail_page.status_derived')}
+      </Typography>
     </Box>
   );
 
