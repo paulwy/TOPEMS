@@ -302,7 +302,7 @@ export interface BudgetItem {
   updated_at: string;
 }
 
-interface ProjectRisk {
+export interface ProjectRisk {
   id: string;
   project_id: string;
   risk_code?: string;
@@ -325,6 +325,23 @@ interface ProjectRisk {
   created_by?: string;
   created_at: string;
   updated_at: string;
+}
+
+/** 风险事件（对齐 svc/pm `pm.risk_events`，GET/POST `/risks/{id}/events`）。 */
+export interface RiskEvent {
+  id: string;
+  risk_id: string;
+  event_type: string;
+  event_description?: string;
+  occurred_at: string;
+  reported_by?: string;
+  created_at: string;
+}
+
+export interface CreateRiskEventInput {
+  event_type: string;
+  event_description?: string;
+  reported_by?: string;
 }
 
 /**

@@ -34,6 +34,23 @@ export const budgetApi = {
     return apiClient.pm.put(`/budgets/${id}`, data);
   },
 
+  items: async (id: string) => {
+    return apiClient.pm.get(`/budgets/${id}/items`);
+  },
+
+  createItem: async (
+    id: string,
+    data: {
+      item_code?: string;
+      item_name: string;
+      category?: string;
+      subcategory?: string;
+      budget_amount: number;
+    }
+  ) => {
+    return apiClient.pm.post(`/budgets/${id}/items`, data);
+  },
+
   submit: async (id: string) => {
     return apiClient.pm.post(`/budgets/${id}/submit`);
   },
