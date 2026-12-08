@@ -219,7 +219,7 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 既不能删（会砍真实 write 能力与已配权限 scope）也没有页面可接（硬接即摆设 UI）。清单见
 `docs/design/p1-unbound-write-endpoints.md`，按模块排期建页即可，建页后池里自动转已绑定。
 
-**P1 落地进展（2026-12-09）**：pm 28 条写端点已全部建页承接，BI 下钻/看板 5 条接已有页面，P1 63 → 30。
+**P1 落地进展（2026-12-09）**：pm 28 条写端点已全部建页承接，BI 下钻/看板 7 条接已有页面，P1 63 → 24。
 
 | 批次 | 端点 | PR |
 |---|---|---|
@@ -232,14 +232,23 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 | 文档文件夹 + 通知设置 | 3 条（folders POST、notification-settings POST/PUT） | #970 |
 | 报告模板 | 3 条（POST/PUT/DELETE） | #975 |
 | BI 下钻 + 看板 | 5 条（path PUT/DELETE、dashboard refresh/share、DELETE share） | #980 |
+| BI 调度 + 导入 | 2 条（schedules toggle、dashboard/import） | #985 |
 
 方案见 `docs/design/pm-settlement-acceptance-plan.md`。期间修掉的真实后端/类型缺口：
 质检 `UpdateQualityCheckRequest` 缺 `result`（结果永远落不了库）、`DocumentFolder.parentId`
 字段名错（后端是 `parent_id`）、`ReportTemplate.isactive`（后端是 `is_active`）、
 通知设置 PUT 复用 Create 请求体导致 `notification_type` 必填却不参与 UPDATE。
 
-剩 30 条按模块排期：analytics 7、ticket 6、qms 6、monitor 3、gis 2、ai 2、
+剩 24 条按模块排期：analytics 1、ticket 6、qms 6、monitor 3、gis 2、ai 2、
 unified-core 1、rd 1、finance 1、erp 1；pm 已无 P1。
+
+**BI 可视化一族的空壳实现（2026-12-09，重要）**：`PUT /api/bi/dashboards/{id}/links`、
+`DELETE /api/bi/annotations/{id}`、`POST /api/bi/widgets/{id}/export`、`PUT /widgets/{id}/drilldown`
+（连同 GET 的 links / drilldown / annotations / fullscreen，共 10 条）在
+`svc/analytics/src/modules/bi/visualization.rs` 里形参写成 `State(_state)` / `Json(_config)` 从不使用、
+函数体没有任何 `.await`、只回 `{"success": true, "message": ...}`：契约通了、落库没做。
+接前端就是造假能力，已从 P1/候选移到「契约兜底桩」（池 v199：桩 1 → 11，P1 30 → 26），
+并在 `scripts/rebuild-to-bind-pool.py` 补了这类形态的识别（形参下划线 + 无 await + 只回 message + 无 sqlx）。
 
 BI 这批踩到的两个语义坑：`POST /dashboard/{id}/refresh` 并不重算数据，只把
 `analytics_dashboards.updated_at` 推到当前时间并返回 id/name（界面文案按「标记刷新」不承诺重算）；

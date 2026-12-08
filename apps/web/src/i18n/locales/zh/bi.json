@@ -962,5 +962,13 @@
   "bi.bi_dashboard_page.revoke": "撤销",
   "bi.bi_dashboard_page.revoke_ok": "分享链接已撤销",
   "bi.bi_dashboard_page.revoke_failed": "撤销失败",
-  "bi.bi_dashboard_page.close": "关闭"
+  "bi.bi_dashboard_page.close": "关闭",
+  "bi.bi_dashboard_page.import_action": "导入",
+  "bi.bi_dashboard_page.import_title": "导入仪表盘",
+  "bi.bi_dashboard_page.import_json_label": "看板 JSON",
+  "bi.bi_dashboard_page.import_json_hint": "需包含 name、owner_id、layout（description、is_public 可选）；导入后列表会新增一个看板",
+  "bi.bi_dashboard_page.import_invalid": "JSON 格式错误，或缺少 name / owner_id / layout",
+  "bi.bi_dashboard_page.import_ok": "看板已导入",
+  "bi.bi_dashboard_page.import_failed": "导入看板失败",
+  "bi.bi_dashboard_page.import_submit": "导入"
 }

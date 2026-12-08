@@ -21,9 +21,10 @@ export {
   shareDashboard,
   listDashboardShares,
   deleteShareLink,
+  importDashboard,
 } from './dashboard';
 
-export type { ShareDashboardInput, DashboardShareLink } from './dashboard';
+export type { ShareDashboardInput, DashboardShareLink, ImportDashboardInput } from './dashboard';
 
 export {
   fetchWidgets,

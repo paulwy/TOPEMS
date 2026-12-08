@@ -14,6 +14,7 @@ import {
   Users,
   RefreshCw,
   Share2,
+  Upload,
 } from 'lucide-react';
 import i18n from '@/i18n';
 import {
@@ -46,6 +47,7 @@ import {
   shareDashboard,
   listDashboardShares,
   deleteShareLink,
+  importDashboard,
   type Dashboard,
   type DashboardTemplate,
   type DashboardShareLink,
@@ -97,6 +99,15 @@ const BIDashboardPage = () => {
   const [shareExpiresAt, setShareExpiresAt] = useState('');
   const [shareError, setShareError] = useState<string | null>(null);
   const [createdShareUrl, setCreatedShareUrl] = useState<string | null>(null);
+  const [importDialog, setImportDialog] = useState<{
+    open: boolean;
+    json: string;
+    error: string | null;
+  }>({
+    open: false,
+    json: '',
+    error: null,
+  });
   const dashboardsQuery = useQuery<Dashboard[]>({
     queryKey: QUERY_KEYS.AD_HOC.BI_DASHBOARDS_BASE,
     queryFn: async () => {
@@ -374,6 +385,49 @@ const BIDashboardPage = () => {
     },
   });
 
+  const importMutation = useMutation({
+    mutationFn: async () => {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(importDialog.json);
+      } catch {
+        throw new Error(i18n.t('bi.bi_dashboard_page.import_invalid'));
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error(i18n.t('bi.bi_dashboard_page.import_invalid'));
+      }
+      const rec = parsed as Record<string, unknown>;
+      const name = typeof rec.name === 'string' ? rec.name.trim() : '';
+      const ownerId = typeof rec.owner_id === 'string' ? rec.owner_id.trim() : '';
+      const layout = rec.layout;
+      if (!name || !ownerId || !layout || typeof layout !== 'object') {
+        throw new Error(i18n.t('bi.bi_dashboard_page.import_invalid'));
+      }
+      const res = (await importDashboard({
+        name,
+        description: typeof rec.description === 'string' ? rec.description : undefined,
+        layout: layout as Record<string, unknown>,
+        owner_id: ownerId,
+        is_public: typeof rec.is_public === 'boolean' ? rec.is_public : undefined,
+      })) as unknown as { success?: boolean; message?: string };
+      if (!res?.success)
+        throw new Error(res?.message ?? i18n.t('bi.bi_dashboard_page.import_failed'));
+      return res;
+    },
+    onSuccess: () => {
+      addNotification({ type: 'success', message: i18n.t('bi.bi_dashboard_page.import_ok') });
+      setImportDialog({ open: false, json: '', error: null });
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.AD_HOC.BI_DASHBOARDS_BASE,
+        exact: false,
+        refetchType: 'active',
+      });
+    },
+    onError: (error) => {
+      setImportDialog((prev) => ({ ...prev, error: extractErrorMessage(error) }));
+    },
+  });
+
   const handleOpenEditor = async (dashboard?: Dashboard) => {
     if (dashboard?.id) {
       try {
@@ -528,6 +582,16 @@ const BIDashboardPage = () => {
               iconPosition='start'
             />
           </Tabs>
+          {activeTab === 'dashboards' && (
+            <Button
+              size='small'
+              variant='outlined'
+              startIcon={<Upload size={16} />}
+              onClick={() => setImportDialog({ open: true, json: '', error: null })}
+            >
+              {i18n.t('bi.bi_dashboard_page.import_action')}
+            </Button>
+          )}
         </Box>
 
         {activeTab === 'public' ? (
@@ -764,6 +828,56 @@ const BIDashboardPage = () => {
             }
           >
             {i18n.t('pages.bi_dashboard_page.k6')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={importDialog.open}
+        onClose={() => setImportDialog({ open: false, json: '', error: null })}
+        maxWidth='sm'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('bi.bi_dashboard_page.import_title')}</DialogTitle>
+        <DialogContent>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+            sx={{ display: 'block', mb: 1 }}
+          >
+            {i18n.t('bi.bi_dashboard_page.import_json_hint')}
+          </Typography>
+          <TextField
+            fullWidth
+            multiline
+            minRows={8}
+            size='small'
+            label={i18n.t('bi.bi_dashboard_page.import_json_label')}
+            placeholder='{"name":"月度经营看板","owner_id":"...","layout":{"widgets":[]}}'
+            value={importDialog.json}
+            onChange={(e) =>
+              setImportDialog((prev) => ({ ...prev, json: e.target.value, error: null }))
+            }
+          />
+          {importDialog.error && (
+            <Alert
+              severity='error'
+              sx={{ mt: 2 }}
+            >
+              {importDialog.error}
+            </Alert>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setImportDialog({ open: false, json: '', error: null })}>
+            {i18n.t('bi.bi_dashboard_page.close')}
+          </Button>
+          <Button
+            variant='contained'
+            disabled={importMutation.isPending}
+            onClick={() => importMutation.mutate()}
+          >
+            {i18n.t('bi.bi_dashboard_page.import_submit')}
           </Button>
         </DialogActions>
       </Dialog>
