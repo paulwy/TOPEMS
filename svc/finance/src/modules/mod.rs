@@ -6732,7 +6732,7 @@ pub async fn get_voucher_entries(
                         "voucher_id": r.try_get::<Uuid, _>("voucher_id").ok(),
                         "account_code": r.try_get::<String, _>("account_code").ok(),
                         "account_name": r.try_get::<String, _>("account_name").ok(),
-                        "description": r.try_get::<String, _>("description").ok(),
+                        "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
                         "debit": r.try_get::<Decimal, _>("debit").ok(),
                         "credit": r.try_get::<Decimal, _>("credit").ok(),
                     })
@@ -6790,7 +6790,7 @@ pub async fn get_voucher_items(
                         "voucher_id": r.try_get::<Uuid, _>("voucher_id").ok(),
                         "account_code": r.try_get::<String, _>("account_code").ok(),
                         "account_name": r.try_get::<String, _>("account_name").ok(),
-                        "description": r.try_get::<String, _>("description").ok(),
+                        "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
                         "debit": r.try_get::<Decimal, _>("debit").ok(),
                         "credit": r.try_get::<Decimal, _>("credit").ok(),
                     })
@@ -7768,10 +7768,10 @@ pub async fn get_account_tree(
                         "code": r.try_get::<String, _>("code").ok(),
                         "name": r.try_get::<String, _>("name").ok(),
                         "parent_id": r.try_get::<Option<uuid::Uuid>, _>("parent_id").ok(),
-                        "category": r.try_get::<String, _>("category").ok(),
+                        "category": r.try_get::<Option<String>, _>("category").ok().flatten(),
                         "level": r.try_get::<i32, _>("level").ok(),
-                        "is_leaf": r.try_get::<bool, _>("is_leaf").ok(),
-                        "status": r.try_get::<String, _>("status").ok(),
+                        "is_leaf": r.try_get::<Option<bool>, _>("is_leaf").ok().flatten(),
+                        "status": r.try_get::<Option<String>, _>("status").ok().flatten(),
                     })
                 })
                 .collect();
@@ -9790,7 +9790,7 @@ pub async fn update_expense_approval(
         Err(e) => return crate::shared::err_resp(e),
     };
 
-    let current_status = match sqlx::query_scalar::<_, String>(only_own_schema_query!(
+    let current_status = match sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
         "finance",
         "SELECT status FROM finance.expense_approvals WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
     ))
@@ -9799,10 +9799,11 @@ pub async fn update_expense_approval(
     .fetch_optional(&mut scope)
     .await
     {
-        Ok(Some(status)) => match ExpenseApprovalStatus::from_db_str(&status) {
+        Ok(Some(Some(status))) => match ExpenseApprovalStatus::from_db_str(&status) {
             Some(status) => status,
             None => return ApiResponse::conflict("费用审批状态不在规范集合内"),
         },
+        Ok(Some(None)) => return ApiResponse::conflict("费用审批状态为空，不允许变更"),
         Ok(None) => return ApiResponse::not_found("费用审批不存在"),
         Err(e) => return crate::shared::err_resp(e),
     };
@@ -10420,7 +10421,7 @@ async fn transition_expense_approval(
         Ok(Some(row)) => ApiResponse::success(
             serde_json::json!({
                 "id": id_uuid,
-                "status": row.try_get::<String, _>("status").ok(),
+                "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
             }),
             success_message,
         ),

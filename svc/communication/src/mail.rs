@@ -247,9 +247,9 @@ pub async fn list_emails(
                         "id": row.get::<Uuid, _>("id").to_string(),
                         "from_email": row.get::<String, _>("from_email"),
                         "to_email": row.get::<String, _>("to_email"),
-                        "subject": row.get::<String, _>("subject"),
+                        "subject": row.try_get::<Option<String>, _>("subject").ok().flatten().unwrap_or_default(),
                         "sent_at": row.get::<chrono::DateTime<chrono::Utc>, _>("sent_at"),
-                        "is_read": row.get::<bool, _>("is_read"),
+                        "is_read": row.try_get::<Option<bool>, _>("is_read").ok().flatten().unwrap_or(false),
                     })
                 })
                 .collect();
@@ -516,11 +516,11 @@ pub async fn get_email(
                 "id": row.get::<Uuid, _>("id").to_string(),
                 "from_email": row.get::<String, _>("from_email"),
                 "to_email": row.get::<String, _>("to_email"),
-                "subject": row.get::<String, _>("subject"),
-                "body": row.get::<String, _>("body"),
+                "subject": row.try_get::<Option<String>, _>("subject").ok().flatten().unwrap_or_default(),
+                "body": row.try_get::<Option<String>, _>("body").ok().flatten().unwrap_or_default(),
                 "html_body": row.get::<Option<String>, _>("html_body"),
                 "sent_at": row.get::<chrono::DateTime<chrono::Utc>, _>("sent_at"),
-                "is_read": row.get::<bool, _>("is_read"),
+                "is_read": row.try_get::<Option<bool>, _>("is_read").ok().flatten().unwrap_or(false),
             }
         })),
         Ok(None) => Json(serde_json::json!({
@@ -1591,8 +1591,8 @@ pub async fn resend_emails(
             Ok(Some(row)) => {
                 let from_email = row.get::<String,_>("from_email");
                 let to_email = row.get::<String,_>("to_email");
-                let subject = row.get::<String,_>("subject");
-                let body = row.get::<String,_>("body");
+                let subject = row.try_get::<Option<String>, _>("subject").ok().flatten().unwrap_or_default();
+                let body = row.try_get::<Option<String>, _>("body").ok().flatten().unwrap_or_default();
                 match send_email_with_lettre(&from_email, &to_email, &subject, &body, None, None, None) {
                     Ok(_) => {
                         success += 1;
