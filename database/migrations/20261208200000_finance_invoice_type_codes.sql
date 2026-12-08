@@ -22,9 +22,11 @@
 -- destructive-expires: 2027-03-31
 -- destructive-max-rows: 1000
 
+-- 先摘旧约束，否则回填的新码值会被旧 CHECK（只允许中文值）挡住
+ALTER TABLE finance.sales_invoices DROP CONSTRAINT IF EXISTS sales_invoices_invoice_type_check;
+
 UPDATE finance.sales_invoices SET invoice_type = 'vat_general' WHERE invoice_type = '普通发票';
 UPDATE finance.sales_invoices SET invoice_type = 'vat_special' WHERE invoice_type = '专用发票';
 
-ALTER TABLE finance.sales_invoices DROP CONSTRAINT IF EXISTS sales_invoices_invoice_type_check;
 ALTER TABLE finance.sales_invoices ADD CONSTRAINT sales_invoices_invoice_type_check
     CHECK (invoice_type IN ('tax', 'vat_general', 'vat_special'));

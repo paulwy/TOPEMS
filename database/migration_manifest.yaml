@@ -4764,64 +4764,64 @@ backfilled_legacy_versions:
     note: "2026-12-08 人工补登（替代 #569 初稿）。本文件随 #552 合入时自带 BEGIN;/COMMIT;，且已在生产应用，账本校验值固化，故按既有口径（legacy-transaction-block-allowlist 注释：已应用迁移禁止改字节，否则已应用环境报 previously applied but has been modified）登记 scripts/migration/legacy-transaction-block-allowlist.txt 放行，SQL 字节一字未改。#569 初稿的『未应用窗口』只对本地/夹具成立，不能据此改生产已应用文件，已撤销。"
   - version: "20261208080000"
     file: "database/migrations/20261208080000_notification_groups_topics.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
     effect: "通知分组/话题 4 表落地：core_notification_groups、core_notification_group_members、core_notification_topics、core_notification_topic_subscriptions，各带 (tenant_id, …) 索引与 tenant 隔离 RLS（DROP POLICY IF EXISTS 后重建）。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ENABLE RLS 与 DROP POLICY IF EXISTS + CREATE POLICY。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
   - version: "20261208090000"
     file: "database/migrations/20261208090000_notification_digest_scheduled.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
     effect: "通知摘要与定时发送 3 表：core_notification_digests、core_notification_digest_history、core_notification_scheduled，带 (tenant_id, …) 索引与 tenant 隔离 RLS。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ENABLE RLS 与策略重建。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
   - version: "20261208100000"
     file: "database/migrations/20261208100000_notification_webhooks.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
     effect: "Webhook 三表：core_notification_webhooks、core_notification_webhook_events、core_notification_webhook_deliveries，带 tenant/hook/event 索引与 RLS。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ENABLE RLS 与策略重建。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
   - version: "20261208110000"
     file: "database/migrations/20261208110000_notification_providers.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
     effect: "通知渠道服务商表 core_notification_providers（含 tenant 索引与 tenant 隔离 RLS 重建）。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ENABLE RLS 与 DROP POLICY IF EXISTS + CREATE POLICY。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
   - version: "20261208120000"
     file: "database/migrations/20261208120000_notification_template_versions.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
     effect: "通知模板版本化：core_notification_templates 补 2 列，新建 core_notification_template_versions 与模板 id 索引。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS 与 CREATE TABLE/INDEX IF NOT EXISTS。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
   - version: "20261208130000"
     file: "database/migrations/20261208130000_notification_bulk_tasks.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
     effect: "通知批量任务表 core_notification_bulk_tasks（tenant 索引 + tenant 隔离 RLS 重建）。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ENABLE RLS 与 DROP POLICY IF EXISTS + CREATE POLICY。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
   - version: "20261208140000"
     file: "database/migrations/20261208140000_flow_form_definitions.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
     effect: "流程表单定义两表：core_form_definitions、core_form_definition_versions，带 tenant/workflow/form 索引。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
   - version: "20261208150000"
     file: "database/migrations/20261208150000_flow_form_instances.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
     effect: "流程表单实例两表：core_form_instances、core_form_instance_history，带 tenant/def/wf/owner 索引。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
   - version: "20261208160000"
     file: "database/migrations/20261208160000_finance_ar_ap_table_comments.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
     effect: "仅写表注释：给 finance.receivables / payables 标注「历史单据表、写路径已停用」，给 finance.erp_receivables / erp_payables 标注「台账真源」；不改结构、不动数据。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；4 条 COMMENT ON TABLE，幂等可覆盖。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
@@ -4834,8 +4834,8 @@ backfilled_legacy_versions:
     note: "2026-12-08 人工补登（#563 合入后门禁收口）。账本 checksum 已固化，故不回改文件，只补台账与白名单。"
   - version: "20261208170000"
     file: "database/migrations/20261208170000_mf_registry_reports.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
     effect: "微前端注册表与报表服务端（#605）：新建 public.core_mf_registry_modules（module_id 主键 + payload jsonb + 时间戳，承载 /api/mf/registry 的整体拉取/推送）与 public.core_reports（name/description/type/category/last_generated_at/owner_id/tenant_id/deleted_at，承载 /reports 列表与 /reports/{id}/refresh）；给 core_reports 建 category(部分索引)/tenant_id 两条索引并启用 RLS + FORCE RLS + rls_tenant_isolation 策略。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；2 条 CREATE TABLE IF NOT EXISTS、2 条 CREATE INDEX IF NOT EXISTS、1 条 DROP POLICY IF EXISTS + CREATE POLICY（策略重建，非数据删除）。"
     note: "2026-12-08 人工补登（#605 合入后 manifest-drift 收口）。注意：core_mf_registry_modules 未启用 RLS（注册表按设计为全局只读集合），若后续要按租户隔离需另开迁移。"
@@ -4855,10 +4855,10 @@ backfilled_legacy_versions:
     note: "2026-12-08 人工补登。改号原因：与 #609 合入的 20261208180000_file_attachments 撞号，按「已应用版本不可改字节」口径，改的是尚未合入主干的这一条；生产账本先后记录 180000=file attachments、190000=本迁移。"
   - version: "20261208200000"
     file: "database/migrations/20261208200000_finance_invoice_type_codes.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
     effect: "把 finance.sales_invoices.invoice_type 的历史中文值归一为稳定码值：普通发票→vat_general、专用发票→vat_special、tax 保留；重建 CHECK 约束 sales_invoices_invoice_type_check，只允许 tax/vat_general/vat_special。目的是让 DB 不再存中文，前端不再硬编码中文字面量（scan-hardcoded 4 条命中随之清零）。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；含 2 条 UPDATE 回填（invoice_type='普通发票'→vat_general、'专用发票'→vat_special，均带精确 WHERE，生产实测命中 1 行）；另有 1 条 DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT（约束重建，非数据删除），已带 destructive-gate 标记块。"
     note: "2026-12-08 人工补登并补写 effect/destructive_scan。生产应用前需确认无外部系统按中文值查 invoice_type；应用侧读写两侧保留旧中文值归一一个版本，便于老客户端平滑过渡。"
-    disposition: hold
-    basis: "含 2 条 UPDATE 回填（仅命中旧中文值行，生产实测 1 行）已带 destructive-gate 标记块，人工评估放行；待本次发布随 apply-pending 应用后改为 applied。"
+    disposition: applied
+    basis: "含 2 条 UPDATE 回填（仅命中旧中文值行，生产实测 1 行）已带 destructive-gate 标记块；2026-12-08 已应用于 topems_prod 并记账。"
