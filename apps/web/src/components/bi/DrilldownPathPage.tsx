@@ -59,7 +59,7 @@ function levelLabels(path: DrilldownPath): string[] {
 const DrilldownPathPage: React.FC = () => {
   const addNotification = useNotificationStore((state) => state.addNotification);
   const checkPermission = useOptionalPermission();
-  const canExecute = checkPermission('analytics:viz:write');
+  const canExecute = checkPermission('bi:drilldown:read');
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['bi', 'drilldown', 'paths'],

@@ -240,7 +240,11 @@ def from_manual() -> list[dict]:
 
 def select(secs: dict[str, list[dict]], batch: str) -> list[dict]:
     if batch == 'C':
-        return from_closure()
+        # C 批的候选来自 closure 审计，同一列可能已被后续批次（G/F 等）落地 ——
+        # 判据与 F 批一致：按其它批次迁移文件里声明的列排除，否则新克隆库上
+        # 会误红成「C 批少一列」（wms.inbound_order_items.quality_status 即 G 批落地）。
+        covered = covered_by_other_batches('C')
+        return [c for c in from_closure() if c['key'] not in covered]
     if batch == 'D':
         return from_sibling()
     if batch == 'E':
