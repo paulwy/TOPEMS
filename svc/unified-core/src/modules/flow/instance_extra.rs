@@ -533,3 +533,99 @@ pub async fn get_instance_diagram(
         }))
     })
 }
+
+// ===== K21 C 类：monitor 侧双路由复用别名（独立 utoipa 注解，函数体转发主实现） =====
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    path = "/api/core/flow/monitor/instances/{id}/diagram",
+    tag = "Flow-Monitor",
+    params(("id" = String, Path, description = "实例 ID")),
+    responses((status = 200, description = "OK", body = serde_json::Value))
+)]
+pub async fn monitor_instance_diagram(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<String>,
+) -> Json<Value> {
+    get_instance_diagram(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Path(id),
+    )
+    .await
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    path = "/api/core/flow/monitor/instances/{id}/history",
+    tag = "Flow-Monitor",
+    params(("id" = String, Path, description = "实例 ID")),
+    responses((status = 200, description = "OK", body = serde_json::Value))
+)]
+pub async fn monitor_instance_history(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<String>,
+) -> Json<Value> {
+    get_instance_history(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Path(id),
+    )
+    .await
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    path = "/api/core/flow/monitor/instances/{id}/tasks",
+    tag = "Flow-Monitor",
+    params(("id" = String, Path, description = "实例 ID")),
+    responses((status = 200, description = "OK", body = serde_json::Value))
+)]
+pub async fn monitor_instance_tasks(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<String>,
+    Query(q): Query<PageQuery>,
+) -> Json<Value> {
+    get_instance_tasks(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Path(id),
+        Query(q),
+    )
+    .await
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    path = "/api/core/flow/monitor/instances/{id}/variables",
+    tag = "Flow-Monitor",
+    params(("id" = String, Path, description = "实例 ID")),
+    responses((status = 200, description = "OK", body = serde_json::Value))
+)]
+pub async fn monitor_instance_variables(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<String>,
+) -> Json<Value> {
+    get_instance_variables(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Path(id),
+    )
+    .await
+}
