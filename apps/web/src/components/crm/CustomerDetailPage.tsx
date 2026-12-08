@@ -938,12 +938,8 @@ const CustomerDetailPage: React.FC = () => {
           onChange={(e) => setInvoiceDraft({ ...invoiceDraft, invoice_type: e.target.value })}
         >
           <MenuItem value='tax'>{t('crm.customerDetail.invoice_type_tax')}</MenuItem>
-          <MenuItem value={t('crm.customerDetail.invoice_type_normal')}>
-            {t('crm.customerDetail.invoice_type_normal')}
-          </MenuItem>
-          <MenuItem value={t('crm.customerDetail.invoice_type_special')}>
-            {t('crm.customerDetail.invoice_type_special')}
-          </MenuItem>
+          <MenuItem value='vat_general'>{t('crm.customerDetail.invoice_type_normal')}</MenuItem>
+          <MenuItem value='vat_special'>{t('crm.customerDetail.invoice_type_special')}</MenuItem>
         </TextField>
       </DialogContent>
       <DialogActions>

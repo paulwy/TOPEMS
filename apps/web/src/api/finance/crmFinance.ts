@@ -46,7 +46,7 @@ export interface SalesInvoice {
   total_amount: number;
   paid_amount: number;
   status: 'draft' | 'issued' | 'paid' | 'overdue' | 'cancelled';
-  invoice_type: 'tax' | 'vat_general' | 'vat_special' | '普通发票' | '专用发票';
+  invoice_type: 'tax' | 'vat_general' | 'vat_special';
 }
 
 export interface CollectionRecord {

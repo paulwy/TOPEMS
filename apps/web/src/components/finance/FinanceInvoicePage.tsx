@@ -1,5 +1,5 @@
 import CrudPage from '@/components/templates/CrudPage';
-import type { InvoiceTypeCode } from '@topems/shared-types';
+import { isInvoiceTypeCode, type InvoiceTypeCode } from '@topems/shared-types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { invoiceSchema } from '@/schemas/finance';
 import { crmFinanceApi } from '@/api/finance';
@@ -47,22 +47,13 @@ async function toCreatePayload(data: InvoiceFormData) {
 export type { InvoiceTypeCode };
 
 /**
- * 历史中文值 → 码值。过渡期兼容：生产仍有旧中文值行或老客户端回传时使用；
- * 移除条件：生产 invoice_type 无非码值行 + 旧版前端全部下线。
+ * 发票类型码归一：只认码值，未知值兜底到普通发票。
+ * 历史中文值由后端读写两侧统一归一（svc/finance/src/modules/sales_invoice.rs），
+ * 前端不再重复一份中文映射。
  */
 function normalizeInvoiceType(v?: string): InvoiceTypeCode {
-  switch ((v ?? '').trim()) {
-    case 'vat_special':
-    case '专用发票':
-      return 'vat_special';
-    case 'tax':
-      return 'tax';
-    case 'vat_general':
-    case '普通发票':
-      return 'vat_general';
-    default:
-      return 'vat_general';
-  }
+  const code = (v ?? '').trim();
+  return isInvoiceTypeCode(code) ? code : 'vat_general';
 }
 
 function toUpdatePayload(data: InvoiceFormData) {

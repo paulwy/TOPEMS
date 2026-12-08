@@ -1,15 +1,4 @@
 {
-  "note": "非 UI 中文白名单：接口枚举值 / 历史值兼容映射 / demo 初始值 / 导出文件名等，翻译会改变数据语义，故不翻译。只按文件+内容片段精确匹配。2026-12-08：invoice_type 改码值后摘除 schema 默认值与证照名两条；SCM 责任人未指派改用码值 + 展示层映射后摘除该条，现仅剩 2 条发票历史值兼容映射。",
-  "entries": [
-    {
-      "file": "components/finance/FinanceInvoicePage.tsx",
-      "contains": "'普通发票'",
-      "reason": "历史中文值的兼容映射（DB 已改码值 vat_general，过渡期读旧值归一；移除条件：生产无非码值行）"
-    },
-    {
-      "file": "components/finance/FinanceInvoicePage.tsx",
-      "contains": "'专用发票'",
-      "reason": "历史中文值的兼容映射（DB 已改码值 vat_special，过渡期读旧值归一；移除条件：生产无非码值行）"
-    }
-  ]
+  "note": "非 UI 中文白名单：接口枚举值 / 历史值兼容映射 / demo 初始值 / 导出文件名等，翻译会改变数据语义，故不翻译。只按文件+内容片段精确匹配。2026-12-08：invoice_type 改码值后摘除 schema 默认值与证照名两条；SCM 责任人未指派改用码值 + 展示层映射后摘除该条；发票历史值映射改由后端统一归一（svc/finance/src/modules/sales_invoice.rs），前端不再留中文，名单清空。",
+  "entries": []
 }
