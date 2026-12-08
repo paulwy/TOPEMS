@@ -278,3 +278,20 @@ WHERE settlement_status IS NULL;
 该迁移已应用于生产（账本 `20261208190000`）、且回填条件本身是幂等的 NULL→0，不宜回改已应用脚本的正文。按门禁设计口径走「人工确认后登记存量」：`--write-baseline` 重生成 `scripts/ci/destructive-sql-baseline.json`，新增该文件一条（4 hits），其余 133 条 sha256 与命中数不变。
 
 复核：`check-destructive-sql.mjs` → PASS（134 文件 / 既存 1119 条仅报告 / 阻断 0）。后续新写的批量 `UPDATE`/`DELETE` 迁移仍需按脚本头部的 `destructive-gate` 标记块逐条声明（max-rows + backup），不要靠重生成基线放行。
+
+## 十六、master-data 路由注解与真实挂载对齐（2026-12-08）
+
+全量门禁巡检（CI 工作流里 20 余条脚本逐条本地跑）发现最后一条红：`check-route-annotation-paths.py --strict` 报 7 条未登记漂移，全在 `svc/master-data/src/modules/master_data.rs`。
+
+根因：该服务的 `api_prefix` 已是 `/api/master-data`，`modules/mod.rs` 内部又 `.nest("/master-data", …)` 一次，真实对外路径是 `/api/master-data/master-data/materials` 与 `/api/master-data/master-data/samples`，而 utoipa 注解写的是单前缀。
+
+生产实测确认（BFF 8099）：
+
+- `/api/master-data/master-data/materials` → 401（挂载存在）
+- `/api/master-data/materials` → 404
+
+`svc/portal` 的 GraphQL 转发用的也是双前缀路径，说明运行时口径就是双前缀。这次不动挂载结构（改路径会牵动 portal 与未知外部调用方），只把 10 条注解（materials 5 + samples 5）对齐全路径，让 openapi 注解不再说谎。
+
+复核：`check-route-annotation-paths.py --strict` → `未登记漂移 0` / `[OK] 注解 path 与真实挂载一致`；`cargo check -p topems-master-data` 通过。
+
+遗留观察：`/api/master-data/master-data/*` 这种双前缀本身是历史 wart，若后续要收敛，需同时改 `modules/mod.rs` 的 nest、`scopes.rs` 的域前缀表、portal 的两处转发与测试，另起一批处理。
