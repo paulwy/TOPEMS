@@ -29,6 +29,8 @@ import PmQualityPanel from './PmQualityPanel';
 import PmRiskPanel from './PmRiskPanel';
 import PmBudgetPanel from './PmBudgetPanel';
 import PmContractPanel from './PmContractPanel';
+import PmDocumentPanel from './PmDocumentPanel';
+import PmNotificationSettingsPanel from './PmNotificationSettingsPanel';
 import { designTokens } from '@/theme/tokens';
 import { PM_PATHS } from '@/module-configs/pm/config';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1213,6 +1215,16 @@ const PmProjectDetailPage: React.FC = () => {
         id: 'contracts',
         label: t('pm.contract_page.k0'),
         content: <PmContractPanel projectId={id || ''} />,
+      },
+      {
+        id: 'documents',
+        label: t('pm.document_page.k0'),
+        content: <PmDocumentPanel projectId={id || ''} />,
+      },
+      {
+        id: 'notification-settings',
+        label: t('pm.notification_settings_page.k0'),
+        content: <PmNotificationSettingsPanel projectId={id || ''} />,
       },
     ],
     [
