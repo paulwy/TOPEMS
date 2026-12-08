@@ -35,4 +35,5 @@ export const FINANCE_PATHS = {
   loans: '/finance/loans',
   cashPools: '/finance/cash-pools',
   liquidity: '/finance/liquidity',
+  settlementV55: '/finance/settlement-v55',
 } as const;
