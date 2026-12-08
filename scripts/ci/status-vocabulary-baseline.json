@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T01:14:51.961Z",
+  "generated_at": "2026-12-08T01:46:08.855Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1849,7 +1849,7 @@
           "count": 6,
           "covered": true,
           "samples": [
-            "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:218",
+            "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:232",
             "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:93",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:320"
           ]
@@ -1869,7 +1869,7 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:220",
+            "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:234",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:323",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:334"
           ]
@@ -3340,26 +3340,26 @@
     },
     "scm": {
       "value_count": 30,
-      "occurrences": 141,
+      "occurrences": 145,
       "values": [
         {
           "value": "pending",
-          "count": 25,
+          "count": 27,
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/DeliveryReceiveDialog.tsx:250",
             "apps/web/src/components/scm/InboundReceiptDialog.tsx:65",
-            "apps/web/src/components/scm/MrpSuggestionPage.tsx:269"
+            "apps/web/src/components/scm/MrpSuggestionPage.tsx:373"
           ]
         },
         {
           "value": "draft",
-          "count": 13,
+          "count": 15,
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:447",
-            "apps/web/src/components/scm/MrpSuggestionPage.tsx:269",
-            "apps/web/src/components/scm/MrpSuggestionPage.tsx:277"
+            "apps/web/src/components/scm/MrpSuggestionPage.tsx:373",
+            "apps/web/src/components/scm/MrpSuggestionPage.tsx:381"
           ]
         },
         {
@@ -3477,7 +3477,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/MrpSuggestionPage.tsx:285",
+            "apps/web/src/components/scm/MrpSuggestionPage.tsx:389",
             "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:315",
             "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:326"
           ]
@@ -4859,7 +4859,7 @@
     },
     "wms": {
       "value_count": 15,
-      "occurrences": 53,
+      "occurrences": 52,
       "values": [
         {
           "value": "pending",
@@ -4912,16 +4912,6 @@
           ]
         },
         {
-          "value": "cancelled",
-          "count": 4,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/wms/WmsInboundDetailPage.tsx:96",
-            "apps/web/src/components/wms/WmsOutboundDetailPage.tsx:143",
-            "apps/web/src/components/wms/WmsStockTakeDetailPage.tsx:103"
-          ]
-        },
-        {
           "value": "picking",
           "count": 3,
           "covered": false,
@@ -4939,6 +4929,16 @@
             "apps/web/src/components/wms/StockTakePage.tsx:462",
             "apps/web/src/components/wms/StockTakePage.tsx:598",
             "apps/web/src/components/wms/WmsStocktakePage.tsx:312"
+          ]
+        },
+        {
+          "value": "cancelled",
+          "count": 3,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/wms/WmsInboundDetailPage.tsx:96",
+            "apps/web/src/components/wms/WmsOutboundDetailPage.tsx:143",
+            "apps/web/src/components/wms/WmsTransferDetailPage.tsx:213"
           ]
         },
         {
@@ -5013,8 +5013,8 @@
       "note": ""
     },
     "workflow": {
-      "value_count": 8,
-      "occurrences": 33,
+      "value_count": 10,
+      "occurrences": 35,
       "values": [
         {
           "value": "pending",
@@ -5085,16 +5085,32 @@
           ]
         },
         {
-          "value": "active",
+          "value": "published",
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/workflow/WorkflowDefinitionsPage.tsx:141",
-            "apps/web/src/components/workflow/WorkflowDefinitionsPage.tsx:165"
+            "apps/web/src/components/workflow/WorkflowDefinitionsPage.tsx:198",
+            "apps/web/src/components/workflow/WorkflowDefinitionsPage.tsx:214"
+          ]
+        },
+        {
+          "value": "draft",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/workflow/WorkflowDefinitionsPage.tsx:206"
+          ]
+        },
+        {
+          "value": "active",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/workflow/WorkflowDefinitionsPage.tsx:240"
           ]
         }
       ],
-      "uncovered_count": 8,
+      "uncovered_count": 10,
       "note": "该 schema 无任何 status 约束"
     }
   },
@@ -7559,7 +7575,7 @@
           "count": 8,
           "covered": true,
           "samples": [
-            "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:218",
+            "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:232",
             "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:93",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:320"
           ]
@@ -7609,7 +7625,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:220",
+            "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:234",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:323",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:334"
           ]
@@ -10106,7 +10122,7 @@
           "samples": [
             "apps/web/src/components/scm/DeliveryReceiveDialog.tsx:250",
             "apps/web/src/components/scm/InboundReceiptDialog.tsx:65",
-            "apps/web/src/components/scm/MrpSuggestionPage.tsx:269"
+            "apps/web/src/components/scm/MrpSuggestionPage.tsx:373"
           ]
         },
         {
@@ -10125,8 +10141,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:447",
-            "apps/web/src/components/scm/MrpSuggestionPage.tsx:269",
-            "apps/web/src/components/scm/MrpSuggestionPage.tsx:277"
+            "apps/web/src/components/scm/MrpSuggestionPage.tsx:373",
+            "apps/web/src/components/scm/MrpSuggestionPage.tsx:381"
           ]
         },
         {
@@ -10284,7 +10300,7 @@
           "count": 8,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/MrpSuggestionPage.tsx:285",
+            "apps/web/src/components/scm/MrpSuggestionPage.tsx:389",
             "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:315",
             "apps/web/src/components/scm/ScmPurchaseOrderPage.tsx:326"
           ]
@@ -11288,7 +11304,7 @@
           "samples": [
             "apps/web/src/components/wms/WmsInboundDetailPage.tsx:96",
             "apps/web/src/components/wms/WmsOutboundDetailPage.tsx:143",
-            "apps/web/src/components/wms/WmsStockTakeDetailPage.tsx:103"
+            "apps/web/src/components/wms/WmsTransferDetailPage.tsx:213"
           ]
         },
         {
@@ -11621,9 +11637,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 28,
-    "frontend_values": 512,
+    "frontend_values": 514,
     "backend_values": 690,
-    "uncovered_values": 858,
+    "uncovered_values": 860,
     "db_constrained_columns": 164
   }
 }

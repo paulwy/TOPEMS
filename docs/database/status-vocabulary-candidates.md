@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-08T01:14:51.961Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-08T01:46:08.855Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,9 +8,9 @@
 
 ## 汇总
 
-- 前端：41 个域、512 个不同值
+- 前端：41 个域、514 个不同值
 - 后端：28 个服务、690 个不同值
-- 代码用到但库内无任何约束覆盖的值：858 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：860 个（前端+后端合计）
 
 ## 前端词表
 
@@ -46,7 +46,7 @@
 | qms | 28 | 110 | 13 |
 | rd | 9 | 14 | 5 |
 | report | 1 | 1 | 1（该 schema 无任何 status 约束） |
-| scm | 30 | 141 | 19 |
+| scm | 30 | 145 | 19 |
 | shared | 5 | 12 | 5（该 schema 无任何 status 约束） |
 | srm | 21 | 66 | 11 |
 | system | 6 | 9 | 6（该 schema 无任何 status 约束） |
@@ -55,8 +55,8 @@
 | tms | 14 | 35 | 8 |
 | ui | 7 | 26 | 7（该 schema 无任何 status 约束） |
 | web-shared | 64 | 417 | 64（该 schema 无任何 status 约束） |
-| wms | 15 | 53 | 12 |
-| workflow | 8 | 33 | 8（该 schema 无任何 status 约束） |
+| wms | 15 | 52 | 12 |
+| workflow | 10 | 35 | 10（该 schema 无任何 status 约束） |
 
 <details><summary>展开明细</summary>
 
@@ -182,7 +182,7 @@ in_progress(16)、cancelled(16)、completed(15)、closed(13)、open(7)、verifie
 
 ### scm
 
-pending(25)、draft(13)、approved(12)、active(11)、done(10)、**open**(9)、**acked**(7)、**sent**(5)、**decided**(5)、waived(5)、verified(4)、**completed**(4)、**closed**(4)、**confirmed**(3)、cancelled(2)、**notified**(2)、**responded**(2)、**reviewing**(2)、**negotiating**(2)、**resolved**(2)、**arrived**(2)、**shipped**(2)、**ok**(1)、**caution**(1)、**passed**(1)、**failed**(1)、rejected(1)、released(1)、expired(1)、**shortlisted**(1)
+pending(27)、draft(15)、approved(12)、active(11)、done(10)、**open**(9)、**acked**(7)、**sent**(5)、**decided**(5)、waived(5)、verified(4)、**completed**(4)、**closed**(4)、**confirmed**(3)、cancelled(2)、**notified**(2)、**responded**(2)、**reviewing**(2)、**negotiating**(2)、**resolved**(2)、**arrived**(2)、**shipped**(2)、**ok**(1)、**caution**(1)、**passed**(1)、**failed**(1)、rejected(1)、released(1)、expired(1)、**shortlisted**(1)
 
 ### shared
 
@@ -218,11 +218,11 @@ active(8)、**cancelled**(5)、**in_transit**(4)、inactive(3)、**pending**(3)�
 
 ### wms
 
-pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)、**cancelled**(4)、**picking**(3)、in_progress(3)、**draft**(3)、**receiving**(2)、**picked**(2)、**packing**(2)、**planned**(2)、**quality_check**(1)、**created**(1)
+pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)、**picking**(3)、in_progress(3)、**cancelled**(3)、**draft**(3)、**receiving**(2)、**picked**(2)、**packing**(2)、**planned**(2)、**quality_check**(1)、**created**(1)
 
 ### workflow
 
-**pending**(11)、**completed**(6)、**running**(4)、**rejected**(3)、**all**(3)、**approved**(2)、**current**(2)、**active**(2)
+**pending**(11)、**completed**(6)、**running**(4)、**rejected**(3)、**all**(3)、**approved**(2)、**current**(2)、**published**(2)、**draft**(1)、**active**(1)
 
 </details>
 
