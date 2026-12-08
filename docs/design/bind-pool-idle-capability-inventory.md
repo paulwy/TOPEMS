@@ -744,3 +744,8 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 - 池：候选 **524**、P0 0、**P1 3**（gis sync 两批 + qms quality-tasks status，均有定性阻塞待对齐）、P2 21、下线候选 500、占位/别名 35、契约兜底桩 0、非前端绑定豁免 52。
 - 空实现：**0**（原基线 40，历时 #764/#768/#775/#781/#786/#790/#795/#798/#801/本批十次合入清零）。
 - 后续重点：P1 三条定性（需移动端接入方确认）、P2 21 条按产品优先级逐条接。
+## v147–v149 · P2 起手：rd 项目导出 + downloadBlob 服务名真 bug（候选 524 → 522）
+
+- rd `GET /projects/export`（P2）：后端 `export_projects` 用 `csv::Writer` 全量导出项目，前端 `projectApi.exportProjects` 早已存在但页面从未接 → `schemas/rd/project.ts` 增加 `exportConfig`（`enabled` + `onExport` 落地 CSV 文件 `rd-projects-YYYY-MM-DD.csv`），CrudPage 的导出入口自动出现。
+- 顺带发现真 bug：`downloadBlob(serviceName, url)` 的第一参数是 `apiClient.getClient` 的 **clients key**（`'rd'`/`'lims'`/`'erp'`/`'doc'`），但有 6 处传的是 `baseURL` 或 `config.services.x` —— `getClient(url)` 返回 `undefined`，点击导出即 `TypeError`。全部改为服务名：`api/rd/project.ts`、`api/lims/sample.ts`、`api/lims/audit.ts`、`api/doc/index.ts`、`api/consolidation/index.ts` ×2；`api/client.ts` 的 `downloadBlob` 增加未知服务名的显式报错，避免再次静默拿 `undefined`。
+- **池 v147/v148**（修复前）候选 524、P2 21；**v149**（修复后）候选 **522**、P2 **20**、下线候选 499（rd `/projects/export` 与另一条导出路径由弱引用转为已绑定）。

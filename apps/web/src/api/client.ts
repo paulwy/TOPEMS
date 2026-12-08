@@ -798,7 +798,12 @@ export const downloadBlob = async (
   url: string,
   options?: { params?: Record<string, unknown>; timeout?: number }
 ): Promise<Blob> => {
-  const serviceClient = apiClient.getClient(serviceName);
+  const serviceClient = apiClient.getClient(serviceName) as unknown as
+    TypedAxiosInstance | undefined;
+  if (!serviceClient) {
+    // 第一参数必须是 clients 的 key（如 'rd' / 'lims' / 'erp'），传 baseURL 会走到这里
+    throw new Error(`downloadBlob: unknown service "${serviceName}"`);
+  }
   const response = await serviceClient.get(url, {
     responseType: 'blob' as const,
     params: options?.params,

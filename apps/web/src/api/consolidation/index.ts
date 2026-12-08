@@ -23,7 +23,6 @@ import type {
   ConsolidationReportQueryParams,
 } from '@/types/consolidation';
 import type { ApiResponse, PaginatedResponse } from '../client';
-import config from '../../config/runtime';
 
 // ============================================
 // 一、合并范围管理
@@ -330,8 +329,7 @@ const exportConsolidationReport = async (
   reportId: string,
   format: 'excel' | 'pdf' = 'excel'
 ): Promise<Blob> => {
-  const baseURL = apiClient.erp.defaults?.baseURL || config.services.erp;
-  return downloadBlob(baseURL, `/consolidation/reports/${reportId}/export`, {
+  return downloadBlob('erp', `/consolidation/reports/${reportId}/export`, {
     params: { format },
   });
 };
@@ -340,8 +338,7 @@ const exportConsolidationReport = async (
  * 导出抵消工作底稿
  */
 const exportEliminationWorkSheet = async (scopeId: string, period: string): Promise<Blob> => {
-  const baseURL = apiClient.erp.defaults?.baseURL || config.services.erp;
-  return downloadBlob(baseURL, `/consolidation/scopes/${scopeId}/elimination-worksheet/export`, {
+  return downloadBlob('erp', `/consolidation/scopes/${scopeId}/elimination-worksheet/export`, {
     params: { period },
   });
 };
