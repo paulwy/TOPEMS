@@ -470,3 +470,25 @@ erp 最后 5 条 P1 分属两个「后端有、前端完全没入口」的层面
 - 桩件行为差异备注：测试替身 `useMutation` 会把 mutationFn 的错误再抛一次，页面统一 `Promise.resolve(mutate(...)).catch()` 吞掉，
   失败提示仍由 `onError` → 对话框内 Alert 承担，不吞用户可见反馈。
 - 池：P1 33 → **32**，候选 594 → 593。analytics 服务 P1 清零。
+
+### Mobile 审批委托页 + 隔离死文件假绑定（2026-12-08，v124）
+
+`DELETE /approvals/delegations/{id}` 一直是 P1，根因是一份**死文件**：`api/mobile/approvalEnhanced.ts`
+里写了 templates / history / cc / approvers / batch / escalate / delegations / stats 十来个端点，
+但整份文件**没有任何 import** —— 委托列表和新建在文件里有函数、没有调用点，`DELETE` / `PUT` 连函数都没写。
+
+- 新增 `api/mobile/delegations.ts`（独立文件，**特意不 import `approvalEnhanced.ts`**）：list / create / update / remove。
+  `GET` 返回数组（非分页）、每条带后端算出的 `direction`；`DELETE` 是软删且仅限发起人本人；`PUT` 的 status 只接受 `revoked`。
+- 新增 `components/mobile/MobileDelegationPage.tsx`（`/mobile/delegations`、导航 `mobile-delegations`）：
+  状态筛选、方向 chip（我发起 / 受托给我）、生效区间与范围、撤回（PUT status=revoked）与删除（DELETE，二次确认）。
+  **撤回与删除不合并**：后端 PUT 只接受 revoked，DELETE 才是软删，合并会做出一个语义错误的按钮。
+  写操作只对「我发起 + 生效中」的行开放，与后端「只允许发起人本人」的约束对齐。
+- 权限命名不一致（既有问题，记一笔）：后端注解是 `mobile:approvals:write`（复数），
+  前端 `config/permissions.ts` 只有 `mobile:approval:write`（单数）。UI 用前端枚举控制显隐，后端仍是最终边界。
+- 池：P1 32 → **31**；本批干净树上候选 591 / 下线 541，rebase 到含他人合并的 main 后重跑为候选 601 / 下线 551
+  （占位/别名 62 → 52，属别人改动带来的口径内变化）。mobile 服务 P1 清零。
+
+**遗留（需专项评估，本批不动）**：`api/mobile/approvalEnhanced.ts` 整份无人引用，其 URL 会让
+templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点被池判成「已绑定」。
+删掉它等于让这些假绑定回归真相，P1 会明显反弹；不删则口径继续失真。与 `readOps2.ts` 类占位文件同一性质，
+合并到「api 函数无 import 引用即视为未绑」的统一改造里一起做，不在单条功能里擅自删。
