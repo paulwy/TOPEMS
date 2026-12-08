@@ -327,28 +327,6 @@ interface ProjectRisk {
   updated_at: string;
 }
 
-export interface QualityCheck {
-  id: string;
-  project_id: string;
-  check_code?: string;
-  check_name: string;
-  check_type?: string;
-  phase_id?: string;
-  milestone_id?: string;
-  check_criteria?: string;
-  acceptance_standard?: string;
-  status?: string;
-  check_date?: string;
-  checked_by?: string;
-  result_details?: Record<string, unknown>;
-  nonconformities?: Record<string, unknown>;
-  corrective_actions?: Record<string, unknown>;
-  follow_up_date?: string;
-  created_by?: string;
-  created_at: string;
-  updated_at: string;
-}
-
 /**
  * 决算主表（对齐 svc/pm settlement.rs 的 Settlement 响应体）。
  * 注意：创建请求体用 settlement_code/description，更新用 actual_amount，
@@ -781,4 +759,52 @@ export interface UpdateDefectInput {
   assignee?: string;
   due_date?: string;
   resolution?: string;
+}
+
+/** create 的 check_criteria 落 issues，created_by 落 checker；result/status 初始均为 pending。 */
+export interface QualityCheck {
+  id: string;
+  project_id: string;
+  check_name: string;
+  check_type?: string;
+  phase_id?: string;
+  milestone_id?: string;
+  issues?: string;
+  acceptance_standard?: string;
+  result: string;
+  status: string;
+  check_date?: string;
+  checker?: string;
+  result_details?: Record<string, unknown>;
+  nonconformities?: Record<string, unknown>;
+  corrective_actions?: Record<string, unknown>;
+  follow_up_date?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateQualityCheckInput {
+  check_name: string;
+  check_type?: string;
+  phase_id?: string;
+  milestone_id?: string;
+  check_criteria?: string;
+  acceptance_standard?: string;
+  created_by?: string;
+}
+
+/** 后端对 status 无枚举校验（varchar，create 默认 pending）；result 于 2026-12 补字段后可由 update 写入。 */
+export interface UpdateQualityCheckInput {
+  check_name?: string;
+  check_type?: string;
+  check_criteria?: string;
+  acceptance_standard?: string;
+  result?: 'pending' | 'passed' | 'failed';
+  status?: 'pending' | 'in_progress' | 'completed' | 'cancelled';
+  check_date?: string;
+  checked_by?: string;
+  result_details?: Record<string, unknown>;
+  nonconformities?: Record<string, unknown>;
+  corrective_actions?: Record<string, unknown>;
+  follow_up_date?: string;
 }

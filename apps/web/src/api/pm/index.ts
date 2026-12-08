@@ -18,7 +18,7 @@ import { dashboardApi } from './dashboard';
 import { pmStatisticsApi } from './statistics';
 import { settlementApi } from './settlement';
 import { acceptanceApi } from './acceptance';
-import { defectApi } from './quality';
+import { defectApi, qualityCheckApi } from './quality';
 
 export * from './types';
 
@@ -43,13 +43,14 @@ export { dashboardApi } from './dashboard';
 export { pmStatisticsApi } from './statistics';
 export { settlementApi } from './settlement';
 export { acceptanceApi } from './acceptance';
-export { defectApi } from './quality';
+export { defectApi, qualityCheckApi } from './quality';
 
 export const pmApi = {
   projects: projectApi,
   settlements: settlementApi,
   acceptance: acceptanceApi,
   defects: defectApi,
+  qualityChecks: qualityCheckApi,
   tasks: taskApi,
   phases: phaseApi,
   milestones: milestoneApi,
