@@ -1843,6 +1843,19 @@ pub async fn calculate_combined(
     ApiResponse::success(result, "合成不确定度计算完成")
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["lims:uncertainty:write"])),
+    path = "/uncertainty-projects/{id}/report",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "uncertainty"
+)]
 pub async fn generate_report(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

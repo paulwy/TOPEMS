@@ -1,12 +1,11 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-08",
-  "count": 23,
+  "count": 17,
   "by_crate": {
     "crm": 2,
     "gis": 1,
     "hrm": 5,
-    "lims": 6,
     "master-data": 3,
     "qms": 1,
     "search": 1,
@@ -68,48 +67,6 @@
       "path": "/api/hrm/roles/{id}",
       "domain": "hrm",
       "file": "svc/hrm/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_lims_samples_lifecycle_event",
-      "method": "POST",
-      "path": "/api/lims/samples/lifecycle-event",
-      "domain": "lims",
-      "file": "svc/lims/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_lims_reports_list",
-      "method": "GET",
-      "path": "/api/lims/reports",
-      "domain": "lims",
-      "file": "svc/lims/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_lims_reports_generate",
-      "method": "POST",
-      "path": "/api/lims/reports/generate",
-      "domain": "lims",
-      "file": "svc/lims/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_lims_reports_get",
-      "method": "GET",
-      "path": "/api/lims/reports/{id}",
-      "domain": "lims",
-      "file": "svc/lims/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_lims_reports_approve",
-      "method": "POST",
-      "path": "/api/lims/reports/{id}/approve",
-      "domain": "lims",
-      "file": "svc/lims/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_lims_reports_export_pdf",
-      "method": "GET",
-      "path": "/api/lims/reports/{id}/export-pdf",
-      "domain": "lims",
-      "file": "svc/lims/src/openapi.rs"
     },
     {
       "symbol": "_doc_api_master_data_mdm_v59_governance_entity_entity_type_entity_id_get",

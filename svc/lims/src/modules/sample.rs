@@ -31,7 +31,10 @@ pub fn create_routes() -> Router<AppState> {
         .route("/samples/lifecycle", post(record_lifecycle_event))
         // 前端 apps/web api/lims/sample.ts 调 /samples/lifecycle-event（契约同名），
         // 历史路由是 /samples/lifecycle。保留别名，避免前端 404。
-        .route("/samples/lifecycle-event", post(record_lifecycle_event))
+        .route(
+            "/samples/lifecycle-event",
+            post(record_lifecycle_event_alias),
+        )
         .route(
             "/samples/{id}/stage/{to_stage}",
             post(transition_sample_stage),
@@ -1731,4 +1734,29 @@ mod tests {
         // 终态后不可再转
         assert!(!SAMPLE_STAGE_EDGES.contains(&("destroyed", "disposed")));
     }
+}
+
+/// 前端契约别名：`POST /api/lims/samples/lifecycle-event`（与 `/samples/lifecycle` 同 handler）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["lims:sample:write"])),
+    path = "/api/lims/samples/lifecycle-event",
+    tag = "sample",
+    responses((status = 200, description = "记录样本生命周期事件"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn record_lifecycle_event_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(ctx): Extension<TenantContext>,
+    Extension(claims): Extension<Claims>,
+    Json(req): Json<CreateLifecycleRecordRequest>,
+) -> ApiResponse<SampleLifecycleRecord> {
+    record_lifecycle_event(
+        State(state),
+        Extension(txn_arc),
+        Extension(ctx),
+        Extension(claims),
+        Json(req),
+    )
+    .await
 }
