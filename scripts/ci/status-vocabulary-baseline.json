@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T05:52:17.870Z",
+  "generated_at": "2026-12-08T06:21:00.014Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -32,7 +32,7 @@
           "samples": [
             "apps/web/src/components/admin/MonitorPage.tsx:122",
             "apps/web/src/components/admin/MonitorPage.tsx:129",
-            "apps/web/src/components/admin/MonitoringAlertPage.tsx:955"
+            "apps/web/src/components/admin/MonitoringAlertPage.tsx:956"
           ]
         },
         {
@@ -1269,8 +1269,18 @@
     },
     "finance": {
       "value_count": 27,
-      "occurrences": 79,
+      "occurrences": 83,
       "values": [
+        {
+          "value": "active",
+          "count": 14,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/finance/BankAccountManagementPage.tsx:144",
+            "apps/web/src/components/finance/ConsolidationScopePage/hooks/useConsolidationScope.ts:188",
+            "apps/web/src/components/finance/ConsolidationScopePage/hooks/useConsolidationScope.ts:51"
+          ]
+        },
         {
           "value": "pending",
           "count": 14,
@@ -1279,16 +1289,6 @@
             "apps/web/src/components/finance/ConsolidationReportsPage.tsx:684",
             "apps/web/src/components/finance/FinanceLoanPage.tsx:284",
             "apps/web/src/components/finance/FinanceLoanPage.tsx:292"
-          ]
-        },
-        {
-          "value": "active",
-          "count": 12,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/finance/BankAccountManagementPage.tsx:144",
-            "apps/web/src/components/finance/ConsolidationScopePage/hooks/useConsolidationScope.ts:188",
-            "apps/web/src/components/finance/ConsolidationScopePage/hooks/useConsolidationScope.ts:51"
           ]
         },
         {
@@ -1322,18 +1322,18 @@
           ]
         },
         {
-          "value": "all",
-          "count": 3,
-          "covered": false,
+          "value": "open",
+          "count": 4,
+          "covered": true,
           "samples": [
-            "apps/web/src/components/finance/BankAccountManagementPage.tsx:86",
-            "apps/web/src/components/finance/FinanceLedgerPage.tsx:28",
-            "apps/web/src/components/finance/FinanceTaxPage.tsx:122"
+            "apps/web/src/components/finance/AuditWorkbenchPage.tsx:369",
+            "apps/web/src/components/finance/FinancePeriodPage.tsx:192",
+            "apps/web/src/components/finance/FinancePrepaymentPage.tsx:156"
           ]
         },
         {
           "value": "completed",
-          "count": 3,
+          "count": 4,
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/ConsolidationReportsPage.tsx:279",
@@ -1342,13 +1342,13 @@
           ]
         },
         {
-          "value": "open",
+          "value": "all",
           "count": 3,
-          "covered": true,
+          "covered": false,
           "samples": [
-            "apps/web/src/components/finance/FinancePeriodPage.tsx:192",
-            "apps/web/src/components/finance/FinancePrepaymentPage.tsx:156",
-            "apps/web/src/components/finance/FinanceRefundPage.tsx:97"
+            "apps/web/src/components/finance/BankAccountManagementPage.tsx:86",
+            "apps/web/src/components/finance/FinanceLedgerPage.tsx:28",
+            "apps/web/src/components/finance/FinanceTaxPage.tsx:122"
           ]
         },
         {
@@ -4049,9 +4049,19 @@
       "note": "该 schema 无任何 status 约束"
     },
     "ticket": {
-      "value_count": 3,
-      "occurrences": 4,
+      "value_count": 4,
+      "occurrences": 6,
       "values": [
+        {
+          "value": "resolved",
+          "count": 2,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/ticket/FeedbackPage.tsx:241",
+            "apps/web/src/components/ticket/TicketCenterPage.tsx:540",
+            "svc/ticket/src/feedback_compat.rs:419"
+          ]
+        },
         {
           "value": "in_progress",
           "count": 2,
@@ -4063,6 +4073,16 @@
           ]
         },
         {
+          "value": "cancelled",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/ticket/FeedbackPage.tsx:241",
+            "svc/ticket/src/feedback_compat.rs:500",
+            "svc/ticket/src/handlers.rs:550"
+          ]
+        },
+        {
           "value": "open",
           "count": 1,
           "covered": true,
@@ -4070,16 +4090,6 @@
             "apps/web/src/components/ticket/TicketCenterPage.tsx:529",
             "svc/ticket/src/handlers.rs:602",
             "svc/ticket/src/handlers.rs:2601"
-          ]
-        },
-        {
-          "value": "resolved",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/ticket/TicketCenterPage.tsx:540",
-            "svc/ticket/src/feedback_compat.rs:419",
-            "svc/ticket/src/handlers.rs:623"
           ]
         }
       ],
@@ -6756,9 +6766,9 @@
           "count": 7,
           "covered": true,
           "samples": [
+            "apps/web/src/components/finance/AuditWorkbenchPage.tsx:369",
             "apps/web/src/components/finance/FinancePeriodPage.tsx:192",
-            "apps/web/src/components/finance/FinancePrepaymentPage.tsx:156",
-            "apps/web/src/components/finance/FinanceRefundPage.tsx:97"
+            "apps/web/src/components/finance/FinancePrepaymentPage.tsx:156"
           ]
         },
         {
@@ -10851,9 +10861,9 @@
           "count": 4,
           "covered": true,
           "samples": [
+            "apps/web/src/components/ticket/FeedbackPage.tsx:241",
             "apps/web/src/components/ticket/TicketCenterPage.tsx:540",
-            "svc/ticket/src/feedback_compat.rs:419",
-            "svc/ticket/src/handlers.rs:623"
+            "svc/ticket/src/feedback_compat.rs:419"
           ]
         },
         {
@@ -10891,6 +10901,7 @@
           "count": 2,
           "covered": true,
           "samples": [
+            "apps/web/src/components/ticket/FeedbackPage.tsx:241",
             "svc/ticket/src/feedback_compat.rs:500",
             "svc/ticket/src/handlers.rs:550"
           ]
@@ -11664,7 +11675,7 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 28,
-    "frontend_values": 516,
+    "frontend_values": 517,
     "backend_values": 690,
     "uncovered_values": 861,
     "db_constrained_columns": 164
