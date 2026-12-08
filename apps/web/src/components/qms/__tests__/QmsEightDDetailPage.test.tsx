@@ -26,6 +26,10 @@ vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
 }));
 
+vi.mock('@/hooks/useAuth', () => ({
+  useAuth: () => ({ user: { username: 'tester' } }),
+}));
+
 vi.mock('@/store', () => ({ useNotificationStore: () => ({ addNotification: vi.fn() }) }));
 vi.mock('@/i18n', () => ({ default: { t: (k: string) => k, exists: () => true } }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));

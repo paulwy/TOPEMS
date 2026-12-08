@@ -995,7 +995,9 @@ fn sha256_token_hex(plain: &str) -> String {
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    // 双通道 OR：Bearer JWT（handler 内校验设备归属租户）或 X-Device-Token 设备凭证。
+    security(("BearerAuth" = [])),
+    security(("DeviceTokenAuth" = []))
 )]
 #[allow(dead_code)]
 pub async fn report_device_location(

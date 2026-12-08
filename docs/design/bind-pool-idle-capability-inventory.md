@@ -293,3 +293,64 @@ v107 池 P1 65 → 64。
 - 新增 `IntegrationErpMappingsDialog`：从连接列表行操作「映射」打开，Company Mappings / Entity Mappings 两个 Tab；实体 Tab 带 customers/suppliers/orders/inventory/employees 选择器；表格 + 内联新增/编辑表单（本地编码/名称 ↔ 外部编码/名称），行内删除带确认。读写全走真 api，保存后重载。
 - 池 v113：P1 57 → **51**（integration 6 条 P1 清零）、候选 618、下线候选 549、占位/别名 62、P0 0。external-erp 现在的残余全是「下线候选」的 GET/导出/日志/auto-match/cancel 类端点（无前端入口，按需再议）。
 - P1 分布（v113）：unified-core 16、gis 14、rd 8、erp 5、communication 2、ai/analytics/hrm/mes/mobile/scm 各 1。
+
+### 8D 详情页 FSM 接线（2026-12-08，v114）
+
+`QmsEightDDetailPage` 的 `handleAction = (targetStatus, requiresApproval) => { void …; void … }` —— 点击 8 个阶段按钮没有任何反应。核实出的问题不止这一处：
+
+1. **三个审批端点缺 body**：`approveEightd` / `closeEightdApproval` / `cancelEightd` 发空 body，但后端签名是 `EightDApprovalRequest { operator: String, comment: Option<String> }`，`operator` 必填 → serde 反序列化失败直接 400。与 #670 的 approve/reject 缺 body 是同一类缺陷（重演）。
+2. **按钮文案整体错位**：8D 的 8 个按钮复用了 `fsm_action_buttons.k30–k40`，实际取值是「计算 / 验证 / 重新计算 / 采纳 / 替代 / (审批) / 分配」——与 8D 阶段毫无关系，所以从 UI 上根本看不出按钮该干什么。
+3. **`initiated → in_progress` 后端无端点**：`d1-team` 要求当前状态已是 `in_progress`，8D 没有「开始处理」类端点，这个按钮永远点不动。
+
+修法：
+- api 三个审批方法补 `EightDApprovalPayload { operator, comment? }`；
+- `handleAction` 改为打开统一确认 Dialog（阶段内容 / 审批意见二选一 label），按 targetStatus 分派：`containment→d3`、`root_cause→d4`、`permanent_action→d5`、`verified→approve`（后端同时置 `d6_verified_at`）、`closed→close-approval`、`cancelled→cancel`；成功 `setReloadKey` 重载 + Snackbar；
+- FSM 表 `eight_d` 删掉 `initiated → in_progress`，只留「取消」；
+- 8 个按钮文案改成真实语义（提交临时遏制措施 / 提交根因分析 / 提交永久对策 / 验证有效性 / 结案），测试同步；
+- 空实现基线 41 → 40。
+
+### 发票类型码值（他人跟进，本批不动）
+
+`main` 上 `tsc` 曾因 `SalesInvoice.invoice_type`（`'tax' | '普通发票' | '专用发票'`）与
+`FinanceInvoicePage` 的码值入参不兼容而红灯，#692 已用「码值 + 老中文值」的兼容 union 收口；
+CRM 客户详情页的两个选择器仍以中文作 value。为避免与在途改动冲突，本批不碰这块，只在文档留档：
+`initiated → in_progress` 类似地属于「前端有、后端无」的按钮，其余发票 options 收敛由 #692 线继续。
+
+### 「按钮弹成功、库里没变」这一类（2026-12-08，v115）
+
+池只比对 API 层是否引用，看不到「页面写了 onClick 但里面只 pushToast」这种假动作，这几处是顺着 edges 人工核出来的：
+
+- **MES 工单页四个状态按钮**（`MesWorkOrderPage`）：开工 / 暂停 / 完成 / 恢复 全部是 `onClick={() => pushToast('success', …)}`，后端 `/work-orders/{id}/{start|pause|complete|resume}` 与前端 `mesApi.workOrders` 都齐全，就是没接。已改为 `transitionMutation`（按 action 分派四个方法，成功后 invalidate + 成功 toast，失败 toast 带后端消息），并给 `api/mes/productionOrder.ts` 补上缺失的 `pause` / `resume`（后端 `production_order.rs` 有，前端一直没写）。
+- **通知归档页「恢复」**（`NotificationArchivePage`）：行操作只 `success('恢复成功：xxx')`，没有调接口。已补 `api/notification/index.ts` 的 `archiveNotification` / `unarchiveNotification`，页面改为 mutation → 成功后 invalidate。
+- 池：P1 51 → **49**（`PUT /api/mes/orders/{id}/resume`、`POST /notification/notifications/{id}/unarchive` 转绑定），候选 616、P0 0。
+
+其余零星 P1 目前都是「前端没有对应页面」：erp `company-settings`（3 条，系统设置页无此区块）、erp 合并内部往来 `confirm`/`dispute`（2 条，无页面）、ai `admin/faqs` DELETE（无 FAQ 管理页）、mobile `approvals/delegations/{id}` DELETE（无委托页）、analytics `drilldown/drill-down`（疑似页内联动接口）、scm `replenishment-snapshots`（疑似定时/后台生成）、hrm `payroll-details` POST（薪资明细无新建入口）。这些要么建页、要么定性为内部调用，等下一步按主题成批处理。
+
+### RD 专利页（建页，2026-12-08，v116）
+
+RD 的 `patents` 只有 GET（`readOps2.ts` 里登记三条读路由），`POST /patents`、`PUT/DELETE /patents/{id}` 三个写端点前端一直没接，页面也不存在。本批补一个完整的专利台账页：
+
+- `api/rd/patent.ts`：list（解包 `{patents, total}`）/ get / create / update / delete / by-project。
+- `schemas/rd/patent.ts`：字段对齐 `rs.patents`（name、patent_number、type、status、application_date、grant_date、inventors、assignee、abstract、description、project_id），status 用下拉 + Chip 渲染。
+- `components/rd/RsPatentListPage.tsx`：CrudPage + schema，路由 `/rd/patent`（`RD_PATHS.patent`），导航项 `rd-patent`（group master，权限 `rd:patent:read`，权限码在 `20261204192000_rd_scope_write_permissions.sql` 已注册）。
+- 两处请求体整形（后端类型严格，不整形会插入失败）：
+  - `inventors` 库列是 JSONB 数组（`Vec<String>`），表单里是逗号分隔文本 → 提交前 split；
+  - `created_by` 库列是 `uuid`（handler 里写死 `$13::uuid`）→ 取当前用户 `user.id`，传用户名必然失败。
+- 池：P1 49 → **46**（三条 patents 写端点转绑定），候选 612。
+
+rd 剩余 5 条 P1：`POST /material-tests`、`POST /change-requests`、research-costs 的 POST/PUT/DELETE —— 都是同类「只有 GET、没有页面」的缺口，按同一套（api + schema + 页 + 路由 + 菜单）继续补。
+
+### RD 研发费用页（建页，2026-12-08，v117）
+
+`research-costs` 同理：前端只有两条 GET（`readOps.ts` 的 by-project、`readOps2.ts` 的列表），`POST /research-costs`、`PUT/DELETE /research-costs/{id}` 三条写端点从未接，页面不存在。
+
+- `api/rd/researchCost.ts`：list（解包 `{costs,total}`）/ get / create / update / delete / by-project。
+- `schemas/rd/researchCost.ts`：字段对齐 `rs.research_costs`，category / currency / payment_method / status 走下拉，status 用 Chip。
+- `components/rd/RsResearchCostListPage.tsx`：路由 `/rd/research-cost`，导航 `rd-research-cost`（order 10），权限 `rd:research_cost:read`。
+- 后端行为配合点（不配合会静默出错）：
+  - `cost_date` 只接受 RFC3339（`DateTime::parse_from_rfc3339`），传纯 `YYYY-MM-DD` 会被静默丢弃 → create 落 NOW()、update 保留旧值。schema 用 `valueFormat: 'iso-datetime'`，adapter 再补一次 `T00:00:00Z` 兜底；
+  - `created_by` 是 uuid 列 → 传 `user.id`；
+  - `status` 在 create 里写死 `pending`，只有 update 能改（表单里新增不提交 status）。
+- 池：P1 46 → **43**，候选 608。
+
+rd 只剩 2 条 P1：`POST /material-tests`、`POST /change-requests`。

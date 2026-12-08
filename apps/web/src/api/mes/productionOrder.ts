@@ -62,6 +62,15 @@ export const productionOrderApi = {
     return apiClient.mes.put(`/orders/${id}/cancel`);
   },
 
+  /** 后端 PUT /orders/{id}/pause（production_order.rs），此前前端缺这对方法 */
+  async pause(id: string): Promise<ApiResponse<ProductionOrder>> {
+    return apiClient.mes.put(`/orders/${id}/pause`);
+  },
+
+  async resume(id: string): Promise<ApiResponse<ProductionOrder>> {
+    return apiClient.mes.put(`/orders/${id}/resume`);
+  },
+
   async createFromErp(data: CreateFromErpRequest): Promise<ApiResponse<ProductionOrder[]>> {
     return apiClient.mes.post('/orders/from-erp', data);
   },

@@ -45,6 +45,16 @@ import '@/theme/redesign-global.css';
 
 const QUERY_KEY = ['mes', 'work-orders'];
 
+/** 工单状态流转动作（后端 /work-orders/{id}/{action}） */
+type WorkOrderTransition = 'start' | 'pause' | 'complete' | 'resume';
+
+const TRANSITION_TOAST_KEY: Record<WorkOrderTransition, string> = {
+  start: 'mes.work_order_page.toast_started',
+  pause: 'mes.work_order_page.toast_paused',
+  complete: 'mes.work_order_page.toast_completed',
+  resume: 'mes.work_order_page.toast_resumed',
+};
+
 // L14 B类：文件内同构重复布局等价抽常量，值逐字不变，视觉零差异
 const styles: Record<string, React.CSSProperties> = {
   fieldLabel: { display: 'block', marginBottom: 4, fontSize: 13, fontWeight: 500 },
@@ -258,6 +268,36 @@ const MesWorkOrderPage: React.FC = () => {
       pushToast(
         'error',
         t('mes.work_order_page.toast_delete_failed') +
+          (err instanceof Error && err.message ? `: ${err.message}` : '')
+      );
+    },
+  });
+
+  // 状态流转（开工 / 暂停 / 完成 / 恢复）：后端 /work-orders/{id}/{action} 齐全，
+  // 2026-12-08 前这四个按钮只 pushToast 不调接口 —— 看着成功，库里什么都没变。
+  const transitionMutation = useMutation({
+    mutationFn: async ({ id, action }: { id: string; action: WorkOrderTransition }) => {
+      switch (action) {
+        case 'start':
+          return mesApi.workOrders.start(id);
+        case 'pause':
+          return mesApi.workOrders.pause(id);
+        case 'complete':
+          return mesApi.workOrders.complete(id);
+        case 'resume':
+        default:
+          return mesApi.workOrders.resume(id);
+      }
+    },
+    onSuccess: (_res, vars) => {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+      pushToast('success', t(TRANSITION_TOAST_KEY[vars.action]));
+    },
+    onError: (err) => {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+      pushToast(
+        'error',
+        t('mes.work_order_page.toast_action_failed') +
           (err instanceof Error && err.message ? `: ${err.message}` : '')
       );
     },
@@ -757,7 +797,10 @@ const MesWorkOrderPage: React.FC = () => {
                 <Button
                   variant='primary'
                   leftIcon={<Play size={16} />}
-                  onClick={() => pushToast('success', t('mes.work_order_page.toast_started'))}
+                  onClick={() =>
+                    transitionMutation.mutate({ id: selectedOrder.id, action: 'start' })
+                  }
+                  disabled={transitionMutation.isPending}
                 >
                   {t('mes.work_order_page.btn_start_prod')}
                 </Button>
@@ -768,7 +811,10 @@ const MesWorkOrderPage: React.FC = () => {
                 <Button
                   variant='ghost'
                   leftIcon={<Pause size={16} />}
-                  onClick={() => pushToast('info', t('mes.work_order_page.toast_paused'))}
+                  onClick={() =>
+                    transitionMutation.mutate({ id: selectedOrder.id, action: 'pause' })
+                  }
+                  disabled={transitionMutation.isPending}
                 >
                   {t('mes.work_order_page.k6')}
                 </Button>
@@ -776,7 +822,10 @@ const MesWorkOrderPage: React.FC = () => {
                   <Button
                     variant='primary'
                     leftIcon={<CheckCircle size={16} />}
-                    onClick={() => pushToast('success', t('mes.work_order_page.toast_completed'))}
+                    onClick={() =>
+                      transitionMutation.mutate({ id: selectedOrder.id, action: 'complete' })
+                    }
+                    disabled={transitionMutation.isPending}
                   >
                     {t('mes.work_order_page.btn_complete')}
                   </Button>
@@ -788,7 +837,10 @@ const MesWorkOrderPage: React.FC = () => {
                 <Button
                   variant='primary'
                   leftIcon={<Play size={16} />}
-                  onClick={() => pushToast('success', t('mes.work_order_page.toast_resumed'))}
+                  onClick={() =>
+                    transitionMutation.mutate({ id: selectedOrder.id, action: 'resume' })
+                  }
+                  disabled={transitionMutation.isPending}
                 >
                   {t('mes.work_order_page.btn_resume_prod')}
                 </Button>

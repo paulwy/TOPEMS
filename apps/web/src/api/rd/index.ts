@@ -14,6 +14,8 @@ export * from './types';
 export { projectApi } from './project';
 export { experimentApi } from './experiment';
 export { formulaApi } from './formula';
+export { patentApi } from './patent';
+export { researchCostApi } from './researchCost';
 export { materialApi } from './material';
 export { auditRdApi } from './audit';
 export { bugApi } from './bug';

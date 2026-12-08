@@ -259,6 +259,15 @@ export const getArchivedNotifications = async (
   return response;
 };
 
+export const archiveNotification = async (id: string): Promise<ApiResponse<Notification>> => {
+  return await apiClient.notification.post<Notification>(`/notifications/${id}/archive`);
+};
+
+/** 取消归档（POST /notification/notifications/{id}/unarchive），归档页「恢复」行操作使用 */
+export const unarchiveNotification = async (id: string): Promise<ApiResponse<Notification>> => {
+  return await apiClient.notification.post<Notification>(`/notifications/${id}/unarchive`);
+};
+
 export const getArchiveConfig = async (): Promise<ApiResponse<ArchiveConfig>> => {
   const response = await apiClient.notification.get<ArchiveConfig>('/notifications/archive/config');
   return response;

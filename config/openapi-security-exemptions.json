@@ -1,13 +1,14 @@
 {
   "version": 1,
   "updated": "2026-12-08",
-  "policy": "security((\"BearerAuth\" = [])) 表示该端点需要 Bearer 认证但不要求 OAuth scope（JWT-only），并非匿名访问。本台账对存量空 scope 做端点级治理：棘轮 scripts/ci/check-openapi-security-ratchet.py 对每个真实 #[utoipa::path] 命中，按 method+path 匹配 jwt_only/blocked；未登记即 FAIL（新增漏标必须补真实权限码，或在此显式登记并写明理由）。blocked 为暂不能补码的挂起项（缺种子码/运行时门/跨域/公开双通道），需先完成 required_action，不得凭空造码造成声明与执行两张皮。false_positives 为注释/测试字符串，由注释感知扫描自动排除。source 仅用于审计，不参与匹配（匹配键为 method+path）。 jwt_only 允许并存非 Bearer 凭证通道（如设备 X-Device-Token APIKey）：只要 Bearer 通道本身不要求 OAuth scope，即按 JWT-only 登记并在 reason 注明另一通道。",
+  "policy": "security((\"BearerAuth\" = [])) 表示该端点需要 Bearer 认证但不要求 OAuth scope（JWT-only），并非匿名访问。本台账对存量空 scope 做端点级治理：棘轮 scripts/ci/check-openapi-security-ratchet.py 对每个真实 #[utoipa::path] 命中，按 method+path 匹配 jwt_only/blocked；未登记即 FAIL（新增漏标必须补真实权限码，或在此显式登记并写明理由）。blocked 为暂不能补码的挂起项（缺种子码/运行时门/跨域/公开双通道），需先完成 required_action，不得凭空造码造成声明与执行两张皮。false_positives 为注释/测试字符串，由注释感知扫描自动排除。source 仅用于审计，不参与匹配（匹配键为 method+path）。 jwt_only 允许并存非 Bearer 凭证通道（如设备 X-Device-Token APIKey）：只要 Bearer 通道本身不要求 OAuth scope，即按 JWT-only 登记并在 reason 注明另一通道。 jwt_only 亦涵盖 handler 内强制服务身份/超管的内部系统读/回填端点（无单一业务域 OAuth 码）；其身份门在运行时显式执行，而非仅靠网关或网络隔离。",
   "classes": {
     "auth-lifecycle": "认证生命周期：登录/登出/刷新/找回/重置/令牌校验/会话/密码策略，仅 JWT、无模块 scope。",
     "personal-self": "登录用户自有资源（资料/偏好/头像/改密、评论收藏、IM 个人消息与联系人、AI 个人历史与收藏、门户置顶），按 Claims+租户/归属隔离，无细粒度模块码。",
     "audit-metadata-self": "登录用户自身的审计/权限元数据自查（访问日志、登录历史、有效权限、动态权限校验），非跨用户管理审计。",
     "public-health": "无需登录的健康检查或根占位。",
-    "device-ownership": "设备上报双通道：Bearer JWT 通道由 handler 校验设备归属租户（超管豁免），无模块 OAuth scope；另有 X-Device-Token 设备凭证通道（明文 sha256 摘要比对 gis.devices.device_token），属设备 APIKey 而非 OAuth scope。Bearer 空 scope 部分按 JWT-only 登记，设备通道的 OpenAPI apiKey scheme/OR 表达为独立文档增强。"
+    "device-ownership": "设备上报双通道：Bearer JWT 通道由 handler 校验设备归属租户（超管豁免），无模块 OAuth scope；另有 X-Device-Token 设备凭证通道（明文 sha256 摘要比对 gis.devices.device_token），属设备 APIKey 而非 OAuth scope。Bearer 空 scope 部分按 JWT-only 登记，设备通道的 OpenAPI apiKey scheme/OR 表达为独立文档增强。",
+    "service-backfill": "服务间启动回填/系统只读通道：调用方为 search 等服务的服务令牌（issue_service_token，role=service、permissions=[\"*\"]）或超级管理员；handler 内显式校验身份，普通业务用户即使有模块读码也被拒。Bearer 通道无 OAuth scope，按 JWT-only 登记。"
   },
   "jwt_only": [
     {
@@ -582,21 +583,21 @@
       "source": "svc/gis/src/modules/device.rs:998",
       "class": "device-ownership",
       "reason": "运行时为双通道（svc/gis/src/modules/device.rs report_device_location）：X-Device-Token 设备凭证（sha256 摘要）命中即设备本人、租户取设备归属；否则走 Bearer JWT 并校验设备属于 claims 租户（超管豁免）。Bearer 通道无模块 OAuth scope，按 JWT-only 登记；设备 APIKey 通道不产生 OAuth scope。",
-      "follow_up": "可在 spec 增补 DeviceTokenAuth(apiKey header X-Device-Token) 并以 OR 表达双通道、补 header 参数；属文档增强，不影响运行时。"
-    }
-  ],
-  "blocked": [
+      "follow_up": "已完成（2026-12-08）：spec 新增 DeviceTokenAuth(apiKey header X-Device-Token)，operation security 以 OR 表达 Bearer/DeviceToken 双通道；X-Device-Token 为 securityScheme 声明，无需重复 parameters。"
+    },
     {
       "method": "GET",
       "path": "/api/erp/internal/searchable-snapshot",
       "handler": "_doc_internal_searchable_snapshot_get",
       "module": "erp",
       "source": "svc/erp/src/modules/openapi.rs:821",
-      "blocker": "service-backfill-cross-tenant-read",
-      "required_action": "search 启动 backfill 经 BACKFILL_TOKEN（与 JWT_SECRET 同签的远期服务令牌）+零租户头调用；erp protected 链对 GET 仅 tenant_middleware + require_module_access(\"erp\")（require_scope_write 只拦写），handler 用 scope_read_system/system_pool 绕过 RLS 跨租户读 customer/sales/purchase/material。应用层未强制服务身份/超管（x-system-channel 仅 service_token 可声明，search 未带）。收口前需：①确认 BACKFILL_TOKEN/单体自签令牌为 service claims 或超管；②在 handler 或专用 internal 中间件补服务身份/超管门（参考 finance:admin 显式拒绝），或在网关/网络层对 /internal/* 做服务间 ACL；③同步 search 调用与部署配置。在认证方案与生产 backfill 可用性确认前不自动加门。",
-      "security_note": "普通 erp 模块访问用户理论上可经此系统只读通道拉全租户快照，属纵深防御缺口，建议优先排期。"
+      "class": "service-backfill",
+      "reason": "search 启动 backfill 跨租户系统只读：单体由 search_real_module 用 issue_service_token(\"search-backfill-service\",[\"*\"]) 自签；独立部署用 BACKFILL_TOKEN（同 JWT_SECRET 签发的远期服务令牌）。handler 已加显式身份门：仅 is_service_claims 或 is_superuser 放行，否则 403；普通 erp 模块用户（含 erp:read）不再能经 system_pool 拉全租户快照。Bearer 无 OAuth scope，按 JWT-only 登记。",
+      "gate": "svc/erp/src/modules/searchable_projection.rs::searchable_snapshot 内 is_service_claims||is_superuser",
+      "deployment_note": "独立部署 BACKFILL_TOKEN 必须为服务令牌（role=service、username 以 -service 结尾、permissions 含 *）或超管 JWT；普通用户 JWT 将被 403。"
     }
   ],
+  "blocked": [],
   "false_positives": [
     {
       "source": "svc/scm/src/permission_contract_ratchet.rs:12",

@@ -865,7 +865,16 @@
       "k14": "Pending",
       "k15": "In Progress",
       "k16": "Completed",
-      "d4_19": "Done D4 Root Cause Analysis"
+      "d4_19": "Done D4 Root Cause Analysis",
+      "k18": "Stage Content",
+      "k19": "Approval Comment",
+      "k20": "Submit",
+      "k21": "Confirm Action",
+      "k22": "Action submitted",
+      "k23": "Operation failed",
+      "k24": "Missing operator identity, cannot submit",
+      "k25": "Stage content is required",
+      "k26": "Cancel"
     },
     "qms_issue_detail_page": {
       "k15": "Solution",

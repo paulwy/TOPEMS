@@ -7,7 +7,23 @@
  */
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Box, Paper, Grid, Typography, Button, Chip, Alert, useTheme } from '@mui/material';
+import {
+  Box,
+  Paper,
+  Grid,
+  Typography,
+  Button,
+  Chip,
+  Alert,
+  useTheme,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
+  TextField,
+  Snackbar,
+} from '@mui/material';
 import { designTokens } from '@topems/tokens';
 import { eightDApi } from '@/api/qms/eightD';
 import type { EightDReport } from '@/api/qms/types';
@@ -16,6 +32,8 @@ import { FSMActionButtons } from '@/components/qms/FSMActionButtons';
 import { DetailPageTemplate } from '@/components/templates';
 import { QMS_PATHS } from '@/module-configs/qms/config';
 import i18n from '@/i18n';
+import { useAuth } from '@/hooks/useAuth';
+import { extractErrorMessage } from '@/utils/errors';
 
 function getSteps() {
   return [
@@ -85,6 +103,18 @@ export default function QmsEightDDetailPage() {
   const [report, setReport] = useState<EightDReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [pendingAction, setPendingAction] = useState<{
+    targetStatus: string;
+    requiresApproval: boolean;
+  } | null>(null);
+  const [actionContent, setActionContent] = useState('');
+  const [actionSubmitting, setActionSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const { user } = useAuth();
 
   useEffect(() => {
     if (!id) {
@@ -114,11 +144,61 @@ export default function QmsEightDDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
   const handleAction = (targetStatus: string, requiresApproval: boolean) => {
-    void targetStatus;
-    void requiresApproval;
+    setActionContent('');
+    setPendingAction({ targetStatus, requiresApproval });
+  };
+
+  /** 阶段结束（D3/D4/D5 提交内容）用 actionContent 作为 content；审批/取消用它作为 comment */
+  const handleSubmitAction = async () => {
+    if (!pendingAction || !id) return;
+    const operator = user?.username ?? '';
+    if (!operator) {
+      setFeedback({ type: 'error', message: i18n.t('qms.qms_eight_d_detail_page.k24') });
+      return;
+    }
+    const text = actionContent.trim();
+    const { targetStatus, requiresApproval } = pendingAction;
+    const needsContent = ['containment', 'root_cause', 'permanent_action'].includes(targetStatus);
+    if (needsContent && !text) {
+      setFeedback({ type: 'error', message: i18n.t('qms.qms_eight_d_detail_page.k25') });
+      return;
+    }
+    setActionSubmitting(true);
+    try {
+      if (targetStatus === 'cancelled') {
+        await eightDApi.cancelEightd(id, { operator, comment: text || undefined });
+      } else if (targetStatus === 'containment') {
+        await eightDApi.submitD3Containment(id, { content: text, operator });
+      } else if (targetStatus === 'root_cause') {
+        await eightDApi.submitD4RootCause(id, { content: text, operator });
+      } else if (targetStatus === 'permanent_action') {
+        await eightDApi.submitD5PermanentAction(id, { content: text, operator });
+      } else if (targetStatus === 'verified') {
+        // permanent_action → verified：审批通过（后端同时置 d6_verified_at）
+        if (requiresApproval) {
+          await eightDApi.approveEightd(id, { operator, comment: text || undefined });
+        } else {
+          await eightDApi.verifyD6Effectiveness(id, { content: text, operator, isEffective: true });
+        }
+      } else if (targetStatus === 'closed') {
+        await eightDApi.closeEightdApproval(id, { operator, comment: text || undefined });
+      } else {
+        throw new Error(`unsupported transition: ${targetStatus}`);
+      }
+      setPendingAction(null);
+      setReloadKey((k) => k + 1);
+      setFeedback({ type: 'success', message: i18n.t('qms.qms_eight_d_detail_page.k22') });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: extractErrorMessage(err) || i18n.t('qms.qms_eight_d_detail_page.k23'),
+      });
+    } finally {
+      setActionSubmitting(false);
+    }
   };
 
   if (loading) {
@@ -390,27 +470,88 @@ export default function QmsEightDDetailPage() {
     },
   ];
 
+  const isStageContent =
+    !!pendingAction &&
+    ['containment', 'root_cause', 'permanent_action'].includes(pendingAction.targetStatus);
+
   return (
-    <DetailPageTemplate
-      emptyState={{ show: !loading && !report }}
-      title={report.reportNo}
-      subtitle={report.title}
-      detailItemName={report.reportNo}
-      onBack={() => navigate(QMS_PATHS.eightd)}
-      headerContent={
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <StatusBadge
-            fsm='eight_d'
-            status={report.status}
+    <>
+      <DetailPageTemplate
+        emptyState={{ show: !loading && !report }}
+        title={report.reportNo}
+        subtitle={report.title}
+        detailItemName={report.reportNo}
+        onBack={() => navigate(QMS_PATHS.eightd)}
+        headerContent={
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <StatusBadge
+              fsm='eight_d'
+              status={report.status}
+            />
+            <FSMActionButtons
+              fsm='eight_d'
+              currentStatus={report.status}
+              onAction={handleAction}
+            />
+          </Box>
+        }
+        sections={sections}
+      />
+
+      <Dialog
+        open={!!pendingAction}
+        onClose={() => {
+          if (!actionSubmitting) setPendingAction(null);
+        }}
+        maxWidth='xs'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('qms.qms_eight_d_detail_page.k21')}</DialogTitle>
+        <DialogContent>
+          <DialogContentText sx={{ mb: 2 }}>{pendingAction?.targetStatus ?? ''}</DialogContentText>
+          <TextField
+            fullWidth
+            multiline
+            minRows={3}
+            label={
+              isStageContent
+                ? i18n.t('qms.qms_eight_d_detail_page.k18')
+                : i18n.t('qms.qms_eight_d_detail_page.k19')
+            }
+            value={actionContent}
+            onChange={(e) => setActionContent(e.target.value)}
+            disabled={actionSubmitting}
           />
-          <FSMActionButtons
-            fsm='eight_d'
-            currentStatus={report.status}
-            onAction={handleAction}
-          />
-        </Box>
-      }
-      sections={sections}
-    />
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => setPendingAction(null)}
+            disabled={actionSubmitting}
+          >
+            {i18n.t('qms.qms_eight_d_detail_page.k26')}
+          </Button>
+          <Button
+            variant='contained'
+            onClick={() => void handleSubmitAction()}
+            disabled={actionSubmitting}
+          >
+            {i18n.t('qms.qms_eight_d_detail_page.k20')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={!!feedback}
+        autoHideDuration={6000}
+        onClose={() => setFeedback(null)}
+      >
+        <Alert
+          severity={feedback?.type ?? 'success'}
+          onClose={() => setFeedback(null)}
+        >
+          {feedback?.message}
+        </Alert>
+      </Snackbar>
+    </>
   );
 }
