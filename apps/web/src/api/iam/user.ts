@@ -191,6 +191,18 @@ export const userApi = {
   createAccessLog: async (data: CreateAccessLogRequest): Promise<ApiResponse<AccessLog>> => {
     return apiClient.iam.post<AccessLog>('/access-logs', data);
   },
+
+  /**
+   * 停用 / 启用用户（`POST /iam/users/{id}/disable|enable`，无请求体）。
+   * 后端在 unified-core，写门 `admin:iam:write`；与 `updateUser` 的 status 字段不是同一路径。
+   */
+  disableUser: async (userId: string): Promise<ApiResponse<unknown>> => {
+    return apiClient.core.post(`/iam/users/${userId}/disable`);
+  },
+
+  enableUser: async (userId: string): Promise<ApiResponse<unknown>> => {
+    return apiClient.core.post(`/iam/users/${userId}/enable`);
+  },
 };
 
 export default userApi;
