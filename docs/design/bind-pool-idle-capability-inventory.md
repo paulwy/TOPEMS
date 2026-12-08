@@ -981,3 +981,18 @@ D 档人工扫描结论：review 114 中 `appMentions` 命中的 46 个全部真
 扫描器验证：7 个方法全部 `test-covered` → `used-app`，C 档 11 → **4**。
 `fetchModuleAnalytics` 判为重复壳（与 `fetchModuleData` 同打 `GET /api/bi/{module}`），不接线，转下线。
 池 v181 持平（705/63/3/639）。
+
+## v182（C 档收尾：下线 2 个重复壳，705 持平）
+
+接线到位后复核发现 C 档里有两类"假待接"：
+
+- `fetchModuleAnalytics(moduleId)` 与 `fetchModuleData(moduleId)` 打同一 `GET /api/bi/{module}`
+  （前者直连 rs/qms，后者做 development/quality 映射后落到同一路由），属重复封装 → 删函数 + 删单测；
+- `getDatasetPreview(id)` 的 `/datasets/{id}/preview` 与 `queryDataset` 在数据集"查看"弹窗里是同一用途
+  （弹窗已用 queryDataset 结果）→ 删函数 + 删单测。
+
+保留两条零入口封装（`ai getDocument`、`wms getAuditLog`）：后端有端点、产品侧无对应页面，
+删除会丢掉将来接线的唯一入口，归 to_bind 域等待产品定页面。
+
+扫描器验证：`test-covered` 4 → **2**，`used-app` 2486 → 2490（删掉的 2 个方法此前计入 test-covered）。
+单测：`bi-api.test.ts` 51 → 50 条全通过。池 v182 持平（705/63/3/639）。

@@ -24,10 +24,6 @@ export async function fetchAnalyticsOverview() {
   return await apiClient.bi.get('/overview');
 }
 
-export async function fetchModuleAnalytics(moduleId: string) {
-  return await apiClient.bi.get(`/${moduleId}`);
-}
-
 export async function fetchModuleData(moduleId: string) {
   const endpoints: Record<string, string> = {
     development: '/rs/summary',
