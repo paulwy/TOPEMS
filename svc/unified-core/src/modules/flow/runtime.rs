@@ -121,7 +121,7 @@ pub async fn flow_performance(
                 COUNT(*) FILTER (WHERE deleted_at IS NULL AND status IN ('pending','claimed')) AS open, \
                 COUNT(*) FILTER (WHERE deleted_at IS NULL AND completed_at IS NOT NULL) AS finished, \
                 COUNT(*) FILTER (WHERE deleted_at IS NULL AND due_time IS NOT NULL AND completed_at IS NULL AND due_time < now()) AS overdue, \
-                COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - created_at)) FILTER (WHERE completed_at IS NOT NULL)), 0) AS avg_seconds \
+                COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - created_at))::float8) FILTER (WHERE completed_at IS NOT NULL), 0) AS avg_seconds \
              FROM public.core_workflow_tasks",
         )
         .fetch_one(&mut scope)

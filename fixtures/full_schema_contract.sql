@@ -45263,3 +45263,414 @@ ALTER TABLE wms.wms_approval_events ENABLE ROW LEVEL SECURITY;
 
 -- PostgreSQL database dump complete
 
+-- ============================================================
+-- Contract backfill for tables introduced after the 2026-10-15 snapshot
+-- Generated from source migrations; keeps the fixture in sync with runtime SQL.
+-- ============================================================
+
+-- contract backfill: finance.loan_requests (source: database/migrations/20261207110000_finance_loan_module.sql)
+CREATE TABLE IF NOT EXISTS finance.loan_requests (
+    id                       uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id                uuid NOT NULL,
+    loan_no                  varchar(64) NOT NULL,
+    employee_id              uuid NOT NULL,
+    employee_name            varchar(128),
+    department               varchar(128),
+    amount                   numeric(18,2) NOT NULL CHECK (amount > 0),
+    repaid_amount            numeric(18,2) NOT NULL DEFAULT 0 CHECK (repaid_amount >= 0),
+    purpose                  text,
+    expected_repayment_date  date,
+    status                   varchar(32) NOT NULL DEFAULT 'draft',
+    applied_at               timestamptz,
+    approved_at              timestamptz,
+    approved_by              varchar(128),
+    disbursed_at             timestamptz,
+    disbursed_by             varchar(128),
+    disburse_date            date,
+    closed_at                timestamptz,
+    reject_reason            text,
+    voucher_no               varchar(128),
+    note                     text,
+    created_by               varchar(128),
+    created_at               timestamptz NOT NULL DEFAULT now(),
+    updated_at               timestamptz NOT NULL DEFAULT now(),
+    deleted_at               timestamptz,
+    CONSTRAINT ck_loan_status CHECK (status IN (
+        'draft','pending','approved','disbursed','repaying','closed','rejected','cancelled'
+    )),
+    CONSTRAINT ck_loan_repaid_le_amount CHECK (repaid_amount <= amount)
+);
+
+-- contract backfill: finance.loan_repayments (source: database/migrations/20261207110000_finance_loan_module.sql)
+CREATE TABLE IF NOT EXISTS finance.loan_repayments (
+    id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id       uuid NOT NULL,
+    loan_id         uuid NOT NULL REFERENCES finance.loan_requests(id) ON DELETE RESTRICT,
+    repayment_date  date NOT NULL,
+    amount          numeric(18,2) NOT NULL CHECK (amount > 0),
+    method          varchar(16) NOT NULL DEFAULT 'bank',
+    voucher_no      varchar(128),
+    note            text,
+    created_by      varchar(128),
+    created_at      timestamptz NOT NULL DEFAULT now(),
+    updated_at      timestamptz NOT NULL DEFAULT now(),
+    deleted_at      timestamptz,
+    CONSTRAINT ck_loan_repayment_method CHECK (method IN ('cash','bank','payroll','other'))
+);
+
+-- contract backfill: public.core_notification_groups (source: database/migrations/20261208080000_notification_groups_topics.sql)
+CREATE TABLE IF NOT EXISTS public.core_notification_groups (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL,
+    name text NOT NULL,
+    description text,
+    group_type text NOT NULL DEFAULT 'custom',
+    is_private boolean NOT NULL DEFAULT false,
+    member_count integer NOT NULL DEFAULT 0,
+    created_by uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz
+);
+
+-- contract backfill: public.core_notification_group_members (source: database/migrations/20261208080000_notification_groups_topics.sql)
+CREATE TABLE IF NOT EXISTS public.core_notification_group_members (
+    group_id uuid NOT NULL REFERENCES public.core_notification_groups (id) ON DELETE CASCADE,
+    user_id uuid NOT NULL,
+    user_name text,
+    member_role text NOT NULL DEFAULT 'member',
+    joined_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (group_id, user_id)
+);
+
+-- contract backfill: public.core_notification_topics (source: database/migrations/20261208080000_notification_groups_topics.sql)
+CREATE TABLE IF NOT EXISTS public.core_notification_topics (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL,
+    name text NOT NULL,
+    description text,
+    group_id uuid REFERENCES public.core_notification_groups (id) ON DELETE SET NULL,
+    event_type text NOT NULL DEFAULT 'custom',
+    subscriber_count integer NOT NULL DEFAULT 0,
+    status text NOT NULL DEFAULT 'active',
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz
+);
+
+-- contract backfill: public.core_notification_topic_subscriptions (source: database/migrations/20261208080000_notification_groups_topics.sql)
+CREATE TABLE IF NOT EXISTS public.core_notification_topic_subscriptions (
+    topic_id uuid NOT NULL REFERENCES public.core_notification_topics (id) ON DELETE CASCADE,
+    user_id uuid NOT NULL,
+    subscribed_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (topic_id, user_id)
+);
+
+-- contract backfill: public.core_notification_digests (source: database/migrations/20261208090000_notification_digest_scheduled.sql)
+CREATE TABLE IF NOT EXISTS public.core_notification_digests (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL,
+    name text NOT NULL,
+    description text,
+    scheduled_at timestamptz NOT NULL DEFAULT now(),
+    channels text[] NOT NULL DEFAULT '{}',
+    event_types text[] NOT NULL DEFAULT '{}',
+    group_ids uuid[] NOT NULL DEFAULT '{}',
+    include_read boolean NOT NULL DEFAULT false,
+    max_items integer NOT NULL DEFAULT 50,
+    enabled boolean NOT NULL DEFAULT true,
+    last_sent_at timestamptz,
+    created_by uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz
+);
+
+-- contract backfill: public.core_notification_digest_history (source: database/migrations/20261208090000_notification_digest_scheduled.sql)
+CREATE TABLE IF NOT EXISTS public.core_notification_digest_history (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    digest_id uuid NOT NULL REFERENCES public.core_notification_digests (id) ON DELETE CASCADE,
+    sent_at timestamptz NOT NULL DEFAULT now(),
+    item_count integer NOT NULL DEFAULT 0,
+    recipient_count integer NOT NULL DEFAULT 0,
+    status text NOT NULL DEFAULT 'sent',
+    error_message text
+);
+
+-- contract backfill: public.core_notification_scheduled (source: database/migrations/20261208090000_notification_digest_scheduled.sql)
+CREATE TABLE IF NOT EXISTS public.core_notification_scheduled (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL,
+    title text NOT NULL,
+    content text NOT NULL DEFAULT '',
+    notification_type text NOT NULL DEFAULT 'scheduled',
+    scheduled_at timestamptz NOT NULL,
+    recipients uuid[] NOT NULL DEFAULT '{}',
+    channels text[] NOT NULL DEFAULT '{}',
+    status text NOT NULL DEFAULT 'pending',
+    sent_at timestamptz,
+    error_message text,
+    created_by uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz
+);
+
+-- contract backfill: public.core_notification_webhooks (source: database/migrations/20261208100000_notification_webhooks.sql)
+CREATE TABLE IF NOT EXISTS public.core_notification_webhooks (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL,
+    name text NOT NULL,
+    url text NOT NULL,
+    description text,
+    secret text,
+    event_types text[] NOT NULL DEFAULT '{}',
+    headers jsonb,
+    is_enabled boolean NOT NULL DEFAULT true,
+    max_retries integer NOT NULL DEFAULT 3,
+    retry_count integer NOT NULL DEFAULT 0,
+    timeout_seconds integer NOT NULL DEFAULT 10,
+    last_delivery_at timestamptz,
+    last_error text,
+    created_by uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz
+);
+
+-- contract backfill: public.core_notification_webhook_events (source: database/migrations/20261208100000_notification_webhooks.sql)
+CREATE TABLE IF NOT EXISTS public.core_notification_webhook_events (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    webhook_id uuid NOT NULL REFERENCES public.core_notification_webhooks (id) ON DELETE CASCADE,
+    event_type text NOT NULL,
+    payload jsonb,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- contract backfill: public.core_notification_webhook_deliveries (source: database/migrations/20261208100000_notification_webhooks.sql)
+CREATE TABLE IF NOT EXISTS public.core_notification_webhook_deliveries (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    webhook_id uuid NOT NULL REFERENCES public.core_notification_webhooks (id) ON DELETE CASCADE,
+    event_id uuid REFERENCES public.core_notification_webhook_events (id) ON DELETE SET NULL,
+    request_url text NOT NULL,
+    response_status integer,
+    response_body text,
+    duration_ms integer NOT NULL DEFAULT 0,
+    retry_count integer NOT NULL DEFAULT 0,
+    delivered_at timestamptz,
+    failed_at timestamptz,
+    error_message text,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- contract backfill: public.core_notification_providers (source: database/migrations/20261208110000_notification_providers.sql)
+CREATE TABLE IF NOT EXISTS public.core_notification_providers (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL,
+    name text NOT NULL,
+    provider_type text NOT NULL,
+    status text NOT NULL DEFAULT 'unconfigured',
+    config jsonb,
+    is_predefined boolean NOT NULL DEFAULT false,
+    description text,
+    last_tested_at timestamptz,
+    created_by uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz
+);
+
+-- contract backfill: public.core_notification_template_versions (source: database/migrations/20261208120000_notification_template_versions.sql)
+CREATE TABLE IF NOT EXISTS public.core_notification_template_versions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    template_id uuid NOT NULL REFERENCES public.core_notification_templates (id) ON DELETE CASCADE,
+    version integer NOT NULL DEFAULT 1,
+    name text,
+    title_template text,
+    content_template text,
+    status text NOT NULL DEFAULT 'active',
+    change_note text,
+    created_by uuid,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- contract backfill: public.core_notification_bulk_tasks (source: database/migrations/20261208130000_notification_bulk_tasks.sql)
+CREATE TABLE IF NOT EXISTS public.core_notification_bulk_tasks (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL,
+    template_id uuid,
+    status text NOT NULL DEFAULT 'pending',
+    total_count integer NOT NULL DEFAULT 0,
+    processed_count integer NOT NULL DEFAULT 0,
+    failed_count integer NOT NULL DEFAULT 0,
+    started_at timestamptz,
+    completed_at timestamptz,
+    error_message text,
+    created_by uuid,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- contract backfill: public.core_form_definitions (source: database/migrations/20261208140000_flow_form_definitions.sql)
+CREATE TABLE IF NOT EXISTS public.core_form_definitions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid,
+    name text NOT NULL,
+    description text,
+    category text,
+    fields jsonb NOT NULL DEFAULT '[]'::jsonb,
+    layout jsonb,
+    isactive boolean NOT NULL DEFAULT true,
+    status text NOT NULL DEFAULT 'draft',
+    version text NOT NULL DEFAULT '1.0.0',
+    workflow_id uuid,
+    created_by uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz
+);
+
+-- contract backfill: public.core_form_definition_versions (source: database/migrations/20261208140000_flow_form_definitions.sql)
+CREATE TABLE IF NOT EXISTS public.core_form_definition_versions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    form_id uuid NOT NULL REFERENCES public.core_form_definitions (id) ON DELETE CASCADE,
+    version text NOT NULL,
+    name text,
+    fields jsonb NOT NULL DEFAULT '[]'::jsonb,
+    layout jsonb,
+    status text NOT NULL DEFAULT 'draft',
+    isactive boolean NOT NULL DEFAULT false,
+    change_note text,
+    created_by uuid,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- contract backfill: public.core_form_instances (source: database/migrations/20261208150000_flow_form_instances.sql)
+CREATE TABLE IF NOT EXISTS public.core_form_instances (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid,
+    form_definition_id uuid NOT NULL REFERENCES public.core_form_definitions (id) ON DELETE RESTRICT,
+    form_definition_name text,
+    workflow_instance_id uuid,
+    workflow_task_id uuid,
+    status text NOT NULL DEFAULT 'draft',
+    data jsonb NOT NULL DEFAULT '{}'::jsonb,
+    submitted_by uuid,
+    submitted_at timestamptz,
+    created_by uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz
+);
+
+-- contract backfill: public.core_form_instance_history (source: database/migrations/20261208150000_flow_form_instances.sql)
+CREATE TABLE IF NOT EXISTS public.core_form_instance_history (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    instance_id uuid NOT NULL REFERENCES public.core_form_instances (id) ON DELETE CASCADE,
+    action text NOT NULL,
+    status_before text,
+    status_after text,
+    snapshot jsonb,
+    operator uuid,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- contract backfill: public.core_mf_registry_modules (source: database/migrations/20261208170000_mf_registry_reports.sql)
+CREATE TABLE IF NOT EXISTS public.core_mf_registry_modules (
+    module_id  text PRIMARY KEY,
+    payload    jsonb NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- contract backfill: public.core_reports (source: database/migrations/20261208170000_mf_registry_reports.sql)
+CREATE TABLE IF NOT EXISTS public.core_reports (
+    id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id         uuid,
+    name              varchar(128) NOT NULL,
+    description       text,
+    type              varchar(32),
+    category          varchar(64),
+    last_generated_at timestamptz,
+    owner_id          uuid,
+    created_at        timestamptz NOT NULL DEFAULT now(),
+    updated_at        timestamptz NOT NULL DEFAULT now(),
+    deleted_at        timestamptz
+);
+
+-- contract backfill: public.core_file_attachments (source: database/migrations/20261208180000_file_attachments.sql)
+CREATE TABLE IF NOT EXISTS public.core_file_attachments (
+    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    file_id     uuid NOT NULL REFERENCES public.core_files(id) ON DELETE CASCADE,
+    entity_type varchar(64)  NOT NULL,
+    entity_id   varchar(128) NOT NULL,
+    tenant_id   uuid,
+    uploader_id uuid,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    deleted_at  timestamptz
+);
+
+-- contract backfill: communication.im_friend_requests (source: database/migrations/20261208290000_communication_im_friends.sql)
+CREATE TABLE IF NOT EXISTS communication.im_friend_requests (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL,
+    from_user_id uuid NOT NULL,
+    to_user_id uuid NOT NULL,
+    message varchar(200),
+    status varchar(16) NOT NULL DEFAULT 'pending',
+    responded_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT chk_im_friend_requests_self CHECK (from_user_id <> to_user_id),
+    CONSTRAINT chk_im_friend_requests_status
+        CHECK (status IN ('pending', 'accepted', 'rejected', 'cancelled'))
+);
+
+-- contract backfill: communication.im_friends (source: database/migrations/20261208290000_communication_im_friends.sql)
+CREATE TABLE IF NOT EXISTS communication.im_friends (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    friend_user_id uuid NOT NULL,
+    remark varchar(100),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz,
+    CONSTRAINT chk_im_friends_self CHECK (user_id <> friend_user_id)
+);
+
+-- contract backfill: communication.im_contact_groups (source: database/migrations/20261208360000_communication_im_contact_groups.sql)
+CREATE TABLE IF NOT EXISTS communication.im_contact_groups (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    name varchar(50) NOT NULL,
+    sort integer NOT NULL DEFAULT 0,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz,
+    CONSTRAINT chk_im_contact_groups_name_nonempty CHECK (btrim(name) <> '')
+);
+
+-- contract backfill: communication.im_contact_group_members (source: database/migrations/20261208360000_communication_im_contact_groups.sql)
+CREATE TABLE IF NOT EXISTS communication.im_contact_group_members (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    group_id uuid NOT NULL,
+    friend_user_id uuid NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT chk_im_contact_group_members_not_self CHECK (friend_user_id <> user_id)
+);
+
+-- Contract columns added after the snapshot
+ALTER TABLE public.core_notification_templates ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active';
+ALTER TABLE public.core_notification_templates ADD COLUMN IF NOT EXISTS variables text[] NOT NULL DEFAULT '{}';
+ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS project_id uuid;
+ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS contract_id uuid;
+ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS project_name text;
+ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS payment_schedule text;
+ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS project_id uuid;
+ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS contract_id uuid;
+ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS project_name text;
+ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS payment_schedule text;
+ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS settlement_status text NOT NULL DEFAULT 'unpaid';
