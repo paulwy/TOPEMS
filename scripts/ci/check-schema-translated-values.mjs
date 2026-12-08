@@ -11,9 +11,12 @@
  * 每次 CI 都会把当前总数打进日志，欠账是可见的，不是「已修复」。
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
-const ROOT = process.cwd();
+// 自证用：允许把扫描根目录指向临时 fixture（默认就是仓库根）
+const ROOT = process.env.TSV_SELFTEST_ROOT || process.cwd();
 const BASELINE = 'scripts/ci/data/schema-translated-values-baseline.json';
 const SCAN_DIRS = ['apps/web/src/schemas'];
 const PATTERN = /\bvalue:\s*(?:i18n\.t|t)\(\s*'([^']+)'/g;
@@ -31,18 +34,66 @@ function walk(dir) {
   return out;
 }
 
-const perFile = new Map();
-for (const dir of SCAN_DIRS) {
-  for (const file of walk(path.join(ROOT, dir))) {
+function scanSchema(root) {
+  const perFile = new Map();
+  for (const dir of SCAN_DIRS) {
+  for (const file of walk(path.join(root, dir))) {
     const text = fs.readFileSync(file, 'utf8');
     PATTERN.lastIndex = 0;
     let m;
     let count = 0;
     while ((m = PATTERN.exec(text)) !== null) count += 1;
-    if (count) perFile.set(path.relative(ROOT, file), count);
+    if (count) perFile.set(path.relative(root, file), count);
   }
+  }
+  return perFile;
 }
+
+const perFile = scanSchema(ROOT);
 const total = [...perFile.values()].reduce((a, b) => a + b, 0);
+
+
+/**
+ * 自证（--selftest）：临时 fixture 里放 2 处 schema 译名当值，验证三条判据
+ * ——额度相等放行、超出额度置红、额度虚高（欠账已降但基线没跟）置红。
+ */
+function selftest() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsv-selftest-'));
+  const baseline = path.join(dir, 'scripts/ci/data/schema-translated-values-baseline.json');
+  fs.mkdirSync(path.join(dir, 'apps/web/src/schemas'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'scripts/ci/data'), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'apps/web/src/schemas/a.ts'),
+    "export const A = [\n  { value: t('k.a'), label: 'A' },\n  { value: i18n.t('k.b'), label: 'B' },\n];\n",
+  );
+  const run = (totalAllowed) => {
+    fs.writeFileSync(baseline, JSON.stringify({ total: totalAllowed }));
+    const r = spawnSync(process.execPath, [process.argv[1]], {
+      env: { ...process.env, TSV_SELFTEST_ROOT: dir },
+      encoding: 'utf8',
+    });
+    return r.status;
+  };
+  const cases = [
+    ['额度相等放行', 2, 0],
+    ['超出额度置红', 1, 1],
+    ['额度虚高置红', 3, 1],
+  ];
+  let failed = 0;
+  try {
+    for (const [name, allowed, expect] of cases) {
+      const got = run(allowed);
+      const ok = got === expect;
+      if (!ok) failed += 1;
+      console.log(`${ok ? '✅' : '❌'} selftest: ${name}（实际退出 ${got}，期望 ${expect}）`);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  return failed === 0 ? 0 : 1;
+}
+
+if (process.argv.includes('--selftest')) process.exit(selftest());
 
 const basePath = path.join(ROOT, BASELINE);
 const base = fs.existsSync(basePath) ? JSON.parse(fs.readFileSync(basePath, 'utf8')) : { total: 0 };
