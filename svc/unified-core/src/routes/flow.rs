@@ -36,19 +36,19 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
         // monitor 侧复用同一实现
         .route(
             "/monitor/instances/{id}/diagram",
-            get(modules::flow::instance_extra::get_instance_diagram),
+            get(modules::flow::instance_extra::monitor_instance_diagram),
         )
         .route(
             "/monitor/instances/{id}/history",
-            get(modules::flow::instance_extra::get_instance_history),
+            get(modules::flow::instance_extra::monitor_instance_history),
         )
         .route(
             "/monitor/instances/{id}/tasks",
-            get(modules::flow::instance_extra::get_instance_tasks),
+            get(modules::flow::instance_extra::monitor_instance_tasks),
         )
         .route(
             "/monitor/instances/{id}/variables",
-            get(modules::flow::instance_extra::get_instance_variables),
+            get(modules::flow::instance_extra::monitor_instance_variables),
         )
         // 流程定义/运行时（读取）
         .route("/health", get(modules::flow::runtime::flow_health))
