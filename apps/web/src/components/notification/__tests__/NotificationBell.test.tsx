@@ -224,11 +224,28 @@ describe('NotificationBell', () => {
     expect(screen.getByText('99+')).toBeInTheDocument();
   });
 
-  it('invalidates im-contacts queries when an incoming friend-request frame arrives', async () => {
+  const mockNotificationState = (fetchUnreadCount: ReturnType<typeof vi.fn>) => {
+    vi.mocked(useNotificationState).mockReturnValue({
+      notifications: [],
+      unreadCount: 0,
+      loading: false,
+      error: null,
+      addNotification: vi.fn(),
+      updateNotification: vi.fn(),
+      removeNotification: vi.fn(),
+      fetchNotifications: vi.fn(),
+      fetchUnreadCount,
+    });
+  };
+
+  it('invalidates im-contacts queries and refreshes unread when an incoming frame arrives', async () => {
     vi.useFakeTimers();
+    const fetchUnreadCount = vi.fn();
+    mockNotificationState(fetchUnreadCount);
     try {
       const { queryClient } = renderWithProviders(<NotificationBell />);
       const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+      fetchUnreadCount.mockClear();
 
       await act(async () => {
         wsState.lastOptions?.onNotification?.({
@@ -238,21 +255,46 @@ describe('NotificationBell', () => {
       });
 
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ['im-contacts'] });
+      expect(fetchUnreadCount).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('does not invalidate im-contacts for accepted frames or unrelated notifications', async () => {
+  it('invalidates friends/requests and refreshes unread for an accepted frame', async () => {
     vi.useFakeTimers();
+    const fetchUnreadCount = vi.fn();
+    mockNotificationState(fetchUnreadCount);
     try {
       const { queryClient } = renderWithProviders(<NotificationBell />);
       const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+      fetchUnreadCount.mockClear();
 
       await act(async () => {
         wsState.lastOptions?.onNotification?.({
           data: { link_url: '/im/contacts?tab=friends' },
         });
+        vi.advanceTimersByTime(3000);
+      });
+
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['im-contacts', 'friends'] });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['im-contacts', 'requests'] });
+      expect(fetchUnreadCount).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not invalidate or refresh unread for unrelated notifications', async () => {
+    vi.useFakeTimers();
+    const fetchUnreadCount = vi.fn();
+    mockNotificationState(fetchUnreadCount);
+    try {
+      const { queryClient } = renderWithProviders(<NotificationBell />);
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+      fetchUnreadCount.mockClear();
+
+      await act(async () => {
         wsState.lastOptions?.onNotification?.({
           data: { link_url: '/im/contacts?tab=directory' },
         });
@@ -262,6 +304,7 @@ describe('NotificationBell', () => {
       });
 
       expect(invalidate).not.toHaveBeenCalled();
+      expect(fetchUnreadCount).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }

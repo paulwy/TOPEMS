@@ -2,7 +2,8 @@ import { create } from 'zustand';
 
 /**
  * 全局通知未读徽章计数。
- * - 唯一写入源头：GlobalLayout（每 60s 轮询 getUnreadCount）
+ * - 常规写入：GlobalLayout（每 60s 轮询 getUnreadCount）
+ * - 事件驱动写入：IM 好友申请/通过帧到达时，useImFriendRequestBadge 立即重取并写入
  * - 其他消费方（HeaderNotifications、移动端 Tab 栏）只读
  * - 目的：避免多个组件同时发起 getUnreadCount，造成重复 401/404 日志
  */

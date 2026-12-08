@@ -4,15 +4,21 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
 import { imApi } from '@/api/im';
+import { getUnreadCount } from '@/api/notification';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermission } from '@/hooks/usePermission';
 import { useNavBadgeStore } from '@/store/navBadgeStore';
+import { useNotificationBadgeStore } from '@/store/notificationBadgeStore';
 import { useImFriendRequestBadge, IM_CONTACTS_NAV_CODE } from '../useImFriendRequestBadge';
 
 vi.mock('@/api/im', () => ({
   imApi: {
     getPendingRequestCount: vi.fn(),
   },
+}));
+
+vi.mock('@/api/notification', () => ({
+  getUnreadCount: vi.fn(),
 }));
 
 // 捕获 useNotificationWebSocket 的入参（onNotification / autoConnect / userId），
@@ -66,24 +72,38 @@ function createWrapper() {
   };
 }
 
+const pendingOk = (count: number) =>
+  vi.mocked(imApi.getPendingRequestCount).mockResolvedValue({
+    code: 0,
+    success: true,
+    data: { count },
+    message: 'ok',
+    timestamp: Date.now(),
+  } as never);
+
+const unreadOk = (count: number) =>
+  vi.mocked(getUnreadCount).mockResolvedValue({
+    code: 0,
+    success: true,
+    data: count,
+    message: 'ok',
+    timestamp: Date.now(),
+  } as never);
+
 describe('useImFriendRequestBadge', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     wsState.lastOptions = undefined;
     useNavBadgeStore.setState({ badges: {} });
+    useNotificationBadgeStore.setState({ unreadCount: 0 });
     authState.isAuthenticated = true;
     authState.user = { id: 'user-1' };
     permissionState.canRead = true;
+    unreadOk(0);
   });
 
   it('writes pending count into the nav badge store when permitted', async () => {
-    vi.mocked(imApi.getPendingRequestCount).mockResolvedValue({
-      code: 0,
-      success: true,
-      data: { count: 3 },
-      message: 'ok',
-      timestamp: Date.now(),
-    } as never);
+    pendingOk(3);
 
     renderHook(() => useImFriendRequestBadge(), { wrapper: createWrapper() });
 
@@ -95,13 +115,7 @@ describe('useImFriendRequestBadge', () => {
 
   it('clears the badge when count is zero', async () => {
     useNavBadgeStore.getState().setNavBadge(IM_CONTACTS_NAV_CODE, 5);
-    vi.mocked(imApi.getPendingRequestCount).mockResolvedValue({
-      code: 0,
-      success: true,
-      data: { count: 0 },
-      message: 'ok',
-      timestamp: Date.now(),
-    } as never);
+    pendingOk(0);
 
     renderHook(() => useImFriendRequestBadge(), { wrapper: createWrapper() });
 
@@ -136,14 +150,9 @@ describe('useImFriendRequestBadge', () => {
     expect(wsState.lastOptions?.userId).toBe('');
   });
 
-  it('invalidates the im-contacts query when an incoming friend-request WS frame arrives', async () => {
-    vi.mocked(imApi.getPendingRequestCount).mockResolvedValue({
-      code: 0,
-      success: true,
-      data: { count: 1 },
-      message: 'ok',
-      timestamp: Date.now(),
-    } as never);
+  it('invalidates the im-contacts domain and refreshes unread when an incoming frame arrives', async () => {
+    pendingOk(1);
+    unreadOk(3);
 
     const wrapper = createWrapper();
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
@@ -160,16 +169,13 @@ describe('useImFriendRequestBadge', () => {
     });
 
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['im-contacts'] });
+    await waitFor(() => expect(getUnreadCount).toHaveBeenCalledTimes(1));
+    expect(useNotificationBadgeStore.getState().unreadCount).toBe(3);
   });
 
-  it('does not invalidate for non-request frames', async () => {
-    vi.mocked(imApi.getPendingRequestCount).mockResolvedValue({
-      code: 0,
-      success: true,
-      data: { count: 1 },
-      message: 'ok',
-      timestamp: Date.now(),
-    } as never);
+  it('invalidates friends/requests and refreshes unread when an accepted frame arrives', async () => {
+    pendingOk(0);
+    unreadOk(2);
 
     const wrapper = createWrapper();
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
@@ -178,11 +184,35 @@ describe('useImFriendRequestBadge', () => {
     await waitFor(() => {
       expect(imApi.getPendingRequestCount).toHaveBeenCalledTimes(1);
     });
+    invalidateSpy.mockClear();
 
-    // 申请已通过 / 通讯录其他 Tab / 无关通知均不应触发失效
     wsState.lastOptions?.onNotification?.({
       data: { link_url: '/im/contacts?tab=friends' },
     });
+
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['im-contacts', 'friends'] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['im-contacts', 'requests'] });
+    // accepted 是申请人侧事件，不应失效整个域或 incoming 待处理计数。
+    expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: ['im-contacts'] });
+    expect(invalidateSpy).not.toHaveBeenCalledWith({
+      queryKey: ['im-contacts', 'pending-count'],
+    });
+    await waitFor(() => expect(getUnreadCount).toHaveBeenCalledTimes(1));
+    expect(useNotificationBadgeStore.getState().unreadCount).toBe(2);
+  });
+
+  it('does not invalidate or refresh unread for unrelated frames', async () => {
+    pendingOk(1);
+
+    const wrapper = createWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+    renderHook(() => useImFriendRequestBadge(), { wrapper });
+
+    await waitFor(() => {
+      expect(imApi.getPendingRequestCount).toHaveBeenCalledTimes(1);
+    });
+    invalidateSpy.mockClear();
+
     wsState.lastOptions?.onNotification?.({
       data: { link: '/im/contacts?tab=directory' },
     });
@@ -190,5 +220,6 @@ describe('useImFriendRequestBadge', () => {
     wsState.lastOptions?.onNotification?.({ data: {} });
 
     expect(invalidateSpy).not.toHaveBeenCalled();
+    expect(getUnreadCount).not.toHaveBeenCalled();
   });
 });
