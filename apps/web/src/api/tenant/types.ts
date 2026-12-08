@@ -55,6 +55,39 @@ export interface Tenant {
   suspended_at?: string;
 }
 
+/** 租户已开通模块（svc/unified-core/src/modules/tenant/models.rs TenantModule） */
+export interface TenantModule {
+  id: string;
+  tenant_id: string;
+  company_id?: string | null;
+  module_code: string;
+  module_name?: string | null;
+  tier: string;
+  is_active: boolean;
+  activated_at: string;
+  expires_at?: string | null;
+}
+
+/** POST /tenant/onboard：原子开通（建租户 + 管理员 + 默认部门） */
+export interface OnboardTenantRequest {
+  name: string;
+  code: string;
+  tenant_type?: string;
+  plan?: TenantPlan;
+  license_type?: string;
+  admin_username: string;
+  admin_email: string;
+  admin_password: string;
+  default_department_name?: string;
+  default_department_description?: string;
+}
+
+export interface OnboardTenantResponse {
+  tenant: Tenant;
+  admin_user_id: string;
+  admin_username: string;
+}
+
 export interface TenantUser {
   id: string;
   tenant_id: string;

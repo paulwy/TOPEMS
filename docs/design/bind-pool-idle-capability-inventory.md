@@ -511,3 +511,21 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 - 测试：`ChatPage` 补 mock 并新增「位置消息进时间线 + 地图链接」用例（10 passed）；
   新增 `LocationMessageDialog` 3 例（空坐标拦截、越界拦截、正常发送的参数形状）。
 - 池：P1 31 → **30**；本地快照候选 605 / 下线 556，rebase 到含他人合并的 main 后为候选 614 / 下线 565（占位 46→36）。communication 服务 P1 清零，剩余 P1 只有 unified-core 16 + gis 14。
+
+## v126 · unified-core 租户「开通 + 模块启停」（admin 模块 /admin/tenant）
+
+**定性**：v125 时 unified-core 16 条 P1 中，`POST /tenant/onboard`、`POST /tenant/tenants/{tenant_id}/modules/{module_code}/activate`、`.../deactivate` 三条是真缺口（后端有完整实现与权限，前端零调用）。
+
+**关键发现（避免重复造页）**：`admin` 模块**已有** `components/admin/TenantManagementPage.tsx`（路由 `/admin/tenant`，`ADMIN_PATHS.tenant`），走 `api/tenant` 旧别名（`/tenant/list`、`/tenant/create`…）。原计划新建 `TenantAdminPage`，核实后改为在既有页面补齐，因此**未新增任何页面/路由**。
+
+**改动**
+- `api/tenant/types.ts`：新增 `TenantModule`、`OnboardTenantRequest`、`OnboardTenantResponse`（字段与后端 `OnboardTenantRequest` 完全对齐：`name/code/tenant_type/plan/license_type/admin_username/admin_email/admin_password/default_department_name/default_department_description?`）。
+- `api/tenant/index.ts`：新增 `onboardTenant`(POST `/tenant/onboard`)、`listTenantModules`(GET `/tenant/tenants/{id}/modules`，data 为数组)、`activateTenantModule` / `deactivateTenantModule`(POST，**无请求体**，路径带 tenant_id+module_code)。
+- `components/admin/TenantManagementPage.tsx`：页头新增「开通租户」，Modal 内 `OnboardTenantForm`（名称/编码/类型/套餐/管理员用户名+邮箱+初始密码/默认部门，全部必填，前端先做非空校验）；列表操作列新增「模块」，Modal 列出该租户模块并支持逐模块开通/停用，写操作按 `admin:iam:tenant:write` 权限收敛。
+- `zh|en admin.json`：补 26 个 `admin.tenant_management_page.*` 键。
+- 测试：`components/__tests__/AdminTenantManagementPage.test.tsx` 补 4 个新 API mock + 2 条用例（onboard 提交载荷、模块列表加载与停用调用），4 passed。
+
+**注意**
+- 临时创建过的 `api/unified-core/tenantAdmin.ts` 已删除，避免多一个无人 import 的裸 URL 文件。
+- 租户模块激活/停用后端无请求体，前端不再拼 `{}` body。
+- unified-core 剩余 13 条另议：`/api/core/iam/auth/verify` 四方法（同路径四动词，疑兼容桩）、`POST /login-log/logs`（服务端内部记录）走非前端豁免评估；`company-scopes`、`login-log/logs/batch-delete`、`flow/monitor/instances/{id}/complete`（force_complete）、`business-tools` 权限四法 + `audit-logs/retention/policy` 需建 UI 或接既有页。
