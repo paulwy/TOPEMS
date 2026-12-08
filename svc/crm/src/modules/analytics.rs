@@ -519,11 +519,11 @@ async fn load_forecast(
         .map(|r| {
             json!({
                 "period": r.try_get::<String, _>("name").unwrap_or_default(),
-                "period_type": r.try_get::<String, _>("period_type").unwrap_or_default(),
-                "predicted_amount": r.try_get::<f64, _>("predicted_amount").unwrap_or_default(),
+                "period_type": r.try_get::<Option<String>, _>("period_type").ok().flatten().unwrap_or_default(),
+                "predicted_amount": r.try_get::<Option<f64>, _>("predicted_amount").ok().flatten().unwrap_or_default(),
                 "actual_amount": r.try_get::<Option<f64>, _>("actual_amount").unwrap_or(None).unwrap_or(0.0),
-                "confidence_level": r.try_get::<f64, _>("confidence_level").unwrap_or_default(),
-                "trend": r.try_get::<String, _>("trend").unwrap_or_default(),
+                "confidence_level": r.try_get::<Option<f64>, _>("confidence_level").ok().flatten().unwrap_or_default(),
+                "trend": r.try_get::<Option<String>, _>("trend").ok().flatten().unwrap_or_default(),
             })
         })
         .collect();
