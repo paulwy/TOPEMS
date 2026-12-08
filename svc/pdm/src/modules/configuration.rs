@@ -29,7 +29,10 @@ fn validate_configuration_status(value: &str) -> Result<(), &'static str> {
 }
 
 fn validate_configuration_items(items: &[String]) -> Result<(), &'static str> {
-    if items.iter().all(|i| CONFIGURATION_ITEM_CODES.contains(&i.as_str())) {
+    if items
+        .iter()
+        .all(|i| CONFIGURATION_ITEM_CODES.contains(&i.as_str()))
+    {
         Ok(())
     } else {
         Err("无效的配置项（应为 express_shipping/free_delivery/quality_warranty/dedicated_support）")
@@ -253,7 +256,12 @@ pub async fn create_configuration(
     if let Err(message) = validate_configuration_items(&req.config_items) {
         return ApiResponse::bad_request(message);
     }
-    let status = match req.status.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    let status = match req
+        .status
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         None => "active",
         Some(raw) => match validate_configuration_status(raw) {
             Ok(()) => raw,
@@ -424,7 +432,12 @@ pub async fn update_configuration(
             return ApiResponse::bad_request(message);
         }
     }
-    if let Some(status) = req.status.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(status) = req
+        .status
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         if let Err(message) = validate_configuration_status(status) {
             return ApiResponse::bad_request(message);
         }

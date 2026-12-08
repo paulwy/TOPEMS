@@ -24,8 +24,14 @@ pub const CUSTOMER_TYPE_CODES: [&str; 5] = [
 ];
 
 /// 客户行业唯一词表（与 ck_customers_industry_codes 对齐；列可空，非空时须在词表内）
-pub const CUSTOMER_INDUSTRY_CODES: [&str; 6] =
-    ["electronics", "machinery", "chemical", "finance", "internet", "healthcare"];
+pub const CUSTOMER_INDUSTRY_CODES: [&str; 6] = [
+    "electronics",
+    "machinery",
+    "chemical",
+    "finance",
+    "internet",
+    "healthcare",
+];
 
 fn validate_customer_type(value: &str) -> Result<(), &'static str> {
     if CUSTOMER_TYPE_CODES.contains(&value) {
