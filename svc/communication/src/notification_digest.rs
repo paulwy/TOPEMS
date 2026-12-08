@@ -385,8 +385,8 @@ pub async fn update_digest(
         .bind(body.name.as_deref())
         .bind(body.description.as_deref())
         .bind(scheduled_at)
-        .bind(body.channels.map(|v| v))
-        .bind(body.event_types.map(|v| v))
+        .bind(body.channels)
+        .bind(body.event_types)
         .bind(group_ids)
         .bind(body.include_read)
         .bind(body.max_items)
@@ -555,7 +555,7 @@ pub async fn send_digest(
                 "SELECT user_id FROM public.core_tenant_users WHERE tenant_id = $1 AND deleted_at IS NULL LIMIT $2"
             ))
             .bind(tenant_id)
-            .bind(max_items as i64)
+            .bind(i64::try_from(max_items).unwrap_or(i64::MAX))
             .fetch_all(&mut scope)
             .await
             .unwrap_or_else(|e| {
@@ -568,7 +568,7 @@ pub async fn send_digest(
                 "SELECT m.user_id FROM public.core_notification_group_members m WHERE m.group_id = ANY($1) LIMIT $2"
             ))
             .bind(&group_ids)
-            .bind(max_items as i64)
+            .bind(i64::try_from(max_items).unwrap_or(i64::MAX))
             .fetch_all(&mut scope)
             .await
             .unwrap_or_else(|e| {
@@ -591,7 +591,7 @@ pub async fn send_digest(
             .execute(&mut scope)
             .await;
             if let Ok(r) = r {
-                inserted += r.rows_affected() as i64;
+                inserted += i64::try_from(r.rows_affected()).unwrap_or(i64::MAX);
             }
         }
         let _ = sqlx::query(only_own_schema_query!(
@@ -600,7 +600,7 @@ pub async fn send_digest(
         ))
         .bind(did)
         .bind(max_items)
-        .bind(recipients.len() as i32)
+        .bind(i32::try_from(recipients.len()).unwrap_or(i32::MAX))
         .execute(&mut scope)
         .await;
         let _ = sqlx::query(only_own_schema_query!(
@@ -977,7 +977,7 @@ pub async fn send_scheduled(
             .execute(&mut scope)
             .await;
             if let Ok(r) = r {
-                sent += r.rows_affected() as i64;
+                sent += i64::try_from(r.rows_affected()).unwrap_or(i64::MAX);
             }
         }
         let _ = sqlx::query(only_own_schema_query!(
