@@ -581,7 +581,8 @@ fn _doc_bf_api_mobile_inventory_id_get() {}
 /// 文档用：DELETE /api/mobile/schedule/events/{id}
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
+    // 运行时 require_mobile_write 对 OA 业务写要求 mobile:write（mobile:admin 伞码放行）。
+    security(("BearerAuth" = ["mobile:write"])),
     path = "/api/mobile/schedule/events/{id}",
     tag = "Mobile",
     responses((status = 200, description = "delete /api/mobile/schedule/events/{id}"), (status = 500, description = "服务内部错误")),
@@ -591,7 +592,8 @@ fn _doc_bf_api_mobile_schedule_events_id_delete() {}
 /// 文档用：PUT /api/mobile/schedule/events/{id}
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    // 运行时 require_mobile_write 对 OA 业务写要求 mobile:write（mobile:admin 伞码放行）。
+    security(("BearerAuth" = ["mobile:write"])),
     path = "/api/mobile/schedule/events/{id}",
     tag = "Mobile",
     responses((status = 200, description = "put /api/mobile/schedule/events/{id}"), (status = 500, description = "服务内部错误")),

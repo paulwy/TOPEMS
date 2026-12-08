@@ -577,24 +577,6 @@
   "blocked": [
     {
       "method": "GET",
-      "path": "/api/crm/plugins/info",
-      "handler": "_doc_bf_api_crm_plugins_info_get",
-      "module": "crm",
-      "source": "svc/crm/src/modules/openapi.rs:148",
-      "blocker": "missing-seed-code",
-      "required_action": "CRM 插件 info 无对应种子权限码；待 CRM 插件域权限字典补齐后回填。"
-    },
-    {
-      "method": "GET",
-      "path": "/api/crm/plugins/health",
-      "handler": "_doc_crm_plugins_health_get",
-      "module": "crm",
-      "source": "svc/crm/src/modules/openapi.rs:158",
-      "blocker": "missing-seed-code",
-      "required_action": "CRM 插件 health 无对应种子权限码；待 CRM 插件域权限字典补齐后回填。"
-    },
-    {
-      "method": "GET",
       "path": "/api/erp/internal/searchable-snapshot",
       "handler": "_doc_internal_searchable_snapshot_get",
       "module": "erp",
@@ -610,24 +592,6 @@
       "source": "svc/gis/src/modules/device.rs:998",
       "blocker": "public-dual-channel",
       "required_action": "设备位置上报存在公开/设备令牌双通道，需明确设备认证策略与 scope 后再定码。"
-    },
-    {
-      "method": "DELETE",
-      "path": "/api/mobile/schedule/events/{id}",
-      "handler": "_doc_bf_api_mobile_schedule_events_id_delete",
-      "module": "mobile",
-      "source": "svc/mobile/src/services/openapi.rs:584",
-      "blocker": "missing-seed-code",
-      "required_action": "移动端日程事件删除无种子写门码；待 mobile 日程写权限码补齐后回填。"
-    },
-    {
-      "method": "PUT",
-      "path": "/api/mobile/schedule/events/{id}",
-      "handler": "_doc_bf_api_mobile_schedule_events_id_put",
-      "module": "mobile",
-      "source": "svc/mobile/src/services/openapi.rs:594",
-      "blocker": "missing-seed-code",
-      "required_action": "移动端日程事件更新无种子写门码；待 mobile 日程写权限码补齐后回填。"
     }
   ],
   "false_positives": [
