@@ -1060,3 +1060,9 @@ D 档人工扫描结论：review 114 中 `appMentions` 命中的 46 个全部真
 `POST/PUT/DELETE /report-templates` 三条绑定，新增独立页 `/pm/report-templates`（#975）。
 候选 655：P1 35 / P2 3 / 下线候选 617；pm 的 P1 归零。
 
+## v197（BI 下钻路径 + 看板分享/刷新，655 → 646）
+
+`PUT/DELETE /drilldown/path/{id}`、`POST /dashboard/{id}/refresh`、`POST /dashboard/{id}/share`、
+`DELETE /dashboard/share/{share_id}` 五条绑定（#980）。下钻路径编辑/删除接在 `/bi/drilldown` 页，
+看板刷新/分享/撤销分享接在 BI 看板卡片动作上。
+候选 646：P1 30 / P2 3 / 下线候选 613；analytics 剩 7 条。
