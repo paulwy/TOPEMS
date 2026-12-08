@@ -1581,3 +1581,15 @@ export interface DefectDistribution {
   count: number;
   percentage: number;
 }
+
+/** GET /defect-records 单条缺陷记录（qa_inspection_results 中 is_qualified=false 的行） */
+export interface DefectRecord {
+  id: string;
+  inspection_id: string;
+  item_name: string;
+  standard_value: string | null;
+  measured_value: string | null;
+  is_qualified: boolean;
+  remark: string | null;
+  created_at: string;
+}

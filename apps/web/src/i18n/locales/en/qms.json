@@ -1186,7 +1186,15 @@
     "inspection_redesign": {
       "status_rejected": "Non-Conforming",
       "result_unqualified": "Non-Conforming",
-      "tab_rejected": "Non-Conforming"
+      "tab_rejected": "Non-Conforming",
+      "defect_records_entry": "Defect Records",
+      "defect_drawer_title": "Defect Records (unqualified items)",
+      "defect_loading": "Loading defect records…",
+      "defect_empty": "No defect records",
+      "defect_standard": "Standard",
+      "defect_measured": "Measured",
+      "defect_remark": "Remark",
+      "defect_inspection": "Inspection"
     }
   },
   "qms_eight_d_detail_page": {

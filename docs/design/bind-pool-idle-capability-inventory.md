@@ -769,3 +769,10 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 - 真正的 P2 那条 `GET /api/finance/forecasting/cash-flow/accuracy` 属 forecasting 模块并行遗留实现
   （`forecasting.rs::create_routes` 12 条，另含 alerts/budget-variance），前端消费的是 forecast-v53 版本。
   按「等价形态」显式登记（entries 13 → 14），不放宽任何规则。
+## v157 · qms 缺陷记录列表接后端（P2 11 → 10）
+
+- 后端 `GET /defect-records`（`quality_task::list_defect_records`，数据源 `qms.qa_inspection_results` 中
+  `is_qualified = false` 的行，支持 page/page_size）此前只有 POST 在用，前端无列表入口。
+- `api/qms/inspection.ts` 新增 `listDefectRecords`，`QmsInspectionRedesignPage` 工具栏加「缺陷记录」按钮，
+  打开抽屉展示检验项 / 标准值 / 实测值 / 备注 / 检验单 ID + 时间，分页 10 条，抽屉首次打开才查询。
+- i18n：zh 扁平键、en 嵌套，8 个新键；新增 `QmsInspectionDefectDrawer.test.tsx`（1 passed）。
