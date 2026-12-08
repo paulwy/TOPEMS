@@ -466,7 +466,8 @@
       "k26": "Draft",
       "k27": "Basic Information",
       "k28": "Production Parameters",
-      "k29": "Description"
+      "k29": "Description",
+      "k30": "Archived"
     },
     "process_route": {
       "k10": "Disable",

@@ -728,6 +728,7 @@
   "mes.process_flow.k27": "基本信息",
   "mes.process_flow.k28": "生产参数",
   "mes.process_flow.k29": "描述",
+  "mes.process_flow.k30": "已归档",
   "mes.process_route.k0": "工艺路线",
   "mes.process_route.k1": "管理生产工艺路线，包括路线编号、名称、版本、标准工时和状态",
   "mes.process_route.k2": "路线编号",

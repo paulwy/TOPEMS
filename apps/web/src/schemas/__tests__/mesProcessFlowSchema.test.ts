@@ -49,3 +49,26 @@ describe('mes 工艺流程 schema —— 产能单位码值化', () => {
     expect(processFlowUnitLabel('sets_per_hour', '件/小时')).not.toBe('件/小时');
   });
 });
+
+describe('mes 工艺流程 schema —— 状态码值对齐后端', () => {
+  it('status 的选项必须是后端 PROCESS_FLOW_STATUS_CODES 的 active/inactive/archived', () => {
+    const f = field('status');
+    const options =
+      f.options && 'options' in f.options && Array.isArray(f.options.options)
+        ? f.options.options
+        : [];
+    expect(options.map((o) => (o as { value: string }).value)).toEqual([
+      'active',
+      'inactive',
+      'archived',
+    ]);
+  });
+
+  it('列表徽标的 colorMap / labelMap 覆盖同一组码值（含 archived），不含 draft', () => {
+    const badge = processFlowSchema.list?.statusBadge;
+    expect(badge).toBeDefined();
+    const keys = Object.keys(badge!.labelMap).sort();
+    expect(keys).toEqual(['active', 'archived', 'inactive']);
+    expect(Object.keys(badge!.colorMap).sort()).toEqual(keys);
+  });
+});
