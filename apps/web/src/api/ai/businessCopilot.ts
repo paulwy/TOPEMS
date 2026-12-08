@@ -263,26 +263,3 @@ export async function searchFAQ(
     params: { q: query },
   });
 }
-
-/**
- * 更新选中记录
- */
-export async function updateSelectedRecords(
-  session_id: string,
-  records: SelectedRecord[]
-): Promise<ApiResponse<void>> {
-  // 后端已实现（2026-10-06）：PUT /dsh/copilot/sessions/{session_id}/records
-  return apiClient.ai.put(`/dsh/copilot/sessions/${session_id}/records`, { records });
-}
-
-/**
- * 设置上下文数据
- */
-export async function setContextData(
-  session_id: string,
-  key: string,
-  value: unknown
-): Promise<ApiResponse<void>> {
-  // 后端已实现（2026-10-06）：PUT /dsh/copilot/sessions/{session_id}/context
-  return apiClient.ai.put(`/dsh/copilot/sessions/${session_id}/context`, { key, value });
-}

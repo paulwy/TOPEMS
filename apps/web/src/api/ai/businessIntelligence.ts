@@ -216,22 +216,6 @@ export interface DocumentParseResult {
   parsed_at: string;
 }
 
-/** 文档生成请求 */
-// ============================================================================
-// 智能表单 API
-// ============================================================================
-
-/**
- * 获取所有表单定义（模板列表）
- */
-export async function getAllFormDefinitions(
-  category?: string
-): Promise<ApiResponse<FormDefinition[]>> {
-  return apiClient.ai.get(`/dsh/smart-forms/templates`, {
-    params: category ? { category } : undefined,
-  });
-}
-
 /**
  * 验证表单数据
  */
@@ -240,22 +224,6 @@ export async function validateForm(
   data: Record<string, unknown>
 ): Promise<ApiResponse<FormValidationResult>> {
   return apiClient.ai.post(`/dsh/smart-forms/validate`, { form_id, data });
-}
-
-/**
- * 自动填充表单（AI 填充）
- */
-export async function autoFillForm(
-  form_id: string,
-  context: Record<string, unknown>,
-  existing_values?: Record<string, unknown>
-): Promise<ApiResponse<FormData>> {
-  return apiClient.ai.post(`/dsh/smart-forms/ai-fill`, {
-    form_id,
-    context,
-    existing_values: existing_values ?? {},
-    target_fields: [],
-  });
 }
 
 // ============================================================================
@@ -286,17 +254,6 @@ export async function uploadDocument(
  */
 export async function getDocument(document_id: string): Promise<ApiResponse<DocumentInfo>> {
   return apiClient.ai.get(`/documents/${document_id}`);
-}
-
-/**
- * 下载文档
- */
-export async function downloadDocument(document_id: string): Promise<Blob> {
-  // 后端已实现（2026-10-06）：GET /documents/{document_id}/download（原始文件附件流）
-  const response = await apiClient.ai.get(`/documents/${document_id}/download`, {
-    responseType: 'blob',
-  });
-  return response.data as Blob;
 }
 
 /**

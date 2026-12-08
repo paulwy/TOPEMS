@@ -929,3 +929,21 @@ ticket 6 条；这些端点的前端引用原本就挂在被删的写接口/聚�
 wms wavePick/transfer/sync 的写端点——这些端点前端引用原本只挂在本批删掉的封装上。
 
 门禁：tsc 0（两次打回后修复）/ eslint 0 errors / i18n PASS / empty-handlers PASS。
+
+## v178（api 层 B 档单函数 + 第六维 shorthand，700 → 705）
+
+B 档 13 个「文件里含死函数、但导出的类型被外部引用」的单元：`ai/businessCopilot.ts` 2 个、
+`ai/businessIntelligence.ts` 3 个、`ai/governanceDashboard.ts` 7 个、`tms/analytics.ts` 1 个。
+
+**口径纠正**：原计划"先迁类型到 `api/ai/types.ts` 再删"是错的——那前提是整文件删。
+本次删的是文件内函数，文件与导出类型原地保留，外部 `import type` 不受影响，tsc 一次通过。
+只额外清了一个私有类型 `StatusDistributionItem`（仅被删掉的函数使用）。
+
+**第六维（对象字面量 shorthand）**：`tmsAnalyticsApi = { getStatusDistribution, ... }` 的 `{ x }`
+缩写同样是对函数的引用，首版未识别，删函数后编译报 `No value exists in scope for the shorthand property`。
+补上后 `used-api-internal` 1068 → 1115、`review` 256 → 207、`cleanDeadTypesLeaked` 13 → 0。
+
+池联动：候选 700 → **705**（+5），P1 61 → **63**、P2 2 → **3**、下线候选 637 → **639**。
+新增来自 ai governance 与 tms analytics 的读端点回落。
+
+门禁：tsc 0 / eslint 0 errors / i18n PASS / empty-handlers PASS。

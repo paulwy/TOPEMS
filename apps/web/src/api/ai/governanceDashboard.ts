@@ -243,38 +243,6 @@ export async function getGovernanceDashboard(
 }
 
 /**
- * 获取治理评分
- */
-export async function getGovernanceScore(time_range?: TimeRange): Promise<
-  ApiResponse<{
-    overall_score: number;
-    governance_level: GovernanceLevel;
-    breakdown: {
-      security: number;
-      compliance: number;
-      cost: number;
-      performance: number;
-      reliability: number;
-    };
-  }>
-> {
-  return apiClient.ai.get(`/dsh/governance/score`, {
-    params: time_range ? { time_range } : undefined,
-  });
-}
-
-/**
- * 获取风险评估
- */
-export async function getRiskAssessment(
-  time_range?: TimeRange
-): Promise<ApiResponse<RiskAssessment>> {
-  return apiClient.ai.get(`/dsh/governance/risk`, {
-    params: time_range ? { time_range } : undefined,
-  });
-}
-
-/**
  * 获取合规状态
  */
 export async function getComplianceStatus(
@@ -286,56 +254,12 @@ export async function getComplianceStatus(
 }
 
 /**
- * 获取成本分析
- */
-export async function getCostAnalysis(time_range?: TimeRange): Promise<ApiResponse<CostAnalysis>> {
-  return apiClient.ai.get(`/dsh/governance/cost`, {
-    params: time_range ? { time_range } : undefined,
-  });
-}
-
-/**
  * 获取性能指标
  */
 export async function getPerformanceMetrics(
   time_range?: TimeRange
 ): Promise<ApiResponse<PerformanceMetrics>> {
   return apiClient.ai.get(`/dsh/governance/performance`, {
-    params: time_range ? { time_range } : undefined,
-  });
-}
-
-/**
- * 获取关键指标
- */
-export async function getKeyMetrics(time_range?: TimeRange): Promise<ApiResponse<KeyMetrics>> {
-  // 后端已实现（2026-10-06）：GET /dsh/governance/metrics（generator 同源聚合 key_metrics）
-  return apiClient.ai.get(`/dsh/governance/metrics`, {
-    params: time_range ? { time_range } : undefined,
-  });
-}
-
-/**
- * 获取安全事件
- */
-export async function getSecurityEvents(params?: {
-  severity?: RiskLevel;
-  limit?: number;
-  offset?: number;
-}): Promise<
-  ApiResponse<{
-    items: SecurityEventSummary[];
-    total: number;
-  }>
-> {
-  return apiClient.ai.get(`/dsh/governance/security-events`, { params });
-}
-
-/**
- * 获取审计日志摘要
- */
-export async function getAuditSummary(time_range?: TimeRange): Promise<ApiResponse<AuditSummary>> {
-  return apiClient.ai.get(`/dsh/governance/audit`, {
     params: time_range ? { time_range } : undefined,
   });
 }
@@ -373,19 +297,4 @@ export async function getRecommendations(
 export async function refreshDashboardCache(): Promise<ApiResponse<void>> {
   // 对齐 core 契约 stub（/governance/refresh POST）
   return apiClient.core.post(`/governance/refresh`);
-}
-
-/**
- * 导出治理报告
- */
-export async function exportGovernanceReport(
-  format: 'pdf' | 'excel' | 'json' = 'pdf',
-  time_range?: TimeRange
-): Promise<Blob> {
-  // 后端已实现（2026-10-06）：GET /dsh/governance/export（全量聚合 JSON 附件；pdf/excel 轻量兜底）
-  const response = await apiClient.ai.get(`/dsh/governance/export`, {
-    params: { format, time_range },
-    responseType: 'blob',
-  });
-  return response.data as Blob;
 }

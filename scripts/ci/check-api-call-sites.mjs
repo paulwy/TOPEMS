@@ -164,6 +164,11 @@ function collectUsage(sf, file, isApi, identifiers) {
         }
       }
     }
+    // 对象字面量里的 shorthand（{ getStatusDistribution }）也是对该标识符的引用：
+    // 常见于文件末尾的 xxxApi 聚合对象，删掉函数却不删这一行会直接编译报错
+    if (ts.isShorthandPropertyAssignment(node)) {
+      members.push({ obj: node.name.text, prop: node.name.text, file, isApi });
+    }
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
       if (ts.isObjectBindingPattern(node.name) && ts.isIdentifier(node.initializer)) {
         for (const el of node.name.elements) {
