@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-08T07:29:24.048Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-08T07:42:30.665Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,9 +8,9 @@
 
 ## 汇总
 
-- 前端：41 个域、517 个不同值
+- 前端：41 个域、520 个不同值
 - 后端：28 个服务、692 个不同值
-- 代码用到但库内无任何约束覆盖的值：863 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：866 个（前端+后端合计）
 
 ## 前端词表
 
@@ -32,7 +32,7 @@
 | gis | 1 | 11 | 0 |
 | hrm | 19 | 52 | 9 |
 | iam | 1 | 2 | 0 |
-| im | 1 | 1 | 1（该 schema 无任何 status 约束） |
+| im | 4 | 4 | 4（该 schema 无任何 status 约束） |
 | integration | 7 | 22 | 4 |
 | lims | 12 | 28 | 9 |
 | master | 10 | 15 | 10（该 schema 无任何 status 约束） |
@@ -126,7 +126,7 @@ active(2)
 
 ### im
 
-**failed**(1)
+**accepted**(1)、**already_friends**(1)、**pending**(1)、**failed**(1)
 
 ### integration
 
