@@ -382,6 +382,7 @@ async fn docs_handler() -> impl IntoResponse {
 #[utoipa::path(
     get,
     path = "/api/canary/config",
+    security(()),
     tag = "server",
     responses((status = 200, description = "微前端灰度配置（当前返回空数组，前端期望裸数组）"), (status = 500, description = "服务内部错误")),
 )]
