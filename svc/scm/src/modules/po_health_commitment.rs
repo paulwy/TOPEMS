@@ -11,13 +11,13 @@
 //! - 闭环日取 updated_at 的东八区日期，与 due_date 同口径比较；
 //! - 比率与严重度由纯函数算，列表/统计/前端共用一套规则。
 
+use crate::modules::po_health_owner_closure::owner_name_of;
 use axum::{
     extract::{Extension, State},
     routing::get,
     Router,
 };
 use chrono::NaiveDate;
-use crate::modules::po_health_owner_closure::owner_name_of;
 use serde::Serialize;
 use sqlx::Row;
 use std::collections::BTreeMap;
@@ -249,7 +249,9 @@ pub(crate) async fn board(
         let po_no: String = r.try_get("po_no").unwrap_or_default();
         let raw_owner: String = r.try_get("owner_name").unwrap_or_default();
         let owner_name = owner_name_of(Some(raw_owner.as_str()));
-        let owner_key = owner_name.clone().unwrap_or_else(|| "unassigned".to_string());
+        let owner_key = owner_name
+            .clone()
+            .unwrap_or_else(|| "unassigned".to_string());
         let status: String = r.try_get("status").unwrap_or_default();
         let due: Option<NaiveDate> = r.try_get("due_date").ok().flatten();
         let closed: Option<NaiveDate> = r.try_get("closed_on").ok().flatten();

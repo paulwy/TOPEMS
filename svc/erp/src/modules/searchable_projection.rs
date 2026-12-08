@@ -282,9 +282,7 @@ pub async fn searchable_snapshot(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<SearchableEntityChangedPayload>> {
-    if !claims.is_superuser
-        && !topems_shared_auth::service::is_service_claims(&claims)
-    {
+    if !claims.is_superuser && !topems_shared_auth::service::is_service_claims(&claims) {
         tracing::warn!(
             user = %claims.username,
             "[erp] searchable-snapshot 拒绝非服务/非超管身份访问跨租户快照"
