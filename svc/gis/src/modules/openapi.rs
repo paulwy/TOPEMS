@@ -394,6 +394,26 @@ pub struct OfflineDataDownload {
 )]
 pub struct GisApiDoc;
 
+impl utoipa::Modify for GisApiDoc {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
+        let components = openapi.components.get_or_insert_with(Default::default);
+        // 设备上报双通道中的设备凭证通道（X-Device-Token）；与 Bearer JWT 为 OR 关系。
+        components.security_schemes.insert(
+            "DeviceTokenAuth".to_string(),
+            utoipa::openapi::security::SecurityScheme::ApiKey(
+                utoipa::openapi::security::ApiKey::Header(
+                    utoipa::openapi::security::ApiKeyValue::with_description(
+                        "X-Device-Token",
+                        "设备凭证：明文 token 的 sha256 摘要与 gis.devices.device_token 比对；\
+                         与 Bearer JWT 通道满足其一即可（OR）。",
+                    ),
+                ),
+            )
+            .into(),
+        );
+    }
+}
+
 /// 文档用：/devices/register（POST）
 #[utoipa::path(
     post,
