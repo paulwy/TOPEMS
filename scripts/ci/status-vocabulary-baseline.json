@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T07:42:30.665Z",
+  "generated_at": "2026-12-08T17:17:29.913Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -391,26 +391,17 @@
       "note": "该 schema 无任何 status 约束"
     },
     "asset": {
-      "value_count": 6,
-      "occurrences": 12,
+      "value_count": 4,
+      "occurrences": 8,
       "values": [
         {
           "value": "in_use",
           "count": 3,
           "covered": false,
           "samples": [
-            "apps/web/src/components/asset/AssetListPage.tsx:109",
-            "apps/web/src/components/asset/AssetListPage.tsx:170",
-            "apps/web/src/components/asset/AssetListPage.tsx:153"
-          ]
-        },
-        {
-          "value": "active",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/asset/AssetListPage.tsx:109",
-            "apps/web/src/components/asset/AssetListPage.tsx:170"
+            "apps/web/src/components/asset/AssetListPage.tsx:107",
+            "apps/web/src/components/asset/AssetListPage.tsx:167",
+            "apps/web/src/components/asset/AssetListPage.tsx:150"
           ]
         },
         {
@@ -418,38 +409,29 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/asset/AssetListPage.tsx:110",
-            "apps/web/src/components/asset/AssetListPage.tsx:166"
+            "apps/web/src/components/asset/AssetListPage.tsx:108",
+            "apps/web/src/components/asset/AssetListPage.tsx:163"
           ]
         },
         {
-          "value": "idle",
+          "value": "scrapped",
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/asset/AssetListPage.tsx:111",
-            "apps/web/src/components/asset/AssetListPage.tsx:157"
+            "apps/web/src/components/asset/AssetListPage.tsx:180",
+            "apps/web/src/components/asset/AssetListPage.tsx:176"
           ]
         },
         {
-          "value": "retired",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/asset/AssetListPage.tsx:183",
-            "apps/web/src/components/asset/AssetListPage.tsx:179"
-          ]
-        },
-        {
-          "value": "disposed",
+          "value": "in_stock",
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/asset/AssetListPage.tsx:183"
+            "apps/web/src/components/asset/AssetListPage.tsx:154"
           ]
         }
       ],
-      "uncovered_count": 6,
+      "uncovered_count": 4,
       "note": "该 schema 无任何 status 约束"
     },
     "automation": {
@@ -987,8 +969,8 @@
       "note": ""
     },
     "erp": {
-      "value_count": 29,
-      "occurrences": 64,
+      "value_count": 28,
+      "occurrences": 63,
       "values": [
         {
           "value": "success",
@@ -1194,14 +1176,6 @@
           ]
         },
         {
-          "value": "obsolete",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/MaterialManagementPage.tsx:33"
-          ]
-        },
-        {
           "value": "partially_received",
           "count": 1,
           "covered": false,
@@ -1264,7 +1238,7 @@
           ]
         }
       ],
-      "uncovered_count": 22,
+      "uncovered_count": 21,
       "note": ""
     },
     "finance": {
@@ -1512,7 +1486,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/finance/InternalTransactionsPage.tsx:213"
+            "apps/web/src/components/finance/InternalTransactionsPage.tsx:305"
           ]
         },
         {
@@ -1757,7 +1731,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/im/ContactsPage.tsx:161"
+            "apps/web/src/components/im/ContactsPage.tsx:164"
           ]
         },
         {
@@ -1765,7 +1739,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/im/ContactsPage.tsx:163"
+            "apps/web/src/components/im/ContactsPage.tsx:166"
           ]
         },
         {
@@ -1773,7 +1747,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/im/ContactsPage.tsx:655"
+            "apps/web/src/components/im/ContactsPage.tsx:658"
           ]
         },
         {
@@ -1863,16 +1837,16 @@
       "note": ""
     },
     "lims": {
-      "value_count": 12,
-      "occurrences": 28,
+      "value_count": 14,
+      "occurrences": 31,
       "values": [
         {
           "value": "completed",
-          "count": 6,
+          "count": 7,
           "covered": true,
           "samples": [
             "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:232",
-            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:93",
+            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:95",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:317"
           ]
         },
@@ -1881,7 +1855,7 @@
           "count": 5,
           "covered": false,
           "samples": [
-            "apps/web/src/components/lims/BarcodePage.tsx:31",
+            "apps/web/src/components/lims/BarcodePage.tsx:32",
             "apps/web/src/components/lims/InspectionTaskPage.tsx:88",
             "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:25"
           ]
@@ -1903,7 +1877,7 @@
           "samples": [
             "apps/web/src/components/lims/LimsInstrumentDataPage/components/DataDetailDialog.tsx:200",
             "apps/web/src/components/lims/LimsInstrumentDataPage/index.tsx:789",
-            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:94"
+            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:96"
           ]
         },
         {
@@ -1931,7 +1905,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/lims/BarcodePage.tsx:152",
+            "apps/web/src/components/lims/BarcodePage.tsx:157",
             "svc/lims/src/modules/dashboard.rs:119",
             "svc/lims/src/modules/statistics.rs:132"
           ]
@@ -1941,7 +1915,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/lims/BarcodePage.tsx:155"
+            "apps/web/src/components/lims/BarcodePage.tsx:160"
           ]
         },
         {
@@ -1949,7 +1923,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/lims/BarcodePage.tsx:158"
+            "apps/web/src/components/lims/BarcodePage.tsx:163"
           ]
         },
         {
@@ -1957,7 +1931,24 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:92"
+            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:94"
+          ]
+        },
+        {
+          "value": "draft",
+          "count": 1,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/lims/LimsUncertaintyPage.tsx:156",
+            "svc/lims/src/modules/report.rs:467"
+          ]
+        },
+        {
+          "value": "calculating",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/lims/LimsUncertaintyPage.tsx:157"
           ]
         },
         {
@@ -1967,7 +1958,7 @@
           "samples": [
             "apps/web/src/components/lims/SampleReceivePage.tsx:116",
             "svc/lims/src/modules/dashboard.rs:69",
-            "svc/lims/src/modules/sample_barcode.rs:897"
+            "svc/lims/src/modules/sample_barcode.rs:929"
           ]
         },
         {
@@ -1979,7 +1970,7 @@
           ]
         }
       ],
-      "uncovered_count": 9,
+      "uncovered_count": 10,
       "note": ""
     },
     "master": {
@@ -2427,9 +2418,9 @@
           "count": 15,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mobile/MobileApprovalPage.tsx:572",
-            "apps/web/src/components/mobile/MobileApprovalPage.tsx:582",
-            "apps/web/src/components/mobile/MobileApprovalPage.tsx:602"
+            "apps/web/src/components/mobile/MobileApprovalPage.tsx:573",
+            "apps/web/src/components/mobile/MobileApprovalPage.tsx:583",
+            "apps/web/src/components/mobile/MobileApprovalPage.tsx:603"
           ]
         },
         {
@@ -2437,7 +2428,7 @@
           "count": 9,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mobile/MobileApprovalPage.tsx:612",
+            "apps/web/src/components/mobile/MobileApprovalPage.tsx:613",
             "apps/web/src/components/mobile/MobileApprovalPage.tsx:62",
             "apps/web/src/components/mobile/MobileInventoryPage.tsx:571"
           ]
@@ -2457,9 +2448,9 @@
           "count": 7,
           "covered": false,
           "samples": [
-            "apps/web/src/components/mobile/MobileApprovalPage.tsx:574",
-            "apps/web/src/components/mobile/MobileApprovalPage.tsx:611",
-            "apps/web/src/components/mobile/MobileApprovalPage.tsx:625"
+            "apps/web/src/components/mobile/MobileApprovalPage.tsx:575",
+            "apps/web/src/components/mobile/MobileApprovalPage.tsx:612",
+            "apps/web/src/components/mobile/MobileApprovalPage.tsx:626"
           ]
         },
         {
@@ -2478,8 +2469,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/mobile/MobileQualityPage.tsx:500",
-            "apps/web/src/components/mobile/MobileTaskListPage.tsx:242",
-            "apps/web/src/components/mobile/MobileTaskListPage.tsx:287"
+            "apps/web/src/components/mobile/MobileTaskListPage.tsx:248",
+            "apps/web/src/components/mobile/MobileTaskListPage.tsx:293"
           ]
         },
         {
@@ -2863,7 +2854,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/pdm/PdmProductConfigPage.tsx:146"
+            "apps/web/src/components/pdm/PdmProductConfigPage.tsx:147"
           ]
         },
         {
@@ -3085,7 +3076,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:38",
             "apps/web/src/components/qms/QmsInspectionDetailPage.tsx:127",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:329"
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:335"
           ]
         },
         {
@@ -3094,8 +3085,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:71",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:326",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:75"
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:332",
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:79"
           ]
         },
         {
@@ -5412,16 +5403,16 @@
     },
     "communication": {
       "value_count": 14,
-      "occurrences": 35,
+      "occurrences": 37,
       "values": [
         {
           "value": "pending",
-          "count": 10,
+          "count": 12,
           "covered": true,
           "samples": [
-            "svc/communication/src/im_friends.rs:223",
-            "svc/communication/src/im_friends.rs:367",
-            "svc/communication/src/im_friends.rs:421"
+            "svc/communication/src/im_friends.rs:225",
+            "svc/communication/src/im_friends.rs:381",
+            "svc/communication/src/im_friends.rs:439"
           ]
         },
         {
@@ -5449,9 +5440,9 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/communication/src/im_friends.rs:366",
-            "svc/communication/src/im_friends.rs:350",
-            "svc/communication/src/im_friends.rs:413"
+            "svc/communication/src/im_friends.rs:380",
+            "svc/communication/src/im_friends.rs:364",
+            "svc/communication/src/im_friends.rs:431"
           ]
         },
         {
@@ -5459,8 +5450,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/communication/src/im_friends.rs:420",
-            "svc/communication/src/im_friends.rs:406"
+            "svc/communication/src/im_friends.rs:438",
+            "svc/communication/src/im_friends.rs:424"
           ]
         },
         {
@@ -6552,7 +6543,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/customer.rs:1023"
+            "svc/erp/src/modules/customer.rs:1085"
           ]
         },
         {
@@ -7651,7 +7642,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:232",
-            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:93",
+            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:95",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:317"
           ]
         },
@@ -7672,7 +7663,7 @@
           "samples": [
             "apps/web/src/components/lims/SampleReceivePage.tsx:116",
             "svc/lims/src/modules/dashboard.rs:69",
-            "svc/lims/src/modules/sample_barcode.rs:897"
+            "svc/lims/src/modules/sample_barcode.rs:929"
           ]
         },
         {
@@ -7681,7 +7672,7 @@
           "covered": true,
           "samples": [
             "svc/lims/src/modules/dashboard.rs:75",
-            "svc/lims/src/modules/proficiency_testing.rs:1169",
+            "svc/lims/src/modules/proficiency_testing.rs:1190",
             "svc/lims/src/modules/sample_status.rs:40"
           ]
         },
@@ -7719,7 +7710,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "apps/web/src/components/lims/BarcodePage.tsx:152",
+            "apps/web/src/components/lims/BarcodePage.tsx:157",
             "svc/lims/src/modules/dashboard.rs:119",
             "svc/lims/src/modules/statistics.rs:132"
           ]
@@ -7756,8 +7747,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/lims/src/modules/instrument.rs:499",
-            "svc/lims/src/modules/instrument.rs:926"
+            "svc/lims/src/modules/instrument.rs:536",
+            "svc/lims/src/modules/instrument.rs:963"
           ]
         },
         {
@@ -7765,7 +7756,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/lims/src/modules/sample_barcode.rs:906",
+            "svc/lims/src/modules/sample_barcode.rs:938",
             "svc/lims/src/modules/sample_status.rs:45"
           ]
         },
@@ -7816,7 +7807,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/lims/src/modules/proficiency_testing.rs:919"
+            "svc/lims/src/modules/proficiency_testing.rs:940"
           ]
         },
         {
@@ -7824,7 +7815,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/lims/src/modules/proficiency_testing.rs:1420"
+            "svc/lims/src/modules/proficiency_testing.rs:1441"
           ]
         },
         {
@@ -7840,6 +7831,7 @@
           "count": 1,
           "covered": true,
           "samples": [
+            "apps/web/src/components/lims/LimsUncertaintyPage.tsx:156",
             "svc/lims/src/modules/report.rs:467"
           ]
         },
@@ -7848,7 +7840,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/lims/src/modules/sample_barcode.rs:1267"
+            "svc/lims/src/modules/sample_barcode.rs:1299"
           ]
         },
         {
@@ -7856,7 +7848,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/lims/src/modules/sample_barcode.rs:1349"
+            "svc/lims/src/modules/sample_barcode.rs:1381"
           ]
         },
         {
@@ -8770,7 +8762,7 @@
           "count": 13,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mobile/MobileApprovalPage.tsx:612",
+            "apps/web/src/components/mobile/MobileApprovalPage.tsx:613",
             "apps/web/src/components/mobile/MobileApprovalPage.tsx:62",
             "apps/web/src/components/mobile/MobileInventoryPage.tsx:571"
           ]
@@ -8780,9 +8772,9 @@
           "count": 12,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mobile/MobileApprovalPage.tsx:572",
-            "apps/web/src/components/mobile/MobileApprovalPage.tsx:582",
-            "apps/web/src/components/mobile/MobileApprovalPage.tsx:602"
+            "apps/web/src/components/mobile/MobileApprovalPage.tsx:573",
+            "apps/web/src/components/mobile/MobileApprovalPage.tsx:583",
+            "apps/web/src/components/mobile/MobileApprovalPage.tsx:603"
           ]
         },
         {
@@ -8851,8 +8843,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/mobile/MobileQualityPage.tsx:500",
-            "apps/web/src/components/mobile/MobileTaskListPage.tsx:242",
-            "apps/web/src/components/mobile/MobileTaskListPage.tsx:287"
+            "apps/web/src/components/mobile/MobileTaskListPage.tsx:248",
+            "apps/web/src/components/mobile/MobileTaskListPage.tsx:293"
           ]
         },
         {
@@ -9764,8 +9756,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:71",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:326",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:75"
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:332",
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:79"
           ]
         },
         {
@@ -9775,7 +9767,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:38",
             "apps/web/src/components/qms/QmsInspectionDetailPage.tsx:127",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:329"
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:335"
           ]
         },
         {
@@ -11718,9 +11710,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 28,
-    "frontend_values": 520,
+    "frontend_values": 519,
     "backend_values": 692,
-    "uncovered_values": 866,
+    "uncovered_values": 864,
     "db_constrained_columns": 164
   }
 }
