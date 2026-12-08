@@ -391,6 +391,37 @@ export const financeModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2,
     {
+      path: FINANCE_PATHS.cashPools,
+      element: lazyWithRetry(() => import('@/components/finance/CashPoolPage'), 'CashPoolPage'),
+      module: 'finance',
+      code: 'finance-cash-pools',
+      get title() {
+        return i18n.t('finance.nav.finance-cash-pools');
+      },
+      titleKey: 'finance.nav.finance-cash-pools',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:treasury:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.liquidity,
+      element: lazyWithRetry(
+        () => import('@/components/finance/LiquidityBoardPage'),
+        'LiquidityBoardPage'
+      ),
+      module: 'finance',
+      code: 'finance-liquidity',
+      get title() {
+        return i18n.t('finance.nav.finance-liquidity');
+      },
+      titleKey: 'finance.nav.finance-liquidity',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:treasury:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
       path: FINANCE_PATHS.cost,
       element: lazyWithRetry(
         () => import('@/components/finance/FinanceCostPage'),
@@ -863,6 +894,38 @@ export const financeNavConfig: ModuleNavConfig = {
       showInSidebar: true,
       get description() {
         return i18n.t('finance.nav.finance-loans_desc');
+      },
+    },
+    {
+      code: 'finance-cash-pools',
+      get label() {
+        return i18n.t('finance.nav.finance-cash-pools');
+      },
+      labelKey: 'finance.nav.finance-cash-pools',
+      icon: 'Wallet',
+      path: FINANCE_PATHS.cashPools,
+      permission: 'finance:treasury:read',
+      order: 11,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-cash-pools_desc');
+      },
+    },
+    {
+      code: 'finance-liquidity',
+      get label() {
+        return i18n.t('finance.nav.finance-liquidity');
+      },
+      labelKey: 'finance.nav.finance-liquidity',
+      icon: 'Gauge',
+      path: FINANCE_PATHS.liquidity,
+      permission: 'finance:treasury:read',
+      order: 12,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-liquidity_desc');
       },
     },
     {

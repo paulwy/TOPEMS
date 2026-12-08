@@ -17,6 +17,7 @@ import { expenseApi } from './expense';
 import { budgetApi } from './budget';
 import { reconciliationApi } from './reconciliation';
 import { riskV54Api } from './riskV54';
+import { treasuryV58Api } from './treasuryV58';
 import { taxApi } from './tax';
 import { currencyApi } from './currency';
 import { openingBalanceApi } from './openingBalance';
@@ -40,6 +41,7 @@ export { cashFlowApi } from './cashFlow';
 export { expenseApi } from './expense';
 export { budgetApi } from './budget';
 export { taxApi } from './tax';
+export { treasuryV58Api } from './treasuryV58';
 export { accountingSubjectApi } from './accountingSubject';
 export { openingBalanceApi } from './openingBalance';
 export { bankAccountApi } from './bankAccount';
@@ -117,6 +119,7 @@ export const financeApi = {
   budget: budgetApi,
   reconciliation: reconciliationApi,
   riskV54: riskV54Api,
+  treasuryV58: treasuryV58Api,
   tax: taxApi,
   currency: currencyApi,
   openingBalance: openingBalanceApi,

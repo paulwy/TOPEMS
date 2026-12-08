@@ -4862,3 +4862,10 @@ backfilled_legacy_versions:
     note: "2026-12-08 人工补登并补写 effect/destructive_scan。生产应用前需确认无外部系统按中文值查 invoice_type；应用侧读写两侧保留旧中文值归一一个版本，便于老客户端平滑过渡。"
     disposition: applied
     basis: "含 2 条 UPDATE 回填（仅命中旧中文值行，生产实测 1 行）已带 destructive-gate 标记块；2026-12-08 已应用于 topems_prod 并记账。"
+  - version: "20261208210000"
+    file: "database/migrations/20261208210000_finance_treasury_menus.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），尚未应用。"
+    effect: "A1 司库 V58 前端接入配套菜单：向 core_menus 补种 finance-cash-pools（现金池）与 finance-liquidity（流动性看板）两条菜单，挂 finance_business 分组，权限复用 finance:treasury:read（不新增权限码）。幂等 ON CONFLICT (tenant_id, code) DO UPDATE，重复执行只刷新 path/icon/sort_order/permissions。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE（仅更新已有同名菜单的 path/icon/sort_order/permissions/updated_at），SET LOCAL app.rls_system 为事务级 GUC 放行。"
+    note: "2026-12-08 A1 分支补登。该迁移只补菜单基线，不改变业务数据；合入后按正常前向补丁流程应用。"
