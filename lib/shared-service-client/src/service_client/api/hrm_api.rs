@@ -67,12 +67,20 @@ pub struct HrmDirectoryQuery {
 #[serde(rename_all = "camelCase")]
 pub struct HrmDirectoryEntry {
     /// IAM 用户 ID；仅返回已绑定系统账号的员工。
+    ///
+    /// HRM 服务端 `DirectoryEntry` 未做 camelCase 重命名，线上报文为 snake_case；
+    /// 这里保留 camelCase 主名并额外接受 snake_case 别名，兼容两种线格式。
+    #[serde(alias = "user_id")]
     pub user_id: Uuid,
+    #[serde(alias = "employee_id")]
     pub employee_id: Uuid,
     pub name: String,
+    #[serde(alias = "department_id")]
     pub department_id: Option<Uuid>,
+    #[serde(alias = "department_name")]
     pub department_name: Option<String>,
     pub position: Option<String>,
+    #[serde(alias = "avatar_url")]
     pub avatar_url: Option<String>,
 }
 
@@ -406,5 +414,48 @@ mod tests {
         assert_eq!(back.late_days, 1);
         assert!((back.overtime_hours - 8.5).abs() < 0.001);
         assert!((back.total_work_hours - 176.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn hrm_directory_entry_accepts_snake_and_camel_wire() {
+        // HRM 服务端 DirectoryEntry 未做 camelCase 重命名，线上报文为 snake_case；
+        // 客户端 DTO 历史上按 camelCase 声明，需同时兼容两种线格式。
+        let snake = r#"{
+            "items": [{
+                "user_id": "56f4256f-369a-427b-9094-bff0c2a684f9",
+                "employee_id": "1dd40c21-0d97-4d74-a1f0-bbba719ebc08",
+                "name": "Administrator",
+                "department_id": null,
+                "department_name": null,
+                "position": null,
+                "avatar_url": null
+            }],
+            "total": 1,
+            "page": 1,
+            "pageSize": 20,
+            "totalPages": 1
+        }"#;
+        let page: HrmDirectoryPage = serde_json::from_str(snake).unwrap();
+        assert_eq!(page.total, 1);
+        assert_eq!(page.items.len(), 1);
+        assert_eq!(
+            page.items[0].user_id,
+            Uuid::parse_str("56f4256f-369a-427b-9094-bff0c2a684f9").unwrap()
+        );
+        assert_eq!(page.items[0].name, "Administrator");
+        assert!(page.items[0].department_name.is_none());
+
+        let camel = r#"{
+            "items": [{
+                "userId": "56f4256f-369a-427b-9094-bff0c2a684f9",
+                "employeeId": "1dd40c21-0d97-4d74-a1f0-bbba719ebc08",
+                "name": "X",
+                "departmentName": "研发部"
+            }],
+            "total": 1
+        }"#;
+        let page2: HrmDirectoryPage = serde_json::from_str(camel).unwrap();
+        assert_eq!(page2.items[0].name, "X");
+        assert_eq!(page2.items[0].department_name.as_deref(), Some("研发部"));
     }
 }
