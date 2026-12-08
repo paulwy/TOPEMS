@@ -2,6 +2,9 @@ import apiClient from '../client';
 
 export * from './types';
 
+export { generateGaugeChart } from './visualization';
+export type { GenerateGaugeChartInput, GaugeChartResult } from './visualization';
+
 export {
   fetchDashboards,
   fetchDashboard,

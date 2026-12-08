@@ -972,5 +972,13 @@
   "bi.bi_dashboard_page.import_invalid": "Invalid JSON, or name / owner_id / layout is missing",
   "bi.bi_dashboard_page.import_ok": "Dashboard imported",
   "bi.bi_dashboard_page.import_failed": "Failed to import dashboard",
-  "bi.bi_dashboard_page.import_submit": "Import"
+  "bi.bi_dashboard_page.import_submit": "Import",
+  "bi.bi_visualization_page.gauge_section": "Server-side gauge generation",
+  "bi.bi_visualization_page.gauge_value_label": "Current value",
+  "bi.bi_visualization_page.gauge_min_label": "Minimum",
+  "bi.bi_visualization_page.gauge_max_label": "Maximum",
+  "bi.bi_visualization_page.gauge_generate": "Generate on server",
+  "bi.bi_visualization_page.gauge_generate_ok": "Gauge config generated",
+  "bi.bi_visualization_page.gauge_generate_failed": "Failed to generate gauge",
+  "bi.bi_visualization_page.gauge_invalid": "Enter valid numbers: max must be greater than min, and value must be within range"
 }

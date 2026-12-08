@@ -970,5 +970,13 @@
   "bi.bi_dashboard_page.import_invalid": "JSON 格式错误，或缺少 name / owner_id / layout",
   "bi.bi_dashboard_page.import_ok": "看板已导入",
   "bi.bi_dashboard_page.import_failed": "导入看板失败",
-  "bi.bi_dashboard_page.import_submit": "导入"
+  "bi.bi_dashboard_page.import_submit": "导入",
+  "bi.bi_visualization_page.gauge_section": "服务端仪表盘生成",
+  "bi.bi_visualization_page.gauge_value_label": "当前值",
+  "bi.bi_visualization_page.gauge_min_label": "最小值",
+  "bi.bi_visualization_page.gauge_max_label": "最大值",
+  "bi.bi_visualization_page.gauge_generate": "服务端生成",
+  "bi.bi_visualization_page.gauge_generate_ok": "仪表盘配置已生成",
+  "bi.bi_visualization_page.gauge_generate_failed": "生成仪表盘失败",
+  "bi.bi_visualization_page.gauge_invalid": "请填写有效数字：最大值必须大于最小值，且当前值需在量程内"
 }
