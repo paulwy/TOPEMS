@@ -164,6 +164,11 @@
       "k50": "Edit Uncertainty Project",
       "k51": "Uncertainty Project Detail"
     },
+    "conclusion": {
+      "qualified": "Qualified",
+      "unqualified": "Unqualified",
+      "pending": "Pending"
+    },
     "sample": {
       "k37": "All Statuses",
       "k0": "Sample Receipt",

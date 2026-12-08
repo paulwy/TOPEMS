@@ -2,48 +2,6 @@
   "note": "直译名当表单值的存量基线。每条标注归属模块、用途（write 写库 / filter 查询参数 / readonly 纯展示）与原因；新代码不得新增，清理后必须同步删除条目前再跑一次。2026-12-08 首次建立；同日样品状态收口后删除 4 条（invoice_type 与 SCM 责任人已收口，不在此表）。",
   "entries": [
     {
-      "file": "apps/web/src/components/lims/LimsSampleDetailPage.tsx",
-      "key": "pages.lims_sample_detail_page.k76",
-      "module": "lims",
-      "kind": "readonly",
-      "reason": "评定结果下拉（合格）：无 value/onChange，纯展示"
-    },
-    {
-      "file": "apps/web/src/components/lims/LimsSampleDetailPage.tsx",
-      "key": "pages.lims_sample_detail_page.k78",
-      "module": "lims",
-      "kind": "readonly",
-      "reason": "评定结果下拉（不合格）：同上"
-    },
-    {
-      "file": "apps/web/src/components/lims/LimsSampleDetailPage.tsx",
-      "key": "pages.lims_sample_detail_page.k80",
-      "module": "lims",
-      "kind": "readonly",
-      "reason": "评定结果下拉（待定）：同上"
-    },
-    {
-      "file": "apps/web/src/components/lims/LimsTaskDetailPage.tsx",
-      "key": "pages.lims_task_detail_page.k39",
-      "module": "lims",
-      "kind": "write",
-      "reason": "检验结论下拉（合格）：绑定 recordForm.conclusion，随记录提交"
-    },
-    {
-      "file": "apps/web/src/components/lims/LimsTaskDetailPage.tsx",
-      "key": "pages.lims_task_detail_page.k41",
-      "module": "lims",
-      "kind": "write",
-      "reason": "检验结论下拉（不合格）：同上"
-    },
-    {
-      "file": "apps/web/src/components/lims/LimsTaskDetailPage.tsx",
-      "key": "pages.lims_task_detail_page.k43",
-      "module": "lims",
-      "kind": "write",
-      "reason": "检验结论下拉（待定）：同上"
-    },
-    {
       "file": "apps/web/src/components/erp/components/VoucherFilters.tsx",
       "key": "erp.voucher_mgmt.voucher_type_short.receipt",
       "module": "erp",
