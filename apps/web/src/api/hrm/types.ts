@@ -202,16 +202,29 @@ export interface PayrollItem {
   updated_at: string;
 }
 
+/**
+ * 工资明细行（对齐后端 `hrm.payroll_details`）
+ *
+ * 旧类型写成 `payrollitem_id / item_name / is_deduction / is_tax`，与后端
+ * `payroll_item_id / item_type / category / description / amount` 完全不一致，
+ * 展示与新增都会拿不到值 —— 按后端结构重写。
+ */
 export interface PayrollDetail {
   id: string;
-  payrollitem_id: string;
+  payroll_item_id: string;
   item_type: string;
-  item_name: string;
+  category: string;
+  description: string;
   amount: number;
-  is_deduction?: boolean;
-  is_tax?: boolean;
-  description?: string;
   created_at: string;
+}
+
+export interface CreatePayrollDetailRequest {
+  payroll_item_id: string;
+  item_type: string;
+  category: string;
+  description: string;
+  amount: number;
 }
 
 export interface PerformanceReview {

@@ -68,6 +68,20 @@ pub struct PayrollDetail {
     pub created_at: chrono::DateTime<chrono::Utc>,
 }
 
+/// 新增工资明细请求
+///
+/// 之前 `create_payroll_detail` 直接反序列化 `PayrollDetail`：客户端必须伪造 `id` 与 `created_at`
+/// 才能过 serde，而服务端又会忽略 id、用 NOW() 覆盖 created_at —— 请求体形状与语义都不对。
+/// 这里收成专用请求体，id / created_at 完全由服务端决定。
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct CreatePayrollDetailRequest {
+    pub payroll_item_id: Uuid,
+    pub item_type: String,
+    pub category: String,
+    pub description: String,
+    pub amount: BigDecimal,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct CreatePayrollRunRequest {
     pub pay_period: String,
@@ -953,7 +967,7 @@ pub async fn create_payroll_detail(
     State(_state): State<ApiState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-    Json(req): Json<PayrollDetail>,
+    Json(req): Json<CreatePayrollDetailRequest>,
 ) -> ApiResponse<PayrollDetail> {
     let mut guard = txn_arc.lock().await;
     let txn = guard.as_mut().expect("rls txn missing");
