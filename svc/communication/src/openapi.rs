@@ -213,6 +213,7 @@ fn _health() {}
         crate::im_friends::list_friend_requests,
         crate::im_friends::accept_friend_request,
         crate::im_friends::reject_friend_request,
+        crate::im_friends::pending_request_count,
         crate::notification::mark_as_read_post_alias,
         crate::mail::mail_health,),
     tags(

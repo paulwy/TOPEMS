@@ -1715,6 +1715,84 @@
         "path": "/api/master-data/master-data/uoms/{p}",
         "class": "legacy-alias",
         "reason": "同一 handler 的兼容别名挂载（版本化 nest / 双前缀 / 无前缀宿主别名），契约以注解路径 /api/master-data/uoms/{id} 为准，别名不单独落 spec"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/notification/channels/{p}",
+        "class": "legacy-alias",
+        "reason": "server 侧同一 handler 的 /notification 双前缀别名挂载；canonical /api/communication/notification/channels 已带注解并进 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/channels",
+        "class": "legacy-alias",
+        "reason": "server 侧同一 handler 的 /notification 双前缀别名挂载；canonical /api/communication/notification/channels 已带注解并进 spec"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/notification/channels/{p}",
+        "class": "legacy-alias",
+        "reason": "server 侧同一 handler 的 /notification 双前缀别名挂载；canonical /api/communication/notification/channels 已带注解并进 spec"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notification/channels",
+        "class": "legacy-alias",
+        "reason": "server 侧同一 handler 的 /notification 双前缀别名挂载；canonical /api/communication/notification/channels 已带注解并进 spec"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/notification/channels/{p}",
+        "class": "legacy-alias",
+        "reason": "server 侧同一 handler 的 /notification 双前缀别名挂载；canonical /api/communication/notification/channels 已带注解并进 spec"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/communication/notification/push-config/channels/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/push-config/channels",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/push-config/channels",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/communication/notification/push-config/channels/{p}",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/communication/notification/push-config/channels/{p}",
+        "class": "legacy-alias",
+        "reason": "push-config 渠道详情复用 get_channel，canonical /api/communication/notification/channels/{id} 已注解"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notifications/bulk-delete-all",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/communication/notification/notify/{p}/read",
+        "class": "stub-compat",
+        "reason": "兼容占位路由（comm_stub），前端历史接口兜底，线上存在但不属对外契约"
+      },
+      {
+        "method": "GET",
+        "path": "/api/info",
+        "class": "info-probe",
+        "reason": "unified-core/shared-core 版本探针（legacy alias 注册），属运维面，不进业务契约"
       }
     ]
   },
