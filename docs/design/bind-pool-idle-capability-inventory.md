@@ -546,3 +546,20 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 - handler 注释明确「供 API 网关 Traefik jwt-auth forwardAuth 调用，回写 X-Auth-* 透传头」（`modules/iam/auth.rs:1823-1830`），GET/POST/PUT/PATCH/DELETE 全部委托同一个 `verify_token`，无业务语义。消费方是网关中间件，不是浏览器。已按逐条证据登记豁免（不是放宽匹配）。
 
 **池 v127**：候选 604、P1 21、下线候选 564、占位/别名 35、非前端豁免 58、P0 0。P1 余量：gis 14 + unified-core 7（company-scopes 1、flow complete 1、business-tools 权限四法+retention 5）。
+
+## v128 · IAM 主体范围 + 业务工具权限整页（unified-core P1 清零）
+
+**用户 ↔ 法人主体范围（`PUT /iam/users/{user_id}/company-scopes`）**
+- 后端 GET/PUT 齐全（`modules/iam/company_scope.rs`）：GET 返回 `{user_id,tenant_id,scopes:[{company_id,company_code,company_name,access_level}]}`，PUT 全量替换、`scopes:[]` 清空；`access_level` 只认 `read/write/consolidate`，同一公司不可重复。
+- 前端此前零调用。新增 `api/iam/companyScopes.ts` + `components/iam/CompanyScopeDialog.tsx`（挂在 `UserManagementPage` 行操作「主体范围」）：拉取现有范围与 HRM 公司档案（`companyApi.list`，公司来自 `hrm.companies`），可增删行、改级别；空范围时明确提示「fail-closed，该用户在主体端点会被拒」。保存前前端也校验级别枚举（后端同样会 400）。测试 3 例。
+
+**业务工具权限（`/api/core/business-tools/*`）**
+- 后端是完整管理面：`GET|PUT|DELETE /permissions/{tenant}/{user}`、`GET /permissions/tenant/{tenant}`、`POST|PUT|DELETE /permissions/bulk`、`POST /permissions/batch`（同构冗余）、`GET|POST /permissions/export|import`、`GET|PUT /audit-logs/retention/policy`、`POST /cleanup`、`GET /stats`。读门 `system:permission:read`，写门 `system:permission:write`；保留策略子组另用 `system:audit-log:read|write`。权限模型 = 租户角色 + 每工具 `max_permission(read/write/admin)` + `allowed_operations`。
+- 前端此前零接入。新增 `api/admin/businessTools.ts` + `components/admin/BusinessToolPermissionPage.tsx`（`/admin/business-tools`，nav `admin-business-tools`，perm `system:permission:read`）：
+  - 单条权限：tenant/user → GET 回显 → 角色/启用态/工具行（工具名、最高级别、允许操作 CSV）→ PUT 全量。
+  - 批量：粘贴 JSON（兼容 `{permissions:[…]}` 导出格式与裸数组）、导入模式 create/update/upsert → `POST /permissions/import`；另有「批量新建」→ `POST /permissions/bulk`。
+  - 保留策略：GET 回显（后端返回 `{policy:{…}}`，前端解包）、PUT 保存，保留天数/单次条数/间隔强制正整数（后端对 `retention_days=0` 直接 400）。
+- **batch 与 bulk 的定性**：`permission_batch_api.rs` 与 `permission_api.rs` 的 bulk 请求体同构（`permissions:[PermissionRequest]`）、动作一致、权限门一致 —— 同一能力的第二套实现。前端只用 bulk，batch 三条（POST/PUT/DELETE）登记「等价形态」，没有为了消数字放宽任何匹配。
+- 测试 3 例。
+
+**池 v128**：候选 591、P1 **14**、P0 0、下线候选 557、占位/别名 36、等价形态（新增 4 条：business-tools batch 三动词 + flow monitor `.../complete`）、非前端豁免 58。**unified-core P1 已清零**，余下 14 条全在 gis。

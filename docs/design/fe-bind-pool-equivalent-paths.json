@@ -63,6 +63,34 @@
       "svc": "master-data",
       "frontend": "/mdm-v60/metadata",
       "reason": "同一 handler create_metadata 的两处注解/挂载（/mdm-v60 nest 的 metadata_v60::create_metadata 与 /master-data 下的 create_metadata_compat），前端 dataAssetCatalogV66 走 /mdm-v60/metadata"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/business-tools/permissions/batch",
+      "svc": "unified-core",
+      "frontend": "/api/core/business-tools/permissions/bulk",
+      "reason": "V452 bulk 与 V462 batch 是同一能力的两套实现：两者请求体都是 permissions:[PermissionRequest]、动作（create/update/delete）与权限门（system:permission:read|write）一致（permission_api.rs:652 与 permission_batch_api.rs:22-50）。前端只用 bulk 一套（admin 业务工具权限页），batch 属冗余形态。"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/core/business-tools/permissions/batch",
+      "svc": "unified-core",
+      "frontend": "/api/core/business-tools/permissions/bulk",
+      "reason": "同上：batch update 与 bulk update 同构（BatchUpdateRequest.permissions vs BulkPermissionRequest.permissions），前端用 bulk。"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/core/business-tools/permissions/batch",
+      "svc": "unified-core",
+      "frontend": "/api/core/business-tools/permissions/bulk",
+      "reason": "同上：batch delete 的 (tenant_id,user_id) 对与 bulk delete 同语义，前端用 bulk。"
+    },
+    {
+      "method": "POST",
+      "path": "/api/core/flow/monitor/instances/{id}/complete",
+      "svc": "unified-core",
+      "frontend": "/api/core/flow/monitor/instances/{id}/force-complete",
+      "reason": "同一能力的两套路径：backend routes/flow.rs:818 的 .../complete 委托 force_complete，:831 的 .../force-complete 委托 force_complete_instance，后者直接转调前者（monitor.rs:2289-2315「B 套路径，复用 force_complete；A 套 /monitor/instances/{id}/complete」）。前端 WorkflowMonitorPage 用 B 套 /force-complete，A 套属冗余形态。"
     }
   ]
 }
