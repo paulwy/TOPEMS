@@ -49,8 +49,32 @@ export const assetSchema: EntitySchema = {
     {
       name: 'category',
       label: i18n.t('schema:erp.asset.category.label'),
-      type: 'text',
-      listWidth: 100,
+      type: 'select',
+      options: {
+        type: 'static',
+        options: [
+          {
+            value: 'production_equipment',
+            label: i18n.t('schema:erp.asset.category.option.production_equipment'),
+          },
+          {
+            value: 'inspection_equipment',
+            label: i18n.t('schema:erp.asset.category.option.inspection_equipment'),
+          },
+          {
+            value: 'logistics_equipment',
+            label: i18n.t('schema:erp.asset.category.option.logistics_equipment'),
+          },
+          { value: 'it_equipment', label: i18n.t('schema:erp.asset.category.option.it_equipment') },
+          {
+            value: 'office_equipment',
+            label: i18n.t('schema:erp.asset.category.option.office_equipment'),
+          },
+          { value: 'furniture', label: i18n.t('schema:erp.asset.category.option.furniture') },
+          { value: 'other', label: i18n.t('schema:erp.asset.category.option.other') },
+        ],
+      },
+      listWidth: 120,
       validation: [{ type: 'maxLength', value: 100 }],
     },
     {
@@ -150,14 +174,14 @@ export const assetSchema: EntitySchema = {
       name: 'status',
       label: i18n.t('schema:erp.asset.status.label'),
       type: 'select',
-      defaultValue: 'active',
+      defaultValue: 'in_use',
       options: {
         type: 'static',
         options: [
-          { value: 'active', label: i18n.t('schema:erp.asset.status.option.active') },
-          { value: 'idle', label: i18n.t('schema:erp.asset.status.option.idle') },
+          { value: 'in_stock', label: i18n.t('schema:erp.asset.status.option.in_stock') },
+          { value: 'in_use', label: i18n.t('schema:erp.asset.status.option.in_use') },
           { value: 'maintenance', label: i18n.t('schema:erp.asset.status.option.maintenance') },
-          { value: 'retired', label: i18n.t('schema:erp.asset.status.option.retired') },
+          { value: 'scrapped', label: i18n.t('schema:erp.asset.status.option.scrapped') },
           { value: 'transferred', label: i18n.t('schema:erp.asset.status.option.transferred') },
         ],
       },
@@ -173,17 +197,17 @@ export const assetSchema: EntitySchema = {
     statusBadge: {
       field: 'status',
       colorMap: {
-        active: 'success',
-        idle: 'warning',
-        maintenance: 'info',
-        retired: 'error',
+        in_stock: 'info',
+        in_use: 'success',
+        maintenance: 'warning',
+        scrapped: 'error',
         transferred: 'default',
       },
       labelMap: {
-        active: i18n.t('schema:erp.asset.status.option.active'),
-        idle: i18n.t('schema:erp.asset.status.option.idle'),
+        in_stock: i18n.t('schema:erp.asset.status.option.in_stock'),
+        in_use: i18n.t('schema:erp.asset.status.option.in_use'),
         maintenance: i18n.t('schema:erp.asset.status.option.maintenance'),
-        retired: i18n.t('schema:erp.asset.status.option.retired'),
+        scrapped: i18n.t('schema:erp.asset.status.option.scrapped'),
         transferred: i18n.t('schema:erp.asset.status.option.transferred'),
       },
     },
@@ -194,13 +218,13 @@ export const assetSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('schema:erp.asset.filter.status.option.all'), value: 'all' },
-          { label: i18n.t('schema:erp.asset.filter.status.option.active'), value: 'active' },
-          { label: i18n.t('schema:erp.asset.filter.status.option.idle'), value: 'idle' },
+          { label: i18n.t('schema:erp.asset.filter.status.option.in_stock'), value: 'in_stock' },
+          { label: i18n.t('schema:erp.asset.filter.status.option.in_use'), value: 'in_use' },
           {
             label: i18n.t('schema:erp.asset.filter.status.option.maintenance'),
             value: 'maintenance',
           },
-          { label: i18n.t('schema:erp.asset.filter.status.option.retired'), value: 'retired' },
+          { label: i18n.t('schema:erp.asset.filter.status.option.scrapped'), value: 'scrapped' },
           {
             label: i18n.t('schema:erp.asset.filter.status.option.transferred'),
             value: 'transferred',
@@ -214,24 +238,32 @@ export const assetSchema: EntitySchema = {
         options: [
           { label: i18n.t('schema:erp.asset.filter.category.option.all'), value: 'all' },
           {
-            label: i18n.t('schema:erp.asset.filter.category.option.电子设备'),
-            value: i18n.t('shared.asset.k0'),
+            label: i18n.t('schema:erp.asset.filter.category.option.production_equipment'),
+            value: 'production_equipment',
           },
           {
-            label: i18n.t('schema:erp.asset.filter.category.option.机械设备'),
-            value: i18n.t('shared.asset.k1'),
+            label: i18n.t('schema:erp.asset.filter.category.option.inspection_equipment'),
+            value: 'inspection_equipment',
           },
           {
-            label: i18n.t('schema:erp.asset.filter.category.option.办公设备'),
-            value: i18n.t('shared.asset.k2'),
+            label: i18n.t('schema:erp.asset.filter.category.option.logistics_equipment'),
+            value: 'logistics_equipment',
           },
           {
-            label: i18n.t('schema:erp.asset.filter.category.option.家具'),
-            value: i18n.t('shared.asset.k3'),
+            label: i18n.t('schema:erp.asset.filter.category.option.it_equipment'),
+            value: 'it_equipment',
           },
           {
-            label: i18n.t('schema:erp.asset.filter.category.option.其他'),
-            value: i18n.t('shared.asset.k4'),
+            label: i18n.t('schema:erp.asset.filter.category.option.office_equipment'),
+            value: 'office_equipment',
+          },
+          {
+            label: i18n.t('schema:erp.asset.filter.category.option.furniture'),
+            value: 'furniture',
+          },
+          {
+            label: i18n.t('schema:erp.asset.filter.category.option.other'),
+            value: 'other',
           },
         ],
       },

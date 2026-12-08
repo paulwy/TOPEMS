@@ -828,11 +828,37 @@ pub async fn create_deploy(
 
 // ==================== 测试用例 TestCase ====================
 
+/// `rd.test_cases.status` 唯一值源（迁移 20261208470000 放开 frozen 后立的码表）。
+pub const TEST_CASE_STATUS_CODES: [&'static str; 3] = ["pending", "passed", "failed"];
+
+fn invalid_test_status(raw: &str) -> String {
+    format!(
+        "无效的测试用例状态 \"{}\", 允许: {}",
+        raw,
+        TEST_CASE_STATUS_CODES.join("/")
+    )
+}
+
+fn normalize_test_status(raw: Option<&str>) -> Result<Option<String>, String> {
+    match raw.map(str::trim) {
+        None | Some("") => Ok(None),
+        Some(s) => {
+            let lower = s.to_ascii_lowercase();
+            if TEST_CASE_STATUS_CODES.contains(&lower.as_str()) {
+                Ok(Some(lower))
+            } else {
+                Err(invalid_test_status(raw.unwrap_or_default()))
+            }
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 pub struct CreateTestCaseRequest {
     pub case_name: String,
     pub case_type: Option<String>,
     pub priority: Option<String>,
+    pub status: Option<String>,
     pub related_requirement: Option<String>,
 }
 
@@ -954,16 +980,21 @@ pub async fn create_test(
     };
     let case_type = req.case_type.unwrap_or_else(|| "function".to_string());
     let priority = req.priority.unwrap_or_else(|| "medium".to_string());
+    let status = match normalize_test_status(req.status.as_deref()) {
+        Ok(v) => v.unwrap_or_else(|| "pending".to_string()),
+        Err(msg) => return Err((StatusCode::BAD_REQUEST, ApiResponse::error(400, &msg))),
+    };
     let case_no = format!("TC-{:X}", Uuid::new_v4().as_u128() % 1_000_000);
     let row = sqlx::query(
-        "INSERT INTO rd.test_cases (case_no, case_name, case_type, priority, related_requirement) \
-         VALUES ($1, $2, $3, $4, $5) \
+        "INSERT INTO rd.test_cases (case_no, case_name, case_type, priority, status, related_requirement) \
+         VALUES ($1, $2, $3, $4, $5, $6) \
          RETURNING *",
     )
     .bind(&case_no)
     .bind(&req.case_name)
     .bind(&case_type)
     .bind(&priority)
+    .bind(&status)
     .bind(&req.related_requirement)
     .fetch_one(&mut **txn)
     .await;
@@ -1010,6 +1041,10 @@ pub async fn update_test(
         Some(txn) => txn,
         None => return Err(internal_error("rls transaction unavailable")),
     };
+    let status = match normalize_test_status(req.status.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return Err((StatusCode::BAD_REQUEST, ApiResponse::error(400, &msg))),
+    };
     let row = sqlx::query(
         "UPDATE rd.test_cases SET \
          case_name = COALESCE($2, case_name), \
@@ -1024,7 +1059,7 @@ pub async fn update_test(
     .bind(&req.case_name)
     .bind(&req.case_type)
     .bind(&req.priority)
-    .bind(&req.status)
+    .bind(&status)
     .bind(&req.related_requirement)
     .fetch_optional(&mut **txn)
     .await;

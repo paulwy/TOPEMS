@@ -1,7 +1,7 @@
 use super::ApiState;
 use crate::models::{Asset, CreateAssetRequest, UpdateAssetRequest};
 use crate::modules::audit::{log_audit_event, AuditEventParams};
-use crate::modules::content_status::AssetStatus;
+use crate::modules::content_status::{AssetCategory, AssetStatus};
 use crate::shared::permission::{check_permission, ModulePermission};
 use axum::{
     extract::{Extension, Path, Query, State},
@@ -14,7 +14,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_auth::resolve_create_tenant;
 use topems_shared_boundary::only_own_schema_query;
-use topems_shared_core::response::{PaginatedResponse, PaginationParams};
+use topems_shared_core::response::PaginatedResponse;
 use topems_shared_core::{response::ApiResponse, TopemsError};
 use uuid::Uuid;
 pub fn create_routes() -> Router<ApiState> {
@@ -25,6 +25,16 @@ pub fn create_routes() -> Router<ApiState> {
             get(get_asset).put(update_asset).delete(delete_asset),
         )
 }
+#[derive(Debug, serde::Deserialize)]
+pub struct AssetListQuery {
+    pub page: Option<i64>,
+    #[serde(alias = "pagesize")]
+    pub page_size: Option<i64>,
+    pub search: Option<String>,
+    pub status: Option<String>,
+    pub category: Option<String>,
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
@@ -35,6 +45,7 @@ pub fn create_routes() -> Router<ApiState> {
         ("page_size" = Option<i64>, Query, description = "每页数量"),
         ("search" = Option<String>, Query, description = "搜索关键词"),
         ("status" = Option<String>, Query, description = "状态过滤"),
+        ("category" = Option<String>, Query, description = "类别过滤（码值）"),
     ),
     responses(
         (status = 200, description = "资产列表", body = ApiResponse<PaginatedResponse<Asset>>),
@@ -44,7 +55,7 @@ pub fn create_routes() -> Router<ApiState> {
 pub async fn list_assets(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
-    Query(params): Query<PaginationParams>,
+    Query(params): Query<AssetListQuery>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<PaginatedResponse<Asset>> {
     let mut guard = txn_arc.lock().await;
@@ -60,11 +71,18 @@ pub async fn list_assets(
     let offset = (page - 1) * page_size;
     let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
     let status_filter = match params.status.as_deref() {
-        Some(raw) => match AssetStatus::from_db_str(raw) {
+        Some(raw) if raw != "all" => match AssetStatus::from_db_str(raw) {
             Some(v) => Some(v.as_db_str().to_string()),
             None => return ApiResponse::bad_request("无效的资产状态"),
         },
-        None => None,
+        _ => None,
+    };
+    let category_filter = match params.category.as_deref() {
+        Some(raw) if raw != "all" => match AssetCategory::from_db_str(raw) {
+            Some(v) => Some(v.as_db_str().to_string()),
+            None => return ApiResponse::bad_request("无效的资产类别"),
+        },
+        _ => None,
     };
     let result = sqlx::query_as::<_, Asset>(
         only_own_schema_query!("erp", "
@@ -74,6 +92,7 @@ pub async fn list_assets(
         WHERE deleted_at IS NULL
           AND ($1::text IS NULL OR name ILIKE $1 OR asset_number ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
+          AND ($5::text IS NULL OR category = $5)
         ORDER BY created_at DESC
         LIMIT $3 OFFSET $4
         "),
@@ -82,6 +101,7 @@ pub async fn list_assets(
     .bind(&status_filter)
     .bind(page_size)
     .bind(offset)
+    .bind(&category_filter)
     .fetch_all(&mut **txn)
     .await;
     match result {
@@ -91,10 +111,12 @@ pub async fn list_assets(
                 SELECT COUNT(*) FROM erp.assets
                 WHERE deleted_at IS NULL AND ($1::text IS NULL OR name ILIKE $1 OR asset_number ILIKE $1)
                   AND ($2::text IS NULL OR status = $2)
+                  AND ($3::text IS NULL OR category = $3)
                 "),
             )
             .bind(&search_pattern)
             .bind(&status_filter)
+            .bind(&category_filter)
             .fetch_one(&mut **txn)
             .await;
             let total = count_result.unwrap_or(0);
@@ -146,6 +168,19 @@ pub async fn create_asset(
             "资产编号不能为空".to_string(),
         ));
     }
+    let category = match req.category.as_deref() {
+        Some(raw) if !raw.trim().is_empty() => match AssetCategory::from_db_str(raw) {
+            Some(v) => Some(v.as_db_str().to_string()),
+            None => {
+                return ApiResponse::from(TopemsError::ValidationFailed(format!(
+                    "invalid asset category \"{}\", allowed: {}",
+                    raw,
+                    AssetCategory::DB_VALUES.join("/")
+                )))
+            }
+        },
+        _ => None,
+    };
     // 超管落公共行（NULL）；普通用户绑定 claims.tenant_id，缺失/非法直接 400，禁止落全零
     let tenant_id = match resolve_create_tenant(&claims) {
         Ok(t) => t,
@@ -165,7 +200,7 @@ pub async fn create_asset(
     .bind(id)
     .bind(&req.asset_number)
     .bind(&req.name)
-    .bind(&req.category)
+    .bind(&category)
     .bind(&req.brand)
     .bind(&req.model)
     .bind(req.purchase_date)
@@ -330,7 +365,19 @@ pub async fn update_asset(
     };
     let request_data = serde_json::to_value(&req).ok();
     let name = req.name.unwrap_or(existing.name);
-    let category = req.category.or(existing.category);
+    let category = match req.category.as_deref() {
+        None => existing.category.clone(),
+        Some(raw) => match AssetCategory::from_db_str(raw) {
+            Some(v) => Some(v.as_db_str().to_string()),
+            None => {
+                return ApiResponse::from(TopemsError::ValidationFailed(format!(
+                    "invalid asset category \"{}\", allowed: {}",
+                    raw,
+                    AssetCategory::DB_VALUES.join("/")
+                )))
+            }
+        },
+    };
     let brand = req.brand.or(existing.brand);
     let model = req.model.or(existing.model);
     let purchase_date = req.purchase_date.or(existing.purchase_date);

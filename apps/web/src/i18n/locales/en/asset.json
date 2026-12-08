@@ -1,11 +1,10 @@
 {
   "assetlist": {
-    "status_active": "In Use",
-    "status_idle": "Idle",
+    "status_in_stock": "In Stock",
     "status_in_use": "In Use",
-    "status_maintenance": "Under Maintenance",
-    "status_retired": "Retired",
-    "status_disposed": "Disposed",
+    "status_maintenance": "Under Repair",
+    "status_scrapped": "Scrapped",
+    "status_transferred": "Transferred",
     "notify_success_title": "Success",
     "notify_success_message": "Asset status updated",
     "notify_error_title": "Error",

@@ -1111,7 +1111,16 @@
         "label": "资产编号"
       },
       "category": {
-        "label": "类别"
+        "label": "类别",
+        "option": {
+          "production_equipment": "生产设备",
+          "inspection_equipment": "检测设备",
+          "logistics_equipment": "物流设备",
+          "it_equipment": "电子设备",
+          "office_equipment": "办公设备",
+          "furniture": "家具",
+          "other": "其他"
+        }
       },
       "brand": {
         "label": "品牌"
@@ -1155,10 +1164,10 @@
       "status": {
         "label": "状态",
         "option": {
-          "active": "在用",
-          "idle": "闲置",
+          "in_stock": "在库",
+          "in_use": "在用",
           "maintenance": "维修中",
-          "retired": "已报废",
+          "scrapped": "已报废",
           "transferred": "已转移"
         }
       },
@@ -1167,10 +1176,10 @@
           "label": "状态",
           "option": {
             "all": "全部状态",
-            "active": "在用",
-            "idle": "闲置",
+            "in_stock": "在库",
+            "in_use": "在用",
             "maintenance": "维修中",
-            "retired": "已报废",
+            "scrapped": "已报废",
             "transferred": "已转移"
           }
         },
@@ -1178,11 +1187,13 @@
           "label": "类别",
           "option": {
             "all": "全部类别",
-            "其他": "其他",
-            "办公设备": "办公设备",
-            "家具": "家具",
-            "机械设备": "机械设备",
-            "电子设备": "电子设备"
+            "production_equipment": "生产设备",
+            "inspection_equipment": "检测设备",
+            "logistics_equipment": "物流设备",
+            "it_equipment": "电子设备",
+            "office_equipment": "办公设备",
+            "furniture": "家具",
+            "other": "其他"
           }
         }
       },
