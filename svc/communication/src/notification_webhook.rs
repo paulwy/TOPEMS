@@ -672,7 +672,9 @@ pub async fn test_webhook(
         let client = reqwest::Client::new();
         let mut req = client
             .post(&url)
-            .timeout(std::time::Duration::from_secs(timeout_seconds.max(1) as u64))
+            .timeout(std::time::Duration::from_secs(
+                u64::try_from(timeout_seconds.max(1)).unwrap_or(1),
+            ))
             .header("Content-Type", "application/json")
             .header("X-Webhook-Event", "test");
         if let Some(s) = secret.as_deref().filter(|s| !s.is_empty()) {
@@ -689,11 +691,11 @@ pub async fn test_webhook(
             }
         }
         let result = req.body(body_bytes).send().await;
-        let duration_ms = started.elapsed().as_millis().min(i32::MAX as u128) as i32;
+        let duration_ms = i32::try_from(started.elapsed().as_millis()).unwrap_or(i32::MAX);
         let (response_status, response_body, delivered_at, failed_at, error_message, success) =
             match result {
                 Ok(resp) => {
-                    let status = resp.status().as_u16() as i32;
+                    let status = i32::from(resp.status().as_u16());
                     let text = resp.text().await.unwrap_or_default();
                     let snippet: String = text.chars().take(2000).collect();
                     if (200..300).contains(&status) {

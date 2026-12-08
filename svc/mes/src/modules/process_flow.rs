@@ -1686,10 +1686,16 @@ mod lifecycle_tests {
 
     #[test]
     fn unit_codes_default_and_reject_chinese() {
-        assert_eq!(normalize_process_flow_unit(None).unwrap(), None);
-        assert_eq!(normalize_process_flow_unit(Some(" ")).unwrap(), None);
         assert_eq!(
-            normalize_process_flow_unit(Some("pcs_per_hour")).unwrap(),
+            normalize_process_flow_unit(None).unwrap_or_else(|e| panic!("{e}")),
+            None
+        );
+        assert_eq!(
+            normalize_process_flow_unit(Some(" ")).unwrap_or_else(|e| panic!("{e}")),
+            None
+        );
+        assert_eq!(
+            normalize_process_flow_unit(Some("pcs_per_hour")).unwrap_or_else(|e| panic!("{e}")),
             Some("pcs_per_hour".to_string())
         );
         assert!(normalize_process_flow_unit(Some("件/小时")).is_err());

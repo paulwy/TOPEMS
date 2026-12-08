@@ -243,6 +243,8 @@ mod tests {
             check_type: None,
             check_criteria: None,
             acceptance_standard: None,
+            // create 固定 pending，update 才写 result；全 None 用例保持不写
+            result: None,
             status: None,
             check_date: None,
             checked_by: None,
@@ -264,6 +266,7 @@ mod tests {
             check_type: Some("final".to_string()),
             check_criteria: Some("c".to_string()),
             acceptance_standard: Some("a".to_string()),
+            result: Some("passed".to_string()),
             status: Some("passed".to_string()),
             check_date: Some("2024-12-31T00:00:00Z".to_string()),
             checked_by: Some("c".to_string()),
@@ -275,6 +278,7 @@ mod tests {
         let s = serde_json::to_string(&r).unwrap();
         let back: UpdateQualityCheckRequest = serde_json::from_str(&s).unwrap();
         assert_eq!(back.check_name, r.check_name);
+        assert_eq!(back.result, r.result);
         assert_eq!(back.result_details, r.result_details);
     }
 

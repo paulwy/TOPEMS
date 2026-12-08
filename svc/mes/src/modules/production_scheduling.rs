@@ -1217,9 +1217,7 @@ pub async fn get_gantt_data(
     let schedules = match schedules {
         Ok(s) => s
             .into_iter()
-            .filter(|row| {
-                ProductionScheduleStatus::from_db_str(&row.status).is_some()
-            })
+            .filter(|row| ProductionScheduleStatus::from_db_str(&row.status).is_some())
             .collect::<Vec<_>>(),
         Err(e) => {
             tracing::error!("Failed to fetch gantt data: {}", e);

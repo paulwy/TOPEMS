@@ -27,7 +27,7 @@ pub fn user_scoped_hrm(
     headers: &HeaderMap,
 ) -> TypedServiceClient<HrmApi> {
     let base = client.base_url().to_string();
-    match TypedServiceClient::<HrmApi>::new(HrmApi::default(), base) {
+    match TypedServiceClient::<HrmApi>::new(HrmApi, base) {
         Ok(mut scoped) => {
             if let Some(token) = bearer_token(headers) {
                 scoped.set_auth_token(token);

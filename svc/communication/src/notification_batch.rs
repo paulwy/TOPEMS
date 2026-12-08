@@ -149,7 +149,7 @@ pub async fn broadcast_with_template(
         .bind(task_id)
         .bind(tenant_id)
         .bind(tid)
-        .bind(recipients.len() as i32)
+        .bind(i32::try_from(recipients.len()).unwrap_or(i32::MAX))
         .bind(started)
         .bind(user_id)
         .execute(&mut scope)
