@@ -246,3 +246,11 @@ v107 池 P1 65 → 64。
   **不传就不渲染**（`mode`、`error`、`success` 都是受控 prop，模板自己切不了态也清不了提示），避免把死按钮换成另一个假按钮。
 - 存量分类与处置写进 `docs/design/empty-handler-audit.md`：tms 6 条是 FSM 表超前于后端端点（需产品定「补端点 or 收敛 FSM 表」），
   qms APQP/8D 端点齐可参照检验单方式接线，rd 7 条多为 api 方法已在、页面动作未接。
+
+**池口径归真②：`/api/internal/*` 一律豁免（2026-12-08，v110）**：v109 的 P1 里混进了 5 条服务间内部端点 —— lims `POST /api/lims/api/internal/lims/samples|tasks/integration`、qms `POST /api/qms/api/internal/qms/actions/integration` 与 `inspections/{no}/result`、unified-core `POST /internal/usage/collect`。核实结论：
+
+- 前四条路由按 `/api/internal/<svc>/...` 注册，又被 `nest("/api/<svc>")` 包一层，实际路径是 `/api/<svc>/api/internal/<svc>/...`；豁免表原先只登记了理论路径（`POST /api/internal/qms/...`），匹配不上。
+- 消费方是服务而不是浏览器：`svc/integration/src/qms_lims_ehs.rs`、`scripts/dev/collect-usage-daily.sh`（每日采集）、`scripts/dev/domain-probe.sh`。
+- `apps/web/src` 对 `api/internal` 零引用（全仓 grep 证据）。
+
+修法是在豁免表 `contains` 增加 `/api/internal/`（并给 `POST /internal/usage/collect` 单列 extra_path）：这是按语义归类（internal 前缀本就是服务间契约），不是为消数字放宽路径匹配。归真结果：**P1 64 → 59**、非前端绑定 45 → 53、下线候选 554 → 551。剩余 P1 分布：unified-core 16、gis 14（已定性待产品）、integration 8、rd 8、erp 5、其余 6。
