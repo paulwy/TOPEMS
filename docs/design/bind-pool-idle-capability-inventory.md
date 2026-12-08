@@ -429,3 +429,23 @@ erp 最后 5 条 P1 分属两个「后端有、前端完全没入口」的层面
 **口径风险（待后续决策）**：`api/*/readOps2.ts` 这类「v74 占位文件」只写了 URL 但无页面调用，池会把相应端点判成已绑。
 本次已清掉一条（ai FAQ GET）。全仓还有若干类似占位（见 `docs/developer/api-contract-audit-20261126.md`），
 建议后续给池加一条「api 函数无 import 引用即视为未绑」的判定，但那会让 P1 数字大幅反弹，需要单独评估后再动。
+
+### HRM 工资明细页 + 修「请求体形状不对」的真缺陷（2026-12-08，v122）
+
+`POST /payroll-details`（`hrm:write`）前端零入口，`GET /payroll-details` 虽在池里算「下线候选」，
+但前端只有一个类型对不上、也没有页面用它。两处真缺陷一起修：
+
+1. **后端请求体语义错**：`create_payroll_detail` 直接 `Json<PayrollDetail>` 反序列化，
+   `PayrollDetail` 含 `id` / `created_at` 且都不是 Option —— 客户端必须伪造这两个字段才能过 serde，
+   而 handler 又会忽略 `id`（自己生成）并用 SQL `NOW()` 覆盖 `created_at`。
+   新增 `CreatePayrollDetailRequest{payroll_item_id,item_type,category,description,amount}`，只收业务字段。
+   `cargo check -p topems-hrm` 22s 通过。
+2. **前端类型错**：`api/hrm/types.ts` 里 `PayrollDetail` 写成 `payrollitem_id / item_name / is_deduction / is_tax`，
+   与后端 `payroll_item_id / item_type / category / description / amount` 完全不一致 —— 即使接入也拿不到值。
+   按后端结构重写，并补 `CreatePayrollDetailRequest`。
+
+- 新增 `api/hrm/payroll.ts` 的 `payrollDetailApi`（list / create，`api/hrm/index.ts` 导出）。
+- 新增 `schemas/hrm/payrollDetail.ts` + `components/hrm/HrmPayrollDetailPage.tsx`，路由 `/hrm/payroll-details`，
+  导航 `hrm-payroll-details`（order 5、`hrm:payroll:read`）。
+- 页面 `actions={['create']}`：后端只有 GET / POST，编辑与删除按钮会是假按钮，一律不开放。
+- 池：P1 34 → **33**，候选 596 → 594（GET 也从「下线候选」转为绑定）。hrm 服务 P1 清零。
