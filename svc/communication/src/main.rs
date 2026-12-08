@@ -150,7 +150,10 @@ async fn main() -> anyhow::Result<()> {
             "/notify/broadcast",
             admin_only(post(notification::broadcast_notification)),
         )
-        .route("/notify/{id}/read", post(notification::mark_as_read))
+        .route(
+            "/notify/{id}/read",
+            post(notification::mark_as_read_post_alias),
+        )
         .route("/notify/read-all", post(notification::mark_all_as_read))
         .route(
             "/notification/notifications/{id}",
