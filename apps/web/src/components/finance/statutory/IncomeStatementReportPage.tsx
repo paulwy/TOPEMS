@@ -3,6 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { reportApi } from '@/api/finance/report';
+import type { GeneratedReportEnvelope } from '@/api/finance/report';
 import type { ApiResponse, StatutoryIncomeStatement } from '@/types/finance';
 import { PageContainer } from '@/components/common';
 import { StatutoryReportFilters } from './StatutoryReportFilters';
@@ -14,6 +15,7 @@ import {
   UnpostedBanner,
 } from './ReportFeedback';
 import { ReportLineTable } from './ReportLineTable';
+import { ReportLifecycleBar } from './ReportLifecycleBar';
 import type { ReportSection } from './ReportLineTable';
 import { currentMonth, formatMoney, isZeroAmount } from './reportFormat';
 import {
@@ -29,9 +31,19 @@ async function fetchIncomeStatement(params: {
 }): Promise<ReportOutcome<StatutoryIncomeStatement>> {
   try {
     const response = await reportApi.generateIncomeStatement(params);
-    const statement = (response as ApiResponse<{ data: StatutoryIncomeStatement }>).data?.data;
+    const envelope = (response as ApiResponse<GeneratedReportEnvelope<StatutoryIncomeStatement>>)
+      .data;
+    const statement = envelope?.data;
     if (!statement) throw new Error('income statement response missing data');
-    return { report: statement, checks: [], unposted: statement.unposted, conflict: false };
+    return {
+      report: statement,
+      meta: envelope
+        ? { id: envelope.id, status: envelope.status, approvalStatus: envelope.approval_status }
+        : undefined,
+      checks: [],
+      unposted: statement.unposted,
+      conflict: false,
+    };
   } catch (error) {
     const payload = getConflictPayload<ReportConflictPayload>(error);
     if (payload) {
@@ -123,6 +135,16 @@ export default function IncomeStatementReportPage() {
         <ChecksAlert
           checks={[]}
           message={conflictMessage}
+        />
+      )}
+
+      {!reportQuery.isLoading && !reportQuery.isError && outcome?.meta && (
+        <ReportLifecycleBar
+          reportId={outcome.meta.id}
+          reportType='income_statement'
+          status={outcome.meta.status}
+          approvalStatus={outcome.meta.approvalStatus}
+          onChanged={() => reportQuery.refetch()}
         />
       )}
 

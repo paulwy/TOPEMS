@@ -1156,7 +1156,13 @@ def main():
             pri = "契约兜底桩"
             tend = "待实现"
             stats_stub[svc] += 1
-        elif fn.startswith(("_doc_", "_alias_")):
+        elif (
+            fn.startswith(("_doc_", "_alias_"))
+            or fn.endswith("_alias")
+            or "_alias_" in fn
+        ):
+            # `_alias_*`（前缀）与 `*_alias`（#636 起的「别名挂载包装」）都是同一能力的路径别名，
+            # 已真挂载但不该删：删了前端/契约路径立刻 404。归「占位/别名」，不进优先级与下线候选。
             # spec 占位 / 文档别名：后端未挂载，用途是给前端联调提供契约或保留历史路径文档。
             # 删了会让 spec 掉条目、coverage 假缺口变多，所以不进优先级也不进下线候选。
             pri = "占位/别名"
@@ -1210,7 +1216,7 @@ def main():
          else "> 「未定位」= 0：`.nest()` 链（含跨文件装配函数调用）与 svc 的 `api_prefix` 都能静态确定，所有 `Router::route` 已按真实全路径纳入判定。"),
         "> 口径：后端有文档端点 + 前端无 api 调用 → 候选；P0=写+弱引用 / P1=写+无引用 / P2=读+弱引用 / 下线候选=读+无引用。",
         "> 「契约兜底桩」= `.route(..., get(contract_fallbacks::ok/list/array))`：契约已定、实现未做，线上返回空数据，属待实现。",
-        "> 「占位/别名」= handler 为 `_doc_*`（spec 占位，后端未实现）或 `_alias_*`（历史路径文档别名），未挂载；删了会让 spec 掉条目、假缺口变多，故不进优先级也不进下线候选。",
+        "> 「占位/别名」= handler 为 `_doc_*`（spec 占位，后端未实现）、`_alias_*`（历史路径文档别名）或 `*_alias`（#636 起的别名挂载包装，真挂载、转发到真实 handler）；删了会让前端/契约路径 404 或让 spec 掉条目、假缺口变多，故不进优先级也不进下线候选。",
         "> 「非前端绑定」= 命中 `docs/design/fe-bind-pool-non-frontend-exempt.json`，管理端/运维/WS 等有意不绑前端，不计入优先级。",
         "> 「等价形态」= 命中 `docs/design/fe-bind-pool-equivalent-paths.json`：前端用形态不同的端点覆盖了同一能力（如 /barcodes/{id}/print vs /barcodes/print、任务级审批 vs 实例级审批），不算缺口。",
         "> 「别名」= 同一 (svc, method, handler) 已在别的路径被前端绑定（如 `DELETE /mobile-tasks/{id}` 与 `DELETE /task/{id}` 同为 delete_task），未绑的这条是兼容别名，删了会断外部旧路径，不计缺口。",

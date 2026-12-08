@@ -146,7 +146,11 @@
 - **B 页面在、缺动作 27 条**：前端有对应页面且已接读端点，只是没接这批写动作（finance `/reports/*` 6 条最集中）。需产品先定 UI 入口（哪页哪个位置、权限给谁）再接线。
 - **C 无同资源 UI 23 条**：前端整块没建，`integration external-erp` 8 条与 `qms audit-plans/audit-tasks` 3 条最像模块未建。按 D 类判法：要么建页面，要么业务确认后下线后端。
 
-**本轮未做**：没改任何 UI、没删任何端点。
+**B 组第一批已接线（2026-12-08）**：finance `/reports/*` 6 条（`submit-approval` / `approve` / `reject` / `lock` / `unlock` / `cash-flow/generate`）已进前端 —— `api/finance/report.ts` 补齐 6 个方法，新增 `statutory/ReportLifecycleBar.tsx`（状态徽章 + 按状态给动作 + 驳回理由弹窗），接到法定资产负债表、利润表两页（由生成接口 envelope 里的 `id`/`status` 驱动，动作后 refetch）。状态机与后端 SQL 的 WHERE 条件逐条对齐：draft/rejected → 提交审批 → pending → 审批通过/驳回 → approved → 锁定 → locked → 解锁 → approved。v98 池 P1 79 → 73。
+
+**口径修正（同一批）**：#636 在 ehs 引入 `*_alias` 后缀的「别名挂载包装」，池脚本原先只认 `_doc_`/`_alias_` 前缀，导致 10 条真挂载别名被误判成「下线候选」（删了前端/契约路径立刻 404）。已把 `*_alias` 纳入占位/别名判定，占位/别名回到 100、下线候选回到 511。
+
+**本轮未做**：没删任何端点；cash-flow/generate 的方法层已接，独立页面（法定现金流量表）尚未建。
 
 
 ## B 类整改记录（2026-12-08）

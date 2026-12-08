@@ -33,6 +33,23 @@ export interface GenerateStatutoryReportParams {
   currency_code?: string;
 }
 
+/** 报表生命周期动作入参（后端 ApprovalRequest 同名结构，5 个端点共用） */
+export interface ReportLifecycleRequest {
+  report_type: string;
+  report_id: string;
+  /** approve 时的备注 */
+  comment?: string;
+  /** reject 时的驳回理由 */
+  reason?: string;
+}
+
+/** 生命周期动作的返回体（后端只回状态回执，不是完整报表） */
+export interface ReportLifecycleReceipt {
+  report_id?: string;
+  status?: string;
+  [key: string]: unknown;
+}
+
 /** 生成接口成功时 data 的外层结构：报表正文在 data.data */
 export interface GeneratedReportEnvelope<T> {
   id: string;
@@ -237,6 +254,41 @@ export const reportApi = {
     return apiClient.finance.get('/reports/account-balance', {
       params: { ...params, period: toBackendPeriod(params.period) },
     });
+  },
+
+  /** 法定现金流量表生成（与管理口径 /reports/cash-flow 不是同一条） */
+  generateCashFlowStatement: (
+    params: GenerateStatutoryReportParams
+  ): Promise<ApiResponse<GeneratedReportEnvelope<CashFlowStatement>>> => {
+    return apiClient.finance.post('/reports/cash-flow/generate', {
+      ...params,
+      period: toBackendPeriod(params.period),
+    });
+  },
+
+  // === 报表生命周期：提交审批 → 审批通过/驳回 → 锁定/解锁 ===
+  // 后端状态机：draft/rejected --submit--> pending --approve--> approved --lock--> locked
+  //             pending --reject--> rejected；locked --unlock--> draft
+  submitReportForApproval: (
+    req: ReportLifecycleRequest
+  ): Promise<ApiResponse<ReportLifecycleReceipt>> => {
+    return apiClient.finance.post('/reports/submit-approval', req);
+  },
+
+  approveReport: (req: ReportLifecycleRequest): Promise<ApiResponse<ReportLifecycleReceipt>> => {
+    return apiClient.finance.post('/reports/approve', req);
+  },
+
+  rejectReport: (req: ReportLifecycleRequest): Promise<ApiResponse<ReportLifecycleReceipt>> => {
+    return apiClient.finance.post('/reports/reject', req);
+  },
+
+  lockReport: (req: ReportLifecycleRequest): Promise<ApiResponse<ReportLifecycleReceipt>> => {
+    return apiClient.finance.post('/reports/lock', req);
+  },
+
+  unlockReport: (req: ReportLifecycleRequest): Promise<ApiResponse<ReportLifecycleReceipt>> => {
+    return apiClient.finance.post('/reports/unlock', req);
   },
 };
 
