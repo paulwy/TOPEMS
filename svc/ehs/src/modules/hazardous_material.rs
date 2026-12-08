@@ -20,8 +20,14 @@ use crate::shared::permission::{dual_scope, open_read_scope, open_write_scope};
 use crate::shared::AppState;
 
 /// 危化品分类唯一词表（与 ck_ehs_materials_category_codes 对齐）
-pub const MATERIAL_CATEGORY_CODES: [&str; 6] =
-    ["flammable", "explosive", "toxic", "corrosive", "oxidizing", "radioactive"];
+pub const MATERIAL_CATEGORY_CODES: [&str; 6] = [
+    "flammable",
+    "explosive",
+    "toxic",
+    "corrosive",
+    "oxidizing",
+    "radioactive",
+];
 
 /// 危险等级唯一词表（与 ck_ehs_materials_hazard_level_codes 对齐，level_1 最高）
 pub const MATERIAL_HAZARD_LEVEL_CODES: [&str; 4] = ["level_1", "level_2", "level_3", "level_4"];

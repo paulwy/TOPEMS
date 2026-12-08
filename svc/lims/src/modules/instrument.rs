@@ -80,8 +80,13 @@ pub struct CreateInstrumentRequest {
 }
 
 /// 仪器状态唯一词表（与 ck_qa_lab_instruments_status_sc 对齐）
-pub const INSTRUMENT_STATUS_CODES: [&str; 5] =
-    ["normal", "calibrated", "calibrating", "maintenance", "disabled"];
+pub const INSTRUMENT_STATUS_CODES: [&str; 5] = [
+    "normal",
+    "calibrated",
+    "calibrating",
+    "maintenance",
+    "disabled",
+];
 
 fn validate_instrument_status(status: &str) -> Result<(), &'static str> {
     if INSTRUMENT_STATUS_CODES.contains(&status) {
