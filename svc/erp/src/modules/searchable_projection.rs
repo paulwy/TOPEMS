@@ -278,6 +278,19 @@ use super::ApiState;
 ///
 /// 跨租户系统只读通道：仅服务间身份（search backfill 服务令牌）或超级管理员可访问。
 /// 普通 erp 模块用户即使持有 erp:read，也不得经此 system_pool 通道拉取全租户快照。
+// 文档注解迁移：原 _doc_internal_searchable_snapshot_get 影子
+#[utoipa::path(
+    get,
+    path = "/api/erp/internal/searchable-snapshot",
+    tag = "ERP",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
 pub async fn searchable_snapshot(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

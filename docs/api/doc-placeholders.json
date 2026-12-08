@@ -1,12 +1,11 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-08",
-  "count": 89,
+  "count": 74,
   "by_crate": {
     "analytics": 13,
     "communication": 12,
     "crm": 2,
-    "erp": 15,
     "gis": 1,
     "hrm": 5,
     "integration": 8,
@@ -207,111 +206,6 @@
       "path": "/api/crm/plugins/health",
       "domain": "crm",
       "file": "svc/crm/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_internal_searchable_snapshot_get",
-      "method": "GET",
-      "path": "/api/erp/internal/searchable-snapshot",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_erp_db_tables_name_get",
-      "method": "GET",
-      "path": "/api/erp/db/tables/{name}",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_erp_master_data_entities_entity_type_owner_get",
-      "method": "GET",
-      "path": "/api/erp/master-data/entities/{entity_type}/owner",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_erp_master_data_graph_nodes_node_id_get",
-      "method": "GET",
-      "path": "/api/erp/master-data/graph/nodes/{node_id}",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_erp_master_data_graph_nodes_node_id_multi_hop_get",
-      "method": "GET",
-      "path": "/api/erp/master-data/graph/nodes/{node_id}/multi-hop",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_erp_master_data_graph_nodes_node_id_neighbors_get",
-      "method": "GET",
-      "path": "/api/erp/master-data/graph/nodes/{node_id}/neighbors",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_erp_master_data_knowledge_concepts_concept_id_get",
-      "method": "GET",
-      "path": "/api/erp/master-data/knowledge/concepts/{concept_id}",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_erp_master_data_ownership_matrix_entity_type_get",
-      "method": "GET",
-      "path": "/api/erp/master-data/ownership-matrix/{entity_type}",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_erp_master_data_ownership_matrix_entity_type_put",
-      "method": "PUT",
-      "path": "/api/erp/master-data/ownership-matrix/{entity_type}",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_erp_master_data_quality_repair_workflows_id_steps_step_index_execute_post",
-      "method": "POST",
-      "path": "/api/erp/master-data/quality/repair-workflows/{id}/steps/{step_index}/execute",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_erp_master_data_services_service_id_health_get",
-      "method": "GET",
-      "path": "/api/erp/master-data/services/{service_id}/health",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_erp_master_data_services_service_id_heartbeat_post",
-      "method": "POST",
-      "path": "/api/erp/master-data/services/{service_id}/heartbeat",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_erp_production_order_list_production_orders_get",
-      "method": "GET",
-      "path": "/api/erp/production-order/list-production-orders",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_erp_master_data_services_service_id_deregister_post",
-      "method": "POST",
-      "path": "/api/erp/master-data/services/{serviceId}/deregister",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_erp_master_data_services_service_id_deregister_delete",
-      "method": "DELETE",
-      "path": "/api/erp/master-data/services/{serviceId}/deregister",
-      "domain": "erp",
-      "file": "svc/erp/src/modules/openapi.rs"
     },
     {
       "symbol": "_doc_devices_register_post",

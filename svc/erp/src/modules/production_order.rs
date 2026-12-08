@@ -92,7 +92,7 @@ pub fn create_routes() -> Router<ApiState> {
         // 前端契约补绑：扁平动词路径（readOps.ts 声明），与 RESTful 列表端点共用同一处理器。
         .route(
             "/production-order/list-production-orders",
-            get(list_production_orders),
+            get(list_production_orders_alias),
         )
 }
 
@@ -869,4 +869,27 @@ mod tests {
         assert!(update.actual_start_date.is_some());
         assert!(update.actual_end_date.is_some());
     }
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径 /production-orders 口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/production-order/list-production-orders",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn list_production_orders_alias(
+    State(_state): State<ApiState>,
+    Extension(_claims): Extension<Claims>,
+    Query(params): Query<ProductionOrderListParams>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<ListProductionOrdersResponse> {
+    list_production_orders(
+        State(_state),
+        Extension(_claims),
+        Query(params),
+        Extension(txn_arc),
+    )
+    .await
 }
