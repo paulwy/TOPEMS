@@ -1,13 +1,40 @@
-import React, { useEffect, useMemo } from 'react';
-import { Box, Typography, Chip, Avatar, InputLabel, useTheme } from '@mui/material';
-import { FileText, Building2, Calendar, DollarSign } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Box,
+  Typography,
+  Chip,
+  Avatar,
+  InputLabel,
+  useTheme,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+} from '@mui/material';
+import { FileText, Building2, Calendar, DollarSign, List, Plus, Trash2 } from 'lucide-react';
 import { useParams } from 'react-router-dom';
-import { srmApi, type SupplierContract } from '@/api/srm';
+import {
+  srmApi,
+  type SupplierContract,
+  type ContractTerm,
+  type CreateContractTermInput,
+} from '@/api/srm';
 import { SRM_PATHS } from '@/module-configs/srm/config';
 import { apiLogger } from '@/utils/logger';
 import { PageContainer } from '@/components/common';
 import { DetailPageTemplate, type SectionConfig } from '@/components/templates';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNotificationStore } from '@/store';
+import { extractErrorMessage } from '@/utils/errors';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import i18n from '@/i18n';
@@ -38,6 +65,44 @@ const SrmContractDetailPage: React.FC = () => {
   });
 
   const contract = contractQuery.data ?? null;
+  const queryClient = useQueryClient();
+  const addNotification = useNotificationStore((state) => state.addNotification);
+  const [termDialogOpen, setTermDialogOpen] = useState(false);
+  const [termDrafts, setTermDrafts] = useState<CreateContractTermInput[]>([
+    { term_type: '', title: '', content: '', sort_order: 1 },
+  ]);
+
+  const termsQuery = useQuery<ContractTerm[]>({
+    queryKey: ['srm', 'contract-terms', id],
+    queryFn: async () => {
+      if (!id) return [];
+      const res = await srmApi.getContractTerms(id);
+      return res.success ? (res.data ?? []) : [];
+    },
+    enabled: !!id,
+    staleTime: 60 * 1000,
+  });
+
+  const terms = termsQuery.data ?? [];
+
+  const addTermsMutation = useMutation({
+    mutationFn: async (rows: CreateContractTermInput[]) => {
+      if (!id) throw new Error(i18n.t('pages.srm_contract_detail_page.id_0'));
+      const res = await srmApi.createContractTerms(id, rows);
+      if (!res.success) throw new Error(res.message || '');
+      return res;
+    },
+    onSuccess: () => {
+      addNotification({
+        type: 'success',
+        message: i18n.t('pages.srm_contract_detail_page.terms_added'),
+      });
+      setTermDialogOpen(false);
+      setTermDrafts([{ term_type: '', title: '', content: '', sort_order: 1 }]);
+      void queryClient.invalidateQueries({ queryKey: ['srm', 'contract-terms', id] });
+    },
+    onError: (err: Error) => addNotification({ type: 'error', message: extractErrorMessage(err) }),
+  });
   const loading = contractQuery.isLoading;
   const error = contractQuery.isError
     ? contractQuery.error instanceof Error
@@ -212,6 +277,76 @@ const SrmContractDetailPage: React.FC = () => {
     };
   }, [contract]);
 
+  const termSection = useMemo<SectionConfig>(() => {
+    return {
+      id: 'terms',
+      title: i18n.t('pages.srm_contract_detail_page.terms_title'),
+      content: (
+        <Box>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+            <Typography
+              variant='body2'
+              color='text.secondary'
+            >
+              {i18n.t('pages.srm_contract_detail_page.terms_hint')}
+            </Typography>
+            <Box sx={{ flex: 1 }} />
+            <Button
+              size='small'
+              variant='outlined'
+              startIcon={<List size={16} />}
+              onClick={() => {
+                setTermDrafts([
+                  { term_type: '', title: '', content: '', sort_order: terms.length + 1 },
+                ]);
+                setTermDialogOpen(true);
+              }}
+            >
+              {i18n.t('pages.srm_contract_detail_page.terms_add')}
+            </Button>
+          </Box>
+          {terms.length === 0 ? (
+            <Typography
+              variant='body2'
+              color='text.secondary'
+            >
+              {i18n.t('pages.srm_contract_detail_page.terms_empty')}
+            </Typography>
+          ) : (
+            <TableContainer>
+              <Table size='small'>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{i18n.t('pages.srm_contract_detail_page.terms_col_type')}</TableCell>
+                    <TableCell>
+                      {i18n.t('pages.srm_contract_detail_page.terms_col_title')}
+                    </TableCell>
+                    <TableCell>
+                      {i18n.t('pages.srm_contract_detail_page.terms_col_content')}
+                    </TableCell>
+                    <TableCell align='right'>
+                      {i18n.t('pages.srm_contract_detail_page.terms_col_order')}
+                    </TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {terms.map((term) => (
+                    <TableRow key={term.id}>
+                      <TableCell>{term.term_type}</TableCell>
+                      <TableCell>{term.title}</TableCell>
+                      <TableCell>{term.content || '-'}</TableCell>
+                      <TableCell align='right'>{term.sort_order}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
+        </Box>
+      ),
+    };
+  }, [terms]);
+
   if (loading) {
     return (
       <PageContainer title={i18n.t('pages.srm_contract_detail_page.k22')}>
@@ -253,8 +388,111 @@ const SrmContractDetailPage: React.FC = () => {
         loading={loading}
         error={error || undefined}
         infoCard={infoCard}
-        sections={[timeSection, contractInfoSection]}
+        sections={[timeSection, contractInfoSection, termSection]}
       />
+      <Dialog
+        open={termDialogOpen}
+        onClose={() => setTermDialogOpen(false)}
+        maxWidth='md'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('pages.srm_contract_detail_page.terms_add_title')}</DialogTitle>
+        <DialogContent dividers>
+          <Box sx={{ display: 'grid', gap: 2 }}>
+            {termDrafts.map((row, index) => (
+              <Box
+                key={index}
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '1fr', md: '1fr 1.4fr 1.6fr 90px 40px' },
+                  gap: 1.5,
+                  alignItems: 'center',
+                }}
+              >
+                <TextField
+                  size='small'
+                  label={i18n.t('pages.srm_contract_detail_page.terms_col_type')}
+                  value={row.term_type}
+                  onChange={(e) =>
+                    setTermDrafts((rows) =>
+                      rows.map((r, i) => (i === index ? { ...r, term_type: e.target.value } : r))
+                    )
+                  }
+                />
+                <TextField
+                  size='small'
+                  label={i18n.t('pages.srm_contract_detail_page.terms_col_title')}
+                  value={row.title}
+                  onChange={(e) =>
+                    setTermDrafts((rows) =>
+                      rows.map((r, i) => (i === index ? { ...r, title: e.target.value } : r))
+                    )
+                  }
+                />
+                <TextField
+                  size='small'
+                  label={i18n.t('pages.srm_contract_detail_page.terms_col_content')}
+                  value={row.content ?? ''}
+                  onChange={(e) =>
+                    setTermDrafts((rows) =>
+                      rows.map((r, i) => (i === index ? { ...r, content: e.target.value } : r))
+                    )
+                  }
+                />
+                <TextField
+                  size='small'
+                  type='number'
+                  label={i18n.t('pages.srm_contract_detail_page.terms_col_order')}
+                  value={row.sort_order}
+                  onChange={(e) =>
+                    setTermDrafts((rows) =>
+                      rows.map((r, i) =>
+                        i === index ? { ...r, sort_order: Number(e.target.value) || 0 } : r
+                      )
+                    )
+                  }
+                />
+                <IconButton
+                  aria-label={i18n.t('pages.srm_contract_detail_page.terms_remove_row')}
+                  disabled={termDrafts.length === 1}
+                  onClick={() => setTermDrafts((rows) => rows.filter((_, i) => i !== index))}
+                >
+                  <Trash2 size={16} />
+                </IconButton>
+              </Box>
+            ))}
+            <Box>
+              <Button
+                size='small'
+                startIcon={<Plus size={14} />}
+                onClick={() =>
+                  setTermDrafts((rows) => [
+                    ...rows,
+                    { term_type: '', title: '', content: '', sort_order: rows.length + 1 },
+                  ])
+                }
+              >
+                {i18n.t('pages.srm_contract_detail_page.terms_add_row')}
+              </Button>
+            </Box>
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setTermDialogOpen(false)}>
+            {i18n.t('pages.srm_contract_detail_page.terms_cancel')}
+          </Button>
+          <Button
+            variant='contained'
+            disabled={
+              addTermsMutation.isPending ||
+              termDrafts.some((r) => !r.term_type.trim() || !r.title.trim())
+            }
+            onClick={() => addTermsMutation.mutate(termDrafts)}
+          >
+            {i18n.t('pages.srm_contract_detail_page.terms_submit')}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </PageContainer>
   );
 };

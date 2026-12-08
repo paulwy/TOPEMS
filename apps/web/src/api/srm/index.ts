@@ -132,6 +132,27 @@ export interface CreatePurchaseOrderRequest {
 }
 
 // Supplier Contract types
+/** 合同条款（`srm.contract_terms`，GET /supplier-contracts/{id}/terms） */
+export interface ContractTerm {
+  id: string;
+  tenant_id: string;
+  contract_id: string;
+  term_type: string;
+  title: string;
+  content?: string | null;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** 新增条款入参：后端 `CreateContractTermsRequest{terms:[{contract_id,term_type,title,content?,sort_order}]}` */
+export interface CreateContractTermInput {
+  term_type: string;
+  title: string;
+  content?: string;
+  sort_order: number;
+}
+
 export interface SupplierContract {
   id: string;
   contractNo: string;
@@ -602,6 +623,19 @@ export const srmApi = {
   },
   deleteContract: async (id: string): Promise<ApiResponse<boolean>> => {
     return apiClient.srm.delete<boolean>(`/supplier-contracts/${id}`);
+  },
+  /** 合同条款列表 */
+  getContractTerms: async (id: string): Promise<ApiResponse<ContractTerm[]>> => {
+    return apiClient.srm.get<ContractTerm[]>(`/supplier-contracts/${id}/terms`);
+  },
+  /** 批量新增合同条款（POST 一次可提交多条；contract_id 由路径 id 补齐） */
+  createContractTerms: async (
+    id: string,
+    terms: CreateContractTermInput[]
+  ): Promise<ApiResponse<ContractTerm[]>> => {
+    return apiClient.srm.post<ContractTerm[]>(`/supplier-contracts/${id}/terms`, {
+      terms: terms.map((t) => ({ contract_id: id, ...t })),
+    });
   },
 
   // Statistics

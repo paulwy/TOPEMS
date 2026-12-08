@@ -4116,5 +4116,19 @@
       "k0": "Strategy",
       "k2": "Strategy"
     }
-  }
+  },
+  "pages.srm_contract_detail_page.terms_title": "合同条款",
+  "pages.srm_contract_detail_page.terms_hint": "条款按排序号展示；后端一次可提交多条",
+  "pages.srm_contract_detail_page.terms_empty": "暂无条款",
+  "pages.srm_contract_detail_page.terms_col_type": "条款类型",
+  "pages.srm_contract_detail_page.terms_col_title": "标题",
+  "pages.srm_contract_detail_page.terms_col_content": "内容",
+  "pages.srm_contract_detail_page.terms_col_order": "排序",
+  "pages.srm_contract_detail_page.terms_add": "新增条款",
+  "pages.srm_contract_detail_page.terms_add_title": "新增合同条款",
+  "pages.srm_contract_detail_page.terms_add_row": "添加一行",
+  "pages.srm_contract_detail_page.terms_remove_row": "删除该行",
+  "pages.srm_contract_detail_page.terms_submit": "提交",
+  "pages.srm_contract_detail_page.terms_cancel": "取消",
+  "pages.srm_contract_detail_page.terms_added": "条款已添加"
 }
