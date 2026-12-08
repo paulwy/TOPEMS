@@ -145,7 +145,9 @@ pub struct CrmApiDoc;
 /// 文档用：GET /api/crm/plugins/info
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    // 公开插件元信息（main.rs 将 plugin_routes 并入 public_routes，不挂 auth）：
+    // 用空 security 表达匿名，而非“需 Bearer 但无 scope”。
+    security(()),
     path = "/api/crm/plugins/info",
     tag = "CRM",
     responses((status = 200, description = "get /api/crm/plugins/info"), (status = 500, description = "服务内部错误")),
@@ -155,7 +157,8 @@ fn _doc_bf_api_crm_plugins_info_get() {}
 /// 文档用：GET /api/crm/plugins/health
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    // 公开健康探针（plugin_routes 并入 public_routes）：匿名可访问。
+    security(()),
     path = "/api/crm/plugins/health",
     tag = "CRM",
     responses((status = 200, description = "get /api/crm/plugins/health"), (status = 500, description = "服务内部错误")),
