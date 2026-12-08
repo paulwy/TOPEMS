@@ -9,6 +9,33 @@ use crate::shared::AppState;
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 
+/// 产品配置状态词表（与 ck_pdm_configurations_status_codes 对齐）
+pub const CONFIGURATION_STATUS_CODES: [&str; 3] = ["draft", "active", "archived"];
+
+/// 可选服务（config_items）唯一词表（与 ck_pdm_configurations_items_codes 对齐）
+pub const CONFIGURATION_ITEM_CODES: [&str; 4] = [
+    "express_shipping",
+    "free_delivery",
+    "quality_warranty",
+    "dedicated_support",
+];
+
+fn validate_configuration_status(value: &str) -> Result<(), &'static str> {
+    if CONFIGURATION_STATUS_CODES.contains(&value) {
+        Ok(())
+    } else {
+        Err("无效的配置状态（应为 draft/active/archived）")
+    }
+}
+
+fn validate_configuration_items(items: &[String]) -> Result<(), &'static str> {
+    if items.iter().all(|i| CONFIGURATION_ITEM_CODES.contains(&i.as_str())) {
+        Ok(())
+    } else {
+        Err("无效的配置项（应为 express_shipping/free_delivery/quality_warranty/dedicated_support）")
+    }
+}
+
 pub fn create_routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -43,6 +70,7 @@ pub struct CreateConfigurationRequest {
     pub config_no: String,
     pub name: String,
     pub description: Option<String>,
+    pub status: Option<String>,
     pub product_id: Option<Uuid>,
     pub config_items: Vec<String>,
     pub created_by: Option<String>,
@@ -222,6 +250,16 @@ pub async fn create_configuration(
     if req.name.is_empty() {
         return ApiResponse::bad_request("配置名称不能为空");
     }
+    if let Err(message) = validate_configuration_items(&req.config_items) {
+        return ApiResponse::bad_request(message);
+    }
+    let status = match req.status.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        None => "active",
+        Some(raw) => match validate_configuration_status(raw) {
+            Ok(()) => raw,
+            Err(message) => return ApiResponse::bad_request(message),
+        },
+    };
 
     let id = Uuid::new_v4();
     let now = Utc::now();
@@ -250,7 +288,7 @@ pub async fn create_configuration(
     .bind(&req.description)
     .bind(req.product_id)
     .bind(&config_items)
-    .bind("active")
+    .bind(status)
     .bind(&req.created_by)
     .bind(now)
     .bind(now)
@@ -381,6 +419,16 @@ pub async fn update_configuration(
         );
         return ApiResponse::bad_request("缺少租户上下文");
     };
+    if let Some(items) = req.config_items.as_deref() {
+        if let Err(message) = validate_configuration_items(items) {
+            return ApiResponse::bad_request(message);
+        }
+    }
+    if let Some(status) = req.status.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if let Err(message) = validate_configuration_status(status) {
+            return ApiResponse::bad_request(message);
+        }
+    }
     let now = Utc::now();
     let config_items = req
         .config_items
