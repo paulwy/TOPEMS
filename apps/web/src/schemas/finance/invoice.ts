@@ -173,8 +173,8 @@ export const invoiceSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('finance.invoice.k22'), value: 'all' },
-          { label: i18n.t('finance.invoice.k23'), value: '专用发票' },
-          { label: i18n.t('finance.invoice.k24'), value: '普通发票' },
+          { label: i18n.t('finance.invoice.k23'), value: 'vat_special' },
+          { label: i18n.t('finance.invoice.k24'), value: 'vat_general' },
         ],
       },
       {
