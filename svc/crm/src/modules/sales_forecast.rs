@@ -729,10 +729,10 @@ pub async fn get_sales_trend(
                 .map(|r| {
                     (
                         r.get::<String, _>("period"),
-                        r.get::<Decimal, _>("predicted_amount"),
+                        r.try_get::<Option<Decimal>, _>("predicted_amount").ok().flatten().unwrap_or(Decimal::ZERO),
                         r.get::<Option<Decimal>, _>("actual_amount"),
                         r.get::<Option<f64>, _>("accuracy"),
-                        r.get::<String, _>("trend"),
+                        r.try_get::<Option<String>, _>("trend").ok().flatten().unwrap_or_default(),
                     )
                 })
                 .collect();
@@ -850,11 +850,11 @@ pub async fn compare_sales_forecasts(
                 .map(|r| {
                     (
                         r.get::<String, _>("period"),
-                        r.get::<Decimal, _>("predicted_amount"),
+                        r.try_get::<Option<Decimal>, _>("predicted_amount").ok().flatten().unwrap_or(Decimal::ZERO),
                         r.get::<Option<Decimal>, _>("actual_amount"),
                         r.get::<Option<f64>, _>("accuracy"),
-                        r.get::<f64, _>("confidence_level"),
-                        r.get::<String, _>("trend"),
+                        r.try_get::<Option<f64>, _>("confidence_level").ok().flatten().unwrap_or(0.0),
+                        r.try_get::<Option<String>, _>("trend").ok().flatten().unwrap_or_default(),
                     )
                 })
                 .collect();
@@ -988,11 +988,11 @@ pub async fn get_accuracy_report(
                 .map(|r| {
                     (
                         r.get::<String, _>("period"),
-                        r.get::<Decimal, _>("predicted_amount"),
-                        r.get::<Decimal, _>("actual_amount"),
-                        r.get::<f64, _>("accuracy"),
-                        r.get::<f64, _>("confidence_level"),
-                        r.get::<String, _>("trend"),
+                        r.try_get::<Option<Decimal>, _>("predicted_amount").ok().flatten().unwrap_or(Decimal::ZERO),
+                        r.try_get::<Option<Decimal>, _>("actual_amount").ok().flatten().unwrap_or(Decimal::ZERO),
+                        r.try_get::<Option<f64>, _>("accuracy").ok().flatten().unwrap_or(0.0),
+                        r.try_get::<Option<f64>, _>("confidence_level").ok().flatten().unwrap_or(0.0),
+                        r.try_get::<Option<String>, _>("trend").ok().flatten().unwrap_or_default(),
                     )
                 })
                 .collect();

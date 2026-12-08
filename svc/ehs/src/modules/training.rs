@@ -231,8 +231,8 @@ pub async fn list_trainings(
             scheduled_at: r
                 .try_get::<Option<DateTime<Utc>>, _>("scheduled_at")
                 .unwrap_or(None),
-            status: r.try_get::<String, _>("status").unwrap_or_default(),
-            tenant_id: r.try_get::<Uuid, _>("tenant_id").unwrap_or_default(),
+            status: r.try_get::<Option<String>, _>("status").ok().flatten().unwrap_or_default(),
+            tenant_id: r.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten().unwrap_or_default(),
         })
         .collect();
     ApiResponse::success(list, "获取培训列表成功")
@@ -337,8 +337,8 @@ pub async fn create_training(
         scheduled_at: row
             .try_get::<Option<DateTime<Utc>>, _>("scheduled_at")
             .unwrap_or(None),
-        status: row.try_get::<String, _>("status").unwrap_or_default(),
-        tenant_id: row.try_get::<Uuid, _>("tenant_id").unwrap_or_default(),
+        status: row.try_get::<Option<String>, _>("status").ok().flatten().unwrap_or_default(),
+        tenant_id: row.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten().unwrap_or_default(),
     };
     if let Err(e) = scope.commit().await {
         tracing::error!("Failed to commit tenant write: {}", e);
@@ -413,8 +413,8 @@ pub async fn get_training(
         scheduled_at: row
             .try_get::<Option<DateTime<Utc>>, _>("scheduled_at")
             .unwrap_or(None),
-        status: row.try_get::<String, _>("status").unwrap_or_default(),
-        tenant_id: row.try_get::<Uuid, _>("tenant_id").unwrap_or_default(),
+        status: row.try_get::<Option<String>, _>("status").ok().flatten().unwrap_or_default(),
+        tenant_id: row.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten().unwrap_or_default(),
     };
     ApiResponse::success(training, "获取培训成功")
 }
@@ -532,8 +532,8 @@ pub async fn update_training(
         scheduled_at: row
             .try_get::<Option<DateTime<Utc>>, _>("scheduled_at")
             .unwrap_or(None),
-        status: row.try_get::<String, _>("status").unwrap_or_default(),
-        tenant_id: row.try_get::<Uuid, _>("tenant_id").unwrap_or_default(),
+        status: row.try_get::<Option<String>, _>("status").ok().flatten().unwrap_or_default(),
+        tenant_id: row.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten().unwrap_or_default(),
     };
     if let Err(e) = scope.commit().await {
         tracing::error!("Failed to commit tenant write: {}", e);
@@ -2102,11 +2102,11 @@ pub async fn create_certificate(
 
 /// training_programs 行 → TrainingPlan（SELECT 列别名对齐本函数字段）
 fn training_plan_from_row(r: &sqlx::postgres::PgRow) -> TrainingPlan {
-    let tenant_id: String = r.try_get("tenant_id").unwrap_or_default();
+    let tenant_id: String = r.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default();
     TrainingPlan {
-        id: r.try_get("id").unwrap_or_default(),
-        plan_no: r.try_get("plan_no").unwrap_or_default(),
-        title: r.try_get("title").unwrap_or_default(),
+        id: r.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default(),
+        plan_no: r.try_get::<Option<String>, _>("plan_no").ok().flatten().unwrap_or_default(),
+        title: r.try_get::<Option<String>, _>("title").ok().flatten().unwrap_or_default(),
         description: r.try_get("description").ok().flatten(),
         training_type: r.try_get("training_type").ok().flatten(),
         planned_date: r.try_get("planned_date").ok().flatten(),
@@ -2121,7 +2121,7 @@ fn training_plan_from_row(r: &sqlx::postgres::PgRow) -> TrainingPlan {
 
 /// qa_ehs_training_certificates 行 → TrainingCertificate（SELECT 列别名对齐本函数字段）
 fn training_certificate_from_row(r: &sqlx::postgres::PgRow) -> TrainingCertificate {
-    let tenant_id: String = r.try_get("tenant_id").unwrap_or_default();
+    let tenant_id: String = r.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default();
     let attachments: Option<serde_json::Value> = r.try_get("attachments").ok().flatten();
     let attachments = attachments.and_then(|v| {
         v.as_array().map(|arr| {
@@ -2131,12 +2131,12 @@ fn training_certificate_from_row(r: &sqlx::postgres::PgRow) -> TrainingCertifica
         })
     });
     TrainingCertificate {
-        id: r.try_get("id").unwrap_or_default(),
-        certificate_no: r.try_get("certificate_no").unwrap_or_default(),
-        employee_id: r.try_get("employee_id").unwrap_or_default(),
-        employee_name: r.try_get("employee_name").unwrap_or_default(),
-        training_type: r.try_get("training_type").unwrap_or_default(),
-        certificate_type: r.try_get("certificate_type").unwrap_or_default(),
+        id: r.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default(),
+        certificate_no: r.try_get::<Option<String>, _>("certificate_no").ok().flatten().unwrap_or_default(),
+        employee_id: r.try_get::<Option<String>, _>("employee_id").ok().flatten().unwrap_or_default(),
+        employee_name: r.try_get::<Option<String>, _>("employee_name").ok().flatten().unwrap_or_default(),
+        training_type: r.try_get::<Option<String>, _>("training_type").ok().flatten().unwrap_or_default(),
+        certificate_type: r.try_get::<Option<String>, _>("certificate_type").ok().flatten().unwrap_or_default(),
         issue_date: r.try_get("issue_date").ok().flatten(),
         expiry_date: r.try_get("expiry_date").ok().flatten(),
         issuing_authority: r.try_get("issuing_authority").ok().flatten(),
@@ -2155,7 +2155,7 @@ fn training_certificate_from_row(r: &sqlx::postgres::PgRow) -> TrainingCertifica
 
 /// ehs.training_records 行 → TrainingRecord（SELECT 列别名对齐本函数字段）
 fn training_record_from_row(r: &sqlx::postgres::PgRow) -> TrainingRecord {
-    let tenant_id: String = r.try_get("tenant_id").unwrap_or_default();
+    let tenant_id: String = r.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default();
     let participants: Option<serde_json::Value> = r.try_get("participants").ok().flatten();
     let participants = participants.and_then(|v| {
         v.as_array().map(|arr| {
@@ -2173,12 +2173,12 @@ fn training_record_from_row(r: &sqlx::postgres::PgRow) -> TrainingRecord {
         })
     });
     TrainingRecord {
-        id: r.try_get("id").unwrap_or_default(),
-        record_no: r.try_get("record_no").unwrap_or_default(),
+        id: r.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default(),
+        record_no: r.try_get::<Option<String>, _>("record_no").ok().flatten().unwrap_or_default(),
         plan_id: r.try_get("plan_id").ok().flatten(),
-        title: r.try_get("title").unwrap_or_default(),
-        training_type: r.try_get("training_type").unwrap_or_default(),
-        category: r.try_get("category").unwrap_or_default(),
+        title: r.try_get::<Option<String>, _>("title").ok().flatten().unwrap_or_default(),
+        training_type: r.try_get::<Option<String>, _>("training_type").ok().flatten().unwrap_or_default(),
+        category: r.try_get::<Option<String>, _>("category").ok().flatten().unwrap_or_default(),
         trainer: r.try_get("trainer").ok().flatten(),
         training_date: r.try_get("training_date").ok().flatten(),
         location: r.try_get("location").ok().flatten(),
