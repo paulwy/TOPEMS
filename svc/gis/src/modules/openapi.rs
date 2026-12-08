@@ -315,6 +315,7 @@ pub struct OfflineDataDownload {
         crate::modules::device::list_device_locations,
         crate::modules::device::get_device_location,
         crate::modules::device::register_device,
+        crate::modules::device::register_device_by_path_alias,
         crate::modules::device::update_device,
         crate::modules::device::delete_device,
         crate::modules::device::list_device_tracks,
@@ -338,8 +339,6 @@ pub struct OfflineDataDownload {
         crate::embedded::create_device_location,
         crate::embedded::update_device_location,
         crate::embedded::delete_device_location,
-
-        crate::modules::openapi::_doc_devices_register_post,
     ),
     components(
         schemas(
@@ -413,19 +412,3 @@ impl utoipa::Modify for GisApiDoc {
         );
     }
 }
-
-/// 文档用：/devices/register（POST）
-#[utoipa::path(
-    post,
-    path = "/devices/register",
-    tag = "GIS",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["gis:device:write"]))
-)]
-#[allow(dead_code)]
-fn _doc_devices_register_post() {}
