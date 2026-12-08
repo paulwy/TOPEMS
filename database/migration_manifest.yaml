@@ -4918,3 +4918,10 @@ backfilled_legacy_versions:
     effect: "菜单基线补种 1 条：finance-audit-v52（智能审计），权限复用 finance:audit:read，不新增权限码。幂等 ON CONFLICT (tenant_id, code) DO UPDATE。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE，SET LOCAL app.rls_system 为事务级 GUC 放行。"
     note: "2026-12-08 A4 审计 V52 前端入口补登。"
+  - version: "20261208290000"
+    file: "database/migrations/20261208290000_file_center_menu.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），尚未应用。"
+    effect: "菜单基线补种 1 条：doc-file-center（文件中心），权限复用 file:read，不新增权限码。幂等 ON CONFLICT (tenant_id, code) DO UPDATE。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE，SET LOCAL app.rls_system 为事务级 GUC 放行。"
+    note: "2026-12-08 A5 文件中心前端入口补登。"
