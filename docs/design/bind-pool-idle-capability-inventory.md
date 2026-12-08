@@ -888,3 +888,18 @@ P1 新增集中在 pm 19 条（settlements / settlement-items / 质量检查）�
 ticket 6 条；这些端点的前端引用原本就挂在被删的写接口/聚合对象上。P0 仍 0。
 
 门禁：tsc 0 / eslint 0 errors（3 个既有 unused-warning）/ i18n PASS / empty-handlers PASS。
+
+## v175（api 层 A 档第三批：函数式死代码摘除，649 → 661）
+
+第三批处理「文件里还有活对象、只能摘掉死函数」的情况。判定加函数级引用检查：
+函数名在 api 层全量文本里只出现 1 次（即只有定义、没有任何内部调用）才可摘。
+
+- 摘除 111 个函数 / 14 文件：`wms/` 下 audit、inbound、inventory、location、outbound、
+  replenishment、stocktake、sync、transfer、warehouse 的函数式旧 API；`bi/` 的 analytics、
+  dashboard、visualization；`consolidation/index.ts`；
+- 这些是各模块早期 `export function listInventory()` 式实现，模块改走对象式 api 后成为孤儿。
+
+池联动：候选 649 → **661**（+12），P1 39 → **46**、P2 0 → **2**（analytics `/visualization`
+两条读端点转为弱引用）、下线候选 610 → **613**。新增全部是 analytics/bi 与 erp consolidation。
+
+门禁：tsc 0 / eslint 0 / i18n PASS / empty-handlers PASS。

@@ -42,26 +42,26 @@ node scripts/ci/check-api-call-sites.mjs \
   曾把 `paymentApi / currencyApi / expenseApprovalApi / ruleTypedApi / analyticsApi` 等 19 个
   页面正在用的对象判成死代码。
 
-## 总账（批一 + 批二删除后：6960 个导出方法 / 639 个 api 文件 / 3274 个扫描文件）
+## 总账（三批删除后：6849 个导出方法 / 639 个 api 文件 / 3274 个扫描文件）
 
 | 分层 | 方法数 | 含义 |
 |---|---|---|
 | 页面/组件有调用点（`used-app`，含聚合短名链） | 2215 | 真在用 |
 | 仅 api 层内部包装（`used-api-internal`） | 1143 | 导出面无人用，底层有调用 |
-| 无任何调用点 | 3602 | 其中方法名全 src 零出现的属强证据，其余需复核 |
+| 无任何调用点 | 3550 | 其中方法名全 src 零出现的属强证据，其余需复核 |
 
-对象级（1035 个导出 api 对象）：
+对象级（924 个导出 api 对象）：
 
 | 判定 | 对象数 | 方法数 | 含义与处置 |
 |---|---|---|---|
 | `used` | 425 | — | 不动 |
-| `clean-dead`（无调用 + 名称零出现 + 无聚合暴露 + 类型不外引） | **201** | **224** | **A 档：可直接下线** |
+| `clean-dead`（无调用 + 名称零出现 + 无聚合暴露 + 类型不外引） | **90** | **113** | **A 档：可直接下线** |
 | `clean-dead` + `typesLeaked=1` | 18 | 18 | B 档：先把导出的 interface/type 迁到 `types/`，再删 |
 | `test-covered` | 21 | — | C 档：有单测覆盖、页面不用的"已实现未接线"能力，删前要产品裁决 |
-| `review` | 263 | — | D 档：聚合暴露 407 个对象落在这里，其余是映射表/动态键/短名命中 |
-| `api-only` | 107 | — | E 档：只裁导出面，内部包装链保留 |
+| `review` | 265 | — | D 档：聚合暴露 407 个对象落在这里，其余是映射表/动态键/短名命中 |
+| `api-only` | 105 | — | E 档：只裁导出面，内部包装链保留 |
 
-> 口径迭代：387（首版）→ 275（加测试/类型两维）→ 247（加短名链）→ **201**（加聚合暴露）。
+> 口径迭代：387（首版）→ 275（加测试/类型两维）→ 247（加短名链）→ 201（加聚合暴露）→ **90**（三批删除后）。
 > 每次收缩都发生在真正动手删的时候，被 tsc 抓回来的误判有：`paymentApi`、`currencyApi`、
 > `expenseApprovalApi`、`ruleTypedApi`、`analyticsApi`（短名链），`pdmVersionApi`、`pmApi` 的
 > `benefits/qualityCheck` 等（聚合 key 与对象名不同、复数形态）。清单是候选，不是判决。
@@ -72,14 +72,15 @@ node scripts/ci/check-api-call-sites.mjs \
 |---|---|---|---|
 | 批 1 | 整文件可删（除 index 再导出外零 import） | 21 文件 / 21 对象 / 127 方法 | 已合入（#877，池 v173） |
 | 批 2 | 整文件可删 + 文件级 import 检查 + 短名零痕迹 | 9 文件 / 19 对象 / 52 方法 | 已合入（本次，池 v174） |
-| 批 3 | 文件内含活对象，只摘死对象 + 清 index 再导出 | 待统计 | 未开始 |
-| 批 4 | B 档：迁类型后删 | 18 对象 / 18 方法 | 未开始 |
+| 批 3 | 文件内含活对象：函数级引用检查后摘除死函数 | 14 文件 / 111 函数 | 已合入（本次，池 v175） |
+| 批 4 | 剩余 A 档（对象形态 + index 再导出链） | 90 对象 / 113 方法 | 未开始 |
+| 批 5 | B 档：迁类型后删 | 18 对象 / 18 方法 | 未开始 |
 
 批 2 删除清单：`qms/alertRule.ts`、`pm/quality.ts`、`pm/settlement.ts`、`pm/acceptance.ts`、
 `unified-core/doc.ts`、`unified-core/file.ts`、`monitor/settings.ts`、`bi/sync.ts`、`rd/ai.ts`，
 并清掉 `qms/pm/bi/unified-core/monitor/rd` 六个 `index.ts` 的 import/再导出/聚合成员。
 
-## A 档下线清单（201 个对象 / 224 方法，Top 15）
+## A 档下线清单（90 个对象 / 113 方法，Top 12）
 
 | 模块 | 对象 | 方法数 | 文件 |
 |---|---|---|---|
@@ -93,14 +94,14 @@ node scripts/ci/check-api-call-sites.mjs \
 | pm | `documentVersionApi` | 2 | `api/pm/document.ts` |
 | pm | `riskEventApi` | 2 | `api/pm/risk.ts` |
 | unified-core | `formApi` | 2 | `api/unified-core/form.ts` |
-| bi | `fetchRsMaterialUsage` | 1 | `api/bi/analytics.ts` |
-| bi | `fetchRsProjectRanking` | 1 | `api/bi/analytics.ts` |
-| bi | `fetchLimsTestPassRate` | 1 | `api/bi/analytics.ts` |
-| bi | `fetchLimsInstrumentUsage` | 1 | `api/bi/analytics.ts` |
-| bi | `fetchLimsSampleStatusDistribution` | 1 | `api/bi/analytics.ts` |
+| bi | `fetchRsMaterialUsage` / `fetchRsProjectRanking` | 各 1 | `api/bi/analytics.ts` |
 
-前两批已删的 30 个文件不在上表。A 档剩余集中在 pm（招投标/合同/文档/预算/风险）与 bi `analytics.ts`
-里的单函数导出——后者是 `export function fetchXxx()` 形态，剥离成本低。
+剩余两类：pm 的**对象形态**（对象字面量里还有别的活成员，只能一个一个摘方法）、
+以及被 `index.ts` 再导出链挂着的单函数（要同时清再导出）。
+
+批 3 删除清单（111 个函数 / 14 文件）：`wms/{audit,inbound,inventory,location,outbound,replenishment,stocktake,sync,transfer,warehouse}.ts`、
+`bi/{analytics,dashboard,visualization}.ts`、`consolidation/index.ts`。这些是各模块早期遗留的函数式 API
+（`export function listInventory()` 一类），模块后来改走对象式 api，函数本体再没人调。
 
 ## B 档（18 个对象 / 18 方法：先迁移类型再删）
 

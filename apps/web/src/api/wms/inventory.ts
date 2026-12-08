@@ -162,124 +162,16 @@ export const inventoryStatsApi = {
   },
 };
 
-export async function listInventory(
-  params?: PaginationParams
-): Promise<ApiResponse<PaginatedResponse<InventoryItem>>> {
-  return inventoryApi.list(params);
-}
-
-export async function getInventory(id: string): Promise<ApiResponse<InventoryItem>> {
-  return inventoryApi.get(id);
-}
-
-export async function createInventory(
-  data: CreateInventoryItemRequest
-): Promise<ApiResponse<InventoryItem>> {
-  return inventoryApi.create(data);
-}
-
-export async function updateInventory(
-  id: string,
-  data: UpdateInventoryItemRequest
-): Promise<ApiResponse<InventoryItem>> {
-  return inventoryApi.update(id, data);
-}
-
-export async function deleteInventory(id: string): Promise<ApiResponse<string>> {
-  return inventoryApi.delete(id);
-}
-
-export async function listLowStockInventory(): Promise<
-  ApiResponse<{ items: InventoryItem[]; total: number }>
-> {
-  return inventoryApi.listLowStock();
-}
-
-export async function listInventoryByWarehouse(warehouse_id: string): Promise<
-  ApiResponse<{
-    items: InventoryItem[];
-    total: number;
-    total_quantity: number;
-    total_value: number;
-  }>
-> {
-  return inventoryApi.listByWarehouse(warehouse_id);
-}
-
-export async function listInventoryAlertRules(
-  params?: AlertPaginationParams
-): Promise<ApiResponse<PaginatedResponse<InventoryAlertRule>>> {
-  return inventoryAlertsApi.listRules(params);
-}
-
-export async function getInventoryAlertRule(id: string): Promise<ApiResponse<InventoryAlertRule>> {
-  return inventoryAlertsApi.getRule(id);
-}
-
-export async function createInventoryAlertRule(
-  data: CreateInventoryAlertRuleRequest
-): Promise<ApiResponse<InventoryAlertRule>> {
-  return inventoryAlertsApi.createRule(data);
-}
-
-export async function updateInventoryAlertRule(
-  id: string,
-  data: UpdateInventoryAlertRuleRequest
-): Promise<ApiResponse<InventoryAlertRule>> {
-  return inventoryAlertsApi.updateRule(id, data);
-}
-
-export async function deleteInventoryAlertRule(id: string): Promise<ApiResponse<string>> {
-  return inventoryAlertsApi.deleteRule(id);
-}
-
-export async function listInventoryAlertRecords(
-  params?: AlertPaginationParams
-): Promise<ApiResponse<PaginatedResponse<InventoryAlertRecord>>> {
-  return inventoryAlertsApi.listRecords(params);
-}
-
-export async function getInventoryAlertRecord(
-  id: string
-): Promise<ApiResponse<InventoryAlertRecord>> {
-  return inventoryAlertsApi.getRecord(id);
-}
-
-export async function confirmInventoryAlert(
-  id: string,
-  data?: { notes?: string }
-): Promise<ApiResponse<InventoryAlertRecord>> {
-  return inventoryAlertsApi.confirm(id, data);
-}
-
 export async function getInventoryAlertStatistics(params?: {
   warehouse_id?: string;
 }): Promise<ApiResponse<InventoryAlertStatistics>> {
   return inventoryAlertsApi.getStatistics(params);
 }
 
-export async function getInventoryStatistics(
-  params?: InventoryStatisticsParams
-): Promise<ApiResponse<InventoryStatistics>> {
-  return inventoryStatsApi.getStatistics(params);
-}
-
-export async function getInventoryABCAnalysis(
-  params?: InventoryStatisticsParams & { a_threshold?: number; b_threshold?: number }
-): Promise<ApiResponse<{ items: ABCAnalysisItem[]; total_sku: number; total_value: number }>> {
-  return inventoryStatsApi.getABCAnalysis(params);
-}
-
 export async function getInventoryTurnover(
   params?: InventoryStatisticsParams & { period_type?: string; periods?: number }
 ): Promise<ApiResponse<{ items: InventoryTurnoverData[] }>> {
   return inventoryStatsApi.getTurnover(params);
-}
-
-export async function getInventoryValueByWarehouse(params?: {
-  category_id?: string;
-}): Promise<ApiResponse<{ items: InventoryValueByWarehouse[]; total_value: number }>> {
-  return inventoryStatsApi.getValueByWarehouse(params);
 }
 
 export default inventoryApi;

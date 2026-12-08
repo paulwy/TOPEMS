@@ -62,50 +62,8 @@ export async function listTransferOrders(
   return transferApi.list(params);
 }
 
-export async function getTransferOrder(id: string): Promise<ApiResponse<TransferOrder>> {
-  return transferApi.get(id);
-}
-
-export async function createTransferOrder(
-  data: CreateTransferOrderRequest
-): Promise<ApiResponse<TransferOrder>> {
-  return transferApi.create(data);
-}
-
-export async function updateTransferOrder(
-  id: string,
-  data: Partial<TransferOrder>
-): Promise<ApiResponse<TransferOrder>> {
-  return transferApi.update(id, data);
-}
-
-export async function deleteTransferOrder(id: string): Promise<ApiResponse<string>> {
-  return transferApi.delete(id);
-}
-
-export async function listTransferOrderItems(
-  transfer_id: string
-): Promise<ApiResponse<{ items: TransferOrderItem[]; total: number }>> {
-  return transferApi.listItems(transfer_id);
-}
-
 export async function confirmTransferOrder(id: string): Promise<ApiResponse<TransferOrder>> {
   return transferApi.confirm(id);
-}
-
-export async function shipTransferOrder(id: string): Promise<ApiResponse<TransferOrder>> {
-  return transferApi.ship(id);
-}
-
-export async function receiveTransferOrder(
-  id: string,
-  items?: { item_id: string; received_quantity: number }[]
-): Promise<ApiResponse<TransferOrder>> {
-  return transferApi.receive(id, items);
-}
-
-export async function completeTransferOrder(id: string): Promise<ApiResponse<TransferOrder>> {
-  return transferApi.complete(id);
 }
 
 export default transferApi;

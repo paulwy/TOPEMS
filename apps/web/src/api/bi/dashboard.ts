@@ -57,17 +57,8 @@ export async function createDashboardFromTemplate(templateId: string, data: Part
   return await apiClient.bi.post(`/dashboard/template/${templateId}/create`, data);
 }
 
-// ── v74 to_bind 补绑（2026-10-29）──
-export async function refreshDashboardData(id: string) {
-  return await apiClient.bi.post(`/dashboard/${id}/refresh`);
-}
-
 export async function setAutoRefresh(id: string, data: Record<string, unknown>) {
   return await apiClient.bi.post(`/dashboard/${id}/auto-refresh`, data);
-}
-
-export async function importDashboard(data: Record<string, unknown>) {
-  return await apiClient.bi.post('/dashboard/import', data);
 }
 
 export async function createShareLink(id: string, data: Record<string, unknown>) {

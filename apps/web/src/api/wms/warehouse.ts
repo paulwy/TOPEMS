@@ -29,31 +29,4 @@ export const warehouseApi = {
   },
 };
 
-export async function listWarehouses(
-  params?: PaginationParams
-): Promise<ApiResponse<PaginatedResponse<Warehouse>>> {
-  return warehouseApi.list(params);
-}
-
-export async function getWarehouse(id: string): Promise<ApiResponse<Warehouse>> {
-  return warehouseApi.get(id);
-}
-
-export async function createWarehouse(
-  data: CreateWarehouseRequest
-): Promise<ApiResponse<Warehouse>> {
-  return warehouseApi.create(data);
-}
-
-export async function updateWarehouse(
-  id: string,
-  data: UpdateWarehouseRequest
-): Promise<ApiResponse<Warehouse>> {
-  return warehouseApi.update(id, data);
-}
-
-export async function deleteWarehouse(id: string): Promise<ApiResponse<string>> {
-  return warehouseApi.delete(id);
-}
-
 export default warehouseApi;
