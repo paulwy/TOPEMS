@@ -1170,3 +1170,9 @@ pending / suspended / error）。实例创建时默认即 running，所以「启
 `finance:admin`，非管理员不进页面，写入口不向无权限用户摆空壳。`send-now` 与 `history` 后端已按
 `.not_implemented` 诚实下线（501），页面不提供这两个按钮。
 候选 598：P1 1 / P2 4 / 下线候选 593（总数 722 → 720）；finance 的 P1 归零。
+
+v218 之后池里只剩 1 条 P1：`POST /erp/consolidation/reports/{reportId}/submit`。它不接线的原因是
+上游阻塞——`submit_report` 本身是真实现，但 `consolidation/reports/generate`、`publish`、`export`
+都按 P0 止血返回 501（法人主体账簿归集与内部交易匹配未落地），报表无法生成，前端
+`ConsolidationReportsPage` 以 `CONSOLIDATION_MODULE_AVAILABLE = false` 关闭操作入口。此时接线
+要么按钮永不渲染（池里却记成已绑定），要么把历史假数据推进审批流，两者都不做，故池内保留 1 条。
