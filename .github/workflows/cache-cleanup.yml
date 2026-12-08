@@ -44,7 +44,7 @@ env:
 jobs:
   prune:
     name: Prune Actions caches
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","topems-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
