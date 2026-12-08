@@ -67,15 +67,15 @@ const { tMock } = vi.hoisted(() => {
     'components.fsm_action_buttons.k29': '重新请购',
     'components.fsm_action_buttons.k30': '计算',
     'components.fsm_action_buttons.k31': '取消',
-    'components.fsm_action_buttons.k32': '验证',
-    'components.fsm_action_buttons.k33': '重新计算',
-    'components.fsm_action_buttons.k34': '取消',
-    'components.fsm_action_buttons.k35': '采纳',
-    'components.fsm_action_buttons.k36': '取消',
-    'components.fsm_action_buttons.k37': '替代',
-    'components.fsm_action_buttons.k38': ' (审批)',
+    'components.fsm_action_buttons.k32': '提交临时遏制措施',
+    'components.fsm_action_buttons.k33': '取消',
+    'components.fsm_action_buttons.k34': '提交根因分析',
+    'components.fsm_action_buttons.k35': '取消',
+    'components.fsm_action_buttons.k36': '提交永久对策',
+    'components.fsm_action_buttons.k37': '取消',
+    'components.fsm_action_buttons.k38': '验证有效性',
     'components.fsm_action_buttons.k39': '取消',
-    'components.fsm_action_buttons.k40': '分配',
+    'components.fsm_action_buttons.k40': '结案',
     'components.fsm_action_buttons.k41': '使用',
     'components.fsm_action_buttons.k42': '归档',
     'components.fsm_action_buttons.k43': ' (审批)',
@@ -437,7 +437,9 @@ describe('QMS FSMActionButtons', () => {
         onAction={() => {}}
       />
     );
-    expect(screen.getByText('计算')).toBeInTheDocument();
+    // initiated 阶段后端只能取消（没有 initiated → in_progress 的端点）
+    expect(screen.getByText('取消')).toBeInTheDocument();
+    expect(screen.queryByText('计算')).not.toBeInTheDocument();
     rerender(
       <FSMActionButtons
         fsm='eight_d'
@@ -445,6 +447,7 @@ describe('QMS FSMActionButtons', () => {
         onAction={() => {}}
       />
     );
+    expect(screen.getByText('提交永久对策')).toBeInTheDocument();
     expect(screen.getByText('取消')).toBeInTheDocument();
   });
 

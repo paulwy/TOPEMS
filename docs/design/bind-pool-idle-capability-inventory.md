@@ -293,3 +293,25 @@ v107 池 P1 65 → 64。
 - 新增 `IntegrationErpMappingsDialog`：从连接列表行操作「映射」打开，Company Mappings / Entity Mappings 两个 Tab；实体 Tab 带 customers/suppliers/orders/inventory/employees 选择器；表格 + 内联新增/编辑表单（本地编码/名称 ↔ 外部编码/名称），行内删除带确认。读写全走真 api，保存后重载。
 - 池 v113：P1 57 → **51**（integration 6 条 P1 清零）、候选 618、下线候选 549、占位/别名 62、P0 0。external-erp 现在的残余全是「下线候选」的 GET/导出/日志/auto-match/cancel 类端点（无前端入口，按需再议）。
 - P1 分布（v113）：unified-core 16、gis 14、rd 8、erp 5、communication 2、ai/analytics/hrm/mes/mobile/scm 各 1。
+
+### 8D 详情页 FSM 接线（2026-12-08，v114）
+
+`QmsEightDDetailPage` 的 `handleAction = (targetStatus, requiresApproval) => { void …; void … }` —— 点击 8 个阶段按钮没有任何反应。核实出的问题不止这一处：
+
+1. **三个审批端点缺 body**：`approveEightd` / `closeEightdApproval` / `cancelEightd` 发空 body，但后端签名是 `EightDApprovalRequest { operator: String, comment: Option<String> }`，`operator` 必填 → serde 反序列化失败直接 400。与 #670 的 approve/reject 缺 body 是同一类缺陷（重演）。
+2. **按钮文案整体错位**：8D 的 8 个按钮复用了 `fsm_action_buttons.k30–k40`，实际取值是「计算 / 验证 / 重新计算 / 采纳 / 替代 / (审批) / 分配」——与 8D 阶段毫无关系，所以从 UI 上根本看不出按钮该干什么。
+3. **`initiated → in_progress` 后端无端点**：`d1-team` 要求当前状态已是 `in_progress`，8D 没有「开始处理」类端点，这个按钮永远点不动。
+
+修法：
+- api 三个审批方法补 `EightDApprovalPayload { operator, comment? }`；
+- `handleAction` 改为打开统一确认 Dialog（阶段内容 / 审批意见二选一 label），按 targetStatus 分派：`containment→d3`、`root_cause→d4`、`permanent_action→d5`、`verified→approve`（后端同时置 `d6_verified_at`）、`closed→close-approval`、`cancelled→cancel`；成功 `setReloadKey` 重载 + Snackbar；
+- FSM 表 `eight_d` 删掉 `initiated → in_progress`，只留「取消」；
+- 8 个按钮文案改成真实语义（提交临时遏制措施 / 提交根因分析 / 提交永久对策 / 验证有效性 / 结案），测试同步；
+- 空实现基线 41 → 40。
+
+### 发票类型码值（他人跟进，本批不动）
+
+`main` 上 `tsc` 曾因 `SalesInvoice.invoice_type`（`'tax' | '普通发票' | '专用发票'`）与
+`FinanceInvoicePage` 的码值入参不兼容而红灯，#692 已用「码值 + 老中文值」的兼容 union 收口；
+CRM 客户详情页的两个选择器仍以中文作 value。为避免与在途改动冲突，本批不碰这块，只在文档留档：
+`initiated → in_progress` 类似地属于「前端有、后端无」的按钮，其余发票 options 收敛由 #692 线继续。
