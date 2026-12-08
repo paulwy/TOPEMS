@@ -16,6 +16,8 @@ export { experimentApi } from './experiment';
 export { formulaApi } from './formula';
 export { patentApi } from './patent';
 export { researchCostApi } from './researchCost';
+export { materialTestApi } from './materialTest';
+export { changeRequestApi } from './changeRequest';
 export { materialApi } from './material';
 export { auditRdApi } from './audit';
 export { bugApi } from './bug';

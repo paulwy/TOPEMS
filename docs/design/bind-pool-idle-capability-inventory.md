@@ -354,3 +354,28 @@ rd 剩余 5 条 P1：`POST /material-tests`、`POST /change-requests`、research
 - 池：P1 46 → **43**，候选 608。
 
 rd 只剩 2 条 P1：`POST /material-tests`、`POST /change-requests`。
+
+### RD 材料试验 + 变更请求页（建页，2026-12-08，v118），rd P1 归零
+
+rd 最后两条 P1 一次收掉：
+
+- `POST /material-tests`：前端只有 GET（列表 / 按项目 / 详情），没有写入口；实验详情页也没有材料试验区块。
+  新建 `api/rd/materialTest.ts` + `schemas/rd/materialTest.ts` + `RsMaterialTestListPage`，路由 `/rd/material-test`，
+  导航 `rd-material-test`（权限 `rd:material:read`，权限码已存在）。
+  后端配合点：`tested_by` 是 uuid（`$9::uuid`）且拒绝空串 → 取 `user.id`；`test_results` 是 JSONB（`serde_json::Value`）
+  → 表单填 JSON 文本，adapter 解析成对象，非法 JSON 直接抛错，不静默提交字符串。
+- `POST /change-requests`：前端只有详情 / 流转 / 建变更单三个调用，列表与新增页都没有。
+  补 `changeRequestApi` 的 list / create / update / delete，新建 `schemas/rd/changeRequest.ts` + `RsChangeRequestListPage`，
+  路由 `/rd/change-request`，导航 `rd-change-request`（权限 `rd:change:read`）。
+  `status` 设为只读展示：后端改状态只认 `/transition`（body `{to}`），表单里放开就成了假编辑；`tenant_id` 由后端从 claims 取。
+
+同时修掉前两批（#700 / #703）留下的真缺陷：
+
+- `renderCell` 写成单参数 `(row) =>` 时，`toColumnDef` 会按「单元格值」语义调用（`fnLength === 1` 分支只传 value），
+  回调里 `row.status` / `row.currency` 取到 undefined → Chip 列在真实环境渲染成空白。
+  四个新 schema（patent / researchCost / materialTest / changeRequest）的 renderCell 统一改成 `(row, _index) =>`，
+  与 `schemas/pm/project.ts` 既有写法一致。
+- 测试环境里 `@/schema-dsl` 的 `getColumns` 被全局 mock 成 `() => []`（`src/__tests__/setup-mocks.ts:1514`），
+  所以页面测试看不到 renderCell 效果，只能断言标题与纯文本列——Chip 列的空渲染问题靠读代码修，不能靠测试发现。
+
+池：P1 43 → **41**（rd 两条转绑定）、候选 606；rd 服务 P1 清零。
