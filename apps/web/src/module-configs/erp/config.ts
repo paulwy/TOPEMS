@@ -32,6 +32,7 @@ export const ERP_PATHS = {
   vehicleRequest: '/erp/vehicle-request',
   salesOrders: '/erp/sales-orders',
   inventory: '/erp/inventory',
+  mdmGateway: '/erp/master-data/gateway',
 } as const;
 export interface DashboardPageProps {}
 
@@ -455,6 +456,21 @@ const erpInventoryRoute: RouteConfigV2 = {
   action: 'read',
 };
 
+const mdmGatewayRoute: RouteConfigV2 = {
+  path: ERP_PATHS.mdmGateway,
+  element: lazyWithRetry(() => import('@/components/erp/MdmGatewayPage'), 'MdmGatewayPage'),
+  module: 'erp',
+  code: 'erp-mdm-gateway',
+  get title() {
+    return i18n.t('erp.nav.erp-mdm-gateway');
+  },
+  titleKey: 'erp.nav.erp-mdm-gateway',
+  template: 'list',
+  group: 'business',
+  requiredPermissions: ['erp:mdm:admin'],
+  action: 'read',
+};
+
 // ---- 路由配置（供路由系统使用） ----
 // P34-4: ERP 默认所有路由为 basic 层级；advanced 模块（consolidation/mdm_v49/...）
 // 在前端未提供独立页面，故不在此配置。
@@ -498,6 +514,7 @@ export const erpModuleConfig: RouteModuleConfig = {
     vehicleRequestRoute,
     erpSalesOrdersRoute,
     erpInventoryRoute,
+    mdmGatewayRoute,
   ],
 };
 
@@ -873,6 +890,22 @@ export const erpNavConfig: ModuleNavConfig = {
       group: 'business',
       get description() {
         return i18n.t('erp.nav.erp-vehicle-request_desc');
+      },
+    },
+    {
+      code: 'erp-mdm-gateway',
+      get label() {
+        return i18n.t('erp.nav.erp-mdm-gateway');
+      },
+      labelKey: 'erp.nav.erp-mdm-gateway',
+      icon: 'Radio',
+      path: ERP_PATHS.mdmGateway,
+      permission: 'erp:mdm:admin',
+      order: 16,
+      group: 'business',
+      showInSidebar: false,
+      get description() {
+        return i18n.t('erp.nav.erp-mdm-gateway_desc');
       },
     },
   ],
