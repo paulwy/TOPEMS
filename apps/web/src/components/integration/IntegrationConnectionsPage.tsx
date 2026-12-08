@@ -2,44 +2,57 @@
  * 连接管理页面 - V4.0 标准化改造
  *
  * 使用 CrudPage 组件实现 schema 驱动的连接管理，
- * 支持列表展示、创建、编辑、删除、测试等完整 CRUD 操作。
+ * 支持列表展示、创建、编辑、删除、测试、启停、按实体同步。
+ *
+ * 2026-12-08 修正：此前 apiAdapter 是硬编码假数据（list 返回 {data: [], total: 0}、
+ * create 生成 conn-${Date.now()} 本地对象、update/delete 只弹通知、handleTest 是占位），
+ * 页面看起来能操作，实际一个字都没落库。现在全部走 connectionApi（/external-erp/connections）。
  *
  * @module pages/integration
  * @path /integration/connections
  */
 
-import React, { useMemo, useCallback } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plug, Cloud, Database, TestTube } from 'lucide-react';
-import { Box, Typography, Paper, Stack } from '@mui/material';
+import React, { useCallback, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Power, RefreshCw, TestTube, Plug, Cloud } from 'lucide-react';
+import {
+  Box,
+  Typography,
+  Paper,
+  MenuItem,
+  TextField,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
+  Snackbar,
+  Alert,
+} from '@mui/material';
 
 import CrudPage, { type CrudApiAdapter } from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { PageContainer } from '@/components/common';
-import { useNotificationStore } from '@/store';
 import { INTEGRATION_PATHS } from '@/module-configs/integration/config';
 import { integrationConnectionSchema } from '@/schemas/integration';
-import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
-import { integrationApi } from '@/api/integration';
+import { connectionApi } from '@/api/integration/connection';
+import type {
+  CreateErpConnectionRequest,
+  ErpConnection,
+  UpdateErpConnectionRequest,
+} from '@/api/integration/types';
+import { extractErrorMessage } from '@/utils/errors';
 import { semanticTileSx } from '@/theme/semanticTile';
-
-interface IntegrationConnection {
-  id: string;
-  name: string;
-  type: string;
-  status: string;
-  sync_frequency: string;
-  last_sync_at: string;
-  success_count: number;
-  error_count: number;
-  description?: string;
-}
 
 const CRUD_QUERY_KEY = ['crud', 'integration_connection'];
 
+/** 可同步的实体（后端 POST /external-erp/sync/{entity} 的 entity 段） */
+const SYNC_ENTITIES = ['customers', 'suppliers', 'orders', 'inventory', 'employees'];
+
 const renderStatsCards = (rows: Record<string, unknown>[]) => {
-  const connections = rows as unknown as IntegrationConnection[];
+  const connections = rows as unknown as ErpConnection[];
   const stats = [
     {
       id: 'total',
@@ -51,19 +64,19 @@ const renderStatsCards = (rows: Record<string, unknown>[]) => {
     {
       id: 'active',
       title: i18n.t('integration.integration_connections_page.k1'),
-      value: connections.filter((c) => c.status === 'active').length,
+      value: connections.filter((c) => c.isactive).length,
       icon: <Cloud size={20} />,
       color: 'success' as const,
     },
     {
       id: 'inactive',
       title: i18n.t('integration.integration_connections_page.k2'),
-      value: connections.filter((c) => c.status === 'inactive').length,
-      icon: <Database size={20} />,
+      value: connections.filter((c) => !c.isactive).length,
+      icon: <Power size={20} />,
       color: 'default' as const,
     },
     {
-      id: 'errors',
+      id: 'error',
       title: i18n.t('integration.integration_connections_page.k3'),
       value: connections.filter((c) => c.status === 'error').length,
       icon: <Plug size={20} />,
@@ -72,11 +85,7 @@ const renderStatsCards = (rows: Record<string, unknown>[]) => {
   ];
 
   return (
-    <Stack
-      direction='row'
-      spacing={2}
-      sx={{ mb: 2, flexWrap: 'wrap' }}
-    >
+    <Box sx={{ mb: 2, display: 'flex', flexWrap: 'wrap', gap: 2 }}>
       {stats.map((s) => (
         <Paper
           key={s.id}
@@ -119,106 +128,180 @@ const renderStatsCards = (rows: Record<string, unknown>[]) => {
           </Box>
         </Paper>
       ))}
-    </Stack>
+    </Box>
   );
 };
 
 export const IntegrationConnectionsPage: React.FC = () => {
-  const {} = useQuery({
-    queryKey: ['integration', 'connection'],
-    queryFn: async () => {
-      try {
-        return await integrationApi.connections.listConnections();
-      } catch {
-        return {};
-      }
-    },
-  });
-  const { t } = useTranslation('integration');
   const queryClient = useQueryClient();
-  const addNotification = useNotificationStore((state) => state.addNotification);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const [syncTarget, setSyncTarget] = useState<ErpConnection | null>(null);
+  const [syncEntity, setSyncEntity] = useState('customers');
+  const [syncSubmitting, setSyncSubmitting] = useState(false);
 
-  const handleTest = useCallback(
-    async (connection: IntegrationConnection) => {
-      try {
-        // 测试连接占位调用（原页面同样为空实现）
-        addNotification({
-          title: t('integration.integration_connections_page.k4'),
-          message: i18n.t('integration.integration_connections_page.e1', { v1: connection.name }),
+  const invalidate = useCallback(() => {
+    void queryClient.invalidateQueries({
+      queryKey: CRUD_QUERY_KEY,
+      exact: false,
+      refetchType: 'active',
+    });
+  }, [queryClient]);
+
+  /** 真实连通性探测（后端会对 api_url 发一次请求） */
+  const handleTest = useCallback(async (row: ErpConnection) => {
+    try {
+      const res = await connectionApi.testConnection({
+        api_url: row.api_url,
+        app_key: row.app_key ?? undefined,
+      });
+      if (res.data?.success) {
+        setFeedback({
           type: 'success',
+          message: i18n.t('integration.integration_connections_page.e1', { v1: row.name }),
         });
-        void queryClient.invalidateQueries({
-          queryKey: CRUD_QUERY_KEY,
-          exact: false,
-          refetchType: 'active',
+      } else {
+        setFeedback({
+          type: 'error',
+          message: res.data?.error_message || i18n.t('integration.integration_connections_page.k5'),
+        });
+      }
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: extractErrorMessage(err) || i18n.t('integration.integration_connections_page.k6'),
+      });
+    }
+  }, []);
+
+  /** 启停（PUT /external-erp/connections/{id}/toggle） */
+  const handleToggle = useCallback(
+    async (row: ErpConnection) => {
+      try {
+        await connectionApi.toggleConnection(row.id, !row.isactive);
+        invalidate();
+        setFeedback({
+          type: 'success',
+          message: i18n.t(
+            row.isactive
+              ? 'integration.integration_connections_page.k18'
+              : 'integration.integration_connections_page.k17'
+          ),
         });
       } catch (err) {
-        addNotification({
-          title: t('integration.integration_connections_page.k5'),
-          message:
-            err instanceof Error ? err.message : t('integration.integration_connections_page.k6'),
+        setFeedback({
           type: 'error',
+          message:
+            extractErrorMessage(err) || i18n.t('integration.integration_connections_page.k25'),
         });
       }
     },
-    [addNotification, queryClient, t]
+    [invalidate]
   );
 
-  const apiAdapter = useMemo<CrudApiAdapter<IntegrationConnection>>(
+  const handleSyncSubmit = useCallback(async () => {
+    if (!syncTarget) return;
+    setSyncSubmitting(true);
+    try {
+      await connectionApi.syncEntity(syncEntity, {
+        connection_id: syncTarget.id,
+        direction: String(syncTarget.sync_direction ?? ''),
+      });
+      setSyncTarget(null);
+      setFeedback({
+        type: 'success',
+        message: i18n.t('integration.integration_connections_page.k23'),
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: extractErrorMessage(err) || i18n.t('integration.integration_connections_page.k24'),
+      });
+    } finally {
+      setSyncSubmitting(false);
+    }
+  }, [syncEntity, syncTarget]);
+
+  const apiAdapter = useMemo<CrudApiAdapter<ErpConnection>>(
     () => ({
-      list: async () => {
-        // 占位实现：原页面 queryFn 返回空数组
-        return { data: [], total: 0 };
+      list: async (params) => {
+        const res = await connectionApi.listConnections({
+          type: params?.type as string | undefined,
+          status: params?.status as string | undefined,
+        });
+        const rows = res.data ?? [];
+        const search = String(params?.search ?? '')
+          .trim()
+          .toLowerCase();
+        // 后端 list 不支持关键词过滤，前端按 name/api_url 过滤
+        const filtered = search
+          ? rows.filter((r) => `${r.name ?? ''} ${r.api_url ?? ''}`.toLowerCase().includes(search))
+          : rows.filter((r) => {
+              const typeOk = !params?.type || params.type === 'all' || r.type === params.type;
+              const statusOk =
+                !params?.status || params.status === 'all' || r.status === params.status;
+              return typeOk && statusOk;
+            });
+        return { data: filtered, total: filtered.length };
       },
       create: async (data) => {
-        const conn = {
-          id: `conn-${Date.now()}`,
-          name: (data.name as string) ?? '',
-          type: (data.type as string) ?? 'erp',
-          status: (data.status as string) ?? 'pending',
-          sync_frequency: (data.sync_frequency as string) ?? '',
-          last_sync_at: '-',
-          success_count: 0,
-          error_count: 0,
-          description: (data.description as string) ?? '',
-        } as IntegrationConnection;
-        addNotification({
-          title: t('integration.integration_connections_page.k7'),
-          message: t('integration.integration_connections_page.k8'),
-          type: 'success',
-        });
-        return conn;
+        const res = await connectionApi.createConnection(
+          data as unknown as CreateErpConnectionRequest
+        );
+        invalidate();
+        return res.data;
       },
-      update: async (_id, data) => {
-        addNotification({
-          title: t('integration.integration_connections_page.k9'),
-          message: t('integration.integration_connections_page.k10'),
-          type: 'success',
-        });
-        return data as IntegrationConnection;
+      update: async (id, data) => {
+        const res = await connectionApi.updateConnection(
+          id,
+          data as unknown as UpdateErpConnectionRequest
+        );
+        invalidate();
+        return res.data;
       },
-      delete: async () => {
-        addNotification({
-          title: t('integration.integration_connections_page.k11'),
-          message: t('integration.integration_connections_page.k12'),
-          type: 'success',
-        });
+      delete: async (id) => {
+        await connectionApi.deleteConnection(id);
+        invalidate();
+      },
+      get: async (id) => {
+        const res = await connectionApi.getConnection(id);
+        return res.data;
       },
     }),
-    [addNotification, t]
+    [invalidate]
   );
 
   const customRowActions = useMemo<RowAction[]>(
     () => [
       {
-        label: t('integration.integration_connections_page.k13'),
+        key: 'test',
+        label: i18n.t('integration.integration_connections_page.k13'),
         icon: <TestTube size={16} />,
         onClick: (row) => {
-          void handleTest(row as unknown as IntegrationConnection);
+          void handleTest(row as unknown as ErpConnection);
+        },
+      },
+      {
+        key: 'toggle',
+        label: i18n.t('integration.integration_connections_page.k16'),
+        icon: <Power size={16} />,
+        onClick: (row) => {
+          void handleToggle(row as unknown as ErpConnection);
+        },
+      },
+      {
+        key: 'sync',
+        label: i18n.t('integration.integration_connections_page.k22'),
+        icon: <RefreshCw size={16} />,
+        onClick: (row) => {
+          setSyncEntity('customers');
+          setSyncTarget(row as unknown as ErpConnection);
         },
       },
     ],
-    [handleTest, t]
+    [handleTest, handleToggle]
   );
 
   return (
@@ -234,10 +317,71 @@ export const IntegrationConnectionsPage: React.FC = () => {
         customRowActions={customRowActions}
         headerContent={renderStatsCards}
         breadcrumbs={[
-          { label: t('integration.integration_connections_page.k15') },
-          { label: t('integration.integration_connections_page.k14') },
+          { label: i18n.t('integration.integration_connections_page.k15') },
+          { label: i18n.t('integration.integration_connections_page.k14') },
         ]}
       />
+
+      <Dialog
+        open={!!syncTarget}
+        onClose={() => {
+          if (!syncSubmitting) setSyncTarget(null);
+        }}
+        maxWidth='xs'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('integration.integration_connections_page.k22')}</DialogTitle>
+        <DialogContent>
+          <DialogContentText sx={{ mb: 2 }}>{syncTarget?.name ?? ''}</DialogContentText>
+          <TextField
+            select
+            fullWidth
+            label={i18n.t('integration.integration_connections_page.k21')}
+            value={syncEntity}
+            onChange={(e) => setSyncEntity(e.target.value)}
+            disabled={syncSubmitting}
+          >
+            {SYNC_ENTITIES.map((entity) => (
+              <MenuItem
+                key={entity}
+                value={entity}
+              >
+                {entity}
+              </MenuItem>
+            ))}
+          </TextField>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => setSyncTarget(null)}
+            disabled={syncSubmitting}
+          >
+            {i18n.t('common.cancel')}
+          </Button>
+          <Button
+            variant='contained'
+            onClick={() => void handleSyncSubmit()}
+            disabled={syncSubmitting}
+          >
+            {i18n.t('integration.integration_connections_page.k22')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={!!feedback}
+        autoHideDuration={6000}
+        onClose={() => setFeedback(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert
+          severity={feedback?.type ?? 'info'}
+          onClose={() => setFeedback(null)}
+          variant='filled'
+        >
+          {feedback?.message ?? ''}
+        </Alert>
+      </Snackbar>
     </PageContainer>
   );
 };

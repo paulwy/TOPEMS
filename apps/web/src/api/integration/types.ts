@@ -16,25 +16,31 @@ export interface IntegrationEvent {
   created_at: string;
 }
 
-type ErpConnectionType = 'kingdee' | 'yonyou' | 'sap';
-export type ErpConnectionStatus = 'connected' | 'disconnected' | 'error' | 'syncing';
-export type SyncDirection = 'import' | 'export' | 'bidirectional';
+// 后端 integration.erp_connections 的 type / status 都是自由文本列：
+// type 由前端下拉给 erp/crm/scm/wms/mes（历史数据里还可能有 kingdee/yonyou/sap 这类厂商名），
+// status 只取 active/inactive（svc/integration/src/erp_status.rs::DB_VALUES）。
+// 前端此前把 type/status 收成窄枚举，与后端对不上，故放宽为 string。
+export type ErpConnectionType = string;
+export type ErpConnectionStatus = string;
+export type SyncDirection = 'inbound' | 'outbound' | 'bidirectional';
 export type SyncMode = 'realtime' | 'scheduled' | 'manual';
 
 export interface ErpConnection {
   id: string;
+  tenant_id: string;
   type: ErpConnectionType;
   name: string;
   api_url: string;
-  api_version?: string;
-  app_key?: string;
-  app_secret?: string;
-  sync_direction: SyncDirection;
-  sync_mode: SyncMode;
-  sync_interval?: number;
+  api_version?: string | null;
+  app_key?: string | null;
+  /** 后端不回显明文，只返掩码（如 sk-****1234）；未设置时为 null */
+  secret_masked?: string | null;
+  sync_direction: SyncDirection | string;
+  sync_mode: SyncMode | string;
+  sync_interval?: number | null;
   status: ErpConnectionStatus;
   isactive: boolean;
-  last_sync_at?: string;
+  last_sync_at?: string | null;
   created_at: string;
   updated_at: string;
 }

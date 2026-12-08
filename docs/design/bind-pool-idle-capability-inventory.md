@@ -278,3 +278,11 @@ v107 池 P1 65 → 64。
 5. 池里 external-erp 共 21 条：8 条 P1（`toggle`、`sync/{entity}`、`company-mappings` 写、`mappings/{entity}/{mapping_id}` 写、`mappings/{entity}/batch`）+ 12 条下线候选 + 1 条占位，**全部零调用**，因为前端连 base 路径都是错的。
 
 处置建议：这一块不是「漏接一行」而是**整页虚构**，需要一步到位的重建 —— 改 base 到 `/external-erp`、按真实字段重写 schema（`app_secret` 不进列表列）、adapter 真调 api、补 toggle/同步/公司映射/实体映射四块 UI。工作量约半个页面工程，单独一批做，不要拆碎了接。
+
+**处置结果（2026-12-08，v112）—— 连接管理部分已重建，映射区块留待下一批**：
+
+- `api/integration/connection.ts` base 改为 `/external-erp/connections`，补 `toggleConnection(id, enabled)`（`PUT …/{id}/toggle`）与 `syncEntity(entity, {connection_id?, direction?})`（`POST /external-erp/sync/{entity}`）；测试连接走真实的 `/external-erp/connections/test`。
+- `ErpConnection` 类型按 `ErpConnectionResponse` 重写：加 `tenant_id` / `secret_masked`，去掉响应里不存在的 `app_secret`；`type` / `status` 由窄枚举放宽为 string（后端是自由文本列，status 实际只有 `active` / `inactive`，见 `svc/integration/src/erp_status.rs::DB_VALUES`）。
+- `schemas/integration/connection.tsx` 全量重写字段：`name / type / api_url / api_version / app_key / app_secret / secret_masked / sync_direction / sync_mode / sync_interval / status / isactive / last_sync_at`，表单分成「基本信息 / 认证信息 / 同步配置 / 状态与开关」四段；`app_secret` 只写不读（编辑留空表示不改），列表只显示掩码。
+- `IntegrationConnectionsPage` 删掉假 adapter（原来 `list` 返回 `{data:[], total:0}`、`create` 生成 `conn-${Date.now()}`、`update/delete` 只弹通知），改为真调 api 并在写操作后 invalidate 查询；行操作补「启停」（toggle）与「立即同步」（Dialog 选实体 customers/suppliers/orders/inventory/employees）。
+- 池：P1 59 → **57**（`toggle` 与 `sync/{entity}` 转为已绑）；`POST /connections` 从占位转为绑定（占位/别名 63 → 62）；候选 628 → 625，下线候选 551 → 550。external-erp 剩余 6 条 P1 全是映射 CRUD（company-mappings 增删改、entity mappings 改删、batch），需要一个映射管理表格区块，下一批做。
