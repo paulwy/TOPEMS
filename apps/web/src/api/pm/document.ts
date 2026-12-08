@@ -1,4 +1,5 @@
 import { apiClient } from '../client';
+import type { DocumentFolder } from './types';
 
 export const documentApi = {
   list: async (projectId: string) => {
@@ -7,6 +8,20 @@ export const documentApi = {
 
   get: async (id: string) => {
     return apiClient.pm.get(`/documents/${id}`);
+  },
+
+  folders: async (projectId: string) => {
+    return apiClient.pm.get<DocumentFolder[]>(`/projects/${projectId}/folders`);
+  },
+
+  createFolder: async (
+    projectId: string,
+    data: { parent_id?: string; folder_name: string; description?: string }
+  ) => {
+    return apiClient.pm.post(`/projects/${projectId}/folders`, {
+      ...data,
+      parent_id: data.parent_id || null,
+    });
   },
 
   create: async (

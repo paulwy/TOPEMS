@@ -567,12 +567,40 @@ export interface DocumentVersion {
 export interface DocumentFolder {
   id: string;
   project_id: string;
-  parentId?: string;
+  parent_id?: string;
   folder_name: string;
   description?: string;
   created_by?: string;
   created_at: string;
   updated_at: string;
+}
+
+/** 项目级通知偏好（`pm.notification_settings`）。 */
+export interface NotificationSetting {
+  id: string;
+  project_id: string;
+  user_id: string;
+  notification_type: string;
+  enabled: boolean;
+  notify_before_days?: number;
+  preferred_channel?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateNotificationSettingInput {
+  notification_type: string;
+  enabled: boolean;
+  notify_before_days?: number;
+  preferred_channel?: string;
+}
+
+export interface UpdateNotificationSettingInput {
+  /** 后端 PUT 复用 `CreateNotificationSettingRequest`，该字段必填（虽不参与 UPDATE 语句）。 */
+  notification_type: string;
+  enabled?: boolean;
+  notify_before_days?: number;
+  preferred_channel?: string;
 }
 
 export interface ReportTemplate {
