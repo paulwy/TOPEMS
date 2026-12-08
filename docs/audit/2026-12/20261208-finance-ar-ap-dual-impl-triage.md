@@ -295,3 +295,14 @@ WHERE settlement_status IS NULL;
 复核：`check-route-annotation-paths.py --strict` → `未登记漂移 0` / `[OK] 注解 path 与真实挂载一致`；`cargo check -p topems-master-data` 通过。
 
 遗留观察：`/api/master-data/master-data/*` 这种双前缀本身是历史 wart，若后续要收敛，需同时改 `modules/mod.rs` 的 nest、`scopes.rs` 的域前缀表、portal 的两处转发与测试，另起一批处理。
+
+## 十七、spec-legacy 差额清退与 openapi 覆盖门禁现状（2026-12-08）
+
+§十六 把 master-data 注解改成真实双前缀后，连带两条 doc 侧门禁反应：
+
+- `spec-legacy-check.mjs` 红：冻结 spec（`docs/api/openapi.json`，2026-09-24 生成）里仍是单前缀 `/api/master-data/{materials,samples}`，注解集已无双前缀来源，形成「spec 有、注解集没有」4 条。
+  处理：按该文件设计口径显式登记 legacy（`docs/api/spec-legacy-paths.json` 9 → 13 条），附注「待 spec 重生成后清退」。复跑 `未登记多出 0 / 判定 OK`。
+
+- `check-openapi-coverage.cjs` 仍红，且**不是本次引入**：断言里同时出现与本主题无关的 `/api/mf/registry`，说明主干上该门禁本就存在 doc 漂移（冻结 spec 与 live 路由双向差集：`openapi 有 live 无` 9 条全为 master-data 单前缀；`live 有 openapi 无` 18+ 条含双前缀与 mf/registry 等）。本次不动、也不 `--gen-baseline` 掩盖，因为按脚本注释 `missing_in_openapi / extra_in_openapi` 属「真待办缺口」。
+
+下一步（需单独一批）：重生成 `docs/api/openapi.json`（工作流 `openapi-aggregated.yml` 说明全量 `--extract` 约 2 小时，产物不入库只发 artifact），或按脚本分类把 27 条逐条归入 `gaps[] / missed_by_ast[] / design_exemptions` 并写明 reason。
