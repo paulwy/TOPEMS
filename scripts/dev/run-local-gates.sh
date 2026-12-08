@@ -144,6 +144,7 @@ stage_fast() {
   need_file scripts/check-migrations.mjs && run_gate "迁移重复/历史改写" "node scripts/check-migrations.mjs"
   need_file scripts/migration/validate.sh && run_gate "迁移静态校验" "bash scripts/migration/validate.sh"
   need_file scripts/migration/gen-manifest.sh && run_gate "manifest 台账漂移" "bash scripts/migration/gen-manifest.sh --check"
+  need_file scripts/generate-module-service-map.mjs && run_gate "模块↔服务映射漂移" "node scripts/generate-module-service-map.mjs --check"
   need_file scripts/ci/check-migration-insert-shape.sh && run_gate "迁移 INSERT 列序" "bash scripts/ci/check-migration-insert-shape.sh"
   need_file scripts/ci/check-destructive-sql.mjs && run_gate "破坏性 SQL 守卫" "node scripts/ci/check-destructive-sql.mjs"
   need_file scripts/ci/check-baseline-integrity.mjs && run_gate "基线完整性" "node scripts/ci/check-baseline-integrity.mjs --changed-only"

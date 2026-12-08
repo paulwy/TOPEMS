@@ -480,6 +480,15 @@ jobs:
       - name: Static check — migration manifest drift (gen-manifest --check)
         run: bash scripts/migration/gen-manifest.sh --check
 
+      # 派生资产漂移（2026-12-09）：module-service-map 此前只在本地 pre-commit 按暂存路径
+      # 正则触发 + 每周一次定时巡检，网页端 Merge 不跑钩子；而 svc/ 下的路由批量下线
+      # （A/B/C 档）不在那条正则覆盖内，于是 #908/#914/#915/#918 连续把 bi/pm/report 的
+      # 资源与 primary_tables 留旧，main 上 33 号门禁反复红。本步零依赖（node + 仓库内
+      # 文件，秒级），每次 PR 都跑，把漂移拦在合并前。
+      # 修复：node scripts/generate-module-service-map.mjs --write && git add config/module-service-map.yaml docs/architecture/module-service-map.md
+      - name: Static check — module service map drift (generate-module-service-map --check)
+        run: node scripts/generate-module-service-map.mjs --check
+
   # ──────────────────────────────────────────────────────────────────────────
   # [12-06-04] OpenAPI 空 security 占位棘轮
   # `security(("BearerAuth" = []))` 在 OpenAPI 语义里是「无需认证」，与运行时权限门相反。
