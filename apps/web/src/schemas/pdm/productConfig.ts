@@ -1,5 +1,24 @@
+/**
+ * 产品配置 Schema — 对齐 pdm.pdm_configurations 与 PDM 配置接口 `/api/pdm/configurations`
+ *
+ * 此前 schema 的 resource 写成 `productConfigs`（后端只有 `/configurations`），页面列表
+ * 直接 404；字段 color/size/material/grade 在表里也不存在（表只有 config_no / name /
+ * description / product_id / config_items / status），提交上去静默丢弃。
+ */
+
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+
+/** 配置状态码（pdm.pdm_configurations.status，库内 CHECK） */
+export const PDM_CONFIG_STATUS_CODES = ['draft', 'active', 'archived'] as const;
+
+/** 可选服务码（config_items jsonb 数组，库内 CHECK） */
+export const PDM_CONFIG_ITEM_CODES = [
+  'express_shipping',
+  'free_delivery',
+  'quality_warranty',
+  'dedicated_support',
+] as const;
 
 export const productConfigSchema: EntitySchema = {
   entity: 'pdm_product_config',
@@ -8,26 +27,29 @@ export const productConfigSchema: EntitySchema = {
 
   api: {
     module: 'pdm',
-    resource: 'productConfigs',
+    // 后端路由是 /configurations（此前写 productConfigs，接口 404）
+    resource: 'configurations',
   },
 
   fields: [
     {
-      name: 'name',
-      label: i18n.t('pdm.product_config.k2'),
-      type: 'text',
-      required: true,
-      sortable: true,
-      listWidth: 140,
-    },
-    {
-      name: 'code',
+      name: 'config_no',
       label: i18n.t('pdm.product_config.k3'),
       type: 'text',
       required: true,
       readonlyOnEdit: true,
       sortable: true,
       listWidth: 120,
+      validation: [{ type: 'maxLength', value: 64 }],
+    },
+    {
+      name: 'name',
+      label: i18n.t('pdm.product_config.k2'),
+      type: 'text',
+      required: true,
+      sortable: true,
+      listWidth: 160,
+      validation: [{ type: 'maxLength', value: 256 }],
     },
     {
       name: 'status',
@@ -43,88 +65,27 @@ export const productConfigSchema: EntitySchema = {
         ],
       },
       listWidth: 100,
+      validation: [{ type: 'maxLength', value: 32 }],
     },
     {
-      name: 'color',
-      label: i18n.t('pdm.product_config.k8'),
-      type: 'select',
-      options: {
-        type: 'static',
-        options: [
-          { value: i18n.t('pdm.product_config.k9'), label: i18n.t('pdm.product_config.k10') },
-          { value: i18n.t('pdm.product_config.k11'), label: i18n.t('pdm.product_config.k12') },
-          { value: i18n.t('pdm.product_config.k13'), label: i18n.t('pdm.product_config.k14') },
-          { value: i18n.t('pdm.product_config.k15'), label: i18n.t('pdm.product_config.k16') },
-          { value: i18n.t('pdm.product_config.k17'), label: i18n.t('pdm.product_config.k18') },
-        ],
-      },
-      listWidth: 80,
+      // 表里就是 description（text）；颜色/尺寸/材质/等级四个字段表里根本没有
+      name: 'description',
+      label: i18n.t('shared.project.k28'),
+      type: 'textarea',
+      showInList: false,
     },
     {
-      name: 'size',
-      label: i18n.t('pdm.product_config.k19'),
-      type: 'select',
-      options: {
-        type: 'static',
-        options: [
-          { value: 'S', label: 'S' },
-          { value: 'M', label: 'M' },
-          { value: 'L', label: 'L' },
-          { value: 'XL', label: 'XL' },
-          { value: 'XXL', label: 'XXL' },
-        ],
-      },
-      listWidth: 80,
-    },
-    {
-      name: 'material',
-      label: i18n.t('pdm.product_config.k20'),
-      type: 'select',
-      options: {
-        type: 'static',
-        options: [
-          { value: i18n.t('pdm.product_config.k21'), label: i18n.t('pdm.product_config.k22') },
-          { value: i18n.t('pdm.product_config.k23'), label: i18n.t('pdm.product_config.k24') },
-          { value: i18n.t('pdm.product_config.k25'), label: i18n.t('pdm.product_config.k26') },
-          { value: i18n.t('pdm.product_config.k27'), label: i18n.t('pdm.product_config.k28') },
-        ],
-      },
-      listWidth: 80,
-    },
-    {
-      name: 'grade',
-      label: i18n.t('pdm.product_config.k29'),
-      type: 'select',
-      options: {
-        type: 'static',
-        options: [
-          {
-            value: i18n.t('shared.product_config.a_0'),
-            label: i18n.t('shared.product_config.a_1'),
-          },
-          {
-            value: i18n.t('shared.product_config.b_2'),
-            label: i18n.t('shared.product_config.b_3'),
-          },
-          {
-            value: i18n.t('shared.product_config.c_4'),
-            label: i18n.t('shared.product_config.c_5'),
-          },
-        ],
-      },
-      listWidth: 80,
-    },
-    {
-      name: 'options',
+      // config_items 是 jsonb 数组（Vec<String>），用 checkbox-group 提交码值数组
+      name: 'config_items',
       label: i18n.t('pdm.product_config.k30'),
       type: 'checkbox-group',
       options: {
         type: 'static',
         options: [
-          { value: i18n.t('pdm.product_config.k31'), label: i18n.t('pdm.product_config.k32') },
-          { value: i18n.t('pdm.product_config.k33'), label: i18n.t('pdm.product_config.k34') },
-          { value: i18n.t('pdm.product_config.k35'), label: i18n.t('pdm.product_config.k36') },
-          { value: i18n.t('pdm.product_config.k37'), label: i18n.t('pdm.product_config.k38') },
+          { value: 'express_shipping', label: i18n.t('pdm.product_config.k32') },
+          { value: 'free_delivery', label: i18n.t('pdm.product_config.k34') },
+          { value: 'quality_warranty', label: i18n.t('pdm.product_config.k36') },
+          { value: 'dedicated_support', label: i18n.t('pdm.product_config.k38') },
         ],
       },
       showInList: false,
@@ -132,8 +93,8 @@ export const productConfigSchema: EntitySchema = {
   ],
 
   list: {
-    columns: ['name', 'code', 'color', 'size', 'material', 'grade', 'status'],
-    searchFields: ['name', 'code'],
+    columns: ['name', 'config_no', 'status'],
+    searchFields: ['name', 'config_no'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
@@ -168,15 +129,11 @@ export const productConfigSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('pdm.product_config.k47'),
-      fields: ['name', 'code', 'status'],
-    },
-    {
-      title: i18n.t('pdm.product_config.k48'),
-      fields: ['color', 'size', 'material', 'grade'],
+      fields: ['config_no', 'name', 'status', 'description'],
     },
     {
       title: i18n.t('pdm.product_config.k49'),
-      fields: ['options'],
+      fields: ['config_items'],
     },
   ],
 

@@ -17,27 +17,22 @@ import i18n from '@/i18n';
 interface FlatProductConfig {
   id: string;
   name: string;
-  code: string;
+  config_no: string;
+  description?: string | null;
   status: string;
-  color: string;
-  size: string;
-  material: string;
-  grade: string;
-  options: string[];
+  config_items: string[];
   created_at: string;
 }
 
+/** 列表项的 code 在库里叫 config_no，属性/选项也不再是 attributes+options */
 function flattenConfig(config: ProductConfig): FlatProductConfig {
   return {
     id: config.id,
     name: config.name,
-    code: config.code,
+    config_no: config.config_no,
+    description: config.description ?? null,
     status: config.status,
-    color: config.attributes?.color || '',
-    size: config.attributes?.size || '',
-    material: config.attributes?.material || '',
-    grade: config.attributes?.grade || '',
-    options: config.options || [],
+    config_items: config.config_items || [],
     created_at: config.created_at,
   };
 }
@@ -45,15 +40,10 @@ function flattenConfig(config: ProductConfig): FlatProductConfig {
 function nestConfig(flat: Partial<FlatProductConfig>) {
   return {
     name: flat.name as string,
-    code: flat.code as string,
+    config_no: flat.config_no as string,
+    description: flat.description ?? undefined,
     status: flat.status as string,
-    attributes: {
-      color: flat.color as string,
-      size: flat.size as string,
-      material: flat.material as string,
-      grade: flat.grade as string,
-    },
-    options: (flat.options as string[]) || [],
+    config_items: (flat.config_items as string[]) || [],
   };
 }
 
@@ -62,7 +52,7 @@ const apiAdapter: CrudApiAdapter = {
     const response = await pdmApi.listProductConfigs();
     if (response.success && response.data) {
       const data = response.data as unknown as Record<string, unknown>;
-      const items = Array.isArray(data) ? data : data.configs || [];
+      const items = Array.isArray(data) ? data : data.items || [];
       const flatItems = (items as ProductConfig[]).map(flattenConfig);
       return { data: flatItems as unknown as Record<string, unknown>[], total: flatItems.length };
     }
@@ -94,6 +84,17 @@ const apiAdapter: CrudApiAdapter = {
     }
   },
 };
+
+/** config_items 码值 → 文案；未知值原样显示 */
+function getConfigItemLabel(code: string): string {
+  const map: Record<string, string> = {
+    express_shipping: i18n.t('pdm.product_config.k32'),
+    free_delivery: i18n.t('pdm.product_config.k34'),
+    quality_warranty: i18n.t('pdm.product_config.k36'),
+    dedicated_support: i18n.t('pdm.product_config.k38'),
+  };
+  return map[code] ?? code;
+}
 
 function getStatusColor(status: string): 'success' | 'warning' | 'error' | 'default' {
   switch (status) {
@@ -130,7 +131,7 @@ export const PdmProductConfigPage: React.FC = () => {
       const response = await pdmApi.listProductConfigs();
       if (response.success && response.data) {
         const data = response.data as unknown as Record<string, unknown>;
-        const items = Array.isArray(data) ? data : data.configs || [];
+        const items = Array.isArray(data) ? data : data.items || [];
         return (items as ProductConfig[]).map(flattenConfig);
       }
       return [];
@@ -151,40 +152,15 @@ export const PdmProductConfigPage: React.FC = () => {
   const customColumns: ColumnDef[] = useMemo(
     () => [
       { id: 'name', label: i18n.t('pdm.pdm_product_config_page.k6'), minWidth: 140 },
-      { id: 'code', label: i18n.t('pdm.pdm_product_config_page.k7'), minWidth: 120 },
+      { id: 'config_no', label: i18n.t('pdm.pdm_product_config_page.k7'), minWidth: 120 },
       {
-        id: 'attributes',
-        label: i18n.t('pdm.pdm_product_config_page.k8'),
-        minWidth: 180,
-        render: (row) => (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-            <span style={{ fontSize: designTokens.typography.fontSize.scale['0.875rem'] }}>
-              {String(row.color || '-')} / {String(row.size || '-')}
-            </span>
-            <span
-              style={{
-                fontSize: designTokens.typography.fontSize.scale['0.75rem'],
-                color: theme.palette.text.muted,
-              }}
-            >
-              {String(row.material || '-')} / {String(row.grade || '-')}
-            </span>
-          </Box>
-        ),
-      },
-      {
-        id: 'options',
+        id: 'config_items',
         label: i18n.t('pdm.pdm_product_config_page.k9'),
-        minWidth: 160,
+        minWidth: 200,
         render: (row) => (
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-            {((row.options as string[]) || []).map((option, idx) => (
-              <Chip
-                key={idx}
-                size='small'
-                label={option}
-                variant='outlined'
-              />
+            {((row.config_items as string[]) || []).map((item) => (
+              <Chip key={item} size='small' label={getConfigItemLabel(item)} variant='outlined' />
             ))}
           </Box>
         ),
