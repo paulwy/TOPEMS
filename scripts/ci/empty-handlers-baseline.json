@@ -1,7 +1,7 @@
 {
   "$comment": "前端空实现处理器棘轮基线（check-empty-handlers.mjs）。只允许下降：新增命中必须修掉或说明后显式更新本文件。",
   "generated_at": "2026-12-08",
-  "total": 26,
+  "total": 23,
   "entries": [
     {
       "fp": "26287444955096fa",
@@ -98,24 +98,6 @@
       "file": "apps/web/src/components/mobile/MobileTaskListPage.tsx",
       "rule": "empty-handler-const",
       "hit": "const handleTaskClick = (_task: Task) => {}"
-    },
-    {
-      "fp": "9e97fecfc7847484",
-      "file": "apps/web/src/components/pm/ProjectMasterDetailPage.tsx",
-      "rule": "empty-handler-prop",
-      "hit": "onAdd={() => {}}"
-    },
-    {
-      "fp": "17bcb65f46db6ddf",
-      "file": "apps/web/src/components/pm/ProjectTaskKanbanPage.tsx",
-      "rule": "empty-handler-item",
-      "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "66d87b6cc617ebd7",
-      "file": "apps/web/src/components/pm/ProjectTimelinePage.tsx",
-      "rule": "empty-handler-item",
-      "hit": "onClick: () => {},"
     },
     {
       "fp": "54a74d5a9b640193",
