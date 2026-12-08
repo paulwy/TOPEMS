@@ -691,3 +691,15 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 
 - 池：候选 **534**、P0 0、**P1 3**（gis sync 2 + qms quality-tasks 1，均有定性阻塞）、P2 21、下线候选 510、占位/别名 35、契约兜底桩 0、非前端绑定豁免 52。
 - 空实现：**17** 条（基线同数），分布见 `docs/design/empty-handler-audit.md` 第 6 节。
+## v141 · finance 期初导入/导出 + IAM/asset/crm 空壳（池口径不变）
+
+- `OpeningBalancePage`「导出」→ 纯前端按期间生成 CSV（带 BOM）；「导入」→ 隐藏 file input + CSV 解析（表头要求 company_id、subject_code），调早已存在但页面未接的 `openingBalanceApi.import` → `POST /accounts/opening-balances/batch`（后端逐行 SAVEPOINT，回 success/failed 计数），按计数提示并 refetch；
+- IAM `ResourceAclPage`「总计 N」与 `RoleManagementPage` 搜索筛选 Chip 的 `onClick` 是纯装饰，FilterChip 的 `onClick` 继承自 `HTMLAttributes` 且可选，直接删除（cursor 由 onRemove 决定）；
+- `asset/DepreciationPage` 行操作「查看详情」与 CrudPage 内置 `detail` 重复 → 删除；
+- `crm/CustomerDetailPage` `onEdit` 空实现 → `navigate(CRM_PATHS.customerEdit.replace(':id', customer.id))`（编辑页已存在），customer 未加载时不下传 onEdit。
+- 空实现 17 → **11**；PR #786（空实现 17→13）、#787（13→11）。**池 v141**：候选 534、P1 3、P2 21、下线候选 510、占位/别名 35、非前端绑定豁免 52（与 v140 一致）。rebase 到含 #787（communication 好友分组后端）的 main 后重建 **v142**：候选 535、下线候选 511（+1 来自他人新增端点，非本批口径变化），P1 3、P2 21 不变。
+
+## 当前状态（v142）
+
+- 池：候选 **535**、P0 0、**P1 3**（gis sync 两批 + qms quality-tasks status，均有定性阻塞待对齐）、P2 21、下线候选 511、占位/别名 35、契约兜底桩 0、非前端绑定豁免 52。
+- 空实现：**11** 条（基线同数），剩余集中在 admin/tenant 发票下载、bi ReportBuilder×2、gis 图层面板×2、help/HelpCenter、mobile×3、srm 评价、tenant 计费。

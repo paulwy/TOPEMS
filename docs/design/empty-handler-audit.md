@@ -111,3 +111,22 @@
 下一批建议顺序：`finance/OpeningBalancePage`（2 条，同页）→ `iam` 两页（权限/角色，写端点已存在）
 → `bi/ReportBuilderPage`（可视化配置，纯前端状态）→ `asset/DepreciationPage` 与 `admin/TenantBillingPage`
 （需先核后端端点）→ gis 两处 Layer 面板（图层显隐，属前端状态）→ `mobile` 三处（移动端路由）。
+## 8. 收口进度：17 → 11（#786、#787）
+
+| PR | 条目 | 处置 |
+| --- | --- | --- |
+| #786 | `finance/OpeningBalancePage` ×2 | 导出改为前端生成 CSV；导入接 `POST /accounts/opening-balances/batch`（CSV 表头 company_id/subject_code），按后端 success/failed 计数提示并 refetch |
+| #786 | `iam/ResourceAclPage`、`iam/RoleManagementPage` | FilterChip `onClick` 为纯装饰，`onClick` 继承自 `HTMLAttributes` 且可选，直接删除 |
+| #787 | `asset/DepreciationPage` | 行操作「查看详情」与 CrudPage 内置 `detail` 重复，删除 |
+| #787 | `crm/CustomerDetailPage` | `onEdit` 接 `navigate(CRM_PATHS.customerEdit)`，customer 未加载时不下传 |
+
+基线 `total` 13 → **11**，当前按规则分类：empty-handler-item 6 / empty-handler-prop 4 / empty-handler-const 1。
+
+剩余 11 条：
+- **empty-handler-item（6）**：`admin/TenantBillingPage`（发票下载，后端无下载端点待核）、`help/HelpCenterPage`、`srm/SrmEvaluationPage`、`mobile/MobileApprovalPage` ×2、`admin/components/MonitoringAlertTable`（分页契约回调）
+- **empty-handler-prop（4）**：`bi/ReportBuilderPage` ×2（可视化配置字段）、`gis/MapView/components/LayerPanel`、`gis/modules/MapModule/LayerManager`（图层显隐，纯前端状态）
+- **empty-handler-const（1）**：`mobile/MobileTaskListPage` 的 `handleTaskClick`（移动端路由）
+
+下一批建议顺序：`bi/ReportBuilderPage`（纯前端配置状态，零后端依赖）→ gis 两处 Layer 面板（同上）
+→ `help/HelpCenterPage` / `srm/SrmEvaluationPage`（需先核后端能力）→ `mobile` 三处（路由与详情跳转）
+→ `admin/TenantBillingPage`（发票下载端点缺失，倾向改提示或下线按钮）。
