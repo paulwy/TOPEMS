@@ -26,7 +26,7 @@ const MaterialStats: React.FC = () => {
     },
     staleTime: 5 * 60 * 1000,
   });
-  const materials = data?.materials || [];
+  const materials = data?.items || [];
   const total = materials.length;
   const active = materials.filter((m) => m.status === 'active').length;
   const inactive = materials.filter((m) => m.status === 'inactive').length;

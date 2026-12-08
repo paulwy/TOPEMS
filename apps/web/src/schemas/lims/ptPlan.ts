@@ -3,23 +3,24 @@ import { Chip } from '@mui/material';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
 
-// 能力验证计划状态码（DB 列 status）：planning / in_progress / completed / evaluated
-export const PT_PLAN_STATUS_CODES = ['planning', 'in_progress', 'completed', 'evaluated'] as const;
+// 能力验证计划状态码（DB 列 status，与 ck_qa_lims_pt_plans_status_sc 保持一致）：
+// planning / sample_received / testing / evaluated
+export const PT_PLAN_STATUS_CODES = ['planning', 'sample_received', 'testing', 'evaluated'] as const;
 
 const ptPlanStatusColorMap: Record<
   string,
   'default' | 'primary' | 'success' | 'warning' | 'error' | 'info'
 > = {
   planning: 'default',
-  in_progress: 'primary',
-  completed: 'success',
+  sample_received: 'primary',
+  testing: 'warning',
   evaluated: 'info',
 };
 
 const ptPlanStatusLabelMap: Record<string, string> = {
   planning: i18n.t('lims.pt_plan.k0'),
-  in_progress: i18n.t('lims.pt_plan.k1'),
-  completed: i18n.t('lims.pt_plan.k2'),
+  sample_received: i18n.t('lims.pt_plan.k1'),
+  testing: i18n.t('lims.pt_plan.k2'),
   evaluated: i18n.t('lims.pt_plan.k3'),
 };
 
@@ -124,8 +125,8 @@ export const ptPlanSchema: EntitySchema = {
         type: 'static',
         options: [
           { value: 'planning', label: i18n.t('lims.pt_plan.k28') },
-          { value: 'in_progress', label: i18n.t('lims.pt_plan.k30') },
-          { value: 'completed', label: i18n.t('lims.pt_plan.k32') },
+          { value: 'sample_received', label: i18n.t('lims.pt_plan.k30') },
+          { value: 'testing', label: i18n.t('lims.pt_plan.k32') },
           { value: 'evaluated', label: i18n.t('lims.pt_plan.k34') },
         ],
       },
