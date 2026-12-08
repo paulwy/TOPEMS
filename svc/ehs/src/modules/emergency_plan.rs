@@ -20,7 +20,7 @@ use crate::shared::permission::{dual_scope, open_read_scope, open_write_scope};
 use crate::shared::AppState;
 pub fn create_routes() -> Router<AppState> {
     Router::new()
-        .route("/emergency-plans", get(list_plans).post(create_plan))
+        .route("/emergency-plans", get(list_plans_alias).post(create_plan_alias))
         .route(
             "/emergency-plans/categories",
             get(list_plan_categories).post(create_plan_category),
@@ -987,3 +987,37 @@ fn plan_approval_from_row(r: &sqlx::postgres::PgRow) -> PlanApproval {
     }
 }
 use utoipa::ToSchema;
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/emergency-plans",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn list_plans_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    Query(q): Query<PlanQuery>,
+) -> ApiResponse<Vec<EmergencyPlan>> {
+        list_plans(State(state), Extension(claims), _headers, Query(q)).await
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/emergency-plans",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn create_plan_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    Json(req): Json<CreatePlanRequest>,
+) -> ApiResponse<EmergencyPlan> {
+        create_plan(State(state), Extension(claims), _headers, Json(req)).await
+}

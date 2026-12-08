@@ -68,9 +68,9 @@ pub fn create_routes() -> Router<AppState> {
         .route("/hazardous-materials/search", get(search_materials))
         .route(
             "/hazardous-materials/inventory/{id}",
-            get(get_material)
-                .put(update_material)
-                .delete(delete_material),
+            get(get_material_alias)
+                .put(update_material_alias)
+                .delete(delete_material_alias),
         )
         .route(
             "/hazardous-materials/movements",
@@ -2812,4 +2812,56 @@ mod tests {
         assert!(!storage_compatibility(&["氧化", "易燃"]));
         assert!(!storage_compatibility(&["oxidizer", "flammable"]));
     }
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/hazardous-materials/inventory/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn delete_material_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<()> {
+        delete_material(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/hazardous-materials/inventory/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn get_material_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<MaterialDetail> {
+        get_material(State(state), Extension(claims), _headers, axum::extract::Path(id)).await
+}
+
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/hazardous-materials/inventory/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn update_material_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(req): Json<UpdateMaterialRequest>,
+) -> ApiResponse<HazardousMaterial> {
+        update_material(State(state), Extension(claims), _headers, axum::extract::Path(id), Json(req)).await
 }

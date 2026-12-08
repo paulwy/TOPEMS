@@ -43,6 +43,33 @@ fn _detailed_health() {}
         super::ehs_plugin::get_plugin_info,
         super::ehs_plugin::plugin_health_check,
         // === risk ===
+        // === T215 别名挂载包装（原 _doc_ 影子收口） ===
+        super::accident::list_accidents_alias,
+        super::emergency_drill::delete_drill_record_alias,
+        super::emergency_drill::get_drill_record_alias,
+        super::emergency_drill::update_drill_record_alias,
+        super::emergency_plan::list_plans_alias,
+        super::emergency_plan::create_plan_alias,
+        super::environment::get_record_alias,
+        super::environmental_compliance::delete_evaluation_alias,
+        super::environmental_compliance::get_evaluation_alias,
+        super::environmental_compliance::update_evaluation_alias,
+        super::hazardous_material::delete_material_alias,
+        super::hazardous_material::get_material_alias,
+        super::hazardous_material::update_material_alias,
+        super::data_sync::list_sync_records_alias,
+        super::data_sync::sync_accident_to_lims_alias,
+        super::data_sync::sync_hazard_to_qms_alias,
+        super::occupational_health::delete_exam_plan_alias,
+        super::occupational_health::delete_exam_record_alias,
+        super::occupational_health::list_exam_plans_alias,
+        super::occupational_health::get_exam_plan_alias,
+        super::occupational_health::list_exam_records_alias,
+        super::occupational_health::get_exam_record_alias,
+        super::occupational_health::create_exam_plan_alias,
+        super::occupational_health::create_exam_record_alias,
+        super::occupational_health::update_exam_plan_alias,
+        super::occupational_health::update_exam_record_alias,
         super::risk::list_risks,
         super::risk::create_risk,
         super::risk::get_risk,
@@ -302,32 +329,6 @@ fn _detailed_health() {}
         super::occupational_disease::update_detection_record,
         super::safety::create_safety_check,
         super::training::get_training_statistics,
-        crate::modules::openapi::_doc_api_ehs_accidents_get,
-        crate::modules::openapi::_doc_api_ehs_drills_id_delete,
-        crate::modules::openapi::_doc_api_ehs_drills_id_get,
-        crate::modules::openapi::_doc_api_ehs_drills_id_put,
-        crate::modules::openapi::_doc_api_ehs_emergency_plans_get,
-        crate::modules::openapi::_doc_api_ehs_emergency_plans_post,
-        crate::modules::openapi::_doc_api_ehs_environment_records_id_get,
-        crate::modules::openapi::_doc_api_ehs_environmental_compliance_assessments_id_delete,
-        crate::modules::openapi::_doc_api_ehs_environmental_compliance_assessments_id_get,
-        crate::modules::openapi::_doc_api_ehs_environmental_compliance_assessments_id_put,
-        crate::modules::openapi::_doc_api_ehs_hazardous_materials_inventory_id_delete,
-        crate::modules::openapi::_doc_api_ehs_hazardous_materials_inventory_id_get,
-        crate::modules::openapi::_doc_api_ehs_hazardous_materials_inventory_id_put,
-        crate::modules::openapi::_doc_api_ehs_sync_get,
-        crate::modules::openapi::_doc_api_ehs_sync_to_lims_post,
-        crate::modules::openapi::_doc_api_ehs_sync_to_qms_post,
-        _doc_gap_t215_6fa7dfd387,
-        _doc_gap_t215_537a5cba31,
-        _doc_gap_t215_456632ceef,
-        _doc_gap_t215_f90777da8c,
-        _doc_gap_t215_5b37be76d3,
-        _doc_gap_t215_6eea294c9d,
-        _doc_gap_t215_c4c5683d18,
-        _doc_gap_t215_15dee0382e,
-        _doc_gap_t215_67dc424d3f,
-        _doc_gap_t215_6cbb1b2678,
 ),
 )]
 pub struct ApiDoc;
@@ -335,273 +336,3 @@ pub struct ApiDoc;
 // ==================== 职业健康 exam-* 别名文档（2026-12-02）====================
 // exam-plans / exam-records 是前端契约名，历史路由 check-plans / check-records 为权威实现，
 // 两套并存（注释明写「保留两套别名，避免前端 404」）。注解只写了历史路径，这里补新契约名。
-
-/// 文档用：GET /api/ehs/accidents（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/accidents",
-    tag = "ehs",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_ehs_accidents_get() {}
-
-/// 文档用：DELETE /api/ehs/drills/{id}（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/drills/{id}",
-    tag = "ehs",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_ehs_drills_id_delete() {}
-
-/// 文档用：GET /api/ehs/drills/{id}（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/drills/{id}",
-    tag = "ehs",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_ehs_drills_id_get() {}
-
-/// 文档用：PUT /api/ehs/drills/{id}（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/drills/{id}",
-    tag = "ehs",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_ehs_drills_id_put() {}
-
-/// 文档用：GET /api/ehs/emergency-plans（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/emergency-plans",
-    tag = "ehs",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_ehs_emergency_plans_get() {}
-
-/// 文档用：POST /api/ehs/emergency-plans（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/emergency-plans",
-    tag = "ehs",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_ehs_emergency_plans_post() {}
-
-/// 文档用：GET /api/ehs/environment/records/{id}（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/environment/records/{id}",
-    tag = "ehs",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_ehs_environment_records_id_get() {}
-
-/// 文档用：DELETE /api/ehs/environmental-compliance/assessments/{id}（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/environmental-compliance/assessments/{id}",
-    tag = "ehs",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_ehs_environmental_compliance_assessments_id_delete() {}
-
-/// 文档用：GET /api/ehs/environmental-compliance/assessments/{id}（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/environmental-compliance/assessments/{id}",
-    tag = "ehs",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_ehs_environmental_compliance_assessments_id_get() {}
-
-/// 文档用：PUT /api/ehs/environmental-compliance/assessments/{id}（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/environmental-compliance/assessments/{id}",
-    tag = "ehs",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_ehs_environmental_compliance_assessments_id_put() {}
-
-/// 文档用：DELETE /api/ehs/hazardous-materials/inventory/{id}（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/hazardous-materials/inventory/{id}",
-    tag = "ehs",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_ehs_hazardous_materials_inventory_id_delete() {}
-
-/// 文档用：GET /api/ehs/hazardous-materials/inventory/{id}（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/hazardous-materials/inventory/{id}",
-    tag = "ehs",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_ehs_hazardous_materials_inventory_id_get() {}
-
-/// 文档用：PUT /api/ehs/hazardous-materials/inventory/{id}（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/hazardous-materials/inventory/{id}",
-    tag = "ehs",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_ehs_hazardous_materials_inventory_id_put() {}
-
-/// 文档用：GET /api/ehs/sync（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/sync",
-    tag = "ehs",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_ehs_sync_get() {}
-
-/// 文档用：POST /api/ehs/sync/to-lims（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/sync/to-lims",
-    tag = "ehs",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_ehs_sync_to_lims_post() {}
-
-/// 文档用：POST /api/ehs/sync/to-qms（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/sync/to-qms",
-    tag = "ehs",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_ehs_sync_to_qms_post() {}
-
-/// 文档用：DELETE /api/ehs/occupational-health/exam-plans/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["ehs:plan:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/ehs/occupational-health/exam-plans/{id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_6fa7dfd387() {}
-
-/// 文档用：DELETE /api/ehs/occupational-health/exam-records/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["ehs:plan:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/ehs/occupational-health/exam-records/{id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_537a5cba31() {}
-
-/// 文档用：GET /api/ehs/occupational-health/exam-plans（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["ehs:plan:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/ehs/occupational-health/exam-plans",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_456632ceef() {}
-
-/// 文档用：GET /api/ehs/occupational-health/exam-plans/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["ehs:plan:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/ehs/occupational-health/exam-plans/{id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_f90777da8c() {}
-
-/// 文档用：GET /api/ehs/occupational-health/exam-records（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["ehs:plan:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/ehs/occupational-health/exam-records",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_5b37be76d3() {}
-
-/// 文档用：GET /api/ehs/occupational-health/exam-records/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["ehs:plan:read"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/ehs/occupational-health/exam-records/{id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_6eea294c9d() {}
-
-/// 文档用：POST /api/ehs/occupational-health/exam-plans（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["ehs:plan:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/ehs/occupational-health/exam-plans",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_c4c5683d18() {}
-
-/// 文档用：POST /api/ehs/occupational-health/exam-records（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["ehs:plan:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/ehs/occupational-health/exam-records",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_15dee0382e() {}
-
-/// 文档用：PUT /api/ehs/occupational-health/exam-plans/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = ["ehs:plan:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/ehs/occupational-health/exam-plans/{id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_67dc424d3f() {}
-
-/// 文档用：PUT /api/ehs/occupational-health/exam-records/{id}（handler 已实现但缺 utoipa 注解，T215 补登记）
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = ["ehs:plan:write"])),
-    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
-    path = "/api/ehs/occupational-health/exam-records/{id}",
-    tag = "OpenAPI-Backfill",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_gap_t215_6cbb1b2678() {}

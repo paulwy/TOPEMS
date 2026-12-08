@@ -25,7 +25,7 @@ use crate::shared::permission::{dual_scope, open_read_scope, open_write_scope};
 use crate::shared::AppState;
 pub fn create_routes() -> Router<AppState> {
     Router::new()
-        .route("/accidents", get(list_accidents))
+        .route("/accidents", get(list_accidents_alias))
         .route("/incidents", get(list_accidents).post(report_accident))
         .route(
             "/incidents/{id}",
@@ -1774,4 +1774,21 @@ mod tests {
         assert_eq!(response_target_hours("未知"), 8.0);
         assert_eq!(response_target_hours(""), 8.0);
     }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/accidents",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn list_accidents_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    Query(q): Query<AccidentQuery>,
+) -> ApiResponse<Vec<Accident>> {
+        list_accidents(State(state), Extension(claims), _headers, Query(q)).await
 }

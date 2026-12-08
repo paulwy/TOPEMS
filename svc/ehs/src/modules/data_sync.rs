@@ -32,15 +32,15 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route("/sync-records/{id}/retry", post(retry_sync))
         .route("/sync-records/{id}/details", get(list_sync_record_details))
-        .route("/sync", get(list_sync_records))
+        .route("/sync", get(list_sync_records_alias))
         .route(
             "/sync/configs",
             get(list_sync_configs).put(update_sync_configs),
         )
         .route("/sync/configs/{id}", get(get_sync_config))
         .route("/sync/retry", post(batch_retry_sync))
-        .route("/sync/to-lims", post(sync_accident_to_lims))
-        .route("/sync/to-qms", post(sync_hazard_to_qms))
+        .route("/sync/to-lims", post(sync_accident_to_lims_alias))
+        .route("/sync/to-qms", post(sync_hazard_to_qms_alias))
         // 前端 api/ehs/sync.ts 另有一套按语义命名的调用（accident-to-lims /
         // hazard-to-qms），与 utoipa 契约里的路径一致，但此前只在 spec 里存在、
         // 路由没挂，实测 404。这里挂上别名，落到同一处理器（当前均返回 501 待启用），
@@ -706,4 +706,50 @@ pub async fn batch_retry_sync(
 ) -> ApiResponse<serde_json::Value> {
     tracing::warn!("Data sync module not yet enabled");
     ApiResponse::not_implemented("数据同步数据源尚未启用")
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/sync",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn list_sync_records_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    axum::extract::Query(query): axum::extract::Query<SyncQuery>,
+) -> ApiResponse<Vec<SyncRecord>> {
+        list_sync_records(State(state), Extension(claims), axum::extract::Query(query)).await
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/sync/to-lims",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn sync_accident_to_lims_alias(
+    State(_state): State<crate::shared::AppState>,
+    Json(_req): Json<SyncAccidentToLimsRequest>,
+) -> ApiResponse<SyncRecord> {
+        sync_accident_to_lims(State(_state), Json(_req)).await
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/sync/to-qms",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+#[allow(dead_code)]
+pub async fn sync_hazard_to_qms_alias(
+    State(_state): State<crate::shared::AppState>,
+    Json(_req): Json<SyncHazardToQmsRequest>,
+) -> ApiResponse<SyncRecord> {
+        sync_hazard_to_qms(State(_state), Json(_req)).await
 }
