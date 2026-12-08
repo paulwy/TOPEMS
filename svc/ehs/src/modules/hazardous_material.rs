@@ -886,7 +886,8 @@ pub async fn update_material(
         SET {set_clause}
         WHERE id::text = ${id_idx}{tenant_filter}
           AND deleted_at IS NULL
-        RETURNING id::text AS id, material_no, name, category,
+        RETURNING id::text AS id, material_no, name, category, hazard_level,
+                  current_stock::float8 AS current_stock, storage_location,
                   hazard_class,
                   un_number, cas_no, specification, unit, description, hazards::text AS hazards,
                   storage_requirements, handling_requirements, emergency_measures,
