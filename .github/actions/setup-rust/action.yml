@@ -50,7 +50,19 @@ runs:
       run: |
         if ! command -v protoc >/dev/null 2>&1; then
           case "${RUNNER_OS:-Linux}" in
-            Linux) sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler ;;
+            Linux)
+              # self-hosted lane：apt 不可用/被墙，protoc 从 ghfast 镜像取官方 release
+              if [ "${RUNNER_ENVIRONMENT:-github-hosted}" = "self-hosted" ]; then
+                curl -fsSL -o "$RUNNER_TEMP/protoc.zip" \
+                  https://ghfast.top/https://github.com/protocolbuffers/protobuf/releases/download/v28.3/protoc-28.3-linux-x86_64.zip
+                python3 -c "import zipfile; zipfile.ZipFile('$RUNNER_TEMP/protoc.zip').extractall('$RUNNER_TEMP/protoc')"
+                chmod +x "$RUNNER_TEMP/protoc/bin/protoc"
+                echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
+                export PATH="$RUNNER_TEMP/protoc/bin:$PATH"
+              else
+                sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler
+              fi
+              ;;
             macOS) brew install protobuf ;;
             Windows)
               # Chocolatey 的 protoc 包在部分 runner 源不可解析；直接从官方 release 下载，
@@ -70,7 +82,8 @@ runs:
       uses: mozilla-actions/sccache-action@v0.0.9
 
     - name: Cache Rust dependencies
-      if: ${{ inputs.enable-cache == 'true' }}
+      # self-hosted lane：Swatinem/rust-cache 依赖 codeload 拉元数据，出口不通会卡住
+      if: ${{ inputs.enable-cache == 'true' && runner.environment != 'self-hosted' }}
       uses: Swatinem/rust-cache@v2
       with:
         prefix-key: ${{ inputs.cache-prefix }}
