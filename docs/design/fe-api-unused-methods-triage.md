@@ -32,89 +32,96 @@ node scripts/ci/check-api-call-sites.mjs \
   （覆盖 `X[key]` 索引、动态取用），出现过的一律 `review`，不判死。
 - **类型外引**：对象所在文件里 `export interface/type` 的名字是否出现在 api 层之外；
   出现记为 `typesLeaked=1`——删文件会断类型引用。
+- **聚合短名链式访问**：页面常写 `financeApi.payment.list(...)`，不是 `paymentApi.list(...)`。
+  脚本收集 `a.b.c(...)` 三段链，`b` 若等于对象短名（`PaymentApi` → `payment`）就视作该对象在用，
+  记 `chainMentions`。这一维是批二删到 `FinancePaymentPage` 编译报错才补上的——首版完全漏掉，
+  曾把 `paymentApi / currencyApi / expenseApprovalApi / ruleTypedApi / analyticsApi` 等 19 个
+  页面正在用的对象判成死代码。
 
-## 总账（7140 个导出方法 / 669 个 api 文件 / 3304 个扫描文件）
+## 总账（批一删除后的现状：7012 个导出方法 / 648 个 api 文件 / 3283 个扫描文件）
 
 | 分层 | 方法数 | 含义 |
 |---|---|---|
-| 页面/组件有调用点（`used-app`） | 2097 | 真在用 |
-| 仅 api 层内部包装（`used-api-internal`） | 1163 | 导出面无人用，底层有调用 |
-| 无任何调用点 | 3880 | 其中 1729 条方法名全 src 零出现（强证据）；2151 条需复核 |
+| 页面/组件有调用点（`used-app`，含聚合短名链） | 2215 | 真在用 |
+| 仅 api 层内部包装（`used-api-internal`） | 1143 | 导出面无人用，底层有调用 |
+| 无任何调用点 | 3654 | 其中方法名全 src 零出现的属强证据，其余需复核 |
 
-对象级（1075 个导出 api 对象）：
+对象级（1054 个导出 api 对象）：
 
 | 判定 | 对象数 | 方法数 | 含义与处置 |
 |---|---|---|---|
-| `used` | 396 | — | 不动 |
-| `clean-dead`（无调用 + 名称零出现 + 类型不外引） | **275** | **572** | **A 档：可直接下线** |
-| `clean-dead` + `typesLeaked=1` | 36 | 153 | B 档：先把导出的 interface/type 迁到 `types/` 或 `api/<mod>/types.ts`，再删 |
-| `test-covered` | 76 | 430 | C 档：有单测覆盖、页面不用的"已实现未接线"能力，删前要产品裁决（接线 or 下线） |
-| `review` | 181 | — | D 档：人工复核（映射表/动态键常落这里） |
-| `api-only` | 111 | 1005 | E 档：只裁导出面，内部包装链保留 |
+| `used` | 425 | — | 不动 |
+| `clean-dead`（无调用 + 名称零出现 + 类型不外引 + 无聚合短名链） | **247** | **408** | **A 档：可直接下线** |
+| `clean-dead` + `typesLeaked=1` | 27 | 114 | B 档：先把导出的 interface/type 迁到 `types/`，再删 |
+| `test-covered` | 65 | 367 | C 档：有单测覆盖、页面不用的"已实现未接线"能力，删前要产品裁决 |
+| `review` | 183 | — | D 档：人工复核（映射表/动态键/聚合短名命中常落这里） |
+| `api-only` | 107 | 953 | E 档：只裁导出面，内部包装链保留 |
 
-> 修正说明：首版（#873）把 387 个对象笼统标成「确认可删」。加入测试覆盖与类型外引两维后，
-> 其中 76 个其实是有单测的已实现能力、36 个删文件会断类型引用。**真正可直接删的是 275 个**。
+> 口径迭代记录：首版（#873）387 个「确认可删」→ 加测试覆盖与类型外引两维后修正为 275 →
+> 批二试删时 tsc 抓到聚合短名盲区（`financeApi.payment.xxx`），再加 `chainMentions` 一维，
+> 现在 **A 档 247 个 / 408 方法**。三次收缩都发生在真正动手删的时候，清单本身是候选不是判决。
 
 ## 执行进度
 
 | 批次 | 内容 | 规模 | 状态 |
 |---|---|---|---|
 | 批 1 | 整文件可删：文件内全部对象都是 A 档、类型不外引、除 index 再导出外零 import | 21 文件 / 21 对象 / 127 方法 | 已删（池 v173） |
-| 批 2 | 文件内含活对象，只摘死对象 + 清 index 再导出 | 43 文件待处理 | 进行中 |
-| 批 3 | 其余 A 档对象（同类文件内摘除） | 待统计 | 未开始 |
+| 批 2 | 整文件可删 + 文件级 import 检查通过（无内部引用） | 17 文件 / 17 对象 / 83 方法 | 本次提交 |
+| 批 3 | 文件内含活对象，只摘死对象 + 清 index 再导出 | 待统计 | 未开始 |
+| 批 4 | B 档：迁类型后删 | 27 对象 / 114 方法 | 未开始 |
 
-## A 档下线清单（275 个对象 / 572 方法，Top 25）
+## A 档下线清单（247 个对象 / 408 方法，Top 25）
 
 | 模块 | 对象 | 方法数 | 文件 |
 |---|---|---|---|
-| erp | `erpWriteApi` | 28 | `api/erp/writeOps.ts` |
-| finance | `financeWriteApi` | 20 | `api/finance/writeOps.ts` |
-| finance | `settlementCenterApi` | 18 | `api/finance/settlementCenter.ts` |
 | wms | `pickingApi` | 16 | `api/wms/picking.ts` |
-| finance | `paymentApi` | 11 | `api/finance/payment.ts` |
 | ai | `qaApi` | 10 | `api/ai/qa.ts` |
-| integration | `integrationWriteApi` | 10 | `api/integration/writeOps.ts` |
 | wms | `slottingApi` | 10 | `api/wms/slotting.ts` |
-| finance | `expenseApprovalApi` | 9 | `api/finance/expenseApproval.ts` |
 | finance | `reconciliationApi` | 9 | `api/finance/reconciliation.ts` |
-| erp | `erpWriteOps2` | 7 | `api/erp/writeOps2.ts` |
 | wms | `cycleCountApi` | 7 | `api/wms/cycleCount.ts` |
 | ai | `dshAgentApi` | 6 | `api/ai/dshAgent.ts` |
-| monitor | `monitorWriteApi` | 6 | `api/monitor/writeOps.ts` |
 | pdm | `pdmVersionApi` | 6 | `api/pdm/pdmVersion.ts` |
 | qms | `alertRuleApi` | 6 | `api/qms/alertRule.ts` |
 | scm | `supplierQuoteApi` | 6 | `api/scm/supplierQuote.ts` |
-| unified-core | `unifiedCoreWriteApi` | 6 | `api/unified-core/writeOps.ts` |
 | wms | `discrepancyApi` | 6 | `api/wms/discrepancy.ts` |
 | ai | `vectorApi` | 5 | `api/ai/vector.ts` |
 | finance | `cashFlowApi` | 5 | `api/finance/cashFlow.ts` |
 | monitor | `metricTypedApi` | 5 | `api/monitor/metricTyped.ts` |
-| monitor | `ruleTypedApi` | 5 | `api/monitor/ruleTyped.ts` |
 | pm | `contractTemplateApi` | 5 | `api/pm/contract.ts` |
 | pm | `documentFolderApi` | 5 | `api/pm/document.ts` |
+| pm | `defectApi` | 5 | `api/pm/quality.ts` |
+| pm | `reportTemplateApi` | 5 | `api/pm/report.ts` |
+| pm | `resourceApi` | 5 | `api/pm/resource.ts` |
+| pm | `settlementApi` | 5 | `api/pm/settlement.ts` |
+| pm | `memberApi` | 5 | `api/pm/team.ts` |
+| ai | `analysisApi` | 4 | `api/ai/analysis.ts` |
+| pdm | `changeNoticeActionApi` | 4 | `api/pdm/changeNoticeAction.ts` |
+| pm | `acceptancePlanApi` | 4 | `api/pm/acceptance.ts` |
+| pm | `acceptanceItemApi` | 4 | `api/pm/acceptance.ts` |
+| pm | `acceptanceRecordApi` | 4 | `api/pm/acceptance.ts` |
 
-A 档里 `*WriteApi` / `*WriteOps` 占比重很高：写接口聚合对象是前后端契约最早期那批，
-页面后来改走具体业务对象，这些聚合写接口从未被调用。
+批一已删除的 21 个整文件（127 方法）不在上表：`writeOps*.ts` 系列、`finance/settlementCenter.ts`、
+`ticket/automationRule.ts`、`ticket/knowledgeArticle.ts`、`admin/operationAudit.ts`、`scm/deliveryReliability.ts`。
 
-## B 档（36 个对象 / 153 方法：先迁移类型再删，Top 10）
+## B 档（27 个对象 / 114 方法：先迁移类型再删，Top 10）
 
 | 模块 | 对象 | 方法数 | 文件 |
 |---|---|---|---|
 | finance | `voucherTemplateApi` | 28 | `api/finance/voucherTemplate.ts` |
 | wms | `advancedReplenishmentApi` | 23 | `api/wms/smartReplenishment.ts` |
-| unified-core | `systemApi` | 20 | `api/unified-core/system.ts` |
 | wms | `inventoryAlertApi` | 18 | `api/wms/inventoryAlert.ts` |
 | scm | `returnFollowupApi` | 7 | `api/scm/returnFollowup.ts` |
 | wms | `laborApi` | 7 | `api/wms/labor.ts` |
 | scm | `supplierProductApi` | 5 | `api/scm/supplierProduct.ts` |
-| scm | `deliveryReceiptApi` | 4 | `api/scm/deliveryReceipt.ts` |
 | pdm | `documentApprovalApi` | 3 | `api/pdm/documentApproval.ts` |
 | scm | `incomingReturnApi` | 3 | `api/scm/incomingReturn.ts` |
+| scm | `supplierQualityAlertApi` | 2 | `api/scm/supplierQualityAlert.ts` |
+| ai | `updateSelectedRecords` | 1 | `api/ai/businessCopilot.ts` |
 
-典型：`voucherTemplate.ts` 的 `VoucherTemplate / VoucherTemplateEntry` 被 `types/finance.ts` 再导出，
-`system.ts` 的 `ApiKey` 被别处引用。删 api 对象可以，但类型要先搬家。
+典型：`voucherTemplate.ts` 的 `VoucherTemplate / VoucherTemplateEntry` 被 `types/finance.ts` 再导出；
+`smartReplenishment.ts` 的类型被 `api/wms/index.ts` 的聚合类型引用。删对象可以，类型要先搬家。
 
-## C 档（76 个对象 / 430 方法：有单测的未接线能力，Top 10）
+## C 档（65 个对象 / 367 方法：有单测的未接线能力，Top 10）
 
 | 模块 | 对象 | 方法数 | 文件 |
 |---|---|---|---|
@@ -132,7 +139,7 @@ A 档里 `*WriteApi` / `*WriteOps` 占比重很高：写接口聚合对象是前
 这批是「后端有实现、api 层写了、测试也写了、就是没接线」——跟 to_bind 池的「下线候选」同一性质，
 但删除等于丢能力 + 丢测试，所以必须产品侧一句话：接线，还是删。
 
-## E 档（111 个对象：只裁导出面，Top 8）
+## E 档（107 个对象 / 953 方法：只裁导出面，Top 8）
 
 | 模块 | 对象 | 方法数 | 文件 |
 |---|---|---|---|
@@ -168,8 +175,9 @@ A 档里 `*WriteApi` / `*WriteOps` 占比重很高：写接口聚合对象是前
 - 动态属性访问（`api['method']`）、`as any` 后的取用、字符串拼接出的方法名，静态不可判；
 - 跨文件别名只覆盖 `const a = X` 与 `import { X as Y }`；
 - 不判断"被 store/service 间接使用"这类运行时链路；
+- 聚合短名链只认三段（`obj.member.method()`），四段以上（`a.b.c.d()`）不展开；
 - 因此每个对象下线前必须过 `appMentions / testMentions / typesLeaked` 三列，
   **不要按方法数直接批量删**。
 
 完整 1075 个对象的判定：`docs/design/triage/fe-api-api-objects.csv`
-（`module,api,file,total,app,apiOnly,appMentions,testMentions,typesLeaked,verdict`）。
+（`module,api,file,total,app,apiOnly,appMentions,testMentions,chainMentions,typesLeaked,verdict`）。
