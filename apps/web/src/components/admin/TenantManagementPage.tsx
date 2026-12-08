@@ -7,10 +7,12 @@ import {
   Clock,
   XCircle,
   Edit2,
+  Layers,
   Plus,
   RefreshCw,
   Search,
   Trash2,
+  UserPlus,
 } from 'lucide-react';
 
 import {
@@ -27,7 +29,13 @@ import {
 } from '@/components/ui';
 import type { DataTableColumn, Toast } from '@/components/ui';
 import { tenantApi } from '@/api/tenant';
-import type { Tenant, TenantStatus, TenantPlan } from '@/api/tenant/types';
+import type {
+  Tenant,
+  TenantStatus,
+  TenantPlan,
+  TenantModule,
+  OnboardTenantRequest,
+} from '@/api/tenant/types';
 import { useTranslation } from 'react-i18next';
 
 import '@/theme/redesign-tokens.css';
@@ -82,6 +90,8 @@ const TenantManagementPage: React.FC = () => {
   const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<Tenant | null>(null);
+  const [onboardOpen, setOnboardOpen] = useState(false);
+  const [moduleTarget, setModuleTarget] = useState<Tenant | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   useEffect(() => {
@@ -134,6 +144,58 @@ const TenantManagementPage: React.FC = () => {
       setDrawerOpen(false);
       setEditingTenant(null);
       pushToast('success', t('admin.tenant_management_page.updated'));
+    },
+    onError: (err: Error) => pushToast('error', err.message),
+  });
+
+  /**
+   * 原子开通租户（POST /tenant/onboard）：建租户 + 管理员 + 默认部门一次完成。
+   * 与既有 createTenant(/tenant/create) 并存：前者只建租户行，这里连管理员一起初始化。
+   */
+  const onboardMutation = useMutation({
+    mutationFn: (payload: OnboardTenantRequest) => tenantApi.onboardTenant(payload),
+    onSuccess: (res) => {
+      if (!res.success) {
+        pushToast('error', res.message || t('admin.tenant_management_page.onboard_failed'));
+        return;
+      }
+      queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+      setOnboardOpen(false);
+      pushToast('success', t('admin.tenant_management_page.onboard_success'));
+    },
+    onError: (err: Error) => pushToast('error', err.message),
+  });
+
+  const modulesQuery = useQuery({
+    queryKey: ['admin', 'tenant-modules', moduleTarget?.id],
+    enabled: Boolean(moduleTarget?.id),
+    queryFn: async () => {
+      if (!moduleTarget) return [];
+      const res = await tenantApi.listTenantModules(moduleTarget.id);
+      return res.data || [];
+    },
+  });
+
+  const moduleMutation = useMutation({
+    mutationFn: ({
+      tenantId,
+      code,
+      activate,
+    }: {
+      tenantId: string;
+      code: string;
+      activate: boolean;
+    }) =>
+      activate
+        ? tenantApi.activateTenantModule(tenantId, code)
+        : tenantApi.deactivateTenantModule(tenantId, code),
+    onSuccess: (res) => {
+      if (!res.success) {
+        pushToast('error', res.message || t('admin.tenant_management_page.module_toggle_failed'));
+        return;
+      }
+      queryClient.invalidateQueries({ queryKey: ['admin', 'tenant-modules', moduleTarget?.id] });
+      pushToast('success', t('admin.tenant_management_page.module_toggle_success'));
     },
     onError: (err: Error) => pushToast('error', err.message),
   });
@@ -211,9 +273,17 @@ const TenantManagementPage: React.FC = () => {
       key: 'actions',
       header: t('admin.tenant_management_page.col_actions'),
       align: 'right',
-      width: 120,
+      width: 200,
       render: (row) => (
         <div className={styles.il5}>
+          <Button
+            size='sm'
+            variant='ghost'
+            leftIcon={<Layers size={14} />}
+            onClick={() => setModuleTarget(row)}
+          >
+            {t('admin.tenant_management_page.modules_btn')}
+          </Button>
           <Button
             size='sm'
             variant='ghost'
@@ -289,6 +359,13 @@ const TenantManagementPage: React.FC = () => {
                 onClick={() => refetch()}
               >
                 {t('admin.tenant_management_page.btn_refresh')}
+              </Button>
+              <Button
+                variant='ghost'
+                leftIcon={<UserPlus size={16} />}
+                onClick={() => setOnboardOpen(true)}
+              >
+                {t('admin.tenant_management_page.onboard_btn')}
               </Button>
               <Button
                 variant='primary'
@@ -395,6 +472,103 @@ const TenantManagementPage: React.FC = () => {
         </p>
       </Modal>
 
+      {/* 开通租户（含管理员）：走原子接口 /tenant/onboard */}
+      <Modal
+        open={onboardOpen}
+        onClose={() => setOnboardOpen(false)}
+        title={t('admin.tenant_management_page.onboard_title')}
+        size='md'
+        footer={
+          <>
+            <Button
+              variant='ghost'
+              onClick={() => setOnboardOpen(false)}
+            >
+              {t('admin.tenant_management_page.btn_cancel')}
+            </Button>
+            <Button
+              variant='primary'
+              loading={onboardMutation.isPending}
+              onClick={() => {
+                const form = document.getElementById('onboard-tenant-form');
+                if (form instanceof HTMLFormElement) form.requestSubmit();
+              }}
+            >
+              {t('admin.tenant_management_page.onboard_submit')}
+            </Button>
+          </>
+        }
+      >
+        <OnboardTenantForm
+          submitting={onboardMutation.isPending}
+          onSubmit={(payload) => onboardMutation.mutate(payload)}
+        />
+      </Modal>
+
+      {/* 租户模块启停 */}
+      <Modal
+        open={!!moduleTarget}
+        onClose={() => setModuleTarget(null)}
+        title={`${t('admin.tenant_management_page.modules_title')}${moduleTarget ? ` · ${moduleTarget.name}` : ''}`}
+        size='md'
+        footer={
+          <Button
+            variant='ghost'
+            onClick={() => setModuleTarget(null)}
+          >
+            {t('admin.tenant_management_page.btn_cancel')}
+          </Button>
+        }
+      >
+        <p className={styles.il12}>{t('admin.tenant_management_page.modules_desc')}</p>
+        {modulesQuery.isLoading ? (
+          <p className={styles.il12}>{t('admin.tenant_management_page.modules_loading')}</p>
+        ) : (modulesQuery.data || []).length === 0 ? (
+          <p className={styles.il12}>{t('admin.tenant_management_page.modules_empty')}</p>
+        ) : (
+          <div className={styles.il13}>
+            {(modulesQuery.data || []).map((mod: TenantModule) => (
+              <div
+                key={mod.id}
+                className={styles.il10}
+                style={{ justifyContent: 'space-between', width: '100%' }}
+              >
+                <div>
+                  <div className={styles.il2}>{mod.module_name || mod.module_code}</div>
+                  <div className={styles.il3}>
+                    {mod.module_code} · {mod.tier}
+                  </div>
+                </div>
+                <div className={styles.il5}>
+                  <Badge variant={mod.is_active ? 'success' : 'default'}>
+                    {mod.is_active
+                      ? t('admin.tenant_management_page.module_active')
+                      : t('admin.tenant_management_page.module_inactive')}
+                  </Badge>
+                  <Button
+                    size='sm'
+                    variant='ghost'
+                    loading={moduleMutation.isPending}
+                    onClick={() => {
+                      if (!moduleTarget) return;
+                      moduleMutation.mutate({
+                        tenantId: moduleTarget.id,
+                        code: mod.module_code,
+                        activate: !mod.is_active,
+                      });
+                    }}
+                  >
+                    {mod.is_active
+                      ? t('admin.tenant_management_page.module_deactivate')
+                      : t('admin.tenant_management_page.module_activate')}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
+
       <ToastContainer
         toasts={toasts}
         onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
@@ -410,6 +584,184 @@ interface TenantFormProps {
   onCancel: () => void;
   submitting: boolean;
 }
+
+interface OnboardTenantFormProps {
+  onSubmit: (payload: OnboardTenantRequest) => void;
+  submitting: boolean;
+}
+
+/**
+ * 开通租户表单：字段与后端 OnboardTenantRequest 一一对应。
+ * 管理员账号/邮箱/密码都是必填——后端没有「先建租户、后补管理员」的半成品入口。
+ */
+const OnboardTenantForm: React.FC<OnboardTenantFormProps> = ({ onSubmit, submitting }) => {
+  const { t } = useTranslation();
+  const [form, setForm] = useState({
+    name: '',
+    code: '',
+    tenant_type: 'standard',
+    plan: 'basic' as TenantPlan,
+    license_type: 'standard',
+    admin_username: '',
+    admin_email: '',
+    admin_password: '',
+    default_department_name: '总部',
+  });
+
+  const set = (field: keyof typeof form, value: string) =>
+    setForm((prev) => ({ ...prev, [field]: value }));
+
+  return (
+    <form
+      id='onboard-tenant-form'
+      className={styles.il13}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit({
+          name: form.name.trim(),
+          code: form.code.trim(),
+          tenant_type: form.tenant_type,
+          plan: form.plan,
+          license_type: form.license_type,
+          admin_username: form.admin_username.trim(),
+          admin_email: form.admin_email.trim(),
+          admin_password: form.admin_password,
+          default_department_name: form.default_department_name.trim() || undefined,
+        });
+      }}
+    >
+      <p className={styles.il12}>{t('admin.tenant_management_page.onboard_desc')}</p>
+      <div className={styles.il14}>
+        <div>
+          <label
+            htmlFor='onboard-name'
+            style={formLabel}
+          >
+            {t('admin.tenant_management_page.ob_name')} *
+          </label>
+          <Input
+            id='onboard-name'
+            value={form.name}
+            onChange={(e) => set('name', e.target.value)}
+            required
+          />
+        </div>
+        <div>
+          <label
+            htmlFor='onboard-code'
+            style={formLabel}
+          >
+            {t('admin.tenant_management_page.ob_code')} *
+          </label>
+          <Input
+            id='onboard-code'
+            value={form.code}
+            onChange={(e) => set('code', e.target.value)}
+            required
+          />
+        </div>
+      </div>
+      <div className={styles.il14}>
+        <div>
+          <label
+            htmlFor='onboard-type'
+            style={formLabel}
+          >
+            {t('admin.tenant_management_page.ob_type')}
+          </label>
+          <Select
+            id='onboard-type'
+            value={form.tenant_type}
+            onChange={(e) => set('tenant_type', e.target.value)}
+            options={[
+              { value: 'standard', label: 'standard' },
+              { value: 'group', label: 'group' },
+              { value: 'independent', label: 'independent' },
+            ]}
+          />
+        </div>
+        <div>
+          <label
+            htmlFor='onboard-plan'
+            style={formLabel}
+          >
+            {t('admin.tenant_management_page.ob_plan')}
+          </label>
+          <Select
+            id='onboard-plan'
+            value={form.plan}
+            onChange={(e) => set('plan', e.target.value)}
+            options={[
+              { value: 'basic', label: t('admin.tenant_management_page.plan_basic') },
+              { value: 'professional', label: t('admin.tenant_management_page.plan_professional') },
+              { value: 'enterprise', label: t('admin.tenant_management_page.plan_enterprise') },
+            ]}
+          />
+        </div>
+      </div>
+      <div>
+        <label
+          htmlFor='onboard-admin-user'
+          style={formLabel}
+        >
+          {t('admin.tenant_management_page.ob_admin_user')} *
+        </label>
+        <Input
+          id='onboard-admin-user'
+          value={form.admin_username}
+          onChange={(e) => set('admin_username', e.target.value)}
+          required
+        />
+      </div>
+      <div>
+        <label
+          htmlFor='onboard-admin-email'
+          style={formLabel}
+        >
+          {t('admin.tenant_management_page.ob_admin_email')} *
+        </label>
+        <Input
+          id='onboard-admin-email'
+          type='email'
+          value={form.admin_email}
+          onChange={(e) => set('admin_email', e.target.value)}
+          required
+        />
+      </div>
+      <div>
+        <label
+          htmlFor='onboard-admin-pwd'
+          style={formLabel}
+        >
+          {t('admin.tenant_management_page.ob_admin_pwd')} *
+        </label>
+        <Input
+          id='onboard-admin-pwd'
+          type='password'
+          value={form.admin_password}
+          onChange={(e) => set('admin_password', e.target.value)}
+          required
+        />
+      </div>
+      <div>
+        <label
+          htmlFor='onboard-dept'
+          style={formLabel}
+        >
+          {t('admin.tenant_management_page.ob_dept')}
+        </label>
+        <Input
+          id='onboard-dept'
+          value={form.default_department_name}
+          onChange={(e) => set('default_department_name', e.target.value)}
+        />
+      </div>
+      {submitting && (
+        <p className={styles.il12}>{t('admin.tenant_management_page.ob_submitting')}</p>
+      )}
+    </form>
+  );
+};
 
 const TenantForm: React.FC<TenantFormProps> = ({ initialData, onSubmit, onCancel, submitting }) => {
   const { t } = useTranslation();
